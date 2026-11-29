@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.37
+// @version      0.2.38
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8602,9 +8602,40 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         [I3.ban, "block"],
         [I3.incognito, "privacy_tip"]
       ].map(([paths, name]) => [paths.join("\n"), name]));
+      const LUMI_OK = new Set(["arrow_outward", "brush", "bug_report", "chat", "check", "chevron_right", "code", "content_copy", "delete", "description", "download", "edit", "extension", "history", "info", "mic_off", "notifications", "person", "pets", "privacy_tip", "schedule", "settings", "spark", "star", "unfold_less"]);
+      const LUMI_MISSING = new Set(["layers", "list", "blend", "view_sidebar", "web_asset", "width", "palette", "share", "visibility_off", "format_quote", "link", "grid_view", "person_off", "replay", "block"]);
+      const lumiGlyphCache = new Map();
+      function measureLumiLigature(name) {
+        const el2 = document.createElement("span");
+        el2.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font";
+        el2.setAttribute("aria-hidden", "true");
+        el2.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;display:inline-block;font-size:20px;line-height:20px;";
+        el2.textContent = name;
+        document.documentElement.append(el2);
+        const w = el2.getBoundingClientRect().width;
+        el2.remove();
+        return w;
+      }
+      function lumiGlyphOk(name) {
+        const hit = lumiGlyphCache.get(name);
+        if (hit != null) return hit;
+        let good = 0, w = 0;
+        try {
+          good = measureLumiLigature("settings");
+          w = measureLumiLigature(name);
+        } catch {
+          return false;
+        }
+        if (!(good > 0 && good <= 28)) return false;
+        const ok = w > 0 && w <= 28;
+        lumiGlyphCache.set(name, ok);
+        return ok;
+      }
       function lumiIconName(paths) {
         if (!paths?.length) return null;
-        return LUMI_ICON_NAMES.get(paths.join("\n")) ?? null;
+        const name = LUMI_ICON_NAMES.get(paths.join("\n")) ?? null;
+        if (!name || LUMI_MISSING.has(name) || !LUMI_OK.has(name) || !lumiGlyphOk(name)) return null;
+        return name;
       }
       function paintNativeLeading(host, el, iconPaths) {
         const name = lumiIconName(iconPaths);
@@ -8612,7 +8643,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           let slot = host;
           if (!slot) {
             slot = document.createElement("gem-icon");
-            slot.setAttribute("size", "medium");
+            slot.setAttribute("size", "small");
             slot.className = "gem-menu-item-icon";
             el.prepend(slot);
           }
@@ -8630,20 +8661,20 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
           mi.replaceChildren();
           slot.classList.add("gem-menu-item-icon");
-          slot.setAttribute("size", "medium");
+          slot.setAttribute("size", "small");
           return;
         }
         const svgIcon = icon(iconPaths ?? I3.puzzle, 20);
+        const wrap = h4("span", { class: "ggpp-native-icon" }, svgIcon);
         if (host) {
-          host.classList.add("gem-menu-item-icon");
-          host.setAttribute("size", "medium");
-          host.replaceChildren(h4("span", { class: "ggpp-native-icon" }, svgIcon));
+          wrap.classList.add("gem-menu-item-icon");
+          host.replaceWith(wrap);
         } else el.prepend(h4("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
       }
       function nativeTrailingIcon(template, kind) {
         const src = template?.querySelector(".gem-menu-item-trailing-icon") ?? template?.querySelector(".trailing-container gem-icon") ?? template?.querySelector("gem-icon");
         const host = document.createElement("gem-icon");
-        host.setAttribute("size", "medium");
+        host.setAttribute("size", "small");
         host.className = "gem-menu-item-icon gem-menu-item-trailing-icon";
         copyNgAttrs(src ?? template, host);
         const mi = document.createElement("mat-icon");
@@ -8671,6 +8702,10 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           el.classList.remove("mat-mdc-menu-item-highlighted", "cdk-focused", "cdk-mouse-focused", "cdk-keyboard-focused", "active", "selected", "mat-mdc-menu-trigger", "mat-mdc-menu-item-submenu-trigger");
           if (el.hasAttribute("data-active")) el.setAttribute("data-active", "false");
           el.style.removeProperty("width");
+          el.style.removeProperty("height");
+          el.style.removeProperty("min-height");
+          el.style.removeProperty("max-height");
+          el.style.removeProperty("padding");
           el.querySelectorAll(".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon").forEach((n2) => n2.remove());
           el.querySelectorAll(".trailing-container > *, .gem-menu-item-trailing-icon").forEach((n2) => n2.remove());
           const leading = [...el.querySelectorAll("gem-icon")].find((n2) => !n2.closest(".trailing-container") && !n2.classList.contains("gem-menu-item-trailing-icon")) ?? null;
@@ -8932,7 +8967,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       .ggpp-native-item { cursor: pointer; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }
-      .ggpp-native-flyout {
+      #ggpp-layer .ggpp-native-flyout {
   position: fixed;
   width: max-content;
   min-width: 112px;
@@ -8946,15 +8981,15 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   --mdc-list-list-item-trailing-icon-size: 20px;
   --mat-menu-item-icon-size: 20px;
 }
-.ggpp-native-flyout > .mat-mdc-menu-content,
-.ggpp-native-flyout > gem-menu-content,
-.ggpp-native-flyout > .gem-menu-content {
+#ggpp-layer .ggpp-native-flyout > .mat-mdc-menu-content,
+#ggpp-layer .ggpp-native-flyout > gem-menu-content,
+#ggpp-layer .ggpp-native-flyout > .gem-menu-content {
   padding: 8px 0;
   display: block;
 }
-.ggpp-native-flyout .ggpp-native-item[role="menuitem"],
-.ggpp-native-flyout .ggpp-native-item.mat-mdc-menu-item,
-.ggpp-native-flyout .ggpp-native-item.mdc-list-item {
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item[role="menuitem"],
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item.mat-mdc-menu-item,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item.mdc-list-item {
   display: flex;
   align-items: center;
   height: 36px;
@@ -8972,22 +9007,22 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   line-height: var(--mat-menu-item-label-text-line-height, 20px);
   color: var(--mat-menu-item-label-text-color, var(--gem-sys-color--on-surface, inherit));
 }
-.ggpp-native-flyout .ggpp-native-item[role="menuitem"] .mat-mdc-menu-item-text {
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item[role="menuitem"] .mat-mdc-menu-item-text {
   display: flex;
   align-items: center;
   flex: 1;
   min-width: 0;
 }
-.ggpp-native-flyout .ggpp-native-item[role="menuitem"]:hover,
-.ggpp-native-flyout .ggpp-native-item[role="menuitem"].cdk-mouse-focused,
-.ggpp-native-flyout .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item[role="menuitem"]:hover,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item[role="menuitem"].cdk-mouse-focused,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
   background-color: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 8%, transparent));
 }
-.ggpp-native-flyout .ggpp-native-item .mdc-list-item__start,
-.ggpp-native-flyout .ggpp-native-item .leading-container,
-.ggpp-native-flyout .ggpp-native-item gem-icon:not(.gem-menu-item-trailing-icon),
-.ggpp-native-flyout .gem-menu-item-icon:not(.gem-menu-item-trailing-icon),
-.ggpp-native-flyout .ggpp-native-icon {
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item .mdc-list-item__start,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item .leading-container,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item gem-icon:not(.gem-menu-item-trailing-icon),
+#ggpp-layer .ggpp-native-flyout .gem-menu-item-icon:not(.gem-menu-item-trailing-icon),
+#ggpp-layer .ggpp-native-flyout .ggpp-native-icon {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -9005,7 +9040,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   line-height: 20px;
   color: var(--mat-menu-item-icon-color, currentColor);
 }
-.ggpp-native-flyout .gem-menu-item-trailing-icon {
+#ggpp-layer .ggpp-native-flyout .gem-menu-item-trailing-icon {
   display: inline-grid;
   place-items: center;
   margin: 0;
@@ -9022,13 +9057,13 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   line-height: 20px;
   color: var(--mat-menu-item-icon-color, currentColor);
 }
-.ggpp-native-flyout .ggpp-native-item mat-icon,
-.ggpp-native-flyout .ggpp-native-item .lm-icon-m,
-.ggpp-native-flyout .ggpp-native-item .lm-icon-l,
-.ggpp-native-flyout .ggpp-native-item .lm-icon-s,
-.ggpp-native-flyout .ggpp-native-item .lm-icon-xl,
-.ggpp-native-flyout .ggpp-native-icon svg,
-.ggpp-native-flyout .ggpp-native-item svg.ggpp-icon {
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item mat-icon,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item .lm-icon-m,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item .lm-icon-l,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item .lm-icon-s,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item .lm-icon-xl,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-icon svg,
+#ggpp-layer .ggpp-native-flyout .ggpp-native-item svg.ggpp-icon {
   width: 20px;
   height: 20px;
   min-width: 20px;
@@ -9039,6 +9074,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   line-height: 20px;
   display: block;
   overflow: hidden;
+}
+#ggpp-layer .ggpp-native-flyout .mat-icon.lumi-symbols {
+  font-family: "lumi-symbols", "Material Symbols Outlined";
 }
 .ggpp-native-heading {
   padding: 8px 16px 4px;

@@ -42,7 +42,7 @@ export const NATIVE_NESTED_ITEM_DENSITY: Record<string, string> = {
 };
 
 export const NATIVE_FLYOUT_CSS = `
-.${NATIVE_FLYOUT_CLASS} {
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} {
   position: fixed;
   width: max-content;
   min-width: 112px;
@@ -56,15 +56,15 @@ export const NATIVE_FLYOUT_CSS = `
   --mdc-list-list-item-trailing-icon-size: 20px;
   --mat-menu-item-icon-size: 20px;
 }
-.${NATIVE_FLYOUT_CLASS} > .mat-mdc-menu-content,
-.${NATIVE_FLYOUT_CLASS} > gem-menu-content,
-.${NATIVE_FLYOUT_CLASS} > .gem-menu-content {
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} > .mat-mdc-menu-content,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} > gem-menu-content,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} > .gem-menu-content {
   padding: 8px 0;
   display: block;
 }
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"],
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mat-mdc-menu-item,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mdc-list-item {
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"],
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mat-mdc-menu-item,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mdc-list-item {
   display: flex;
   align-items: center;
   height: 36px;
@@ -82,22 +82,22 @@ export const NATIVE_FLYOUT_CSS = `
   line-height: var(--mat-menu-item-label-text-line-height, 20px);
   color: var(--mat-menu-item-label-text-color, var(--gem-sys-color--on-surface, inherit));
 }
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"] .mat-mdc-menu-item-text {
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"] .mat-mdc-menu-item-text {
   display: flex;
   align-items: center;
   flex: 1;
   min-width: 0;
 }
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"]:hover,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"].cdk-mouse-focused,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"]:hover,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"].cdk-mouse-focused,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
   background-color: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 8%, transparent));
 }
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .mdc-list-item__start,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .leading-container,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item gem-icon:not(.gem-menu-item-trailing-icon),
-.${NATIVE_FLYOUT_CLASS} .gem-menu-item-icon:not(.gem-menu-item-trailing-icon),
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-icon {
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .mdc-list-item__start,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .leading-container,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item gem-icon:not(.gem-menu-item-trailing-icon),
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .gem-menu-item-icon:not(.gem-menu-item-trailing-icon),
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-icon {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -115,7 +115,7 @@ export const NATIVE_FLYOUT_CSS = `
   line-height: 20px;
   color: var(--mat-menu-item-icon-color, currentColor);
 }
-.${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon {
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon {
   display: inline-grid;
   place-items: center;
   margin: 0;
@@ -132,13 +132,13 @@ export const NATIVE_FLYOUT_CSS = `
   line-height: 20px;
   color: var(--mat-menu-item-icon-color, currentColor);
 }
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item mat-icon,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-m,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-l,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-s,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-xl,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-icon svg,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item svg.ggpp-icon {
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item mat-icon,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-m,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-l,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-s,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-xl,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-icon svg,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item svg.ggpp-icon {
   width: 20px;
   height: 20px;
   min-width: 20px;
@@ -149,6 +149,9 @@ export const NATIVE_FLYOUT_CSS = `
   line-height: 20px;
   display: block;
   overflow: hidden;
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .mat-icon.lumi-symbols {
+  font-family: "lumi-symbols", "Material Symbols Outlined";
 }
 .ggpp-native-heading {
   padding: 8px 16px 4px;

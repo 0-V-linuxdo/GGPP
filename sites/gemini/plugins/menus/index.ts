@@ -201,9 +201,84 @@ export default definePlugin({
         ] as const
       ).map(([paths, name]) => [paths.join("\n"), name]),
     );
+    const LUMI_OK = new Set([
+      "arrow_outward",
+      "brush",
+      "bug_report",
+      "chat",
+      "check",
+      "chevron_right",
+      "code",
+      "content_copy",
+      "delete",
+      "description",
+      "download",
+      "edit",
+      "extension",
+      "history",
+      "info",
+      "mic_off",
+      "notifications",
+      "person",
+      "pets",
+      "privacy_tip",
+      "schedule",
+      "settings",
+      "spark",
+      "star",
+      "unfold_less",
+    ]);
+    const LUMI_MISSING = new Set([
+      "layers",
+      "list",
+      "blend",
+      "view_sidebar",
+      "web_asset",
+      "width",
+      "palette",
+      "share",
+      "visibility_off",
+      "format_quote",
+      "link",
+      "grid_view",
+      "person_off",
+      "replay",
+      "block",
+    ]);
+    const lumiGlyphCache = new Map<string, boolean>();
+    function measureLumiLigature(name: string): number {
+      const el = document.createElement("span");
+      el.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font";
+      el.setAttribute("aria-hidden", "true");
+      el.style.cssText =
+        "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;display:inline-block;font-size:20px;line-height:20px;";
+      el.textContent = name;
+      document.documentElement.append(el);
+      const w = el.getBoundingClientRect().width;
+      el.remove();
+      return w;
+    }
+    function lumiGlyphOk(name: string): boolean {
+      const hit = lumiGlyphCache.get(name);
+      if (hit != null) return hit;
+      let good = 0;
+      let w = 0;
+      try {
+        good = measureLumiLigature("settings");
+        w = measureLumiLigature(name);
+      } catch {
+        return false;
+      }
+      if (!(good > 0 && good <= 28)) return false;
+      const ok = w > 0 && w <= 28;
+      lumiGlyphCache.set(name, ok);
+      return ok;
+    }
     function lumiIconName(paths: string[] | undefined): string | null {
       if (!paths?.length) return null;
-      return LUMI_ICON_NAMES.get(paths.join("\n")) ?? null;
+      const name = LUMI_ICON_NAMES.get(paths.join("\n")) ?? null;
+      if (!name || LUMI_MISSING.has(name) || !LUMI_OK.has(name) || !lumiGlyphOk(name)) return null;
+      return name;
     }
     function paintNativeLeading(host: HTMLElement | null, el: HTMLElement, iconPaths: string[] | undefined): void {
       const name = lumiIconName(iconPaths);
@@ -211,7 +286,7 @@ export default definePlugin({
         let slot = host;
         if (!slot) {
           slot = document.createElement("gem-icon");
-          slot.setAttribute("size", "medium");
+          slot.setAttribute("size", "small");
           slot.className = "gem-menu-item-icon";
           el.prepend(slot);
         }
@@ -229,14 +304,14 @@ export default definePlugin({
         if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
         mi.replaceChildren();
         slot.classList.add("gem-menu-item-icon");
-        slot.setAttribute("size", "medium");
+        slot.setAttribute("size", "small");
         return;
       }
       const svgIcon = icon(iconPaths ?? I.puzzle, 20);
+      const wrap = h("span", { class: "ggpp-native-icon" }, svgIcon);
       if (host) {
-        host.classList.add("gem-menu-item-icon");
-        host.setAttribute("size", "medium");
-        host.replaceChildren(h("span", { class: "ggpp-native-icon" }, svgIcon));
+        wrap.classList.add("gem-menu-item-icon");
+        host.replaceWith(wrap);
       } else el.prepend(h("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
     }
     function nativeTrailingIcon(template: HTMLElement | undefined, kind: "more" | "check"): HTMLElement {
@@ -245,7 +320,7 @@ export default definePlugin({
         template?.querySelector<HTMLElement>(".trailing-container gem-icon") ??
         template?.querySelector<HTMLElement>("gem-icon");
       const host = document.createElement("gem-icon");
-      host.setAttribute("size", "medium");
+      host.setAttribute("size", "small");
       host.className = "gem-menu-item-icon gem-menu-item-trailing-icon";
       copyNgAttrs(src ?? template, host);
       const mi = document.createElement("mat-icon");
@@ -274,6 +349,10 @@ export default definePlugin({
         el.classList.remove("mat-mdc-menu-item-highlighted", "cdk-focused", "cdk-mouse-focused", "cdk-keyboard-focused", "active", "selected", "mat-mdc-menu-trigger", "mat-mdc-menu-item-submenu-trigger");
         if (el.hasAttribute("data-active")) el.setAttribute("data-active", "false");
         el.style.removeProperty("width");
+        el.style.removeProperty("height");
+        el.style.removeProperty("min-height");
+        el.style.removeProperty("max-height");
+        el.style.removeProperty("padding");
         el.querySelectorAll(".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon").forEach((n) => n.remove());
         el.querySelectorAll(".trailing-container > *, .gem-menu-item-trailing-icon").forEach((n) => n.remove());
         const leading = [...el.querySelectorAll<HTMLElement>("gem-icon")].find((n) => !n.closest(".trailing-container") && !n.classList.contains("gem-menu-item-trailing-icon")) ?? null;
