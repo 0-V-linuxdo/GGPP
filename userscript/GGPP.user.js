@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.28
+// @version      0.2.29
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8371,11 +8371,14 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       const PANEL = "gem-menu, .mat-mdc-menu-panel, [role='menu']";
       const ITEM = "gem-menu-item, [role^='menuitem']";
       const inMenu = (el) => !!el.closest(`${PANEL}, .cdk-overlay-container`);
+      function overlayHost(panel) {
+        return panel.closest(".cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box");
+      }
       function isMenuPanelOpen(panel) {
         if (panel.getAttribute("data-visible") === "false") return false;
         if (panel.getAttribute("aria-hidden") === "true") return false;
         if (panel.hidden) return false;
-        const host = panel.closest(".cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box");
+        const host = overlayHost(panel);
         if (host?.getAttribute("aria-hidden") === "true") return false;
         if (host?.getAttribute("data-visible") === "false") return false;
         return true;
@@ -8394,6 +8397,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           if (other.closest("#ggpp-layer")) continue;
           if (other.contains(panel) || panel.contains(other)) continue;
           if (!isMenuPanelOpen(other)) continue;
+          const pane = overlayHost(panel);
+          const otherPane = overlayHost(other);
+          if (pane && otherPane && pane !== otherPane && otherPane.compareDocumentPosition(pane) & Node.DOCUMENT_POSITION_FOLLOWING) return true;
           if (other.querySelector(".ggpp-native-item")) return true;
           const expanded = other.querySelector("[aria-expanded='true']");
           if (expanded && !panel.contains(expanded)) return true;
@@ -8508,7 +8514,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         return el;
       }
       function fill(panel, trigger) {
-        if (!trigger || isNestedOverlayMenu(panel)) return;
+        if (!trigger || !isMenuPanelOpen(panel) || isNestedOverlayMenu(panel)) return;
         const c3 = classify(trigger, gemini.SEL);
         const list2 = [...items.values()].filter((i3) => i3.location === c3.location && (!i3.when || i3.when(c3))).sort((a3, b3) => (a3.order ?? 0) - (b3.order ?? 0));
         if (!list2.length) return;

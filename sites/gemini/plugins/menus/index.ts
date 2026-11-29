@@ -3,7 +3,7 @@ import { h, icon, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { MenuEntry, UiApi } from "../ui";
-import { isNestedOverlayMenu, MENU_PANEL_SEL } from "./overlayMenu";
+import { isMenuPanelOpen, isNestedOverlayMenu, MENU_PANEL_SEL } from "./overlayMenu";
 
 /**
  * Adds plugin items to Gemini's own pop-up menus (Angular Material overlays).
@@ -202,7 +202,7 @@ export default definePlugin({
     }
 
     function fill(panel: HTMLElement, trigger: HTMLElement | null) {
-      if (!trigger || isNestedOverlayMenu(panel)) return;
+      if (!trigger || !isMenuPanelOpen(panel) || isNestedOverlayMenu(panel)) return;
       const c = classify(trigger, gemini.SEL);
       const list = [...items.values()]
         .filter((i) => i.location === c.location && (!i.when || i.when(c)))

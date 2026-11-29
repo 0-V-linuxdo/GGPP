@@ -11,11 +11,15 @@ function asEl(n: EventTarget | null | undefined): HTMLElement | null {
   return n as HTMLElement;
 }
 
+export function overlayHost(panel: HTMLElement): HTMLElement | null {
+  return asEl(panel.closest(".cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box"));
+}
+
 export function isMenuPanelOpen(panel: HTMLElement): boolean {
   if (panel.getAttribute("data-visible") === "false") return false;
   if (panel.getAttribute("aria-hidden") === "true") return false;
   if (panel.hidden) return false;
-  const host = asEl(panel.closest(".cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box"));
+  const host = overlayHost(panel);
   if (host?.getAttribute("aria-hidden") === "true") return false;
   if (host?.getAttribute("data-visible") === "false") return false;
   return true;
@@ -40,6 +44,16 @@ export function isNestedOverlayMenu(panel: HTMLElement, root: ParentNode = docum
     if (other.closest("#ggpp-layer")) continue;
     if (other.contains(panel) || panel.contains(other)) continue;
     if (!isMenuPanelOpen(other)) continue;
+    const pane = overlayHost(panel);
+    const otherPane = overlayHost(other);
+    if (
+      pane &&
+      otherPane &&
+      pane !== otherPane &&
+      (otherPane.compareDocumentPosition(pane) & 4 /* Node.DOCUMENT_POSITION_FOLLOWING */)
+    ) {
+      return true;
+    }
     if (other.querySelector(".ggpp-native-item")) return true;
     const expanded = other.querySelector("[aria-expanded='true']");
     if (expanded && !panel.contains(expanded)) return true;
