@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.31 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.31/);
+test("hand-spliced userscript is 0.2.32 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.32/);
+  expect(js).not.toMatch(/@version\s+0\.2\.31/);
   expect(js).not.toMatch(/@version\s+0\.2\.30/);
   expect(js).not.toMatch(/@version\s+0\.2\.29/);
   expect(js).not.toMatch(/@version\s+0\.2\.28/);
@@ -17,6 +18,9 @@ test("hand-spliced userscript is 0.2.31 with AutoAllow overlay retry, nav filter
   expect(js).not.toMatch(/@version\s+0\.2\.24/);
   expect(js).not.toMatch(/@version\s+0\.2\.8/);
   expect(js).toContain("function isNestedOverlayMenu");
+  expect(js).toContain("function openNativeFlyout");
+  expect(js).toContain("ggpp-native-flyout");
+  expect(js).not.toContain("closeSub = ui.menu(el");
   expect(js).toContain('id: "autoAllow"');
   expect(js).toContain("function unwrapEvaluateScript");
   expect(js).toContain("function isH3yunReadHelper");

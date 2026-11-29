@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.31
+// @version      0.2.32
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -3367,7 +3367,7 @@
     dependencies: ["gemini", "menus", "ui"],
     async start(ctx) {
       const gemini = ctx.use("gemini");
-      const ui = ctx.use("ui");
+      ctx.use("ui");
       let accounts = await ctx.data.get("accounts", []);
       const learn = () => {
         const link = gemini.q(`${gemini.SEL.accountFooter} a[aria-label^='Google Account']`);
@@ -8448,17 +8448,70 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         document.querySelector(".cdk-overlay-backdrop")?.click();
         document.dispatchEvent(esc3());
       }
-      function makeItem(template, item, c3, panel) {
-        const label = typeof item.label === "function" ? item.label(c3) : item.label;
-        const svgIcon = icon(item.icon ?? I3.puzzle, 20);
+      const NATIVE_FLYOUT_CLASS = "ggpp-native-flyout";
+      const STRIP_ATTRS = ["data-test-id", "href", "id", "value", "leadingicon", "aria-describedby", "jslog", "target", "aria-expanded", "aria-haspopup", "aria-controls", "aria-checked", "aria-selected"];
+      function isOpaqueColor(value) {
+        const v = String(value ?? "").trim().toLowerCase();
+        if (!v || v === "transparent" || v === "none" || v === "inherit" || v === "initial") return false;
+        if (/^rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0(?:\.0+)?\s*\)$/.test(v)) return false;
+        if (/^#(?:0000|00000000)$/.test(v)) return false;
+        if (/^hsla?\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(v)) return false;
+        return true;
+      }
+      function pickNativeFlyoutChromeSource(panel, host, read) {
+        const candidates = host && host !== panel ? [panel, host] : [panel];
+        const scored = candidates.map((el) => {
+          const s = read(el);
+          return { el, opaque: isOpaqueColor(s.backgroundColor), radius: parseFloat(s.borderRadius) > 0 };
+        });
+        return scored.find((s) => s.opaque && s.radius)?.el ?? scored.find((s) => s.opaque)?.el ?? panel;
+      }
+      function nativeFlyoutChrome(cs) {
+        const radius = parseFloat(cs.borderRadius) > 0 ? cs.borderRadius : "var(--mat-menu-container-shape, 16px)";
+        const shadow = cs.boxShadow && cs.boxShadow !== "none" ? cs.boxShadow : "var(--mat-menu-container-elevation-shadow, var(--ggpp-shadow))";
+        const background = isOpaqueColor(cs.backgroundColor) ? cs.backgroundColor : "var(--mat-menu-container-color, var(--gem-sys-color--surface-container, var(--ggpp-bg)))";
+        const style = {
+          background,
+          color: cs.color || "var(--mat-menu-item-label-text-color, var(--ggpp-fg))",
+          borderRadius: radius,
+          boxShadow: shadow,
+          fontFamily: cs.fontFamily || 'var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, sans-serif)',
+          fontSize: cs.fontSize || "14px",
+          fontWeight: cs.fontWeight || "400",
+          padding: "8px 0"
+        };
+        const len = Number(cs.length) || 0;
+        for (let i3 = 0; i3 < len; i3++) {
+          const name = cs.item(i3);
+          if (!name || !/^--(?:mat-menu|mdc-menu|mat-sys|gem-sys-color|gem-sys)/.test(name)) continue;
+          const value = cs.getPropertyValue(name).trim();
+          if (value) style[name] = value;
+        }
+        return style;
+      }
+      function applyNativeFlyoutChrome(el, chrome) {
+        for (const [key, value] of Object.entries(chrome)) {
+          if (key.startsWith("--")) el.style.setProperty(key, value);
+          else el.style[key] = value;
+        }
+      }
+      function positionNativeFlyout(anchor, menu, viewport, gap = 4, margin = 8) {
+        const left = anchor.right + gap + menu.width > viewport.width - margin ? Math.max(margin, anchor.left - menu.width - gap) : anchor.right + gap;
+        const maxTop = Math.max(margin, viewport.height - menu.height - margin);
+        const top = Math.min(Math.max(margin, anchor.top), maxTop);
+        return { top, left };
+      }
+      function paintNativeItem(template, label, iconPaths, trailing) {
+        const svgIcon = icon(iconPaths ?? I3.puzzle, 20);
         let el;
         if (template) {
           el = template.cloneNode(true);
           for (const n2 of [el, ...el.querySelectorAll("*")]) {
-            for (const attr of ["data-test-id", "href", "id", "value", "leadingicon", "aria-describedby", "jslog", "target"]) n2.removeAttribute(attr);
+            for (const attr of STRIP_ATTRS) n2.removeAttribute(attr);
           }
           el.classList.remove("mat-mdc-menu-item-highlighted", "cdk-focused", "cdk-mouse-focused", "cdk-keyboard-focused");
           el.setAttribute("data-active", "false");
+          el.style.removeProperty("width");
           el.querySelectorAll(".trailing-container > *, .gem-menu-item-trailing-icon").forEach((n2) => n2.remove());
           const iconBox = el.querySelector("gem-icon");
           if (iconBox) iconBox.replaceChildren(h4("span", { class: "ggpp-native-icon" }, svgIcon));
@@ -8471,6 +8524,135 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         }
         el.classList.add("ggpp-native-item");
         el.setAttribute("role", "menuitem");
+        el.tabIndex = 0;
+        if (trailing === "more") el.append(h4("span", { class: "ggpp-native-more" }, icon(I3.chevronRight, 18)));
+        if (trailing === "check") el.append(h4("span", { class: "ggpp-native-more" }, icon(I3.check, 20)));
+        return el;
+      }
+      function nativeSeparator(panel) {
+        const found = [...panel.querySelectorAll("mat-divider, [role='separator']")].find((n2) => !n2.closest(".ggpp-native-item") && !n2.closest(`.${NATIVE_FLYOUT_CLASS}`));
+        if (found) {
+          const el = found.cloneNode(true);
+          el.classList.add("ggpp-native-item", "ggpp-native-sep");
+          el.setAttribute("role", "separator");
+          return el;
+        }
+        return h4("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" });
+      }
+      const nativeSubs = [];
+      const closeNativeFrom = (level) => {
+        for (const m3 of nativeSubs.splice(level)) {
+          m3.el.remove();
+          m3.onClose?.();
+        }
+        if (!nativeSubs.length) {
+          window.removeEventListener("mousedown", onNativeOutside, true);
+          window.removeEventListener("keydown", onNativeKey, true);
+        }
+      };
+      const onNativeOutside = (e3) => {
+        const t3 = e3.target;
+        if (nativeSubs.some((m3) => m3.el.contains(t3))) return;
+        if (t3?.closest?.(`.${NATIVE_FLYOUT_CLASS}, .ggpp-native-item[aria-haspopup='menu']`)) return;
+        closeNativeFrom(0);
+      };
+      const onNativeKey = (e3) => {
+        if (e3.key !== "Escape" || !nativeSubs.length) return;
+        e3.preventDefault();
+        e3.stopPropagation();
+        closeNativeFrom(nativeSubs.length - 1);
+      };
+      function openNativeFlyout(anchor, entries2, panel, template, opts = {}) {
+        const level = Math.min(opts.level ?? 0, nativeSubs.length);
+        closeNativeFrom(level);
+        const fly = h4("div", { class: NATIVE_FLYOUT_CLASS, role: "menu" });
+        const source = pickNativeFlyoutChromeSource(panel, overlayHost(panel), (el) => {
+          const cs = getComputedStyle(el);
+          return { backgroundColor: cs.backgroundColor, borderRadius: cs.borderRadius };
+        });
+        applyNativeFlyoutChrome(fly, nativeFlyoutChrome(getComputedStyle(source)));
+        entries2.forEach((it, i3) => {
+          if ("separator" in it) {
+            fly.append(nativeSeparator(panel));
+            return;
+          }
+          if ("heading" in it) {
+            fly.append(h4("div", { class: "ggpp-native-heading" }, it.heading));
+            return;
+          }
+          const row = paintNativeItem(template, it.label, it.icon, it.submenu ? "more" : it.checked ? "check" : null);
+          row.dataset.key = `${level}-${i3}`;
+          if ("danger" in it && it.danger) row.classList.add("ggpp-danger");
+          if (it.submenu) {
+            row.setAttribute("aria-haspopup", "menu");
+            const show = () => {
+              if (nativeSubs[level + 1]?.el.dataset.owner === row.dataset.key) return;
+              openNativeFlyout(row, it.submenu(), panel, template, { level: level + 1 });
+              if (nativeSubs[level + 1]) nativeSubs[level + 1].el.dataset.owner = row.dataset.key;
+            };
+            row.addEventListener("pointerenter", show);
+            row.addEventListener("click", (e3) => {
+              e3.preventDefault();
+              e3.stopImmediatePropagation();
+              show();
+            }, true);
+          } else {
+            row.addEventListener("pointerenter", () => closeNativeFrom(level + 1));
+            const run = "onClick" in it ? it.onClick : void 0;
+            row.addEventListener("click", (e3) => {
+              if ("button" in e3 && e3.button !== 0) return;
+              e3.preventDefault();
+              e3.stopImmediatePropagation();
+              closeNativeFrom(0);
+              try {
+                run?.();
+              } catch (err) {
+                ctx.log.error("native flyout item failed", err);
+              }
+            }, true);
+          }
+          fly.append(row);
+        });
+        fly.addEventListener("keydown", (e3) => {
+          const all = [...fly.querySelectorAll(".ggpp-native-item[role='menuitem']")];
+          const i3 = all.indexOf(document.activeElement);
+          if (e3.key === "ArrowDown" || e3.key === "ArrowUp") {
+            e3.preventDefault();
+            all[(i3 + (e3.key === "ArrowDown" ? 1 : all.length - 1) + all.length) % all.length]?.focus();
+          } else if (e3.key === "Escape" || e3.key === "ArrowLeft" && level > 0) {
+            e3.preventDefault();
+            e3.stopPropagation();
+            closeNativeFrom(level);
+            if (level > 0) anchor.focus();
+          } else if ((e3.key === "ArrowRight" || e3.key === "Enter" || e3.key === " ") && i3 >= 0) {
+            const cur = all[i3];
+            if (cur?.getAttribute("aria-haspopup") === "menu") {
+              e3.preventDefault();
+              cur.click();
+              nativeSubs[level + 1]?.el.querySelector(".ggpp-native-item[role='menuitem']")?.focus();
+            }
+          }
+        });
+        const host = document.getElementById("ggpp-layer") ?? document.body;
+        host.append(fly);
+        nativeSubs.push({ el: fly, onClose: opts.onClose });
+        const pos = positionNativeFlyout(anchor.getBoundingClientRect(), { width: fly.offsetWidth, height: fly.offsetHeight }, { width: innerWidth, height: innerHeight });
+        Object.assign(fly.style, { top: `${pos.top}px`, left: `${pos.left}px` });
+        if (nativeSubs.length === 1) {
+          setTimeout(() => {
+            if (!nativeSubs.length) return;
+            window.addEventListener("mousedown", onNativeOutside, true);
+            window.addEventListener("keydown", onNativeKey, true);
+          });
+        }
+        return () => {
+          const at = nativeSubs.findIndex((m3) => m3.el === fly);
+          closeNativeFrom(at === -1 ? nativeSubs.length : at);
+        };
+      }
+      function makeItem(template, item, c3, panel) {
+        const label = typeof item.label === "function" ? item.label(c3) : item.label;
+        const el = paintNativeItem(template, label, item.icon, item.submenu ? "more" : null);
         el.dataset.ggppItem = item.id;
         let selected = false;
         const activateSelect = (e3) => {
@@ -8479,7 +8661,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           e3.stopImmediatePropagation();
           if (selected) return;
           selected = true;
+          const close = closeSub;
           closeSub = null;
+          close?.();
           closeMenu(panel);
           try {
             item.onSelect?.(c3);
@@ -8489,7 +8673,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         };
         if (item.submenu) {
           el.setAttribute("aria-haspopup", "menu");
-          el.append(h4("span", { class: "ggpp-native-more" }, icon(I3.chevronRight, 18)));
+          el.setAttribute("aria-expanded", "false");
           const wrap2 = (entries2) => entries2.map((en2) => {
             if ("submenu" in en2 && en2.submenu) {
               const inner = en2.submenu;
@@ -8500,7 +8684,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
               return {
                 ...en2,
                 onClick: () => {
+                  const close = closeSub;
                   closeSub = null;
+                  close?.();
                   closeMenu(panel);
                   try {
                     run();
@@ -8514,7 +8700,13 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           });
           const show = () => {
             if (closeSub) return;
-            closeSub = ui.menu(el, wrap2(item.submenu(c3)), { side: "right", onClose: () => closeSub = null });
+            el.setAttribute("aria-expanded", "true");
+            closeSub = openNativeFlyout(el, wrap2(item.submenu(c3)), panel, template, {
+              onClose: () => {
+                el.setAttribute("aria-expanded", "false");
+                closeSub = null;
+              }
+            });
           };
           el.addEventListener("pointerenter", show);
           if (typeof item.onSelect === "function") {
@@ -8536,7 +8728,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
             e3.preventDefault();
             e3.stopImmediatePropagation();
             show();
-            document.querySelector("#ggpp-layer .ggpp-menu:last-of-type .ggpp-menu-item")?.focus();
+            document.querySelector(`#ggpp-layer .${NATIVE_FLYOUT_CLASS}:last-of-type .ggpp-native-item[role='menuitem']`)?.focus();
           }, true);
           return el;
         }
@@ -8563,10 +8755,26 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       .ggpp-native-item { cursor: pointer; }
       .ggpp-native-more { display: inline-grid; place-items: center; margin-inline-start: auto; padding-inline-start: 12px; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }
+      .ggpp-native-flyout {
+  position: fixed;
+  min-width: 112px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: 60vh;
+  overflow: auto;
+  box-sizing: border-box;
+}
+.ggpp-native-flyout .ggpp-native-item { width: 100%; }
+.ggpp-native-heading {
+  padding: 8px 16px 4px;
+  font: 500 12px/16px inherit;
+  color: var(--mat-menu-item-label-text-color, var(--gem-sys-color--on-surface-variant, currentColor));
+  opacity: 0.72;
+  cursor: default;
+}
     `);
       ctx.cleanup(
         gemini.watch(PANEL, (panel) => {
-          if (panel.closest("#ggpp-layer")) return;
+          if (panel.closest("#ggpp-layer") || panel.classList.contains(NATIVE_FLYOUT_CLASS)) return;
           const run = () => {
             if (isNestedOverlayMenu(panel)) {
               panel.querySelectorAll(".ggpp-native-item").forEach((n2) => n2.remove());
@@ -8595,8 +8803,8 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           };
         })
       );
-      ctx.cleanup(() => document.querySelectorAll(".ggpp-native-item").forEach((n2) => n2.remove()));
-      ctx.provide("menus", {
+      ctx.cleanup(() => document.querySelectorAll(".ggpp-native-item, .ggpp-native-flyout").forEach((n2) => n2.remove()));
+            ctx.provide("menus", {
         register(item) {
           items.set(item.id, item);
           return () => items.delete(item.id);
