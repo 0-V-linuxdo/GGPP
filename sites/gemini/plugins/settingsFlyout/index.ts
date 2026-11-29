@@ -45,12 +45,8 @@ export default definePlugin({
       const out: MenuEntry[] = [];
       // Never leave the flyout empty.
       if (s.showOpenSettings || (!tabs.length && !plugins.length)) out.push({ label: "Open Settings", icon: I.settings, onClick: () => settingsUI.open() });
-      if (tabs.length) {
-        if (out.length) out.push({ separator: true });
-        out.push(...tabs);
-      }
+      if (tabs.length) out.push(...tabs);
       if (plugins.length) {
-        if (out.length) out.push({ separator: true });
         out.push({
           label: "Plugin settings",
           icon: I.puzzle,

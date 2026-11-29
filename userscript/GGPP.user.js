@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.34
+// @version      0.2.35
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8571,7 +8571,29 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         [I3.share, "share"],
         [I3.history, "history"],
         [I3.external, "arrow_outward"],
-        [I3.sparkles, "spark"]
+        [I3.sparkles, "spark"],
+        [I3.bell, "notifications"],
+        [I3.list, "list"],
+        [I3.sidebar, "view_sidebar"],
+        [I3.eyeOff, "visibility_off"],
+        [I3.brush, "brush"],
+        [I3.width, "width"],
+        [I3.blend, "blend"],
+        [I3.message, "chat"],
+        [I3.quote, "format_quote"],
+        [I3.link, "link"],
+        [I3.fold, "unfold_less"],
+        [I3.clock, "schedule"],
+        [I3.favicon, "web_asset"],
+        [I3.grid, "grid_view"],
+        [I3.micOff, "mic_off"],
+        [I3.userX, "person_off"],
+        [I3.cat, "pets"],
+        [I3.bug, "bug_report"],
+        [I3.retry, "replay"],
+        [I3.layers, "layers"],
+        [I3.ban, "block"],
+        [I3.incognito, "privacy_tip"]
       ].map(([paths, name]) => [paths.join("\n"), name]));
       function lumiIconName(paths) {
         if (!paths?.length) return null;
@@ -8579,11 +8601,18 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       }
       function paintNativeLeading(host, el, iconPaths) {
         const name = lumiIconName(iconPaths);
-        if (host && name) {
-          let mi = host.querySelector("mat-icon");
+        if (name) {
+          let slot = host;
+          if (!slot) {
+            slot = document.createElement("gem-icon");
+            slot.setAttribute("size", "medium");
+            slot.className = "gem-menu-item-icon";
+            el.prepend(slot);
+          }
+          let mi = slot.querySelector("mat-icon");
           if (!mi) {
             mi = document.createElement("mat-icon");
-            host.replaceChildren(mi);
+            slot.replaceChildren(mi);
           }
           mi.setAttribute("role", "img");
           mi.setAttribute("aria-hidden", "true");
@@ -8594,8 +8623,8 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           mi.setAttribute("data-mat-icon-name", name);
           if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
           mi.replaceChildren();
-          host.classList.add("gem-menu-item-icon");
-          if (!host.getAttribute("size")) host.setAttribute("size", "medium");
+          slot.classList.add("gem-menu-item-icon");
+          if (!slot.getAttribute("size")) slot.setAttribute("size", "medium");
           return;
         }
         const svgIcon = icon(iconPaths ?? I3.puzzle, 20);
@@ -8702,10 +8731,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         });
         applyNativeFlyoutChrome(fly, nativeFlyoutChrome(getComputedStyle(source)));
         entries2.forEach((it, i3) => {
-          if ("separator" in it) {
-            content.append(nativeSeparator(panel));
-            return;
-          }
+          if ("separator" in it) return;
           if ("heading" in it) {
             content.append(h4("div", { class: "ggpp-native-heading" }, it.heading));
             return;
@@ -10705,12 +10731,8 @@ ${depth === 0 ? "\n" : ""}`;
         const plugins2 = s3.pluginShortcuts ? inMenu() : [];
         const out = [];
         if (s3.showOpenSettings || !tabs.length && !plugins2.length) out.push({ label: "Open Settings", icon: I3.settings, onClick: () => settingsUI.open() });
-        if (tabs.length) {
-          if (out.length) out.push({ separator: true });
-          out.push(...tabs);
-        }
+        if (tabs.length) out.push(...tabs);
         if (plugins2.length) {
-          if (out.length) out.push({ separator: true });
           out.push({
             label: "Plugin settings",
             icon: I3.puzzle,

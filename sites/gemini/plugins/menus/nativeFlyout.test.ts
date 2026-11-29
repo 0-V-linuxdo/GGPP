@@ -17,6 +17,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../../../..");
 const index = readFileSync(resolve(HERE, "index.ts"), "utf8");
 const helper = readFileSync(resolve(HERE, "nativeFlyout.ts"), "utf8");
+const flyout = readFileSync(resolve(HERE, "../settingsFlyout/index.ts"), "utf8");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 
 function fakeCs(props: Record<string, string>, enumerate = true) {
@@ -141,4 +142,25 @@ test("native submenus from Gemini menus use Lumi chrome instead of ui.menu or Lu
   expect(js).not.toContain("closeSub = ui.menu(el");
   expect(js).not.toContain("#ggpp-layer .ggpp-menu:last-of-type .ggpp-menu-item");
   expect(js).not.toContain('h4("span", { class: "ggpp-native-more" }, icon(I3.chevronRight, 18))');
+});
+
+test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for plugin icons, Lucide only for I.ggpp", () => {
+  expect(flyout).not.toContain("{ separator: true }");
+  expect(flyout).not.toContain("out.push({ separator: true })");
+  expect(index).not.toContain("content.append(nativeSeparator(panel))");
+  expect(index).toContain('if ("separator" in it) return;');
+  expect(index).toContain('I.clock, "schedule"');
+  expect(index).toContain('I.list, "list"');
+  expect(index).toContain('I.incognito, "privacy_tip"');
+  expect(index).not.toContain("[I.ggpp");
+  expect(index).toContain("if (name)");
+  expect(index).not.toContain("if (host && name)");
+  expect(js).not.toContain("{ separator: true }");
+  expect(js).not.toContain("content.append(nativeSeparator(panel))");
+  expect(js).toContain('if ("separator" in it) return;');
+  expect(js).toContain('I3.clock, "schedule"');
+  expect(js).toContain('I3.list, "list"');
+  expect(js).not.toContain("[I3.ggpp");
+  expect(js).not.toContain("if (host && name)");
+  expect(js).toMatch(/@version\s+0\.2\.35/);
 });

@@ -176,6 +176,28 @@ export default definePlugin({
           [I.history, "history"],
           [I.external, "arrow_outward"],
           [I.sparkles, "spark"],
+          [I.bell, "notifications"],
+          [I.list, "list"],
+          [I.sidebar, "view_sidebar"],
+          [I.eyeOff, "visibility_off"],
+          [I.brush, "brush"],
+          [I.width, "width"],
+          [I.blend, "blend"],
+          [I.message, "chat"],
+          [I.quote, "format_quote"],
+          [I.link, "link"],
+          [I.fold, "unfold_less"],
+          [I.clock, "schedule"],
+          [I.favicon, "web_asset"],
+          [I.grid, "grid_view"],
+          [I.micOff, "mic_off"],
+          [I.userX, "person_off"],
+          [I.cat, "pets"],
+          [I.bug, "bug_report"],
+          [I.retry, "replay"],
+          [I.layers, "layers"],
+          [I.ban, "block"],
+          [I.incognito, "privacy_tip"],
         ] as const
       ).map(([paths, name]) => [paths.join("\n"), name]),
     );
@@ -185,11 +207,18 @@ export default definePlugin({
     }
     function paintNativeLeading(host: HTMLElement | null, el: HTMLElement, iconPaths: string[] | undefined): void {
       const name = lumiIconName(iconPaths);
-      if (host && name) {
-        let mi = host.querySelector("mat-icon");
+      if (name) {
+        let slot = host;
+        if (!slot) {
+          slot = document.createElement("gem-icon");
+          slot.setAttribute("size", "medium");
+          slot.className = "gem-menu-item-icon";
+          el.prepend(slot);
+        }
+        let mi = slot.querySelector("mat-icon");
         if (!mi) {
           mi = document.createElement("mat-icon");
-          host.replaceChildren(mi);
+          slot.replaceChildren(mi);
         }
         mi.setAttribute("role", "img");
         mi.setAttribute("aria-hidden", "true");
@@ -200,8 +229,8 @@ export default definePlugin({
         mi.setAttribute("data-mat-icon-name", name);
         if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
         mi.replaceChildren();
-        host.classList.add("gem-menu-item-icon");
-        if (!host.getAttribute("size")) host.setAttribute("size", "medium");
+        slot.classList.add("gem-menu-item-icon");
+        if (!slot.getAttribute("size")) slot.setAttribute("size", "medium");
         return;
       }
       const svgIcon = icon(iconPaths ?? I.puzzle, 20);
@@ -323,10 +352,7 @@ export default definePlugin({
       });
       applyNativeFlyoutChrome(fly, nativeFlyoutChrome(getComputedStyle(source)));
       entries.forEach((it, i) => {
-        if ("separator" in it) {
-          content.append(nativeSeparator(panel));
-          return;
-        }
+        if ("separator" in it) return;
         if ("heading" in it) {
           content.append(h("div", { class: "ggpp-native-heading" }, it.heading));
           return;
