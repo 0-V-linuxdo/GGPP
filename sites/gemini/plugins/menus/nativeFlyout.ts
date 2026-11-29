@@ -26,7 +26,7 @@ export const NATIVE_FLYOUT_TOKENS = [
 ] as const;
 
 const TOKEN = /^--(?:mat-menu|mdc-menu|mat-sys|gem-sys-color|gem-sys)/;
-const PANEL_CLASS = /^(mat-mdc-menu-panel|desktop-settings-menu|expanded|ia-redesign|lm-menu-theme|p42-enabled|ng-star-inserted|lm-menu)/;
+const PANEL_CLASS = /^(mat-mdc-menu-panel|ia-redesign|lm-menu-theme|p42-enabled|ng-star-inserted|lm-menu)/;
 
 export function isNativeFlyoutPanelClass(name: string): boolean {
   return PANEL_CLASS.test(name);
@@ -35,6 +35,7 @@ export function isNativeFlyoutPanelClass(name: string): boolean {
 export const NATIVE_FLYOUT_CSS = `
 .${NATIVE_FLYOUT_CLASS} {
   position: fixed;
+  width: max-content;
   min-width: 112px;
   max-width: min(360px, calc(100vw - 16px));
   max-height: 60vh;
@@ -42,7 +43,8 @@ export const NATIVE_FLYOUT_CSS = `
   box-sizing: border-box;
 }
 .${NATIVE_FLYOUT_CLASS} > .mat-mdc-menu-content,
-.${NATIVE_FLYOUT_CLASS} > gem-menu-content {
+.${NATIVE_FLYOUT_CLASS} > gem-menu-content,
+.${NATIVE_FLYOUT_CLASS} > .gem-menu-content {
   padding: 8px 0;
   display: block;
 }
@@ -66,12 +68,20 @@ export const NATIVE_FLYOUT_CSS = `
   align-items: center;
   flex: 1;
   min-width: 0;
-  width: 100%;
 }
 .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"]:hover,
 .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"].cdk-mouse-focused,
 .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
   background-color: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 8%, transparent));
+}
+.${NATIVE_FLYOUT_CLASS} .gem-menu-item-icon:not(.gem-menu-item-trailing-icon) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 12px;
+  color: var(--mat-menu-item-icon-color, currentColor);
 }
 .${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon {
   display: inline-grid;
@@ -82,7 +92,7 @@ export const NATIVE_FLYOUT_CSS = `
   height: 20px;
   color: var(--mat-menu-item-icon-color, currentColor);
 }
-.${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon .lm-icon-m,
+.${NATIVE_FLYOUT_CLASS} .gem-menu-item-icon .lm-icon-m,
 .${NATIVE_FLYOUT_CLASS} .ggpp-native-icon svg {
   width: 20px;
   height: 20px;

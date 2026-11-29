@@ -156,6 +156,58 @@ export default definePlugin({
       });
     }
 
+    const LUMI_ICON_NAMES = new Map<string, string>(
+      (
+        [
+          [I.settings, "settings"],
+          [I.puzzle, "extension"],
+          [I.palette, "palette"],
+          [I.code, "code"],
+          [I.user, "person"],
+          [I.download, "download"],
+          [I.scroll, "description"],
+          [I.check, "check"],
+          [I.trash, "delete"],
+          [I.copy, "content_copy"],
+          [I.edit, "edit"],
+          [I.star, "star"],
+          [I.info, "info"],
+          [I.share, "share"],
+          [I.history, "history"],
+          [I.external, "arrow_outward"],
+          [I.sparkles, "spark"],
+        ] as const
+      ).map(([paths, name]) => [paths.join("\n"), name]),
+    );
+    function lumiIconName(paths: string[] | undefined): string | null {
+      if (!paths?.length) return null;
+      return LUMI_ICON_NAMES.get(paths.join("\n")) ?? null;
+    }
+    function paintNativeLeading(host: HTMLElement | null, el: HTMLElement, iconPaths: string[] | undefined): void {
+      const name = lumiIconName(iconPaths);
+      if (host && name) {
+        let mi = host.querySelector("mat-icon");
+        if (!mi) {
+          mi = document.createElement("mat-icon");
+          host.replaceChildren(mi);
+        }
+        mi.setAttribute("role", "img");
+        mi.setAttribute("aria-hidden", "true");
+        if (!/\bmat-icon\b/.test(mi.className)) mi.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
+        if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+        mi.setAttribute("fonticon", name);
+        mi.setAttribute("data-mat-icon-type", "font");
+        mi.setAttribute("data-mat-icon-name", name);
+        if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+        mi.replaceChildren();
+        host.classList.add("gem-menu-item-icon");
+        if (!host.getAttribute("size")) host.setAttribute("size", "medium");
+        return;
+      }
+      const svgIcon = icon(iconPaths ?? I.puzzle, 20);
+      if (host) host.replaceChildren(h("span", { class: "ggpp-native-icon" }, svgIcon));
+      else el.prepend(h("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
+    }
     function nativeTrailingIcon(template: HTMLElement | undefined, kind: "more" | "check"): HTMLElement {
       const src =
         template?.querySelector<HTMLElement>(".gem-menu-item-trailing-icon") ??
@@ -182,7 +234,6 @@ export default definePlugin({
     }
 
     function paintNativeItem(template: HTMLElement | undefined, label: string, iconPaths: string[] | undefined, trailing: "more" | "check" | null): HTMLElement {
-      const svgIcon = icon(iconPaths ?? I.puzzle, 20);
       let el: HTMLElement;
       if (template) {
         el = template.cloneNode(true) as HTMLElement;
@@ -194,9 +245,8 @@ export default definePlugin({
         el.style.removeProperty("width");
         el.querySelectorAll(".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon").forEach((n) => n.remove());
         el.querySelectorAll(".trailing-container > *, .gem-menu-item-trailing-icon").forEach((n) => n.remove());
-        const leading = [...el.querySelectorAll("gem-icon")].find((n) => !n.closest(".trailing-container"));
-        if (leading) leading.replaceChildren(h("span", { class: "ggpp-native-icon" }, svgIcon));
-        else el.prepend(h("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
+        const leading = [...el.querySelectorAll<HTMLElement>("gem-icon")].find((n) => !n.closest(".trailing-container") && !n.classList.contains("gem-menu-item-trailing-icon")) ?? null;
+        paintNativeLeading(leading, el, iconPaths);
         const text = [".gem-menu-item-label", ".label span", ".label"].map((sel) => el.querySelector(sel)).find(Boolean);
         if (text) text.textContent = label;
         else {
@@ -204,7 +254,8 @@ export default definePlugin({
           if (fallback && !fallback.querySelector("gem-icon")) fallback.textContent = label;
         }
       } else {
-        el = h("button", { class: "mat-mdc-menu-item mat-focus-indicator lm-menu-item-theme", type: "button" }, h("span", { class: "ggpp-native-icon" }, svgIcon), h("span", { class: "gds-body-s gem-menu-item-label" }, label));
+        el = h("button", { class: "mat-mdc-menu-item mat-focus-indicator lm-menu-item-theme", type: "button" }, h("span", { class: "gds-body-s gem-menu-item-label" }, label));
+        paintNativeLeading(null, el, iconPaths);
       }
       el.classList.add("ggpp-native-item");
       el.setAttribute("role", "menuitem");
@@ -472,14 +523,17 @@ export default definePlugin({
       if (!native.length) return;
       // Conversation menus: just above the last (destructive) action, like Delete. Elsewhere: at the end.
       const anchor = c.location === "conversation" && native.length > 1 ? native[native.length - 1] : null;
-      const template = (anchor ? native[native.length - 2] : native[native.length - 1]) ?? native[0];
+      const template =
+        native.find((n) => n.classList.contains("mat-mdc-menu-item-submenu-trigger") || n.getAttribute("aria-haspopup") === "menu") ??
+        (anchor ? native[native.length - 2] : native[native.length - 1]) ??
+        native[0];
       const nodes = list.map((item) => makeItem(template, item, c, panel));
       if (anchor) anchor.before(...nodes);
       else native[native.length - 1].after(h("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes);
     }
 
     ctx.css(`
-      .ggpp-native-icon { display: inline-grid; place-items: center; width: 100%; height: 100%; min-width: 20px; min-height: 20px; color: var(--mat-menu-item-icon-color, currentColor); }
+      .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-icon-pad { width: 24px; height: 24px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }

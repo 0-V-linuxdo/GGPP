@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.33
+// @version      0.2.34
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8515,7 +8515,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       function stampNativeFlyoutPanel(fly, panel) {
         fly.classList.add(NATIVE_FLYOUT_CLASS);
         for (const name of panel.classList) {
-          if (/^(mat-mdc-menu-panel|desktop-settings-menu|expanded|ia-redesign|lm-menu-theme|p42-enabled|ng-star-inserted|lm-menu)/.test(name)) fly.classList.add(name);
+          if (/^(mat-mdc-menu-panel|ia-redesign|lm-menu-theme|p42-enabled|ng-star-inserted|lm-menu)/.test(name)) fly.classList.add(name);
         }
         if (!fly.classList.contains("mat-mdc-menu-panel")) fly.classList.add("mat-mdc-menu-panel");
         if (!fly.classList.contains("lm-menu-theme")) fly.classList.add("lm-menu-theme");
@@ -8554,6 +8554,54 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           highlightNativeItem(el, false);
         });
       }
+      const LUMI_ICON_NAMES = new Map([
+        [I3.settings, "settings"],
+        [I3.puzzle, "extension"],
+        [I3.palette, "palette"],
+        [I3.code, "code"],
+        [I3.user, "person"],
+        [I3.download, "download"],
+        [I3.scroll, "description"],
+        [I3.check, "check"],
+        [I3.trash, "delete"],
+        [I3.copy, "content_copy"],
+        [I3.edit, "edit"],
+        [I3.star, "star"],
+        [I3.info, "info"],
+        [I3.share, "share"],
+        [I3.history, "history"],
+        [I3.external, "arrow_outward"],
+        [I3.sparkles, "spark"]
+      ].map(([paths, name]) => [paths.join("\n"), name]));
+      function lumiIconName(paths) {
+        if (!paths?.length) return null;
+        return LUMI_ICON_NAMES.get(paths.join("\n")) ?? null;
+      }
+      function paintNativeLeading(host, el, iconPaths) {
+        const name = lumiIconName(iconPaths);
+        if (host && name) {
+          let mi = host.querySelector("mat-icon");
+          if (!mi) {
+            mi = document.createElement("mat-icon");
+            host.replaceChildren(mi);
+          }
+          mi.setAttribute("role", "img");
+          mi.setAttribute("aria-hidden", "true");
+          if (!/\bmat-icon\b/.test(mi.className)) mi.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
+          if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+          mi.setAttribute("fonticon", name);
+          mi.setAttribute("data-mat-icon-type", "font");
+          mi.setAttribute("data-mat-icon-name", name);
+          if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+          mi.replaceChildren();
+          host.classList.add("gem-menu-item-icon");
+          if (!host.getAttribute("size")) host.setAttribute("size", "medium");
+          return;
+        }
+        const svgIcon = icon(iconPaths ?? I3.puzzle, 20);
+        if (host) host.replaceChildren(h4("span", { class: "ggpp-native-icon" }, svgIcon));
+        else el.prepend(h4("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
+      }
       function nativeTrailingIcon(template, kind) {
         const src = template?.querySelector(".gem-menu-item-trailing-icon") ?? template?.querySelector(".trailing-container gem-icon") ?? template?.querySelector("gem-icon");
         const host = document.createElement("gem-icon");
@@ -8576,7 +8624,6 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         return host;
       }
       function paintNativeItem(template, label, iconPaths, trailing) {
-        const svgIcon = icon(iconPaths ?? I3.puzzle, 20);
         let el;
         if (template) {
           el = template.cloneNode(true);
@@ -8588,9 +8635,8 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           el.style.removeProperty("width");
           el.querySelectorAll(".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon").forEach((n2) => n2.remove());
           el.querySelectorAll(".trailing-container > *, .gem-menu-item-trailing-icon").forEach((n2) => n2.remove());
-          const leading = [...el.querySelectorAll("gem-icon")].find((n2) => !n2.closest(".trailing-container"));
-          if (leading) leading.replaceChildren(h4("span", { class: "ggpp-native-icon" }, svgIcon));
-          else el.prepend(h4("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
+          const leading = [...el.querySelectorAll("gem-icon")].find((n2) => !n2.closest(".trailing-container") && !n2.classList.contains("gem-menu-item-trailing-icon")) ?? null;
+          paintNativeLeading(leading, el, iconPaths);
           const text = [".gem-menu-item-label", ".label span", ".label"].map((sel) => el.querySelector(sel)).find(Boolean);
           if (text) text.textContent = label;
           else {
@@ -8598,7 +8644,8 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
             if (fallback && !fallback.querySelector("gem-icon")) fallback.textContent = label;
           }
         } else {
-          el = h4("button", { class: "mat-mdc-menu-item mat-focus-indicator lm-menu-item-theme", type: "button" }, h4("span", { class: "ggpp-native-icon" }, svgIcon), h4("span", { class: "gds-body-s gem-menu-item-label" }, label));
+          el = h4("button", { class: "mat-mdc-menu-item mat-focus-indicator lm-menu-item-theme", type: "button" }, h4("span", { class: "gds-body-s gem-menu-item-label" }, label));
+          paintNativeLeading(null, el, iconPaths);
         }
         el.classList.add("ggpp-native-item");
         el.setAttribute("role", "menuitem");
@@ -8839,19 +8886,20 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         const native = [...panel.querySelectorAll(ITEM)].filter((n2) => !n2.closest(".ggpp-native-item") && n2.parentElement?.closest(ITEM) === null);
         if (!native.length) return;
         const anchor = c3.location === "conversation" && native.length > 1 ? native[native.length - 1] : null;
-        const template = (anchor ? native[native.length - 2] : native[native.length - 1]) ?? native[0];
+        const template = native.find((n2) => n2.classList.contains("mat-mdc-menu-item-submenu-trigger") || n2.getAttribute("aria-haspopup") === "menu") ?? (anchor ? native[native.length - 2] : native[native.length - 1]) ?? native[0];
         const nodes = list2.map((item) => makeItem(template, item, c3, panel));
         if (anchor) anchor.before(...nodes);
         else native[native.length - 1].after(h4("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes);
       }
       ctx.css(`
-      .ggpp-native-icon { display: inline-grid; place-items: center; width: 100%; height: 100%; min-width: 20px; min-height: 20px; color: var(--mat-menu-item-icon-color, currentColor); }
+      .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-icon-pad { width: 24px; height: 24px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }
       .ggpp-native-flyout {
   position: fixed;
+  width: max-content;
   min-width: 112px;
   max-width: min(360px, calc(100vw - 16px));
   max-height: 60vh;
@@ -8859,7 +8907,8 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   box-sizing: border-box;
 }
 .ggpp-native-flyout > .mat-mdc-menu-content,
-.ggpp-native-flyout > gem-menu-content {
+.ggpp-native-flyout > gem-menu-content,
+.ggpp-native-flyout > .gem-menu-content {
   padding: 8px 0;
   display: block;
 }
@@ -8883,12 +8932,20 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   align-items: center;
   flex: 1;
   min-width: 0;
-  width: 100%;
 }
 .ggpp-native-flyout .ggpp-native-item[role="menuitem"]:hover,
 .ggpp-native-flyout .ggpp-native-item[role="menuitem"].cdk-mouse-focused,
 .ggpp-native-flyout .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
   background-color: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 8%, transparent));
+}
+.ggpp-native-flyout .gem-menu-item-icon:not(.gem-menu-item-trailing-icon) {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-inline-end: 12px;
+  color: var(--mat-menu-item-icon-color, currentColor);
 }
 .ggpp-native-flyout .gem-menu-item-trailing-icon {
   display: inline-grid;
@@ -8899,7 +8956,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   height: 20px;
   color: var(--mat-menu-item-icon-color, currentColor);
 }
-.ggpp-native-flyout .gem-menu-item-trailing-icon .lm-icon-m,
+.ggpp-native-flyout .gem-menu-item-icon .lm-icon-m,
 .ggpp-native-flyout .ggpp-native-icon svg {
   width: 20px;
   height: 20px;

@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.33 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.33/);
+test("hand-spliced userscript is 0.2.34 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.34/);
+  expect(js).not.toMatch(/@version\s+0\.2\.33/);
   expect(js).not.toMatch(/@version\s+0\.2\.32/);
   expect(js).not.toMatch(/@version\s+0\.2\.31/);
   expect(js).not.toMatch(/@version\s+0\.2\.30/);
@@ -24,6 +25,14 @@ test("hand-spliced userscript is 0.2.33 with AutoAllow overlay retry, nav filter
   expect(js).toContain("function stampNativeFlyoutPanel");
   expect(js).toContain("function highlightNativeItem");
   expect(js).toContain("function nativeTrailingIcon");
+  expect(js).toContain("function paintNativeLeading");
+  expect(js).toContain("function lumiIconName");
+  expect(js).toContain("extension");
+  expect(js).toContain("mat-mdc-menu-item-submenu-trigger");
+  expect(js).toContain("width: max-content");
+  expect(js).toContain("> .gem-menu-content");
+  expect(js).not.toContain("desktop-settings-menu|expanded");
+  expect(js).not.toContain(".ggpp-native-icon { display: inline-grid; place-items: center; width: 100%; height: 100%;");
   expect(js).toContain("lm-icon-m");
   expect(js).not.toContain('h4("span", { class: "ggpp-native-more" }, icon(I3.chevronRight, 18))');
   expect(js).not.toContain("closeSub = ui.menu(el");

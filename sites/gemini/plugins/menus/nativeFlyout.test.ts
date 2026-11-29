@@ -93,7 +93,8 @@ test("stamps Lumi/MDC panel classes and skips CDK position classes", () => {
   expect(isNativeFlyoutPanelClass("mat-mdc-menu-panel")).toBe(true);
   expect(isNativeFlyoutPanelClass("lm-menu-theme")).toBe(true);
   expect(isNativeFlyoutPanelClass("ia-redesign")).toBe(true);
-  expect(isNativeFlyoutPanelClass("desktop-settings-menu")).toBe(true);
+  expect(isNativeFlyoutPanelClass("desktop-settings-menu")).toBe(false);
+  expect(isNativeFlyoutPanelClass("expanded")).toBe(false);
   expect(isNativeFlyoutPanelClass("p42-enabled")).toBe(true);
   expect(isNativeFlyoutPanelClass("mat-menu-after")).toBe(false);
   expect(isNativeFlyoutPanelClass("mat-menu-above")).toBe(false);
@@ -114,6 +115,14 @@ test("native submenus from Gemini menus use Lumi chrome instead of ui.menu or Lu
   expect(index).toContain("nativeTrailingIcon");
   expect(index).toContain("lm-icon-m");
   expect(index).toContain("chevron_right");
+  expect(index).toContain("function paintNativeLeading");
+  expect(index).toContain("function lumiIconName");
+  expect(index).toContain('I.puzzle, "extension"');
+  expect(index).toContain("mat-mdc-menu-item-submenu-trigger");
+  expect(index).not.toContain('width: 100%; height: 100%');
+  expect(helper).not.toContain("desktop-settings-menu|expanded");
+  expect(helper).toContain("> .gem-menu-content");
+  expect(helper).toContain("width: max-content");
   expect(index).not.toContain("ui.menu(");
   expect(index).not.toContain("ggpp-native-more");
   expect(index).not.toContain("chevronRight, 18");
