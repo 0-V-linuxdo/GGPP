@@ -186,8 +186,8 @@ test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for 
   expect(js).toContain('I3.list, "list"');
   expect(js).not.toContain("[I3.ggpp");
   expect(js).not.toContain("if (host && name)");
-  expect(js).toMatch(/@version\s+0\.2\.39/);
-  expect(js).not.toMatch(/@version\s+0\.2\.38/);
+  expect(js).toMatch(/@version\s+0\.2\.40/);
+  expect(js).not.toMatch(/@version\s+0\.2\.39/);
   expect(helper).toContain("height: 36px");
   expect(helper).toContain("#ggpp-layer .${NATIVE_FLYOUT_CLASS}");
   expect(helper).toContain('font-family: "lumi-symbols", "Material Symbols Outlined"');

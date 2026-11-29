@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.39 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.39/);
+test("hand-spliced userscript is 0.2.40 with defaultTaskMode, AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.40/);
+  expect(js).not.toMatch(/@version\s+0\.2\.39/);
   expect(js).not.toMatch(/@version\s+0\.2\.38/);
   expect(js).not.toMatch(/@version\s+0\.2\.37/);
   expect(js).not.toMatch(/@version\s+0\.2\.36/);
@@ -52,6 +53,20 @@ test("hand-spliced userscript is 0.2.39 with AutoAllow overlay retry, nav filter
   expect(js).not.toContain('h4("span", { class: "ggpp-native-more" }, icon(I3.chevronRight, 18))');
   expect(js).not.toContain("closeSub = ui.menu(el");
   expect(js).toContain('id: "autoAllow"');
+  expect(js).toContain('id: "defaultTaskMode"');
+  expect(js).toContain("function findTaskToggle");
+  expect(js).toContain("function isTaskToggleSelected");
+  expect(js).toContain("TASK_TOGGLE_EXCLUDE");
+  expect(js).toContain("typeof defaultTaskMode_default");
+  {
+    const start = js.indexOf('id: "defaultTaskMode"');
+    expect(start).toBeGreaterThan(0);
+    const snippet = js.slice(start, start + 420);
+    expect(snippet).toMatch(/enabledByDefault:\s*true/);
+    expect(snippet).toContain("On a new chat, switch the Chat/Task control to Task");
+    expect(snippet).not.toContain("bard-mode-menu-button");
+  }
+
   expect(js).toContain("function unwrapEvaluateScript");
   expect(js).toContain("function isH3yunReadHelper");
   expect(js).toContain("function autoAllowFindPermission");

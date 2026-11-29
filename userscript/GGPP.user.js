@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.39
+// @version      0.2.40
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -7202,6 +7202,130 @@ ${text}`);
     }
   });
 
+
+  // sites/gemini/plugins/defaultTaskMode/findTaskToggle.ts
+  var TASK_TOGGLE_NAME = /^(chat|task|tasks|聊天|任务)$/i;
+  var TASK_TOGGLE_TASK = /^(task|tasks|任务)$/i;
+  var TASK_TOGGLE_CHAT = /^(chat|聊天)$/i;
+  var TASK_TOGGLE_EXCLUDE = "bard-mode-switcher, .model-picker-container, [data-test-id='bard-mode-menu-button'], temp-chat-button, side-navigation-content, .cdk-overlay-container, gem-menu, [role='menu']";
+  var TASK_TOGGLE_CLICKABLE = "button, [role='button'], [role='tab'], [role='radio']";
+  var TASK_TOGGLE_SELECTED_CLASS = /(?:^|\s)(?:selected|mdc-segmented-button\S*selected|mat-button-toggle-checked|mdc-tab--active)(?:\s|$)/i;
+  function taskToggleName(el) {
+    return (el.getAttribute("aria-label") || el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function taskToggleSelectionState(el) {
+    for (const attr of ["aria-pressed", "aria-checked", "aria-selected"]) {
+      const value = el.getAttribute(attr);
+      if (value === "true") return true;
+      if (value === "false") return false;
+    }
+    return null;
+  }
+  function isTaskToggleSelected(el) {
+    const own = taskToggleSelectionState(el);
+    if (own === true) return true;
+    if (own === false) return false;
+    const wrap = el.closest("[aria-pressed], [aria-checked], [aria-selected]");
+    if (wrap && wrap !== el) {
+      const nested = taskToggleSelectionState(wrap);
+      if (nested === true) return true;
+      if (nested === false) return false;
+    }
+    if (TASK_TOGGLE_SELECTED_CLASS.test(el.className) || el.classList.contains("selected")) return true;
+    const selectedWrap = el.closest("[class*='selected'], [class*='checked']");
+    return !!selectedWrap && selectedWrap !== el && TASK_TOGGLE_SELECTED_CLASS.test(selectedWrap.className);
+  }
+  function isTaskToggleExcluded(el) {
+    try {
+      return !!el.closest(TASK_TOGGLE_EXCLUDE);
+    } catch {
+      return false;
+    }
+  }
+  function taskTogglePills(root) {
+    return [...root.querySelectorAll(TASK_TOGGLE_CLICKABLE)].filter((el) => {
+      if (isTaskToggleExcluded(el)) return false;
+      return TASK_TOGGLE_NAME.test(taskToggleName(el));
+    });
+  }
+  function findTaskToggle(root = document) {
+    const pills = taskTogglePills(root);
+    if (pills.length < 2) return null;
+    const tasks = pills.filter((el) => TASK_TOGGLE_TASK.test(taskToggleName(el)));
+    for (const task of tasks) {
+      let parent = task.parentElement;
+      for (let depth = 0; depth < 4 && parent; depth++, parent = parent.parentElement) {
+        const named = pills.filter((el) => parent.contains(el));
+        const chats = named.filter((el) => TASK_TOGGLE_CHAT.test(taskToggleName(el)));
+        const taskCount = named.filter((el) => TASK_TOGGLE_TASK.test(taskToggleName(el))).length;
+        if (chats.length >= 1 && taskCount >= 1 && named.length <= 4) return task;
+      }
+    }
+    return null;
+  }
+  function defaultTaskModeSearchRoot(gemini) {
+    const composer = gemini.composer();
+    if (composer) {
+      const host = composer.closest("chat-window, modular-zero-state, prompt-flow-bar, main, [role='main']");
+      if (host) return host;
+      return composer.parentElement?.parentElement ?? composer.parentElement ?? composer;
+    }
+    return gemini.q("modular-zero-state") ?? document;
+  }
+  var defaultTaskMode_default = definePlugin({
+    id: "defaultTaskMode",
+    name: "DefaultTaskMode",
+    description: "On a new chat, switch the Chat/Task control to Task. Existing threads are left alone.",
+    tags: ["Composer"],
+    icon: I3.puzzle,
+    enabledByDefault: true,
+    updated: "2026-11-29",
+    dependencies: ["gemini"],
+    start(ctx) {
+      const gemini = ctx.use("gemini");
+      let doneFor = "";
+      let clicks = 0;
+      let timer;
+      const scan = () => {
+        const route = gemini.route();
+        if (!route.isHome || route.conversationId) return;
+        if (doneFor === route.href) return;
+        const task = findTaskToggle(defaultTaskModeSearchRoot(gemini));
+        if (!task) return;
+        if (isTaskToggleSelected(task)) {
+          doneFor = route.href;
+          return;
+        }
+        if (clicks >= 3) return;
+        clicks += 1;
+        task.click();
+      };
+      const mo = new MutationObserver(() => {
+        clearTimeout(timer);
+        timer = setTimeout(scan, 80);
+      });
+      try {
+        mo.observe(document.documentElement, { childList: true, subtree: true });
+      } catch {
+      }
+      scan();
+      ctx.cleanup(gemini.watch("input-container, modular-zero-state", () => void setTimeout(scan, 150)));
+      ctx.on("gemini:route", ({ route, prev }) => {
+        if (!route.isHome) {
+          doneFor = "";
+          clicks = 0;
+          return;
+        }
+        if (prev && prev.href !== route.href) clicks = 0;
+        setTimeout(scan, 200);
+      });
+      ctx.cleanup(() => {
+        mo.disconnect();
+        clearTimeout(timer);
+      });
+    }
+  });
+
   // sites/gemini/plugins/diagnostics/index.ts
   var ANCHORS = ["sidenav", "conversationRow", "accountFooter", "topBar", "conversationMenuButton", "composer", "editor", "modeButton", "mic", "userQuery", "modelResponse", "scroller", "greeting"];
   var diagnostics_default = definePlugin({
@@ -13531,6 +13655,10 @@ ${depth === 0 ? "\n" : ""}`;
     return d3;
   }), ((U3) => {
     const d3 = typeof customSidebarIdentity_default === "function" ? customSidebarIdentity_default(U3) : customSidebarIdentity_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof defaultTaskMode_default === "function" ? defaultTaskMode_default(U3) : defaultTaskMode_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
