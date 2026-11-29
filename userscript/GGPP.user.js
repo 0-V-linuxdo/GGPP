@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.25
+// @version      0.2.26
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -1697,13 +1697,25 @@
     } catch {
     }
   }
+  var PRESERVE_DECLUTTER_FLAG_V1 = "ggpp:preserved-pre-0222-declutter-v1";
   var PRESERVE_DECLUTTER_FLAG = "ggpp:preserved-pre-0222-declutter-v2";
+  var PRESERVE_DECLUTTER_FLAG_V3 = "ggpp:preserved-pre-0222-declutter-v3";
   var PRE_0222_DEFAULT_ON = ["cleaner", "noStarters", "noShareLink", "noDictation", "noSidebarIdentity", "composerOpacity", "skillBlocker"];
+  function hasUscriptProfile(U3) {
+    try {
+      const plugins = U3.exportSettings?.()?.settings?.plugins;
+      if (plugins && typeof plugins === "object" && Object.keys(plugins).length) return true;
+    } catch {
+    }
+    return false;
+  }
   function hadExistingGgProfile() {
     try {
       if (localStorage.getItem(FLAG) === "1") return true;
       if (localStorage.getItem(RESTORE_CHATLIST_FLAG) === "1") return true;
       if (localStorage.getItem(LEGACY_LS)) return true;
+      if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG_V1) === "1") return true;
+      if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG) === "1") return true;
     } catch {
     }
     return false;
@@ -1718,13 +1730,14 @@
   }
   function preserveLegacyDeclutterDefaults(existingProfile) {
     try {
-      if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG) === "1") return;
+      if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG_V3) === "1") return;
     } catch {
     }
-    if (existingProfile) {
-      const U3 = getU();
+    const U3 = getU();
+    const profile = existingProfile || hadExistingGgProfile() || hasUscriptProfile(U3);
+    if (profile) {
       for (const id of PRE_0222_DEFAULT_ON) {
-        if (typeof storedPluginEnabled(U3, id) === "boolean") continue;
+        if (storedPluginEnabled(U3, id) === true) continue;
         try {
           U3.setPluginEnabled?.(id, true);
         } catch {
@@ -1732,7 +1745,7 @@
       }
     }
     try {
-      localStorage.setItem(PRESERVE_DECLUTTER_FLAG, "1");
+      localStorage.setItem(PRESERVE_DECLUTTER_FLAG_V3, "1");
     } catch {
     }
   }

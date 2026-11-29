@@ -9,6 +9,7 @@ const site = readFileSync(resolve(HERE, "index.ts"), "utf8");
 
 test("0.2.22 declutter default-off does not clobber existing profiles", () => {
   expect(migrate).toContain('ggpp:preserved-pre-0222-declutter-v2');
+  expect(migrate).toContain('ggpp:preserved-pre-0222-declutter-v3');
   expect(migrate).toContain('Only setPluginEnabled');
   expect(migrate).not.toMatch(/preserveLegacyDeclutterDefaults[\s\S]*importSettings/);
 
@@ -17,7 +18,8 @@ test("0.2.22 declutter default-off does not clobber existing profiles", () => {
   for (const id of ["cleaner", "noStarters", "noShareLink", "noDictation", "noSidebarIdentity", "composerOpacity", "skillBlocker"]) {
     expect(migrate).toContain(`"${id}"`);
   }
-  expect(migrate).toContain('typeof storedPluginEnabled(U, id) === "boolean"');
+  expect(migrate).toContain("storedPluginEnabled(U, id) === true");
+  expect(migrate).toContain("PRESERVE_DECLUTTER_FLAG_V3");
   expect(site).toContain("const existingGgProfile = hadExistingGgProfile()");
   expect(site).toContain("retireRedundantPlugins()");
   expect(site).toContain("preserveLegacyDeclutterDefaults(existingGgProfile)");
