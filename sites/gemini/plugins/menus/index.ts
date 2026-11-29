@@ -82,14 +82,21 @@ export default definePlugin({
     ctx.cleanup(dropSub);
     const items = new Map<string, MenuItem>();
     let lastTrigger: HTMLElement | null = null;
+    let lastMenuTrigger: HTMLElement | null = null;
 
     const PANEL = MENU_PANEL_SEL;
     const ITEM = "gem-menu-item, [role^='menuitem']";
     const inMenu = (el: Element) => !!el.closest(`${PANEL}, .cdk-overlay-container`);
+    const nested = (panel: HTMLElement) => isNestedOverlayMenu(panel, document, lastMenuTrigger);
 
     const remember = (e: Event) => {
       const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("button, [role='button'], a, gem-icon-button");
-      if (t && !inMenu(t)) lastTrigger = t;
+      if (!t) return;
+      if (inMenu(t)) lastMenuTrigger = t;
+      else {
+        lastTrigger = t;
+        lastMenuTrigger = null;
+      }
     };
     for (const ev of ["pointerdown", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
 
@@ -202,7 +209,7 @@ export default definePlugin({
     }
 
     function fill(panel: HTMLElement, trigger: HTMLElement | null) {
-      if (!trigger || !isMenuPanelOpen(panel) || isNestedOverlayMenu(panel)) return;
+      if (!trigger || !isMenuPanelOpen(panel) || nested(panel)) return;
       const c = classify(trigger, gemini.SEL);
       const list = [...items.values()]
         .filter((i) => i.location === c.location && (!i.when || i.when(c)))
@@ -231,7 +238,7 @@ export default definePlugin({
         // GG++'s own pop-up menus also have role=menu.
         if (panel.closest("#ggpp-layer")) return;
         const run = () => {
-          if (isNestedOverlayMenu(panel)) {
+          if (nested(panel)) {
             panel.querySelectorAll(".ggpp-native-item").forEach((n) => n.remove());
             return;
           }

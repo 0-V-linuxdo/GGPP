@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.29
+// @version      0.2.30
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8368,6 +8368,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       ctx.cleanup(dropSub);
       const items = /* @__PURE__ */ new Map();
       let lastTrigger = null;
+      let lastMenuTrigger = null;
       const PANEL = "gem-menu, .mat-mdc-menu-panel, [role='menu']";
       const ITEM = "gem-menu-item, [role^='menuitem']";
       const inMenu = (el) => !!el.closest(`${PANEL}, .cdk-overlay-container`);
@@ -8386,6 +8387,10 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       function isNestedOverlayMenu(panel) {
         if (panel.closest("#ggpp-layer")) return true;
         if (panel.parentElement?.closest(PANEL)) return true;
+        if (lastMenuTrigger) {
+          const ownerMenu = lastMenuTrigger.closest(PANEL);
+          if (ownerMenu && ownerMenu !== panel && isMenuPanelOpen(ownerMenu)) return true;
+        }
         const id = panel.id;
         if (id) {
           const owner = document.querySelector(`[aria-controls="${CSS.escape(id)}"], [aria-owns="${CSS.escape(id)}"]`);
@@ -8397,18 +8402,25 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           if (other.closest("#ggpp-layer")) continue;
           if (other.contains(panel) || panel.contains(other)) continue;
           if (!isMenuPanelOpen(other)) continue;
+          const expanded = other.querySelector("[aria-expanded='true']");
+          if (!expanded || panel.contains(expanded)) continue;
+          const controls = expanded.getAttribute("aria-controls") || expanded.getAttribute("aria-owns");
+          if (id && controls === id) return true;
+          if (controls) continue;
           const pane = overlayHost(panel);
           const otherPane = overlayHost(other);
           if (pane && otherPane && pane !== otherPane && otherPane.compareDocumentPosition(pane) & Node.DOCUMENT_POSITION_FOLLOWING) return true;
-          if (other.querySelector(".ggpp-native-item")) return true;
-          const expanded = other.querySelector("[aria-expanded='true']");
-          if (expanded && !panel.contains(expanded)) return true;
         }
         return false;
       }
       const remember = (e3) => {
         const t3 = e3.target?.closest?.("button, [role='button'], a, gem-icon-button");
-        if (t3 && !inMenu(t3)) lastTrigger = t3;
+        if (!t3) return;
+        if (inMenu(t3)) lastMenuTrigger = t3;
+        else {
+          lastTrigger = t3;
+          lastMenuTrigger = null;
+        }
       };
       for (const ev of ["pointerdown", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
       function closeMenu(panel) {

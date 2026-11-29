@@ -137,14 +137,16 @@ function menu(root: FakeEl, id: string, extras: { visible?: string; expandedItem
 
 test("source and userscript skip nested CDK overlay menus", () => {
   expect(helper).toContain("sibling panes, not DOM children");
-  expect(index).toContain("isNestedOverlayMenu(panel)");
+  expect(index).toContain("lastMenuTrigger");
+  expect(index).toContain("nested(panel)");
   expect(index).toContain('from "./overlayMenu"');
   expect(js).toContain("function isNestedOverlayMenu");
   expect(js).toContain("function overlayHost");
+  expect(js).toContain("lastMenuTrigger");
   expect(js).toContain("DOCUMENT_POSITION_FOLLOWING");
   expect(js).toContain("function isMenuPanelOpen");
-  expect(js).toContain('other.querySelector(".ggpp-native-item")');
-  expect(js).toMatch(/@version\s+0\.2\.29/);
+  expect(js).not.toContain('if (other.querySelector(".ggpp-native-item")) return true;');
+  expect(js).toMatch(/@version\s+0\.2\.30/);
 });
 
 test("a lone open menu is the root, not nested", () => {
@@ -154,9 +156,9 @@ test("a lone open menu is the root, not nested", () => {
   expect(isNestedOverlayMenu(panel, root as unknown as ParentNode)).toBe(false);
 });
 
-test("Help/Location sibling overlays are nested once the root already has GG++", () => {
+test("Help/Location sibling overlays are nested from aria-controls, not because the root has GG++", () => {
   const root = new FakeEl("root");
-  const settings = menu(root, "root-settings", { visible: "true", ggpp: true, expandedItem: true });
+  const settings = menu(root, "root-settings", { visible: "true", ggpp: true, controls: "help-submenu" });
   const help = menu(root, "help-submenu", { visible: "true" });
   expect(isNestedOverlayMenu(help, root as unknown as ParentNode)).toBe(true);
   expect(isNestedOverlayMenu(settings, root as unknown as ParentNode)).toBe(false);
@@ -194,11 +196,20 @@ function pane(root: FakeEl, id: string, extras: { visible?: string; expandedItem
   return panel;
 }
 
-test("a later CDK overlay pane is nested even before GG++ is injected", () => {
+test("a later CDK overlay pane is nested when opened from a menuitem in the earlier pane", () => {
   const root = new FakeEl("root");
   const settings = pane(root, "root-settings", { visible: "true" });
+  const helpItem = (settings as unknown as FakeEl).querySelector("[role='menuitem']") as unknown as HTMLElement;
   const help = pane(root, "help-submenu", { visible: "true" });
-  expect(isNestedOverlayMenu(help, root as unknown as ParentNode)).toBe(true);
+  expect(isNestedOverlayMenu(help, root as unknown as ParentNode, helpItem)).toBe(true);
+  expect(isNestedOverlayMenu(settings, root as unknown as ParentNode, helpItem)).toBe(false);
+});
+
+test("a later independent root is not nested just because Settings still has GG++", () => {
+  const root = new FakeEl("root");
+  const settings = pane(root, "root-settings", { visible: "true", ggpp: true });
+  const conversation = pane(root, "conversation-menu", { visible: "true" });
+  expect(isNestedOverlayMenu(conversation, root as unknown as ParentNode)).toBe(false);
   expect(isNestedOverlayMenu(settings, root as unknown as ParentNode)).toBe(false);
 });
 
@@ -207,4 +218,12 @@ test("a closed earlier overlay does not make the next root look nested", () => {
   pane(root, "old-settings", { visible: "false", ggpp: true });
   const next = pane(root, "root-settings", { visible: "true" });
   expect(isNestedOverlayMenu(next, root as unknown as ParentNode)).toBe(false);
+});
+
+test("an expanded menuitem with no aria-controls still nests a later overlay pane", () => {
+  const root = new FakeEl("root");
+  const settings = pane(root, "root-settings", { visible: "true", expandedItem: true });
+  const help = pane(root, "help-submenu", { visible: "true" });
+  expect(isNestedOverlayMenu(help, root as unknown as ParentNode)).toBe(true);
+  expect(isNestedOverlayMenu(settings, root as unknown as ParentNode)).toBe(false);
 });

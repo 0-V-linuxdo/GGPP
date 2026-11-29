@@ -27,11 +27,22 @@ export function isMenuPanelOpen(panel: HTMLElement): boolean {
 
 /**
  * True when `panel` is a nested overlay (Help / Location flyouts, conversation submenus)
- * rather than the root menu opened from a page control.
+ * rather than a root menu opened from a page control.
+ *
+ * A later overlay is not nested just because another root (Settings vs conversation ⋮)
+ * is still open. `menuTrigger` is the last control clicked *inside* a menu.
  */
-export function isNestedOverlayMenu(panel: HTMLElement, root: ParentNode = document): boolean {
+export function isNestedOverlayMenu(
+  panel: HTMLElement,
+  root: ParentNode = document,
+  menuTrigger: HTMLElement | null = null,
+): boolean {
   if (panel.closest("#ggpp-layer")) return true;
   if (panel.parentElement?.closest(MENU_PANEL_SEL)) return true;
+  if (menuTrigger) {
+    const ownerMenu = asEl(menuTrigger.closest(MENU_PANEL_SEL));
+    if (ownerMenu && ownerMenu !== panel && isMenuPanelOpen(ownerMenu)) return true;
+  }
   const id = panel.id;
   if (id) {
     const owner = asEl(root.querySelector(`[aria-controls="${cssIdent(id)}"], [aria-owns="${cssIdent(id)}"]`));
@@ -44,6 +55,11 @@ export function isNestedOverlayMenu(panel: HTMLElement, root: ParentNode = docum
     if (other.closest("#ggpp-layer")) continue;
     if (other.contains(panel) || panel.contains(other)) continue;
     if (!isMenuPanelOpen(other)) continue;
+    const expanded = asEl(other.querySelector("[aria-expanded='true']"));
+    if (!expanded || panel.contains(expanded)) continue;
+    const controls = expanded.getAttribute("aria-controls") || expanded.getAttribute("aria-owns");
+    if (id && controls === id) return true;
+    if (controls) continue;
     const pane = overlayHost(panel);
     const otherPane = overlayHost(other);
     if (
@@ -54,9 +70,6 @@ export function isNestedOverlayMenu(panel: HTMLElement, root: ParentNode = docum
     ) {
       return true;
     }
-    if (other.querySelector(".ggpp-native-item")) return true;
-    const expanded = other.querySelector("[aria-expanded='true']");
-    if (expanded && !panel.contains(expanded)) return true;
   }
   return false;
 }
