@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMenuPanelOpen, isNestedOverlayMenu, MENU_PANEL_SEL } from "./overlayMenu";
+import { isMenuPanelOpen, isNestedOverlayMenu, menuOwnedByTrigger, MENU_PANEL_SEL } from "./overlayMenu";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../../../..");
@@ -137,16 +137,22 @@ function menu(root: FakeEl, id: string, extras: { visible?: string; expandedItem
 
 test("source and userscript skip nested CDK overlay menus", () => {
   expect(helper).toContain("sibling panes, not DOM children");
+  expect(helper).toContain("querySelectorAll(\"[aria-expanded='true']\")");
   expect(index).toContain("lastMenuTrigger");
   expect(index).toContain("nested(panel)");
+  expect(index).toContain("pointerover");
+  expect(index).toContain("gem-menu-item, [role^='menuitem']");
   expect(index).toContain('from "./overlayMenu"');
   expect(js).toContain("function isNestedOverlayMenu");
   expect(js).toContain("function overlayHost");
   expect(js).toContain("lastMenuTrigger");
   expect(js).toContain("DOCUMENT_POSITION_FOLLOWING");
   expect(js).toContain("function isMenuPanelOpen");
+  expect(js).toContain("querySelectorAll(\"[aria-expanded='true']\")");
+  expect(js).toContain("pointerover");
   expect(js).not.toContain('if (other.querySelector(".ggpp-native-item")) return true;');
-  expect(js).toMatch(/@version\s+0\.2\.30/);
+  expect(js).not.toContain("if (controls) continue");
+  expect(js).toMatch(/@version\s+0\.2\.31/);
 });
 
 test("a lone open menu is the root, not nested", () => {
@@ -226,4 +232,40 @@ test("an expanded menuitem with no aria-controls still nests a later overlay pan
   const help = pane(root, "help-submenu", { visible: "true" });
   expect(isNestedOverlayMenu(help, root as unknown as ParentNode)).toBe(true);
   expect(isNestedOverlayMenu(settings, root as unknown as ParentNode)).toBe(false);
+});
+test("Theme leftover aria-controls does not hide a later hover Help overlay", () => {
+  const root = new FakeEl("root");
+  const settingsHost = new FakeEl("div", { className: "cdk-overlay-pane" });
+  const settings = new FakeEl("div", { id: "root-settings", attrs: { role: "menu", "data-visible": "true" } });
+  const themeItem = new FakeEl("button", {
+    attrs: { role: "menuitem", "aria-expanded": "true", "aria-controls": "theme-submenu" },
+  });
+  const helpItem = new FakeEl("button", { attrs: { role: "menuitem", "aria-expanded": "true" } });
+  settings.append(themeItem, helpItem);
+  settingsHost.append(settings);
+  root.append(settingsHost);
+  const help = pane(root, "help-submenu", { visible: "true" });
+  expect(isNestedOverlayMenu(help, root as unknown as ParentNode)).toBe(true);
+  expect(isNestedOverlayMenu(settings as unknown as HTMLElement, root as unknown as ParentNode)).toBe(false);
+});
+
+test("hover Help with no lastMenuTrigger is nested because the gear already owns Settings", () => {
+  const root = new FakeEl("root");
+  const gear = new FakeEl("button", { attrs: { "aria-controls": "root-settings", "aria-haspopup": "menu" } });
+  root.append(gear);
+  const settings = pane(root, "root-settings", { visible: "true", ggpp: true });
+  const help = pane(root, "help-submenu", { visible: "true" });
+  expect(menuOwnedByTrigger(gear as unknown as HTMLElement, root as unknown as ParentNode)).toBe(settings);
+  expect(isNestedOverlayMenu(help, root as unknown as ParentNode, null, gear as unknown as HTMLElement)).toBe(true);
+  expect(isNestedOverlayMenu(settings, root as unknown as ParentNode, null, gear as unknown as HTMLElement)).toBe(false);
+});
+
+test("a later conversation root owned by its trigger is not nested while Help is expanded", () => {
+  const root = new FakeEl("root");
+  const gear = new FakeEl("button", { attrs: { "aria-controls": "root-settings" } });
+  const convBtn = new FakeEl("button", { attrs: { "aria-controls": "conversation-menu" } });
+  root.append(gear, convBtn);
+  pane(root, "root-settings", { visible: "true", ggpp: true, expandedItem: true });
+  const conversation = pane(root, "conversation-menu", { visible: "true" });
+  expect(isNestedOverlayMenu(conversation, root as unknown as ParentNode, null, convBtn as unknown as HTMLElement)).toBe(false);
 });

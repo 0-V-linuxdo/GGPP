@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.30
+// @version      0.2.31
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8391,6 +8391,19 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           const ownerMenu = lastMenuTrigger.closest(PANEL);
           if (ownerMenu && ownerMenu !== panel && isMenuPanelOpen(ownerMenu)) return true;
         }
+        const ownedByPage = (() => {
+          if (!lastTrigger || lastTrigger.closest(PANEL)) return null;
+          const controls = lastTrigger.getAttribute("aria-controls") || lastTrigger.getAttribute("aria-owns");
+          if (!controls) return null;
+          for (const one of controls.trim().split(/\s+/)) {
+            if (!one) continue;
+            const el = document.querySelector(`#${CSS.escape(one)}`);
+            const menu = el?.closest(PANEL);
+            if (menu) return menu;
+          }
+          return null;
+        })();
+        if (ownedByPage && ownedByPage !== panel && isMenuPanelOpen(ownedByPage) && !ownedByPage.contains(panel) && !panel.contains(ownedByPage)) return true;
         const id = panel.id;
         if (id) {
           const owner = document.querySelector(`[aria-controls="${CSS.escape(id)}"], [aria-owns="${CSS.escape(id)}"]`);
@@ -8402,11 +8415,15 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           if (other.closest("#ggpp-layer")) continue;
           if (other.contains(panel) || panel.contains(other)) continue;
           if (!isMenuPanelOpen(other)) continue;
-          const expanded = other.querySelector("[aria-expanded='true']");
-          if (!expanded || panel.contains(expanded)) continue;
-          const controls = expanded.getAttribute("aria-controls") || expanded.getAttribute("aria-owns");
-          if (id && controls === id) return true;
-          if (controls) continue;
+          let submenuOpen = false;
+          for (const expanded of other.querySelectorAll("[aria-expanded='true']")) {
+            if (panel.contains(expanded)) continue;
+            submenuOpen = true;
+            const controls = expanded.getAttribute("aria-controls") || expanded.getAttribute("aria-owns");
+            if (id && controls === id) return true;
+          }
+          if (!submenuOpen) continue;
+          if (ownedByPage === panel) continue;
           const pane = overlayHost(panel);
           const otherPane = overlayHost(other);
           if (pane && otherPane && pane !== otherPane && otherPane.compareDocumentPosition(pane) & Node.DOCUMENT_POSITION_FOLLOWING) return true;
@@ -8414,15 +8431,17 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         return false;
       }
       const remember = (e3) => {
-        const t3 = e3.target?.closest?.("button, [role='button'], a, gem-icon-button");
+        const t3 = e3.target?.closest?.("button, [role='button'], a, gem-icon-button, gem-menu-item, [role^='menuitem']");
         if (!t3) return;
-        if (inMenu(t3)) lastMenuTrigger = t3;
-        else {
-          lastTrigger = t3;
-          lastMenuTrigger = null;
+        if (inMenu(t3)) {
+          lastMenuTrigger = t3;
+          return;
         }
+        if (e3.type === "pointerover") return;
+        lastTrigger = t3;
+        lastMenuTrigger = null;
       };
-      for (const ev of ["pointerdown", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
+      for (const ev of ["pointerdown", "pointerover", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
       function closeMenu(panel) {
         const esc3 = () => new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true });
         panel.dispatchEvent(esc3());

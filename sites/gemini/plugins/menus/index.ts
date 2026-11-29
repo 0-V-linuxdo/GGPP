@@ -86,19 +86,23 @@ export default definePlugin({
 
     const PANEL = MENU_PANEL_SEL;
     const ITEM = "gem-menu-item, [role^='menuitem']";
+    const TRIGGER = "button, [role='button'], a, gem-icon-button, gem-menu-item, [role^='menuitem']";
     const inMenu = (el: Element) => !!el.closest(`${PANEL}, .cdk-overlay-container`);
-    const nested = (panel: HTMLElement) => isNestedOverlayMenu(panel, document, lastMenuTrigger);
+    const nested = (panel: HTMLElement) => isNestedOverlayMenu(panel, document, lastMenuTrigger, lastTrigger);
 
     const remember = (e: Event) => {
-      const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("button, [role='button'], a, gem-icon-button");
+      const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(TRIGGER);
       if (!t) return;
-      if (inMenu(t)) lastMenuTrigger = t;
-      else {
-        lastTrigger = t;
-        lastMenuTrigger = null;
+      if (inMenu(t)) {
+        lastMenuTrigger = t;
+        return;
       }
+      // Page hover must not steal lastTrigger while a menu is open.
+      if (e.type === "pointerover") return;
+      lastTrigger = t;
+      lastMenuTrigger = null;
     };
-    for (const ev of ["pointerdown", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
+    for (const ev of ["pointerdown", "pointerover", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
 
     function closeMenu(panel: HTMLElement) {
       const esc = () => new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true });
