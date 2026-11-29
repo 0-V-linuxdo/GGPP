@@ -8,10 +8,6 @@ import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
 import { placeSidenavSettingsEntry } from "./placeSidenavSettingsEntry";
 import { settingField } from "./fields";
-import {
-  formatRuntimeFingerprint,
-  readRuntimeFingerprint,
-} from "./runtimeFingerprint";
 import css from "./settings.css";
 
 /**
@@ -248,37 +244,18 @@ export default definePlugin({
         h("option", { value: "disabled" }, "Disabled"),
       );
       const listEl = h("div", { class: "ggpp-plugin-scroll" });
-      // Local runtime fingerprint (build marker + plugin count + hideBlue only). No URL/title/messages/logs.
-      const fpEl = h("div", {
-        class: "ggpp-runtime-fp",
-        role: "status",
-        style: {
-          fontSize: "11px",
-          lineHeight: "16px",
-          color: "var(--ggpp-fg-3)",
-          padding: "0 0 8px",
-          fontFamily: "var(--ggpp-font)",
-          wordBreak: "break-all",
-        },
-      });
-      const syncFingerprint = () => {
-        const fp = readRuntimeFingerprint(() => kernel.plugins());
-        fpEl.dataset.ggppFpBuild = fp.build;
-        fpEl.dataset.ggppFpPluginCount = String(fp.pluginCount);
-        fpEl.dataset.ggppFpHasHideBlue = String(fp.hasHideBlueBackground);
-        fpEl.dataset.ggppFpHideBlueState = fp.hideBlueBackgroundState;
-        fpEl.textContent = formatRuntimeFingerprint(fp);
-      };
-      container.append(fpEl, banner, strip, h("div", { class: "ggpp-searchbar" }, search, filterSel), listEl);
+      container.append(banner, strip, h("div", { class: "ggpp-searchbar" }, search, filterSel), listEl);
 
       const syncBanner = () => (banner.hidden = !(pendingReload.size && reloadPrompted));
       syncBanner();
 
       function renderStrip() {
         const all = visible();
+        const hasRecent = all.some((p) => !!p.def.updated);
+        if (category === "Recent" && !hasRecent) category = "All";
         const cats: Category[] = [
           "Favorites",
-          "Recent",
+          ...(hasRecent ? (["Recent"] as const) : []),
           "All",
           ...TAGS.filter((t) => all.some((p) => p.def.tags.includes(t))),
         ];
@@ -333,8 +310,7 @@ export default definePlugin({
 
       function renderList() {
         const secs = sections();
-        const count = secs.reduce((n, s) => n + s.items.length, 0);
-        search.placeholder = `Search ${count} plugins...`;
+        search.placeholder = `Search ${visible().length} plugins...`;
         const q = query.trim().toLowerCase();
         const match = (p: PluginInfo) => !q || `${p.def.name} ${p.def.description}`.toLowerCase().includes(q);
         const nodes: Node[] = [];
@@ -421,7 +397,6 @@ export default definePlugin({
       }
 
       const refresh = () => {
-        syncFingerprint();
         renderStrip();
         renderList();
         syncBanner();

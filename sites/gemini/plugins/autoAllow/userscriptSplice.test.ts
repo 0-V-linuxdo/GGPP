@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.26 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.26/);
+test("hand-spliced userscript is 0.2.27 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.27/);
+  expect(js).not.toMatch(/@version\s+0\.2\.26/);
   expect(js).not.toMatch(/@version\s+0\.2\.25/);
   expect(js).not.toMatch(/@version\s+0\.2\.24/);
   expect(js).not.toMatch(/@version\s+0\.2\.8/);
@@ -87,6 +88,14 @@ test("hand-spliced userscript is 0.2.26 with AutoAllow overlay retry, nav filter
   expect(js).toContain('toDataURL("image/png")');
   expect(js).not.toContain("animateTransform");
   expect(js.split("\u00a0").length - 1).toBe(2);
+  expect(js).not.toContain("GGPP-HB-20261118-R1");
+  expect(js).not.toContain("ggpp-runtime-fp");
+  expect(js).not.toContain("syncFingerprint");
+  expect(js).toContain("flex-wrap: nowrap");
+  expect(js).toContain(".ggpp-cats::-webkit-scrollbar { display: none; }");
+  expect(js).toContain("container3.append(banner, strip, h4(\"div\", { class: \"ggpp-searchbar\" }, search2, filterSel), listEl)");
+  expect(js).toContain("search2.placeholder = `Search ${visible().length} plugins...`");
+  expect(js).toContain('...hasRecent ? ["Recent"] : []');
 });
 
 test("spliced judge allows truncated H3yun evaluate_script; always-allow overrides cookie deny", () => {

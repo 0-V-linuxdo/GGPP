@@ -59,18 +59,30 @@
 
 .ggpp-cats {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
+  flex-wrap: nowrap;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  flex-shrink: 0;
   border-bottom: 1px solid var(--ggpp-border-soft);
 }
+.ggpp-cats::-webkit-scrollbar { display: none; }
 
 .ggpp-cat {
   all: unset;
-  padding: 6px 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
   margin-bottom: -1px;
-  font: 500 13px/20px var(--ggpp-font);
+  font: 500 14px/20px var(--ggpp-font);
   color: var(--ggpp-fg-3);
   border-bottom: 2px solid transparent;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -78,8 +90,8 @@
 .ggpp-cat.ggpp-on { color: var(--ggpp-fg); border-bottom-color: var(--ggpp-accent); }
 .ggpp-cat:focus-visible { outline: 2px solid var(--ggpp-accent); }
 
-.ggpp-searchbar { display: flex; gap: 8px; }
-.ggpp-search { flex: 1; }
+.ggpp-searchbar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
+.ggpp-search { flex: 1; min-width: 0; }
 .ggpp-filter { width: 8rem; flex: none; }
 
 .ggpp-plugin-scroll {
