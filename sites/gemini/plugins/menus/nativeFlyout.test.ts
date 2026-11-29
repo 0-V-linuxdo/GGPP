@@ -7,14 +7,33 @@ import {
   isOpaqueColor,
   NATIVE_FLYOUT_CLASS,
   nativeFlyoutChrome,
+  nativeFlyoutInsetTop,
   pickNativeFlyoutChromeSource,
   positionNativeFlyout,
+  isNativeFlyoutPanelClass,
 } from "./nativeFlyout";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../../../..");
 const index = readFileSync(resolve(HERE, "index.ts"), "utf8");
+const helper = readFileSync(resolve(HERE, "nativeFlyout.ts"), "utf8");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
+
+function fakeCs(props: Record<string, string>, enumerate = true) {
+  const names = Object.keys(props);
+  return {
+    backgroundColor: props.backgroundColor ?? "",
+    color: props.color ?? "",
+    borderRadius: props.borderRadius ?? "",
+    boxShadow: props.boxShadow ?? "",
+    fontFamily: props.fontFamily ?? "",
+    fontSize: props.fontSize ?? "",
+    fontWeight: props.fontWeight ?? "",
+    length: enumerate ? names.length : 0,
+    item: (i: number) => (enumerate ? names[i] ?? "" : ""),
+    getPropertyValue: (n: string) => props[n] ?? "",
+  } as unknown as CSSStyleDeclaration;
+}
 
 test("native flyout helpers pick opaque rounded chrome and flip when the right side overflows", () => {
   expect(isOpaqueColor("transparent")).toBe(false);
@@ -25,16 +44,18 @@ test("native flyout helpers pick opaque rounded chrome and flip when the right s
   expect(pickNativeFlyoutChromeSource(panel, host, (el) => el)).toBe(host);
   expect(pickNativeFlyoutChromeSource(host, panel, (el) => el)).toBe(host);
   expect(positionNativeFlyout({ top: 100, left: 20, right: 200, bottom: 148 }, { width: 180, height: 200 }, { width: 400, height: 400 })).toEqual({
-    top: 100,
+    top: 92,
     left: 204,
   });
   expect(positionNativeFlyout({ top: 100, left: 220, right: 390, bottom: 148 }, { width: 180, height: 200 }, { width: 400, height: 400 })).toEqual({
-    top: 100,
+    top: 92,
     left: 36,
   });
+  expect(nativeFlyoutInsetTop({ paddingTop: "8px" })).toBe(8);
+  expect(nativeFlyoutInsetTop({ paddingTop: "0px" })).toBe(8);
 });
 
-test("chrome copies Gemini menu tokens and keeps 8px list padding", () => {
+test("chrome copies explicit Gemini tokens even when CSSStyleDeclaration.length is empty", () => {
   const props: Record<string, string> = {
     backgroundColor: "rgb(30, 31, 32)",
     color: "rgb(227, 227, 227)",
@@ -44,27 +65,22 @@ test("chrome copies Gemini menu tokens and keeps 8px list padding", () => {
     fontSize: "14px",
     fontWeight: "400",
     "--mat-menu-container-color": "rgb(30, 31, 32)",
+    "--mat-menu-container-shape": "16px",
+    "--mat-menu-container-elevation-shadow": "0 4px 8px rgb(0 0 0 / 30%)",
+    "--mat-menu-item-label-text-color": "rgb(227, 227, 227)",
+    "--mat-menu-item-icon-color": "rgb(196, 199, 197)",
+    "--mat-menu-item-hover-state-layer-color": "rgba(255, 255, 255, 0.08)",
+    "--gem-sys-color--surface-container": "rgb(30, 31, 32)",
+    "--gem-sys-color--on-surface": "rgb(227, 227, 227)",
     "--gem-sys-color--outline-variant": "rgb(68, 71, 70)",
     "--ggpp-fg": "#fff",
   };
-  const names = Object.keys(props);
-  const cs = {
-    backgroundColor: props.backgroundColor,
-    color: props.color,
-    borderRadius: props.borderRadius,
-    boxShadow: props.boxShadow,
-    fontFamily: props.fontFamily,
-    fontSize: props.fontSize,
-    fontWeight: props.fontWeight,
-    length: names.length,
-    item: (i: number) => names[i] ?? "",
-    getPropertyValue: (n: string) => props[n] ?? "",
-  } as unknown as CSSStyleDeclaration;
-  const chrome = nativeFlyoutChrome(cs);
+  const chrome = nativeFlyoutChrome(fakeCs(props, false));
   expect(chrome.background).toBe("rgb(30, 31, 32)");
   expect(chrome.borderRadius).toBe("16px");
-  expect(chrome.padding).toBe("8px 0");
+  expect(chrome.padding).toBeUndefined();
   expect(chrome["--mat-menu-container-color"]).toBe("rgb(30, 31, 32)");
+  expect(chrome["--mat-menu-item-hover-state-layer-color"]).toBe("rgba(255, 255, 255, 0.08)");
   expect(chrome["--gem-sys-color--outline-variant"]).toBe("rgb(68, 71, 70)");
   expect(chrome["--ggpp-fg"]).toBeUndefined();
   const el = { style: { setProperty: (k: string, v: string) => ((el.style as Record<string, string>)[k] = v) } as CSSStyleDeclaration & Record<string, string> };
@@ -73,15 +89,47 @@ test("chrome copies Gemini menu tokens and keeps 8px list padding", () => {
   expect(el.style["--mat-menu-container-color"]).toBe("rgb(30, 31, 32)");
 });
 
-test("native submenus from Gemini menus no longer use the GG++ ui.menu card", () => {
+test("stamps Lumi/MDC panel classes and skips CDK position classes", () => {
+  expect(isNativeFlyoutPanelClass("mat-mdc-menu-panel")).toBe(true);
+  expect(isNativeFlyoutPanelClass("lm-menu-theme")).toBe(true);
+  expect(isNativeFlyoutPanelClass("ia-redesign")).toBe(true);
+  expect(isNativeFlyoutPanelClass("desktop-settings-menu")).toBe(true);
+  expect(isNativeFlyoutPanelClass("p42-enabled")).toBe(true);
+  expect(isNativeFlyoutPanelClass("mat-menu-after")).toBe(false);
+  expect(isNativeFlyoutPanelClass("mat-menu-above")).toBe(false);
+  expect(isNativeFlyoutPanelClass("cdk-overlay-pane")).toBe(false);
+  expect(helper).toContain("stampNativeFlyoutPanel");
+  expect(helper).toContain(".mat-mdc-menu-content");
+  expect(index).toContain("stampNativeFlyoutPanel(fly, panel)");
+  expect(js).toContain("function stampNativeFlyoutPanel");
+  expect(js).toContain('content.className = "mat-mdc-menu-content"');
+});
+
+test("native submenus from Gemini menus use Lumi chrome instead of ui.menu or Lucide chevrons", () => {
   expect(index).toContain("openNativeFlyout");
   expect(index).toContain(NATIVE_FLYOUT_CLASS);
   expect(index).toContain("paintNativeItem");
+  expect(index).toContain("stampNativeFlyoutPanel");
+  expect(index).toContain("highlightNativeItem");
+  expect(index).toContain("nativeTrailingIcon");
+  expect(index).toContain("lm-icon-m");
+  expect(index).toContain("chevron_right");
   expect(index).not.toContain("ui.menu(");
-  expect(index).not.toContain("#ggpp-layer .ggpp-menu:last-of-type .ggpp-menu-item");
+  expect(index).not.toContain("ggpp-native-more");
+  expect(index).not.toContain("chevronRight, 18");
+  expect(index).not.toContain('el.append(h("span", { class: "ggpp-native-more" }');
+  expect(helper).toContain("NATIVE_FLYOUT_TOKENS");
+  expect(helper).toContain("stampNativeFlyoutPanel");
   expect(js).toContain("function openNativeFlyout");
   expect(js).toContain("ggpp-native-flyout");
   expect(js).toContain("function paintNativeItem");
+  expect(js).toContain("function stampNativeFlyoutPanel");
+  expect(js).toContain("function highlightNativeItem");
+  expect(js).toContain("function nativeTrailingIcon");
+  expect(js).toContain("lm-icon-m");
+  expect(js).toContain("chevron_right");
+  expect(js).toContain("mat-mdc-menu-content");
   expect(js).not.toContain("closeSub = ui.menu(el");
   expect(js).not.toContain("#ggpp-layer .ggpp-menu:last-of-type .ggpp-menu-item");
+  expect(js).not.toContain('h4("span", { class: "ggpp-native-more" }, icon(I3.chevronRight, 18))');
 });

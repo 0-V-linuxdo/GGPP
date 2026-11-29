@@ -2,6 +2,36 @@
 
 export const NATIVE_FLYOUT_CLASS = "ggpp-native-flyout";
 
+export const NATIVE_FLYOUT_TOKENS = [
+  "--mat-menu-container-color",
+  "--mat-menu-container-shape",
+  "--mat-menu-container-elevation-shadow",
+  "--mat-menu-item-label-text-color",
+  "--mat-menu-item-label-text-size",
+  "--mat-menu-item-label-text-weight",
+  "--mat-menu-item-label-text-tracking",
+  "--mat-menu-item-label-text-line-height",
+  "--mat-menu-item-label-text-font",
+  "--mat-menu-item-icon-color",
+  "--mat-menu-item-hover-state-layer-color",
+  "--mat-menu-item-focus-state-layer-color",
+  "--gem-sys-color--surface-container",
+  "--gem-sys-color--surface-container-high",
+  "--gem-sys-color--surface-container-highest",
+  "--gem-sys-color--surface-container-low",
+  "--gem-sys-color--surface-container-lowest",
+  "--gem-sys-color--on-surface",
+  "--gem-sys-color--on-surface-variant",
+  "--gem-sys-color--outline-variant",
+] as const;
+
+const TOKEN = /^--(?:mat-menu|mdc-menu|mat-sys|gem-sys-color|gem-sys)/;
+const PANEL_CLASS = /^(mat-mdc-menu-panel|desktop-settings-menu|expanded|ia-redesign|lm-menu-theme|p42-enabled|ng-star-inserted|lm-menu)/;
+
+export function isNativeFlyoutPanelClass(name: string): boolean {
+  return PANEL_CLASS.test(name);
+}
+
 export const NATIVE_FLYOUT_CSS = `
 .${NATIVE_FLYOUT_CLASS} {
   position: fixed;
@@ -11,7 +41,54 @@ export const NATIVE_FLYOUT_CSS = `
   overflow: auto;
   box-sizing: border-box;
 }
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item { width: 100%; }
+.${NATIVE_FLYOUT_CLASS} > .mat-mdc-menu-content,
+.${NATIVE_FLYOUT_CLASS} > gem-menu-content {
+  padding: 8px 0;
+  display: block;
+}
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"] {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding: 0 16px;
+  margin: 0 8px;
+  width: calc(100% - 16px);
+  box-sizing: border-box;
+  border-radius: 24px;
+  font-family: var(--mat-menu-item-label-text-font, inherit);
+  font-size: var(--mat-menu-item-label-text-size, 14px);
+  font-weight: var(--mat-menu-item-label-text-weight, 400);
+  line-height: var(--mat-menu-item-label-text-line-height, 20px);
+  color: var(--mat-menu-item-label-text-color, var(--gem-sys-color--on-surface, inherit));
+}
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"] .mat-mdc-menu-item-text {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+}
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"]:hover,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"].cdk-mouse-focused,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
+  background-color: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 8%, transparent));
+}
+.${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon {
+  display: inline-grid;
+  place-items: center;
+  margin-inline-start: auto;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--mat-menu-item-icon-color, currentColor);
+}
+.${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon .lm-icon-m,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-icon svg {
+  width: 20px;
+  height: 20px;
+  font-size: 20px;
+  line-height: 20px;
+}
 .ggpp-native-heading {
   padding: 8px 16px 4px;
   font: 500 12px/16px inherit;
@@ -20,8 +97,6 @@ export const NATIVE_FLYOUT_CSS = `
   cursor: default;
 }
 `;
-
-const TOKEN = /^--(?:mat-menu|mdc-menu|mat-sys|gem-sys-color|gem-sys)/;
 
 export function isOpaqueColor(value: string | null | undefined): boolean {
   const v = String(value ?? "").trim().toLowerCase();
@@ -47,6 +122,14 @@ export function pickNativeFlyoutChromeSource<T>(
 
 export type NativeFlyoutChrome = Record<string, string>;
 
+function readToken(cs: CSSStyleDeclaration, name: string): string {
+  try {
+    return cs.getPropertyValue(name).trim();
+  } catch {
+    return "";
+  }
+}
+
 /** Copy Gemini menu surface tokens so a #ggpp-layer flyout matches Help/Theme. */
 export function nativeFlyoutChrome(cs: CSSStyleDeclaration): NativeFlyoutChrome {
   const radius = parseFloat(cs.borderRadius) > 0 ? cs.borderRadius : "var(--mat-menu-container-shape, 16px)";
@@ -62,13 +145,16 @@ export function nativeFlyoutChrome(cs: CSSStyleDeclaration): NativeFlyoutChrome 
     fontFamily: cs.fontFamily || 'var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, sans-serif)',
     fontSize: cs.fontSize || "14px",
     fontWeight: cs.fontWeight || "400",
-    padding: "8px 0",
   };
+  for (const name of NATIVE_FLYOUT_TOKENS) {
+    const value = readToken(cs, name);
+    if (value) style[name] = value;
+  }
   const len = Number(cs.length) || 0;
   for (let i = 0; i < len; i++) {
     const name = cs.item(i);
-    if (!name || !TOKEN.test(name)) continue;
-    const value = cs.getPropertyValue(name).trim();
+    if (!name || !TOKEN.test(name) || style[name]) continue;
+    const value = readToken(cs, name);
     if (value) style[name] = value;
   }
   return style;
@@ -81,18 +167,53 @@ export function applyNativeFlyoutChrome(el: HTMLElement, chrome: NativeFlyoutChr
   }
 }
 
+export function copyNgAttrs(from: Element | null | undefined, to: Element): void {
+  if (!from) return;
+  for (const attr of from.getAttributeNames()) {
+    if (attr.startsWith("_ng")) to.setAttribute(attr, from.getAttribute(attr) ?? "");
+  }
+}
+
+/** Stamp Lumi/MDC panel classes and wrap rows in mat-mdc-menu-content. */
+export function stampNativeFlyoutPanel(fly: HTMLElement, panel: HTMLElement): HTMLElement {
+  fly.classList.add(NATIVE_FLYOUT_CLASS);
+  for (const name of panel.classList) {
+    if (PANEL_CLASS.test(name)) fly.classList.add(name);
+  }
+  if (!fly.classList.contains("mat-mdc-menu-panel")) fly.classList.add("mat-mdc-menu-panel");
+  if (!fly.classList.contains("lm-menu-theme")) fly.classList.add("lm-menu-theme");
+  fly.setAttribute("tabindex", "-1");
+  copyNgAttrs(panel, fly);
+  const src =
+    panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ??
+    panel.querySelector<HTMLElement>("gem-menu-content") ??
+    panel.querySelector<HTMLElement>(".gem-menu-content");
+  const content = src ? (src.cloneNode(false) as HTMLElement) : document.createElement("div");
+  if (!src) content.className = "mat-mdc-menu-content";
+  content.replaceChildren();
+  fly.replaceChildren(content);
+  return content;
+}
+
+export function nativeFlyoutInsetTop(content: { paddingTop?: string } | CSSStyleDeclaration | null | undefined, fallback = 8): number {
+  const raw = content && "paddingTop" in content ? String(content.paddingTop ?? "") : "";
+  const pad = parseFloat(raw);
+  return Number.isFinite(pad) && pad > 0 ? pad : fallback;
+}
+
 export function positionNativeFlyout(
   anchor: { top: number; left: number; right: number; bottom: number },
   menu: { width: number; height: number },
   viewport: { width: number; height: number },
   gap = 4,
   margin = 8,
+  insetTop = 8,
 ): { top: number; left: number } {
   const left =
     anchor.right + gap + menu.width > viewport.width - margin
       ? Math.max(margin, anchor.left - menu.width - gap)
       : anchor.right + gap;
   const maxTop = Math.max(margin, viewport.height - menu.height - margin);
-  const top = Math.min(Math.max(margin, anchor.top), maxTop);
+  const top = Math.min(Math.max(margin, anchor.top - insetTop), maxTop);
   return { top, left };
 }
