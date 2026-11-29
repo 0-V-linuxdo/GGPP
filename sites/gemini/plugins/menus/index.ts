@@ -222,20 +222,22 @@ export default definePlugin({
         }
         mi.setAttribute("role", "img");
         mi.setAttribute("aria-hidden", "true");
-        if (!/\bmat-icon\b/.test(mi.className)) mi.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
-        if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+        mi.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
         mi.setAttribute("fonticon", name);
         mi.setAttribute("data-mat-icon-type", "font");
         mi.setAttribute("data-mat-icon-name", name);
         if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
         mi.replaceChildren();
         slot.classList.add("gem-menu-item-icon");
-        if (!slot.getAttribute("size")) slot.setAttribute("size", "medium");
+        slot.setAttribute("size", "medium");
         return;
       }
       const svgIcon = icon(iconPaths ?? I.puzzle, 20);
-      if (host) host.replaceChildren(h("span", { class: "ggpp-native-icon" }, svgIcon));
-      else el.prepend(h("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
+      if (host) {
+        host.classList.add("gem-menu-item-icon");
+        host.setAttribute("size", "medium");
+        host.replaceChildren(h("span", { class: "ggpp-native-icon" }, svgIcon));
+      } else el.prepend(h("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
     }
     function nativeTrailingIcon(template: HTMLElement | undefined, kind: "more" | "check"): HTMLElement {
       const src =
@@ -560,7 +562,7 @@ export default definePlugin({
 
     ctx.css(`
       .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
-      .ggpp-native-icon-pad { width: 24px; height: 24px; flex: none; margin-inline-end: 12px; }
+      .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }

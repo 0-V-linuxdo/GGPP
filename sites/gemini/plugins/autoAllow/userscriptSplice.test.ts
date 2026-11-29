@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.36 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.36/);
+test("hand-spliced userscript is 0.2.37 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.37/);
+  expect(js).not.toMatch(/@version\s+0\.2\.36/);
   expect(js).not.toMatch(/@version\s+0\.2\.35/);
   expect(js).not.toMatch(/@version\s+0\.2\.34/);
   expect(js).not.toMatch(/@version\s+0\.2\.33/);

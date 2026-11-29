@@ -32,6 +32,15 @@ export function isNativeFlyoutPanelClass(name: string): boolean {
   return PANEL_CLASS.test(name);
 }
 
+/** Nested Help/Theme/Location density. Root Settings clones bring 48px/24px tokens. */
+export const NATIVE_NESTED_ITEM_DENSITY: Record<string, string> = {
+  "--mat-menu-item-container-height": "36px",
+  "--mdc-list-list-item-one-line-container-height": "36px",
+  "--mdc-list-list-item-leading-icon-size": "20px",
+  "--mdc-list-list-item-trailing-icon-size": "20px",
+  "--mat-menu-item-icon-size": "20px",
+};
+
 export const NATIVE_FLYOUT_CSS = `
 .${NATIVE_FLYOUT_CLASS} {
   position: fixed;
@@ -41,6 +50,11 @@ export const NATIVE_FLYOUT_CSS = `
   max-height: 60vh;
   overflow: auto;
   box-sizing: border-box;
+  --mat-menu-item-container-height: 36px;
+  --mdc-list-list-item-one-line-container-height: 36px;
+  --mdc-list-list-item-leading-icon-size: 20px;
+  --mdc-list-list-item-trailing-icon-size: 20px;
+  --mat-menu-item-icon-size: 20px;
 }
 .${NATIVE_FLYOUT_CLASS} > .mat-mdc-menu-content,
 .${NATIVE_FLYOUT_CLASS} > gem-menu-content,
@@ -48,15 +62,20 @@ export const NATIVE_FLYOUT_CSS = `
   padding: 8px 0;
   display: block;
 }
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"] {
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"],
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mat-mdc-menu-item,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mdc-list-item {
   display: flex;
   align-items: center;
+  height: 36px;
   min-height: 36px;
+  max-height: 36px;
   padding: 0 8px;
   margin: 0;
   width: 100%;
   box-sizing: border-box;
   border-radius: 9999px;
+  overflow: hidden;
   font-family: var(--mat-menu-item-label-text-font, inherit);
   font-size: var(--mat-menu-item-label-text-size, 14px);
   font-weight: var(--mat-menu-item-label-text-weight, 400);
@@ -74,30 +93,62 @@ export const NATIVE_FLYOUT_CSS = `
 .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
   background-color: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 8%, transparent));
 }
-.${NATIVE_FLYOUT_CLASS} .gem-menu-item-icon:not(.gem-menu-item-trailing-icon) {
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .mdc-list-item__start,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .leading-container,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item gem-icon:not(.gem-menu-item-trailing-icon),
+.${NATIVE_FLYOUT_CLASS} .gem-menu-item-icon:not(.gem-menu-item-trailing-icon),
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-icon {
   display: inline-grid;
   place-items: center;
   flex: none;
+  align-self: center;
   width: 20px;
   height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  margin: 0;
   margin-inline-end: 12px;
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 20px;
   color: var(--mat-menu-item-icon-color, currentColor);
 }
 .${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon {
   display: inline-grid;
   place-items: center;
+  margin: 0;
   margin-inline-start: auto;
   flex: none;
   width: 20px;
   height: 20px;
-  color: var(--mat-menu-item-icon-color, currentColor);
-}
-.${NATIVE_FLYOUT_CLASS} .gem-menu-item-icon .lm-icon-m,
-.${NATIVE_FLYOUT_CLASS} .ggpp-native-icon svg {
-  width: 20px;
-  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  overflow: hidden;
   font-size: 20px;
   line-height: 20px;
+  color: var(--mat-menu-item-icon-color, currentColor);
+}
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item mat-icon,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-m,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-l,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-s,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-xl,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-icon svg,
+.${NATIVE_FLYOUT_CLASS} .ggpp-native-item svg.ggpp-icon {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  font-size: 20px;
+  line-height: 20px;
+  display: block;
+  overflow: hidden;
 }
 .ggpp-native-heading {
   padding: 8px 16px 4px;
@@ -167,6 +218,7 @@ export function nativeFlyoutChrome(cs: CSSStyleDeclaration): NativeFlyoutChrome 
     const value = readToken(cs, name);
     if (value) style[name] = value;
   }
+  Object.assign(style, NATIVE_NESTED_ITEM_DENSITY);
   return style;
 }
 

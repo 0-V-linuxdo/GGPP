@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.36
+// @version      0.2.37
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8498,6 +8498,13 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           const value = readToken(name);
           if (value) style[name] = value;
         }
+        Object.assign(style, {
+          "--mat-menu-item-container-height": "36px",
+          "--mdc-list-list-item-one-line-container-height": "36px",
+          "--mdc-list-list-item-leading-icon-size": "20px",
+          "--mdc-list-list-item-trailing-icon-size": "20px",
+          "--mat-menu-item-icon-size": "20px"
+        });
         return style;
       }
       function applyNativeFlyoutChrome(el, chrome) {
@@ -8616,20 +8623,22 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           }
           mi.setAttribute("role", "img");
           mi.setAttribute("aria-hidden", "true");
-          if (!/\bmat-icon\b/.test(mi.className)) mi.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
-          if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+          mi.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
           mi.setAttribute("fonticon", name);
           mi.setAttribute("data-mat-icon-type", "font");
           mi.setAttribute("data-mat-icon-name", name);
           if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
           mi.replaceChildren();
           slot.classList.add("gem-menu-item-icon");
-          if (!slot.getAttribute("size")) slot.setAttribute("size", "medium");
+          slot.setAttribute("size", "medium");
           return;
         }
         const svgIcon = icon(iconPaths ?? I3.puzzle, 20);
-        if (host) host.replaceChildren(h4("span", { class: "ggpp-native-icon" }, svgIcon));
-        else el.prepend(h4("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
+        if (host) {
+          host.classList.add("gem-menu-item-icon");
+          host.setAttribute("size", "medium");
+          host.replaceChildren(h4("span", { class: "ggpp-native-icon" }, svgIcon));
+        } else el.prepend(h4("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
       }
       function nativeTrailingIcon(template, kind) {
         const src = template?.querySelector(".gem-menu-item-trailing-icon") ?? template?.querySelector(".trailing-container gem-icon") ?? template?.querySelector("gem-icon");
@@ -8919,7 +8928,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       }
       ctx.css(`
       .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
-      .ggpp-native-icon-pad { width: 24px; height: 24px; flex: none; margin-inline-end: 12px; }
+      .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }
@@ -8931,6 +8940,11 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   max-height: 60vh;
   overflow: auto;
   box-sizing: border-box;
+  --mat-menu-item-container-height: 36px;
+  --mdc-list-list-item-one-line-container-height: 36px;
+  --mdc-list-list-item-leading-icon-size: 20px;
+  --mdc-list-list-item-trailing-icon-size: 20px;
+  --mat-menu-item-icon-size: 20px;
 }
 .ggpp-native-flyout > .mat-mdc-menu-content,
 .ggpp-native-flyout > gem-menu-content,
@@ -8938,15 +8952,20 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   padding: 8px 0;
   display: block;
 }
-.ggpp-native-flyout .ggpp-native-item[role="menuitem"] {
+.ggpp-native-flyout .ggpp-native-item[role="menuitem"],
+.ggpp-native-flyout .ggpp-native-item.mat-mdc-menu-item,
+.ggpp-native-flyout .ggpp-native-item.mdc-list-item {
   display: flex;
   align-items: center;
+  height: 36px;
   min-height: 36px;
+  max-height: 36px;
   padding: 0 8px;
   margin: 0;
   width: 100%;
   box-sizing: border-box;
   border-radius: 9999px;
+  overflow: hidden;
   font-family: var(--mat-menu-item-label-text-font, inherit);
   font-size: var(--mat-menu-item-label-text-size, 14px);
   font-weight: var(--mat-menu-item-label-text-weight, 400);
@@ -8964,30 +8983,62 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
 .ggpp-native-flyout .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
   background-color: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 8%, transparent));
 }
-.ggpp-native-flyout .gem-menu-item-icon:not(.gem-menu-item-trailing-icon) {
+.ggpp-native-flyout .ggpp-native-item .mdc-list-item__start,
+.ggpp-native-flyout .ggpp-native-item .leading-container,
+.ggpp-native-flyout .ggpp-native-item gem-icon:not(.gem-menu-item-trailing-icon),
+.ggpp-native-flyout .gem-menu-item-icon:not(.gem-menu-item-trailing-icon),
+.ggpp-native-flyout .ggpp-native-icon {
   display: inline-grid;
   place-items: center;
   flex: none;
+  align-self: center;
   width: 20px;
   height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  margin: 0;
   margin-inline-end: 12px;
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 20px;
   color: var(--mat-menu-item-icon-color, currentColor);
 }
 .ggpp-native-flyout .gem-menu-item-trailing-icon {
   display: inline-grid;
   place-items: center;
+  margin: 0;
   margin-inline-start: auto;
   flex: none;
   width: 20px;
   height: 20px;
-  color: var(--mat-menu-item-icon-color, currentColor);
-}
-.ggpp-native-flyout .gem-menu-item-icon .lm-icon-m,
-.ggpp-native-flyout .ggpp-native-icon svg {
-  width: 20px;
-  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  overflow: hidden;
   font-size: 20px;
   line-height: 20px;
+  color: var(--mat-menu-item-icon-color, currentColor);
+}
+.ggpp-native-flyout .ggpp-native-item mat-icon,
+.ggpp-native-flyout .ggpp-native-item .lm-icon-m,
+.ggpp-native-flyout .ggpp-native-item .lm-icon-l,
+.ggpp-native-flyout .ggpp-native-item .lm-icon-s,
+.ggpp-native-flyout .ggpp-native-item .lm-icon-xl,
+.ggpp-native-flyout .ggpp-native-icon svg,
+.ggpp-native-flyout .ggpp-native-item svg.ggpp-icon {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  font-size: 20px;
+  line-height: 20px;
+  display: block;
+  overflow: hidden;
 }
 .ggpp-native-heading {
   padding: 8px 16px 4px;

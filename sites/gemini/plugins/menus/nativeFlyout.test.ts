@@ -6,6 +6,7 @@ import {
   applyNativeFlyoutChrome,
   isOpaqueColor,
   NATIVE_FLYOUT_CLASS,
+  NATIVE_NESTED_ITEM_DENSITY,
   nativeFlyoutChrome,
   nativeFlyoutInsetTop,
   pickNativeFlyoutChromeSource,
@@ -84,6 +85,8 @@ test("chrome copies explicit Gemini tokens even when CSSStyleDeclaration.length 
   expect(chrome["--mat-menu-item-hover-state-layer-color"]).toBe("rgba(255, 255, 255, 0.08)");
   expect(chrome["--gem-sys-color--outline-variant"]).toBe("rgb(68, 71, 70)");
   expect(chrome["--ggpp-fg"]).toBeUndefined();
+  expect(chrome["--mat-menu-item-container-height"]).toBe("36px");
+  expect(chrome["--mdc-list-list-item-leading-icon-size"]).toBe("20px");
   const el = { style: { setProperty: (k: string, v: string) => ((el.style as Record<string, string>)[k] = v) } as CSSStyleDeclaration & Record<string, string> };
   applyNativeFlyoutChrome(el as unknown as HTMLElement, chrome);
   expect(el.style.background).toBe("rgb(30, 31, 32)");
@@ -155,6 +158,8 @@ test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for 
   expect(index).not.toContain("[I.ggpp");
   expect(index).toContain("if (name)");
   expect(index).not.toContain("if (host && name)");
+  expect(index).toContain('mi.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color"');
+  expect(index).not.toContain("if (!/\\bmat-icon\\b/.test(mi.className))");
   expect(js).not.toContain("{ separator: true }");
   expect(js).not.toContain("content.append(nativeSeparator(panel))");
   expect(js).toContain('if ("separator" in it) return;');
@@ -162,15 +167,22 @@ test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for 
   expect(js).toContain('I3.list, "list"');
   expect(js).not.toContain("[I3.ggpp");
   expect(js).not.toContain("if (host && name)");
-  expect(js).toMatch(/@version\s+0\.2\.36/);
+  expect(js).toMatch(/@version\s+0\.2\.37/);
+  expect(helper).toContain("height: 36px");
   expect(helper).toContain("min-height: 36px");
+  expect(helper).toContain("max-height: 36px");
   expect(helper).not.toContain("min-height: 48px");
   expect(helper).toContain("padding: 0 8px");
   expect(helper).toContain("margin: 0;");
   expect(helper).toContain("width: 100%;");
   expect(helper).toContain("border-radius: 9999px");
+  expect(helper).toContain("--mdc-list-list-item-one-line-container-height: 36px");
+  expect(helper).toContain(".ggpp-native-item mat-icon");
+  expect(helper).toContain(".ggpp-native-item .lm-icon-l");
+  expect(js).toContain("height: 36px");
   expect(js).toContain("min-height: 36px");
   expect(js).not.toContain("min-height: 48px");
   expect(js).toContain("padding: 0 8px");
   expect(js).toContain("border-radius: 9999px");
+  expect(NATIVE_NESTED_ITEM_DENSITY["--mat-menu-item-container-height"]).toBe("36px");
 });
