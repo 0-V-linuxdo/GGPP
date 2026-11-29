@@ -32,5 +32,8 @@ test("sidenav launcher in userscript uses the @icon img, not I.ggpp", () => {
   expect(js).toContain(GGPP_ICON_DATA_URI);
   expect(js).toMatch(/function brandMark\(size = 20\)[\s\S]{0,400}createElement\("img"\)/);
   expect(js).not.toContain("url(#ggppSidenavSpark)");
-  expect(js).toMatch(/@version\s+0\.2\.40/);
+  expect(js).toMatch(/@version\s+0\.2\.41/);
+  expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/258b-star-spacer\/userscript\/GGPP\.user\.js/);
+  expect(js).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/258b-star-spacer\/userscript\/GGPP\.user\.js/);
+  expect(js).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
 });

@@ -25,6 +25,8 @@ The old extension command/entrypoints are intentionally outside this userscript-
 
 ## Install and settings
 
+Install from the canonical raw `GGPP.user.js` at https://raw.githubusercontent.com/0-V-linuxdo/GGPP/258b-star-spacer/userscript/GGPP.user.js. Violentmonkey Check-for-updates follows `@updateURL` on that same `.user.js`. First upgrade from a copy that lacks `@updateURL` requires opening the raw URL to reinstall; CheckUpdate alone cannot stamp the URL. After a URL/script update, close leftover Violentmonkey dashboard, confirm, and install-script tabs; leave Gemini open.
+
 Install the production userscript using a compatible userscript manager. GG++ runs only at `https://gemini.google.com/*`. Open its own GG++ entry or settings shortcut Ctrl/Cmd+Shift+comma. No browser profile, login, or private acceptance evidence is shipped.
 
 ## Source / licenses

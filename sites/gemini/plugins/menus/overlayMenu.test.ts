@@ -152,7 +152,10 @@ test("source and userscript skip nested CDK overlay menus", () => {
   expect(js).toContain("pointerover");
   expect(js).not.toContain('if (other.querySelector(".ggpp-native-item")) return true;');
   expect(js).not.toContain("if (controls) continue");
-  expect(js).toMatch(/@version\s+0\.2\.40/);
+  expect(js).toMatch(/@version\s+0\.2\.41/);
+  expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/258b-star-spacer\/userscript\/GGPP\.user\.js/);
+  expect(js).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/258b-star-spacer\/userscript\/GGPP\.user\.js/);
+  expect(js).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
 });
 
 test("a lone open menu is the root, not nested", () => {
