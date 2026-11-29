@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.38
+// @version      0.2.39
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8673,24 +8673,31 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       }
       function nativeTrailingIcon(template, kind) {
         const src = template?.querySelector(".gem-menu-item-trailing-icon") ?? template?.querySelector(".trailing-container gem-icon") ?? template?.querySelector("gem-icon");
-        const host = document.createElement("gem-icon");
-        host.setAttribute("size", "small");
-        host.className = "gem-menu-item-icon gem-menu-item-trailing-icon";
-        copyNgAttrs(src ?? template, host);
-        const mi = document.createElement("mat-icon");
-        mi.setAttribute("role", "img");
-        mi.setAttribute("aria-hidden", "true");
         const name = kind === "check" ? "check" : "chevron_right";
-        const srcIcon = src?.querySelector("mat-icon");
-        mi.className = srcIcon?.className || "mat-icon notranslate lm-icon-m mat-icon-rtl-mirror lumi-symbols mat-ligature-font mat-icon-no-color";
-        if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
-        mi.setAttribute("fonticon", name);
-        mi.setAttribute("data-mat-icon-type", "font");
-        mi.setAttribute("data-mat-icon-name", name);
-        mi.setAttribute("data-mat-icon-namespace", srcIcon?.getAttribute("data-mat-icon-namespace") || "lumi-symbols");
-        copyNgAttrs(srcIcon ?? src ?? template, mi);
-        host.append(mi);
-        return host;
+        const paths = kind === "check" ? I3.check : I3.chevronRight;
+        if (!LUMI_MISSING.has(name) && LUMI_OK.has(name) && lumiGlyphOk(name)) {
+          const host = document.createElement("gem-icon");
+          host.setAttribute("size", "small");
+          host.className = "gem-menu-item-icon gem-menu-item-trailing-icon";
+          copyNgAttrs(src ?? template, host);
+          const mi = document.createElement("mat-icon");
+          mi.setAttribute("role", "img");
+          mi.setAttribute("aria-hidden", "true");
+          const srcIcon = src?.querySelector("mat-icon");
+          mi.className = srcIcon?.className || "mat-icon notranslate lm-icon-m mat-icon-rtl-mirror lumi-symbols mat-ligature-font mat-icon-no-color";
+          if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+          mi.setAttribute("fonticon", name);
+          mi.setAttribute("data-mat-icon-type", "font");
+          mi.setAttribute("data-mat-icon-name", name);
+          mi.setAttribute("data-mat-icon-namespace", srcIcon?.getAttribute("data-mat-icon-namespace") || "lumi-symbols");
+          copyNgAttrs(srcIcon ?? src ?? template, mi);
+          mi.textContent = name;
+          host.append(mi);
+          return host;
+        }
+        const wrap = h4("span", { class: "ggpp-native-icon gem-menu-item-icon gem-menu-item-trailing-icon" }, icon(paths, 20));
+        copyNgAttrs(src ?? template, wrap);
+        return wrap;
       }
       function paintNativeItem(template, label, iconPaths, trailing) {
         let el;

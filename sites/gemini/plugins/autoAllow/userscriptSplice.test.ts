@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.38 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.38/);
+test("hand-spliced userscript is 0.2.39 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.39/);
+  expect(js).not.toMatch(/@version\s+0\.2\.38/);
   expect(js).not.toMatch(/@version\s+0\.2\.37/);
   expect(js).not.toMatch(/@version\s+0\.2\.36/);
   expect(js).not.toMatch(/@version\s+0\.2\.35/);
@@ -29,6 +30,8 @@ test("hand-spliced userscript is 0.2.38 with AutoAllow overlay retry, nav filter
   expect(js).toContain("function stampNativeFlyoutPanel");
   expect(js).toContain("function highlightNativeItem");
   expect(js).toContain("function nativeTrailingIcon");
+  expect(js).toContain("I3.chevronRight");
+  expect(js).toContain('class: "ggpp-native-icon gem-menu-item-icon gem-menu-item-trailing-icon"');
   expect(js).toContain("function paintNativeLeading");
   expect(js).toContain("function lumiIconName");
   expect(js).toContain("extension");

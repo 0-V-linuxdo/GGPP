@@ -143,6 +143,8 @@ test("native submenus from Gemini menus use Lumi chrome instead of ui.menu or Lu
   expect(index).not.toContain("ui.menu(");
   expect(index).not.toContain("ggpp-native-more");
   expect(index).not.toContain("chevronRight, 18");
+  expect(index).toContain("lumiGlyphOk(name)");
+  expect(index).toContain("I.chevronRight");
   expect(index).not.toContain('el.append(h("span", { class: "ggpp-native-more" }');
   expect(helper).toContain("NATIVE_FLYOUT_TOKENS");
   expect(helper).toContain("stampNativeFlyoutPanel");
@@ -184,7 +186,8 @@ test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for 
   expect(js).toContain('I3.list, "list"');
   expect(js).not.toContain("[I3.ggpp");
   expect(js).not.toContain("if (host && name)");
-  expect(js).toMatch(/@version\s+0\.2\.38/);
+  expect(js).toMatch(/@version\s+0\.2\.39/);
+  expect(js).not.toMatch(/@version\s+0\.2\.38/);
   expect(helper).toContain("height: 36px");
   expect(helper).toContain("#ggpp-layer .${NATIVE_FLYOUT_CLASS}");
   expect(helper).toContain('font-family: "lumi-symbols", "Material Symbols Outlined"');

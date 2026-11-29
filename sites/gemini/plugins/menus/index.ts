@@ -319,24 +319,31 @@ export default definePlugin({
         template?.querySelector<HTMLElement>(".gem-menu-item-trailing-icon") ??
         template?.querySelector<HTMLElement>(".trailing-container gem-icon") ??
         template?.querySelector<HTMLElement>("gem-icon");
-      const host = document.createElement("gem-icon");
-      host.setAttribute("size", "small");
-      host.className = "gem-menu-item-icon gem-menu-item-trailing-icon";
-      copyNgAttrs(src ?? template, host);
-      const mi = document.createElement("mat-icon");
-      mi.setAttribute("role", "img");
-      mi.setAttribute("aria-hidden", "true");
       const name = kind === "check" ? "check" : "chevron_right";
-      const srcIcon = src?.querySelector("mat-icon");
-      mi.className = srcIcon?.className || "mat-icon notranslate lm-icon-m mat-icon-rtl-mirror lumi-symbols mat-ligature-font mat-icon-no-color";
-      if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
-      mi.setAttribute("fonticon", name);
-      mi.setAttribute("data-mat-icon-type", "font");
-      mi.setAttribute("data-mat-icon-name", name);
-      mi.setAttribute("data-mat-icon-namespace", srcIcon?.getAttribute("data-mat-icon-namespace") || "lumi-symbols");
-      copyNgAttrs(srcIcon ?? src ?? template, mi);
-      host.append(mi);
-      return host;
+      const paths = kind === "check" ? I.check : I.chevronRight;
+      if (!LUMI_MISSING.has(name) && LUMI_OK.has(name) && lumiGlyphOk(name)) {
+        const host = document.createElement("gem-icon");
+        host.setAttribute("size", "small");
+        host.className = "gem-menu-item-icon gem-menu-item-trailing-icon";
+        copyNgAttrs(src ?? template, host);
+        const mi = document.createElement("mat-icon");
+        mi.setAttribute("role", "img");
+        mi.setAttribute("aria-hidden", "true");
+        const srcIcon = src?.querySelector("mat-icon");
+        mi.className = srcIcon?.className || "mat-icon notranslate lm-icon-m mat-icon-rtl-mirror lumi-symbols mat-ligature-font mat-icon-no-color";
+        if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+        mi.setAttribute("fonticon", name);
+        mi.setAttribute("data-mat-icon-type", "font");
+        mi.setAttribute("data-mat-icon-name", name);
+        mi.setAttribute("data-mat-icon-namespace", srcIcon?.getAttribute("data-mat-icon-namespace") || "lumi-symbols");
+        copyNgAttrs(srcIcon ?? src ?? template, mi);
+        mi.textContent = name;
+        host.append(mi);
+        return host;
+      }
+      const wrap = h("span", { class: "ggpp-native-icon gem-menu-item-icon gem-menu-item-trailing-icon" }, icon(paths, 20));
+      copyNgAttrs(src ?? template, wrap);
+      return wrap;
     }
 
     function paintNativeItem(template: HTMLElement | undefined, label: string, iconPaths: string[] | undefined, trailing: "more" | "check" | null): HTMLElement {
