@@ -6,8 +6,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.35 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.35/);
+test("hand-spliced userscript is 0.2.36 with AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.36/);
+  expect(js).not.toMatch(/@version\s+0\.2\.35/);
   expect(js).not.toMatch(/@version\s+0\.2\.34/);
   expect(js).not.toMatch(/@version\s+0\.2\.33/);
   expect(js).not.toMatch(/@version\s+0\.2\.32/);
@@ -36,6 +37,10 @@ test("hand-spliced userscript is 0.2.35 with AutoAllow overlay retry, nav filter
   expect(js).not.toContain(".ggpp-native-icon { display: inline-grid; place-items: center; width: 100%; height: 100%;");
   expect(js).not.toContain("{ separator: true }");
   expect(js).not.toContain("content.append(nativeSeparator(panel))");
+  expect(js).toContain("min-height: 36px");
+  expect(js).not.toContain("min-height: 48px");
+  expect(js).toContain("padding: 0 8px");
+  expect(js).toContain("border-radius: 9999px");
   expect(js).toContain('I3.clock, "schedule"');
   expect(js).not.toContain("if (host && name)");
   expect(js).toContain("lm-icon-m");

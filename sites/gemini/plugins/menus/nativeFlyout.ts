@@ -51,12 +51,12 @@ export const NATIVE_FLYOUT_CSS = `
 .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"] {
   display: flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 16px;
-  margin: 0 8px;
-  width: calc(100% - 16px);
+  min-height: 36px;
+  padding: 0 8px;
+  margin: 0;
+  width: 100%;
   box-sizing: border-box;
-  border-radius: 24px;
+  border-radius: 9999px;
   font-family: var(--mat-menu-item-label-text-font, inherit);
   font-size: var(--mat-menu-item-label-text-size, 14px);
   font-weight: var(--mat-menu-item-label-text-weight, 400);

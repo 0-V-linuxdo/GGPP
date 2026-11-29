@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.35
+// @version      0.2.36
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8941,12 +8941,12 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
 .ggpp-native-flyout .ggpp-native-item[role="menuitem"] {
   display: flex;
   align-items: center;
-  min-height: 48px;
-  padding: 0 16px;
-  margin: 0 8px;
-  width: calc(100% - 16px);
+  min-height: 36px;
+  padding: 0 8px;
+  margin: 0;
+  width: 100%;
   box-sizing: border-box;
-  border-radius: 24px;
+  border-radius: 9999px;
   font-family: var(--mat-menu-item-label-text-font, inherit);
   font-size: var(--mat-menu-item-label-text-size, 14px);
   font-weight: var(--mat-menu-item-label-text-weight, 400);

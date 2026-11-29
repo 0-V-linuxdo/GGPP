@@ -162,5 +162,15 @@ test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for 
   expect(js).toContain('I3.list, "list"');
   expect(js).not.toContain("[I3.ggpp");
   expect(js).not.toContain("if (host && name)");
-  expect(js).toMatch(/@version\s+0\.2\.35/);
+  expect(js).toMatch(/@version\s+0\.2\.36/);
+  expect(helper).toContain("min-height: 36px");
+  expect(helper).not.toContain("min-height: 48px");
+  expect(helper).toContain("padding: 0 8px");
+  expect(helper).toContain("margin: 0;");
+  expect(helper).toContain("width: 100%;");
+  expect(helper).toContain("border-radius: 9999px");
+  expect(js).toContain("min-height: 36px");
+  expect(js).not.toContain("min-height: 48px");
+  expect(js).toContain("padding: 0 8px");
+  expect(js).toContain("border-radius: 9999px");
 });
