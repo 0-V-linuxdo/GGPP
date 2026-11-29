@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.27
+// @version      0.2.28
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -8371,6 +8371,35 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       const PANEL = "gem-menu, .mat-mdc-menu-panel, [role='menu']";
       const ITEM = "gem-menu-item, [role^='menuitem']";
       const inMenu = (el) => !!el.closest(`${PANEL}, .cdk-overlay-container`);
+      function isMenuPanelOpen(panel) {
+        if (panel.getAttribute("data-visible") === "false") return false;
+        if (panel.getAttribute("aria-hidden") === "true") return false;
+        if (panel.hidden) return false;
+        const host = panel.closest(".cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box");
+        if (host?.getAttribute("aria-hidden") === "true") return false;
+        if (host?.getAttribute("data-visible") === "false") return false;
+        return true;
+      }
+      function isNestedOverlayMenu(panel) {
+        if (panel.closest("#ggpp-layer")) return true;
+        if (panel.parentElement?.closest(PANEL)) return true;
+        const id = panel.id;
+        if (id) {
+          const owner = document.querySelector(`[aria-controls="${CSS.escape(id)}"], [aria-owns="${CSS.escape(id)}"]`);
+          const ownerMenu = owner?.closest(PANEL);
+          if (ownerMenu && ownerMenu !== panel) return true;
+        }
+        for (const other of document.querySelectorAll(PANEL)) {
+          if (other === panel) continue;
+          if (other.closest("#ggpp-layer")) continue;
+          if (other.contains(panel) || panel.contains(other)) continue;
+          if (!isMenuPanelOpen(other)) continue;
+          if (other.querySelector(".ggpp-native-item")) return true;
+          const expanded = other.querySelector("[aria-expanded='true']");
+          if (expanded && !panel.contains(expanded)) return true;
+        }
+        return false;
+      }
       const remember = (e3) => {
         const t3 = e3.target?.closest?.("button, [role='button'], a, gem-icon-button");
         if (t3 && !inMenu(t3)) lastTrigger = t3;
@@ -8479,7 +8508,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         return el;
       }
       function fill(panel, trigger) {
-        if (!trigger) return;
+        if (!trigger || isNestedOverlayMenu(panel)) return;
         const c3 = classify(trigger, gemini.SEL);
         const list2 = [...items.values()].filter((i3) => i3.location === c3.location && (!i3.when || i3.when(c3))).sort((a3, b3) => (a3.order ?? 0) - (b3.order ?? 0));
         if (!list2.length) return;
@@ -8500,8 +8529,12 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     `);
       ctx.cleanup(
         gemini.watch(PANEL, (panel) => {
-          if (panel.parentElement?.closest(PANEL) || panel.closest("#ggpp-layer")) return;
+          if (panel.closest("#ggpp-layer")) return;
           const run = () => {
+            if (isNestedOverlayMenu(panel)) {
+              panel.querySelectorAll(".ggpp-native-item").forEach((n2) => n2.remove());
+              return;
+            }
             if (!panel.querySelector(".ggpp-native-item")) fill(panel, lastTrigger);
           };
           nextFrame(run);

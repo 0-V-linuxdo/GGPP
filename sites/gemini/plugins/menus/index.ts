@@ -3,6 +3,7 @@ import { h, icon, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { MenuEntry, UiApi } from "../ui";
+import { isNestedOverlayMenu, MENU_PANEL_SEL } from "./overlayMenu";
 
 /**
  * Adds plugin items to Gemini's own pop-up menus (Angular Material overlays).
@@ -82,7 +83,7 @@ export default definePlugin({
     const items = new Map<string, MenuItem>();
     let lastTrigger: HTMLElement | null = null;
 
-    const PANEL = "gem-menu, .mat-mdc-menu-panel, [role='menu']";
+    const PANEL = MENU_PANEL_SEL;
     const ITEM = "gem-menu-item, [role^='menuitem']";
     const inMenu = (el: Element) => !!el.closest(`${PANEL}, .cdk-overlay-container`);
 
@@ -201,7 +202,7 @@ export default definePlugin({
     }
 
     function fill(panel: HTMLElement, trigger: HTMLElement | null) {
-      if (!trigger) return;
+      if (!trigger || isNestedOverlayMenu(panel)) return;
       const c = classify(trigger, gemini.SEL);
       const list = [...items.values()]
         .filter((i) => i.location === c.location && (!i.when || i.when(c)))
@@ -228,8 +229,12 @@ export default definePlugin({
     ctx.cleanup(
       gemini.watch(PANEL, (panel) => {
         // GG++'s own pop-up menus also have role=menu.
-        if (panel.parentElement?.closest(PANEL) || panel.closest("#ggpp-layer")) return;
+        if (panel.closest("#ggpp-layer")) return;
         const run = () => {
+          if (isNestedOverlayMenu(panel)) {
+            panel.querySelectorAll(".ggpp-native-item").forEach((n) => n.remove());
+            return;
+          }
           if (!panel.querySelector(".ggpp-native-item")) fill(panel, lastTrigger);
         };
         nextFrame(run);
