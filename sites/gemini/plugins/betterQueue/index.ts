@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { debounce, h, icon, isVisible, uid } from "../../../../src/lib/dom";
+import { debounce, h, icon, uid } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { ModelsApi } from "../betterModeSelect";
 import type { GeminiApi, ResponseEvent, Route } from "../gemini";
@@ -72,7 +72,7 @@ export default definePlugin({
       render();
     });
 
-    const replying = () => gemini.isGenerating() || gemini.qa(gemini.SEL.stop).some(isVisible);
+    const replying = () => gemini.isGenerating();
 
     // ---------- queueing ----------
 
@@ -155,7 +155,9 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
-        if ((e.target as HTMLElement).closest?.(gemini.SEL.stop)) stoppedAt = Date.now();
+        const t = e.target as HTMLElement;
+        if (!t.closest?.(gemini.SEL.stop) || t.closest?.(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) return;
+        stoppedAt = Date.now();
       },
       { capture: true, signal: ctx.signal },
     );

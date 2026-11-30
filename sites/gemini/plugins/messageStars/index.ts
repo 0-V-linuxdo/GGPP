@@ -4,7 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { NavigatorApi } from "../betterNavigator";
 import type { GeminiApi } from "../gemini";
-import { actionBarIsDetachedFromMessage, isLargeImmersiveRect, rectsOverlap } from "../gemini/taskLayout";
+import { STAR_ACTION_ROW_SELECTOR, shouldHideModelStar } from "../gemini/taskLayout";
 
 /** Star any message, see this chat's starred list from the top bar, and jump back to it. */
 
@@ -147,21 +147,27 @@ export default definePlugin({
     function starShouldHide(msg: HTMLElement, row: HTMLElement) {
       const rr = row.getBoundingClientRect();
       const mr = msg.getBoundingClientRect();
-      if (actionBarIsDetachedFromMessage({ actionTop: rr.top, messageBottom: mr.bottom })) return true;
-      return gemini.qa(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip).some((chip) => {
-        const c = chip.getBoundingClientRect();
-        if (!isLargeImmersiveRect(c, innerHeight)) return false;
-        return rectsOverlap(
-          { top: rr.top, bottom: rr.bottom, left: rr.left, right: rr.right },
-          { top: c.top, bottom: c.bottom, left: c.left, right: c.right },
-        );
+      return shouldHideModelStar({
+        action: { top: rr.top, bottom: rr.bottom, left: rr.left, right: rr.right },
+        messageBottom: mr.bottom,
+        chips: gemini.qa(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip).map((chip) => {
+          const c = chip.getBoundingClientRect();
+          return { width: c.width, height: c.height, top: c.top, bottom: c.bottom, left: c.left, right: c.right };
+        }),
+        viewportHeight: innerHeight,
       });
+    }
+
+    function starActionRow(msg: HTMLElement, btn: HTMLButtonElement): HTMLElement | null {
+      const row = btn.closest(STAR_ACTION_ROW_SELECTOR) ?? msg.querySelector(STAR_ACTION_ROW_SELECTOR);
+      return row instanceof HTMLElement ? row : null;
     }
 
     function syncStarVisibility() {
       for (const [msg, btn] of buttons) {
-        const row = btn.closest("message-actions") ?? msg.querySelector("message-actions");
-        if (!(row instanceof HTMLElement) || !msg.isConnected) continue;
+        if (!msg.isConnected) continue;
+        const row = starActionRow(msg, btn);
+        if (!row) continue;
         btn.hidden = starShouldHide(msg, row);
       }
     }
@@ -184,6 +190,7 @@ export default definePlugin({
         if (buttons.has(msg)) return;
         const btn = starButton(msg);
         row.append(btn);
+        btn.hidden = starShouldHide(msg, row);
         return () => releaseStarButton(buttons, msg, btn);
       }),
     );
@@ -265,7 +272,8 @@ export default definePlugin({
 
     if (ctx.settings.showInHeader) {
       ctx.cleanup(
-        gemini.watch(`${gemini.SEL.topBar} ${gemini.SEL.conversationMenuButton}`, (more) => {
+        gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
+          if (more.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`)) return;
           const btn = h("button", { class: "ggpp-star-btn", type: "button", title: "Starred messages", "aria-label": "Starred messages" }, icon(I.star, 18));
           wrap = h("span", { class: "ggpp-stars-wrap" }, btn);
           const w = wrap;

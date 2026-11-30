@@ -3,7 +3,7 @@ import { h, isEditable, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { GeminiApi, Message } from "../gemini";
-import { FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, liveNavigatorIndex, shouldHideNavigatorForImmersive } from "../gemini/taskLayout";
+import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, type ImmersiveChipSignal } from "../gemini/taskLayout";
 
 /**
  * A Notion-style outline of the conversation: a tick rail at the right edge of
@@ -61,6 +61,7 @@ export default definePlugin({
       }
       .ggpp-nav-rail[hidden] { display: none; }
       ${foreignTimelineHideCss()} { display: none !important; }
+      ${immersiveChromeHideCss()} { display: none !important; }
       .ggpp-nav-tick { all: unset; box-sizing: border-box; display: flex; justify-content: flex-end; align-items: center; width: 2.5rem; height: var(--ggpp-tick-h, .75rem); cursor: pointer; flex: none; }
       .ggpp-nav-tick::after { content: ""; height: 1px; width: .375rem; background: var(--ggpp-fg-3); transition: width .15s, background .15s; }
       .ggpp-nav-tick[data-role="model"]::after { width: .75rem; }
@@ -108,14 +109,29 @@ export default definePlugin({
       items = gemini.messages().filter((m) => showAssistant || m.role === "user");
     }
 
+    function hostOpenSignal(el: HTMLElement): ImmersiveChipSignal {
+      const r = el.getBoundingClientRect();
+      const preview = el.tagName.toLowerCase() === "inline-preview" ? el : el.querySelector("inline-preview");
+      const pr = preview instanceof HTMLElement ? preview.getBoundingClientRect() : null;
+      const hasCloseControl = [...el.querySelectorAll<HTMLElement>("button, [role='button']")].some((btn) => {
+        const br = btn.getBoundingClientRect();
+        if (br.width < 1 || br.height < 1) return false;
+        return looksLikeCanvasCloseControl(`${btn.getAttribute("aria-label") ?? ""} ${btn.innerText ?? ""}`);
+      });
+      return {
+        hasInlinePreview: !!pr && pr.width > 0 && pr.height > 0,
+        hasCloseControl,
+        rect: { width: r.width, height: r.height, top: r.top, bottom: r.bottom },
+      };
+    }
+
     function immersiveOpen() {
-      return shouldHideNavigatorForImmersive(
-        gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map((el) => {
-          const r = el.getBoundingClientRect();
-          return { width: r.width, height: r.height, top: r.top, bottom: r.bottom };
-        }),
-        innerHeight,
-      );
+      const chatWindow = gemini.q(gemini.SEL.chatWindow);
+      return isImmersiveOpen({
+        chatWindowHasCanvasStyling: !!gemini.q(gemini.SEL.canvasWindow ?? CANVAS_WINDOW_SELECTOR) || !!chatWindow?.classList.contains("lm-canvas-styling"),
+        chips: gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map(hostOpenSignal),
+        viewportHeight: innerHeight,
+      });
     }
 
     function syncImmersiveClass(open = immersiveOpen()) {
@@ -275,7 +291,7 @@ export default definePlugin({
       document.documentElement.classList.remove("ggpp-immersive-open");
       document.body?.classList.remove("ggpp-immersive-open");
     });
-    ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => (scheduleRender(), scheduleRender)));
+    ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => (scheduleRender(), scheduleRender)));
     ctx.on("gemini:route", () => {
       current = -1;
       scheduleRender();

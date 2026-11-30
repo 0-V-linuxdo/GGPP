@@ -1,21 +1,63 @@
 import { describe, expect, test } from "bun:test";
 import {
   actionBarIsDetachedFromMessage,
+  CANVAS_WINDOW_SELECTOR,
+  chatListStatusHost,
+  chipLooksOpenFromDom,
   collectMessageHostTags,
   FOREIGN_TIMELINE_SELECTOR,
   foreignTimelineHideCss,
+  IMMERSIVE_CHROME_SELECTOR,
   IMMERSIVE_HOST_SELECTOR,
+  immersiveChromeHideCss,
+  immersiveTimestampHideCss,
   isIgnoredTurnChildTag,
   isImmersiveHostTag,
+  isImmersiveOpen,
   isLargeImmersiveRect,
   isMessageHostTag,
+  legacyFindLastModelIndex,
   liveNavigatorIndex,
+  looksLikeCanvasCloseControl,
+  preferTaskShouldClick,
   rectsOverlap,
   shouldHideChatListStatus,
+  shouldHideModelStar,
   shouldHideNavigatorForImmersive,
+  STAR_ACTION_ROW_SELECTOR,
+  stopButtonCountsAsGenerating,
 } from "./taskLayout";
 
-describe("Task turn hosts", () => {
+const DUMP_TURNS = [
+  ["chat-day-timestamp", "user-query", "model-response", "div", "model-response-disclaimers"],
+  ["user-query", "model-response", "div", "model-response-disclaimers"],
+] as const;
+
+const OFFSCREEN_CHIP = { left: 448, top: -673, width: 708, height: 133, right: 1156, bottom: -540 };
+const OPEN_CANVAS = { left: 448, top: 424, width: 708, height: 902, right: 1156, bottom: 1326 };
+const STICKY_ACTIONS = { left: 442, top: -16, right: 1150, bottom: 20 };
+const INFLOW_ACTIONS = { left: 442, top: 1778, right: 1150, bottom: 1814 };
+
+describe("dump turn children → 4 named hosts", () => {
+  test("both Task turns, document order, no extra custom children", () => {
+    expect(DUMP_TURNS.flatMap((tags) => collectMessageHostTags([...tags]))).toEqual([
+      "user-query",
+      "model-response",
+      "user-query",
+      "model-response",
+    ]);
+  });
+
+  test("timestamp, div, disclaimers, crust-task are not hosts", () => {
+    for (const tag of ["chat-day-timestamp", "div", "model-response-disclaimers", "crust-task", "remy-goal-status-badge"]) {
+      expect(isMessageHostTag(tag)).toBe(false);
+    }
+    expect(isIgnoredTurnChildTag("chat-day-timestamp")).toBe(true);
+    expect(isIgnoredTurnChildTag("div")).toBe(true);
+    expect(isIgnoredTurnChildTag("model-response-disclaimers")).toBe(true);
+    expect(collectMessageHostTags(["crust-task", "chat-day-timestamp"])).toEqual([]);
+  });
+
   test("keeps only user-query / model-response from a Task conversation-container", () => {
     expect(
       collectMessageHostTags([
@@ -27,83 +69,232 @@ describe("Task turn hosts", () => {
       ]),
     ).toEqual(["user-query", "model-response"]);
   });
-
-  test("does not treat crust-task or timestamp as a message host", () => {
-    expect(isMessageHostTag("crust-task")).toBe(false);
-    expect(isMessageHostTag("chat-day-timestamp")).toBe(false);
-    expect(isIgnoredTurnChildTag("chat-day-timestamp")).toBe(true);
-    expect(isMessageHostTag("user-query")).toBe(true);
-    expect(isMessageHostTag("MODEL-RESPONSE")).toBe(true);
-  });
 });
 
-describe("navigator live tick", () => {
-  test("generating → last item, not an earlier model", () => {
+describe("live tick is the last item", () => {
+  test("4 shipped ticks, generating → index 3", () => {
     expect(liveNavigatorIndex(4, true)).toBe(3);
-    expect(liveNavigatorIndex(1, true)).toBe(0);
   });
 
-  test("idle → no live tick", () => {
+  test("findLast(model) misses a trailing user; last-item does not", () => {
+    const roles = ["user", "model", "user"] as const;
+    expect(legacyFindLastModelIndex([...roles], true)).toBe(1);
+    expect(liveNavigatorIndex(roles.length, true)).toBe(2);
+  });
+
+  test("timestamp wrongly counted as model still must not win over a later user", () => {
+    const roles = ["model", "user", "model", "user"] as const;
+    expect(legacyFindLastModelIndex([...roles], true)).toBe(2);
+    expect(liveNavigatorIndex(roles.length, true)).toBe(3);
+  });
+
+  test("idle and empty", () => {
     expect(liveNavigatorIndex(4, false)).toBe(-1);
     expect(liveNavigatorIndex(0, true)).toBe(-1);
+    expect(legacyFindLastModelIndex(["user", "model"], false)).toBe(-1);
   });
 });
 
-describe("immersive / canvas", () => {
-  test("hides navigator when a large chip is in view", () => {
-    expect(
-      shouldHideNavigatorForImmersive(
-        [
-          { width: 708, height: 133, top: -673, bottom: -540 },
-          { width: 708, height: 902, top: 424, bottom: 1326 },
-        ],
-        1000,
-      ),
-    ).toBe(true);
+describe("open canvas hides the rail; a closed card does not", () => {
+  test("dump: offscreen 133px chip alone does not hide", () => {
+    expect(isLargeImmersiveRect(OFFSCREEN_CHIP, 1000)).toBe(false);
+    expect(shouldHideNavigatorForImmersive([OFFSCREEN_CHIP], 1000)).toBe(false);
   });
 
-  test("keeps navigator for closed canvas cards", () => {
+  test("dump: 708×902 chip at y=424 hides the rail", () => {
+    expect(isLargeImmersiveRect(OPEN_CANVAS, 1000)).toBe(true);
+    expect(shouldHideNavigatorForImmersive([OFFSCREEN_CHIP, OPEN_CANVAS], 1000)).toBe(true);
+  });
+
+  test("large chip fully above or below the viewport does not hide", () => {
+    expect(isLargeImmersiveRect({ width: 708, height: 902, top: -1200, bottom: -298 }, 1000)).toBe(false);
+    expect(isLargeImmersiveRect({ width: 708, height: 902, top: 1000, bottom: 1902 }, 1000)).toBe(false);
+  });
+
+  test("in-view card under 240px stays a card", () => {
     expect(isLargeImmersiveRect({ width: 708, height: 133, top: 200, bottom: 333 }, 1000)).toBe(false);
-    expect(shouldHideNavigatorForImmersive([{ width: 708, height: 133, top: 200, bottom: 333 }], 1000)).toBe(false);
   });
 });
 
-describe("stars vs canvas chrome", () => {
-  test("hides sticky action bar when the message has scrolled off", () => {
-    expect(actionBarIsDetachedFromMessage({ actionTop: -16, messageBottom: -200 })).toBe(true);
-    expect(actionBarIsDetachedFromMessage({ actionTop: 1778, messageBottom: 1810 })).toBe(false);
+describe("live DOM open-canvas signals", () => {
+  const closedCard = {
+    hasInlinePreview: false,
+    hasCloseControl: false,
+    rect: { width: 708, height: 133, top: 200, bottom: 333 },
+  };
+  const openChip = {
+    hasInlinePreview: true,
+    hasCloseControl: true,
+    rect: { width: 708, height: 902, top: 424, bottom: 1326 },
+  };
+
+  test("inline-preview + Close is open even if the size heuristic would miss", () => {
+    expect(
+      chipLooksOpenFromDom({
+        hasInlinePreview: true,
+        hasCloseControl: true,
+        rect: { width: 708, height: 180, top: 200, bottom: 380 },
+        viewportHeight: 1000,
+      }),
+    ).toBe(true);
+    expect(looksLikeCanvasCloseControl("Close")).toBe(true);
+    expect(looksLikeCanvasCloseControl("关闭")).toBe(true);
+    expect(looksLikeCanvasCloseControl("Close sidebar")).toBe(false);
+    expect(looksLikeCanvasCloseControl("Open")).toBe(false);
   });
 
-  test("detects overlap with the open canvas", () => {
+  test("closed gem-processing-card (Open, no preview) is not open", () => {
+    expect(chipLooksOpenFromDom({ ...closedCard, viewportHeight: 1000 })).toBe(false);
+    expect(isImmersiveOpen({ chatWindowHasCanvasStyling: false, chips: [closedCard], viewportHeight: 1000 })).toBe(false);
+  });
+
+  test("dump pair: one closed card + one preview/Close canvas is open", () => {
+    expect(isImmersiveOpen({ chatWindowHasCanvasStyling: false, chips: [closedCard, openChip], viewportHeight: 1000 })).toBe(true);
+  });
+
+  test("chat-window.lm-canvas-styling is open even without a measured chip", () => {
+    expect(CANVAS_WINDOW_SELECTOR).toBe("chat-window.lm-canvas-styling");
+    expect(isImmersiveOpen({ chatWindowHasCanvasStyling: true, chips: [closedCard], viewportHeight: 1000 })).toBe(true);
+    expect(isImmersiveOpen({ chatWindowHasCanvasStyling: false, chips: [], viewportHeight: 1000 })).toBe(false);
+  });
+
+  test("size fallback still opens a large in-view host without Close", () => {
     expect(
-      rectsOverlap(
-        { top: -16, bottom: 20, left: 442, right: 1150 },
-        { top: 424, bottom: 1326, left: 448, right: 1156 },
-      ),
-    ).toBe(false);
-    expect(
-      rectsOverlap(
-        { top: 430, bottom: 466, left: 442, right: 1150 },
-        { top: 424, bottom: 1326, left: 448, right: 1156 },
-      ),
+      chipLooksOpenFromDom({
+        hasInlinePreview: false,
+        hasCloseControl: false,
+        rect: OPEN_CANVAS,
+        viewportHeight: 1000,
+      }),
     ).toBe(true);
   });
 });
 
-describe("chat list vs native flag", () => {
-  test("hides GG++ status when remy-goal-status-badge is present", () => {
+describe("stars on sticky canvas-top actions", () => {
+  test("dump sticky bar does not geometrically overlap the open canvas", () => {
+    expect(rectsOverlap(STICKY_ACTIONS, OPEN_CANVAS)).toBe(false);
+  });
+
+  test("first reply scrolled off: hide the star stuck at y=-16", () => {
+    expect(
+      shouldHideModelStar({
+        action: STICKY_ACTIONS,
+        messageBottom: -200,
+        chips: [OFFSCREEN_CHIP, OPEN_CANVAS],
+        viewportHeight: 1000,
+      }),
+    ).toBe(true);
+    expect(actionBarIsDetachedFromMessage({ actionTop: -16, messageBottom: -200 })).toBe(true);
+  });
+
+  test("second reply actions at y=1778 stay", () => {
+    expect(
+      shouldHideModelStar({
+        action: INFLOW_ACTIONS,
+        messageBottom: 1810,
+        chips: [OPEN_CANVAS],
+        viewportHeight: 1000,
+      }),
+    ).toBe(false);
+  });
+
+  test("action row painted on the open canvas hides even if the message is still tall", () => {
+    const onCanvas = { left: 442, top: 430, right: 1150, bottom: 466 };
+    expect(rectsOverlap(onCanvas, OPEN_CANVAS)).toBe(true);
+    expect(
+      shouldHideModelStar({
+        action: onCanvas,
+        messageBottom: 1326,
+        chips: [OPEN_CANVAS],
+        viewportHeight: 1000,
+      }),
+    ).toBe(true);
+  });
+
+  test("sticky header with the message still on screen is not detached", () => {
+    expect(actionBarIsDetachedFromMessage({ actionTop: -16, messageBottom: 400 })).toBe(false);
+  });
+
+  test("user-star hosts are in the action-row selector", () => {
+    expect(STAR_ACTION_ROW_SELECTOR).toContain("luminous-actions-container");
+    expect(STAR_ACTION_ROW_SELECTOR).toContain("query-content-actions");
+    expect(STAR_ACTION_ROW_SELECTOR).toContain("message-actions");
+  });
+});
+
+describe("sidebar flag", () => {
+  test("remy-goal-status-badge hides GG++ status; other rows keep it", () => {
     expect(shouldHideChatListStatus(true)).toBe(true);
     expect(shouldHideChatListStatus(false)).toBe(false);
+  });
+
+  test("host is trailing-slot-content when present", () => {
+    expect(chatListStatusHost(true)).toBe("trailing-slot");
+    expect(chatListStatusHost(false)).toBe("row");
+  });
+});
+
+describe("preferTask is home-only", () => {
+  test("Task thread (not home, no spark toggle) does not click", () => {
+    expect(
+      preferTaskShouldClick({
+        isHome: false,
+        href: "https://gemini.google.com/app/44eaf038f87ea041",
+        doneForHref: "",
+        tempChatOn: false,
+        taskAlreadySelected: false,
+        hasTaskButton: false,
+      }),
+    ).toBe(false);
+  });
+
+  test("never clicks on /app/<id> even if isHome is wrongly true", () => {
+    expect(
+      preferTaskShouldClick({
+        isHome: true,
+        href: "https://gemini.google.com/app/44eaf038f87ea041",
+        doneForHref: "",
+        tempChatOn: false,
+        taskAlreadySelected: false,
+        hasTaskButton: true,
+      }),
+    ).toBe(false);
+  });
+
+  test("home clicks once", () => {
+    const home = {
+      isHome: true,
+      href: "https://gemini.google.com/app",
+      doneForHref: "",
+      tempChatOn: false,
+      taskAlreadySelected: false,
+      hasTaskButton: true,
+    };
+    expect(preferTaskShouldClick(home)).toBe(true);
+    expect(preferTaskShouldClick({ ...home, doneForHref: home.href })).toBe(false);
+    expect(preferTaskShouldClick({ ...home, tempChatOn: true })).toBe(false);
+    expect(preferTaskShouldClick({ ...home, taskAlreadySelected: true })).toBe(false);
+    expect(preferTaskShouldClick({ ...home, hasTaskButton: false })).toBe(false);
+  });
+});
+
+describe("generating signal", () => {
+  test("visible stop outside immersive counts; chip chrome does not", () => {
+    expect(stopButtonCountsAsGenerating(true, false)).toBe(true);
+    expect(stopButtonCountsAsGenerating(true, true)).toBe(false);
+    expect(stopButtonCountsAsGenerating(false, false)).toBe(false);
   });
 });
 
 describe("immersive hosts and foreign timelines", () => {
-  test("treats chip and panel tags as immersive hosts", () => {
+  test("treats chip, panel, and inline-preview tags as immersive hosts", () => {
     expect(isImmersiveHostTag("immersive-entry-chip")).toBe(true);
     expect(isImmersiveHostTag("immersive-panel")).toBe(true);
     expect(isImmersiveHostTag("code-immersive-panel")).toBe(true);
+    expect(isImmersiveHostTag("inline-preview")).toBe(true);
     expect(isImmersiveHostTag("user-query")).toBe(false);
     expect(IMMERSIVE_HOST_SELECTOR).toContain("immersive-panel");
+    expect(IMMERSIVE_HOST_SELECTOR).toContain("inline-preview");
   });
 
   test("names Voyager ruler so canvas-open CSS can hide it", () => {
@@ -111,5 +302,19 @@ describe("immersive hosts and foreign timelines", () => {
     expect(FOREIGN_TIMELINE_SELECTOR).toContain(".gv-timeline-style-ruler");
     const css = foreignTimelineHideCss();
     expect(css).toBe("body.ggpp-immersive-open .gemini-timeline-bar, body.ggpp-immersive-open .gv-timeline-style-ruler");
+  });
+
+  test("hides GG++ chrome that sits on the canvas", () => {
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-chatbar");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-ms");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-q");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".uspp-floating");
+    expect(immersiveChromeHideCss()).toBe("body.ggpp-immersive-open :is(.ggpp-chatbar, .ggpp-ms, .ggpp-q, .uspp-floating)");
+  });
+
+  test("hides GG++ timestamps, not native chat-day-timestamp", () => {
+    const css = immersiveTimestampHideCss();
+    expect(css).toContain("[data-ggpp-ts]");
+    expect(css).not.toContain("chat-day-timestamp");
   });
 });

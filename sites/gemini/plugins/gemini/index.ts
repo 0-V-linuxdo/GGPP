@@ -1,6 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { isVisible, nextFrame } from "../../../../src/lib/dom";
-import { IMMERSIVE_HOST_SELECTOR } from "./taskLayout";
+import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGenerating } from "./taskLayout";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -53,6 +53,8 @@ export const SEL = {
   codeBlock: "code-block",
   immersiveChip: "immersive-entry-chip",
   immersiveHost: IMMERSIVE_HOST_SELECTOR,
+  inlinePreview: "inline-preview",
+  canvasWindow: CANVAS_WINDOW_SELECTOR,
   goalBadge: "remy-goal-status-badge",
   trailingSlot: ".trailing-slot-content",
 } as const;
@@ -188,7 +190,9 @@ export default definePlugin({
     }
 
     function isGenerating() {
-      return qa(SEL.stop).some((el) => isVisible(el) && !el.closest(SEL.immersiveChip));
+      return qa(SEL.stop).some((el) =>
+        stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
+      );
     }
 
     function title() {

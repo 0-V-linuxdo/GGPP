@@ -1,6 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
+import { immersiveTimestampHideCss } from "../gemini/taskLayout";
 
 /**
  * Gemini shows no message times, so GG++ records them: when you send a prompt
@@ -45,6 +46,7 @@ export default definePlugin({
       user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, -16px); margin: 0; white-space: nowrap; }
       model-response[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); }
       @media print { :is(user-query, model-response)[data-ggpp-ts]::before { display: none; } }
+      ${immersiveTimestampHideCss()} { display: none !important; }
     `);
 
     /** Stable keys: the reply's id for replies; the turn id (plus a text hash as a fallback) for prompts. */

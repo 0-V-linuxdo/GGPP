@@ -2,7 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { h, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
-import { shouldHideChatListStatus } from "../gemini/taskLayout";
+import { chatListStatusHost, shouldHideChatListStatus } from "../gemini/taskLayout";
 
 /** Status marks on side panel chats: replying, finished while you were away, or error. */
 
@@ -43,7 +43,8 @@ export default definePlugin({
           mark?.remove();
           continue;
         }
-        const host = row.querySelector<HTMLElement>(gemini.SEL.trailingSlot) ?? row;
+        const slot = row.querySelector<HTMLElement>(gemini.SEL.trailingSlot);
+        const host = chatListStatusHost(!!slot) === "trailing-slot" && slot ? slot : row;
         if (!mark) {
           mark = h("span", { class: "ggpp-cls", "aria-hidden": "true" });
           host.append(mark);

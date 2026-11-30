@@ -138,7 +138,7 @@ describe("GG++ userscript @icon (SVG data URI + ++ cutouts)", () => {
   test("name/version unchanged; SVG data URI single-line; decode hash matches SVG file", () => {
     const cfg = loadCfg();
     expect(cfg.name).toBe("GG++");
-    expect(cfg.version).toBe("0.2.0");
+    expect(cfg.version).toBe(JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")).version);
     const { buf, text } = parseSvgDataUri(cfg.icon!);
     expect(sha256(buf)).toBe(EXPECT_SVG_SHA256);
     expect(buf.equals(readFileSync(US_SVG))).toBe(true);

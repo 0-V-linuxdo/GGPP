@@ -9,7 +9,7 @@ export function isMessageHostTag(tagName: string): boolean {
 
 export function isIgnoredTurnChildTag(tagName: string): boolean {
   const tag = tagName.toUpperCase();
-  return tag === "CHAT-DAY-TIMESTAMP" || tag === "MODEL-RESPONSE-DISCLAIMERS";
+  return tag === "CHAT-DAY-TIMESTAMP" || tag === "MODEL-RESPONSE-DISCLAIMERS" || tag === "DIV";
 }
 
 export function collectMessageHostTags(childTags: string[]): string[] {
@@ -20,6 +20,13 @@ export function collectMessageHostTags(childTags: string[]): string[] {
 export function liveNavigatorIndex(itemCount: number, generating: boolean): number {
   if (!generating || itemCount < 1) return -1;
   return itemCount - 1;
+}
+
+/** The bug: dashed tick lands on an earlier model when a later non-model exists. */
+export function legacyFindLastModelIndex(roles: Array<"user" | "model">, generating: boolean): number {
+  if (!generating) return -1;
+  for (let i = roles.length - 1; i >= 0; i--) if (roles[i] === "model") return i;
+  return -1;
 }
 
 export function isLargeImmersiveRect(
@@ -39,7 +46,14 @@ export function shouldHideNavigatorForImmersive(
 }
 
 /** Open canvas hosts besides the collapsed/expanded chip. */
-export const IMMERSIVE_HOST_SELECTOR = "immersive-entry-chip, immersive-panel, code-immersive-panel";
+export const IMMERSIVE_HOST_SELECTOR = "immersive-entry-chip, immersive-panel, code-immersive-panel, inline-preview";
+
+/** Gemini applies this class to the chat window while a canvas is expanded. */
+export const CANVAS_WINDOW_SELECTOR = "chat-window.lm-canvas-styling";
+
+export const STAR_ACTION_ROW_SELECTOR = "message-actions, .luminous-actions-container, .query-content-actions";
+
+export const IMMERSIVE_CHROME_SELECTOR = ".ggpp-chatbar, .ggpp-ms, .ggpp-q, .uspp-floating";
 
 /** Gemini Voyager (and similar) timeline rails that sit on the same edge as BetterNavigator. */
 export const FOREIGN_TIMELINE_SELECTOR = ".gemini-timeline-bar, .gv-timeline-style-ruler";
@@ -48,9 +62,42 @@ export function foreignTimelineHideCss(prefix = "body.ggpp-immersive-open"): str
   return FOREIGN_TIMELINE_SELECTOR.split(",").map((sel) => `${prefix} ${sel.trim()}`).join(", ");
 }
 
+export function immersiveChromeHideCss(prefix = "body.ggpp-immersive-open"): string {
+  return `${prefix} :is(${IMMERSIVE_CHROME_SELECTOR})`;
+}
+
+export function immersiveTimestampHideCss(prefix = "body.ggpp-immersive-open"): string {
+  return `${prefix} :is(user-query, model-response)[data-ggpp-ts]::before`;
+}
+
 export function isImmersiveHostTag(tagName: string): boolean {
   const tag = tagName.toLowerCase();
-  return tag === "immersive-entry-chip" || tag === "immersive-panel" || tag === "code-immersive-panel";
+  return tag === "immersive-entry-chip" || tag === "immersive-panel" || tag === "code-immersive-panel" || tag === "inline-preview";
+}
+
+export function looksLikeCanvasCloseControl(label: string): boolean {
+  return /^(close|关闭)$/i.test(label.replace(/\s+/g, " ").trim());
+}
+
+export type ImmersiveChipSignal = {
+  hasInlinePreview: boolean;
+  hasCloseControl: boolean;
+  rect: { width: number; height: number; top: number; bottom: number };
+};
+
+/** Preview + Close in the live chip is open; size ≥240×240 in view is the fallback. */
+export function chipLooksOpenFromDom(opts: ImmersiveChipSignal & { viewportHeight?: number }): boolean {
+  if (opts.hasInlinePreview && opts.hasCloseControl) return true;
+  return isLargeImmersiveRect(opts.rect, opts.viewportHeight);
+}
+
+export function isImmersiveOpen(opts: {
+  chatWindowHasCanvasStyling: boolean;
+  chips: ImmersiveChipSignal[];
+  viewportHeight?: number;
+}): boolean {
+  if (opts.chatWindowHasCanvasStyling) return true;
+  return opts.chips.some((chip) => chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight }));
 }
 
 /** Sticky / canvas-chrome action bar whose message body has scrolled off the top. */
@@ -70,7 +117,46 @@ export function rectsOverlap(
   return a.bottom > b.top && a.top < b.bottom && a.right > b.left && a.left < b.right;
 }
 
+export function shouldHideModelStar(opts: {
+  action: { top: number; bottom: number; left: number; right: number };
+  messageBottom: number;
+  chips: { width: number; height: number; top: number; bottom: number; left: number; right: number }[];
+  viewportHeight?: number;
+}): boolean {
+  if (actionBarIsDetachedFromMessage({ actionTop: opts.action.top, messageBottom: opts.messageBottom })) return true;
+  const vh = opts.viewportHeight ?? 800;
+  return opts.chips.some((chip) => {
+    if (!isLargeImmersiveRect(chip, vh)) return false;
+    return rectsOverlap(opts.action, chip);
+  });
+}
+
 /** Native Task rows already show remy-goal-status-badge (flag). Hide GG++ status. */
 export function shouldHideChatListStatus(nativeGoalBadgePresent: boolean): boolean {
   return nativeGoalBadgePresent;
+}
+
+/** Remaining marks go in .trailing-slot-content, not position:absolute; right:36px. */
+export function chatListStatusHost(hasTrailingSlot: boolean): "trailing-slot" | "row" {
+  return hasTrailingSlot ? "trailing-slot" : "row";
+}
+
+/** preferTask is a home-screen toggle click, not a thread adapter. Thread spark count was 0. */
+export function preferTaskShouldClick(opts: {
+  isHome: boolean;
+  href: string;
+  doneForHref: string;
+  tempChatOn: boolean;
+  taskAlreadySelected: boolean;
+  hasTaskButton: boolean;
+}): boolean {
+  if (!opts.isHome || opts.doneForHref === opts.href) return false;
+  if (opts.tempChatOn || opts.taskAlreadySelected || !opts.hasTaskButton) return false;
+  if (/\/(?:app|gem\/[^/]+|chat)\/[0-9a-f]{8,}(?:[/?#]|$)/i.test(opts.href)) return false;
+  return true;
+}
+
+/** Stop control inside an immersive chip is canvas chrome, not "this chat is generating". */
+export function stopButtonCountsAsGenerating(visible: boolean, insideImmersiveHost: boolean): boolean {
+  return visible && !insideImmersiveHost;
 }

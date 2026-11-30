@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.2
+// @version      0.2.3
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1734,7 +1734,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.2" : "0.0.0";
+  var VERSION = true ? "0.2.3" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -4470,13 +4470,30 @@ Public License instead of this License.  But first, please read
     if (rect.width < min || rect.height < min) return false;
     return rect.bottom > 0 && rect.top < viewportHeight;
   }
-  function shouldHideNavigatorForImmersive(chips, viewportHeight = 800) {
-    return chips.some((chip) => isLargeImmersiveRect(chip, viewportHeight));
-  }
-  var IMMERSIVE_HOST_SELECTOR = "immersive-entry-chip, immersive-panel, code-immersive-panel";
+  var IMMERSIVE_HOST_SELECTOR = "immersive-entry-chip, immersive-panel, code-immersive-panel, inline-preview";
+  var CANVAS_WINDOW_SELECTOR = "chat-window.lm-canvas-styling";
+  var STAR_ACTION_ROW_SELECTOR = "message-actions, .luminous-actions-container, .query-content-actions";
+  var IMMERSIVE_CHROME_SELECTOR = ".ggpp-chatbar, .ggpp-ms, .ggpp-q, .uspp-ggpp-floating";
   var FOREIGN_TIMELINE_SELECTOR = ".gemini-timeline-bar, .gv-timeline-style-ruler";
   function foreignTimelineHideCss(prefix = "body.ggpp-immersive-open") {
     return FOREIGN_TIMELINE_SELECTOR.split(",").map((sel) => `${prefix} ${sel.trim()}`).join(", ");
+  }
+  function immersiveChromeHideCss(prefix = "body.ggpp-immersive-open") {
+    return `${prefix} :is(${IMMERSIVE_CHROME_SELECTOR})`;
+  }
+  function immersiveTimestampHideCss(prefix = "body.ggpp-immersive-open") {
+    return `${prefix} :is(user-query, model-response)[data-ggpp-ts]::before`;
+  }
+  function looksLikeCanvasCloseControl(label) {
+    return /^(close|关闭)$/i.test(label.replace(/\s+/g, " ").trim());
+  }
+  function chipLooksOpenFromDom(opts) {
+    if (opts.hasInlinePreview && opts.hasCloseControl) return true;
+    return isLargeImmersiveRect(opts.rect, opts.viewportHeight);
+  }
+  function isImmersiveOpen(opts) {
+    if (opts.chatWindowHasCanvasStyling) return true;
+    return opts.chips.some((chip) => chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight }));
   }
   function actionBarIsDetachedFromMessage(opts) {
     const top = opts.viewportTop ?? 0;
@@ -4485,8 +4502,28 @@ Public License instead of this License.  But first, please read
   function rectsOverlap(a3, b3) {
     return a3.bottom > b3.top && a3.top < b3.bottom && a3.right > b3.left && a3.left < b3.right;
   }
+  function shouldHideModelStar(opts) {
+    if (actionBarIsDetachedFromMessage({ actionTop: opts.action.top, messageBottom: opts.messageBottom })) return true;
+    const vh = opts.viewportHeight ?? 800;
+    return opts.chips.some((chip) => {
+      if (!isLargeImmersiveRect(chip, vh)) return false;
+      return rectsOverlap(opts.action, chip);
+    });
+  }
   function shouldHideChatListStatus(nativeGoalBadgePresent) {
     return nativeGoalBadgePresent;
+  }
+  function chatListStatusHost(hasTrailingSlot) {
+    return hasTrailingSlot ? "trailing-slot" : "row";
+  }
+  function preferTaskShouldClick(opts) {
+    if (!opts.isHome || opts.doneForHref === opts.href) return false;
+    if (opts.tempChatOn || opts.taskAlreadySelected || !opts.hasTaskButton) return false;
+    if (/\/(?:app|gem\/[^/]+|chat)\/[0-9a-f]{8,}(?:[/?#]|$)/i.test(opts.href)) return false;
+    return true;
+  }
+  function stopButtonCountsAsGenerating(visible, insideImmersiveHost) {
+    return visible && !insideImmersiveHost;
   }
 
   var READ_LINE = 0.28;
@@ -4530,6 +4567,7 @@ Public License instead of this License.  But first, please read
       }
       .ggpp-nav-rail[hidden] { display: none; }
       ${foreignTimelineHideCss()} { display: none !important; }
+      ${immersiveChromeHideCss()} { display: none !important; }
       .ggpp-nav-tick { all: unset; box-sizing: border-box; display: flex; justify-content: flex-end; align-items: center; width: 2.5rem; height: var(--ggpp-tick-h, .75rem); cursor: pointer; flex: none; }
       .ggpp-nav-tick::after { content: ""; height: 1px; width: .375rem; background: var(--ggpp-fg-3); transition: width .15s, background .15s; }
       .ggpp-nav-tick[data-role="model"]::after { width: .75rem; }
@@ -4573,14 +4611,28 @@ Public License instead of this License.  But first, please read
       function collect2() {
         items = gemini.messages().filter((m3) => showAssistant || m3.role === "user");
       }
+      function hostOpenSignal(el) {
+        const r3 = el.getBoundingClientRect();
+        const preview2 = el.tagName.toLowerCase() === "inline-preview" ? el : el.querySelector("inline-preview");
+        const pr = preview2 instanceof HTMLElement ? preview2.getBoundingClientRect() : null;
+        const hasCloseControl = [...el.querySelectorAll("button, [role='button']")].some((btn) => {
+          const br = btn.getBoundingClientRect();
+          if (br.width < 1 || br.height < 1) return false;
+          return looksLikeCanvasCloseControl(`${btn.getAttribute("aria-label") ?? ""} ${btn.innerText ?? ""}`);
+        });
+        return {
+          hasInlinePreview: !!pr && pr.width > 0 && pr.height > 0,
+          hasCloseControl,
+          rect: { width: r3.width, height: r3.height, top: r3.top, bottom: r3.bottom }
+        };
+      }
       function immersiveOpen() {
-        return shouldHideNavigatorForImmersive(
-          gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map((el) => {
-            const r3 = el.getBoundingClientRect();
-            return { width: r3.width, height: r3.height, top: r3.top, bottom: r3.bottom };
-          }),
-          innerHeight
-        );
+        const chatWindow = gemini.q(gemini.SEL.chatWindow);
+        return isImmersiveOpen({
+          chatWindowHasCanvasStyling: !!gemini.q(gemini.SEL.canvasWindow ?? CANVAS_WINDOW_SELECTOR) || !!chatWindow?.classList.contains("lm-canvas-styling"),
+          chips: gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map(hostOpenSignal),
+          viewportHeight: innerHeight
+        });
       }
       function syncImmersiveClass(open = immersiveOpen()) {
         document.documentElement.classList.toggle("ggpp-immersive-open", open);
@@ -4726,7 +4778,7 @@ Public License instead of this License.  But first, please read
         document.documentElement.classList.remove("ggpp-immersive-open");
         document.body?.classList.remove("ggpp-immersive-open");
       });
-      ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => (scheduleRender(), scheduleRender)));
+      ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => (scheduleRender(), scheduleRender)));
       ctx.on("gemini:route", () => {
         current3 = -1;
         scheduleRender();
@@ -4868,7 +4920,7 @@ Public License instead of this License.  But first, please read
         queues = { ...value, ...queues.new ? { new: queues.new } : {} };
         render();
       });
-      const replying = () => gemini.isGenerating() || gemini.qa(gemini.SEL.stop).some(isVisible);
+      const replying = () => gemini.isGenerating();
       window.addEventListener(
         "keydown",
         (e3) => {
@@ -4939,7 +4991,9 @@ Public License instead of this License.  But first, please read
       document.addEventListener(
         "click",
         (e3) => {
-          if (e3.target.closest?.(gemini.SEL.stop)) stoppedAt = Date.now();
+          const t3 = e3.target;
+          if (!t3.closest?.(gemini.SEL.stop) || t3.closest?.(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) return;
+          stoppedAt = Date.now();
         },
         { capture: true, signal: ctx.signal }
       );
@@ -5598,7 +5652,8 @@ Public License instead of this License.  But first, please read
             mark?.remove();
             continue;
           }
-          const host2 = row.querySelector(gemini.SEL.trailingSlot) ?? row;
+          const slot = row.querySelector(gemini.SEL.trailingSlot);
+          const host2 = chatListStatusHost(!!slot) === "trailing-slot" && slot ? slot : row;
           if (!mark) {
             mark = h4("span", { class: "ggpp-cls", "aria-hidden": "true" });
             host2.append(mark);
@@ -6754,6 +6809,8 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     codeBlock: "code-block",
     immersiveChip: "immersive-entry-chip",
     immersiveHost: IMMERSIVE_HOST_SELECTOR,
+    inlinePreview: "inline-preview",
+    canvasWindow: CANVAS_WINDOW_SELECTOR,
     goalBadge: "remy-goal-status-badge",
     trailingSlot: ".trailing-slot-content"
   };
@@ -6844,7 +6901,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         return all.find(isVisible) ?? all[0] ?? null;
       }
       function isGenerating() {
-        return qa(SEL.stop).some((el) => isVisible(el) && !el.closest(SEL.immersiveChip));
+        return qa(SEL.stop).some(
+          (el) => stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip))
+        );
       }
       function title() {
         const active2 = q4(`${SEL.conversationRow} a[aria-current='page'], ${SEL.conversationRow} a.is-active`);
@@ -7833,20 +7892,25 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       function starShouldHide(msg, row) {
         const rr = row.getBoundingClientRect();
         const mr = msg.getBoundingClientRect();
-        if (actionBarIsDetachedFromMessage({ actionTop: rr.top, messageBottom: mr.bottom })) return true;
-        return gemini.qa(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip).some((chip) => {
-          const c3 = chip.getBoundingClientRect();
-          if (!isLargeImmersiveRect(c3, innerHeight)) return false;
-          return rectsOverlap(
-            { top: rr.top, bottom: rr.bottom, left: rr.left, right: rr.right },
-            { top: c3.top, bottom: c3.bottom, left: c3.left, right: c3.right }
-          );
+        return shouldHideModelStar({
+          action: { top: rr.top, bottom: rr.bottom, left: rr.left, right: rr.right },
+          messageBottom: mr.bottom,
+          chips: gemini.qa(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip).map((chip) => {
+            const c3 = chip.getBoundingClientRect();
+            return { width: c3.width, height: c3.height, top: c3.top, bottom: c3.bottom, left: c3.left, right: c3.right };
+          }),
+          viewportHeight: innerHeight
         });
+      }
+      function starActionRow(msg, btn) {
+        const row = btn.closest(STAR_ACTION_ROW_SELECTOR) ?? msg.querySelector(STAR_ACTION_ROW_SELECTOR);
+        return row instanceof HTMLElement ? row : null;
       }
       function syncStarVisibility() {
         for (const [msg, btn] of buttons) {
-          const row = btn.closest("message-actions") ?? msg.querySelector("message-actions");
-          if (!(row instanceof HTMLElement) || !msg.isConnected) continue;
+          if (!msg.isConnected) continue;
+          const row = starActionRow(msg, btn);
+          if (!row) continue;
           btn.hidden = starShouldHide(msg, row);
         }
       }
@@ -7866,6 +7930,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           if (buttons.has(msg)) return;
           const btn = starButton(msg);
           row.append(btn);
+          btn.hidden = starShouldHide(msg, row);
           return () => releaseStarButton(buttons, msg, btn);
         })
       );
@@ -7939,7 +8004,8 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       }
       if (ctx.settings.showInHeader) {
         ctx.cleanup(
-          gemini.watch(`${gemini.SEL.topBar} ${gemini.SEL.conversationMenuButton}`, (more) => {
+          gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
+            if (more.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`)) return;
             const btn = h4("button", { class: "ggpp-star-btn", type: "button", title: "Starred messages", "aria-label": "Starred messages" }, icon(I3.star, 18));
             wrap2 = h4("span", { class: "ggpp-stars-wrap" }, btn);
             const w4 = wrap2;
@@ -8045,6 +8111,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, -16px); margin: 0; white-space: nowrap; }
       model-response[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); }
       @media print { :is(user-query, model-response)[data-ggpp-ts]::before { display: none; } }
+      ${immersiveTimestampHideCss()} { display: none !important; }
     `);
       const keyOf = (el) => {
         const turn = el.closest(gemini.SEL.conversationTurn)?.id;
@@ -8307,8 +8374,6 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     }
   });
 
-  var TASK_SELECTED = "chat-spark-toggle gem-segmented-button[data-value='40'].gem-segmented-button-selected";
-  var TASK_BUTTON = "chat-spark-toggle gem-segmented-button[data-value='40'] button";
   var TASK_LABEL = /task|assign a task|^assign$/i;
   var TEMP_ON = "temp-chat-button button[aria-pressed='true'], gem-icon-button.temp-chat-button[aria-pressed='true'] button, gem-icon-button.temp-chat-button button[aria-pressed='true']";
   var preferTask_default = definePlugin({
@@ -8323,21 +8388,27 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     start(ctx) {
       const gemini = ctx.use("gemini");
       let doneFor = "";
-      const taskButton = () => gemini.q(TASK_BUTTON) ?? gemini.qa("chat-spark-toggle button").find((el) => TASK_LABEL.test(`${el.innerText} ${el.getAttribute("aria-label") ?? ""}`)) ?? null;
+      const taskButton = () => gemini.q(gemini.SEL.sparkTaskButton) ?? gemini.qa(`${gemini.SEL.sparkToggle} button`).find((el) => TASK_LABEL.test(`${el.innerText} ${el.getAttribute("aria-label") ?? ""}`)) ?? null;
       const tryEnable = () => {
         const r3 = gemini.route();
-        if (!r3.isHome || doneFor === r3.href) return;
-        if (gemini.q(TEMP_ON)) return;
-        if (gemini.q(TASK_SELECTED)) {
-          doneFor = r3.href;
+        const taskAlreadySelected = !!gemini.q(`${gemini.SEL.sparkTask}.gem-segmented-button-selected`);
+        const btn = taskButton();
+        if (r3.isHome && taskAlreadySelected) doneFor = r3.href;
+        if (!preferTaskShouldClick({
+          isHome: r3.isHome && !r3.conversationId,
+          href: r3.href,
+          doneForHref: doneFor,
+          tempChatOn: !!gemini.q(TEMP_ON),
+          taskAlreadySelected,
+          hasTaskButton: !!btn
+        })) {
           return;
         }
-        const btn = taskButton();
         if (!btn) return;
         doneFor = r3.href;
         btn.click();
       };
-      ctx.cleanup(gemini.watch("chat-spark-toggle", () => void setTimeout(tryEnable, 150)));
+      ctx.cleanup(gemini.watch(gemini.SEL.sparkToggle, () => void setTimeout(tryEnable, 150)));
       ctx.on("gemini:route", ({ route }) => {
         if (!route.isHome) doneFor = "";
         setTimeout(tryEnable, 300);
