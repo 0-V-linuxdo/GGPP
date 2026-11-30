@@ -3,6 +3,7 @@ import { h, isEditable, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { GeminiApi, Message } from "../gemini";
+import { liveNavigatorIndex, shouldHideNavigatorForImmersive } from "../gemini/taskLayout";
 
 /**
  * A Notion-style outline of the conversation: a tick rail at the right edge of
@@ -106,11 +107,22 @@ export default definePlugin({
       items = gemini.messages().filter((m) => showAssistant || m.role === "user");
     }
 
+    function immersiveOpen() {
+      return shouldHideNavigatorForImmersive(
+        gemini.qa(gemini.SEL.immersiveChip).map((el) => {
+          const r = el.getBoundingClientRect();
+          return { width: r.width, height: r.height, top: r.top, bottom: r.bottom };
+        }),
+        innerHeight,
+      );
+    }
+
     function render() {
       collect();
-      rail.hidden = items.length < 2;
+      rail.hidden = items.length < 2 || immersiveOpen();
       if (rail.hidden) return;
-      const live = gemini.isGenerating() ? items.findLast((m) => m.role === "model") : undefined;
+      const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating());
+      const live = liveIdx >= 0 ? items[liveIdx] : undefined;
       ticks.replaceChildren(
         ...items.map((m, i) =>
           h("button", {
@@ -138,6 +150,18 @@ export default definePlugin({
     }
 
     function place() {
+      if (items.length < 2) {
+        rail.hidden = true;
+        return;
+      }
+      if (immersiveOpen()) {
+        rail.hidden = true;
+        return;
+      }
+      if (rail.hidden) {
+        render();
+        return;
+      }
       const scroller = gemini.scroller();
       if (!scroller || rail.hidden) return;
       const r = scroller.getBoundingClientRect();
@@ -239,7 +263,7 @@ export default definePlugin({
         track();
       }, 150);
     };
-    ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`, () => (scheduleRender(), scheduleRender)));
+    ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${gemini.SEL.immersiveChip}`, () => (scheduleRender(), scheduleRender)));
     ctx.on("gemini:route", () => {
       current = -1;
       scheduleRender();

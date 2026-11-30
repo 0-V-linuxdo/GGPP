@@ -18,6 +18,10 @@ export const SEL = {
   userLine: ":is(.query-text-line, .query-bullet-item)",
   userBubble: ".user-query-bubble-with-background",
   modelResponse: "model-response",
+  sparkToggle: "chat-spark-toggle",
+  sparkTask: "chat-spark-toggle gem-segmented-button[data-value='40']",
+  sparkTaskButton: "chat-spark-toggle gem-segmented-button[data-value='40'] button",
+  sparkChat: "chat-spark-toggle gem-segmented-button[data-value='0']",
   modelText: ":is(message-content .markdown-main-panel, message-content .markdown)",
   messageContent: "message-content",
   thoughts: ":is(thinking-overlay, model-thoughts)",
@@ -46,6 +50,9 @@ export const SEL = {
   overlay: ".cdk-overlay-container",
   error: ":is(response-container .error-message, .response-error, [data-test-id='error-message'])",
   codeBlock: "code-block",
+  immersiveChip: "immersive-entry-chip",
+  goalBadge: "remy-goal-status-badge",
+  trailingSlot: ".trailing-slot-content",
 } as const;
 
 export type Role = "user" | "model";
@@ -179,7 +186,7 @@ export default definePlugin({
     }
 
     function isGenerating() {
-      return qa(SEL.stop).some(isVisible);
+      return qa(SEL.stop).some((el) => isVisible(el) && !el.closest(SEL.immersiveChip));
     }
 
     function title() {
@@ -188,8 +195,8 @@ export default definePlugin({
       if (fromRow) return fromRow;
       const t = document.title.replace(/\s*[-–|]\s*(Google\s+)?Gemini\s*$/i, "").trim();
       if (t && !/^(Google )?Gemini$/i.test(t)) return t;
-      const first = q(SEL.userQuery);
-      return first ? messageText(first, "user").replace(/\s+/g, " ").trim().slice(0, 60) || "Gemini" : "Gemini";
+      const first = messageEls().find((el) => el.matches(SEL.userQuery)) ?? messageEls()[0] ?? q(SEL.userQuery);
+      return first ? messageText(first, first.matches(SEL.userQuery) ? "user" : "model").replace(/\s+/g, " ").trim().slice(0, 60) || "Gemini" : "Gemini";
     }
 
     /** Pending "reply ended" decision: the stop button can vanish a moment before the URL changes. */
@@ -237,7 +244,7 @@ export default definePlugin({
     }
 
     function finish() {
-      const last = qa(SEL.modelResponse).pop();
+      const last = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
       const lastText = last ? messageText(last, "model") : "";
       // "You stopped this response" is a note below the reply, outside the reply text.
       const interrupted = INTERRUPT.test(lastText.slice(-200)) || (!!last && INTERRUPT.test(last.querySelector(".info-content")?.textContent ?? ""));
@@ -300,8 +307,15 @@ export default definePlugin({
 
     const responseId = (el: HTMLElement) => q(SEL.messageContent, el)?.id.replace(/^message-content-id-/, "") ?? null;
 
+    function messageEls(): HTMLElement[] {
+      // Named Chat/Task hosts only. Extra custom children of .conversation-container
+      // (chat-day-timestamp, placeholders) are not messages — collecting them put a
+      // live dashed tick on a non-last item and padded the outline.
+      return qa(`${SEL.userQuery}, ${SEL.modelResponse}`);
+    }
+
     function messages(): Message[] {
-      return qa(`${SEL.userQuery}, ${SEL.modelResponse}`).map((el, index) => {
+      return messageEls().map((el, index) => {
         const role: Role = el.matches(SEL.userQuery) ? "user" : "model";
         return { role, el, index, text: messageText(el, role) };
       });

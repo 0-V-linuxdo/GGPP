@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { NavigatorApi } from "../betterNavigator";
 import type { GeminiApi } from "../gemini";
+import { actionBarIsDetachedFromMessage, isLargeImmersiveRect, rectsOverlap } from "../gemini/taskLayout";
 
 /** Star any message, see this chat's starred list from the top bar, and jump back to it. */
 
@@ -17,6 +18,32 @@ interface Star {
 }
 
 const ORANGE = "#ff7a17";
+
+/** Host picker shape for tests / Element.querySelector. */
+export type StarHostLike = {
+  querySelector(selectors: string): StarHostLike | null;
+  readonly firstElementChild: StarHostLike | null;
+};
+
+/** Prefer native button row; else legacy hosts in document order. */
+export function pickModelStarHost<T extends StarHostLike>(row: T): StarHostLike {
+  return (
+    row.querySelector(".buttons-container-v2") ??
+    row.querySelector(".actions-container-v2, .response-actions") ??
+    row.firstElementChild ??
+    row
+  );
+}
+
+/** Remove btn; delete map entry only if it still references this btn. */
+export function releaseStarButton<M, B extends { remove(): void }>(
+  buttons: Map<M, B>,
+  msg: M,
+  btn: B,
+): void {
+  btn.remove();
+  if (buttons.get(msg) === btn) buttons.delete(msg);
+}
 
 export default definePlugin({
   id: "messageStars",
@@ -116,17 +143,37 @@ export default definePlugin({
       btn.setAttribute("aria-label", btn.title);
     }
 
+    function starShouldHide(msg: HTMLElement, row: HTMLElement) {
+      const rr = row.getBoundingClientRect();
+      const mr = msg.getBoundingClientRect();
+      if (actionBarIsDetachedFromMessage({ actionTop: rr.top, messageBottom: mr.bottom })) return true;
+      return gemini.qa(gemini.SEL.immersiveChip).some((chip) => {
+        const c = chip.getBoundingClientRect();
+        if (!isLargeImmersiveRect(c, innerHeight)) return false;
+        return rectsOverlap(
+          { top: rr.top, bottom: rr.bottom, left: rr.left, right: rr.right },
+          { top: c.top, bottom: c.bottom, left: c.left, right: c.right },
+        );
+      });
+    }
+
+    function syncStarVisibility() {
+      for (const [msg, btn] of buttons) {
+        const row = btn.closest("message-actions") ?? msg.querySelector("message-actions");
+        if (!(row instanceof HTMLElement) || !msg.isConnected) continue;
+        btn.hidden = starShouldHide(msg, row);
+      }
+    }
+
     // Model replies: the action row under each reply.
     ctx.cleanup(
       gemini.watch(`${gemini.SEL.modelResponse} message-actions`, (row) => {
         const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse)!;
-        const host = row.querySelector(".actions-container-v2, .buttons-container-v2, .response-actions") ?? row.firstElementChild ?? row;
+        const host = pickModelStarHost(row) as HTMLElement;
         const btn = starButton(msg);
         host.append(btn);
-        return () => {
-          btn.remove();
-          buttons.delete(msg);
-        };
+        btn.hidden = starShouldHide(msg, row);
+        return () => releaseStarButton(buttons, msg, btn);
       }),
     );
     // Your prompts: the hover actions next to the bubble.
@@ -136,10 +183,7 @@ export default definePlugin({
         if (buttons.has(msg)) return;
         const btn = starButton(msg);
         row.append(btn);
-        return () => {
-          btn.remove();
-          buttons.delete(msg);
-        };
+        return () => releaseStarButton(buttons, msg, btn);
       }),
     );
 
@@ -271,6 +315,7 @@ export default definePlugin({
 
     function refresh() {
       buttons.forEach((btn, msg) => syncButton(msg, btn));
+      syncStarVisibility();
       syncHeader();
       if (!list.hidden) renderList();
       const marked = new Set(gemini.messages().filter((m) => { const id = idOf(m.el); return !!id && isStarred(id); }).map((m) => m.el));
@@ -281,6 +326,9 @@ export default definePlugin({
       setTimeout(refresh, 300);
     });
     ctx.on("plugin:started", (id: string) => id === "betterNavigator" && refresh());
+    document.addEventListener("scroll", syncStarVisibility, { capture: true, passive: true, signal: ctx.signal });
+    window.addEventListener("resize", syncStarVisibility, { signal: ctx.signal });
+    ctx.setInterval(syncStarVisibility, 1000);
     setTimeout(refresh, 500);
     ctx.cleanup(() => nav()?.setMarks(new Set()));
   },

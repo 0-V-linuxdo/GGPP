@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { h, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
+import { shouldHideChatListStatus } from "../gemini/taskLayout";
 
 /** Status marks on side panel chats: replying, finished while you were away, or error. */
 
@@ -21,12 +22,12 @@ export default definePlugin({
     const status = new Map<string, Status>();
 
     ctx.css(`
-      .ggpp-cls { position: absolute; right: 36px; top: 50%; transform: translateY(-50%); width: 8px; height: 8px; border-radius: 50%; pointer-events: none; z-index: 1; }
+      .ggpp-cls { display: inline-block; width: 8px; height: 8px; margin-inline: 6px; border-radius: 50%; pointer-events: none; flex: none; vertical-align: middle; }
       .ggpp-cls[data-s="done"] { background: #3b82f6; }
       .ggpp-cls[data-s="error"] { background: #ef4444; }
       .ggpp-cls[data-s="live"] { width: 10px; height: 10px; border: 2px solid #3b82f6; border-right-color: transparent; animation: ggpp-cls-spin .8s linear infinite; }
       gem-nav-list-item[data-test-id='conversation']:hover .ggpp-cls { display: none; }
-      @keyframes ggpp-cls-spin { to { transform: translateY(-50%) rotate(360deg); } }
+      @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] { animation: none; border-right-color: #3b82f6; } }
     `);
 
@@ -36,14 +37,18 @@ export default definePlugin({
       for (const row of gemini.qa(gemini.SEL.conversationRow)) {
         const id = idOf(row);
         const s = id ? status.get(id) : undefined;
-        let mark = row.querySelector<HTMLElement>(":scope > .ggpp-cls");
-        if (!s) {
+        const nativeFlag = !!row.querySelector(gemini.SEL.goalBadge);
+        let mark = row.querySelector<HTMLElement>(".ggpp-cls");
+        if (!s || shouldHideChatListStatus(nativeFlag)) {
           mark?.remove();
           continue;
         }
+        const host = row.querySelector<HTMLElement>(gemini.SEL.trailingSlot) ?? row;
         if (!mark) {
           mark = h("span", { class: "ggpp-cls", "aria-hidden": "true" });
-          row.append(mark);
+          host.append(mark);
+        } else if (mark.parentElement !== host) {
+          host.append(mark);
         }
         mark.dataset.s = s;
         mark.title = s === "live" ? "Replying…" : s === "done" ? "New reply" : "Ended with an error";
