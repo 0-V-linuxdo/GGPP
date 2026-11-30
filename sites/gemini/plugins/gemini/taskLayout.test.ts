@@ -152,9 +152,37 @@ describe("live DOM open-canvas signals", () => {
     expect(isImmersiveOpen({ chatWindowHasCanvasStyling: false, chips: [closedCard, openChip], viewportHeight: 1000 })).toBe(true);
   });
 
-  test("chat-window.lm-canvas-styling is open even without a measured chip", () => {
+  test("collapsed 708x133 chip + leftover lm-canvas-styling is not open", () => {
     expect(CANVAS_WINDOW_SELECTOR).toBe("chat-window.lm-canvas-styling");
-    expect(isImmersiveOpen({ chatWindowHasCanvasStyling: true, chips: [closedCard], viewportHeight: 1000 })).toBe(true);
+    const collapsed = {
+      hasInlinePreview: false,
+      hasCloseControl: false,
+      rect: { width: 708, height: 133, top: 400, bottom: 533 },
+    };
+    expect(
+      isImmersiveOpen({ chatWindowHasCanvasStyling: true, chips: [collapsed], viewportHeight: 1000 }),
+    ).toBe(false);
+  });
+
+  test("large visible chip is open even without lm-canvas-styling", () => {
+    const large = {
+      hasInlinePreview: false,
+      hasCloseControl: false,
+      rect: { width: 800, height: 600, top: 80, bottom: 680 },
+    };
+    expect(
+      isImmersiveOpen({ chatWindowHasCanvasStyling: false, chips: [large], viewportHeight: 1000 }),
+    ).toBe(true);
+  });
+
+  test("preview+close is open", () => {
+    expect(
+      isImmersiveOpen({ chatWindowHasCanvasStyling: false, chips: [openChip], viewportHeight: 1000 }),
+    ).toBe(true);
+  });
+
+  test("class-only, empty chips is not open", () => {
+    expect(isImmersiveOpen({ chatWindowHasCanvasStyling: true, chips: [], viewportHeight: 1000 })).toBe(false);
     expect(isImmersiveOpen({ chatWindowHasCanvasStyling: false, chips: [], viewportHeight: 1000 })).toBe(false);
   });
 

@@ -48,7 +48,7 @@ export function shouldHideNavigatorForImmersive(
 /** Open canvas hosts besides the collapsed/expanded chip. */
 export const IMMERSIVE_HOST_SELECTOR = "immersive-entry-chip, immersive-panel, code-immersive-panel, inline-preview";
 
-/** Gemini applies this class to the chat window while a canvas is expanded. */
+/** Gemini applies this class while a canvas is expanded; it can remain after Close. */
 export const CANVAS_WINDOW_SELECTOR = "chat-window.lm-canvas-styling";
 
 export const STAR_ACTION_ROW_SELECTOR = "message-actions, .luminous-actions-container, .query-content-actions";
@@ -105,12 +105,16 @@ export function chipLooksOpenFromDom(opts: ImmersiveChipSignal & { viewportHeigh
   return isLargeImmersiveRect(opts.rect, opts.viewportHeight);
 }
 
+/**
+ * Open = any chip looks open from DOM.
+ * `chatWindowHasCanvasStyling` is kept for callers; Gemini can leave
+ * `lm-canvas-styling` on chat-window after Close, so it is not sufficient.
+ */
 export function isImmersiveOpen(opts: {
   chatWindowHasCanvasStyling: boolean;
   chips: ImmersiveChipSignal[];
   viewportHeight?: number;
 }): boolean {
-  if (opts.chatWindowHasCanvasStyling) return true;
   return opts.chips.some((chip) => chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight }));
 }
 
