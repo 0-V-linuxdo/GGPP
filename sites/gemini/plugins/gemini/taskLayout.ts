@@ -38,6 +38,21 @@ export function shouldHideNavigatorForImmersive(
   return chips.some((chip) => isLargeImmersiveRect(chip, viewportHeight));
 }
 
+/** Open canvas hosts besides the collapsed/expanded chip. */
+export const IMMERSIVE_HOST_SELECTOR = "immersive-entry-chip, immersive-panel, code-immersive-panel";
+
+/** Gemini Voyager (and similar) timeline rails that sit on the same edge as BetterNavigator. */
+export const FOREIGN_TIMELINE_SELECTOR = ".gemini-timeline-bar, .gv-timeline-style-ruler";
+
+export function foreignTimelineHideCss(prefix = "body.ggpp-immersive-open"): string {
+  return FOREIGN_TIMELINE_SELECTOR.split(",").map((sel) => `${prefix} ${sel.trim()}`).join(", ");
+}
+
+export function isImmersiveHostTag(tagName: string): boolean {
+  const tag = tagName.toLowerCase();
+  return tag === "immersive-entry-chip" || tag === "immersive-panel" || tag === "code-immersive-panel";
+}
+
 /** Sticky / canvas-chrome action bar whose message body has scrolled off the top. */
 export function actionBarIsDetachedFromMessage(opts: {
   actionTop: number;

@@ -70,6 +70,7 @@ export default definePlugin({
 
     ctx.css(`
       .ggpp-star-btn { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
+      .ggpp-star-btn[hidden] { display: none; }
       .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { background: rgb(127 127 127 / 14%); }
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }
       .ggpp-star-btn[aria-pressed="true"] svg { fill: currentColor; }
@@ -147,7 +148,7 @@ export default definePlugin({
       const rr = row.getBoundingClientRect();
       const mr = msg.getBoundingClientRect();
       if (actionBarIsDetachedFromMessage({ actionTop: rr.top, messageBottom: mr.bottom })) return true;
-      return gemini.qa(gemini.SEL.immersiveChip).some((chip) => {
+      return gemini.qa(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip).some((chip) => {
         const c = chip.getBoundingClientRect();
         if (!isLargeImmersiveRect(c, innerHeight)) return false;
         return rectsOverlap(

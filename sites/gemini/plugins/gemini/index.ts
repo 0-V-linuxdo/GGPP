@@ -1,5 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { isVisible, nextFrame } from "../../../../src/lib/dom";
+import { IMMERSIVE_HOST_SELECTOR } from "./taskLayout";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -51,6 +52,7 @@ export const SEL = {
   error: ":is(response-container .error-message, .response-error, [data-test-id='error-message'])",
   codeBlock: "code-block",
   immersiveChip: "immersive-entry-chip",
+  immersiveHost: IMMERSIVE_HOST_SELECTOR,
   goalBadge: "remy-goal-status-badge",
   trailingSlot: ".trailing-slot-content",
 } as const;

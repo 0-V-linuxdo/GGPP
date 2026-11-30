@@ -2,7 +2,11 @@ import { describe, expect, test } from "bun:test";
 import {
   actionBarIsDetachedFromMessage,
   collectMessageHostTags,
+  FOREIGN_TIMELINE_SELECTOR,
+  foreignTimelineHideCss,
+  IMMERSIVE_HOST_SELECTOR,
   isIgnoredTurnChildTag,
+  isImmersiveHostTag,
   isLargeImmersiveRect,
   isMessageHostTag,
   liveNavigatorIndex,
@@ -90,5 +94,22 @@ describe("chat list vs native flag", () => {
   test("hides GG++ status when remy-goal-status-badge is present", () => {
     expect(shouldHideChatListStatus(true)).toBe(true);
     expect(shouldHideChatListStatus(false)).toBe(false);
+  });
+});
+
+describe("immersive hosts and foreign timelines", () => {
+  test("treats chip and panel tags as immersive hosts", () => {
+    expect(isImmersiveHostTag("immersive-entry-chip")).toBe(true);
+    expect(isImmersiveHostTag("immersive-panel")).toBe(true);
+    expect(isImmersiveHostTag("code-immersive-panel")).toBe(true);
+    expect(isImmersiveHostTag("user-query")).toBe(false);
+    expect(IMMERSIVE_HOST_SELECTOR).toContain("immersive-panel");
+  });
+
+  test("names Voyager ruler so canvas-open CSS can hide it", () => {
+    expect(FOREIGN_TIMELINE_SELECTOR).toContain(".gemini-timeline-bar");
+    expect(FOREIGN_TIMELINE_SELECTOR).toContain(".gv-timeline-style-ruler");
+    const css = foreignTimelineHideCss();
+    expect(css).toBe("body.ggpp-immersive-open .gemini-timeline-bar, body.ggpp-immersive-open .gv-timeline-style-ruler");
   });
 });
