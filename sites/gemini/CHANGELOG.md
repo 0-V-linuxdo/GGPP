@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.4 - 2026-11-30
+
+- Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill).
+
 ## 0.2.3 - 2026-11-30
 
 - Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).

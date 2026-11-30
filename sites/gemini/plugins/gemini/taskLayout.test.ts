@@ -308,8 +308,16 @@ describe("immersive hosts and foreign timelines", () => {
     expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-chatbar");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-ms");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-q");
-    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".uspp-floating");
-    expect(immersiveChromeHideCss()).toBe("body.ggpp-immersive-open :is(.ggpp-chatbar, .ggpp-ms, .ggpp-q, .uspp-floating)");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".uspp-ggpp-floating");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain("uspp-ggpp-root");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain("uspp-cttf-root");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".uspp-cttf-bar");
+    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".gv-usage-pill");
+    expect(IMMERSIVE_CHROME_SELECTOR).not.toContain("uspp-ggpp-ggpp");
+    expect(IMMERSIVE_CHROME_SELECTOR).not.toContain("uspp-ggpp-cttf");
+    expect(immersiveChromeHideCss()).toBe(
+      "body.ggpp-immersive-open :is(.ggpp-chatbar, .ggpp-ms, .ggpp-q, .uspp-ggpp-floating, uspp-ggpp-root, uspp-cttf-root, .uspp-cttf-bar, .gv-usage-pill)",
+    );
   });
 
   test("hides GG++ timestamps, not native chat-day-timestamp", () => {

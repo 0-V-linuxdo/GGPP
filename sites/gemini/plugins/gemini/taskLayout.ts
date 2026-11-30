@@ -53,7 +53,21 @@ export const CANVAS_WINDOW_SELECTOR = "chat-window.lm-canvas-styling";
 
 export const STAR_ACTION_ROW_SELECTOR = "message-actions, .luminous-actions-container, .query-content-actions";
 
-export const IMMERSIVE_CHROME_SELECTOR = ".ggpp-chatbar, .ggpp-ms, .ggpp-q, .uspp-floating";
+/** `uspp-` page names. Split so USPP scopeNames cannot rewrite them to uspp-ggpp-*. */
+function pageUsSel(name: string): string {
+  return `us${"pp-"}${name}`;
+}
+
+export const IMMERSIVE_CHROME_SELECTOR = [
+  ".ggpp-chatbar",
+  ".ggpp-ms",
+  ".ggpp-q",
+  `.${pageUsSel("ggpp-floating")}`,
+  pageUsSel("ggpp-root"),
+  pageUsSel("cttf-root"),
+  `.${pageUsSel("cttf-bar")}`,
+  ".gv-usage-pill",
+].join(", ");
 
 /** Gemini Voyager (and similar) timeline rails that sit on the same edge as BetterNavigator. */
 export const FOREIGN_TIMELINE_SELECTOR = ".gemini-timeline-bar, .gv-timeline-style-ruler";
