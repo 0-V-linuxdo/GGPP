@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.42 - 2026-12-03
+
+- Restore userscript auto-update. Earlier 0.2.x builds were stamped as high as 0.2.41, which userscript managers compare as newer than main's 0.2.5, so those installs never updated. 0.2.42 keeps the current main build and is greater than every previously stamped version.
+
 ## 0.2.5 - 2026-11-30
 
 - Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close.
