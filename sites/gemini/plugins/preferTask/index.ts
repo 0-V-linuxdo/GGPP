@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import { preferTaskShouldClick } from "../gemini/taskLayout";
+import { findTaskToggle, isTaskToggleSelected } from "./findTaskToggle";
 
 /** Select Task mode on the new-chat/home screen. */
 
@@ -21,14 +22,28 @@ export default definePlugin({
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     let doneFor = "";
-    const taskButton = () =>
+    const searchRoot = (): ParentNode => {
+      const composer = gemini.composer();
+      if (composer) {
+        const host = composer.closest("chat-window, modular-zero-state, prompt-flow-bar, main, [role='main']");
+        if (host) return host;
+        return composer.parentElement?.parentElement ?? composer.parentElement ?? composer;
+      }
+      return gemini.q("modular-zero-state") ?? document;
+    };
+    const sparkButton = () =>
       gemini.q(gemini.SEL.sparkTaskButton) ??
       gemini.qa(`${gemini.SEL.sparkToggle} button`).find((el) => TASK_LABEL.test(`${el.innerText} ${el.getAttribute("aria-label") ?? ""}`)) ??
       null;
     const tryEnable = () => {
       const r = gemini.route();
-      const taskAlreadySelected = !!gemini.q(`${gemini.SEL.sparkTask}.gem-segmented-button-selected`);
-      const btn = taskButton();
+      const spark = sparkButton();
+      // Spark toggle is the official Task control. The pill finder covers a Chat/Task pair that is not that control, and it skips the Neon model picker.
+      const fallback = spark ? null : findTaskToggle(searchRoot());
+      const btn = spark ?? fallback;
+      const taskAlreadySelected = spark
+        ? !!gemini.q(`${gemini.SEL.sparkTask}.gem-segmented-button-selected`)
+        : !!fallback && isTaskToggleSelected(fallback);
       if (r.isHome && taskAlreadySelected) doneFor = r.href;
       if (
         !preferTaskShouldClick({
@@ -47,6 +62,7 @@ export default definePlugin({
       btn.click();
     };
     ctx.cleanup(gemini.watch(gemini.SEL.sparkToggle, () => void setTimeout(tryEnable, 150)));
+    ctx.cleanup(gemini.watch("input-container, modular-zero-state", () => void setTimeout(tryEnable, 150)));
     ctx.on("gemini:route", ({ route }) => {
       if (!route.isHome) doneFor = "";
       setTimeout(tryEnable, 300);

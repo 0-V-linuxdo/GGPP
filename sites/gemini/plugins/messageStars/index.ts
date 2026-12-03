@@ -45,6 +45,40 @@ export function releaseStarButton<M, B extends { remove(): void }>(
   if (buttons.get(msg) === btn) buttons.delete(msg);
 }
 
+/** Prefer the inner hover toolbar (copy/edit) over a wrapping actions row. */
+export function pickUserStarHost<T extends StarHostLike>(row: T): StarHostLike {
+  return (
+    row.querySelector(".luminous-actions-container") ??
+    row.querySelector(".query-content-actions") ??
+    row
+  );
+}
+
+/** Place the star before Gemini's trailing flex spacer so it stays in the button cluster. */
+export function insertModelStarButton<
+  B,
+  S extends { before(node: B): void },
+  H extends { querySelector(selectors: string): S | null; append(node: B): void },
+>(host: H, btn: B): void {
+  const spacer = host.querySelector(".spacer");
+  if (spacer) spacer.before(btn);
+  else host.append(btn);
+}
+
+/** Re-home an existing star when a better inner toolbar appears later. */
+export function placeStarOnHost<
+  B extends { parentElement?: H | null; nextElementSibling?: unknown },
+  S extends { before(node: B): void },
+  H extends { querySelector(selectors: string): S | null; append(node: B): void },
+>(host: H, btn: B): void {
+  if (btn.parentElement === host) {
+    const spacer = host.querySelector(".spacer");
+    if (spacer && btn.nextElementSibling !== spacer) spacer.before(btn);
+    return;
+  }
+  insertModelStarButton(host, btn);
+}
+
 export default definePlugin({
   id: "messageStars",
   name: "MessageStars",
@@ -53,6 +87,7 @@ export default definePlugin({
   icon: I.star,
   updated: "2026-10-14",
   dependencies: ["gemini"],
+  enabledByDefault: true,
   settings: {
     showInHeader: { type: "boolean", label: "Starred list in top bar", description: "Show a star next to the conversation menu that opens this chat's starred messages.", default: true },
   },
@@ -71,6 +106,9 @@ export default definePlugin({
     ctx.css(`
       .ggpp-star-btn { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
       .ggpp-star-btn[hidden] { display: none; }
+      user-query .ggpp-star-btn { opacity: 0; pointer-events: none; }
+      user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn { opacity: 1; pointer-events: auto; }
+      @media (hover: none) { user-query .luminous-actions-container .ggpp-star-btn, user-query .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn { opacity: 1; pointer-events: auto; } }
       .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { background: rgb(127 127 127 / 14%); }
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }
       .ggpp-star-btn[aria-pressed="true"] svg { fill: currentColor; }
@@ -172,26 +210,36 @@ export default definePlugin({
       }
     }
 
-    // Model replies: the action row under each reply.
+    function mountStar(msg: HTMLElement, host: HTMLElement, hideAgainst: HTMLElement) {
+      let btn = buttons.get(msg);
+      if (!btn || !btn.isConnected) btn = starButton(msg);
+      placeStarOnHost(host, btn);
+      btn.hidden = starShouldHide(msg, hideAgainst);
+      return btn;
+    }
+
+    // Model replies: the action row under each reply. Re-home when the inner button row appears later.
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.modelResponse} message-actions`, (row) => {
+      gemini.watch(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2`, (row) => {
         const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse)!;
-        const host = pickModelStarHost(row) as HTMLElement;
-        const btn = starButton(msg);
-        host.append(btn);
-        btn.hidden = starShouldHide(msg, row);
-        return () => releaseStarButton(buttons, msg, btn);
+        const actions = row.closest("message-actions") ?? row;
+        const host = pickModelStarHost(actions) as HTMLElement;
+        const btn = mountStar(msg, host, row);
+        return () => {
+          if (btn.parentElement === host) releaseStarButton(buttons, msg, btn);
+        };
       }),
     );
     // Your prompts: the hover actions next to the bubble.
+    // Re-home if Gemini stamps the inner copy/edit bar after the outer wrap.
     ctx.cleanup(
       gemini.watch(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions`, (row) => {
         const msg = row.closest<HTMLElement>(gemini.SEL.userQuery)!;
-        if (buttons.has(msg)) return;
-        const btn = starButton(msg);
-        row.append(btn);
-        btn.hidden = starShouldHide(msg, row);
-        return () => releaseStarButton(buttons, msg, btn);
+        const host = pickUserStarHost(row) as HTMLElement;
+        const btn = mountStar(msg, host, row);
+        return () => {
+          if (btn.parentElement === host) releaseStarButton(buttons, msg, btn);
+        };
       }),
     );
 
@@ -322,8 +370,25 @@ export default definePlugin({
       wrap?.classList.toggle("ggpp-has", stars.some((s) => s.conversationId === conv()));
     }
 
+    function relocateStars() {
+      for (const row of gemini.qa(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2`)) {
+        const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse);
+        if (!msg) continue;
+        const actions = row.closest("message-actions") ?? row;
+        const host = pickModelStarHost(actions) as HTMLElement;
+        mountStar(msg, host, row);
+      }
+      for (const row of gemini.qa(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions`)) {
+        const msg = row.closest<HTMLElement>(gemini.SEL.userQuery);
+        if (!msg) continue;
+        const host = pickUserStarHost(row) as HTMLElement;
+        mountStar(msg, host, row);
+      }
+    }
+
     function refresh() {
       buttons.forEach((btn, msg) => syncButton(msg, btn));
+      relocateStars();
       syncStarVisibility();
       syncHeader();
       if (!list.hidden) renderList();
@@ -338,6 +403,7 @@ export default definePlugin({
     document.addEventListener("scroll", syncStarVisibility, { capture: true, passive: true, signal: ctx.signal });
     window.addEventListener("resize", syncStarVisibility, { signal: ctx.signal });
     ctx.setInterval(syncStarVisibility, 1000);
+    ctx.setInterval(relocateStars, 700);
     setTimeout(refresh, 500);
     ctx.cleanup(() => nav()?.setMarks(new Set()));
   },

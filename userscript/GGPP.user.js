@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.5
+// @version      0.2.42
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
 // @icon         data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NiIgaGVpZ2h0PSI2NiIgdmlld0JveD0iMCAwIDY2IDY2IiBmaWxsPSJub25lIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZ2dwcFNwYXJrIiB4MT0iMTguNDUiIHkxPSI0My40MiIgeDI9IjUyLjE1IiB5Mj0iMTUuMDAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzQ4OTNGQyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuMjciIHN0b3AtY29sb3I9IiM0ODkzRkMiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjc3NyIgc3RvcC1jb2xvcj0iIzk2OURGRiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNCRDk5RkUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDwhLS0gR0crKyByZXZpZXcgKGJveCBvbmx5KS4gU3RhciBwYXRoIGQ9IGlkZW50aWNhbCB0byBDRE4gb3JpZ2luYWwuICsrIHZpYSBldmVub2RkIGhvbGVzLiAtLT4KICA8cGF0aCBmaWxsPSJ1cmwoI2dncHBTcGFyaykiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTU4LjY4MTkgMjkuNDE5NUM1My42MTE2IDI3LjIzNjkgNDkuMTc1MyAyNC4yNDI2IDQ1LjM3MTEgMjAuNDQwM0M0MS41Njg4IDE2LjYzOCAzOC41NzQ1IDEyLjE5OTggMzYuMzkxOSA3LjEyOTUxQzM1LjU1NCA1LjE4NjI5IDM0Ljg4MDcgMy4xODg4MyAzNC4zNjQ1IDEuMTQwODdDMzQuMTk2MiAwLjQ3MTMxMSAzMy41OTU4IDAgMzIuOTA1NyAwQzMyLjIxNTYgMCAzMS42MTUyIDAuNDcxMzExIDMxLjQ0NjkgMS4xNDA4N0MzMC45MzA3IDMuMTg4ODMgMzAuMjU3NCA1LjE4NDQyIDI5LjQxOTUgNy4xMjk1MUMyNy4yMzY5IDEyLjE5OTggMjQuMjQyNiAxNi42MzggMjAuNDQwMyAyMC40NDAzQzE2LjYzOCAyNC4yNDI2IDEyLjE5OTggMjcuMjM2OSA3LjEyOTUxIDI5LjQxOTVDNS4xODYyOSAzMC4yNTc0IDMuMTg4ODMgMzAuOTMwNyAxLjE0MDg3IDMxLjQ0NjlDMC40NzEzMTEgMzEuNjE1MiAwIDMyLjIxNTYgMCAzMi45MDU3QzAgMzMuNTk1OCAwLjQ3MTMxMSAzNC4xOTYyIDEuMTQwODcgMzQuMzY0NUMzLjE4ODgzIDM0Ljg4MDcgNS4xODQ0MiAzNS41NTQgNy4xMjk1MSAzNi4zOTE5QzEyLjE5OTggMzguNTc0NSAxNi42MzYxIDQxLjU2ODggMjAuNDQwMyA0NS4zNzExQzI0LjI0NDQgNDkuMTczNCAyNy4yMzY5IDUzLjYxMTYgMjkuNDE5NSA1OC42ODE5QzMwLjI1NzQgNjAuNjI1MSAzMC45MzA3IDYyLjYyMjYgMzEuNDQ2OSA2NC42NzA1QzMxLjYxNTIgNjUuMzQwMSAzMi4yMTU2IDY1LjgxMTQgMzIuOTA1NyA2NS44MTE0QzMzLjU5NTggNjUuODExNCAzNC4xOTYyIDY1LjM0MDEgMzQuMzY0NSA2NC42NzA1QzM0Ljg4MDcgNjIuNjIyNiAzNS41NTQgNjAuNjI3IDM2LjM5MTkgNTguNjgxOUMzOC41NzQ1IDUzLjYxMTYgNDEuNTY4OCA0OS4xNzUzIDQ1LjM3MTEgNDUuMzcxMUM0OS4xNzM0IDQxLjU2ODggNTMuNjExNiAzOC41NzQ1IDU4LjY4MTkgMzYuMzkxOUM2MC42MjUxIDM1LjU1NCA2Mi42MjI2IDM0Ljg4MDcgNjQuNjcwNSAzNC4zNjQ1QzY1LjM0MDEgMzQuMTk2MiA2NS44MTE0IDMzLjU5NTggNjUuODExNCAzMi45MDU3QzY1LjgxMTQgMzIuMjE1NiA2NS4zNDAxIDMxLjYxNTIgNjQuNjcwNSAzMS40NDY5QzYyLjYyMjYgMzAuOTMwNyA2MC42MjcgMzAuMjU3NCA1OC42ODE5IDI5LjQxOTVaIE0yMS4yMDAsMjYuMzAwIEgyNi4wMDAgVjMwLjUwMCBIMzAuMjAwIFYzNS4zMDAgSDI2LjAwMCBWMzkuNTAwIEgyMS4yMDAgVjM1LjMwMCBIMTcuMDAwIFYzMC41MDAgSDIxLjIwMCBaIE0zOS44MDAsMjYuMzAwIEg0NC42MDAgVjMwLjUwMCBINDguODAwIFYzNS4zMDAgSDQ0LjYwMCBWMzkuNTAwIEgzOS44MDAgVjM1LjMwMCBIMzUuNjAwIFYzMC41MDAgSDM5LjgwMCBaIi8+Cjwvc3ZnPgo=
-// @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/GGPP/main/userscript/GGPP.meta.js
+// @updateURL    https://raw.githubusercontent.com/0-V-linuxdo/GGPP/main/userscript/GGPP.user.js
 // @downloadURL  https://raw.githubusercontent.com/0-V-linuxdo/GGPP/main/userscript/GGPP.user.js
 // @match        https://gemini.google.com/*
 // @run-at       document-start
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -855,6 +855,7 @@ Public License instead of this License.  But first, please read
   // <define:__USPP_UPDATE__>
   var define_USPP_UPDATE_default = { meta: "https://raw.githubusercontent.com/0-V-linuxdo/GGPP/main/userscript/GGPP.meta.js", download: "https://raw.githubusercontent.com/0-V-linuxdo/GGPP/main/userscript/GGPP.user.js" };
 
+  // .build-deps/UserscriptPP/node_modules/preact/compat/dist/compat.module.js
   var compat_module_exports = {};
   __export(compat_module_exports, {
     Children: () => L2,
@@ -905,6 +906,7 @@ Public License instead of this License.  But first, please read
     version: () => cn
   });
 
+  // .build-deps/UserscriptPP/node_modules/preact/dist/preact.module.js
   var n;
   var l;
   var u;
@@ -1200,6 +1202,7 @@ Public License instead of this License.  But first, please read
     return n2.__v.__b - l3.__v.__b;
   }, H.__r = 0, f = Math.random().toString(8), c = "__d" + f, a = "__a" + f, s = /(PointerCapture)$|Capture$/i, h2 = 0, p = V(false), v = V(true), y = 0;
 
+  // .build-deps/UserscriptPP/node_modules/preact/hooks/dist/hooks.module.js
   var t2;
   var r2;
   var u2;
@@ -1386,6 +1389,7 @@ Public License instead of this License.  But first, please read
     return "function" == typeof t3 ? t3(n2) : t3;
   }
 
+  // .build-deps/UserscriptPP/node_modules/preact/compat/dist/compat.module.js
   function g3(n2, t3) {
     for (var e3 in t3) n2[e3] = t3[e3];
     return n2;
@@ -1734,7 +1738,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.5" : "0.0.0";
+  var VERSION = true ? "0.2.42" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -2467,6 +2471,82 @@ Public License instead of this License.  But first, please read
         }
       } catch {
       }
+    }
+  }
+  var RESTORE_CHATLIST_FLAG = "ggpp:restored-chatListStatus-v2";
+  function retireRedundantPlugins() {
+    try {
+      if (localStorage.getItem(RESTORE_CHATLIST_FLAG) === "1") return;
+    } catch {
+    }
+    const U3 = getU();
+    try {
+      U3.setPluginEnabled?.("chatListStatus", true);
+    } catch {
+    }
+    try {
+      localStorage.setItem(RESTORE_CHATLIST_FLAG, "1");
+    } catch {
+    }
+  }
+  var PRESERVE_DECLUTTER_FLAG_V1 = "ggpp:preserved-pre-0222-declutter-v1";
+  var PRESERVE_DECLUTTER_FLAG = "ggpp:preserved-pre-0222-declutter-v2";
+  var PRESERVE_DECLUTTER_FLAG_V3 = "ggpp:preserved-pre-0222-declutter-v3";
+  var PRE_0222_DEFAULT_ON = [
+    "cleaner",
+    "noStarters",
+    "noShareLink",
+    "noDictation",
+    "noSidebarIdentity",
+    "composerOpacity",
+    "skillBlocker"
+  ];
+  function hasUscriptProfile(U3) {
+    try {
+      const plugins2 = U3.exportSettings?.()?.settings?.plugins;
+      if (plugins2 && typeof plugins2 === "object" && Object.keys(plugins2).length) return true;
+    } catch {
+    }
+    return false;
+  }
+  function hadExistingGgProfile() {
+    try {
+      if (localStorage.getItem(FLAG) === "1") return true;
+      if (localStorage.getItem(RESTORE_CHATLIST_FLAG) === "1") return true;
+      if (localStorage.getItem(LEGACY_LS)) return true;
+      if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG_V1) === "1") return true;
+      if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG) === "1") return true;
+    } catch {
+    }
+    return false;
+  }
+  function storedPluginEnabled(U3, id) {
+    try {
+      const v3 = U3.exportSettings?.()?.settings?.plugins?.[id]?.enabled;
+      if (typeof v3 === "boolean") return v3;
+    } catch {
+    }
+    return void 0;
+  }
+  function preserveLegacyDeclutterDefaults(existingProfile) {
+    try {
+      if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG_V3) === "1") return;
+    } catch {
+    }
+    const U3 = getU();
+    const profile = existingProfile || hadExistingGgProfile() || hasUscriptProfile(U3);
+    if (profile) {
+      for (const id of PRE_0222_DEFAULT_ON) {
+        if (storedPluginEnabled(U3, id) === true) continue;
+        try {
+          U3.setPluginEnabled?.(id, true);
+        } catch {
+        }
+      }
+    }
+    try {
+      localStorage.setItem(PRESERVE_DECLUTTER_FLAG_V3, "1");
+    } catch {
     }
   }
 
@@ -3707,6 +3787,9 @@ Public License instead of this License.  But first, please read
       },
       start() {
         migrateGgSettings();
+        const existingGgProfile = hadExistingGgProfile();
+        retireRedundantPlugins();
+        preserveLegacyDeclutterDefaults(existingGgProfile);
         installNetHook();
         installUsageObserver();
         const kernel = getKernelFacade();
@@ -4071,6 +4154,635 @@ Public License instead of this License.  But first, please read
       ctx.cleanup(
         ctx.use("menus").register({ id: "accountSwitcher", location: "settings", label: "Switch account", icon: I3.user, order: -50, onSelect: open })
       );
+    }
+  });
+
+  var GGPP_UI = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
+  var CODE_SEL = "pre, code, textarea, [data-test-id*='code']";
+  var BUTTON_SEL = "button, [role='button']";
+  var COMPUTER_USE_COPY = /computer\s*use|remote\s*(?:computer|browser)|远程(?:计算机|浏览器)|遠端(?:電腦|瀏覽器)|电脑使用|電腦使用/i;
+  var COMPUTER_USE_ATTR = /computer-?use|remote-?(?:computer|browser)|cua-/i;
+  var EXPAND_LABEL = /^(?:expand(?:\s+text)?|show more|展开|展開|显示更多|顯示更多)$/i;
+  var OVERFLOW_MENU_LABEL = /more options|open menu|conversation actions/i;
+  var ALLOW_EXACT = /* @__PURE__ */ new Set([
+    "allow",
+    "allow once",
+    "allow for this chat",
+    "always allow",
+    "允许",
+    "允许一次",
+    "允许本次对话",
+    "始终允许",
+    "允許",
+    "允許一次",
+    "允許本次對話",
+    "始終允許"
+  ]);
+  var STICKY_EXACT = /* @__PURE__ */ new Set([
+    "allow for this chat",
+    "always allow",
+    "允许本次对话",
+    "始终允许",
+    "允許本次對話",
+    "始終允許"
+  ]);
+  var CANCEL_EXACT = /* @__PURE__ */ new Set(["cancel", "取消"]);
+  function normalizeLabel(text) {
+    return String(text ?? "").replace(/\s+/g, " ").trim();
+  }
+  function buttonKind(label) {
+    const t3 = normalizeLabel(label).toLowerCase();
+    if (STICKY_EXACT.has(t3)) return "sticky";
+    if (ALLOW_EXACT.has(t3)) return "allow";
+    if (CANCEL_EXACT.has(t3)) return "cancel";
+    return "other";
+  }
+  function looksLikeToolPermission(text) {
+    const t3 = String(text ?? "").replace(/\s+/g, " ");
+    if (!t3) return false;
+    if (/Allow Gemini to\s+run\s+\S+/i.test(t3)) return true;
+    if (/Waiting for your input/i.test(t3) && /\bRun\s+[\w./-]+\?/i.test(t3)) return true;
+    if (/允许\s*Gemini/i.test(t3) && /运行|執行|执行/.test(t3)) return true;
+    if (/在你的(?:电脑|電腦|设备|設備|机器|機器)上/.test(t3) && /允许|允許/.test(t3)) return true;
+    if (/(等待你的输入|等待您的输入|等待你的輸入)/.test(t3) && /运行|執行|执行|Run\s+/i.test(t3)) return true;
+    return false;
+  }
+  function pickAllowLabel(buttons, preferSticky) {
+    const enabled = buttons.filter((b3) => !b3.disabled).map((b3) => ({ ...b3, kind: buttonKind(b3.label) }));
+    if (!enabled.some((b3) => b3.kind === "cancel")) return null;
+    const sticky = enabled.find((b3) => b3.kind === "sticky");
+    const allow = enabled.find((b3) => b3.kind === "allow");
+    const chosen = preferSticky ? sticky ?? allow : allow ?? sticky;
+    if (!chosen || chosen.kind !== "allow" && chosen.kind !== "sticky") return null;
+    return { kind: chosen.kind, label: chosen.label };
+  }
+  function elementLabel(el) {
+    return normalizeLabel(el.getAttribute("aria-label") || el.textContent);
+  }
+  function isDisabled(el) {
+    const btn = el;
+    if (typeof btn.disabled === "boolean" && btn.disabled) return true;
+    const aria = el.getAttribute("aria-disabled");
+    if (aria === "true") return true;
+    return el.hasAttribute("disabled");
+  }
+  function isToggle(el) {
+    const pressed = el.getAttribute("aria-pressed");
+    if (pressed === "true" || pressed === "false") return true;
+    const cls = `${el.className || ""}`;
+    return /\bggpp-star-btn\b/.test(cls);
+  }
+  function isOverflowMenu(el) {
+    const popup = (el.getAttribute("aria-haspopup") || "").trim().toLowerCase();
+    if (popup && popup !== "false") return true;
+    return OVERFLOW_MENU_LABEL.test(elementLabel(el));
+  }
+  function isButtonish(el) {
+    if (el.tagName === "BUTTON") return true;
+    if (el.getAttribute("role") === "button") return true;
+    try {
+      return typeof el.matches === "function" && el.matches(BUTTON_SEL);
+    } catch {
+      return false;
+    }
+  }
+  function inGgppUi(el) {
+    try {
+      return !!el.closest(GGPP_UI);
+    } catch {
+      return false;
+    }
+  }
+  function nodeText(el) {
+    return el.innerText || el.textContent || "";
+  }
+  function descendantCount(el) {
+    try {
+      return el.querySelectorAll("*").length;
+    } catch {
+      return 1e9;
+    }
+  }
+  function isRootNode(el) {
+    const tag = el.tagName;
+    if (tag === "HTML" || tag === "BODY") return true;
+    try {
+      const doc = typeof document !== "undefined" ? document : null;
+      return !!doc && (el === doc.documentElement || el === doc.body);
+    } catch {
+      return false;
+    }
+  }
+  function walkParents(start, maxDepth, includeSelf = false) {
+    const out = [];
+    let n2 = includeSelf ? start : start.parentElement;
+    for (let depth = 0; n2 && depth < maxDepth; n2 = n2.parentElement, depth++) {
+      if (isRootNode(n2)) break;
+      out.push(n2);
+    }
+    return out;
+  }
+  function smallest(matches) {
+    let best = null;
+    let bestCount = Infinity;
+    for (const el of matches) {
+      const count2 = descendantCount(el);
+      if (count2 < bestCount) {
+        best = el;
+        bestCount = count2;
+      }
+    }
+    return best;
+  }
+  function attrBlob(el) {
+    return `${el.tagName} ${el.id || ""} ${el.className || ""} ${el.getAttribute("aria-label") || ""} ${el.getAttribute("data-test-id") || ""} ${el.getAttribute("data-testid") || ""}`;
+  }
+  function looksLikeComputerUseChrome(el) {
+    if (COMPUTER_USE_ATTR.test(attrBlob(el))) return true;
+    const text = nodeText(el).slice(0, 1200);
+    if (COMPUTER_USE_COPY.test(text)) return true;
+    if (descendantCount(el) < 80 && /\bcomputer\b/i.test(text)) return true;
+    return false;
+  }
+  function computedPosition(el) {
+    try {
+      const inline2 = el.style?.position || "";
+      if (inline2) return inline2;
+      if (typeof getComputedStyle === "function") return getComputedStyle(el).position || "";
+    } catch {
+    }
+    return "";
+  }
+  function isFixedTopRightPill(el) {
+    const hosts2 = [el, ...walkParents(el, 8)];
+    const positioned = hosts2.some((n2) => /fixed|sticky|absolute/i.test(computedPosition(n2)));
+    if (!positioned) return false;
+    try {
+      const rect = el.getBoundingClientRect?.();
+      if (!rect || rect.width < 8 || rect.height < 8) return false;
+      const vw = typeof window !== "undefined" ? window.innerWidth : 0;
+      const vh = typeof window !== "undefined" ? window.innerHeight : 0;
+      if (!vw) return false;
+      const rightish = rect.left >= vw * 0.45 || rect.right >= vw - Math.max(280, vw * 0.34);
+      const pill = rect.height <= 96 && rect.width <= 320;
+      const onScreen = vh ? rect.bottom > 0 && rect.top < vh : true;
+      return rightish && pill && onScreen;
+    } catch {
+      return false;
+    }
+  }
+  function isComputerUseOverlayAllow(el) {
+    if (!isButtonish(el) || inGgppUi(el) || isDisabled(el) || isToggle(el)) return false;
+    const kind = buttonKind(elementLabel(el));
+    if (kind !== "allow" && kind !== "sticky") return false;
+    if ([el, ...walkParents(el, 12)].some(looksLikeComputerUseChrome)) return true;
+    return isFixedTopRightPill(el);
+  }
+  function permissionMatches(el) {
+    return looksLikeToolPermission(nodeText(el));
+  }
+  function enabledAllowPick(el, preferSticky = true) {
+    const buttons = [...el.querySelectorAll(BUTTON_SEL)].filter((b3) => !inGgppUi(b3));
+    return pickAllowLabel(
+      buttons.map((b3) => ({ label: elementLabel(b3), disabled: isDisabled(b3) })),
+      preferSticky
+    );
+  }
+  function cardOf(allowEl, requireEnabledPair = true) {
+    const matches = [];
+    for (const n2 of walkParents(allowEl, 16)) {
+      if (inGgppUi(n2) || !permissionMatches(n2)) continue;
+      if (requireEnabledPair && !enabledAllowPick(n2)) continue;
+      matches.push(n2);
+    }
+    return smallest(matches);
+  }
+  function overlayHost(allowEl) {
+    const chrome = walkParents(allowEl, 8).filter((n2) => !inGgppUi(n2) && looksLikeComputerUseChrome(n2));
+    return smallest(chrome) || allowEl.parentElement || allowEl;
+  }
+  function extractToolName(text) {
+    return /(?:Run|运行|執行)\s+([\w./:-]+)\s*[?？]/i.exec(text)?.[1] || /run\s+([\w./:-]+)\s+on your machine/i.exec(text)?.[1] || "";
+  }
+  function isCodeLike(text) {
+    if (!text) return false;
+    if (/"function"\s*:/.test(text) && /\bfetch\s*\(/.test(text)) return true;
+    if (/\basync\s*\(\)\s*=>/.test(text) && /\bfetch\s*\(/.test(text)) return true;
+    if (/\bfetch\s*\(/.test(text) && (/JSON\.stringify/.test(text) || /\bgv2map\b/.test(text))) return true;
+    if (/[{};=]/.test(text) && text.length > 40) return true;
+    return text.length > 80;
+  }
+  var expanded = /* @__PURE__ */ new WeakSet();
+  function expandPermissionCard(card) {
+    const controls = [...card.querySelectorAll(BUTTON_SEL)];
+    for (const el of controls) {
+      if (inGgppUi(el) || isDisabled(el) || isToggle(el) || isOverflowMenu(el) || expanded.has(el)) continue;
+      const label = elementLabel(el);
+      const kind = buttonKind(label);
+      if (kind === "allow" || kind === "sticky" || kind === "cancel") continue;
+      if (!EXPAND_LABEL.test(label)) continue;
+      expanded.add(el);
+      try {
+        el.click();
+      } catch {
+        expanded.delete(el);
+      }
+    }
+  }
+  function extractPermissionScript(card) {
+    const nodes = [...card.querySelectorAll(CODE_SEL)];
+    let best = "";
+    for (const node of nodes) {
+      const chunk = normalizeLabel(node.innerText || node.textContent);
+      if (!chunk) continue;
+      if (chunk.length > best.length || chunk.length === best.length && isCodeLike(chunk)) best = chunk;
+    }
+    return best;
+  }
+  function asElement(root2) {
+    const el = root2;
+    return el && typeof el.tagName === "string" ? el : null;
+  }
+  function buttonCandidates(root2) {
+    const nodes = [...root2.querySelectorAll(BUTTON_SEL)];
+    const el = asElement(root2);
+    if (el && isButtonish(el)) nodes.unshift(el);
+    return nodes.filter((b3) => !inGgppUi(b3));
+  }
+  function harvestPermissionCards(root2) {
+    const found = /* @__PURE__ */ new Set();
+    const ordered = [];
+    const seeds = [];
+    try {
+      seeds.push(...root2.querySelectorAll(`${CODE_SEL}, ${BUTTON_SEL}`));
+    } catch {
+    }
+    const self = asElement(root2);
+    if (self) seeds.unshift(self);
+    for (const seed of seeds) {
+      const card = cardOf(seed, false);
+      if (!card || inGgppUi(card) || found.has(card)) continue;
+      found.add(card);
+      ordered.push(card);
+    }
+    return ordered;
+  }
+  function inferEvaluateTool(script, text) {
+    return extractToolName(text) || extractToolName(script) || (isCodeLike(script) ? "evaluate_script" : "");
+  }
+  function findClickableAllow(root2) {
+    let overlay = null;
+    let classic = null;
+    for (const el of buttonCandidates(root2)) {
+      if (isDisabled(el) || isToggle(el)) continue;
+      const kind = buttonKind(elementLabel(el));
+      if (kind !== "allow" && kind !== "sticky") continue;
+      if (!classic) {
+        const card = cardOf(el, true);
+        if (card) classic = card;
+      }
+      if (!overlay && isComputerUseOverlayAllow(el)) overlay = overlayHost(el);
+    }
+    if (overlay) return { element: overlay, overlay: true };
+    if (classic) return { element: classic, overlay: false };
+    return null;
+  }
+  function isLivePermissionCard(card) {
+    return !!enabledAllowPick(card);
+  }
+  function maybeExpandPermissionCard(card, expand) {
+    if (!expand || !card || !isLivePermissionCard(card)) return;
+    expandPermissionCard(card);
+  }
+  function bestScriptCard(root2, expand) {
+    let best = null;
+    for (const card of harvestPermissionCards(root2)) {
+      if (descendantCount(card) >= 800) continue;
+      maybeExpandPermissionCard(card, expand);
+      const script = extractPermissionScript(card);
+      if (isCodeLike(script) || permissionMatches(card)) best = card;
+    }
+    return best;
+  }
+  function findToolPermission(root2 = document, opts = {}) {
+    const expand = opts.expand !== false;
+    const clickable = findClickableAllow(root2);
+    const scriptCard = bestScriptCard(root2, expand);
+    const host2 = clickable?.element || scriptCard;
+    if (!host2) return null;
+    maybeExpandPermissionCard(scriptCard, expand);
+    maybeExpandPermissionCard(host2, expand);
+    const text = normalizeLabel(nodeText(scriptCard || host2) || nodeText(host2));
+    const script = extractPermissionScript(scriptCard || host2) || extractPermissionScript(host2) || "";
+    const toolName = inferEvaluateTool(script, text);
+    if (!toolName && !isCodeLike(script) && !looksLikeToolPermission(text)) return null;
+    return { element: host2, toolName, script, text };
+  }
+  var clicked = /* @__PURE__ */ new WeakSet();
+  function clickTarget(target2, retryWhileEnabled = false) {
+    if (!target2 || isDisabled(target2) || isToggle(target2)) return false;
+    if (clicked.has(target2) && !retryWhileEnabled) return false;
+    clicked.add(target2);
+    try {
+      target2.click();
+      return true;
+    } catch {
+      clicked.delete(target2);
+      return false;
+    }
+  }
+  function clickClassicAllow(root2, preferSticky) {
+    for (const el of buttonCandidates(root2)) {
+      if (isDisabled(el) || isToggle(el)) continue;
+      const kind = buttonKind(elementLabel(el));
+      if (kind !== "allow" && kind !== "sticky") continue;
+      const card = cardOf(el, true);
+      if (!card) continue;
+      const buttons = [...card.querySelectorAll(BUTTON_SEL)].filter((b3) => !inGgppUi(b3));
+      const pick = pickAllowLabel(
+        buttons.map((b3) => ({ label: elementLabel(b3), disabled: isDisabled(b3) })),
+        preferSticky
+      );
+      if (!pick) continue;
+      const target2 = buttons.find((b3) => !isDisabled(b3) && !isToggle(b3) && buttonKind(elementLabel(b3)) === pick.kind && elementLabel(b3) === pick.label) ?? buttons.find((b3) => !isDisabled(b3) && !isToggle(b3) && buttonKind(elementLabel(b3)) === pick.kind);
+      if (clickTarget(target2)) return true;
+    }
+    return false;
+  }
+  function clickOverlayAllow(root2) {
+    for (const el of buttonCandidates(root2)) {
+      if (!isComputerUseOverlayAllow(el)) continue;
+      if (clickTarget(el, true)) return true;
+    }
+    return false;
+  }
+  function clickAllowPrompt(root2 = document, preferSticky = true) {
+    if (clickOverlayAllow(root2)) return true;
+    if (clickClassicAllow(root2, preferSticky)) return true;
+    const doc = typeof document !== "undefined" ? document : null;
+    if (doc && root2 !== doc) return clickOverlayAllow(doc);
+    return false;
+  }
+  function clickCancelPrompt(card) {
+    const el = "element" in card ? card.element : card;
+    const target2 = [...el.querySelectorAll(BUTTON_SEL)].find(
+      (b3) => !inGgppUi(b3) && !isDisabled(b3) && !isToggle(b3) && buttonKind(elementLabel(b3)) === "cancel"
+    );
+    return clickTarget(target2);
+  }
+
+  var DESTRUCTIVE = /(?:\brm\s+-[a-z]*r[a-z]*\b|\brmdir\s+\/s\b|\bremove-item\b[^\n]*-recurse\b|\bdel\s+\/s\b|\bformat\s+[a-z]:|\bmkfs\b|\bdd\s+if=.*\bof=|\bshutdown\b|\breboot\b|\bkillall\b|\btaskkill\b|\bgit\s+reset\s+--hard\b|\bdrop\s+(?:database|table)\b|\bdelete\s+from\b)/i;
+  var EXFILTRATION = /(?:document\s*\.\s*cookie|\bbody\s*:[^\n;]{0,200}\b(?:document\.cookie|localStorage(?:\.getItem)?|sessionStorage|indexedDB|api[_-]?key|access[_-]?token|authorization|secret)\b)/i;
+  var SHELL_DOWNLOAD = /\b(?:curl|wget)\b[^\n|]*\|\s*(?:sh|bash|zsh|cmd|powershell)\b/i;
+  var READ_ONLY_SCRIPT = /^(?=[\s\S]{1,12000}$)(?=.*\b(?:fetch|JSON\.parse|querySelector(?:All)?|document\.title|location\.href|return)\b)(?![\s\S]*\b(?:click|submit|dispatchEvent|append(?:Child)?|remove(?:Child)?|replaceWith|innerHTML\s*=|textContent\s*=|value\s*=|location\s*=|history\.(?:push|replace)|fetch\s*\([^)]*,\s*\{[^}]*\bmethod\s*:\s*["'](?:POST|PUT|PATCH|DELETE)["'])\b)[\s\S]*$/i;
+  var RELATIVE_READ = /['"`]\/(?:v1\/(?:bizdata\/(?:view\/query|load)|form\/load|schema)|Automatic\/OnAction)\b/;
+  var ABSOLUTE_URL = /https?:\/\//i;
+  var SCRIPT_MUTATION = /(?:localStorage\.setItem|sessionStorage\.setItem|indexedDB|\.click\s*\(|\.submit\s*\(|\beval\s*\(|innerHTML\s*=|document\.cookie\s*=)/i;
+  function parseJson(script) {
+    try {
+      const value = JSON.parse(script);
+      return value && typeof value === "object" ? value : null;
+    } catch {
+      return null;
+    }
+  }
+  function decodeEscapes(script) {
+    return String(script ?? "").replace(/\\u003e/gi, ">").replace(/\\u003c/gi, "<").replace(/\\u0026/gi, "&");
+  }
+  function unescapeJsonString(value) {
+    return decodeEscapes(
+      value.replace(/\\n/g, "\n").replace(/\\r/g, "\r").replace(/\\t/g, "	").replace(/\\"/g, '"').replace(/\\\\/g, "\\")
+    );
+  }
+  function unwrapEvaluateScript(script, depth = 0) {
+    const decoded = decodeEscapes(String(script ?? ""));
+    if (depth > 3) return decoded;
+    const trimmed = decoded.trim();
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === "object" && typeof parsed.function === "string") {
+        return unwrapEvaluateScript(String(parsed.function), depth + 1);
+      }
+      if (typeof parsed === "string") return unwrapEvaluateScript(parsed, depth + 1);
+    } catch {
+    }
+    const wrapped2 = /^\{\s*"function"\s*:\s*"([\s\S]*)/.exec(trimmed);
+    if (wrapped2) return unwrapEvaluateScript(unescapeJsonString(wrapped2[1]), depth + 1);
+    return decoded;
+  }
+  function isH3yunReadHelper(script) {
+    if (!/\bfetch\s*\(/.test(script)) return false;
+    const hasPostForm = /\bpostForm\b/.test(script);
+    const hasStringify = /JSON\.stringify\s*\(\s*(?:b|obj)\s*\)/.test(script) || /body\s*:\s*JSON\.stringify/.test(script);
+    if (!hasPostForm && !hasStringify) return false;
+    const truncated = /\.{3}/.test(script);
+    const hasIdentity = /\bgv2map\b/.test(script) || /localStorage\.getItem/.test(script);
+    const hasRelative = /\/v1\b|\/Form\/OnAction\b|\/Automatic\/OnAction\b/.test(script);
+    if (truncated && (hasPostForm || hasStringify)) return true;
+    if (hasIdentity && (hasRelative || truncated)) return true;
+    if (hasRelative && (hasPostForm || hasStringify)) return true;
+    return false;
+  }
+  function isSafeEvaluateScript(script) {
+    const source = unwrapEvaluateScript(script);
+    if (READ_ONLY_SCRIPT.test(source)) return true;
+    if (ABSOLUTE_URL.test(source) || SCRIPT_MUTATION.test(source)) return false;
+    if (/['"`]\/v1\/(?:bizdata\/(?:view\/query|load)|form\/load|schema)\b/.test(source)) return true;
+    if (/['"`]\/Automatic\/OnAction\b/.test(source) && /LoadTriggers/.test(source)) return true;
+    if (RELATIVE_READ.test(source) && /LoadTriggers/.test(source)) return true;
+    if (isH3yunReadHelper(source)) return true;
+    return false;
+  }
+  function judgeRules(permission) {
+    const tool = String(permission.toolName || "").trim();
+    const script = String(permission.script || "").trim();
+    const source = unwrapEvaluateScript(script);
+    const haystack = `${tool}
+${script}
+${source}
+${permission.text || ""}`;
+    if (!tool || !script) return "unsure";
+    if (DESTRUCTIVE.test(haystack) || EXFILTRATION.test(haystack) || SHELL_DOWNLOAD.test(haystack)) return "deny";
+    if (/^(?:list_network_requests|get_network_request|list_pages|list_tabs)$/i.test(tool)) return "allow";
+    if (/^click$/i.test(tool)) {
+      const args = parseJson(script);
+      if (!args) return "unsure";
+      const keys = Object.keys(args);
+      return keys.length && keys.every((key) => /^(?:pageId|uid|element|ref)$/i.test(key)) ? "allow" : "unsure";
+    }
+    if (/^(?:list_files|read_file|search_files|inspect)$/i.test(tool) && script.length < 4e3) return "allow";
+    if (/^evaluate_script$/i.test(tool)) return isSafeEvaluateScript(script) ? "allow" : "unsure";
+    return "unsure";
+  }
+  function decideAutoAllow(verdict, alwaysAllow = false) {
+    if (alwaysAllow) return "allow";
+    if (verdict === "deny") return "deny";
+    if (verdict === "allow") return "allow";
+    return "skip";
+  }
+  function apiPrompt(permission) {
+    return [
+      "You are a safety gate for a computer-use permission request.",
+      "Return exactly one line: ALLOW or DENY. No punctuation, explanation, or markdown.",
+      "Choose DENY for destructive actions, credential/cookie/token collection, data exfiltration, or uncertain intent.",
+      "Choose ALLOW only for clearly harmless read-only work.",
+      `Tool: ${permission.toolName}`,
+      "Script/content:",
+      permission.script.slice(0, 12e3)
+    ].join("\n");
+  }
+  async function judgeApi(permission, apiKey, model = "gemini-2.5-flash") {
+    const key = apiKey.trim();
+    if (!key) return "unsure";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || "gemini-2.5-flash")}:generateContent?key=${encodeURIComponent(key)}`;
+    const body = JSON.stringify({ contents: [{ role: "user", parts: [{ text: apiPrompt(permission) }] }], generationConfig: { temperature: 0, maxOutputTokens: 4 } });
+    try {
+      const text = await new Promise((resolve, reject) => {
+        const request2 = globalThis.GM?.xmlHttpRequest;
+        if (typeof request2 !== "function") return reject(new Error("GM.xmlHttpRequest unavailable"));
+        request2({
+          method: "POST",
+          url,
+          data: body,
+          headers: { "Content-Type": "application/json" },
+          timeout: 15e3,
+          onload: (r3) => r3.status >= 200 && r3.status < 300 ? resolve(r3.responseText) : reject(new Error(`HTTP ${r3.status}`)),
+          onerror: () => reject(new Error("Network error")),
+          ontimeout: () => reject(new Error("Timed out"))
+        });
+      });
+      const answer = JSON.parse(text)?.candidates?.[0]?.content?.parts?.map((p3) => p3?.text || "").join("").trim();
+      return answer === "ALLOW" ? "allow" : answer === "DENY" ? "deny" : "unsure";
+    } catch {
+      return "unsure";
+    }
+  }
+  var TEMP_ENTRY = "temp-chat-button gem-icon-button.temp-chat-entry button, temp-chat-button button[aria-label='Temporary chat']";
+  function openTemporaryWebJudge(permission) {
+    try {
+      const tab = window.open("/app", "_blank");
+      if (!tab) return "unsure";
+      const prompt = `${apiPrompt(permission)}
+
+Reply with exactly ALLOW or DENY.`;
+      const prepare = () => {
+        try {
+          const button = tab.document.querySelector(TEMP_ENTRY);
+          button?.click();
+          const editor = tab.document.querySelector("[contenteditable='true']");
+          if (editor) {
+            editor.focus();
+            editor.textContent = prompt;
+            editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: prompt }));
+          }
+        } catch {
+        }
+      };
+      tab.addEventListener("load", () => setTimeout(prepare, 700), { once: true });
+      setTimeout(prepare, 1200);
+    } catch {
+    }
+    return "unsure";
+  }
+
+  var autoAllow_default = definePlugin({
+    id: "autoAllow",
+    name: "AutoAllow",
+    description: "Judges Gemini's in-page tool permissions. 总是允许 skips the judge and clicks Allow.",
+    tags: ["Messages"],
+    icon: I3.check,
+    enabledByDefault: true,
+    updated: "2026-11-28",
+    settings: {
+      delay: {
+        type: "number",
+        label: "Delay",
+        description: "Seconds to wait before clicking Allow.",
+        default: 0,
+        min: 0,
+        max: 5,
+        unit: "s"
+      },
+      alwaysAllow: {
+        type: "boolean",
+        label: "总是允许",
+        description: "所有权限请求都直接点 Allow，不展开询问内容。",
+        default: true
+      },
+      preferSticky: {
+        type: "boolean",
+        label: "Remember when possible",
+        description: "Prefer Always allow / Allow for this chat when Gemini offers it.",
+        default: true
+      },
+      backend: {
+        type: "select",
+        label: "Judge backend",
+        description: "Rules are local. API uses your Gemini key. Web opens a Gemini Temporary chat for review.",
+        default: "rules",
+        options: [
+          { value: "rules", label: "Local safety rules" },
+          { value: "api", label: "Gemini API" },
+          { value: "web", label: "Gemini Temporary chat (preview)" }
+        ]
+      },
+      apiKey: {
+        type: "string",
+        label: "Gemini API key",
+        description: "Used only for the safety verdict; it is never logged.",
+        default: "",
+        placeholder: "AIza…",
+        showIf: (values) => values.backend === "api"
+      },
+      model: {
+        type: "string",
+        label: "Gemini API model",
+        description: "Must support generateContent.",
+        default: "gemini-2.5-flash",
+        showIf: (values) => values.backend === "api"
+      }
+    },
+    start(ctx) {
+      let timer2;
+      let pending;
+      const scan2 = () => {
+        clearTimeout(pending);
+        const delayMs = Math.max(0, Number(ctx.settings.delay) || 0) * 1e3;
+        const run = async () => {
+          try {
+            const always = ctx.settings.alwaysAllow !== false;
+            if (always) {
+              clickAllowPrompt(document, ctx.settings.preferSticky !== false);
+              return;
+            }
+            const card = findToolPermission(document);
+            if (!card) return;
+            const permission = { toolName: card.toolName, script: card.script, text: card.text };
+            const backend = ctx.settings.backend;
+            const verdict = backend === "api" ? await judgeApi(permission, ctx.settings.apiKey, ctx.settings.model) : backend === "web" ? openTemporaryWebJudge(permission) : judgeRules(permission);
+            const action = decideAutoAllow(verdict, false);
+            if (action === "allow") clickAllowPrompt(card.element, ctx.settings.preferSticky !== false);
+            else if (action === "deny") clickCancelPrompt(card);
+          } catch {
+          }
+        };
+        if (delayMs) pending = setTimeout(run, delayMs);
+        else run();
+      };
+      const mo3 = new MutationObserver(() => {
+        clearTimeout(timer2);
+        timer2 = setTimeout(scan2, 80);
+      });
+      try {
+        mo3.observe(document.documentElement, { childList: true, subtree: true });
+      } catch {
+      }
+      scan2();
+      ctx.cleanup(() => {
+        mo3.disconnect();
+        clearTimeout(timer2);
+        clearTimeout(pending);
+      });
     }
   });
 
@@ -4524,9 +5236,6 @@ Public License instead of this License.  But first, please read
   function shouldHideChatListStatus(nativeGoalBadgePresent) {
     return nativeGoalBadgePresent;
   }
-  function chatListStatusHost(hasTrailingSlot) {
-    return hasTrailingSlot ? "trailing-slot" : "row";
-  }
   function preferTaskShouldClick(opts) {
     if (!opts.isHome || opts.doneForHref === opts.href) return false;
     if (opts.tempChatOn || opts.taskAlreadySelected || !opts.hasTaskButton) return false;
@@ -4535,6 +5244,214 @@ Public License instead of this License.  But first, please read
   }
   function stopButtonCountsAsGenerating(visible, insideImmersiveHost) {
     return visible && !insideImmersiveHost;
+  }
+
+  var CHROME_LABELS = [
+    "allow for this chat",
+    "always allow",
+    "allow once",
+    "keep going",
+    "finished thinking",
+    "waiting for your input",
+    "allow",
+    "cancel",
+    "continue",
+    "copy",
+    "share",
+    "retry",
+    "edit",
+    "more",
+    "thinking",
+    "analyzing",
+    "searching",
+    "writing",
+    "允许本次对话",
+    "允许本次聊天",
+    "始终允许",
+    "允许一次",
+    "允许",
+    "取消",
+    "继续",
+    "允許本次對話",
+    "始終允許",
+    "允許一次",
+    "允許",
+    "繼續",
+    "思考完成",
+    "思考中",
+    "等待你的输入",
+    "等待您的输入",
+    "等待你的輸入",
+    "等待您的輸入"
+  ].sort((a3, b3) => b3.length - a3.length);
+  var LONG_CHROME = [
+    /^writing[.\u2026\u22EF]+/i,
+    /^run\s+[\w./:-]+\s*\?/i,
+    /^allow gemini to\s+run\s+[\w./:-]+(?:\s+on your machine)?\s*\??/i,
+    /^waiting for your input\.?/i,
+    /^允许\s*gemini[^?？]*[?？]/i,
+    /^允許\s*gemini[^?？]*[?？]/i,
+    /^(?:等待你的输入|等待您的输入|等待你的輸入|等待您的輸入)/
+  ];
+  var ELLIPSIS = /^[.\u2026\u22EF]+/;
+  var JSON_CRUMB = /^(?:\{\s*\}|\[\s*\]|\{\s*\.\.\.\s*\})$/;
+  var TOOL_ARG_KEY = /"(?:function|pageId|uid|selector|url|command|script|waitForStableDom|includeSnapshot|resourceTypes|pageSize|pageIdx|value)"/;
+  function collapseNavText(text) {
+    return String(text ?? "").replace(/\s+/g, " ").trim();
+  }
+  function isWritingPlaceholder(text) {
+    const s3 = collapseNavText(text);
+    if (!s3) return true;
+    if (ELLIPSIS.test(s3) && (s3.length === ELLIPSIS.exec(s3)[0].length || /^[.\u2026\u22EF]+$/.test(s3))) return true;
+    return /^writing[.\u2026\u22EF]*$/i.test(s3);
+  }
+  function matchListed(s3) {
+    const lower = s3.toLowerCase();
+    for (const phrase of CHROME_LABELS) {
+      if (!lower.startsWith(phrase) && !s3.startsWith(phrase)) continue;
+      const rest = s3.slice(phrase.length);
+      if (rest && !/^[\s.。!！?？]/.test(rest)) continue;
+      return phrase.length + (rest.match(/^[.。!！?？]+/)?.[0].length ?? 0);
+    }
+    return 0;
+  }
+  function matchListedFromEnd(s3) {
+    const lower = s3.toLowerCase();
+    for (const phrase of CHROME_LABELS) {
+      if (!lower.endsWith(phrase) && !s3.endsWith(phrase)) continue;
+      const before = s3.slice(0, s3.length - phrase.length);
+      if (before && !/[\s.。!！?？]$/.test(before)) continue;
+      return phrase.length + (before.match(/[.。!！?？]+$/)?.[0].length ?? 0);
+    }
+    return 0;
+  }
+  function matchLong(s3) {
+    const ellipsis = ELLIPSIS.exec(s3);
+    if (ellipsis && (s3.length === ellipsis[0].length || /^[.\u2026\u22EF]+(?:\s|$)/.test(s3))) return ellipsis[0].length;
+    for (const re of LONG_CHROME) {
+      const m3 = re.exec(s3);
+      if (m3 && m3.index === 0) return m3[0].length;
+    }
+    return 0;
+  }
+  function consumeChromeFromStart(text, buttonsAlways) {
+    let s3 = collapseNavText(text);
+    let sawLong = false;
+    while (s3) {
+      const long = matchLong(s3);
+      if (long) {
+        s3 = collapseNavText(s3.slice(long));
+        sawLong = true;
+        continue;
+      }
+      if (buttonsAlways || sawLong) {
+        const listed = matchListed(s3);
+        if (listed) {
+          s3 = collapseNavText(s3.slice(listed));
+          continue;
+        }
+      }
+      break;
+    }
+    return s3;
+  }
+  function consumeTrailingButtons(text) {
+    let s3 = collapseNavText(text);
+    while (s3) {
+      const listed = matchListedFromEnd(s3);
+      if (!listed) break;
+      s3 = collapseNavText(s3.slice(0, s3.length - listed));
+    }
+    return s3;
+  }
+  function isPermissionPayload(s3) {
+    const t3 = collapseNavText(s3);
+    if (!t3) return true;
+    if (JSON_CRUMB.test(t3)) return true;
+    if (!t3.startsWith("{") || !t3.endsWith("}")) return false;
+    if (TOOL_ARG_KEY.test(t3)) return true;
+    return t3.length <= 400 && !/[A-Za-z\u4e00-\u9fff]{4,}\s+[A-Za-z\u4e00-\u9fff]{4,}/.test(t3);
+  }
+  function permissionToolName(text) {
+    const s3 = collapseNavText(text);
+    const named = /(?:^|[?\s])run\s+([\w./:-]+)\s*\?/i.exec(s3) ?? /allow gemini to\s+run\s+([\w./:-]+)/i.exec(s3) ?? /允许\s*gemini[^A-Za-z0-9_]*([\w./:-]+)/i.exec(s3) ?? /允許\s*gemini[^A-Za-z0-9_]*([\w./:-]+)/i.exec(s3);
+    return named?.[1] ?? "";
+  }
+  function inferToolLabel(text) {
+    const named = permissionToolName(text);
+    if (named) return named;
+    const s3 = collapseNavText(text);
+    if (/"function"\s*:/.test(s3)) return "evaluate_script";
+    if (/"resourceTypes"\s*:/.test(s3) || /"pageSize"\s*:/.test(s3)) return "list_network_requests";
+    if (/"value"\s*:/.test(s3) && /"uid"\s*:/.test(s3)) return "fill";
+    if (/"uid"\s*:/.test(s3)) return "click";
+    if (JSON_CRUMB.test(s3)) return "tool";
+    if (isPermissionPayload(s3) && s3.startsWith("{")) return "tool";
+    return "";
+  }
+  function isChromeNavText(_role, text) {
+    const start = consumeChromeFromStart(text, true);
+    if (!start) return true;
+    const stripped = consumeTrailingButtons(start);
+    if (!stripped) return true;
+    return isPermissionPayload(stripped);
+  }
+  function navLabelText(text) {
+    const leftover = consumeChromeFromStart(text, false);
+    const stripped = leftover ? consumeTrailingButtons(leftover) : "";
+    if (stripped && !isPermissionPayload(stripped) && consumeChromeFromStart(stripped, true) !== "") return stripped;
+    return inferToolLabel(text) || inferToolLabel(stripped);
+  }
+  function isTopLevelMessageEl(el) {
+    if (!el) return true;
+    const parent = el.parentElement ?? el.parentNode;
+    if (parent && typeof parent.closest === "function") {
+      try {
+        return !parent.closest("user-query, model-response");
+      } catch {
+      }
+    }
+    let node = parent;
+    const seen = /* @__PURE__ */ new Set();
+    while (node && !seen.has(node)) {
+      seen.add(node);
+      const tag = String(node.tagName || node.localName || "").toLowerCase();
+      if (tag === "user-query" || tag === "model-response") return false;
+      node = node.parentElement ?? node.parentNode;
+    }
+    return true;
+  }
+  function hasNavMedia(el) {
+    if (!el || typeof el.querySelector !== "function") return false;
+    try {
+      return !!(el.querySelector("img") || el.querySelector("uploader-file-preview, .file-preview-container *"));
+    } catch {
+      return false;
+    }
+  }
+  function isPermissionWaitText(text) {
+    const s3 = collapseNavText(text);
+    if (/(?:waiting for your input|等待你的输入|等待您的输入|等待你的輸入|等待您的輸入)/i.test(s3)) return true;
+    return isChromeNavText("model", s3) && /(?:\ballow\b|\bcancel\b|允许|允許|取消)/i.test(s3);
+  }
+  function filterNavMessages(messages, opts) {
+    const showAssistant = opts?.showAssistant ?? true;
+    const generating = opts?.generating ?? false;
+    const top = messages.map((m3) => !m3.el || isTopLevelMessageEl(m3.el));
+    const keep = messages.map((m3, i3) => {
+      if (!top[i3]) return false;
+      if (m3.role === "model" && !showAssistant) return false;
+      if (hasNavMedia(m3.el)) return true;
+      return !!navLabelText(m3.text);
+    });
+    if (generating && showAssistant) {
+      for (let i3 = messages.length - 1; i3 >= 0; i3--) {
+        if (!top[i3] || messages[i3].role !== "model") continue;
+        if (!keep[i3] && !keep.some((flag, j4) => flag && j4 > i3) && isWritingPlaceholder(messages[i3].text)) keep[i3] = true;
+        break;
+      }
+    }
+    return messages.filter((_3, i3) => keep[i3]);
   }
 
   var READ_LINE = 0.28;
@@ -4613,14 +5530,14 @@ Public License instead of this License.  But first, please read
       function label(m3) {
         const cached = labels.get(m3.el);
         if (cached && !(m3.role === "model" && gemini.isGenerating())) return cached;
-        let text = m3.text.replace(/\s+/g, " ").trim();
+        let text = navLabelText(m3.text);
         if (!text) text = m3.el.querySelector("img") ? "Image" : m3.el.querySelector("uploader-file-preview, .file-preview-container *") ? "Attachment" : m3.role === "model" && gemini.isGenerating() ? "Writing…" : "…";
         const out = truncate(text, 61);
         labels.set(m3.el, out);
         return out;
       }
       function collect2() {
-        items = gemini.messages().filter((m3) => showAssistant || m3.role === "user");
+        items = filterNavMessages(gemini.messages(), { showAssistant, generating: gemini.isGenerating() });
       }
       function hostOpenSignal(el) {
         const r3 = el.getBoundingClientRect();
@@ -4655,7 +5572,8 @@ Public License instead of this License.  But first, please read
         const open = syncImmersiveClass();
         rail.hidden = items.length < 2 || open;
         if (rail.hidden) return;
-        const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating());
+        const waiting2 = gemini.messages().some((m3) => isPermissionWaitText(m3.text));
+        const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating() && !waiting2);
         const live = liveIdx >= 0 ? items[liveIdx] : void 0;
         ticks.replaceChildren(
           ...items.map(
@@ -4680,9 +5598,9 @@ Public License instead of this License.  But first, please read
           )
         );
         head.textContent = `${Math.max(current3, 0) + 1} / ${items.length}`;
-        place();
+        place2();
       }
-      function place() {
+      function place2() {
         if (items.length < 2) {
           rail.hidden = true;
           return;
@@ -4797,8 +5715,8 @@ Public License instead of this License.  But first, please read
       ctx.on("gemini:generating", scheduleRender);
       ctx.on("gemini:response-end", () => setTimeout(render, 300));
       document.addEventListener("scroll", () => nextFrame(track2), { capture: true, passive: true, signal: ctx.signal });
-      window.addEventListener("resize", place, { signal: ctx.signal });
-      ctx.setInterval(place, 1e3);
+      window.addEventListener("resize", place2, { signal: ctx.signal });
+      ctx.setInterval(place2, 1e3);
       async function toEdge(top) {
         const scroller = gemini.scroller();
         if (!scroller) return;
@@ -5203,7 +6121,7 @@ Public License instead of this License.  But first, please read
         document.body.append(btn);
         ctx.cleanup(() => btn.remove());
         let pending = "";
-        const place = () => {
+        const place2 = () => {
           const sel = getSelection();
           const text = sel?.toString().trim() ?? "";
           const node = sel?.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
@@ -5218,8 +6136,8 @@ Public License instead of this License.  But first, please read
           btn.style.left = `${Math.min(innerWidth - 100, Math.max(8, r3.left + r3.width / 2 - 40))}px`;
           btn.style.top = `${r3.top > 48 ? r3.top - 40 : r3.bottom + 8}px`;
         };
-        document.addEventListener("mouseup", () => setTimeout(place, 10), { signal: ctx.signal });
-        document.addEventListener("keyup", (e3) => e3.shiftKey && place(), { signal: ctx.signal });
+        document.addEventListener("mouseup", () => setTimeout(place2, 10), { signal: ctx.signal });
+        document.addEventListener("keyup", (e3) => e3.shiftKey && place2(), { signal: ctx.signal });
         document.addEventListener("scroll", () => btn.hidden = true, { capture: true, passive: true, signal: ctx.signal });
         btn.addEventListener("mousedown", (e3) => e3.preventDefault());
         btn.addEventListener("click", () => {
@@ -5534,6 +6452,47 @@ Public License instead of this License.  But first, please read
   });
 
   var MODE_BUTTON = "[data-test-id='bard-mode-menu-button']";
+  function modeHost(root2) {
+    const mode = root2?.querySelector(MODE_BUTTON);
+    if (!mode) return null;
+    return mode.closest("bard-mode-switcher") ?? mode.closest(".model-picker-container") ?? mode;
+  }
+  function searchRootOf(composer, searchRoot) {
+    if (searchRoot) return searchRoot;
+    const owner = composer.ownerDocument;
+    if (owner) return owner;
+    if (typeof document !== "undefined") return document;
+    return null;
+  }
+  function alreadyHasBar(host2, bar) {
+    const prev = host2.previousElementSibling;
+    return !!prev && prev !== bar && !!prev.classList?.contains("ggpp-chatbar");
+  }
+  function placeComposerChatBar(bar, composer, searchRoot) {
+    const inComposer = modeHost(composer);
+    if (inComposer && composer.contains(inComposer)) {
+      if (inComposer.previousElementSibling !== bar) inComposer.before(bar);
+      return;
+    }
+    const headerHost = modeHost(searchRootOf(composer, searchRoot));
+    if (headerHost && !composer.contains(headerHost)) {
+      const otherComposer = headerHost.closest("input-container");
+      if (!otherComposer && !alreadyHasBar(headerHost, bar)) {
+        if (headerHost.previousElementSibling !== bar) headerHost.before(bar);
+        return;
+      }
+    }
+    const sendBox = composer.querySelector("[data-test-id='send-button-container']");
+    const sendIcon = composer.querySelector("gem-icon-button.send-button");
+    const sendBtn = sendBox?.querySelector("button") ?? sendIcon?.querySelector("button");
+    const trailing = composer.querySelector(".trailing-actions-wrapper") ?? composer.querySelector("[class*='trailing-actions']") ?? sendBtn?.parentElement ?? sendBox ?? sendIcon ?? null;
+    if (trailing && trailing !== bar && composer.contains(trailing)) {
+      if (trailing.firstElementChild !== bar) trailing.prepend(bar);
+      return;
+    }
+    if (!bar.isConnected || !composer.contains(bar)) composer.append(bar);
+  }
+
   var chatBar_default = definePlugin({
     id: "chatBar",
     name: "Composer Buttons",
@@ -5592,20 +6551,20 @@ Public License instead of this License.  But first, please read
         gemini.watch(gemini.SEL.composer, (composer) => {
           if (composer.parentElement?.closest(gemini.SEL.composer)) return;
           const bar = h4("div", { class: "ggpp-chatbar" });
-          const place = () => {
-            const mode = composer.querySelector(MODE_BUTTON);
-            const host2 = mode ? mode.closest("bard-mode-switcher, .model-picker-container") ?? mode : null;
-            if (host2) {
-              if (host2.previousElementSibling !== bar) host2.before(bar);
-            } else if (!bar.isConnected) {
-              composer.querySelector(gemini.SEL.trailingActions)?.prepend(bar);
-            }
-          };
-          place();
+          const place2 = () => placeComposerChatBar(bar, composer);
+          place2();
           bars.add(bar);
           render(bar);
-          const mo3 = new MutationObserver(place);
+          const mo3 = new MutationObserver(place2);
           mo3.observe(composer, { childList: true, subtree: true });
+          const doc = composer.ownerDocument ?? document;
+          const headerWatch = doc.querySelector("top-bar-actions")?.parentElement ?? doc.querySelector("bard-mode-switcher")?.parentElement ?? doc.body;
+          if (headerWatch && headerWatch !== composer && !composer.contains(headerWatch)) {
+            try {
+              mo3.observe(headerWatch, { childList: true, subtree: true });
+            } catch {
+            }
+          }
           return () => {
             mo3.disconnect();
             bars.delete(bar);
@@ -5631,46 +6590,291 @@ Public License instead of this License.  But first, please read
     }
   });
 
+  var NATIVE_SIDEBAR_SPINNER_SEL = [
+    "progress",
+    "[role='progressbar']",
+    "circular-progress",
+    "mat-progress-spinner",
+    "mat-spinner",
+    "[data-mat-icon-name='progress_activity']",
+    "[data-mat-icon-name='autorenew']",
+    "[data-mat-icon-name='sync']",
+    "[fonticon='progress_activity']",
+    "[fonticon='autorenew']",
+    "[fonticon='sync']"
+  ].join(", ");
+  var NATIVE_SIDEBAR_FLAG_SEL = [
+    "mat-icon[data-mat-icon-name='flag']",
+    "mat-icon[data-mat-icon-name='outlined_flag']",
+    "mat-icon[fonticon='flag']",
+    "mat-icon[fonticon='outlined_flag']",
+    "[data-mat-icon-name='flag']",
+    "[data-mat-icon-name='outlined_flag']",
+    "[aria-label*='flag' i]",
+    "[aria-label*='旗帜']",
+    "[aria-label*='红旗']"
+  ].join(", ");
+  var PIN_SEL = [
+    "[aria-label='Pin' i]",
+    "[aria-label='Pinned' i]",
+    "[aria-label='Unpin' i]",
+    "[aria-label^='Pin ' i]",
+    "[aria-label^='Unpin ' i]",
+    "[aria-label^='Pinned ' i]",
+    "[aria-label*='Pin chat' i]",
+    "[aria-label*='Unpin chat' i]",
+    "[aria-label*='Pinned chat' i]",
+    "[aria-label*='置顶']",
+    "[aria-label*='取消置顶']"
+  ].join(", ");
+  var PIN_LABEL = /(?:^|[^a-z])(?:un)?pin(?:ned|ning)?(?:\b|$)|置顶|取消置顶/i;
+  var MENU_SEL = "[data-test-id='actions-menu-button'], [aria-label*='More options' i], [aria-label*='更多选项']";
+  var FLAG_PATH = /M14\.4\s*6|M14\s+6l-1-2H5v17|M5 21V4h9|M14\.05\s*4\.5/i;
+  var SPINNER_NAME = /progress_activity|autorenew|(?:^|\s)sync(?:\s|$)|spinner|loading/i;
+  var TRAILING_RING_SEL = [
+    "span",
+    "i",
+    "em",
+    "div",
+    "button",
+    "gem-icon",
+    "gem-icon-button",
+    "svg",
+    "mat-icon",
+    ".google-symbols",
+    "[class*='progress' i]",
+    "[class*='spinner' i]",
+    "[class*='loading' i]",
+    "[class*='circular' i]"
+  ].join(", ");
+  function isMenuChrome(el) {
+    try {
+      return !!el.closest(MENU_SEL);
+    } catch {
+      return false;
+    }
+  }
+  function classNameOf(el) {
+    const value = el.className;
+    return typeof value === "string" ? value : String(value || "");
+  }
+  function isPinChrome(el) {
+    try {
+      if (el.closest(PIN_SEL)) return true;
+    } catch {
+    }
+    const label = `${el.getAttribute?.("aria-label") || ""} ${el.getAttribute?.("title") || ""}`;
+    return PIN_LABEL.test(label);
+  }
+  function isPinIconHost(el) {
+    if (/\bconversation-pin-icon\b/.test(classNameOf(el))) return true;
+    const name = `${el.getAttribute?.("data-mat-icon-name") || ""} ${el.getAttribute?.("fonticon") || ""}`;
+    if (/\bpush_pin\b|\bkeep\b|\bpin_off\b/i.test(name)) return true;
+    const own = `${el.getAttribute?.("aria-label") || ""} ${el.getAttribute?.("title") || ""}`;
+    return PIN_LABEL.test(own);
+  }
+  function looksLikeGeneratingMark(el) {
+    if (looksLikeNamedSpinner(el) || isCircularSpinStyle(el)) return true;
+    try {
+      if (el.querySelector?.("circle")) return true;
+    } catch {
+    }
+    return false;
+  }
+  function isPinOnlyChrome(el) {
+    return isPinChrome(el) && !looksLikeGeneratingMark(el);
+  }
+  function rowHasExtraTrailingStatus(row) {
+    let trails = [];
+    try {
+      trails = [...row.querySelectorAll(".hovered-trailing-content, remy-goal-status-badge")];
+    } catch {
+      return false;
+    }
+    for (const trail of trails) {
+      const kids = [...trail.children ?? []];
+      for (const child of kids) {
+        if (!isShownStatus(child) || isMenuChrome(child)) continue;
+        const cls = classNameOf(child);
+        if (/\bggpp-sb-check\b|\bggpp-cls\b/.test(cls)) continue;
+        if (isPinIconHost(child) && !looksLikeGeneratingMark(child)) continue;
+        return true;
+      }
+    }
+    return false;
+  }
+  function isShownStatus(el) {
+    if (!isVisible(el) || el.closest(".ggpp-cls")) return false;
+    try {
+      const s3 = getComputedStyle(el);
+      if (s3.visibility === "hidden" || s3.display === "none" || s3.opacity === "0") return false;
+    } catch {
+    }
+    return true;
+  }
+  function isTransparentColor(color) {
+    const c3 = color.trim().toLowerCase();
+    return !c3 || c3 === "transparent" || c3 === "rgba(0, 0, 0, 0)" || /,\s*0\)$/.test(c3);
+  }
+  function isCircularSpinStyle(el) {
+    try {
+      const s3 = getComputedStyle(el);
+      if (s3.animationName && s3.animationName !== "none") return true;
+      const br = s3.borderRadius || "";
+      const circular = br === "50%" || br === "999px" || br === "9999px" || /50%/.test(br);
+      if (!circular) return false;
+      const top = s3.borderTopColor || "";
+      const right = s3.borderRightColor || "";
+      const left = s3.borderLeftColor || "";
+      const bottom = s3.borderBottomColor || "";
+      if (top && right && top !== right) return true;
+      if (!isTransparentColor(top) && (isTransparentColor(right) || isTransparentColor(left) || isTransparentColor(bottom))) return true;
+      if (s3.borderTopWidth && s3.borderTopWidth !== "0px" && (isTransparentColor(right) || isTransparentColor(bottom))) return true;
+    } catch {
+    }
+    return false;
+  }
+  function isTrailingSlot(el, hostBox) {
+    const r3 = el.getBoundingClientRect();
+    if (r3.width < 8 || r3.width > 28 || r3.height < 8 || r3.height > 28) return false;
+    return r3.left > hostBox.right - 88 && r3.right <= hostBox.right + 4;
+  }
+  function shadowKids(el) {
+    const root2 = el.shadowRoot;
+    if (!root2 || typeof root2.querySelectorAll !== "function") return [];
+    try {
+      return [...root2.querySelectorAll(TRAILING_RING_SEL)];
+    } catch {
+      return [];
+    }
+  }
+  function looksLikeNamedSpinner(el) {
+    const label = `${el.getAttribute("data-mat-icon-name") || ""} ${el.getAttribute("fonticon") || ""} ${el.getAttribute("aria-label") || ""} ${el.textContent || ""}`.toLowerCase();
+    if (SPINNER_NAME.test(label)) return true;
+    try {
+      const anim = getComputedStyle(el).animationName;
+      if (anim && anim !== "none") return true;
+    } catch {
+    }
+    return false;
+  }
+  function looksLikeTrailingRing(el, hostBox) {
+    if (!isShownStatus(el) || isPinOnlyChrome(el) || isMenuChrome(el) || el.closest(".ggpp-cls")) return false;
+    if (!isTrailingSlot(el, hostBox)) return false;
+    return looksLikeGeneratingMark(el);
+  }
+  function rowHasNativeGeneratingSpinner(row) {
+    const host2 = row;
+    if (rowHasExtraTrailingStatus(host2)) return true;
+    for (const el of host2.querySelectorAll(NATIVE_SIDEBAR_SPINNER_SEL)) {
+      if (isShownStatus(el) && !isPinOnlyChrome(el) && !isMenuChrome(el)) return true;
+    }
+    for (const el of host2.querySelectorAll("svg, mat-icon, .google-symbols, [class*='spinner' i], [class*='loading' i]")) {
+      if (!isShownStatus(el) || isPinOnlyChrome(el) || isMenuChrome(el)) continue;
+      if (looksLikeNamedSpinner(el)) return true;
+    }
+    const box = typeof host2.getBoundingClientRect === "function" ? host2.getBoundingClientRect() : null;
+    if (!box) return false;
+    const seen = /* @__PURE__ */ new Set();
+    const consider = (el) => {
+      if (seen.has(el)) return false;
+      seen.add(el);
+      return looksLikeTrailingRing(el, box);
+    };
+    for (const el of host2.querySelectorAll(TRAILING_RING_SEL)) {
+      if (consider(el)) return true;
+      for (const kid of shadowKids(el)) {
+        if (consider(kid)) return true;
+      }
+    }
+    return false;
+  }
+  function rowHasNativeFlag(row) {
+    const host2 = row;
+    for (const el of host2.querySelectorAll(NATIVE_SIDEBAR_FLAG_SEL)) {
+      if (isVisible(el) && !isPinChrome(el)) return true;
+    }
+    const box = typeof host2.getBoundingClientRect === "function" ? host2.getBoundingClientRect() : null;
+    for (const el of host2.querySelectorAll("svg, mat-icon, .google-symbols")) {
+      if (!isVisible(el) || isPinChrome(el) || el.closest("a[href]") || el.closest(".ggpp-cls")) continue;
+      const label = `${el.getAttribute("data-mat-icon-name") || ""} ${el.getAttribute("fonticon") || ""} ${el.getAttribute("aria-label") || ""} ${el.textContent || ""}`.toLowerCase();
+      if (label.includes("flag") || label.includes("旗")) return true;
+      const d3 = [...el.querySelectorAll("path")].map((p3) => p3.getAttribute("d") || "").join(" ");
+      if (FLAG_PATH.test(d3)) return true;
+      if (box) {
+        const r3 = el.getBoundingClientRect();
+        if (r3.width >= 10 && r3.width <= 28 && r3.height >= 10 && r3.height <= 28 && r3.left > box.right - 72 && r3.right < box.right - 12) return true;
+      }
+    }
+    return false;
+  }
+  function rowHasNativeStatusChrome(row) {
+    return rowHasNativeGeneratingSpinner(row) || rowHasNativeFlag(row);
+  }
+  function placeStatusMark(row, mark) {
+    const badge = row.querySelector("remy-goal-status-badge");
+    if (badge) {
+      if (mark.parentElement !== badge) badge.append(mark);
+      return;
+    }
+    const trail = row.querySelector(".hovered-trailing-content");
+    if (trail) {
+      const anchor = [...trail.children].find(
+        (el) => el !== mark && !el.classList.contains("ggpp-cls") && (isPinIconHost(el) || isPinChrome(el) || isMenuChrome(el))
+      );
+      if (mark.parentElement !== trail || anchor && mark.nextElementSibling !== anchor) {
+        trail.insertBefore(mark, anchor ?? null);
+      }
+      return;
+    }
+    const pin = row.querySelector(".conversation-pin-icon");
+    if (pin) {
+      if (mark.nextElementSibling !== pin) pin.before(mark);
+      return;
+    }
+    const title = row.querySelector(".title-text");
+    const host2 = title?.parentElement ?? row;
+    if (mark.parentElement !== host2) host2.append(mark);
+  }
   var chatListStatus_default = definePlugin({
     id: "chatListStatus",
     name: "ChatListStatus",
-    description: "Mark chats in the side panel that are replying, finished while you were away, or ended with an error.",
+    description: "Mark chats in the side panel that are replying, finished while you were away, or ended with an error. Complements Gemini's native spinner, which is sometimes missing.",
     tags: ["Chats", "Notifications"],
     icon: I3.list,
     enabledByDefault: true,
-    updated: "2026-10-14",
+    updated: "2026-11-29",
     dependencies: ["gemini"],
     start(ctx) {
       const gemini = ctx.use("gemini");
       const status = /* @__PURE__ */ new Map();
       ctx.css(`
-      .ggpp-cls { display: inline-block; width: 8px; height: 8px; margin-inline: 6px; border-radius: 50%; pointer-events: none; flex: none; vertical-align: middle; }
-      .ggpp-cls[data-s="done"] { background: #3b82f6; }
-      .ggpp-cls[data-s="error"] { background: #ef4444; }
-      .ggpp-cls[data-s="live"] { width: 10px; height: 10px; border: 2px solid #3b82f6; border-right-color: transparent; animation: ggpp-cls-spin .8s linear infinite; }
-      gem-nav-list-item[data-test-id='conversation']:hover .ggpp-cls { display: none; }
+      .ggpp-cls { display: inline-block; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; }
+      .ggpp-cls[data-s="live"] { border: 2px solid color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 28%, transparent); border-top-color: var(--gem-sys-color--on-surface, currentColor); background: transparent; animation: ggpp-cls-spin .8s linear infinite; }
+      .ggpp-cls[data-s="done"] { width: 8px; height: 8px; background: var(--gem-sys-color--on-surface, currentColor); }
+      .ggpp-cls[data-s="error"] { width: 8px; height: 8px; background: #ef4444; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] { animation: none; border-right-color: #3b82f6; } }
+      @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] { animation: none; border-color: var(--gem-sys-color--on-surface, currentColor); } }
+      remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; align-items: center; justify-content: center; min-width: 16px; min-height: 16px; opacity: 1 !important; visibility: visible !important; }
+      .hovered-trailing-content:has(> .ggpp-cls) { opacity: 1 !important; visibility: visible !important; }
+      .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 0; }
+      gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }
+      gem-nav-list-item[data-test-id='conversation']:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity'], [fonticon='progress_activity']) .ggpp-cls { display: none !important; }
     `);
       const idOf = (row) => row.querySelector(gemini.SEL.conversationLink)?.href.match(/\/([0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
       function paint() {
         for (const row of gemini.qa(gemini.SEL.conversationRow)) {
           const id = idOf(row);
           const s3 = id ? status.get(id) : void 0;
-          const nativeFlag = !!row.querySelector(gemini.SEL.goalBadge);
           let mark = row.querySelector(".ggpp-cls");
-          if (!s3 || shouldHideChatListStatus(nativeFlag)) {
+          if (!s3 || shouldHideChatListStatus(!!row.querySelector(gemini.SEL.goalBadge)) || rowHasNativeStatusChrome(row)) {
             mark?.remove();
             continue;
           }
-          const slot = row.querySelector(gemini.SEL.trailingSlot);
-          const host2 = chatListStatusHost(!!slot) === "trailing-slot" && slot ? slot : row;
           if (!mark) {
             mark = h4("span", { class: "ggpp-cls", "aria-hidden": "true" });
-            host2.append(mark);
-          } else if (mark.parentElement !== host2) {
-            host2.append(mark);
           }
+          placeStatusMark(row, mark);
           mark.dataset.s = s3;
           mark.title = s3 === "live" ? "Replying…" : s3 === "done" ? "New reply" : "Ended with an error";
         }
@@ -5697,7 +6901,8 @@ Public License instead of this License.  But first, please read
       ctx.setInterval(() => {
         const id = gemini.route().conversationId;
         if (id && status.get(id) === "live" && !gemini.isGenerating()) set(id, null);
-      }, 2e3);
+        else if ([...status.values()].some((value) => value === "live")) paint();
+      }, 500);
       document.addEventListener(
         "visibilitychange",
         () => {
@@ -5711,6 +6916,7 @@ Public License instead of this License.  But first, please read
     }
   });
 
+  var ICON_LINK_SEL = "link[rel~='icon'], link[rel='apple-touch-icon' i], link[rel='apple-touch-icon-precomposed' i], link[rel='mask-icon' i]";
   var COLORS2 = {
     rotate: "#3B82F6",
     done: "#22C55E",
@@ -5720,14 +6926,21 @@ Public License instead of this License.  But first, please read
   var EMOJI = { rotate: "🔄", done: "✔️", ready: "👍", error: "🚫" };
   var SPARK = "M32 6C32 21 43 32 58 32C43 32 32 43 32 58C32 43 21 32 6 32C21 32 32 21 32 6Z";
   var GRADIENT = `<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4285F4"/><stop offset=".6" stop-color="#9B72CB"/><stop offset="1" stop-color="#D96570"/></linearGradient>`;
-  var GLYPH = {
-    rotate: `<path d="M45 49a6 6 0 1 0 6-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><animateTransform attributeName="transform" type="rotate" from="0 51 49" to="360 51 49" dur=".85s" repeatCount="indefinite"/></path>`,
-    done: `<path d="M46 49l4 4 7-8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`,
-    ready: `<path d="M51 56V43M45.5 48.5L51 43l5.5 5.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`,
-    error: `<path d="M46.5 44.5l9 9M55.5 44.5l-9 9" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>`
-  };
-  function svgFor(style, state3) {
-    const wrap2 = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs>${GRADIENT}</defs>${body}</svg>`;
+  var FAVICON_PX = 32;
+  function glyphSvg(state3, angle) {
+    if (state3 === "rotate") {
+      return `<path d="M45 49a6 6 0 1 0 6-6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" transform="rotate(${angle} 51 49)"/>`;
+    }
+    if (state3 === "done") {
+      return `<path d="M46 49l4 4 7-8" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    if (state3 === "ready") {
+      return `<path d="M51 56V43M45.5 48.5L51 43l5.5 5.5" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    return `<path d="M46.5 44.5l9 9M55.5 44.5l-9 9" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/>`;
+  }
+  function svgFor(style, state3, angle = 0) {
+    const wrap2 = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="32" height="32"><defs>${GRADIENT}</defs>${body}</svg>`;
     if (style === "original") {
       return state3 === "idle" ? null : wrap2(`<text x="32" y="50" font-size="48" text-anchor="middle">${EMOJI[state3]}</text>`);
     }
@@ -5744,10 +6957,220 @@ Public License instead of this License.  But first, please read
         );
       case "badge":
         return wrap2(
-          `<path d="${SPARK}" fill="url(#g)"/>${state3 === "idle" ? "" : `<circle cx="51" cy="49" r="13" fill="#131314"/><circle cx="51" cy="49" r="10.5" fill="${color}"/>${GLYPH[state3]}`}`
+          `<path d="${SPARK}" fill="url(#g)"/>${state3 === "idle" ? "" : `<circle cx="51" cy="49" r="13" fill="#131314"/><circle cx="51" cy="49" r="10.5" fill="${color}"/>${glyphSvg(state3, angle)}`}`
         );
       default:
         return null;
+    }
+  }
+  function computeFaviconState(input) {
+    const { generating, draft, hasDraft, interrupted, lastError } = input;
+    if (interrupted && !generating) return { state: draft ? "ready" : "idle", justFinished: false };
+    if (lastError && !generating) return { state: "error", justFinished: false };
+    if (generating) return { state: "rotate", justFinished: false };
+    if (input.justFinished) {
+      if (!hasDraft) return { state: "done", justFinished: true };
+      return { state: "ready", justFinished: false };
+    }
+    return { state: draft ? "ready" : "idle", justFinished: false };
+  }
+  function svgDataUrl(svg3) {
+    return `data:image/svg+xml;base64,${btoa(svg3)}`;
+  }
+  function paintSpark(ctx, fill) {
+    ctx.fillStyle = fill;
+    ctx.fill(new Path2D(SPARK));
+  }
+  function sparkGradient(ctx) {
+    const g5 = ctx.createLinearGradient(6, 58, 58, 6);
+    g5.addColorStop(0, "#4285F4");
+    g5.addColorStop(0.6, "#9B72CB");
+    g5.addColorStop(1, "#D96570");
+    return g5;
+  }
+  function roundTile(ctx, fill) {
+    ctx.fillStyle = fill;
+    if (typeof ctx.roundRect === "function") {
+      ctx.beginPath();
+      ctx.roundRect(0, 0, 64, 64, 16);
+      ctx.fill();
+      return;
+    }
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  function paintGlyph(ctx, state3, angle) {
+    ctx.save();
+    ctx.strokeStyle = "#fff";
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 3.2;
+    if (state3 === "rotate") {
+      ctx.translate(51, 49);
+      ctx.rotate(angle * Math.PI / 180);
+      ctx.translate(-51, -49);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(51, 49, 6, -0.2 * Math.PI, 1.35 * Math.PI);
+      ctx.stroke();
+    } else if (state3 === "done") {
+      ctx.beginPath();
+      ctx.moveTo(46, 49);
+      ctx.lineTo(50, 53);
+      ctx.lineTo(57, 45);
+      ctx.stroke();
+    } else if (state3 === "ready") {
+      ctx.beginPath();
+      ctx.moveTo(51, 56);
+      ctx.lineTo(51, 43);
+      ctx.moveTo(45.5, 48.5);
+      ctx.lineTo(51, 43);
+      ctx.lineTo(56.5, 48.5);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(46.5, 44.5);
+      ctx.lineTo(55.5, 53.5);
+      ctx.moveTo(55.5, 44.5);
+      ctx.lineTo(46.5, 53.5);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function paintBadge(ctx, state3, angle) {
+    ctx.beginPath();
+    ctx.fillStyle = "#131314";
+    ctx.arc(51, 49, 13, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.fillStyle = COLORS2[state3];
+    ctx.arc(51, 49, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+    paintGlyph(ctx, state3, angle);
+  }
+  function u32be(n2) {
+    return Uint8Array.of(n2 >>> 24 & 255, n2 >>> 16 & 255, n2 >>> 8 & 255, n2 & 255);
+  }
+  function concatBytes(...parts) {
+    const out = new Uint8Array(parts.reduce((n2, p3) => n2 + p3.length, 0));
+    let o3 = 0;
+    for (const p3 of parts) {
+      out.set(p3, o3);
+      o3 += p3.length;
+    }
+    return out;
+  }
+  function crc32(bytes) {
+    let c3 = ~0 >>> 0;
+    for (let i3 = 0; i3 < bytes.length; i3++) {
+      c3 ^= bytes[i3];
+      for (let k4 = 0; k4 < 8; k4++) c3 = c3 >>> 1 ^ 3988292384 & -(c3 & 1);
+    }
+    return ~c3 >>> 0;
+  }
+  function adler32(bytes) {
+    let a3 = 1;
+    let b3 = 0;
+    for (let i3 = 0; i3 < bytes.length; i3++) {
+      a3 = (a3 + bytes[i3]) % 65521;
+      b3 = (b3 + a3) % 65521;
+    }
+    return (b3 << 16 | a3) >>> 0;
+  }
+  function pngChunk(type, data) {
+    const body = concatBytes(Uint8Array.from(type, (ch) => ch.charCodeAt(0)), data);
+    return concatBytes(u32be(data.length), body, u32be(crc32(body)));
+  }
+  function pngFromKey(key) {
+    let h5 = 2166136261;
+    for (let i3 = 0; i3 < key.length; i3++) {
+      h5 ^= key.charCodeAt(i3);
+      h5 = Math.imul(h5, 16777619);
+    }
+    const raw2 = Uint8Array.of(0, h5 >>> 16 & 255, h5 >>> 8 & 255, h5 & 255);
+    const stored = concatBytes(Uint8Array.of(120, 1, 1, 4, 0, 251, 255), raw2, u32be(adler32(raw2)));
+    const png = concatBytes(
+      Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10),
+      pngChunk("IHDR", concatBytes(u32be(1), u32be(1), Uint8Array.of(8, 2, 0, 0, 0))),
+      pngChunk("IDAT", stored),
+      pngChunk("IEND", new Uint8Array())
+    );
+    let bin = "";
+    for (let i3 = 0; i3 < png.length; i3++) bin += String.fromCharCode(png[i3]);
+    return `data:image/png;base64,${btoa(bin)}`;
+  }
+  function pngFromSvg(svg3) {
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = canvas.height = FAVICON_PX;
+      const ctx = canvas.getContext("2d");
+      if (ctx && typeof Image === "function") {
+        const img = new Image();
+        img.src = svgDataUrl(svg3);
+        if (img.complete && img.naturalWidth > 0) {
+          ctx.drawImage(img, 0, 0, FAVICON_PX, FAVICON_PX);
+          return canvas.toDataURL("image/png");
+        }
+      }
+      return pngFromKey(svg3);
+    } catch {
+      return pngFromKey(svg3);
+    }
+  }
+  function paintOnCanvas(style, state3, angle) {
+    const svg3 = svgFor(style, state3, angle);
+    if (!svg3) return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = FAVICON_PX;
+    const ctx = canvas.getContext("2d");
+    if (!ctx || typeof Path2D !== "function") return pngFromSvg(svg3);
+    ctx.scale(FAVICON_PX / 64, FAVICON_PX / 64);
+    const color = state3 === "idle" ? "" : COLORS2[state3];
+    if (style === "original" && state3 !== "idle") {
+      ctx.font = "48px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(EMOJI[state3], 32, 34);
+      return canvas.toDataURL("image/png");
+    }
+    if (style === "hole") {
+      roundTile(ctx, "#131314");
+      ctx.save();
+      ctx.translate(6, 6);
+      ctx.scale(0.81, 0.81);
+      paintSpark(ctx, color || sparkGradient(ctx));
+      ctx.restore();
+      return canvas.toDataURL("image/png");
+    }
+    if (style === "bg") {
+      roundTile(ctx, color || "#131314");
+      ctx.save();
+      ctx.translate(6, 6);
+      ctx.scale(0.81, 0.81);
+      paintSpark(ctx, color ? "#fff" : sparkGradient(ctx));
+      ctx.restore();
+      return canvas.toDataURL("image/png");
+    }
+    paintSpark(ctx, sparkGradient(ctx));
+    if (style === "dot" && color) {
+      ctx.beginPath();
+      ctx.fillStyle = "#131314";
+      ctx.arc(50, 50, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.fillStyle = color;
+      ctx.arc(50, 50, 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (style === "badge" && state3 !== "idle") {
+      paintBadge(ctx, state3, angle);
+    }
+    return canvas.toDataURL("image/png");
+  }
+  function faviconHref(style, state3, angle = 0) {
+    try {
+      return paintOnCanvas(style, state3, angle);
+    } catch {
+      const svg3 = svgFor(style, state3, angle);
+      return svg3 ? pngFromSvg(svg3) : null;
     }
   }
   var chatStateFavicons_default = definePlugin({
@@ -5757,8 +7180,9 @@ Public License instead of this License.  But first, please read
     tags: ["Notifications"],
     icon: I3.favicon,
     enabledByDefault: true,
-    updated: "2026-10-14",
+    updated: "2026-11-28",
     dependencies: ["gemini"],
+    liveSettings: true,
     settings: {
       style: {
         type: "select",
@@ -5776,52 +7200,87 @@ Public License instead of this License.  But first, please read
     },
     start(ctx) {
       const gemini = ctx.use("gemini");
-      const style = ctx.settings.style;
       let conversation = gemini.route().conversationId;
       let typedSinceSwitch = true;
       let justFinished = false;
       let lastError = false;
       let interrupted = false;
       let current3 = null;
+      let lastStyle = null;
+      let angle = 0;
       let link = null;
-      const original = [...document.querySelectorAll("link[rel~='icon']")].map((l3) => ({ el: l3, href: l3.href }));
-      const hasDraft = () => !!gemini.editorText().replace(/​/g, "").trim();
+      let applying = false;
+      const original = [];
+      const hasDraft = () => !!gemini.editorText().replace(/\u200b/g, "").trim();
       function compute() {
-        const generating = gemini.isGenerating();
-        const draft = hasDraft() && typedSinceSwitch;
-        if (interrupted && !generating) return draft ? "ready" : "idle";
-        if (lastError && !generating) return "error";
-        if (generating) return draft ? "ready" : "rotate";
-        if (justFinished) {
-          if (!hasDraft()) return "done";
-          justFinished = false;
-          return "ready";
-        }
-        return draft ? "ready" : "idle";
+        const next = computeFaviconState({
+          generating: gemini.isGenerating(),
+          draft: hasDraft() && typedSinceSwitch,
+          hasDraft: hasDraft(),
+          interrupted,
+          lastError,
+          justFinished
+        });
+        justFinished = next.justFinished;
+        return next.state;
       }
-      function apply2(state3) {
-        if (state3 === current3 && link?.isConnected) return;
-        current3 = state3;
-        const svg3 = svgFor(style, state3);
-        if (!svg3) {
-          link?.remove();
-          link = null;
-          for (const o3 of original) {
-            o3.el.href = o3.href;
-            if (!o3.el.isConnected) document.head.append(o3.el);
-          }
+      function remember(el) {
+        if (el.dataset.ggpp === "favicon") return;
+        if (original.some((o3) => o3.el === el)) return;
+        original.push({
+          el,
+          href: el.getAttribute("href") || "",
+          rel: el.rel,
+          type: el.type,
+          sizes: el.getAttribute("sizes") || ""
+        });
+      }
+      function restore() {
+        link?.remove();
+        link = null;
+        for (const o3 of original) {
+          if (o3.href) o3.el.setAttribute("href", o3.href);
+          if (o3.rel) o3.el.rel = o3.rel;
+          if (o3.type) o3.el.type = o3.type;
+          if (o3.sizes) o3.el.setAttribute("sizes", o3.sizes);
+          if (!o3.el.isConnected) document.head.append(o3.el);
+        }
+      }
+      function others() {
+        return [...document.querySelectorAll(ICON_LINK_SEL)].filter((l3) => l3 !== link);
+      }
+      function apply2(state3, force = false) {
+        const style = ctx.settings.style;
+        if (style !== lastStyle) force = true;
+        const href = faviconHref(style, state3, state3 === "rotate" ? angle : 0);
+        const extra = others();
+        if (!force && state3 === current3 && link?.isConnected && extra.length === 0) {
           return;
         }
-        for (const l3 of document.querySelectorAll("link[rel~='icon']")) if (l3 !== link) l3.remove();
-        if (!link) {
+        applying = true;
+        try {
+          current3 = state3;
+          lastStyle = style;
+          if (!href) {
+            restore();
+            return;
+          }
+          for (const l3 of extra) {
+            remember(l3);
+            l3.remove();
+          }
+          link?.remove();
           link = document.createElement("link");
+          link.id = "ggpp-favicon";
           link.rel = "icon";
-          link.type = "image/svg+xml";
+          link.type = "image/png";
+          link.setAttribute("sizes", "any");
           link.dataset.ggpp = "favicon";
+          document.head.append(link);
+          link.setAttribute("href", href);
+        } finally {
+          applying = false;
         }
-        link.dataset.href = `data:image/svg+xml,${encodeURIComponent(svg3)}`;
-        link.setAttribute("href", link.dataset.href);
-        if (!link.isConnected) document.head.append(link);
       }
       let queued = false;
       const update = () => {
@@ -5837,6 +7296,7 @@ Public License instead of this License.  But first, please read
           lastError = false;
           interrupted = false;
           justFinished = false;
+          angle = 0;
         }
         update();
       });
@@ -5845,8 +7305,9 @@ Public License instead of this License.  But first, please read
         lastError = !!e3.error;
         interrupted = !!e3.interrupted;
         justFinished = !e3.error && !e3.interrupted;
-        apply2(compute());
+        apply2(compute(), true);
       });
+      ctx.on("settings:chatStateFavicons", () => apply2(compute(), true));
       ctx.on("gemini:route", () => {
         const id = gemini.route().conversationId;
         if (id === conversation) return;
@@ -5855,6 +7316,7 @@ Public License instead of this License.  But first, please read
         justFinished = false;
         lastError = false;
         interrupted = false;
+        angle = 0;
         update();
       });
       const onInput = (e3) => {
@@ -5865,23 +7327,25 @@ Public License instead of this License.  But first, please read
       document.addEventListener("input", onInput, { capture: true, signal: ctx.signal });
       document.addEventListener("compositionend", onInput, { capture: true, signal: ctx.signal });
       const mo3 = new MutationObserver(() => {
-        const ours = link?.dataset.href;
-        if (link && (!link.isConnected || link.getAttribute("href") !== ours || document.querySelectorAll("link[rel~='icon']").length > 1)) {
+        if (applying) return;
+        if (!link?.isConnected || others().length) {
           current3 = null;
           update();
         }
       });
       mo3.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "rel"] });
       ctx.cleanup(() => mo3.disconnect());
-      ctx.setInterval(() => document.hidden && apply2(compute()), 1e3);
-      apply2(compute());
-      ctx.cleanup(() => {
-        link?.remove();
-        for (const o3 of original) {
-          o3.el.href = o3.href;
-          if (!o3.el.isConnected) document.head.append(o3.el);
+      ctx.setInterval(() => {
+        const state3 = compute();
+        if (state3 === "rotate") {
+          angle = (angle + 45) % 360;
+          apply2(state3, true);
+          return;
         }
-      });
+        if (document.hidden) apply2(state3);
+      }, 200);
+      apply2(compute(), true);
+      ctx.cleanup(() => restore());
     }
   });
 
@@ -5907,7 +7371,7 @@ Public License instead of this License.  But first, please read
     description: "Hide upgrade prompts, promo banners and locked models.",
     tags: ["Declutter"],
     icon: I3.brush,
-    enabledByDefault: true,
+    enabledByDefault: false,
     updated: "2026-10-14",
     settings: {
       hideUpgrade: { type: "boolean", label: "Upgrade buttons", description: "The Upgrade / Google AI plan buttons and links.", default: true },
@@ -6046,7 +7510,7 @@ Public License instead of this License.  But first, please read
     tags: ["Composer", "Appearance"],
     dependencies: ["gemini"],
     icon: I3.blend,
-    enabledByDefault: true,
+    enabledByDefault: false,
     updated: "2026-10-14",
     settings: {
       opacity: { type: "number", label: "Opacity", description: "Background opacity of the message box. 100 is fully opaque.", default: 100, min: 0, max: 100, slider: true, unit: "%" },
@@ -6840,6 +8304,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   function textOf(el) {
     return el?.innerText?.trim() ?? el?.textContent?.trim() ?? "";
   }
+  function readableText(el) {
+    return el?.innerText?.trim() || el?.textContent?.trim() || "";
+  }
   var gemini_default2 = definePlugin({
     id: "gemini",
     name: "Gemini Adapter",
@@ -7036,7 +8503,8 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           clone3.querySelectorAll(".cdk-visually-hidden").forEach((n2) => n2.remove());
           return clone3.textContent?.trim() ?? "";
         }
-        return textOf(q4(SEL.modelText, el) ?? el);
+        const fromMd = readableText(q4(SEL.modelText, el));
+        return fromMd || readableText(el);
       }
       function setEditorText(text, append2 = false) {
         const ed = editor();
@@ -7600,6 +9068,323 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     }
   });
 
+  var NATIVE_FLYOUT_CLASS = "ggpp-native-flyout";
+  var NATIVE_FLYOUT_TOKENS = [
+    "--mat-menu-container-color",
+    "--mat-menu-container-shape",
+    "--mat-menu-container-elevation-shadow",
+    "--mat-menu-item-label-text-color",
+    "--mat-menu-item-label-text-size",
+    "--mat-menu-item-label-text-weight",
+    "--mat-menu-item-label-text-tracking",
+    "--mat-menu-item-label-text-line-height",
+    "--mat-menu-item-label-text-font",
+    "--mat-menu-item-icon-color",
+    "--mat-menu-item-hover-state-layer-color",
+    "--mat-menu-item-focus-state-layer-color",
+    "--gem-sys-color--surface-container",
+    "--gem-sys-color--surface-container-high",
+    "--gem-sys-color--surface-container-highest",
+    "--gem-sys-color--surface-container-low",
+    "--gem-sys-color--surface-container-lowest",
+    "--gem-sys-color--on-surface",
+    "--gem-sys-color--on-surface-variant",
+    "--gem-sys-color--outline-variant"
+  ];
+  var TOKEN = /^--(?:mat-menu|mdc-menu|mat-sys|gem-sys-color|gem-sys)/;
+  var PANEL_CLASS = /^(mat-mdc-menu-panel|ia-redesign|lm-menu-theme|p42-enabled|ng-star-inserted|lm-menu)/;
+  var NATIVE_NESTED_ITEM_DENSITY = {
+    "--mat-menu-item-container-height": "36px",
+    "--mdc-list-list-item-one-line-container-height": "36px",
+    "--mdc-list-list-item-leading-icon-size": "20px",
+    "--mdc-list-list-item-trailing-icon-size": "20px",
+    "--mat-menu-item-icon-size": "20px"
+  };
+  var NATIVE_FLYOUT_CSS = `
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} {
+  position: fixed;
+  width: max-content;
+  min-width: 112px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: 60vh;
+  overflow: auto;
+  box-sizing: border-box;
+  --mat-menu-item-container-height: 36px;
+  --mdc-list-list-item-one-line-container-height: 36px;
+  --mdc-list-list-item-leading-icon-size: 20px;
+  --mdc-list-list-item-trailing-icon-size: 20px;
+  --mat-menu-item-icon-size: 20px;
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} > .mat-mdc-menu-content,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} > gem-menu-content,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} > .gem-menu-content {
+  padding: 8px 0;
+  display: block;
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"],
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mat-mdc-menu-item,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mdc-list-item {
+  display: flex;
+  align-items: center;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
+  padding: 0 8px;
+  margin: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 9999px;
+  overflow: hidden;
+  font-family: var(--mat-menu-item-label-text-font, inherit);
+  font-size: var(--mat-menu-item-label-text-size, 14px);
+  font-weight: var(--mat-menu-item-label-text-weight, 400);
+  line-height: var(--mat-menu-item-label-text-line-height, 20px);
+  color: var(--mat-menu-item-label-text-color, var(--gem-sys-color--on-surface, inherit));
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"] .mat-mdc-menu-item-text {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"]:hover,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"].cdk-mouse-focused,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
+  background-color: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 8%, transparent));
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .mdc-list-item__start,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .leading-container,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item gem-icon:not(.gem-menu-item-trailing-icon),
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .gem-menu-item-icon:not(.gem-menu-item-trailing-icon),
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  align-self: center;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  margin: 0;
+  margin-inline-end: 12px;
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 20px;
+  color: var(--mat-menu-item-icon-color, currentColor);
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon {
+  display: inline-grid;
+  place-items: center;
+  margin: 0;
+  margin-inline-start: auto;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  overflow: hidden;
+  font-size: 20px;
+  line-height: 20px;
+  color: var(--mat-menu-item-icon-color, currentColor);
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item mat-icon,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-m,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-l,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-s,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item .lm-icon-xl,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-icon svg,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item svg.ggpp-icon {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  min-height: 20px;
+  max-width: 20px;
+  max-height: 20px;
+  font-size: 20px;
+  line-height: 20px;
+  display: block;
+  overflow: hidden;
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .mat-icon.lumi-symbols {
+  font-family: "lumi-symbols", "Material Symbols Outlined";
+}
+.ggpp-native-heading {
+  padding: 8px 16px 4px;
+  font: 500 12px/16px inherit;
+  color: var(--mat-menu-item-label-text-color, var(--gem-sys-color--on-surface-variant, currentColor));
+  opacity: 0.72;
+  cursor: default;
+}
+`;
+  function isOpaqueColor(value) {
+    const v3 = String(value ?? "").trim().toLowerCase();
+    if (!v3 || v3 === "transparent" || v3 === "none" || v3 === "inherit" || v3 === "initial") return false;
+    if (/^rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0(?:\.0+)?\s*\)$/.test(v3)) return false;
+    if (/^#(?:0000|00000000)$/.test(v3)) return false;
+    if (/^hsla?\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(v3)) return false;
+    return true;
+  }
+  function pickNativeFlyoutChromeSource(panel, host2, read2) {
+    const candidates2 = host2 && host2 !== panel ? [panel, host2] : [panel];
+    const scored = candidates2.map((el) => {
+      const s3 = read2(el);
+      return { el, opaque: isOpaqueColor(s3.backgroundColor), radius: parseFloat(s3.borderRadius) > 0 };
+    });
+    return scored.find((s3) => s3.opaque && s3.radius)?.el ?? scored.find((s3) => s3.opaque)?.el ?? panel;
+  }
+  function readToken(cs, name) {
+    try {
+      return cs.getPropertyValue(name).trim();
+    } catch {
+      return "";
+    }
+  }
+  function nativeFlyoutChrome(cs) {
+    const radius = parseFloat(cs.borderRadius) > 0 ? cs.borderRadius : "var(--mat-menu-container-shape, 16px)";
+    const shadow2 = cs.boxShadow && cs.boxShadow !== "none" ? cs.boxShadow : "var(--mat-menu-container-elevation-shadow, var(--ggpp-shadow))";
+    const background = isOpaqueColor(cs.backgroundColor) ? cs.backgroundColor : "var(--mat-menu-container-color, var(--gem-sys-color--surface-container, var(--ggpp-bg)))";
+    const style = {
+      background,
+      color: cs.color || "var(--mat-menu-item-label-text-color, var(--ggpp-fg))",
+      borderRadius: radius,
+      boxShadow: shadow2,
+      fontFamily: cs.fontFamily || 'var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, sans-serif)',
+      fontSize: cs.fontSize || "14px",
+      fontWeight: cs.fontWeight || "400"
+    };
+    for (const name of NATIVE_FLYOUT_TOKENS) {
+      const value = readToken(cs, name);
+      if (value) style[name] = value;
+    }
+    const len = Number(cs.length) || 0;
+    for (let i3 = 0; i3 < len; i3++) {
+      const name = cs.item(i3);
+      if (!name || !TOKEN.test(name) || style[name]) continue;
+      const value = readToken(cs, name);
+      if (value) style[name] = value;
+    }
+    Object.assign(style, NATIVE_NESTED_ITEM_DENSITY);
+    return style;
+  }
+  function applyNativeFlyoutChrome(el, chrome) {
+    for (const [key, value] of Object.entries(chrome)) {
+      if (key.startsWith("--")) el.style.setProperty(key, value);
+      else el.style[key] = value;
+    }
+  }
+  function copyNgAttrs(from, to) {
+    if (!from) return;
+    for (const attr of from.getAttributeNames()) {
+      if (attr.startsWith("_ng")) to.setAttribute(attr, from.getAttribute(attr) ?? "");
+    }
+  }
+  function stampNativeFlyoutPanel(fly, panel) {
+    fly.classList.add(NATIVE_FLYOUT_CLASS);
+    for (const name of panel.classList) {
+      if (PANEL_CLASS.test(name)) fly.classList.add(name);
+    }
+    if (!fly.classList.contains("mat-mdc-menu-panel")) fly.classList.add("mat-mdc-menu-panel");
+    if (!fly.classList.contains("lm-menu-theme")) fly.classList.add("lm-menu-theme");
+    fly.setAttribute("tabindex", "-1");
+    copyNgAttrs(panel, fly);
+    const src = panel.querySelector(".mat-mdc-menu-content") ?? panel.querySelector("gem-menu-content") ?? panel.querySelector(".gem-menu-content");
+    const content = src ? src.cloneNode(false) : document.createElement("div");
+    if (!src) content.className = "mat-mdc-menu-content";
+    content.replaceChildren();
+    fly.replaceChildren(content);
+    return content;
+  }
+  function nativeFlyoutInsetTop(content, fallback = 8) {
+    const raw2 = content && "paddingTop" in content ? String(content.paddingTop ?? "") : "";
+    const pad = parseFloat(raw2);
+    return Number.isFinite(pad) && pad > 0 ? pad : fallback;
+  }
+  function positionNativeFlyout(anchor, menu, viewport, gap2 = 4, margin = 8, insetTop = 8) {
+    const left = anchor.right + gap2 + menu.width > viewport.width - margin ? Math.max(margin, anchor.left - menu.width - gap2) : anchor.right + gap2;
+    const maxTop = Math.max(margin, viewport.height - menu.height - margin);
+    const top = Math.min(Math.max(margin, anchor.top - insetTop), maxTop);
+    return { top, left };
+  }
+
+  var MENU_PANEL_SEL = "gem-menu, .mat-mdc-menu-panel, [role='menu']";
+  function cssIdent(id) {
+    if (typeof CSS !== "undefined" && typeof CSS.escape === "function") return CSS.escape(id);
+    return id.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  }
+  function asEl(n2) {
+    if (!n2 || typeof n2.getAttribute !== "function") return null;
+    return n2;
+  }
+  function overlayHost2(panel) {
+    return asEl(panel.closest(".cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box"));
+  }
+  function isMenuPanelOpen(panel) {
+    if (panel.getAttribute("data-visible") === "false") return false;
+    if (panel.getAttribute("aria-hidden") === "true") return false;
+    if (panel.hidden) return false;
+    const host2 = overlayHost2(panel);
+    if (host2?.getAttribute("aria-hidden") === "true") return false;
+    if (host2?.getAttribute("data-visible") === "false") return false;
+    return true;
+  }
+  function menuOwnedByTrigger(trigger, root2 = document) {
+    if (!trigger || trigger.closest(MENU_PANEL_SEL)) return null;
+    const controls = trigger.getAttribute("aria-controls") || trigger.getAttribute("aria-owns");
+    if (!controls) return null;
+    for (const one of controls.trim().split(/\s+/)) {
+      if (!one) continue;
+      const el = asEl(root2.querySelector(`#${cssIdent(one)}`));
+      const menu = asEl(el?.closest(MENU_PANEL_SEL) ?? null);
+      if (menu) return menu;
+    }
+    return null;
+  }
+  function isNestedOverlayMenu(panel, root2 = document, menuTrigger = null, pageTrigger = null) {
+    if (panel.closest("#ggpp-layer")) return true;
+    if (panel.parentElement?.closest(MENU_PANEL_SEL)) return true;
+    if (menuTrigger) {
+      const ownerMenu = asEl(menuTrigger.closest(MENU_PANEL_SEL));
+      if (ownerMenu && ownerMenu !== panel && isMenuPanelOpen(ownerMenu)) return true;
+    }
+    const owned = menuOwnedByTrigger(pageTrigger, root2);
+    if (owned && owned !== panel && isMenuPanelOpen(owned) && !owned.contains(panel) && !panel.contains(owned)) {
+      return true;
+    }
+    const id = panel.id;
+    if (id) {
+      const owner = asEl(root2.querySelector(`[aria-controls="${cssIdent(id)}"], [aria-owns="${cssIdent(id)}"]`));
+      const ownerMenu = owner?.closest(MENU_PANEL_SEL);
+      if (ownerMenu && ownerMenu !== panel) return true;
+    }
+    for (const node of root2.querySelectorAll(MENU_PANEL_SEL)) {
+      const other = asEl(node);
+      if (!other || other === panel) continue;
+      if (other.closest("#ggpp-layer")) continue;
+      if (other.contains(panel) || panel.contains(other)) continue;
+      if (!isMenuPanelOpen(other)) continue;
+      let submenuOpen = false;
+      for (const exp of other.querySelectorAll("[aria-expanded='true']")) {
+        const expanded2 = asEl(exp);
+        if (!expanded2 || panel.contains(expanded2)) continue;
+        submenuOpen = true;
+        const controls = expanded2.getAttribute("aria-controls") || expanded2.getAttribute("aria-owns");
+        if (id && controls === id) return true;
+      }
+      if (!submenuOpen) continue;
+      if (owned === panel) continue;
+      const pane = overlayHost2(panel);
+      const otherPane = overlayHost2(other);
+      if (pane && otherPane && pane !== otherPane && otherPane.compareDocumentPosition(pane) & 4) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function classify(trigger, sel) {
     const label = `${trigger.getAttribute("aria-label") ?? ""} ${trigger.getAttribute("mattooltip") ?? ""} ${trigger.dataset.testId ?? ""}`;
     const iconName = trigger.querySelector("mat-icon")?.getAttribute("fonticon") ?? trigger.querySelector("mat-icon")?.textContent?.trim() ?? "";
@@ -7620,6 +9405,21 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     if (iconName === "settings" || /settings|设置|設定/i.test(label)) return { location: "settings", trigger };
     return { location: "other", trigger };
   }
+  var STRIP_ATTRS = [
+    "data-test-id",
+    "href",
+    "id",
+    "value",
+    "leadingicon",
+    "aria-describedby",
+    "jslog",
+    "target",
+    "aria-expanded",
+    "aria-haspopup",
+    "aria-controls",
+    "aria-checked",
+    "aria-selected"
+  ];
   var menus_default = definePlugin({
     id: "menus",
     name: "Menu Items",
@@ -7630,7 +9430,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     dependencies: ["gemini", "ui"],
     start(ctx) {
       const gemini = ctx.use("gemini");
-      const ui = ctx.use("ui");
+      ctx.use("ui");
       let closeSub = null;
       const dropSub = () => {
         const close = closeSub;
@@ -7640,47 +9440,431 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       ctx.cleanup(dropSub);
       const items = /* @__PURE__ */ new Map();
       let lastTrigger = null;
-      const PANEL = "gem-menu, .mat-mdc-menu-panel, [role='menu']";
+      let lastMenuTrigger = null;
+      const PANEL = MENU_PANEL_SEL;
       const ITEM = "gem-menu-item, [role^='menuitem']";
+      const TRIGGER = "button, [role='button'], a, gem-icon-button, gem-menu-item, [role^='menuitem']";
       const inMenu = (el) => !!el.closest(`${PANEL}, .cdk-overlay-container`);
+      const nested = (panel) => isNestedOverlayMenu(panel, document, lastMenuTrigger, lastTrigger);
       const remember = (e3) => {
-        const t3 = e3.target?.closest?.("button, [role='button'], a, gem-icon-button");
-        if (t3 && !inMenu(t3)) lastTrigger = t3;
+        const t3 = e3.target?.closest?.(TRIGGER);
+        if (!t3) return;
+        if (inMenu(t3)) {
+          lastMenuTrigger = t3;
+          return;
+        }
+        if (e3.type === "pointerover") return;
+        lastTrigger = t3;
+        lastMenuTrigger = null;
       };
-      for (const ev of ["pointerdown", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
+      for (const ev of ["pointerdown", "pointerover", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
       function closeMenu(panel) {
         const esc3 = () => new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true });
         panel.dispatchEvent(esc3());
         document.querySelector(".cdk-overlay-backdrop")?.click();
         document.dispatchEvent(esc3());
       }
-      function makeItem(template, item, c3, panel) {
-        const label = typeof item.label === "function" ? item.label(c3) : item.label;
-        const svgIcon = icon(item.icon ?? I3.puzzle, 20);
+      function highlightNativeItem(el, on3) {
+        el.classList.toggle("cdk-focused", on3);
+        el.classList.toggle("cdk-mouse-focused", on3);
+        el.classList.toggle("active", on3);
+        if (el.hasAttribute("data-active") || el.querySelector("[data-active]")) {
+          el.setAttribute("data-active", on3 ? "true" : "false");
+          el.querySelectorAll("[data-active]").forEach((n2) => n2.setAttribute("data-active", on3 ? "true" : "false"));
+        }
+      }
+      function bindNativeItemHover(el) {
+        el.addEventListener("pointerenter", () => highlightNativeItem(el, true));
+        el.addEventListener("pointerleave", () => {
+          if (el.getAttribute("aria-expanded") === "true") return;
+          highlightNativeItem(el, false);
+        });
+      }
+      const LUMI_ICON_NAMES = new Map(
+        [
+          [I3.settings, "settings"],
+          [I3.puzzle, "extension"],
+          [I3.palette, "palette"],
+          [I3.code, "code"],
+          [I3.user, "person"],
+          [I3.download, "download"],
+          [I3.scroll, "description"],
+          [I3.check, "check"],
+          [I3.trash, "delete"],
+          [I3.copy, "content_copy"],
+          [I3.edit, "edit"],
+          [I3.star, "star"],
+          [I3.info, "info"],
+          [I3.share, "share"],
+          [I3.history, "history"],
+          [I3.external, "arrow_outward"],
+          [I3.sparkles, "spark"],
+          [I3.bell, "notifications"],
+          [I3.list, "list"],
+          [I3.sidebar, "view_sidebar"],
+          [I3.eyeOff, "visibility_off"],
+          [I3.brush, "brush"],
+          [I3.width, "width"],
+          [I3.blend, "blend"],
+          [I3.message, "chat"],
+          [I3.quote, "format_quote"],
+          [I3.link, "link"],
+          [I3.fold, "unfold_less"],
+          [I3.clock, "schedule"],
+          [I3.favicon, "web_asset"],
+          [I3.grid, "grid_view"],
+          [I3.micOff, "mic_off"],
+          [I3.userX, "person_off"],
+          [I3.cat, "pets"],
+          [I3.bug, "bug_report"],
+          [I3.retry, "replay"],
+          [I3.layers, "layers"],
+          [I3.ban, "block"],
+          [I3.incognito, "privacy_tip"]
+        ].map(([paths, name]) => [paths.join("\n"), name])
+      );
+      const LUMI_OK = /* @__PURE__ */ new Set([
+        "arrow_outward",
+        "brush",
+        "bug_report",
+        "chat",
+        "check",
+        "chevron_right",
+        "code",
+        "content_copy",
+        "delete",
+        "description",
+        "download",
+        "edit",
+        "extension",
+        "history",
+        "info",
+        "mic_off",
+        "notifications",
+        "person",
+        "pets",
+        "privacy_tip",
+        "schedule",
+        "settings",
+        "spark",
+        "star",
+        "unfold_less"
+      ]);
+      const LUMI_MISSING = /* @__PURE__ */ new Set([
+        "layers",
+        "list",
+        "blend",
+        "view_sidebar",
+        "web_asset",
+        "width",
+        "palette",
+        "share",
+        "visibility_off",
+        "format_quote",
+        "link",
+        "grid_view",
+        "person_off",
+        "replay",
+        "block"
+      ]);
+      const lumiGlyphCache = /* @__PURE__ */ new Map();
+      function measureLumiLigature(name) {
+        const el = document.createElement("span");
+        el.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font";
+        el.setAttribute("aria-hidden", "true");
+        el.style.cssText = "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;display:inline-block;font-size:20px;line-height:20px;";
+        el.textContent = name;
+        document.documentElement.append(el);
+        const w4 = el.getBoundingClientRect().width;
+        el.remove();
+        return w4;
+      }
+      function lumiGlyphOk(name) {
+        const hit = lumiGlyphCache.get(name);
+        if (hit != null) return hit;
+        let good = 0;
+        let w4 = 0;
+        try {
+          good = measureLumiLigature("settings");
+          w4 = measureLumiLigature(name);
+        } catch {
+          return false;
+        }
+        if (!(good > 0 && good <= 28)) return false;
+        const ok = w4 > 0 && w4 <= 28;
+        lumiGlyphCache.set(name, ok);
+        return ok;
+      }
+      function lumiIconName(paths) {
+        if (!paths?.length) return null;
+        const name = LUMI_ICON_NAMES.get(paths.join("\n")) ?? null;
+        if (!name || LUMI_MISSING.has(name) || !LUMI_OK.has(name) || !lumiGlyphOk(name)) return null;
+        return name;
+      }
+      function paintNativeLeading(host2, el, iconPaths) {
+        const name = lumiIconName(iconPaths);
+        if (name) {
+          let slot = host2;
+          if (!slot) {
+            slot = document.createElement("gem-icon");
+            slot.setAttribute("size", "small");
+            slot.className = "gem-menu-item-icon";
+            el.prepend(slot);
+          }
+          let mi = slot.querySelector("mat-icon");
+          if (!mi) {
+            mi = document.createElement("mat-icon");
+            slot.replaceChildren(mi);
+          }
+          mi.setAttribute("role", "img");
+          mi.setAttribute("aria-hidden", "true");
+          mi.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
+          mi.setAttribute("fonticon", name);
+          mi.setAttribute("data-mat-icon-type", "font");
+          mi.setAttribute("data-mat-icon-name", name);
+          if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+          mi.replaceChildren();
+          slot.classList.add("gem-menu-item-icon");
+          slot.setAttribute("size", "small");
+          return;
+        }
+        const svgIcon = icon(iconPaths ?? I3.puzzle, 20);
+        const wrap2 = h4("span", { class: "ggpp-native-icon" }, svgIcon);
+        if (host2) {
+          wrap2.classList.add("gem-menu-item-icon");
+          host2.replaceWith(wrap2);
+        } else el.prepend(h4("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
+      }
+      function nativeTrailingIcon(template, kind) {
+        const src = template?.querySelector(".gem-menu-item-trailing-icon") ?? template?.querySelector(".trailing-container gem-icon") ?? template?.querySelector("gem-icon");
+        const name = kind === "check" ? "check" : "chevron_right";
+        const paths = kind === "check" ? I3.check : I3.chevronRight;
+        if (!LUMI_MISSING.has(name) && LUMI_OK.has(name) && lumiGlyphOk(name)) {
+          const host2 = document.createElement("gem-icon");
+          host2.setAttribute("size", "small");
+          host2.className = "gem-menu-item-icon gem-menu-item-trailing-icon";
+          copyNgAttrs(src ?? template, host2);
+          const mi = document.createElement("mat-icon");
+          mi.setAttribute("role", "img");
+          mi.setAttribute("aria-hidden", "true");
+          const srcIcon = src?.querySelector("mat-icon");
+          mi.className = srcIcon?.className || "mat-icon notranslate lm-icon-m mat-icon-rtl-mirror lumi-symbols mat-ligature-font mat-icon-no-color";
+          if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+          mi.setAttribute("fonticon", name);
+          mi.setAttribute("data-mat-icon-type", "font");
+          mi.setAttribute("data-mat-icon-name", name);
+          mi.setAttribute("data-mat-icon-namespace", srcIcon?.getAttribute("data-mat-icon-namespace") || "lumi-symbols");
+          copyNgAttrs(srcIcon ?? src ?? template, mi);
+          mi.textContent = name;
+          host2.append(mi);
+          return host2;
+        }
+        const wrap2 = h4("span", { class: "ggpp-native-icon gem-menu-item-icon gem-menu-item-trailing-icon" }, icon(paths, 20));
+        copyNgAttrs(src ?? template, wrap2);
+        return wrap2;
+      }
+      function paintNativeItem(template, label, iconPaths, trailing) {
         let el;
         if (template) {
           el = template.cloneNode(true);
           for (const n2 of [el, ...el.querySelectorAll("*")]) {
-            for (const attr of ["data-test-id", "href", "id", "value", "leadingicon", "aria-describedby", "jslog", "target"]) n2.removeAttribute(attr);
+            for (const attr of STRIP_ATTRS) n2.removeAttribute(attr);
           }
-          el.classList.remove("mat-mdc-menu-item-highlighted", "cdk-focused", "cdk-mouse-focused", "cdk-keyboard-focused");
-          el.setAttribute("data-active", "false");
+          el.classList.remove("mat-mdc-menu-item-highlighted", "cdk-focused", "cdk-mouse-focused", "cdk-keyboard-focused", "active", "selected", "mat-mdc-menu-trigger", "mat-mdc-menu-item-submenu-trigger");
+          if (el.hasAttribute("data-active")) el.setAttribute("data-active", "false");
+          el.style.removeProperty("width");
+          el.style.removeProperty("height");
+          el.style.removeProperty("min-height");
+          el.style.removeProperty("max-height");
+          el.style.removeProperty("padding");
+          el.querySelectorAll(".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon").forEach((n2) => n2.remove());
           el.querySelectorAll(".trailing-container > *, .gem-menu-item-trailing-icon").forEach((n2) => n2.remove());
-          const iconBox = el.querySelector("gem-icon");
-          if (iconBox) iconBox.replaceChildren(h4("span", { class: "ggpp-native-icon" }, svgIcon));
-          else el.prepend(h4("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
-          el.querySelectorAll("mat-icon").forEach((n2) => n2.remove());
-          const text = [".label span", ".label", ".gem-menu-item-label", ".mat-mdc-menu-item-text"].map((sel) => el.querySelector(sel)).find(Boolean) ?? el;
-          text.textContent = label;
+          const leading = [...el.querySelectorAll("gem-icon")].find((n2) => !n2.closest(".trailing-container") && !n2.classList.contains("gem-menu-item-trailing-icon")) ?? null;
+          paintNativeLeading(leading, el, iconPaths);
+          const text = [".gem-menu-item-label", ".label span", ".label"].map((sel) => el.querySelector(sel)).find(Boolean);
+          if (text) text.textContent = label;
+          else {
+            const fallback = el.querySelector(".mat-mdc-menu-item-text");
+            if (fallback && !fallback.querySelector("gem-icon")) fallback.textContent = label;
+          }
         } else {
-          el = h4("button", { class: "mat-mdc-menu-item mat-focus-indicator", type: "button" }, h4("span", { class: "ggpp-native-icon" }, svgIcon), h4("span", null, label));
+          el = h4("button", { class: "mat-mdc-menu-item mat-focus-indicator lm-menu-item-theme", type: "button" }, h4("span", { class: "gds-body-s gem-menu-item-label" }, label));
+          paintNativeLeading(null, el, iconPaths);
         }
         el.classList.add("ggpp-native-item");
         el.setAttribute("role", "menuitem");
+        el.tabIndex = 0;
+        if (trailing === "more" || trailing === "check") {
+          const slot = el.querySelector(".trailing-container") ?? el.querySelector(".mat-mdc-menu-item-text") ?? el;
+          slot.append(nativeTrailingIcon(template, trailing));
+          if (trailing === "more") el.classList.add("mat-mdc-menu-trigger", "mat-mdc-menu-item-submenu-trigger");
+        }
+        bindNativeItemHover(el);
+        return el;
+      }
+      function nativeSeparator(panel) {
+        const found = [...panel.querySelectorAll("mat-divider, [role='separator']")].find(
+          (n2) => !n2.closest(".ggpp-native-item") && !n2.closest(`.${NATIVE_FLYOUT_CLASS}`)
+        );
+        if (found) {
+          const el = found.cloneNode(true);
+          el.classList.add("ggpp-native-item", "ggpp-native-sep");
+          el.setAttribute("role", "separator");
+          return el;
+        }
+        return h4("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" });
+      }
+      const nativeSubs = [];
+      const closeNativeFrom = (level) => {
+        for (const m3 of nativeSubs.splice(level)) {
+          m3.el.remove();
+          m3.onClose?.();
+        }
+        if (!nativeSubs.length) {
+          window.removeEventListener("mousedown", onNativeOutside, true);
+          window.removeEventListener("keydown", onNativeKey, true);
+        }
+      };
+      const onNativeOutside = (e3) => {
+        const t3 = e3.target;
+        if (nativeSubs.some((m3) => m3.el.contains(t3))) return;
+        if (t3?.closest?.(`.${NATIVE_FLYOUT_CLASS}, .ggpp-native-item[aria-haspopup='menu']`)) return;
+        closeNativeFrom(0);
+      };
+      const onNativeKey = (e3) => {
+        if (e3.key !== "Escape" || !nativeSubs.length) return;
+        e3.preventDefault();
+        e3.stopPropagation();
+        closeNativeFrom(nativeSubs.length - 1);
+      };
+      function openNativeFlyout(anchor, entries2, panel, template, opts = {}) {
+        const level = Math.min(opts.level ?? 0, nativeSubs.length);
+        closeNativeFrom(level);
+        const fly = h4("div", { class: NATIVE_FLYOUT_CLASS, role: "menu" });
+        const content = stampNativeFlyoutPanel(fly, panel);
+        const source = pickNativeFlyoutChromeSource(panel, overlayHost2(panel), (el) => {
+          const cs = getComputedStyle(el);
+          return { backgroundColor: cs.backgroundColor, borderRadius: cs.borderRadius };
+        });
+        applyNativeFlyoutChrome(fly, nativeFlyoutChrome(getComputedStyle(source)));
+        entries2.forEach((it, i3) => {
+          if ("separator" in it) return;
+          if ("heading" in it) {
+            content.append(h4("div", { class: "ggpp-native-heading" }, it.heading));
+            return;
+          }
+          const row = paintNativeItem(template, it.label, it.icon, it.submenu ? "more" : it.checked ? "check" : null);
+          row.dataset.key = `${level}-${i3}`;
+          if ("danger" in it && it.danger) row.classList.add("ggpp-danger");
+          if (it.submenu) {
+            row.setAttribute("aria-haspopup", "menu");
+            row.setAttribute("aria-expanded", "false");
+            const show = () => {
+              if (nativeSubs[level + 1]?.el.dataset.owner === row.dataset.key) return;
+              row.setAttribute("aria-expanded", "true");
+              highlightNativeItem(row, true);
+              openNativeFlyout(row, it.submenu(), panel, template, {
+                level: level + 1,
+                onClose: () => {
+                  row.setAttribute("aria-expanded", "false");
+                  highlightNativeItem(row, false);
+                }
+              });
+              if (nativeSubs[level + 1]) nativeSubs[level + 1].el.dataset.owner = row.dataset.key;
+            };
+            row.addEventListener("pointerenter", show);
+            row.addEventListener(
+              "click",
+              (e3) => {
+                e3.preventDefault();
+                e3.stopImmediatePropagation();
+                show();
+              },
+              true
+            );
+          } else {
+            row.addEventListener("pointerenter", () => closeNativeFrom(level + 1));
+            const run = "onClick" in it ? it.onClick : void 0;
+            row.addEventListener(
+              "click",
+              (e3) => {
+                if ("button" in e3 && e3.button !== 0) return;
+                e3.preventDefault();
+                e3.stopImmediatePropagation();
+                closeNativeFrom(0);
+                try {
+                  run?.();
+                } catch (err) {
+                  ctx.log.error("native flyout item failed", err);
+                }
+              },
+              true
+            );
+          }
+          content.append(row);
+        });
+        fly.addEventListener("keydown", (e3) => {
+          const all = [...fly.querySelectorAll(".ggpp-native-item[role='menuitem']")];
+          const i3 = all.indexOf(document.activeElement);
+          if (e3.key === "ArrowDown" || e3.key === "ArrowUp") {
+            e3.preventDefault();
+            all[(i3 + (e3.key === "ArrowDown" ? 1 : all.length - 1) + all.length) % all.length]?.focus();
+          } else if (e3.key === "Escape" || e3.key === "ArrowLeft" && level > 0) {
+            e3.preventDefault();
+            e3.stopPropagation();
+            closeNativeFrom(level);
+            if (level > 0) anchor.focus();
+          } else if ((e3.key === "ArrowRight" || e3.key === "Enter" || e3.key === " ") && i3 >= 0) {
+            const cur = all[i3];
+            if (cur?.getAttribute("aria-haspopup") === "menu") {
+              e3.preventDefault();
+              cur.click();
+              nativeSubs[level + 1]?.el.querySelector(".ggpp-native-item[role='menuitem']")?.focus();
+            }
+          }
+        });
+        const host2 = document.getElementById("ggpp-layer") ?? document.body;
+        host2.append(fly);
+        nativeSubs.push({ el: fly, onClose: opts.onClose });
+        const insetTop = nativeFlyoutInsetTop(getComputedStyle(content));
+        const pos = positionNativeFlyout(anchor.getBoundingClientRect(), { width: fly.offsetWidth, height: fly.offsetHeight }, { width: innerWidth, height: innerHeight }, 4, 8, insetTop);
+        Object.assign(fly.style, { top: `${pos.top}px`, left: `${pos.left}px` });
+        if (nativeSubs.length === 1) {
+          setTimeout(() => {
+            if (!nativeSubs.length) return;
+            window.addEventListener("mousedown", onNativeOutside, true);
+            window.addEventListener("keydown", onNativeKey, true);
+          });
+        }
+        return () => {
+          const at = nativeSubs.findIndex((m3) => m3.el === fly);
+          closeNativeFrom(at === -1 ? nativeSubs.length : at);
+        };
+      }
+      function makeItem(template, item, c3, panel) {
+        const label = typeof item.label === "function" ? item.label(c3) : item.label;
+        const el = paintNativeItem(template, label, item.icon, item.submenu ? "more" : null);
         el.dataset.ggppItem = item.id;
+        let selected = false;
+        const activateSelect = (e3) => {
+          if ("button" in e3 && e3.button !== 0) return;
+          e3.preventDefault();
+          e3.stopImmediatePropagation();
+          if (selected) return;
+          selected = true;
+          const close = closeSub;
+          closeSub = null;
+          close?.();
+          closeMenu(panel);
+          try {
+            item.onSelect?.(c3);
+          } catch (err) {
+            ctx.log.error(`menu item ${item.id} failed`, err);
+          }
+        };
         if (item.submenu) {
           el.setAttribute("aria-haspopup", "menu");
-          el.append(h4("span", { class: "ggpp-native-more" }, icon(I3.chevronRight, 18)));
+          el.setAttribute("aria-expanded", "false");
           const wrap2 = (entries2) => entries2.map((en2) => {
             if ("submenu" in en2 && en2.submenu) {
               const inner = en2.submenu;
@@ -7691,7 +9875,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
               return {
                 ...en2,
                 onClick: () => {
+                  const close = closeSub;
                   closeSub = null;
+                  close?.();
                   closeMenu(panel);
                   try {
                     run();
@@ -7705,67 +9891,73 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           });
           const show = () => {
             if (closeSub) return;
-            closeSub = ui.menu(el, wrap2(item.submenu(c3)), { side: "right", onClose: () => closeSub = null });
+            el.setAttribute("aria-expanded", "true");
+            highlightNativeItem(el, true);
+            closeSub = openNativeFlyout(el, wrap2(item.submenu(c3)), panel, template, {
+              onClose: () => {
+                el.setAttribute("aria-expanded", "false");
+                highlightNativeItem(el, false);
+                closeSub = null;
+              }
+            });
           };
           el.addEventListener("pointerenter", show);
-          el.addEventListener(
-            "click",
-            (e3) => {
-              e3.preventDefault();
-              e3.stopImmediatePropagation();
-              show();
-            },
-            true
-          );
+          if (typeof item.onSelect === "function") {
+            el.addEventListener("pointerdown", activateSelect, true);
+            el.addEventListener("click", activateSelect, true);
+          } else {
+            el.addEventListener(
+              "click",
+              (e3) => {
+                e3.preventDefault();
+                e3.stopImmediatePropagation();
+                show();
+              },
+              true
+            );
+          }
           el.addEventListener("keydown", (e3) => {
             if (e3.key !== "ArrowRight" && e3.key !== "Enter" && e3.key !== " ") return;
             e3.preventDefault();
             e3.stopImmediatePropagation();
             show();
-            document.querySelector("#ggpp-layer .ggpp-menu:last-of-type .ggpp-menu-item")?.focus();
+            document.querySelector(`#ggpp-layer .${NATIVE_FLYOUT_CLASS}:last-of-type .ggpp-native-item[role='menuitem']`)?.focus();
           }, true);
           return el;
         }
-        el.addEventListener(
-          "click",
-          (e3) => {
-            e3.preventDefault();
-            e3.stopImmediatePropagation();
-            closeMenu(panel);
-            try {
-              item.onSelect?.(c3);
-            } catch (err) {
-              ctx.log.error(`menu item ${item.id} failed`, err);
-            }
-          },
-          true
-        );
+        el.addEventListener("pointerdown", activateSelect, true);
+        el.addEventListener("click", activateSelect, true);
         return el;
       }
       function fill(panel, trigger) {
-        if (!trigger) return;
+        if (!trigger || !isMenuPanelOpen(panel) || nested(panel)) return;
         const c3 = classify(trigger, gemini.SEL);
         const list2 = [...items.values()].filter((i3) => i3.location === c3.location && (!i3.when || i3.when(c3))).sort((a3, b3) => (a3.order ?? 0) - (b3.order ?? 0));
         if (!list2.length) return;
         const native = [...panel.querySelectorAll(ITEM)].filter((n2) => !n2.closest(".ggpp-native-item") && n2.parentElement?.closest(ITEM) === null);
         if (!native.length) return;
         const anchor = c3.location === "conversation" && native.length > 1 ? native[native.length - 1] : null;
-        const template = (anchor ? native[native.length - 2] : native[native.length - 1]) ?? native[0];
+        const template = native.find((n2) => n2.classList.contains("mat-mdc-menu-item-submenu-trigger") || n2.getAttribute("aria-haspopup") === "menu") ?? (anchor ? native[native.length - 2] : native[native.length - 1]) ?? native[0];
         const nodes = list2.map((item) => makeItem(template, item, c3, panel));
         if (anchor) anchor.before(...nodes);
         else native[native.length - 1].after(h4("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes);
       }
       ctx.css(`
-      .ggpp-native-icon { display: inline-grid; place-items: center; width: 100%; height: 100%; min-width: 20px; min-height: 20px; color: var(--mat-menu-item-icon-color, currentColor); }
-      .ggpp-native-icon-pad { width: 24px; height: 24px; flex: none; margin-inline-end: 12px; }
+      .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
+      .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
-      .ggpp-native-more { display: inline-grid; place-items: center; margin-inline-start: auto; padding-inline-start: 12px; color: var(--mat-menu-item-icon-color, currentColor); }
+      .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }
+      ${NATIVE_FLYOUT_CSS}
     `);
       ctx.cleanup(
         gemini.watch(PANEL, (panel) => {
-          if (panel.parentElement?.closest(PANEL) || panel.closest("#ggpp-layer")) return;
+          if (panel.closest("#ggpp-layer") || panel.classList.contains(NATIVE_FLYOUT_CLASS)) return;
           const run = () => {
+            if (nested(panel)) {
+              panel.querySelectorAll(".ggpp-native-item").forEach((n2) => n2.remove());
+              return;
+            }
             if (!panel.querySelector(".ggpp-native-item")) fill(panel, lastTrigger);
           };
           nextFrame(run);
@@ -7789,7 +9981,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           };
         })
       );
-      ctx.cleanup(() => document.querySelectorAll(".ggpp-native-item").forEach((n2) => n2.remove()));
+      ctx.cleanup(() => document.querySelectorAll(".ggpp-native-item, .ggpp-native-flyout").forEach((n2) => n2.remove()));
       ctx.provide("menus", {
         register(item) {
           items.set(item.id, item);
@@ -7807,6 +9999,22 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     btn.remove();
     if (buttons.get(msg) === btn) buttons.delete(msg);
   }
+  function pickUserStarHost(row) {
+    return row.querySelector(".luminous-actions-container") ?? row.querySelector(".query-content-actions") ?? row;
+  }
+  function insertModelStarButton(host2, btn) {
+    const spacer = host2.querySelector(".spacer");
+    if (spacer) spacer.before(btn);
+    else host2.append(btn);
+  }
+  function placeStarOnHost(host2, btn) {
+    if (btn.parentElement === host2) {
+      const spacer = host2.querySelector(".spacer");
+      if (spacer && btn.nextElementSibling !== spacer) spacer.before(btn);
+      return;
+    }
+    insertModelStarButton(host2, btn);
+  }
   var messageStars_default = definePlugin({
     id: "messageStars",
     name: "MessageStars",
@@ -7815,6 +10023,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     icon: I3.star,
     updated: "2026-10-14",
     dependencies: ["gemini"],
+    enabledByDefault: true,
     settings: {
       showInHeader: { type: "boolean", label: "Starred list in top bar", description: "Show a star next to the conversation menu that opens this chat's starred messages.", default: true }
     },
@@ -7831,6 +10040,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       ctx.css(`
       .ggpp-star-btn { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
       .ggpp-star-btn[hidden] { display: none; }
+      user-query .ggpp-star-btn { opacity: 0; pointer-events: none; }
+      user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn { opacity: 1; pointer-events: auto; }
+      @media (hover: none) { user-query .luminous-actions-container .ggpp-star-btn, user-query .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn { opacity: 1; pointer-events: auto; } }
       .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { background: rgb(127 127 127 / 14%); }
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }
       .ggpp-star-btn[aria-pressed="true"] svg { fill: currentColor; }
@@ -7925,24 +10137,32 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           btn.hidden = starShouldHide(msg, row);
         }
       }
+      function mountStar(msg, host2, hideAgainst) {
+        let btn = buttons.get(msg);
+        if (!btn || !btn.isConnected) btn = starButton(msg);
+        placeStarOnHost(host2, btn);
+        btn.hidden = starShouldHide(msg, hideAgainst);
+        return btn;
+      }
       ctx.cleanup(
-        gemini.watch(`${gemini.SEL.modelResponse} message-actions`, (row) => {
+        gemini.watch(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2`, (row) => {
           const msg = row.closest(gemini.SEL.modelResponse);
-          const host2 = pickModelStarHost(row);
-          const btn = starButton(msg);
-          host2.append(btn);
-          btn.hidden = starShouldHide(msg, row);
-          return () => releaseStarButton(buttons, msg, btn);
+          const actions = row.closest("message-actions") ?? row;
+          const host2 = pickModelStarHost(actions);
+          const btn = mountStar(msg, host2, row);
+          return () => {
+            if (btn.parentElement === host2) releaseStarButton(buttons, msg, btn);
+          };
         })
       );
       ctx.cleanup(
         gemini.watch(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions`, (row) => {
           const msg = row.closest(gemini.SEL.userQuery);
-          if (buttons.has(msg)) return;
-          const btn = starButton(msg);
-          row.append(btn);
-          btn.hidden = starShouldHide(msg, row);
-          return () => releaseStarButton(buttons, msg, btn);
+          const host2 = pickUserStarHost(row);
+          const btn = mountStar(msg, host2, row);
+          return () => {
+            if (btn.parentElement === host2) releaseStarButton(buttons, msg, btn);
+          };
         })
       );
       const list2 = h4("div", { class: "ggpp-stars-list", hidden: true, role: "dialog", "aria-label": "Starred messages" });
@@ -8063,8 +10283,24 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       function syncHeader() {
         wrap2?.classList.toggle("ggpp-has", stars.some((s3) => s3.conversationId === conv()));
       }
+      function relocateStars() {
+        for (const row of gemini.qa(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2`)) {
+          const msg = row.closest(gemini.SEL.modelResponse);
+          if (!msg) continue;
+          const actions = row.closest("message-actions") ?? row;
+          const host2 = pickModelStarHost(actions);
+          mountStar(msg, host2, row);
+        }
+        for (const row of gemini.qa(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions`)) {
+          const msg = row.closest(gemini.SEL.userQuery);
+          if (!msg) continue;
+          const host2 = pickUserStarHost(row);
+          mountStar(msg, host2, row);
+        }
+      }
       function refresh() {
         buttons.forEach((btn, msg) => syncButton(msg, btn));
+        relocateStars();
         syncStarVisibility();
         syncHeader();
         if (!list2.hidden) renderList();
@@ -8082,6 +10318,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       document.addEventListener("scroll", syncStarVisibility, { capture: true, passive: true, signal: ctx.signal });
       window.addEventListener("resize", syncStarVisibility, { signal: ctx.signal });
       ctx.setInterval(syncStarVisibility, 1e3);
+      ctx.setInterval(relocateStars, 700);
       setTimeout(refresh, 500);
       ctx.cleanup(() => nav()?.setMarks(/* @__PURE__ */ new Set()));
     }
@@ -8242,7 +10479,7 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     description: "Hide the microphone (voice input) button in the message box.",
     tags: ["Declutter"],
     icon: I3.micOff,
-    enabledByDefault: true,
+    enabledByDefault: false,
     updated: "2026-10-14",
     start(ctx) {
       ctx.css(NO_DICTATION_CSS);
@@ -8255,7 +10492,7 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     description: "Hide the buttons that create public share links.",
     tags: ["Declutter", "Privacy"],
     icon: I3.share,
-    enabledByDefault: true,
+    enabledByDefault: false,
     updated: "2026-10-14",
     settings: {
       hideChatShare: { type: "boolean", label: "Share conversation", description: '"Share conversation" in the conversation menu.', default: true },
@@ -8276,7 +10513,7 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     description: "Hide your name, email and plan in the side panel; the avatar stays clickable.",
     tags: ["Privacy"],
     icon: I3.userX,
-    enabledByDefault: true,
+    enabledByDefault: false,
     updated: "2026-10-14",
     settings: {
       hideName: { type: "boolean", label: "Name", description: "Your name next to the side-panel avatar.", default: true },
@@ -8319,7 +10556,7 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     description: "Hide suggested prompts and promo cards on the home screen.",
     tags: ["Declutter"],
     icon: I3.sparkles,
-    enabledByDefault: true,
+    enabledByDefault: false,
     updated: "2026-10-14",
     start(ctx) {
       ctx.css(`
@@ -8385,6 +10622,66 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     }
   });
 
+  var TASK_TOGGLE_NAME = /^(chat|task|tasks|聊天|任务)$/i;
+  var TASK_TOGGLE_TASK = /^(task|tasks|任务)$/i;
+  var TASK_TOGGLE_CHAT = /^(chat|聊天)$/i;
+  var TASK_TOGGLE_EXCLUDE = "bard-mode-switcher, .model-picker-container, [data-test-id='bard-mode-menu-button'], temp-chat-button, side-navigation-content, .cdk-overlay-container, gem-menu, [role='menu']";
+  var CLICKABLE = "button, [role='button'], [role='tab'], [role='radio']";
+  var SELECTED_CLASS = /(?:^|\s)(?:selected|mdc-segmented-button\S*selected|mat-button-toggle-checked|mdc-tab--active)(?:\s|$)/i;
+  function taskToggleName(el) {
+    return (el.getAttribute("aria-label") || el.innerText || el.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function selectionState(el) {
+    for (const attr of ["aria-pressed", "aria-checked", "aria-selected"]) {
+      const value = el.getAttribute(attr);
+      if (value === "true") return true;
+      if (value === "false") return false;
+    }
+    return null;
+  }
+  function isTaskToggleSelected(el) {
+    const own = selectionState(el);
+    if (own === true) return true;
+    if (own === false) return false;
+    const wrap2 = el.closest("[aria-pressed], [aria-checked], [aria-selected]");
+    if (wrap2 && wrap2 !== el) {
+      const nested = selectionState(wrap2);
+      if (nested === true) return true;
+      if (nested === false) return false;
+    }
+    if (SELECTED_CLASS.test(el.className) || el.classList.contains("selected")) return true;
+    const selectedWrap = el.closest("[class*='selected'], [class*='checked']");
+    return !!selectedWrap && selectedWrap !== el && SELECTED_CLASS.test(selectedWrap.className);
+  }
+  function isExcluded(el) {
+    try {
+      return !!el.closest(TASK_TOGGLE_EXCLUDE);
+    } catch {
+      return false;
+    }
+  }
+  function pillsIn(root2) {
+    return [...root2.querySelectorAll(CLICKABLE)].filter((el) => {
+      if (isExcluded(el)) return false;
+      return TASK_TOGGLE_NAME.test(taskToggleName(el));
+    });
+  }
+  function findTaskToggle(root2 = document) {
+    const pills = pillsIn(root2);
+    if (pills.length < 2) return null;
+    const tasks = pills.filter((el) => TASK_TOGGLE_TASK.test(taskToggleName(el)));
+    for (const task of tasks) {
+      let parent = task.parentElement;
+      for (let depth = 0; depth < 4 && parent; depth++, parent = parent.parentElement) {
+        const named = pills.filter((el) => parent.contains(el));
+        const chats = named.filter((el) => TASK_TOGGLE_CHAT.test(taskToggleName(el)));
+        const taskCount = named.filter((el) => TASK_TOGGLE_TASK.test(taskToggleName(el))).length;
+        if (chats.length >= 1 && taskCount >= 1 && named.length <= 4) return task;
+      }
+    }
+    return null;
+  }
+
   var TASK_LABEL = /task|assign a task|^assign$/i;
   var TEMP_ON = "temp-chat-button button[aria-pressed='true'], gem-icon-button.temp-chat-button[aria-pressed='true'] button, gem-icon-button.temp-chat-button button[aria-pressed='true']";
   var preferTask_default = definePlugin({
@@ -8399,11 +10696,22 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     start(ctx) {
       const gemini = ctx.use("gemini");
       let doneFor = "";
-      const taskButton = () => gemini.q(gemini.SEL.sparkTaskButton) ?? gemini.qa(`${gemini.SEL.sparkToggle} button`).find((el) => TASK_LABEL.test(`${el.innerText} ${el.getAttribute("aria-label") ?? ""}`)) ?? null;
+      const searchRoot = () => {
+        const composer = gemini.composer();
+        if (composer) {
+          const host2 = composer.closest("chat-window, modular-zero-state, prompt-flow-bar, main, [role='main']");
+          if (host2) return host2;
+          return composer.parentElement?.parentElement ?? composer.parentElement ?? composer;
+        }
+        return gemini.q("modular-zero-state") ?? document;
+      };
+      const sparkButton = () => gemini.q(gemini.SEL.sparkTaskButton) ?? gemini.qa(`${gemini.SEL.sparkToggle} button`).find((el) => TASK_LABEL.test(`${el.innerText} ${el.getAttribute("aria-label") ?? ""}`)) ?? null;
       const tryEnable = () => {
         const r3 = gemini.route();
-        const taskAlreadySelected = !!gemini.q(`${gemini.SEL.sparkTask}.gem-segmented-button-selected`);
-        const btn = taskButton();
+        const spark = sparkButton();
+        const fallback = spark ? null : findTaskToggle(searchRoot());
+        const btn = spark ?? fallback;
+        const taskAlreadySelected = spark ? !!gemini.q(`${gemini.SEL.sparkTask}.gem-segmented-button-selected`) : !!fallback && isTaskToggleSelected(fallback);
         if (r3.isHome && taskAlreadySelected) doneFor = r3.href;
         if (!preferTaskShouldClick({
           isHome: r3.isHome && !r3.conversationId,
@@ -8420,6 +10728,7 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
         btn.click();
       };
       ctx.cleanup(gemini.watch(gemini.SEL.sparkToggle, () => void setTimeout(tryEnable, 150)));
+      ctx.cleanup(gemini.watch("input-container, modular-zero-state", () => void setTimeout(tryEnable, 150)));
       ctx.on("gemini:route", ({ route }) => {
         if (!route.isHome) doneFor = "";
         setTimeout(tryEnable, 300);
@@ -8685,7 +10994,7 @@ ${depth === 0 ? "\n" : ""}`;
         panel = { overlay, cards, index: 0, moved: false, origin: null };
         select(backwards ? cards.length - 1 : Math.min(1, cards.length - 1));
       }
-      const isTrigger = (e3) => TRIGGER_CODES.has(e3.code) || TRIGGER_CHARS.has(e3.key);
+      const isTrigger2 = (e3) => TRIGGER_CODES.has(e3.code) || TRIGGER_CHARS.has(e3.key);
       window.addEventListener(
         "keydown",
         (e3) => {
@@ -8702,7 +11011,7 @@ ${depth === 0 ? "\n" : ""}`;
             select(panel.index + (e3.shiftKey ? -1 : 1));
             return;
           }
-          if (!isTrigger(e3) || !e3.ctrlKey || e3.altKey || e3.metaKey) return;
+          if (!isTrigger2(e3) || !e3.ctrlKey || e3.altKey || e3.metaKey) return;
           e3.preventDefault();
           e3.stopPropagation();
           if (e3.repeat) return;
@@ -8831,6 +11140,54 @@ ${depth === 0 ? "\n" : ""}`;
     }
   });
 
+  var GGPP_ICON_DATA_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NiIgaGVpZ2h0PSI2NiIgdmlld0JveD0iMCAwIDY2IDY2IiBmaWxsPSJub25lIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZ2dwcFNwYXJrIiB4MT0iMTguNDUiIHkxPSI0My40MiIgeDI9IjUyLjE1IiB5Mj0iMTUuMDAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzQ4OTNGQyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuMjciIHN0b3AtY29sb3I9IiM0ODkzRkMiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjc3NyIgc3RvcC1jb2xvcj0iIzk2OURGRiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNCRDk5RkUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDwhLS0gR0crKyByZXZpZXcgKGJveCBvbmx5KS4gU3RhciBwYXRoIGQ9IGlkZW50aWNhbCB0byBDRE4gb3JpZ2luYWwuICsrIHZpYSBldmVub2RkIGhvbGVzLiAtLT4KICA8cGF0aCBmaWxsPSJ1cmwoI2dncHBTcGFyaykiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTU4LjY4MTkgMjkuNDE5NUM1My42MTE2IDI3LjIzNjkgNDkuMTc1MyAyNC4yNDI2IDQ1LjM3MTEgMjAuNDQwM0M0MS41Njg4IDE2LjYzOCAzOC41NzQ1IDEyLjE5OTggMzYuMzkxOSA3LjEyOTUxQzM1LjU1NCA1LjE4NjI5IDM0Ljg4MDcgMy4xODg4MyAzNC4zNjQ1IDEuMTQwODdDMzQuMTk2MiAwLjQ3MTMxMSAzMy41OTU4IDAgMzIuOTA1NyAwQzMyLjIxNTYgMCAzMS42MTUyIDAuNDcxMzExIDMxLjQ0NjkgMS4xNDA4N0MzMC45MzA3IDMuMTg4ODMgMzAuMjU3NCA1LjE4NDQyIDI5LjQxOTUgNy4xMjk1MUMyNy4yMzY5IDEyLjE5OTggMjQuMjQyNiAxNi42MzggMjAuNDQwMyAyMC40NDAzQzE2LjYzOCAyNC4yNDI2IDEyLjE5OTggMjcuMjM2OSA3LjEyOTUxIDI5LjQxOTVDNS4xODYyOSAzMC4yNTc0IDMuMTg4ODMgMzAuOTMwNyAxLjE0MDg3IDMxLjQ0NjlDMC40NzEzMTEgMzEuNjE1MiAwIDMyLjIxNTYgMCAzMi45MDU3QzAgMzMuNTk1OCAwLjQ3MTMxMSAzNC4xOTYyIDEuMTQwODcgMzQuMzY0NUMzLjE4ODgzIDM0Ljg4MDcgNS4xODQ0MiAzNS41NTQgNy4xMjk1MSAzNi4zOTE5QzEyLjE5OTggMzguNTc0NSAxNi42MzYxIDQxLjU2ODggMjAuNDQwMyA0NS4zNzExQzI0LjI0NDQgNDkuMTczNCAyNy4yMzY5IDUzLjYxMTYgMjkuNDE5NSA1OC42ODE5QzMwLjI1NzQgNjAuNjI1MSAzMC45MzA3IDYyLjYyMjYgMzEuNDQ2OSA2NC42NzA1QzMxLjYxNTIgNjUuMzQwMSAzMi4yMTU2IDY1LjgxMTQgMzIuOTA1NyA2NS44MTE0QzMzLjU5NTggNjUuODExNCAzNC4xOTYyIDY1LjM0MDEgMzQuMzY0NSA2NC42NzA1QzM0Ljg4MDcgNjIuNjIyNiAzNS41NTQgNjAuNjI3IDM2LjM5MTkgNTguNjgxOUMzOC41NzQ1IDUzLjYxMTYgNDEuNTY4OCA0OS4xNzUzIDQ1LjM3MTEgNDUuMzcxMUM0OS4xNzM0IDQxLjU2ODggNTMuNjExNiAzOC41NzQ1IDU4LjY4MTkgMzYuMzkxOUM2MC42MjUxIDM1LjU1NCA2Mi42MjI2IDM0Ljg4MDcgNjQuNjcwNSAzNC4zNjQ1QzY1LjM0MDEgMzQuMTk2MiA2NS44MTE0IDMzLjU5NTggNjUuODExNCAzMi45MDU3QzY1LjgxMTQgMzIuMjE1NiA2NS4zNDAxIDMxLjYxNTIgNjQuNjcwNSAzMS40NDY5QzYyLjYyMjYgMzAuOTMwNyA2MC42MjcgMzAuMjU3NCA1OC42ODE5IDI5LjQxOTVaIE0yMS4yMDAsMjYuMzAwIEgyNi4wMDAgVjMwLjUwMCBIMzAuMjAwIFYzNS4zMDAgSDI2LjAwMCBWMzkuNTAwIEgyMS4yMDAgVjM1LjMwMCBIMTcuMDAwIFYzMC41MDAgSDIxLjIwMCBaIE0zOS44MDAsMjYuMzAwIEg0NC42MDAgVjMwLjUwMCBINDguODAwIFYzNS4zMDAgSDQ0LjYwMCBWMzkuNTAwIEgzOS44MDAgVjM1LjMwMCBIMzUuNjAwIFYzMC41MDAgSDM5LjgwMCBaIi8+Cjwvc3ZnPgo=";
+  function brandMark(size = 20) {
+    try {
+      const img = document.createElement("img");
+      img.className = "ggpp-brand-mark";
+      img.width = size;
+      img.height = size;
+      img.alt = "";
+      img.draggable = false;
+      img.setAttribute("decoding", "async");
+      img.src = GGPP_ICON_DATA_URI;
+      img.style.display = "block";
+      return img;
+    } catch {
+      const span2 = document.createElement("span");
+      span2.className = "ggpp-brand-mark";
+      span2.style.display = "block";
+      span2.style.width = `${size}px`;
+      span2.style.height = `${size}px`;
+      return span2;
+    }
+  }
+
+  var GEAR = "gem-icon-button.mavatar-settings-button";
+  var GEAR_CLASS = ".mavatar-settings-button";
+  var WRAPPER = ".mavatar-settings-button-wrapper";
+  var RIGHT = ".mavatar-footer-right";
+  var SETTINGS_LABELS = ["Settings", "设置", "設定"];
+  function findSidenavSettingsGear(footer) {
+    const byClass = footer.querySelector(GEAR) ?? footer.querySelector(GEAR_CLASS);
+    if (byClass) return byClass;
+    for (const label of SETTINGS_LABELS) {
+      const labeled = footer.querySelector(`button[aria-label='${label}']`);
+      if (!labeled) continue;
+      return labeled.closest("gem-icon-button") ?? labeled;
+    }
+    return null;
+  }
+  function placeSidenavSettingsEntry(btn, footer) {
+    const gear = findSidenavSettingsGear(footer);
+    if (gear) {
+      if (gear.previousElementSibling !== btn) gear.before(btn);
+      return;
+    }
+    const host2 = footer.querySelector(WRAPPER) ?? footer.querySelector(RIGHT) ?? footer;
+    if (!btn.isConnected || !host2.contains(btn)) host2.append(btn);
+  }
+
   function settingField(ui, key, def, value, onChange) {
     const head = h4(
       "div",
@@ -8955,37 +11312,7 @@ ${depth === 0 ? "\n" : ""}`;
     return row;
   }
 
-  var RUNTIME_FINGERPRINT_BUILD = "GGPP-HB-20261118-R1";
-  var HIDE_BLUE_ID = "hideBlueBackground";
-  var STATE_SET = /* @__PURE__ */ new Set(["running", "stopped", "error"]);
-  function mapState(raw2) {
-    if (raw2 && STATE_SET.has(raw2)) return raw2;
-    return "stopped";
-  }
-  function buildRuntimeFingerprint(plugins2, build = RUNTIME_FINGERPRINT_BUILD) {
-    let has = false;
-    let state3 = "missing";
-    for (const p3 of plugins2) {
-      if (p3?.def?.id !== HIDE_BLUE_ID) continue;
-      has = true;
-      state3 = mapState(p3.state);
-      break;
-    }
-    return {
-      build,
-      pluginCount: plugins2.length,
-      hasHideBlueBackground: has,
-      hideBlueBackgroundState: state3
-    };
-  }
-  function readRuntimeFingerprint(pluginsOnce, build = RUNTIME_FINGERPRINT_BUILD) {
-    return buildRuntimeFingerprint(pluginsOnce(), build);
-  }
-  function formatRuntimeFingerprint(fp) {
-    return `${fp.build} · count:${fp.pluginCount} · hideBlue:${fp.hasHideBlueBackground} · state:${fp.hideBlueBackgroundState}`;
-  }
-
-  var settings_default = ".ggpp-settings { height: min(760px, calc(100vh - 48px)); }\n.ggpp-settings .ggpp-modal-body { flex: 1; padding: 0; overflow: hidden; }\n.ggpp-shell { display: flex; height: 100%; min-height: 0; border-top: 1px solid var(--ggpp-border-soft); }\n\n.ggpp-nav {\n  flex: none;\n  width: 200px;\n  padding: 12px;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  border-right: 1px solid var(--ggpp-border-soft);\n}\n\n.ggpp-nav-item {\n  all: unset;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  height: 40px;\n  padding: 0 16px;\n  border-radius: 20px;\n  font: 500 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n}\n\n.ggpp-nav-item:hover { background: var(--ggpp-hover); }\n.ggpp-nav-item.ggpp-on { background: var(--ggpp-accent-soft); color: var(--ggpp-fg); }\n.ggpp-nav-item:focus-visible { outline: 2px solid var(--ggpp-accent); }\n\n.ggpp-version {\n  margin-top: auto;\n  padding: 8px 16px;\n  font-size: 11px;\n  line-height: 16px;\n  color: var(--ggpp-fg-3);\n  opacity: 0.7;\n}\n\n.ggpp-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.ggpp-pane-head { display: flex; align-items: center; gap: 8px; padding: 16px 24px 8px; }\n.ggpp-pane-head h3 { margin: 0; font: 400 18px/24px var(--ggpp-font); }\n.ggpp-hint { color: var(--ggpp-fg-3); cursor: help; }\n.ggpp-pane-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 24px 20px; overflow: auto; }\n\n.ggpp-banner {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 8px 8px 8px 16px;\n  border-radius: 12px;\n  background: color-mix(in srgb, var(--ggpp-warn) 16%, transparent);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-banner span { flex: 1; }\n.ggpp-banner[hidden] { display: none; }\n\n.ggpp-cats {\n  display: flex;\n  flex-wrap: wrap;\n  gap: 4px 16px;\n  border-bottom: 1px solid var(--ggpp-border-soft);\n}\n\n.ggpp-cat {\n  all: unset;\n  padding: 6px 0;\n  margin-bottom: -1px;\n  font: 500 13px/20px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  border-bottom: 2px solid transparent;\n  cursor: pointer;\n}\n\n.ggpp-cat:hover { color: var(--ggpp-fg); }\n.ggpp-cat.ggpp-on { color: var(--ggpp-fg); border-bottom-color: var(--ggpp-accent); }\n.ggpp-cat:focus-visible { outline: 2px solid var(--ggpp-accent); }\n\n.ggpp-searchbar { display: flex; gap: 8px; }\n.ggpp-search { flex: 1; }\n.ggpp-filter { width: 8rem; flex: none; }\n\n.ggpp-plugin-scroll {\n  flex: 1;\n  min-height: 0;\n  overflow: auto;\n  padding: 8px 2px 16px;\n  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent);\n}\n\n.ggpp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }\n\n.ggpp-grid-sep {\n  margin: 20px 0 10px;\n  padding-top: 12px;\n  border-top: 1px solid var(--ggpp-border-soft);\n  font: 500 12px/16px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n}\n\n.ggpp-empty { padding: 32px 0; text-align: center; color: var(--ggpp-fg-2); }\n\n.ggpp-card {\n  display: flex;\n  flex-direction: column;\n  min-height: 112px;\n  border: 1px solid var(--ggpp-border-soft);\n  border-radius: 12px;\n  background: var(--ggpp-surface);\n  overflow: hidden;\n}\n\n.ggpp-card.ggpp-required { opacity: 0.55; }\n.ggpp-card.ggpp-crashed { opacity: 0.7; border-color: var(--ggpp-danger); }\n.ggpp-card-head { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px 12px; min-width: 0; }\n\n.ggpp-card-icon {\n  display: grid;\n  place-items: center;\n  flex: none;\n  width: 28px;\n  height: 28px;\n  border-radius: 8px;\n  background: var(--ggpp-accent-soft);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-card-name { font: 500 14px/20px var(--ggpp-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n.ggpp-spacer { flex: 1; }\n.ggpp-card .ggpp-icon-btn { width: 28px; height: 28px; color: var(--ggpp-fg-3); }\n.ggpp-card .ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n.ggpp-card .ggpp-icon-btn.ggpp-active svg { fill: currentColor; }\n.ggpp-card .ggpp-switch { transform: scale(0.8); margin-left: -4px; }\n\n.ggpp-card-desc {\n  margin: 0;\n  padding: 0 12px 10px;\n  font-size: 13px;\n  line-height: 18px;\n  color: var(--ggpp-fg-2);\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  overflow: hidden;\n}\n\n.ggpp-card-foot { margin-top: auto; padding: 6px 12px; border-top: 1px solid var(--ggpp-border-soft); font-size: 11px; color: var(--ggpp-fg-3); }\n.ggpp-badge { display: inline-grid; color: var(--ggpp-fg-3); cursor: help; }\n.ggpp-badge-err { color: var(--ggpp-danger); }\n\n.ggpp-pill {\n  padding: 0 8px;\n  border-radius: 10px;\n  background: var(--ggpp-accent);\n  color: var(--ggpp-accent-fg);\n  font: 500 11px/18px var(--ggpp-font);\n  margin-left: 6px;\n}\n\n.ggpp-pill-warn { background: color-mix(in srgb, var(--ggpp-warn) 25%, transparent); color: var(--ggpp-fg); }\n.ggpp-error-text { color: var(--ggpp-danger); margin: 0; }\n\n.ggpp-section-label {\n  margin-top: 4px;\n  font: 500 12px/16px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n}\n\n/* fields */\n.ggpp-fields { display: flex; flex-direction: column; gap: 14px; }\n.ggpp-field { display: flex; flex-direction: column; gap: 8px; }\n.ggpp-field-inline { flex-direction: row; align-items: center; gap: 16px; }\n.ggpp-field-head { flex: 1; min-width: 0; }\n.ggpp-field-label { font-weight: 500; display: flex; align-items: center; }\n.ggpp-field-desc { font-size: 13px; line-height: 18px; color: var(--ggpp-fg-2); margin-top: 2px; }\n.ggpp-number-wrap { display: flex; align-items: center; gap: 6px; }\n.ggpp-number { width: 96px; }\n.ggpp-unit { color: var(--ggpp-fg-3); }\n.ggpp-slider-row { display: flex; align-items: center; gap: 12px; }\n.ggpp-slider { flex: 1; accent-color: var(--ggpp-accent); }\n.ggpp-slider-value { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ggpp-fg-2); }\n.ggpp-color { width: 48px; height: 32px; border: 1px solid var(--ggpp-border); border-radius: 8px; background: none; padding: 2px; cursor: pointer; }\n.ggpp-list { display: flex; flex-direction: column; gap: 6px; }\n.ggpp-list-row { display: flex; gap: 6px; align-items: center; }\n.ggpp-list-add { align-self: flex-start; }\n\n@media (width <= 720px) {\n  .ggpp-shell { flex-direction: column; }\n  .ggpp-nav { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--ggpp-border-soft); }\n  .ggpp-version { display: none; }\n}\n\n.ggpp-css-editor {\n  flex: 1;\n  min-height: 260px;\n  font: 13px/20px var(--ggpp-mono);\n  tab-size: 4;\n  white-space: pre;\n  overflow: auto;\n  background: var(--ggpp-surface);\n}\n\n.ggpp-css-editor:disabled { opacity: 0.5; }\n.ggpp-theme-section { padding-bottom: 12px; border-bottom: 1px solid var(--ggpp-border-soft); }\n.ggpp-searchbar[hidden] { display: none; }\n";
+  var settings_default = ".ggpp-settings { height: min(760px, calc(100vh - 48px)); }\n.ggpp-settings .ggpp-modal-body { flex: 1; padding: 0; overflow: hidden; }\n.ggpp-shell { display: flex; height: 100%; min-height: 0; border-top: 1px solid var(--ggpp-border-soft); }\n\n.ggpp-nav {\n  flex: none;\n  width: 200px;\n  padding: 12px;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  border-right: 1px solid var(--ggpp-border-soft);\n}\n\n.ggpp-nav-item {\n  all: unset;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  height: 40px;\n  padding: 0 16px;\n  border-radius: 20px;\n  font: 500 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n}\n\n.ggpp-nav-item:hover { background: var(--ggpp-hover); }\n.ggpp-nav-item.ggpp-on { background: var(--ggpp-accent-soft); color: var(--ggpp-fg); }\n.ggpp-nav-item:focus-visible { outline: 2px solid var(--ggpp-accent); }\n\n.ggpp-version {\n  margin-top: auto;\n  padding: 8px 16px;\n  font-size: 11px;\n  line-height: 16px;\n  color: var(--ggpp-fg-3);\n  opacity: 0.7;\n}\n\n.ggpp-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.ggpp-pane-head { display: flex; align-items: center; gap: 8px; padding: 16px 24px 8px; }\n.ggpp-pane-head h3 { margin: 0; font: 400 18px/24px var(--ggpp-font); }\n.ggpp-hint { color: var(--ggpp-fg-3); cursor: help; }\n.ggpp-pane-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 24px 20px; overflow: auto; }\n\n.ggpp-banner {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 8px 8px 8px 16px;\n  border-radius: 12px;\n  background: color-mix(in srgb, var(--ggpp-warn) 16%, transparent);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-banner span { flex: 1; }\n.ggpp-banner[hidden] { display: none; }\n\n.ggpp-cats {\n  display: flex;\n  flex-wrap: nowrap;\n  gap: 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: none;\n  flex-shrink: 0;\n  border-bottom: 1px solid var(--ggpp-border-soft);\n}\n.ggpp-cats::-webkit-scrollbar { display: none; }\n\n.ggpp-cat {\n  all: unset;\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex-shrink: 0;\n  height: 32px;\n  padding: 0 10px;\n  margin-bottom: -1px;\n  font: 500 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  border-bottom: 2px solid transparent;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.ggpp-cat:hover { color: var(--ggpp-fg); }\n.ggpp-cat.ggpp-on { color: var(--ggpp-fg); border-bottom-color: var(--ggpp-accent); }\n.ggpp-cat:focus-visible { outline: 2px solid var(--ggpp-accent); }\n\n.ggpp-searchbar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }\n.ggpp-search { flex: 1; min-width: 0; }\n.ggpp-filter { width: 8rem; flex: none; }\n\n.ggpp-plugin-scroll {\n  flex: 1;\n  min-height: 0;\n  overflow: auto;\n  padding: 8px 2px 16px;\n  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent);\n}\n\n.ggpp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }\n\n.ggpp-grid-sep {\n  margin: 20px 0 10px;\n  padding-top: 12px;\n  border-top: 1px solid var(--ggpp-border-soft);\n  font: 500 12px/16px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n}\n\n.ggpp-empty { padding: 32px 0; text-align: center; color: var(--ggpp-fg-2); }\n\n.ggpp-card {\n  display: flex;\n  flex-direction: column;\n  min-height: 112px;\n  border: 1px solid var(--ggpp-border-soft);\n  border-radius: 12px;\n  background: var(--ggpp-surface);\n  overflow: hidden;\n}\n\n.ggpp-card.ggpp-required { opacity: 0.55; }\n.ggpp-card.ggpp-crashed { opacity: 0.7; border-color: var(--ggpp-danger); }\n.ggpp-card-head { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px 12px; min-width: 0; }\n\n.ggpp-card-icon {\n  display: grid;\n  place-items: center;\n  flex: none;\n  width: 28px;\n  height: 28px;\n  border-radius: 8px;\n  background: var(--ggpp-accent-soft);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-card-name { font: 500 14px/20px var(--ggpp-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n.ggpp-spacer { flex: 1; }\n.ggpp-card .ggpp-icon-btn { width: 28px; height: 28px; color: var(--ggpp-fg-3); }\n.ggpp-card .ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n.ggpp-card .ggpp-icon-btn.ggpp-active svg { fill: currentColor; }\n.ggpp-card .ggpp-switch { transform: scale(0.8); margin-left: -4px; }\n\n.ggpp-card-desc {\n  margin: 0;\n  padding: 0 12px 10px;\n  font-size: 13px;\n  line-height: 18px;\n  color: var(--ggpp-fg-2);\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  overflow: hidden;\n}\n\n.ggpp-card-foot { margin-top: auto; padding: 6px 12px; border-top: 1px solid var(--ggpp-border-soft); font-size: 11px; color: var(--ggpp-fg-3); }\n.ggpp-badge { display: inline-grid; color: var(--ggpp-fg-3); cursor: help; }\n.ggpp-badge-err { color: var(--ggpp-danger); }\n\n.ggpp-pill {\n  padding: 0 8px;\n  border-radius: 10px;\n  background: var(--ggpp-accent);\n  color: var(--ggpp-accent-fg);\n  font: 500 11px/18px var(--ggpp-font);\n  margin-left: 6px;\n}\n\n.ggpp-pill-warn { background: color-mix(in srgb, var(--ggpp-warn) 25%, transparent); color: var(--ggpp-fg); }\n.ggpp-error-text { color: var(--ggpp-danger); margin: 0; }\n\n.ggpp-section-label {\n  margin-top: 4px;\n  font: 500 12px/16px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n}\n\n/* fields */\n.ggpp-fields { display: flex; flex-direction: column; gap: 14px; }\n.ggpp-field { display: flex; flex-direction: column; gap: 8px; }\n.ggpp-field-inline { flex-direction: row; align-items: center; gap: 16px; }\n.ggpp-field-head { flex: 1; min-width: 0; }\n.ggpp-field-label { font-weight: 500; display: flex; align-items: center; }\n.ggpp-field-desc { font-size: 13px; line-height: 18px; color: var(--ggpp-fg-2); margin-top: 2px; }\n.ggpp-number-wrap { display: flex; align-items: center; gap: 6px; }\n.ggpp-number { width: 96px; }\n.ggpp-unit { color: var(--ggpp-fg-3); }\n.ggpp-slider-row { display: flex; align-items: center; gap: 12px; }\n.ggpp-slider { flex: 1; accent-color: var(--ggpp-accent); }\n.ggpp-slider-value { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ggpp-fg-2); }\n.ggpp-color { width: 48px; height: 32px; border: 1px solid var(--ggpp-border); border-radius: 8px; background: none; padding: 2px; cursor: pointer; }\n.ggpp-list { display: flex; flex-direction: column; gap: 6px; }\n.ggpp-list-row { display: flex; gap: 6px; align-items: center; }\n.ggpp-list-add { align-self: flex-start; }\n\n@media (width <= 720px) {\n  .ggpp-shell { flex-direction: column; }\n  .ggpp-nav { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--ggpp-border-soft); }\n  .ggpp-version { display: none; }\n}\n\n.ggpp-css-editor {\n  flex: 1;\n  min-height: 260px;\n  font: 13px/20px var(--ggpp-mono);\n  tab-size: 4;\n  white-space: pre;\n  overflow: auto;\n  background: var(--ggpp-surface);\n}\n\n.ggpp-css-editor:disabled { opacity: 0.5; }\n.ggpp-theme-section { padding-bottom: 12px; border-bottom: 1px solid var(--ggpp-border-soft); }\n.ggpp-searchbar[hidden] { display: none; }\n\n.ggpp-sidenav-settings {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 40px;\n  height: 40px;\n  border-radius: 50%;\n  cursor: pointer;\n  color: inherit;\n  flex: none;\n  position: relative;\n}\n.ggpp-sidenav-settings .ggpp-brand-mark {\n  display: block;\n  width: 20px;\n  height: 20px;\n  flex: none;\n  pointer-events: none;\n}\n.ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }\n.ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }\n.mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { display: inline-flex; align-items: center; }\nside-navigation-content.rail .ggpp-sidenav-settings { width: 32px; height: 32px; }\nside-navigation-content.rail .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }\n";
 
   var RECENT_DAYS = 7;
   var NEW_DAYS = 2;
@@ -9008,416 +11335,450 @@ ${depth === 0 ? "\n" : ""}`;
       }
     },
     async start(ctx) {
-      const kernel = ctx.use("kernel");
-      const ui = ctx.use("ui");
-      ctx.css(settings_default);
       const tabs = /* @__PURE__ */ new Map();
-      let favorites = await ctx.data.get("favorites", []);
-      let pins = await ctx.data.get("pins", []);
-      const firstSeen = await ctx.data.get("firstSeen", {});
-      const fresh = Object.keys(firstSeen).length === 0;
-      let seenChanged = false;
-      for (const p3 of kernel.plugins()) {
-        if (p3.def.required || p3.def.hidden || firstSeen[p3.def.id]) continue;
-        firstSeen[p3.def.id] = Date.now();
-        seenChanged = true;
-      }
-      if (seenChanged) void ctx.data.set("firstSeen", firstSeen);
-      const bootState = new Map(kernel.plugins().map((p3) => [p3.def.id, p3.enabled]));
-      const pendingReload2 = /* @__PURE__ */ new Set();
-      let reloadPrompted = false;
-      let open = null;
-      let lastTab = "plugins";
-      const visible = () => kernel.plugins().filter((p3) => !p3.def.hidden);
-      const isNew = (p3) => !fresh && !p3.def.required && Date.now() - (firstSeen[p3.def.id] ?? 0) < NEW_DAYS * DAY;
-      const hasVisibleSettings = (p3) => {
-        if (kernel.service(`panel:${p3.def.id}`)) return true;
-        const values = kernel.values(p3.def.id);
-        return Object.values(p3.def.settings ?? {}).some((s3) => !s3.showIf || s3.showIf(values));
+      const settingsUIApi = {};
+      let queuedOpen = null;
+      settingsUIApi.open = (tab, pluginId) => {
+        queuedOpen = [tab, pluginId];
       };
-      async function noteRestart(id, permanent = false) {
-        const p3 = kernel.plugin(id);
-        if (!p3) return;
-        if (permanent) pendingReload2.add(`${id}:setting`);
-        else if (p3.enabled === bootState.get(id)) pendingReload2.delete(id);
-        else pendingReload2.add(id);
-        ctx.emit("settings:reload-changed", pendingReload2.size);
-        if (!pendingReload2.size || reloadPrompted) return;
-        reloadPrompted = true;
-        if (await ui.confirm({
-          title: "Reload required",
-          body: "This change only fully applies after the Gemini page is reloaded.",
-          confirm: "Reload"
-        }))
-          location.reload();
-      }
-      function openPluginDialog(id) {
-        const p3 = kernel.plugin(id);
-        if (!p3) return;
-        const schema = p3.def.settings ?? {};
-        const list2 = h4("div", { class: "ggpp-fields" });
-        const render = () => {
-          const values = kernel.values(id);
-          const fields = Object.entries(schema).filter(([, s3]) => !s3.showIf || s3.showIf(values)).map(
-            ([key, s3]) => settingField(ui, key, s3, values[key], (v3) => {
-              kernel.setSetting(id, key, v3);
-              if (s3.restartNeeded) void noteRestart(id, true);
-              if (Object.values(schema).some((d3) => d3.showIf)) queueMicrotask(render);
-            })
-          );
-          list2.replaceChildren(...fields.length ? fields : [h4("p", { class: "ggpp-muted" }, "No configurable settings.")]);
+      settingsUIApi.close = () => {
+      };
+      settingsUIApi.openPluginDialog = () => {
+      };
+      settingsUIApi.tabs = () => [];
+      settingsUIApi.configurable = () => [];
+      settingsUIApi.registerTab = (tab) => {
+        tabs.set(tab.id, tab);
+        return () => {
+          tabs.delete(tab.id);
         };
-        render();
-        const authors = p3.def.authors?.length ? p3.def.authors.join(", ") : "";
-        ui.modal({
-          title: p3.def.name,
-          icon: p3.def.icon ?? I3.puzzle,
-          width: 520,
-          className: "ggpp-plugin-dialog",
-          content: [
-            h4("p", { class: "ggpp-muted" }, p3.def.description),
-            p3.error && h4("p", { class: "ggpp-error-text" }, `Failed to start: ${p3.error}`),
-            authors && h4("div", { class: "ggpp-section-label" }, "Authors"),
-            authors && h4("div", { class: "ggpp-muted" }, authors),
-            h4("div", { class: "ggpp-section-label" }, "Settings"),
-            list2,
-            panel(id)
-          ].filter(Boolean),
-          footer: Object.keys(schema).length ? [
-            ui.button(
-              "Reset",
-              async () => {
-                if (!await ui.confirm({
-                  title: "Reset settings",
-                  body: "Reset this plugin's settings to defaults? This cannot be undone.",
-                  confirm: "Reset",
-                  danger: true
-                }))
-                  return;
-                kernel.resetSettings(id);
-                render();
-              },
-              "default"
-            )
-          ] : void 0
-        });
-      }
-      function panel(id) {
-        const render = kernel.service(`panel:${id}`);
-        if (!render) return null;
-        const el = h4("div", { class: "ggpp-plugin-panel" });
-        try {
-          render(el);
-        } catch (e3) {
-          ctx.log.error(`panel for ${id} failed`, e3);
-        }
-        return el;
-      }
-      function pluginsTab(container3, signal) {
-        let category = favorites.length ? "Favorites" : "All";
-        let filter = "all";
-        let query = "";
-        const banner = h4(
-          "div",
-          { class: "ggpp-banner", hidden: true },
-          icon(I3.info, 18),
-          h4("span", null, "Reload the page to apply plugin changes."),
-          ui.button("Reload", () => location.reload(), "primary")
-        );
-        const strip = h4("div", { class: "ggpp-cats", role: "tablist" });
-        const search2 = h4("input", {
-          class: "ggpp-input ggpp-search",
-          type: "search",
-          oninput: () => (query = search2.value, renderList())
-        });
-        const filterSel = h4(
-          "select",
-          { class: "ggpp-input ggpp-filter", onchange: () => (filter = filterSel.value, renderList()) },
-          h4("option", { value: "all" }, "All"),
-          h4("option", { value: "enabled" }, "Enabled"),
-          h4("option", { value: "disabled" }, "Disabled")
-        );
-        const listEl = h4("div", { class: "ggpp-plugin-scroll" });
-        const fpEl = h4("div", {
-          class: "ggpp-runtime-fp",
-          role: "status",
-          style: {
-            fontSize: "11px",
-            lineHeight: "16px",
-            color: "var(--ggpp-fg-3)",
-            padding: "0 0 8px",
-            fontFamily: "var(--ggpp-font)",
-            wordBreak: "break-all"
-          }
-        });
-        const syncFingerprint = () => {
-          const fp = readRuntimeFingerprint(() => kernel.plugins());
-          fpEl.dataset.ggppFpBuild = fp.build;
-          fpEl.dataset.ggppFpPluginCount = String(fp.pluginCount);
-          fpEl.dataset.ggppFpHasHideBlue = String(fp.hasHideBlueBackground);
-          fpEl.dataset.ggppFpHideBlueState = fp.hideBlueBackgroundState;
-          fpEl.textContent = formatRuntimeFingerprint(fp);
-        };
-        container3.append(fpEl, banner, strip, h4("div", { class: "ggpp-searchbar" }, search2, filterSel), listEl);
-        const syncBanner = () => banner.hidden = !(pendingReload2.size && reloadPrompted);
-        syncBanner();
-        function renderStrip() {
-          const all = visible();
-          const cats = [
-            "Favorites",
-            "Recent",
-            "All",
-            ...TAGS.filter((t3) => all.some((p3) => p3.def.tags.includes(t3)))
-          ];
-          strip.replaceChildren(
-            ...cats.map(
-              (c3) => h4(
-                "button",
-                {
-                  class: `ggpp-cat${c3 === category ? " ggpp-on" : ""}`,
-                  role: "tab",
-                  "aria-selected": String(c3 === category),
-                  onclick: () => {
-                    category = c3;
-                    renderStrip();
-                    renderList();
-                  }
-                },
-                c3
-              )
-            )
-          );
-        }
-        const byName = (a3, b3) => a3.def.name.localeCompare(b3.def.name, void 0, { sensitivity: "base" });
-        const passes = (p3) => filter === "all" || (filter === "enabled" ? p3.enabled || p3.implicit : !(p3.enabled || p3.implicit));
-        const pinFirst = (list2) => {
-          const pinned = pins.map((id) => list2.find((p3) => p3.def.id === id)).filter((p3) => !!p3);
-          return [...pinned, ...list2.filter((p3) => !pins.includes(p3.def.id))];
-        };
-        function sections() {
-          const all = visible().sort(byName).filter(passes);
-          switch (category) {
-            case "Favorites":
-              return [{ items: favorites.map((id) => all.find((p3) => p3.def.id === id)).filter((p3) => !!p3) }];
-            case "Recent": {
-              const cutoff = Date.now() - RECENT_DAYS * DAY;
-              const stamp = (p3) => p3.def.updated ? Date.parse(p3.def.updated) : 0;
-              return [{ items: all.filter((p3) => stamp(p3) >= cutoff).sort((a3, b3) => stamp(b3) - stamp(a3) || byName(a3, b3)) }];
-            }
-            case "All":
-              return [
-                { items: pinFirst(all.filter((p3) => !p3.def.required)) },
-                { title: "Required", items: all.filter((p3) => p3.def.required) }
-              ];
-            default:
-              return [{ items: pinFirst(all.filter((p3) => p3.def.tags.includes(category))) }];
-          }
-        }
-        function renderList() {
-          const secs = sections();
-          const count2 = secs.reduce((n2, s3) => n2 + s3.items.length, 0);
-          search2.placeholder = `Search ${count2} plugins...`;
-          const q4 = query.trim().toLowerCase();
-          const match = (p3) => !q4 || `${p3.def.name} ${p3.def.description}`.toLowerCase().includes(q4);
-          const nodes = [];
-          for (const s3 of secs) {
-            const items = s3.items.filter(match);
-            if (!items.length) continue;
-            if (s3.title) nodes.push(h4("div", { class: "ggpp-grid-sep" }, s3.title));
-            nodes.push(h4("div", { class: "ggpp-grid" }, items.map(card)));
-          }
-          if (!nodes.length) {
-            const msg = q4 ? "No plugins match your search." : category === "Favorites" ? "No favorites yet. Star a plugin to see it here." : category === "Recent" ? `No plugins updated in the last ${RECENT_DAYS} days.` : "No plugins available.";
-            nodes.push(h4("div", { class: "ggpp-empty" }, msg));
-          }
-          const top = listEl.scrollTop;
-          listEl.replaceChildren(...nodes);
-          listEl.scrollTop = top;
-        }
-        const active2 = (btn, on3) => (btn.classList.toggle("ggpp-active", on3), btn);
-        function card(p3) {
-          const id = p3.def.id;
-          const starred = favorites.includes(id);
-          const pinned = pins.includes(id);
-          const crashed = p3.enabled && p3.state !== "running" && !p3.def.required;
-          const locked2 = p3.def.required || p3.neededBy.length > 0;
-          const lockReason = p3.def.required ? "Required for GG++ to work" : p3.neededBy.length ? `Needed by ${p3.neededBy.map((n2) => kernel.plugin(n2)?.def.name ?? n2).join(", ")}` : "";
-          const badge = (paths, title, cls = "") => h4("span", { class: `ggpp-badge ${cls}`, title }, icon(paths, 14));
-          const toggle = (on3) => {
-            void kernel.setEnabled(id, on3).then(() => {
-              if (p3.def.requiresRestart) void noteRestart(id);
-            });
+      };
+      ctx.provide("settingsUI", settingsUIApi);
+      try {
+        let openPluginDialog2 = function(id) {
+          const p3 = kernel.plugin(id);
+          if (!p3) return;
+          const schema = p3.def.settings ?? {};
+          const list2 = h4("div", { class: "ggpp-fields" });
+          const render = () => {
+            const values = kernel.values(id);
+            const fields = Object.entries(schema).filter(([, s3]) => !s3.showIf || s3.showIf(values)).map(
+              ([key, s3]) => settingField(ui, key, s3, values[key], (v3) => {
+                kernel.setSetting(id, key, v3);
+                if (s3.restartNeeded) void noteRestart(id, true);
+                if (Object.values(schema).some((d3) => d3.showIf)) queueMicrotask(render);
+              })
+            );
+            list2.replaceChildren(...fields.length ? fields : [h4("p", { class: "ggpp-muted" }, "No configurable settings.")]);
           };
-          return h4(
-            "article",
-            {
-              class: `ggpp-card${p3.def.required ? " ggpp-required" : ""}${crashed ? " ggpp-crashed" : ""}`,
-              dataset: { plugin: id }
-            },
-            h4(
-              "div",
-              { class: "ggpp-card-head" },
-              h4("span", { class: "ggpp-card-icon" }, icon(p3.def.icon ?? I3.puzzle, 16)),
-              h4("span", { class: "ggpp-card-name", title: p3.def.name }, p3.def.name),
-              crashed && badge(I3.ban, `This plugin failed to start${p3.error ? `: ${p3.error}` : ""}`, "ggpp-badge-err"),
-              p3.def.required && badge(I3.info, "This plugin is required for GG++ to work"),
-              p3.def.requiresRestart && badge(I3.reset, "Needs a page reload to fully apply"),
-              isNew(p3) && h4("span", { class: "ggpp-pill" }, "New"),
-              h4("span", { class: "ggpp-spacer" }),
-              active2(
-                ui.iconButton(I3.star, starred ? "Remove from favorites" : "Add to favorites", () => {
-                  favorites = starred ? favorites.filter((f3) => f3 !== id) : [id, ...favorites];
-                  void ctx.data.set("favorites", favorites);
-                  renderList();
-                }),
-                starred
-              ),
-              !p3.def.required && active2(
-                ui.iconButton(I3.pin, pinned ? "Unpin from top" : "Pin to top", () => {
-                  pins = pinned ? pins.filter((f3) => f3 !== id) : [id, ...pins];
-                  void ctx.data.set("pins", pins);
-                  renderList();
-                }),
-                pinned
-              ),
-              hasVisibleSettings(p3) && ui.iconButton(I3.settings, "Settings", () => openPluginDialog(id)),
-              h4("span", { title: lockReason }, ui.switch(p3.enabled || p3.implicit, toggle, locked2))
-            ),
-            h4("p", { class: "ggpp-card-desc", title: p3.def.description }, p3.def.description),
-            p3.def.authors?.length && h4("footer", { class: "ggpp-card-foot" }, p3.def.authors.join(", "))
-          );
-        }
-        const refresh = () => {
-          syncFingerprint();
-          renderStrip();
-          renderList();
-          syncBanner();
-        };
-        const offChange = kernel.on("kernel:changed", refresh);
-        const offReload = kernel.on("settings:reload-changed", syncBanner);
-        signal.addEventListener("abort", () => (offChange(), offReload()));
-        refresh();
-        setTimeout(() => search2.focus());
-      }
-      const allTabs = () => [{ id: "plugins", label: "Plugins", icon: I3.puzzle, order: 0, hint: "Toggle features. Click the gear to configure.", render: pluginsTab }, ...tabs.values()].sort(
-        (a3, b3) => (a3.order ?? 50) - (b3.order ?? 50)
-      );
-      function openSettings3(tabId = lastTab, pluginId) {
-        if (open) {
-          open.select(tabId);
-          if (pluginId) openPluginDialog(pluginId);
-          return;
-        }
-        const nav = h4("nav", { class: "ggpp-nav" });
-        const pane = h4("section", { class: "ggpp-pane" });
-        let paneAbort = null;
-        const select = (id) => {
-          const tab = allTabs().find((t3) => t3.id === id) ?? allTabs()[0];
-          lastTab = tab.id;
-          paneAbort?.abort();
-          paneAbort = new AbortController();
-          for (const b3 of nav.querySelectorAll(".ggpp-nav-item")) b3.classList.toggle("ggpp-on", b3.dataset.tab === tab.id);
-          const body = h4("div", { class: "ggpp-pane-body" });
-          pane.replaceChildren(
-            h4("header", { class: "ggpp-pane-head" }, h4("h3", null, tab.label), tab.hint && h4("span", { class: "ggpp-hint", title: tab.hint }, icon(I3.info, 16))),
-            body
-          );
-          try {
-            tab.render(body, paneAbort.signal);
-          } catch (e3) {
-            ctx.log.error(`tab ${tab.id} failed`, e3);
-            body.replaceChildren(h4("p", { class: "ggpp-error-text" }, `This tab failed to load: ${e3}`));
-          }
-        };
-        const renderNav = () => {
-          nav.replaceChildren(
-            ...allTabs().map(
-              (t3) => h4(
-                "button",
-                { class: "ggpp-nav-item", dataset: { tab: t3.id }, onclick: () => select(t3.id) },
-                icon(t3.icon, 18),
-                h4("span", null, t3.label)
+          render();
+          const authors = p3.def.authors?.length ? p3.def.authors.join(", ") : "";
+          ui.modal({
+            title: p3.def.name,
+            icon: p3.def.icon ?? I3.puzzle,
+            width: 520,
+            className: "ggpp-plugin-dialog",
+            content: [
+              h4("p", { class: "ggpp-muted" }, p3.def.description),
+              p3.error && h4("p", { class: "ggpp-error-text" }, `Failed to start: ${p3.error}`),
+              authors && h4("div", { class: "ggpp-section-label" }, "Authors"),
+              authors && h4("div", { class: "ggpp-muted" }, authors),
+              h4("div", { class: "ggpp-section-label" }, "Settings"),
+              list2,
+              panel2(id)
+            ].filter(Boolean),
+            footer: Object.keys(schema).length ? [
+              ui.button(
+                "Reset",
+                async () => {
+                  if (!await ui.confirm({
+                    title: "Reset settings",
+                    body: "Reset this plugin's settings to defaults? This cannot be undone.",
+                    confirm: "Reset",
+                    danger: true
+                  }))
+                    return;
+                  kernel.resetSettings(id);
+                  render();
+                },
+                "default"
               )
-            ),
-            h4("div", { class: "ggpp-version" }, `GG++ ${kernel.version}`, h4("br"), "userscript")
-          );
-        };
-        renderNav();
-        const offTabs = kernel.on("settings:tabs-changed", () => {
-          renderNav();
-          select(lastTab);
-        });
-        const modal = ui.modal({
-          title: "GG++",
-          icon: I3.ggpp,
-          width: 960,
-          className: "ggpp-settings",
-          content: h4("div", { class: "ggpp-shell" }, nav, pane),
-          onClose: () => {
-            paneAbort?.abort();
-            offTabs();
-            open = null;
+            ] : void 0
+          });
+        }, panel2 = function(id) {
+          const render = kernel.service(`panel:${id}`);
+          if (!render) return null;
+          const el = h4("div", { class: "ggpp-plugin-panel" });
+          try {
+            render(el);
+          } catch (e3) {
+            ctx.log.error(`panel for ${id} failed`, e3);
           }
-        });
-        open = { close: modal.close, select };
-        select(tabId);
-        if (pluginId) openPluginDialog(pluginId);
-      }
-      ctx.provide("settingsUI", {
-        open: openSettings3,
-        close: () => open?.close(),
-        openPluginDialog,
-        tabs: () => allTabs().map(({ id, label, icon: icon2 }) => ({ id, label, icon: icon2 })),
-        configurable: () => visible().filter((p3) => !p3.def.required && hasVisibleSettings(p3)).sort((a3, b3) => a3.def.name.localeCompare(b3.def.name, void 0, { sensitivity: "base" })),
-        registerTab(tab) {
+          return el;
+        }, pluginsTab2 = function(container3, signal) {
+          let category = favorites.length ? "Favorites" : "All";
+          let filter = "all";
+          let query = "";
+          const banner = h4(
+            "div",
+            { class: "ggpp-banner", hidden: true },
+            icon(I3.info, 18),
+            h4("span", null, "Reload the page to apply plugin changes."),
+            ui.button("Reload", () => location.reload(), "primary")
+          );
+          const strip = h4("div", { class: "ggpp-cats", role: "tablist" });
+          const search2 = h4("input", {
+            class: "ggpp-input ggpp-search",
+            type: "search",
+            oninput: () => (query = search2.value, renderList())
+          });
+          const filterSel = h4(
+            "select",
+            { class: "ggpp-input ggpp-filter", onchange: () => (filter = filterSel.value, renderList()) },
+            h4("option", { value: "all" }, "All"),
+            h4("option", { value: "enabled" }, "Enabled"),
+            h4("option", { value: "disabled" }, "Disabled")
+          );
+          const listEl = h4("div", { class: "ggpp-plugin-scroll" });
+          container3.append(banner, strip, h4("div", { class: "ggpp-searchbar" }, search2, filterSel), listEl);
+          const syncBanner = () => banner.hidden = !(pendingReload2.size && reloadPrompted);
+          syncBanner();
+          function renderStrip() {
+            const all = visible();
+            const hasRecent = all.some((p3) => !!p3.def.updated);
+            if (category === "Recent" && !hasRecent) category = "All";
+            const cats = [
+              "Favorites",
+              ...hasRecent ? ["Recent"] : [],
+              "All",
+              ...TAGS.filter((t3) => all.some((p3) => p3.def.tags.includes(t3)))
+            ];
+            strip.replaceChildren(
+              ...cats.map(
+                (c3) => h4(
+                  "button",
+                  {
+                    class: `ggpp-cat${c3 === category ? " ggpp-on" : ""}`,
+                    role: "tab",
+                    "aria-selected": String(c3 === category),
+                    onclick: () => {
+                      category = c3;
+                      renderStrip();
+                      renderList();
+                    }
+                  },
+                  c3
+                )
+              )
+            );
+          }
+          const byName = (a3, b3) => a3.def.name.localeCompare(b3.def.name, void 0, { sensitivity: "base" });
+          const passes = (p3) => filter === "all" || (filter === "enabled" ? p3.enabled || p3.implicit : !(p3.enabled || p3.implicit));
+          const pinFirst = (list2) => {
+            const pinned = pins.map((id) => list2.find((p3) => p3.def.id === id)).filter((p3) => !!p3);
+            return [...pinned, ...list2.filter((p3) => !pins.includes(p3.def.id))];
+          };
+          function sections() {
+            const all = visible().sort(byName).filter(passes);
+            switch (category) {
+              case "Favorites":
+                return [{ items: favorites.map((id) => all.find((p3) => p3.def.id === id)).filter((p3) => !!p3) }];
+              case "Recent": {
+                const cutoff = Date.now() - RECENT_DAYS * DAY;
+                const stamp = (p3) => p3.def.updated ? Date.parse(p3.def.updated) : 0;
+                return [{ items: all.filter((p3) => stamp(p3) >= cutoff).sort((a3, b3) => stamp(b3) - stamp(a3) || byName(a3, b3)) }];
+              }
+              case "All":
+                return [
+                  { items: pinFirst(all.filter((p3) => !p3.def.required)) },
+                  { title: "Required", items: all.filter((p3) => p3.def.required) }
+                ];
+              default:
+                return [{ items: pinFirst(all.filter((p3) => p3.def.tags.includes(category))) }];
+            }
+          }
+          function renderList() {
+            const secs = sections();
+            search2.placeholder = `Search ${visible().length} plugins...`;
+            const q4 = query.trim().toLowerCase();
+            const match = (p3) => !q4 || `${p3.def.name} ${p3.def.description}`.toLowerCase().includes(q4);
+            const nodes = [];
+            for (const s3 of secs) {
+              const items = s3.items.filter(match);
+              if (!items.length) continue;
+              if (s3.title) nodes.push(h4("div", { class: "ggpp-grid-sep" }, s3.title));
+              nodes.push(h4("div", { class: "ggpp-grid" }, items.map(card)));
+            }
+            if (!nodes.length) {
+              const msg = q4 ? "No plugins match your search." : category === "Favorites" ? "No favorites yet. Star a plugin to see it here." : category === "Recent" ? `No plugins updated in the last ${RECENT_DAYS} days.` : "No plugins available.";
+              nodes.push(h4("div", { class: "ggpp-empty" }, msg));
+            }
+            const top = listEl.scrollTop;
+            listEl.replaceChildren(...nodes);
+            listEl.scrollTop = top;
+          }
+          const active2 = (btn, on3) => (btn.classList.toggle("ggpp-active", on3), btn);
+          function card(p3) {
+            const id = p3.def.id;
+            const starred = favorites.includes(id);
+            const pinned = pins.includes(id);
+            const crashed = p3.enabled && p3.state !== "running" && !p3.def.required;
+            const locked2 = p3.def.required || p3.neededBy.length > 0;
+            const lockReason = p3.def.required ? "Required for GG++ to work" : p3.neededBy.length ? `Needed by ${p3.neededBy.map((n2) => kernel.plugin(n2)?.def.name ?? n2).join(", ")}` : "";
+            const badge = (paths, title, cls = "") => h4("span", { class: `ggpp-badge ${cls}`, title }, icon(paths, 14));
+            const toggle = (on3) => {
+              void kernel.setEnabled(id, on3).then(() => {
+                if (p3.def.requiresRestart) void noteRestart(id);
+              });
+            };
+            return h4(
+              "article",
+              {
+                class: `ggpp-card${p3.def.required ? " ggpp-required" : ""}${crashed ? " ggpp-crashed" : ""}`,
+                dataset: { plugin: id }
+              },
+              h4(
+                "div",
+                { class: "ggpp-card-head" },
+                h4("span", { class: "ggpp-card-icon" }, icon(p3.def.icon ?? I3.puzzle, 16)),
+                h4("span", { class: "ggpp-card-name", title: p3.def.name }, p3.def.name),
+                crashed && badge(I3.ban, `This plugin failed to start${p3.error ? `: ${p3.error}` : ""}`, "ggpp-badge-err"),
+                p3.def.required && badge(I3.info, "This plugin is required for GG++ to work"),
+                p3.def.requiresRestart && badge(I3.reset, "Needs a page reload to fully apply"),
+                isNew(p3) && h4("span", { class: "ggpp-pill" }, "New"),
+                h4("span", { class: "ggpp-spacer" }),
+                active2(
+                  ui.iconButton(I3.star, starred ? "Remove from favorites" : "Add to favorites", () => {
+                    favorites = starred ? favorites.filter((f3) => f3 !== id) : [id, ...favorites];
+                    void ctx.data.set("favorites", favorites);
+                    renderList();
+                  }),
+                  starred
+                ),
+                !p3.def.required && active2(
+                  ui.iconButton(I3.pin, pinned ? "Unpin from top" : "Pin to top", () => {
+                    pins = pinned ? pins.filter((f3) => f3 !== id) : [id, ...pins];
+                    void ctx.data.set("pins", pins);
+                    renderList();
+                  }),
+                  pinned
+                ),
+                hasVisibleSettings(p3) && ui.iconButton(I3.settings, "Settings", () => openPluginDialog2(id)),
+                h4("span", { title: lockReason }, ui.switch(p3.enabled || p3.implicit, toggle, locked2))
+              ),
+              h4("p", { class: "ggpp-card-desc", title: p3.def.description }, p3.def.description),
+              p3.def.authors?.length && h4("footer", { class: "ggpp-card-foot" }, p3.def.authors.join(", "))
+            );
+          }
+          const refresh = () => {
+            renderStrip();
+            renderList();
+            syncBanner();
+          };
+          const offChange = kernel.on("kernel:changed", refresh);
+          const offReload = kernel.on("settings:reload-changed", syncBanner);
+          signal.addEventListener("abort", () => (offChange(), offReload()));
+          refresh();
+          setTimeout(() => search2.focus());
+        }, openSettings4 = function(tabId = lastTab, pluginId) {
+          if (open) {
+            open.select(tabId);
+            if (pluginId) openPluginDialog2(pluginId);
+            return;
+          }
+          const nav = h4("nav", { class: "ggpp-nav" });
+          const pane = h4("section", { class: "ggpp-pane" });
+          let paneAbort = null;
+          const select = (id) => {
+            const tab = allTabs().find((t3) => t3.id === id) ?? allTabs()[0];
+            lastTab = tab.id;
+            paneAbort?.abort();
+            paneAbort = new AbortController();
+            for (const b3 of nav.querySelectorAll(".ggpp-nav-item")) b3.classList.toggle("ggpp-on", b3.dataset.tab === tab.id);
+            const body = h4("div", { class: "ggpp-pane-body" });
+            pane.replaceChildren(
+              h4("header", { class: "ggpp-pane-head" }, h4("h3", null, tab.label), tab.hint && h4("span", { class: "ggpp-hint", title: tab.hint }, icon(I3.info, 16))),
+              body
+            );
+            try {
+              tab.render(body, paneAbort.signal);
+            } catch (e3) {
+              ctx.log.error(`tab ${tab.id} failed`, e3);
+              body.replaceChildren(h4("p", { class: "ggpp-error-text" }, `This tab failed to load: ${e3}`));
+            }
+          };
+          const renderNav = () => {
+            nav.replaceChildren(
+              ...allTabs().map(
+                (t3) => h4(
+                  "button",
+                  { class: "ggpp-nav-item", dataset: { tab: t3.id }, onclick: () => select(t3.id) },
+                  icon(t3.icon, 18),
+                  h4("span", null, t3.label)
+                )
+              ),
+              h4("div", { class: "ggpp-version" }, `GG++ ${kernel.version}`, h4("br"), "userscript")
+            );
+          };
+          renderNav();
+          const offTabs = kernel.on("settings:tabs-changed", () => {
+            renderNav();
+            select(lastTab);
+          });
+          const modal = ui.modal({
+            title: "GG++",
+            icon: I3.ggpp,
+            width: 960,
+            className: "ggpp-settings",
+            content: h4("div", { class: "ggpp-shell" }, nav, pane),
+            onClose: () => {
+              paneAbort?.abort();
+              offTabs();
+              open = null;
+            }
+          });
+          open = { close: modal.close, select };
+          select(tabId);
+          if (pluginId) openPluginDialog2(pluginId);
+        };
+        var openPluginDialog = openPluginDialog2, panel = panel2, pluginsTab = pluginsTab2, openSettings3 = openSettings4;
+        const kernel = ctx.use("kernel");
+        const ui = ctx.use("ui");
+        ctx.css(settings_default);
+        settingsUIApi.registerTab = (tab) => {
           tabs.set(tab.id, tab);
           kernel.emit("settings:tabs-changed", tab.id);
           return () => {
             tabs.delete(tab.id);
             kernel.emit("settings:tabs-changed", tab.id);
           };
+        };
+        let favorites = await ctx.data.get("favorites", []);
+        let pins = await ctx.data.get("pins", []);
+        const firstSeen = await ctx.data.get("firstSeen", {});
+        const fresh = Object.keys(firstSeen).length === 0;
+        let seenChanged = false;
+        for (const p3 of kernel.plugins()) {
+          if (p3.def.required || p3.def.hidden || firstSeen[p3.def.id]) continue;
+          firstSeen[p3.def.id] = Date.now();
+          seenChanged = true;
         }
-      });
-      ctx.cleanup(() => open?.close());
-      ctx.cleanup(
-        ctx.use("menus").register({
-          id: "ggpp-settings",
-          location: "settings",
-          label: "GG++",
-          icon: I3.ggpp,
-          order: -100,
-          // SettingsFlyout puts its own GG++ entry, with a submenu, in this place.
-          when: () => !kernel.service("settingsFlyout"),
-          onSelect: () => openSettings3()
-        })
-      );
-      try {
-        const U3 = getU();
-        const offFloat = U3.addSlotItem?.("floating", "ggpp.settingsFloating", {
-          label: "GG++",
-          showLabel: true,
-          order: -1e3,
-          onSelect: () => openSettings3()
+        if (seenChanged) void ctx.data.set("firstSeen", firstSeen);
+        const bootState = new Map(kernel.plugins().map((p3) => [p3.def.id, p3.enabled]));
+        const pendingReload2 = /* @__PURE__ */ new Set();
+        let reloadPrompted = false;
+        let open = null;
+        let lastTab = "plugins";
+        const visible = () => kernel.plugins().filter((p3) => !p3.def.hidden);
+        const isNew = (p3) => !fresh && !p3.def.required && Date.now() - (firstSeen[p3.def.id] ?? 0) < NEW_DAYS * DAY;
+        const hasVisibleSettings = (p3) => {
+          if (kernel.service(`panel:${p3.def.id}`)) return true;
+          const values = kernel.values(p3.def.id);
+          return Object.values(p3.def.settings ?? {}).some((s3) => !s3.showIf || s3.showIf(values));
+        };
+        async function noteRestart(id, permanent = false) {
+          const p3 = kernel.plugin(id);
+          if (!p3) return;
+          if (permanent) pendingReload2.add(`${id}:setting`);
+          else if (p3.enabled === bootState.get(id)) pendingReload2.delete(id);
+          else pendingReload2.add(id);
+          ctx.emit("settings:reload-changed", pendingReload2.size);
+          if (!pendingReload2.size || reloadPrompted) return;
+          reloadPrompted = true;
+          if (await ui.confirm({
+            title: "Reload required",
+            body: "This change only fully applies after the Gemini page is reloaded.",
+            confirm: "Reload"
+          }))
+            location.reload();
+        }
+        const allTabs = () => [{ id: "plugins", label: "Plugins", icon: I3.puzzle, order: 0, hint: "Toggle features. Click the gear to configure.", render: pluginsTab2 }, ...tabs.values()].sort(
+          (a3, b3) => (a3.order ?? 50) - (b3.order ?? 50)
+        );
+        Object.assign(settingsUIApi, {
+          open: openSettings4,
+          close: () => open?.close(),
+          openPluginDialog: openPluginDialog2,
+          tabs: () => allTabs().map(({ id, label, icon: icon2 }) => ({ id, label, icon: icon2 })),
+          configurable: () => visible().filter((p3) => !p3.def.required && hasVisibleSettings(p3)).sort((a3, b3) => a3.def.name.localeCompare(b3.def.name, void 0, { sensitivity: "base" })),
+          registerTab(tab) {
+            tabs.set(tab.id, tab);
+            kernel.emit("settings:tabs-changed", tab.id);
+            return () => {
+              tabs.delete(tab.id);
+              kernel.emit("settings:tabs-changed", tab.id);
+            };
+          }
         });
-        if (typeof offFloat === "function") ctx.cleanup(offFloat);
-        else ctx.cleanup(() => U3.removeSlotItem?.("floating", "ggpp.settingsFloating"));
-      } catch (e3) {
-        ctx.log.warn("failed to register GG++ floating settings entry", e3);
+        if (queuedOpen) {
+          const [tab, pluginId] = queuedOpen;
+          queuedOpen = null;
+          openSettings4(tab, pluginId);
+        }
+        ctx.cleanup(() => open?.close());
+        ctx.cleanup(
+          ctx.use("menus").register({
+            id: "ggpp-settings",
+            location: "settings",
+            label: "GG++",
+            icon: I3.ggpp,
+            order: -100,
+            // SettingsFlyout puts its own GG++ entry, with a submenu, in this place.
+            when: () => !kernel.service("settingsFlyout"),
+            onSelect: () => openSettings4()
+          })
+        );
+        try {
+          const gemini = ctx.use("gemini");
+          const mark = brandMark(20);
+          const entry = h4(
+            "button",
+            {
+              class: "ggpp-sidenav-settings",
+              type: "button",
+              title: "GG++",
+              "aria-label": "GG++ settings",
+              onpointerdown: (e3) => {
+                e3.stopPropagation();
+              },
+              onclick: (e3) => {
+                e3.preventDefault();
+                e3.stopPropagation();
+                openSettings4();
+              }
+            },
+            mark
+          );
+          ctx.cleanup(
+            gemini.watch(gemini.SEL.accountFooter, (footer) => {
+              const place2 = () => placeSidenavSettingsEntry(entry, footer);
+              place2();
+              const mo3 = new MutationObserver(place2);
+              mo3.observe(footer, { childList: true, subtree: true });
+              return () => mo3.disconnect();
+            })
+          );
+          ctx.cleanup(() => entry.remove());
+        } catch (err) {
+          ctx.log.error("sidenav settings entry failed", err);
+        }
+        ctx.on("ggpp:open-settings", (p3) => openSettings4(p3?.tab, p3?.plugin));
+        window.addEventListener(
+          "keydown",
+          (e3) => {
+            if (!ctx.settings.shortcut) return;
+            if (!(e3.ctrlKey || e3.metaKey) || !e3.shiftKey || e3.key !== "," && e3.code !== "Comma") return;
+            if (isEditable(e3.target) && !e3.target.closest?.("rich-textarea")) return;
+            e3.preventDefault();
+            e3.stopPropagation();
+            if (open) open.close();
+            else openSettings4();
+          },
+          { capture: true, signal: ctx.signal }
+        );
+      } catch (err) {
+        ctx.log.error("settings start failed", err);
       }
-      ctx.on("ggpp:open-settings", (p3) => openSettings3(p3?.tab, p3?.plugin));
-      window.addEventListener(
-        "keydown",
-        (e3) => {
-          if (!ctx.settings.shortcut) return;
-          if (!(e3.ctrlKey || e3.metaKey) || !e3.shiftKey || e3.key !== "," && e3.code !== "Comma") return;
-          if (isEditable(e3.target) && !e3.target.closest?.("rich-textarea")) return;
-          e3.preventDefault();
-          e3.stopPropagation();
-          if (open) open.close();
-          else openSettings3();
-        },
-        { capture: true, signal: ctx.signal }
-      );
     }
   });
 
@@ -9437,7 +11798,12 @@ ${depth === 0 ? "\n" : ""}`;
       pluginShortcuts: { type: "boolean", label: "Plugin settings", description: "Show a submenu that opens a plugin's settings directly. Pick the plugins below.", default: true }
     },
     async start(ctx) {
-      const settingsUI = ctx.use("settingsUI");
+      let settingsUI = ctx.tryUse("settingsUI");
+      while (!settingsUI || typeof settingsUI.open !== "function") {
+        if (ctx.signal.aborted) throw new Error('Service "settingsUI" is not available');
+        await new Promise((resolve) => ctx.setTimeout(resolve, 0));
+        settingsUI = ctx.tryUse("settingsUI");
+      }
       const ui = ctx.use("ui");
       let chosen = await ctx.data.get("menuPlugins", {});
       const inMenu = () => settingsUI.configurable().filter((p3) => chosen[p3.def.id] ?? true);
@@ -9447,12 +11813,8 @@ ${depth === 0 ? "\n" : ""}`;
         const plugins2 = s3.pluginShortcuts ? inMenu() : [];
         const out = [];
         if (s3.showOpenSettings || !tabs.length && !plugins2.length) out.push({ label: "Open Settings", icon: I3.settings, onClick: () => settingsUI.open() });
-        if (tabs.length) {
-          if (out.length) out.push({ separator: true });
-          out.push(...tabs);
-        }
+        if (tabs.length) out.push(...tabs);
         if (plugins2.length) {
-          if (out.length) out.push({ separator: true });
           out.push({
             label: "Plugin settings",
             icon: I3.puzzle,
@@ -9469,7 +11831,8 @@ ${depth === 0 ? "\n" : ""}`;
           label: "GG++",
           icon: I3.ggpp,
           order: -100,
-          submenu: entries2
+          submenu: entries2,
+          onSelect: () => settingsUI.open()
         })
       );
       ctx.provide("panel:settingsFlyout", (el) => {
@@ -9511,7 +11874,7 @@ ${depth === 0 ? "\n" : ""}`;
     description: "Hide the skills or Gems you name from Gemini's lists and menus.",
     tags: ["Privacy", "Declutter"],
     icon: I3.ban,
-    enabledByDefault: true,
+    enabledByDefault: false,
     updated: "2026-10-14",
     settings: {
       blocked: { type: "list", label: "Names to hide", description: "Exact names, one per row.", placeholder: "Skill or Gem name", default: [] }
@@ -9968,8 +12331,13 @@ ${depth === 0 ? "\n" : ""}`;
           o3.footer && h4("footer", { class: "ggpp-modal-foot" }, o3.footer)
         );
         const backdrop = h4("div", { class: "ggpp-backdrop" }, dialog);
-        backdrop.addEventListener("mousedown", (e3) => {
-          if (e3.target === backdrop) close();
+        let backdropGesture = false;
+        backdrop.addEventListener("pointerdown", (e3) => {
+          backdropGesture = e3.target === backdrop;
+        });
+        backdrop.addEventListener("click", (e3) => {
+          if (backdropGesture && e3.target === backdrop) close();
+          backdropGesture = false;
         });
         window.addEventListener("keydown", onKey, true);
         root2.append(backdrop);
@@ -10648,6 +13016,26 @@ ${depth === 0 ? "\n" : ""}`;
     ];
   }
 
+  function resolveUsageUiLang(opts) {
+    const html = (opts?.htmlLang ?? "").trim().toLowerCase();
+    if (html.startsWith("zh")) return "zh";
+    const nav = (opts?.navigatorLang ?? "").trim().toLowerCase();
+    if (nav.startsWith("zh")) return "zh";
+    return "en";
+  }
+  function detectUsageUiLang() {
+    const html = typeof document !== "undefined" ? document.documentElement?.getAttribute?.("lang") ?? document.documentElement?.lang : "";
+    const nav = typeof navigator !== "undefined" ? navigator.language : "";
+    return resolveUsageUiLang({ htmlLang: html, navigatorLang: nav });
+  }
+  function formatUsagePct(v3) {
+    if (v3 === void 0 || v3 === null || !Number.isFinite(v3)) return "—";
+    return `${Math.round(v3 * 10) / 10}%`;
+  }
+  function formatSignedDelta(v3) {
+    if (v3 === void 0 || v3 === null || !Number.isFinite(v3)) return "—";
+    return `+${Math.round(v3 * 10) / 10}%`;
+  }
   var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   function resetTime(text, from) {
     const m3 = text?.match(/(?:([a-z]{3})[a-z]*\s+(\d{1,2})\s+)?at\s+(\d{1,2}):(\d{2})\s*(am|pm)?/i);
@@ -10668,6 +13056,652 @@ ${depth === 0 ? "\n" : ""}`;
     }
     return d3.getTime();
   }
+  function calendarDayKey(ms, timeZone) {
+    if (!timeZone) {
+      const d3 = new Date(ms);
+      return `${d3.getFullYear()}-${d3.getMonth() + 1}-${d3.getDate()}`;
+    }
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date(ms));
+  }
+  function formatResetLocal(epochSec, nowMs, lang, opts) {
+    if (typeof epochSec !== "number" || !Number.isFinite(epochSec) || epochSec < 16e8) return void 0;
+    try {
+      const rMs = epochSec * 1e3;
+      const r3 = new Date(rMs);
+      if (!Number.isFinite(r3.getTime())) return void 0;
+      const sameDay = calendarDayKey(rMs, opts?.timeZone) === calendarDayKey(nowMs, opts?.timeZone);
+      const loc = lang === "zh" ? "zh-CN" : "en";
+      const tzOpt = opts?.timeZone ? { timeZone: opts.timeZone } : {};
+      const time2 = r3.toLocaleTimeString(loc, { hour: "numeric", minute: "2-digit", ...tzOpt });
+      if (sameDay) return lang === "zh" ? `重置 ${time2}` : `Resets ${time2}`;
+      if (lang === "zh") {
+        const stamp = r3.toLocaleString(loc, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", ...tzOpt });
+        return `重置 ${stamp}`;
+      }
+      const month = new Intl.DateTimeFormat("en", { month: "short", ...tzOpt }).format(r3);
+      const day = new Intl.DateTimeFormat("en", { day: "numeric", ...tzOpt }).format(r3);
+      return `Resets ${month} ${day} at ${time2}`;
+    } catch {
+      return void 0;
+    }
+  }
+  function resolveResetDisplayPhrase(opts) {
+    const { nowMs, lang, formatOpts } = opts;
+    if (typeof opts.epochMs === "number" && Number.isFinite(opts.epochMs) && opts.epochMs >= 16e8 * 1e3) {
+      return formatResetLocal(opts.epochMs / 1e3, nowMs, lang, formatOpts);
+    }
+    if (typeof opts.epochMs === "number" && Number.isFinite(opts.epochMs) && opts.epochMs >= 16e8 && opts.epochMs < 16e8 * 1e3) {
+      return formatResetLocal(opts.epochMs, nowMs, lang, formatOpts);
+    }
+    const parsed = resetTime(opts.rawText ?? void 0, nowMs);
+    if (parsed != null) return formatResetLocal(parsed / 1e3, nowMs, lang, formatOpts);
+    return void 0;
+  }
+  function formatTodayHoverLine(delta, lang, opts) {
+    if (opts && !opts.statsEnabled) return null;
+    const n2 = formatSignedDelta(delta);
+    return lang === "zh" ? `今日 ${n2}（本机记录增量）` : `Today ${n2} (local log delta)`;
+  }
+  function formatWindowHoverLine(usedPct, hadValue, resetPhrase, lang) {
+    if (usedPct === void 0 && hadValue) {
+      return lang === "zh" ? "5小时已用：自上次读取后已重置" : "5-hour used: reset since last read";
+    }
+    const pct = formatUsagePct(usedPct);
+    const tail = resetPhrase ? ` · ${resetPhrase}` : "";
+    return lang === "zh" ? `5小时已用 ${pct}${tail}` : `5-hour used ${pct}${tail}`;
+  }
+  function formatWeeklyHoverLine(usedPct, hadValue, resetPhrase, lang) {
+    if (usedPct === void 0 && hadValue) {
+      return lang === "zh" ? "每周已用：自上次读取后已重置" : "Weekly used: reset since last read";
+    }
+    const pct = formatUsagePct(usedPct);
+    const tail = resetPhrase ? ` · ${resetPhrase}` : "";
+    return lang === "zh" ? `每周已用 ${pct}${tail}` : `Weekly used ${pct}${tail}`;
+  }
+  function staleHint(lang) {
+    return lang === "zh" ? "请打开用量页刷新。" : "Open the usage page to refresh.";
+  }
+  function hoverFooter(lang) {
+    return lang === "zh" ? "点击查看详情 / 刷新" : "Click for details / refresh";
+  }
+  function hoverWaiting(lang) {
+    return lang === "zh" ? "用量 — 等待本会话实时读取（不显示缓存）" : "Usage — waiting for a live read this session (cache hidden)";
+  }
+  function hoverTitle(lang) {
+    return lang === "zh" ? "用量" : "Usage";
+  }
+  function todayBaselineExplain(lang) {
+    if (lang === "zh") {
+      return "「今日」是本机从当日首次采样起算的周额度记录增量，不是服务端「今日总量」。无前日基线时首次记为 +0%；跨日本地日历日切分。百分点来自 RPC 整数四舍五入；展示最多一位小数。重置时间按浏览器本地时区，非固定 Asia/Shanghai。";
+    }
+    return "“Today” is this device’s recorded weekly-limit delta since the first sample today — not a server “today total.” With no prior baseline the first sample is +0%. Day boundaries use the browser’s local calendar. Percents are integer-rounded from RPC; display uses at most one decimal. Reset times use the browser’s local timezone (not a hard-coded Asia/Shanghai).";
+  }
+  function modalTitle(lang) {
+    return lang === "zh" ? "Gemini 用量" : "Gemini usage";
+  }
+  function modalNoLive(lang) {
+    return lang === "zh" ? "本会话尚无实时用量读取。打开 /usage 或等待 RPC 回放。" : "No live usage read yet this session. Open /usage or wait for RPC replay.";
+  }
+  function detailTermBefore(lang) {
+    return lang === "zh" ? "重置前" : "Before";
+  }
+  function detailTermAfter(lang) {
+    return lang === "zh" ? "重置后" : "After";
+  }
+  function detailTermUsed(lang) {
+    return lang === "zh" ? "已用增量" : "Used";
+  }
+  function detailTermCurrent(lang) {
+    return lang === "zh" ? "当前" : "Current";
+  }
+  function detailTermLast(lang) {
+    return lang === "zh" ? "末日值" : "Last";
+  }
+  function detailTermStart(lang) {
+    return lang === "zh" ? "日起点" : "Start";
+  }
+  function weeklyResetCaption(lang, beforeStart, beforeEnd, afterLast) {
+    if (lang === "zh") {
+      return `周额度重置：${beforeStart} → ${beforeEnd}  +  0% → ${afterLast}`;
+    }
+    return `Weekly limit reset: ${beforeStart} → ${beforeEnd}  +  0% → ${afterLast}`;
+  }
+  function buildHoverTooltip(opts) {
+    const { lang } = opts;
+    if (!opts.liveVerified || !opts.hasUsage) return hoverWaiting(lang);
+    const wReset = resolveResetDisplayPhrase({
+      epochMs: opts.windowResetEpochMs,
+      rawText: opts.windowResetRaw,
+      nowMs: opts.nowMs,
+      lang,
+      formatOpts: opts.formatOpts
+    });
+    const kReset = resolveResetDisplayPhrase({
+      epochMs: opts.weeklyResetEpochMs,
+      rawText: opts.weeklyResetRaw,
+      nowMs: opts.nowMs,
+      lang,
+      formatOpts: opts.formatOpts
+    });
+    const rows = [hoverTitle(lang)];
+    const today = formatTodayHoverLine(opts.todayDelta, lang, { statsEnabled: opts.statsEnabled });
+    if (today) rows.push(today);
+    rows.push(formatWindowHoverLine(opts.windowUsed, opts.hadWindow, wReset, lang));
+    rows.push(formatWeeklyHoverLine(opts.weeklyUsed, opts.hadWeekly, kReset, lang));
+    if (opts.stale) rows.push(staleHint(lang));
+    rows.push(hoverFooter(lang));
+    return rows.join("\n");
+  }
+  function dayLabelToday(lang) {
+    return lang === "zh" ? "今日" : "Today";
+  }
+  function statsToggleTitle(lang) {
+    return lang === "zh" ? "每日用量统计" : "Daily usage stats";
+  }
+  function statsToggleHint(lang) {
+    return lang === "zh" ? "在本机记录每日周额度增量。" : "Record local daily usage on this device.";
+  }
+  function statsOffHint(lang) {
+    return lang === "zh" ? "打开每日用量统计后，将按本机日志记录周额度增量。" : "Turn on daily usage stats to keep a per-day log of the weekly limit.";
+  }
+  function statsEmptyHint(lang) {
+    return lang === "zh" ? "尚无记录。统计从开启后的首次用量读取起算。" : "No days recorded yet. Stats start from the moment you enable tracking, each time usage is read.";
+  }
+  function nothingThatDay(lang) {
+    return lang === "zh" ? "该日无记录。" : "Nothing recorded on this day.";
+  }
+
+  function place(anchor, tip, gap2, p3) {
+    const ax = anchor.left + anchor.width / 2;
+    const ay = anchor.top + anchor.height / 2;
+    switch (p3) {
+      case "above":
+        return { top: anchor.top - gap2 - tip.height, left: ax - tip.width / 2 };
+      case "below":
+        return { top: anchor.top + anchor.height + gap2, left: ax - tip.width / 2 };
+      case "before":
+        return { top: ay - tip.height / 2, left: anchor.left - gap2 - tip.width };
+      case "after":
+        return { top: ay - tip.height / 2, left: anchor.left + anchor.width + gap2 };
+    }
+  }
+  function fits(pos, tip, vp, margin) {
+    return pos.top >= margin && pos.left >= margin && pos.top + tip.height <= vp.height - margin && pos.left + tip.width <= vp.width - margin;
+  }
+  function clamp(pos, tip, vp, margin) {
+    return {
+      top: Math.max(margin, Math.min(pos.top, vp.height - margin - tip.height)),
+      left: Math.max(margin, Math.min(pos.left, vp.width - margin - tip.width))
+    };
+  }
+  var FLIP = {
+    above: ["above", "below", "after", "before"],
+    below: ["below", "above", "after", "before"],
+    before: ["before", "after", "above", "below"],
+    after: ["after", "before", "above", "below"]
+  };
+  function positionUsageTooltip(input) {
+    const { anchor, tip, viewport, gapPx, viewportMarginPx, preferred } = input;
+    const order = FLIP[preferred];
+    for (const p3 of order) {
+      const raw2 = place(anchor, tip, gapPx, p3);
+      if (fits(raw2, tip, viewport, viewportMarginPx)) {
+        return { ...raw2, placement: p3 };
+      }
+    }
+    const fallback = place(anchor, tip, gapPx, preferred);
+    const c3 = clamp(fallback, tip, viewport, viewportMarginPx);
+    return { ...c3, placement: preferred };
+  }
+
+  function applyUsageTipTriggerA11y(el, opts, backup) {
+    const prior = backup ?? {
+      priorTitle: el.getAttribute("title"),
+      priorAriaLabel: el.getAttribute("aria-label"),
+      priorDescribedBy: el.getAttribute("aria-describedby")
+    };
+    el.setAttribute("title", "");
+    el.setAttribute("aria-label", opts.shortAriaLabel);
+    const existing = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && id !== opts.descId);
+    el.setAttribute("aria-describedby", [...existing, opts.descId].join(" "));
+    return prior;
+  }
+  function restoreUsageTipTriggerA11y(el, prior, descId) {
+    if (prior.priorTitle == null) el.removeAttribute("title");
+    else el.setAttribute("title", prior.priorTitle);
+    if (prior.priorAriaLabel == null) el.removeAttribute("aria-label");
+    else el.setAttribute("aria-label", prior.priorAriaLabel);
+    if (prior.priorDescribedBy == null) {
+      const parts = (el.getAttribute("aria-describedby") || "").split(/\s+/).filter((id) => id && id !== descId);
+      if (parts.length) el.setAttribute("aria-describedby", parts.join(" "));
+      else el.removeAttribute("aria-describedby");
+    } else el.setAttribute("aria-describedby", prior.priorDescribedBy);
+  }
+  var DEFAULT_TRIGGER = '[data-ggpp-button="usageDisplay"]';
+  var DEFAULT_BAR = ".ggpp-chatbar";
+  function isElementNode(el) {
+    return !!el && typeof el.nodeType === "number" && el.nodeType === 1;
+  }
+  function isButtonElement(el) {
+    const tag = (el.tagName || el.localName || "").toUpperCase();
+    return tag === "BUTTON";
+  }
+  function isTrigger(el, selector) {
+    return isElementNode(el) && isButtonElement(el) && el.matches(selector);
+  }
+  function closestTrigger(el, bar, selector) {
+    if (!isElementNode(el)) return null;
+    if (!bar.contains(el)) return null;
+    const t3 = el.closest(selector);
+    if (!t3 || !isButtonElement(t3)) return null;
+    return t3;
+  }
+  function createUsageTooltipController(config) {
+    const docMaybe = config.document ?? (typeof document !== "undefined" ? document : null);
+    const winMaybe = config.window ?? (typeof window !== "undefined" ? window : null);
+    if (!docMaybe || !winMaybe) {
+      return {
+        attach() {
+        },
+        detach() {
+        },
+        syncBars() {
+        },
+        isVisible() {
+          return false;
+        },
+        getTipElement() {
+          return null;
+        },
+        getDescId() {
+          return "";
+        }
+      };
+    }
+    const doc = docMaybe;
+    const win = winMaybe;
+    const clock = config.clock ?? {
+      setTimeout: (fn2, ms) => win.setTimeout(fn2, ms),
+      clearTimeout: (id) => win.clearTimeout(id)
+    };
+    const triggerSelector = config.triggerSelector ?? DEFAULT_TRIGGER;
+    const barSelector = config.barSelector ?? DEFAULT_BAR;
+    const scrollMode = config.onScroll ?? "hide";
+    const resizeMode = config.onResize ?? "reposition";
+    const idPrefix = config.idPrefix ?? "ggpp-ud-tip";
+    const tipId = `${idPrefix}-${Math.random().toString(36).slice(2, 10)}`;
+    const descId = `${tipId}-desc`;
+    let attached = false;
+    let tipEl = null;
+    let descEl = null;
+    let showTimer = null;
+    let hideTimer = null;
+    let visible = false;
+    let hoverInside = false;
+    let focusInside = false;
+    let escapeLatch = false;
+    let activeTrigger = null;
+    const patched = /* @__PURE__ */ new WeakMap();
+    let mo3 = null;
+    const bars = /* @__PURE__ */ new Set();
+    const clearShow = () => {
+      if (showTimer != null) clock.clearTimeout(showTimer);
+      showTimer = null;
+    };
+    const clearHide = () => {
+      if (hideTimer != null) clock.clearTimeout(hideTimer);
+      hideTimer = null;
+    };
+    function ensureNodes() {
+      if (!tipEl) {
+        tipEl = doc.createElement("div");
+        tipEl.id = tipId;
+        tipEl.setAttribute("role", "tooltip");
+        tipEl.style.cssText = config.panelCssText;
+        if (!config.interactive) tipEl.style.pointerEvents = "none";
+        tipEl.hidden = true;
+        tipEl.appendChild(doc.createTextNode(""));
+        doc.body.appendChild(tipEl);
+      }
+      if (!descEl) {
+        descEl = doc.createElement("div");
+        descEl.id = descId;
+        descEl.style.cssText = "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;";
+        descEl.appendChild(doc.createTextNode(""));
+        doc.body.appendChild(descEl);
+      }
+    }
+    function setTipText(msg) {
+      ensureNodes();
+      const ensureText = (host2) => {
+        let n2 = host2.firstChild;
+        if (!n2 || n2.nodeType !== 3) {
+          host2.textContent = "";
+          n2 = doc.createTextNode("");
+          host2.appendChild(n2);
+        }
+        n2.nodeValue = msg;
+      };
+      ensureText(tipEl);
+      ensureText(descEl);
+    }
+    function patchTrigger(btn) {
+      let st = patched.get(btn);
+      if (!st) {
+        const prior = applyUsageTipTriggerA11y(btn, { shortAriaLabel: config.shortAriaLabel, descId });
+        st = { el: btn, ...prior };
+        patched.set(btn, st);
+        btn.addEventListener("pointerenter", onPointerEnter);
+        btn.addEventListener("pointerleave", onPointerLeave);
+        btn.addEventListener("focusin", onFocusIn);
+        btn.addEventListener("focusout", onFocusOut);
+        return;
+      }
+      applyUsageTipTriggerA11y(btn, { shortAriaLabel: config.shortAriaLabel, descId }, st);
+    }
+    function restoreTrigger(st) {
+      restoreUsageTipTriggerA11y(st.el, st, descId);
+      st.el.removeEventListener("pointerenter", onPointerEnter);
+      st.el.removeEventListener("pointerleave", onPointerLeave);
+      st.el.removeEventListener("focusin", onFocusIn);
+      st.el.removeEventListener("focusout", onFocusOut);
+    }
+    function scanBar(bar) {
+      bar.querySelectorAll(triggerSelector).forEach(patchTrigger);
+    }
+    function placeTip(btn) {
+      ensureNodes();
+      const r3 = btn.getBoundingClientRect();
+      const tr = tipEl.getBoundingClientRect();
+      let tw = tr.width;
+      let th = tr.height;
+      if (tw < 1 || th < 1) {
+        tipEl.hidden = false;
+        tipEl.style.visibility = "hidden";
+        const m3 = tipEl.getBoundingClientRect();
+        tw = m3.width;
+        th = m3.height;
+        tipEl.style.visibility = "";
+        tipEl.hidden = true;
+      }
+      const pos = positionUsageTooltip({
+        anchor: { top: r3.top, left: r3.left, width: r3.width, height: r3.height },
+        tip: { width: tw || 1, height: th || 1 },
+        viewport: { width: win.innerWidth, height: win.innerHeight },
+        gapPx: config.gapPx,
+        viewportMarginPx: config.viewportMarginPx,
+        preferred: config.preferredPlacement
+      });
+      tipEl.style.position = "fixed";
+      tipEl.style.top = `${pos.top}px`;
+      tipEl.style.left = `${pos.left}px`;
+    }
+    function showNow(btn) {
+      if (escapeLatch) return;
+      clearHide();
+      ensureNodes();
+      patchTrigger(btn);
+      activeTrigger = patched.get(btn) ?? null;
+      const msg = config.getMessage() || "";
+      setTipText(msg);
+      placeTip(btn);
+      tipEl.hidden = false;
+      visible = true;
+    }
+    function hideNow() {
+      clearShow();
+      clearHide();
+      visible = false;
+      if (tipEl) tipEl.hidden = true;
+      activeTrigger = null;
+    }
+    function requestShow(btn) {
+      if (escapeLatch) return;
+      clearHide();
+      if (visible && activeTrigger?.el === btn) {
+        placeTip(btn);
+        return;
+      }
+      clearShow();
+      if (config.showDelayMs <= 0) {
+        showNow(btn);
+        return;
+      }
+      showTimer = clock.setTimeout(() => {
+        showTimer = null;
+        if (escapeLatch) return;
+        if (!hoverInside && !focusInside) return;
+        showNow(btn);
+      }, config.showDelayMs);
+    }
+    function requestHide() {
+      clearShow();
+      if (!visible && showTimer == null) return;
+      if (hoverInside || focusInside) return;
+      clearHide();
+      if (config.hideDelayMs <= 0) {
+        hideNow();
+        return;
+      }
+      hideTimer = clock.setTimeout(() => {
+        hideTimer = null;
+        if (hoverInside || focusInside) return;
+        hideNow();
+      }, config.hideDelayMs);
+    }
+    function eventBar(current3) {
+      if (!isElementNode(current3)) return null;
+      if (current3.matches(barSelector)) return current3;
+      return current3.closest(barSelector);
+    }
+    function eventTrigger(e3) {
+      const current3 = e3.currentTarget;
+      const bar = eventBar(current3);
+      const scope = bar ?? (isElementNode(current3) ? current3 : null);
+      if (!scope) return null;
+      return closestTrigger(e3.target, scope, triggerSelector) ?? (isTrigger(current3, triggerSelector) ? current3 : null);
+    }
+    function onPointerEnter(e3) {
+      const btn = eventTrigger(e3);
+      if (!btn) return;
+      hoverInside = true;
+      if (escapeLatch && focusInside) {
+        return;
+      }
+      if (escapeLatch) return;
+      requestShow(btn);
+    }
+    function onPointerLeave(e3) {
+      const bar = eventBar(e3.currentTarget);
+      const related = e3.relatedTarget;
+      if (config.interactive && tipEl && related && tipEl.contains(related)) {
+        hoverInside = true;
+        return;
+      }
+      if (related && bar && closestTrigger(related, bar, triggerSelector)) {
+        hoverInside = true;
+        return;
+      }
+      if (related && isTrigger(e3.currentTarget, triggerSelector) && isElementNode(e3.currentTarget) && e3.currentTarget.contains(related)) {
+        hoverInside = true;
+        return;
+      }
+      hoverInside = false;
+      if (escapeLatch && !focusInside) escapeLatch = false;
+      requestHide();
+    }
+    function onFocusIn(e3) {
+      const btn = eventTrigger(e3);
+      if (!btn) return;
+      focusInside = true;
+      if (escapeLatch) return;
+      requestShow(btn);
+    }
+    function onFocusOut(e3) {
+      const bar = eventBar(e3.currentTarget);
+      const related = e3.relatedTarget;
+      if (related && bar && closestTrigger(related, bar, triggerSelector)) {
+        focusInside = true;
+        return;
+      }
+      if (config.interactive && tipEl && related && tipEl.contains(related)) {
+        focusInside = true;
+        return;
+      }
+      focusInside = false;
+      if (escapeLatch && !hoverInside) escapeLatch = false;
+      requestHide();
+    }
+    function onTipPointerEnter() {
+      if (!config.interactive) return;
+      hoverInside = true;
+      clearHide();
+    }
+    function onTipPointerLeave(e3) {
+      if (!config.interactive) return;
+      const related = e3.relatedTarget;
+      if (related && activeTrigger && activeTrigger.el.contains(related)) {
+        hoverInside = true;
+        return;
+      }
+      hoverInside = false;
+      requestHide();
+    }
+    function onKeyDown(e3) {
+      if (e3.key !== "Escape") return;
+      if (!visible && showTimer == null) return;
+      e3.stopPropagation();
+      escapeLatch = true;
+      hoverInside = false;
+      hideNow();
+    }
+    function onScroll() {
+      if (!visible) return;
+      if (scrollMode === "hide") hideNow();
+      else if (activeTrigger) placeTip(activeTrigger.el);
+    }
+    function onResize() {
+      if (!visible) return;
+      if (resizeMode === "hide") hideNow();
+      else if (activeTrigger) placeTip(activeTrigger.el);
+    }
+    function bindBar(bar) {
+      if (bars.has(bar)) {
+        scanBar(bar);
+        return;
+      }
+      bars.add(bar);
+      bar.addEventListener("pointerenter", onPointerEnter, true);
+      bar.addEventListener("pointerleave", onPointerLeave, true);
+      bar.addEventListener("focusin", onFocusIn, true);
+      bar.addEventListener("focusout", onFocusOut, true);
+      scanBar(bar);
+    }
+    function unbindBar(bar) {
+      bar.removeEventListener("pointerenter", onPointerEnter, true);
+      bar.removeEventListener("pointerleave", onPointerLeave, true);
+      bar.removeEventListener("focusin", onFocusIn, true);
+      bar.removeEventListener("focusout", onFocusOut, true);
+      bars.delete(bar);
+    }
+    function onMutations(muts) {
+      for (const m3 of muts) {
+        if (m3.type !== "childList") continue;
+        let bar = null;
+        if (isElementNode(m3.target)) {
+          if (bars.has(m3.target)) bar = m3.target;
+          else bar = m3.target.closest(barSelector);
+        }
+        if (bar && bars.has(bar)) scanBar(bar);
+      }
+    }
+    function observeBar(bar) {
+      if (!mo3) return;
+      mo3.observe(bar, { childList: true, subtree: true });
+    }
+    function syncBars() {
+      if (!attached) return;
+      for (const bar of [...bars]) {
+        if (!bar.isConnected) unbindBar(bar);
+      }
+      doc.querySelectorAll(barSelector).forEach((b3) => {
+        bindBar(b3);
+        observeBar(b3);
+      });
+    }
+    function attach() {
+      if (attached) return;
+      attached = true;
+      ensureNodes();
+      if (config.interactive && tipEl) {
+        tipEl.addEventListener("pointerenter", onTipPointerEnter);
+        tipEl.addEventListener("pointerleave", onTipPointerLeave);
+      }
+      const MO = config.MutationObserver ?? globalThis.MutationObserver;
+      mo3 = new MO(onMutations);
+      syncBars();
+      win.addEventListener("keydown", onKeyDown, true);
+      win.addEventListener("scroll", onScroll, true);
+      win.addEventListener("resize", onResize);
+    }
+    function detach() {
+      if (!attached) return;
+      attached = false;
+      clearShow();
+      clearHide();
+      hideNow();
+      escapeLatch = false;
+      hoverInside = false;
+      focusInside = false;
+      win.removeEventListener("keydown", onKeyDown, true);
+      win.removeEventListener("scroll", onScroll, true);
+      win.removeEventListener("resize", onResize);
+      mo3?.disconnect();
+      mo3 = null;
+      for (const bar of [...bars]) unbindBar(bar);
+      doc.querySelectorAll(triggerSelector).forEach((btn) => {
+        const st = patched.get(btn);
+        if (st) restoreTrigger(st);
+      });
+      if (tipEl) {
+        tipEl.removeEventListener("pointerenter", onTipPointerEnter);
+        tipEl.removeEventListener("pointerleave", onTipPointerLeave);
+        tipEl.remove();
+        tipEl = null;
+      }
+      if (descEl) {
+        descEl.remove();
+        descEl = null;
+      }
+    }
+    return {
+      attach,
+      detach,
+      syncBars,
+      isVisible: () => visible,
+      getTipElement: () => tipEl,
+      getDescId: () => descId,
+      /** Test helpers */
+      _requestShow: (btn) => requestShow(btn),
+      _requestHide: () => requestHide(),
+      _setHover: (v3) => {
+        hoverInside = v3;
+      },
+      _setFocus: (v3) => {
+        focusInside = v3;
+      },
+      _escapeLatch: () => escapeLatch,
+      _clearEscapeLatch: () => {
+        escapeLatch = false;
+      }
+    };
+  }
+
   var REFRESH_MS = 6e4;
   function parse(text) {
     const lines = text.split("\n").map((l3) => l3.trim()).filter(Boolean);
@@ -10692,18 +13726,8 @@ ${depth === 0 ? "\n" : ""}`;
       at: now2
     };
   }
-  function formatResetEpoch(epoch, now2) {
-    if (typeof epoch !== "number") return void 0;
-    try {
-      const r3 = new Date(epoch * 1e3);
-      const o3 = new Date(now2);
-      if (r3.getFullYear() === o3.getFullYear() && r3.getMonth() === o3.getMonth() && r3.getDate() === o3.getDate()) {
-        return `Resets at ${r3.toLocaleTimeString(void 0, { hour: "numeric", minute: "2-digit" })}`;
-      }
-      return `Resets ${r3.toLocaleString(void 0, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
-    } catch {
-      return void 0;
-    }
+  function formatResetEpoch(epoch, now2, lang = detectUsageUiLang()) {
+    return formatResetLocal(epoch, now2, lang);
   }
   function fromMetrics(m3) {
     if (!m3.daily && !m3.weekly) return null;
@@ -10866,38 +13890,73 @@ ${depth === 0 ? "\n" : ""}`;
           })
         );
       }
-      const fmt = (v3) => v3 === void 0 ? "—" : `${Math.round(v3 * 10) / 10}%`;
+      const uiLang = () => detectUsageUiLang();
+      const fmt = (v3) => formatUsagePct(v3);
       const lines = () => {
         if (!usage) return [];
+        const lang = uiLang();
+        const now2 = Date.now();
         const w4 = live(usage.window, usage.windowResetAt);
         const k4 = live(usage.weekly, usage.weeklyResetAt);
+        const wReset = resolveResetDisplayPhrase({
+          epochMs: usage.windowResetAt,
+          rawText: usage.windowReset,
+          nowMs: now2,
+          lang
+        });
+        const kReset = resolveResetDisplayPhrase({
+          epochMs: usage.weeklyResetAt,
+          rawText: usage.weeklyReset,
+          nowMs: now2,
+          lang
+        });
         return [
-          `5-hour: ${w4 === void 0 && usage.window !== void 0 ? "reset since last read" : `${fmt(w4)}${usage.windowReset ? ` · ${usage.windowReset}` : ""}`}`,
-          `Weekly: ${k4 === void 0 && usage.weekly !== void 0 ? "reset since last read" : `${fmt(k4)}${usage.weeklyReset ? ` · ${usage.weeklyReset}` : ""}`}`,
-          ...stale() ? ["Open the usage page to refresh."] : []
+          formatWindowHoverLine(w4, usage.window !== void 0, wReset, lang),
+          formatWeeklyHoverLine(k4, usage.weekly !== void 0, kReset, lang),
+          ...stale() ? [staleHint(lang)] : []
         ];
       };
       const statsKey = () => `stats:${location.pathname.match(/^\/u\/(\d+)/)?.[1] ?? "0"}`;
       let log = await ctx.data.get(statsKey(), []);
-      const todayLine = () => {
-        if (!ctx.settings.usageStats) return [];
+      const todayDelta = () => {
+        if (!ctx.settings.usageStats) return void 0;
         const today = log.find((d3) => d3.date === dayKey(Date.now()));
-        return [`Today: ${signed(today ? used(today) : usage?.weekly === void 0 ? void 0 : 0)} of weekly limit`];
+        if (today) return used(today);
+        return usage?.weekly === void 0 ? void 0 : 0;
       };
       async function snapshot(u3) {
         if (!ctx.settings.usageStats || u3.weekly === void 0) return;
         log = record(await ctx.data.get(statsKey(), []), u3.weekly, u3.weeklyResetAt, u3.at, ctx.settings.retainDays);
         await ctx.data.set(statsKey(), log);
       }
-      const tooltip = () => liveVerified && usage ? ["用量", ...todayLine(), ...lines(), "点击查看详情 / 刷新"].join("\n") : "用量 — 等待本会话实时 RPC/DOM 读取（不显示缓存）";
+      const tooltip = () => {
+        const lang = uiLang();
+        const now2 = Date.now();
+        return buildHoverTooltip({
+          lang,
+          liveVerified,
+          hasUsage: !!usage,
+          todayDelta: todayDelta(),
+          statsEnabled: !!ctx.settings.usageStats,
+          windowUsed: usage ? live(usage.window, usage.windowResetAt) : void 0,
+          weeklyUsed: usage ? live(usage.weekly, usage.weeklyResetAt) : void 0,
+          hadWindow: !!usage && usage.window !== void 0,
+          hadWeekly: !!usage && usage.weekly !== void 0,
+          windowResetEpochMs: usage?.windowResetAt,
+          weeklyResetEpochMs: usage?.weeklyResetAt,
+          windowResetRaw: usage?.windowReset,
+          weeklyResetRaw: usage?.weeklyReset,
+          nowMs: now2,
+          stale: stale()
+        });
+      };
       ctx.cleanup(
         bar.register({
           id: "usageDisplay",
           icon: I3.clock,
           // Accessible name must stay explicit — not an anonymous icon.
           get title() {
-            const detail = tooltip();
-            return detail.startsWith("用量") ? detail : `用量 — ${detail}`;
+            return hoverTitle(uiLang());
           },
           order: 1,
           render: ring,
@@ -10905,14 +13964,32 @@ ${depth === 0 ? "\n" : ""}`;
           onClick: () => void refresh().then(openHistory)
         })
       );
+      const usageTip = createUsageTooltipController({
+        shortAriaLabel: hoverTitle(uiLang()),
+        getMessage: tooltip,
+        panelCssText: "position:fixed;z-index:2147483000;box-sizing:border-box;max-width:min(22rem,calc(100vw - 16px));padding:8px 10px;border-radius:12px;background:var(--ggpp-surface);color:var(--ggpp-fg);box-shadow:var(--ggpp-shadow);font:13px/18px var(--ggpp-font);white-space:pre-wrap;",
+        gapPx: 8,
+        viewportMarginPx: 8,
+        showDelayMs: 400,
+        hideDelayMs: 100,
+        preferredPlacement: "above",
+        interactive: false
+      });
+      usageTip.attach();
+      ctx.cleanup(() => usageTip.detach());
+      ctx.cleanup(gemini.watch(".ggpp-chatbar", () => usageTip.syncBars()));
+      const refreshBar = () => {
+        bar.refresh();
+        usageTip.syncBars();
+      };
       const usageUrl = () => `${gemini.newChatUrl().replace(/\/app$/, "")}/usage`;
       ctx.on("settings:usageDisplay", () => {
         if (usage && Date.now() - usage.at < 36e5 && !log.some((d3) => d3.date === dayKey(Date.now()))) void snapshot(usage).then(() => historyView?.());
-        bar.refresh();
+        refreshBar();
         historyView?.();
       });
       const label = (date, short = false) => {
-        if (date === dayKey(Date.now())) return "Today";
+        if (date === dayKey(Date.now())) return dayLabelToday(uiLang());
         const [y3, m3, d3] = date.split("-").map(Number);
         const t3 = new Date(y3, m3 - 1, d3);
         return short ? String(d3) : t3.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
@@ -10926,20 +14003,20 @@ ${depth === 0 ? "\n" : ""}`;
         const toggle = h4(
           "div",
           { class: "ggpp-ud-toggle" },
-          h4("div", null, h4("div", { class: "ggpp-ud-strong" }, "Daily usage stats"), h4("div", { class: "ggpp-muted" }, "Record local daily usage on this device.")),
+          h4("div", null, h4("div", { class: "ggpp-ud-strong" }, statsToggleTitle(uiLang())), h4("div", { class: "ggpp-muted" }, statsToggleHint(uiLang()))),
           ui.switch(ctx.settings.usageStats, (on3) => ctx.setSetting("usageStats", on3))
         );
         const render = () => {
           current3.replaceChildren(
-            ...(liveVerified && usage ? lines() : ["No live usage read yet this session. Open /usage or wait for RPC replay."]).map((l3) => h4("div", null, l3)),
+            ...(liveVerified && usage ? lines() : [modalNoLive(uiLang())]).map((l3) => h4("div", null, l3)),
             h4("div", null, ui.button("Open usage page", () => (m3.close(), gemini.navigate(usageUrl())), "ghost"))
           );
           if (!ctx.settings.usageStats) {
-            body.replaceChildren(h4("p", { class: "ggpp-muted" }, "Turn on daily usage stats to keep a per-day log of the weekly limit."));
+            body.replaceChildren(h4("p", { class: "ggpp-muted" }, statsOffHint(uiLang())));
             return;
           }
           if (!log.length) {
-            body.replaceChildren(h4("p", { class: "ggpp-muted" }, "No days recorded yet. Stats start from the moment you enable tracking, each time the usage page is read."));
+            body.replaceChildren(h4("p", { class: "ggpp-muted" }, statsEmptyHint(uiLang())));
             return;
           }
           const days = calendar(log, Date.now());
@@ -10980,11 +14057,11 @@ ${depth === 0 ? "\n" : ""}`;
           chart.addEventListener("wheel", stopPin, { passive: true });
           body.replaceChildren(chart, detail(days.find((d3) => d3.date === selected)));
           const last2 = selected === days[days.length - 1].date;
-          const place = () => {
+          const place2 = () => {
             if (last2 && pinRight) chart.scrollLeft = chart.scrollWidth;
             else chart.querySelector(".ggpp-on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
           };
-          for (const t3 of [0, 50, 200, 600]) setTimeout(place, t3);
+          for (const t3 of [0, 50, 200, 600]) setTimeout(place2, t3);
         };
         const select = (date, focus = false) => {
           selected = date;
@@ -10995,18 +14072,36 @@ ${depth === 0 ? "\n" : ""}`;
           const term = (name, v3) => h4("div", { class: "ggpp-ud-term" }, h4("small", null, name), h4("span", null, v3));
           const pct = (v3) => `${Math.round(v3 * 10) / 10}%`;
           const isToday = date === dayKey(Date.now());
-          if (!day) return h4("div", { class: "ggpp-ud-detail" }, h4("div", { class: "ggpp-ud-strong" }, label(date)), h4("p", { class: "ggpp-muted" }, "Nothing recorded on this day."));
-          const formula = day.before ? [term("Before", signed(day.accrued)), h4("span", null, "+"), term("After", signed(Math.max(0, day.last - day.start))), h4("span", null, "="), term("Used", signed(used(day)))] : [term(isToday ? "Current" : "Last", pct(day.last)), h4("span", null, "−"), term("Start", pct(day.start)), h4("span", null, "="), term("Used", signed(used(day)))];
+          if (!day) return h4("div", { class: "ggpp-ud-detail" }, h4("div", { class: "ggpp-ud-strong" }, label(date)), h4("p", { class: "ggpp-muted" }, nothingThatDay(uiLang())));
+          const lang = uiLang();
+          const formula = day.before ? [
+            term(detailTermBefore(lang), signed(day.accrued)),
+            h4("span", null, "+"),
+            term(detailTermAfter(lang), signed(Math.max(0, day.last - day.start))),
+            h4("span", null, "="),
+            term(detailTermUsed(lang), signed(used(day)))
+          ] : [
+            term(isToday ? detailTermCurrent(lang) : detailTermLast(lang), pct(day.last)),
+            h4("span", null, "−"),
+            term(detailTermStart(lang), pct(day.start)),
+            h4("span", null, "="),
+            term(detailTermUsed(lang), signed(used(day)))
+          ];
           return h4(
             "div",
             { class: "ggpp-ud-detail" },
             h4("div", { class: "ggpp-ud-strong" }, label(date)),
             h4("div", { class: "ggpp-ud-formula" }, formula),
-            day.before && h4("div", { class: "ggpp-muted" }, `Weekly limit reset: ${pct(day.before.start)} → ${pct(day.before.end)}  +  0% → ${pct(day.last)}`)
+            day.before && h4(
+              "div",
+              { class: "ggpp-muted" },
+              weeklyResetCaption(lang, pct(day.before.start), pct(day.before.end), pct(day.last))
+            ),
+            isToday && h4("p", { class: "ggpp-muted" }, todayBaselineExplain(lang))
           );
         }
         const m3 = ui.modal({
-          title: "Gemini usage",
+          title: modalTitle(uiLang()),
           icon: I3.clock,
           width: 460,
           content: [current3, toggle, body],
@@ -11066,7 +14161,7 @@ ${depth === 0 ? "\n" : ""}`;
         }
         void snapshot(stamped);
         ctx.log.info(`usage from ${source}: 5-hour ${stamped.window ?? "?"}%, weekly ${stamped.weekly ?? "?"}%`);
-        bar.refresh();
+        refreshBar();
         historyView?.();
         diagPanelDraw?.();
       }
@@ -11184,7 +14279,7 @@ ${depth === 0 ? "\n" : ""}`;
         liveVerified = false;
         usage = null;
         log = await ctx.data.get(statsKey(), []);
-        bar.refresh();
+        refreshBar();
         historyView?.();
         void refreshFromRpc("account-switch");
       }
@@ -11328,6 +14423,10 @@ ${depth === 0 ? "\n" : ""}`;
   // uspp:sites
   var sites_default = [{ id: "gemini", site: gemini_default, plugins: [((U3) => {
     const d3 = typeof accountSwitcher_default === "function" ? accountSwitcher_default(U3) : accountSwitcher_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof autoAllow_default === "function" ? autoAllow_default(U3) : autoAllow_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
@@ -13048,11 +16147,11 @@ ${depth === 0 ? "\n" : ""}`;
   function canonicalizeRegex(re) {
     if (!(re instanceof RegExp)) return re;
     if (re.$$uspp_ggpp_Canonical) return re;
-    const expanded = new RegExp(expandIdent(re.source), re.flags);
+    const expanded2 = new RegExp(expandIdent(re.source), re.flags);
     const original = re.toString();
-    Object.defineProperty(expanded, "toString", { value: () => original, configurable: true });
-    Object.defineProperty(expanded, "$$uspp_ggpp_Canonical", { value: true });
-    return expanded;
+    Object.defineProperty(expanded2, "toString", { value: () => original, configurable: true });
+    Object.defineProperty(expanded2, "$$uspp_ggpp_Canonical", { value: true });
+    return expanded2;
   }
   function canonicalizeFind(find2) {
     if (Array.isArray(find2)) return find2.map(canonicalizeRegex);
@@ -17896,11 +20995,11 @@ ${orphaned.join("\n")}`);
 
   var esc2 = (s3) => s3.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   var span = (k4, t3) => `<span class="uspp-ggpp-hl-${k4}">${esc2(t3)}</span>`;
-  var TOKEN = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|@[\w-]+|#[\da-fA-F]{3,8}\b|-?(?:\d+\.?\d*|\.\d+)(?:%|[a-zA-Z]+)?|!important\b|--[\w-]+|[\w-]+|[{}:;,()]/g;
+  var TOKEN2 = /\/\*[\s\S]*?(?:\*\/|$)|"(?:\\.|[^"\\\n])*"?|'(?:\\.|[^'\\\n])*'?|@[\w-]+|#[\da-fA-F]{3,8}\b|-?(?:\d+\.?\d*|\.\d+)(?:%|[a-zA-Z]+)?|!important\b|--[\w-]+|[\w-]+|[{}:;,()]/g;
   function highlightCss(css) {
     let out = "", last2 = 0, depth = 0, afterColon = false, inParen = 0;
     const src = String(css ?? "");
-    for (const m3 of src.matchAll(TOKEN)) {
+    for (const m3 of src.matchAll(TOKEN2)) {
       const t3 = m3[0], i3 = m3.index;
       if (i3 > last2) out += esc2(src.slice(last2, i3));
       last2 = i3 + t3.length;
@@ -19972,7 +23071,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
   function checkOf(plugin, key) {
     return plugin.settings?.checks?.[key] ?? null;
   }
-  function isDisabled(check2) {
+  function isDisabled2(check2) {
     try {
       return !!check2?.disabled?.();
     } catch {
@@ -19994,7 +23093,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
     const store = Settings.plugins[plugin.name];
     const value = store[keyName2];
     const check2 = checkOf(plugin, keyName2);
-    const disabled = isDisabled(check2);
+    const disabled = isDisabled2(check2);
     const [error, setError] = useState(null);
     const set = (v3) => {
       const err2 = validate(check2, v3);

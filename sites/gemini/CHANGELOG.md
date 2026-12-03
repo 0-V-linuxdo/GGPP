@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.42 - 2026-12-03
+
+- Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.
+- Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.
+- New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.
+- Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.
+
 ## 0.2.5 - 2026-11-30
 
 - Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close.

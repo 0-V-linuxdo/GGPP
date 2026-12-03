@@ -59,18 +59,30 @@
 
 .ggpp-cats {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
+  flex-wrap: nowrap;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  flex-shrink: 0;
   border-bottom: 1px solid var(--ggpp-border-soft);
 }
+.ggpp-cats::-webkit-scrollbar { display: none; }
 
 .ggpp-cat {
   all: unset;
-  padding: 6px 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
   margin-bottom: -1px;
-  font: 500 13px/20px var(--ggpp-font);
+  font: 500 14px/20px var(--ggpp-font);
   color: var(--ggpp-fg-3);
   border-bottom: 2px solid transparent;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -78,8 +90,8 @@
 .ggpp-cat.ggpp-on { color: var(--ggpp-fg); border-bottom-color: var(--ggpp-accent); }
 .ggpp-cat:focus-visible { outline: 2px solid var(--ggpp-accent); }
 
-.ggpp-searchbar { display: flex; gap: 8px; }
-.ggpp-search { flex: 1; }
+.ggpp-searchbar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
+.ggpp-search { flex: 1; min-width: 0; }
 .ggpp-filter { width: 8rem; flex: none; }
 
 .ggpp-plugin-scroll {
@@ -209,3 +221,30 @@
 .ggpp-css-editor:disabled { opacity: 0.5; }
 .ggpp-theme-section { padding-bottom: 12px; border-bottom: 1px solid var(--ggpp-border-soft); }
 .ggpp-searchbar[hidden] { display: none; }
+
+.ggpp-sidenav-settings {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  cursor: pointer;
+  color: inherit;
+  flex: none;
+  position: relative;
+}
+.ggpp-sidenav-settings .ggpp-brand-mark {
+  display: block;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  pointer-events: none;
+}
+.ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }
+.ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
+.mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { display: inline-flex; align-items: center; }
+side-navigation-content.rail .ggpp-sidenav-settings { width: 32px; height: 32px; }
+side-navigation-content.rail .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }

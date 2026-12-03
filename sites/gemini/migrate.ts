@@ -76,3 +76,90 @@ function applyLegacy(bag: Record<string, any>) {
     } catch {}
   }
 }
+
+
+const RESTORE_CHATLIST_FLAG = "ggpp:restored-chatListStatus-v2";
+
+/** Native Gemini sidebar spinner is unreliable; put ChatListStatus back on once. */
+export function retireRedundantPlugins() {
+  try {
+    if (localStorage.getItem(RESTORE_CHATLIST_FLAG) === "1") return;
+  } catch {}
+  const U = getU();
+  try {
+    U.setPluginEnabled?.("chatListStatus", true);
+  } catch {}
+  try {
+    localStorage.setItem(RESTORE_CHATLIST_FLAG, "1");
+  } catch {}
+}
+
+const PRESERVE_DECLUTTER_FLAG_V1 = "ggpp:preserved-pre-0222-declutter-v1";
+export const PRESERVE_DECLUTTER_FLAG = "ggpp:preserved-pre-0222-declutter-v2";
+export const PRESERVE_DECLUTTER_FLAG_V3 = "ggpp:preserved-pre-0222-declutter-v3";
+
+/** Plugins that were enabledByDefault before 0.2.22. New installs stay off. */
+export const PRE_0222_DEFAULT_ON = [
+  "cleaner",
+  "noStarters",
+  "noShareLink",
+  "noDictation",
+  "noSidebarIdentity",
+  "composerOpacity",
+  "skillBlocker",
+] as const;
+
+function hasUscriptProfile(U: ReturnType<typeof getU>): boolean {
+  try {
+    const plugins = U.exportSettings?.()?.settings?.plugins;
+    if (plugins && typeof plugins === "object" && Object.keys(plugins).length) return true;
+  } catch {}
+  return false;
+}
+
+/** True if this browser already ran GG++ before this page load. */
+export function hadExistingGgProfile(): boolean {
+  try {
+    if (localStorage.getItem(FLAG) === "1") return true;
+    if (localStorage.getItem(RESTORE_CHATLIST_FLAG) === "1") return true;
+    if (localStorage.getItem(LEGACY_LS)) return true;
+    if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG_V1) === "1") return true;
+    if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG) === "1") return true;
+  } catch {}
+  return false;
+}
+
+function storedPluginEnabled(U: ReturnType<typeof getU>, id: string): boolean | undefined {
+  try {
+    const v = U.exportSettings?.()?.settings?.plugins?.[id]?.enabled;
+    if (typeof v === "boolean") return v;
+  } catch {}
+  return undefined;
+}
+
+/**
+ * 0.2.22 flipped enabledByDefault to false. Unset enabled flags then followed
+ * the new default and changed existing machines. Restore the old on-state once
+ * for profiles that already existed; leave already-on plugins and fresh installs.
+ * 0.2.25 burned v2 even when the enable loop never ran; v3 retries.
+ * Stored false is treated as the 0.2.22 default-off leak, not a user off.
+ * Only setPluginEnabled — importSettings replaceAll would wipe other settings.
+ */
+export function preserveLegacyDeclutterDefaults(existingProfile: boolean) {
+  try {
+    if (localStorage.getItem(PRESERVE_DECLUTTER_FLAG_V3) === "1") return;
+  } catch {}
+  const U = getU();
+  const profile = existingProfile || hadExistingGgProfile() || hasUscriptProfile(U);
+  if (profile) {
+    for (const id of PRE_0222_DEFAULT_ON) {
+      if (storedPluginEnabled(U, id) === true) continue;
+      try {
+        U.setPluginEnabled?.(id, true);
+      } catch {}
+    }
+  }
+  try {
+    localStorage.setItem(PRESERVE_DECLUTTER_FLAG_V3, "1");
+  } catch {}
+}

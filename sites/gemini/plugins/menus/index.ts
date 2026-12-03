@@ -3,6 +3,18 @@ import { h, icon, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { MenuEntry, UiApi } from "../ui";
+import {
+  applyNativeFlyoutChrome,
+  copyNgAttrs,
+  NATIVE_FLYOUT_CLASS,
+  NATIVE_FLYOUT_CSS,
+  nativeFlyoutChrome,
+  nativeFlyoutInsetTop,
+  pickNativeFlyoutChromeSource,
+  positionNativeFlyout,
+  stampNativeFlyoutPanel,
+} from "./nativeFlyout";
+import { isMenuPanelOpen, isNestedOverlayMenu, MENU_PANEL_SEL, overlayHost } from "./overlayMenu";
 
 /**
  * Adds plugin items to Gemini's own pop-up menus (Angular Material overlays).
@@ -60,6 +72,22 @@ function classify(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
   return { location: "other", trigger };
 }
 
+const STRIP_ATTRS = [
+  "data-test-id",
+  "href",
+  "id",
+  "value",
+  "leadingicon",
+  "aria-describedby",
+  "jslog",
+  "target",
+  "aria-expanded",
+  "aria-haspopup",
+  "aria-controls",
+  "aria-checked",
+  "aria-selected",
+];
+
 export default definePlugin({
   id: "menus",
   name: "Menu Items",
@@ -70,7 +98,7 @@ export default definePlugin({
   dependencies: ["gemini", "ui"],
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    const ui = ctx.use<UiApi>("ui");
+    ctx.use<UiApi>("ui");
     /** Closes the flyout opened from a native menu, if any. */
     let closeSub: (() => void) | null = null;
     const dropSub = () => {
@@ -81,16 +109,27 @@ export default definePlugin({
     ctx.cleanup(dropSub);
     const items = new Map<string, MenuItem>();
     let lastTrigger: HTMLElement | null = null;
+    let lastMenuTrigger: HTMLElement | null = null;
 
-    const PANEL = "gem-menu, .mat-mdc-menu-panel, [role='menu']";
+    const PANEL = MENU_PANEL_SEL;
     const ITEM = "gem-menu-item, [role^='menuitem']";
+    const TRIGGER = "button, [role='button'], a, gem-icon-button, gem-menu-item, [role^='menuitem']";
     const inMenu = (el: Element) => !!el.closest(`${PANEL}, .cdk-overlay-container`);
+    const nested = (panel: HTMLElement) => isNestedOverlayMenu(panel, document, lastMenuTrigger, lastTrigger);
 
     const remember = (e: Event) => {
-      const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("button, [role='button'], a, gem-icon-button");
-      if (t && !inMenu(t)) lastTrigger = t;
+      const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(TRIGGER);
+      if (!t) return;
+      if (inMenu(t)) {
+        lastMenuTrigger = t;
+        return;
+      }
+      // Page hover must not steal lastTrigger while a menu is open.
+      if (e.type === "pointerover") return;
+      lastTrigger = t;
+      lastMenuTrigger = null;
     };
-    for (const ev of ["pointerdown", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
+    for (const ev of ["pointerdown", "pointerover", "click", "keydown"]) document.addEventListener(ev, remember, { capture: true, signal: ctx.signal });
 
     function closeMenu(panel: HTMLElement) {
       const esc = () => new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true });
@@ -99,35 +138,427 @@ export default definePlugin({
       document.dispatchEvent(esc());
     }
 
-    /** Native-looking item: a clone of a neighbour (keeps Gemini's scoped styles) with our icon and label. */
-    function makeItem(template: HTMLElement | undefined, item: MenuItem, c: MenuContext, panel: HTMLElement): HTMLElement {
-      const label = typeof item.label === "function" ? item.label(c) : item.label;
-      const svgIcon = icon(item.icon ?? I.puzzle, 20);
+    function highlightNativeItem(el: HTMLElement, on: boolean) {
+      el.classList.toggle("cdk-focused", on);
+      el.classList.toggle("cdk-mouse-focused", on);
+      el.classList.toggle("active", on);
+      if (el.hasAttribute("data-active") || el.querySelector("[data-active]")) {
+        el.setAttribute("data-active", on ? "true" : "false");
+        el.querySelectorAll("[data-active]").forEach((n) => n.setAttribute("data-active", on ? "true" : "false"));
+      }
+    }
+
+    function bindNativeItemHover(el: HTMLElement) {
+      el.addEventListener("pointerenter", () => highlightNativeItem(el, true));
+      el.addEventListener("pointerleave", () => {
+        if (el.getAttribute("aria-expanded") === "true") return;
+        highlightNativeItem(el, false);
+      });
+    }
+
+    const LUMI_ICON_NAMES = new Map<string, string>(
+      (
+        [
+          [I.settings, "settings"],
+          [I.puzzle, "extension"],
+          [I.palette, "palette"],
+          [I.code, "code"],
+          [I.user, "person"],
+          [I.download, "download"],
+          [I.scroll, "description"],
+          [I.check, "check"],
+          [I.trash, "delete"],
+          [I.copy, "content_copy"],
+          [I.edit, "edit"],
+          [I.star, "star"],
+          [I.info, "info"],
+          [I.share, "share"],
+          [I.history, "history"],
+          [I.external, "arrow_outward"],
+          [I.sparkles, "spark"],
+          [I.bell, "notifications"],
+          [I.list, "list"],
+          [I.sidebar, "view_sidebar"],
+          [I.eyeOff, "visibility_off"],
+          [I.brush, "brush"],
+          [I.width, "width"],
+          [I.blend, "blend"],
+          [I.message, "chat"],
+          [I.quote, "format_quote"],
+          [I.link, "link"],
+          [I.fold, "unfold_less"],
+          [I.clock, "schedule"],
+          [I.favicon, "web_asset"],
+          [I.grid, "grid_view"],
+          [I.micOff, "mic_off"],
+          [I.userX, "person_off"],
+          [I.cat, "pets"],
+          [I.bug, "bug_report"],
+          [I.retry, "replay"],
+          [I.layers, "layers"],
+          [I.ban, "block"],
+          [I.incognito, "privacy_tip"],
+        ] as const
+      ).map(([paths, name]) => [paths.join("\n"), name]),
+    );
+    const LUMI_OK = new Set([
+      "arrow_outward",
+      "brush",
+      "bug_report",
+      "chat",
+      "check",
+      "chevron_right",
+      "code",
+      "content_copy",
+      "delete",
+      "description",
+      "download",
+      "edit",
+      "extension",
+      "history",
+      "info",
+      "mic_off",
+      "notifications",
+      "person",
+      "pets",
+      "privacy_tip",
+      "schedule",
+      "settings",
+      "spark",
+      "star",
+      "unfold_less",
+    ]);
+    const LUMI_MISSING = new Set([
+      "layers",
+      "list",
+      "blend",
+      "view_sidebar",
+      "web_asset",
+      "width",
+      "palette",
+      "share",
+      "visibility_off",
+      "format_quote",
+      "link",
+      "grid_view",
+      "person_off",
+      "replay",
+      "block",
+    ]);
+    const lumiGlyphCache = new Map<string, boolean>();
+    function measureLumiLigature(name: string): number {
+      const el = document.createElement("span");
+      el.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font";
+      el.setAttribute("aria-hidden", "true");
+      el.style.cssText =
+        "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;display:inline-block;font-size:20px;line-height:20px;";
+      el.textContent = name;
+      document.documentElement.append(el);
+      const w = el.getBoundingClientRect().width;
+      el.remove();
+      return w;
+    }
+    function lumiGlyphOk(name: string): boolean {
+      const hit = lumiGlyphCache.get(name);
+      if (hit != null) return hit;
+      let good = 0;
+      let w = 0;
+      try {
+        good = measureLumiLigature("settings");
+        w = measureLumiLigature(name);
+      } catch {
+        return false;
+      }
+      if (!(good > 0 && good <= 28)) return false;
+      const ok = w > 0 && w <= 28;
+      lumiGlyphCache.set(name, ok);
+      return ok;
+    }
+    function lumiIconName(paths: string[] | undefined): string | null {
+      if (!paths?.length) return null;
+      const name = LUMI_ICON_NAMES.get(paths.join("\n")) ?? null;
+      if (!name || LUMI_MISSING.has(name) || !LUMI_OK.has(name) || !lumiGlyphOk(name)) return null;
+      return name;
+    }
+    function paintNativeLeading(host: HTMLElement | null, el: HTMLElement, iconPaths: string[] | undefined): void {
+      const name = lumiIconName(iconPaths);
+      if (name) {
+        let slot = host;
+        if (!slot) {
+          slot = document.createElement("gem-icon");
+          slot.setAttribute("size", "small");
+          slot.className = "gem-menu-item-icon";
+          el.prepend(slot);
+        }
+        let mi = slot.querySelector("mat-icon");
+        if (!mi) {
+          mi = document.createElement("mat-icon");
+          slot.replaceChildren(mi);
+        }
+        mi.setAttribute("role", "img");
+        mi.setAttribute("aria-hidden", "true");
+        mi.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
+        mi.setAttribute("fonticon", name);
+        mi.setAttribute("data-mat-icon-type", "font");
+        mi.setAttribute("data-mat-icon-name", name);
+        if (!mi.getAttribute("data-mat-icon-namespace")) mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+        mi.replaceChildren();
+        slot.classList.add("gem-menu-item-icon");
+        slot.setAttribute("size", "small");
+        return;
+      }
+      const svgIcon = icon(iconPaths ?? I.puzzle, 20);
+      const wrap = h("span", { class: "ggpp-native-icon" }, svgIcon);
+      if (host) {
+        wrap.classList.add("gem-menu-item-icon");
+        host.replaceWith(wrap);
+      } else el.prepend(h("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
+    }
+    function nativeTrailingIcon(template: HTMLElement | undefined, kind: "more" | "check"): HTMLElement {
+      const src =
+        template?.querySelector<HTMLElement>(".gem-menu-item-trailing-icon") ??
+        template?.querySelector<HTMLElement>(".trailing-container gem-icon") ??
+        template?.querySelector<HTMLElement>("gem-icon");
+      const name = kind === "check" ? "check" : "chevron_right";
+      const paths = kind === "check" ? I.check : I.chevronRight;
+      if (!LUMI_MISSING.has(name) && LUMI_OK.has(name) && lumiGlyphOk(name)) {
+        const host = document.createElement("gem-icon");
+        host.setAttribute("size", "small");
+        host.className = "gem-menu-item-icon gem-menu-item-trailing-icon";
+        copyNgAttrs(src ?? template, host);
+        const mi = document.createElement("mat-icon");
+        mi.setAttribute("role", "img");
+        mi.setAttribute("aria-hidden", "true");
+        const srcIcon = src?.querySelector("mat-icon");
+        mi.className = srcIcon?.className || "mat-icon notranslate lm-icon-m mat-icon-rtl-mirror lumi-symbols mat-ligature-font mat-icon-no-color";
+        if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+        mi.setAttribute("fonticon", name);
+        mi.setAttribute("data-mat-icon-type", "font");
+        mi.setAttribute("data-mat-icon-name", name);
+        mi.setAttribute("data-mat-icon-namespace", srcIcon?.getAttribute("data-mat-icon-namespace") || "lumi-symbols");
+        copyNgAttrs(srcIcon ?? src ?? template, mi);
+        mi.textContent = name;
+        host.append(mi);
+        return host;
+      }
+      const wrap = h("span", { class: "ggpp-native-icon gem-menu-item-icon gem-menu-item-trailing-icon" }, icon(paths, 20));
+      copyNgAttrs(src ?? template, wrap);
+      return wrap;
+    }
+
+    function paintNativeItem(template: HTMLElement | undefined, label: string, iconPaths: string[] | undefined, trailing: "more" | "check" | null): HTMLElement {
       let el: HTMLElement;
       if (template) {
         el = template.cloneNode(true) as HTMLElement;
         for (const n of [el, ...el.querySelectorAll<HTMLElement>("*")]) {
-          for (const attr of ["data-test-id", "href", "id", "value", "leadingicon", "aria-describedby", "jslog", "target"]) n.removeAttribute(attr);
+          for (const attr of STRIP_ATTRS) n.removeAttribute(attr);
         }
-        el.classList.remove("mat-mdc-menu-item-highlighted", "cdk-focused", "cdk-mouse-focused", "cdk-keyboard-focused");
-        el.setAttribute("data-active", "false");
+        el.classList.remove("mat-mdc-menu-item-highlighted", "cdk-focused", "cdk-mouse-focused", "cdk-keyboard-focused", "active", "selected", "mat-mdc-menu-trigger", "mat-mdc-menu-item-submenu-trigger");
+        if (el.hasAttribute("data-active")) el.setAttribute("data-active", "false");
+        el.style.removeProperty("width");
+        el.style.removeProperty("height");
+        el.style.removeProperty("min-height");
+        el.style.removeProperty("max-height");
+        el.style.removeProperty("padding");
+        el.querySelectorAll(".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon").forEach((n) => n.remove());
         el.querySelectorAll(".trailing-container > *, .gem-menu-item-trailing-icon").forEach((n) => n.remove());
-        const iconBox = el.querySelector("gem-icon");
-        if (iconBox) iconBox.replaceChildren(h("span", { class: "ggpp-native-icon" }, svgIcon));
-        else el.prepend(h("span", { class: "ggpp-native-icon ggpp-native-icon-pad" }, svgIcon));
-        el.querySelectorAll("mat-icon").forEach((n) => n.remove());
-        // Most specific label node first; querySelector with a list would return the outer wrapper.
-        const text = [".label span", ".label", ".gem-menu-item-label", ".mat-mdc-menu-item-text"].map((sel) => el.querySelector(sel)).find(Boolean) ?? el;
-        text.textContent = label;
+        const leading = [...el.querySelectorAll<HTMLElement>("gem-icon")].find((n) => !n.closest(".trailing-container") && !n.classList.contains("gem-menu-item-trailing-icon")) ?? null;
+        paintNativeLeading(leading, el, iconPaths);
+        const text = [".gem-menu-item-label", ".label span", ".label"].map((sel) => el.querySelector(sel)).find(Boolean);
+        if (text) text.textContent = label;
+        else {
+          const fallback = el.querySelector(".mat-mdc-menu-item-text");
+          if (fallback && !fallback.querySelector("gem-icon")) fallback.textContent = label;
+        }
       } else {
-        el = h("button", { class: "mat-mdc-menu-item mat-focus-indicator", type: "button" }, h("span", { class: "ggpp-native-icon" }, svgIcon), h("span", null, label));
+        el = h("button", { class: "mat-mdc-menu-item mat-focus-indicator lm-menu-item-theme", type: "button" }, h("span", { class: "gds-body-s gem-menu-item-label" }, label));
+        paintNativeLeading(null, el, iconPaths);
       }
       el.classList.add("ggpp-native-item");
       el.setAttribute("role", "menuitem");
+      el.tabIndex = 0;
+      if (trailing === "more" || trailing === "check") {
+        const slot = el.querySelector(".trailing-container") ?? el.querySelector(".mat-mdc-menu-item-text") ?? el;
+        slot.append(nativeTrailingIcon(template, trailing));
+        if (trailing === "more") el.classList.add("mat-mdc-menu-trigger", "mat-mdc-menu-item-submenu-trigger");
+      }
+      bindNativeItemHover(el);
+      return el;
+    }
+
+    function nativeSeparator(panel: HTMLElement): HTMLElement {
+      const found = [...panel.querySelectorAll<HTMLElement>("mat-divider, [role='separator']")].find(
+        (n) => !n.closest(".ggpp-native-item") && !n.closest(`.${NATIVE_FLYOUT_CLASS}`),
+      );
+      if (found) {
+        const el = found.cloneNode(true) as HTMLElement;
+        el.classList.add("ggpp-native-item", "ggpp-native-sep");
+        el.setAttribute("role", "separator");
+        return el;
+      }
+      return h("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" });
+    }
+
+    const nativeSubs: { el: HTMLElement; onClose?: () => void }[] = [];
+    const closeNativeFrom = (level: number) => {
+      for (const m of nativeSubs.splice(level)) {
+        m.el.remove();
+        m.onClose?.();
+      }
+      if (!nativeSubs.length) {
+        window.removeEventListener("mousedown", onNativeOutside, true);
+        window.removeEventListener("keydown", onNativeKey, true);
+      }
+    };
+    const onNativeOutside = (e: Event) => {
+      const t = e.target as Node | null;
+      if (nativeSubs.some((m) => m.el.contains(t))) return;
+      if ((t as HTMLElement | null)?.closest?.(`.${NATIVE_FLYOUT_CLASS}, .ggpp-native-item[aria-haspopup='menu']`)) return;
+      closeNativeFrom(0);
+    };
+    const onNativeKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !nativeSubs.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      closeNativeFrom(nativeSubs.length - 1);
+    };
+
+    function openNativeFlyout(
+      anchor: HTMLElement,
+      entries: MenuEntry[],
+      panel: HTMLElement,
+      template: HTMLElement | undefined,
+      opts: { level?: number; onClose?: () => void } = {},
+    ): () => void {
+      const level = Math.min(opts.level ?? 0, nativeSubs.length);
+      closeNativeFrom(level);
+      const fly = h("div", { class: NATIVE_FLYOUT_CLASS, role: "menu" });
+      const content = stampNativeFlyoutPanel(fly, panel);
+      const source = pickNativeFlyoutChromeSource(panel, overlayHost(panel), (el) => {
+        const cs = getComputedStyle(el);
+        return { backgroundColor: cs.backgroundColor, borderRadius: cs.borderRadius };
+      });
+      applyNativeFlyoutChrome(fly, nativeFlyoutChrome(getComputedStyle(source)));
+      entries.forEach((it, i) => {
+        if ("separator" in it) return;
+        if ("heading" in it) {
+          content.append(h("div", { class: "ggpp-native-heading" }, it.heading));
+          return;
+        }
+        const row = paintNativeItem(template, it.label, it.icon, it.submenu ? "more" : it.checked ? "check" : null);
+        row.dataset.key = `${level}-${i}`;
+        if ("danger" in it && it.danger) row.classList.add("ggpp-danger");
+        if (it.submenu) {
+          row.setAttribute("aria-haspopup", "menu");
+          row.setAttribute("aria-expanded", "false");
+          const show = () => {
+            if (nativeSubs[level + 1]?.el.dataset.owner === row.dataset.key) return;
+            row.setAttribute("aria-expanded", "true");
+            highlightNativeItem(row, true);
+            openNativeFlyout(row, it.submenu!(), panel, template, {
+              level: level + 1,
+              onClose: () => {
+                row.setAttribute("aria-expanded", "false");
+                highlightNativeItem(row, false);
+              },
+            });
+            if (nativeSubs[level + 1]) nativeSubs[level + 1].el.dataset.owner = row.dataset.key!;
+          };
+          row.addEventListener("pointerenter", show);
+          row.addEventListener(
+            "click",
+            (e) => {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              show();
+            },
+            true,
+          );
+        } else {
+          row.addEventListener("pointerenter", () => closeNativeFrom(level + 1));
+          const run = "onClick" in it ? it.onClick : undefined;
+          row.addEventListener(
+            "click",
+            (e) => {
+              if ("button" in e && (e as PointerEvent).button !== 0) return;
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              closeNativeFrom(0);
+              try {
+                run?.();
+              } catch (err) {
+                ctx.log.error("native flyout item failed", err);
+              }
+            },
+            true,
+          );
+        }
+        content.append(row);
+      });
+      fly.addEventListener("keydown", (e) => {
+        const all = [...fly.querySelectorAll<HTMLElement>(".ggpp-native-item[role='menuitem']")];
+        const i = all.indexOf(document.activeElement as HTMLElement);
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          e.preventDefault();
+          all[(i + (e.key === "ArrowDown" ? 1 : all.length - 1) + all.length) % all.length]?.focus();
+        } else if (e.key === "Escape" || (e.key === "ArrowLeft" && level > 0)) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeNativeFrom(level);
+          if (level > 0) anchor.focus();
+        } else if ((e.key === "ArrowRight" || e.key === "Enter" || e.key === " ") && i >= 0) {
+          const cur = all[i];
+          if (cur?.getAttribute("aria-haspopup") === "menu") {
+            e.preventDefault();
+            cur.click();
+            nativeSubs[level + 1]?.el.querySelector<HTMLElement>(".ggpp-native-item[role='menuitem']")?.focus();
+          }
+        }
+      });
+      const host = document.getElementById("ggpp-layer") ?? document.body;
+      host.append(fly);
+      nativeSubs.push({ el: fly, onClose: opts.onClose });
+      const insetTop = nativeFlyoutInsetTop(getComputedStyle(content));
+      const pos = positionNativeFlyout(anchor.getBoundingClientRect(), { width: fly.offsetWidth, height: fly.offsetHeight }, { width: innerWidth, height: innerHeight }, 4, 8, insetTop);
+      Object.assign(fly.style, { top: `${pos.top}px`, left: `${pos.left}px` });
+      if (nativeSubs.length === 1) {
+        setTimeout(() => {
+          if (!nativeSubs.length) return;
+          window.addEventListener("mousedown", onNativeOutside, true);
+          window.addEventListener("keydown", onNativeKey, true);
+        });
+      }
+      return () => {
+        const at = nativeSubs.findIndex((m) => m.el === fly);
+        closeNativeFrom(at === -1 ? nativeSubs.length : at);
+      };
+    }
+
+    /** Native-looking item: a clone of a neighbour (keeps Gemini's scoped styles) with our icon and label. */
+    function makeItem(template: HTMLElement | undefined, item: MenuItem, c: MenuContext, panel: HTMLElement): HTMLElement {
+      const label = typeof item.label === "function" ? item.label(c) : item.label;
+      const el = paintNativeItem(template, label, item.icon, item.submenu ? "more" : null);
       el.dataset.ggppItem = item.id;
+      let selected = false;
+      const activateSelect = (e: Event) => {
+        if ("button" in e && (e as PointerEvent).button !== 0) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (selected) return;
+        selected = true;
+        const close = closeSub;
+        closeSub = null;
+        close?.();
+        closeMenu(panel);
+        try {
+          item.onSelect?.(c);
+        } catch (err) {
+          ctx.log.error(`menu item ${item.id} failed`, err);
+        }
+      };
       if (item.submenu) {
         el.setAttribute("aria-haspopup", "menu");
-        el.append(h("span", { class: "ggpp-native-more" }, icon(I.chevronRight, 18)));
+        el.setAttribute("aria-expanded", "false");
         // Choosing an entry deep in the flyout also closes Gemini's menu.
         const wrap = (entries: MenuEntry[]): MenuEntry[] =>
           entries.map((en) => {
@@ -140,7 +571,9 @@ export default definePlugin({
               return {
                 ...en,
                 onClick: () => {
+                  const close = closeSub;
                   closeSub = null;
+                  close?.();
                   closeMenu(panel);
                   try {
                     run();
@@ -154,46 +587,47 @@ export default definePlugin({
           });
         const show = () => {
           if (closeSub) return;
-          closeSub = ui.menu(el, wrap(item.submenu!(c)), { side: "right", onClose: () => (closeSub = null) });
+          el.setAttribute("aria-expanded", "true");
+          highlightNativeItem(el, true);
+          closeSub = openNativeFlyout(el, wrap(item.submenu!(c)), panel, template, {
+            onClose: () => {
+              el.setAttribute("aria-expanded", "false");
+              highlightNativeItem(el, false);
+              closeSub = null;
+            },
+          });
         };
         el.addEventListener("pointerenter", show);
-        el.addEventListener(
-          "click",
-          (e) => {
-            e.preventDefault();
-            e.stopImmediatePropagation();
-            show();
-          },
-          true,
-        );
+        if (typeof item.onSelect === "function") {
+          el.addEventListener("pointerdown", activateSelect, true);
+          el.addEventListener("click", activateSelect, true);
+        } else {
+          el.addEventListener(
+            "click",
+            (e) => {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              show();
+            },
+            true,
+          );
+        }
         el.addEventListener("keydown", (e) => {
           if (e.key !== "ArrowRight" && e.key !== "Enter" && e.key !== " ") return;
           e.preventDefault();
           e.stopImmediatePropagation();
           show();
-          document.querySelector<HTMLElement>("#ggpp-layer .ggpp-menu:last-of-type .ggpp-menu-item")?.focus();
+          document.querySelector<HTMLElement>(`#ggpp-layer .${NATIVE_FLYOUT_CLASS}:last-of-type .ggpp-native-item[role='menuitem']`)?.focus();
         }, true);
         return el;
       }
-      el.addEventListener(
-        "click",
-        (e) => {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          closeMenu(panel);
-          try {
-            item.onSelect?.(c);
-          } catch (err) {
-            ctx.log.error(`menu item ${item.id} failed`, err);
-          }
-        },
-        true,
-      );
+      el.addEventListener("pointerdown", activateSelect, true);
+      el.addEventListener("click", activateSelect, true);
       return el;
     }
 
     function fill(panel: HTMLElement, trigger: HTMLElement | null) {
-      if (!trigger) return;
+      if (!trigger || !isMenuPanelOpen(panel) || nested(panel)) return;
       const c = classify(trigger, gemini.SEL);
       const list = [...items.values()]
         .filter((i) => i.location === c.location && (!i.when || i.when(c)))
@@ -203,25 +637,33 @@ export default definePlugin({
       if (!native.length) return;
       // Conversation menus: just above the last (destructive) action, like Delete. Elsewhere: at the end.
       const anchor = c.location === "conversation" && native.length > 1 ? native[native.length - 1] : null;
-      const template = (anchor ? native[native.length - 2] : native[native.length - 1]) ?? native[0];
+      const template =
+        native.find((n) => n.classList.contains("mat-mdc-menu-item-submenu-trigger") || n.getAttribute("aria-haspopup") === "menu") ??
+        (anchor ? native[native.length - 2] : native[native.length - 1]) ??
+        native[0];
       const nodes = list.map((item) => makeItem(template, item, c, panel));
       if (anchor) anchor.before(...nodes);
       else native[native.length - 1].after(h("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes);
     }
 
     ctx.css(`
-      .ggpp-native-icon { display: inline-grid; place-items: center; width: 100%; height: 100%; min-width: 20px; min-height: 20px; color: var(--mat-menu-item-icon-color, currentColor); }
-      .ggpp-native-icon-pad { width: 24px; height: 24px; flex: none; margin-inline-end: 12px; }
+      .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
+      .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
-      .ggpp-native-more { display: inline-grid; place-items: center; margin-inline-start: auto; padding-inline-start: 12px; color: var(--mat-menu-item-icon-color, currentColor); }
+      .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }
+      ${NATIVE_FLYOUT_CSS}
     `);
 
     ctx.cleanup(
       gemini.watch(PANEL, (panel) => {
         // GG++'s own pop-up menus also have role=menu.
-        if (panel.parentElement?.closest(PANEL) || panel.closest("#ggpp-layer")) return;
+        if (panel.closest("#ggpp-layer") || panel.classList.contains(NATIVE_FLYOUT_CLASS)) return;
         const run = () => {
+          if (nested(panel)) {
+            panel.querySelectorAll(".ggpp-native-item").forEach((n) => n.remove());
+            return;
+          }
           if (!panel.querySelector(".ggpp-native-item")) fill(panel, lastTrigger);
         };
         nextFrame(run);
@@ -247,13 +689,13 @@ export default definePlugin({
         };
       }),
     );
-    ctx.cleanup(() => document.querySelectorAll(".ggpp-native-item").forEach((n) => n.remove()));
+    ctx.cleanup(() => document.querySelectorAll(".ggpp-native-item, .ggpp-native-flyout").forEach((n) => n.remove()));
 
     ctx.provide("menus", {
       register(item) {
         items.set(item.id, item);
         return () => items.delete(item.id);
       },
-    } satisfies MenusApi);
+    });
   },
 });

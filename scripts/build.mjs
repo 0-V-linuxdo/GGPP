@@ -80,12 +80,20 @@ function main() {
 
     // Also produce an ignored local dist/GGPP.user.js compatibility copy.
     mkdirSync(join(root, "dist"), { recursive: true });
+    function fixUpdate(s) {
+      return s.replace(/^(\/\/ @updateURL\s+)(\S+)$/m, (_, pfx, url) => pfx + url.replace(/GGPP\.meta\.js$/, "GGPP.user.js"));
+    }
     if (!isDev) {
       const file = join(OUT, "GGPP.user.js");
       const release = prepareRelease(readFileSync(file, "utf8"), readFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "utf8"), readFileSync(join(root, "LICENSE"), "utf8"));
       writeFileSync(file, release.code);
       if (process.env.GGPP_BUILD_AUDIT) writeFileSync(process.env.GGPP_BUILD_AUDIT, JSON.stringify(release.report, null, 2) + "\n");
       console.log(`Release packaging: ${release.report.removedStandaloneSourceComments} generated path comments removed; runtime tokens identical`);
+      for (const name of ["GGPP.user.js", "GGPP.meta.js"]) {
+        const out = join(OUT, name);
+        if (!existsSync(out)) continue;
+        writeFileSync(out, fixUpdate(readFileSync(out, "utf8")));
+      }
     }
     const built = join(OUT, isDev ? "GGPP.dev.user.js" : "GGPP.user.js");
     const alt = existsSync(built) ? built : join(OUT, "GGPP.user.js");

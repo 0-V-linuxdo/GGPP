@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { GeminiApi, Message } from "../gemini";
 import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, type ImmersiveChipSignal } from "../gemini/taskLayout";
+import { filterNavMessages, isPermissionWaitText, navLabelText } from "./navItems";
 
 /**
  * A Notion-style outline of the conversation: a tick rail at the right edge of
@@ -98,7 +99,7 @@ export default definePlugin({
     function label(m: Message) {
       const cached = labels.get(m.el);
       if (cached && !(m.role === "model" && gemini.isGenerating())) return cached;
-      let text = m.text.replace(/\s+/g, " ").trim();
+      let text = navLabelText(m.text);
       if (!text) text = m.el.querySelector("img") ? "Image" : m.el.querySelector("uploader-file-preview, .file-preview-container *") ? "Attachment" : m.role === "model" && gemini.isGenerating() ? "Writing…" : "…";
       const out = truncate(text, 61);
       labels.set(m.el, out);
@@ -106,7 +107,7 @@ export default definePlugin({
     }
 
     function collect() {
-      items = gemini.messages().filter((m) => showAssistant || m.role === "user");
+      items = filterNavMessages(gemini.messages(), { showAssistant, generating: gemini.isGenerating() });
     }
 
     function hostOpenSignal(el: HTMLElement): ImmersiveChipSignal {
@@ -145,7 +146,8 @@ export default definePlugin({
       const open = syncImmersiveClass();
       rail.hidden = items.length < 2 || open;
       if (rail.hidden) return;
-      const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating());
+      const waiting = gemini.messages().some((m) => isPermissionWaitText(m.text));
+      const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating() && !waiting);
       const live = liveIdx >= 0 ? items[liveIdx] : undefined;
       ticks.replaceChildren(
         ...items.map((m, i) =>
