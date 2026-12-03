@@ -6,6 +6,7 @@
 - Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.
 - New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.
 - Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.
+- Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage.
 
 ## 0.2.5 - 2026-11-30
 

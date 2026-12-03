@@ -1,11 +1,10 @@
 import { definePlugin } from "../../shims/types";
-import { h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 
 /**
- * Quote a passage from a reply into your message, then click the quoted lines
- * in the sent message to jump back to (and highlight) the passage they came from.
+ * Click quoted lines in a sent user message to jump back to (and highlight)
+ * the passage they came from. Gemini's own quote button inserts the quote.
  */
 
 const HIGHLIGHT_MS = 1800;
@@ -14,14 +13,13 @@ const norm = (s: string) => s.replace(/^[\s>*\-•\d.]+/gm, "").replace(/\s+/g, 
 export default definePlugin({
   id: "betterQuotes",
   name: "BetterQuotes",
-  description: "Quote selected reply text into your message, and click quoted lines to jump back to the passage.",
+  description: "Click quoted lines in your message to jump back to the passage they came from.",
   tags: ["Messages", "Composer"],
   icon: I.quote,
   enabledByDefault: true,
   updated: "2026-10-14",
   dependencies: ["gemini"],
   settings: {
-    quoteButton: { type: "boolean", label: "Quote button", description: "Show a Quote button when you select text in a reply.", default: true },
     jumpToPassage: { type: "boolean", label: "Jump to passage", description: "Click a quoted line in your message to jump to where it came from.", default: true },
   },
   start(ctx) {
@@ -29,56 +27,11 @@ export default definePlugin({
     const supportsHighlights = typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
 
     ctx.css(`
-      .ggpp-quote-btn {
-        position: fixed; z-index: 2147482500; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-        border: 0; border-radius: 16px; background: var(--ggpp-fg); color: var(--ggpp-bg); box-shadow: var(--ggpp-shadow);
-        font: 500 13px/18px var(--ggpp-font); cursor: pointer;
-      }
-      .ggpp-quote-btn[hidden] { display: none; }
       ::highlight(ggpp-quote) { background-color: color-mix(in srgb, #f59e0b 45%, transparent); }
       .ggpp-quote-box { outline: 2px solid #f59e0b; outline-offset: 3px; border-radius: 6px; }
       @media (prefers-reduced-motion: reduce) { .ggpp-quote-box { outline: none; background: rgb(127 127 127 / 14%); } }
       ${ctx.settings.jumpToPassage ? "user-query :is(.ggpp-uq, .ggpp-quote-line) { cursor: pointer; }" : ""}
     `);
-
-    // ---------- quote button ----------
-    if (ctx.settings.quoteButton) {
-      const btn = h("button", { class: "ggpp-quote-btn", type: "button", hidden: true }, icon(I.quote, 14), "Quote");
-      document.body.append(btn);
-      ctx.cleanup(() => btn.remove());
-      let pending = "";
-      const place = () => {
-        const sel = getSelection();
-        const text = sel?.toString().trim() ?? "";
-        const node = sel?.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
-        const inReply = (node instanceof Element ? node : node?.parentElement)?.closest(gemini.SEL.modelResponse);
-        if (!text || !inReply || sel!.isCollapsed) {
-          btn.hidden = true;
-          return;
-        }
-        pending = text;
-        const r = sel!.getRangeAt(0).getBoundingClientRect();
-        btn.hidden = false;
-        btn.style.left = `${Math.min(innerWidth - 100, Math.max(8, r.left + r.width / 2 - 40))}px`;
-        btn.style.top = `${r.top > 48 ? r.top - 40 : r.bottom + 8}px`;
-      };
-      document.addEventListener("mouseup", () => setTimeout(place, 10), { signal: ctx.signal });
-      document.addEventListener("keyup", (e) => e.shiftKey && place(), { signal: ctx.signal });
-      document.addEventListener("scroll", () => (btn.hidden = true), { capture: true, passive: true, signal: ctx.signal });
-      btn.addEventListener("mousedown", (e) => e.preventDefault());
-      btn.addEventListener("click", () => {
-        const quoted = pending
-          .split("\n")
-          .map((l) => l.trim())
-          .filter(Boolean)
-          .map((l) => `> ${l}`)
-          .join("\n");
-        const existing = gemini.editorText().trim();
-        gemini.setEditorText(`${existing ? `${existing}\n\n` : ""}${quoted}\n\n`);
-        btn.hidden = true;
-        getSelection()?.removeAllRanges();
-      });
-    }
 
     // ---------- jump to passage ----------
     if (!ctx.settings.jumpToPassage) return;

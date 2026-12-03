@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -6091,67 +6091,24 @@ Reply with exactly ALLOW or DENY.`;
   var betterQuotes_default = definePlugin({
     id: "betterQuotes",
     name: "BetterQuotes",
-    description: "Quote selected reply text into your message, and click quoted lines to jump back to the passage.",
+    description: "Click quoted lines in your message to jump back to the passage they came from.",
     tags: ["Messages", "Composer"],
     icon: I3.quote,
     enabledByDefault: true,
     updated: "2026-10-14",
     dependencies: ["gemini"],
     settings: {
-      quoteButton: { type: "boolean", label: "Quote button", description: "Show a Quote button when you select text in a reply.", default: true },
       jumpToPassage: { type: "boolean", label: "Jump to passage", description: "Click a quoted line in your message to jump to where it came from.", default: true }
     },
     start(ctx) {
       const gemini = ctx.use("gemini");
       const supportsHighlights = typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight !== "undefined";
       ctx.css(`
-      .ggpp-quote-btn {
-        position: fixed; z-index: 2147482500; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-        border: 0; border-radius: 16px; background: var(--ggpp-fg); color: var(--ggpp-bg); box-shadow: var(--ggpp-shadow);
-        font: 500 13px/18px var(--ggpp-font); cursor: pointer;
-      }
-      .ggpp-quote-btn[hidden] { display: none; }
       ::highlight(ggpp-quote) { background-color: color-mix(in srgb, #f59e0b 45%, transparent); }
       .ggpp-quote-box { outline: 2px solid #f59e0b; outline-offset: 3px; border-radius: 6px; }
       @media (prefers-reduced-motion: reduce) { .ggpp-quote-box { outline: none; background: rgb(127 127 127 / 14%); } }
       ${ctx.settings.jumpToPassage ? "user-query :is(.ggpp-uq, .ggpp-quote-line) { cursor: pointer; }" : ""}
     `);
-      if (ctx.settings.quoteButton) {
-        const btn = h4("button", { class: "ggpp-quote-btn", type: "button", hidden: true }, icon(I3.quote, 14), "Quote");
-        document.body.append(btn);
-        ctx.cleanup(() => btn.remove());
-        let pending = "";
-        const place2 = () => {
-          const sel = getSelection();
-          const text = sel?.toString().trim() ?? "";
-          const node = sel?.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null;
-          const inReply = (node instanceof Element ? node : node?.parentElement)?.closest(gemini.SEL.modelResponse);
-          if (!text || !inReply || sel.isCollapsed) {
-            btn.hidden = true;
-            return;
-          }
-          pending = text;
-          const r3 = sel.getRangeAt(0).getBoundingClientRect();
-          btn.hidden = false;
-          btn.style.left = `${Math.min(innerWidth - 100, Math.max(8, r3.left + r3.width / 2 - 40))}px`;
-          btn.style.top = `${r3.top > 48 ? r3.top - 40 : r3.bottom + 8}px`;
-        };
-        document.addEventListener("mouseup", () => setTimeout(place2, 10), { signal: ctx.signal });
-        document.addEventListener("keyup", (e3) => e3.shiftKey && place2(), { signal: ctx.signal });
-        document.addEventListener("scroll", () => btn.hidden = true, { capture: true, passive: true, signal: ctx.signal });
-        btn.addEventListener("mousedown", (e3) => e3.preventDefault());
-        btn.addEventListener("click", () => {
-          const quoted = pending.split("\n").map((l3) => l3.trim()).filter(Boolean).map((l3) => `> ${l3}`).join("\n");
-          const existing = gemini.editorText().trim();
-          gemini.setEditorText(`${existing ? `${existing}
-
-` : ""}${quoted}
-
-`);
-          btn.hidden = true;
-          getSelection()?.removeAllRanges();
-        });
-      }
       if (!ctx.settings.jumpToPassage) return;
       ctx.cleanup(
         gemini.watch(`${gemini.SEL.userQuery} ${gemini.SEL.userLine}`, (line) => {
