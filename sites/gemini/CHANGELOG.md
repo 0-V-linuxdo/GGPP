@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.44 - 2026-12-03
+
+- Hide Gemini's footer disclaimer ("AI can make mistakes." and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none.
+
 ## 0.2.43 - 2026-12-03
 
 - Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone.

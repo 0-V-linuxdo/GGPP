@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.43
+// @version      0.2.44
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1738,7 +1738,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.43" : "0.0.0";
+  var VERSION = true ? "0.2.44" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -7438,6 +7438,20 @@ Reply with exactly ALLOW or DENY.`;
     }
   });
 
+  var FOOTER_DISCLAIMER_CSS = "hallucination-disclaimer, .hallucination-disclaimer { visibility: hidden !important; }";
+  var hideFooterDisclaimer_default = definePlugin({
+    id: "hideFooterDisclaimer",
+    name: "HideFooterDisclaimer",
+    description: `Hide Gemini's footer disclaimer ("AI can make mistakes." and the same line in other languages) while keeping its space, so the bottom bar does not shift.`,
+    tags: ["Composer", "Declutter"],
+    icon: I3.eyeOff,
+    enabledByDefault: true,
+    updated: "2026-12-03",
+    start(ctx) {
+      ctx.css(FOOTER_DISCLAIMER_CSS);
+    }
+  });
+
   var RULES = {
     hideUpgrade: [
       "[data-test-id='desktop-upgrade-tier2-button']",
@@ -7451,9 +7465,15 @@ Reply with exactly ALLOW or DENY.`;
     hideLockedModels: [
       "[data-test-id^='bard-mode-option-']:has([data-test-id*='upsell' i], [fonticon='lock'])",
       "[data-test-id^='bard-mode-option-'][aria-disabled='true']"
-    ],
-    hideDisclaimer: ["hallucination-disclaimer"]
+    ]
   };
+  function cleanerCss(settings2) {
+    const hide = Object.keys(RULES).filter((k4) => settings2[k4]);
+    const css = [];
+    if (hide.length) css.push(`${hide.flatMap((k4) => RULES[k4]).join(",\n")} { display: none !important; }`);
+    if (settings2.hideDisclaimer) css.push(FOOTER_DISCLAIMER_CSS);
+    return css;
+  }
   var cleaner_default = definePlugin({
     id: "cleaner",
     name: "Cleaner",
@@ -7461,18 +7481,17 @@ Reply with exactly ALLOW or DENY.`;
     tags: ["Declutter"],
     icon: I3.brush,
     enabledByDefault: false,
-    updated: "2026-10-14",
+    updated: "2026-12-03",
     settings: {
       hideUpgrade: { type: "boolean", label: "Upgrade buttons", description: "The Upgrade / Google AI plan buttons and links.", default: true },
       hidePromoGreeting: { type: "boolean", label: "Home promo", description: `The new-model promo headline and "Let's go" button on the home screen.`, default: true },
       hideGetApp: { type: "boolean", label: "Get app button", description: 'The "Get app" promo in the top bar.', default: true },
       hideBanners: { type: "boolean", label: "Promo banners", description: "Promotional banners and cards.", default: true },
       hideLockedModels: { type: "boolean", label: "Locked models", description: "Models you cannot use (upgrade gated) in the model picker.", default: true },
-      hideDisclaimer: { type: "boolean", label: "Disclaimer line", description: 'The "Gemini is AI and can make mistakes" line under the message box.', default: false }
+      hideDisclaimer: { type: "boolean", label: "Disclaimer line", description: 'Hide the footer "AI can make mistakes" line in every language, and keep its space so the bottom bar does not shift.', default: false }
     },
     start(ctx) {
-      const on3 = Object.keys(RULES).filter((k4) => ctx.settings[k4]);
-      if (on3.length) ctx.css(`${on3.flatMap((k4) => RULES[k4]).join(",\n")} { display: none !important; }`);
+      for (const css of cleanerCss(ctx.settings)) ctx.css(css);
     }
   });
 
@@ -14604,6 +14623,10 @@ ${depth === 0 ? "\n" : ""}`;
     return d3;
   }), ((U3) => {
     const d3 = typeof hideBlueBackground_default === "function" ? hideBlueBackground_default(U3) : hideBlueBackground_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof hideFooterDisclaimer_default === "function" ? hideFooterDisclaimer_default(U3) : hideFooterDisclaimer_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
