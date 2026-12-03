@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.43 - 2026-12-03
+
+- Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone.
+
 ## 0.2.42 - 2026-12-03
 
 - Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.

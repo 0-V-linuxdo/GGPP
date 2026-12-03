@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.42
+// @version      0.2.43
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1738,7 +1738,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.42" : "0.0.0";
+  var VERSION = true ? "0.2.43" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -4838,6 +4838,138 @@ Reply with exactly ALLOW or DENY.`;
       ctx.cleanup(() => undos.forEach((u3) => u3()));
       ctx.cleanup(gemini.watch(`${gemini.SEL.modelResponse} ${gemini.SEL.codeBlock}`, () => void setTimeout(scan2, 200)));
       ctx.on("gemini:response-end", () => setTimeout(scan2, 300));
+    }
+  });
+
+  var HOST_TAG = "DIGITAL-WELLBEING-NUDGE";
+  var GGPP_UI2 = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
+  var HOURGLASS = "hourglass_empty";
+  function classTokens(el) {
+    const raw2 = el.className;
+    return String(typeof raw2 === "string" ? raw2 : "").split(/\s+/).filter(Boolean);
+  }
+  function hasClass(el, name) {
+    const list2 = el.classList;
+    if (list2 && typeof list2.contains === "function") {
+      try {
+        return list2.contains(name);
+      } catch {
+      }
+    }
+    return classTokens(el).includes(name);
+  }
+  function inGgppUi2(el) {
+    try {
+      return !!el.closest(GGPP_UI2);
+    } catch {
+      return false;
+    }
+  }
+  function isDisabled2(el) {
+    const btn = el;
+    if (typeof btn.disabled === "boolean" && btn.disabled) return true;
+    if (el.getAttribute("aria-disabled") === "true") return true;
+    return el.hasAttribute("disabled");
+  }
+  function isHourglass(el) {
+    if (hasClass(el, "digital-wellbeing-nudge-icon")) return true;
+    const icon2 = (el.getAttribute("fonticon") || el.getAttribute("fontIcon") || "").toLowerCase();
+    return icon2 === HOURGLASS;
+  }
+  function nodesWithin(root2) {
+    try {
+      return [root2, ...root2.querySelectorAll("*")];
+    } catch {
+      return [root2];
+    }
+  }
+  function hostsIn(root2) {
+    const found = [];
+    try {
+      found.push(...root2.querySelectorAll("digital-wellbeing-nudge"));
+    } catch {
+    }
+    const self = root2;
+    if (self && String(self.tagName || "").toUpperCase() === HOST_TAG) found.unshift(self);
+    return found;
+  }
+  function findBreakDismissButton(root2 = document) {
+    for (const host2 of hostsIn(root2)) {
+      if (inGgppUi2(host2)) continue;
+      let icon2 = false;
+      let button = null;
+      for (const el of nodesWithin(host2)) {
+        if (!icon2 && isHourglass(el)) icon2 = true;
+        if (!button && String(el.tagName || "").toUpperCase() === "BUTTON" && hasClass(el, "dismiss-button") && !isDisabled2(el) && !inGgppUi2(el)) {
+          button = el;
+        }
+      }
+      if (icon2 && button) return button;
+    }
+    return null;
+  }
+  var clicked2 = /* @__PURE__ */ new WeakSet();
+  function clickBreakNudge(root2 = document) {
+    const target2 = findBreakDismissButton(root2);
+    if (!target2 || clicked2.has(target2)) return false;
+    clicked2.add(target2);
+    try {
+      target2.click();
+      return true;
+    } catch {
+      clicked2.delete(target2);
+      return false;
+    }
+  }
+
+  var autoDismissBreak_default = definePlugin({
+    id: "autoDismissBreak",
+    name: "AutoDismissBreak",
+    description: "Dismiss Gemini's take-a-break reminder automatically.",
+    tags: ["Declutter"],
+    icon: I3.clock,
+    enabledByDefault: true,
+    updated: "2026-12-03",
+    settings: {
+      delay: {
+        type: "number",
+        label: "Delay",
+        description: "Seconds to wait before dismissing the break reminder.",
+        default: 0,
+        min: 0,
+        max: 5,
+        unit: "s"
+      }
+    },
+    start(ctx) {
+      let timer2;
+      let pending;
+      const scan2 = () => {
+        clearTimeout(pending);
+        const delayMs = Math.max(0, Number(ctx.settings.delay) || 0) * 1e3;
+        const run = () => {
+          try {
+            clickBreakNudge(document);
+          } catch {
+          }
+        };
+        if (delayMs) pending = setTimeout(run, delayMs);
+        else run();
+      };
+      const mo3 = new MutationObserver(() => {
+        clearTimeout(timer2);
+        timer2 = setTimeout(scan2, 80);
+      });
+      try {
+        mo3.observe(document.documentElement, { childList: true, subtree: true });
+      } catch {
+      }
+      scan2();
+      ctx.cleanup(() => {
+        mo3.disconnect();
+        clearTimeout(timer2);
+        clearTimeout(pending);
+      });
     }
   });
 
@@ -14391,6 +14523,10 @@ ${depth === 0 ? "\n" : ""}`;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
+    const d3 = typeof autoDismissBreak_default === "function" ? autoDismissBreak_default(U3) : autoDismissBreak_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
     const d3 = typeof autoRetry_default === "function" ? autoRetry_default(U3) : autoRetry_default;
     d3.site = "gemini";
     return d3;
@@ -23028,7 +23164,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
   function checkOf(plugin, key) {
     return plugin.settings?.checks?.[key] ?? null;
   }
-  function isDisabled2(check2) {
+  function isDisabled3(check2) {
     try {
       return !!check2?.disabled?.();
     } catch {
@@ -23050,7 +23186,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
     const store = Settings.plugins[plugin.name];
     const value = store[keyName2];
     const check2 = checkOf(plugin, keyName2);
-    const disabled = isDisabled2(check2);
+    const disabled = isDisabled3(check2);
     const [error, setError] = useState(null);
     const set = (v3) => {
       const err2 = validate(check2, v3);

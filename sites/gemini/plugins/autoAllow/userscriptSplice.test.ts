@@ -7,13 +7,14 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 const meta = readFileSync(resolve(ROOT, "userscript/GGPP.meta.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.42 with PreferTask, AutoAllow overlay retry, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.42/);
+test("hand-spliced userscript is 0.2.43 with PreferTask, AutoAllow overlay retry, break-nudge dismiss, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.43/);
+  expect(js).not.toMatch(/@version\s+0\.2\.42/);
   expect(js).not.toMatch(/@version\s+0\.2\.40/);
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
-  expect(meta).toMatch(/@version\s+0\.2\.42/);
+  expect(meta).toMatch(/@version\s+0\.2\.43/);
   expect(meta).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
@@ -62,6 +63,18 @@ test("hand-spliced userscript is 0.2.42 with PreferTask, AutoAllow overlay retry
   expect(js).not.toContain('h4("span", { class: "ggpp-native-more" }, icon(I3.chevronRight, 18))');
   expect(js).not.toContain("closeSub = ui.menu(el");
   expect(js).toContain('id: "autoAllow"');
+  expect(js).toContain('id: "autoDismissBreak"');
+  expect(js).toContain("digital-wellbeing-nudge");
+  expect(js).toContain("dismiss-button");
+  expect(js).toContain("hourglass_empty");
+  {
+    const start = js.indexOf('id: "autoDismissBreak"');
+    expect(start).toBeGreaterThan(0);
+    const snippet = js.slice(start, start + 420);
+    expect(snippet).toMatch(/enabledByDefault:\s*true/);
+    expect(snippet).toContain("Dismiss Gemini's take-a-break reminder automatically.");
+    expect(snippet).toContain("Seconds to wait before dismissing the break reminder.");
+  }
   expect(js).toContain('id: "preferTask"');
   expect(js).not.toContain('id: "defaultTaskMode"');
   expect(js).toContain("function findTaskToggle");
