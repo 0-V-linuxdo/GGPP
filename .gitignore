@@ -14,3 +14,5 @@ coverage/
 *.zip
 userscript/*.dev.*
 **/*.map
+native-macos/loader/libggpp.dylib
+native-macos/scripts/add_weak_dylib

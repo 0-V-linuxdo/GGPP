@@ -1,0 +1,5 @@
+Identifier=com.google.GeminiMacOS
+CodeDirectory v=20500 size=2345250 flags=0x10000(runtime) hashes=73278+7 location=embedded
+Executable Segment flags=0x1
+TeamIdentifier=EQHXZ8M8AV
+Runtime Version=27.0.0
