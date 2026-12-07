@@ -7,8 +7,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 const meta = readFileSync(resolve(ROOT, "userscript/GGPP.meta.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.52 with ResponseModel, PreferTask, AutoAllow overlay retry, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.52/);
+test("hand-spliced userscript is 0.2.53 with ResponseModel, PreferTask, AutoAllow overlay retry, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.53/);
   expect(js).not.toMatch(/@version\s+0\.2\.47/);
   expect(js).not.toMatch(/@version\s+0\.2\.46/);
   expect(js).not.toMatch(/@version\s+0\.2\.45/);
@@ -19,7 +19,7 @@ test("hand-spliced userscript is 0.2.52 with ResponseModel, PreferTask, AutoAllo
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
-  expect(meta).toMatch(/@version\s+0\.2\.52/);
+  expect(meta).toMatch(/@version\s+0\.2\.53/);
   expect(meta).not.toMatch(/@version\s+0\.2\.43/);
   expect(meta).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.52
+// @version      0.2.53
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -7805,9 +7805,7 @@ Reply with exactly ALLOW or DENY.`;
       }
       function syncSidebar() {
         folded.clear();
-        const nav = document.querySelector("side-navigation-content");
-        if (!nav) return;
-        const items = nav.querySelectorAll("gem-nav-list-item");
+        const items = document.querySelectorAll("side-navigation-content gem-nav-list-item");
         for (const item of items) {
           const trigger = item.querySelector("a, button");
           if (!trigger) continue;
@@ -7823,7 +7821,10 @@ Reply with exactly ALLOW or DENY.`;
           if (!key) continue;
           if (isKeyEnabled(key)) {
             item.setAttribute(FOLD_ATTR, "1");
-            folded.set(key, { key, label, icon: iconName, href, itemEl: item, triggerEl: trigger });
+            const prev = folded.get(key);
+            if (!prev || !prev.label && label || label && item.querySelector(".title-text")) {
+              folded.set(key, { key, label: label || prev?.label || key, icon: iconName || prev?.icon || "", href: href || prev?.href || null, itemEl: item, triggerEl: trigger });
+            }
           } else {
             item.removeAttribute(FOLD_ATTR);
           }
@@ -7886,17 +7887,23 @@ Reply with exactly ALLOW or DENY.`;
         const nativeItems = [...menu.querySelectorAll(`gem-menu-item:not([${INJECT_ATTR}])`)];
         const template = nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ?? nativeItems[0];
         if (!template) return;
+        const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
+        const existingPaths = new Set(nativeItems.map((el) => smNormPath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean));
+        const desired = [...folded.values()].filter((entry) => {
+          if (existingValues.has(entry.key)) return false;
+          const entryPath = smNormPath(entry.href);
+          if (entryPath && existingPaths.has(entryPath)) return false;
+          return true;
+        });
+        const currentInjected = [...menu.querySelectorAll(`[${INJECT_ATTR}]`)];
+        const currentKeys = currentInjected.map((el) => el.getAttribute(INJECT_ATTR) ?? "").join(",");
+        const desiredKeys = desired.map((e) => e.key).join(",");
+        if (currentKeys === desiredKeys) return;
         mutatingMenu = true;
         try {
-          for (const old of menu.querySelectorAll(`[${INJECT_ATTR}]`)) old.remove();
-          if (!folded.size) return;
-          const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
-          const existingPaths = new Set(nativeItems.map((el) => smNormPath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean));
+          for (const old of currentInjected) old.remove();
           const firstNative = nativeItems[0];
-          for (const entry of folded.values()) {
-            if (existingValues.has(entry.key)) continue;
-            const entryPath = smNormPath(entry.href);
-            if (entryPath && existingPaths.has(entryPath)) continue;
+          for (const entry of desired) {
             firstNative.before(buildMenuItem(template, entry));
           }
         } finally {
@@ -7927,17 +7934,25 @@ Reply with exactly ALLOW or DENY.`;
       );
       ctx.cleanup(
         gemini.watch("gem-menu", (menu) => {
+          const mo = new MutationObserver((records) => {
+            if (mutatingMenu) return;
+            const onlyOurs = records.every((r) => {
+              if (r.type !== "childList") return false;
+              const nodes = [...r.addedNodes, ...r.removedNodes];
+              return nodes.length > 0 && nodes.every((n) => n instanceof Element && n.hasAttribute(INJECT_ATTR));
+            });
+            if (onlyOurs) return;
+            run();
+          });
           const run = () => {
             if (!menu.isConnected) return;
             syncSidebar();
             syncMenu(menu);
+            mo.takeRecords();
           };
           run();
           requestAnimationFrame(run);
-          const mo = new MutationObserver(() => {
-            if (!mutatingMenu) run();
-          });
-          mo.observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-visible"] });
+          mo.observe(menu, { childList: true, attributes: true, attributeFilter: ["data-visible"] });
           return () => mo.disconnect();
         })
       );
