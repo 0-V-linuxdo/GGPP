@@ -3,7 +3,7 @@ import { h, isEditable, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { GeminiApi, Message } from "../gemini";
-import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, type ImmersiveChipSignal } from "../gemini/taskLayout";
+import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, shouldHideRailForImmersive, type ImmersiveChipSignal } from "../gemini/taskLayout";
 import { filterNavMessages, isPermissionWaitText, navLabelText } from "./navItems";
 
 /**
@@ -122,20 +122,41 @@ export default definePlugin({
       return {
         hasInlinePreview: !!pr && pr.width > 0 && pr.height > 0,
         hasCloseControl,
-        rect: { width: r.width, height: r.height, top: r.top, bottom: r.bottom },
+        rect: { width: r.width, height: r.height, top: r.top, bottom: r.bottom, left: r.left, right: r.right },
       };
     }
 
-    function immersiveOpen() {
+    function collectImmersiveChips(): ImmersiveChipSignal[] {
+      return gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map(hostOpenSignal);
+    }
+
+    function immersiveOpen(chips = collectImmersiveChips()) {
       const chatWindow = gemini.q(gemini.SEL.chatWindow);
       return isImmersiveOpen({
         chatWindowHasCanvasStyling: !!gemini.q(gemini.SEL.canvasWindow ?? CANVAS_WINDOW_SELECTOR) || !!chatWindow?.classList.contains("lm-canvas-styling"),
-        chips: gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map(hostOpenSignal),
+        chips,
         viewportHeight: innerHeight,
       });
     }
 
-    function syncImmersiveClass(open = immersiveOpen()) {
+    function railBlockedByImmersive(chips = collectImmersiveChips()) {
+      const scroller = gemini.scroller();
+      if (!scroller) return immersiveOpen(chips);
+      const r = scroller.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return true;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const composer = gemini.composer()?.getBoundingClientRect();
+      const bottom = composer && composer.top > r.top ? composer.top : r.bottom;
+      const left = r.right - 2.5 * rem - 0.75 * rem;
+      return shouldHideRailForImmersive({
+        railRect: { left, right: left + 2.5 * rem, top: Math.max(r.top, 0), bottom },
+        chips,
+        viewportHeight: innerHeight,
+      });
+    }
+
+    function syncImmersiveClass(chips = collectImmersiveChips()) {
+      const open = immersiveOpen(chips);
       document.documentElement.classList.toggle("ggpp-immersive-open", open);
       document.body?.classList.toggle("ggpp-immersive-open", open);
       return open;
@@ -143,8 +164,9 @@ export default definePlugin({
 
     function render() {
       collect();
-      const open = syncImmersiveClass();
-      rail.hidden = items.length < 2 || open;
+      const chips = collectImmersiveChips();
+      syncImmersiveClass(chips);
+      rail.hidden = items.length < 2 || railBlockedByImmersive(chips);
       if (rail.hidden) return;
       const waiting = gemini.messages().some((m) => isPermissionWaitText(m.text));
       const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating() && !waiting);
@@ -180,7 +202,9 @@ export default definePlugin({
         rail.hidden = true;
         return;
       }
-      if (syncImmersiveClass()) {
+      const chips = collectImmersiveChips();
+      syncImmersiveClass(chips);
+      if (railBlockedByImmersive(chips)) {
         rail.hidden = true;
         return;
       }

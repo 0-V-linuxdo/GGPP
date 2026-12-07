@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.48
+// @version      0.2.49
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -5556,7 +5556,6 @@ Reply with exactly ALLOW or DENY.`;
     return `us${"pp-"}${name}`;
   }
   var IMMERSIVE_CHROME_SELECTOR = [
-    ".ggpp-chatbar",
     ".ggpp-ms",
     ".ggpp-q",
     `.${pageUsSel("ggpp-floating")}`,
@@ -5584,6 +5583,18 @@ Reply with exactly ALLOW or DENY.`;
   }
   function isImmersiveOpen(opts) {
     return opts.chips.some((chip) => chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight }));
+  }
+  function shouldHideRailForImmersive(opts) {
+    return opts.chips.some((chip) => {
+      if (!chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight })) return false;
+      if (chip.rect.left === void 0 || chip.rect.right === void 0) return true;
+      return rectsOverlap(opts.railRect, {
+        left: chip.rect.left,
+        right: chip.rect.right,
+        top: chip.rect.top,
+        bottom: chip.rect.bottom
+      });
+    });
   }
   function actionBarIsDetachedFromMessage(opts) {
     const top = opts.viewportTop ?? 0;
@@ -5918,26 +5929,46 @@ Reply with exactly ALLOW or DENY.`;
         return {
           hasInlinePreview: !!pr && pr.width > 0 && pr.height > 0,
           hasCloseControl,
-          rect: { width: r3.width, height: r3.height, top: r3.top, bottom: r3.bottom }
+          rect: { width: r3.width, height: r3.height, top: r3.top, bottom: r3.bottom, left: r3.left, right: r3.right }
         };
       }
-      function immersiveOpen() {
+      function collectImmersiveChips() {
+        return gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map(hostOpenSignal);
+      }
+      function immersiveOpen(chips = collectImmersiveChips()) {
         const chatWindow = gemini.q(gemini.SEL.chatWindow);
         return isImmersiveOpen({
           chatWindowHasCanvasStyling: !!gemini.q(gemini.SEL.canvasWindow ?? CANVAS_WINDOW_SELECTOR) || !!chatWindow?.classList.contains("lm-canvas-styling"),
-          chips: gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map(hostOpenSignal),
+          chips,
           viewportHeight: innerHeight
         });
       }
-      function syncImmersiveClass(open = immersiveOpen()) {
+      function railBlockedByImmersive(chips = collectImmersiveChips()) {
+        const scroller = gemini.scroller();
+        if (!scroller) return immersiveOpen(chips);
+        const r3 = scroller.getBoundingClientRect();
+        if (r3.width < 1 || r3.height < 1) return true;
+        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        const composer = gemini.composer()?.getBoundingClientRect();
+        const bottom = composer && composer.top > r3.top ? composer.top : r3.bottom;
+        const left = r3.right - 2.5 * rem - 0.75 * rem;
+        return shouldHideRailForImmersive({
+          railRect: { left, right: left + 2.5 * rem, top: Math.max(r3.top, 0), bottom },
+          chips,
+          viewportHeight: innerHeight
+        });
+      }
+      function syncImmersiveClass(chips = collectImmersiveChips()) {
+        const open = immersiveOpen(chips);
         document.documentElement.classList.toggle("ggpp-immersive-open", open);
         document.body?.classList.toggle("ggpp-immersive-open", open);
         return open;
       }
       function render() {
         collect2();
-        const open = syncImmersiveClass();
-        rail.hidden = items.length < 2 || open;
+        const chips = collectImmersiveChips();
+        syncImmersiveClass(chips);
+        rail.hidden = items.length < 2 || railBlockedByImmersive(chips);
         if (rail.hidden) return;
         const waiting2 = gemini.messages().some((m3) => isPermissionWaitText(m3.text));
         const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating() && !waiting2);
@@ -5972,7 +6003,9 @@ Reply with exactly ALLOW or DENY.`;
           rail.hidden = true;
           return;
         }
-        if (syncImmersiveClass()) {
+        const chips = collectImmersiveChips();
+        syncImmersiveClass(chips);
+        if (railBlockedByImmersive(chips)) {
           rail.hidden = true;
           return;
         }
@@ -8020,9 +8053,10 @@ Reply with exactly ALLOW or DENY.`;
     return `
       input-container.input-gradient, input-container, input-container .input-area-container, input-area-v2 { background: transparent !important; box-shadow: none !important; }
       input-container::before, input-container::after { background: none !important; }
-      input-area-v2 { overflow: clip; }
       input-area-v2 .input-area {
         border-radius: var(--ggpp-composer-radius, 32px) !important;
+        border: 1px solid var(--gem-sys-color--outline-variant, color-mix(in srgb, currentColor 18%, transparent)) !important;
+        box-sizing: border-box;
         background-color: color-mix(in srgb, var(--gem-sys-color--surface-container, var(--ggpp-surface)) ${op}%, transparent) !important;
         ${bl > 0 ? `backdrop-filter: blur(${bl}px) !important;` : ""}
       }

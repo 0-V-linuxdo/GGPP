@@ -19,9 +19,10 @@ export function buildComposerOpacityCss(opacity: unknown, blur: unknown): string
   return `
       input-container.input-gradient, input-container, input-container .input-area-container, input-area-v2 { background: transparent !important; box-shadow: none !important; }
       input-container::before, input-container::after { background: none !important; }
-      input-area-v2 { overflow: clip; }
       input-area-v2 .input-area {
         border-radius: var(--ggpp-composer-radius, 32px) !important;
+        border: 1px solid var(--gem-sys-color--outline-variant, color-mix(in srgb, currentColor 18%, transparent)) !important;
+        box-sizing: border-box;
         background-color: color-mix(in srgb, var(--gem-sys-color--surface-container, var(--ggpp-surface)) ${op}%, transparent) !important;
         ${bl > 0 ? `backdrop-filter: blur(${bl}px) !important;` : ""}
       }

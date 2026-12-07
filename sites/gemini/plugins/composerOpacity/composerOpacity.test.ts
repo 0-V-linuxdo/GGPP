@@ -113,6 +113,15 @@ describe("buildComposerOpacityCss", () => {
     const css = buildComposerOpacityCss(50, 16);
     expect(css).toContain("50%");
     expect(css).toContain("backdrop-filter: blur(16px) !important;");
+    expect(css).toContain("border: 1px solid var(--gem-sys-color--outline-variant");
+    expect(css).not.toContain("overflow: clip");
+  });
+
+  test("preserves visible border at 0% opacity without clipping composer children", () => {
+    const css = buildComposerOpacityCss(0, 0);
+    expect(css).toContain("0%");
+    expect(css).toContain("border: 1px solid var(--gem-sys-color--outline-variant");
+    expect(css).not.toContain("overflow: clip");
   });
 
   test("omits backdrop-filter when blur is 0", () => {

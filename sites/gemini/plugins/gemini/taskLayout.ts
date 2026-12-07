@@ -59,7 +59,6 @@ function pageUsSel(name: string): string {
 }
 
 export const IMMERSIVE_CHROME_SELECTOR = [
-  ".ggpp-chatbar",
   ".ggpp-ms",
   ".ggpp-q",
   `.${pageUsSel("ggpp-floating")}`,
@@ -96,8 +95,26 @@ export function looksLikeCanvasCloseControl(label: string): boolean {
 export type ImmersiveChipSignal = {
   hasInlinePreview: boolean;
   hasCloseControl: boolean;
-  rect: { width: number; height: number; top: number; bottom: number };
+  rect: { width: number; height: number; top: number; bottom: number; left?: number; right?: number };
 };
+
+/** Hide the nav rail only when an open immersive host actually overlaps the rail strip. */
+export function shouldHideRailForImmersive(opts: {
+  railRect: { left: number; right: number; top: number; bottom: number };
+  chips: ImmersiveChipSignal[];
+  viewportHeight?: number;
+}): boolean {
+  return opts.chips.some((chip) => {
+    if (!chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight })) return false;
+    if (chip.rect.left === undefined || chip.rect.right === undefined) return true;
+    return rectsOverlap(opts.railRect, {
+      left: chip.rect.left,
+      right: chip.rect.right,
+      top: chip.rect.top,
+      bottom: chip.rect.bottom,
+    });
+  });
+}
 
 /** Preview + Close in the live chip is open; size ≥240×240 in view is the fallback. */
 export function chipLooksOpenFromDom(opts: ImmersiveChipSignal & { viewportHeight?: number }): boolean {
