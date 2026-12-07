@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.51
+// @version      0.2.52
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -7904,7 +7904,7 @@ Reply with exactly ALLOW or DENY.`;
         }
       }
       function syncAllOpenMenus() {
-        for (const menu of document.querySelectorAll(".cdk-overlay-container gem-menu")) {
+        for (const menu of document.querySelectorAll("gem-menu")) {
           syncMenu(menu);
         }
       }
@@ -7926,7 +7926,7 @@ Reply with exactly ALLOW or DENY.`;
         })
       );
       ctx.cleanup(
-        gemini.watch(".cdk-overlay-container gem-menu", (menu) => {
+        gemini.watch("gem-menu", (menu) => {
           const run = () => {
             if (!menu.isConnected) return;
             syncSidebar();
@@ -7937,12 +7937,12 @@ Reply with exactly ALLOW or DENY.`;
           const mo = new MutationObserver(() => {
             if (!mutatingMenu) run();
           });
-          mo.observe(menu, { childList: true });
+          mo.observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-visible"] });
           return () => mo.disconnect();
         })
       );
       ctx.cleanup(
-        gemini.watch(".cdk-overlay-container gem-menu-item.overflow-menu-item", (item) => {
+        gemini.watch("gem-menu-item.overflow-menu-item", (item) => {
           const menu = item.closest("gem-menu");
           if (!menu) return;
           syncSidebar();

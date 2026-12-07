@@ -189,7 +189,7 @@ export default definePlugin({
     }
 
     function syncAllOpenMenus() {
-      for (const menu of document.querySelectorAll<HTMLElement>(".cdk-overlay-container gem-menu")) {
+      for (const menu of document.querySelectorAll<HTMLElement>("gem-menu")) {
         syncMenu(menu);
       }
     }
@@ -214,7 +214,7 @@ export default definePlugin({
     );
 
     ctx.cleanup(
-      gemini.watch(".cdk-overlay-container gem-menu", (menu) => {
+      gemini.watch("gem-menu", (menu) => {
         const run = () => {
           if (!menu.isConnected) return;
           syncSidebar();
@@ -225,13 +225,13 @@ export default definePlugin({
         const mo = new MutationObserver(() => {
           if (!mutatingMenu) run();
         });
-        mo.observe(menu, { childList: true });
+        mo.observe(menu, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-visible"] });
         return () => mo.disconnect();
       }),
     );
 
     ctx.cleanup(
-      gemini.watch(".cdk-overlay-container gem-menu-item.overflow-menu-item", (item) => {
+      gemini.watch("gem-menu-item.overflow-menu-item", (item) => {
         const menu = item.closest<HTMLElement>("gem-menu");
         if (!menu) return;
         syncSidebar();
