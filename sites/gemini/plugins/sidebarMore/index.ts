@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import { classifySidebarNavItem, isOverflowMoreMenu, type SidebarFoldKey } from "./classifySidebarItem";
@@ -135,11 +136,24 @@ export default definePlugin({
         document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         entry.triggerEl.click();
       };
+      clone.addEventListener("pointerenter", () => {
+        clone.classList.add("active");
+        clone.setAttribute("data-active", "true");
+        clone.querySelector("gem-menu-item-content")?.classList.add("active");
+      });
+      clone.addEventListener("pointerleave", () => {
+        clone.classList.remove("active");
+        clone.setAttribute("data-active", "false");
+        clone.querySelector("gem-menu-item-content")?.classList.remove("active");
+      });
       clone.addEventListener("click", activate);
       return clone;
     }
 
+    let mutatingMenu = false;
+
     function syncMenu(menu: HTMLElement) {
+      if (mutatingMenu) return;
       const moreBtn = document.querySelector<HTMLElement>(OVERFLOW_BTN_SEL);
       const isMore = isOverflowMoreMenu({
         hasOverflowMenuItem: !!menu.querySelector("gem-menu-item.overflow-menu-item"),
@@ -147,25 +161,30 @@ export default definePlugin({
       });
       if (!isMore) return;
 
-      for (const old of menu.querySelectorAll(`[${INJECT_ATTR}]`)) old.remove();
-      if (!folded.size) return;
-
-      const nativeItems = [...menu.querySelectorAll<HTMLElement>("gem-menu-item")];
+      const nativeItems = [...menu.querySelectorAll<HTMLElement>(`gem-menu-item:not([${INJECT_ATTR}])`)];
       const template = nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ?? nativeItems[0];
       if (!template) return;
 
-      const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
-      const existingPaths = new Set(
-        nativeItems.map((el) => normalizePath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean),
-      );
+      mutatingMenu = true;
+      try {
+        for (const old of menu.querySelectorAll(`[${INJECT_ATTR}]`)) old.remove();
+        if (!folded.size) return;
 
-      const firstNative = nativeItems[0];
-      for (const entry of folded.values()) {
-        if (existingValues.has(entry.key)) continue;
-        const entryPath = normalizePath(entry.href);
-        if (entryPath && existingPaths.has(entryPath)) continue;
-        const node = buildMenuItem(template, entry);
-        firstNative.before(node);
+        const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
+        const existingPaths = new Set(
+          nativeItems.map((el) => normalizePath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean),
+        );
+
+        const firstNative = nativeItems[0];
+        for (const entry of folded.values()) {
+          if (existingValues.has(entry.key)) continue;
+          const entryPath = normalizePath(entry.href);
+          if (entryPath && existingPaths.has(entryPath)) continue;
+          const node = buildMenuItem(template, entry);
+          firstNative.before(node);
+        }
+      } finally {
+        mutatingMenu = false;
       }
     }
 
@@ -196,6 +215,25 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(".cdk-overlay-container gem-menu", (menu) => {
+        const run = () => {
+          if (!menu.isConnected) return;
+          syncSidebar();
+          syncMenu(menu);
+        };
+        run();
+        nextFrame(run);
+        const mo = new MutationObserver(() => {
+          if (!mutatingMenu) run();
+        });
+        mo.observe(menu, { childList: true });
+        return () => mo.disconnect();
+      }),
+    );
+
+    ctx.cleanup(
+      gemini.watch(".cdk-overlay-container gem-menu-item.overflow-menu-item", (item) => {
+        const menu = item.closest<HTMLElement>("gem-menu");
+        if (!menu) return;
         syncSidebar();
         syncMenu(menu);
       }),

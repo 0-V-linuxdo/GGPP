@@ -152,7 +152,7 @@ export const NATIVE_FLYOUT_CSS = `
 }
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} mat-icon.lumi-symbols,
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .mat-icon.lumi-symbols {
-  font-family: "lumi-symbols", "Material Symbols Outlined" !important;
+  font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "lumi-symbols" !important;
 }
 .ggpp-native-heading {
   padding: 8px 16px 4px;

@@ -186,7 +186,7 @@ test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for 
   expect(js).toContain('I3.list, "list"');
   expect(js).not.toContain("[I3.ggpp");
   expect(js).not.toContain("if (host && name)");
-  expect(js).toMatch(/@version\s+0\.2\.50/);
+  expect(js).toMatch(/@version\s+0\.2\.51/);
   expect(js).not.toMatch(/@version\s+0\.2\.43/);
   expect(js).not.toMatch(/@version\s+0\.2\.42/);
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
@@ -195,7 +195,7 @@ test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for 
   expect(js).not.toMatch(/@version\s+0\.2\.39/);
   expect(helper).toContain("height: 36px");
   expect(helper).toContain("#ggpp-layer .${NATIVE_FLYOUT_CLASS}");
-  expect(helper).toContain('font-family: "lumi-symbols", "Material Symbols Outlined"');
+  expect(helper).toContain('font-family: "Luminous Symbols"');
   expect(helper).toContain("min-height: 36px");
   expect(helper).toContain("max-height: 36px");
   expect(helper).not.toContain("min-height: 48px");

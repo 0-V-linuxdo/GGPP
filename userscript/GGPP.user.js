@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.50
+// @version      0.2.51
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -7855,6 +7855,16 @@ Reply with exactly ALLOW or DENY.`;
           if (entry.href) link.setAttribute("href", entry.href);
           else link.removeAttribute("href");
         }
+        clone.addEventListener("pointerenter", () => {
+          clone.classList.add("active");
+          clone.setAttribute("data-active", "true");
+          clone.querySelector("gem-menu-item-content")?.classList.add("active");
+        });
+        clone.addEventListener("pointerleave", () => {
+          clone.classList.remove("active");
+          clone.setAttribute("data-active", "false");
+          clone.querySelector("gem-menu-item-content")?.classList.remove("active");
+        });
         clone.addEventListener("click", (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -7864,26 +7874,33 @@ Reply with exactly ALLOW or DENY.`;
         });
         return clone;
       }
+      let mutatingMenu = false;
       function syncMenu(menu) {
+        if (mutatingMenu) return;
         const moreBtn = document.querySelector(OVERFLOW_BTN_SEL);
         const isMore = isOverflowMoreMenu({
           hasOverflowMenuItem: !!menu.querySelector("gem-menu-item.overflow-menu-item"),
           moreButtonExpanded: moreBtn?.getAttribute("aria-expanded") === "true"
         });
         if (!isMore) return;
-        for (const old of menu.querySelectorAll(`[${INJECT_ATTR}]`)) old.remove();
-        if (!folded.size) return;
-        const nativeItems = [...menu.querySelectorAll("gem-menu-item")];
+        const nativeItems = [...menu.querySelectorAll(`gem-menu-item:not([${INJECT_ATTR}])`)];
         const template = nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ?? nativeItems[0];
         if (!template) return;
-        const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
-        const existingPaths = new Set(nativeItems.map((el) => smNormPath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean));
-        const firstNative = nativeItems[0];
-        for (const entry of folded.values()) {
-          if (existingValues.has(entry.key)) continue;
-          const entryPath = smNormPath(entry.href);
-          if (entryPath && existingPaths.has(entryPath)) continue;
-          firstNative.before(buildMenuItem(template, entry));
+        mutatingMenu = true;
+        try {
+          for (const old of menu.querySelectorAll(`[${INJECT_ATTR}]`)) old.remove();
+          if (!folded.size) return;
+          const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
+          const existingPaths = new Set(nativeItems.map((el) => smNormPath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean));
+          const firstNative = nativeItems[0];
+          for (const entry of folded.values()) {
+            if (existingValues.has(entry.key)) continue;
+            const entryPath = smNormPath(entry.href);
+            if (entryPath && existingPaths.has(entryPath)) continue;
+            firstNative.before(buildMenuItem(template, entry));
+          }
+        } finally {
+          mutatingMenu = false;
         }
       }
       function syncAllOpenMenus() {
@@ -7910,6 +7927,24 @@ Reply with exactly ALLOW or DENY.`;
       );
       ctx.cleanup(
         gemini.watch(".cdk-overlay-container gem-menu", (menu) => {
+          const run = () => {
+            if (!menu.isConnected) return;
+            syncSidebar();
+            syncMenu(menu);
+          };
+          run();
+          requestAnimationFrame(run);
+          const mo = new MutationObserver(() => {
+            if (!mutatingMenu) run();
+          });
+          mo.observe(menu, { childList: true });
+          return () => mo.disconnect();
+        })
+      );
+      ctx.cleanup(
+        gemini.watch(".cdk-overlay-container gem-menu-item.overflow-menu-item", (item) => {
+          const menu = item.closest("gem-menu");
+          if (!menu) return;
           syncSidebar();
           syncMenu(menu);
         })
@@ -9978,7 +10013,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
 }
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} mat-icon.lumi-symbols,
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .mat-icon.lumi-symbols {
-  font-family: "lumi-symbols", "Material Symbols Outlined" !important;
+  font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "lumi-symbols" !important;
 }
 .ggpp-native-heading {
   padding: 8px 16px 4px;
@@ -10424,7 +10459,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           mi.setAttribute("data-mat-icon-name", name);
           mi.setAttribute("data-mat-icon-namespace", srcIcon?.getAttribute("data-mat-icon-namespace") || "lumi-symbols");
           copyNgAttrs(srcIcon ?? src ?? template, mi);
-          mi.textContent = name;
+          mi.replaceChildren();
           host2.append(mi);
           return host2;
         }
@@ -10720,6 +10755,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       }
       function fill(panel, trigger) {
         if (!trigger || !isMenuPanelOpen(panel) || nested(panel)) return;
+        if (panel.querySelector("gem-menu-item.overflow-menu-item")) return;
         const c3 = classify(trigger, gemini.SEL);
         const list2 = [...items.values()].filter((i3) => i3.location === c3.location && (!i3.when || i3.when(c3))).sort((a3, b3) => (a3.order ?? 0) - (b3.order ?? 0));
         if (!list2.length) return;

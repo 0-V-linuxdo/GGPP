@@ -341,7 +341,7 @@ export default definePlugin({
         mi.setAttribute("data-mat-icon-name", name);
         mi.setAttribute("data-mat-icon-namespace", srcIcon?.getAttribute("data-mat-icon-namespace") || "lumi-symbols");
         copyNgAttrs(srcIcon ?? src ?? template, mi);
-        mi.textContent = name;
+        mi.replaceChildren();
         host.append(mi);
         return host;
       }
@@ -652,6 +652,7 @@ export default definePlugin({
 
     function fill(panel: HTMLElement, trigger: HTMLElement | null) {
       if (!trigger || !isMenuPanelOpen(panel) || nested(panel)) return;
+      if (panel.querySelector("gem-menu-item.overflow-menu-item")) return;
       const c = classify(trigger, gemini.SEL);
       const list = [...items.values()]
         .filter((i) => i.location === c.location && (!i.when || i.when(c)))

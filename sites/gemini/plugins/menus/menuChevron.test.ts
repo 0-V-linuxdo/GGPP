@@ -25,8 +25,9 @@ describe("submenu chevron host-pseudo suppression", () => {
     expect(menusSrc).toContain("mat-mdc-menu-item-submenu-trigger");
   });
 
-  test("native flyout forces the Lumi ligature font on mat-icon", () => {
+  test("native flyout forces the Luminous Symbols ligature font on mat-icon", () => {
     expect(flyoutSrc).toContain("mat-icon.lumi-symbols");
-    expect(flyoutSrc).toContain('font-family: "lumi-symbols", "Material Symbols Outlined" !important;');
+    expect(flyoutSrc).toContain('font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "lumi-symbols" !important;');
+    expect(menusSrc).not.toContain("mi.textContent = name;");
   });
 });
