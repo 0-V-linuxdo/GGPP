@@ -1,0 +1,193 @@
+import { definePlugin } from "../../shims/types";
+import { h } from "../../../../src/lib/dom";
+import { I } from "../../../../src/lib/icons";
+import type { GeminiApi } from "../gemini";
+import type { MenusApi } from "../menus";
+import {
+  getModelCatalog,
+  getReplyModel,
+  normalizeResponseId,
+  recordModelCapture,
+  resolveModelLabel,
+  type ModelCaptureResult,
+  type ModelLabelFormat,
+} from "./parseModelInfo";
+
+const BADGE_CLASS = "ggpp-reply-model";
+
+export function responseIdOfElement(message: Element | null | undefined): string | null {
+  if (!message) return null;
+  const mc = message.querySelector<HTMLElement>("message-content[id]");
+  if (mc?.id) {
+    const rid = normalizeResponseId(mc.id);
+    if (rid) return rid;
+  }
+  const inner = message.querySelector<HTMLElement>("[id*='r_']");
+  if (inner?.id) {
+    const rid = normalizeResponseId(inner.id);
+    if (rid) return rid;
+  }
+  const conv = message.closest<HTMLElement>(".conversation-container[id]");
+  if (conv?.id) {
+    const rid = normalizeResponseId(conv.id);
+    if (rid) return rid;
+  }
+  return null;
+}
+
+export default definePlugin({
+  id: "responseModel",
+  name: "ResponseModel",
+  description: "Show which Gemini model generated each reply in the reply actions bar and its More (…) menu.",
+  tags: ["Messages"],
+  icon: I.brain,
+  enabledByDefault: true,
+  liveSettings: true,
+  updated: "2026-12-07",
+  dependencies: ["gemini", "menus"],
+  settings: {
+    showInMenu: {
+      type: "boolean",
+      label: "Show in More (…) menu",
+      description: "Show 'Used <model> model' at the bottom of each reply's More (…) menu, like Gemini Desktop.",
+      default: true,
+    },
+    showInline: {
+      type: "boolean",
+      label: "Show in reply actions bar",
+      description: "Display a subtle model badge next to each reply's action buttons.",
+      default: true,
+    },
+    format: {
+      type: "select",
+      label: "Inline label format",
+      description: "How the inline badge formats the model name.",
+      default: "name",
+      options: [
+        { value: "name", label: "Model name (e.g. 4 Neon)" },
+        { value: "used", label: "Desktop style (Used 4 Neon model)" },
+        { value: "slug", label: "Model ID slug (e.g. gemini-4-neon)" },
+      ],
+      showIf: (v) => !!v.showInline,
+    },
+  },
+  start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
+    const menus = ctx.use<MenusApi>("menus");
+
+    ctx.css(`
+      .${BADGE_CLASS} {
+        display: inline-flex;
+        align-items: center;
+        margin-inline-start: 6px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font: 400 12px/16px var(--ggpp-font, "Google Sans Text", sans-serif);
+        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6));
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        white-space: nowrap;
+        user-select: text;
+        align-self: center;
+      }
+      body.ggpp-immersive-open .${BADGE_CLASS} { display: none !important; }
+    `);
+
+    const labelFor = (message: Element | null | undefined, fmt: ModelLabelFormat): string | null => {
+      const rid = responseIdOfElement(message);
+      if (!rid) return null;
+      return resolveModelLabel(getReplyModel(rid), getModelCatalog(), fmt);
+    };
+
+    const syncOne = (response: HTMLElement) => {
+      const existing = response.querySelector<HTMLElement>(`.${BADGE_CLASS}`);
+      if (!ctx.settings.showInline) {
+        existing?.remove();
+        return;
+      }
+      const fmt = (ctx.settings.format as ModelLabelFormat) || "name";
+      const text = labelFor(response, fmt);
+      if (!text) {
+        existing?.remove();
+        return;
+      }
+      const actions = response.querySelector<HTMLElement>(gemini.SEL.responseActions);
+      const host =
+        actions?.querySelector<HTMLElement>(".buttons-container-v2, .actions-container-v2") ??
+        actions;
+      if (!host) return;
+      const usedTitle = labelFor(response, "used") ?? text;
+      if (existing) {
+        if (existing.textContent !== text) existing.textContent = text;
+        if (existing.title !== usedTitle) existing.title = usedTitle;
+        if (existing.parentElement !== host) host.append(existing);
+        return;
+      }
+      const badge = h("span", { class: BADGE_CLASS, title: usedTitle }, text);
+      host.append(badge);
+    };
+
+    const syncAll = () => {
+      for (const el of gemini.qa(gemini.SEL.modelResponse)) syncOne(el);
+    };
+
+    // Soft fallback for brand-new replies generated in this tab before hNvQHb reloads.
+    let activePickerModel: string | null = null;
+    const readPickerModel = () => {
+      const btn = gemini.q(gemini.SEL.modeButton);
+      const t = btn?.innerText?.replace(/\s+/g, " ").trim() ?? "";
+      return t && t.length <= 40 ? t : null;
+    };
+
+    ctx.on("gemini:generating", (on: boolean) => {
+      if (on) {
+        activePickerModel = readPickerModel();
+        return;
+      }
+      if (activePickerModel) {
+        const all = gemini.qa(gemini.SEL.modelResponse);
+        const last = all[all.length - 1];
+        const rid = responseIdOfElement(last);
+        if (rid && !getReplyModel(rid)) {
+          recordModelCapture({
+            replies: [{ responseId: rid, modelName: activePickerModel, inferred: true }],
+            catalog: [],
+          });
+        }
+      }
+      syncAll();
+    });
+
+    ctx.on("net:models", (capture: ModelCaptureResult) => {
+      if (capture) recordModelCapture(capture);
+      syncAll();
+    });
+
+    ctx.on("settings:responseModel", syncAll);
+    ctx.on("gemini:route", () => ctx.setTimeout(syncAll, 300));
+
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.modelResponse, (response) => {
+        syncOne(response);
+        const mo = new MutationObserver(() => syncOne(response));
+        mo.observe(response, { childList: true, subtree: true });
+        return () => {
+          mo.disconnect();
+          response.querySelector(`.${BADGE_CLASS}`)?.remove();
+        };
+      }),
+    );
+
+    ctx.cleanup(
+      menus.register({
+        id: "ggpp-response-model",
+        location: "message",
+        order: 999,
+        disabled: true,
+        when: (c) => !!ctx.settings.showInMenu && !!labelFor(c.message, "used"),
+        label: (c) => labelFor(c.message, "used") ?? "",
+      }),
+    );
+
+    syncAll();
+  },
+});

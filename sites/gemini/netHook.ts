@@ -1,4 +1,5 @@
 /* global unsafeWindow, exportFunction */
+import { parseModelsFromResponse } from "./plugins/responseModel/parseModelInfo";
 declare const unsafeWindow: Window | undefined;
 declare const exportFunction: undefined | ((fn: any, targetScope: any, options?: any) => any);
 
@@ -42,6 +43,7 @@ export function installNetHook() {
   }
 
   const REPLY = /\/processSession\b|StreamGenerate/i;
+  const MODEL_RPC = /batchexecute|StreamGenerate|\/processSession\b/i;
   const WATCH = /gemini\.google\.com|clients6\.google\.com|googleapis\.com/i;
   const CONV = /(?<![a-z0-9_])c_([0-9a-f]{12,})/gi;
   let seq = 0;
@@ -110,6 +112,15 @@ export function installNetHook() {
     return requestId;
   };
   const onReplyEnd = (requestId: string, error = false) => emit({ phase: "end", requestId, error });
+  const inspectModels = (url: string, text: string) => {
+    if (!text || !MODEL_RPC.test(url)) return;
+    try {
+      const cap = parseModelsFromResponse(url, text);
+      if (cap.replies.length || cap.catalog.length) {
+        emit({ phase: "models", replies: cap.replies, catalog: cap.catalog });
+      }
+    } catch {}
+  };
 
   const wrapFetch = () => {
     const orig = w.fetch;
@@ -131,6 +142,8 @@ export function installNetHook() {
             const reader = clone.body?.getReader?.();
             if (reader) {
               (async () => {
+                const captureModels = MODEL_RPC.test(url);
+                let captured = "";
                 try {
                   for (;;) {
                     const { done, value } = await reader.read();
@@ -138,12 +151,14 @@ export function installNetHook() {
                     e.chunks++;
                     e.bytes += value?.byteLength || 0;
                     const text = value ? new TextDecoder().decode(value) : "";
+                    if (captureModels && captured.length < 2_000_000) captured += text;
                     const ids = idsIn(text);
                     if (ids.length) {
                       e.ids = [...new Set([...e.ids, ...ids])];
                       emit({ phase: "chunk", ids, bytes: e.bytes, url: e.url });
                     }
                   }
+                  if (captureModels && captured) inspectModels(url, captured);
                 } catch {}
               })();
             }
@@ -178,6 +193,13 @@ export function installNetHook() {
       this.addEventListener("loadend", () => {
         if (e) e.end = Date.now();
         if (requestId) onReplyEnd(requestId, (this as any).status >= 400);
+        if (MODEL_RPC.test(meta.url || "")) {
+          try {
+            if (!this.responseType || this.responseType === "text") {
+              inspectModels(meta.url || "", String(this.responseText || ""));
+            }
+          } catch {}
+        }
       });
       if (e) {
         this.addEventListener("progress", (ev: any) => {

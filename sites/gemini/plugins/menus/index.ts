@@ -41,6 +41,8 @@ export interface MenuItem {
   order?: number;
   /** Return false to hide the item for this menu. */
   when?: (c: MenuContext) => boolean;
+  /** Render as a muted, non-interactive info row (no leading icon). */
+  disabled?: boolean;
   /** Called when the item is chosen. Ignored when the item has a submenu. */
   onSelect?(c: MenuContext): void;
   /** Entries of a flyout that opens beside the item on hover or click. */
@@ -541,6 +543,19 @@ export default definePlugin({
       const label = typeof item.label === "function" ? item.label(c) : item.label;
       const el = paintNativeItem(template, label, item.icon, item.submenu ? "more" : null);
       el.dataset.ggppItem = item.id;
+      if (item.disabled) {
+        el.classList.add("ggpp-native-info");
+        el.setAttribute("aria-disabled", "true");
+        el.tabIndex = -1;
+        el.querySelectorAll("gem-icon, .ggpp-native-icon").forEach((n) => n.remove());
+        const swallow = (e: Event) => {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        };
+        el.addEventListener("pointerdown", swallow, true);
+        el.addEventListener("click", swallow, true);
+        return el;
+      }
       let selected = false;
       const activateSelect = (e: Event) => {
         if ("button" in e && (e as PointerEvent).button !== 0) return;
@@ -652,6 +667,7 @@ export default definePlugin({
       .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
+      .ggpp-native-info { opacity: 0.62; cursor: default !important; pointer-events: none; font-size: 13px; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-item.mat-mdc-menu-item-submenu-trigger::after,
       .ggpp-native-item[aria-haspopup="menu"]::after { content: none !important; display: none !important; }

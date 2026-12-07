@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.45
+// @version      0.2.46
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -2594,6 +2594,191 @@ Public License instead of this License.  But first, please read
     }
     return fn2;
   }
+  var RM_HEX_ID = /^[0-9a-f]{12,}$/i;
+  var RM_RESP_ID = /r_([0-9a-f]{8,})/i;
+  var RM_BARE_HEX = /^([0-9a-f]{12,})$/i;
+  function normalizeResponseId(raw) {
+    if (!raw) return null;
+    const s = String(raw).trim();
+    const m = s.match(RM_RESP_ID);
+    if (m) return `r_${m[1].toLowerCase()}`;
+    const b = s.match(RM_BARE_HEX);
+    if (b) return `r_${b[1].toLowerCase()}`;
+    return null;
+  }
+  function extractWrbPayloadsForModels(body) {
+    if (!body || typeof body !== "string") return [];
+    const clean = body.replace(/^\)\]\}'\s*/, "");
+    const out = [];
+    for (const line of clean.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("[")) continue;
+      let parsed;
+      try {
+        parsed = JSON.parse(trimmed);
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(parsed)) continue;
+      for (const item of parsed) {
+        if (Array.isArray(item) && item[0] === "wrb.fr" && typeof item[1] === "string" && typeof item[2] === "string") {
+          out.push({ rpcid: item[1], raw: item[2] });
+        }
+      }
+    }
+    return out;
+  }
+  function rmShortStr(v, maxLen = 80) {
+    if (typeof v !== "string") return void 0;
+    const s = v.trim();
+    if (!s || s.length > maxLen) return void 0;
+    return s;
+  }
+  function parseModelCatalogPayload(payload) {
+    if (!Array.isArray(payload)) return [];
+    const list = payload[15];
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const entry of list) {
+      if (!Array.isArray(entry)) continue;
+      const id = rmShortStr(entry[0], 64);
+      if (!id || !RM_HEX_ID.test(id)) continue;
+      const name = rmShortStr(entry[2]) ?? rmShortStr(entry[1]) ?? rmShortStr(entry[12]);
+      if (!name || RM_HEX_ID.test(name)) continue;
+      const key = id.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push([key, name]);
+    }
+    return out;
+  }
+  function parseConversationModelsPayload(payload) {
+    if (!Array.isArray(payload)) return [];
+    const turns = payload[0];
+    if (!Array.isArray(turns)) return [];
+    const out = [];
+    for (const turn of turns) {
+      if (!Array.isArray(turn)) continue;
+      const responseId = normalizeResponseId(Array.isArray(turn[0]) ? turn[0][1] : void 0);
+      if (!responseId) continue;
+      const resp = Array.isArray(turn[3]) ? turn[3] : null;
+      const req = Array.isArray(turn[2]) ? turn[2] : null;
+      const modelName = rmShortStr(resp?.[21]);
+      const modelSlug = rmShortStr(resp?.[31]);
+      const rawId = [resp?.[14], resp?.[17], req?.[4]].find((v) => typeof v === "string" && RM_HEX_ID.test(v));
+      const modelId = rawId?.toLowerCase();
+      if (modelName || modelSlug || modelId) out.push({ responseId, modelName, modelSlug, modelId });
+    }
+    return out;
+  }
+  function parseStreamModels(body) {
+    if (!body || typeof body !== "string") return [];
+    const out = [];
+    const seen = new Set();
+    for (const { raw } of extractWrbPayloadsForModels(body)) {
+      let payload;
+      try {
+        payload = JSON.parse(raw);
+      } catch {
+        continue;
+      }
+      if (!Array.isArray(payload)) continue;
+      const responseId = normalizeResponseId(Array.isArray(payload[1]) ? payload[1][1] : void 0);
+      if (!responseId || seen.has(responseId)) continue;
+      let modelName, modelSlug, modelId;
+      const stack = [payload];
+      let steps = 0;
+      while (stack.length && steps < 400) {
+        steps++;
+        const cur = stack.pop();
+        if (!Array.isArray(cur)) continue;
+        if (!modelSlug) {
+          const slug = cur.find((x) => typeof x === "string" && /^gemini-[a-z0-9.-]{2,40}$/i.test(x));
+          if (slug) modelSlug = slug;
+        }
+        if (!modelName && typeof cur[21] === "string" && cur[21].length > 0 && cur[21].length <= 60 && typeof cur[14] === "string" && RM_HEX_ID.test(cur[14])) {
+          modelName = cur[21].trim();
+          modelId = cur[14].toLowerCase();
+          if (typeof cur[31] === "string" && cur[31].length <= 60) modelSlug = cur[31].trim();
+        }
+        for (const child of cur) {
+          if (Array.isArray(child)) stack.push(child);
+        }
+      }
+      if (modelName || modelSlug || modelId) {
+        seen.add(responseId);
+        out.push({ responseId, modelName, modelSlug, modelId });
+      }
+    }
+    return out;
+  }
+  function parseModelsFromResponse(url, body) {
+    const replies = [];
+    const catalog = [];
+    if (!url || !body) return { replies, catalog };
+    if (url.includes("batchexecute")) {
+      for (const { rpcid, raw } of extractWrbPayloadsForModels(body)) {
+        if (rpcid !== "hNvQHb" && rpcid !== "otAQ7b") continue;
+        let payload;
+        try {
+          payload = JSON.parse(raw);
+        } catch {
+          continue;
+        }
+        if (rpcid === "hNvQHb") replies.push(...parseConversationModelsPayload(payload));
+        else if (rpcid === "otAQ7b") catalog.push(...parseModelCatalogPayload(payload));
+      }
+      return { replies, catalog };
+    }
+    if (/StreamGenerate|processSession/i.test(url)) replies.push(...parseStreamModels(body));
+    return { replies, catalog };
+  }
+  function resolveModelLabel(info, catalog, format = "name") {
+    if (!info) return null;
+    const name = info.modelName || (info.modelId ? catalog.get(info.modelId.toLowerCase()) : void 0) || info.modelSlug;
+    if (!name) return null;
+    if (format === "used") return `Used ${name} model`;
+    if (format === "slug") return info.modelSlug || name;
+    return name;
+  }
+  var rmReplyMap = /* @__PURE__ */ new Map();
+  var rmCatalogMap = /* @__PURE__ */ new Map();
+  function recordModelCapture(capture) {
+    let changed = false;
+    for (const [id, name] of capture.catalog ?? []) {
+      const key = id.toLowerCase();
+      if (rmCatalogMap.get(key) !== name) {
+        rmCatalogMap.set(key, name);
+        changed = true;
+      }
+    }
+    for (const item of capture.replies ?? []) {
+      const rid = normalizeResponseId(item.responseId);
+      if (!rid) continue;
+      const prev = rmReplyMap.get(rid);
+      if (prev && !prev.inferred && item.inferred) continue;
+      const merged = {
+        responseId: rid,
+        modelName: item.modelName ?? prev?.modelName,
+        modelSlug: item.modelSlug ?? prev?.modelSlug,
+        modelId: item.modelId?.toLowerCase() ?? prev?.modelId,
+        inferred: item.inferred ? (prev ? prev.inferred : true) : false
+      };
+      if (!prev || prev.modelName !== merged.modelName || prev.modelSlug !== merged.modelSlug || prev.modelId !== merged.modelId || prev.inferred !== merged.inferred) {
+        rmReplyMap.set(rid, merged);
+        changed = true;
+      }
+    }
+    return changed;
+  }
+  function getReplyModel(responseId) {
+    const rid = normalizeResponseId(responseId);
+    return rid ? rmReplyMap.get(rid) : void 0;
+  }
+  function getModelCatalog() {
+    return rmCatalogMap;
+  }
   function installNetHook() {
     const w4 = resolveNetHookWindow();
     if (w4.__ggppNetHook) return;
@@ -2607,6 +2792,7 @@ Public License instead of this License.  But first, please read
       }
     }
     const REPLY = /\/processSession\b|StreamGenerate/i;
+    const MODEL_RPC = /batchexecute|StreamGenerate|\/processSession\b/i;
     const WATCH = /gemini\.google\.com|clients6\.google\.com|googleapis\.com/i;
     const CONV = /(?<![a-z0-9_])c_([0-9a-f]{12,})/gi;
     let seq4 = 0;
@@ -2676,6 +2862,14 @@ Public License instead of this License.  But first, please read
       return requestId;
     };
     const onReplyEnd = (requestId, error = false) => emit12({ phase: "end", requestId, error });
+    const inspectModels = (url, text) => {
+      if (!text || !MODEL_RPC.test(url)) return;
+      try {
+        const cap = parseModelsFromResponse(url, text);
+        if (cap.replies.length || cap.catalog.length) emit12({ phase: "models", replies: cap.replies, catalog: cap.catalog });
+      } catch {
+      }
+    };
     const wrapFetch2 = () => {
       const orig = w4.fetch;
       if (typeof orig !== "function") return;
@@ -2696,6 +2890,8 @@ Public License instead of this License.  But first, please read
               const reader = clone3.body?.getReader?.();
               if (reader) {
                 (async () => {
+                  const captureModels = MODEL_RPC.test(url);
+                  let captured = "";
                   try {
                     for (; ; ) {
                       const { done, value } = await reader.read();
@@ -2703,12 +2899,14 @@ Public License instead of this License.  But first, please read
                       e3.chunks++;
                       e3.bytes += value?.byteLength || 0;
                       const text = value ? new TextDecoder().decode(value) : "";
+                      if (captureModels && captured.length < 2e6) captured += text;
                       const ids = idsIn(text);
                       if (ids.length) {
                         e3.ids = [.../* @__PURE__ */ new Set([...e3.ids, ...ids])];
                         emit12({ phase: "chunk", ids, bytes: e3.bytes, url: e3.url });
                       }
                     }
+                    if (captureModels && captured) inspectModels(url, captured);
                   } catch {
                   }
                 })();
@@ -2744,6 +2942,12 @@ Public License instead of this License.  But first, please read
         this.addEventListener("loadend", () => {
           if (e3) e3.end = Date.now();
           if (requestId) onReplyEnd(requestId, this.status >= 400);
+          if (MODEL_RPC.test(meta2.url || "")) {
+            try {
+              if (!this.responseType || this.responseType === "text") inspectModels(meta2.url || "", String(this.responseText || ""));
+            } catch {
+            }
+          }
         });
         if (e3) {
           this.addEventListener("progress", (ev) => {
@@ -3834,6 +4038,13 @@ Public License instead of this License.  But first, please read
               });
             } else if (d3.phase === "log") {
               kernel?.emit("net:log", Array.isArray(d3.entries) ? d3.entries.map(String) : []);
+            } else if (d3.phase === "models") {
+              const capture = {
+                replies: Array.isArray(d3.replies) ? d3.replies : [],
+                catalog: Array.isArray(d3.catalog) ? d3.catalog : []
+              };
+              recordModelCapture(capture);
+              kernel?.emit("net:models", capture);
             }
           } catch {
           }
@@ -7463,6 +7674,165 @@ Reply with exactly ALLOW or DENY.`;
   });
 
   var FOOTER_DISCLAIMER_CSS = "hallucination-disclaimer, .hallucination-disclaimer { visibility: hidden !important; }";
+  function responseIdOfElement(message) {
+    if (!message) return null;
+    const mc = message.querySelector("message-content[id]");
+    if (mc?.id) {
+      const rid = normalizeResponseId(mc.id);
+      if (rid) return rid;
+    }
+    const inner = message.querySelector("[id*='r_']");
+    if (inner?.id) {
+      const rid = normalizeResponseId(inner.id);
+      if (rid) return rid;
+    }
+    const conv = message.closest(".conversation-container[id]");
+    if (conv?.id) {
+      const rid = normalizeResponseId(conv.id);
+      if (rid) return rid;
+    }
+    return null;
+  }
+  var responseModel_default = definePlugin({
+    id: "responseModel",
+    name: "ResponseModel",
+    description: "Show which Gemini model generated each reply in the reply actions bar and its More (\u2026) menu.",
+    tags: ["Messages"],
+    icon: I3.brain,
+    enabledByDefault: true,
+    liveSettings: true,
+    updated: "2026-12-07",
+    dependencies: ["gemini", "menus"],
+    settings: {
+      showInMenu: {
+        type: "boolean",
+        label: "Show in More (\u2026) menu",
+        description: "Show 'Used <model> model' at the bottom of each reply's More (\u2026) menu, like Gemini Desktop.",
+        default: true
+      },
+      showInline: {
+        type: "boolean",
+        label: "Show in reply actions bar",
+        description: "Display a subtle model badge next to each reply's action buttons.",
+        default: true
+      },
+      format: {
+        type: "select",
+        label: "Inline label format",
+        description: "How the inline badge formats the model name.",
+        default: "name",
+        options: [
+          { value: "name", label: "Model name (e.g. 4 Neon)" },
+          { value: "used", label: "Desktop style (Used 4 Neon model)" },
+          { value: "slug", label: "Model ID slug (e.g. gemini-4-neon)" }
+        ],
+        showIf: (v3) => !!v3.showInline
+      }
+    },
+    start(ctx) {
+      const gemini = ctx.use("gemini");
+      const menus = ctx.use("menus");
+      const BADGE_CLASS = "ggpp-reply-model";
+      ctx.css(`
+        .${BADGE_CLASS} {
+          display: inline-flex;
+          align-items: center;
+          margin-inline-start: 6px;
+          padding: 2px 8px;
+          border-radius: 999px;
+          font: 400 12px/16px var(--ggpp-font, "Google Sans Text", sans-serif);
+          color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6));
+          background: color-mix(in srgb, currentColor 8%, transparent);
+          white-space: nowrap;
+          user-select: text;
+          align-self: center;
+        }
+        body.ggpp-immersive-open .${BADGE_CLASS} { display: none !important; }
+      `);
+      const labelFor = (message, fmt) => {
+        const rid = responseIdOfElement(message);
+        if (!rid) return null;
+        return resolveModelLabel(getReplyModel(rid), getModelCatalog(), fmt);
+      };
+      const syncOne = (response) => {
+        const existing = response.querySelector(`.${BADGE_CLASS}`);
+        if (!ctx.settings.showInline) {
+          existing?.remove();
+          return;
+        }
+        const fmt = ctx.settings.format || "name";
+        const text = labelFor(response, fmt);
+        if (!text) {
+          existing?.remove();
+          return;
+        }
+        const actions = response.querySelector(gemini.SEL.responseActions);
+        const host = actions?.querySelector(".buttons-container-v2, .actions-container-v2") ?? actions;
+        if (!host) return;
+        const usedTitle = labelFor(response, "used") ?? text;
+        if (existing) {
+          if (existing.textContent !== text) existing.textContent = text;
+          if (existing.title !== usedTitle) existing.title = usedTitle;
+          if (existing.parentElement !== host) host.append(existing);
+          return;
+        }
+        const badge = h4("span", { class: BADGE_CLASS, title: usedTitle }, text);
+        host.append(badge);
+      };
+      const syncAll = () => {
+        for (const el of gemini.qa(gemini.SEL.modelResponse)) syncOne(el);
+      };
+      let activePickerModel = null;
+      const readPickerModel = () => {
+        const btn = gemini.q(gemini.SEL.modeButton);
+        const t = btn?.innerText?.replace(/\s+/g, " ").trim() ?? "";
+        return t && t.length <= 40 ? t : null;
+      };
+      ctx.on("gemini:generating", (on3) => {
+        if (on3) {
+          activePickerModel = readPickerModel();
+          return;
+        }
+        if (activePickerModel) {
+          const all = gemini.qa(gemini.SEL.modelResponse);
+          const last = all[all.length - 1];
+          const rid = responseIdOfElement(last);
+          if (rid && !getReplyModel(rid)) {
+            recordModelCapture({ replies: [{ responseId: rid, modelName: activePickerModel, inferred: true }], catalog: [] });
+          }
+        }
+        syncAll();
+      });
+      ctx.on("net:models", (capture) => {
+        if (capture) recordModelCapture(capture);
+        syncAll();
+      });
+      ctx.on("settings:responseModel", syncAll);
+      ctx.on("gemini:route", () => ctx.setTimeout(syncAll, 300));
+      ctx.cleanup(
+        gemini.watch(gemini.SEL.modelResponse, (response) => {
+          syncOne(response);
+          const mo = new MutationObserver(() => syncOne(response));
+          mo.observe(response, { childList: true, subtree: true });
+          return () => {
+            mo.disconnect();
+            response.querySelector(`.${BADGE_CLASS}`)?.remove();
+          };
+        })
+      );
+      ctx.cleanup(
+        menus.register({
+          id: "ggpp-response-model",
+          location: "message",
+          order: 999,
+          disabled: true,
+          when: (c3) => !!ctx.settings.showInMenu && !!labelFor(c3.message, "used"),
+          label: (c3) => labelFor(c3.message, "used") ?? ""
+        })
+      );
+      syncAll();
+    }
+  });
   var hideFooterDisclaimer_default = definePlugin({
     id: "hideFooterDisclaimer",
     name: "HideFooterDisclaimer",
@@ -10009,6 +10379,19 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         const label = typeof item.label === "function" ? item.label(c3) : item.label;
         const el = paintNativeItem(template, label, item.icon, item.submenu ? "more" : null);
         el.dataset.ggppItem = item.id;
+        if (item.disabled) {
+          el.classList.add("ggpp-native-info");
+          el.setAttribute("aria-disabled", "true");
+          el.tabIndex = -1;
+          el.querySelectorAll("gem-icon, .ggpp-native-icon").forEach((n2) => n2.remove());
+          const swallow = (e3) => {
+            e3.preventDefault();
+            e3.stopImmediatePropagation();
+          };
+          el.addEventListener("pointerdown", swallow, true);
+          el.addEventListener("click", swallow, true);
+          return el;
+        }
         let selected = false;
         const activateSelect = (e3) => {
           if ("button" in e3 && e3.button !== 0) return;
@@ -10110,6 +10493,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
+      .ggpp-native-info { opacity: 0.62; cursor: default !important; pointer-events: none; font-size: 13px; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-item.mat-mdc-menu-item-submenu-trigger::after,
       .ggpp-native-item[aria-haspopup="menu"]::after { content: none !important; display: none !important; }
@@ -14736,6 +15120,10 @@ ${depth === 0 ? "\n" : ""}`;
     return d3;
   }), ((U3) => {
     const d3 = typeof hideFooterDisclaimer_default === "function" ? hideFooterDisclaimer_default(U3) : hideFooterDisclaimer_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof responseModel_default === "function" ? responseModel_default(U3) : responseModel_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {

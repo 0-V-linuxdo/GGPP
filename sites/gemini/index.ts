@@ -8,6 +8,7 @@ import { bindApi, getKernelFacade } from "./runtime";
 import { hadExistingGgProfile, migrateGgSettings, preserveLegacyDeclutterDefaults, retireRedundantPlugins } from "./migrate";
 import { installNetHook } from "./netHook";
 import { installUsageObserver } from "./usageObserver";
+import { recordModelCapture } from "./plugins/responseModel/parseModelInfo";
 
 export default (U: any) => {
   bindApi(U);
@@ -80,6 +81,13 @@ export default (U: any) => {
             });
           } else if (d.phase === "log") {
             kernel?.emit("net:log", Array.isArray(d.entries) ? d.entries.map(String) : []);
+          } else if (d.phase === "models") {
+            const capture = {
+              replies: Array.isArray(d.replies) ? d.replies : [],
+              catalog: Array.isArray(d.catalog) ? d.catalog : [],
+            };
+            recordModelCapture(capture);
+            kernel?.emit("net:models", capture);
           }
         } catch {
           /* ignore */
