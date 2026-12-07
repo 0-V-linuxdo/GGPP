@@ -541,13 +541,18 @@ export default definePlugin({
     /** Native-looking item: a clone of a neighbour (keeps Gemini's scoped styles) with our icon and label. */
     function makeItem(template: HTMLElement | undefined, item: MenuItem, c: MenuContext, panel: HTMLElement): HTMLElement {
       const label = typeof item.label === "function" ? item.label(c) : item.label;
-      const el = paintNativeItem(template, label, item.icon, item.submenu ? "more" : null);
-      el.dataset.ggppItem = item.id;
       if (item.disabled) {
-        el.classList.add("ggpp-native-info");
-        el.setAttribute("aria-disabled", "true");
-        el.tabIndex = -1;
-        el.querySelectorAll(".leading-container, .mdc-list-item__start, .trailing-container, .mdc-list-item__end, gem-icon, .ggpp-native-icon").forEach((n) => n.remove());
+        const el = h(
+          "div",
+          {
+            class: "ggpp-native-item ggpp-native-info",
+            role: "menuitem",
+            "aria-disabled": "true",
+            tabindex: -1,
+            dataset: { ggppItem: item.id },
+          },
+          label,
+        );
         const swallow = (e: Event) => {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -556,6 +561,8 @@ export default definePlugin({
         el.addEventListener("click", swallow, true);
         return el;
       }
+      const el = paintNativeItem(template, label, item.icon, item.submenu ? "more" : null);
+      el.dataset.ggppItem = item.id;
       let selected = false;
       const activateSelect = (e: Event) => {
         if ("button" in e && (e as PointerEvent).button !== 0) return;
@@ -667,14 +674,14 @@ export default definePlugin({
       .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
-      .ggpp-native-info { opacity: 0.58; cursor: default !important; pointer-events: none; font-size: 13px !important; min-height: 28px !important; height: auto !important; padding-top: 6px !important; padding-bottom: 4px !important; gap: 0 !important; }
-      .ggpp-native-info .leading-container, .ggpp-native-info .mdc-list-item__start, .ggpp-native-info .trailing-container, .ggpp-native-info .mdc-list-item__end, .ggpp-native-info gem-icon, .ggpp-native-info .ggpp-native-icon { display: none !important; }
-      .ggpp-native-info .mat-mdc-menu-item-text, .ggpp-native-info .gem-menu-item-label, .ggpp-native-info .label { margin-inline-start: 0 !important; padding-inline-start: 0 !important; }
+      .ggpp-native-info { display: block; align-self: stretch; box-sizing: border-box; padding: 6px 16px 4px; font: 400 13px/18px var(--ggpp-font, "Google Sans Text", Roboto, system-ui, sans-serif); color: currentColor; opacity: 0.56; cursor: default !important; pointer-events: none; user-select: none; white-space: nowrap; }
+      gem-menu > .ggpp-native-info { padding: 6px 8px 4px; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-item.mat-mdc-menu-item-submenu-trigger::after,
       .ggpp-native-item[aria-haspopup="menu"]::after { content: none !important; display: none !important; }
       .ggpp-native-item .mat-mdc-menu-submenu-icon { display: none !important; }
-      .ggpp-native-sep { display: block; height: 1px; margin: 6px 12px; background: color-mix(in srgb, currentColor 18%, transparent); cursor: default; }
+      .ggpp-native-sep { display: block; align-self: stretch; width: calc(100% - 32px); box-sizing: border-box; height: 1px; margin: 6px 16px; background: color-mix(in srgb, currentColor 18%, transparent); cursor: default; }
+      gem-menu > .ggpp-native-sep { width: calc(100% - 16px); margin: 6px 8px; }
       ${NATIVE_FLYOUT_CSS}
     `);
 
