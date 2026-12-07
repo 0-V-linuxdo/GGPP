@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.46
+// @version      0.2.47
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -10383,7 +10383,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           el.classList.add("ggpp-native-info");
           el.setAttribute("aria-disabled", "true");
           el.tabIndex = -1;
-          el.querySelectorAll("gem-icon, .ggpp-native-icon").forEach((n2) => n2.remove());
+          el.querySelectorAll(".leading-container, .mdc-list-item__start, .trailing-container, .mdc-list-item__end, gem-icon, .ggpp-native-icon").forEach((n2) => n2.remove());
           const swallow = (e3) => {
             e3.preventDefault();
             e3.stopImmediatePropagation();
@@ -10493,12 +10493,14 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
-      .ggpp-native-info { opacity: 0.62; cursor: default !important; pointer-events: none; font-size: 13px; }
+      .ggpp-native-info { opacity: 0.58; cursor: default !important; pointer-events: none; font-size: 13px !important; min-height: 28px !important; height: auto !important; padding-top: 6px !important; padding-bottom: 4px !important; gap: 0 !important; }
+      .ggpp-native-info .leading-container, .ggpp-native-info .mdc-list-item__start, .ggpp-native-info .trailing-container, .ggpp-native-info .mdc-list-item__end, .ggpp-native-info gem-icon, .ggpp-native-info .ggpp-native-icon { display: none !important; }
+      .ggpp-native-info .mat-mdc-menu-item-text, .ggpp-native-info .gem-menu-item-label, .ggpp-native-info .label { margin-inline-start: 0 !important; padding-inline-start: 0 !important; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
       .ggpp-native-item.mat-mdc-menu-item-submenu-trigger::after,
       .ggpp-native-item[aria-haspopup="menu"]::after { content: none !important; display: none !important; }
       .ggpp-native-item .mat-mdc-menu-submenu-icon { display: none !important; }
-      .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }
+      .ggpp-native-sep { display: block; height: 1px; margin: 6px 12px; background: color-mix(in srgb, currentColor 18%, transparent); cursor: default; }
       ${NATIVE_FLYOUT_CSS}
     `);
       ctx.cleanup(
