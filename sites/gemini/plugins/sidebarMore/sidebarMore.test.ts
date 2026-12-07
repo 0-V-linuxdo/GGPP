@@ -1,0 +1,33 @@
+import { describe, expect, test } from "bun:test";
+import { classifySidebarNavItem, isOverflowMoreMenu } from "./classifySidebarItem";
+
+describe("classifySidebarNavItem", () => {
+  test("classifies Library, Images, Scheduled, and Customize across locales", () => {
+    expect(classifySidebarNavItem({ testId: "library-side-nav-entry-button", href: "library", icon: "features", label: "库" })).toBe("library");
+    expect(classifySidebarNavItem({ href: "/u/1/library", label: "Library" })).toBe("library");
+
+    expect(classifySidebarNavItem({ href: "/u/1/images", icon: "imagesmode", label: "Images" })).toBe("images");
+    expect(classifySidebarNavItem({ icon: "photo_library", label: "图片" })).toBe("images");
+
+    expect(classifySidebarNavItem({ href: "/scheduled", icon: "schedule", label: "已安排" })).toBe("scheduled");
+    expect(classifySidebarNavItem({ href: "/u/1/scheduled", label: "Scheduled" })).toBe("scheduled");
+
+    expect(classifySidebarNavItem({ href: "/customize", icon: "settings_alt", label: "自定义" })).toBe("customize");
+    expect(classifySidebarNavItem({ label: "Customize" })).toBe("customize");
+  });
+
+  test("ignores New chat, More, Notebooks, and conversation rows", () => {
+    expect(classifySidebarNavItem({ testId: "new-chat-button", href: "/app", icon: "gemini_chat", label: "New chat" })).toBeNull();
+    expect(classifySidebarNavItem({ testId: "overflow-side-nav-entry-button", icon: "more_horiz", label: "More" })).toBeNull();
+    expect(classifySidebarNavItem({ testId: "new-notebook-button", href: "/notebooks/create", icon: "add_2", label: "New notebook" })).toBeNull();
+    expect(classifySidebarNavItem({ testId: "conversation", href: "/u/1/app/37bde2ba5e2d90a0", label: "Library notes" })).toBeNull();
+  });
+});
+
+describe("isOverflowMoreMenu", () => {
+  test("matches when overflow-menu-item is present or More button is expanded", () => {
+    expect(isOverflowMoreMenu({ hasOverflowMenuItem: true, moreButtonExpanded: false })).toBe(true);
+    expect(isOverflowMoreMenu({ hasOverflowMenuItem: false, moreButtonExpanded: true })).toBe(true);
+    expect(isOverflowMoreMenu({ hasOverflowMenuItem: false, moreButtonExpanded: false })).toBe(false);
+  });
+});

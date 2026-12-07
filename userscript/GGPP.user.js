@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.49
+// @version      0.2.50
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -7726,6 +7726,207 @@ Reply with exactly ALLOW or DENY.`;
     }
     return null;
   }
+  function smNorm(s) {
+    return String(s ?? "").replace(/\s+/g, " ").trim();
+  }
+  function smNormPath(href) {
+    const raw = smNorm(href);
+    if (!raw) return "";
+    try {
+      const u = new URL(raw, "https://gemini.google.com/");
+      return u.pathname.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/\/+$/, "").toLowerCase();
+    } catch {
+      return raw.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+    }
+  }
+  function classifySidebarNavItem(probe) {
+    const testId = smNorm(probe.testId).toLowerCase();
+    if (testId === "conversation" || testId === "new-chat-button" || testId === "overflow-side-nav-entry-button" || testId === "new-notebook-button") {
+      return null;
+    }
+    const path = smNormPath(probe.href);
+    const icon2 = smNorm(probe.icon).toLowerCase();
+    const label = smNorm(probe.label).toLowerCase();
+    if (testId.includes("library") || /(?:^|\/)library$/.test(path) || icon2 === "features" || icon2 === "collections_bookmark" || icon2 === "video_library" || /^(?:library|库|媒體庫|媒体库)$/.test(label)) {
+      return "library";
+    }
+    if (testId.includes("image") || /(?:^|\/)(?:images|mystuff\/images)$/.test(path) || /^(?:image|imagesmode|photo_library|gallery_thumbnail|add_photo_alternate)$/.test(icon2) || /^(?:images|图片|圖片)$/.test(label)) {
+      return "images";
+    }
+    if (testId.includes("scheduled") || /(?:^|\/)scheduled$/.test(path) || /^(?:schedule|event_repeat|alarm)$/.test(icon2) || /^(?:scheduled|已安排|排程)$/.test(label)) {
+      return "scheduled";
+    }
+    if (testId.includes("customize") || /(?:^|\/)customize$/.test(path) || /^(?:settings_alt|tune)$/.test(icon2) || /^(?:customize|自定义|自訂)$/.test(label)) {
+      return "customize";
+    }
+    return null;
+  }
+  function isOverflowMoreMenu(opts) {
+    return opts.hasOverflowMenuItem || opts.moreButtonExpanded;
+  }
+  var sidebarMore_default = definePlugin({
+    id: "sidebarMore",
+    name: "SidebarMore",
+    description: "Fold sidebar shortcuts (Library, Images, Scheduled, Customize) into the More popup menu.",
+    tags: ["Sidebar", "Declutter"],
+    dependencies: ["gemini"],
+    icon: I3.fold,
+    enabledByDefault: false,
+    liveSettings: true,
+    updated: "2026-12-08",
+    settings: {
+      library: { type: "boolean", label: "Move Library into More", description: "Hide Library from the sidebar and show it in the More popup.", default: true },
+      images: { type: "boolean", label: "Move Images into More", description: "Hide Images from the sidebar and show it in the More popup.", default: true },
+      scheduled: { type: "boolean", label: "Move Scheduled into More", description: "Hide Scheduled from the sidebar and show it in the More popup.", default: true },
+      customize: { type: "boolean", label: "Move Customize into More", description: "Hide Customize from the sidebar and show it in the More popup.", default: false }
+    },
+    start(ctx) {
+      const gemini = ctx.use("gemini");
+      const folded = /* @__PURE__ */ new Map();
+      const FOLD_ATTR = "data-ggpp-sidebar-folded";
+      const INJECT_ATTR = "data-ggpp-sidebar-more";
+      const OVERFLOW_BTN_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button'] button";
+      ctx.css(`
+        gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
+      `);
+      const isKeyEnabled = (key) => !!ctx.settings[key];
+      function readIconName(el) {
+        const ic = el?.querySelector("mat-icon, .lumi-symbols, .google-symbols");
+        if (!ic) return "";
+        return ic.getAttribute("fonticon") || ic.getAttribute("data-mat-icon-name") || ic.textContent?.trim() || "";
+      }
+      function readLabel(item, trigger) {
+        const titleEl = item.querySelector(".title-text, .label");
+        const fromTitle = titleEl?.textContent?.replace(/\s+/g, " ").trim();
+        if (fromTitle) return fromTitle;
+        const fromAria = trigger.getAttribute("aria-label")?.trim() || item.getAttribute("title")?.trim();
+        if (fromAria) return fromAria;
+        return (item.textContent || "").replace(/\s+/g, " ").trim();
+      }
+      function syncSidebar() {
+        folded.clear();
+        const nav = document.querySelector("side-navigation-content");
+        if (!nav) return;
+        const items = nav.querySelectorAll("gem-nav-list-item");
+        for (const item of items) {
+          const trigger = item.querySelector("a, button");
+          if (!trigger) continue;
+          const href = trigger.getAttribute("href");
+          const iconName = readIconName(item);
+          const label = readLabel(item, trigger);
+          const key = classifySidebarNavItem({
+            testId: item.getAttribute("data-test-id"),
+            href,
+            icon: iconName,
+            label
+          });
+          if (!key) continue;
+          if (isKeyEnabled(key)) {
+            item.setAttribute(FOLD_ATTR, "1");
+            folded.set(key, { key, label, icon: iconName, href, itemEl: item, triggerEl: trigger });
+          } else {
+            item.removeAttribute(FOLD_ATTR);
+          }
+        }
+      }
+      function buildMenuItem(template, entry) {
+        const clone = template.cloneNode(true);
+        clone.removeAttribute("jslog");
+        clone.removeAttribute("id");
+        clone.setAttribute("value", entry.key);
+        clone.setAttribute("data-active", "false");
+        clone.setAttribute("tabindex", "-1");
+        clone.setAttribute(INJECT_ATTR, entry.key);
+        clone.classList.remove("active");
+        clone.querySelector("gem-menu-item-content")?.classList.remove("active");
+        const matIcon = clone.querySelector("mat-icon");
+        if (matIcon && entry.icon) {
+          matIcon.setAttribute("fonticon", entry.icon);
+          matIcon.setAttribute("data-mat-icon-name", entry.icon);
+          matIcon.setAttribute("data-mat-icon-type", "font");
+          matIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+          matIcon.classList.add("lumi-symbols", "mat-ligature-font");
+          matIcon.textContent = "";
+        }
+        const labelEl = clone.querySelector(".label");
+        if (labelEl) labelEl.textContent = ` ${entry.label} `;
+        const link = clone.querySelector("a");
+        if (link) {
+          if (entry.href) link.setAttribute("href", entry.href);
+          else link.removeAttribute("href");
+        }
+        clone.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          document.querySelector(".cdk-overlay-backdrop")?.click();
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          entry.triggerEl.click();
+        });
+        return clone;
+      }
+      function syncMenu(menu) {
+        const moreBtn = document.querySelector(OVERFLOW_BTN_SEL);
+        const isMore = isOverflowMoreMenu({
+          hasOverflowMenuItem: !!menu.querySelector("gem-menu-item.overflow-menu-item"),
+          moreButtonExpanded: moreBtn?.getAttribute("aria-expanded") === "true"
+        });
+        if (!isMore) return;
+        for (const old of menu.querySelectorAll(`[${INJECT_ATTR}]`)) old.remove();
+        if (!folded.size) return;
+        const nativeItems = [...menu.querySelectorAll("gem-menu-item")];
+        const template = nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ?? nativeItems[0];
+        if (!template) return;
+        const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
+        const existingPaths = new Set(nativeItems.map((el) => smNormPath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean));
+        const firstNative = nativeItems[0];
+        for (const entry of folded.values()) {
+          if (existingValues.has(entry.key)) continue;
+          const entryPath = smNormPath(entry.href);
+          if (entryPath && existingPaths.has(entryPath)) continue;
+          firstNative.before(buildMenuItem(template, entry));
+        }
+      }
+      function syncAllOpenMenus() {
+        for (const menu of document.querySelectorAll(".cdk-overlay-container gem-menu")) {
+          syncMenu(menu);
+        }
+      }
+      let raf = 0;
+      const scheduleSync = () => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          syncSidebar();
+          syncAllOpenMenus();
+        });
+      };
+      ctx.cleanup(
+        gemini.watch("side-navigation-content", (nav) => {
+          syncSidebar();
+          const mo = new MutationObserver(scheduleSync);
+          mo.observe(nav, { childList: true, subtree: true });
+          return () => mo.disconnect();
+        })
+      );
+      ctx.cleanup(
+        gemini.watch(".cdk-overlay-container gem-menu", (menu) => {
+          syncSidebar();
+          syncMenu(menu);
+        })
+      );
+      ctx.on("settings:sidebarMore", () => {
+        syncSidebar();
+        syncAllOpenMenus();
+      });
+      ctx.cleanup(() => {
+        if (raf) cancelAnimationFrame(raf);
+        for (const el of document.querySelectorAll(`[${FOLD_ATTR}]`)) el.removeAttribute(FOLD_ATTR);
+        for (const el of document.querySelectorAll(`[${INJECT_ATTR}]`)) el.remove();
+      });
+      syncSidebar();
+      syncAllOpenMenus();
+    }
+  });
   var responseModel_default = definePlugin({
     id: "responseModel",
     name: "ResponseModel",
@@ -15167,6 +15368,10 @@ ${depth === 0 ? "\n" : ""}`;
     return d3;
   }), ((U3) => {
     const d3 = typeof responseModel_default === "function" ? responseModel_default(U3) : responseModel_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof sidebarMore_default === "function" ? sidebarMore_default(U3) : sidebarMore_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
