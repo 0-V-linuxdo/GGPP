@@ -256,4 +256,142 @@ describe("createGgContext list proxy", () => {
     store.blocked = ["legacy", "array"];
     expect(facade.values("skillBlocker").blocked).toEqual(["legacy", "array"]);
   });
+
+  test("KernelFacade setSetting restarts running non-liveSettings plugins unless liveSettings or restartNeeded", () => {
+    const calls: Array<{ id: string; enabled: boolean }> = [];
+    const U: any = {
+      OptionType: { BOOLEAN: 3, NUMBER: 1, SELECT: 4, SLIDER: 5, STRING: 0 },
+      plugins: {
+        nonLive: {
+          name: "nonLive",
+          ggLiveSettings: false,
+          settings: { store: { width: 64 }, def: { width: { type: 1, default: 64 } } },
+        },
+        live: {
+          name: "live",
+          ggLiveSettings: true,
+          settings: { store: { opacity: 100 }, def: { opacity: { type: 5, default: 100 } } },
+        },
+        needsReload: {
+          name: "needsReload",
+          ggLiveSettings: false,
+          settings: { store: { flag: false }, def: { flag: { type: 3, default: false, restartNeeded: true } } },
+        },
+      },
+      version: "0.2.0",
+      isPluginEnabled: () => true,
+      pluginPhase: () => "running",
+      setPluginEnabled(id: string, enabled: boolean) {
+        calls.push({ id, enabled });
+      },
+    };
+    bindApi(U);
+    const facade = getKernelFacade()!;
+
+    facade.setSetting("nonLive", "width", 80);
+    expect(calls).toEqual([
+      { id: "nonLive", enabled: false },
+      { id: "nonLive", enabled: true },
+    ]);
+
+    calls.length = 0;
+    facade.setSetting("live", "opacity", 50);
+    expect(calls).toEqual([]);
+
+    facade.setSetting("needsReload", "flag", true);
+    expect(calls).toEqual([]);
+  });
+
+  test("KernelFacade.plugin preserves color type and showIf from registered GG++ schema", () => {
+    const showVisited = (v: Record<string, unknown>) => !!v.enableVisitedColor;
+    const store = { linkColor: "#4a9eff", enableVisitedColor: false, visitedColor: "#9b59b6" };
+    const settings = {
+      store,
+      def: {
+        linkColor: { type: 0, default: "#4a9eff" },
+        enableVisitedColor: { type: 3, default: false },
+        visitedColor: { type: 0, default: "#9b59b6", disabled: (cfg: Record<string, unknown>) => !showVisited(cfg) },
+      },
+    };
+    const U: any = {
+      OptionType: { BOOLEAN: 3, NUMBER: 1, SELECT: 4, SLIDER: 5, STRING: 0 },
+      plugins: {
+        betterLinks: { name: "betterLinks", settings, started: true, ggDisplayName: "BetterLinks" },
+      },
+      version: "0.2.0",
+      isPluginEnabled: () => true,
+      pluginPhase: () => "running",
+    };
+    bindApi(U);
+    registerGgSchema({
+      id: "betterLinks",
+      name: "BetterLinks",
+      description: "",
+      settings: {
+        linkColor: { type: "color", label: "Link color", default: "#4a9eff" },
+        enableVisitedColor: { type: "boolean", label: "Visited color", default: false },
+        visitedColor: { type: "color", label: "Visited link color", default: "#9b59b6", showIf: showVisited },
+      },
+      start() {},
+    } as any);
+
+    const info = getKernelFacade()!.plugin("betterLinks");
+    expect(info?.def.settings?.linkColor?.type).toBe("color");
+    expect(info?.def.settings?.visitedColor?.type).toBe("color");
+    expect(info?.def.settings?.visitedColor?.showIf?.({ enableVisitedColor: false })).toBe(false);
+    expect(info?.def.settings?.visitedColor?.showIf?.({ enableVisitedColor: true })).toBe(true);
+  });
+
+  test("ctx.setSetting routes through KernelFacade.setSetting to restart non-liveSettings plugins and emit settings:<id>", () => {
+    const calls: Array<{ id: string; enabled: boolean }> = [];
+    const emitted: Array<Record<string, unknown>> = [];
+    const store = { avatarUrl: "" };
+    const settings = { store, def: { avatarUrl: { type: 0, default: "" } } };
+    const U: any = {
+      OptionType: { BOOLEAN: 3, NUMBER: 1, SELECT: 4, SLIDER: 5, STRING: 0 },
+      plugins: {
+        customSidebarIdentity: {
+          name: "customSidebarIdentity",
+          ggLiveSettings: false,
+          settings,
+          started: true,
+          ggDisplayName: "CustomSidebarIdentity",
+        },
+      },
+      version: "0.2.0",
+      isPluginEnabled: () => true,
+      pluginPhase: () => "running",
+      setPluginEnabled(id: string, enabled: boolean) {
+        calls.push({ id, enabled });
+      },
+    };
+    bindApi(U);
+    const def = {
+      id: "customSidebarIdentity",
+      name: "CustomSidebarIdentity",
+      description: "",
+      settings: { avatarUrl: { type: "string" as const, label: "Avatar URL", default: "" } },
+      start() {},
+    };
+    const usppCtx = {
+      signal: typeof AbortController !== "undefined" ? new AbortController().signal : ({} as AbortSignal),
+      register: () => {},
+      data: { get: async () => undefined, set: async () => {} },
+      setInterval() {},
+      setTimeout() {},
+    };
+    const ctx = createGgContext(U, usppCtx, def as any, settings);
+    const facade = getKernelFacade()!;
+    const off = facade.on("settings:customSidebarIdentity", (v) => emitted.push(v));
+
+    ctx.setSetting("avatarUrl", "https://example.com/a.png");
+    off();
+
+    expect(store.avatarUrl).toBe("https://example.com/a.png");
+    expect(calls).toEqual([
+      { id: "customSidebarIdentity", enabled: false },
+      { id: "customSidebarIdentity", enabled: true },
+    ]);
+    expect(emitted).toEqual([{ avatarUrl: "https://example.com/a.png" }]);
+  });
 });

@@ -332,6 +332,8 @@ export default definePlugin({
         const srcIcon = src?.querySelector("mat-icon");
         mi.className = srcIcon?.className || "mat-icon notranslate lm-icon-m mat-icon-rtl-mirror lumi-symbols mat-ligature-font mat-icon-no-color";
         if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+        // Always carry the Lumi ligature font classes; a copied class list without them renders "chevron_right" as clipped serif text ("ch").
+        mi.classList.add("mat-icon", "notranslate", "lm-icon-m", "lumi-symbols", "mat-ligature-font");
         mi.setAttribute("fonticon", name);
         mi.setAttribute("data-mat-icon-type", "font");
         mi.setAttribute("data-mat-icon-name", name);
@@ -651,6 +653,9 @@ export default definePlugin({
       .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
+      .ggpp-native-item.mat-mdc-menu-item-submenu-trigger::after,
+      .ggpp-native-item[aria-haspopup="menu"]::after { content: none !important; display: none !important; }
+      .ggpp-native-item .mat-mdc-menu-submenu-icon { display: none !important; }
       .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }
       ${NATIVE_FLYOUT_CSS}
     `);

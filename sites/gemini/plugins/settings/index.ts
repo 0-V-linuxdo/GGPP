@@ -149,18 +149,36 @@ export default definePlugin({
       if (!p) return;
       const schema = p.def.settings ?? {};
       const list = h("div", { class: "ggpp-fields" });
+      const hasShowIf = Object.values(schema).some((d) => d.showIf);
+      const visibleEntries = (values: Record<string, unknown>) =>
+        Object.entries(schema).filter(([, s]) => !s.showIf || s.showIf(values));
+      let visibleKeys = "";
       const render = () => {
         const values = kernel.values(id);
-        const fields = Object.entries(schema)
-          .filter(([, s]) => !s.showIf || s.showIf(values))
-          .map(([key, s]) =>
-            settingField(ui, key, s, values[key], (v) => {
+        const visible = visibleEntries(values);
+        visibleKeys = visible.map(([k]) => k).join("\0");
+        const fields = visible.map(([key, s]) =>
+          settingField(
+            ui,
+            key,
+            s,
+            values[key],
+            (v) => {
               kernel.setSetting(id, key, v);
               if (s.restartNeeded) void noteRestart(id, true);
-              // Conditional fields may appear or vanish.
-              if (Object.values(schema).some((d) => d.showIf)) queueMicrotask(render);
-            }),
-          );
+              // Conditional fields may appear or vanish; only re-render when visibility changes so sliders keep focus mid-drag.
+              if (hasShowIf) {
+                queueMicrotask(() => {
+                  const nextKeys = visibleEntries(kernel.values(id))
+                    .map(([k]) => k)
+                    .join("\0");
+                  if (nextKeys !== visibleKeys) render();
+                });
+              }
+            },
+            { live: !!p.def.liveSettings },
+          ),
+        );
         list.replaceChildren(...(fields.length ? fields : [h("p", { class: "ggpp-muted" }, "No configurable settings.")]));
       };
       render();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.44
+// @version      0.2.45
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -2184,6 +2184,7 @@ Public License instead of this License.  But first, please read
             const isList = ggType === "list" || !!s3.ggList;
             let type = s3.type === this.U.OptionType.BOOLEAN ? "boolean" : s3.type === this.U.OptionType.NUMBER || s3.type === this.U.OptionType.SLIDER ? "number" : s3.type === this.U.OptionType.SELECT ? "select" : "string";
             if (isList) type = "list";
+            else if (ggType === "color") type = "color";
             const defVal = isList ? coerceListSetting(schema?.[k4]?.default ?? s3.default) : s3.default;
             return [
               k4,
@@ -2199,6 +2200,7 @@ Public License instead of this License.  But first, please read
                 unit: s3.units,
                 options: s3.options,
                 restartNeeded: s3.restartNeeded,
+                showIf: schema?.[k4]?.showIf,
                 placeholder: s3.placeholder ?? schema?.[k4]?.placeholder,
                 multiline: !!s3.multiline
               }
@@ -2257,12 +2259,25 @@ Public License instead of this License.  But first, please read
       emit("kernel:changed", id);
       return Promise.resolve();
     }
+    restartIfNeeded(id, key) {
+      const p3 = this.U.plugins?.[id];
+      if (!p3 || p3.ggLiveSettings || p3.required || p3.requiresRestart || !this.isRunning(id)) return;
+      if (typeof this.U.setPluginEnabled !== "function") return;
+      if (key !== void 0) {
+        if (p3.settings?.def?.[key]?.restartNeeded) return;
+      } else if (Object.values(p3.settings?.def ?? {}).some((s3) => s3?.restartNeeded)) {
+        return;
+      }
+      this.U.setPluginEnabled(id, false);
+      this.U.setPluginEnabled(id, true);
+    }
     setSetting(id, key, value) {
       const p3 = this.U.plugins?.[id];
       if (p3?.settings?.store) {
         const write2 = isListKey(id, key) || !!p3.settings.def?.[key]?.ggList ? serializeListSetting(value) : value;
         p3.settings.store[key] = write2;
       }
+      this.restartIfNeeded(id, key);
       emit(`settings:${id}`, this.values(id));
       emit("kernel:changed", id);
     }
@@ -2275,6 +2290,7 @@ Public License instead of this License.  But first, please read
           p3.settings.store[k4] = d3;
         }
       }
+      this.restartIfNeeded(id);
       emit(`settings:${id}`, this.values(id));
       emit("kernel:changed", id);
     }
@@ -2320,8 +2336,16 @@ Public License instead of this License.  But first, please read
       id: def.id,
       settings: settingsProxy,
       setSetting(key, value) {
+        const facade2 = getKernelFacade();
+        if (facade2 && U3.plugins?.[def.id]?.settings?.store === store) {
+          facade2.setSetting(def.id, key, value);
+          return;
+        }
         if (store) writeSetting(key, value);
-        else getKernelFacade()?.setSetting(def.id, key, value);
+        if (facade2) {
+          facade2.emit(`settings:${def.id}`, facade2.values(def.id));
+          facade2.emit("kernel:changed", def.id);
+        }
       },
       signal: usppCtx.signal,
       cleanup(fn2) {
@@ -7611,6 +7635,29 @@ Reply with exactly ALLOW or DENY.`;
     }
   });
 
+  function normalizeOpacity(opacity) {
+    const n2 = Number(opacity);
+    return Number.isFinite(n2) ? Math.min(100, Math.max(0, n2)) : 100;
+  }
+  function normalizeBlur(blur) {
+    const n2 = Number(blur);
+    return Number.isFinite(n2) ? Math.min(40, Math.max(0, n2)) : 16;
+  }
+  function buildComposerOpacityCss(opacity, blur) {
+    const op = normalizeOpacity(opacity);
+    if (op >= 100) return "";
+    const bl = normalizeBlur(blur);
+    return `
+      input-container.input-gradient, input-container, input-container .input-area-container, input-area-v2 { background: transparent !important; box-shadow: none !important; }
+      input-container::before, input-container::after { background: none !important; }
+      input-area-v2 { overflow: clip; }
+      input-area-v2 .input-area {
+        border-radius: var(--ggpp-composer-radius, 32px) !important;
+        background-color: color-mix(in srgb, var(--gem-sys-color--surface-container, var(--ggpp-surface)) ${op}%, transparent) !important;
+        ${bl > 0 ? `backdrop-filter: blur(${bl}px) !important;` : ""}
+      }
+    `;
+  }
   var composerOpacity_default = definePlugin({
     id: "composerOpacity",
     name: "ComposerOpacity",
@@ -7619,32 +7666,39 @@ Reply with exactly ALLOW or DENY.`;
     dependencies: ["gemini"],
     icon: I3.blend,
     enabledByDefault: false,
+    liveSettings: true,
     updated: "2026-10-14",
     settings: {
       opacity: { type: "number", label: "Opacity", description: "Background opacity of the message box. 100 is fully opaque.", default: 100, min: 0, max: 100, slider: true, unit: "%" },
       blur: { type: "number", label: "Blur", description: "Backdrop blur in pixels; used when opacity is below 100.", default: 16, min: 0, max: 40, slider: true, unit: "px" }
     },
     start(ctx) {
-      const { opacity, blur } = ctx.settings;
-      if (opacity >= 100) return;
       const gemini = ctx.use("gemini");
-      ctx.cleanup(
-        gemini.watch("input-area-v2", (box) => {
-          const r3 = getComputedStyle(box).borderTopLeftRadius;
-          if (r3 && r3 !== "0px") box.style.setProperty("--ggpp-composer-radius", r3);
-          return () => box.style.removeProperty("--ggpp-composer-radius");
-        })
-      );
-      ctx.css(`
-      input-container.input-gradient, input-container, input-container .input-area-container, input-area-v2 { background: transparent !important; box-shadow: none !important; }
-      input-container::before, input-container::after { background: none !important; }
-      input-area-v2 { overflow: clip; }
-      input-area-v2 .input-area {
-        border-radius: var(--ggpp-composer-radius, 32px) !important;
-        background-color: color-mix(in srgb, var(--gem-sys-color--surface-container, var(--ggpp-surface)) ${opacity}%, transparent) !important;
-        ${blur > 0 ? `backdrop-filter: blur(${blur}px) !important;` : ""}
-      }
-    `);
+      const style = ctx.css("");
+      let stopWatch = null;
+      const apply = () => {
+        const { opacity, blur } = ctx.settings;
+        const op = normalizeOpacity(opacity);
+        style.textContent = buildComposerOpacityCss(opacity, blur);
+        if (op < 100) {
+          if (!stopWatch) {
+            stopWatch = gemini.watch("input-area-v2", (box) => {
+              const r3 = getComputedStyle(box).borderTopLeftRadius;
+              if (r3 && r3 !== "0px") box.style.setProperty("--ggpp-composer-radius", r3);
+              return () => box.style.removeProperty("--ggpp-composer-radius");
+            });
+          }
+        } else if (stopWatch) {
+          stopWatch();
+          stopWatch = null;
+        }
+      };
+      ctx.cleanup(() => {
+        stopWatch?.();
+        stopWatch = null;
+      });
+      ctx.on("settings:composerOpacity", apply);
+      apply();
     }
   });
 
@@ -9317,8 +9371,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   display: block;
   overflow: hidden;
 }
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} mat-icon.lumi-symbols,
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .mat-icon.lumi-symbols {
-  font-family: "lumi-symbols", "Material Symbols Outlined";
+  font-family: "lumi-symbols", "Material Symbols Outlined" !important;
 }
 .ggpp-native-heading {
   padding: 8px 16px 4px;
@@ -9758,6 +9813,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           const srcIcon = src?.querySelector("mat-icon");
           mi.className = srcIcon?.className || "mat-icon notranslate lm-icon-m mat-icon-rtl-mirror lumi-symbols mat-ligature-font mat-icon-no-color";
           if (!/\blm-icon-m\b/.test(mi.className)) mi.classList.add("lm-icon-m");
+          mi.classList.add("mat-icon", "notranslate", "lm-icon-m", "lumi-symbols", "mat-ligature-font");
           mi.setAttribute("fonticon", name);
           mi.setAttribute("data-mat-icon-type", "font");
           mi.setAttribute("data-mat-icon-name", name);
@@ -10055,6 +10111,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }
+      .ggpp-native-item.mat-mdc-menu-item-submenu-trigger::after,
+      .ggpp-native-item[aria-haspopup="menu"]::after { content: none !important; display: none !important; }
+      .ggpp-native-item .mat-mdc-menu-submenu-icon { display: none !important; }
       .ggpp-native-sep { height: 1px; margin: 8px 0; background: var(--gem-sys-color--outline-variant, rgb(127 127 127 / 25%)); cursor: default; }
       ${NATIVE_FLYOUT_CSS}
     `);
@@ -11296,7 +11355,7 @@ ${depth === 0 ? "\n" : ""}`;
     if (!btn.isConnected || !host2.contains(btn)) host2.append(btn);
   }
 
-  function settingField(ui, key, def, value, onChange) {
+  function settingField(ui, key, def, value, onChange, opts) {
     const head = h4(
       "div",
       { class: "ggpp-field-head" },
@@ -11313,6 +11372,7 @@ ${depth === 0 ? "\n" : ""}`;
       case "number": {
         const n2 = value;
         if (def.slider && def.min !== void 0 && def.max !== void 0) {
+          let last = n2;
           const out = h4("output", { class: "ggpp-slider-value" }, `${n2}${def.unit ?? ""}`);
           const input = h4("input", {
             type: "range",
@@ -11320,10 +11380,21 @@ ${depth === 0 ? "\n" : ""}`;
             min: def.min,
             max: def.max,
             step: def.step ?? 1,
-            value: n2,
-            oninput: () => out.textContent = `${input.value}${def.unit ?? ""}`,
-            onchange: () => onChange(Number(input.value))
+            value: n2
           });
+          const commit = () => {
+            const v3 = Number(input.value);
+            out.textContent = `${v3}${def.unit ?? ""}`;
+            if (v3 !== last) {
+              last = v3;
+              onChange(v3);
+            }
+          };
+          input.oninput = () => {
+            out.textContent = `${input.value}${def.unit ?? ""}`;
+            if (opts?.live) commit();
+          };
+          input.onchange = commit;
           row.append(h4("div", { class: "ggpp-slider-row" }, input, out));
         } else {
           const input = h4("input", {
@@ -11363,7 +11434,19 @@ ${depth === 0 ? "\n" : ""}`;
         break;
       }
       case "color": {
-        const input = h4("input", { type: "color", class: "ggpp-color", value, onchange: () => onChange(input.value) });
+        let last = value;
+        const input = h4("input", { type: "color", class: "ggpp-color", value: last });
+        const commit = () => {
+          const v3 = input.value;
+          if (v3 !== last) {
+            last = v3;
+            onChange(v3);
+          }
+        };
+        input.oninput = () => {
+          if (opts?.live) commit();
+        };
+        input.onchange = commit;
         row.classList.add("ggpp-field-inline");
         row.append(input);
         break;
@@ -11468,14 +11551,31 @@ ${depth === 0 ? "\n" : ""}`;
           if (!p3) return;
           const schema = p3.def.settings ?? {};
           const list2 = h4("div", { class: "ggpp-fields" });
+          const hasShowIf = Object.values(schema).some((d3) => d3.showIf);
+          const visibleEntries = (values) => Object.entries(schema).filter(([, s3]) => !s3.showIf || s3.showIf(values));
+          let visibleKeys = "";
           const render = () => {
             const values = kernel.values(id);
-            const fields = Object.entries(schema).filter(([, s3]) => !s3.showIf || s3.showIf(values)).map(
-              ([key, s3]) => settingField(ui, key, s3, values[key], (v3) => {
-                kernel.setSetting(id, key, v3);
-                if (s3.restartNeeded) void noteRestart(id, true);
-                if (Object.values(schema).some((d3) => d3.showIf)) queueMicrotask(render);
-              })
+            const visible = visibleEntries(values);
+            visibleKeys = visible.map(([k4]) => k4).join("\0");
+            const fields = visible.map(
+              ([key, s3]) => settingField(
+                ui,
+                key,
+                s3,
+                values[key],
+                (v3) => {
+                  kernel.setSetting(id, key, v3);
+                  if (s3.restartNeeded) void noteRestart(id, true);
+                  if (hasShowIf) {
+                    queueMicrotask(() => {
+                      const nextKeys = visibleEntries(kernel.values(id)).map(([k4]) => k4).join("\0");
+                      if (nextKeys !== visibleKeys) render();
+                    });
+                  }
+                },
+                { live: !!p3.def.liveSettings }
+              )
             );
             list2.replaceChildren(...fields.length ? fields : [h4("p", { class: "ggpp-muted" }, "No configurable settings.")]);
           };
@@ -12096,6 +12196,7 @@ ${depth === 0 ? "\n" : ""}`;
     description: "Blur personal details while screen sharing. Hover an item to reveal it.",
     tags: ["Privacy"],
     icon: I3.eyeOff,
+    liveSettings: true,
     updated: "2026-10-14",
     settings: {
       avatar: { type: "boolean", label: "Avatar", default: true },
@@ -12106,14 +12207,22 @@ ${depth === 0 ? "\n" : ""}`;
       strength: { type: "number", label: "Blur strength", default: 6, min: 2, max: 16, slider: true, unit: "px" }
     },
     start(ctx) {
-      const sel = Object.keys(AREAS).filter((k4) => ctx.settings[k4]).flatMap((k4) => AREAS[k4]);
-      if (!sel.length) return;
-      const list2 = sel.join(",\n");
-      ctx.css(`
+      const buildCss = () => {
+        const sel = Object.keys(AREAS).filter((k4) => ctx.settings[k4]).flatMap((k4) => AREAS[k4]);
+        if (!sel.length) return "";
+        const list2 = sel.join(",\n");
+        return `
       ${list2} { filter: blur(${ctx.settings.strength}px) !important; transition: filter .2s ease; }
       :is(${sel.map((s3) => `${s3}:hover`).join(", ")}) { filter: none !important; }
       @media (prefers-reduced-motion: reduce) { ${list2} { transition: none !important; } }
-    `);
+    `;
+      };
+      const style = ctx.css("");
+      const apply = () => {
+        style.textContent = buildCss();
+      };
+      ctx.on("settings:streamerMode", apply);
+      apply();
     }
   });
 
@@ -12338,7 +12447,7 @@ ${depth === 0 ? "\n" : ""}`;
     }
   });
 
-  var ui_default = ':root {\n  --ggpp-font: "Google Sans Text", "Google Sans", Roboto, system-ui, sans-serif;\n  --ggpp-mono: "Google Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  --ggpp-bg: #fff;\n  --ggpp-surface: #f0f4f9;\n  --ggpp-surface-2: #e9eef6;\n  --ggpp-hover: rgb(68 71 70 / 8%);\n  --ggpp-fg: #1f1f1f;\n  --ggpp-fg-2: #444746;\n  --ggpp-fg-3: #747775;\n  --ggpp-border: #c4c7c5;\n  --ggpp-border-soft: #e1e3e1;\n  --ggpp-accent: #0b57d0;\n  --ggpp-accent-fg: #fff;\n  --ggpp-accent-soft: #d3e3fd;\n  --ggpp-danger: #b3261e;\n  --ggpp-warn: #b06000;\n  --ggpp-ok: #146c2e;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 15%), 0 1px 3px rgb(0 0 0 / 30%);\n  --ggpp-radius: 16px;\n}\n\n:root[data-ggpp-theme="dark"] {\n  --ggpp-bg: #1e1f20;\n  --ggpp-surface: #282a2c;\n  --ggpp-surface-2: #333537;\n  --ggpp-hover: rgb(227 227 227 / 8%);\n  --ggpp-fg: #e3e3e3;\n  --ggpp-fg-2: #c4c7c5;\n  --ggpp-fg-3: #8e918f;\n  --ggpp-border: #444746;\n  --ggpp-border-soft: #333537;\n  --ggpp-accent: #a8c7fa;\n  --ggpp-accent-fg: #062e6f;\n  --ggpp-accent-soft: #0842a0;\n  --ggpp-danger: #f2b8b5;\n  --ggpp-warn: #fdd663;\n  --ggpp-ok: #6dd58c;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);\n}\n\n#ggpp-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  pointer-events: none;\n  font-family: var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n#ggpp-layer > * { pointer-events: auto; }\n#ggpp-layer *, #ggpp-layer *::before, #ggpp-layer *::after { box-sizing: border-box; }\n.ggpp-icon { flex: none; display: block; }\n.ggpp-muted { color: var(--ggpp-fg-2); margin: 0; line-height: 1.5; }\n\n/* toasts */\n#ggpp-layer .ggpp-toasts {\n  position: fixed;\n  right: 16px;\n  bottom: 16px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  pointer-events: none;\n  max-width: min(380px, calc(100vw - 32px));\n}\n\n.ggpp-toast {\n  pointer-events: auto;\n  display: flex;\n  gap: 12px;\n  align-items: flex-start;\n  padding: 12px 12px 12px 16px;\n  border-radius: 12px;\n  background: var(--ggpp-fg);\n  color: var(--ggpp-bg);\n  box-shadow: var(--ggpp-shadow);\n  font-size: 14px;\n  line-height: 20px;\n  animation: ggpp-in 0.18s ease-out;\n}\n\n.ggpp-toast.ggpp-clickable { cursor: pointer; }\n.ggpp-toast.ggpp-out { opacity: 0; transform: translateY(6px); transition: 0.18s; }\n.ggpp-toast-icon { margin-top: 1px; }\n.ggpp-toast-text { flex: 1; min-width: 0; }\n.ggpp-toast-title { font-weight: 500; }\n.ggpp-toast-body { opacity: 0.8; overflow-wrap: anywhere; white-space: pre-line; }\n.ggpp-toast-actions { margin-top: 6px; display: flex; gap: 12px; }\n.ggpp-toast .ggpp-link { all: unset; cursor: pointer; color: inherit; font-weight: 500; text-decoration: underline; }\n\n.ggpp-toast-x {\n  all: unset;\n  cursor: pointer;\n  opacity: 0.7;\n  padding: 2px;\n  border-radius: 50%;\n}\n\n.ggpp-toast-x:hover { opacity: 1; }\n\n@keyframes ggpp-in {\n  from { opacity: 0; transform: translateY(8px); }\n}\n\n/* modal */\n.ggpp-backdrop {\n  position: fixed;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  background: rgb(0 0 0 / 40%);\n  animation: ggpp-fade 0.15s;\n}\n\n.ggpp-backdrop + .ggpp-backdrop { background: transparent; }\n\n@keyframes ggpp-fade {\n  from { opacity: 0; }\n}\n\n.ggpp-modal {\n  display: flex;\n  flex-direction: column;\n  max-height: calc(100vh - 48px);\n  background: var(--ggpp-bg);\n  color: var(--ggpp-fg);\n  border-radius: 28px;\n  box-shadow: var(--ggpp-shadow);\n  overflow: hidden;\n  animation: ggpp-pop 0.18s cubic-bezier(0.2, 0, 0, 1);\n}\n\n@keyframes ggpp-pop {\n  from { opacity: 0; transform: scale(0.96); }\n}\n\n.ggpp-modal-head {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 20px 16px 12px 24px;\n}\n\n.ggpp-modal-head h2 {\n  flex: 1;\n  margin: 0;\n  font: 400 22px/28px var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-modal-body {\n  padding: 4px 24px 20px;\n  overflow: auto;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  font-size: 14px;\n}\n\n.ggpp-modal-foot {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  padding: 12px 24px 20px;\n}\n\n/* controls */\n.ggpp-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  height: 36px;\n  padding: 0 16px;\n  border-radius: 18px;\n  font: 500 14px/20px var(--ggpp-font);\n  cursor: pointer;\n  color: var(--ggpp-accent);\n  border: 1px solid var(--ggpp-border);\n  white-space: nowrap;\n}\n\n.ggpp-btn:hover { background: var(--ggpp-hover); }\n.ggpp-btn:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-btn[disabled] { opacity: 0.4; pointer-events: none; }\n.ggpp-btn-ghost { border-color: transparent; }\n.ggpp-btn-primary { background: var(--ggpp-accent); color: var(--ggpp-accent-fg); border-color: transparent; }\n.ggpp-btn-primary:hover { background: var(--ggpp-accent); filter: brightness(1.08); }\n.ggpp-btn-danger { background: var(--ggpp-danger); color: var(--ggpp-bg); border-color: transparent; }\n\n.ggpp-icon-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid;\n  place-items: center;\n  width: 32px;\n  height: 32px;\n  border-radius: 50%;\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n  flex: none;\n}\n\n.ggpp-icon-btn:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }\n.ggpp-icon-btn:focus-visible { outline: 2px solid var(--ggpp-accent); }\n.ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n\n.ggpp-switch {\n  all: unset;\n  box-sizing: border-box;\n  position: relative;\n  flex: none;\n  width: 52px;\n  height: 32px;\n  border-radius: 16px;\n  border: 2px solid var(--ggpp-fg-3);\n  background: var(--ggpp-surface-2);\n  cursor: pointer;\n  transition: background 0.15s, border-color 0.15s;\n}\n\n.ggpp-switch::after {\n  content: "";\n  position: absolute;\n  top: 6px;\n  left: 6px;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  background: var(--ggpp-fg-3);\n  transition: 0.15s cubic-bezier(0.2, 0, 0, 1);\n}\n\n.ggpp-switch[aria-checked="true"] { background: var(--ggpp-accent); border-color: var(--ggpp-accent); }\n.ggpp-switch[aria-checked="true"]::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--ggpp-accent-fg); }\n.ggpp-switch:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-switch[disabled] { opacity: 0.38; cursor: default; }\n\n.ggpp-input {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  min-height: 40px;\n  padding: 8px 12px;\n  border-radius: 8px;\n  border: 1px solid var(--ggpp-border);\n  background: transparent;\n  color: var(--ggpp-fg);\n  font: 400 14px/20px var(--ggpp-font);\n  white-space: pre-wrap;\n}\n\ntextarea.ggpp-input { resize: vertical; font-family: var(--ggpp-mono); font-size: 13px; }\n.ggpp-input:focus { border-color: var(--ggpp-accent); outline: 1px solid var(--ggpp-accent); }\n.ggpp-input::placeholder { color: var(--ggpp-fg-3); }\nselect.ggpp-input { appearance: auto; cursor: pointer; }\nselect.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }\n.ggpp-label { font-weight: 500; color: var(--ggpp-fg); }\n\n/* menu */\n.ggpp-menu {\n  position: fixed;\n  min-width: 180px;\n  max-height: 60vh;\n  overflow: auto;\n  padding: 8px 0;\n  border-radius: 8px;\n  background: var(--ggpp-surface);\n  box-shadow: var(--ggpp-shadow);\n  animation: ggpp-fade 0.12s;\n}\n\n.ggpp-menu-item {\n  all: unset;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  width: 100%;\n  height: 40px;\n  padding: 0 16px;\n  font: 400 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg);\n  cursor: pointer;\n}\n\n.ggpp-menu-item:hover, .ggpp-menu-item:focus-visible { background: var(--ggpp-hover); }\n.ggpp-menu-item.ggpp-danger { color: var(--ggpp-danger); }\n.ggpp-menu-gap { width: 16px; }\n.ggpp-menu-check { margin-left: auto; color: var(--ggpp-accent); }\n.ggpp-menu-more { color: var(--ggpp-fg-2); }\n.ggpp-menu-sep { height: 1px; margin: 8px 0; background: var(--ggpp-border-soft); }\n.ggpp-menu-heading { padding: 8px 16px 4px; font: 500 12px/16px var(--ggpp-font); color: var(--ggpp-fg-2); }\n';
+  var ui_default = ':root {\n  --ggpp-font: "Google Sans Text", "Google Sans", Roboto, system-ui, sans-serif;\n  --ggpp-mono: "Google Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  --ggpp-bg: #fff;\n  --ggpp-surface: #f0f4f9;\n  --ggpp-surface-2: #e9eef6;\n  --ggpp-hover: rgb(68 71 70 / 8%);\n  --ggpp-fg: #1f1f1f;\n  --ggpp-fg-2: #444746;\n  --ggpp-fg-3: #747775;\n  --ggpp-border: #c4c7c5;\n  --ggpp-border-soft: #e1e3e1;\n  --ggpp-accent: #0b57d0;\n  --ggpp-accent-fg: #fff;\n  --ggpp-accent-soft: #d3e3fd;\n  --ggpp-danger: #b3261e;\n  --ggpp-warn: #b06000;\n  --ggpp-ok: #146c2e;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 15%), 0 1px 3px rgb(0 0 0 / 30%);\n  --ggpp-radius: 16px;\n}\n\n:root[data-ggpp-theme="dark"] {\n  --ggpp-bg: #1e1f20;\n  --ggpp-surface: #282a2c;\n  --ggpp-surface-2: #333537;\n  --ggpp-hover: rgb(227 227 227 / 8%);\n  --ggpp-fg: #e3e3e3;\n  --ggpp-fg-2: #c4c7c5;\n  --ggpp-fg-3: #8e918f;\n  --ggpp-border: #444746;\n  --ggpp-border-soft: #333537;\n  --ggpp-accent: #a8c7fa;\n  --ggpp-accent-fg: #062e6f;\n  --ggpp-accent-soft: #0842a0;\n  --ggpp-danger: #f2b8b5;\n  --ggpp-warn: #fdd663;\n  --ggpp-ok: #6dd58c;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);\n}\n\n#ggpp-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  pointer-events: none;\n  font-family: var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n#ggpp-layer > * { pointer-events: auto; }\n#ggpp-layer *, #ggpp-layer *::before, #ggpp-layer *::after { box-sizing: border-box; }\n.ggpp-icon { flex: none; display: block; }\n.ggpp-muted { color: var(--ggpp-fg-2); margin: 0; line-height: 1.5; }\n\n/* toasts */\n#ggpp-layer .ggpp-toasts {\n  position: fixed;\n  right: 16px;\n  bottom: 16px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  pointer-events: none;\n  max-width: min(380px, calc(100vw - 32px));\n}\n\n.ggpp-toast {\n  pointer-events: auto;\n  display: flex;\n  gap: 12px;\n  align-items: flex-start;\n  padding: 12px 12px 12px 16px;\n  border-radius: 12px;\n  background: var(--ggpp-fg);\n  color: var(--ggpp-bg);\n  box-shadow: var(--ggpp-shadow);\n  font-size: 14px;\n  line-height: 20px;\n  animation: ggpp-in 0.18s ease-out;\n}\n\n.ggpp-toast.ggpp-clickable { cursor: pointer; }\n.ggpp-toast.ggpp-out { opacity: 0; transform: translateY(6px); transition: 0.18s; }\n.ggpp-toast-icon { margin-top: 1px; }\n.ggpp-toast-text { flex: 1; min-width: 0; }\n.ggpp-toast-title { font-weight: 500; }\n.ggpp-toast-body { opacity: 0.8; overflow-wrap: anywhere; white-space: pre-line; }\n.ggpp-toast-actions { margin-top: 6px; display: flex; gap: 12px; }\n.ggpp-toast .ggpp-link { all: unset; cursor: pointer; color: inherit; font-weight: 500; text-decoration: underline; }\n\n.ggpp-toast-x {\n  all: unset;\n  cursor: pointer;\n  opacity: 0.7;\n  padding: 2px;\n  border-radius: 50%;\n}\n\n.ggpp-toast-x:hover { opacity: 1; }\n\n@keyframes ggpp-in {\n  from { opacity: 0; transform: translateY(8px); }\n}\n\n/* modal */\n.ggpp-backdrop {\n  position: fixed;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  background: rgb(0 0 0 / 40%);\n  animation: ggpp-fade 0.15s;\n}\n\n.ggpp-backdrop + .ggpp-backdrop { background: transparent; }\n\n@keyframes ggpp-fade {\n  from { opacity: 0; }\n}\n\n.ggpp-modal {\n  display: flex;\n  flex-direction: column;\n  max-height: calc(100vh - 48px);\n  background: var(--ggpp-bg);\n  color: var(--ggpp-fg);\n  border-radius: 28px;\n  box-shadow: var(--ggpp-shadow);\n  overflow: hidden;\n  animation: ggpp-pop 0.18s cubic-bezier(0.2, 0, 0, 1);\n}\n\n@keyframes ggpp-pop {\n  from { opacity: 0; transform: scale(0.96); }\n}\n\n.ggpp-modal-head {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 20px 16px 12px 24px;\n}\n\n.ggpp-modal-head h2 {\n  flex: 1;\n  margin: 0;\n  font: 400 22px/28px var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-modal-body {\n  padding: 4px 24px 20px;\n  overflow: auto;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  font-size: 14px;\n}\n\n.ggpp-modal-foot {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  padding: 12px 24px 20px;\n}\n\n/* controls */\n.ggpp-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  height: 36px;\n  padding: 0 16px;\n  border-radius: 18px;\n  font: 500 14px/20px var(--ggpp-font);\n  cursor: pointer;\n  color: var(--ggpp-accent);\n  border: 1px solid var(--ggpp-border);\n  white-space: nowrap;\n}\n\n.ggpp-btn:hover { background: var(--ggpp-hover); }\n.ggpp-btn:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-btn[disabled] { opacity: 0.4; pointer-events: none; }\n.ggpp-btn-ghost { border-color: transparent; }\n.ggpp-btn-primary { background: var(--ggpp-accent); color: var(--ggpp-accent-fg); border-color: transparent; }\n.ggpp-btn-primary:hover { background: var(--ggpp-accent); filter: brightness(1.08); }\n.ggpp-btn-danger { background: var(--ggpp-danger); color: var(--ggpp-bg); border-color: transparent; }\n\n.ggpp-icon-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid;\n  place-items: center;\n  width: 32px;\n  height: 32px;\n  border-radius: 50%;\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n  flex: none;\n}\n\n.ggpp-icon-btn:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }\n.ggpp-icon-btn:focus-visible { outline: 2px solid var(--ggpp-accent); }\n.ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n\n.ggpp-switch {\n  all: unset;\n  box-sizing: border-box;\n  position: relative;\n  flex: none;\n  width: 52px;\n  height: 32px;\n  border-radius: 16px;\n  border: 2px solid var(--ggpp-fg-3);\n  background: var(--ggpp-surface-2);\n  cursor: pointer;\n  transition: background 0.15s, border-color 0.15s;\n}\n\n.ggpp-switch::after {\n  content: "";\n  position: absolute;\n  top: 6px;\n  left: 6px;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  background: var(--ggpp-fg-3);\n  transition: 0.15s cubic-bezier(0.2, 0, 0, 1);\n}\n\n.ggpp-switch[aria-checked="true"] { background: var(--ggpp-accent); border-color: var(--ggpp-accent); }\n.ggpp-switch[aria-checked="true"]::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--ggpp-accent-fg); }\n.ggpp-switch:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-switch[disabled] { opacity: 0.38; cursor: default; }\n\n.ggpp-input {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  min-height: 40px;\n  padding: 8px 12px;\n  border-radius: 8px;\n  border: 1px solid var(--ggpp-border);\n  background: transparent;\n  color: var(--ggpp-fg);\n  font: 400 14px/20px var(--ggpp-font);\n  white-space: pre-wrap;\n}\n\ntextarea.ggpp-input { resize: vertical; font-family: var(--ggpp-mono); font-size: 13px; }\n.ggpp-input:focus { border-color: var(--ggpp-accent); outline: 1px solid var(--ggpp-accent); }\n.ggpp-input::placeholder { color: var(--ggpp-fg-3); }\nselect.ggpp-input { appearance: auto; cursor: pointer; }\nselect.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }\n.ggpp-label { font-weight: 500; color: var(--ggpp-fg); }\n\n/* menu */\n.ggpp-menu {\n  position: fixed;\n  min-width: 180px;\n  max-height: 60vh;\n  overflow: auto;\n  padding: 8px 0;\n  border-radius: 8px;\n  background: var(--ggpp-surface);\n  box-shadow: var(--ggpp-shadow);\n  animation: ggpp-fade 0.12s;\n}\n\n.ggpp-menu-item {\n  all: unset;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  width: 100%;\n  height: 40px;\n  padding: 0 16px;\n  font: 400 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg);\n  cursor: pointer;\n}\n\n#ggpp-layer .ggpp-menu-item::before,\n#ggpp-layer .ggpp-menu-item::after {\n  content: none !important;\n  display: none !important;\n}\n\n.ggpp-menu-item:hover, .ggpp-menu-item:focus-visible { background: var(--ggpp-hover); }\n.ggpp-menu-item.ggpp-danger { color: var(--ggpp-danger); }\n.ggpp-menu-gap { width: 16px; }\n.ggpp-menu-check { margin-left: auto; color: var(--ggpp-accent); }\n.ggpp-menu-more { color: var(--ggpp-fg-2); }\n.ggpp-menu-sep { height: 1px; margin: 8px 0; background: var(--ggpp-border-soft); }\n.ggpp-menu-heading { padding: 8px 16px 4px; font: 500 12px/16px var(--ggpp-font); color: var(--ggpp-fg-2); }\n';
 
   var ui_default2 = definePlugin({
     id: "ui",

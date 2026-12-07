@@ -16,6 +16,7 @@ export default definePlugin({
   description: "Blur personal details while screen sharing. Hover an item to reveal it.",
   tags: ["Privacy"],
   icon: I.eyeOff,
+  liveSettings: true,
   updated: "2026-10-14",
   settings: {
     avatar: { type: "boolean", label: "Avatar", default: true },
@@ -26,13 +27,21 @@ export default definePlugin({
     strength: { type: "number", label: "Blur strength", default: 6, min: 2, max: 16, slider: true, unit: "px" },
   },
   start(ctx) {
-    const sel = (Object.keys(AREAS) as (keyof typeof AREAS)[]).filter((k) => ctx.settings[k]).flatMap((k) => AREAS[k]);
-    if (!sel.length) return;
-    const list = sel.join(",\n");
-    ctx.css(`
+    const buildCss = () => {
+      const sel = (Object.keys(AREAS) as (keyof typeof AREAS)[]).filter((k) => ctx.settings[k]).flatMap((k) => AREAS[k]);
+      if (!sel.length) return "";
+      const list = sel.join(",\n");
+      return `
       ${list} { filter: blur(${ctx.settings.strength}px) !important; transition: filter .2s ease; }
       :is(${sel.map((s) => `${s}:hover`).join(", ")}) { filter: none !important; }
       @media (prefers-reduced-motion: reduce) { ${list} { transition: none !important; } }
-    `);
+    `;
+    };
+    const style = ctx.css("");
+    const apply = () => {
+      style.textContent = buildCss();
+    };
+    ctx.on("settings:streamerMode", apply);
+    apply();
   },
 });

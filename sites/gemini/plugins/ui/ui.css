@@ -286,6 +286,12 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
   cursor: pointer;
 }
 
+#ggpp-layer .ggpp-menu-item::before,
+#ggpp-layer .ggpp-menu-item::after {
+  content: none !important;
+  display: none !important;
+}
+
 .ggpp-menu-item:hover, .ggpp-menu-item:focus-visible { background: var(--ggpp-hover); }
 .ggpp-menu-item.ggpp-danger { color: var(--ggpp-danger); }
 .ggpp-menu-gap { width: 16px; }
