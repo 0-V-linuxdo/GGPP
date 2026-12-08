@@ -184,6 +184,12 @@ export class KernelFacade {
         : schema
           ? { ...schema }
           : undefined,
+      updated:
+        typeof p.ggUpdated === "string" && p.ggUpdated
+          ? p.ggUpdated
+          : typeof p.updatedAt === "number" && Number.isFinite(p.updatedAt)
+            ? new Date(p.updatedAt).toISOString().slice(0, 10)
+            : undefined,
       liveSettings: !!p.ggLiveSettings,
       start: () => {},
     } as PluginDef;

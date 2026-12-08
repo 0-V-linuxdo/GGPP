@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.53
+// @version      0.2.54
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -2207,6 +2207,7 @@ Public License instead of this License.  But first, please read
             ];
           })
         ) : schema ? { ...schema } : void 0,
+        updated: typeof p3.ggUpdated === "string" && p3.ggUpdated ? p3.ggUpdated : typeof p3.updatedAt === "number" && Number.isFinite(p3.updatedAt) ? new Date(p3.updatedAt).toISOString().slice(0, 10) : void 0,
         liveSettings: !!p3.ggLiveSettings,
         start: () => {
         }
@@ -4152,6 +4153,7 @@ Public License instead of this License.  But first, please read
         startAt,
         settings: settings2,
         updatedAt: updatedAt(def.updated),
+        ggUpdated: def.updated,
         ggDisplayName: def.name,
         ggIcon: def.icon,
         ggLiveSettings: !!def.liveSettings,

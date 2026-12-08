@@ -394,4 +394,23 @@ describe("createGgContext list proxy", () => {
     ]);
     expect(emitted).toEqual([{ avatarUrl: "https://example.com/a.png" }]);
   });
+
+  test("KernelFacade.plugin preserves updated date from ggUpdated or numeric updatedAt for Recent tab", () => {
+    const U: any = {
+      OptionType: { BOOLEAN: 3, NUMBER: 1, SELECT: 4, SLIDER: 5, STRING: 0 },
+      plugins: {
+        withString: { name: "withString", ggUpdated: "2026-12-08" },
+        withEpoch: { name: "withEpoch", updatedAt: Date.parse("2026-12-07T00:00:00Z") },
+        withoutDate: { name: "withoutDate" },
+      },
+      version: "0.2.54",
+      isPluginEnabled: () => false,
+      pluginPhase: () => "idle",
+    };
+    bindApi(U);
+    const facade = getKernelFacade()!;
+    expect(facade.plugin("withString")?.def.updated).toBe("2026-12-08");
+    expect(facade.plugin("withEpoch")?.def.updated).toBe("2026-12-07");
+    expect(facade.plugin("withoutDate")?.def.updated).toBeUndefined();
+  });
 });
