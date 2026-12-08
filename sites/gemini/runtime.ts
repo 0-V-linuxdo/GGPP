@@ -124,7 +124,8 @@ export class KernelFacade {
   constructor(readonly U: UsppLike) {}
 
   get version(): string {
-    return String(this.U.scriptVersion ?? this.U.version ?? "0.0.0");
+    const gmVer = typeof (globalThis as any).GM_info !== "undefined" ? (globalThis as any).GM_info?.script?.version : undefined;
+    return String(this.U.scriptVersion ?? gmVer ?? this.U.version ?? "0.0.0");
   }
 
   private ggDef(p: any): PluginDef {

@@ -38,7 +38,7 @@ export default definePlugin({
   icon: I.blend,
   enabledByDefault: false,
   liveSettings: true,
-  updated: "2026-10-14",
+  updated: "2026-12-08",
   settings: {
     opacity: { type: "number", label: "Opacity", description: "Background opacity of the message box. 100 is fully opaque.", default: 100, min: 0, max: 100, slider: true, unit: "%" },
     blur: { type: "number", label: "Blur", description: "Backdrop blur in pixels; used when opacity is below 100.", default: 16, min: 0, max: 40, slider: true, unit: "px" },

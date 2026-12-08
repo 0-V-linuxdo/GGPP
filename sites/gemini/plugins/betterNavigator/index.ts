@@ -30,7 +30,7 @@ export default definePlugin({
   tags: ["Navigation"],
   icon: I.scroll,
   enabledByDefault: true,
-  updated: "2026-10-14",
+  updated: "2026-12-08",
   dependencies: ["gemini"],
   settings: {
     showAssistant: { type: "boolean", label: "Show replies", description: "List Gemini's replies in the outline, not only your messages.", default: true },

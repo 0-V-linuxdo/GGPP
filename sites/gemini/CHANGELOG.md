@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.2.55 - 2026-12-08
+
+- Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.
+- Update changelog entries and recent plugin update dates.
+
+## 0.2.54 - 2026-12-08
+
+- Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly.
+
+## 0.2.53 - 2026-12-08
+
+- Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels.
+
+## 0.2.51 - 2026-12-08
+
+- Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.
+
+## 0.2.50 - 2026-12-08
+
+- Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu.
+
+## 0.2.49 - 2026-12-08
+
+- Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.
+- Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail.
+
+## 0.2.48 - 2026-12-07
+
+- Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app.
+
+## 0.2.45 - 2026-12-07
+
+- Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering.
+
 ## 0.2.44 - 2026-12-03
 
 - Hide Gemini's footer disclaimer ("AI can make mistakes." and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none.
