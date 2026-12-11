@@ -85,7 +85,7 @@ export default definePlugin({
   description: "Star any message from its hover toolbar, then open this chat's starred list from the top bar to jump back.",
   tags: ["Messages"],
   icon: I.star,
-  updated: "2026-10-14",
+  updated: "2026-12-11",
   dependencies: ["gemini"],
   enabledByDefault: true,
   settings: {

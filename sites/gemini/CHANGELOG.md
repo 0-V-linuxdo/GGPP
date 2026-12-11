@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.57 - 2026-12-11
+
+- Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top).
+
 ## 0.2.56 - 2026-12-11
 
 - Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation.

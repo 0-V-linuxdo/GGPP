@@ -244,6 +244,31 @@ describe("stars on sticky canvas-top actions", () => {
     expect(actionBarIsDetachedFromMessage({ actionTop: -16, messageBottom: 400 })).toBe(false);
   });
 
+  test("normal in-flow model and user action bars near the top of the viewport stay visible", () => {
+    const modelNearTop = { left: 442, top: 43, right: 1150, bottom: 75 };
+    const modelHalfOffTop = { left: 442, top: -10, right: 1150, bottom: 22 };
+    const userNearTop = { left: 442, top: 27, right: 1150, bottom: 63 };
+    const modelOffscreen = { left: 442, top: -136, right: 1150, bottom: -104 };
+    const zeroRect = { left: 0, top: 0, right: 0, bottom: 0 };
+
+    expect(shouldHideModelStar({ action: modelNearTop, messageBottom: 75, chips: [], viewportHeight: 1000 })).toBe(false);
+    expect(shouldHideModelStar({ action: modelHalfOffTop, messageBottom: 22, chips: [], viewportHeight: 1000 })).toBe(false);
+    expect(shouldHideModelStar({ action: userNearTop, messageBottom: 75, chips: [], viewportHeight: 1000 })).toBe(false);
+    expect(shouldHideModelStar({ action: modelOffscreen, messageBottom: -104, chips: [], viewportHeight: 1000 })).toBe(false);
+    expect(shouldHideModelStar({ action: zeroRect, messageBottom: 0, chips: [], viewportHeight: 1000 })).toBe(false);
+  });
+
+  test("sticky bar stays hidden as soon as its message scrolls above the viewport", () => {
+    expect(
+      shouldHideModelStar({
+        action: STICKY_ACTIONS,
+        messageBottom: -5,
+        chips: [OPEN_CANVAS],
+        viewportHeight: 1000,
+      }),
+    ).toBe(true);
+  });
+
   test("user-star hosts are in the action-row selector", () => {
     expect(STAR_ACTION_ROW_SELECTOR).toContain("luminous-actions-container");
     expect(STAR_ACTION_ROW_SELECTOR).toContain("query-content-actions");

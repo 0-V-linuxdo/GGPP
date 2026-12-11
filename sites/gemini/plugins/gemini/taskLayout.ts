@@ -138,11 +138,13 @@ export function isImmersiveOpen(opts: {
 /** Sticky / canvas-chrome action bar whose message body has scrolled off the top. */
 export function actionBarIsDetachedFromMessage(opts: {
   actionTop: number;
+  actionBottom?: number;
   messageBottom: number;
   viewportTop?: number;
 }): boolean {
   const top = opts.viewportTop ?? 0;
-  return opts.actionTop < top + 80 && opts.messageBottom < top + 80;
+  const actionBottom = opts.actionBottom ?? opts.actionTop;
+  return opts.actionTop < top + 80 && opts.messageBottom <= top && actionBottom > opts.messageBottom + 4;
 }
 
 export function rectsOverlap(
@@ -158,7 +160,15 @@ export function shouldHideModelStar(opts: {
   chips: { width: number; height: number; top: number; bottom: number; left: number; right: number }[];
   viewportHeight?: number;
 }): boolean {
-  if (actionBarIsDetachedFromMessage({ actionTop: opts.action.top, messageBottom: opts.messageBottom })) return true;
+  if (
+    actionBarIsDetachedFromMessage({
+      actionTop: opts.action.top,
+      actionBottom: opts.action.bottom,
+      messageBottom: opts.messageBottom,
+    })
+  ) {
+    return true;
+  }
   const vh = opts.viewportHeight ?? 800;
   return opts.chips.some((chip) => {
     if (!isLargeImmersiveRect(chip, vh)) return false;

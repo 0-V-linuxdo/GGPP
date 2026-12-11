@@ -7,10 +7,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 const meta = readFileSync(resolve(ROOT, "userscript/GGPP.meta.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.56 with UILanguageLock, ResponseModel, PreferTask, AutoAllow overlay retry, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.56/);
-  expect(js).toMatch(/var VERSION = .*?"0\.2\.56"/);
-  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.56"');
+test("hand-spliced userscript is 0.2.57 with UILanguageLock, ResponseModel, PreferTask, AutoAllow overlay retry, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.57/);
+  expect(js).toMatch(/var VERSION = .*?"0\.2\.57"/);
+  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.57"');
   expect(js).toContain('id: "uiLanguageLock"');
   expect(js).not.toMatch(/@version\s+0\.2\.47/);
   expect(js).not.toMatch(/@version\s+0\.2\.46/);
@@ -22,7 +22,7 @@ test("hand-spliced userscript is 0.2.56 with UILanguageLock, ResponseModel, Pref
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
-  expect(meta).toMatch(/@version\s+0\.2\.56/);
+  expect(meta).toMatch(/@version\s+0\.2\.57/);
   expect(meta).not.toMatch(/@version\s+0\.2\.43/);
   expect(meta).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
