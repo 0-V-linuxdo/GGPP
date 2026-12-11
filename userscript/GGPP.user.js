@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.55
+// @version      0.2.56
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime VERSION with GM_info.script.version and build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin updated dates in KernelFacade.ggDef so the Plugins Recent category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix SidebarMore MutationObserver infinite loop when opening the sidebar More popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ["Fix SidebarMore top-layer More popover detection, prevent GG++ from leaking into the More menu, fix Luminous Symbols icon font in native flyouts, and remove duplicate submenu chevrons."] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add SidebarMore plugin to fold sidebar shortcuts (Library, Images, Scheduled, optional Customize) into the More popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when ComposerOpacity is below 100% (including 0%) and remove overflow: clip.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide BetterNavigator when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add ResponseModel plugin to display which Gemini model generated each reply in the reply More (…) menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make ComposerOpacity, StreamerMode, sliders, color pickers, and showIf settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -855,7 +855,6 @@ Public License instead of this License.  But first, please read
   // <define:__USPP_UPDATE__>
   var define_USPP_UPDATE_default = { meta: "https://raw.githubusercontent.com/0-V-linuxdo/GGPP/main/userscript/GGPP.meta.js", download: "https://raw.githubusercontent.com/0-V-linuxdo/GGPP/main/userscript/GGPP.user.js" };
 
-  // .build-deps/UserscriptPP/node_modules/preact/compat/dist/compat.module.js
   var compat_module_exports = {};
   __export(compat_module_exports, {
     Children: () => L2,
@@ -906,7 +905,6 @@ Public License instead of this License.  But first, please read
     version: () => cn
   });
 
-  // .build-deps/UserscriptPP/node_modules/preact/dist/preact.module.js
   var n;
   var l;
   var u;
@@ -1202,7 +1200,6 @@ Public License instead of this License.  But first, please read
     return n2.__v.__b - l3.__v.__b;
   }, H.__r = 0, f = Math.random().toString(8), c = "__d" + f, a = "__a" + f, s = /(PointerCapture)$|Capture$/i, h2 = 0, p = V(false), v = V(true), y = 0;
 
-  // .build-deps/UserscriptPP/node_modules/preact/hooks/dist/hooks.module.js
   var t2;
   var r2;
   var u2;
@@ -1389,7 +1386,6 @@ Public License instead of this License.  But first, please read
     return "function" == typeof t3 ? t3(n2) : t3;
   }
 
-  // .build-deps/UserscriptPP/node_modules/preact/compat/dist/compat.module.js
   function g3(n2, t3) {
     for (var e3 in t3) n2[e3] = t3[e3];
     return n2;
@@ -1738,7 +1734,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = (typeof GM_info !== "undefined" && GM_info?.script?.version) || "0.2.55";
+  var VERSION = true ? "0.2.56" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -2161,7 +2157,7 @@ Public License instead of this License.  But first, please read
       this.U = U3;
     }
     get version() {
-      const gmVer = typeof GM_info !== "undefined" ? GM_info?.script?.version : void 0;
+      const gmVer = typeof globalThis.GM_info !== "undefined" ? globalThis.GM_info?.script?.version : void 0;
       return String(this.U.scriptVersion ?? gmVer ?? this.U.version ?? "0.0.0");
     }
     ggDef(p3) {
@@ -2576,39 +2572,19 @@ Public License instead of this License.  But first, please read
     }
   }
 
-  function resolveNetHookWindow() {
-    try {
-      if (typeof unsafeWindow !== "undefined" && unsafeWindow) return unsafeWindow;
-    } catch {
-    }
-    try {
-      if (typeof window !== "undefined" && window) return window;
-    } catch {
-    }
-    return globalThis;
-  }
-  function toPageFn(page2, fn2) {
-    try {
-      if (typeof exportFunction === "function" && page2 && page2 !== (typeof window !== "undefined" ? window : null)) {
-        return exportFunction(fn2, page2);
-      }
-    } catch {
-    }
-    return fn2;
-  }
-  var RM_HEX_ID = /^[0-9a-f]{12,}$/i;
-  var RM_RESP_ID = /r_([0-9a-f]{8,})/i;
-  var RM_BARE_HEX = /^([0-9a-f]{12,})$/i;
-  function normalizeResponseId(raw) {
-    if (!raw) return null;
-    const s = String(raw).trim();
-    const m = s.match(RM_RESP_ID);
-    if (m) return `r_${m[1].toLowerCase()}`;
-    const b = s.match(RM_BARE_HEX);
-    if (b) return `r_${b[1].toLowerCase()}`;
+  var HEX_ID = /^[0-9a-f]{12,}$/i;
+  var RESP_ID = /r_([0-9a-f]{8,})/i;
+  var BARE_HEX = /^([0-9a-f]{12,})$/i;
+  function normalizeResponseId(raw2) {
+    if (!raw2) return null;
+    const s3 = String(raw2).trim();
+    const m3 = s3.match(RESP_ID);
+    if (m3) return `r_${m3[1].toLowerCase()}`;
+    const b3 = s3.match(BARE_HEX);
+    if (b3) return `r_${b3[1].toLowerCase()}`;
     return null;
   }
-  function extractWrbPayloadsForModels(body) {
+  function extractWrbPayloads(body) {
     if (!body || typeof body !== "string") return [];
     const clean = body.replace(/^\)\]\}'\s*/, "");
     const out = [];
@@ -2630,24 +2606,24 @@ Public License instead of this License.  But first, please read
     }
     return out;
   }
-  function rmShortStr(v, maxLen = 80) {
-    if (typeof v !== "string") return void 0;
-    const s = v.trim();
-    if (!s || s.length > maxLen) return void 0;
-    return s;
+  function cleanShortString(v3, maxLen = 80) {
+    if (typeof v3 !== "string") return void 0;
+    const s3 = v3.trim();
+    if (!s3 || s3.length > maxLen) return void 0;
+    return s3;
   }
   function parseModelCatalogPayload(payload) {
     if (!Array.isArray(payload)) return [];
-    const list = payload[15];
-    if (!Array.isArray(list)) return [];
+    const list2 = payload[15];
+    if (!Array.isArray(list2)) return [];
     const out = [];
-    const seen = new Set();
-    for (const entry of list) {
+    const seen = /* @__PURE__ */ new Set();
+    for (const entry of list2) {
       if (!Array.isArray(entry)) continue;
-      const id = rmShortStr(entry[0], 64);
-      if (!id || !RM_HEX_ID.test(id)) continue;
-      const name = rmShortStr(entry[2]) ?? rmShortStr(entry[1]) ?? rmShortStr(entry[12]);
-      if (!name || RM_HEX_ID.test(name)) continue;
+      const id = cleanShortString(entry[0], 64);
+      if (!id || !HEX_ID.test(id)) continue;
+      const name = cleanShortString(entry[2]) ?? cleanShortString(entry[1]) ?? cleanShortString(entry[12]);
+      if (!name || HEX_ID.test(name)) continue;
       const key = id.toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
@@ -2666,29 +2642,33 @@ Public License instead of this License.  But first, please read
       if (!responseId) continue;
       const resp = Array.isArray(turn[3]) ? turn[3] : null;
       const req = Array.isArray(turn[2]) ? turn[2] : null;
-      const modelName = rmShortStr(resp?.[21]);
-      const modelSlug = rmShortStr(resp?.[31]);
-      const rawId = [resp?.[14], resp?.[17], req?.[4]].find((v) => typeof v === "string" && RM_HEX_ID.test(v));
+      const modelName = cleanShortString(resp?.[21]);
+      const modelSlug = cleanShortString(resp?.[31]);
+      const rawId = [resp?.[14], resp?.[17], req?.[4]].find((v3) => typeof v3 === "string" && HEX_ID.test(v3));
       const modelId = rawId?.toLowerCase();
-      if (modelName || modelSlug || modelId) out.push({ responseId, modelName, modelSlug, modelId });
+      if (modelName || modelSlug || modelId) {
+        out.push({ responseId, modelName, modelSlug, modelId });
+      }
     }
     return out;
   }
   function parseStreamModels(body) {
     if (!body || typeof body !== "string") return [];
     const out = [];
-    const seen = new Set();
-    for (const { raw } of extractWrbPayloadsForModels(body)) {
+    const seen = /* @__PURE__ */ new Set();
+    for (const { raw: raw2 } of extractWrbPayloads(body)) {
       let payload;
       try {
-        payload = JSON.parse(raw);
+        payload = JSON.parse(raw2);
       } catch {
         continue;
       }
       if (!Array.isArray(payload)) continue;
       const responseId = normalizeResponseId(Array.isArray(payload[1]) ? payload[1][1] : void 0);
       if (!responseId || seen.has(responseId)) continue;
-      let modelName, modelSlug, modelId;
+      let modelName;
+      let modelSlug;
+      let modelId;
       const stack = [payload];
       let steps = 0;
       while (stack.length && steps < 400) {
@@ -2696,10 +2676,10 @@ Public License instead of this License.  But first, please read
         const cur = stack.pop();
         if (!Array.isArray(cur)) continue;
         if (!modelSlug) {
-          const slug = cur.find((x) => typeof x === "string" && /^gemini-[a-z0-9.-]{2,40}$/i.test(x));
+          const slug = cur.find((x4) => typeof x4 === "string" && /^gemini-[a-z0-9.-]{2,40}$/i.test(x4));
           if (slug) modelSlug = slug;
         }
-        if (!modelName && typeof cur[21] === "string" && cur[21].length > 0 && cur[21].length <= 60 && typeof cur[14] === "string" && RM_HEX_ID.test(cur[14])) {
+        if (!modelName && typeof cur[21] === "string" && cur[21].length > 0 && cur[21].length <= 60 && typeof cur[14] === "string" && HEX_ID.test(cur[14])) {
           modelName = cur[21].trim();
           modelId = cur[14].toLowerCase();
           if (typeof cur[31] === "string" && cur[31].length <= 60) modelSlug = cur[31].trim();
@@ -2720,11 +2700,11 @@ Public License instead of this License.  But first, please read
     const catalog = [];
     if (!url || !body) return { replies, catalog };
     if (url.includes("batchexecute")) {
-      for (const { rpcid, raw } of extractWrbPayloadsForModels(body)) {
+      for (const { rpcid, raw: raw2 } of extractWrbPayloads(body)) {
         if (rpcid !== "hNvQHb" && rpcid !== "otAQ7b") continue;
         let payload;
         try {
-          payload = JSON.parse(raw);
+          payload = JSON.parse(raw2);
         } catch {
           continue;
         }
@@ -2733,7 +2713,9 @@ Public License instead of this License.  But first, please read
       }
       return { replies, catalog };
     }
-    if (/StreamGenerate|processSession/i.test(url)) replies.push(...parseStreamModels(body));
+    if (/StreamGenerate|processSession/i.test(url)) {
+      replies.push(...parseStreamModels(body));
+    }
     return { replies, catalog };
   }
   function resolveModelLabel(info, catalog, format = "name") {
@@ -2744,31 +2726,31 @@ Public License instead of this License.  But first, please read
     if (format === "slug") return info.modelSlug || name;
     return name;
   }
-  var rmReplyMap = /* @__PURE__ */ new Map();
-  var rmCatalogMap = /* @__PURE__ */ new Map();
+  var replyMap = /* @__PURE__ */ new Map();
+  var catalogMap = /* @__PURE__ */ new Map();
   function recordModelCapture(capture) {
     let changed = false;
     for (const [id, name] of capture.catalog ?? []) {
       const key = id.toLowerCase();
-      if (rmCatalogMap.get(key) !== name) {
-        rmCatalogMap.set(key, name);
+      if (catalogMap.get(key) !== name) {
+        catalogMap.set(key, name);
         changed = true;
       }
     }
     for (const item of capture.replies ?? []) {
       const rid = normalizeResponseId(item.responseId);
       if (!rid) continue;
-      const prev = rmReplyMap.get(rid);
+      const prev = replyMap.get(rid);
       if (prev && !prev.inferred && item.inferred) continue;
       const merged = {
         responseId: rid,
         modelName: item.modelName ?? prev?.modelName,
         modelSlug: item.modelSlug ?? prev?.modelSlug,
         modelId: item.modelId?.toLowerCase() ?? prev?.modelId,
-        inferred: item.inferred ? (prev ? prev.inferred : true) : false
+        inferred: item.inferred ? prev ? prev.inferred : true : false
       };
       if (!prev || prev.modelName !== merged.modelName || prev.modelSlug !== merged.modelSlug || prev.modelId !== merged.modelId || prev.inferred !== merged.inferred) {
-        rmReplyMap.set(rid, merged);
+        replyMap.set(rid, merged);
         changed = true;
       }
     }
@@ -2776,10 +2758,31 @@ Public License instead of this License.  But first, please read
   }
   function getReplyModel(responseId) {
     const rid = normalizeResponseId(responseId);
-    return rid ? rmReplyMap.get(rid) : void 0;
+    return rid ? replyMap.get(rid) : void 0;
   }
   function getModelCatalog() {
-    return rmCatalogMap;
+    return catalogMap;
+  }
+
+  function resolveNetHookWindow() {
+    try {
+      if (typeof unsafeWindow !== "undefined" && unsafeWindow) return unsafeWindow;
+    } catch {
+    }
+    try {
+      if (typeof window !== "undefined" && window) return window;
+    } catch {
+    }
+    return globalThis;
+  }
+  function toPageFn(page2, fn2) {
+    try {
+      if (typeof exportFunction === "function" && page2 && page2 !== (typeof window !== "undefined" ? window : null)) {
+        return exportFunction(fn2, page2);
+      }
+    } catch {
+    }
+    return fn2;
   }
   function installNetHook() {
     const w4 = resolveNetHookWindow();
@@ -2868,7 +2871,9 @@ Public License instead of this License.  But first, please read
       if (!text || !MODEL_RPC.test(url)) return;
       try {
         const cap = parseModelsFromResponse(url, text);
-        if (cap.replies.length || cap.catalog.length) emit12({ phase: "models", replies: cap.replies, catalog: cap.catalog });
+        if (cap.replies.length || cap.catalog.length) {
+          emit12({ phase: "models", replies: cap.replies, catalog: cap.catalog });
+        }
       } catch {
       }
     };
@@ -2946,7 +2951,9 @@ Public License instead of this License.  But first, please read
           if (requestId) onReplyEnd(requestId, this.status >= 400);
           if (MODEL_RPC.test(meta2.url || "")) {
             try {
-              if (!this.responseType || this.responseType === "text") inspectModels(meta2.url || "", String(this.responseText || ""));
+              if (!this.responseType || this.responseType === "text") {
+                inspectModels(meta2.url || "", String(this.responseText || ""));
+              }
             } catch {
             }
           }
@@ -3120,7 +3127,7 @@ Public License instead of this License.  But first, please read
     }
     return -1;
   }
-  function extractWrbPayloads(body) {
+  function extractWrbPayloads2(body) {
     const out = [];
     let n2 = 0;
     while (n2 < body.length) {
@@ -3166,7 +3173,7 @@ Public License instead of this License.  But first, please read
   }
   function parseUsageBatchexecute(body, opts) {
     const hits = [];
-    for (const { rpcid, payload } of extractWrbPayloads(body)) {
+    for (const { rpcid, payload } of extractWrbPayloads2(body)) {
       const r3 = metricsFromPayload(payload);
       if (r3 && (r3.daily || r3.weekly)) hits.push({ rpcid, ...r3 });
     }
@@ -4326,6 +4333,11 @@ Public License instead of this License.  But first, please read
     brain: ["M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18z", "M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18z", "M12 5v13"],
     ban: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M4.9 4.9l14.2 14.2"],
     incognito: ["M2 12h20", "M5 12l2-7h10l2 7", "M7 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z", "M10 16h4"],
+    globe: [
+      "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z",
+      "M2 12h20",
+      "M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"
+    ],
     ggpp: ["M4 7h6", "M7 4v6", "M14 7h6", "M17 4v6", "M12 13a5 5 0 1 0 5 5h-5"]
   };
 
@@ -5580,13 +5592,6 @@ Reply with exactly ALLOW or DENY.`;
   function looksLikeCanvasCloseControl(label) {
     return /^(close|关闭)$/i.test(label.replace(/\s+/g, " ").trim());
   }
-  function chipLooksOpenFromDom(opts) {
-    if (opts.hasInlinePreview && opts.hasCloseControl) return true;
-    return isLargeImmersiveRect(opts.rect, opts.viewportHeight);
-  }
-  function isImmersiveOpen(opts) {
-    return opts.chips.some((chip) => chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight }));
-  }
   function shouldHideRailForImmersive(opts) {
     return opts.chips.some((chip) => {
       if (!chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight })) return false;
@@ -5598,6 +5603,13 @@ Reply with exactly ALLOW or DENY.`;
         bottom: chip.rect.bottom
       });
     });
+  }
+  function chipLooksOpenFromDom(opts) {
+    if (opts.hasInlinePreview && opts.hasCloseControl) return true;
+    return isLargeImmersiveRect(opts.rect, opts.viewportHeight);
+  }
+  function isImmersiveOpen(opts) {
+    return opts.chips.some((chip) => chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight }));
   }
   function actionBarIsDetachedFromMessage(opts) {
     const top = opts.viewportTop ?? 0;
@@ -7710,416 +7722,6 @@ Reply with exactly ALLOW or DENY.`;
   });
 
   var FOOTER_DISCLAIMER_CSS = "hallucination-disclaimer, .hallucination-disclaimer { visibility: hidden !important; }";
-  function responseIdOfElement(message) {
-    if (!message) return null;
-    const mc = message.querySelector("message-content[id]");
-    if (mc?.id) {
-      const rid = normalizeResponseId(mc.id);
-      if (rid) return rid;
-    }
-    const inner = message.querySelector("[id*='r_']");
-    if (inner?.id) {
-      const rid = normalizeResponseId(inner.id);
-      if (rid) return rid;
-    }
-    const conv = message.closest(".conversation-container[id]");
-    if (conv?.id) {
-      const rid = normalizeResponseId(conv.id);
-      if (rid) return rid;
-    }
-    return null;
-  }
-  function smNorm(s) {
-    return String(s ?? "").replace(/\s+/g, " ").trim();
-  }
-  function smNormPath(href) {
-    const raw = smNorm(href);
-    if (!raw) return "";
-    try {
-      const u = new URL(raw, "https://gemini.google.com/");
-      return u.pathname.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/\/+$/, "").toLowerCase();
-    } catch {
-      return raw.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
-    }
-  }
-  function classifySidebarNavItem(probe) {
-    const testId = smNorm(probe.testId).toLowerCase();
-    if (testId === "conversation" || testId === "new-chat-button" || testId === "overflow-side-nav-entry-button" || testId === "new-notebook-button") {
-      return null;
-    }
-    const path = smNormPath(probe.href);
-    const icon2 = smNorm(probe.icon).toLowerCase();
-    const label = smNorm(probe.label).toLowerCase();
-    if (testId.includes("library") || /(?:^|\/)library$/.test(path) || icon2 === "features" || icon2 === "collections_bookmark" || icon2 === "video_library" || /^(?:library|库|媒體庫|媒体库)$/.test(label)) {
-      return "library";
-    }
-    if (testId.includes("image") || /(?:^|\/)(?:images|mystuff\/images)$/.test(path) || /^(?:image|imagesmode|photo_library|gallery_thumbnail|add_photo_alternate)$/.test(icon2) || /^(?:images|图片|圖片)$/.test(label)) {
-      return "images";
-    }
-    if (testId.includes("scheduled") || /(?:^|\/)scheduled$/.test(path) || /^(?:schedule|event_repeat|alarm)$/.test(icon2) || /^(?:scheduled|已安排|排程)$/.test(label)) {
-      return "scheduled";
-    }
-    if (testId.includes("customize") || /(?:^|\/)customize$/.test(path) || /^(?:settings_alt|tune)$/.test(icon2) || /^(?:customize|自定义|自訂)$/.test(label)) {
-      return "customize";
-    }
-    return null;
-  }
-  function isOverflowMoreMenu(opts) {
-    return opts.hasOverflowMenuItem || opts.moreButtonExpanded;
-  }
-  var sidebarMore_default = definePlugin({
-    id: "sidebarMore",
-    name: "SidebarMore",
-    description: "Fold sidebar shortcuts (Library, Images, Scheduled, Customize) into the More popup menu.",
-    tags: ["Sidebar", "Declutter"],
-    dependencies: ["gemini"],
-    icon: I3.fold,
-    enabledByDefault: false,
-    liveSettings: true,
-    updated: "2026-12-08",
-    settings: {
-      library: { type: "boolean", label: "Move Library into More", description: "Hide Library from the sidebar and show it in the More popup.", default: true },
-      images: { type: "boolean", label: "Move Images into More", description: "Hide Images from the sidebar and show it in the More popup.", default: true },
-      scheduled: { type: "boolean", label: "Move Scheduled into More", description: "Hide Scheduled from the sidebar and show it in the More popup.", default: true },
-      customize: { type: "boolean", label: "Move Customize into More", description: "Hide Customize from the sidebar and show it in the More popup.", default: false }
-    },
-    start(ctx) {
-      const gemini = ctx.use("gemini");
-      const folded = /* @__PURE__ */ new Map();
-      const FOLD_ATTR = "data-ggpp-sidebar-folded";
-      const INJECT_ATTR = "data-ggpp-sidebar-more";
-      const OVERFLOW_BTN_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button'] button";
-      ctx.css(`
-        gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
-      `);
-      const isKeyEnabled = (key) => !!ctx.settings[key];
-      function readIconName(el) {
-        const ic = el?.querySelector("mat-icon, .lumi-symbols, .google-symbols");
-        if (!ic) return "";
-        return ic.getAttribute("fonticon") || ic.getAttribute("data-mat-icon-name") || ic.textContent?.trim() || "";
-      }
-      function readLabel(item, trigger) {
-        const titleEl = item.querySelector(".title-text, .label");
-        const fromTitle = titleEl?.textContent?.replace(/\s+/g, " ").trim();
-        if (fromTitle) return fromTitle;
-        const fromAria = trigger.getAttribute("aria-label")?.trim() || item.getAttribute("title")?.trim();
-        if (fromAria) return fromAria;
-        return (item.textContent || "").replace(/\s+/g, " ").trim();
-      }
-      function syncSidebar() {
-        folded.clear();
-        const items = document.querySelectorAll("side-navigation-content gem-nav-list-item");
-        for (const item of items) {
-          const trigger = item.querySelector("a, button");
-          if (!trigger) continue;
-          const href = trigger.getAttribute("href");
-          const iconName = readIconName(item);
-          const label = readLabel(item, trigger);
-          const key = classifySidebarNavItem({
-            testId: item.getAttribute("data-test-id"),
-            href,
-            icon: iconName,
-            label
-          });
-          if (!key) continue;
-          if (isKeyEnabled(key)) {
-            item.setAttribute(FOLD_ATTR, "1");
-            const prev = folded.get(key);
-            if (!prev || !prev.label && label || label && item.querySelector(".title-text")) {
-              folded.set(key, { key, label: label || prev?.label || key, icon: iconName || prev?.icon || "", href: href || prev?.href || null, itemEl: item, triggerEl: trigger });
-            }
-          } else {
-            item.removeAttribute(FOLD_ATTR);
-          }
-        }
-      }
-      function buildMenuItem(template, entry) {
-        const clone = template.cloneNode(true);
-        clone.removeAttribute("jslog");
-        clone.removeAttribute("id");
-        clone.setAttribute("value", entry.key);
-        clone.setAttribute("data-active", "false");
-        clone.setAttribute("tabindex", "-1");
-        clone.setAttribute(INJECT_ATTR, entry.key);
-        clone.classList.remove("active");
-        clone.querySelector("gem-menu-item-content")?.classList.remove("active");
-        const matIcon = clone.querySelector("mat-icon");
-        if (matIcon && entry.icon) {
-          matIcon.setAttribute("fonticon", entry.icon);
-          matIcon.setAttribute("data-mat-icon-name", entry.icon);
-          matIcon.setAttribute("data-mat-icon-type", "font");
-          matIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
-          matIcon.classList.add("lumi-symbols", "mat-ligature-font");
-          matIcon.textContent = "";
-        }
-        const labelEl = clone.querySelector(".label");
-        if (labelEl) labelEl.textContent = ` ${entry.label} `;
-        const link = clone.querySelector("a");
-        if (link) {
-          if (entry.href) link.setAttribute("href", entry.href);
-          else link.removeAttribute("href");
-        }
-        clone.addEventListener("pointerenter", () => {
-          clone.classList.add("active");
-          clone.setAttribute("data-active", "true");
-          clone.querySelector("gem-menu-item-content")?.classList.add("active");
-        });
-        clone.addEventListener("pointerleave", () => {
-          clone.classList.remove("active");
-          clone.setAttribute("data-active", "false");
-          clone.querySelector("gem-menu-item-content")?.classList.remove("active");
-        });
-        clone.addEventListener("click", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          document.querySelector(".cdk-overlay-backdrop")?.click();
-          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-          entry.triggerEl.click();
-        });
-        return clone;
-      }
-      let mutatingMenu = false;
-      function syncMenu(menu) {
-        if (mutatingMenu) return;
-        const moreBtn = document.querySelector(OVERFLOW_BTN_SEL);
-        const isMore = isOverflowMoreMenu({
-          hasOverflowMenuItem: !!menu.querySelector("gem-menu-item.overflow-menu-item"),
-          moreButtonExpanded: moreBtn?.getAttribute("aria-expanded") === "true"
-        });
-        if (!isMore) return;
-        const nativeItems = [...menu.querySelectorAll(`gem-menu-item:not([${INJECT_ATTR}])`)];
-        const template = nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ?? nativeItems[0];
-        if (!template) return;
-        const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
-        const existingPaths = new Set(nativeItems.map((el) => smNormPath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean));
-        const desired = [...folded.values()].filter((entry) => {
-          if (existingValues.has(entry.key)) return false;
-          const entryPath = smNormPath(entry.href);
-          if (entryPath && existingPaths.has(entryPath)) return false;
-          return true;
-        });
-        const currentInjected = [...menu.querySelectorAll(`[${INJECT_ATTR}]`)];
-        const currentKeys = currentInjected.map((el) => el.getAttribute(INJECT_ATTR) ?? "").join(",");
-        const desiredKeys = desired.map((e) => e.key).join(",");
-        if (currentKeys === desiredKeys) return;
-        mutatingMenu = true;
-        try {
-          for (const old of currentInjected) old.remove();
-          const firstNative = nativeItems[0];
-          for (const entry of desired) {
-            firstNative.before(buildMenuItem(template, entry));
-          }
-        } finally {
-          mutatingMenu = false;
-        }
-      }
-      function syncAllOpenMenus() {
-        for (const menu of document.querySelectorAll("gem-menu")) {
-          syncMenu(menu);
-        }
-      }
-      let raf = 0;
-      const scheduleSync = () => {
-        if (raf) return;
-        raf = requestAnimationFrame(() => {
-          raf = 0;
-          syncSidebar();
-          syncAllOpenMenus();
-        });
-      };
-      ctx.cleanup(
-        gemini.watch("side-navigation-content", (nav) => {
-          syncSidebar();
-          const mo = new MutationObserver(scheduleSync);
-          mo.observe(nav, { childList: true, subtree: true });
-          return () => mo.disconnect();
-        })
-      );
-      ctx.cleanup(
-        gemini.watch("gem-menu", (menu) => {
-          const mo = new MutationObserver((records) => {
-            if (mutatingMenu) return;
-            const onlyOurs = records.every((r) => {
-              if (r.type !== "childList") return false;
-              const nodes = [...r.addedNodes, ...r.removedNodes];
-              return nodes.length > 0 && nodes.every((n) => n instanceof Element && n.hasAttribute(INJECT_ATTR));
-            });
-            if (onlyOurs) return;
-            run();
-          });
-          const run = () => {
-            if (!menu.isConnected) return;
-            syncSidebar();
-            syncMenu(menu);
-            mo.takeRecords();
-          };
-          run();
-          requestAnimationFrame(run);
-          mo.observe(menu, { childList: true, attributes: true, attributeFilter: ["data-visible"] });
-          return () => mo.disconnect();
-        })
-      );
-      ctx.cleanup(
-        gemini.watch("gem-menu-item.overflow-menu-item", (item) => {
-          const menu = item.closest("gem-menu");
-          if (!menu) return;
-          syncSidebar();
-          syncMenu(menu);
-        })
-      );
-      ctx.on("settings:sidebarMore", () => {
-        syncSidebar();
-        syncAllOpenMenus();
-      });
-      ctx.cleanup(() => {
-        if (raf) cancelAnimationFrame(raf);
-        for (const el of document.querySelectorAll(`[${FOLD_ATTR}]`)) el.removeAttribute(FOLD_ATTR);
-        for (const el of document.querySelectorAll(`[${INJECT_ATTR}]`)) el.remove();
-      });
-      syncSidebar();
-      syncAllOpenMenus();
-    }
-  });
-  var responseModel_default = definePlugin({
-    id: "responseModel",
-    name: "ResponseModel",
-    description: "Show which Gemini model generated each reply in the reply actions bar and its More (\u2026) menu.",
-    tags: ["Messages"],
-    icon: I3.brain,
-    enabledByDefault: true,
-    liveSettings: true,
-    updated: "2026-12-07",
-    dependencies: ["gemini", "menus"],
-    settings: {
-      showInMenu: {
-        type: "boolean",
-        label: "Show in More (\u2026) menu",
-        description: "Show 'Used <model> model' at the bottom of each reply's More (\u2026) menu, like Gemini Desktop.",
-        default: true
-      },
-      showInline: {
-        type: "boolean",
-        label: "Show in reply actions bar",
-        description: "Display a subtle model badge next to each reply's action buttons.",
-        default: true
-      },
-      format: {
-        type: "select",
-        label: "Inline label format",
-        description: "How the inline badge formats the model name.",
-        default: "name",
-        options: [
-          { value: "name", label: "Model name (e.g. 4 Neon)" },
-          { value: "used", label: "Desktop style (Used 4 Neon model)" },
-          { value: "slug", label: "Model ID slug (e.g. gemini-4-neon)" }
-        ],
-        showIf: (v3) => !!v3.showInline
-      }
-    },
-    start(ctx) {
-      const gemini = ctx.use("gemini");
-      const menus = ctx.use("menus");
-      const BADGE_CLASS = "ggpp-reply-model";
-      ctx.css(`
-        .${BADGE_CLASS} {
-          display: inline-flex;
-          align-items: center;
-          margin-inline-start: 6px;
-          padding: 2px 8px;
-          border-radius: 999px;
-          font: 400 12px/16px var(--ggpp-font, "Google Sans Text", sans-serif);
-          color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6));
-          background: color-mix(in srgb, currentColor 8%, transparent);
-          white-space: nowrap;
-          user-select: text;
-          align-self: center;
-        }
-        body.ggpp-immersive-open .${BADGE_CLASS} { display: none !important; }
-      `);
-      const labelFor = (message, fmt) => {
-        const rid = responseIdOfElement(message);
-        if (!rid) return null;
-        return resolveModelLabel(getReplyModel(rid), getModelCatalog(), fmt);
-      };
-      const syncOne = (response) => {
-        const existing = response.querySelector(`.${BADGE_CLASS}`);
-        if (!ctx.settings.showInline) {
-          existing?.remove();
-          return;
-        }
-        const fmt = ctx.settings.format || "name";
-        const text = labelFor(response, fmt);
-        if (!text) {
-          existing?.remove();
-          return;
-        }
-        const actions = response.querySelector(gemini.SEL.responseActions);
-        const host = actions?.querySelector(".buttons-container-v2, .actions-container-v2") ?? actions;
-        if (!host) return;
-        const usedTitle = labelFor(response, "used") ?? text;
-        if (existing) {
-          if (existing.textContent !== text) existing.textContent = text;
-          if (existing.title !== usedTitle) existing.title = usedTitle;
-          if (existing.parentElement !== host) host.append(existing);
-          return;
-        }
-        const badge = h4("span", { class: BADGE_CLASS, title: usedTitle }, text);
-        host.append(badge);
-      };
-      const syncAll = () => {
-        for (const el of gemini.qa(gemini.SEL.modelResponse)) syncOne(el);
-      };
-      let activePickerModel = null;
-      const readPickerModel = () => {
-        const btn = gemini.q(gemini.SEL.modeButton);
-        const t = btn?.innerText?.replace(/\s+/g, " ").trim() ?? "";
-        return t && t.length <= 40 ? t : null;
-      };
-      ctx.on("gemini:generating", (on3) => {
-        if (on3) {
-          activePickerModel = readPickerModel();
-          return;
-        }
-        if (activePickerModel) {
-          const all = gemini.qa(gemini.SEL.modelResponse);
-          const last = all[all.length - 1];
-          const rid = responseIdOfElement(last);
-          if (rid && !getReplyModel(rid)) {
-            recordModelCapture({ replies: [{ responseId: rid, modelName: activePickerModel, inferred: true }], catalog: [] });
-          }
-        }
-        syncAll();
-      });
-      ctx.on("net:models", (capture) => {
-        if (capture) recordModelCapture(capture);
-        syncAll();
-      });
-      ctx.on("settings:responseModel", syncAll);
-      ctx.on("gemini:route", () => ctx.setTimeout(syncAll, 300));
-      ctx.cleanup(
-        gemini.watch(gemini.SEL.modelResponse, (response) => {
-          syncOne(response);
-          const mo = new MutationObserver(() => syncOne(response));
-          mo.observe(response, { childList: true, subtree: true });
-          return () => {
-            mo.disconnect();
-            response.querySelector(`.${BADGE_CLASS}`)?.remove();
-          };
-        })
-      );
-      ctx.cleanup(
-        menus.register({
-          id: "ggpp-response-model",
-          location: "message",
-          order: 999,
-          disabled: true,
-          when: (c3) => !!ctx.settings.showInMenu && !!labelFor(c3.message, "used"),
-          label: (c3) => labelFor(c3.message, "used") ?? ""
-        })
-      );
-      syncAll();
-    }
-  });
   var hideFooterDisclaimer_default = definePlugin({
     id: "hideFooterDisclaimer",
     name: "HideFooterDisclaimer",
@@ -8334,7 +7936,7 @@ Reply with exactly ALLOW or DENY.`;
       const gemini = ctx.use("gemini");
       const style = ctx.css("");
       let stopWatch = null;
-      const apply = () => {
+      const apply2 = () => {
         const { opacity, blur } = ctx.settings;
         const op = normalizeOpacity(opacity);
         style.textContent = buildComposerOpacityCss(opacity, blur);
@@ -8355,8 +7957,8 @@ Reply with exactly ALLOW or DENY.`;
         stopWatch?.();
         stopWatch = null;
       });
-      ctx.on("settings:composerOpacity", apply);
-      apply();
+      ctx.on("settings:composerOpacity", apply2);
+      apply2();
     }
   });
 
@@ -11890,6 +11492,169 @@ ${depth === 0 ? "\n" : ""}`;
     }
   });
 
+  var BADGE_CLASS = "ggpp-reply-model";
+  function responseIdOfElement(message) {
+    if (!message) return null;
+    const mc = message.querySelector("message-content[id]");
+    if (mc?.id) {
+      const rid = normalizeResponseId(mc.id);
+      if (rid) return rid;
+    }
+    const inner = message.querySelector("[id*='r_']");
+    if (inner?.id) {
+      const rid = normalizeResponseId(inner.id);
+      if (rid) return rid;
+    }
+    const conv = message.closest(".conversation-container[id]");
+    if (conv?.id) {
+      const rid = normalizeResponseId(conv.id);
+      if (rid) return rid;
+    }
+    return null;
+  }
+  var responseModel_default = definePlugin({
+    id: "responseModel",
+    name: "ResponseModel",
+    description: "Show which Gemini model generated each reply in the reply actions bar and its More (…) menu.",
+    tags: ["Messages"],
+    icon: I3.brain,
+    enabledByDefault: true,
+    liveSettings: true,
+    updated: "2026-12-07",
+    dependencies: ["gemini", "menus"],
+    settings: {
+      showInMenu: {
+        type: "boolean",
+        label: "Show in More (…) menu",
+        description: "Show 'Used <model> model' at the bottom of each reply's More (…) menu, like Gemini Desktop.",
+        default: true
+      },
+      showInline: {
+        type: "boolean",
+        label: "Show in reply actions bar",
+        description: "Display a subtle model badge next to each reply's action buttons.",
+        default: true
+      },
+      format: {
+        type: "select",
+        label: "Inline label format",
+        description: "How the inline badge formats the model name.",
+        default: "name",
+        options: [
+          { value: "name", label: "Model name (e.g. 4 Neon)" },
+          { value: "used", label: "Desktop style (Used 4 Neon model)" },
+          { value: "slug", label: "Model ID slug (e.g. gemini-4-neon)" }
+        ],
+        showIf: (v3) => !!v3.showInline
+      }
+    },
+    start(ctx) {
+      const gemini = ctx.use("gemini");
+      const menus = ctx.use("menus");
+      ctx.css(`
+      .${BADGE_CLASS} {
+        display: inline-flex;
+        align-items: center;
+        margin-inline-start: 6px;
+        padding: 2px 8px;
+        border-radius: 999px;
+        font: 400 12px/16px var(--ggpp-font, "Google Sans Text", sans-serif);
+        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6));
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        white-space: nowrap;
+        user-select: text;
+        align-self: center;
+      }
+      body.ggpp-immersive-open .${BADGE_CLASS} { display: none !important; }
+    `);
+      const labelFor = (message, fmt) => {
+        const rid = responseIdOfElement(message);
+        if (!rid) return null;
+        return resolveModelLabel(getReplyModel(rid), getModelCatalog(), fmt);
+      };
+      const syncOne = (response) => {
+        const existing = response.querySelector(`.${BADGE_CLASS}`);
+        if (!ctx.settings.showInline) {
+          existing?.remove();
+          return;
+        }
+        const fmt = ctx.settings.format || "name";
+        const text = labelFor(response, fmt);
+        if (!text) {
+          existing?.remove();
+          return;
+        }
+        const actions = response.querySelector(gemini.SEL.responseActions);
+        const host2 = actions?.querySelector(".buttons-container-v2, .actions-container-v2") ?? actions;
+        if (!host2) return;
+        const usedTitle = labelFor(response, "used") ?? text;
+        if (existing) {
+          if (existing.textContent !== text) existing.textContent = text;
+          if (existing.title !== usedTitle) existing.title = usedTitle;
+          if (existing.parentElement !== host2) host2.append(existing);
+          return;
+        }
+        const badge = h4("span", { class: BADGE_CLASS, title: usedTitle }, text);
+        host2.append(badge);
+      };
+      const syncAll = () => {
+        for (const el of gemini.qa(gemini.SEL.modelResponse)) syncOne(el);
+      };
+      let activePickerModel = null;
+      const readPickerModel = () => {
+        const btn = gemini.q(gemini.SEL.modeButton);
+        const t3 = btn?.innerText?.replace(/\s+/g, " ").trim() ?? "";
+        return t3 && t3.length <= 40 ? t3 : null;
+      };
+      ctx.on("gemini:generating", (on3) => {
+        if (on3) {
+          activePickerModel = readPickerModel();
+          return;
+        }
+        if (activePickerModel) {
+          const all = gemini.qa(gemini.SEL.modelResponse);
+          const last2 = all[all.length - 1];
+          const rid = responseIdOfElement(last2);
+          if (rid && !getReplyModel(rid)) {
+            recordModelCapture({
+              replies: [{ responseId: rid, modelName: activePickerModel, inferred: true }],
+              catalog: []
+            });
+          }
+        }
+        syncAll();
+      });
+      ctx.on("net:models", (capture) => {
+        if (capture) recordModelCapture(capture);
+        syncAll();
+      });
+      ctx.on("settings:responseModel", syncAll);
+      ctx.on("gemini:route", () => ctx.setTimeout(syncAll, 300));
+      ctx.cleanup(
+        gemini.watch(gemini.SEL.modelResponse, (response) => {
+          syncOne(response);
+          const mo3 = new MutationObserver(() => syncOne(response));
+          mo3.observe(response, { childList: true, subtree: true });
+          return () => {
+            mo3.disconnect();
+            response.querySelector(`.${BADGE_CLASS}`)?.remove();
+          };
+        })
+      );
+      ctx.cleanup(
+        menus.register({
+          id: "ggpp-response-model",
+          location: "message",
+          order: 999,
+          disabled: true,
+          when: (c3) => !!ctx.settings.showInMenu && !!labelFor(c3.message, "used"),
+          label: (c3) => labelFor(c3.message, "used") ?? ""
+        })
+      );
+      syncAll();
+    }
+  });
+
   var responseNotification_default = definePlugin({
     id: "responseNotification",
     name: "ResponseNotification",
@@ -12054,7 +11819,7 @@ ${depth === 0 ? "\n" : ""}`;
       case "number": {
         const n2 = value;
         if (def.slider && def.min !== void 0 && def.max !== void 0) {
-          let last = n2;
+          let last2 = n2;
           const out = h4("output", { class: "ggpp-slider-value" }, `${n2}${def.unit ?? ""}`);
           const input = h4("input", {
             type: "range",
@@ -12067,8 +11832,8 @@ ${depth === 0 ? "\n" : ""}`;
           const commit = () => {
             const v3 = Number(input.value);
             out.textContent = `${v3}${def.unit ?? ""}`;
-            if (v3 !== last) {
-              last = v3;
+            if (v3 !== last2) {
+              last2 = v3;
               onChange(v3);
             }
           };
@@ -12116,12 +11881,12 @@ ${depth === 0 ? "\n" : ""}`;
         break;
       }
       case "color": {
-        let last = value;
-        const input = h4("input", { type: "color", class: "ggpp-color", value: last });
+        let last2 = value;
+        const input = h4("input", { type: "color", class: "ggpp-color", value: last2 });
         const commit = () => {
           const v3 = input.value;
-          if (v3 !== last) {
-            last = v3;
+          if (v3 !== last2) {
+            last2 = v3;
             onChange(v3);
           }
         };
@@ -12238,9 +12003,9 @@ ${depth === 0 ? "\n" : ""}`;
           let visibleKeys = "";
           const render = () => {
             const values = kernel.values(id);
-            const visible = visibleEntries(values);
-            visibleKeys = visible.map(([k4]) => k4).join("\0");
-            const fields = visible.map(
+            const visible2 = visibleEntries(values);
+            visibleKeys = visible2.map(([k4]) => k4).join("\0");
+            const fields = visible2.map(
               ([key, s3]) => settingField(
                 ui,
                 key,
@@ -12747,6 +12512,274 @@ ${depth === 0 ? "\n" : ""}`;
     }
   });
 
+  function norm2(s3) {
+    return String(s3 ?? "").replace(/\s+/g, " ").trim();
+  }
+  function normPath(href) {
+    const raw2 = norm2(href);
+    if (!raw2) return "";
+    try {
+      const u3 = new URL(raw2, "https://gemini.google.com/");
+      return u3.pathname.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/\/+$/, "").toLowerCase();
+    } catch {
+      return raw2.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+    }
+  }
+  function classifySidebarNavItem(probe) {
+    const testId = norm2(probe.testId).toLowerCase();
+    if (testId === "conversation" || testId === "new-chat-button" || testId === "overflow-side-nav-entry-button" || testId === "new-notebook-button") {
+      return null;
+    }
+    const path = normPath(probe.href);
+    const icon2 = norm2(probe.icon).toLowerCase();
+    const label = norm2(probe.label).toLowerCase();
+    if (testId.includes("library") || /(?:^|\/)library$/.test(path) || icon2 === "features" || icon2 === "collections_bookmark" || icon2 === "video_library" || /^(?:library|库|媒體庫|媒体库)$/.test(label)) {
+      return "library";
+    }
+    if (testId.includes("image") || /(?:^|\/)(?:images|mystuff\/images)$/.test(path) || /^(?:image|imagesmode|photo_library|gallery_thumbnail|add_photo_alternate)$/.test(icon2) || /^(?:images|图片|圖片)$/.test(label)) {
+      return "images";
+    }
+    if (testId.includes("scheduled") || /(?:^|\/)scheduled$/.test(path) || /^(?:schedule|event_repeat|alarm)$/.test(icon2) || /^(?:scheduled|已安排|排程)$/.test(label)) {
+      return "scheduled";
+    }
+    if (testId.includes("customize") || /(?:^|\/)customize$/.test(path) || /^(?:settings_alt|tune)$/.test(icon2) || /^(?:customize|自定义|自訂)$/.test(label)) {
+      return "customize";
+    }
+    return null;
+  }
+  function isOverflowMoreMenu(opts) {
+    return opts.hasOverflowMenuItem || opts.moreButtonExpanded;
+  }
+
+  var FOLD_ATTR = "data-ggpp-sidebar-folded";
+  var INJECT_ATTR = "data-ggpp-sidebar-more";
+  var OVERFLOW_BTN_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button'] button";
+  function readIconName(el) {
+    const ic = el?.querySelector("mat-icon, .lumi-symbols, .google-symbols");
+    if (!ic) return "";
+    return ic.getAttribute("fonticon") || ic.getAttribute("data-mat-icon-name") || ic.textContent?.trim() || "";
+  }
+  function readLabel(item, trigger) {
+    const titleEl = item.querySelector(".title-text, .label");
+    const fromTitle = titleEl?.textContent?.replace(/\s+/g, " ").trim();
+    if (fromTitle) return fromTitle;
+    const fromAria = trigger.getAttribute("aria-label")?.trim() || item.getAttribute("title")?.trim();
+    if (fromAria) return fromAria;
+    return (item.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function normalizePath(href) {
+    if (!href) return "";
+    try {
+      return new URL(href, location.origin).pathname.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/\/+$/, "").toLowerCase();
+    } catch {
+      return href.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+    }
+  }
+  var sidebarMore_default = definePlugin({
+    id: "sidebarMore",
+    name: "SidebarMore",
+    description: "Fold sidebar shortcuts (Library, Images, Scheduled, Customize) into the More popup menu.",
+    tags: ["Sidebar", "Declutter"],
+    dependencies: ["gemini"],
+    icon: I3.fold,
+    enabledByDefault: false,
+    liveSettings: true,
+    updated: "2026-12-08",
+    settings: {
+      library: { type: "boolean", label: "Move Library into More", description: "Hide Library from the sidebar and show it in the More popup.", default: true },
+      images: { type: "boolean", label: "Move Images into More", description: "Hide Images from the sidebar and show it in the More popup.", default: true },
+      scheduled: { type: "boolean", label: "Move Scheduled into More", description: "Hide Scheduled from the sidebar and show it in the More popup.", default: true },
+      customize: { type: "boolean", label: "Move Customize into More", description: "Hide Customize from the sidebar and show it in the More popup.", default: false }
+    },
+    start(ctx) {
+      const gemini = ctx.use("gemini");
+      const folded = /* @__PURE__ */ new Map();
+      ctx.css(`
+      gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
+    `);
+      const isKeyEnabled = (key) => !!ctx.settings[key];
+      function syncSidebar() {
+        folded.clear();
+        const items = document.querySelectorAll("side-navigation-content gem-nav-list-item");
+        for (const item of items) {
+          const trigger = item.querySelector("a, button");
+          if (!trigger) continue;
+          const href = trigger.getAttribute("href");
+          const iconName = readIconName(item);
+          const label = readLabel(item, trigger);
+          const key = classifySidebarNavItem({
+            testId: item.getAttribute("data-test-id"),
+            href,
+            icon: iconName,
+            label
+          });
+          if (!key) continue;
+          if (isKeyEnabled(key)) {
+            item.setAttribute(FOLD_ATTR, "1");
+            const prev = folded.get(key);
+            if (!prev || !prev.label && label || label && item.querySelector(".title-text")) {
+              folded.set(key, { key, label: label || prev?.label || key, icon: iconName || prev?.icon || "", href: href || prev?.href || null, itemEl: item, triggerEl: trigger });
+            }
+          } else {
+            item.removeAttribute(FOLD_ATTR);
+          }
+        }
+      }
+      function buildMenuItem(template, entry) {
+        const clone3 = template.cloneNode(true);
+        clone3.removeAttribute("jslog");
+        clone3.removeAttribute("id");
+        clone3.setAttribute("value", entry.key);
+        clone3.setAttribute("data-active", "false");
+        clone3.setAttribute("tabindex", "-1");
+        clone3.setAttribute(INJECT_ATTR, entry.key);
+        clone3.classList.remove("active");
+        clone3.querySelector("gem-menu-item-content")?.classList.remove("active");
+        const matIcon = clone3.querySelector("mat-icon");
+        if (matIcon && entry.icon) {
+          matIcon.setAttribute("fonticon", entry.icon);
+          matIcon.setAttribute("data-mat-icon-name", entry.icon);
+          matIcon.setAttribute("data-mat-icon-type", "font");
+          matIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+          matIcon.classList.add("lumi-symbols", "mat-ligature-font");
+          matIcon.textContent = "";
+        }
+        const labelEl = clone3.querySelector(".label");
+        if (labelEl) labelEl.textContent = ` ${entry.label} `;
+        const link = clone3.querySelector("a");
+        if (link) {
+          if (entry.href) link.setAttribute("href", entry.href);
+          else link.removeAttribute("href");
+        }
+        const activate = (e3) => {
+          e3.preventDefault();
+          e3.stopPropagation();
+          document.querySelector(".cdk-overlay-backdrop")?.click();
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          entry.triggerEl.click();
+        };
+        clone3.addEventListener("pointerenter", () => {
+          clone3.classList.add("active");
+          clone3.setAttribute("data-active", "true");
+          clone3.querySelector("gem-menu-item-content")?.classList.add("active");
+        });
+        clone3.addEventListener("pointerleave", () => {
+          clone3.classList.remove("active");
+          clone3.setAttribute("data-active", "false");
+          clone3.querySelector("gem-menu-item-content")?.classList.remove("active");
+        });
+        clone3.addEventListener("click", activate);
+        return clone3;
+      }
+      let mutatingMenu = false;
+      function syncMenu(menu) {
+        if (mutatingMenu) return;
+        const moreBtn = document.querySelector(OVERFLOW_BTN_SEL);
+        const isMore = isOverflowMoreMenu({
+          hasOverflowMenuItem: !!menu.querySelector("gem-menu-item.overflow-menu-item"),
+          moreButtonExpanded: moreBtn?.getAttribute("aria-expanded") === "true"
+        });
+        if (!isMore) return;
+        const nativeItems = [...menu.querySelectorAll(`gem-menu-item:not([${INJECT_ATTR}])`)];
+        const template = nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ?? nativeItems[0];
+        if (!template) return;
+        const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
+        const existingPaths = new Set(
+          nativeItems.map((el) => normalizePath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean)
+        );
+        const desired = [...folded.values()].filter((entry) => {
+          if (existingValues.has(entry.key)) return false;
+          const entryPath = normalizePath(entry.href);
+          if (entryPath && existingPaths.has(entryPath)) return false;
+          return true;
+        });
+        const currentInjected = [...menu.querySelectorAll(`[${INJECT_ATTR}]`)];
+        const currentKeys = currentInjected.map((el) => el.getAttribute(INJECT_ATTR) ?? "").join(",");
+        const desiredKeys = desired.map((e3) => e3.key).join(",");
+        if (currentKeys === desiredKeys) return;
+        mutatingMenu = true;
+        try {
+          for (const old of currentInjected) old.remove();
+          const firstNative = nativeItems[0];
+          for (const entry of desired) {
+            firstNative.before(buildMenuItem(template, entry));
+          }
+        } finally {
+          mutatingMenu = false;
+        }
+      }
+      function syncAllOpenMenus() {
+        for (const menu of document.querySelectorAll("gem-menu")) {
+          syncMenu(menu);
+        }
+      }
+      let raf2 = 0;
+      const scheduleSync = () => {
+        if (raf2) return;
+        raf2 = requestAnimationFrame(() => {
+          raf2 = 0;
+          syncSidebar();
+          syncAllOpenMenus();
+        });
+      };
+      ctx.cleanup(
+        gemini.watch("side-navigation-content", (nav) => {
+          syncSidebar();
+          const mo3 = new MutationObserver(scheduleSync);
+          mo3.observe(nav, { childList: true, subtree: true });
+          return () => mo3.disconnect();
+        })
+      );
+      ctx.cleanup(
+        gemini.watch("gem-menu", (menu) => {
+          const mo3 = new MutationObserver((records2) => {
+            if (mutatingMenu) return;
+            const onlyOurs = records2.every((r3) => {
+              if (r3.type !== "childList") return false;
+              const nodes = [...r3.addedNodes, ...r3.removedNodes];
+              return nodes.length > 0 && nodes.every((n2) => n2 instanceof Element && n2.hasAttribute(INJECT_ATTR));
+            });
+            if (onlyOurs) return;
+            run();
+          });
+          const run = () => {
+            if (!menu.isConnected) return;
+            syncSidebar();
+            syncMenu(menu);
+            mo3.takeRecords();
+          };
+          run();
+          nextFrame(run);
+          mo3.observe(menu, { childList: true, attributes: true, attributeFilter: ["data-visible"] });
+          return () => mo3.disconnect();
+        })
+      );
+      ctx.cleanup(
+        gemini.watch("gem-menu-item.overflow-menu-item", (item) => {
+          const menu = item.closest("gem-menu");
+          if (!menu) return;
+          syncSidebar();
+          syncMenu(menu);
+        })
+      );
+      ctx.on("settings:sidebarMore", () => {
+        syncSidebar();
+        syncAllOpenMenus();
+      });
+      ctx.cleanup(() => {
+        if (raf2) cancelAnimationFrame(raf2);
+        for (const el of document.querySelectorAll(`[${FOLD_ATTR}]`)) {
+          el.removeAttribute(FOLD_ATTR);
+        }
+        for (const el of document.querySelectorAll(`[${INJECT_ATTR}]`)) {
+          el.remove();
+        }
+      });
+      syncSidebar();
+      syncAllOpenMenus();
+    }
+  });
+
   var ROW = "gem-menu-item, [role='menuitem'], [role='option'], [role='listitem'], mat-list-item, gem-nav-list-item, mat-card, li, tr, a";
   var CARDISH = /card|item|tile|row|chip|skill|gem/i;
   function container(el) {
@@ -12900,11 +12933,11 @@ ${depth === 0 ? "\n" : ""}`;
     `;
       };
       const style = ctx.css("");
-      const apply = () => {
+      const apply2 = () => {
         style.textContent = buildCss();
       };
-      ctx.on("settings:streamerMode", apply);
-      apply();
+      ctx.on("settings:streamerMode", apply2);
+      apply2();
     }
   });
 
@@ -13400,6 +13433,142 @@ ${depth === 0 ? "\n" : ""}`;
         theme: gemini.theme
       };
       ctx.provide("ui", api);
+    }
+  });
+
+  var UI_LANGUAGE_OPTIONS = [
+    { value: "zh-CN", label: "中文 (简体 / zh-CN)" },
+    { value: "en", label: "English (en)" }
+  ];
+  var DEFAULT_UI_LANGUAGE = "zh-CN";
+  var REDIRECT_COOLDOWN_MS = 15e3;
+  function normalizeLangTag(tag) {
+    return String(tag ?? "").trim().replace(/_/g, "-").toLowerCase();
+  }
+  function normalizeUiLanguage(raw2) {
+    const norm3 = normalizeLangTag(typeof raw2 === "string" ? raw2 : "");
+    if (norm3 === "en" || norm3.startsWith("en-")) return "en";
+    return DEFAULT_UI_LANGUAGE;
+  }
+  function matchesUiLanguage(actualLang, target2) {
+    const norm3 = normalizeLangTag(actualLang);
+    if (!norm3) return false;
+    if (target2 === "en") {
+      return norm3 === "en" || norm3.startsWith("en-");
+    }
+    return norm3 === "zh" || norm3 === "zh-cn" || norm3 === "zh-hans" || norm3.startsWith("zh-hans-") || norm3 === "zh-sg";
+  }
+  function readRenderedLanguage(doc, wiz) {
+    const htmlLang = doc?.documentElement?.lang;
+    if (typeof htmlLang === "string" && htmlLang.trim()) return htmlLang.trim();
+    const wizLang = wiz?.TuX5cc;
+    if (typeof wizLang === "string" && wizLang.trim()) return wizLang.trim();
+    return "";
+  }
+  function buildLockedLanguageUrl(href, target2) {
+    const url = new URL(href);
+    url.searchParams.set("hl", target2);
+    return url.toString();
+  }
+  function evaluateLanguageLock(input) {
+    const { href, renderedLang, targetLang, lastAttempt, now: now2, cooldownMs = REDIRECT_COOLDOWN_MS } = input;
+    let url;
+    try {
+      url = new URL(href);
+    } catch {
+      return { action: "noop", reason: "invalid-url" };
+    }
+    const urlHl = url.searchParams.get("hl");
+    const targetUrl = buildLockedLanguageUrl(href, targetLang);
+    const renderedMatches = matchesUiLanguage(renderedLang, targetLang);
+    if (renderedMatches) {
+      if (urlHl !== targetLang) {
+        return { action: "sync-url", targetUrl, reason: "preserve-hl-param" };
+      }
+      return { action: "noop", reason: "already-locked" };
+    }
+    const withinCooldown = !!lastAttempt && lastAttempt.target === targetLang && now2 - lastAttempt.at >= 0 && now2 - lastAttempt.at < cooldownMs;
+    if (withinCooldown && matchesUiLanguage(urlHl, targetLang)) {
+      return { action: "noop", reason: "loop-guard" };
+    }
+    return { action: "redirect", targetUrl, reason: "language-mismatch" };
+  }
+
+  var ATTEMPT_STORAGE_KEY = "ggpp:uiLanguageLock:lastAttempt";
+  function readLastAttempt() {
+    try {
+      const raw2 = sessionStorage.getItem(ATTEMPT_STORAGE_KEY);
+      if (!raw2) return null;
+      const parsed = JSON.parse(raw2);
+      if (typeof parsed?.target === "string" && typeof parsed?.at === "number" && Number.isFinite(parsed.at)) {
+        return { target: parsed.target, at: parsed.at };
+      }
+    } catch {
+    }
+    return null;
+  }
+  function writeLastAttempt(attempt) {
+    try {
+      if (!attempt) {
+        sessionStorage.removeItem(ATTEMPT_STORAGE_KEY);
+      } else {
+        sessionStorage.setItem(ATTEMPT_STORAGE_KEY, JSON.stringify(attempt));
+      }
+    } catch {
+    }
+  }
+  var uiLanguageLock_default = definePlugin({
+    id: "uiLanguageLock",
+    name: "UILanguageLock",
+    description: "Lock Gemini's web UI language (Chinese / English) via ?hl= and automatically switch when the page renders in another language.",
+    tags: ["Appearance", "Navigation"],
+    icon: I3.globe,
+    enabledByDefault: false,
+    liveSettings: true,
+    updated: "2026-12-11",
+    dependencies: ["gemini"],
+    settings: {
+      language: {
+        type: "select",
+        label: "UI Language",
+        description: "Target UI language for Gemini. Changing this option reloads the page with the matching ?hl= parameter.",
+        default: DEFAULT_UI_LANGUAGE,
+        options: [...UI_LANGUAGE_OPTIONS]
+      }
+    },
+    start(ctx) {
+      const applyLock = (fromSettingsChange = false) => {
+        const targetLang = normalizeUiLanguage(ctx.settings.language);
+        const renderedLang = readRenderedLanguage(
+          document,
+          window.WIZ_global_data ?? null
+        );
+        if (fromSettingsChange) {
+          writeLastAttempt(null);
+        }
+        const now2 = Date.now();
+        const decision = evaluateLanguageLock({
+          href: location.href,
+          renderedLang,
+          targetLang,
+          lastAttempt: fromSettingsChange ? null : readLastAttempt(),
+          now: now2
+        });
+        if (decision.action === "redirect" && decision.targetUrl) {
+          writeLastAttempt({ target: targetLang, at: now2 });
+          location.replace(decision.targetUrl);
+          return;
+        }
+        if (decision.action === "sync-url" && decision.targetUrl) {
+          try {
+            history.replaceState(history.state, "", decision.targetUrl);
+          } catch {
+          }
+        }
+      };
+      ctx.on("settings:uiLanguageLock", () => applyLock(true));
+      ctx.on("gemini:route", () => applyLock(false));
+      applyLock(false);
     }
   });
 
@@ -15421,14 +15590,6 @@ ${depth === 0 ? "\n" : ""}`;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
-    const d3 = typeof responseModel_default === "function" ? responseModel_default(U3) : responseModel_default;
-    d3.site = "gemini";
-    return d3;
-  }), ((U3) => {
-    const d3 = typeof sidebarMore_default === "function" ? sidebarMore_default(U3) : sidebarMore_default;
-    d3.site = "gemini";
-    return d3;
-  }), ((U3) => {
     const d3 = typeof incognito_default === "function" ? incognito_default(U3) : incognito_default;
     d3.site = "gemini";
     return d3;
@@ -15481,6 +15642,10 @@ ${depth === 0 ? "\n" : ""}`;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
+    const d3 = typeof responseModel_default === "function" ? responseModel_default(U3) : responseModel_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
     const d3 = typeof responseNotification_default === "function" ? responseNotification_default(U3) : responseNotification_default;
     d3.site = "gemini";
     return d3;
@@ -15490,6 +15655,10 @@ ${depth === 0 ? "\n" : ""}`;
     return d3;
   }), ((U3) => {
     const d3 = typeof settingsFlyout_default === "function" ? settingsFlyout_default(U3) : settingsFlyout_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof sidebarMore_default === "function" ? sidebarMore_default(U3) : sidebarMore_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
@@ -15510,6 +15679,10 @@ ${depth === 0 ? "\n" : ""}`;
     return d3;
   }), ((U3) => {
     const d3 = typeof ui_default2 === "function" ? ui_default2(U3) : ui_default2;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof uiLanguageLock_default === "function" ? uiLanguageLock_default(U3) : uiLanguageLock_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
@@ -23271,7 +23444,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
   var MAX_HISTORY = 50;
   var MAX_SHOWN = 4;
   var shown = [];
-  var history = [];
+  var history2 = [];
   var listeners11 = /* @__PURE__ */ new Set();
   var emit10 = () => {
     for (const l3 of [...listeners11]) l3();
@@ -23280,16 +23453,16 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
     listeners11.add(fn2);
     return () => listeners11.delete(fn2);
   };
-  var getNotificationHistory = () => history.slice();
+  var getNotificationHistory = () => history2.slice();
   function clearNotificationHistory() {
-    history.length = 0;
+    history2.length = 0;
     emit10();
   }
   var seq3 = 0;
   function notify2(opts = {}) {
     const n2 = { id: ++seq3, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, plugin: opts.plugin };
-    history.unshift(n2);
-    if (history.length > MAX_HISTORY) history.length = MAX_HISTORY;
+    history2.unshift(n2);
+    if (history2.length > MAX_HISTORY) history2.length = MAX_HISTORY;
     shown = [n2, ...shown].slice(0, MAX_SHOWN);
     ensureRoot();
     emit10();

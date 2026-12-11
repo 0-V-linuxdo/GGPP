@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.56 - 2026-12-11
+
+- Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation.
+
 ## 0.2.55 - 2026-12-08
 
 - Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.
