@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.60
+// @version      0.2.61
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }, { version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }, { version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.61", date: "2026-12-11", notes: ["Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists."] }, { version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }, { version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }, { version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1734,7 +1734,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.60" : "0.0.0";
+  var VERSION = true ? "0.2.61" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -6728,7 +6728,18 @@ Reply with exactly ALLOW or DENY.`;
       const rowId = (row) => row.querySelector(gemini.SEL.conversationLink)?.href.match(/\/([0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
       const rowFor = (id) => gemini.qa(gemini.SEL.conversationRow).find((r3) => rowId(r3) === id) ?? null;
       function sync3() {
-        for (const row of gemini.qa(gemini.SEL.conversationRow)) {
+        const rows = gemini.qa(gemini.SEL.conversationRow);
+        if (selected.size && gemini.sidenav()) {
+          const present = /* @__PURE__ */ new Set();
+          for (const row of rows) {
+            const id = rowId(row);
+            if (id) present.add(id);
+          }
+          for (const id of [...selected]) {
+            if (!present.has(id)) selected.delete(id);
+          }
+        }
+        for (const row of rows) {
           const id = rowId(row);
           const on3 = !!id && selected.has(id);
           row.classList.toggle("ggpp-sb-selected", on3);
@@ -10494,6 +10505,67 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     }
   });
 
+  var BAD_TITLES = /^(gemini|google gemini|new chat|recent|chats?|history)$/i;
+  var FULL_SIDEBAR_THRESHOLD = 20;
+  function extractConversationIdFromHref(href) {
+    if (!href) return null;
+    const m3 = String(href).match(/\/(?:app|gem\/[^/]+|chat)\/([0-9a-f]{8,})(?:[/?#]|$)/i);
+    return m3 ? m3[1] : null;
+  }
+  function readSidebarConversations(doc, sel) {
+    const sidenav = doc.querySelector(sel.sidenav);
+    const rows = [...doc.querySelectorAll(sel.conversationRow)];
+    const byId = /* @__PURE__ */ new Map();
+    for (const row of rows) {
+      const link = row.querySelector(sel.conversationLink);
+      const id = extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href);
+      if (!id) continue;
+      const rawTitle = row.querySelector(sel.conversationTitle)?.textContent?.trim() || link?.textContent?.trim() || "";
+      byId.set(id, rawTitle);
+    }
+    return { byId, rowCount: rows.length, hasSidenav: !!sidenav };
+  }
+  function reconcileCachedConversations(items, opts) {
+    const {
+      getId,
+      snapshot,
+      seenIds,
+      currentConversationId = null,
+      fullSidebarThreshold = FULL_SIDEBAR_THRESHOLD
+    } = opts;
+    for (const id of snapshot.byId.keys()) {
+      seenIds.add(id);
+    }
+    const canPruneUnseen = snapshot.hasSidenav && snapshot.rowCount > 0 && snapshot.rowCount < fullSidebarThreshold;
+    let changed = false;
+    const out = [];
+    for (const item of items) {
+      const id = getId(item);
+      if (!id) {
+        out.push(item);
+        continue;
+      }
+      const sidebarTitle = snapshot.byId.get(id);
+      if (sidebarTitle !== void 0) {
+        if (sidebarTitle && !BAD_TITLES.test(sidebarTitle) && sidebarTitle !== item.title) {
+          out.push({ ...item, title: sidebarTitle });
+          changed = true;
+        } else {
+          out.push(item);
+        }
+        continue;
+      }
+      const confirmedRemoved = snapshot.hasSidenav && id !== currentConversationId && (seenIds.has(id) || canPruneUnseen);
+      if (confirmedRemoved) {
+        seenIds.delete(id);
+        changed = true;
+        continue;
+      }
+      out.push(item);
+    }
+    return { items: changed ? out : [...items], changed };
+  }
+
   var ORANGE = "#ff7a17";
   function pickModelStarHost(row) {
     return row.querySelector(".buttons-container-v2") ?? row.querySelector(".actions-container-v2, .response-actions") ?? row.firstElementChild ?? row;
@@ -10540,6 +10612,20 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       });
       const save2 = () => ctx.data.set("stars", stars);
       const nav = () => ctx.tryUse("navigator");
+      const seenSidebarIds = /* @__PURE__ */ new Set();
+      function syncStarsWithSidebar() {
+        if (!stars.length) return;
+        const snapshot = readSidebarConversations(document, gemini.SEL);
+        const res = reconcileCachedConversations(stars, {
+          getId: (s3) => s3.conversationId || null,
+          snapshot,
+          seenIds: seenSidebarIds,
+          currentConversationId: gemini.route().conversationId
+        });
+        if (!res.changed) return;
+        stars = res.items;
+        void save2();
+      }
       ctx.css(`
       .ggpp-star-btn { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
       .ggpp-star-btn[hidden] { display: none; }
@@ -10734,6 +10820,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       }
       function openList() {
         if (!wrap2) return;
+        syncStarsWithSidebar();
         renderList();
         list2.hidden = false;
         const r3 = wrap2.getBoundingClientRect();
@@ -10811,6 +10898,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         }
       }
       function refresh() {
+        syncStarsWithSidebar();
         buttons.forEach((btn, msg) => syncButton(msg, btn));
         relocateStars();
         syncStarVisibility();
@@ -11365,7 +11453,7 @@ ${depth === 0 ? "\n" : ""}`;
   var ACCENTS = ["#2563eb", "#0ea5e9", "#14b8a6", "#f97316", "#64748b"];
   var TRIGGER_CODES = /* @__PURE__ */ new Set(["Backquote", "IntlBackslash"]);
   var TRIGGER_CHARS = /* @__PURE__ */ new Set(["`", "~", "·", "｀", "～"]);
-  var BAD_TITLES = /^(gemini|google gemini|new chat|gg\+\+|recent|chats?|history)$/i;
+  var BAD_TITLES2 = /^(gemini|google gemini|new chat|recent|chats?|history)$/i;
   var accent = (key) => ACCENTS[[...key].reduce((a3, c3) => a3 * 31 + c3.charCodeAt(0) >>> 0, 7) % ACCENTS.length];
   var recentTopics_default = definePlugin({
     id: "recentTopics",
@@ -11394,6 +11482,20 @@ ${depth === 0 ? "\n" : ""}`;
         if (key === "recentTopics:recent" && Array.isArray(value) && !panel) entries2 = value;
       });
       const save2 = () => ctx.data.set("recent", entries2);
+      const seenSidebarIds = /* @__PURE__ */ new Set();
+      function syncWithSidebar() {
+        if (!entries2.length) return;
+        const snapshot2 = readSidebarConversations(document, gemini.SEL);
+        const res = reconcileCachedConversations(entries2, {
+          getId: (e3) => e3.key === "home" ? null : e3.key,
+          snapshot: snapshot2,
+          seenIds: seenSidebarIds,
+          currentConversationId: gemini.route().conversationId
+        });
+        if (!res.changed) return;
+        entries2 = res.items;
+        void save2();
+      }
       const keyOf = () => gemini.route().conversationId ?? (gemini.route().isHome ? "home" : null);
       function snapshot(e3) {
         const msgs = gemini.messages();
@@ -11410,7 +11512,7 @@ ${depth === 0 ? "\n" : ""}`;
         if (!key || key === "home" && !ctx.settings.includeHome) return;
         const prev = entries2.find((e3) => e3.key === key);
         const title = key === "home" ? "New chat" : gemini.title();
-        const entry = { ...prev, key, at: Date.now(), title: !BAD_TITLES.test(title) ? title : prev?.title ?? "Untitled" };
+        const entry = { ...prev, key, at: Date.now(), title: !BAD_TITLES2.test(title) ? title : prev?.title ?? "Untitled" };
         if (key !== "home") snapshot(entry);
         entries2 = [entry, ...entries2.filter((e3) => e3.key !== key)].slice(0, max);
         void save2();
@@ -11418,9 +11520,29 @@ ${depth === 0 ? "\n" : ""}`;
       let settle2;
       const visit = () => {
         clearTimeout(settle2);
-        settle2 = setTimeout(record2, 1200);
+        settle2 = setTimeout(() => {
+          record2();
+          syncWithSidebar();
+        }, 1200);
       };
-      ctx.cleanup(() => clearTimeout(settle2));
+      let sidebarTimer;
+      const scheduleSidebarSync = () => {
+        if (sidebarTimer !== void 0) return;
+        sidebarTimer = setTimeout(() => {
+          sidebarTimer = void 0;
+          if (!panel) syncWithSidebar();
+        }, 300);
+      };
+      ctx.cleanup(() => {
+        clearTimeout(settle2);
+        clearTimeout(sidebarTimer);
+      });
+      ctx.cleanup(
+        gemini.watch(gemini.SEL.conversationRow, () => {
+          scheduleSidebarSync();
+          return scheduleSidebarSync;
+        })
+      );
       ctx.on("gemini:route", visit);
       ctx.on("gemini:response-end", () => !panel && record2());
       visit();
@@ -11470,6 +11592,7 @@ ${depth === 0 ? "\n" : ""}`;
       ctx.cleanup(() => close(false));
       function open(backwards) {
         record2();
+        syncWithSidebar();
         const shown2 = entries2.filter((e3) => e3.key !== "home" || ctx.settings.includeHome);
         entries2 = shown2;
         const cards = shown2.map(

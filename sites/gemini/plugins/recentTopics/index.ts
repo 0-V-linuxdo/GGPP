@@ -3,6 +3,7 @@ import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { preview, truncate } from "../../../../src/lib/text";
 import type { GeminiApi } from "../gemini";
+import { readSidebarConversations, reconcileCachedConversations } from "../gemini/sidebarSync";
 
 /** Ctrl + ` switcher between recently opened chats, with a mini preview of each. */
 
@@ -19,7 +20,7 @@ interface Entry {
 const ACCENTS = ["#2563eb", "#0ea5e9", "#14b8a6", "#f97316", "#64748b"];
 const TRIGGER_CODES = new Set(["Backquote", "IntlBackslash"]);
 const TRIGGER_CHARS = new Set(["`", "~", "·", "｀", "～"]);
-const BAD_TITLES = /^(gemini|google gemini|new chat|gg\+\+|recent|chats?|history)$/i;
+const BAD_TITLES = /^(gemini|google gemini|new chat|recent|chats?|history)$/i;
 
 const accent = (key: string) => ACCENTS[[...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % ACCENTS.length];
 
@@ -51,6 +52,21 @@ export default definePlugin({
       if (key === "recentTopics:recent" && Array.isArray(value) && !panel) entries = value;
     });
     const save = () => ctx.data.set("recent", entries);
+    const seenSidebarIds = new Set<string>();
+
+    function syncWithSidebar() {
+      if (!entries.length) return;
+      const snapshot = readSidebarConversations(document, gemini.SEL);
+      const res = reconcileCachedConversations(entries, {
+        getId: (e) => (e.key === "home" ? null : e.key),
+        snapshot,
+        seenIds: seenSidebarIds,
+        currentConversationId: gemini.route().conversationId,
+      });
+      if (!res.changed) return;
+      entries = res.items;
+      void save();
+    }
 
     const keyOf = () => gemini.route().conversationId ?? (gemini.route().isHome ? "home" : null);
 
@@ -79,9 +95,29 @@ export default definePlugin({
     let settle: ReturnType<typeof setTimeout> | undefined;
     const visit = () => {
       clearTimeout(settle);
-      settle = setTimeout(record, 1200);
+      settle = setTimeout(() => {
+        record();
+        syncWithSidebar();
+      }, 1200);
     };
-    ctx.cleanup(() => clearTimeout(settle));
+    let sidebarTimer: ReturnType<typeof setTimeout> | undefined;
+    const scheduleSidebarSync = () => {
+      if (sidebarTimer !== undefined) return;
+      sidebarTimer = setTimeout(() => {
+        sidebarTimer = undefined;
+        if (!panel) syncWithSidebar();
+      }, 300);
+    };
+    ctx.cleanup(() => {
+      clearTimeout(settle);
+      clearTimeout(sidebarTimer);
+    });
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.conversationRow, () => {
+        scheduleSidebarSync();
+        return scheduleSidebarSync;
+      }),
+    );
     ctx.on("gemini:route", visit);
     ctx.on("gemini:response-end", () => !panel && record());
     visit();
@@ -138,6 +174,7 @@ export default definePlugin({
 
     function open(backwards: boolean) {
       record();
+      syncWithSidebar();
       const shown = entries.filter((e) => e.key !== "home" || ctx.settings.includeHome);
       entries = shown;
       const cards = shown.map((e, i) =>

@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { NavigatorApi } from "../betterNavigator";
 import type { GeminiApi } from "../gemini";
+import { readSidebarConversations, reconcileCachedConversations } from "../gemini/sidebarSync";
 import { STAR_ACTION_ROW_SELECTOR, shouldHideModelStar } from "../gemini/taskLayout";
 
 /** Star any message, see this chat's starred list from the top bar, and jump back to it. */
@@ -102,6 +103,21 @@ export default definePlugin({
     });
     const save = () => ctx.data.set("stars", stars);
     const nav = () => ctx.tryUse<NavigatorApi>("navigator");
+    const seenSidebarIds = new Set<string>();
+
+    function syncStarsWithSidebar() {
+      if (!stars.length) return;
+      const snapshot = readSidebarConversations(document, gemini.SEL);
+      const res = reconcileCachedConversations(stars, {
+        getId: (s) => s.conversationId || null,
+        snapshot,
+        seenIds: seenSidebarIds,
+        currentConversationId: gemini.route().conversationId,
+      });
+      if (!res.changed) return;
+      stars = res.items;
+      void save();
+    }
 
     ctx.css(`
       .ggpp-star-btn { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
@@ -316,6 +332,7 @@ export default definePlugin({
 
     function openList() {
       if (!wrap) return;
+      syncStarsWithSidebar();
       renderList();
       list.hidden = false;
       const r = wrap.getBoundingClientRect();
@@ -397,6 +414,7 @@ export default definePlugin({
     }
 
     function refresh() {
+      syncStarsWithSidebar();
       buttons.forEach((btn, msg) => syncButton(msg, btn));
       relocateStars();
       syncStarVisibility();

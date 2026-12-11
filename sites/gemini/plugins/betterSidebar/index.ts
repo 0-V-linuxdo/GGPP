@@ -137,7 +137,18 @@ export default definePlugin({
     const rowFor = (id: string) => gemini.qa(gemini.SEL.conversationRow).find((r) => rowId(r) === id) ?? null;
 
     function sync() {
-      for (const row of gemini.qa(gemini.SEL.conversationRow)) {
+      const rows = gemini.qa(gemini.SEL.conversationRow);
+      if (selected.size && gemini.sidenav()) {
+        const present = new Set<string>();
+        for (const row of rows) {
+          const id = rowId(row);
+          if (id) present.add(id);
+        }
+        for (const id of [...selected]) {
+          if (!present.has(id)) selected.delete(id);
+        }
+      }
+      for (const row of rows) {
         const id = rowId(row);
         const on = !!id && selected.has(id);
         row.classList.toggle("ggpp-sb-selected", on);
