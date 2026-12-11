@@ -5,6 +5,7 @@
 //   USPP_DIR=/path/to/pinned/UserscriptPP node scripts/build.mjs
 import { spawnSync, execSync } from "node:child_process";
 import { prepareRelease } from "./release-output.mjs";
+import { applyUpdateUiPatches } from "./patch-update-ui.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -64,6 +65,7 @@ function main() {
 
     const buildSrc = readFileSync(join(tmp, "scripts/build.mjs"), "utf8");
     writeFileSync(join(tmp, "scripts/build.mjs"), patchUsppBuild(buildSrc));
+    applyUpdateUiPatches(tmp);
 
     const node = process.execPath;
     const buildArgs = [

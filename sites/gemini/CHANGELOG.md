@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.58 - 2026-12-11
+
+- Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens.
+
 ## 0.2.57 - 2026-12-11
 
 - Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top).

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.57
+// @version      0.2.58
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1734,7 +1734,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.57" : "0.0.0";
+  var VERSION = true ? "0.2.58" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -23231,13 +23231,27 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
 .uspp-ggpp-setting-error { margin-top: 6px; font-size: 12px; color: var(--uspp-ggpp-fg-danger); }
 .uspp-ggpp-setting-flash { outline: 2px solid var(--uspp-ggpp-ring); outline-offset: 4px; border-radius: 8px; transition: outline-color .4s; }
 .uspp-ggpp-plugin-about { margin-bottom: 12px; }
-.uspp-ggpp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(360px, calc(100vw - 32px)); pointer-events: none; }
-.uspp-ggpp-notify { display: flex; align-items: flex-start; gap: 10px; padding: 10px 8px 10px 14px; border-radius: 14px; background: var(--uspp-ggpp-surface-l2); color: var(--uspp-ggpp-fg-primary); border: 1px solid var(--uspp-ggpp-border-l2); box-shadow: 0 8px 32px rgb(0 0 0 / .3); font-size: 14px; pointer-events: auto; animation: uspp-ggpp-fade .12s ease-out; }
+.uspp-ggpp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); pointer-events: none; }
+.uspp-ggpp-notify { display: flex; align-items: flex-start; gap: 10px; padding: 12px 10px 12px 14px; border-radius: 16px; background: var(--uspp-ggpp-surface-l2); color: var(--uspp-ggpp-fg-primary); border: 1px solid var(--uspp-ggpp-border-l2); box-shadow: 0 10px 32px rgb(0 0 0 / .32); font-size: 14px; line-height: 1.45; pointer-events: auto; animation: uspp-ggpp-fade .12s ease-out; transition: border-color .15s, background .15s; }
 .uspp-ggpp-notify[data-clickable] { cursor: pointer; }
+.uspp-ggpp-notify[data-clickable]:hover { border-color: var(--uspp-ggpp-ring); }
 .uspp-ggpp-notify[data-type="ERROR"] { border-color: var(--uspp-ggpp-fg-danger); }
 .uspp-ggpp-notify-text { flex: 1; min-width: 0; }
-.uspp-ggpp-notify-title { font-weight: 600; }
-.uspp-ggpp-notify-body { color: var(--uspp-ggpp-fg-secondary); font-size: 13px; margin-top: 2px; word-break: break-word; }
+.uspp-ggpp-notify-title { font-weight: 600; line-height: 1.35; }
+.uspp-ggpp-notify-body { color: var(--uspp-ggpp-fg-secondary); font-size: 13px; line-height: 1.5; margin-top: 6px; word-break: break-word; }
+.uspp-ggpp-update-head { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.uspp-ggpp-update-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; flex: none; box-shadow: 0 0 0 3px rgb(34 197 94 / .18); }
+.uspp-ggpp-update-ver { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 9999px; background: var(--uspp-ggpp-surface-l3); color: var(--uspp-ggpp-fg-primary); font: 600 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .01em; }
+.uspp-ggpp-update-body { display: flex; flex-direction: column; gap: 8px; }
+.uspp-ggpp-update-notes { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+.uspp-ggpp-update-notes li { display: list-item; list-style: disc; }
+.uspp-ggpp-update-notes li::marker { color: var(--uspp-ggpp-fg-tertiary); }
+.uspp-ggpp-update-more { font-size: 12px; color: var(--uspp-ggpp-fg-tertiary); }
+.uspp-ggpp-update-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--uspp-ggpp-border-l1); font-size: 12px; }
+.uspp-ggpp-update-from { color: var(--uspp-ggpp-fg-tertiary); }
+.uspp-ggpp-update-link { color: var(--uspp-ggpp-fg-primary); font-weight: 500; }
+.uspp-ggpp-inline-strong { font-weight: 600; color: var(--uspp-ggpp-fg-primary); }
+.uspp-ggpp-inline-code { padding: 1px 5px; border-radius: 5px; background: var(--uspp-ggpp-surface-l3); color: var(--uspp-ggpp-fg-primary); font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
 .uspp-ggpp-notify-log[data-clickable] { cursor: pointer; }
 .uspp-ggpp-palette { width: min(640px, calc(100vw - 32px)); max-height: min(520px, calc(100vh - 96px)); align-self: flex-start; margin-top: 10vh; display: flex; flex-direction: column; border-radius: 16px; background: var(--uspp-ggpp-surface-l1); color: var(--uspp-ggpp-fg-primary); border: 1px solid var(--uspp-ggpp-border-l2); box-shadow: 0 16px 48px rgb(0 0 0 / .35); overflow: hidden; }
 .uspp-ggpp-palette-input { margin: 10px; width: auto; }
@@ -23254,7 +23268,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
 .uspp-ggpp-stack { margin: 6px 0 0; max-height: 180px; overflow: auto; font-size: 12px; white-space: pre-wrap; word-break: break-word; color: var(--uspp-ggpp-fg-secondary); }
 .uspp-ggpp-slot-button { display: inline-flex; align-items: center; gap: 4px; }
 .uspp-ggpp-changelog { display: flex; flex-direction: column; gap: 10px; }
-.uspp-ggpp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.uspp-ggpp-changelog-notes { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; line-height: 1.5; color: var(--uspp-ggpp-fg-secondary); }
 /* 弹窗本身获得焦点时(打开弹窗时焦点先放在这里)不画焦点框 */
 .uspp-ggpp-modal:focus { outline: none; }
 /* 系统设置了"减少动态效果"时去掉动画和过渡 */
@@ -23661,6 +23675,21 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
     return res;
   }
 
+  function renderInlineMd(text) {
+    const s3 = String(text ?? "");
+    if (!s3) return "";
+    const out = [];
+    const re = /`([^`\n]+)`|\*\*([^*\n]+)\*\*/g;
+    let last2 = 0, m3, idx = 0;
+    while ((m3 = re.exec(s3)) !== null) {
+      if (m3.index > last2) out.push(s3.slice(last2, m3.index));
+      if (m3[1] !== void 0) out.push(h("code", { key: "c" + idx++, className: "uspp-ggpp-inline-code" }, m3[1]));
+      else if (m3[2] !== void 0) out.push(h("strong", { key: "b" + idx++, className: "uspp-ggpp-inline-strong" }, m3[2]));
+      last2 = re.lastIndex;
+    }
+    if (last2 < s3.length) out.push(s3.slice(last2));
+    return out.length ? out : s3;
+  }
   var when = (t3) => t3 ? new Date(t3).toLocaleString() : "never";
   function ChangelogList({ entries: entries2 = CHANGELOG, current: current3 = VERSION }) {
     if (!entries2.length) return h("div", { className: "uspp-ggpp-empty" }, "No changelog in this build.");
@@ -23674,7 +23703,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
         e3.date && h("span", { className: "uspp-ggpp-muted uspp-ggpp-small" }, ` · ${e3.date}`),
         compareVersions(e3.version, current3) === 0 && h("span", { className: "uspp-ggpp-muted uspp-ggpp-small" }, " · installed")
       ),
-      e3.notes.length > 0 && h("ul", { className: "uspp-ggpp-changelog-notes" }, e3.notes.map((n2, i3) => h("li", { key: i3 }, n2)))
+      e3.notes.length > 0 && h("ul", { className: "uspp-ggpp-changelog-notes" }, e3.notes.map((n2, i3) => h("li", { key: i3 }, renderInlineMd(n2))))
     )));
   }
   function openChangelog({ entries: entries2 = CHANGELOG, title = "What's new" } = {}) {
@@ -23902,11 +23931,50 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
     return r3;
   }
   var announceUpdate = (r3) => notify2({ title: `${SCRIPT_NAME} v${r3.latest} is available`, body: `You have v${r3.current}. Click to update.`, type: "info", duration: 15e3, onClick: () => installUpdate() });
+  function renderInlineMd2(text) {
+    const s3 = String(text ?? "");
+    if (!s3) return "";
+    const out = [];
+    const re = /`([^`\n]+)`|\*\*([^*\n]+)\*\*/g;
+    let last2 = 0, m3, idx = 0;
+    while ((m3 = re.exec(s3)) !== null) {
+      if (m3.index > last2) out.push(s3.slice(last2, m3.index));
+      if (m3[1] !== void 0) out.push(h("code", { key: "c" + idx++, className: "uspp-ggpp-inline-code" }, m3[1]));
+      else if (m3[2] !== void 0) out.push(h("strong", { key: "b" + idx++, className: "uspp-ggpp-inline-strong" }, m3[2]));
+      last2 = re.lastIndex;
+    }
+    if (last2 < s3.length) out.push(s3.slice(last2));
+    return out.length ? out : s3;
+  }
+  function buildUpdateBody(changed) {
+    const notes = changed.entries.flatMap((e3) => e3.notes);
+    if (!notes.length) return `Updated from v${changed.from}.`;
+    const shown2 = notes.slice(0, 2);
+    const rest = notes.length - shown2.length;
+    return h(
+      "div",
+      { className: "uspp-ggpp-update-body" },
+      h("ul", { className: "uspp-ggpp-update-notes" }, shown2.map((n2, i3) => h("li", { key: i3 }, renderInlineMd2(n2)))),
+      rest > 0 && h("div", { className: "uspp-ggpp-update-more" }, `+${rest} more ${rest === 1 ? "change" : "changes"}`),
+      h(
+        "div",
+        { className: "uspp-ggpp-update-cta" },
+        h("span", { className: "uspp-ggpp-update-from" }, `from v${changed.from}`),
+        h("span", { className: "uspp-ggpp-update-link" }, "View details →")
+      )
+    );
+  }
   function afterStart() {
     const changed = noteRunningVersion();
     if (changed) notify2({
-      title: `${SCRIPT_NAME} updated to v${changed.to}`,
-      body: changed.entries.length ? `${changed.entries.flatMap((e3) => e3.notes).slice(0, 2).join(" · ")}${changed.entries.flatMap((e3) => e3.notes).length > 2 ? " …" : ""} — click for details.` : `Updated from v${changed.from}.`,
+      title: h(
+        "span",
+        { className: "uspp-ggpp-update-head" },
+        h("span", { className: "uspp-ggpp-update-dot", "aria-hidden": "true" }),
+        h("span", null, `${SCRIPT_NAME} updated`),
+        h("span", { className: "uspp-ggpp-update-ver" }, `v${changed.to}`)
+      ),
+      body: buildUpdateBody(changed),
       type: "success",
       duration: 12e3,
       onClick: changed.entries.length ? () => openChangelog({ entries: changed.entries, title: `What's new since v${changed.from}` }) : void 0
