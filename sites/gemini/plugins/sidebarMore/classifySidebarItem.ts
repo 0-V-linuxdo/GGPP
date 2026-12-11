@@ -1,6 +1,7 @@
-export type SidebarFoldKey = "library" | "images" | "scheduled" | "customize";
+export type SidebarFoldKey = "dailyBrief" | "library" | "images" | "scheduled" | "customize";
 
 export const SIDEBAR_FOLD_KEYS: readonly SidebarFoldKey[] = [
+  "dailyBrief",
   "library",
   "images",
   "scheduled",
@@ -47,6 +48,17 @@ export function classifySidebarNavItem(probe: SidebarItemProbe): SidebarFoldKey 
   const path = normPath(probe.href);
   const icon = norm(probe.icon).toLowerCase();
   const label = norm(probe.label).toLowerCase();
+
+  if (
+    testId.includes("daily-brief") ||
+    testId.includes("daily_brief") ||
+    testId.includes("dailybrief") ||
+    /(?:^|\/)(?:daily-brief|daily_brief|brief)$/.test(path) ||
+    /^(?:event_available|calendar_today|today|calendar_check|fact_check)$/.test(icon) ||
+    /^(?:daily brief|每日简报|每日簡報|每日摘要)$/.test(label)
+  ) {
+    return "dailyBrief";
+  }
 
   if (
     testId.includes("library") ||

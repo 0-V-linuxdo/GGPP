@@ -1,0 +1,441 @@
+import { describe, expect, test } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  findThinkingAnchor,
+  formatElapsed,
+  placeTimerBadge,
+  TIMER_BADGE_CLASS,
+} from "./index";
+
+interface FakeNode {
+  tagName: string;
+  className: string;
+  dataset: Record<string, string>;
+  attributes: Record<string, string>;
+  textContent: string;
+  parentNode: FakeNode | null;
+  children: FakeNode[];
+  isConnected: boolean;
+  previousElementSibling: FakeNode | null;
+  lastElementChild: FakeNode | null;
+  querySelector: (sel: string) => FakeNode | null;
+  insertAdjacentElement: (pos: string, node: FakeNode) => FakeNode | null;
+  append: (...nodes: FakeNode[]) => void;
+  remove: () => void;
+  setAttribute: (k: string, v: string) => void;
+  closest: (sel: string) => FakeNode | null;
+}
+
+function makeNode(
+  tagName: string,
+  opts: {
+    className?: string;
+    testId?: string;
+    children?: FakeNode[];
+    connected?: boolean;
+  } = {},
+): FakeNode {
+  const node: FakeNode = {
+    tagName: tagName.toUpperCase(),
+    className: opts.className ?? "",
+    dataset: {},
+    attributes: opts.testId ? { "data-test-id": opts.testId } : {},
+    textContent: "",
+    parentNode: null,
+    children: [],
+    isConnected: opts.connected ?? true,
+    get previousElementSibling() {
+      if (!node.parentNode) return null;
+      const idx = node.parentNode.children.indexOf(node);
+      return idx > 0 ? node.parentNode.children[idx - 1] : null;
+    },
+    get lastElementChild() {
+      return node.children.length > 0 ? node.children[node.children.length - 1] : null;
+    },
+    querySelector(sel: string) {
+      return matchTree(node, sel);
+    },
+    insertAdjacentElement(pos: string, child: FakeNode) {
+      if (pos !== "afterend" || !node.parentNode) return null;
+      child.remove();
+      const idx = node.parentNode.children.indexOf(node);
+      node.parentNode.children.splice(idx + 1, 0, child);
+      child.parentNode = node.parentNode;
+      child.isConnected = node.parentNode.isConnected;
+      return child;
+    },
+    append(...nodes: FakeNode[]) {
+      for (const child of nodes) {
+        child.remove();
+        node.children.push(child);
+        child.parentNode = node;
+        child.isConnected = node.isConnected;
+      }
+    },
+    remove() {
+      if (!node.parentNode) return;
+      const idx = node.parentNode.children.indexOf(node);
+      if (idx >= 0) node.parentNode.children.splice(idx, 1);
+      node.parentNode = null;
+      node.isConnected = false;
+    },
+    setAttribute(k: string, v: string) {
+      node.attributes[k] = v;
+    },
+    closest(sel: string) {
+      for (let cur: FakeNode | null = node; cur; cur = cur.parentNode) {
+        if (matchesSimple(cur, sel)) return cur;
+      }
+      return null;
+    },
+  };
+  for (const child of opts.children ?? []) {
+    node.append(child);
+  }
+  return node;
+}
+
+function matchesSimple(node: FakeNode, part: string): boolean {
+  if (part.startsWith(".")) {
+    return node.className.split(/\s+/).includes(part.slice(1));
+  }
+  const attrMatch = part.match(/^\[data-test-id="([^"]+)"\]$/);
+  if (attrMatch) {
+    return node.attributes["data-test-id"] === attrMatch[1];
+  }
+  return node.tagName.toLowerCase() === part.toLowerCase();
+}
+
+function matchesSelector(node: FakeNode, sel: string): boolean {
+  const parts = sel.trim().split(/\s+/);
+  if (!matchesSimple(node, parts[parts.length - 1])) return false;
+  if (parts.length === 1) return true;
+  let cur = node.parentNode;
+  let i = parts.length - 2;
+  while (cur && i >= 0) {
+    if (matchesSimple(cur, parts[i])) i -= 1;
+    cur = cur.parentNode;
+  }
+  return i < 0;
+}
+
+function matchTree(root: FakeNode, sel: string): FakeNode | null {
+  for (const child of root.children) {
+    if (matchesSelector(child, sel)) return child;
+    const found = matchTree(child, sel);
+    if (found) return found;
+  }
+  return null;
+}
+
+describe("responseTimer helpers", () => {
+  test("formatElapsed formats sub-minute, minute, hour, and edge durations", () => {
+    expect(formatElapsed(-500, true)).toBe("0.0s");
+    expect(formatElapsed(Number.NaN, true)).toBe("0.0s");
+    expect(formatElapsed(0, true)).toBe("0.0s");
+    expect(formatElapsed(0, false)).toBe("0s");
+    expect(formatElapsed(4240, true)).toBe("4.2s");
+    expect(formatElapsed(4240, false)).toBe("4s");
+    expect(formatElapsed(59_900, true)).toBe("59.9s");
+    expect(formatElapsed(59_960, true)).toBe("1m 0s");
+    expect(formatElapsed(72_400, true)).toBe("1m 12s");
+    expect(formatElapsed(72_400, false)).toBe("1m 12s");
+    expect(formatElapsed(3_665_000, true)).toBe("1h 1m 5s");
+  });
+
+  test("findThinkingAnchor prefers model-thoughts button, then thought-header, then fallback", () => {
+    const btn = makeNode("button", { className: "thoughts-header-button" });
+    const header = makeNode("div", { className: "thoughts-header", children: [btn] });
+    const thoughts = makeNode("model-thoughts", { children: [header] });
+    const resp = makeNode("model-response", { children: [thoughts] });
+
+    const anchor = findThinkingAnchor(resp as unknown as ParentNode);
+    expect(anchor).not.toBeNull();
+    expect(anchor?.el).toBe(btn as unknown as HTMLElement);
+    expect(anchor?.mode).toBe("after");
+    expect(anchor?.isThinking).toBe(true);
+
+    const thoughtHeader = makeNode("thought-header");
+    const resp2 = makeNode("model-response", { children: [thoughtHeader] });
+    const anchor2 = findThinkingAnchor(resp2 as unknown as ParentNode);
+    expect(anchor2?.el).toBe(thoughtHeader as unknown as HTMLElement);
+    expect(anchor2?.mode).toBe("inside");
+    expect(anchor2?.isThinking).toBe(true);
+
+    const fallback = makeNode("div", { className: "response-header" });
+    const resp3 = makeNode("model-response", { children: [fallback] });
+    const anchor3 = findThinkingAnchor(resp3 as unknown as ParentNode);
+    expect(anchor3?.el).toBe(fallback as unknown as HTMLElement);
+    expect(anchor3?.mode).toBe("inside");
+    expect(anchor3?.isThinking).toBe(false);
+  });
+
+  test("placeTimerBadge inserts right after thinking button and avoids redundant moves", () => {
+    const btn = makeNode("button", { className: "thoughts-header-button" });
+    const chevron = makeNode("span", { className: "trailing" });
+    const header = makeNode("div", { className: "thoughts-header", children: [btn, chevron] });
+    const badge = makeNode("span", { className: TIMER_BADGE_CLASS, connected: false });
+
+    const anchor = { el: btn as unknown as HTMLElement, mode: "after" as const, isThinking: true };
+    expect(placeTimerBadge(anchor, badge as unknown as HTMLElement)).toBe(true);
+    expect(header.children).toEqual([btn, badge, chevron]);
+
+    // Second call is an idempotent no-op.
+    expect(placeTimerBadge(anchor, badge as unknown as HTMLElement)).toBe(true);
+    expect(header.children).toEqual([btn, badge, chevron]);
+  });
+});
+
+describe("responseTimer plugin lifecycle", () => {
+  test("ticks while generating, freezes on end, pauses when hidden, and cleans up on route switch", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+// Minimal DOM & timer harness
+const badges = new Set();
+const docListeners = new Map();
+let hidden = false;
+let now = 10_000;
+Date.now = () => now;
+
+let nextIntervalId = 1;
+const intervals = new Map();
+globalThis.setInterval = (fn, ms) => {
+  const id = nextIntervalId++;
+  intervals.set(id, { fn, ms });
+  return id;
+};
+globalThis.clearInterval = (id) => {
+  intervals.delete(id);
+};
+
+function makeEl(tag, cls = "", children = []) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    dataset: {},
+    attrs: {},
+    textContent: "",
+    parentNode: null,
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const i = el.parentNode.children.indexOf(el);
+      return i > 0 ? el.parentNode.children[i - 1] : null;
+    },
+    get lastElementChild() {
+      return el.children[el.children.length - 1] ?? null;
+    },
+    setAttribute(k, v) { el.attrs[k] = v; },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !el.parentNode) return null;
+      child.remove();
+      const i = el.parentNode.children.indexOf(el);
+      el.parentNode.children.splice(i + 1, 0, child);
+      child.parentNode = el.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    append(...nodes) {
+      for (const c of nodes) {
+        c.remove();
+        el.children.push(c);
+        c.parentNode = el;
+        c.isConnected = true;
+      }
+    },
+    remove() {
+      if (el.parentNode) {
+        const i = el.parentNode.children.indexOf(el);
+        if (i >= 0) el.parentNode.children.splice(i, 1);
+      }
+      el.parentNode = null;
+      el.isConnected = false;
+    },
+    querySelector(sel) {
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (sel === "model-thoughts .thoughts-header-button" && c.className === "thoughts-header-button") return c;
+          const r = walk(c);
+          if (r) return r;
+        }
+        return null;
+      };
+      return walk(el);
+    },
+    closest(sel) {
+      for (let cur = el; cur; cur = cur.parentNode) {
+        if (cur.tagName.toLowerCase() === sel.toLowerCase()) return cur;
+      }
+      return null;
+    },
+  };
+  for (const c of children) el.append(c);
+  return el;
+}
+
+const thinkingBtn = makeEl("button", "thoughts-header-button");
+const thoughtsHeader = makeEl("div", "thoughts-header", [thinkingBtn]);
+const modelThoughts = makeEl("model-thoughts", "", [thoughtsHeader]);
+const modelResponse = makeEl("model-response", "", [modelThoughts]);
+
+globalThis.document = {
+  get hidden() { return hidden; },
+  createElement(tag) {
+    const el = makeEl(tag);
+    el.isConnected = false;
+    badges.add(el);
+    return el;
+  },
+  addEventListener(type, fn) { docListeners.set(type, fn); },
+  querySelectorAll(sel) {
+    return [...badges].filter((b) => {
+      if (!b.isConnected) return false;
+      if (sel.includes('data-state="done"')) return b.dataset.state === "done";
+      return true;
+    });
+  },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const def = mod.default;
+
+const settings = { keepAfterComplete: true, showTenths: true };
+const listeners = new Map();
+const cleanups = [];
+let convId = "chat-a";
+
+const ctx = {
+  settings,
+  signal: new AbortController().signal,
+  css() { return { textContent: "" }; },
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup(fn) { cleanups.push(fn); },
+  use() {
+    return {
+      SEL: { modelResponse: "model-response", conversationTurn: ".conversation-container", thoughts: ":is(thinking-overlay, model-thoughts)" },
+      qa(sel) { return sel === "model-response" ? [modelResponse] : []; },
+      route() { return { conversationId: convId, href: "", path: "", isHome: false }; },
+      isGenerating() { return false; },
+      watch() { return () => {}; },
+    };
+  },
+};
+
+def.start(ctx);
+
+// 1. Start response and tick
+listeners.get("gemini:response-start")();
+const intervalCountWhileRunning = intervals.size;
+const initialBadgeText = thoughtsHeader.children[1]?.textContent;
+
+now += 4250;
+for (const entry of intervals.values()) entry.fn();
+const tickedText = thoughtsHeader.children[1]?.textContent;
+
+// 2. Pause when document is hidden, resume when visible
+hidden = true;
+docListeners.get("visibilitychange")();
+const intervalCountWhileHidden = intervals.size;
+
+hidden = false;
+now += 1000;
+docListeners.get("visibilitychange")();
+const resumedText = thoughtsHeader.children[1]?.textContent;
+const intervalCountAfterResume = intervals.size;
+
+// 3. Finish response -> freezes badge
+now += 500;
+listeners.get("gemini:response-end")({ duration: 5750 });
+const doneBadge = thoughtsHeader.children[1];
+const doneState = doneBadge?.dataset.state;
+const doneText = doneBadge?.textContent;
+const intervalCountAfterDone = intervals.size;
+
+// 4. Live setting toggle showTenths -> false updates completed badge
+settings.showTenths = false;
+listeners.get("settings:responseTimer")();
+const noTenthsText = doneBadge?.textContent;
+
+// 5. Start a second response then switch chats -> cancels without leaking
+listeners.get("gemini:response-start")();
+const runningBeforeSwitch = intervals.size;
+convId = "chat-b";
+listeners.get("gemini:route")();
+const runningAfterSwitch = intervals.size;
+
+// 6. Cleanup removes remaining badges
+cleanups.forEach((fn) => fn());
+const remainingAfterCleanup = [...badges].filter((b) => b.isConnected).length;
+
+console.log(JSON.stringify({
+  id: def.id,
+  name: def.name,
+  tags: def.tags,
+  icon: def.icon,
+  enabledByDefault: def.enabledByDefault,
+  liveSettings: def.liveSettings,
+  intervalCountWhileRunning,
+  initialBadgeText,
+  tickedText,
+  intervalCountWhileHidden,
+  resumedText,
+  intervalCountAfterResume,
+  doneState,
+  doneText,
+  intervalCountAfterDone,
+  noTenthsText,
+  runningBeforeSwitch,
+  runningAfterSwitch,
+  remainingAfterCleanup,
+}));
+`;
+
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+
+    expect(out.id).toBe("responseTimer");
+    expect(out.name).toBe("ResponseTimer");
+    expect(out.tags).toEqual(["Chat"]);
+    expect(out.icon).toBe("clock");
+    expect(out.enabledByDefault).toBe(true);
+    expect(out.liveSettings).toBe(true);
+    expect(out.intervalCountWhileRunning).toBe(1);
+    expect(out.initialBadgeText).toBe("0.0s");
+    expect(out.tickedText).toBe("4.3s");
+    expect(out.intervalCountWhileHidden).toBe(0);
+    expect(out.resumedText).toBe("5.3s");
+    expect(out.intervalCountAfterResume).toBe(1);
+    expect(out.doneState).toBe("done");
+    expect(out.doneText).toBe("5.8s");
+    expect(out.intervalCountAfterDone).toBe(0);
+    expect(out.noTenthsText).toBe("5s");
+    expect(out.runningBeforeSwitch).toBe(1);
+    expect(out.runningAfterSwitch).toBe(0);
+    expect(out.remainingAfterCleanup).toBe(0);
+  });
+});

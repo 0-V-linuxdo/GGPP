@@ -1,0 +1,158 @@
+import { isVisible } from "../../../../src/lib/dom";
+
+export const SUBAGENT_RUNNING_RE =
+  /\b(?:\d+\s+)?subagents?\s+running\b|子代理运行中|个子代理正在运行/i;
+
+export function textIndicatesSubagentsRunning(text: string | null | undefined): boolean {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!s || s.length > 80) return false;
+  return SUBAGENT_RUNNING_RE.test(s);
+}
+
+/**
+ * Detect Gemini's active subagent status line (e.g. "2 subagents running"),
+ * where the composer Stop button is absent even though the turn is still active.
+ */
+export function hasRunningSubagents(
+  root: ParentNode,
+  modelResponseSel = "model-response",
+): boolean {
+  let scope: ParentNode = root;
+  try {
+    const responses = [...root.querySelectorAll(modelResponseSel)];
+    if (responses.length > 0) scope = responses[responses.length - 1];
+  } catch {
+    scope = root;
+  }
+
+  let candidates: Element[] = [];
+  try {
+    candidates = [
+      ...scope.querySelectorAll(
+        "model-thoughts, [data-test-id*='subagent' i], [class*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='status' i], button, span, div",
+      ),
+    ];
+  } catch {
+    return false;
+  }
+
+  for (const el of candidates) {
+    if (el.childElementCount > 4) continue;
+    const text = el.textContent;
+    if (!textIndicatesSubagentsRunning(text)) continue;
+    if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
+    return true;
+  }
+  return false;
+}
+
+export const SIDEBAR_NATIVE_SPINNER_SEL = [
+  "progress",
+  "[role='progressbar']",
+  "circular-progress",
+  "mat-progress-spinner",
+  "mat-spinner",
+  "[data-mat-icon-name='progress_activity']",
+  "[data-mat-icon-name='autorenew']",
+  "[fonticon='progress_activity']",
+  "[fonticon='autorenew']",
+  "remy-goal-status-badge svg",
+  "remy-goal-status-badge [class*='spinner' i]",
+  "[class*='spinner' i]",
+  "[class*='loading' i]",
+].join(", ");
+
+export function rowShowsNativeSpinner(row: ParentNode | null | undefined): boolean {
+  if (!row) return false;
+  try {
+    for (const el of row.querySelectorAll(SIDEBAR_NATIVE_SPINNER_SEL)) {
+      if (el.closest(".ggpp-cls")) continue;
+      if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
+      return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export interface AwayEntry {
+  title: string;
+  leftAt: number;
+  lastData: number;
+  endedAt: number;
+  sawNativeSpinner: boolean;
+  spinnerClearedAt: number;
+}
+
+export type AwayDecision = "wait" | "emit" | "drop";
+
+/**
+ * Decide whether a background chat that the user navigated away from has truly
+ * finished. Never emits while the sidebar row still displays a native spinner,
+ * and never emits purely on an unverified quiet timeout when neither a spinner
+ * nor network chunks were ever observed.
+ */
+export function evaluateAwayCompletion(opts: {
+  entry: AwayEntry;
+  now: number;
+  inFlight: boolean;
+  rowHasNativeSpinner: boolean;
+  lastAnyData: number;
+  lastAnyStart: number;
+  confirmMs?: number;
+  quietMs?: number;
+  spinnerSettleMs?: number;
+  giveUpMs?: number;
+}): AwayDecision {
+  const {
+    entry,
+    now,
+    inFlight,
+    rowHasNativeSpinner,
+    lastAnyData,
+    lastAnyStart,
+    confirmMs = 3000,
+    quietMs = 5000,
+    spinnerSettleMs = 1500,
+    giveUpMs = 15 * 60_000,
+  } = opts;
+
+  if (rowHasNativeSpinner) {
+    entry.sawNativeSpinner = true;
+    entry.spinnerClearedAt = 0;
+    entry.lastData = now;
+    return "wait";
+  }
+
+  if (entry.sawNativeSpinner) {
+    if (!entry.spinnerClearedAt) entry.spinnerClearedAt = now;
+    if (now - entry.spinnerClearedAt >= spinnerSettleMs && !inFlight) {
+      return "emit";
+    }
+    return "wait";
+  }
+
+  if (
+    entry.endedAt > 0 &&
+    !inFlight &&
+    now - entry.endedAt >= confirmMs &&
+    now - lastAnyData >= 2000 &&
+    lastAnyStart <= entry.endedAt
+  ) {
+    return "emit";
+  }
+
+  if (
+    entry.lastData > 0 &&
+    !inFlight &&
+    now - entry.leftAt >= quietMs &&
+    now - entry.lastData >= quietMs &&
+    now - lastAnyStart >= quietMs
+  ) {
+    return "emit";
+  }
+
+  if (now - entry.leftAt >= giveUpMs) return "drop";
+  return "wait";
+}

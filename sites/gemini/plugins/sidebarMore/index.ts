@@ -49,14 +49,15 @@ function normalizePath(href: string | null | undefined): string {
 export default definePlugin({
   id: "sidebarMore",
   name: "SidebarMore",
-  description: "Fold sidebar shortcuts (Library, Images, Scheduled, Customize) into the More popup menu.",
+  description: "Fold sidebar shortcuts (Daily brief, Library, Images, Scheduled, Customize) into the More popup menu.",
   tags: ["Sidebar", "Declutter"],
   dependencies: ["gemini"],
   icon: I.fold,
   enabledByDefault: false,
   liveSettings: true,
-  updated: "2026-12-08",
+  updated: "2026-12-11",
   settings: {
+    dailyBrief: { type: "boolean", label: "Move Daily brief into More", description: "Hide Daily brief from the sidebar and show it in the More popup.", default: true },
     library: { type: "boolean", label: "Move Library into More", description: "Hide Library from the sidebar and show it in the More popup.", default: true },
     images: { type: "boolean", label: "Move Images into More", description: "Hide Images from the sidebar and show it in the More popup.", default: true },
     scheduled: { type: "boolean", label: "Move Scheduled into More", description: "Hide Scheduled from the sidebar and show it in the More popup.", default: true },
@@ -68,6 +69,18 @@ export default definePlugin({
 
     ctx.css(`
       gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
+      gem-menu-item[${INJECT_ATTR}],
+      gem-menu-item[${INJECT_ATTR}] > a,
+      gem-menu-item[${INJECT_ATTR}] > button,
+      gem-menu-item[${INJECT_ATTR}] gem-menu-item-content {
+        background: transparent !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+      gem-menu-item[${INJECT_ATTR}]:is(:hover, .active, [data-active="true"]),
+      gem-menu-item[${INJECT_ATTR}]:is(:hover, .active, [data-active="true"]) gem-menu-item-content {
+        background-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 8%, transparent) !important;
+      }
     `);
 
     const isKeyEnabled = (key: SidebarFoldKey): boolean => !!ctx.settings[key];
@@ -104,12 +117,34 @@ export default definePlugin({
       const clone = template.cloneNode(true) as HTMLElement;
       clone.removeAttribute("jslog");
       clone.removeAttribute("id");
+      clone.removeAttribute("data-active");
+      clone.removeAttribute("aria-current");
+      clone.removeAttribute("aria-selected");
+      clone.removeAttribute("data-selected");
       clone.setAttribute("value", entry.key);
-      clone.setAttribute("data-active", "false");
       clone.setAttribute("tabindex", "-1");
       clone.setAttribute(INJECT_ATTR, entry.key);
-      clone.classList.remove("active");
-      clone.querySelector("gem-menu-item-content")?.classList.remove("active");
+      const staleClasses = [
+        "active",
+        "selected",
+        "is-active",
+        "router-link-active",
+        "mdc-list-item--selected",
+        "mdc-list-item--activated",
+        "mat-mdc-list-item-active",
+      ];
+      clone.classList.remove(...staleClasses);
+      clone.style.removeProperty("background");
+      clone.style.removeProperty("background-color");
+      for (const el of clone.querySelectorAll<HTMLElement>("a, button, gem-menu-item-content")) {
+        el.classList.remove(...staleClasses);
+        el.removeAttribute("aria-current");
+        el.removeAttribute("aria-selected");
+        el.removeAttribute("data-active");
+        el.removeAttribute("data-selected");
+        el.style.removeProperty("background");
+        el.style.removeProperty("background-color");
+      }
 
       const matIcon = clone.querySelector<HTMLElement>("mat-icon");
       if (matIcon && entry.icon) {
@@ -144,7 +179,7 @@ export default definePlugin({
       });
       clone.addEventListener("pointerleave", () => {
         clone.classList.remove("active");
-        clone.setAttribute("data-active", "false");
+        clone.removeAttribute("data-active");
         clone.querySelector("gem-menu-item-content")?.classList.remove("active");
       });
       clone.addEventListener("click", activate);

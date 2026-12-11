@@ -1,6 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { isVisible, nextFrame } from "../../../../src/lib/dom";
 import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGenerating } from "./taskLayout";
+import { evaluateAwayCompletion, hasRunningSubagents, rowShowsNativeSpinner, type AwayEntry } from "./generationState";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -195,9 +196,10 @@ export default definePlugin({
     }
 
     function isGenerating() {
-      return qa(SEL.stop).some((el) =>
+      const hasStop = qa(SEL.stop).some((el) =>
         stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
       );
+      return hasStop || hasRunningSubagents(document, SEL.modelResponse);
     }
 
     function title() {
@@ -280,7 +282,7 @@ export default definePlugin({
       ctx.emit("gemini:response-left", { conversationId: left, title: leftTitle, hidden: document.hidden } satisfies ResponseEvent);
       generatingIn = route.conversationId;
       generatingTitle = title();
-      away.set(left, { title: leftTitle, leftAt: Date.now(), lastData: 0, endedAt: 0 });
+      away.set(left, { title: leftTitle, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: false, spinnerClearedAt: 0 });
     }
 
     let domDirty = true;
@@ -398,7 +400,7 @@ export default definePlugin({
      * connection, so a left chat's reply is done once that stream goes quiet: no data mentioning the
      * chat (or, if ids can't be seen, no data at all) for QUIET_MS.
      */
-    const away = new Map<string, { title: string; leftAt: number; lastData: number; endedAt: number }>();
+    const away = new Map<string, AwayEntry>();
     const QUIET_MS = 5000;
     /** After the reply request ends, wait this long for Gemini to retry before calling the reply done. */
     const CONFIRM_MS = 3000;
@@ -414,6 +416,8 @@ export default definePlugin({
         if (a) a.lastData = now;
       }
     });
+    const findConversationRow = (id: string) =>
+      qa(SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(SEL.conversationLink)?.href.includes(id)) ?? null;
     ctx.setInterval(() => {
       const now = Date.now();
       for (const [id, a] of away) {
@@ -422,14 +426,21 @@ export default definePlugin({
           continue;
         }
         const inFlight = [...requests.values()].includes(id);
-        // Precise path: the reply request ended, nothing restarted, and the data has settled.
-        const confirmed = a.endedAt > 0 && now - a.endedAt >= CONFIRM_MS && now - lastAnyData >= 2000 && lastAnyStart <= a.endedAt;
-        // Fallback: the reply had already arrived before you left, so only quiet tells us it is over.
-        const lastSeen = a.lastData || Math.max(lastAnyData, a.leftAt);
-        const quiet = now - a.leftAt >= QUIET_MS && now - lastSeen >= QUIET_MS && now - lastAnyStart >= QUIET_MS && !inFlight;
-        if (!confirmed && !quiet && now - a.leftAt < GIVE_UP_MS) continue;
+        const row = findConversationRow(id);
+        const decision = evaluateAwayCompletion({
+          entry: a,
+          now,
+          inFlight,
+          rowHasNativeSpinner: rowShowsNativeSpinner(row),
+          lastAnyData,
+          lastAnyStart,
+          confirmMs: CONFIRM_MS,
+          quietMs: QUIET_MS,
+          giveUpMs: GIVE_UP_MS,
+        });
+        if (decision === "wait") continue;
         away.delete(id);
-        if (now - a.leftAt > GIVE_UP_MS) continue;
+        if (decision === "drop") continue;
         ctx.emit("gemini:response-elsewhere", { conversationId: id, title: rowTitle(id) ?? a.title, hidden: document.hidden, error: false } satisfies ResponseEvent);
       }
     }, 1000);

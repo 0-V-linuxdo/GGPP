@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.61
+// @version      0.2.62
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.61", date: "2026-12-11", notes: ["Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists."] }, { version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }, { version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }, { version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.62", date: "2026-12-11", notes: ["Add **ComposerBottomOffset** plugin to customize the distance between the bottom composer and the bottom of the page (default `50%`, half of Gemini's original spacing, live slider).", "Add **ResponseTimer** plugin showing a subtle live elapsed timer next to `Thinking it through...` while Gemini responds (with optional tenths and post-completion retention).", "Add **ThinkingPanel** plugin to remove dark mismatched fade bands on tool-call previews, enable scrollable tool-call history, and support a customizable max height when manually expanded.", "Fix **SidebarMore**: fold `Daily brief` into `More` by default so `Customize` stays as the second sidebar item, and strip stale active/background styles on injected `More` popup items on the Connector/Discover page.", "Fix false completion notifications when switching away from a still-spinning chat (`evaluateAwayCompletion` checks sidebar spinner state and requires real stream/spinner transitions), and fix **ChatListStatus** to show the spinner on the active chat and while subagents are running (`N subagents running`).", 'Remove web **AutoAllow** plugin now that Gemini natively provides "Always allow".'] }, { version: "0.2.61", date: "2026-12-11", notes: ["Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists."] }, { version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }, { version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }, { version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1734,7 +1734,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.61" : "0.0.0";
+  var VERSION = true ? "0.2.62" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -4407,636 +4407,6 @@ Public License instead of this License.  But first, please read
     }
   });
 
-  var GGPP_UI = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
-  var CODE_SEL = "pre, code, textarea, [data-test-id*='code']";
-  var BUTTON_SEL = "button, [role='button']";
-  var COMPUTER_USE_COPY = /computer\s*use|remote\s*(?:computer|browser)|远程(?:计算机|浏览器)|遠端(?:電腦|瀏覽器)|电脑使用|電腦使用/i;
-  var COMPUTER_USE_ATTR = /computer-?use|remote-?(?:computer|browser)|cua-/i;
-  var EXPAND_LABEL = /^(?:expand(?:\s+text)?|show more|展开|展開|显示更多|顯示更多)$/i;
-  var OVERFLOW_MENU_LABEL = /more options|open menu|conversation actions/i;
-  var ALLOW_EXACT = /* @__PURE__ */ new Set([
-    "allow",
-    "allow once",
-    "allow for this chat",
-    "always allow",
-    "允许",
-    "允许一次",
-    "允许本次对话",
-    "始终允许",
-    "允許",
-    "允許一次",
-    "允許本次對話",
-    "始終允許"
-  ]);
-  var STICKY_EXACT = /* @__PURE__ */ new Set([
-    "allow for this chat",
-    "always allow",
-    "允许本次对话",
-    "始终允许",
-    "允許本次對話",
-    "始終允許"
-  ]);
-  var CANCEL_EXACT = /* @__PURE__ */ new Set(["cancel", "取消"]);
-  function normalizeLabel(text) {
-    return String(text ?? "").replace(/\s+/g, " ").trim();
-  }
-  function buttonKind(label) {
-    const t3 = normalizeLabel(label).toLowerCase();
-    if (STICKY_EXACT.has(t3)) return "sticky";
-    if (ALLOW_EXACT.has(t3)) return "allow";
-    if (CANCEL_EXACT.has(t3)) return "cancel";
-    return "other";
-  }
-  function looksLikeToolPermission(text) {
-    const t3 = String(text ?? "").replace(/\s+/g, " ");
-    if (!t3) return false;
-    if (/Allow Gemini to\s+run\s+\S+/i.test(t3)) return true;
-    if (/Waiting for your input/i.test(t3) && /\bRun\s+[\w./-]+\?/i.test(t3)) return true;
-    if (/允许\s*Gemini/i.test(t3) && /运行|執行|执行/.test(t3)) return true;
-    if (/在你的(?:电脑|電腦|设备|設備|机器|機器)上/.test(t3) && /允许|允許/.test(t3)) return true;
-    if (/(等待你的输入|等待您的输入|等待你的輸入)/.test(t3) && /运行|執行|执行|Run\s+/i.test(t3)) return true;
-    return false;
-  }
-  function pickAllowLabel(buttons, preferSticky) {
-    const enabled = buttons.filter((b3) => !b3.disabled).map((b3) => ({ ...b3, kind: buttonKind(b3.label) }));
-    if (!enabled.some((b3) => b3.kind === "cancel")) return null;
-    const sticky = enabled.find((b3) => b3.kind === "sticky");
-    const allow = enabled.find((b3) => b3.kind === "allow");
-    const chosen = preferSticky ? sticky ?? allow : allow ?? sticky;
-    if (!chosen || chosen.kind !== "allow" && chosen.kind !== "sticky") return null;
-    return { kind: chosen.kind, label: chosen.label };
-  }
-  function elementLabel(el) {
-    return normalizeLabel(el.getAttribute("aria-label") || el.textContent);
-  }
-  function isDisabled(el) {
-    const btn = el;
-    if (typeof btn.disabled === "boolean" && btn.disabled) return true;
-    const aria = el.getAttribute("aria-disabled");
-    if (aria === "true") return true;
-    return el.hasAttribute("disabled");
-  }
-  function isToggle(el) {
-    const pressed = el.getAttribute("aria-pressed");
-    if (pressed === "true" || pressed === "false") return true;
-    const cls = `${el.className || ""}`;
-    return /\bggpp-star-btn\b/.test(cls);
-  }
-  function isOverflowMenu(el) {
-    const popup = (el.getAttribute("aria-haspopup") || "").trim().toLowerCase();
-    if (popup && popup !== "false") return true;
-    return OVERFLOW_MENU_LABEL.test(elementLabel(el));
-  }
-  function isButtonish(el) {
-    if (el.tagName === "BUTTON") return true;
-    if (el.getAttribute("role") === "button") return true;
-    try {
-      return typeof el.matches === "function" && el.matches(BUTTON_SEL);
-    } catch {
-      return false;
-    }
-  }
-  function inGgppUi(el) {
-    try {
-      return !!el.closest(GGPP_UI);
-    } catch {
-      return false;
-    }
-  }
-  function nodeText(el) {
-    return el.innerText || el.textContent || "";
-  }
-  function descendantCount(el) {
-    try {
-      return el.querySelectorAll("*").length;
-    } catch {
-      return 1e9;
-    }
-  }
-  function isRootNode(el) {
-    const tag = el.tagName;
-    if (tag === "HTML" || tag === "BODY") return true;
-    try {
-      const doc = typeof document !== "undefined" ? document : null;
-      return !!doc && (el === doc.documentElement || el === doc.body);
-    } catch {
-      return false;
-    }
-  }
-  function walkParents(start, maxDepth, includeSelf = false) {
-    const out = [];
-    let n2 = includeSelf ? start : start.parentElement;
-    for (let depth = 0; n2 && depth < maxDepth; n2 = n2.parentElement, depth++) {
-      if (isRootNode(n2)) break;
-      out.push(n2);
-    }
-    return out;
-  }
-  function smallest(matches) {
-    let best = null;
-    let bestCount = Infinity;
-    for (const el of matches) {
-      const count2 = descendantCount(el);
-      if (count2 < bestCount) {
-        best = el;
-        bestCount = count2;
-      }
-    }
-    return best;
-  }
-  function attrBlob(el) {
-    return `${el.tagName} ${el.id || ""} ${el.className || ""} ${el.getAttribute("aria-label") || ""} ${el.getAttribute("data-test-id") || ""} ${el.getAttribute("data-testid") || ""}`;
-  }
-  function looksLikeComputerUseChrome(el) {
-    if (COMPUTER_USE_ATTR.test(attrBlob(el))) return true;
-    const text = nodeText(el).slice(0, 1200);
-    if (COMPUTER_USE_COPY.test(text)) return true;
-    if (descendantCount(el) < 80 && /\bcomputer\b/i.test(text)) return true;
-    return false;
-  }
-  function computedPosition(el) {
-    try {
-      const inline2 = el.style?.position || "";
-      if (inline2) return inline2;
-      if (typeof getComputedStyle === "function") return getComputedStyle(el).position || "";
-    } catch {
-    }
-    return "";
-  }
-  function isFixedTopRightPill(el) {
-    const hosts2 = [el, ...walkParents(el, 8)];
-    const positioned = hosts2.some((n2) => /fixed|sticky|absolute/i.test(computedPosition(n2)));
-    if (!positioned) return false;
-    try {
-      const rect = el.getBoundingClientRect?.();
-      if (!rect || rect.width < 8 || rect.height < 8) return false;
-      const vw = typeof window !== "undefined" ? window.innerWidth : 0;
-      const vh = typeof window !== "undefined" ? window.innerHeight : 0;
-      if (!vw) return false;
-      const rightish = rect.left >= vw * 0.45 || rect.right >= vw - Math.max(280, vw * 0.34);
-      const pill = rect.height <= 96 && rect.width <= 320;
-      const onScreen = vh ? rect.bottom > 0 && rect.top < vh : true;
-      return rightish && pill && onScreen;
-    } catch {
-      return false;
-    }
-  }
-  function isComputerUseOverlayAllow(el) {
-    if (!isButtonish(el) || inGgppUi(el) || isDisabled(el) || isToggle(el)) return false;
-    const kind = buttonKind(elementLabel(el));
-    if (kind !== "allow" && kind !== "sticky") return false;
-    if ([el, ...walkParents(el, 12)].some(looksLikeComputerUseChrome)) return true;
-    return isFixedTopRightPill(el);
-  }
-  function permissionMatches(el) {
-    return looksLikeToolPermission(nodeText(el));
-  }
-  function enabledAllowPick(el, preferSticky = true) {
-    const buttons = [...el.querySelectorAll(BUTTON_SEL)].filter((b3) => !inGgppUi(b3));
-    return pickAllowLabel(
-      buttons.map((b3) => ({ label: elementLabel(b3), disabled: isDisabled(b3) })),
-      preferSticky
-    );
-  }
-  function cardOf(allowEl, requireEnabledPair = true) {
-    const matches = [];
-    for (const n2 of walkParents(allowEl, 16)) {
-      if (inGgppUi(n2) || !permissionMatches(n2)) continue;
-      if (requireEnabledPair && !enabledAllowPick(n2)) continue;
-      matches.push(n2);
-    }
-    return smallest(matches);
-  }
-  function overlayHost(allowEl) {
-    const chrome = walkParents(allowEl, 8).filter((n2) => !inGgppUi(n2) && looksLikeComputerUseChrome(n2));
-    return smallest(chrome) || allowEl.parentElement || allowEl;
-  }
-  function extractToolName(text) {
-    return /(?:Run|运行|執行)\s+([\w./:-]+)\s*[?？]/i.exec(text)?.[1] || /run\s+([\w./:-]+)\s+on your machine/i.exec(text)?.[1] || "";
-  }
-  function isCodeLike(text) {
-    if (!text) return false;
-    if (/"function"\s*:/.test(text) && /\bfetch\s*\(/.test(text)) return true;
-    if (/\basync\s*\(\)\s*=>/.test(text) && /\bfetch\s*\(/.test(text)) return true;
-    if (/\bfetch\s*\(/.test(text) && (/JSON\.stringify/.test(text) || /\bgv2map\b/.test(text))) return true;
-    if (/[{};=]/.test(text) && text.length > 40) return true;
-    return text.length > 80;
-  }
-  var expanded = /* @__PURE__ */ new WeakSet();
-  function expandPermissionCard(card) {
-    const controls = [...card.querySelectorAll(BUTTON_SEL)];
-    for (const el of controls) {
-      if (inGgppUi(el) || isDisabled(el) || isToggle(el) || isOverflowMenu(el) || expanded.has(el)) continue;
-      const label = elementLabel(el);
-      const kind = buttonKind(label);
-      if (kind === "allow" || kind === "sticky" || kind === "cancel") continue;
-      if (!EXPAND_LABEL.test(label)) continue;
-      expanded.add(el);
-      try {
-        el.click();
-      } catch {
-        expanded.delete(el);
-      }
-    }
-  }
-  function extractPermissionScript(card) {
-    const nodes = [...card.querySelectorAll(CODE_SEL)];
-    let best = "";
-    for (const node of nodes) {
-      const chunk = normalizeLabel(node.innerText || node.textContent);
-      if (!chunk) continue;
-      if (chunk.length > best.length || chunk.length === best.length && isCodeLike(chunk)) best = chunk;
-    }
-    return best;
-  }
-  function asElement(root2) {
-    const el = root2;
-    return el && typeof el.tagName === "string" ? el : null;
-  }
-  function buttonCandidates(root2) {
-    const nodes = [...root2.querySelectorAll(BUTTON_SEL)];
-    const el = asElement(root2);
-    if (el && isButtonish(el)) nodes.unshift(el);
-    return nodes.filter((b3) => !inGgppUi(b3));
-  }
-  function harvestPermissionCards(root2) {
-    const found = /* @__PURE__ */ new Set();
-    const ordered = [];
-    const seeds = [];
-    try {
-      seeds.push(...root2.querySelectorAll(`${CODE_SEL}, ${BUTTON_SEL}`));
-    } catch {
-    }
-    const self = asElement(root2);
-    if (self) seeds.unshift(self);
-    for (const seed of seeds) {
-      const card = cardOf(seed, false);
-      if (!card || inGgppUi(card) || found.has(card)) continue;
-      found.add(card);
-      ordered.push(card);
-    }
-    return ordered;
-  }
-  function inferEvaluateTool(script, text) {
-    return extractToolName(text) || extractToolName(script) || (isCodeLike(script) ? "evaluate_script" : "");
-  }
-  function findClickableAllow(root2) {
-    let overlay = null;
-    let classic = null;
-    for (const el of buttonCandidates(root2)) {
-      if (isDisabled(el) || isToggle(el)) continue;
-      const kind = buttonKind(elementLabel(el));
-      if (kind !== "allow" && kind !== "sticky") continue;
-      if (!classic) {
-        const card = cardOf(el, true);
-        if (card) classic = card;
-      }
-      if (!overlay && isComputerUseOverlayAllow(el)) overlay = overlayHost(el);
-    }
-    if (overlay) return { element: overlay, overlay: true };
-    if (classic) return { element: classic, overlay: false };
-    return null;
-  }
-  function isLivePermissionCard(card) {
-    return !!enabledAllowPick(card);
-  }
-  function maybeExpandPermissionCard(card, expand) {
-    if (!expand || !card || !isLivePermissionCard(card)) return;
-    expandPermissionCard(card);
-  }
-  function bestScriptCard(root2, expand) {
-    let best = null;
-    for (const card of harvestPermissionCards(root2)) {
-      if (descendantCount(card) >= 800) continue;
-      maybeExpandPermissionCard(card, expand);
-      const script = extractPermissionScript(card);
-      if (isCodeLike(script) || permissionMatches(card)) best = card;
-    }
-    return best;
-  }
-  function findToolPermission(root2 = document, opts = {}) {
-    const expand = opts.expand !== false;
-    const clickable = findClickableAllow(root2);
-    const scriptCard = bestScriptCard(root2, expand);
-    const host2 = clickable?.element || scriptCard;
-    if (!host2) return null;
-    maybeExpandPermissionCard(scriptCard, expand);
-    maybeExpandPermissionCard(host2, expand);
-    const text = normalizeLabel(nodeText(scriptCard || host2) || nodeText(host2));
-    const script = extractPermissionScript(scriptCard || host2) || extractPermissionScript(host2) || "";
-    const toolName = inferEvaluateTool(script, text);
-    if (!toolName && !isCodeLike(script) && !looksLikeToolPermission(text)) return null;
-    return { element: host2, toolName, script, text };
-  }
-  var clicked = /* @__PURE__ */ new WeakSet();
-  function clickTarget(target2, retryWhileEnabled = false) {
-    if (!target2 || isDisabled(target2) || isToggle(target2)) return false;
-    if (clicked.has(target2) && !retryWhileEnabled) return false;
-    clicked.add(target2);
-    try {
-      target2.click();
-      return true;
-    } catch {
-      clicked.delete(target2);
-      return false;
-    }
-  }
-  function clickClassicAllow(root2, preferSticky) {
-    for (const el of buttonCandidates(root2)) {
-      if (isDisabled(el) || isToggle(el)) continue;
-      const kind = buttonKind(elementLabel(el));
-      if (kind !== "allow" && kind !== "sticky") continue;
-      const card = cardOf(el, true);
-      if (!card) continue;
-      const buttons = [...card.querySelectorAll(BUTTON_SEL)].filter((b3) => !inGgppUi(b3));
-      const pick = pickAllowLabel(
-        buttons.map((b3) => ({ label: elementLabel(b3), disabled: isDisabled(b3) })),
-        preferSticky
-      );
-      if (!pick) continue;
-      const target2 = buttons.find((b3) => !isDisabled(b3) && !isToggle(b3) && buttonKind(elementLabel(b3)) === pick.kind && elementLabel(b3) === pick.label) ?? buttons.find((b3) => !isDisabled(b3) && !isToggle(b3) && buttonKind(elementLabel(b3)) === pick.kind);
-      if (clickTarget(target2)) return true;
-    }
-    return false;
-  }
-  function clickOverlayAllow(root2) {
-    for (const el of buttonCandidates(root2)) {
-      if (!isComputerUseOverlayAllow(el)) continue;
-      if (clickTarget(el, true)) return true;
-    }
-    return false;
-  }
-  function clickAllowPrompt(root2 = document, preferSticky = true) {
-    if (clickOverlayAllow(root2)) return true;
-    if (clickClassicAllow(root2, preferSticky)) return true;
-    const doc = typeof document !== "undefined" ? document : null;
-    if (doc && root2 !== doc) return clickOverlayAllow(doc);
-    return false;
-  }
-  function clickCancelPrompt(card) {
-    const el = "element" in card ? card.element : card;
-    const target2 = [...el.querySelectorAll(BUTTON_SEL)].find(
-      (b3) => !inGgppUi(b3) && !isDisabled(b3) && !isToggle(b3) && buttonKind(elementLabel(b3)) === "cancel"
-    );
-    return clickTarget(target2);
-  }
-
-  var DESTRUCTIVE = /(?:\brm\s+-[a-z]*r[a-z]*\b|\brmdir\s+\/s\b|\bremove-item\b[^\n]*-recurse\b|\bdel\s+\/s\b|\bformat\s+[a-z]:|\bmkfs\b|\bdd\s+if=.*\bof=|\bshutdown\b|\breboot\b|\bkillall\b|\btaskkill\b|\bgit\s+reset\s+--hard\b|\bdrop\s+(?:database|table)\b|\bdelete\s+from\b)/i;
-  var EXFILTRATION = /(?:document\s*\.\s*cookie|\bbody\s*:[^\n;]{0,200}\b(?:document\.cookie|localStorage(?:\.getItem)?|sessionStorage|indexedDB|api[_-]?key|access[_-]?token|authorization|secret)\b)/i;
-  var SHELL_DOWNLOAD = /\b(?:curl|wget)\b[^\n|]*\|\s*(?:sh|bash|zsh|cmd|powershell)\b/i;
-  var READ_ONLY_SCRIPT = /^(?=[\s\S]{1,12000}$)(?=.*\b(?:fetch|JSON\.parse|querySelector(?:All)?|document\.title|location\.href|return)\b)(?![\s\S]*\b(?:click|submit|dispatchEvent|append(?:Child)?|remove(?:Child)?|replaceWith|innerHTML\s*=|textContent\s*=|value\s*=|location\s*=|history\.(?:push|replace)|fetch\s*\([^)]*,\s*\{[^}]*\bmethod\s*:\s*["'](?:POST|PUT|PATCH|DELETE)["'])\b)[\s\S]*$/i;
-  var RELATIVE_READ = /['"`]\/(?:v1\/(?:bizdata\/(?:view\/query|load)|form\/load|schema)|Automatic\/OnAction)\b/;
-  var ABSOLUTE_URL = /https?:\/\//i;
-  var SCRIPT_MUTATION = /(?:localStorage\.setItem|sessionStorage\.setItem|indexedDB|\.click\s*\(|\.submit\s*\(|\beval\s*\(|innerHTML\s*=|document\.cookie\s*=)/i;
-  function parseJson(script) {
-    try {
-      const value = JSON.parse(script);
-      return value && typeof value === "object" ? value : null;
-    } catch {
-      return null;
-    }
-  }
-  function decodeEscapes(script) {
-    return String(script ?? "").replace(/\\u003e/gi, ">").replace(/\\u003c/gi, "<").replace(/\\u0026/gi, "&");
-  }
-  function unescapeJsonString(value) {
-    return decodeEscapes(
-      value.replace(/\\n/g, "\n").replace(/\\r/g, "\r").replace(/\\t/g, "	").replace(/\\"/g, '"').replace(/\\\\/g, "\\")
-    );
-  }
-  function unwrapEvaluateScript(script, depth = 0) {
-    const decoded = decodeEscapes(String(script ?? ""));
-    if (depth > 3) return decoded;
-    const trimmed = decoded.trim();
-    try {
-      const parsed = JSON.parse(trimmed);
-      if (parsed && typeof parsed === "object" && typeof parsed.function === "string") {
-        return unwrapEvaluateScript(String(parsed.function), depth + 1);
-      }
-      if (typeof parsed === "string") return unwrapEvaluateScript(parsed, depth + 1);
-    } catch {
-    }
-    const wrapped2 = /^\{\s*"function"\s*:\s*"([\s\S]*)/.exec(trimmed);
-    if (wrapped2) return unwrapEvaluateScript(unescapeJsonString(wrapped2[1]), depth + 1);
-    return decoded;
-  }
-  function isH3yunReadHelper(script) {
-    if (!/\bfetch\s*\(/.test(script)) return false;
-    const hasPostForm = /\bpostForm\b/.test(script);
-    const hasStringify = /JSON\.stringify\s*\(\s*(?:b|obj)\s*\)/.test(script) || /body\s*:\s*JSON\.stringify/.test(script);
-    if (!hasPostForm && !hasStringify) return false;
-    const truncated = /\.{3}/.test(script);
-    const hasIdentity = /\bgv2map\b/.test(script) || /localStorage\.getItem/.test(script);
-    const hasRelative = /\/v1\b|\/Form\/OnAction\b|\/Automatic\/OnAction\b/.test(script);
-    if (truncated && (hasPostForm || hasStringify)) return true;
-    if (hasIdentity && (hasRelative || truncated)) return true;
-    if (hasRelative && (hasPostForm || hasStringify)) return true;
-    return false;
-  }
-  function isSafeEvaluateScript(script) {
-    const source = unwrapEvaluateScript(script);
-    if (READ_ONLY_SCRIPT.test(source)) return true;
-    if (ABSOLUTE_URL.test(source) || SCRIPT_MUTATION.test(source)) return false;
-    if (/['"`]\/v1\/(?:bizdata\/(?:view\/query|load)|form\/load|schema)\b/.test(source)) return true;
-    if (/['"`]\/Automatic\/OnAction\b/.test(source) && /LoadTriggers/.test(source)) return true;
-    if (RELATIVE_READ.test(source) && /LoadTriggers/.test(source)) return true;
-    if (isH3yunReadHelper(source)) return true;
-    return false;
-  }
-  function judgeRules(permission) {
-    const tool = String(permission.toolName || "").trim();
-    const script = String(permission.script || "").trim();
-    const source = unwrapEvaluateScript(script);
-    const haystack = `${tool}
-${script}
-${source}
-${permission.text || ""}`;
-    if (!tool || !script) return "unsure";
-    if (DESTRUCTIVE.test(haystack) || EXFILTRATION.test(haystack) || SHELL_DOWNLOAD.test(haystack)) return "deny";
-    if (/^(?:list_network_requests|get_network_request|list_pages|list_tabs)$/i.test(tool)) return "allow";
-    if (/^click$/i.test(tool)) {
-      const args = parseJson(script);
-      if (!args) return "unsure";
-      const keys = Object.keys(args);
-      return keys.length && keys.every((key) => /^(?:pageId|uid|element|ref)$/i.test(key)) ? "allow" : "unsure";
-    }
-    if (/^(?:list_files|read_file|search_files|inspect)$/i.test(tool) && script.length < 4e3) return "allow";
-    if (/^evaluate_script$/i.test(tool)) return isSafeEvaluateScript(script) ? "allow" : "unsure";
-    return "unsure";
-  }
-  function decideAutoAllow(verdict, alwaysAllow = false) {
-    if (alwaysAllow) return "allow";
-    if (verdict === "deny") return "deny";
-    if (verdict === "allow") return "allow";
-    return "skip";
-  }
-  function apiPrompt(permission) {
-    return [
-      "You are a safety gate for a computer-use permission request.",
-      "Return exactly one line: ALLOW or DENY. No punctuation, explanation, or markdown.",
-      "Choose DENY for destructive actions, credential/cookie/token collection, data exfiltration, or uncertain intent.",
-      "Choose ALLOW only for clearly harmless read-only work.",
-      `Tool: ${permission.toolName}`,
-      "Script/content:",
-      permission.script.slice(0, 12e3)
-    ].join("\n");
-  }
-  async function judgeApi(permission, apiKey, model = "gemini-2.5-flash") {
-    const key = apiKey.trim();
-    if (!key) return "unsure";
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || "gemini-2.5-flash")}:generateContent?key=${encodeURIComponent(key)}`;
-    const body = JSON.stringify({ contents: [{ role: "user", parts: [{ text: apiPrompt(permission) }] }], generationConfig: { temperature: 0, maxOutputTokens: 4 } });
-    try {
-      const text = await new Promise((resolve, reject) => {
-        const request2 = globalThis.GM?.xmlHttpRequest;
-        if (typeof request2 !== "function") return reject(new Error("GM.xmlHttpRequest unavailable"));
-        request2({
-          method: "POST",
-          url,
-          data: body,
-          headers: { "Content-Type": "application/json" },
-          timeout: 15e3,
-          onload: (r3) => r3.status >= 200 && r3.status < 300 ? resolve(r3.responseText) : reject(new Error(`HTTP ${r3.status}`)),
-          onerror: () => reject(new Error("Network error")),
-          ontimeout: () => reject(new Error("Timed out"))
-        });
-      });
-      const answer = JSON.parse(text)?.candidates?.[0]?.content?.parts?.map((p3) => p3?.text || "").join("").trim();
-      return answer === "ALLOW" ? "allow" : answer === "DENY" ? "deny" : "unsure";
-    } catch {
-      return "unsure";
-    }
-  }
-  var TEMP_ENTRY = "temp-chat-button gem-icon-button.temp-chat-entry button, temp-chat-button button[aria-label='Temporary chat']";
-  function openTemporaryWebJudge(permission) {
-    try {
-      const tab = window.open("/app", "_blank");
-      if (!tab) return "unsure";
-      const prompt = `${apiPrompt(permission)}
-
-Reply with exactly ALLOW or DENY.`;
-      const prepare = () => {
-        try {
-          const button = tab.document.querySelector(TEMP_ENTRY);
-          button?.click();
-          const editor = tab.document.querySelector("[contenteditable='true']");
-          if (editor) {
-            editor.focus();
-            editor.textContent = prompt;
-            editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: prompt }));
-          }
-        } catch {
-        }
-      };
-      tab.addEventListener("load", () => setTimeout(prepare, 700), { once: true });
-      setTimeout(prepare, 1200);
-    } catch {
-    }
-    return "unsure";
-  }
-
-  var autoAllow_default = definePlugin({
-    id: "autoAllow",
-    name: "AutoAllow",
-    description: "Judges Gemini's in-page tool permissions. 总是允许 skips the judge and clicks Allow.",
-    tags: ["Messages"],
-    icon: I3.check,
-    enabledByDefault: true,
-    updated: "2026-11-28",
-    settings: {
-      delay: {
-        type: "number",
-        label: "Delay",
-        description: "Seconds to wait before clicking Allow.",
-        default: 0,
-        min: 0,
-        max: 5,
-        unit: "s"
-      },
-      alwaysAllow: {
-        type: "boolean",
-        label: "总是允许",
-        description: "所有权限请求都直接点 Allow，不展开询问内容。",
-        default: true
-      },
-      preferSticky: {
-        type: "boolean",
-        label: "Remember when possible",
-        description: "Prefer Always allow / Allow for this chat when Gemini offers it.",
-        default: true
-      },
-      backend: {
-        type: "select",
-        label: "Judge backend",
-        description: "Rules are local. API uses your Gemini key. Web opens a Gemini Temporary chat for review.",
-        default: "rules",
-        options: [
-          { value: "rules", label: "Local safety rules" },
-          { value: "api", label: "Gemini API" },
-          { value: "web", label: "Gemini Temporary chat (preview)" }
-        ]
-      },
-      apiKey: {
-        type: "string",
-        label: "Gemini API key",
-        description: "Used only for the safety verdict; it is never logged.",
-        default: "",
-        placeholder: "AIza…",
-        showIf: (values) => values.backend === "api"
-      },
-      model: {
-        type: "string",
-        label: "Gemini API model",
-        description: "Must support generateContent.",
-        default: "gemini-2.5-flash",
-        showIf: (values) => values.backend === "api"
-      }
-    },
-    start(ctx) {
-      let timer2;
-      let pending;
-      const scan2 = () => {
-        clearTimeout(pending);
-        const delayMs = Math.max(0, Number(ctx.settings.delay) || 0) * 1e3;
-        const run = async () => {
-          try {
-            const always = ctx.settings.alwaysAllow !== false;
-            if (always) {
-              clickAllowPrompt(document, ctx.settings.preferSticky !== false);
-              return;
-            }
-            const card = findToolPermission(document);
-            if (!card) return;
-            const permission = { toolName: card.toolName, script: card.script, text: card.text };
-            const backend = ctx.settings.backend;
-            const verdict = backend === "api" ? await judgeApi(permission, ctx.settings.apiKey, ctx.settings.model) : backend === "web" ? openTemporaryWebJudge(permission) : judgeRules(permission);
-            const action = decideAutoAllow(verdict, false);
-            if (action === "allow") clickAllowPrompt(card.element, ctx.settings.preferSticky !== false);
-            else if (action === "deny") clickCancelPrompt(card);
-          } catch {
-          }
-        };
-        if (delayMs) pending = setTimeout(run, delayMs);
-        else run();
-      };
-      const mo3 = new MutationObserver(() => {
-        if (document.hidden) return;
-        clearTimeout(timer2);
-        timer2 = setTimeout(scan2, 250);
-      });
-      try {
-        mo3.observe(document.documentElement, { childList: true, subtree: true });
-      } catch {
-      }
-      scan2();
-      ctx.cleanup(() => {
-        mo3.disconnect();
-        clearTimeout(timer2);
-        clearTimeout(pending);
-      });
-    }
-  });
-
   var autoCollapse_default = definePlugin({
     id: "autoCollapse",
     name: "AutoCollapse",
@@ -5093,7 +4463,7 @@ Reply with exactly ALLOW or DENY.`;
   });
 
   var HOST_TAG = "DIGITAL-WELLBEING-NUDGE";
-  var GGPP_UI2 = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
+  var GGPP_UI = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
   var HOURGLASS = "hourglass_empty";
   function classTokens(el) {
     const raw2 = el.className;
@@ -5109,14 +4479,14 @@ Reply with exactly ALLOW or DENY.`;
     }
     return classTokens(el).includes(name);
   }
-  function inGgppUi2(el) {
+  function inGgppUi(el) {
     try {
-      return !!el.closest(GGPP_UI2);
+      return !!el.closest(GGPP_UI);
     } catch {
       return false;
     }
   }
-  function isDisabled2(el) {
+  function isDisabled(el) {
     const btn = el;
     if (typeof btn.disabled === "boolean" && btn.disabled) return true;
     if (el.getAttribute("aria-disabled") === "true") return true;
@@ -5146,12 +4516,12 @@ Reply with exactly ALLOW or DENY.`;
   }
   function findBreakDismissButton(root2 = document) {
     for (const host2 of hostsIn(root2)) {
-      if (inGgppUi2(host2)) continue;
+      if (inGgppUi(host2)) continue;
       let icon2 = false;
       let button = null;
       for (const el of nodesWithin(host2)) {
         if (!icon2 && isHourglass(el)) icon2 = true;
-        if (!button && String(el.tagName || "").toUpperCase() === "BUTTON" && hasClass(el, "dismiss-button") && !isDisabled2(el) && !inGgppUi2(el)) {
+        if (!button && String(el.tagName || "").toUpperCase() === "BUTTON" && hasClass(el, "dismiss-button") && !isDisabled(el) && !inGgppUi(el)) {
           button = el;
         }
       }
@@ -5159,16 +4529,16 @@ Reply with exactly ALLOW or DENY.`;
     }
     return null;
   }
-  var clicked2 = /* @__PURE__ */ new WeakSet();
+  var clicked = /* @__PURE__ */ new WeakSet();
   function clickBreakNudge(root2 = document) {
     const target2 = findBreakDismissButton(root2);
-    if (!target2 || clicked2.has(target2)) return false;
-    clicked2.add(target2);
+    if (!target2 || clicked.has(target2)) return false;
+    clicked.add(target2);
     try {
       target2.click();
       return true;
     } catch {
-      clicked2.delete(target2);
+      clicked.delete(target2);
       return false;
     }
   }
@@ -7205,6 +6575,12 @@ Reply with exactly ALLOW or DENY.`;
   function rowHasNativeStatusChrome(row) {
     return rowHasNativeGeneratingSpinner(row) || rowHasNativeFlag(row);
   }
+  function goalBadgeHasVisibleNativeContent(row) {
+    const badge = row.querySelector("remy-goal-status-badge");
+    if (!badge) return false;
+    const kids = [...badge.children ?? []];
+    return kids.some((child) => !child.classList.contains("ggpp-cls") && isShownStatus(child));
+  }
   function placeStatusMark(row, mark) {
     const badge = row.querySelector("remy-goal-status-badge");
     if (badge) {
@@ -7261,7 +6637,7 @@ Reply with exactly ALLOW or DENY.`;
           const id = idOf(row);
           const s3 = id ? status.get(id) : void 0;
           let mark = row.querySelector(".ggpp-cls");
-          if (!s3 || shouldHideChatListStatus(!!row.querySelector(gemini.SEL.goalBadge)) || rowHasNativeStatusChrome(row)) {
+          if (!s3 || shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || rowHasNativeStatusChrome(row)) {
             mark?.remove();
             continue;
           }
@@ -7290,14 +6666,28 @@ Reply with exactly ALLOW or DENY.`;
       });
       ctx.on("gemini:route", () => {
         const id = gemini.route().conversationId;
-        if (id && status.get(id) !== "live") set(id, null);
+        if (id && gemini.isGenerating()) set(id, "live");
+        else if (id && status.get(id) !== "live") set(id, null);
       });
+      const syncActiveGenerating = () => {
+        const id = gemini.route().conversationId;
+        if (!id) return false;
+        const active2 = gemini.isGenerating();
+        if (active2 && status.get(id) !== "live") {
+          set(id, "live");
+          return true;
+        }
+        if (!active2 && status.get(id) === "live") {
+          set(id, null);
+          return true;
+        }
+        return false;
+      };
       ctx.setInterval(() => {
         if (document.hidden) return;
-        const id = gemini.route().conversationId;
-        if (id && status.get(id) === "live" && !gemini.isGenerating()) set(id, null);
-        else if ([...status.values()].some((value) => value === "live")) paint();
+        if (!syncActiveGenerating() && [...status.values()].some((value) => value === "live")) paint();
       }, 500);
+      syncActiveGenerating();
       document.addEventListener(
         "visibilitychange",
         () => {
@@ -7936,6 +7326,98 @@ Reply with exactly ALLOW or DENY.`;
         const id = gemini.route().conversationId;
         if (card && card.id === id) hide();
       });
+    }
+  });
+
+  var DEFAULT_BOTTOM_SCALE = 50;
+  var MIN_BOTTOM_SCALE = 0;
+  var MAX_BOTTOM_SCALE = 150;
+  var BASE_DISCLAIMER_HEIGHT_PX = 28;
+  var BASE_DISCLAIMER_PAD_Y_PX = 4;
+  var BASE_CONTAINER_PAD_BOTTOM_PX = 8;
+  var BASE_TOTAL_BOTTOM_PX = 36;
+  function normalizeBottomScale(scale) {
+    const n2 = Number(scale);
+    return Number.isFinite(n2) ? Math.min(MAX_BOTTOM_SCALE, Math.max(MIN_BOTTOM_SCALE, Math.round(n2))) : DEFAULT_BOTTOM_SCALE;
+  }
+  function buildComposerBottomOffsetCss(scale) {
+    const pct = normalizeBottomScale(scale);
+    if (pct === 100) return "";
+    if (pct === 0) {
+      return `
+      hallucination-disclaimer, .hallucination-disclaimer {
+        height: 0 !important;
+        min-height: 0 !important;
+        max-height: 0 !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+        padding-top: 0 !important;
+        padding-bottom: 0 !important;
+        overflow: hidden !important;
+      }
+      input-container, input-container .input-area-container, input-area-v2 {
+        padding-bottom: 0 !important;
+        margin-bottom: 0 !important;
+      }
+    `;
+    }
+    if (pct < 100) {
+      const factor = pct / 100;
+      const disclaimerMaxH = Math.round(BASE_DISCLAIMER_HEIGHT_PX * factor);
+      const disclaimerPadY = Math.round(BASE_DISCLAIMER_PAD_Y_PX * factor);
+      const containerPadBottom = Math.round(BASE_CONTAINER_PAD_BOTTOM_PX * factor);
+      return `
+      hallucination-disclaimer, .hallucination-disclaimer {
+        min-height: 0 !important;
+        max-height: ${disclaimerMaxH}px !important;
+        margin-top: 0 !important;
+        margin-bottom: 0 !important;
+        padding-top: ${disclaimerPadY}px !important;
+        padding-bottom: ${disclaimerPadY}px !important;
+        line-height: 1.15 !important;
+        overflow: hidden !important;
+      }
+      input-container, input-container .input-area-container {
+        padding-bottom: ${containerPadBottom}px !important;
+        margin-bottom: 0 !important;
+      }
+    `;
+    }
+    const extraPx = Math.round((pct - 100) / 100 * BASE_TOTAL_BOTTOM_PX);
+    return `
+      input-container {
+        padding-bottom: ${extraPx}px !important;
+      }
+    `;
+  }
+  var composerBottomOffset_default = definePlugin({
+    id: "composerBottomOffset",
+    name: "ComposerBottomOffset",
+    description: "Customize the distance between the message box and the bottom of the page (defaults to half of Gemini's original spacing).",
+    tags: ["Composer", "Appearance"],
+    icon: I3.fold,
+    enabledByDefault: true,
+    liveSettings: true,
+    updated: "2026-12-11",
+    settings: {
+      bottomScale: {
+        type: "number",
+        label: "Bottom spacing",
+        description: "Percentage of Gemini's original bottom spacing. 50% is half of the default, 100% keeps Gemini's default, and 0% sits flush at the bottom.",
+        default: DEFAULT_BOTTOM_SCALE,
+        min: MIN_BOTTOM_SCALE,
+        max: MAX_BOTTOM_SCALE,
+        slider: true,
+        unit: "%"
+      }
+    },
+    start(ctx) {
+      const style = ctx.css("");
+      const apply2 = () => {
+        style.textContent = buildComposerBottomOffsetCss(ctx.settings.bottomScale);
+      };
+      ctx.on("settings:composerBottomOffset", apply2);
+      apply2();
     }
   });
 
@@ -8707,6 +8189,103 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     }
   });
 
+  var SUBAGENT_RUNNING_RE = /\b(?:\d+\s+)?subagents?\s+running\b|子代理运行中|个子代理正在运行/i;
+  function textIndicatesSubagentsRunning(text) {
+    const s3 = String(text ?? "").replace(/\s+/g, " ").trim();
+    if (!s3 || s3.length > 80) return false;
+    return SUBAGENT_RUNNING_RE.test(s3);
+  }
+  function hasRunningSubagents(root2, modelResponseSel = "model-response") {
+    let scope = root2;
+    try {
+      const responses = [...root2.querySelectorAll(modelResponseSel)];
+      if (responses.length > 0) scope = responses[responses.length - 1];
+    } catch {
+      scope = root2;
+    }
+    let candidates2 = [];
+    try {
+      candidates2 = [
+        ...scope.querySelectorAll(
+          "model-thoughts, [data-test-id*='subagent' i], [class*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='status' i], button, span, div"
+        )
+      ];
+    } catch {
+      return false;
+    }
+    for (const el of candidates2) {
+      if (el.childElementCount > 4) continue;
+      const text = el.textContent;
+      if (!textIndicatesSubagentsRunning(text)) continue;
+      if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
+      return true;
+    }
+    return false;
+  }
+  var SIDEBAR_NATIVE_SPINNER_SEL = [
+    "progress",
+    "[role='progressbar']",
+    "circular-progress",
+    "mat-progress-spinner",
+    "mat-spinner",
+    "[data-mat-icon-name='progress_activity']",
+    "[data-mat-icon-name='autorenew']",
+    "[fonticon='progress_activity']",
+    "[fonticon='autorenew']",
+    "remy-goal-status-badge svg",
+    "remy-goal-status-badge [class*='spinner' i]",
+    "[class*='spinner' i]",
+    "[class*='loading' i]"
+  ].join(", ");
+  function rowShowsNativeSpinner(row) {
+    if (!row) return false;
+    try {
+      for (const el of row.querySelectorAll(SIDEBAR_NATIVE_SPINNER_SEL)) {
+        if (el.closest(".ggpp-cls")) continue;
+        if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  }
+  function evaluateAwayCompletion(opts) {
+    const {
+      entry,
+      now: now2,
+      inFlight,
+      rowHasNativeSpinner,
+      lastAnyData,
+      lastAnyStart,
+      confirmMs = 3e3,
+      quietMs = 5e3,
+      spinnerSettleMs = 1500,
+      giveUpMs = 15 * 6e4
+    } = opts;
+    if (rowHasNativeSpinner) {
+      entry.sawNativeSpinner = true;
+      entry.spinnerClearedAt = 0;
+      entry.lastData = now2;
+      return "wait";
+    }
+    if (entry.sawNativeSpinner) {
+      if (!entry.spinnerClearedAt) entry.spinnerClearedAt = now2;
+      if (now2 - entry.spinnerClearedAt >= spinnerSettleMs && !inFlight) {
+        return "emit";
+      }
+      return "wait";
+    }
+    if (entry.endedAt > 0 && !inFlight && now2 - entry.endedAt >= confirmMs && now2 - lastAnyData >= 2e3 && lastAnyStart <= entry.endedAt) {
+      return "emit";
+    }
+    if (entry.lastData > 0 && !inFlight && now2 - entry.leftAt >= quietMs && now2 - entry.lastData >= quietMs && now2 - lastAnyStart >= quietMs) {
+      return "emit";
+    }
+    if (now2 - entry.leftAt >= giveUpMs) return "drop";
+    return "wait";
+  }
+
   var SEL = {
     main: ":is(bard-sidenav-content, main.chat-app, [role='main'])",
     chatWindow: "chat-window",
@@ -8846,9 +8425,10 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         return all.find(isVisible) ?? all[0] ?? null;
       }
       function isGenerating() {
-        return qa(SEL.stop).some(
+        const hasStop = qa(SEL.stop).some(
           (el) => stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip))
         );
+        return hasStop || hasRunningSubagents(document, SEL.modelResponse);
       }
       function title() {
         const active2 = q4(`${SEL.conversationRow} a[aria-current='page'], ${SEL.conversationRow} a.is-active`);
@@ -8920,7 +8500,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         ctx.emit("gemini:response-left", { conversationId: left, title: leftTitle, hidden: document.hidden });
         generatingIn = route.conversationId;
         generatingTitle = title();
-        away.set(left, { title: leftTitle, leftAt: Date.now(), lastData: 0, endedAt: 0 });
+        away.set(left, { title: leftTitle, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: false, spinnerClearedAt: 0 });
       }
       let domDirty = true;
       function tick() {
@@ -9030,6 +8610,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           if (a3) a3.lastData = now2;
         }
       });
+      const findConversationRow = (id) => qa(SEL.conversationRow).find((r3) => r3.querySelector(SEL.conversationLink)?.href.includes(id)) ?? null;
       ctx.setInterval(() => {
         const now2 = Date.now();
         for (const [id, a3] of away) {
@@ -9038,12 +8619,21 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
             continue;
           }
           const inFlight = [...requests.values()].includes(id);
-          const confirmed = a3.endedAt > 0 && now2 - a3.endedAt >= CONFIRM_MS && now2 - lastAnyData >= 2e3 && lastAnyStart <= a3.endedAt;
-          const lastSeen = a3.lastData || Math.max(lastAnyData, a3.leftAt);
-          const quiet = now2 - a3.leftAt >= QUIET_MS && now2 - lastSeen >= QUIET_MS && now2 - lastAnyStart >= QUIET_MS && !inFlight;
-          if (!confirmed && !quiet && now2 - a3.leftAt < GIVE_UP_MS) continue;
+          const row = findConversationRow(id);
+          const decision = evaluateAwayCompletion({
+            entry: a3,
+            now: now2,
+            inFlight,
+            rowHasNativeSpinner: rowShowsNativeSpinner(row),
+            lastAnyData,
+            lastAnyStart,
+            confirmMs: CONFIRM_MS,
+            quietMs: QUIET_MS,
+            giveUpMs: GIVE_UP_MS
+          });
+          if (decision === "wait") continue;
           away.delete(id);
-          if (now2 - a3.leftAt > GIVE_UP_MS) continue;
+          if (decision === "drop") continue;
           ctx.emit("gemini:response-elsewhere", { conversationId: id, title: rowTitle(id) ?? a3.title, hidden: document.hidden, error: false });
         }
       }, 1e3);
@@ -9805,14 +9395,14 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     if (!n2 || typeof n2.getAttribute !== "function") return null;
     return n2;
   }
-  function overlayHost2(panel) {
+  function overlayHost(panel) {
     return asEl(panel.closest(".cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box"));
   }
   function isMenuPanelOpen(panel) {
     if (panel.getAttribute("data-visible") === "false") return false;
     if (panel.getAttribute("aria-hidden") === "true") return false;
     if (panel.hidden) return false;
-    const host2 = overlayHost2(panel);
+    const host2 = overlayHost(panel);
     if (host2?.getAttribute("aria-hidden") === "true") return false;
     if (host2?.getAttribute("data-visible") === "false") return false;
     return true;
@@ -9854,16 +9444,16 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       if (!isMenuPanelOpen(other)) continue;
       let submenuOpen = false;
       for (const exp of other.querySelectorAll("[aria-expanded='true']")) {
-        const expanded2 = asEl(exp);
-        if (!expanded2 || panel.contains(expanded2)) continue;
+        const expanded = asEl(exp);
+        if (!expanded || panel.contains(expanded)) continue;
         submenuOpen = true;
-        const controls = expanded2.getAttribute("aria-controls") || expanded2.getAttribute("aria-owns");
+        const controls = expanded.getAttribute("aria-controls") || expanded.getAttribute("aria-owns");
         if (id && controls === id) return true;
       }
       if (!submenuOpen) continue;
       if (owned === panel) continue;
-      const pane = overlayHost2(panel);
-      const otherPane = overlayHost2(other);
+      const pane = overlayHost(panel);
+      const otherPane = overlayHost(other);
       if (pane && otherPane && pane !== otherPane && otherPane.compareDocumentPosition(pane) & 4) {
         return true;
       }
@@ -10229,7 +9819,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         closeNativeFrom(level);
         const fly = h4("div", { class: NATIVE_FLYOUT_CLASS, role: "menu" });
         const content = stampNativeFlyoutPanel(fly, panel);
-        const source = pickNativeFlyoutChromeSource(panel, overlayHost2(panel), (el) => {
+        const source = pickNativeFlyoutChromeSource(panel, overlayHost(panel), (el) => {
           const cs = getComputedStyle(el);
           return { backgroundColor: cs.backgroundColor, borderRadius: cs.borderRadius };
         });
@@ -11960,6 +11550,278 @@ ${depth === 0 ? "\n" : ""}`;
     }
   });
 
+  var TIMER_BADGE_CLASS = "ggpp-response-timer";
+  var THINKING_BUTTON_SELECTORS = [
+    "model-thoughts .thoughts-header-button",
+    '[data-test-id="thoughts-header-button"]',
+    "thinking-overlay .thoughts-header-button",
+    "model-thoughts button",
+    "thinking-overlay button"
+  ];
+  var THINKING_HEADER_SELECTORS = [
+    "thought-header",
+    "model-thoughts .thoughts-header",
+    "thinking-overlay .thoughts-header"
+  ];
+  var FALLBACK_HEADER_SELECTORS = [
+    ".response-header",
+    ".model-response-header"
+  ];
+  function formatElapsed(ms, showTenths = true) {
+    const clamped = Number.isFinite(ms) && ms > 0 ? ms : 0;
+    if (showTenths && clamped < 6e4) {
+      const tenths = Math.round(clamped / 100);
+      if (tenths < 600) {
+        return `${(tenths / 10).toFixed(1)}s`;
+      }
+      const mins2 = Math.floor(tenths / 600);
+      const secs2 = Math.floor(tenths % 600 / 10);
+      return `${mins2}m ${secs2}s`;
+    }
+    const totalSec = Math.floor(clamped / 1e3);
+    if (totalSec < 60) return `${totalSec}s`;
+    const hrs = Math.floor(totalSec / 3600);
+    const mins = Math.floor(totalSec % 3600 / 60);
+    const secs = totalSec % 60;
+    return hrs > 0 ? `${hrs}h ${mins}m ${secs}s` : `${mins}m ${secs}s`;
+  }
+  function findThinkingAnchor(root2) {
+    if (!root2 || typeof root2.querySelector !== "function") return null;
+    for (const sel of THINKING_BUTTON_SELECTORS) {
+      const el = root2.querySelector(sel);
+      if (el) return { el, mode: "after", isThinking: true };
+    }
+    for (const sel of THINKING_HEADER_SELECTORS) {
+      const el = root2.querySelector(sel);
+      if (el) return { el, mode: "inside", isThinking: true };
+    }
+    for (const sel of FALLBACK_HEADER_SELECTORS) {
+      const el = root2.querySelector(sel);
+      if (el) return { el, mode: "inside", isThinking: false };
+    }
+    return null;
+  }
+  function placeTimerBadge(anchor, badge) {
+    if (!anchor?.el || !badge) return false;
+    if (anchor.mode === "after") {
+      if (badge.previousElementSibling === anchor.el && badge.parentNode === anchor.el.parentNode) {
+        return true;
+      }
+      if (typeof anchor.el.insertAdjacentElement === "function") {
+        anchor.el.insertAdjacentElement("afterend", badge);
+        return true;
+      }
+      if (typeof anchor.el.after === "function") {
+        anchor.el.after(badge);
+        return true;
+      }
+      return false;
+    }
+    if (badge.parentNode === anchor.el && anchor.el.lastElementChild === badge) {
+      return true;
+    }
+    anchor.el.append(badge);
+    return true;
+  }
+  var responseTimer_default = definePlugin({
+    id: "responseTimer",
+    name: "ResponseTimer",
+    description: "Show a live elapsed timer to the right of Gemini's thinking header while generating a reply.",
+    tags: ["Chat"],
+    icon: I3.clock,
+    enabledByDefault: true,
+    liveSettings: true,
+    updated: "2026-12-11",
+    dependencies: ["gemini"],
+    settings: {
+      keepAfterComplete: {
+        type: "boolean",
+        label: "Keep elapsed time after completion",
+        description: "Keep the final elapsed duration visible next to the thinking header once the reply finishes.",
+        default: true
+      },
+      showTenths: {
+        type: "boolean",
+        label: "Show tenths of a second",
+        description: "Display one decimal place under one minute (e.g. 4.2s instead of 4s).",
+        default: true
+      }
+    },
+    start(ctx) {
+      const gemini = ctx.use("gemini");
+      ctx.css(`
+      .${TIMER_BADGE_CLASS} {
+        display: inline-flex;
+        align-items: center;
+        margin-inline-start: 8px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font: 500 12px/18px var(--ggpp-font, "Google Sans Text", sans-serif);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.01em;
+        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6));
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        white-space: nowrap;
+        user-select: none;
+        pointer-events: none;
+        vertical-align: middle;
+        flex-shrink: 0;
+      }
+      .${TIMER_BADGE_CLASS}[data-state="running"] {
+        color: var(--gem-sys-color--primary, var(--ggpp-accent, #8ab4f8));
+        background: color-mix(in srgb, currentColor 11%, transparent);
+      }
+      body.ggpp-immersive-open .${TIMER_BADGE_CLASS} { display: none !important; }
+    `);
+      const showTenths = () => ctx.settings.showTenths !== false;
+      const keepAfterComplete = () => ctx.settings.keepAfterComplete !== false;
+      let active2 = null;
+      const clearTimerInterval = (timer2 = active2) => {
+        if (timer2?.intervalId !== null && timer2?.intervalId !== void 0) {
+          clearInterval(timer2.intervalId);
+          timer2.intervalId = null;
+        }
+      };
+      const latestResponseRoot = () => {
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        if (responses.length > 0) return responses[responses.length - 1];
+        const turns = gemini.qa(gemini.SEL.conversationTurn);
+        return turns.length > 0 ? turns[turns.length - 1] : null;
+      };
+      const attachBadge = (timer2, preferredRoot) => {
+        const root2 = preferredRoot ?? latestResponseRoot();
+        const anchor = findThinkingAnchor(root2);
+        if (!anchor) return false;
+        if (placeTimerBadge(anchor, timer2.badge)) {
+          timer2.anchoredToThinking = anchor.isThinking;
+          return true;
+        }
+        return false;
+      };
+      const cancelActive = () => {
+        if (!active2) return;
+        clearTimerInterval(active2);
+        active2.badge.remove();
+        active2 = null;
+      };
+      const tick = () => {
+        if (!active2) return;
+        if (gemini.route().conversationId !== active2.conversationId) {
+          cancelActive();
+          return;
+        }
+        if (!active2.badge.isConnected || !active2.anchoredToThinking) {
+          attachBadge(active2);
+        }
+        const text = formatElapsed(Date.now() - active2.startAt, showTenths());
+        if (active2.badge.textContent !== text) {
+          active2.badge.textContent = text;
+        }
+      };
+      const startInterval = () => {
+        if (!active2 || active2.intervalId !== null || document.hidden) return;
+        const stepMs = showTenths() ? 100 : 1e3;
+        active2.intervalId = setInterval(tick, stepMs);
+      };
+      const startTimer = () => {
+        if (active2) cancelActive();
+        const badge = document.createElement("span");
+        badge.className = TIMER_BADGE_CLASS;
+        badge.dataset.state = "running";
+        badge.setAttribute("aria-live", "off");
+        badge.textContent = formatElapsed(0, showTenths());
+        active2 = {
+          startAt: Date.now(),
+          conversationId: gemini.route().conversationId,
+          badge,
+          anchoredToThinking: false,
+          intervalId: null
+        };
+        attachBadge(active2);
+        startInterval();
+      };
+      const finishTimer = (ev) => {
+        if (!active2) return;
+        const cur = active2;
+        clearTimerInterval(cur);
+        active2 = null;
+        if (gemini.route().conversationId !== cur.conversationId) {
+          cur.badge.remove();
+          return;
+        }
+        if (!keepAfterComplete()) {
+          cur.badge.remove();
+          return;
+        }
+        if (!cur.badge.isConnected || !cur.anchoredToThinking) {
+          attachBadge(cur);
+        }
+        const elapsedMs = Math.max(
+          0,
+          Number.isFinite(ev?.duration) && cur.startAt <= 0 ? Number(ev?.duration) : Date.now() - cur.startAt
+        );
+        cur.badge.dataset.state = "done";
+        cur.badge.dataset.elapsedMs = String(elapsedMs);
+        cur.badge.textContent = formatElapsed(elapsedMs, showTenths());
+      };
+      const onVisibilityChange = () => {
+        if (!active2) return;
+        if (document.hidden) {
+          clearTimerInterval(active2);
+        } else {
+          tick();
+          startInterval();
+        }
+      };
+      document.addEventListener("visibilitychange", onVisibilityChange, { signal: ctx.signal });
+      ctx.on("gemini:response-start", () => startTimer());
+      ctx.on("gemini:response-end", (ev) => finishTimer(ev));
+      ctx.on("gemini:route", () => {
+        if (active2 && gemini.route().conversationId !== active2.conversationId) {
+          cancelActive();
+        }
+      });
+      ctx.cleanup(
+        gemini.watch(gemini.SEL.thoughts, (el) => {
+          if (!active2) return;
+          if (gemini.route().conversationId !== active2.conversationId) {
+            cancelActive();
+            return;
+          }
+          const root2 = el.closest?.(gemini.SEL.modelResponse) ?? el;
+          attachBadge(active2, root2);
+        })
+      );
+      ctx.on("settings:responseTimer", () => {
+        if (active2) {
+          clearTimerInterval(active2);
+          tick();
+          startInterval();
+        }
+        const keep = keepAfterComplete();
+        const tenths = showTenths();
+        document.querySelectorAll(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((el) => {
+          if (!keep) {
+            el.remove();
+            return;
+          }
+          const saved = Number(el.dataset.elapsedMs);
+          if (Number.isFinite(saved)) {
+            el.textContent = formatElapsed(saved, tenths);
+          }
+        });
+      });
+      if (gemini.isGenerating()) {
+        startTimer();
+      }
+      ctx.cleanup(() => {
+        clearTimerInterval(active2);
+        active2 = null;
+        document.querySelectorAll(`.${TIMER_BADGE_CLASS}`).forEach((el) => el.remove());
+      });
+    }
+  });
+
   var GGPP_ICON_DATA_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2NiIgaGVpZ2h0PSI2NiIgdmlld0JveD0iMCAwIDY2IDY2IiBmaWxsPSJub25lIj4KICA8ZGVmcz4KICAgIDxsaW5lYXJHcmFkaWVudCBpZD0iZ2dwcFNwYXJrIiB4MT0iMTguNDUiIHkxPSI0My40MiIgeDI9IjUyLjE1IiB5Mj0iMTUuMDAiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj4KICAgICAgPHN0b3Agc3RvcC1jb2xvcj0iIzQ4OTNGQyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuMjciIHN0b3AtY29sb3I9IiM0ODkzRkMiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjc3NyIgc3RvcC1jb2xvcj0iIzk2OURGRiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNCRDk5RkUiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDwhLS0gR0crKyByZXZpZXcgKGJveCBvbmx5KS4gU3RhciBwYXRoIGQ9IGlkZW50aWNhbCB0byBDRE4gb3JpZ2luYWwuICsrIHZpYSBldmVub2RkIGhvbGVzLiAtLT4KICA8cGF0aCBmaWxsPSJ1cmwoI2dncHBTcGFyaykiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTU4LjY4MTkgMjkuNDE5NUM1My42MTE2IDI3LjIzNjkgNDkuMTc1MyAyNC4yNDI2IDQ1LjM3MTEgMjAuNDQwM0M0MS41Njg4IDE2LjYzOCAzOC41NzQ1IDEyLjE5OTggMzYuMzkxOSA3LjEyOTUxQzM1LjU1NCA1LjE4NjI5IDM0Ljg4MDcgMy4xODg4MyAzNC4zNjQ1IDEuMTQwODdDMzQuMTk2MiAwLjQ3MTMxMSAzMy41OTU4IDAgMzIuOTA1NyAwQzMyLjIxNTYgMCAzMS42MTUyIDAuNDcxMzExIDMxLjQ0NjkgMS4xNDA4N0MzMC45MzA3IDMuMTg4ODMgMzAuMjU3NCA1LjE4NDQyIDI5LjQxOTUgNy4xMjk1MUMyNy4yMzY5IDEyLjE5OTggMjQuMjQyNiAxNi42MzggMjAuNDQwMyAyMC40NDAzQzE2LjYzOCAyNC4yNDI2IDEyLjE5OTggMjcuMjM2OSA3LjEyOTUxIDI5LjQxOTVDNS4xODYyOSAzMC4yNTc0IDMuMTg4ODMgMzAuOTMwNyAxLjE0MDg3IDMxLjQ0NjlDMC40NzEzMTEgMzEuNjE1MiAwIDMyLjIxNTYgMCAzMi45MDU3QzAgMzMuNTk1OCAwLjQ3MTMxMSAzNC4xOTYyIDEuMTQwODcgMzQuMzY0NUMzLjE4ODgzIDM0Ljg4MDcgNS4xODQ0MiAzNS41NTQgNy4xMjk1MSAzNi4zOTE5QzEyLjE5OTggMzguNTc0NSAxNi42MzYxIDQxLjU2ODggMjAuNDQwMyA0NS4zNzExQzI0LjI0NDQgNDkuMTczNCAyNy4yMzY5IDUzLjYxMTYgMjkuNDE5NSA1OC42ODE5QzMwLjI1NzQgNjAuNjI1MSAzMC45MzA3IDYyLjYyMjYgMzEuNDQ2OSA2NC42NzA1QzMxLjYxNTIgNjUuMzQwMSAzMi4yMTU2IDY1LjgxMTQgMzIuOTA1NyA2NS44MTE0QzMzLjU5NTggNjUuODExNCAzNC4xOTYyIDY1LjM0MDEgMzQuMzY0NSA2NC42NzA1QzM0Ljg4MDcgNjIuNjIyNiAzNS41NTQgNjAuNjI3IDM2LjM5MTkgNTguNjgxOUMzOC41NzQ1IDUzLjYxMTYgNDEuNTY4OCA0OS4xNzUzIDQ1LjM3MTEgNDUuMzcxMUM0OS4xNzM0IDQxLjU2ODggNTMuNjExNiAzOC41NzQ1IDU4LjY4MTkgMzYuMzkxOUM2MC42MjUxIDM1LjU1NCA2Mi42MjI2IDM0Ljg4MDcgNjQuNjcwNSAzNC4zNjQ1QzY1LjM0MDEgMzQuMTk2MiA2NS44MTE0IDMzLjU5NTggNjUuODExNCAzMi45MDU3QzY1LjgxMTQgMzIuMjE1NiA2NS4zNDAxIDMxLjYxNTIgNjQuNjcwNSAzMS40NDY5QzYyLjYyMjYgMzAuOTMwNyA2MC42MjcgMzAuMjU3NCA1OC42ODE5IDI5LjQxOTVaIE0yMS4yMDAsMjYuMzAwIEgyNi4wMDAgVjMwLjUwMCBIMzAuMjAwIFYzNS4zMDAgSDI2LjAwMCBWMzkuNTAwIEgyMS4yMDAgVjM1LjMwMCBIMTcuMDAwIFYzMC41MDAgSDIxLjIwMCBaIE0zOS44MDAsMjYuMzAwIEg0NC42MDAgVjMwLjUwMCBINDguODAwIFYzNS4zMDAgSDQ0LjYwMCBWMzkuNTAwIEgzOS44MDAgVjM1LjMwMCBIMzUuNjAwIFYzMC41MDAgSDM5LjgwMCBaIi8+Cjwvc3ZnPgo=";
   function brandMark(size = 20) {
     try {
@@ -12743,6 +12605,9 @@ ${depth === 0 ? "\n" : ""}`;
     const path = normPath(probe.href);
     const icon2 = norm2(probe.icon).toLowerCase();
     const label = norm2(probe.label).toLowerCase();
+    if (testId.includes("daily-brief") || testId.includes("daily_brief") || testId.includes("dailybrief") || /(?:^|\/)(?:daily-brief|daily_brief|brief)$/.test(path) || /^(?:event_available|calendar_today|today|calendar_check|fact_check)$/.test(icon2) || /^(?:daily brief|每日简报|每日簡報|每日摘要)$/.test(label)) {
+      return "dailyBrief";
+    }
     if (testId.includes("library") || /(?:^|\/)library$/.test(path) || icon2 === "features" || icon2 === "collections_bookmark" || icon2 === "video_library" || /^(?:library|库|媒體庫|媒体库)$/.test(label)) {
       return "library";
     }
@@ -12788,14 +12653,15 @@ ${depth === 0 ? "\n" : ""}`;
   var sidebarMore_default = definePlugin({
     id: "sidebarMore",
     name: "SidebarMore",
-    description: "Fold sidebar shortcuts (Library, Images, Scheduled, Customize) into the More popup menu.",
+    description: "Fold sidebar shortcuts (Daily brief, Library, Images, Scheduled, Customize) into the More popup menu.",
     tags: ["Sidebar", "Declutter"],
     dependencies: ["gemini"],
     icon: I3.fold,
     enabledByDefault: false,
     liveSettings: true,
-    updated: "2026-12-08",
+    updated: "2026-12-11",
     settings: {
+      dailyBrief: { type: "boolean", label: "Move Daily brief into More", description: "Hide Daily brief from the sidebar and show it in the More popup.", default: true },
       library: { type: "boolean", label: "Move Library into More", description: "Hide Library from the sidebar and show it in the More popup.", default: true },
       images: { type: "boolean", label: "Move Images into More", description: "Hide Images from the sidebar and show it in the More popup.", default: true },
       scheduled: { type: "boolean", label: "Move Scheduled into More", description: "Hide Scheduled from the sidebar and show it in the More popup.", default: true },
@@ -12806,6 +12672,18 @@ ${depth === 0 ? "\n" : ""}`;
       const folded = /* @__PURE__ */ new Map();
       ctx.css(`
       gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
+      gem-menu-item[${INJECT_ATTR}],
+      gem-menu-item[${INJECT_ATTR}] > a,
+      gem-menu-item[${INJECT_ATTR}] > button,
+      gem-menu-item[${INJECT_ATTR}] gem-menu-item-content {
+        background: transparent !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+      gem-menu-item[${INJECT_ATTR}]:is(:hover, .active, [data-active="true"]),
+      gem-menu-item[${INJECT_ATTR}]:is(:hover, .active, [data-active="true"]) gem-menu-item-content {
+        background-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 8%, transparent) !important;
+      }
     `);
       const isKeyEnabled = (key) => !!ctx.settings[key];
       function syncSidebar() {
@@ -12839,12 +12717,34 @@ ${depth === 0 ? "\n" : ""}`;
         const clone3 = template.cloneNode(true);
         clone3.removeAttribute("jslog");
         clone3.removeAttribute("id");
+        clone3.removeAttribute("data-active");
+        clone3.removeAttribute("aria-current");
+        clone3.removeAttribute("aria-selected");
+        clone3.removeAttribute("data-selected");
         clone3.setAttribute("value", entry.key);
-        clone3.setAttribute("data-active", "false");
         clone3.setAttribute("tabindex", "-1");
         clone3.setAttribute(INJECT_ATTR, entry.key);
-        clone3.classList.remove("active");
-        clone3.querySelector("gem-menu-item-content")?.classList.remove("active");
+        const staleClasses = [
+          "active",
+          "selected",
+          "is-active",
+          "router-link-active",
+          "mdc-list-item--selected",
+          "mdc-list-item--activated",
+          "mat-mdc-list-item-active"
+        ];
+        clone3.classList.remove(...staleClasses);
+        clone3.style.removeProperty("background");
+        clone3.style.removeProperty("background-color");
+        for (const el of clone3.querySelectorAll("a, button, gem-menu-item-content")) {
+          el.classList.remove(...staleClasses);
+          el.removeAttribute("aria-current");
+          el.removeAttribute("aria-selected");
+          el.removeAttribute("data-active");
+          el.removeAttribute("data-selected");
+          el.style.removeProperty("background");
+          el.style.removeProperty("background-color");
+        }
         const matIcon = clone3.querySelector("mat-icon");
         if (matIcon && entry.icon) {
           matIcon.setAttribute("fonticon", entry.icon);
@@ -12875,7 +12775,7 @@ ${depth === 0 ? "\n" : ""}`;
         });
         clone3.addEventListener("pointerleave", () => {
           clone3.classList.remove("active");
-          clone3.setAttribute("data-active", "false");
+          clone3.removeAttribute("data-active");
           clone3.querySelector("gem-menu-item-content")?.classList.remove("active");
         });
         clone3.addEventListener("click", activate);
@@ -13369,6 +13269,138 @@ ${depth === 0 ? "\n" : ""}`;
           }
         })
       );
+    }
+  });
+
+  function normalizeExpandedMaxHeight(value) {
+    const n2 = Number(value);
+    if (!Number.isFinite(n2)) return 420;
+    if (n2 <= 0) return 0;
+    return Math.min(900, Math.max(120, Math.round(n2)));
+  }
+  function buildThinkingPanelCss(opts) {
+    const cleanBg = opts.cleanBackground !== false;
+    const scrollable = opts.scrollableHistory !== false;
+    const maxHeight = normalizeExpandedMaxHeight(opts.expandedMaxHeight);
+    const parts = [];
+    if (cleanBg) {
+      parts.push(`
+      /* Remove mismatched dark opaque fade bands over tool-call / thinking previews. */
+      :is(model-thoughts, thinking-overlay) :is(
+        .thoughts-content,
+        .thoughts-container,
+        .thought-content,
+        .thinking-content,
+        .thoughts-preview,
+        .tool-call-container,
+        .tool-calls-container,
+        .fade-overlay,
+        .top-fade,
+        .bottom-fade,
+        .gradient-overlay,
+        [class*="fade" i],
+        [class*="gradient" i]
+      ) {
+        background: transparent !important;
+        background-image: none !important;
+      }
+      :is(model-thoughts, thinking-overlay) :is(
+        .thoughts-content,
+        .thoughts-container,
+        .thought-content,
+        .thinking-content,
+        .thoughts-preview
+      )::before,
+      :is(model-thoughts, thinking-overlay) :is(
+        .thoughts-content,
+        .thoughts-container,
+        .thought-content,
+        .thinking-content,
+        .thoughts-preview
+      )::after {
+        background: transparent !important;
+        background-image: none !important;
+      }
+    `);
+    }
+    if (scrollable) {
+      parts.push(`
+      /* Allow scrolling through tool-call and thinking history. */
+      :is(model-thoughts, thinking-overlay) :is(
+        .thoughts-content,
+        .thoughts-container,
+        .thought-content,
+        .thinking-content,
+        .thoughts-preview,
+        .thoughts-content-expanded,
+        .mat-expansion-panel-body
+      ) {
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 24%, transparent) transparent;
+      }
+    `);
+    }
+    if (maxHeight > 0) {
+      parts.push(`
+      /* Cap height when manually expanded so long tool-call traces stay manageable. */
+      :is(model-thoughts, thinking-overlay) :is(
+        .thoughts-content-expanded,
+        .thoughts-content[aria-hidden="false"],
+        .thoughts-container[aria-expanded="true"],
+        .mat-expanded .mat-expansion-panel-body,
+        [data-expanded="true"] .thoughts-content,
+        .thoughts-content:not(.collapsed)
+      ) {
+        max-height: ${maxHeight}px !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+      }
+    `);
+    }
+    return parts.join("\n").trim();
+  }
+  var thinkingPanel_default = definePlugin({
+    id: "thinkingPanel",
+    name: "ThinkingPanel",
+    description: "Clean up tool-call/thinking fade backgrounds, enable scrollable tool-call history, and cap max height when manually expanded.",
+    tags: ["Chat", "Appearance"],
+    icon: I3.fold,
+    enabledByDefault: true,
+    liveSettings: true,
+    updated: "2026-12-11",
+    settings: {
+      cleanBackground: {
+        type: "boolean",
+        label: "Clean tool-call background",
+        description: "Remove dark mismatched gradient overlays on thinking and tool-call previews.",
+        default: true
+      },
+      scrollableHistory: {
+        type: "boolean",
+        label: "Scrollable call history",
+        description: "Let you scroll inside the thinking / tool-call list to view history.",
+        default: true
+      },
+      expandedMaxHeight: {
+        type: "number",
+        label: "Expanded max height",
+        description: "Maximum height when manually expanded (0 = unlimited).",
+        default: 420,
+        min: 0,
+        max: 900,
+        slider: true,
+        unit: "px"
+      }
+    },
+    start(ctx) {
+      const style = ctx.css("");
+      const apply2 = () => {
+        style.textContent = buildThinkingPanelCss(ctx.settings);
+      };
+      ctx.on("settings:thinkingPanel", apply2);
+      apply2();
     }
   });
 
@@ -15702,10 +15734,6 @@ ${depth === 0 ? "\n" : ""}`;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
-    const d3 = typeof autoAllow_default === "function" ? autoAllow_default(U3) : autoAllow_default;
-    d3.site = "gemini";
-    return d3;
-  }), ((U3) => {
     const d3 = typeof autoCollapse_default === "function" ? autoCollapse_default(U3) : autoCollapse_default;
     d3.site = "gemini";
     return d3;
@@ -15759,6 +15787,10 @@ ${depth === 0 ? "\n" : ""}`;
     return d3;
   }), ((U3) => {
     const d3 = typeof completeToast_default === "function" ? completeToast_default(U3) : completeToast_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof composerBottomOffset_default === "function" ? composerBottomOffset_default(U3) : composerBottomOffset_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
@@ -15858,6 +15890,10 @@ ${depth === 0 ? "\n" : ""}`;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
+    const d3 = typeof responseTimer_default === "function" ? responseTimer_default(U3) : responseTimer_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
     const d3 = typeof settings_default2 === "function" ? settings_default2(U3) : settings_default2;
     d3.site = "gemini";
     return d3;
@@ -15883,6 +15919,10 @@ ${depth === 0 ? "\n" : ""}`;
     return d3;
   }), ((U3) => {
     const d3 = typeof themes_default === "function" ? themes_default(U3) : themes_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof thinkingPanel_default === "function" ? thinkingPanel_default(U3) : thinkingPanel_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {
@@ -17443,11 +17483,11 @@ ${depth === 0 ? "\n" : ""}`;
   function canonicalizeRegex(re) {
     if (!(re instanceof RegExp)) return re;
     if (re.$$uspp_ggpp_Canonical) return re;
-    const expanded2 = new RegExp(expandIdent(re.source), re.flags);
+    const expanded = new RegExp(expandIdent(re.source), re.flags);
     const original = re.toString();
-    Object.defineProperty(expanded2, "toString", { value: () => original, configurable: true });
-    Object.defineProperty(expanded2, "$$uspp_ggpp_Canonical", { value: true });
-    return expanded2;
+    Object.defineProperty(expanded, "toString", { value: () => original, configurable: true });
+    Object.defineProperty(expanded, "$$uspp_ggpp_Canonical", { value: true });
+    return expanded;
   }
   function canonicalizeFind(find2) {
     if (Array.isArray(find2)) return find2.map(canonicalizeRegex);
@@ -24531,7 +24571,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
   function checkOf(plugin, key) {
     return plugin.settings?.checks?.[key] ?? null;
   }
-  function isDisabled3(check2) {
+  function isDisabled2(check2) {
     try {
       return !!check2?.disabled?.();
     } catch {
@@ -24553,7 +24593,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
     const store = Settings.plugins[plugin.name];
     const value = store[keyName2];
     const check2 = checkOf(plugin, keyName2);
-    const disabled = isDisabled3(check2);
+    const disabled = isDisabled2(check2);
     const [error, setError] = useState(null);
     const set = (v3) => {
       const err2 = validate(check2, v3);

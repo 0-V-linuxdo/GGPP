@@ -260,6 +260,14 @@ export function rowHasNativeStatusChrome(row: ParentNode): boolean {
   return rowHasNativeGeneratingSpinner(row) || rowHasNativeFlag(row);
 }
 
+/** True only when remy-goal-status-badge actually renders a visible native icon/spinner (not an empty host on the active chat). */
+export function goalBadgeHasVisibleNativeContent(row: ParentNode): boolean {
+  const badge = row.querySelector("remy-goal-status-badge");
+  if (!badge) return false;
+  const kids = [...((badge as { children?: ArrayLike<Element> }).children ?? [])] as Element[];
+  return kids.some((child) => !child.classList.contains("ggpp-cls") && isShownStatus(child));
+}
+
 /** Put the fallback mark in Gemini's trailing status slot, never before the title. */
 export function placeStatusMark(row: Element, mark: HTMLElement): void {
   const badge = row.querySelector("remy-goal-status-badge");
@@ -321,8 +329,8 @@ export default definePlugin({
         const id = idOf(row);
         const s = id ? status.get(id) : undefined;
         let mark = row.querySelector<HTMLElement>(".ggpp-cls");
-        // Task rows already show remy-goal-status-badge. Hide GG++ there, and also when a native spinner or flag is visible.
-        if (!s || shouldHideChatListStatus(!!row.querySelector(gemini.SEL.goalBadge)) || rowHasNativeStatusChrome(row)) {
+        // Hide GG++ status only when a native spinner/flag or populated goal badge is actually visible.
+        if (!s || shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || rowHasNativeStatusChrome(row)) {
           mark?.remove();
           continue;
         }
@@ -353,15 +361,29 @@ export default definePlugin({
     });
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
-      if (id && status.get(id) !== "live") set(id, null);
+      if (id && gemini.isGenerating()) set(id, "live");
+      else if (id && status.get(id) !== "live") set(id, null);
     });
-    // Native generating rings often mount after response-start; repaint live rows so we hide once they appear.
+    // Keep the active chat's spinner in sync (including when native Gemini hides it on the current chat or subagents are running).
+    const syncActiveGenerating = () => {
+      const id = gemini.route().conversationId;
+      if (!id) return false;
+      const active = gemini.isGenerating();
+      if (active && status.get(id) !== "live") {
+        set(id, "live");
+        return true;
+      }
+      if (!active && status.get(id) === "live") {
+        set(id, null);
+        return true;
+      }
+      return false;
+    };
     ctx.setInterval(() => {
       if (document.hidden) return;
-      const id = gemini.route().conversationId;
-      if (id && status.get(id) === "live" && !gemini.isGenerating()) set(id, null);
-      else if ([...status.values()].some((value) => value === "live")) paint();
+      if (!syncActiveGenerating() && [...status.values()].some((value) => value === "live")) paint();
     }, 500);
+    syncActiveGenerating();
     document.addEventListener(
       "visibilitychange",
       () => {
