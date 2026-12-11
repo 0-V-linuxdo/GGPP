@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.59 - 2026-12-11
+
+- Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.
+- Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement.
+
 ## 0.2.58 - 2026-12-11
 
 - Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens.

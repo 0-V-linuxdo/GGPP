@@ -18,6 +18,8 @@
   --ggpp-ok: #146c2e;
   --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 15%), 0 1px 3px rgb(0 0 0 / 30%);
   --ggpp-radius: 16px;
+  --ggpp-tooltip-bg: var(--gem-sys-color--inverse-surface, var(--mat-sys-inverse-surface, #303030));
+  --ggpp-tooltip-fg: var(--gem-sys-color--inverse-on-surface, var(--mat-sys-inverse-on-surface, #f2f2f2));
 }
 
 :root[data-ggpp-theme="dark"] {
@@ -37,6 +39,8 @@
   --ggpp-warn: #fdd663;
   --ggpp-ok: #6dd58c;
   --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);
+  --ggpp-tooltip-bg: var(--gem-sys-color--inverse-surface, var(--mat-sys-inverse-surface, #e3e3e3));
+  --ggpp-tooltip-fg: var(--gem-sys-color--inverse-on-surface, var(--mat-sys-inverse-on-surface, #1f1f1f));
 }
 
 #ggpp-layer {

@@ -383,12 +383,12 @@ export default definePlugin({
       shortAriaLabel: hoverTitle(uiLang()),
       getMessage: tooltip,
       panelCssText:
-        "position:fixed;z-index:2147483000;box-sizing:border-box;max-width:min(22rem,calc(100vw - 16px));padding:8px 10px;border-radius:12px;background:var(--ggpp-surface);color:var(--ggpp-fg);box-shadow:var(--ggpp-shadow);font:13px/18px var(--ggpp-font);white-space:pre-wrap;",
+        "position:fixed;z-index:2147483000;box-sizing:border-box;max-width:min(22rem,calc(100vw - 16px));padding:6px 12px;border-radius:10px;background:var(--ggpp-tooltip-bg);color:var(--ggpp-tooltip-fg);box-shadow:0 2px 6px rgb(0 0 0 / 22%);font:500 12px/18px var(--ggpp-font);white-space:pre-wrap;",
       gapPx: 8,
       viewportMarginPx: 8,
       showDelayMs: 400,
       hideDelayMs: 100,
-      preferredPlacement: "above",
+      preferredPlacement: "below",
       interactive: false,
     });
     usageTip.attach();

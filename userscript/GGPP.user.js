@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.58
+// @version      0.2.59
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }, { version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1734,7 +1734,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.58" : "0.0.0";
+  var VERSION = true ? "0.2.59" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -13169,7 +13169,7 @@ ${depth === 0 ? "\n" : ""}`;
     }
   });
 
-  var ui_default = ':root {\n  --ggpp-font: "Google Sans Text", "Google Sans", Roboto, system-ui, sans-serif;\n  --ggpp-mono: "Google Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  --ggpp-bg: #fff;\n  --ggpp-surface: #f0f4f9;\n  --ggpp-surface-2: #e9eef6;\n  --ggpp-hover: rgb(68 71 70 / 8%);\n  --ggpp-fg: #1f1f1f;\n  --ggpp-fg-2: #444746;\n  --ggpp-fg-3: #747775;\n  --ggpp-border: #c4c7c5;\n  --ggpp-border-soft: #e1e3e1;\n  --ggpp-accent: #0b57d0;\n  --ggpp-accent-fg: #fff;\n  --ggpp-accent-soft: #d3e3fd;\n  --ggpp-danger: #b3261e;\n  --ggpp-warn: #b06000;\n  --ggpp-ok: #146c2e;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 15%), 0 1px 3px rgb(0 0 0 / 30%);\n  --ggpp-radius: 16px;\n}\n\n:root[data-ggpp-theme="dark"] {\n  --ggpp-bg: #1e1f20;\n  --ggpp-surface: #282a2c;\n  --ggpp-surface-2: #333537;\n  --ggpp-hover: rgb(227 227 227 / 8%);\n  --ggpp-fg: #e3e3e3;\n  --ggpp-fg-2: #c4c7c5;\n  --ggpp-fg-3: #8e918f;\n  --ggpp-border: #444746;\n  --ggpp-border-soft: #333537;\n  --ggpp-accent: #a8c7fa;\n  --ggpp-accent-fg: #062e6f;\n  --ggpp-accent-soft: #0842a0;\n  --ggpp-danger: #f2b8b5;\n  --ggpp-warn: #fdd663;\n  --ggpp-ok: #6dd58c;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);\n}\n\n#ggpp-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  pointer-events: none;\n  font-family: var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n#ggpp-layer > * { pointer-events: auto; }\n#ggpp-layer *, #ggpp-layer *::before, #ggpp-layer *::after { box-sizing: border-box; }\n.ggpp-icon { flex: none; display: block; }\n.ggpp-muted { color: var(--ggpp-fg-2); margin: 0; line-height: 1.5; }\n\n/* toasts */\n#ggpp-layer .ggpp-toasts {\n  position: fixed;\n  right: 16px;\n  bottom: 16px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  pointer-events: none;\n  max-width: min(380px, calc(100vw - 32px));\n}\n\n.ggpp-toast {\n  pointer-events: auto;\n  display: flex;\n  gap: 12px;\n  align-items: flex-start;\n  padding: 12px 12px 12px 16px;\n  border-radius: 12px;\n  background: var(--ggpp-fg);\n  color: var(--ggpp-bg);\n  box-shadow: var(--ggpp-shadow);\n  font-size: 14px;\n  line-height: 20px;\n  animation: ggpp-in 0.18s ease-out;\n}\n\n.ggpp-toast.ggpp-clickable { cursor: pointer; }\n.ggpp-toast.ggpp-out { opacity: 0; transform: translateY(6px); transition: 0.18s; }\n.ggpp-toast-icon { margin-top: 1px; }\n.ggpp-toast-text { flex: 1; min-width: 0; }\n.ggpp-toast-title { font-weight: 500; }\n.ggpp-toast-body { opacity: 0.8; overflow-wrap: anywhere; white-space: pre-line; }\n.ggpp-toast-actions { margin-top: 6px; display: flex; gap: 12px; }\n.ggpp-toast .ggpp-link { all: unset; cursor: pointer; color: inherit; font-weight: 500; text-decoration: underline; }\n\n.ggpp-toast-x {\n  all: unset;\n  cursor: pointer;\n  opacity: 0.7;\n  padding: 2px;\n  border-radius: 50%;\n}\n\n.ggpp-toast-x:hover { opacity: 1; }\n\n@keyframes ggpp-in {\n  from { opacity: 0; transform: translateY(8px); }\n}\n\n/* modal */\n.ggpp-backdrop {\n  position: fixed;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  background: rgb(0 0 0 / 40%);\n  animation: ggpp-fade 0.15s;\n}\n\n.ggpp-backdrop + .ggpp-backdrop { background: transparent; }\n\n@keyframes ggpp-fade {\n  from { opacity: 0; }\n}\n\n.ggpp-modal {\n  display: flex;\n  flex-direction: column;\n  max-height: calc(100vh - 48px);\n  background: var(--ggpp-bg);\n  color: var(--ggpp-fg);\n  border-radius: 28px;\n  box-shadow: var(--ggpp-shadow);\n  overflow: hidden;\n  animation: ggpp-pop 0.18s cubic-bezier(0.2, 0, 0, 1);\n}\n\n@keyframes ggpp-pop {\n  from { opacity: 0; transform: scale(0.96); }\n}\n\n.ggpp-modal-head {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 20px 16px 12px 24px;\n}\n\n.ggpp-modal-head h2 {\n  flex: 1;\n  margin: 0;\n  font: 400 22px/28px var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-modal-body {\n  padding: 4px 24px 20px;\n  overflow: auto;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  font-size: 14px;\n}\n\n.ggpp-modal-foot {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  padding: 12px 24px 20px;\n}\n\n/* controls */\n.ggpp-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  height: 36px;\n  padding: 0 16px;\n  border-radius: 18px;\n  font: 500 14px/20px var(--ggpp-font);\n  cursor: pointer;\n  color: var(--ggpp-accent);\n  border: 1px solid var(--ggpp-border);\n  white-space: nowrap;\n}\n\n.ggpp-btn:hover { background: var(--ggpp-hover); }\n.ggpp-btn:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-btn[disabled] { opacity: 0.4; pointer-events: none; }\n.ggpp-btn-ghost { border-color: transparent; }\n.ggpp-btn-primary { background: var(--ggpp-accent); color: var(--ggpp-accent-fg); border-color: transparent; }\n.ggpp-btn-primary:hover { background: var(--ggpp-accent); filter: brightness(1.08); }\n.ggpp-btn-danger { background: var(--ggpp-danger); color: var(--ggpp-bg); border-color: transparent; }\n\n.ggpp-icon-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid;\n  place-items: center;\n  width: 32px;\n  height: 32px;\n  border-radius: 50%;\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n  flex: none;\n}\n\n.ggpp-icon-btn:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }\n.ggpp-icon-btn:focus-visible { outline: 2px solid var(--ggpp-accent); }\n.ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n\n.ggpp-switch {\n  all: unset;\n  box-sizing: border-box;\n  position: relative;\n  flex: none;\n  width: 52px;\n  height: 32px;\n  border-radius: 16px;\n  border: 2px solid var(--ggpp-fg-3);\n  background: var(--ggpp-surface-2);\n  cursor: pointer;\n  transition: background 0.15s, border-color 0.15s;\n}\n\n.ggpp-switch::after {\n  content: "";\n  position: absolute;\n  top: 6px;\n  left: 6px;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  background: var(--ggpp-fg-3);\n  transition: 0.15s cubic-bezier(0.2, 0, 0, 1);\n}\n\n.ggpp-switch[aria-checked="true"] { background: var(--ggpp-accent); border-color: var(--ggpp-accent); }\n.ggpp-switch[aria-checked="true"]::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--ggpp-accent-fg); }\n.ggpp-switch:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-switch[disabled] { opacity: 0.38; cursor: default; }\n\n.ggpp-input {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  min-height: 40px;\n  padding: 8px 12px;\n  border-radius: 8px;\n  border: 1px solid var(--ggpp-border);\n  background: transparent;\n  color: var(--ggpp-fg);\n  font: 400 14px/20px var(--ggpp-font);\n  white-space: pre-wrap;\n}\n\ntextarea.ggpp-input { resize: vertical; font-family: var(--ggpp-mono); font-size: 13px; }\n.ggpp-input:focus { border-color: var(--ggpp-accent); outline: 1px solid var(--ggpp-accent); }\n.ggpp-input::placeholder { color: var(--ggpp-fg-3); }\nselect.ggpp-input { appearance: auto; cursor: pointer; }\nselect.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }\n.ggpp-label { font-weight: 500; color: var(--ggpp-fg); }\n\n/* menu */\n.ggpp-menu {\n  position: fixed;\n  min-width: 180px;\n  max-height: 60vh;\n  overflow: auto;\n  padding: 8px 0;\n  border-radius: 8px;\n  background: var(--ggpp-surface);\n  box-shadow: var(--ggpp-shadow);\n  animation: ggpp-fade 0.12s;\n}\n\n.ggpp-menu-item {\n  all: unset;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  width: 100%;\n  height: 40px;\n  padding: 0 16px;\n  font: 400 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg);\n  cursor: pointer;\n}\n\n#ggpp-layer .ggpp-menu-item::before,\n#ggpp-layer .ggpp-menu-item::after {\n  content: none !important;\n  display: none !important;\n}\n\n.ggpp-menu-item:hover, .ggpp-menu-item:focus-visible { background: var(--ggpp-hover); }\n.ggpp-menu-item.ggpp-danger { color: var(--ggpp-danger); }\n.ggpp-menu-gap { width: 16px; }\n.ggpp-menu-check { margin-left: auto; color: var(--ggpp-accent); }\n.ggpp-menu-more { color: var(--ggpp-fg-2); }\n.ggpp-menu-sep { height: 1px; margin: 8px 0; background: var(--ggpp-border-soft); }\n.ggpp-menu-heading { padding: 8px 16px 4px; font: 500 12px/16px var(--ggpp-font); color: var(--ggpp-fg-2); }\n';
+  var ui_default = ':root {\n  --ggpp-font: "Google Sans Text", "Google Sans", Roboto, system-ui, sans-serif;\n  --ggpp-mono: "Google Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  --ggpp-bg: #fff;\n  --ggpp-surface: #f0f4f9;\n  --ggpp-surface-2: #e9eef6;\n  --ggpp-hover: rgb(68 71 70 / 8%);\n  --ggpp-fg: #1f1f1f;\n  --ggpp-fg-2: #444746;\n  --ggpp-fg-3: #747775;\n  --ggpp-border: #c4c7c5;\n  --ggpp-border-soft: #e1e3e1;\n  --ggpp-accent: #0b57d0;\n  --ggpp-accent-fg: #fff;\n  --ggpp-accent-soft: #d3e3fd;\n  --ggpp-danger: #b3261e;\n  --ggpp-warn: #b06000;\n  --ggpp-ok: #146c2e;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 15%), 0 1px 3px rgb(0 0 0 / 30%);\n  --ggpp-radius: 16px;\n  --ggpp-tooltip-bg: var(--gem-sys-color--inverse-surface, var(--mat-sys-inverse-surface, #303030));\n  --ggpp-tooltip-fg: var(--gem-sys-color--inverse-on-surface, var(--mat-sys-inverse-on-surface, #f2f2f2));\n}\n\n:root[data-ggpp-theme="dark"] {\n  --ggpp-bg: #1e1f20;\n  --ggpp-surface: #282a2c;\n  --ggpp-surface-2: #333537;\n  --ggpp-hover: rgb(227 227 227 / 8%);\n  --ggpp-fg: #e3e3e3;\n  --ggpp-fg-2: #c4c7c5;\n  --ggpp-fg-3: #8e918f;\n  --ggpp-border: #444746;\n  --ggpp-border-soft: #333537;\n  --ggpp-accent: #a8c7fa;\n  --ggpp-accent-fg: #062e6f;\n  --ggpp-accent-soft: #0842a0;\n  --ggpp-danger: #f2b8b5;\n  --ggpp-warn: #fdd663;\n  --ggpp-ok: #6dd58c;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);\n  --ggpp-tooltip-bg: var(--gem-sys-color--inverse-surface, var(--mat-sys-inverse-surface, #e3e3e3));\n  --ggpp-tooltip-fg: var(--gem-sys-color--inverse-on-surface, var(--mat-sys-inverse-on-surface, #1f1f1f));\n}\n\n#ggpp-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  pointer-events: none;\n  font-family: var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n#ggpp-layer > * { pointer-events: auto; }\n#ggpp-layer *, #ggpp-layer *::before, #ggpp-layer *::after { box-sizing: border-box; }\n.ggpp-icon { flex: none; display: block; }\n.ggpp-muted { color: var(--ggpp-fg-2); margin: 0; line-height: 1.5; }\n\n/* toasts */\n#ggpp-layer .ggpp-toasts {\n  position: fixed;\n  right: 16px;\n  bottom: 16px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  pointer-events: none;\n  max-width: min(380px, calc(100vw - 32px));\n}\n\n.ggpp-toast {\n  pointer-events: auto;\n  display: flex;\n  gap: 12px;\n  align-items: flex-start;\n  padding: 12px 12px 12px 16px;\n  border-radius: 12px;\n  background: var(--ggpp-fg);\n  color: var(--ggpp-bg);\n  box-shadow: var(--ggpp-shadow);\n  font-size: 14px;\n  line-height: 20px;\n  animation: ggpp-in 0.18s ease-out;\n}\n\n.ggpp-toast.ggpp-clickable { cursor: pointer; }\n.ggpp-toast.ggpp-out { opacity: 0; transform: translateY(6px); transition: 0.18s; }\n.ggpp-toast-icon { margin-top: 1px; }\n.ggpp-toast-text { flex: 1; min-width: 0; }\n.ggpp-toast-title { font-weight: 500; }\n.ggpp-toast-body { opacity: 0.8; overflow-wrap: anywhere; white-space: pre-line; }\n.ggpp-toast-actions { margin-top: 6px; display: flex; gap: 12px; }\n.ggpp-toast .ggpp-link { all: unset; cursor: pointer; color: inherit; font-weight: 500; text-decoration: underline; }\n\n.ggpp-toast-x {\n  all: unset;\n  cursor: pointer;\n  opacity: 0.7;\n  padding: 2px;\n  border-radius: 50%;\n}\n\n.ggpp-toast-x:hover { opacity: 1; }\n\n@keyframes ggpp-in {\n  from { opacity: 0; transform: translateY(8px); }\n}\n\n/* modal */\n.ggpp-backdrop {\n  position: fixed;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  background: rgb(0 0 0 / 40%);\n  animation: ggpp-fade 0.15s;\n}\n\n.ggpp-backdrop + .ggpp-backdrop { background: transparent; }\n\n@keyframes ggpp-fade {\n  from { opacity: 0; }\n}\n\n.ggpp-modal {\n  display: flex;\n  flex-direction: column;\n  max-height: calc(100vh - 48px);\n  background: var(--ggpp-bg);\n  color: var(--ggpp-fg);\n  border-radius: 28px;\n  box-shadow: var(--ggpp-shadow);\n  overflow: hidden;\n  animation: ggpp-pop 0.18s cubic-bezier(0.2, 0, 0, 1);\n}\n\n@keyframes ggpp-pop {\n  from { opacity: 0; transform: scale(0.96); }\n}\n\n.ggpp-modal-head {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 20px 16px 12px 24px;\n}\n\n.ggpp-modal-head h2 {\n  flex: 1;\n  margin: 0;\n  font: 400 22px/28px var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-modal-body {\n  padding: 4px 24px 20px;\n  overflow: auto;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  font-size: 14px;\n}\n\n.ggpp-modal-foot {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  padding: 12px 24px 20px;\n}\n\n/* controls */\n.ggpp-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  height: 36px;\n  padding: 0 16px;\n  border-radius: 18px;\n  font: 500 14px/20px var(--ggpp-font);\n  cursor: pointer;\n  color: var(--ggpp-accent);\n  border: 1px solid var(--ggpp-border);\n  white-space: nowrap;\n}\n\n.ggpp-btn:hover { background: var(--ggpp-hover); }\n.ggpp-btn:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-btn[disabled] { opacity: 0.4; pointer-events: none; }\n.ggpp-btn-ghost { border-color: transparent; }\n.ggpp-btn-primary { background: var(--ggpp-accent); color: var(--ggpp-accent-fg); border-color: transparent; }\n.ggpp-btn-primary:hover { background: var(--ggpp-accent); filter: brightness(1.08); }\n.ggpp-btn-danger { background: var(--ggpp-danger); color: var(--ggpp-bg); border-color: transparent; }\n\n.ggpp-icon-btn {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-grid;\n  place-items: center;\n  width: 32px;\n  height: 32px;\n  border-radius: 50%;\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n  flex: none;\n}\n\n.ggpp-icon-btn:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }\n.ggpp-icon-btn:focus-visible { outline: 2px solid var(--ggpp-accent); }\n.ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n\n.ggpp-switch {\n  all: unset;\n  box-sizing: border-box;\n  position: relative;\n  flex: none;\n  width: 52px;\n  height: 32px;\n  border-radius: 16px;\n  border: 2px solid var(--ggpp-fg-3);\n  background: var(--ggpp-surface-2);\n  cursor: pointer;\n  transition: background 0.15s, border-color 0.15s;\n}\n\n.ggpp-switch::after {\n  content: "";\n  position: absolute;\n  top: 6px;\n  left: 6px;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  background: var(--ggpp-fg-3);\n  transition: 0.15s cubic-bezier(0.2, 0, 0, 1);\n}\n\n.ggpp-switch[aria-checked="true"] { background: var(--ggpp-accent); border-color: var(--ggpp-accent); }\n.ggpp-switch[aria-checked="true"]::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--ggpp-accent-fg); }\n.ggpp-switch:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-switch[disabled] { opacity: 0.38; cursor: default; }\n\n.ggpp-input {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  min-height: 40px;\n  padding: 8px 12px;\n  border-radius: 8px;\n  border: 1px solid var(--ggpp-border);\n  background: transparent;\n  color: var(--ggpp-fg);\n  font: 400 14px/20px var(--ggpp-font);\n  white-space: pre-wrap;\n}\n\ntextarea.ggpp-input { resize: vertical; font-family: var(--ggpp-mono); font-size: 13px; }\n.ggpp-input:focus { border-color: var(--ggpp-accent); outline: 1px solid var(--ggpp-accent); }\n.ggpp-input::placeholder { color: var(--ggpp-fg-3); }\nselect.ggpp-input { appearance: auto; cursor: pointer; }\nselect.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }\n.ggpp-label { font-weight: 500; color: var(--ggpp-fg); }\n\n/* menu */\n.ggpp-menu {\n  position: fixed;\n  min-width: 180px;\n  max-height: 60vh;\n  overflow: auto;\n  padding: 8px 0;\n  border-radius: 8px;\n  background: var(--ggpp-surface);\n  box-shadow: var(--ggpp-shadow);\n  animation: ggpp-fade 0.12s;\n}\n\n.ggpp-menu-item {\n  all: unset;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  width: 100%;\n  height: 40px;\n  padding: 0 16px;\n  font: 400 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg);\n  cursor: pointer;\n}\n\n#ggpp-layer .ggpp-menu-item::before,\n#ggpp-layer .ggpp-menu-item::after {\n  content: none !important;\n  display: none !important;\n}\n\n.ggpp-menu-item:hover, .ggpp-menu-item:focus-visible { background: var(--ggpp-hover); }\n.ggpp-menu-item.ggpp-danger { color: var(--ggpp-danger); }\n.ggpp-menu-gap { width: 16px; }\n.ggpp-menu-check { margin-left: auto; color: var(--ggpp-accent); }\n.ggpp-menu-more { color: var(--ggpp-fg-2); }\n.ggpp-menu-sep { height: 1px; margin: 8px 0; background: var(--ggpp-border-soft); }\n.ggpp-menu-heading { padding: 8px 16px 4px; font: 500 12px/16px var(--ggpp-font); color: var(--ggpp-fg-2); }\n';
 
   var ui_default2 = definePlugin({
     id: "ui",
@@ -15042,12 +15042,12 @@ ${depth === 0 ? "\n" : ""}`;
       const usageTip = createUsageTooltipController({
         shortAriaLabel: hoverTitle(uiLang()),
         getMessage: tooltip,
-        panelCssText: "position:fixed;z-index:2147483000;box-sizing:border-box;max-width:min(22rem,calc(100vw - 16px));padding:8px 10px;border-radius:12px;background:var(--ggpp-surface);color:var(--ggpp-fg);box-shadow:var(--ggpp-shadow);font:13px/18px var(--ggpp-font);white-space:pre-wrap;",
+        panelCssText: "position:fixed;z-index:2147483000;box-sizing:border-box;max-width:min(22rem,calc(100vw - 16px));padding:6px 12px;border-radius:10px;background:var(--ggpp-tooltip-bg);color:var(--ggpp-tooltip-fg);box-shadow:0 2px 6px rgb(0 0 0 / 22%);font:500 12px/18px var(--ggpp-font);white-space:pre-wrap;",
         gapPx: 8,
         viewportMarginPx: 8,
         showDelayMs: 400,
         hideDelayMs: 100,
-        preferredPlacement: "above",
+        preferredPlacement: "below",
         interactive: false
       });
       usageTip.attach();
@@ -23052,8 +23052,8 @@ ${orphaned.join("\n")}`);
     tryMount();
   }
 
-  var LIGHT = `--uspp-ggpp-surface-base:#fff;--uspp-ggpp-surface-l1:#fff;--uspp-ggpp-surface-l2:#f4f4f5;--uspp-ggpp-surface-l3:#d4d4d8;--uspp-ggpp-fg-primary:#111;--uspp-ggpp-fg-secondary:#5f5f66;--uspp-ggpp-fg-tertiary:#8a8a93;--uspp-ggpp-fg-danger:#e5484d;--uspp-ggpp-border-l1:rgb(0 0 0 / .1);--uspp-ggpp-border-l2:rgb(0 0 0 / .16);--uspp-ggpp-ring:#888;--uspp-ggpp-button-ghost-hover:rgb(0 0 0 / .06);`;
-  var DARK = `--uspp-ggpp-surface-base:#151517;--uspp-ggpp-surface-l1:#1c1c1f;--uspp-ggpp-surface-l2:#26262a;--uspp-ggpp-surface-l3:#3f3f46;--uspp-ggpp-fg-primary:#f4f4f5;--uspp-ggpp-fg-secondary:#a1a1aa;--uspp-ggpp-fg-tertiary:#71717a;--uspp-ggpp-fg-danger:#f06a6e;--uspp-ggpp-border-l1:rgb(255 255 255 / .1);--uspp-ggpp-border-l2:rgb(255 255 255 / .16);--uspp-ggpp-ring:#a1a1aa;--uspp-ggpp-button-ghost-hover:rgb(255 255 255 / .08);`;
+  var LIGHT = `--uspp-ggpp-surface-base:#fff;--uspp-ggpp-surface-l1:#fff;--uspp-ggpp-surface-l2:#f4f4f5;--uspp-ggpp-surface-l3:#d4d4d8;--uspp-ggpp-fg-primary:#111;--uspp-ggpp-fg-secondary:#5f5f66;--uspp-ggpp-fg-tertiary:#8a8a93;--uspp-ggpp-fg-danger:#e5484d;--uspp-ggpp-border-l1:rgb(0 0 0 / .1);--uspp-ggpp-border-l2:rgb(0 0 0 / .16);--uspp-ggpp-ring:#888;--uspp-ggpp-button-ghost-hover:rgb(0 0 0 / .06);--uspp-ggpp-accent:#1a73e8;`;
+  var DARK = `--uspp-ggpp-surface-base:#151517;--uspp-ggpp-surface-l1:#1c1c1f;--uspp-ggpp-surface-l2:#26262a;--uspp-ggpp-surface-l3:#3f3f46;--uspp-ggpp-fg-primary:#f4f4f5;--uspp-ggpp-fg-secondary:#a1a1aa;--uspp-ggpp-fg-tertiary:#71717a;--uspp-ggpp-fg-danger:#f06a6e;--uspp-ggpp-border-l1:rgb(255 255 255 / .1);--uspp-ggpp-border-l2:rgb(255 255 255 / .16);--uspp-ggpp-ring:#a1a1aa;--uspp-ggpp-button-ghost-hover:rgb(255 255 255 / .08);--uspp-ggpp-accent:#8ab4f8;`;
   var UI_CSS = `
 :root { ${LIGHT} }
 :root[data-uspp-ggpp-theme="dark"] { ${DARK} }
@@ -23231,27 +23231,37 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
 .uspp-ggpp-setting-error { margin-top: 6px; font-size: 12px; color: var(--uspp-ggpp-fg-danger); }
 .uspp-ggpp-setting-flash { outline: 2px solid var(--uspp-ggpp-ring); outline-offset: 4px; border-radius: 8px; transition: outline-color .4s; }
 .uspp-ggpp-plugin-about { margin-bottom: 12px; }
-.uspp-ggpp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); pointer-events: none; }
-.uspp-ggpp-notify { display: flex; align-items: flex-start; gap: 10px; padding: 12px 10px 12px 14px; border-radius: 16px; background: var(--uspp-ggpp-surface-l2); color: var(--uspp-ggpp-fg-primary); border: 1px solid var(--uspp-ggpp-border-l2); box-shadow: 0 10px 32px rgb(0 0 0 / .32); font-size: 14px; line-height: 1.45; pointer-events: auto; animation: uspp-ggpp-fade .12s ease-out; transition: border-color .15s, background .15s; }
+.uspp-ggpp-notify-stack { position: fixed; right: 16px; bottom: 16px; z-index: 2147483600; display: flex; flex-direction: column; gap: 8px; width: min(384px, calc(100vw - 32px)); pointer-events: none; }
+.uspp-ggpp-notify { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 12px; border-radius: 16px; background: var(--uspp-ggpp-surface-l2); color: var(--uspp-ggpp-fg-primary); border: 1px solid var(--uspp-ggpp-border-l2); box-shadow: 0 10px 32px rgb(0 0 0 / .32); font-size: 14px; line-height: 1.45; pointer-events: auto; animation: uspp-ggpp-fade .12s ease-out; transition: border-color .15s, background .15s; }
 .uspp-ggpp-notify[data-clickable] { cursor: pointer; }
 .uspp-ggpp-notify[data-clickable]:hover { border-color: var(--uspp-ggpp-ring); }
 .uspp-ggpp-notify[data-type="ERROR"] { border-color: var(--uspp-ggpp-fg-danger); }
-.uspp-ggpp-notify-text { flex: 1; min-width: 0; }
-.uspp-ggpp-notify-title { font-weight: 600; line-height: 1.35; }
-.uspp-ggpp-notify-body { color: var(--uspp-ggpp-fg-secondary); font-size: 13px; line-height: 1.5; margin-top: 6px; word-break: break-word; }
+.uspp-ggpp-notify-head { display: flex; align-items: center; gap: 10px; }
+.uspp-ggpp-notify-icon { flex: none; display: inline-flex; align-items: center; }
+.uspp-ggpp-notify-title { flex: 1; min-width: 0; font-weight: 600; line-height: 1.35; }
+.uspp-ggpp-notify-close { width: 24px; height: 24px; flex: none; margin: -2px -4px -2px 0; border-radius: 9999px; }
+.uspp-ggpp-notify-body { color: var(--uspp-ggpp-fg-secondary); font-size: 13px; line-height: 1.55; overflow-wrap: break-word; }
+.uspp-ggpp-notify-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--uspp-ggpp-accent); opacity: .7; transform-origin: left center; animation: uspp-ggpp-countdown linear forwards; pointer-events: none; }
+.uspp-ggpp-notify[data-paused] .uspp-ggpp-notify-progress { animation-play-state: paused; opacity: .35; }
+@keyframes uspp-ggpp-countdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 .uspp-ggpp-update-head { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .uspp-ggpp-update-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; flex: none; box-shadow: 0 0 0 3px rgb(34 197 94 / .18); }
-.uspp-ggpp-update-ver { display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 9999px; background: var(--uspp-ggpp-surface-l3); color: var(--uspp-ggpp-fg-primary); font: 600 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .01em; }
-.uspp-ggpp-update-body { display: flex; flex-direction: column; gap: 8px; }
-.uspp-ggpp-update-notes { margin: 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
-.uspp-ggpp-update-notes li { display: list-item; list-style: disc; }
-.uspp-ggpp-update-notes li::marker { color: var(--uspp-ggpp-fg-tertiary); }
+.uspp-ggpp-update-ver { display: inline-flex; align-items: center; padding: 1px 8px; border-radius: 9999px; background: var(--uspp-ggpp-surface-l3); color: var(--uspp-ggpp-fg-primary); font: 600 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .01em; }
+.uspp-ggpp-update-body { display: flex; flex-direction: column; gap: 10px; }
+.uspp-ggpp-update-summary { margin: 0; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.uspp-ggpp-update-notes { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.uspp-ggpp-update-notes li { position: relative; padding-left: 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.uspp-ggpp-update-notes li::before { content: ""; position: absolute; left: 0; top: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--uspp-ggpp-fg-tertiary); }
 .uspp-ggpp-update-more { font-size: 12px; color: var(--uspp-ggpp-fg-tertiary); }
-.uspp-ggpp-update-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 8px; border-top: 1px solid var(--uspp-ggpp-border-l1); font-size: 12px; }
-.uspp-ggpp-update-from { color: var(--uspp-ggpp-fg-tertiary); }
-.uspp-ggpp-update-link { color: var(--uspp-ggpp-fg-primary); font-weight: 500; }
+.uspp-ggpp-update-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 9px; border-top: 1px solid var(--uspp-ggpp-border-l1); font-size: 12px; }
+.uspp-ggpp-update-status { color: var(--uspp-ggpp-fg-tertiary); }
+.uspp-ggpp-update-hint-paused { display: none; }
+.uspp-ggpp-notify[data-paused] .uspp-ggpp-update-hint-idle { display: none; }
+.uspp-ggpp-notify[data-paused] .uspp-ggpp-update-hint-paused { display: inline; }
+.uspp-ggpp-update-link { color: var(--uspp-ggpp-accent); font-weight: 500; }
 .uspp-ggpp-inline-strong { font-weight: 600; color: var(--uspp-ggpp-fg-primary); }
-.uspp-ggpp-inline-code { padding: 1px 5px; border-radius: 5px; background: var(--uspp-ggpp-surface-l3); color: var(--uspp-ggpp-fg-primary); font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+.uspp-ggpp-inline-code { padding: 1px 5px; border-radius: 5px; background: var(--uspp-ggpp-surface-l3); color: var(--uspp-ggpp-fg-primary); font: 12px/1.35 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.uspp-ggpp-inline-code-nowrap { white-space: nowrap; }
 .uspp-ggpp-notify-log[data-clickable] { cursor: pointer; }
 .uspp-ggpp-palette { width: min(640px, calc(100vw - 32px)); max-height: min(520px, calc(100vh - 96px)); align-self: flex-start; margin-top: 10vh; display: flex; flex-direction: column; border-radius: 16px; background: var(--uspp-ggpp-surface-l1); color: var(--uspp-ggpp-fg-primary); border: 1px solid var(--uspp-ggpp-border-l2); box-shadow: 0 16px 48px rgb(0 0 0 / .35); overflow: hidden; }
 .uspp-ggpp-palette-input { margin: 10px; width: auto; }
@@ -23481,19 +23491,43 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
   }
   var seq3 = 0;
   function notify2(opts = {}) {
-    const n2 = { id: ++seq3, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, plugin: opts.plugin };
+    const duration = opts.duration ?? 5e3;
+    const n2 = { id: ++seq3, at: Date.now(), type: String(opts.type || "INFO").toUpperCase(), title: opts.title ?? SCRIPT_NAME, body: opts.body ?? "", icon: opts.icon, onClick: opts.onClick, plugin: opts.plugin, duration, remaining: duration, startedAt: 0, timer: null, paused: false };
+    const close = () => {
+      if (n2.timer) {
+        clearTimeout(n2.timer);
+        n2.timer = null;
+      }
+      if (!shown.includes(n2)) return;
+      shown = shown.filter((x4) => x4 !== n2);
+      emit10();
+    };
+    const startTimer = () => {
+      if (n2.remaining <= 0) return;
+      n2.startedAt = Date.now();
+      n2.timer = setTimeout(close, n2.remaining);
+    };
+    n2.close = close;
+    n2.pause = () => {
+      if (n2.paused || !n2.timer) return;
+      clearTimeout(n2.timer);
+      n2.timer = null;
+      n2.remaining = Math.max(0, n2.remaining - (Date.now() - n2.startedAt));
+      n2.paused = true;
+      emit10();
+    };
+    n2.resume = () => {
+      if (!n2.paused) return;
+      n2.paused = false;
+      startTimer();
+      emit10();
+    };
     history2.unshift(n2);
     if (history2.length > MAX_HISTORY) history2.length = MAX_HISTORY;
     shown = [n2, ...shown].slice(0, MAX_SHOWN);
     ensureRoot();
     emit10();
-    const close = () => {
-      if (!shown.includes(n2)) return;
-      shown = shown.filter((x4) => x4 !== n2);
-      emit10();
-    };
-    const duration = opts.duration ?? 5e3;
-    if (duration > 0) setTimeout(close, duration);
+    if (duration > 0) startTimer();
     if (opts.system) sendSystem(n2);
     return close;
   }
@@ -23522,6 +23556,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
   function NotifyHost() {
     useSubscription(subscribeNotifications);
     if (!shown.length) return null;
+    const isZh = typeof document !== "undefined" && /^zh\b/i.test(String(document.documentElement?.lang || navigator?.language || ""));
     return h("div", { className: "uspp-ggpp-notify-stack" }, shown.map((n2) => h(
       "div",
       {
@@ -23530,6 +23565,11 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
         "data-type": n2.type,
         role: "status",
         "data-clickable": n2.onClick ? "" : void 0,
+        "data-paused": n2.paused ? "" : void 0,
+        onMouseEnter: n2.pause,
+        onMouseLeave: n2.resume,
+        onFocus: n2.pause,
+        onBlur: n2.resume,
         onClick: () => {
           if (!n2.onClick) return;
           try {
@@ -23537,22 +23577,21 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
           } catch (e3) {
             logger26.error("通知点击处理出错", e3);
           }
-          shown = shown.filter((x4) => x4 !== n2);
-          emit10();
+          n2.close ? n2.close() : (shown = shown.filter((x4) => x4 !== n2), emit10());
         }
       },
-      n2.icon && h("div", { className: "uspp-ggpp-notify-icon" }, typeof n2.icon === "function" ? h(n2.icon, { size: 5 }) : n2.icon),
       h(
         "div",
-        { className: "uspp-ggpp-notify-text" },
+        { className: "uspp-ggpp-notify-head" },
+        n2.icon && h("div", { className: "uspp-ggpp-notify-icon" }, typeof n2.icon === "function" ? h(n2.icon, { size: 5 }) : n2.icon),
         h("div", { className: "uspp-ggpp-notify-title" }, n2.title),
-        n2.body && h("div", { className: "uspp-ggpp-notify-body" }, n2.body)
+        h("button", { type: "button", className: "uspp-ggpp-btn uspp-ggpp-btn-icon uspp-ggpp-notify-close", "aria-label": isZh ? "关闭" : "Close", onClick: (e3) => {
+          e3.stopPropagation();
+          n2.close ? n2.close() : (shown = shown.filter((x4) => x4 !== n2), emit10());
+        } }, h(CloseIcon, { size: 3.5 }))
       ),
-      h("button", { type: "button", className: "uspp-ggpp-btn uspp-ggpp-btn-icon", "aria-label": "Close", onClick: (e3) => {
-        e3.stopPropagation();
-        shown = shown.filter((x4) => x4 !== n2);
-        emit10();
-      } }, h(CloseIcon, { size: 4 }))
+      n2.body && h("div", { className: "uspp-ggpp-notify-body" }, n2.body),
+      n2.duration > 0 && h("div", { className: "uspp-ggpp-notify-progress", style: { animationDuration: `${n2.duration}ms` } })
     )));
   }
   addLayer("notify", NotifyHost);
@@ -23683,8 +23722,12 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
     let last2 = 0, m3, idx = 0;
     while ((m3 = re.exec(s3)) !== null) {
       if (m3.index > last2) out.push(s3.slice(last2, m3.index));
-      if (m3[1] !== void 0) out.push(h("code", { key: "c" + idx++, className: "uspp-ggpp-inline-code" }, m3[1]));
-      else if (m3[2] !== void 0) out.push(h("strong", { key: "b" + idx++, className: "uspp-ggpp-inline-strong" }, m3[2]));
+      if (m3[1] !== void 0) {
+        const cls = m3[1].length <= 22 ? "uspp-ggpp-inline-code uspp-ggpp-inline-code-nowrap" : "uspp-ggpp-inline-code";
+        out.push(h("code", { key: "c" + idx++, className: cls }, m3[1]));
+      } else if (m3[2] !== void 0) {
+        out.push(h("strong", { key: "b" + idx++, className: "uspp-ggpp-inline-strong" }, m3[2]));
+      }
       last2 = re.lastIndex;
     }
     if (last2 < s3.length) out.push(s3.slice(last2));
@@ -23939,46 +23982,84 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
     let last2 = 0, m3, idx = 0;
     while ((m3 = re.exec(s3)) !== null) {
       if (m3.index > last2) out.push(s3.slice(last2, m3.index));
-      if (m3[1] !== void 0) out.push(h("code", { key: "c" + idx++, className: "uspp-ggpp-inline-code" }, m3[1]));
-      else if (m3[2] !== void 0) out.push(h("strong", { key: "b" + idx++, className: "uspp-ggpp-inline-strong" }, m3[2]));
+      if (m3[1] !== void 0) {
+        const cls = m3[1].length <= 22 ? "uspp-ggpp-inline-code uspp-ggpp-inline-code-nowrap" : "uspp-ggpp-inline-code";
+        out.push(h("code", { key: "c" + idx++, className: cls }, m3[1]));
+      } else if (m3[2] !== void 0) {
+        out.push(h("strong", { key: "b" + idx++, className: "uspp-ggpp-inline-strong" }, m3[2]));
+      }
       last2 = re.lastIndex;
     }
     if (last2 < s3.length) out.push(s3.slice(last2));
     return out.length ? out : s3;
   }
-  function buildUpdateBody(changed) {
+  function getUpdateUiStrings() {
+    const raw2 = String(
+      typeof document !== "undefined" && document.documentElement && document.documentElement.lang || typeof navigator !== "undefined" && navigator.language || "en"
+    ).trim();
+    if (/^zh\b/i.test(raw2)) {
+      return {
+        updatedTitle: (name) => `${name} 已更新`,
+        updatedFrom: (from) => `已从 v${from} 更新。`,
+        moreChanges: (n2) => `另有 ${n2} 项更新`,
+        idleHint: "悬停可暂停",
+        pausedHint: "已暂停自动关闭",
+        viewDetails: "查看详情 →",
+        changelogTitle: (from) => `v${from} 之后的更新内容`
+      };
+    }
+    return {
+      updatedTitle: (name) => `${name} updated`,
+      updatedFrom: (from) => `Updated from v${from}.`,
+      moreChanges: (n2) => `+${n2} more ${n2 === 1 ? "change" : "changes"}`,
+      idleHint: "Hover to pause",
+      pausedHint: "Auto-close paused",
+      viewDetails: "View details →",
+      changelogTitle: (from) => `What's new since v${from}`
+    };
+  }
+  function buildUpdateBody(changed, t3) {
     const notes = changed.entries.flatMap((e3) => e3.notes);
-    if (!notes.length) return `Updated from v${changed.from}.`;
+    if (!notes.length) return t3.updatedFrom(changed.from);
     const shown2 = notes.slice(0, 2);
     const rest = notes.length - shown2.length;
     return h(
       "div",
       { className: "uspp-ggpp-update-body" },
-      h("ul", { className: "uspp-ggpp-update-notes" }, shown2.map((n2, i3) => h("li", { key: i3 }, renderInlineMd2(n2)))),
-      rest > 0 && h("div", { className: "uspp-ggpp-update-more" }, `+${rest} more ${rest === 1 ? "change" : "changes"}`),
+      shown2.length === 1 ? h("p", { className: "uspp-ggpp-update-summary" }, renderInlineMd2(shown2[0])) : h("ul", { className: "uspp-ggpp-update-notes" }, shown2.map((n2, i3) => h("li", { key: i3 }, renderInlineMd2(n2)))),
+      rest > 0 && h("div", { className: "uspp-ggpp-update-more" }, t3.moreChanges(rest)),
       h(
         "div",
         { className: "uspp-ggpp-update-cta" },
-        h("span", { className: "uspp-ggpp-update-from" }, `from v${changed.from}`),
-        h("span", { className: "uspp-ggpp-update-link" }, "View details →")
+        h(
+          "span",
+          { className: "uspp-ggpp-update-status" },
+          h("span", { className: "uspp-ggpp-update-hint-idle" }, t3.idleHint),
+          h("span", { className: "uspp-ggpp-update-hint-paused" }, t3.pausedHint)
+        ),
+        h("span", { className: "uspp-ggpp-update-link" }, t3.viewDetails)
       )
     );
   }
   function afterStart() {
     const changed = noteRunningVersion();
-    if (changed) notify2({
-      title: h(
-        "span",
-        { className: "uspp-ggpp-update-head" },
-        h("span", { className: "uspp-ggpp-update-dot", "aria-hidden": "true" }),
-        h("span", null, `${SCRIPT_NAME} updated`),
-        h("span", { className: "uspp-ggpp-update-ver" }, `v${changed.to}`)
-      ),
-      body: buildUpdateBody(changed),
-      type: "success",
-      duration: 12e3,
-      onClick: changed.entries.length ? () => openChangelog({ entries: changed.entries, title: `What's new since v${changed.from}` }) : void 0
-    });
+    if (changed) {
+      const t3 = getUpdateUiStrings();
+      const verLabel = changed.from ? `v${changed.from} → v${changed.to}` : `v${changed.to}`;
+      notify2({
+        title: h(
+          "span",
+          { className: "uspp-ggpp-update-head" },
+          h("span", { className: "uspp-ggpp-update-dot", "aria-hidden": "true" }),
+          h("span", null, t3.updatedTitle(SCRIPT_NAME)),
+          h("span", { className: "uspp-ggpp-update-ver" }, verLabel)
+        ),
+        body: buildUpdateBody(changed, t3),
+        type: "success",
+        duration: 12e3,
+        onClick: changed.entries.length ? () => openChangelog({ entries: changed.entries, title: t3.changelogTitle(changed.from) }) : void 0
+      });
+    }
     maybeAutoCheck(announceUpdate).catch(() => {
     });
   }
