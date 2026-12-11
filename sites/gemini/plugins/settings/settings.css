@@ -160,7 +160,18 @@
   overflow: hidden;
 }
 
-.ggpp-card-foot { margin-top: auto; padding: 6px 12px; border-top: 1px solid var(--ggpp-border-soft); font-size: 11px; color: var(--ggpp-fg-3); }
+.ggpp-card-foot {
+  margin-top: auto;
+  padding: 6px 12px;
+  border-top: 1px solid var(--ggpp-border-soft);
+  font-size: 11px;
+  color: var(--ggpp-fg-3);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ggpp-card-authors { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ggpp-badge { display: inline-grid; color: var(--ggpp-fg-3); cursor: help; }
 .ggpp-badge-err { color: var(--ggpp-danger); }
 
@@ -172,6 +183,7 @@
   font: 500 11px/18px var(--ggpp-font);
   margin-left: 6px;
 }
+.ggpp-pill-foot { margin-left: auto; flex: none; }
 
 .ggpp-pill-warn { background: color-mix(in srgb, var(--ggpp-warn) 25%, transparent); color: var(--ggpp-fg); }
 .ggpp-error-text { color: var(--ggpp-danger); margin: 0; }

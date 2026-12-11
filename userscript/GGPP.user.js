@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.62
+// @version      0.2.63
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.62", date: "2026-12-11", notes: ["Add **ComposerBottomOffset** plugin to customize the distance between the bottom composer and the bottom of the page (default `50%`, half of Gemini's original spacing, live slider).", "Add **ResponseTimer** plugin showing a subtle live elapsed timer next to `Thinking it through...` while Gemini responds (with optional tenths and post-completion retention).", "Add **ThinkingPanel** plugin to remove dark mismatched fade bands on tool-call previews, enable scrollable tool-call history, and support a customizable max height when manually expanded.", "Fix **SidebarMore**: fold `Daily brief` into `More` by default so `Customize` stays as the second sidebar item, and strip stale active/background styles on injected `More` popup items on the Connector/Discover page.", "Fix false completion notifications when switching away from a still-spinning chat (`evaluateAwayCompletion` checks sidebar spinner state and requires real stream/spinner transitions), and fix **ChatListStatus** to show the spinner on the active chat and while subagents are running (`N subagents running`).", 'Remove web **AutoAllow** plugin now that Gemini natively provides "Always allow".'] }, { version: "0.2.61", date: "2026-12-11", notes: ["Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists."] }, { version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }, { version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }, { version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.63", date: "2026-12-11", notes: ["**Settings**: Move the `New` badge from the plugin card title row to the bottom-right footer corner so long plugin names no longer truncate.", '**SidebarMore**: Promote `Customize` outside into the sidebar right before `More` whenever "Move Customize into More" is off (even when Gemini natively places `Customize` inside `More`), and add a **Hide New chat** option to hide the sidebar\'s `New chat` entry.', "**ChatListStatus**: Replace the bordered CSS spinner with Gemini's official open-arc rounded-cap SVG spinner (`progress_activity` style, no background track).", "**MessageTimestamps**: Fix horizontal offset when a reply is still in thinking/tool-call state (`model-thoughts` fallback) and fix vertical occlusion when a user prompt includes uploaded images or file previews above the text bubble."] }, { version: "0.2.62", date: "2026-12-11", notes: ["Add **ComposerBottomOffset** plugin to customize the distance between the bottom composer and the bottom of the page (default `50%`, half of Gemini's original spacing, live slider).", "Add **ResponseTimer** plugin showing a subtle live elapsed timer next to `Thinking it through...` while Gemini responds (with optional tenths and post-completion retention).", "Add **ThinkingPanel** plugin to remove dark mismatched fade bands on tool-call previews, enable scrollable tool-call history, and support a customizable max height when manually expanded.", "Fix **SidebarMore**: fold `Daily brief` into `More` by default so `Customize` stays as the second sidebar item, and strip stale active/background styles on injected `More` popup items on the Connector/Discover page.", "Fix false completion notifications when switching away from a still-spinning chat (`evaluateAwayCompletion` checks sidebar spinner state and requires real stream/spinner transitions), and fix **ChatListStatus** to show the spinner on the active chat and while subagents are running (`N subagents running`).", 'Remove web **AutoAllow** plugin now that Gemini natively provides "Always allow".'] }, { version: "0.2.61", date: "2026-12-11", notes: ["Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists."] }, { version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }, { version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }, { version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }, { version: "0.2.1", date: "2026-11-30", notes: ["Adapt the outline, stars, chat-list status, and PreferTask to Gemini Task threads."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1734,7 +1734,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.62" : "0.0.0";
+  var VERSION = true ? "0.2.63" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -6619,12 +6619,13 @@ Public License instead of this License.  But first, please read
       const gemini = ctx.use("gemini");
       const status = /* @__PURE__ */ new Map();
       ctx.css(`
-      .ggpp-cls { display: inline-block; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; }
-      .ggpp-cls[data-s="live"] { border: 2px solid color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 28%, transparent); border-top-color: var(--gem-sys-color--on-surface, currentColor); background: transparent; animation: ggpp-cls-spin .8s linear infinite; }
+      .ggpp-cls { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; color: var(--gem-sys-color--on-surface, currentColor); }
+      .ggpp-cls[data-s="live"] { background: transparent; border: none; }
+      .ggpp-cls[data-s="live"] .ggpp-cls-ring { width: 16px; height: 16px; display: block; animation: ggpp-cls-spin .85s linear infinite; }
       .ggpp-cls[data-s="done"] { width: 8px; height: 8px; background: var(--gem-sys-color--on-surface, currentColor); }
       .ggpp-cls[data-s="error"] { width: 8px; height: 8px; background: #ef4444; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] { animation: none; border-color: var(--gem-sys-color--on-surface, currentColor); } }
+      @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-ring { animation: none; } }
       remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; align-items: center; justify-content: center; min-width: 16px; min-height: 16px; opacity: 1 !important; visibility: visible !important; }
       .hovered-trailing-content:has(> .ggpp-cls) { opacity: 1 !important; visibility: visible !important; }
       .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 0; }
@@ -6646,6 +6647,13 @@ Public License instead of this License.  But first, please read
           }
           placeStatusMark(row, mark);
           mark.dataset.s = s3;
+          if (s3 === "live") {
+            if (!mark.querySelector(".ggpp-cls-ring")) {
+              mark.innerHTML = '<svg class="ggpp-cls-ring" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="30.6 10.2"/></svg>';
+            }
+          } else if (mark.firstChild) {
+            mark.textContent = "";
+          }
           mark.title = s3 === "live" ? "Replying…" : s3 === "done" ? "New reply" : "Ended with an error";
         }
       }
@@ -10555,9 +10563,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         content: attr(data-ggpp-ts); display: block; font: 400 11px/16px var(--ggpp-font);
         color: var(--gem-sys-color--on-surface-variant, #888); opacity: .8; margin-bottom: .125rem;
       }
-      /* Prompts: pinned just above the right edge of the bubble, whatever layout the host uses. */
+      /* Prompts: pinned just above the right edge of the bubble (or attached image), whatever layout the host uses. */
       user-query[data-ggpp-ts] { position: relative; }
-      user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, -16px); margin: 0; white-space: nowrap; }
+      user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, -16px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
       model-response[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); }
       @media print { :is(user-query, model-response)[data-ggpp-ts]::before { display: none; } }
       ${immersiveTimestampHideCss()} { display: none !important; }
@@ -10588,14 +10596,28 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         if (el.dataset.ggppTs !== text) el.dataset.ggppTs = text;
         const box = el.getBoundingClientRect();
         if (el.matches(gemini.SEL.modelResponse)) {
-          const block = el.querySelector(`${gemini.SEL.modelText} > *`);
-          if (block) el.style.setProperty("--ggpp-ts-start", `${Math.max(0, block.getBoundingClientRect().left - box.left)}px`);
+          const anchor = [...el.querySelectorAll(
+            `${gemini.SEL.modelText} > *, ${gemini.SEL.modelText}, ${gemini.SEL.thoughts}, .response-container-content, .model-response-text`
+          )].find((n2) => n2.getBoundingClientRect().width > 0) ?? null;
+          if (anchor) {
+            el.style.setProperty("--ggpp-ts-start", `${Math.max(0, anchor.getBoundingClientRect().left - box.left)}px`);
+          }
         } else {
           const bubble = el.querySelector(gemini.SEL.userBubble);
           if (bubble) {
             const b3 = bubble.getBoundingClientRect();
-            el.style.setProperty("--ggpp-ts-end", `${Math.max(0, box.right - b3.right + 4)}px`);
-            el.style.setProperty("--ggpp-ts-top", `${b3.top - box.top - 17}px`);
+            let topMost = b3.top;
+            let rightMost = b3.right;
+            for (const media of el.querySelectorAll(
+              "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *"
+            )) {
+              const r3 = media.getBoundingClientRect();
+              if (r3.width <= 0 || r3.height <= 0) continue;
+              if (r3.top < topMost) topMost = r3.top;
+              if (r3.right > rightMost) rightMost = r3.right;
+            }
+            el.style.setProperty("--ggpp-ts-end", `${Math.max(0, box.right - rightMost + 4)}px`);
+            el.style.setProperty("--ggpp-ts-top", `${topMost - box.top - 17}px`);
           }
         }
       }
@@ -12018,7 +12040,7 @@ ${depth === 0 ? "\n" : ""}`;
     return row;
   }
 
-  var settings_default = ".ggpp-settings { height: min(760px, calc(100vh - 48px)); }\n.ggpp-settings .ggpp-modal-body { flex: 1; padding: 0; overflow: hidden; }\n.ggpp-shell { display: flex; height: 100%; min-height: 0; border-top: 1px solid var(--ggpp-border-soft); }\n\n.ggpp-nav {\n  flex: none;\n  width: 200px;\n  padding: 12px;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  border-right: 1px solid var(--ggpp-border-soft);\n}\n\n.ggpp-nav-item {\n  all: unset;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  height: 40px;\n  padding: 0 16px;\n  border-radius: 20px;\n  font: 500 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n}\n\n.ggpp-nav-item:hover { background: var(--ggpp-hover); }\n.ggpp-nav-item.ggpp-on { background: var(--ggpp-accent-soft); color: var(--ggpp-fg); }\n.ggpp-nav-item:focus-visible { outline: 2px solid var(--ggpp-accent); }\n\n.ggpp-version {\n  margin-top: auto;\n  padding: 8px 16px;\n  font-size: 11px;\n  line-height: 16px;\n  color: var(--ggpp-fg-3);\n  opacity: 0.7;\n}\n\n.ggpp-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.ggpp-pane-head { display: flex; align-items: center; gap: 8px; padding: 16px 24px 8px; }\n.ggpp-pane-head h3 { margin: 0; font: 400 18px/24px var(--ggpp-font); }\n.ggpp-hint { color: var(--ggpp-fg-3); cursor: help; }\n.ggpp-pane-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 24px 20px; overflow: auto; }\n\n.ggpp-banner {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 8px 8px 8px 16px;\n  border-radius: 12px;\n  background: color-mix(in srgb, var(--ggpp-warn) 16%, transparent);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-banner span { flex: 1; }\n.ggpp-banner[hidden] { display: none; }\n\n.ggpp-cats {\n  display: flex;\n  flex-wrap: nowrap;\n  gap: 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: none;\n  flex-shrink: 0;\n  border-bottom: 1px solid var(--ggpp-border-soft);\n}\n.ggpp-cats::-webkit-scrollbar { display: none; }\n\n.ggpp-cat {\n  all: unset;\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex-shrink: 0;\n  height: 32px;\n  padding: 0 10px;\n  margin-bottom: -1px;\n  font: 500 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  border-bottom: 2px solid transparent;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.ggpp-cat:hover { color: var(--ggpp-fg); }\n.ggpp-cat.ggpp-on { color: var(--ggpp-fg); border-bottom-color: var(--ggpp-accent); }\n.ggpp-cat:focus-visible { outline: 2px solid var(--ggpp-accent); }\n\n.ggpp-searchbar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }\n.ggpp-search { flex: 1; min-width: 0; }\n.ggpp-filter { width: 8rem; flex: none; }\n\n.ggpp-plugin-scroll {\n  flex: 1;\n  min-height: 0;\n  overflow: auto;\n  padding: 8px 2px 16px;\n  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent);\n}\n\n.ggpp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }\n\n.ggpp-grid-sep {\n  margin: 20px 0 10px;\n  padding-top: 12px;\n  border-top: 1px solid var(--ggpp-border-soft);\n  font: 500 12px/16px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n}\n\n.ggpp-empty { padding: 32px 0; text-align: center; color: var(--ggpp-fg-2); }\n\n.ggpp-card {\n  display: flex;\n  flex-direction: column;\n  min-height: 112px;\n  border: 1px solid var(--ggpp-border-soft);\n  border-radius: 12px;\n  background: var(--ggpp-surface);\n  overflow: hidden;\n}\n\n.ggpp-card.ggpp-required { opacity: 0.55; }\n.ggpp-card.ggpp-crashed { opacity: 0.7; border-color: var(--ggpp-danger); }\n.ggpp-card-head { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px 12px; min-width: 0; }\n\n.ggpp-card-icon {\n  display: grid;\n  place-items: center;\n  flex: none;\n  width: 28px;\n  height: 28px;\n  border-radius: 8px;\n  background: var(--ggpp-accent-soft);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-card-name { font: 500 14px/20px var(--ggpp-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n.ggpp-spacer { flex: 1; }\n.ggpp-card .ggpp-icon-btn { width: 28px; height: 28px; color: var(--ggpp-fg-3); }\n.ggpp-card .ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n.ggpp-card .ggpp-icon-btn.ggpp-active svg { fill: currentColor; }\n.ggpp-card .ggpp-switch { transform: scale(0.8); margin-left: -4px; }\n\n.ggpp-card-desc {\n  margin: 0;\n  padding: 0 12px 10px;\n  font-size: 13px;\n  line-height: 18px;\n  color: var(--ggpp-fg-2);\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  overflow: hidden;\n}\n\n.ggpp-card-foot { margin-top: auto; padding: 6px 12px; border-top: 1px solid var(--ggpp-border-soft); font-size: 11px; color: var(--ggpp-fg-3); }\n.ggpp-badge { display: inline-grid; color: var(--ggpp-fg-3); cursor: help; }\n.ggpp-badge-err { color: var(--ggpp-danger); }\n\n.ggpp-pill {\n  padding: 0 8px;\n  border-radius: 10px;\n  background: var(--ggpp-accent);\n  color: var(--ggpp-accent-fg);\n  font: 500 11px/18px var(--ggpp-font);\n  margin-left: 6px;\n}\n\n.ggpp-pill-warn { background: color-mix(in srgb, var(--ggpp-warn) 25%, transparent); color: var(--ggpp-fg); }\n.ggpp-error-text { color: var(--ggpp-danger); margin: 0; }\n\n.ggpp-section-label {\n  margin-top: 4px;\n  font: 500 12px/16px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n}\n\n/* fields */\n.ggpp-fields { display: flex; flex-direction: column; gap: 14px; }\n.ggpp-field { display: flex; flex-direction: column; gap: 8px; }\n.ggpp-field-inline { flex-direction: row; align-items: center; gap: 16px; }\n.ggpp-field-head { flex: 1; min-width: 0; }\n.ggpp-field-label { font-weight: 500; display: flex; align-items: center; }\n.ggpp-field-desc { font-size: 13px; line-height: 18px; color: var(--ggpp-fg-2); margin-top: 2px; }\n.ggpp-number-wrap { display: flex; align-items: center; gap: 6px; }\n.ggpp-number { width: 96px; }\n.ggpp-unit { color: var(--ggpp-fg-3); }\n.ggpp-slider-row { display: flex; align-items: center; gap: 12px; }\n.ggpp-slider { flex: 1; accent-color: var(--ggpp-accent); }\n.ggpp-slider-value { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ggpp-fg-2); }\n.ggpp-color { width: 48px; height: 32px; border: 1px solid var(--ggpp-border); border-radius: 8px; background: none; padding: 2px; cursor: pointer; }\n.ggpp-list { display: flex; flex-direction: column; gap: 6px; }\n.ggpp-list-row { display: flex; gap: 6px; align-items: center; }\n.ggpp-list-add { align-self: flex-start; }\n\n@media (width <= 720px) {\n  .ggpp-shell { flex-direction: column; }\n  .ggpp-nav { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--ggpp-border-soft); }\n  .ggpp-version { display: none; }\n}\n\n.ggpp-css-editor {\n  flex: 1;\n  min-height: 260px;\n  font: 13px/20px var(--ggpp-mono);\n  tab-size: 4;\n  white-space: pre;\n  overflow: auto;\n  background: var(--ggpp-surface);\n}\n\n.ggpp-css-editor:disabled { opacity: 0.5; }\n.ggpp-theme-section { padding-bottom: 12px; border-bottom: 1px solid var(--ggpp-border-soft); }\n.ggpp-searchbar[hidden] { display: none; }\n\n.ggpp-sidenav-settings {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 40px;\n  height: 40px;\n  border-radius: 50%;\n  cursor: pointer;\n  color: inherit;\n  flex: none;\n  position: relative;\n}\n.ggpp-sidenav-settings .ggpp-brand-mark {\n  display: block;\n  width: 20px;\n  height: 20px;\n  flex: none;\n  pointer-events: none;\n}\n.ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }\n.ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }\n.mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { display: inline-flex; align-items: center; }\nside-navigation-content.rail .ggpp-sidenav-settings { width: 32px; height: 32px; }\nside-navigation-content.rail .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }\n";
+  var settings_default = ".ggpp-settings { height: min(760px, calc(100vh - 48px)); }\n.ggpp-settings .ggpp-modal-body { flex: 1; padding: 0; overflow: hidden; }\n.ggpp-shell { display: flex; height: 100%; min-height: 0; border-top: 1px solid var(--ggpp-border-soft); }\n\n.ggpp-nav {\n  flex: none;\n  width: 200px;\n  padding: 12px;\n  display: flex;\n  flex-direction: column;\n  gap: 2px;\n  border-right: 1px solid var(--ggpp-border-soft);\n}\n\n.ggpp-nav-item {\n  all: unset;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  height: 40px;\n  padding: 0 16px;\n  border-radius: 20px;\n  font: 500 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n}\n\n.ggpp-nav-item:hover { background: var(--ggpp-hover); }\n.ggpp-nav-item.ggpp-on { background: var(--ggpp-accent-soft); color: var(--ggpp-fg); }\n.ggpp-nav-item:focus-visible { outline: 2px solid var(--ggpp-accent); }\n\n.ggpp-version {\n  margin-top: auto;\n  padding: 8px 16px;\n  font-size: 11px;\n  line-height: 16px;\n  color: var(--ggpp-fg-3);\n  opacity: 0.7;\n}\n\n.ggpp-pane { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n.ggpp-pane-head { display: flex; align-items: center; gap: 8px; padding: 16px 24px 8px; }\n.ggpp-pane-head h3 { margin: 0; font: 400 18px/24px var(--ggpp-font); }\n.ggpp-hint { color: var(--ggpp-fg-3); cursor: help; }\n.ggpp-pane-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 24px 20px; overflow: auto; }\n\n.ggpp-banner {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 8px 8px 8px 16px;\n  border-radius: 12px;\n  background: color-mix(in srgb, var(--ggpp-warn) 16%, transparent);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-banner span { flex: 1; }\n.ggpp-banner[hidden] { display: none; }\n\n.ggpp-cats {\n  display: flex;\n  flex-wrap: nowrap;\n  gap: 2px;\n  overflow-x: auto;\n  overflow-y: hidden;\n  scrollbar-width: none;\n  flex-shrink: 0;\n  border-bottom: 1px solid var(--ggpp-border-soft);\n}\n.ggpp-cats::-webkit-scrollbar { display: none; }\n\n.ggpp-cat {\n  all: unset;\n  position: relative;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  flex-shrink: 0;\n  height: 32px;\n  padding: 0 10px;\n  margin-bottom: -1px;\n  font: 500 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  border-bottom: 2px solid transparent;\n  white-space: nowrap;\n  cursor: pointer;\n}\n\n.ggpp-cat:hover { color: var(--ggpp-fg); }\n.ggpp-cat.ggpp-on { color: var(--ggpp-fg); border-bottom-color: var(--ggpp-accent); }\n.ggpp-cat:focus-visible { outline: 2px solid var(--ggpp-accent); }\n\n.ggpp-searchbar { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }\n.ggpp-search { flex: 1; min-width: 0; }\n.ggpp-filter { width: 8rem; flex: none; }\n\n.ggpp-plugin-scroll {\n  flex: 1;\n  min-height: 0;\n  overflow: auto;\n  padding: 8px 2px 16px;\n  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent);\n}\n\n.ggpp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }\n\n.ggpp-grid-sep {\n  margin: 20px 0 10px;\n  padding-top: 12px;\n  border-top: 1px solid var(--ggpp-border-soft);\n  font: 500 12px/16px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n}\n\n.ggpp-empty { padding: 32px 0; text-align: center; color: var(--ggpp-fg-2); }\n\n.ggpp-card {\n  display: flex;\n  flex-direction: column;\n  min-height: 112px;\n  border: 1px solid var(--ggpp-border-soft);\n  border-radius: 12px;\n  background: var(--ggpp-surface);\n  overflow: hidden;\n}\n\n.ggpp-card.ggpp-required { opacity: 0.55; }\n.ggpp-card.ggpp-crashed { opacity: 0.7; border-color: var(--ggpp-danger); }\n.ggpp-card-head { display: flex; align-items: center; gap: 6px; padding: 10px 10px 4px 12px; min-width: 0; }\n\n.ggpp-card-icon {\n  display: grid;\n  place-items: center;\n  flex: none;\n  width: 28px;\n  height: 28px;\n  border-radius: 8px;\n  background: var(--ggpp-accent-soft);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-card-name { font: 500 14px/20px var(--ggpp-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }\n.ggpp-spacer { flex: 1; }\n.ggpp-card .ggpp-icon-btn { width: 28px; height: 28px; color: var(--ggpp-fg-3); }\n.ggpp-card .ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n.ggpp-card .ggpp-icon-btn.ggpp-active svg { fill: currentColor; }\n.ggpp-card .ggpp-switch { transform: scale(0.8); margin-left: -4px; }\n\n.ggpp-card-desc {\n  margin: 0;\n  padding: 0 12px 10px;\n  font-size: 13px;\n  line-height: 18px;\n  color: var(--ggpp-fg-2);\n  display: -webkit-box;\n  -webkit-line-clamp: 2;\n  -webkit-box-orient: vertical;\n  overflow: hidden;\n}\n\n.ggpp-card-foot {\n  margin-top: auto;\n  padding: 6px 12px;\n  border-top: 1px solid var(--ggpp-border-soft);\n  font-size: 11px;\n  color: var(--ggpp-fg-3);\n  display: flex;\n  align-items: center;\n  justify-content: space-between;\n  gap: 8px;\n}\n.ggpp-card-authors { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n.ggpp-badge { display: inline-grid; color: var(--ggpp-fg-3); cursor: help; }\n.ggpp-badge-err { color: var(--ggpp-danger); }\n\n.ggpp-pill {\n  padding: 0 8px;\n  border-radius: 10px;\n  background: var(--ggpp-accent);\n  color: var(--ggpp-accent-fg);\n  font: 500 11px/18px var(--ggpp-font);\n  margin-left: 6px;\n}\n.ggpp-pill-foot { margin-left: auto; flex: none; }\n\n.ggpp-pill-warn { background: color-mix(in srgb, var(--ggpp-warn) 25%, transparent); color: var(--ggpp-fg); }\n.ggpp-error-text { color: var(--ggpp-danger); margin: 0; }\n\n.ggpp-section-label {\n  margin-top: 4px;\n  font: 500 12px/16px var(--ggpp-font);\n  color: var(--ggpp-fg-3);\n  text-transform: uppercase;\n  letter-spacing: 0.05em;\n}\n\n/* fields */\n.ggpp-fields { display: flex; flex-direction: column; gap: 14px; }\n.ggpp-field { display: flex; flex-direction: column; gap: 8px; }\n.ggpp-field-inline { flex-direction: row; align-items: center; gap: 16px; }\n.ggpp-field-head { flex: 1; min-width: 0; }\n.ggpp-field-label { font-weight: 500; display: flex; align-items: center; }\n.ggpp-field-desc { font-size: 13px; line-height: 18px; color: var(--ggpp-fg-2); margin-top: 2px; }\n.ggpp-number-wrap { display: flex; align-items: center; gap: 6px; }\n.ggpp-number { width: 96px; }\n.ggpp-unit { color: var(--ggpp-fg-3); }\n.ggpp-slider-row { display: flex; align-items: center; gap: 12px; }\n.ggpp-slider { flex: 1; accent-color: var(--ggpp-accent); }\n.ggpp-slider-value { min-width: 48px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ggpp-fg-2); }\n.ggpp-color { width: 48px; height: 32px; border: 1px solid var(--ggpp-border); border-radius: 8px; background: none; padding: 2px; cursor: pointer; }\n.ggpp-list { display: flex; flex-direction: column; gap: 6px; }\n.ggpp-list-row { display: flex; gap: 6px; align-items: center; }\n.ggpp-list-add { align-self: flex-start; }\n\n@media (width <= 720px) {\n  .ggpp-shell { flex-direction: column; }\n  .ggpp-nav { width: auto; flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid var(--ggpp-border-soft); }\n  .ggpp-version { display: none; }\n}\n\n.ggpp-css-editor {\n  flex: 1;\n  min-height: 260px;\n  font: 13px/20px var(--ggpp-mono);\n  tab-size: 4;\n  white-space: pre;\n  overflow: auto;\n  background: var(--ggpp-surface);\n}\n\n.ggpp-css-editor:disabled { opacity: 0.5; }\n.ggpp-theme-section { padding-bottom: 12px; border-bottom: 1px solid var(--ggpp-border-soft); }\n.ggpp-searchbar[hidden] { display: none; }\n\n.ggpp-sidenav-settings {\n  all: unset;\n  box-sizing: border-box;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  width: 40px;\n  height: 40px;\n  border-radius: 50%;\n  cursor: pointer;\n  color: inherit;\n  flex: none;\n  position: relative;\n}\n.ggpp-sidenav-settings .ggpp-brand-mark {\n  display: block;\n  width: 20px;\n  height: 20px;\n  flex: none;\n  pointer-events: none;\n}\n.ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }\n.ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }\n.mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { display: inline-flex; align-items: center; }\nside-navigation-content.rail .ggpp-sidenav-settings { width: 32px; height: 32px; }\nside-navigation-content.rail .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }\n";
 
   var RECENT_DAYS = 7;
   var NEW_DAYS = 2;
@@ -12268,7 +12290,6 @@ ${depth === 0 ? "\n" : ""}`;
                 crashed && badge(I3.ban, `This plugin failed to start${p3.error ? `: ${p3.error}` : ""}`, "ggpp-badge-err"),
                 p3.def.required && badge(I3.info, "This plugin is required for GG++ to work"),
                 p3.def.requiresRestart && badge(I3.reset, "Needs a page reload to fully apply"),
-                isNew(p3) && h4("span", { class: "ggpp-pill" }, "New"),
                 h4("span", { class: "ggpp-spacer" }),
                 active2(
                   ui.iconButton(I3.star, starred ? "Remove from favorites" : "Add to favorites", () => {
@@ -12290,7 +12311,12 @@ ${depth === 0 ? "\n" : ""}`;
                 h4("span", { title: lockReason }, ui.switch(p3.enabled || p3.implicit, toggle, locked2))
               ),
               h4("p", { class: "ggpp-card-desc", title: p3.def.description }, p3.def.description),
-              p3.def.authors?.length && h4("footer", { class: "ggpp-card-foot" }, p3.def.authors.join(", "))
+              (p3.def.authors?.length || isNew(p3)) && h4(
+                "footer",
+                { class: "ggpp-card-foot" },
+                h4("span", { class: "ggpp-card-authors" }, p3.def.authors?.join(", ") ?? ""),
+                isNew(p3) && h4("span", { class: "ggpp-pill ggpp-pill-foot" }, "New")
+              )
             );
           }
           const refresh = () => {
@@ -12628,7 +12654,11 @@ ${depth === 0 ? "\n" : ""}`;
 
   var FOLD_ATTR = "data-ggpp-sidebar-folded";
   var INJECT_ATTR = "data-ggpp-sidebar-more";
-  var OVERFLOW_BTN_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button'] button";
+  var PROMOTE_ATTR = "data-ggpp-sidebar-promoted";
+  var HIDE_MORE_ATTR = "data-ggpp-sidebar-more-hidden";
+  var OVERFLOW_ITEM_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button']";
+  var OVERFLOW_BTN_SEL = `${OVERFLOW_ITEM_SEL} button`;
+  var NEW_CHAT_ITEM_SEL = "gem-nav-list-item[data-test-id='new-chat-button']";
   function readIconName(el) {
     const ic = el?.querySelector("mat-icon, .lumi-symbols, .google-symbols");
     if (!ic) return "";
@@ -12661,6 +12691,7 @@ ${depth === 0 ? "\n" : ""}`;
     liveSettings: true,
     updated: "2026-12-11",
     settings: {
+      hideNewChat: { type: "boolean", label: "Hide New chat", description: "Hide the New chat button from the sidebar.", default: false },
       dailyBrief: { type: "boolean", label: "Move Daily brief into More", description: "Hide Daily brief from the sidebar and show it in the More popup.", default: true },
       library: { type: "boolean", label: "Move Library into More", description: "Hide Library from the sidebar and show it in the More popup.", default: true },
       images: { type: "boolean", label: "Move Images into More", description: "Hide Images from the sidebar and show it in the More popup.", default: true },
@@ -12670,8 +12701,12 @@ ${depth === 0 ? "\n" : ""}`;
     start(ctx) {
       const gemini = ctx.use("gemini");
       const folded = /* @__PURE__ */ new Map();
+      let customizeHref = null;
+      let customizeIcon = "settings_alt";
+      let customizeLabel = "Customize";
       ctx.css(`
-      gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
+      gem-nav-list-item[${FOLD_ATTR}="1"],
+      gem-menu-item[${HIDE_MORE_ATTR}="1"] { display: none !important; }
       gem-menu-item[${INJECT_ATTR}],
       gem-menu-item[${INJECT_ATTR}] > a,
       gem-menu-item[${INJECT_ATTR}] > button,
@@ -12686,9 +12721,49 @@ ${depth === 0 ? "\n" : ""}`;
       }
     `);
       const isKeyEnabled = (key) => !!ctx.settings[key];
+      function buildPromotedSidebarItem(template, href) {
+        const clone3 = template.cloneNode(true);
+        clone3.removeAttribute("data-test-id");
+        clone3.removeAttribute(FOLD_ATTR);
+        clone3.removeAttribute("jslog");
+        clone3.removeAttribute("id");
+        clone3.setAttribute(PROMOTE_ATTR, "customize");
+        const trigger = clone3.querySelector("a, button");
+        if (trigger) {
+          trigger.removeAttribute("jslog");
+          trigger.removeAttribute("aria-expanded");
+          trigger.removeAttribute("aria-haspopup");
+          trigger.setAttribute("aria-label", customizeLabel);
+          if (trigger.tagName === "A") trigger.setAttribute("href", href);
+        }
+        const matIcon = clone3.querySelector("mat-icon, .lumi-symbols, .google-symbols");
+        if (matIcon) {
+          matIcon.setAttribute("fonticon", customizeIcon);
+          matIcon.setAttribute("data-mat-icon-name", customizeIcon);
+          matIcon.setAttribute("data-mat-icon-type", "font");
+          matIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+          matIcon.classList.add("lumi-symbols", "mat-ligature-font");
+          matIcon.textContent = "";
+        }
+        const titleEl = clone3.querySelector(".title-text, .label");
+        if (titleEl) titleEl.textContent = customizeLabel;
+        const onClick = (e3) => {
+          e3.preventDefault();
+          e3.stopPropagation();
+          gemini.navigate(href);
+        };
+        (trigger ?? clone3).addEventListener("click", onClick);
+        return clone3;
+      }
       function syncSidebar() {
         folded.clear();
-        const items = document.querySelectorAll("side-navigation-content gem-nav-list-item");
+        const newChatItem = document.querySelector(NEW_CHAT_ITEM_SEL);
+        if (newChatItem) {
+          if (ctx.settings.hideNewChat) newChatItem.setAttribute(FOLD_ATTR, "1");
+          else newChatItem.removeAttribute(FOLD_ATTR);
+        }
+        let hasNativeCustomize = false;
+        const items = document.querySelectorAll(`side-navigation-content gem-nav-list-item:not([${PROMOTE_ATTR}])`);
         for (const item of items) {
           const trigger = item.querySelector("a, button");
           if (!trigger) continue;
@@ -12702,6 +12777,12 @@ ${depth === 0 ? "\n" : ""}`;
             label
           });
           if (!key) continue;
+          if (key === "customize") {
+            hasNativeCustomize = true;
+            if (href) customizeHref = href;
+            if (iconName) customizeIcon = iconName;
+            if (label) customizeLabel = label;
+          }
           if (isKeyEnabled(key)) {
             item.setAttribute(FOLD_ATTR, "1");
             const prev = folded.get(key);
@@ -12711,6 +12792,18 @@ ${depth === 0 ? "\n" : ""}`;
           } else {
             item.removeAttribute(FOLD_ATTR);
           }
+        }
+        const existingPromoted = document.querySelector(`gem-nav-list-item[${PROMOTE_ATTR}="customize"]`);
+        const wantPromotedCustomize = !isKeyEnabled("customize") && !hasNativeCustomize;
+        if (wantPromotedCustomize) {
+          const overflowItem = document.querySelector(OVERFLOW_ITEM_SEL);
+          if (overflowItem && !existingPromoted) {
+            const template = newChatItem ?? overflowItem;
+            const fallbackHref = customizeHref ?? `${gemini.newChatUrl().replace(/\/app\/?$/, "")}/customize`;
+            overflowItem.before(buildPromotedSidebarItem(template, fallbackHref));
+          }
+        } else {
+          existingPromoted?.remove();
         }
       }
       function buildMenuItem(template, entry) {
@@ -12793,6 +12886,24 @@ ${depth === 0 ? "\n" : ""}`;
         const nativeItems = [...menu.querySelectorAll(`gem-menu-item:not([${INJECT_ATTR}])`)];
         const template = nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ?? nativeItems[0];
         if (!template) return;
+        for (const nativeItem of nativeItems) {
+          const linkHref = nativeItem.querySelector("a")?.getAttribute("href");
+          const nativeKey = classifySidebarNavItem({
+            testId: nativeItem.getAttribute("data-test-id"),
+            href: linkHref,
+            icon: readIconName(nativeItem),
+            label: nativeItem.querySelector(".label")?.textContent ?? nativeItem.textContent
+          });
+          if (nativeKey === "customize") {
+            if (linkHref) customizeHref = linkHref;
+            const ic = readIconName(nativeItem);
+            if (ic) customizeIcon = ic;
+            const lbl = nativeItem.querySelector(".label")?.textContent?.replace(/\s+/g, " ").trim();
+            if (lbl) customizeLabel = lbl;
+            if (!isKeyEnabled("customize")) nativeItem.setAttribute(HIDE_MORE_ATTR, "1");
+            else nativeItem.removeAttribute(HIDE_MORE_ATTR);
+          }
+        }
         const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
         const existingPaths = new Set(
           nativeItems.map((el) => normalizePath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean)
@@ -12881,8 +12992,11 @@ ${depth === 0 ? "\n" : ""}`;
         for (const el of document.querySelectorAll(`[${FOLD_ATTR}]`)) {
           el.removeAttribute(FOLD_ATTR);
         }
-        for (const el of document.querySelectorAll(`[${INJECT_ATTR}]`)) {
+        for (const el of document.querySelectorAll(`[${INJECT_ATTR}], [${PROMOTE_ATTR}]`)) {
           el.remove();
+        }
+        for (const el of document.querySelectorAll(`[${HIDE_MORE_ATTR}]`)) {
+          el.removeAttribute(HIDE_MORE_ATTR);
         }
       });
       syncSidebar();

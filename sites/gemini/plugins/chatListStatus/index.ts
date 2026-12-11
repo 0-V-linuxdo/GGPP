@@ -309,12 +309,13 @@ export default definePlugin({
     const status = new Map<string, Status>();
 
     ctx.css(`
-      .ggpp-cls { display: inline-block; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; }
-      .ggpp-cls[data-s="live"] { border: 2px solid color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 28%, transparent); border-top-color: var(--gem-sys-color--on-surface, currentColor); background: transparent; animation: ggpp-cls-spin .8s linear infinite; }
+      .ggpp-cls { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; color: var(--gem-sys-color--on-surface, currentColor); }
+      .ggpp-cls[data-s="live"] { background: transparent; border: none; }
+      .ggpp-cls[data-s="live"] .ggpp-cls-ring { width: 16px; height: 16px; display: block; animation: ggpp-cls-spin .85s linear infinite; }
       .ggpp-cls[data-s="done"] { width: 8px; height: 8px; background: var(--gem-sys-color--on-surface, currentColor); }
       .ggpp-cls[data-s="error"] { width: 8px; height: 8px; background: #ef4444; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] { animation: none; border-color: var(--gem-sys-color--on-surface, currentColor); } }
+      @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-ring { animation: none; } }
       remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; align-items: center; justify-content: center; min-width: 16px; min-height: 16px; opacity: 1 !important; visibility: visible !important; }
       .hovered-trailing-content:has(> .ggpp-cls) { opacity: 1 !important; visibility: visible !important; }
       .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 0; }
@@ -339,6 +340,14 @@ export default definePlugin({
         }
         placeStatusMark(row, mark);
         mark.dataset.s = s;
+        if (s === "live") {
+          if (!mark.querySelector(".ggpp-cls-ring")) {
+            mark.innerHTML =
+              '<svg class="ggpp-cls-ring" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="30.6 10.2"/></svg>';
+          }
+        } else if (mark.firstChild) {
+          mark.textContent = "";
+        }
         mark.title = s === "live" ? "Replying…" : s === "done" ? "New reply" : "Ended with an error";
       }
     }

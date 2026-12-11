@@ -41,9 +41,9 @@ export default definePlugin({
         content: attr(data-ggpp-ts); display: block; font: 400 11px/16px var(--ggpp-font);
         color: var(--gem-sys-color--on-surface-variant, #888); opacity: .8; margin-bottom: .125rem;
       }
-      /* Prompts: pinned just above the right edge of the bubble, whatever layout the host uses. */
+      /* Prompts: pinned just above the right edge of the bubble (or attached image), whatever layout the host uses. */
       user-query[data-ggpp-ts] { position: relative; }
-      user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, -16px); margin: 0; white-space: nowrap; }
+      user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, -16px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
       model-response[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); }
       @media print { :is(user-query, model-response)[data-ggpp-ts]::before { display: none; } }
       ${immersiveTimestampHideCss()} { display: none !important; }
@@ -79,14 +79,29 @@ export default definePlugin({
       // Line the label up with the visible text column (Gemini centres reply blocks and right-aligns prompts).
       const box = el.getBoundingClientRect();
       if (el.matches(gemini.SEL.modelResponse)) {
-        const block = el.querySelector<HTMLElement>(`${gemini.SEL.modelText} > *`);
-        if (block) el.style.setProperty("--ggpp-ts-start", `${Math.max(0, block.getBoundingClientRect().left - box.left)}px`);
+        const anchor =
+          [...el.querySelectorAll<HTMLElement>(
+            `${gemini.SEL.modelText} > *, ${gemini.SEL.modelText}, ${gemini.SEL.thoughts}, .response-container-content, .model-response-text`,
+          )].find((n) => n.getBoundingClientRect().width > 0) ?? null;
+        if (anchor) {
+          el.style.setProperty("--ggpp-ts-start", `${Math.max(0, anchor.getBoundingClientRect().left - box.left)}px`);
+        }
       } else {
         const bubble = el.querySelector<HTMLElement>(gemini.SEL.userBubble);
         if (bubble) {
           const b = bubble.getBoundingClientRect();
-          el.style.setProperty("--ggpp-ts-end", `${Math.max(0, box.right - b.right + 4)}px`);
-          el.style.setProperty("--ggpp-ts-top", `${b.top - box.top - 17}px`);
+          let topMost = b.top;
+          let rightMost = b.right;
+          for (const media of el.querySelectorAll<HTMLElement>(
+            "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *",
+          )) {
+            const r = media.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) continue;
+            if (r.top < topMost) topMost = r.top;
+            if (r.right > rightMost) rightMost = r.right;
+          }
+          el.style.setProperty("--ggpp-ts-end", `${Math.max(0, box.right - rightMost + 4)}px`);
+          el.style.setProperty("--ggpp-ts-top", `${topMost - box.top - 17}px`);
         }
       }
     }

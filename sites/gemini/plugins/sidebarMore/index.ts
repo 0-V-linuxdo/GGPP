@@ -15,7 +15,11 @@ interface FoldedSidebarEntry {
 
 const FOLD_ATTR = "data-ggpp-sidebar-folded";
 const INJECT_ATTR = "data-ggpp-sidebar-more";
-const OVERFLOW_BTN_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button'] button";
+const PROMOTE_ATTR = "data-ggpp-sidebar-promoted";
+const HIDE_MORE_ATTR = "data-ggpp-sidebar-more-hidden";
+const OVERFLOW_ITEM_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button']";
+const OVERFLOW_BTN_SEL = `${OVERFLOW_ITEM_SEL} button`;
+const NEW_CHAT_ITEM_SEL = "gem-nav-list-item[data-test-id='new-chat-button']";
 
 function readIconName(el: Element | null | undefined): string {
   const ic = el?.querySelector("mat-icon, .lumi-symbols, .google-symbols");
@@ -57,6 +61,7 @@ export default definePlugin({
   liveSettings: true,
   updated: "2026-12-11",
   settings: {
+    hideNewChat: { type: "boolean", label: "Hide New chat", description: "Hide the New chat button from the sidebar.", default: false },
     dailyBrief: { type: "boolean", label: "Move Daily brief into More", description: "Hide Daily brief from the sidebar and show it in the More popup.", default: true },
     library: { type: "boolean", label: "Move Library into More", description: "Hide Library from the sidebar and show it in the More popup.", default: true },
     images: { type: "boolean", label: "Move Images into More", description: "Hide Images from the sidebar and show it in the More popup.", default: true },
@@ -66,9 +71,13 @@ export default definePlugin({
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     const folded = new Map<SidebarFoldKey, FoldedSidebarEntry>();
+    let customizeHref: string | null = null;
+    let customizeIcon = "settings_alt";
+    let customizeLabel = "Customize";
 
     ctx.css(`
-      gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
+      gem-nav-list-item[${FOLD_ATTR}="1"],
+      gem-menu-item[${HIDE_MORE_ATTR}="1"] { display: none !important; }
       gem-menu-item[${INJECT_ATTR}],
       gem-menu-item[${INJECT_ATTR}] > a,
       gem-menu-item[${INJECT_ATTR}] > button,
@@ -85,9 +94,53 @@ export default definePlugin({
 
     const isKeyEnabled = (key: SidebarFoldKey): boolean => !!ctx.settings[key];
 
+    function buildPromotedSidebarItem(template: HTMLElement, href: string): HTMLElement {
+      const clone = template.cloneNode(true) as HTMLElement;
+      clone.removeAttribute("data-test-id");
+      clone.removeAttribute(FOLD_ATTR);
+      clone.removeAttribute("jslog");
+      clone.removeAttribute("id");
+      clone.setAttribute(PROMOTE_ATTR, "customize");
+
+      const trigger = clone.querySelector<HTMLElement>("a, button");
+      if (trigger) {
+        trigger.removeAttribute("jslog");
+        trigger.removeAttribute("aria-expanded");
+        trigger.removeAttribute("aria-haspopup");
+        trigger.setAttribute("aria-label", customizeLabel);
+        if (trigger.tagName === "A") trigger.setAttribute("href", href);
+      }
+      const matIcon = clone.querySelector<HTMLElement>("mat-icon, .lumi-symbols, .google-symbols");
+      if (matIcon) {
+        matIcon.setAttribute("fonticon", customizeIcon);
+        matIcon.setAttribute("data-mat-icon-name", customizeIcon);
+        matIcon.setAttribute("data-mat-icon-type", "font");
+        matIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+        matIcon.classList.add("lumi-symbols", "mat-ligature-font");
+        matIcon.textContent = "";
+      }
+      const titleEl = clone.querySelector<HTMLElement>(".title-text, .label");
+      if (titleEl) titleEl.textContent = customizeLabel;
+
+      const onClick = (e: Event) => {
+        e.preventDefault();
+        e.stopPropagation();
+        gemini.navigate(href);
+      };
+      (trigger ?? clone).addEventListener("click", onClick);
+      return clone;
+    }
+
     function syncSidebar() {
       folded.clear();
-      const items = document.querySelectorAll<HTMLElement>("side-navigation-content gem-nav-list-item");
+      const newChatItem = document.querySelector<HTMLElement>(NEW_CHAT_ITEM_SEL);
+      if (newChatItem) {
+        if (ctx.settings.hideNewChat) newChatItem.setAttribute(FOLD_ATTR, "1");
+        else newChatItem.removeAttribute(FOLD_ATTR);
+      }
+
+      let hasNativeCustomize = false;
+      const items = document.querySelectorAll<HTMLElement>(`side-navigation-content gem-nav-list-item:not([${PROMOTE_ATTR}])`);
       for (const item of items) {
         const trigger = item.querySelector<HTMLElement>("a, button");
         if (!trigger) continue;
@@ -101,6 +154,12 @@ export default definePlugin({
           label,
         });
         if (!key) continue;
+        if (key === "customize") {
+          hasNativeCustomize = true;
+          if (href) customizeHref = href;
+          if (iconName) customizeIcon = iconName;
+          if (label) customizeLabel = label;
+        }
         if (isKeyEnabled(key)) {
           item.setAttribute(FOLD_ATTR, "1");
           const prev = folded.get(key);
@@ -110,6 +169,19 @@ export default definePlugin({
         } else {
           item.removeAttribute(FOLD_ATTR);
         }
+      }
+
+      const existingPromoted = document.querySelector<HTMLElement>(`gem-nav-list-item[${PROMOTE_ATTR}="customize"]`);
+      const wantPromotedCustomize = !isKeyEnabled("customize") && !hasNativeCustomize;
+      if (wantPromotedCustomize) {
+        const overflowItem = document.querySelector<HTMLElement>(OVERFLOW_ITEM_SEL);
+        if (overflowItem && !existingPromoted) {
+          const template = newChatItem ?? overflowItem;
+          const fallbackHref = customizeHref ?? `${gemini.newChatUrl().replace(/\/app\/?$/, "")}/customize`;
+          overflowItem.before(buildPromotedSidebarItem(template, fallbackHref));
+        }
+      } else {
+        existingPromoted?.remove();
       }
     }
 
@@ -200,6 +272,25 @@ export default definePlugin({
       const nativeItems = [...menu.querySelectorAll<HTMLElement>(`gem-menu-item:not([${INJECT_ATTR}])`)];
       const template = nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ?? nativeItems[0];
       if (!template) return;
+
+      for (const nativeItem of nativeItems) {
+        const linkHref = nativeItem.querySelector("a")?.getAttribute("href");
+        const nativeKey = classifySidebarNavItem({
+          testId: nativeItem.getAttribute("data-test-id"),
+          href: linkHref,
+          icon: readIconName(nativeItem),
+          label: nativeItem.querySelector(".label")?.textContent ?? nativeItem.textContent,
+        });
+        if (nativeKey === "customize") {
+          if (linkHref) customizeHref = linkHref;
+          const ic = readIconName(nativeItem);
+          if (ic) customizeIcon = ic;
+          const lbl = nativeItem.querySelector(".label")?.textContent?.replace(/\s+/g, " ").trim();
+          if (lbl) customizeLabel = lbl;
+          if (!isKeyEnabled("customize")) nativeItem.setAttribute(HIDE_MORE_ATTR, "1");
+          else nativeItem.removeAttribute(HIDE_MORE_ATTR);
+        }
+      }
 
       const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
       const existingPaths = new Set(
@@ -298,8 +389,11 @@ export default definePlugin({
       for (const el of document.querySelectorAll<HTMLElement>(`[${FOLD_ATTR}]`)) {
         el.removeAttribute(FOLD_ATTR);
       }
-      for (const el of document.querySelectorAll(`[${INJECT_ATTR}]`)) {
+      for (const el of document.querySelectorAll(`[${INJECT_ATTR}], [${PROMOTE_ATTR}]`)) {
         el.remove();
+      }
+      for (const el of document.querySelectorAll<HTMLElement>(`[${HIDE_MORE_ATTR}]`)) {
+        el.removeAttribute(HIDE_MORE_ATTR);
       }
     });
 

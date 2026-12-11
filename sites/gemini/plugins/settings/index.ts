@@ -391,7 +391,6 @@ export default definePlugin({
             crashed && badge(I.ban, `This plugin failed to start${p.error ? `: ${p.error}` : ""}`, "ggpp-badge-err"),
             p.def.required && badge(I.info, "This plugin is required for GG++ to work"),
             p.def.requiresRestart && badge(I.reset, "Needs a page reload to fully apply"),
-            isNew(p) && h("span", { class: "ggpp-pill" }, "New"),
             h("span", { class: "ggpp-spacer" }),
             active(
               ui.iconButton(I.star, starred ? "Remove from favorites" : "Add to favorites", () => {
@@ -414,7 +413,13 @@ export default definePlugin({
             h("span", { title: lockReason }, ui.switch(p.enabled || p.implicit, toggle, locked)),
           ),
           h("p", { class: "ggpp-card-desc", title: p.def.description }, p.def.description),
-          p.def.authors?.length && h("footer", { class: "ggpp-card-foot" }, p.def.authors.join(", ")),
+          (p.def.authors?.length || isNew(p)) &&
+            h(
+              "footer",
+              { class: "ggpp-card-foot" },
+              h("span", { class: "ggpp-card-authors" }, p.def.authors?.join(", ") ?? ""),
+              isNew(p) && h("span", { class: "ggpp-pill ggpp-pill-foot" }, "New"),
+            ),
         );
       }
 
