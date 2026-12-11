@@ -357,6 +357,7 @@ export default definePlugin({
     });
     // Native generating rings often mount after response-start; repaint live rows so we hide once they appear.
     ctx.setInterval(() => {
+      if (document.hidden) return;
       const id = gemini.route().conversationId;
       if (id && status.get(id) === "live" && !gemini.isGenerating()) set(id, null);
       else if ([...status.values()].some((value) => value === "live")) paint();

@@ -93,8 +93,9 @@ export default definePlugin({
       else run();
     };
     const mo = new MutationObserver(() => {
+      if (document.hidden) return;
       clearTimeout(timer);
-      timer = setTimeout(scan, 80);
+      timer = setTimeout(scan, 250);
     });
     try {
       mo.observe(document.documentElement, { childList: true, subtree: true });

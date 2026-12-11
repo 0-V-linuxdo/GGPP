@@ -61,10 +61,10 @@ export default definePlugin({
   start(ctx) {
     const applyLock = (fromSettingsChange = false) => {
       const targetLang = normalizeUiLanguage(ctx.settings.language);
-      const renderedLang = readRenderedLanguage(
-        document,
-        (window as unknown as { WIZ_global_data?: Record<string, unknown> }).WIZ_global_data ?? null,
-      );
+      const pageWin =
+        (typeof unsafeWindow !== "undefined" ? (unsafeWindow as unknown as { WIZ_global_data?: Record<string, unknown> }) : null) ??
+        (window as unknown as { WIZ_global_data?: Record<string, unknown> });
+      const renderedLang = readRenderedLanguage(document, pageWin?.WIZ_global_data ?? null);
       if (fromSettingsChange) {
         writeLastAttempt(null);
       }

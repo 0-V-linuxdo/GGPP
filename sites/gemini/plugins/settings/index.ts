@@ -130,7 +130,11 @@ export default definePlugin({
       else if (p.enabled === bootState.get(id)) pendingReload.delete(id);
       else pendingReload.add(id);
       ctx.emit("settings:reload-changed", pendingReload.size);
-      if (!pendingReload.size || reloadPrompted) return;
+      if (!pendingReload.size) {
+        reloadPrompted = false;
+        return;
+      }
+      if (reloadPrompted) return;
       reloadPrompted = true;
       if (
         await ui.confirm({

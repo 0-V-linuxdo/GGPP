@@ -326,7 +326,9 @@ export default definePlugin({
     ctx.on("gemini:response-end", () => setTimeout(render, 300));
     document.addEventListener("scroll", () => nextFrame(track), { capture: true, passive: true, signal: ctx.signal });
     window.addEventListener("resize", place, { signal: ctx.signal });
-    ctx.setInterval(place, 1000);
+    ctx.setInterval(() => {
+      if (!document.hidden) place();
+    }, 1000);
 
     async function toEdge(top: boolean) {
       const scroller = gemini.scroller();

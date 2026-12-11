@@ -116,16 +116,40 @@ export default definePlugin({
       arm();
     }
 
+    const seenReplies = new Set<string>();
+    const claimReply = (e: ResponseEvent) => {
+      const key = e.responseId ?? (e.conversationId ? `${e.conversationId}:${(e.text ?? "").slice(0, 48)}` : null);
+      if (!key) return true;
+      if (seenReplies.has(key)) return false;
+      if (seenReplies.size >= 80) {
+        const oldest = seenReplies.values().next().value;
+        if (oldest !== undefined) seenReplies.delete(oldest);
+      }
+      seenReplies.add(key);
+      return true;
+    };
+
     // Replies that finish in a chat you are not viewing (reported from the network by the extension).
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
-      if (e.error || !e.conversationId) return;
+      if (e.error || !e.conversationId || !claimReply(e)) return;
       show(e.conversationId, e.title, "");
     });
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
-      if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted) return;
+      if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted || !claimReply(e)) return;
       show(e.conversationId, e.title, e.text ?? "");
     });
+
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (!document.hidden && card && !card.timer && !ctx.settings.keepUntilDismissed) {
+          if (card.remaining <= 0) hide();
+          else arm();
+        }
+      },
+      { signal: ctx.signal },
+    );
 
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;

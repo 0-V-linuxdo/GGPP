@@ -168,9 +168,17 @@ export default definePlugin({
     ctx.cleanup(
       gemini.watch(gemini.SEL.modelResponse, (response) => {
         syncOne(response);
-        const mo = new MutationObserver(() => syncOne(response));
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const mo = new MutationObserver(() => {
+          if (timer !== undefined) return;
+          timer = setTimeout(() => {
+            timer = undefined;
+            if (response.isConnected) syncOne(response);
+          }, 150);
+        });
         mo.observe(response, { childList: true, subtree: true });
         return () => {
+          clearTimeout(timer);
           mo.disconnect();
           response.querySelector(`.${BADGE_CLASS}`)?.remove();
         };

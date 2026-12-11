@@ -97,7 +97,7 @@ export function evaluateLanguageLock(input: {
     now - lastAttempt.at >= 0 &&
     now - lastAttempt.at < cooldownMs;
 
-  if (withinCooldown && matchesUiLanguage(urlHl, targetLang)) {
+  if (withinCooldown) {
     return { action: "noop", reason: "loop-guard" };
   }
 

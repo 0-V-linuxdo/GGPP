@@ -75,6 +75,8 @@ describe("update notification & changelog UI patch", () => {
     expect(js).toContain("--ggpp-tooltip-bg");
     expect(js).toContain("--gem-sys-color--inverse-surface");
     expect(js).toContain('preferredPlacement: "below"');
+    expect(js).toContain("ggpp:updateToastShown");
+    expect(js).toContain("afterStartRan");
   });
 
   test("patchers fail fast if upstream anchors disappear", () => {

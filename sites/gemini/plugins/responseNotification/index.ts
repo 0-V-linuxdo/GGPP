@@ -87,9 +87,12 @@ export default definePlugin({
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       if (e.error) return;
-      const key = e.responseId ?? `${e.conversationId}:${Date.now()}`;
+      const key = e.responseId ?? `${e.conversationId ?? "new"}:${(e.text ?? "").slice(0, 64)}`;
       if (notified.has(key)) return;
-      if (notified.size > 80) notified.clear();
+      if (notified.size >= 80) {
+        const oldest = notified.values().next().value;
+        if (oldest !== undefined) notified.delete(oldest);
+      }
       notified.add(key);
       if (ctx.settings.onlyWhenHidden && !document.hidden) return;
       if (ctx.settings.sound) play();

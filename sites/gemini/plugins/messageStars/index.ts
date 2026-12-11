@@ -182,16 +182,20 @@ export default definePlugin({
       btn.setAttribute("aria-label", btn.title);
     }
 
-    function starShouldHide(msg: HTMLElement, row: HTMLElement) {
+    function readChipRects() {
+      return gemini.qa(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip).map((chip) => {
+        const c = chip.getBoundingClientRect();
+        return { width: c.width, height: c.height, top: c.top, bottom: c.bottom, left: c.left, right: c.right };
+      });
+    }
+
+    function starShouldHide(msg: HTMLElement, row: HTMLElement, chips = readChipRects()) {
       const rr = row.getBoundingClientRect();
       const mr = msg.getBoundingClientRect();
       return shouldHideModelStar({
         action: { top: rr.top, bottom: rr.bottom, left: rr.left, right: rr.right },
         messageBottom: mr.bottom,
-        chips: gemini.qa(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip).map((chip) => {
-          const c = chip.getBoundingClientRect();
-          return { width: c.width, height: c.height, top: c.top, bottom: c.bottom, left: c.left, right: c.right };
-        }),
+        chips,
         viewportHeight: innerHeight,
       });
     }
@@ -202,11 +206,17 @@ export default definePlugin({
     }
 
     function syncStarVisibility() {
+      if (document.hidden || !buttons.size) return;
+      const chips = readChipRects();
+      const updates: [HTMLButtonElement, boolean][] = [];
       for (const [msg, btn] of buttons) {
         if (!msg.isConnected) continue;
         const row = starActionRow(msg, btn);
         if (!row) continue;
-        btn.hidden = starShouldHide(msg, row);
+        updates.push([btn, starShouldHide(msg, row, chips)]);
+      }
+      for (const [btn, hide] of updates) {
+        if (btn.hidden !== hide) btn.hidden = hide;
       }
     }
 
@@ -400,8 +410,19 @@ export default definePlugin({
       setTimeout(refresh, 300);
     });
     ctx.on("plugin:started", (id: string) => id === "betterNavigator" && refresh());
-    document.addEventListener("scroll", syncStarVisibility, { capture: true, passive: true, signal: ctx.signal });
-    window.addEventListener("resize", syncStarVisibility, { signal: ctx.signal });
+    let starVisRaf = 0;
+    const scheduleSyncStarVisibility = () => {
+      if (starVisRaf || document.hidden) return;
+      starVisRaf = requestAnimationFrame(() => {
+        starVisRaf = 0;
+        syncStarVisibility();
+      });
+    };
+    ctx.cleanup(() => {
+      if (starVisRaf) cancelAnimationFrame(starVisRaf);
+    });
+    document.addEventListener("scroll", scheduleSyncStarVisibility, { capture: true, passive: true, signal: ctx.signal });
+    window.addEventListener("resize", scheduleSyncStarVisibility, { signal: ctx.signal });
     ctx.setInterval(syncStarVisibility, 1000);
     ctx.setInterval(relocateStars, 700);
     setTimeout(refresh, 500);

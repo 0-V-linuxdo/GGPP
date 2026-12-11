@@ -129,7 +129,7 @@ const NOTIFY_JS_NEW = `export function notify(opts = {}) {
         emit();
     };
     const startTimer = () => {
-        if (n.remaining <= 0) return;
+        if (n.remaining <= 0) { close(); return; }
         n.startedAt = Date.now();
         n.timer = setTimeout(close, n.remaining);
     };
@@ -182,8 +182,6 @@ const NOTIFY_HOST_NEW = `function NotifyHost() {
         "data-paused": n.paused ? "" : undefined,
         onMouseEnter: n.pause,
         onMouseLeave: n.resume,
-        onFocus: n.pause,
-        onBlur: n.resume,
         onClick: () => { if (!n.onClick) return; try { n.onClick(); } catch (e) { logger.error("通知点击处理出错", e); } n.close ? n.close() : (shown = shown.filter(x => x !== n), emit()); },
     },
     h("div", { className: "uspp-notify-head" },
@@ -236,9 +234,24 @@ function buildUpdateBody(changed, t) {
             h("span", { className: "uspp-update-link" }, t.viewDetails)));
 }
 
+let afterStartRan = false;
+const UPDATE_SHOWN_KEY = "ggpp:updateToastShown";
+
+function claimUpdateToast(version) {
+    const v = String(version ?? "");
+    if (!v) return false;
+    try {
+        if (localStorage.getItem(UPDATE_SHOWN_KEY) === v) return false;
+        localStorage.setItem(UPDATE_SHOWN_KEY, v);
+    } catch { /* ignore storage errors */ }
+    return true;
+}
+
 function afterStart() {
+    if (afterStartRan) return;
+    afterStartRan = true;
     const changed = noteRunningVersion();
-    if (changed) {
+    if (changed && claimUpdateToast(changed.to)) {
         const t = getUpdateUiStrings();
         const verLabel = changed.from ? \`v\${changed.from} → v\${changed.to}\` : \`v\${changed.to}\`;
         notify({

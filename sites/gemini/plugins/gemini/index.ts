@@ -154,12 +154,12 @@ export default definePlugin({
       }
       for (const w of watchers) {
         for (const el of found) {
+          if (w.seen.has(el)) continue;
           try {
             if (!el.matches(w.selector)) continue;
           } catch {
             continue;
           }
-          if (w.seen.has(el)) continue;
           let dispose: (() => void) | void = undefined;
           try {
             dispose = w.fn(el);
@@ -283,20 +283,26 @@ export default definePlugin({
       away.set(left, { title: leftTitle, leftAt: Date.now(), lastData: 0, endedAt: 0 });
     }
 
+    let domDirty = true;
+
     function tick() {
       scheduled = false;
       lastTick = Date.now();
       checkRoute();
       checkGenerating();
-      runWatchers();
+      if (domDirty) {
+        domDirty = false;
+        runWatchers();
+      }
     }
 
-    // At most one pass every ~120 ms: Gemini mutates the DOM thousands of times while loading.
+    // At most one pass every ~180 ms: Gemini mutates the DOM thousands of times while loading.
     let lastTick = 0;
     const schedule = () => {
+      domDirty = true;
       if (scheduled) return;
       scheduled = true;
-      const wait = 120 - (Date.now() - lastTick);
+      const wait = 180 - (Date.now() - lastTick);
       if (wait > 0) setTimeout(() => nextFrame(tick), wait);
       else nextFrame(tick);
     };
@@ -305,11 +311,14 @@ export default definePlugin({
     mo.observe(document.documentElement, { childList: true, subtree: true });
     ctx.cleanup(() => mo.disconnect());
     window.addEventListener("popstate", schedule, { signal: ctx.signal });
-    // rAF is paused in background tabs; keep detecting completion there.
+    // rAF is paused in background tabs; keep detecting completion there without idle full-DOM scans.
     ctx.setInterval(() => {
       checkRoute();
-      checkGenerating();
-      runWatchers();
+      if (!document.hidden || generating) checkGenerating();
+      if (domDirty && !document.hidden) {
+        domDirty = false;
+        runWatchers();
+      }
     }, 700);
     ctx.cleanup(() => {
       for (const w of watchers) for (const d of w.seen.values()) d?.();
@@ -537,8 +546,18 @@ export default definePlugin({
       navigate(url: string) {
         const target = new URL(url, location.href);
         if (target.href === location.href) return;
-        // Let Gemini's router handle it when an in-app link exists.
-        const link = qa<HTMLAnchorElement>("a[href]").find((l) => l.href === target.href);
+        // Let Gemini's router handle it when an in-app link exists (ignore query params like ?hl=).
+        const normPath = (p: string) => p.replace(/\/+$/, "");
+        const targetPath = normPath(target.pathname);
+        const link = qa<HTMLAnchorElement>("a[href]").find((l) => {
+          if (l.href === target.href) return true;
+          try {
+            const u = new URL(l.href, location.href);
+            return u.origin === target.origin && normPath(u.pathname) === targetPath;
+          } catch {
+            return false;
+          }
+        });
         if (link) return link.click();
         if (/^(\/u\/\d+)?\/app\/?$/.test(target.pathname)) {
           const newChat = q("[data-test-id='new-chat-button'] a, [data-test-id='new-chat-button'] button, [data-test-id='new-chat-button']");
