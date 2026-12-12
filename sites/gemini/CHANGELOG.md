@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.69 - 2026-12-12
+
+- **NoStarters**: Scope `zero-state-block-picker` hiding strictly to `zero-state-block-picker:has(suggestion-block, suggestion)` so the greeting picker (`assistant-messages-primary` / `h1`) above the composer stays visible.
+
 ## 0.2.68 - 2026-12-12
 
 - **NoStarters**: Hide `zero-state-block-picker`, `suggestion-block`, `suggestion`, and its `.bottom-section-container` directly inside `modular-zero-state` (matching the live Gemini home screen DOM where Task/Neon recommendations live inside `<zero-state-block-picker>` rather than as its sibling).

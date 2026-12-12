@@ -83,8 +83,9 @@ describe("noStarters", () => {
     expect(recs.getAttribute("data-ggpp-no-starters")).toBeNull();
   });
 
-  test("CSS covers zero-state-block-picker, suggestion-block, chat-spark-toggle siblings, and data-ggpp-no-starters", () => {
-    expect(NO_STARTERS_CSS).toContain("zero-state-block-picker,");
+  test("CSS scopes zero-state-block-picker to suggestions so greeting picker stays visible", () => {
+    expect(NO_STARTERS_CSS).toContain("zero-state-block-picker:has(suggestion-block, suggestion),");
+    expect(NO_STARTERS_CSS).not.toMatch(/^\s*zero-state-block-picker,\s*$/m);
     expect(NO_STARTERS_CSS).toContain("suggestion-block,");
     expect(NO_STARTERS_CSS).toContain("chat-spark-toggle ~");
     expect(NO_STARTERS_CSS).toContain('data-ggpp-no-starters="1"');
