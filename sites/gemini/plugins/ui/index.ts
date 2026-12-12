@@ -81,41 +81,6 @@ export default definePlugin({
     let tipShowTimer: ReturnType<typeof setTimeout> | undefined;
     let tipHideTimer: ReturnType<typeof setTimeout> | undefined;
     let tipWarmUntil = 0;
-    let tipTokensSampled = false;
-
-    const sampleNativeTooltipChrome = () => {
-      if (tipTokensSampled || !document.body) return;
-      tipTokensSampled = true;
-      try {
-        const hostHost = document.querySelector(".cdk-overlay-container") ?? document.body;
-        const probeWrap = document.createElement("mat-tooltip-component");
-        probeWrap.style.cssText = "position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;";
-        const probe = document.createElement("div");
-        probe.className = "mdc-tooltip mat-mdc-tooltip";
-        const surf = document.createElement("div");
-        surf.className = "mdc-tooltip__surface mat-mdc-tooltip-surface";
-        surf.textContent = "Settings";
-        probe.append(surf);
-        probeWrap.append(surf.parentElement!);
-        hostHost.append(probeWrap);
-        const cs = getComputedStyle(surf);
-        const br = parseFloat(cs.borderRadius || "0");
-        if (br >= 8) tipEl.style.borderRadius = cs.borderRadius;
-        if (cs.padding && cs.padding !== "0px") tipEl.style.padding = cs.padding;
-        if (cs.fontSize && parseFloat(cs.fontSize) >= 11) {
-          tipEl.style.fontSize = cs.fontSize;
-          if (cs.lineHeight && cs.lineHeight !== "normal") tipEl.style.lineHeight = cs.lineHeight;
-          if (cs.fontWeight) tipEl.style.fontWeight = cs.fontWeight;
-        }
-        if (cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") {
-          tipEl.style.backgroundColor = cs.backgroundColor;
-        }
-        if (cs.color) tipEl.style.color = cs.color;
-        probeWrap.remove();
-      } catch {
-        /* fallback CSS handles it */
-      }
-    };
 
     const hideTip = (immediate = false) => {
       clearTimeout(tipShowTimer);
@@ -142,7 +107,6 @@ export default definePlugin({
         return;
       }
       if (target.hasAttribute("title")) target.removeAttribute("title");
-      sampleNativeTooltipChrome();
       clearTimeout(tipHideTimer);
       tipAnchor = target;
       tipEl.textContent = label;

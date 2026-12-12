@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { computeNativeTooltipPosition, resolvePreferredPlacement } from "./nativeTooltip";
 import { GOOGLE_TOPIC_PALETTE, pickGoogleTopicTone } from "../recentTopics/index";
 
@@ -67,5 +70,16 @@ describe("RecentTopics Google four-color tonal palette", () => {
       expect(tone.darkAccent).toMatch(/^#[0-9a-f]{6}$/i);
     }
     expect(seen.size).toBe(4);
+  });
+
+  test("native tooltip CSS uses high-contrast theme tokens and never stamps unscoped probe color", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const uiSrc = readFileSync(resolve(here, "index.ts"), "utf8");
+    const cssSrc = readFileSync(resolve(here, "ui.css"), "utf8");
+    expect(uiSrc).not.toContain("sampleNativeTooltipChrome");
+    expect(cssSrc).toContain("--ggpp-tooltip-bg: #e3e3e3;");
+    expect(cssSrc).toContain("--ggpp-tooltip-fg: #1f1f1f;");
+    expect(cssSrc).toContain("color: var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg)) !important;");
+    expect(cssSrc).toContain("border-radius: 9999px;");
   });
 });
