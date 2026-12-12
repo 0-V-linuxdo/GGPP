@@ -103,9 +103,11 @@ function isPinIconHost(el: Element): boolean {
 }
 
 function looksLikeGeneratingMark(el: Element): boolean {
+  if (el.closest?.(".ggpp-cls")) return false;
   if (looksLikeNamedSpinner(el) || isCircularSpinStyle(el)) return true;
   try {
-    if (el.querySelector?.("circle")) return true;
+    const circles = el.querySelectorAll?.("circle");
+    if (circles && [...circles].some((c) => !c.closest?.(".ggpp-cls"))) return true;
   } catch {
     /* tests */
   }
@@ -204,6 +206,11 @@ function looksLikeNamedSpinner(el: Element): boolean {
 
 function looksLikeTrailingRing(el: Element, hostBox: DOMRect): boolean {
   if (!isShownStatus(el) || isPinOnlyChrome(el) || isMenuChrome(el) || el.closest(".ggpp-cls")) return false;
+  try {
+    if (el.querySelector?.(".ggpp-cls")) return false;
+  } catch {
+    /* tests */
+  }
   if (!isTrailingSlot(el, hostBox)) return false;
   return looksLikeGeneratingMark(el);
 }
@@ -238,7 +245,7 @@ export function rowHasNativeGeneratingSpinner(row: ParentNode): boolean {
 export function rowHasNativeFlag(row: ParentNode): boolean {
   const host = row as Element;
   for (const el of host.querySelectorAll(NATIVE_SIDEBAR_FLAG_SEL)) {
-    if (isVisible(el) && !isPinChrome(el)) return true;
+    if (isVisible(el) && !isPinChrome(el) && !el.closest(".ggpp-cls")) return true;
   }
   const box = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect() : null;
   for (const el of host.querySelectorAll("svg, mat-icon, .google-symbols")) {
@@ -302,7 +309,7 @@ export default definePlugin({
   tags: ["Chats", "Notifications"],
   icon: I.list,
   enabledByDefault: true,
-  updated: "2026-11-29",
+  updated: "2026-12-12",
   dependencies: ["gemini"],
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
@@ -311,37 +318,29 @@ export default definePlugin({
     ctx.css(`
       .ggpp-cls { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; color: var(--gem-sys-color--on-surface, currentColor); }
       .ggpp-cls[data-s="live"] { background: transparent; border: none; }
-      .ggpp-cls[data-s="live"] .ggpp-cls-ring { width: 16px; height: 16px; display: block; animation: ggpp-cls-spin .85s linear infinite; }
+      .ggpp-cls[data-s="live"] .ggpp-cls-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "lumi-symbols" !important; font-size: 16px; width: 16px; height: 16px; line-height: 16px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; animation: ggpp-cls-spin 1s linear infinite; }
+      .ggpp-cls[data-s="live"] .ggpp-cls-icon::before { content: attr(fonticon); }
       .ggpp-cls[data-s="done"] { width: 8px; height: 8px; background: var(--gem-sys-color--on-surface, currentColor); }
       .ggpp-cls[data-s="error"] { width: 8px; height: 8px; background: #ef4444; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
-      @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-ring { animation: none; } }
+      @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-icon { animation: none; } }
       remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; align-items: center; justify-content: center; min-width: 16px; min-height: 16px; opacity: 1 !important; visibility: visible !important; }
       .hovered-trailing-content:has(> .ggpp-cls) { opacity: 1 !important; visibility: visible !important; }
       .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 0; }
       gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }
-      gem-nav-list-item[data-test-id='conversation']:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity'], [fonticon='progress_activity']) .ggpp-cls { display: none !important; }
+      gem-nav-list-item[data-test-id='conversation']:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)) .ggpp-cls { display: none !important; }
     `);
 
-    const SVG_NS = "http://www.w3.org/2000/svg";
-    const createProgressRingSvg = () => {
-      const svg = document.createElementNS(SVG_NS, "svg");
-      svg.setAttribute("class", "ggpp-cls-ring");
-      svg.setAttribute("viewBox", "0 0 18 18");
-      svg.setAttribute("width", "16");
-      svg.setAttribute("height", "16");
-      svg.setAttribute("aria-hidden", "true");
-      const circle = document.createElementNS(SVG_NS, "circle");
-      circle.setAttribute("cx", "9");
-      circle.setAttribute("cy", "9");
-      circle.setAttribute("r", "6.5");
-      circle.setAttribute("fill", "none");
-      circle.setAttribute("stroke", "currentColor");
-      circle.setAttribute("stroke-width", "1.8");
-      circle.setAttribute("stroke-linecap", "round");
-      circle.setAttribute("stroke-dasharray", "30.6 10.2");
-      svg.appendChild(circle);
-      return svg;
+    const createNativeProgressIcon = () => {
+      const mi = document.createElement("mat-icon");
+      mi.setAttribute("role", "img");
+      mi.setAttribute("aria-hidden", "true");
+      mi.className = "ggpp-cls-icon mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
+      mi.setAttribute("fonticon", "progress_activity");
+      mi.setAttribute("data-mat-icon-type", "font");
+      mi.setAttribute("data-mat-icon-name", "progress_activity");
+      mi.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+      return mi;
     };
 
     const idOf = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/([0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
@@ -362,8 +361,8 @@ export default definePlugin({
         placeStatusMark(row, mark);
         mark.dataset.s = s;
         if (s === "live") {
-          if (!mark.querySelector(".ggpp-cls-ring")) {
-            mark.replaceChildren(createProgressRingSvg());
+          if (!mark.querySelector(".ggpp-cls-icon")) {
+            mark.replaceChildren(createNativeProgressIcon());
           }
         } else if (mark.firstChild) {
           mark.textContent = "";

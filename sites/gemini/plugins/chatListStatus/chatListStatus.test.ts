@@ -434,4 +434,18 @@ describe("placeStatusMark", () => {
     expect(mark.nextElementSibling).toBe(pin);
     expect(title.previousElementSibling).toBe(null);
   });
+
+  test("wrapper hosting .ggpp-cls is never misdetected as a native spinner (no 500ms blink loop)", () => {
+    const wrapperWithGgpp = {
+      ...fakeEl({
+        visible: true,
+        kind: "ring",
+        box: { left: 188, right: 204, width: 16, height: 16 },
+        closest: () => null,
+      }),
+      querySelector: (sel: string) => (sel === ".ggpp-cls" ? {} : null),
+      querySelectorAll: (sel: string) => (sel === "circle" ? [{ closest: (s: string) => (s === ".ggpp-cls" ? {} : null) }] : []),
+    };
+    expect(rowHasNativeGeneratingSpinner(fakeRow([wrapperWithGgpp as any]))).toBe(false);
+  });
 });
