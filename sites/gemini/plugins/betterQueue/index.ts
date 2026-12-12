@@ -72,7 +72,12 @@ export default definePlugin({
     const paused = new Set<string>();
     let sending = false;
     let collapsed = false;
-    const trays = new Set<HTMLElement>();
+    type TrayMount = {
+      tray: HTMLElement;
+      slot: HTMLElement;
+      syncPos: () => void;
+    };
+    const trays = new Set<TrayMount>();
 
     const keyOf = (r: Route) => r.conversationId ?? (r.isHome ? "new" : null);
     const key = () => keyOf(gemini.route());
@@ -209,9 +214,12 @@ export default definePlugin({
     // ---------- tray ----------
 
     ctx.css(`
-      .ggpp-q { position: relative; z-index: 10; pointer-events: auto; flex: 0 0 auto; align-self: center; box-sizing: border-box; width: 100%; max-width: var(--ggpp-q-width, 100%); margin: 0 auto 8px; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
-      .ggpp-q[hidden] { display: none; }
-      .ggpp-q button { pointer-events: auto; }
+      .ggpp-q-slot { flex: 0 0 auto; align-self: center; box-sizing: border-box; width: 100%; margin: 0 auto 8px; pointer-events: none; }
+      .ggpp-q-slot[hidden] { display: none !important; }
+      body.ggpp-immersive-open .ggpp-q-slot { display: none !important; }
+      .ggpp-q { position: fixed; z-index: 1; pointer-events: auto !important; box-sizing: border-box; margin: 0; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
+      .ggpp-q[hidden] { display: none !important; }
+      .ggpp-q button { pointer-events: auto !important; user-select: none; -webkit-user-drag: none; }
       .ggpp-q-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; }
       .ggpp-q-title { font-weight: 500; }
       .ggpp-q-state { color: var(--ggpp-fg-2); font-size: 13px; }
@@ -282,8 +290,22 @@ export default definePlugin({
           setList(k, list(k).filter((x) => x.id !== it.id));
         }),
       );
-      el.addEventListener("dragstart", (e) => {
+      // Prevent Chromium HTML5 drag-and-drop from cancelling button clicks on slight pointer movement.
+      for (const btn of el.querySelectorAll<HTMLButtonElement>("button")) {
+        btn.draggable = false;
+      }
+      el.addEventListener("pointerdown", (e) => {
         if ((e.target as HTMLElement | null)?.closest?.("button")) {
+          el.draggable = false;
+          const restore = () => {
+            el.draggable = true;
+          };
+          window.addEventListener("pointerup", restore, { once: true });
+          window.addEventListener("pointercancel", restore, { once: true });
+        }
+      });
+      el.addEventListener("dragstart", (e) => {
+        if (!el.draggable || (e.target as HTMLElement | null)?.closest?.("button")) {
           e.preventDefault();
           return;
         }
@@ -312,9 +334,11 @@ export default definePlugin({
       const items = list(k);
       const busy = replying();
       const stalled = !!k && items.length > 0 && !busy && !sending;
-      for (const tray of trays) {
-        tray.hidden = !items.length;
-        if (!items.length || !k) {
+      for (const { tray, slot, syncPos } of trays) {
+        const empty = !items.length || !k;
+        tray.hidden = empty;
+        slot.hidden = empty;
+        if (empty) {
           tray.replaceChildren();
           continue;
         }
@@ -353,29 +377,94 @@ export default definePlugin({
           ),
           ...(collapsed ? [] : [h("div", { class: "ggpp-q-list" }, items.map((it, i) => row(k, it, i, items)))]),
         );
+        syncPos();
+        requestAnimationFrame(syncPos);
       }
     }
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.composer, (composer) => {
-        const tray = h("div", { class: "ggpp-q", hidden: true, role: "region", "aria-label": "Queued messages" });
+        // Reserve exact in-flow height inside `input-container` while mounting the interactive tray in `#ggpp-layer`
+        // so Gemini's composer stacking contexts, ::before/::after overlays, and pointer-events rules can never occlude it.
+        const slot = h("div", { class: "ggpp-q-slot", hidden: true, "aria-hidden": "true" });
         const { beforeEl, widthRef } = resolveQueueMount(composer);
-        if (beforeEl) beforeEl.before(tray);
-        else composer.prepend(tray);
-        const syncWidth = () => {
-          const w = widthRef.getBoundingClientRect().width || widthRef.offsetWidth || composer.offsetWidth || 760;
-          if (w > 0) tray.style.setProperty("--ggpp-q-width", `${Math.round(w)}px`);
+        if (beforeEl) beforeEl.before(slot);
+        else composer.prepend(slot);
+
+        const tray = h("div", { class: "ggpp-q", hidden: true, role: "region", "aria-label": "Queued messages" });
+        tray.addEventListener("pointerdown", (e) => {
+          if ((e.target as HTMLElement | null)?.closest?.("button")) e.stopPropagation();
+        });
+        tray.addEventListener("mousedown", (e) => {
+          if ((e.target as HTMLElement | null)?.closest?.("button")) e.stopPropagation();
+        });
+        const layer = document.getElementById("ggpp-layer") ?? document.body;
+        // Prepend so modals, menus, toasts, and tooltips appended to #ggpp-layer always sit above the queue tray.
+        layer.prepend(tray);
+
+        let lastH = -1;
+        let lastTop = -1;
+        let lastLeft = -1;
+        let lastWidth = -1;
+        const syncPos = () => {
+          if (tray.hidden || !slot.isConnected || !composer.isConnected) {
+            if (!slot.hidden) slot.hidden = true;
+            lastH = -1;
+            return;
+          }
+          if (slot.hidden) slot.hidden = false;
+          const refRect = widthRef.getBoundingClientRect();
+          const compRect = composer.getBoundingClientRect();
+          const w = Math.round(refRect.width || compRect.width || composer.offsetWidth || 760);
+          const left = Math.round(refRect.width > 0 ? refRect.left : compRect.left);
+          if (w <= 0 || compRect.height <= 0) {
+            tray.style.visibility = "hidden";
+            return;
+          }
+          tray.style.visibility = "";
+          if (w !== lastWidth) {
+            lastWidth = w;
+            tray.style.width = `${w}px`;
+          }
+          if (left !== lastLeft) {
+            lastLeft = left;
+            tray.style.left = `${left}px`;
+          }
+          const hPx = Math.round(tray.getBoundingClientRect().height || tray.offsetHeight);
+          if (hPx > 0 && hPx !== lastH) {
+            lastH = hPx;
+            slot.style.height = `${hPx}px`;
+          }
+          const slotRect = slot.getBoundingClientRect();
+          const top = Math.round(slotRect.top);
+          if (top !== lastTop) {
+            lastTop = top;
+            tray.style.top = `${top}px`;
+          }
         };
-        syncWidth();
-        trays.add(tray);
+
+        const mount: TrayMount = { tray, slot, syncPos };
+        trays.add(mount);
         render();
-        const ro = new ResizeObserver(syncWidth);
+        const ro = new ResizeObserver(syncPos);
         ro.observe(composer);
+        ro.observe(slot);
+        ro.observe(tray);
         if (widthRef !== composer) ro.observe(widthRef);
+        const onViewport = () => {
+          if (!tray.hidden) syncPos();
+        };
+        window.addEventListener("resize", onViewport);
+        window.addEventListener("scroll", onViewport, true);
+        const syncTimer = window.setInterval(onViewport, 250);
         return () => {
+          clearInterval(syncTimer);
+          window.removeEventListener("resize", onViewport);
+          window.removeEventListener("scroll", onViewport, true);
           ro.disconnect();
           tray.remove();
-          trays.delete(tray);
+          slot.remove();
+          trays.delete(mount);
         };
       }),
     );

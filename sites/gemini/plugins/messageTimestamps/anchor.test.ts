@@ -201,13 +201,17 @@ describe("buildUserFallbackKey & chronological guard", () => {
     expect(buildUserFallbackKey("chat-1", "", 0)).toBeNull();
   });
 
-  test("rejects stale fallback timestamps that violate neighbor chronology", () => {
+  test("rejects stale fallback timestamps that violate neighbor chronology while keeping >10m pauses between turns", () => {
     const dec11 = Date.UTC(2026, 11, 11, 10, 43);
     const dec12Prev = Date.UTC(2026, 11, 12, 10, 35);
     const dec12Next = Date.UTC(2026, 11, 12, 10, 39);
+    const dec12Later = Date.UTC(2026, 11, 12, 11, 20);
     expect(isFallbackTimestampConsistent(dec11, dec12Prev, dec12Next)).toBe(false);
     expect(isFallbackTimestampConsistent(dec11, undefined, dec12Next)).toBe(false);
     expect(isFallbackTimestampConsistent(dec12Prev + 60_000, dec12Prev, dec12Next)).toBe(true);
+    // Normal 40-minute gap before the next turn must NOT drop a chronologically valid fallback timestamp
+    expect(isFallbackTimestampConsistent(dec12Prev + 60_000, dec12Prev, dec12Later)).toBe(true);
+    expect(isFallbackTimestampConsistent(dec12Prev + 60_000, undefined, dec12Later)).toBe(true);
   });
 
   test("isStableDomId accepts server turn/response IDs and rejects positional/framework DOM IDs", () => {

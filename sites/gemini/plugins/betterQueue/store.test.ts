@@ -48,8 +48,11 @@ test("resolveQueueMount anchors inside input-container before .input-area-contai
   expect(target.widthRef).toBe(innerPill);
 });
 
-test("queue tray re-enables pointer-events inside pointer-events:none input-container and guards row button drags", () => {
+test("queue tray portals into #ggpp-layer above composer overlays and disables row dragging on buttons", () => {
   const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
-  expect(src).toMatch(/\.ggpp-q\s*\{[^}]*pointer-events:\s*auto/);
+  expect(src).toMatch(/\.ggpp-q\s*\{[^}]*position:\s*fixed[^}]*pointer-events:\s*auto\s*!important/);
+  expect(src).toContain('document.getElementById("ggpp-layer")');
+  expect(src).toContain("layer.prepend(tray)");
   expect(src).toContain('closest?.("button")');
+  expect(src).toContain("el.draggable = false");
 });

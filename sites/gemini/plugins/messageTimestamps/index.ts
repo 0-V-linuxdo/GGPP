@@ -97,7 +97,11 @@ export function isFallbackTimestampConsistent(
   if (!Number.isFinite(candidate) || candidate <= 0) return false;
   if (prevTimestamp !== undefined && candidate < prevTimestamp - 60_000) return false;
   if (nextTimestamp !== undefined && candidate > nextTimestamp + 60_000) return false;
-  if (nextTimestamp !== undefined && nextTimestamp - candidate > 10 * 60_000) return false;
+  // Only guard against stale cross-day hash collisions at the top of a virtualized window (no prev anchor);
+  // never drop valid fallback stamps just because the user paused >10 min between turns.
+  if (prevTimestamp === undefined && nextTimestamp !== undefined && nextTimestamp - candidate > 60 * 60_000) {
+    return false;
+  }
   return true;
 }
 
@@ -252,14 +256,26 @@ export default definePlugin({
     const gemini = ctx.use<GeminiApi>("gemini");
     const stamps = await ctx.data.get<Record<string, number>>("stamps", {});
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
-    const save = () => {
+    let saveDirty = false;
+    const flushSave = () => {
+      if (!saveDirty) return;
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        const keys = Object.keys(stamps);
-        if (keys.length > MAX) keys.sort((a, b) => stamps[a] - stamps[b]).slice(0, keys.length - MAX).forEach((k) => delete stamps[k]);
-        void ctx.data.set("stamps", stamps);
-      }, 400);
+      saveTimer = undefined;
+      saveDirty = false;
+      const keys = Object.keys(stamps);
+      if (keys.length > MAX) keys.sort((a, b) => stamps[a] - stamps[b]).slice(0, keys.length - MAX).forEach((k) => delete stamps[k]);
+      void ctx.data.set("stamps", stamps);
     };
+    const save = () => {
+      saveDirty = true;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(flushSave, 400);
+    };
+    const onVisHide = () => {
+      if (document.visibilityState === "hidden") flushSave();
+    };
+    window.addEventListener("pagehide", flushSave, { signal: ctx.signal });
+    document.addEventListener("visibilitychange", onVisHide, { signal: ctx.signal });
 
     // Drawn from an attribute on the message host, so Gemini re-rendering the message content can't wipe it.
     ctx.css(`
@@ -374,33 +390,67 @@ export default definePlugin({
       });
     };
 
-    /** Stable keys: the reply's id for replies; turn/paired-response id (or occurrence-indexed fallback) for prompts & streaming replies. */
+    /** Stable keys: both turn and response IDs when present (so arrival of one later never orphans the other), plus occurrence-indexed fallback. */
     const resolveKey = (
       el: HTMLElement,
       msgs = gemini.messages(),
-    ): { key: string; isFallback: boolean; fallbackKey: string | null } | null => {
+    ): { key: string; isFallback: boolean; stableKeys: string[]; fallbackKey: string | null } | null => {
       const turnEl = el.closest<HTMLElement>(gemini.SEL.conversationTurn);
       const rawTurn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
       const turn = isStableDomId(rawTurn) ? rawTurn : "";
+      const stableKeys: string[] = [];
       if (el.matches(gemini.SEL.modelResponse)) {
         const fallbackKey = computeModelFallbackForEl(el, msgs);
-        const k = turn ? `${turn}:m` : extractResponseId(el);
-        if (k) return { key: k, isFallback: false, fallbackKey };
-        return fallbackKey ? { key: fallbackKey, isFallback: true, fallbackKey } : null;
+        if (turn) stableKeys.push(`${turn}:m`);
+        const respId = extractResponseId(el);
+        if (respId && !stableKeys.includes(respId)) stableKeys.push(respId);
+        if (stableKeys.length) return { key: stableKeys[0], isFallback: false, stableKeys, fallbackKey };
+        return fallbackKey ? { key: fallbackKey, isFallback: true, stableKeys: [], fallbackKey } : null;
       }
       const fallbackKey = computeUserFallbackForEl(el);
-      if (turn) return { key: `${turn}:u`, isFallback: false, fallbackKey };
+      if (turn) stableKeys.push(`${turn}:u`);
       const respId = extractResponseId(pairedModelResponse(el, msgs));
-      if (respId) return { key: `${respId}:u`, isFallback: false, fallbackKey };
-      return fallbackKey ? { key: fallbackKey, isFallback: true, fallbackKey } : null;
+      if (respId && !stableKeys.includes(`${respId}:u`)) stableKeys.push(`${respId}:u`);
+      if (stableKeys.length) return { key: stableKeys[0], isFallback: false, stableKeys, fallbackKey };
+      return fallbackKey ? { key: fallbackKey, isFallback: true, stableKeys: [], fallbackKey } : null;
     };
+
+    const lookupStable = (info: NonNullable<ReturnType<typeof resolveKey>>): number | undefined => {
+      let found: number | undefined;
+      for (const k of info.stableKeys) {
+        if (stamps[k] !== undefined) {
+          found = stamps[k];
+          break;
+        }
+      }
+      if (found !== undefined) {
+        let dirty = false;
+        for (const k of info.stableKeys) {
+          if (stamps[k] === undefined) {
+            stamps[k] = found;
+            dirty = true;
+          }
+        }
+        if (dirty) save();
+      }
+      return found;
+    };
+
+    const hasStoredStamp = (el: HTMLElement, info: ReturnType<typeof resolveKey>): boolean =>
+      pendingStamps.has(el) ||
+      !!(
+        info &&
+        (info.stableKeys.some((k) => stamps[k] !== undefined) ||
+          stamps[info.key] !== undefined ||
+          (info.fallbackKey && stamps[info.fallbackKey] !== undefined))
+      );
 
     const stableStampOf = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): number | undefined => {
       const pending = pendingStamps.get(el);
       if (pending) return pending;
       const info = resolveKey(el, msgs);
       if (!info || info.isFallback) return undefined;
-      return stamps[info.key];
+      return lookupStable(info);
     };
 
     const anyRecentStampOf = (
@@ -412,7 +462,7 @@ export default definePlugin({
       if (stable !== undefined) return stable;
       const info = resolveKey(el, msgs);
       if (!info) return undefined;
-      const candidate = stamps[info.key] ?? (info.fallbackKey ? stamps[info.fallbackKey] : undefined);
+      const candidate = lookupStable(info) ?? stamps[info.key] ?? (info.fallbackKey ? stamps[info.fallbackKey] : undefined);
       if (candidate !== undefined && now >= candidate - 5_000 && now - candidate <= 120_000) {
         return candidate;
       }
@@ -452,21 +502,31 @@ export default definePlugin({
 
       const info = resolveKey(el, msgs);
       let t: number | undefined = pendingStamps.get(el);
-      if (t && info && !info.isFallback && !stamps[info.key]) {
-        stamps[info.key] = t;
-        save();
+      if (t && info) {
+        let dirty = false;
+        for (const k of info.stableKeys) {
+          if (stamps[k] === undefined) {
+            stamps[k] = t;
+            dirty = true;
+          }
+        }
+        if (info.fallbackKey && stamps[info.fallbackKey] === undefined) {
+          stamps[info.fallbackKey] = t;
+          dirty = true;
+        }
+        if (dirty) save();
       }
       if (!t && info) {
         const idx = msgs.findIndex((m) => m.el === el);
         const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
-        let stored = stamps[info.key];
+        let stored = info.isFallback ? stamps[info.key] : lookupStable(info);
 
         // Promote a previously persisted fallback key once the server turn/response ID arrives
         // (e.g. after switching away mid-stream and returning when the reply finished).
         if (stored === undefined && !info.isFallback && info.fallbackKey && stamps[info.fallbackKey] !== undefined) {
           const fbVal = stamps[info.fallbackKey];
           if (isFallbackTimestampConsistent(fbVal, prevT, nextT)) {
-            stamps[info.key] = fbVal;
+            for (const k of info.stableKeys) stamps[k] = fbVal;
             stored = fbVal;
             save();
           }
@@ -478,22 +538,41 @@ export default definePlugin({
               t = stored;
             }
           }
-        } else if (stored) {
+        } else {
           const pairedEl = pairedModelResponse(el, msgs);
           const pairedModelT = pairedEl ? stableStampOf(pairedEl, msgs) : undefined;
-          const resolved = resolveUserStoredTimestamp({
-            stored,
-            isFallback: info.isFallback,
-            inMessageList: idx >= 0,
-            prevTimestamp: prevT,
-            nextTimestamp: nextT,
-            pairedModelTimestamp: pairedModelT,
-          });
-          t = resolved.timestamp;
-          if (resolved.corrupted && !info.isFallback) {
-            if (resolved.timestamp !== undefined) stamps[info.key] = resolved.timestamp;
-            else delete stamps[info.key];
-            save();
+          if (stored) {
+            const resolved = resolveUserStoredTimestamp({
+              stored,
+              isFallback: info.isFallback,
+              inMessageList: idx >= 0,
+              prevTimestamp: prevT,
+              nextTimestamp: nextT,
+              pairedModelTimestamp: pairedModelT,
+            });
+            t = resolved.timestamp;
+            if (resolved.corrupted && !info.isFallback) {
+              for (const k of info.stableKeys) {
+                if (resolved.timestamp !== undefined) stamps[k] = resolved.timestamp;
+                else delete stamps[k];
+              }
+              save();
+            }
+          } else if (pairedModelT !== undefined) {
+            // If the paired reply has a verified timestamp, backfill the prompt (~1s earlier) so prompts never lose stamps.
+            t = pairedModelT - 1000;
+            let dirty = false;
+            for (const k of info.stableKeys) {
+              if (stamps[k] === undefined) {
+                stamps[k] = t;
+                dirty = true;
+              }
+            }
+            if (info.fallbackKey && stamps[info.fallbackKey] === undefined) {
+              stamps[info.fallbackKey] = t;
+              dirty = true;
+            }
+            if (dirty) save();
           }
         }
       }
@@ -550,10 +629,11 @@ export default definePlugin({
         const lastModel = msgs.findLast((m) => m.role === "model")?.el;
         if (lastModel) {
           const mInfo = resolveKey(lastModel, msgs);
-          const already = pendingStamps.has(lastModel) || !!(mInfo && stamps[mInfo.key]);
-          if (!already) stamp(lastModel, pendingReplyAt);
+          if (!hasStoredStamp(lastModel, mInfo)) stamp(lastModel, pendingReplyAt);
+          unstampedReplyByConv.delete(bKey);
+        } else if (Date.now() - pendingReplyAt > 30 * 60_000) {
+          unstampedReplyByConv.delete(bKey);
         }
-        unstampedReplyByConv.delete(bKey);
       }
       msgs.forEach((m) => label(m.el, msgs));
     };
@@ -571,11 +651,17 @@ export default definePlugin({
         return;
       }
       let dirty = false;
-      if (!stamps[info.key]) {
+      for (const k of info.stableKeys) {
+        if (stamps[k] === undefined) {
+          stamps[k] = t;
+          dirty = true;
+        }
+      }
+      if (!info.stableKeys.length && stamps[info.key] === undefined) {
         stamps[info.key] = t;
         dirty = true;
       }
-      if (info.fallbackKey && !stamps[info.fallbackKey]) {
+      if (info.fallbackKey && stamps[info.fallbackKey] === undefined) {
         stamps[info.fallbackKey] = t;
         dirty = true;
       }
@@ -611,11 +697,14 @@ export default definePlugin({
     const hasPostLoadSendActivity = (now = Date.now()): boolean =>
       lastSendActivityAt >= routeLoadedAt && hasRecentSendActivity(now, 60_000);
     const SEND_OR_STEER_BTN_SEL = [
+      gemini.SEL.sendButton,
       "[data-test-id='send-button-container'] button",
       "[data-test-id*='send' i] button",
       "[data-test-id*='steer' i] button",
       "button.send-button",
+      "button.submit",
       "button[aria-label*='Send' i]",
+      "button[aria-label*='Submit' i]",
       "button[aria-label*='Steer' i]",
       "button[aria-label*='发送']",
     ].join(", ");
@@ -672,10 +761,7 @@ export default definePlugin({
         if (lastModelIdx >= 0) {
           const modelEl = msgs[lastModelIdx]?.el;
           const modelInfo = modelEl ? resolveKey(modelEl, msgs) : null;
-          const modelAlreadyStamped =
-            !!modelEl &&
-            (pendingStamps.has(modelEl) ||
-              !!(modelInfo && (stamps[modelInfo.key] || (modelInfo.fallbackKey && stamps[modelInfo.fallbackKey]))));
+          const modelAlreadyStamped = !!modelEl && hasStoredStamp(modelEl, modelInfo);
           if (!modelAlreadyStamped) {
             stamp(modelEl, start);
           } else if (modelEl) {
@@ -686,10 +772,7 @@ export default definePlugin({
         if (lastUserIdx >= 0) {
           const userEl = msgs[lastUserIdx]?.el;
           const userInfo = userEl ? resolveKey(userEl, msgs) : null;
-          const userAlreadyStamped =
-            !!userEl &&
-            (pendingStamps.has(userEl) ||
-              !!(userInfo && (stamps[userInfo.key] || (userInfo.fallbackKey && stamps[userInfo.fallbackKey]))));
+          const userAlreadyStamped = !!userEl && hasStoredStamp(userEl, userInfo);
           if (userEl && !userAlreadyStamped) {
             stamp(userEl, sent);
           } else if (userEl) {
@@ -699,11 +782,13 @@ export default definePlugin({
       }, 300);
     });
 
-    const handleUserQueryMount = (el: HTMLElement, retried = false) => {
+    const MOUNT_RETRY_DELAYS = [150, 300, 600, 1200];
+    const handleUserQueryMount = (el: HTMLElement, attempt = 0) => {
       if (!el.isConnected) return;
       if (!hasUserPromptContent(el)) {
-        if (!retried) {
-          setTimeout(() => handleUserQueryMount(el, true), 150);
+        const delay = MOUNT_RETRY_DELAYS[attempt];
+        if (delay !== undefined) {
+          setTimeout(() => handleUserQueryMount(el, attempt + 1), delay);
         }
         label(el);
         return;
@@ -718,9 +803,7 @@ export default definePlugin({
         sentIn = null;
       } else {
         const info = resolveKey(el);
-        const hasExistingStamp =
-          pendingStamps.has(el) ||
-          !!(info && (stamps[info.key] || (info.fallbackKey && stamps[info.fallbackKey])));
+        const hasExistingStamp = hasStoredStamp(el, info);
         if (
           shouldAutoStampLiveUserQuery({
             isLastUserQuery: isLast,
@@ -739,7 +822,7 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.userQuery, (el) => {
-        handleUserQueryMount(el, false);
+        handleUserQueryMount(el, 0);
       }),
     );
     ctx.cleanup(
@@ -749,9 +832,7 @@ export default definePlugin({
         const isLast = all.length === 0 || all[all.length - 1] === el;
         const msgs = gemini.messages();
         const info = resolveKey(el, msgs);
-        const hasExistingStamp =
-          pendingStamps.has(el) ||
-          !!(info && (stamps[info.key] || (info.fallbackKey && stamps[info.fallbackKey])));
+        const hasExistingStamp = hasStoredStamp(el, info);
         const idx = msgs.findIndex((m) => m.el === el);
         let prevUser: HTMLElement | undefined;
         for (let i = idx - 1; i >= 0; i--) {
