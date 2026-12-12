@@ -59,7 +59,7 @@ export default definePlugin({
   icon: I.fold,
   enabledByDefault: false,
   liveSettings: true,
-  updated: "2026-12-11",
+  updated: "2026-12-12",
   settings: {
     hideNewChat: { type: "boolean", label: "Hide New chat", description: "Hide the New chat button from the sidebar.", default: false },
     dailyBrief: { type: "boolean", label: "Move Daily brief into More", description: "Hide Daily brief from the sidebar and show it in the More popup.", default: true },
@@ -98,6 +98,7 @@ export default definePlugin({
       const clone = template.cloneNode(true) as HTMLElement;
       clone.removeAttribute("data-test-id");
       clone.removeAttribute(FOLD_ATTR);
+      clone.removeAttribute(HIDE_MORE_ATTR);
       clone.removeAttribute("jslog");
       clone.removeAttribute("id");
       clone.setAttribute(PROMOTE_ATTR, "customize");
@@ -187,6 +188,8 @@ export default definePlugin({
 
     function buildMenuItem(template: HTMLElement, entry: FoldedSidebarEntry): HTMLElement {
       const clone = template.cloneNode(true) as HTMLElement;
+      clone.removeAttribute(HIDE_MORE_ATTR);
+      clone.removeAttribute(FOLD_ATTR);
       clone.removeAttribute("jslog");
       clone.removeAttribute("id");
       clone.removeAttribute("data-active");
@@ -270,8 +273,7 @@ export default definePlugin({
       if (!isMore) return;
 
       const nativeItems = [...menu.querySelectorAll<HTMLElement>(`gem-menu-item:not([${INJECT_ATTR}])`)];
-      const template = nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ?? nativeItems[0];
-      if (!template) return;
+      if (!nativeItems.length) return;
 
       for (const nativeItem of nativeItems) {
         const linkHref = nativeItem.querySelector("a")?.getAttribute("href");
@@ -292,9 +294,17 @@ export default definePlugin({
         }
       }
 
-      const existingValues = new Set(nativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
+      const template =
+        nativeItems.find((el) => el.classList.contains("overflow-menu-item") && !el.hasAttribute(HIDE_MORE_ATTR)) ??
+        nativeItems.find((el) => !el.hasAttribute(HIDE_MORE_ATTR)) ??
+        nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ??
+        nativeItems[0];
+      if (!template) return;
+
+      const visibleNativeItems = nativeItems.filter((el) => !el.hasAttribute(HIDE_MORE_ATTR));
+      const existingValues = new Set(visibleNativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
       const existingPaths = new Set(
-        nativeItems.map((el) => normalizePath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean),
+        visibleNativeItems.map((el) => normalizePath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean),
       );
       const desired = [...folded.values()].filter((entry) => {
         if (existingValues.has(entry.key)) return false;

@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { classifySidebarNavItem, isOverflowMoreMenu } from "./classifySidebarItem";
 
 describe("classifySidebarNavItem", () => {
@@ -29,5 +32,13 @@ describe("isOverflowMoreMenu", () => {
     expect(isOverflowMoreMenu({ hasOverflowMenuItem: true, moreButtonExpanded: false })).toBe(true);
     expect(isOverflowMoreMenu({ hasOverflowMenuItem: false, moreButtonExpanded: true })).toBe(true);
     expect(isOverflowMoreMenu({ hasOverflowMenuItem: false, moreButtonExpanded: false })).toBe(false);
+  });
+});
+
+describe("sidebarMore cloned menu item visibility", () => {
+  test("strips HIDE_MORE_ATTR on cloned More items and prefers visible native templates", () => {
+    const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
+    expect(src).toContain("clone.removeAttribute(HIDE_MORE_ATTR);");
+    expect(src).toContain("!el.hasAttribute(HIDE_MORE_ATTR)");
   });
 });

@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
 import { immersiveTimestampHideCss } from "../gemini/taskLayout";
+import { resolveModelTimestampStart } from "./anchor";
 
 /**
  * Gemini shows no message times, so GG++ records them: when you send a prompt
@@ -16,7 +17,7 @@ export default definePlugin({
   description: "Show when each message was sent. Gemini doesn't keep times, so only messages sent while this is on get one.",
   tags: ["Messages"],
   icon: I.clock,
-  updated: "2026-10-14",
+  updated: "2026-12-12",
   dependencies: ["gemini"],
   settings: {
     showDate: { type: "boolean", label: "Show date", description: "Show the full date for messages older than today.", default: true },
@@ -79,12 +80,12 @@ export default definePlugin({
       // Line the label up with the visible text column (Gemini centres reply blocks and right-aligns prompts).
       const box = el.getBoundingClientRect();
       if (el.matches(gemini.SEL.modelResponse)) {
-        const anchor =
-          [...el.querySelectorAll<HTMLElement>(
-            `${gemini.SEL.modelText} > *, ${gemini.SEL.modelText}, ${gemini.SEL.thoughts}, .response-container-content, .model-response-text`,
-          )].find((n) => n.getBoundingClientRect().width > 0) ?? null;
-        if (anchor) {
-          el.style.setProperty("--ggpp-ts-start", `${Math.max(0, anchor.getBoundingClientRect().left - box.left)}px`);
+        const start = resolveModelTimestampStart(el, box.left, {
+          modelText: gemini.SEL.modelText,
+          thoughts: gemini.SEL.thoughts,
+        });
+        if (start !== null) {
+          el.style.setProperty("--ggpp-ts-start", `${start}px`);
         }
       } else {
         const bubble = el.querySelector<HTMLElement>(gemini.SEL.userBubble);
@@ -181,6 +182,7 @@ export default definePlugin({
         n.removeAttribute("data-ggpp-ts");
         (n as HTMLElement).style.removeProperty("--ggpp-ts-start");
         (n as HTMLElement).style.removeProperty("--ggpp-ts-end");
+        (n as HTMLElement).style.removeProperty("--ggpp-ts-top");
       });
     });
   },
