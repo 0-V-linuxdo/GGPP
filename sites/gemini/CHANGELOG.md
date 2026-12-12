@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.85 - 2026-12-13
+
+- **MessageTimestamps**: Revert v0.2.84 changes (`9003ca6`) while performing root-cause analysis on missing timestamps and chat-switch timer stalls.
+
 ## 0.2.84 - 2026-12-13
 
 - **MessageTimestamps**: Fix missing Turn-1 timestamps in brand-new chats started from `/app` (adopt `null -> conversationId` without resetting the route grace window), skip empty/hidden subagent-wakeup `user-query` nodes so ghost timestamps never float in empty space, and stamp delayed subagent follow-up replies with their actual mount time.

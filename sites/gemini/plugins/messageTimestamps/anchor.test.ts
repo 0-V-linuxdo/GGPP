@@ -4,7 +4,6 @@ import {
   buildUserFallbackKey,
   computeUserTimestampOffsets,
   isFallbackTimestampConsistent,
-  isSameOrAdoptedConversation,
   isStableDomId,
   resolveUserStoredTimestamp,
   shouldAutoStampLiveModelResponse,
@@ -383,13 +382,5 @@ describe("buildUserFallbackKey & chronological guard", () => {
         hasExistingStamp: false,
       }),
     ).toBe(false);
-  });
-
-  test("isSameOrAdoptedConversation allows /app -> /app/<id> adoption while blocking cross-chat leakage", () => {
-    expect(isSameOrAdoptedConversation("chat-1", "chat-1")).toBe(true);
-    expect(isSameOrAdoptedConversation(null, "chat-new")).toBe(true);
-    expect(isSameOrAdoptedConversation(null, null)).toBe(true);
-    expect(isSameOrAdoptedConversation("chat-1", "chat-2")).toBe(false);
-    expect(isSameOrAdoptedConversation("chat-1", null)).toBe(false);
   });
 });
