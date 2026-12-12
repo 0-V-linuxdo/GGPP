@@ -297,9 +297,7 @@ export function placeStatusMark(row: Element, mark: HTMLElement): void {
     if (mark.nextElementSibling !== pin) pin.before(mark);
     return;
   }
-  const title = row.querySelector(".title-text");
-  const host = title?.parentElement ?? row;
-  if (mark.parentElement !== host) host.append(mark);
+  if (mark.parentElement !== row) row.append(mark);
 }
 
 export default definePlugin({
@@ -316,18 +314,21 @@ export default definePlugin({
     const status = new Map<string, Status>();
 
     ctx.css(`
-      .ggpp-cls { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; color: var(--gem-sys-color--on-surface, currentColor); }
+      gem-nav-list-item[data-test-id='conversation'] { position: relative; }
+      .ggpp-cls { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 0; padding: 0; line-height: 1; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; color: var(--gem-sys-color--on-surface, currentColor); }
       .ggpp-cls[data-s="live"] { background: transparent; border: none; }
       .ggpp-cls[data-s="live"] .ggpp-cls-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "lumi-symbols" !important; font-size: 16px; width: 16px; height: 16px; line-height: 16px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; animation: ggpp-cls-spin 1s linear infinite; }
       .ggpp-cls[data-s="live"] .ggpp-cls-icon::before { content: attr(fonticon); }
-      .ggpp-cls[data-s="done"] { width: 8px; height: 8px; background: var(--gem-sys-color--on-surface, currentColor); }
-      .ggpp-cls[data-s="error"] { width: 8px; height: 8px; background: #ef4444; }
+      .ggpp-cls[data-s="done"]::after, .ggpp-cls[data-s="error"]::after { content: ""; display: block; width: 8px; height: 8px; border-radius: 50%; }
+      .ggpp-cls[data-s="done"]::after { background: var(--gem-sys-color--on-surface, currentColor); }
+      .ggpp-cls[data-s="error"]::after { background: #ef4444; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-icon { animation: none; } }
-      remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; align-items: center; justify-content: center; min-width: 16px; min-height: 16px; opacity: 1 !important; visibility: visible !important; }
-      .hovered-trailing-content:has(> .ggpp-cls) { opacity: 1 !important; visibility: visible !important; }
-      .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 0; }
+      remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; align-items: center !important; justify-content: center !important; align-self: center !important; flex: none !important; min-width: 16px; min-height: 100%; line-height: 1 !important; opacity: 1 !important; visibility: visible !important; }
+      .hovered-trailing-content:has(> .ggpp-cls) { display: inline-flex !important; align-items: center !important; justify-content: center !important; align-self: center !important; gap: 4px; min-height: 100%; opacity: 1 !important; visibility: visible !important; }
+      .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { opacity: 0; }
       gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }
+      gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }
       gem-nav-list-item[data-test-id='conversation']:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)) .ggpp-cls { display: none !important; }
     `);
 

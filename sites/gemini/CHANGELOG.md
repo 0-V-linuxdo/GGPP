@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.72 - 2026-12-12
+
+- **ChatListStatus**: Fix misaligned status marks (spinner and completed/error dots) in sidebar conversation rows by enforcing full-height flex centering on `remy-goal-status-badge` and `.hovered-trailing-content` hosts, keeping a uniform `16×16` centered `.ggpp-cls` box with `::after` 8px dots for `done`/`error` states so dots align on the exact same axis as the spinner, preserving pinned icons when unhovered, and anchoring the fallback row mount cleanly at the vertically centered trailing edge.
+
 ## 0.2.71 - 2026-12-12
 
 - **Network Hook (`netHook`)**: Return the original `window.fetch` Promise synchronously instead of wrapping every `fetch` in an isolated-world `async function` (which bypassed Angular/Zone.js Promise tracking and could leave Gemini's sidebar stuck on the loading spinner), limit `res.clone()` stream tapping to reply/model RPC URLs instead of all Google/signaler/asset fetches, and store XHR metadata in a `WeakMap`.

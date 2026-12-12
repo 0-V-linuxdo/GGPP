@@ -448,4 +448,21 @@ describe("placeStatusMark", () => {
     };
     expect(rowHasNativeGeneratingSpinner(fakeRow([wrapperWithGgpp as any]))).toBe(false);
   });
+
+  test("falls back to row host with centered trailing CSS and uniform 16px indicator box", () => {
+    const row = mini("gem-nav-list-item");
+    const link = mini("a");
+    const title = mini("div", "title-text");
+    link.append(title);
+    row.append(link);
+    const mark = mini("span", "ggpp-cls");
+    placeStatusMark(row as unknown as Element, mark as unknown as HTMLElement);
+    expect(mark.parentElement).toBe(row);
+
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain('.ggpp-cls[data-s="done"]::after');
+    expect(src).toContain('.hovered-trailing-content:has(> .ggpp-cls) { display: inline-flex !important; align-items: center !important;');
+    expect(src).toContain("min-height: 100%;");
+    expect(src).toContain("gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }");
+  });
 });
