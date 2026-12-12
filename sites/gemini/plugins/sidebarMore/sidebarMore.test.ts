@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { classifySidebarNavItem, isOverflowMoreMenu } from "./classifySidebarItem";
+import { classifySidebarNavItem, isNewChatSidebarItem, isOverflowMoreMenu } from "./classifySidebarItem";
 
 describe("classifySidebarNavItem", () => {
   test("classifies Library, Images, Scheduled, and Customize across locales", () => {
@@ -40,5 +40,16 @@ describe("sidebarMore cloned menu item visibility", () => {
     const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
     expect(src).toContain("clone.removeAttribute(HIDE_MORE_ATTR);");
     expect(src).toContain("!el.hasAttribute(HIDE_MORE_ATTR)");
+  });
+});
+
+describe("isNewChatSidebarItem", () => {
+  test("matches New chat across testId, icon, and locales without matching conversations", () => {
+    expect(isNewChatSidebarItem({ testId: "new-chat-button" })).toBe(true);
+    expect(isNewChatSidebarItem({ icon: "edit_square", label: "New chat" })).toBe(true);
+    expect(isNewChatSidebarItem({ icon: "gemini_chat", label: "发起新对话" })).toBe(true);
+    expect(isNewChatSidebarItem({ label: "新对话" })).toBe(true);
+    expect(isNewChatSidebarItem({ testId: "conversation", label: "New chat" })).toBe(false);
+    expect(isNewChatSidebarItem({ testId: "new-notebook-button", label: "New notebook" })).toBe(false);
   });
 });

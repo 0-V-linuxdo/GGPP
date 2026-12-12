@@ -101,6 +101,29 @@ export function classifySidebarNavItem(probe: SidebarItemProbe): SidebarFoldKey 
   return null;
 }
 
+export function isNewChatSidebarItem(probe: SidebarItemProbe): boolean {
+  const testId = norm(probe.testId).toLowerCase();
+  if (
+    testId === "conversation" ||
+    testId === "overflow-side-nav-entry-button" ||
+    testId === "new-notebook-button"
+  ) {
+    return false;
+  }
+  if (testId === "new-chat-button" || testId.includes("new-chat") || testId.includes("new_chat")) {
+    return true;
+  }
+  const icon = norm(probe.icon).toLowerCase();
+  if (/^(?:gemini_chat|edit_square|chat_add_on|add_comment|square_pen)$/.test(icon)) {
+    return true;
+  }
+  const label = norm(probe.label).toLowerCase();
+  if (/^(?:new chat|新对话|新建对话|发起新对话|新對話|新建對話|發起新對話)$/.test(label)) {
+    return true;
+  }
+  return false;
+}
+
 export function isOverflowMoreMenu(opts: {
   hasOverflowMenuItem: boolean;
   moreButtonExpanded: boolean;

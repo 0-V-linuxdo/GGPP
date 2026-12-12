@@ -1,18 +1,89 @@
 import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
+import type { GeminiApi } from "../gemini";
+
+const HIDE_ATTR = "data-ggpp-no-starters";
+
+export const NO_STARTERS_CSS = `
+  modular-zero-state :is(
+    zero-state-block-picker ~ *,
+    chat-spark-toggle ~ :not(input-container):not(:has(input-container)):not(.blur-bg),
+    :has(> chat-spark-toggle) ~ :not(input-container):not(:has(input-container)):not(.blur-bg),
+    .zero-state-suggestions,
+    zero-state-suggestions,
+    suggested-prompts,
+    prompt-suggestions,
+    starter-prompts,
+    spark-suggestions,
+    task-suggestions,
+    [data-test-id*='suggestion' i],
+    [data-test-id*='starter' i],
+    [data-test-id*='prompt-card' i],
+    [data-test-id*='recommended' i],
+    intent-card,
+    card-zero-state,
+    .greeting-container button
+  ),
+  [${HIDE_ATTR}="1"],
+  prompt-flow-bar:not(.in-conversation) { display: none !important; }
+`;
+
+/**
+ * Walk from `chat-spark-toggle` (the Chat | Task toggle on the home screen)
+ * up to `modular-zero-state` and hide following sibling recommendation lists
+ * without ever touching the greeting, composer, or toggle itself.
+ */
+export function markZeroStateRecommendations(root: ParentNode, hide: boolean): void {
+  const zeroStates = root.querySelectorAll<HTMLElement>("modular-zero-state");
+  for (const zs of zeroStates) {
+    const toggle = zs.querySelector<HTMLElement>("chat-spark-toggle");
+    if (!toggle) continue;
+    let cur: HTMLElement | null = toggle;
+    while (cur && cur !== zs) {
+      let sib = cur.nextElementSibling as HTMLElement | null;
+      while (sib) {
+        const keep =
+          sib.matches("input-container, input-area-v2, .blur-bg, h1, chat-spark-toggle") ||
+          !!sib.querySelector("input-container, input-area-v2, h1.greeting-headline, chat-spark-toggle");
+        if (!keep) {
+          if (hide) sib.setAttribute(HIDE_ATTR, "1");
+          else sib.removeAttribute(HIDE_ATTR);
+        }
+        sib = sib.nextElementSibling as HTMLElement | null;
+      }
+      cur = cur.parentElement;
+    }
+  }
+}
 
 export default definePlugin({
   id: "noStarters",
   name: "NoStarters",
-  description: "Hide suggested prompts and promo cards on the home screen.",
+  description: "Hide suggested prompts, task recommendations, and promo cards on the home screen.",
   tags: ["Declutter"],
+  dependencies: ["gemini"],
   icon: I.sparkles,
   enabledByDefault: false,
-  updated: "2026-10-14",
+  updated: "2026-12-12",
   start(ctx) {
-    ctx.css(`
-      modular-zero-state :is(zero-state-block-picker ~ *, .zero-state-suggestions, [data-test-id*='suggestion' i], intent-card, card-zero-state, .greeting-container button),
-      prompt-flow-bar:not(.in-conversation) { display: none !important; }
-    `);
+    const gemini = ctx.use<GeminiApi>("gemini");
+    ctx.css(NO_STARTERS_CSS);
+
+    const sync = () => markZeroStateRecommendations(document, true);
+    ctx.cleanup(
+      gemini.watch("modular-zero-state, chat-spark-toggle", (host) => {
+        sync();
+        const mo = new MutationObserver(sync);
+        mo.observe(host, { childList: true, subtree: true });
+        return () => mo.disconnect();
+      }),
+    );
+    ctx.on("gemini:route", sync);
+    ctx.cleanup(() => {
+      for (const el of document.querySelectorAll<HTMLElement>(`[${HIDE_ATTR}]`)) {
+        el.removeAttribute(HIDE_ATTR);
+      }
+    });
+    sync();
   },
 });

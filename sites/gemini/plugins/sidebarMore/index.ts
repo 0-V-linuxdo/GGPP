@@ -2,7 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
-import { classifySidebarNavItem, isOverflowMoreMenu, type SidebarFoldKey } from "./classifySidebarItem";
+import { classifySidebarNavItem, isNewChatSidebarItem, isOverflowMoreMenu, type SidebarFoldKey } from "./classifySidebarItem";
 
 interface FoldedSidebarEntry {
   key: SidebarFoldKey;
@@ -76,6 +76,7 @@ export default definePlugin({
     let customizeLabel = "Customize";
 
     ctx.css(`
+      side-navigation-content [${FOLD_ATTR}="1"],
       gem-nav-list-item[${FOLD_ATTR}="1"],
       gem-menu-item[${HIDE_MORE_ATTR}="1"] { display: none !important; }
       gem-menu-item[${INJECT_ATTR}],
@@ -134,10 +135,12 @@ export default definePlugin({
 
     function syncSidebar() {
       folded.clear();
-      const newChatItem = document.querySelector<HTMLElement>(NEW_CHAT_ITEM_SEL);
-      if (newChatItem) {
-        if (ctx.settings.hideNewChat) newChatItem.setAttribute(FOLD_ATTR, "1");
-        else newChatItem.removeAttribute(FOLD_ATTR);
+      const newChatTargets = new Set<HTMLElement>();
+      let newChatListItem: HTMLElement | null = null;
+      for (const el of document.querySelectorAll<HTMLElement>("side-navigation-content [data-test-id='new-chat-button'], bard-sidenav [data-test-id='new-chat-button']")) {
+        const host = el.closest<HTMLElement>("gem-nav-list-item, side-nav-action-button") ?? el;
+        newChatTargets.add(host);
+        if (!newChatListItem && host.tagName.toLowerCase() === "gem-nav-list-item") newChatListItem = host;
       }
 
       let hasNativeCustomize = false;
@@ -148,8 +151,14 @@ export default definePlugin({
         const href = trigger.getAttribute("href");
         const iconName = readIconName(item);
         const label = readLabel(item, trigger);
+        const testId = item.getAttribute("data-test-id") || trigger.getAttribute("data-test-id");
+        if (isNewChatSidebarItem({ testId, href, icon: iconName, label })) {
+          newChatTargets.add(item);
+          if (!newChatListItem) newChatListItem = item;
+          continue;
+        }
         const key = classifySidebarNavItem({
-          testId: item.getAttribute("data-test-id"),
+          testId,
           href,
           icon: iconName,
           label,
@@ -172,12 +181,17 @@ export default definePlugin({
         }
       }
 
+      for (const target of newChatTargets) {
+        if (ctx.settings.hideNewChat) target.setAttribute(FOLD_ATTR, "1");
+        else target.removeAttribute(FOLD_ATTR);
+      }
+
       const existingPromoted = document.querySelector<HTMLElement>(`gem-nav-list-item[${PROMOTE_ATTR}="customize"]`);
       const wantPromotedCustomize = !isKeyEnabled("customize") && !hasNativeCustomize;
       if (wantPromotedCustomize) {
         const overflowItem = document.querySelector<HTMLElement>(OVERFLOW_ITEM_SEL);
         if (overflowItem && !existingPromoted) {
-          const template = newChatItem ?? overflowItem;
+          const template = newChatListItem ?? overflowItem;
           const fallbackHref = customizeHref ?? `${gemini.newChatUrl().replace(/\/app\/?$/, "")}/customize`;
           overflowItem.before(buildPromotedSidebarItem(template, fallbackHref));
         }
