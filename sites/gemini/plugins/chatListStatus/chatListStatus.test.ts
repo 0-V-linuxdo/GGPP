@@ -461,8 +461,8 @@ describe("placeStatusMark", () => {
 
     const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
     expect(src).toContain('.ggpp-cls[data-s="done"]::after');
-    expect(src).toContain('.hovered-trailing-content:has(> .ggpp-cls) { display: inline-flex !important; align-items: center !important;');
-    expect(src).toContain("min-height: 100%;");
+    expect(src).toContain("flex-direction: row !important; flex-wrap: nowrap !important;");
+    expect(src).toContain("min-height: 0 !important;");
     expect(src).toContain("gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }");
   });
 });

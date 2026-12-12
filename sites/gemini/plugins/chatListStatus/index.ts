@@ -324,8 +324,9 @@ export default definePlugin({
       .ggpp-cls[data-s="error"]::after { background: #ef4444; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-icon { animation: none; } }
-      remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; align-items: center !important; justify-content: center !important; align-self: center !important; flex: none !important; min-width: 16px; min-height: 100%; line-height: 1 !important; opacity: 1 !important; visibility: visible !important; }
-      .hovered-trailing-content:has(> .ggpp-cls) { display: inline-flex !important; align-items: center !important; justify-content: center !important; align-self: center !important; gap: 4px; min-height: 100%; opacity: 1 !important; visibility: visible !important; }
+      remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; align-self: center !important; flex: none !important; min-width: 16px; height: 16px; min-height: 0 !important; line-height: 1 !important; opacity: 1 !important; visibility: visible !important; }
+      gem-nav-list-item[data-test-id='conversation'] :is(.hovered-trailing-content, .conversation-actions-container, .trailing-content):has(.ggpp-cls) { display: inline-flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-end !important; align-self: center !important; width: auto !important; min-height: 0 !important; gap: 4px; opacity: 1 !important; visibility: visible !important; }
+      gem-nav-list-item[data-test-id='conversation']:has(.ggpp-cls) .conversation-pin-icon { display: inline-flex !important; align-items: center !important; align-self: center !important; flex: none !important; margin: 0 !important; }
       .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { opacity: 0; }
       gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }
       gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }

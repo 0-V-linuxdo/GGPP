@@ -43,11 +43,21 @@ export default definePlugin({
       timer = setTimeout(scan, 250);
     });
     try {
-      mo.observe(document.documentElement, { childList: true, subtree: true });
+      mo.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["disabled", "aria-disabled", "class"],
+      });
     } catch {}
+    const onVis = () => {
+      if (!document.hidden) scan();
+    };
+    document.addEventListener("visibilitychange", onVis);
     scan();
     ctx.cleanup(() => {
       mo.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
       clearTimeout(timer);
       clearTimeout(pending);
     });

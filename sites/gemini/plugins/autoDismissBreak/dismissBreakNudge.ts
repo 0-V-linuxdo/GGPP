@@ -7,7 +7,12 @@
 
 const HOST_TAG = "DIGITAL-WELLBEING-NUDGE";
 const GGPP_UI = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
-const HOURGLASS = "hourglass_empty";
+const MESSAGE_CONTENT_SEL = "model-response, user-query";
+const HOURGLASS_RE = /^(?:hourglass_empty|hourglass)/i;
+const DIALOG_HOST_SEL = '[role="dialog"], mat-dialog-container, .cdk-overlay-pane';
+const BREAK_COPY_RE =
+  /try a short break|you['’]?ve been chatting with gemini for a while|take breaks when you['’]?re talking to an ai|试试休息一下|稍作休息|已经和\s*gemini\s*聊了一段时间|已經和\s*gemini\s*聊了一陣子/i;
+const DISMISS_BTN_LABEL_RE = /^(?:got it|知道了|我知道了|好的|ok)$/i;
 
 function classTokens(el: Element): string[] {
   const raw = (el as HTMLElement).className;
@@ -41,8 +46,38 @@ function isDisabled(el: Element): boolean {
 
 function isHourglass(el: Element): boolean {
   if (hasClass(el, "digital-wellbeing-nudge-icon")) return true;
-  const icon = (el.getAttribute("fonticon") || el.getAttribute("fontIcon") || "").toLowerCase();
-  return icon === HOURGLASS;
+  const icon = (
+    el.getAttribute("fonticon") ||
+    el.getAttribute("fontIcon") ||
+    el.getAttribute("data-mat-icon-name") ||
+    ""
+  ).trim();
+  return HOURGLASS_RE.test(icon);
+}
+
+function inMessageContent(el: Element): boolean {
+  try {
+    return !!el.closest(MESSAGE_CONTENT_SEL);
+  } catch {
+    return false;
+  }
+}
+
+function buttonLabel(el: Element): string {
+  return ((el.textContent || el.getAttribute("aria-label") || el.getAttribute("text") || "") as string)
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function hostText(el: Element): string {
+  const direct = (el.textContent || "").replace(/\s+/g, " ").trim();
+  if (direct) return direct;
+  return nodesWithin(el)
+    .map((n) => n.getAttribute("text") || "")
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 function nodesWithin(root: Element): Element[] {
@@ -63,25 +98,55 @@ function hostsIn(root: ParentNode): Element[] {
   return found;
 }
 
+function findDismissButtonInHost(host: Element, allowLabelFallback: boolean): HTMLElement | null {
+  let labelFallback: HTMLElement | null = null;
+  for (const el of nodesWithin(host)) {
+    if (String(el.tagName || "").toUpperCase() !== "BUTTON") continue;
+    if (isDisabled(el) || inGgppUi(el) || inMessageContent(el)) continue;
+    if (hasClass(el, "dismiss-button")) return el as HTMLElement;
+    if (allowLabelFallback && !labelFallback && DISMISS_BTN_LABEL_RE.test(buttonLabel(el))) {
+      labelFallback = el as HTMLElement;
+    }
+  }
+  return labelFallback;
+}
+
+function dialogHostsIn(root: ParentNode): Element[] {
+  const found: Element[] = [];
+  for (const sel of DIALOG_HOST_SEL.split(",").map((s) => s.trim())) {
+    try {
+      for (const el of root.querySelectorAll(sel)) {
+        if (!found.includes(el)) found.push(el);
+      }
+    } catch {}
+  }
+  return found;
+}
+
 /** Dismiss control inside a live break nudge, or null when the host is not that dialog. */
 export function findBreakDismissButton(root: ParentNode = document): HTMLElement | null {
   for (const host of hostsIn(root)) {
-    if (inGgppUi(host)) continue;
+    if (inGgppUi(host) || inMessageContent(host)) continue;
     let icon = false;
-    let button: HTMLElement | null = null;
     for (const el of nodesWithin(host)) {
-      if (!icon && isHourglass(el)) icon = true;
-      if (
-        !button &&
-        String(el.tagName || "").toUpperCase() === "BUTTON" &&
-        hasClass(el, "dismiss-button") &&
-        !isDisabled(el) &&
-        !inGgppUi(el)
-      ) {
-        button = el as HTMLElement;
+      if (isHourglass(el)) {
+        icon = true;
+        break;
       }
     }
-    if (icon && button) return button;
+    if (!icon) continue;
+    const button = findDismissButtonInHost(host, true);
+    if (button) return button;
+  }
+
+  // Fallback: Gemini may render the break reminder inside a generic mat-dialog-container / [role="dialog"]
+  // without the <digital-wellbeing-nudge> custom tag or .dismiss-button class.
+  for (const dialog of dialogHostsIn(root)) {
+    if (inGgppUi(dialog) || inMessageContent(dialog)) continue;
+    const text = hostText(dialog);
+    if (!BREAK_COPY_RE.test(text)) continue;
+    const button = findDismissButtonInHost(dialog, true);
+    if (button) return button;
   }
   return null;
 }

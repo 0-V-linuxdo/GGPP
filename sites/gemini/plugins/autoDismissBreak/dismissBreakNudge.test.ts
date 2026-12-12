@@ -28,6 +28,7 @@ function matchesSimple(node: FakeEl, selector: string): boolean {
   const sel = selector.trim();
   if (sel === "*") return true;
   if (sel === "digital-wellbeing-nudge") return node.tagName === "DIGITAL-WELLBEING-NUDGE";
+  if (sel === '[role="dialog"]') return node.attrs.role === "dialog";
   if (sel.startsWith(".")) return node.className.split(/\s+/).includes(sel.slice(1));
   if (sel.startsWith("#")) return node.attrs.id === sel.slice(1);
   return node.tagName === sel.toUpperCase();
@@ -181,5 +182,21 @@ describe("digital wellbeing break nudge", () => {
     expect(findBreakDismissButton(root as unknown as ParentNode)).toBeNull();
     expect(clickBreakNudge(root as unknown as ParentNode)).toBe(false);
     expect(dialog.querySelectorAll("button")[0].clicks).toBe(0);
+  });
+
+  test("clicks Got it inside a generic mat-dialog-container / role=dialog break reminder without digital-wellbeing-nudge tag", () => {
+    const gotIt = el("button", { className: "mdc-button", attrs: { text: "Got it" } });
+    const dialog = el("mat-dialog-container", {
+      attrs: { role: "dialog" },
+      children: [
+        el("h2", { attrs: { text: ENGLISH.title } }),
+        el("p", { attrs: { text: ENGLISH.body } }),
+        gotIt,
+      ],
+    });
+    const root = el("body", { children: [dialog] });
+    expect(findBreakDismissButton(root as unknown as ParentNode)).toBe(gotIt);
+    expect(clickBreakNudge(root as unknown as ParentNode)).toBe(true);
+    expect(gotIt.clicks).toBe(1);
   });
 });

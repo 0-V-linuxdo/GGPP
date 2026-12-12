@@ -60,6 +60,41 @@ describe("resolveModelTimestampStart", () => {
     });
     expect(resolveModelTimestampStart(host, 0, SEL)).toBe(152);
   });
+
+  test("measures first visible text character via Range even when thinking header wrapper is full-width", () => {
+    const srHidden = {
+      closest: (s: string) => (s.includes(".cdk-visually-hidden") ? {} : null),
+      getBoundingClientRect: () => ({ left: 0, width: 1, height: 1 }),
+    };
+    const headerSpan = {
+      closest: () => null,
+      getBoundingClientRect: () => ({ left: 240, width: 180, height: 24 }),
+    };
+    const nodes = [
+      { nodeValue: "Gemini said", parentElement: srHidden },
+      { nodeValue: "   ", parentElement: headerSpan },
+      { nodeValue: "正在调查问题未解决的原因", parentElement: headerSpan },
+    ];
+    let idx = 0;
+    let activeNode: (typeof nodes)[number] | null = null;
+    const host = {
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({
+          nextNode: () => (idx < nodes.length ? nodes[idx++] : null),
+        }),
+        createRange: () => ({
+          setStart(n: (typeof nodes)[number]) {
+            activeNode = n;
+          },
+          setEnd() {},
+          getBoundingClientRect: () =>
+            activeNode === nodes[2] ? { left: 240, width: 14, height: 20 } : { left: 0, width: 0, height: 0 },
+        }),
+      },
+    };
+    expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 0, SEL)).toBe(240);
+  });
 });
 
 describe("buildUserFallbackKey & chronological guard", () => {
