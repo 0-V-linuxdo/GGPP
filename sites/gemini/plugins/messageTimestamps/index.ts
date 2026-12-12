@@ -132,6 +132,38 @@ export function shouldAutoStampLiveUserQuery(opts: {
 }
 
 /**
+ * Decide whether a newly mounted `model-response` at the bottom of the chat should
+ * be stamped immediately (e.g. fast connector/tool cards that finish before
+ * `gemini:response-end`, or steered replies where a follow-up `user-query` mounts
+ * before generation ends). Guards against stamping historical replies on route load
+ * or virtualized scroll-up.
+ */
+export function shouldAutoStampLiveModelResponse(opts: {
+  isLastModelResponse: boolean;
+  isGenerating: boolean;
+  hasRecentSendOrReply: boolean;
+  pairedUserRecentlyStamped: boolean;
+  now: number;
+  routeLoadedAt: number;
+  hasExistingStamp: boolean;
+  graceMs?: number;
+}): boolean {
+  const {
+    isLastModelResponse,
+    isGenerating,
+    hasRecentSendOrReply,
+    pairedUserRecentlyStamped,
+    now,
+    routeLoadedAt,
+    hasExistingStamp,
+    graceMs = 2500,
+  } = opts;
+  if (!isLastModelResponse || hasExistingStamp) return false;
+  if (now - routeLoadedAt < graceMs) return false;
+  return isGenerating || hasRecentSendOrReply || pairedUserRecentlyStamped;
+}
+
+/**
  * Compute non-negative inset offsets for `user-query[data-ggpp-ts]::before`
  * inside `user-query`'s padded box (`padding-top: 18px`), so the timestamp never
  * protrudes above the host edge into a clipping ancestor (`overflow: hidden` /
@@ -187,8 +219,8 @@ export default definePlugin({
       ${immersiveTimestampHideCss()} { display: none !important; }
     `);
 
-    /** Live timestamps for newly sent user prompts before Gemini assigns a stable turn/response ID. */
-    const pendingUserStamps = new WeakMap<HTMLElement, number>();
+    /** Live timestamps for newly mounted prompts/replies before Gemini assigns a stable turn/response ID. */
+    const pendingStamps = new WeakMap<HTMLElement, number>();
 
     const extractResponseId = (respEl: HTMLElement | null | undefined): string | null => {
       if (!respEl) return null;
@@ -238,7 +270,7 @@ export default definePlugin({
     };
 
     const stableStampOf = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): number | undefined => {
-      const pending = pendingUserStamps.get(el);
+      const pending = pendingStamps.get(el);
       if (pending) return pending;
       const info = resolveKey(el, msgs);
       if (!info || info.isFallback) return undefined;
@@ -254,7 +286,7 @@ export default definePlugin({
 
     function label(el: HTMLElement, msgs = gemini.messages()) {
       const info = resolveKey(el, msgs);
-      let t: number | undefined = pendingUserStamps.get(el);
+      let t: number | undefined = pendingStamps.get(el);
       if (t && info && !info.isFallback && !stamps[info.key]) {
         stamps[info.key] = t;
         save();
@@ -351,8 +383,8 @@ export default definePlugin({
 
     const stamp = (el: HTMLElement | undefined, t: number) => {
       if (!el) return;
-      if (el.matches(gemini.SEL.userQuery) && !pendingUserStamps.has(el)) {
-        pendingUserStamps.set(el, t);
+      if (!pendingStamps.has(el)) {
+        pendingStamps.set(el, t);
       }
       const msgs = gemini.messages();
       const info = resolveKey(el, msgs);
@@ -370,10 +402,16 @@ export default definePlugin({
     // Your prompt: the moment you send it, applied to the prompt that appears next.
     let sentAt = 0;
     let sentIn: string | null = null;
+    let lastSendActivityAt = 0;
+    let lastSendActivityIn: string | null = null;
     let routeLoadedAt = Date.now();
     const onSend = () => {
-      sentAt = Date.now();
-      sentIn = gemini.route().conversationId;
+      const now = Date.now();
+      const cid = gemini.route().conversationId;
+      sentAt = now;
+      sentIn = cid;
+      lastSendActivityAt = now;
+      lastSendActivityIn = cid;
     };
     const validSentAt = (refTime = Date.now(), maxAgeMs = 60_000): number => {
       if (!sentAt) return 0;
@@ -381,6 +419,11 @@ export default definePlugin({
       if (refTime < sentAt - 5_000 || refTime - sentAt > maxAgeMs) return 0;
       return sentAt;
     };
+    const hasRecentSendActivity = (now = Date.now(), maxAgeMs = 60_000): boolean =>
+      lastSendActivityAt > 0 &&
+      lastSendActivityIn === gemini.route().conversationId &&
+      now >= lastSendActivityAt - 5_000 &&
+      now - lastSendActivityAt <= maxAgeMs;
     const SEND_OR_STEER_BTN_SEL = [
       "[data-test-id='send-button-container'] button",
       "[data-test-id*='send' i] button",
@@ -427,12 +470,22 @@ export default definePlugin({
         const msgs = gemini.messages();
         const lastUserIdx = msgs.findLastIndex((m) => m.role === "user");
         const lastModelIdx = msgs.findLastIndex((m) => m.role === "model");
-        if (lastModelIdx > lastUserIdx) {
-          stamp(msgs[lastModelIdx]?.el, start);
+        if (lastModelIdx >= 0) {
+          const modelEl = msgs[lastModelIdx]?.el;
+          const modelInfo = modelEl ? resolveKey(modelEl, msgs) : null;
+          const modelAlreadyStamped = !!modelEl && (pendingStamps.has(modelEl) || !!(modelInfo && stamps[modelInfo.key]));
+          if (!modelAlreadyStamped) {
+            stamp(modelEl, start);
+          }
         }
         unstampedReplyAt = 0;
         if (lastUserIdx >= 0) {
-          stamp(msgs[lastUserIdx]?.el, sent);
+          const userEl = msgs[lastUserIdx]?.el;
+          const userInfo = userEl ? resolveKey(userEl, msgs) : null;
+          const userAlreadyStamped = !!userEl && (pendingStamps.has(userEl) || !!(userInfo && !userInfo.isFallback && stamps[userInfo.key]));
+          if (!userAlreadyStamped) {
+            stamp(userEl, sent);
+          }
         }
       }, 300);
     });
@@ -449,7 +502,7 @@ export default definePlugin({
           sentIn = null;
         } else {
           const info = resolveKey(el);
-          const hasExistingStamp = pendingUserStamps.has(el) || !!(info && !info.isFallback && stamps[info.key]);
+          const hasExistingStamp = pendingStamps.has(el) || !!(info && !info.isFallback && stamps[info.key]);
           if (
             shouldAutoStampLiveUserQuery({
               isLastUserQuery: isLast,
@@ -465,7 +518,37 @@ export default definePlugin({
         label(el);
       }),
     );
-    ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, (el) => label(el)));
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.modelResponse, (el) => {
+        const now = Date.now();
+        const all = gemini.qa(gemini.SEL.modelResponse);
+        const isLast = all.length === 0 || all[all.length - 1] === el;
+        const msgs = gemini.messages();
+        const info = resolveKey(el, msgs);
+        const hasExistingStamp = pendingStamps.has(el) || !!(info && stamps[info.key]);
+        const idx = msgs.findIndex((m) => m.el === el);
+        const prevUser = idx > 0 && msgs[idx - 1]?.role === "user" ? msgs[idx - 1].el : undefined;
+        const prevUserStamp = prevUser ? stableStampOf(prevUser, msgs) : undefined;
+        const pairedUserRecentlyStamped = prevUserStamp !== undefined && now >= prevUserStamp - 5_000 && now - prevUserStamp <= 120_000;
+        const hasRecentReply =
+          hasRecentSendActivity(now, 60_000) ||
+          (replyStart > 0 && now - replyStart <= 120_000);
+        if (
+          shouldAutoStampLiveModelResponse({
+            isLastModelResponse: isLast,
+            isGenerating: gemini.isGenerating(),
+            hasRecentSendOrReply: hasRecentReply,
+            pairedUserRecentlyStamped,
+            now,
+            routeLoadedAt,
+            hasExistingStamp,
+          })
+        ) {
+          stamp(el, replyStart || now);
+        }
+        label(el, msgs);
+      }),
+    );
     // Re-apply after navigation and layout changes (and in case Gemini replaced a host).
     ctx.on("gemini:route", () => {
       routeLoadedAt = Date.now();

@@ -6,6 +6,7 @@ import {
   isFallbackTimestampConsistent,
   isStableDomId,
   resolveUserStoredTimestamp,
+  shouldAutoStampLiveModelResponse,
   shouldAutoStampLiveUserQuery,
 } from "./index";
 
@@ -326,5 +327,60 @@ describe("buildUserFallbackKey & chronological guard", () => {
     expect(computeUserTimestampOffsets({ top: 100, right: 800 }, 118, 760)).toEqual({ endPx: 44, topPx: 1 });
     // Even if content is flush with box.top (0px gap), topPx clamps to 0 instead of -17px
     expect(computeUserTimestampOffsets({ top: 100, right: 800 }, 100, 810)).toEqual({ endPx: 0, topPx: 0 });
+  });
+
+  test("shouldAutoStampLiveModelResponse stamps fast/steered replies but ignores route load and scroll-up history", () => {
+    const t0 = 1_700_000_000_000;
+    // Fast connector reply right after send (isGenerating already false) -> stamp!
+    expect(
+      shouldAutoStampLiveModelResponse({
+        isLastModelResponse: true,
+        isGenerating: false,
+        hasRecentSendOrReply: true,
+        pairedUserRecentlyStamped: false,
+        now: t0 + 5000,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+      }),
+    ).toBe(true);
+
+    // Paired user prompt was just stamped (e.g. steer turn) -> stamp!
+    expect(
+      shouldAutoStampLiveModelResponse({
+        isLastModelResponse: true,
+        isGenerating: false,
+        hasRecentSendOrReply: false,
+        pairedUserRecentlyStamped: true,
+        now: t0 + 5000,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+      }),
+    ).toBe(true);
+
+    // Within route-load grace window -> do not stamp historical replies
+    expect(
+      shouldAutoStampLiveModelResponse({
+        isLastModelResponse: true,
+        isGenerating: true,
+        hasRecentSendOrReply: true,
+        pairedUserRecentlyStamped: true,
+        now: t0 + 1000,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+      }),
+    ).toBe(false);
+
+    // Scrolled-up historical model-response (not last) -> do not stamp
+    expect(
+      shouldAutoStampLiveModelResponse({
+        isLastModelResponse: false,
+        isGenerating: true,
+        hasRecentSendOrReply: true,
+        pairedUserRecentlyStamped: true,
+        now: t0 + 5000,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+      }),
+    ).toBe(false);
   });
 });
