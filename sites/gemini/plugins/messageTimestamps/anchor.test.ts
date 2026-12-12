@@ -5,6 +5,7 @@ import {
   isFallbackTimestampConsistent,
   isStableDomId,
   resolveUserStoredTimestamp,
+  shouldAutoStampLiveUserQuery,
 } from "./index";
 
 const SEL = {
@@ -270,5 +271,52 @@ describe("buildUserFallbackKey & chronological guard", () => {
         pairedModelTimestamp: dec13Reply,
       }),
     ).toEqual({ timestamp: dec13Reply - 2000, corrupted: false });
+  });
+
+  test("shouldAutoStampLiveUserQuery stamps steer messages during generation but ignores route load and scroll-up history", () => {
+    const t0 = 1_700_000_000_000;
+    // Live steer message mounted at bottom while generating after route settled -> stamp!
+    expect(
+      shouldAutoStampLiveUserQuery({
+        isLastUserQuery: true,
+        isGenerating: true,
+        now: t0 + 5000,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+      }),
+    ).toBe(true);
+
+    // Within route-load grace window -> do not stamp history
+    expect(
+      shouldAutoStampLiveUserQuery({
+        isLastUserQuery: true,
+        isGenerating: true,
+        now: t0 + 1000,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+      }),
+    ).toBe(false);
+
+    // Scrolled-up historical user-query (not last) -> do not stamp
+    expect(
+      shouldAutoStampLiveUserQuery({
+        isLastUserQuery: false,
+        isGenerating: true,
+        now: t0 + 5000,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+      }),
+    ).toBe(false);
+
+    // Already stamped -> do not overwrite
+    expect(
+      shouldAutoStampLiveUserQuery({
+        isLastUserQuery: true,
+        isGenerating: true,
+        now: t0 + 5000,
+        routeLoadedAt: t0,
+        hasExistingStamp: true,
+      }),
+    ).toBe(false);
   });
 });

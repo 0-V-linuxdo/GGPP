@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { adopt, MAX_AGE, MAX_ITEMS, move, prune, type Item } from "./store";
+import { resolveQueueMount } from "./index";
 
 const item = (id: string, at = 0): Item => ({ id, text: id, model: "", at });
 
@@ -24,4 +25,22 @@ test("move reorders", () => {
 test("adopt moves the new chat's queue to its id", () => {
   expect(adopt({ new: [item("a")] }, "c1")).toEqual({ c1: [item("a")] });
   expect(adopt({ c1: [item("x")] }, "c1")).toEqual({ c1: [item("x")] });
+});
+
+test("resolveQueueMount anchors inside input-container before .input-area-container and measures inner pill", () => {
+  const innerPill = { id: "input-area" } as unknown as HTMLElement;
+  const inputAreaV2 = { id: "input-area-v2" } as unknown as HTMLElement;
+  const areaContainer = { id: "input-area-container" } as unknown as HTMLElement;
+  const composer = {
+    querySelector: (sel: string) => {
+      if (sel === ".input-area-container") return areaContainer;
+      if (sel === "input-area-v2") return inputAreaV2;
+      if (sel === "input-area-v2 .input-area") return innerPill;
+      return null;
+    },
+  } as unknown as HTMLElement;
+
+  const target = resolveQueueMount(composer);
+  expect(target.beforeEl).toBe(areaContainer);
+  expect(target.widthRef).toBe(innerPill);
 });

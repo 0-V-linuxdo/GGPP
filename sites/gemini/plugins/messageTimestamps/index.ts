@@ -112,6 +112,25 @@ export function resolveUserStoredTimestamp(opts: {
   return { timestamp: stored, corrupted: false };
 }
 
+/**
+ * Decide whether a newly mounted `user-query` at the bottom of the chat should be
+ * auto-stamped immediately as a live steer/follow-up message (even if the send/steer
+ * button didn't trigger `onSend`). Guards against stamping historical messages loaded
+ * on route navigation or virtualized scroll-up.
+ */
+export function shouldAutoStampLiveUserQuery(opts: {
+  isLastUserQuery: boolean;
+  isGenerating: boolean;
+  now: number;
+  routeLoadedAt: number;
+  hasExistingStamp: boolean;
+  graceMs?: number;
+}): boolean {
+  const { isLastUserQuery, isGenerating, now, routeLoadedAt, hasExistingStamp, graceMs = 2500 } = opts;
+  if (!isLastUserQuery || !isGenerating || hasExistingStamp) return false;
+  return now - routeLoadedAt >= graceMs;
+}
+
 export default definePlugin({
   id: "messageTimestamps",
   name: "MessageTimestamps",
@@ -327,6 +346,7 @@ export default definePlugin({
     // Your prompt: the moment you send it, applied to the prompt that appears next.
     let sentAt = 0;
     let sentIn: string | null = null;
+    let routeLoadedAt = Date.now();
     const onSend = () => {
       sentAt = Date.now();
       sentIn = gemini.route().conversationId;
@@ -337,6 +357,15 @@ export default definePlugin({
       if (refTime < sentAt - 5_000 || refTime - sentAt > maxAgeMs) return 0;
       return sentAt;
     };
+    const SEND_OR_STEER_BTN_SEL = [
+      "[data-test-id='send-button-container'] button",
+      "[data-test-id*='send' i] button",
+      "[data-test-id*='steer' i] button",
+      "button.send-button",
+      "button[aria-label*='Send' i]",
+      "button[aria-label*='Steer' i]",
+      "button[aria-label*='发送']",
+    ].join(", ");
     document.addEventListener(
       "keydown",
       (e) => {
@@ -347,7 +376,8 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
-        if ((e.target as HTMLElement).closest?.("[data-test-id='send-button-container'] button")) onSend();
+        const btn = (e.target as HTMLElement).closest?.<HTMLElement>(SEND_OR_STEER_BTN_SEL);
+        if (btn && !btn.matches(".stop, [disabled]") && !btn.closest(".stop")) onSend();
       },
       { capture: true, signal: ctx.signal },
     );
@@ -385,13 +415,27 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.userQuery, (el) => {
-        const freshSent = validSentAt(Date.now(), 15_000);
-        if (freshSent) {
-          const all = gemini.qa(gemini.SEL.userQuery);
-          if (all.length === 0 || all[all.length - 1] === el) {
-            stamp(el, freshSent);
-            sentAt = 0;
-            sentIn = null;
+        const now = Date.now();
+        const all = gemini.qa(gemini.SEL.userQuery);
+        const isLast = all.length === 0 || all[all.length - 1] === el;
+        const freshSent = validSentAt(now, 15_000);
+        if (freshSent && isLast) {
+          stamp(el, freshSent);
+          sentAt = 0;
+          sentIn = null;
+        } else {
+          const info = resolveKey(el);
+          const hasExistingStamp = pendingUserStamps.has(el) || !!(info && !info.isFallback && stamps[info.key]);
+          if (
+            shouldAutoStampLiveUserQuery({
+              isLastUserQuery: isLast,
+              isGenerating: gemini.isGenerating(),
+              now,
+              routeLoadedAt,
+              hasExistingStamp,
+            })
+          ) {
+            stamp(el, now);
           }
         }
         label(el);
@@ -399,7 +443,10 @@ export default definePlugin({
     );
     ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, (el) => label(el)));
     // Re-apply after navigation and layout changes (and in case Gemini replaced a host).
-    ctx.on("gemini:route", () => ctx.setTimeout(relabel, 600));
+    ctx.on("gemini:route", () => {
+      routeLoadedAt = Date.now();
+      ctx.setTimeout(relabel, 600);
+    });
     ctx.setInterval(relabel, 2000);
     window.addEventListener("resize", relabel, { signal: ctx.signal });
     ctx.cleanup(() => {

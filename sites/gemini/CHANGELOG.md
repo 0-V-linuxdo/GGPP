@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.81 - 2026-12-13
+
+- **MessageTimestamps**: Stamp steer/follow-up user messages sent mid-generation by broadening send/steer button click detection and auto-stamping newly appended bottom `user-query` nodes while generating (guarded against route-load and scroll-up history).
+- **BetterQueue**: Mount the queue tray inside `input-container` directly above `.input-area-container` / `input-area-v2` with `position: relative; z-index: 3` and match its width to the inner composer pill so Task/sticky composers never overlap the queue.
+
 ## 0.2.80 - 2026-12-13
 
 - **MessageTimestamps**: Reject positional/framework DOM IDs (`user-query-content-0`, `model-response-0`, `cdk-*`, `mat-*`) via `isStableDomId`, guard `sentAt` against staleness (`> 60s`) and cross-conversation leakage, and validate/self-heal stored user-prompt timestamps against neighbor chronology and their paired `model-response` timestamp (eliminating lingering wrong dates like `12月11日 18:43` on repeated prompts such as `重试`).

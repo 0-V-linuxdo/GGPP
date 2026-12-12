@@ -14,6 +14,30 @@ import { adopt, MAX_ITEMS, MAX_TEXT, move, prune, type Item, type Queues } from 
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export interface QueueMountTarget {
+  /** Element to insert the tray before (inside `input-container`), or null to prepend to `composer`. */
+  beforeEl: HTMLElement | null;
+  /** Element whose width matches the visible composer pill. */
+  widthRef: HTMLElement;
+}
+
+/**
+ * Mount the queue tray INSIDE `input-container` directly above `.input-area-container`
+ * or `input-area-v2` so sticky/overlay composer layouts (e.g. Gemini Task follow-up pill)
+ * never overlap the tray, and match the tray width to the actual visible input pill.
+ */
+export function resolveQueueMount(composer: HTMLElement): QueueMountTarget {
+  const areaContainer = composer.querySelector<HTMLElement>(".input-area-container");
+  const inputAreaV2 = composer.querySelector<HTMLElement>("input-area-v2");
+  const beforeEl = areaContainer ?? inputAreaV2 ?? null;
+  const widthRef =
+    composer.querySelector<HTMLElement>("input-area-v2 .input-area") ??
+    inputAreaV2 ??
+    areaContainer ??
+    composer;
+  return { beforeEl, widthRef };
+}
+
 export default definePlugin({
   id: "betterQueue",
   name: "BetterQueue",
@@ -185,7 +209,7 @@ export default definePlugin({
     // ---------- tray ----------
 
     ctx.css(`
-      .ggpp-q { box-sizing: border-box; width: 100%; max-width: var(--ggpp-q-width, 100%); margin: 0 auto 8px; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
+      .ggpp-q { position: relative; z-index: 3; flex: 0 0 auto; align-self: center; box-sizing: border-box; width: 100%; max-width: var(--ggpp-q-width, 100%); margin: 0 auto 8px; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
       .ggpp-q[hidden] { display: none; }
       .ggpp-q-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; }
       .ggpp-q-title { font-weight: 500; }
@@ -312,12 +336,19 @@ export default definePlugin({
     ctx.cleanup(
       gemini.watch(gemini.SEL.composer, (composer) => {
         const tray = h("div", { class: "ggpp-q", hidden: true, role: "region", "aria-label": "Queued messages" });
-        composer.before(tray);
-        tray.style.setProperty("--ggpp-q-width", `${composer.offsetWidth || 760}px`);
+        const { beforeEl, widthRef } = resolveQueueMount(composer);
+        if (beforeEl) beforeEl.before(tray);
+        else composer.prepend(tray);
+        const syncWidth = () => {
+          const w = widthRef.getBoundingClientRect().width || widthRef.offsetWidth || composer.offsetWidth || 760;
+          if (w > 0) tray.style.setProperty("--ggpp-q-width", `${Math.round(w)}px`);
+        };
+        syncWidth();
         trays.add(tray);
         render();
-        const ro = new ResizeObserver(() => composer.offsetWidth && tray.style.setProperty("--ggpp-q-width", `${composer.offsetWidth}px`));
+        const ro = new ResizeObserver(syncWidth);
         ro.observe(composer);
+        if (widthRef !== composer) ro.observe(widthRef);
         return () => {
           ro.disconnect();
           tray.remove();
