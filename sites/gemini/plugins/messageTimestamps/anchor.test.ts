@@ -132,15 +132,23 @@ describe("resolveModelTimestampStart", () => {
     expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 0, SEL)).toBe(240);
   });
 
-  test("aligns to aria-hidden visible thinking header inside .ggpp-wide instead of skipping to .ggpp-response-timer badge", () => {
-    const ariaHiddenLabel = {
-      closest: (s: string) => (s.includes('[aria-hidden="true"]') || s.includes('[class*="ggpp-"]') ? {} : null),
+  test("aligns to aria-hidden visible thinking header inside .ggpp-wide / .response-container-with-gpi-avatar / display:contents instead of .ggpp-response-timer", () => {
+    const displayContentsWrapper = {
+      closest: () => null,
       parentElement: null,
+      getBoundingClientRect: () => ({ left: 0, width: 0, height: 0 }),
+    };
+    const ariaHiddenLabel = {
+      closest: (s: string) =>
+        s.includes('[aria-hidden="true"]') || s.includes('[class*="ggpp-"]') || s.includes('[class*="avatar"')
+          ? {}
+          : null,
+      parentElement: displayContentsWrapper,
       getBoundingClientRect: () => ({ left: 164, width: 220, height: 24 }),
     };
     const timerBadge = {
       closest: (s: string) => (s.includes(".ggpp-response-timer") ? {} : null),
-      parentElement: null,
+      parentElement: displayContentsWrapper,
       getBoundingClientRect: () => ({ left: 420, width: 56, height: 20 }),
     };
     const nodes = [
