@@ -1,8 +1,10 @@
 import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi, ResponseEvent } from "../gemini";
+import type { GeminiApi, ResponseEvent, Route } from "../gemini";
 
 export const TIMER_BADGE_CLASS = "ggpp-response-timer";
+const MAX_STORED_DURATIONS = 5000;
+const NEW_CONV_BUCKET = "__new__";
 
 export interface ThinkingAnchor {
   el: HTMLElement;
@@ -136,10 +138,29 @@ export function placeTimerBadge(anchor: ThinkingAnchor, badge: HTMLElement): boo
 
 interface ActiveTimer {
   startAt: number;
-  conversationId: string | null;
+  convKey: string;
   badge: HTMLElement;
   anchoredToThinking: boolean;
   intervalId: ReturnType<typeof setInterval> | null;
+}
+
+export function isStableTimerId(id: string | null | undefined): boolean {
+  if (!id) return false;
+  const s = id.trim();
+  if (!s) return false;
+  if (/(?:^|[-_])(?:r|c|rc)_[0-9a-f]{8,}(?:$|[-_])/i.test(s)) return true;
+  if (/^[0-9a-f]{12,}$/i.test(s)) return true;
+  if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(s)) return true;
+  if (/^(?:user-query|model-response|message-content|conversation-container|turn|cdk|mat|ng|mdc)(?:[-_]|$)/i.test(s)) {
+    return false;
+  }
+  return s.length >= 12 && /[a-z]/i.test(s) && /\d/.test(s);
+}
+
+function quickHash(text: string): number {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return h;
 }
 
 export default definePlugin({
@@ -198,8 +219,42 @@ export default definePlugin({
 
     const showTenths = () => ctx.settings.showTenths !== false;
     const keepAfterComplete = () => ctx.settings.keepAfterComplete !== false;
+    const bucketOf = (cid: string | null | undefined) => cid || NEW_CONV_BUCKET;
 
     let active: ActiveTimer | null = null;
+    /** Live start times preserved per conversation across chat switches. */
+    const runningByConv = new Map<string, number>();
+    /** Elapsed durations for background chats that finished while viewing another chat. */
+    const pendingCompletedByConv = new Map<string, number>();
+    /** Persisted completed durations keyed by stable response/turn ID (or conversation fallback key). */
+    let durations: Record<string, number> = {};
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastSendAt = 0;
+
+    const scheduleSaveDurations = () => {
+      if (!ctx.data?.set) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        const keys = Object.keys(durations);
+        if (keys.length > MAX_STORED_DURATIONS) {
+          for (const k of keys.slice(0, keys.length - MAX_STORED_DURATIONS)) {
+            delete durations[k];
+          }
+        }
+        void ctx.data.set("durations", durations);
+      }, 400);
+    };
+
+    if (ctx.data?.get) {
+      void Promise.resolve(ctx.data.get<Record<string, number>>("durations", {}))
+        .then((loaded) => {
+          if (loaded && typeof loaded === "object") {
+            durations = { ...loaded, ...durations };
+            restoreCompletedBadges();
+          }
+        })
+        .catch(() => {});
+    }
 
     const clearTimerInterval = (timer: ActiveTimer | null = active) => {
       if (timer?.intervalId !== null && timer?.intervalId !== undefined) {
@@ -208,15 +263,87 @@ export default definePlugin({
       }
     };
 
-    const hasDoneBadge = (root: ParentNode): boolean => {
+    const findDoneBadge = (root: ParentNode): HTMLElement | null => {
       try {
-        return !!root.querySelector?.(`.${TIMER_BADGE_CLASS}[data-state="done"]`);
+        return root.querySelector?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`) ?? null;
       } catch {
-        return false;
+        return null;
       }
     };
 
+    const extractRespStableKey = (respEl: HTMLElement | null | undefined): string | null => {
+      if (!respEl) return null;
+      const turnEl = respEl.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
+      const rawTurn =
+        turnEl?.id ||
+        turnEl?.getAttribute?.("data-turn-id") ||
+        respEl.getAttribute?.("data-turn-id") ||
+        respEl.getAttribute?.("data-response-id") ||
+        "";
+      if (isStableTimerId(rawTurn)) return `t:${rawTurn.trim()}`;
+      const direct = gemini.responseId?.(respEl) ?? null;
+      if (isStableTimerId(direct)) return `r:${direct!.trim()}`;
+      try {
+        const idEl = respEl.querySelector?.<HTMLElement>(
+          "[id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]",
+        );
+        const raw =
+          idEl?.getAttribute?.("data-response-id") ||
+          idEl?.getAttribute?.("data-message-id") ||
+          idEl?.id ||
+          respEl.id ||
+          "";
+        const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content)/, "");
+        if (isStableTimerId(cleaned)) return `r:${cleaned.trim()}`;
+      } catch {
+        /* ignore mock without selector support */
+      }
+      return null;
+    };
+
+    const extractRespFallbackKey = (
+      respEl: HTMLElement | null | undefined,
+      convKeyStr: string,
+      allResponses?: HTMLElement[],
+    ): string | null => {
+      if (!respEl || !convKeyStr) return null;
+      const list = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
+      const idx = list.indexOf(respEl);
+      const rawText = (gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 180);
+      if (!rawText && idx < 0) return null;
+      return rawText
+        ? `${convKeyStr}:m:${quickHash(rawText)}#${Math.max(0, idx)}`
+        : `${convKeyStr}:idx:${idx}`;
+    };
+
+    const recordDurationForElement = (
+      hostEl: ParentNode | null | undefined,
+      convKeyStr: string,
+      elapsedMs: number,
+    ) => {
+      if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return;
+      let respEl: HTMLElement | null = null;
+      const asEl = hostEl as HTMLElement | null;
+      if (asEl) {
+        if (asEl.tagName?.toLowerCase() === "model-response") respEl = asEl;
+        else respEl = asEl.closest?.<HTMLElement>(gemini.SEL.modelResponse) ?? asEl.querySelector?.<HTMLElement>(gemini.SEL.modelResponse) ?? null;
+      }
+      if (!respEl) {
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        respEl = responses[responses.length - 1] ?? null;
+      }
+      const stable = extractRespStableKey(respEl);
+      const fallback = extractRespFallbackKey(respEl, convKeyStr);
+      if (stable) durations[stable] = elapsedMs;
+      if (fallback) durations[fallback] = elapsedMs;
+      if (stable || fallback) scheduleSaveDurations();
+    };
+
     const isStaleBeforeLatestUser = (node: ParentNode): boolean => {
+      if (!gemini.SEL.userQuery) return false;
       const users = gemini.qa(gemini.SEL.userQuery);
       const lastUser = users[users.length - 1];
       if (!lastUser || node === lastUser) return false;
@@ -229,11 +356,12 @@ export default definePlugin({
       return false;
     };
 
-    const candidateRoots = (preferredRoot?: ParentNode | null): ParentNode[] => {
+    const candidateRoots = (preferredRoot?: ParentNode | null, allowExistingDone = false): ParentNode[] => {
       const roots: ParentNode[] = [];
       const push = (node: ParentNode | null | undefined) => {
         if (!node || roots.includes(node)) return;
-        if (isStaleBeforeLatestUser(node) || hasDoneBadge(node)) return;
+        if (isStaleBeforeLatestUser(node)) return;
+        if (!allowExistingDone && findDoneBadge(node)) return;
         roots.push(node);
       };
       // Prefer the newest conversation turn first so a new timer never attaches to the previous turn's response.
@@ -245,8 +373,12 @@ export default definePlugin({
       return roots;
     };
 
-    const attachBadge = (timer: ActiveTimer, preferredRoot?: ParentNode | null): boolean => {
-      for (const root of candidateRoots(preferredRoot)) {
+    const attachBadge = (
+      timer: ActiveTimer,
+      preferredRoot?: ParentNode | null,
+      allowReactivate = false,
+    ): boolean => {
+      for (const root of candidateRoots(preferredRoot, false)) {
         const anchor = findThinkingAnchor(root);
         if (!anchor) continue;
         if (placeTimerBadge(anchor, timer.badge)) {
@@ -254,10 +386,84 @@ export default definePlugin({
           return true;
         }
       }
+      if (allowReactivate) {
+        for (const root of candidateRoots(preferredRoot, true)) {
+          const existingDone = findDoneBadge(root);
+          const anchor = findThinkingAnchor(root);
+          if (!anchor) continue;
+          if (existingDone && existingDone !== timer.badge) {
+            existingDone.remove();
+          }
+          if (placeTimerBadge(anchor, timer.badge)) {
+            timer.anchoredToThinking = anchor.isThinking;
+            return true;
+          }
+        }
+      }
       return false;
     };
 
-    const cancelActive = () => {
+    const createBadgeEl = (state: "running" | "done", elapsedMs: number): HTMLElement => {
+      const badge = document.createElement("span");
+      badge.className = TIMER_BADGE_CLASS;
+      badge.dataset.state = state;
+      if (state === "done") badge.dataset.elapsedMs = String(elapsedMs);
+      badge.setAttribute("aria-live", "off");
+      badge.textContent = formatElapsed(elapsedMs, showTenths());
+      return badge;
+    };
+
+    const restoreCompletedBadges = () => {
+      if (!keepAfterComplete()) return;
+      const cid = gemini.route().conversationId;
+      const cKey = bucketOf(cid);
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      if (responses.length === 0) return;
+
+      // Apply any background completion recorded while viewing another chat to the latest response.
+      if (cid && pendingCompletedByConv.has(cid) && !gemini.isGenerating()) {
+        const pendingMs = pendingCompletedByConv.get(cid)!;
+        pendingCompletedByConv.delete(cid);
+        const lastResp = responses[responses.length - 1];
+        recordDurationForElement(lastResp, cKey, pendingMs);
+      }
+
+      responses.forEach((resp, idx) => {
+        const turn = resp.closest?.<HTMLElement>(gemini.SEL.conversationTurn) ?? resp;
+        if (active && (turn === active.badge.parentNode || (typeof turn.contains === "function" && turn.contains(active.badge)))) {
+          return;
+        }
+        if (idx === responses.length - 1 && gemini.isGenerating() && runningByConv.has(cKey)) {
+          return;
+        }
+        const stable = extractRespStableKey(resp);
+        const fallback = extractRespFallbackKey(resp, cKey, responses);
+        const existing = findDoneBadge(turn) ?? findDoneBadge(resp);
+        if (existing) {
+          const savedMs = Number(existing.dataset.elapsedMs);
+          if (Number.isFinite(savedMs) && stable && durations[stable] === undefined) {
+            durations[stable] = savedMs;
+            scheduleSaveDurations();
+          }
+          return;
+        }
+        let elapsedMs: number | undefined =
+          (stable ? durations[stable] : undefined) ??
+          (fallback ? durations[fallback] : undefined);
+        if (elapsedMs === undefined) return;
+        if (stable && durations[stable] === undefined) {
+          durations[stable] = elapsedMs;
+          scheduleSaveDurations();
+        }
+        const anchor = findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
+        if (!anchor) return;
+        const badge = createBadgeEl("done", elapsedMs);
+        placeTimerBadge(anchor, badge);
+      });
+    };
+
+    /** Pause the DOM interval when switching away without losing the conversation's running `startAt`. */
+    const detachActiveView = () => {
       if (!active) return;
       clearTimerInterval(active);
       active.badge.remove();
@@ -266,12 +472,13 @@ export default definePlugin({
 
     const tick = () => {
       if (!active) return;
-      if (gemini.route().conversationId !== active.conversationId) {
-        cancelActive();
+      const currentKey = bucketOf(gemini.route().conversationId);
+      if (currentKey !== active.convKey) {
+        detachActiveView();
         return;
       }
       if (!active.badge.isConnected || !active.anchoredToThinking) {
-        attachBadge(active);
+        attachBadge(active, null, true);
       }
       const text = formatElapsed(Date.now() - active.startAt, showTenths());
       if (active.badge.textContent !== text) {
@@ -285,53 +492,101 @@ export default definePlugin({
       active.intervalId = setInterval(tick, stepMs);
     };
 
-    const startTimer = () => {
-      if (active) cancelActive();
+    const startTimer = (ev?: ResponseEvent) => {
+      const now = Date.now();
+      const currentKey = bucketOf(gemini.route().conversationId);
+      const hadRecentSend = lastSendAt > 0 && now - lastSendAt <= 4000;
 
-      const badge = document.createElement("span");
-      badge.className = TIMER_BADGE_CLASS;
-      badge.dataset.state = "running";
-      badge.setAttribute("aria-live", "off");
-      badge.textContent = formatElapsed(0, showTenths());
+      // Determine whether an existing done badge in the current turn should be reactivated
+      // (e.g. a multi-step MCP/connector tool call resumed after a brief Stop-button gap).
+      let reactivatedElapsed = 0;
+      if (!hadRecentSend) {
+        for (const root of candidateRoots(null, true)) {
+          const done = findDoneBadge(root);
+          if (done) {
+            const ms = Number(done.dataset.elapsedMs);
+            if (Number.isFinite(ms) && ms > 0) {
+              reactivatedElapsed = ms;
+              break;
+            }
+          }
+        }
+      }
+
+      let startAt: number;
+      const preserved = runningByConv.get(currentKey);
+      if (!hadRecentSend && preserved !== undefined) {
+        startAt = preserved;
+      } else if (ev?.resumed && typeof ev.startedAt === "number" && ev.startedAt > 0) {
+        startAt = ev.startedAt;
+      } else if (!hadRecentSend && reactivatedElapsed > 0) {
+        startAt = now - reactivatedElapsed;
+      } else if (typeof ev?.startedAt === "number" && ev.startedAt > 0 && now - ev.startedAt <= 600_000 && !hadRecentSend) {
+        startAt = ev.startedAt;
+      } else {
+        startAt = now;
+      }
+
+      if (hadRecentSend) lastSendAt = 0;
+      runningByConv.set(currentKey, startAt);
+
+      if (active) detachActiveView();
+
+      const badge = createBadgeEl("running", Math.max(0, now - startAt));
 
       active = {
-        startAt: Date.now(),
-        conversationId: gemini.route().conversationId,
+        startAt,
+        convKey: currentKey,
         badge,
         anchoredToThinking: false,
         intervalId: null,
       };
 
-      attachBadge(active);
+      attachBadge(active, null, reactivatedElapsed > 0 || preserved !== undefined || !!ev?.resumed);
       startInterval();
     };
 
     const finishTimer = (ev?: ResponseEvent) => {
-      if (!active) return;
+      const currentKey = bucketOf(gemini.route().conversationId);
+      const evKey = ev?.conversationId ? ev.conversationId : currentKey;
+      const savedStart = runningByConv.get(evKey) ?? runningByConv.get(currentKey);
+      runningByConv.delete(evKey);
+      if (evKey === currentKey) runningByConv.delete(currentKey);
+
+      if (!active) {
+        if (ev?.conversationId && typeof ev.duration === "number" && ev.duration > 0) {
+          pendingCompletedByConv.set(ev.conversationId, ev.duration);
+        }
+        return;
+      }
       const cur = active;
       clearTimerInterval(cur);
       active = null;
 
-      if (gemini.route().conversationId !== cur.conversationId) {
+      if (currentKey !== cur.convKey) {
         cur.badge.remove();
         return;
       }
+
+      const effectiveStart = cur.startAt > 0 ? cur.startAt : (savedStart ?? 0);
+      const elapsedMs = Math.max(
+        0,
+        Number.isFinite(ev?.duration) && effectiveStart <= 0
+          ? Number(ev?.duration)
+          : Date.now() - effectiveStart,
+      );
+
+      if (!cur.badge.isConnected || !cur.anchoredToThinking) {
+        attachBadge(cur, null, true);
+      }
+
+      recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs);
 
       if (!keepAfterComplete()) {
         cur.badge.remove();
         return;
       }
 
-      if (!cur.badge.isConnected || !cur.anchoredToThinking) {
-        attachBadge(cur);
-      }
-
-      const elapsedMs = Math.max(
-        0,
-        Number.isFinite(ev?.duration) && cur.startAt <= 0
-          ? Number(ev?.duration)
-          : Date.now() - cur.startAt,
-      );
       cur.badge.dataset.state = "done";
       cur.badge.dataset.elapsedMs = String(elapsedMs);
       cur.badge.textContent = formatElapsed(elapsedMs, showTenths());
@@ -348,30 +603,106 @@ export default definePlugin({
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange, { signal: ctx.signal });
+    document.addEventListener(
+      "keydown",
+      (e: KeyboardEvent) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) lastSendAt = Date.now();
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener(
+      "click",
+      (e: MouseEvent) => {
+        const t = e.target as HTMLElement | null;
+        const btn = t?.closest?.<HTMLElement>(
+          "[data-test-id='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送']",
+        );
+        if (btn && !btn.matches?.(".stop, [disabled]")) lastSendAt = Date.now();
+      },
+      { capture: true, signal: ctx.signal },
+    );
 
-    ctx.on("gemini:response-start", () => startTimer());
+    ctx.on("gemini:response-start", (ev?: ResponseEvent) => startTimer(ev));
     ctx.on("gemini:generating", (on: boolean) => {
       if (on && !active) startTimer();
     });
     ctx.on("gemini:response-end", (ev: ResponseEvent) => finishTimer(ev));
-    ctx.on("gemini:route", () => {
-      if (active && gemini.route().conversationId !== active.conversationId) {
-        cancelActive();
+    ctx.on("gemini:response-left", (ev: ResponseEvent) => {
+      if (ev?.conversationId && typeof ev.startedAt === "number" && ev.startedAt > 0) {
+        runningByConv.set(ev.conversationId, ev.startedAt);
       }
-      if (!active && gemini.isGenerating()) {
-        startTimer();
+    });
+    ctx.on("gemini:response-elsewhere", (ev: ResponseEvent) => {
+      if (!ev?.conversationId) return;
+      const savedStart = runningByConv.get(ev.conversationId);
+      runningByConv.delete(ev.conversationId);
+      const dur =
+        typeof ev.duration === "number" && ev.duration > 0
+          ? ev.duration
+          : savedStart
+            ? Math.max(0, Date.now() - savedStart)
+            : 0;
+      if (dur > 0) pendingCompletedByConv.set(ev.conversationId, dur);
+    });
+    ctx.on("gemini:response-lost", (ev: ResponseEvent) => {
+      if (ev?.conversationId) runningByConv.delete(ev.conversationId);
+    });
+    ctx.on("gemini:route", (payload?: { route?: Route; prev?: Route }) => {
+      const prevId = payload?.prev?.conversationId;
+      const nextId = payload?.route?.conversationId ?? gemini.route().conversationId;
+
+      // Brand-new chat created from /app adopts its server-assigned conversationId without losing its timer.
+      if (prevId === null && nextId) {
+        const newStart = runningByConv.get(NEW_CONV_BUCKET);
+        if (newStart !== undefined) {
+          runningByConv.set(nextId, newStart);
+          runningByConv.delete(NEW_CONV_BUCKET);
+        }
+        for (const k of Object.keys(durations)) {
+          if (k.startsWith(`${NEW_CONV_BUCKET}:`)) {
+            durations[`${nextId}:${k.slice(NEW_CONV_BUCKET.length + 1)}`] = durations[k];
+            delete durations[k];
+          }
+        }
+        if (active && active.convKey === NEW_CONV_BUCKET) {
+          active.convKey = nextId;
+          return;
+        }
+      }
+
+      const currentKey = bucketOf(nextId);
+      if (active && currentKey !== active.convKey) {
+        detachActiveView();
+      }
+      if (!active && (gemini.isGenerating() || (nextId && runningByConv.has(nextId) && gemini.isGenerating()))) {
+        startTimer({ conversationId: nextId, title: "", hidden: document.hidden, startedAt: runningByConv.get(currentKey), resumed: runningByConv.has(currentKey) });
+      }
+      restoreCompletedBadges();
+      if (typeof ctx.setTimeout === "function") {
+        ctx.setTimeout(restoreCompletedBadges, 350);
       }
     });
 
     const onResponseMount = (el: HTMLElement) => {
-      if (!active && gemini.isGenerating()) startTimer();
-      if (!active) return;
-      if (gemini.route().conversationId !== active.conversationId) {
-        cancelActive();
-        return;
+      const currentKey = bucketOf(gemini.route().conversationId);
+      if (!active && gemini.isGenerating()) {
+        startTimer({
+          conversationId: gemini.route().conversationId,
+          title: "",
+          hidden: document.hidden,
+          startedAt: runningByConv.get(currentKey),
+          resumed: runningByConv.has(currentKey),
+        });
       }
-      const root = el.closest?.(gemini.SEL.conversationTurn) ?? el.closest?.(gemini.SEL.modelResponse) ?? el;
-      attachBadge(active, root);
+      if (active) {
+        if (currentKey !== active.convKey) {
+          detachActiveView();
+        } else {
+          const root = el.closest?.(gemini.SEL.conversationTurn) ?? el.closest?.(gemini.SEL.modelResponse) ?? el;
+          attachBadge(active, root, runningByConv.has(currentKey));
+        }
+      }
+      restoreCompletedBadges();
     };
 
     ctx.cleanup(gemini.watch(gemini.SEL.thoughts, onResponseMount));
@@ -395,15 +726,23 @@ export default definePlugin({
           el.textContent = formatElapsed(saved, tenths);
         }
       });
+      if (keep) {
+        restoreCompletedBadges();
+      }
     });
 
     if (gemini.isGenerating()) {
       startTimer();
+    } else {
+      restoreCompletedBadges();
     }
 
     ctx.cleanup(() => {
+      clearTimeout(saveTimer);
       clearTimerInterval(active);
       active = null;
+      runningByConv.clear();
+      pendingCompletedByConv.clear();
       document.querySelectorAll(`.${TIMER_BADGE_CLASS}`).forEach((el) => el.remove());
     });
   },

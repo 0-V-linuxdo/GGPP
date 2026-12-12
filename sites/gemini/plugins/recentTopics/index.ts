@@ -17,12 +17,65 @@ interface Entry {
   at: number;
 }
 
-const ACCENTS = ["#2563eb", "#0ea5e9", "#14b8a6", "#f97316", "#64748b"];
+export interface GoogleTopicTone {
+  id: "blue" | "red" | "yellow" | "green";
+  lightAccent: string;
+  darkAccent: string;
+  lightThumb: string;
+  darkThumb: string;
+  lightBubble: string;
+  darkBubble: string;
+}
+
+/** Official Google Workspace / Material 3 four-color tonal palette (Blue, Red, Yellow, Green). */
+export const GOOGLE_TOPIC_PALETTE: readonly GoogleTopicTone[] = [
+  {
+    id: "blue",
+    lightAccent: "#1a73e8",
+    darkAccent: "#8ab4f8",
+    lightThumb: "#e8f0fe",
+    darkThumb: "#1c2838",
+    lightBubble: "#d2e3fc",
+    darkBubble: "#27384f",
+  },
+  {
+    id: "red",
+    lightAccent: "#d93025",
+    darkAccent: "#f28b82",
+    lightThumb: "#fce8e6",
+    darkThumb: "#332123",
+    lightBubble: "#fad2cf",
+    darkBubble: "#472d30",
+  },
+  {
+    id: "yellow",
+    lightAccent: "#f9ab00",
+    darkAccent: "#fdd663",
+    lightThumb: "#fef7e0",
+    darkThumb: "#322b1b",
+    lightBubble: "#feefc3",
+    darkBubble: "#463c25",
+  },
+  {
+    id: "green",
+    lightAccent: "#1e8e3e",
+    darkAccent: "#81c995",
+    lightThumb: "#e6f4ea",
+    darkThumb: "#1c2e23",
+    lightBubble: "#ceead6",
+    darkBubble: "#264031",
+  },
+] as const;
+
 const TRIGGER_CODES = new Set(["Backquote", "IntlBackslash"]);
 const TRIGGER_CHARS = new Set(["`", "~", "·", "｀", "～"]);
 const BAD_TITLES = /^(gemini|google gemini|new chat|recent|chats?|history)$/i;
 
-const accent = (key: string) => ACCENTS[[...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % ACCENTS.length];
+export function pickGoogleTopicTone(key: string): GoogleTopicTone {
+  if (key === "home") return GOOGLE_TOPIC_PALETTE[0];
+  const hash = [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return GOOGLE_TOPIC_PALETTE[hash % GOOGLE_TOPIC_PALETTE.length];
+}
 
 export default definePlugin({
   id: "recentTopics",
@@ -127,27 +180,47 @@ export default definePlugin({
     ctx.css(`
       .ggpp-rt-overlay { position: fixed; inset: 0; z-index: 2147483100; display: grid; place-items: center; font-family: var(--ggpp-font); }
       .ggpp-rt-panel {
-        display: flex; gap: 8px; max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; padding: 12px;
-        border: 1px solid var(--ggpp-border-soft); border-radius: 16px; background: var(--ggpp-surface-2); box-shadow: var(--ggpp-shadow);
+        display: flex; gap: 10px; max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; padding: 12px;
+        border: 1px solid var(--gem-sys-color--outline-variant, var(--ggpp-border-soft)); border-radius: 20px;
+        background: var(--gem-sys-color--surface-container, var(--ggpp-surface)); box-shadow: var(--ggpp-shadow);
         animation: ggpp-fade .09s;
       }
       .ggpp-rt-card {
-        all: unset; box-sizing: border-box; flex: none; width: clamp(136px, calc((100vw - 68px) / 5), 204px); padding: 8px;
-        border: 1px solid transparent; border-radius: 12px; cursor: pointer; color: var(--ggpp-fg);
+        all: unset; box-sizing: border-box; flex: none; width: clamp(140px, calc((100vw - 68px) / 5), 208px); padding: 8px;
+        border: 1.5px solid transparent; border-radius: 14px; cursor: pointer;
+        color: var(--gem-sys-color--on-surface, var(--ggpp-fg));
+        transition: background .12s, border-color .12s, box-shadow .12s;
       }
-      .ggpp-rt-card[aria-selected="true"] { border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc); }
+      .ggpp-rt-card:hover { background: var(--ggpp-hover); }
+      .ggpp-rt-card[aria-selected="true"] {
+        border-color: var(--acc);
+        box-shadow: 0 0 0 1px var(--acc);
+        background: color-mix(in srgb, var(--acc) 10%, transparent);
+      }
       .ggpp-rt-thumb {
-        aspect-ratio: 16 / 9; border-radius: 8px; padding: 8px; overflow: hidden; display: flex; flex-direction: column; gap: 6px;
-        background: color-mix(in srgb, var(--acc) 14%, var(--ggpp-bg)); font-size: 11px; line-height: 14px;
+        aspect-ratio: 16 / 9; border-radius: 10px; padding: 8px; overflow: hidden; display: flex; flex-direction: column; gap: 6px;
+        background: var(--rt-thumb); font-size: 11px; line-height: 14px;
       }
-      .ggpp-rt-u { align-self: flex-end; max-width: 78%; padding: 4px 8px; border-radius: 14px 14px 4px 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .ggpp-rt-u { align-self: flex-end; max-width: 78%; padding: 4px 8px; border-radius: 14px 14px 4px 14px; background: var(--rt-bubble); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .ggpp-rt-m { max-width: 94%; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
-      .ggpp-rt-thumb[data-theme="light"] .ggpp-rt-u { background: #e9eef6; color: #1f1f1f; }
+      .ggpp-rt-thumb[data-theme="light"] .ggpp-rt-u { color: #1f1f1f; }
       .ggpp-rt-thumb[data-theme="light"] .ggpp-rt-m { color: #444746; }
-      .ggpp-rt-thumb[data-theme="dark"] .ggpp-rt-u { background: #333537; color: #fff; }
+      .ggpp-rt-thumb[data-theme="dark"] .ggpp-rt-u { color: #e8eaed; }
       .ggpp-rt-thumb[data-theme="dark"] .ggpp-rt-m { color: #c4c7c5; }
       .ggpp-rt-thumb.ggpp-rt-empty { align-items: center; justify-content: center; font-size: 30px; }
-      .ggpp-rt-title { margin-top: 6px; font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ggpp-rt-spark {
+        background: linear-gradient(135deg, #4285f4 0%, #ea4335 42%, #fbbc04 72%, #34a853 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      .ggpp-rt-title {
+        margin-top: 7px; padding-inline: 2px; font-size: 12px; font-weight: 500;
+        display: flex; align-items: center; gap: 6px;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .ggpp-rt-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+      .ggpp-rt-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ggpp-rt-none { padding: 16px 24px; color: var(--ggpp-fg-2); }
     `);
 
@@ -177,14 +250,24 @@ export default definePlugin({
       syncWithSidebar();
       const shown = entries.filter((e) => e.key !== "home" || ctx.settings.includeHome);
       entries = shown;
-      const cards = shown.map((e, i) =>
-        h(
+      const uiTheme = gemini.theme();
+      const cards = shown.map((e, i) => {
+        const tone = pickGoogleTopicTone(e.key);
+        const cardTheme = (e.user || e.model ? e.theme : undefined) ?? uiTheme;
+        const isDarkPanel = uiTheme === "dark";
+        const isDarkThumb = cardTheme === "dark";
+        const labelText = e.key === "home" ? "New chat" : e.title || "Untitled";
+        return h(
           "button",
           {
             class: "ggpp-rt-card",
             role: "option",
             type: "button",
-            style: { "--acc": accent(e.key) },
+            style: {
+              "--acc": isDarkPanel ? tone.darkAccent : tone.lightAccent,
+              "--rt-thumb": isDarkThumb ? tone.darkThumb : tone.lightThumb,
+              "--rt-bubble": isDarkThumb ? tone.darkBubble : tone.lightBubble,
+            },
             "aria-label": e.title,
             onclick: (ev: Event) => {
               ev.stopPropagation();
@@ -205,14 +288,23 @@ export default definePlugin({
           e.user || e.model
             ? h(
                 "div",
-                { class: "ggpp-rt-thumb", dataset: { theme: e.theme ?? gemini.theme() } },
+                { class: "ggpp-rt-thumb", dataset: { theme: cardTheme } },
                 e.user && h("div", { class: "ggpp-rt-u" }, e.user),
                 e.model && h("div", { class: "ggpp-rt-m" }, e.model),
               )
-            : h("div", { class: "ggpp-rt-thumb ggpp-rt-empty", dataset: { theme: gemini.theme() } }, "✦"),
-          h("div", { class: "ggpp-rt-title" }, e.key === "home" ? "New chat" : e.title || "Untitled"),
-        ),
-      );
+            : h(
+                "div",
+                { class: "ggpp-rt-thumb ggpp-rt-empty", dataset: { theme: cardTheme } },
+                h("span", { class: "ggpp-rt-spark" }, "✦"),
+              ),
+          h(
+            "div",
+            { class: "ggpp-rt-title" },
+            h("span", { class: "ggpp-rt-dot", "aria-hidden": "true" }),
+            h("span", { class: "ggpp-rt-title-text" }, labelText),
+          ),
+        );
+      });
       const list = h(
         "div",
         { class: "ggpp-rt-panel", role: "listbox", "aria-label": "Recent conversations" },

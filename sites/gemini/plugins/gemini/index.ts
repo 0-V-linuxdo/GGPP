@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { isVisible, nextFrame } from "../../../../src/lib/dom";
 import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGenerating } from "./taskLayout";
-import { evaluateAwayCompletion, hasRunningSubagents, rowShowsNativeSpinner, type AwayEntry } from "./generationState";
+import { evaluateAwayCompletion, hasActiveThinkingOrToolCall, hasRunningSubagents, rowShowsNativeSpinner, type AwayEntry } from "./generationState";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -75,6 +75,8 @@ export interface ResponseEvent {
   error?: boolean;
   interrupted?: boolean;
   duration?: number;
+  startedAt?: number;
+  resumed?: boolean;
 }
 
 export interface Message {
@@ -129,6 +131,8 @@ export default definePlugin({
     /** Conversation the in-flight reply belongs to. */
     let generatingIn: string | null = null;
     let generatingTitle = "";
+    /** Per-conversation generation start times preserved across chat switches. */
+    const startedAtByConv = new Map<string, number>();
     let scheduled = false;
 
     const q = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) =>
@@ -186,7 +190,12 @@ export default definePlugin({
       const prev = route;
       route = parseRoute();
       // A brand-new chat gets its id while the first reply streams.
-      if (generating && generatingIn === null && prev.conversationId === null) generatingIn = route.conversationId;
+      if (generating && generatingIn === null && prev.conversationId === null) {
+        generatingIn = route.conversationId;
+        if (route.conversationId && generatingSince > 0) {
+          startedAtByConv.set(route.conversationId, generatingSince);
+        }
+      }
       ctx.emit("gemini:route", { route, prev });
     }
 
@@ -199,7 +208,11 @@ export default definePlugin({
       const hasStop = qa(SEL.stop).some((el) =>
         stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
       );
-      return hasStop || hasRunningSubagents(document, SEL.modelResponse);
+      return (
+        hasStop ||
+        hasRunningSubagents(document, SEL.modelResponse) ||
+        hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error)
+      );
     }
 
     function title() {
@@ -231,10 +244,19 @@ export default definePlugin({
           endTimer = undefined;
           if (route.conversationId === generatingIn) return;
         }
-        generatingSince = Date.now();
+        const preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
+        const resumed = preservedStart !== undefined;
+        generatingSince = preservedStart ?? Date.now();
         generatingIn = route.conversationId;
+        if (generatingIn) startedAtByConv.set(generatingIn, generatingSince);
         generatingTitle = title();
-        ctx.emit("gemini:response-start", { conversationId: generatingIn, title: generatingTitle, hidden: document.hidden } satisfies ResponseEvent);
+        ctx.emit("gemini:response-start", {
+          conversationId: generatingIn,
+          title: generatingTitle,
+          hidden: document.hidden,
+          startedAt: generatingSince,
+          resumed,
+        } satisfies ResponseEvent);
         ctx.emit("gemini:generating", true);
         return;
       }
@@ -257,6 +279,7 @@ export default definePlugin({
     }
 
     function finish() {
+      if (route.conversationId) startedAtByConv.delete(route.conversationId);
       const last = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
       const lastText = last ? messageText(last, "model") : "";
       // "You stopped this response" is a note below the reply, outside the reply text.
@@ -271,6 +294,7 @@ export default definePlugin({
         error,
         interrupted,
         duration: Date.now() - generatingSince,
+        startedAt: generatingSince,
       } satisfies ResponseEvent);
     }
 
@@ -279,8 +303,19 @@ export default definePlugin({
       if (generatingIn === null) return;
       const left = generatingIn;
       const leftTitle = generatingTitle;
-      ctx.emit("gemini:response-left", { conversationId: left, title: leftTitle, hidden: document.hidden } satisfies ResponseEvent);
+      const leftStart = generatingSince;
+      if (leftStart > 0) startedAtByConv.set(left, leftStart);
+      ctx.emit("gemini:response-left", {
+        conversationId: left,
+        title: leftTitle,
+        hidden: document.hidden,
+        startedAt: leftStart || undefined,
+      } satisfies ResponseEvent);
       generatingIn = route.conversationId;
+      if (generating && generatingIn) {
+        generatingSince = startedAtByConv.get(generatingIn) ?? Date.now();
+        startedAtByConv.set(generatingIn, generatingSince);
+      }
       generatingTitle = title();
       away.set(left, { title: leftTitle, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: false, spinnerClearedAt: 0 });
     }
@@ -440,8 +475,17 @@ export default definePlugin({
         });
         if (decision === "wait") continue;
         away.delete(id);
+        const startedAt = startedAtByConv.get(id);
+        startedAtByConv.delete(id);
         if (decision === "drop") continue;
-        ctx.emit("gemini:response-elsewhere", { conversationId: id, title: rowTitle(id) ?? a.title, hidden: document.hidden, error: false } satisfies ResponseEvent);
+        ctx.emit("gemini:response-elsewhere", {
+          conversationId: id,
+          title: rowTitle(id) ?? a.title,
+          hidden: document.hidden,
+          error: false,
+          startedAt,
+          duration: startedAt ? Math.max(0, now - startedAt) : undefined,
+        } satisfies ResponseEvent);
       }
     }, 1000);
     const rowTitle = (id: string) =>
@@ -506,6 +550,7 @@ export default definePlugin({
         // Leaving a chat can abort its stream; Gemini then replays the reply when you come back. We
         // can't know when it really finishes, so say nothing rather than announce it too early.
         away.delete(id);
+        startedAtByConv.delete(id);
         ctx.emit("gemini:response-lost", { conversationId: id, title: a.title, hidden: document.hidden } satisfies ResponseEvent);
         return;
       }

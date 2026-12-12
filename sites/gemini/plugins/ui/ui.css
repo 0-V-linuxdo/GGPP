@@ -303,3 +303,34 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
 .ggpp-menu-more { color: var(--ggpp-fg-2); }
 .ggpp-menu-sep { height: 1px; margin: 8px 0; background: var(--ggpp-border-soft); }
 .ggpp-menu-heading { padding: 8px 16px 4px; font: 500 12px/16px var(--ggpp-font); color: var(--ggpp-fg-2); }
+
+/* native Gemini Lumi tooltip pill */
+#ggpp-layer .ggpp-mat-tooltip {
+  position: fixed;
+  z-index: 2147483200;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 7px 14px;
+  border-radius: 14px;
+  background: var(--ggpp-tooltip-bg);
+  color: var(--ggpp-tooltip-fg);
+  font: 400 13px/18px var(--ggpp-font);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 0.12s cubic-bezier(0, 0, 0.2, 1), transform 0.12s cubic-bezier(0, 0, 0.2, 1);
+}
+#ggpp-layer .ggpp-mat-tooltip.ggpp-in {
+  opacity: 1;
+  transform: scale(1);
+}
+#ggpp-layer .ggpp-mat-tooltip[hidden] {
+  display: none !important;
+}

@@ -442,6 +442,11 @@ export default definePlugin({
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
       if (id === conversation) return;
+      if (conversation === null && id !== null && gemini.isGenerating()) {
+        conversation = id;
+        update();
+        return;
+      }
       conversation = id;
       typedSinceSwitch = false;
       justFinished = false;

@@ -3,10 +3,71 @@ import { isVisible } from "../../../../src/lib/dom";
 export const SUBAGENT_RUNNING_RE =
   /\b(?:\d+\s+)?subagents?\s+running\b|子代理运行中|个子代理正在运行/i;
 
+export const ACTIVE_THINKING_TEXT_RE =
+  /^(?:thinking(?:\s+it\s+through|\s+about\b.*)?(?:\.\.\.|…)|正在思考.*|思考中.*)$/i;
+
 export function textIndicatesSubagentsRunning(text: string | null | undefined): boolean {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!s || s.length > 80) return false;
   return SUBAGENT_RUNNING_RE.test(s);
+}
+
+export function textIndicatesActiveThinking(text: string | null | undefined): boolean {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!s || s.length > 80) return false;
+  return ACTIVE_THINKING_TEXT_RE.test(s);
+}
+
+/**
+ * Detect when the latest `model-response` is still actively thinking or awaiting
+ * an in-flight tool/connector call (e.g. "Thinking it through..." with no
+ * completed `message-actions` footer yet), even if Gemini temporarily hides the
+ * composer Stop button between tool legs or during chat-switch hydration.
+ */
+export function hasActiveThinkingOrToolCall(
+  root: ParentNode,
+  modelResponseSel = "model-response",
+  responseActionsSel = "message-actions",
+  errorSel = ".error-message",
+): boolean {
+  let lastResp: Element | null = null;
+  try {
+    const responses = [...root.querySelectorAll(modelResponseSel)];
+    if (responses.length === 0) return false;
+    lastResp = responses[responses.length - 1];
+  } catch {
+    return false;
+  }
+  if (!lastResp) return false;
+
+  try {
+    if (lastResp.querySelector(responseActionsSel) || lastResp.querySelector(errorSel) || lastResp.querySelector(".info-content")) {
+      return false;
+    }
+  } catch {
+    /* ignore selector fallback */
+  }
+
+  try {
+    for (const sp of lastResp.querySelectorAll(
+      "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner",
+    )) {
+      if (typeof getComputedStyle === "function" && !isVisible(sp)) continue;
+      return true;
+    }
+    for (const el of lastResp.querySelectorAll(
+      "model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, span, div",
+    )) {
+      if (el.childElementCount > 4) continue;
+      if (!textIndicatesActiveThinking(el.textContent)) continue;
+      if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
 }
 
 /**

@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { adopt, MAX_AGE, MAX_ITEMS, move, prune, type Item } from "./store";
 import { resolveQueueMount } from "./index";
 
@@ -43,4 +46,10 @@ test("resolveQueueMount anchors inside input-container before .input-area-contai
   const target = resolveQueueMount(composer);
   expect(target.beforeEl).toBe(areaContainer);
   expect(target.widthRef).toBe(innerPill);
+});
+
+test("queue tray re-enables pointer-events inside pointer-events:none input-container and guards row button drags", () => {
+  const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
+  expect(src).toMatch(/\.ggpp-q\s*\{[^}]*pointer-events:\s*auto/);
+  expect(src).toContain('closest?.("button")');
 });

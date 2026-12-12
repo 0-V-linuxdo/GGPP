@@ -379,20 +379,33 @@ export default definePlugin({
       paint();
     };
 
-    ctx.on("gemini:response-start", (e: ResponseEvent) => set(e.conversationId, "live"));
+    let pendingNewLive = false;
+    ctx.on("gemini:response-start", (e: ResponseEvent) => {
+      if (e.conversationId) {
+        pendingNewLive = false;
+        set(e.conversationId, "live");
+      } else {
+        pendingNewLive = true;
+      }
+    });
     ctx.on("gemini:stream-start", (e: ResponseEvent) => e.conversationId !== gemini.route().conversationId && set(e.conversationId, "live"));
     ctx.on("gemini:response-left", (e: ResponseEvent) => set(e.conversationId, "live"));
     // A left chat whose stream was cut off: we can't tell how it ends, so drop the spinner.
     ctx.on("gemini:response-lost", (e: ResponseEvent) => status.get(e.conversationId ?? "") === "live" && set(e.conversationId, null));
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => set(e.conversationId, e.error ? "error" : "done"));
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
+      pendingNewLive = false;
       const open = e.conversationId === gemini.route().conversationId && !e.hidden;
       set(e.conversationId, e.error ? "error" : open || e.interrupted ? null : "done");
     });
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
-      if (id && gemini.isGenerating()) set(id, "live");
-      else if (id && status.get(id) !== "live") set(id, null);
+      if (id && (gemini.isGenerating() || pendingNewLive)) {
+        pendingNewLive = false;
+        set(id, "live");
+      } else if (id && status.get(id) !== "live") {
+        set(id, null);
+      }
     });
     // Keep the active chat's spinner in sync (including when native Gemini hides it on the current chat or subagents are running).
     const syncActiveGenerating = () => {

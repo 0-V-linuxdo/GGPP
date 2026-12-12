@@ -1,0 +1,381 @@
+import { definePlugin } from "../../shims/types";
+import { I } from "../../../../src/lib/icons";
+import type { GeminiApi } from "../gemini";
+
+/**
+ * Collapse Gemini's wide right-sidebar entry pill in the top bar (e.g. "Getting started"
+ * or task/workspace side-panel pill next to the conversation menu) into a compact
+ * circular icon button with a native Gemini tooltip.
+ */
+
+export const RSB_ATTR = "data-ggpp-rsb";
+export const RSB_WRAP_ATTR = "data-ggpp-rsb-wrap";
+export const RSB_ORIG_ARIA_ATTR = "data-ggpp-rsb-orig-aria";
+export const RSB_ORIG_TITLE_ATTR = "data-ggpp-rsb-orig-title";
+export const RSB_ICON_CLASS = "ggpp-rsb-icon";
+
+/** Right-panel / right-sidebar 24x24 icon paths (outer rounded frame + right panel divider). */
+export const RIGHT_SIDEBAR_ICON_PATHS = [
+  "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
+  "M15 4v16",
+] as const;
+
+const IGNORED_TEXT_HOST_SEL = [
+  `.${RSB_ICON_CLASS}`,
+  "mat-icon",
+  "gem-icon",
+  "svg",
+  ".google-symbols",
+  ".lumi-symbols",
+  ".material-icons",
+  ".cdk-visually-hidden",
+  ".sr-only",
+  "[aria-hidden='true']",
+  ".mdc-button__ripple",
+  ".mat-ripple",
+  ".mat-mdc-button-touch-target",
+].join(", ");
+
+const EXCLUDED_CONTROL_SEL = [
+  "conversation-actions-icon",
+  "[data-test-id*='conversation-actions' i]",
+  ".temp-chat-button",
+  "[data-test-id*='temp-chat' i]",
+  "[data-test-id='new-chat-button']",
+  "[data-test-id*='bard-mode' i]",
+  "bard-mode-switcher",
+  "desktop-get-app-button",
+  "[data-test-id='desktop-get-app-button']",
+  "[data-test-id*='upgrade' i]",
+  "[data-test-id*='upsell' i]",
+  ".adv-upsell",
+  ".conversation-title",
+  "[data-test-id*='conversation-title' i]",
+  "side-navigation-content",
+  "input-container",
+  "user-query",
+  "model-response",
+  ".cdk-overlay-container",
+  "a[href*='accounts.google.com']",
+  "[class*='gb_']",
+  "[class*='ggpp-']",
+].join(", ");
+
+const EXCLUDED_ARIA_RE =
+  /^(?:open sidebar|close sidebar|main menu|google account|google apps|share|new chat|temporary chat|more options|conversation actions|打开侧边栏|关闭侧边栏|主菜单|Google\s*账号|Google\s*应用|分享|发起新对话|新对话|临时对话|更多选项)\b/i;
+
+const EXCLUDED_PROMO_TEXT_RE =
+  /^(?:upgrade|try gemini|get app|subscribe|google one|get gemini|升级|试用|获取应用)\b/i;
+
+const EXPLICIT_RIGHT_PANEL_SEL = [
+  "[data-test-id*='side-panel' i]",
+  "[data-test-id*='right-panel' i]",
+  "[data-test-id*='right-sidebar' i]",
+  "[data-test-id*='task-panel' i]",
+  "[data-test-id*='workspace' i]",
+  "[data-test-id*='artifact' i]",
+  "[data-test-id*='studio' i]",
+].join(", ");
+
+/** Extract visible human-readable button label text, ignoring icon ligatures and SR-only spans. */
+export function extractButtonVisibleText(btn: Element): string {
+  const walk = (node: Node): string => {
+    if (node.nodeType === 3 /* TEXT_NODE */) {
+      return node.nodeValue ?? "";
+    }
+    if (node.nodeType !== 1 /* ELEMENT_NODE */) return "";
+    const el = node as Element;
+    try {
+      if (el.matches?.(IGNORED_TEXT_HOST_SEL)) return "";
+    } catch {
+      /* ignore selector mismatch in minimal mocks */
+    }
+    let acc = "";
+    const children = el.childNodes ?? [];
+    for (let i = 0; i < children.length; i++) {
+      acc += walk(children[i]);
+    }
+    return acc;
+  };
+
+  return walk(btn).replace(/\s+/g, " ").trim();
+}
+
+export function isExcludedTopBarControl(btn: Element): boolean {
+  try {
+    if (btn.matches?.(EXCLUDED_CONTROL_SEL) || btn.closest?.(EXCLUDED_CONTROL_SEL)) {
+      return true;
+    }
+  } catch {
+    /* ignore minimal test DOMs */
+  }
+
+  const cls = typeof (btn as HTMLElement).className === "string" ? (btn as HTMLElement).className : "";
+  if (/\b(?:ggpp-|temp-chat|adv-upsell|gb_)\S*/i.test(cls)) return true;
+
+  const origAria =
+    btn.getAttribute?.(RSB_ORIG_ARIA_ATTR) ??
+    btn.getAttribute?.("aria-label") ??
+    "";
+  if (origAria && EXCLUDED_ARIA_RE.test(origAria.trim())) return true;
+
+  const text = extractButtonVisibleText(btn);
+  if (text && EXCLUDED_PROMO_TEXT_RE.test(text)) return true;
+
+  return false;
+}
+
+export function isRightSidebarEntryCandidate(btn: Element): boolean {
+  if (isExcludedTopBarControl(btn)) return false;
+
+  // Already transformed by us: keep tracking it so label updates stay synced.
+  if (btn.getAttribute?.(RSB_ATTR) === "1") return true;
+
+  let explicitMatch = false;
+  try {
+    explicitMatch = !!(btn.matches?.(EXPLICIT_RIGHT_PANEL_SEL) || btn.closest?.(EXPLICIT_RIGHT_PANEL_SEL));
+  } catch {
+    explicitMatch = false;
+  }
+
+  const text = extractButtonVisibleText(btn);
+  if (!text) return explicitMatch;
+
+  // Exclude pure 1-char glyphs or raw Material icon ligature tokens if not wrapped in mat-icon.
+  if (text.length < 2) return false;
+  if (/^[a-z0-9]+(?:_[a-z0-9]+)+$/.test(text)) return false;
+
+  return true;
+}
+
+export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLElement[] {
+  const scopes = new Set<ParentNode>();
+  try {
+    for (const tb of root.querySelectorAll?.("top-bar-actions") ?? []) {
+      scopes.add(tb);
+    }
+    for (const more of root.querySelectorAll?.("conversation-actions-icon") ?? []) {
+      if (more.closest?.("user-query, model-response, side-navigation-content")) continue;
+      const p = more.parentElement;
+      if (p && !p.querySelector?.("user-query, model-response, input-container, side-navigation-content")) {
+        scopes.add(p);
+        const gp = p.parentElement;
+        if (
+          gp &&
+          !gp.querySelector?.("user-query, model-response, input-container, side-navigation-content, bard-mode-switcher")
+        ) {
+          scopes.add(gp);
+        }
+      }
+    }
+  } catch {
+    /* ignore */
+  }
+
+  const out: HTMLElement[] = [];
+  for (const scope of scopes) {
+    let buttons: HTMLElement[] = [];
+    try {
+      buttons = [...(scope.querySelectorAll?.<HTMLElement>("button, [role='button']") ?? [])];
+    } catch {
+      continue;
+    }
+    for (const btn of buttons) {
+      if (out.includes(btn)) continue;
+      if (isRightSidebarEntryCandidate(btn)) out.push(btn);
+    }
+  }
+  return out;
+}
+
+function createRightSidebarIcon(doc: Document): HTMLElement {
+  const wrap = doc.createElement("span");
+  wrap.className = RSB_ICON_CLASS;
+  wrap.setAttribute("aria-hidden", "true");
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = doc.createElementNS(ns, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "20");
+  svg.setAttribute("height", "20");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "1.8");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  for (const d of RIGHT_SIDEBAR_ICON_PATHS) {
+    const p = doc.createElementNS(ns, "path");
+    p.setAttribute("d", d);
+    svg.append(p);
+  }
+  wrap.append(svg);
+  return wrap;
+}
+
+export function compactifyRightSidebarButton(btn: HTMLElement): void {
+  const doc = btn.ownerDocument ?? document;
+  if (btn.getAttribute(RSB_ATTR) !== "1") {
+    const origAria = btn.getAttribute("aria-label");
+    const origTitle = btn.getAttribute("title");
+    if (origAria !== null) btn.setAttribute(RSB_ORIG_ARIA_ATTR, origAria);
+    if (origTitle !== null) btn.setAttribute(RSB_ORIG_TITLE_ATTR, origTitle);
+    btn.setAttribute(RSB_ATTR, "1");
+  }
+
+  const text = extractButtonVisibleText(btn);
+  const fallbackAria = btn.getAttribute(RSB_ORIG_ARIA_ATTR) || btn.getAttribute(RSB_ORIG_TITLE_ATTR) || "Right panel";
+  const label = text || fallbackAria;
+
+  if (btn.hasAttribute("title")) btn.removeAttribute("title");
+  btn.setAttribute("data-ggpp-tooltip", label);
+  btn.setAttribute("data-ggpp-tooltip-pos", "below");
+  btn.setAttribute("aria-label", label);
+
+  if (!btn.querySelector(`.${RSB_ICON_CLASS}`)) {
+    btn.append(createRightSidebarIcon(doc));
+  }
+
+  const parent = btn.parentElement;
+  if (parent && parent.tagName.includes("-") && parent.tagName.toLowerCase() !== "top-bar-actions") {
+    parent.setAttribute(RSB_WRAP_ATTR, "1");
+  }
+}
+
+export function restoreRightSidebarButton(btn: HTMLElement): void {
+  btn.querySelectorAll(`.${RSB_ICON_CLASS}`).forEach((n) => n.remove());
+  btn.removeAttribute(RSB_ATTR);
+  btn.removeAttribute("data-ggpp-tooltip");
+  btn.removeAttribute("data-ggpp-tooltip-pos");
+
+  const origAria = btn.getAttribute(RSB_ORIG_ARIA_ATTR);
+  if (origAria !== null) {
+    btn.setAttribute("aria-label", origAria);
+    btn.removeAttribute(RSB_ORIG_ARIA_ATTR);
+  } else {
+    btn.removeAttribute("aria-label");
+  }
+
+  const origTitle = btn.getAttribute(RSB_ORIG_TITLE_ATTR);
+  if (origTitle !== null) {
+    btn.setAttribute("title", origTitle);
+    btn.removeAttribute(RSB_ORIG_TITLE_ATTR);
+  }
+
+  const parent = btn.parentElement;
+  if (parent?.getAttribute(RSB_WRAP_ATTR) === "1") {
+    parent.removeAttribute(RSB_WRAP_ATTR);
+  }
+}
+
+export default definePlugin({
+  id: "compactRightSidebar",
+  name: "CompactRightSidebar",
+  description:
+    "Collapse the wide right-sidebar entry pill in the top bar (such as \"Getting started\") into a compact icon button.",
+  tags: ["Appearance", "Declutter"],
+  icon: I.sidebar,
+  enabledByDefault: true,
+  liveSettings: true,
+  updated: "2026-12-13",
+  dependencies: ["gemini", "ui"],
+  start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
+
+    ctx.css(`
+      [${RSB_WRAP_ATTR}="1"] {
+        display: inline-flex !important;
+        align-items: center !important;
+        min-width: 0 !important;
+        width: auto !important;
+      }
+      button[${RSB_ATTR}="1"],
+      [role="button"][${RSB_ATTR}="1"] {
+        box-sizing: border-box !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 40px !important;
+        height: 40px !important;
+        min-width: 40px !important;
+        max-width: 40px !important;
+        padding: 0 !important;
+        border-radius: 50% !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        font-size: 0 !important;
+        line-height: 0 !important;
+        letter-spacing: 0 !important;
+        color: var(--gem-sys-color--on-surface-variant, currentColor) !important;
+        overflow: hidden !important;
+        flex: 0 0 40px !important;
+      }
+      :is(button, [role="button"])[${RSB_ATTR}="1"]:hover,
+      :is(button, [role="button"])[${RSB_ATTR}="1"]:focus-visible {
+        background: rgb(127 127 127 / 14%) !important;
+      }
+      :is(button, [role="button"])[${RSB_ATTR}="1"]:is([aria-expanded="true"], [aria-pressed="true"]) {
+        color: var(--gem-sys-color--primary, var(--ggpp-accent)) !important;
+        background: color-mix(in srgb, var(--gem-sys-color--primary, var(--ggpp-accent)) 14%, transparent) !important;
+      }
+      :is(button, [role="button"])[${RSB_ATTR}="1"] > :not(.${RSB_ICON_CLASS}):not(.mat-mdc-button-touch-target):not(.mdc-button__ripple):not(.mat-ripple) {
+        display: none !important;
+      }
+      .${RSB_ICON_CLASS} {
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        width: 20px !important;
+        height: 20px !important;
+        pointer-events: none !important;
+        flex: none !important;
+      }
+      .${RSB_ICON_CLASS} svg {
+        display: block;
+        width: 20px;
+        height: 20px;
+      }
+    `);
+
+    let syncScheduled = false;
+    const sync = () => {
+      syncScheduled = false;
+      for (const btn of findRightSidebarEntryButtons(document)) {
+        compactifyRightSidebarButton(btn);
+      }
+    };
+
+    const scheduleSync = () => {
+      if (syncScheduled) return;
+      syncScheduled = true;
+      requestAnimationFrame(sync);
+    };
+
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.topBar, (topBar) => {
+        sync();
+        const mo = new MutationObserver(scheduleSync);
+        mo.observe(topBar, { childList: true, subtree: true, characterData: true });
+        return () => mo.disconnect();
+      }),
+    );
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.conversationMenuButton, () => {
+        scheduleSync();
+      }),
+    );
+    ctx.on("gemini:route", () => {
+      scheduleSync();
+      ctx.setTimeout(sync, 350);
+    });
+    ctx.setInterval(() => {
+      if (!document.hidden) sync();
+    }, 1500);
+
+    sync();
+
+    ctx.cleanup(() => {
+      document.querySelectorAll<HTMLElement>(`[${RSB_ATTR}="1"]`).forEach(restoreRightSidebarButton);
+      document.querySelectorAll<HTMLElement>(`[${RSB_WRAP_ATTR}="1"]`).forEach((el) => el.removeAttribute(RSB_WRAP_ATTR));
+    });
+  },
+});

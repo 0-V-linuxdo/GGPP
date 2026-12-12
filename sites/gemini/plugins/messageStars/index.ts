@@ -193,9 +193,12 @@ export default definePlugin({
     function syncButton(msg: HTMLElement, btn: HTMLButtonElement) {
       const mid = idOf(msg);
       const on = !!mid && isStarred(mid);
+      const label = on ? "Unstar" : "Star";
       btn.setAttribute("aria-pressed", String(on));
-      btn.title = on ? "Unstar" : "Star";
-      btn.setAttribute("aria-label", btn.title);
+      btn.removeAttribute("title");
+      btn.setAttribute("data-ggpp-tooltip", label);
+      btn.setAttribute("data-ggpp-tooltip-pos", "below");
+      btn.setAttribute("aria-label", label);
     }
 
     function readChipRects() {
@@ -314,7 +317,8 @@ export default definePlugin({
                     class: "ggpp-star-btn",
                     type: "button",
                     "aria-pressed": "true",
-                    title: "Unstar",
+                    "data-ggpp-tooltip": "Unstar",
+                    "aria-label": "Unstar",
                     onclick: (e: Event) => {
                       e.stopPropagation();
                       stars = stars.filter((x) => x !== s);
@@ -349,7 +353,7 @@ export default definePlugin({
       ctx.cleanup(
         gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
           if (more.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`)) return;
-          const btn = h("button", { class: "ggpp-star-btn", type: "button", title: "Starred messages", "aria-label": "Starred messages" }, icon(I.star, 18));
+          const btn = h("button", { class: "ggpp-star-btn", type: "button", "aria-label": "Starred messages" }, icon(I.star, 18));
           wrap = h("span", { class: "ggpp-stars-wrap" }, btn);
           const w = wrap;
           more.before(w);

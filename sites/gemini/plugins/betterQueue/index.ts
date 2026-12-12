@@ -209,8 +209,9 @@ export default definePlugin({
     // ---------- tray ----------
 
     ctx.css(`
-      .ggpp-q { position: relative; z-index: 3; flex: 0 0 auto; align-self: center; box-sizing: border-box; width: 100%; max-width: var(--ggpp-q-width, 100%); margin: 0 auto 8px; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
+      .ggpp-q { position: relative; z-index: 10; pointer-events: auto; flex: 0 0 auto; align-self: center; box-sizing: border-box; width: 100%; max-width: var(--ggpp-q-width, 100%); margin: 0 auto 8px; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
       .ggpp-q[hidden] { display: none; }
+      .ggpp-q button { pointer-events: auto; }
       .ggpp-q-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 16px; }
       .ggpp-q-title { font-weight: 500; }
       .ggpp-q-state { color: var(--ggpp-fg-2); font-size: 13px; }
@@ -240,8 +241,12 @@ export default definePlugin({
             {
               class: "ggpp-q-chip",
               type: "button",
-              title: `Sent with ${it.model}. Click to change.`,
+              "data-ggpp-tooltip": `Sent with ${it.model}. Click to change.`,
+              "data-ggpp-tooltip-pos": "above",
+              "aria-label": `Sent with ${it.model}. Click to change.`,
               onclick: (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
                 const choices = m.list();
                 if (!choices.length) return;
                 ui.menu(
@@ -256,20 +261,32 @@ export default definePlugin({
             },
             it.model,
           ),
-        ui.iconButton(I.edit, "Edit queued message", async () => {
+        ui.iconButton(I.edit, "Edit queued message", async (e) => {
+          e.preventDefault();
+          e.stopPropagation();
           const text = await ui.prompt({ title: "Edit queued message", value: it.text, multiline: true });
           if (text === null) return;
           const t = text.trim().slice(0, MAX_TEXT);
           setList(k, t ? list(k).map((x) => (x.id === it.id ? { ...x, text: t } : x)) : list(k).filter((x) => x.id !== it.id));
         }),
-        ui.iconButton(replying() ? ["M12 19V5", "M5 12l7-7 7 7"] : ["M5 12h14", "M12 5l7 7-7 7"], replying() ? "Send next" : "Send now", () => {
+        ui.iconButton(replying() ? ["M12 19V5", "M5 12l7-7 7 7"] : ["M5 12h14", "M12 5l7 7-7 7"], replying() ? "Send next" : "Send now", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
           paused.delete(k);
           if (replying()) setList(k, move(list(k), it.id, 0));
           else void sendItem(k, it);
         }),
-        ui.iconButton(I.x, "Remove from queue", () => setList(k, list(k).filter((x) => x.id !== it.id))),
+        ui.iconButton(I.x, "Remove from queue", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setList(k, list(k).filter((x) => x.id !== it.id));
+        }),
       );
       el.addEventListener("dragstart", (e) => {
+        if ((e.target as HTMLElement | null)?.closest?.("button")) {
+          e.preventDefault();
+          return;
+        }
         e.dataTransfer?.setData("text/x-ggpp-queue", it.id);
         if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
         el.classList.add("ggpp-drag");
@@ -313,17 +330,23 @@ export default definePlugin({
             (stalled || (paused.has(k) && !sending)) &&
               ui.button(
                 stalled ? "Send next" : "Resume",
-                () => {
+                (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
                   paused.delete(k);
                   render();
                   next(k);
                 },
                 "primary",
               ),
-            ui.iconButton(I.trash, "Clear queue", async () => {
+            ui.iconButton(I.trash, "Clear queue", async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
               if (await ui.confirm({ title: "Clear queue", body: `Remove ${items.length} queued message(s)?`, confirm: "Clear", danger: true })) setList(k, []);
             }),
-            ui.iconButton(collapsed ? ["M18 15l-6-6-6 6"] : I.chevronDown, "Toggle queued messages", () => {
+            ui.iconButton(collapsed ? ["M18 15l-6-6-6 6"] : I.chevronDown, "Toggle queued messages", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
               collapsed = !collapsed;
               render();
             }),

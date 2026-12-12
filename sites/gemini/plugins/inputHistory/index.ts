@@ -82,7 +82,7 @@ export default definePlugin({
       "div",
       { class: "ggpp-ih-hud", hidden: true },
       counter,
-      h("button", { class: "ggpp-ih-x", type: "button", title: "Exit history", "aria-label": "Exit history", onclick: () => restoreDraft() }, icon(I.x, 14)),
+      h("button", { class: "ggpp-ih-x", type: "button", "data-ggpp-tooltip": "Exit history", "data-ggpp-tooltip-pos": "above", "aria-label": "Exit history", onclick: () => restoreDraft() }, icon(I.x, 14)),
     );
     document.body.append(hud);
     ctx.cleanup(() => hud.remove());

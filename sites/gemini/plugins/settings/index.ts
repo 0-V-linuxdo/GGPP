@@ -556,7 +556,8 @@ export default definePlugin({
       {
         class: "ggpp-sidenav-settings",
         type: "button",
-        title: "GG++",
+        "data-ggpp-tooltip": "GG++",
+        "data-ggpp-tooltip-pos": "above",
         "aria-label": "GG++ settings",
         onpointerdown: (e: Event) => {
           e.stopPropagation();

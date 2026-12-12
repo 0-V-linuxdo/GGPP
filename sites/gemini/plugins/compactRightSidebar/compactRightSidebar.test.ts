@@ -1,0 +1,256 @@
+import { describe, expect, test } from "bun:test";
+import {
+  compactifyRightSidebarButton,
+  extractButtonVisibleText,
+  findRightSidebarEntryButtons,
+  isRightSidebarEntryCandidate,
+  restoreRightSidebarButton,
+  RSB_ATTR,
+  RSB_ICON_CLASS,
+  RSB_WRAP_ATTR,
+} from "./index";
+
+interface MiniEl {
+  nodeType: number;
+  tagName: string;
+  className: string;
+  nodeValue?: string;
+  attrs: Record<string, string>;
+  parentElement: MiniEl | null;
+  childNodes: MiniEl[];
+  ownerDocument: unknown;
+  getAttribute(k: string): string | null;
+  setAttribute(k: string, v: string): void;
+  hasAttribute(k: string): boolean;
+  removeAttribute(k: string): void;
+  append(...nodes: MiniEl[]): void;
+  remove(): void;
+  matches(sel: string): boolean;
+  closest(sel: string): MiniEl | null;
+  querySelector(sel: string): MiniEl | null;
+  querySelectorAll(sel: string): MiniEl[];
+}
+
+function makeText(text: string): MiniEl {
+  return {
+    nodeType: 3,
+    tagName: "#text",
+    className: "",
+    nodeValue: text,
+    attrs: {},
+    parentElement: null,
+    childNodes: [],
+    ownerDocument: fakeDoc,
+    getAttribute: () => null,
+    setAttribute: () => {},
+    hasAttribute: () => false,
+    removeAttribute: () => {},
+    append: () => {},
+    remove() {
+      if (!this.parentElement) return;
+      const idx = this.parentElement.childNodes.indexOf(this);
+      if (idx >= 0) this.parentElement.childNodes.splice(idx, 1);
+      this.parentElement = null;
+    },
+    matches: () => false,
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+}
+
+function matchSingleSelector(el: MiniEl, raw: string): boolean {
+  if (el.nodeType !== 1) return false;
+  const s = raw.trim();
+  if (!s) return false;
+  if (s.startsWith(".")) {
+    return el.className.split(/\s+/).includes(s.slice(1));
+  }
+  if (s === "button") return el.tagName === "BUTTON";
+  if (s === "[role='button']") return el.attrs.role === "button";
+  if (s === "top-bar-actions") return el.tagName === "TOP-BAR-ACTIONS";
+  if (s === "conversation-actions-icon") return el.tagName === "CONVERSATION-ACTIONS-ICON";
+  if (s === "mat-icon") return el.tagName === "MAT-ICON";
+  if (s === "svg") return el.tagName === "SVG";
+  if (s === "[aria-hidden='true']") return el.attrs["aria-hidden"] === "true";
+  if (s === `[${RSB_ATTR}="1"]`) return el.attrs[RSB_ATTR] === "1";
+  const containsClass = s.match(/^\[class\*='([^']+)'(?:\s+i)?\]$/);
+  if (containsClass) {
+    return el.className.toLowerCase().includes(containsClass[1].toLowerCase());
+  }
+  const testIdContains = s.match(/^\[data-test-id\*='([^']+)'(?:\s+i)?\]$/);
+  if (testIdContains) {
+    return (el.attrs["data-test-id"] ?? "").toLowerCase().includes(testIdContains[1].toLowerCase());
+  }
+  const testIdExact = s.match(/^\[data-test-id='([^']+)'\]$/);
+  if (testIdExact) {
+    return el.attrs["data-test-id"] === testIdExact[1];
+  }
+  return el.tagName.toLowerCase() === s.toLowerCase();
+}
+
+function matchesAny(el: MiniEl, selectorList: string): boolean {
+  return selectorList.split(",").some((part) => matchSingleSelector(el, part));
+}
+
+const fakeDoc = {
+  createElement: (tag: string) => makeEl(tag),
+  createElementNS: (_ns: string, tag: string) => makeEl(tag),
+};
+
+function makeEl(
+  tag: string,
+  opts: { className?: string; attrs?: Record<string, string>; kids?: Array<MiniEl | string> } = {},
+): MiniEl {
+  const el: MiniEl = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    className: opts.className ?? "",
+    attrs: { ...(opts.attrs ?? {}) },
+    parentElement: null,
+    childNodes: [],
+    ownerDocument: fakeDoc,
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(el.attrs, k) ? el.attrs[k] : null;
+    },
+    setAttribute(k, v) {
+      el.attrs[k] = String(v);
+      if (k === "class") el.className = String(v);
+    },
+    hasAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(el.attrs, k);
+    },
+    removeAttribute(k) {
+      delete el.attrs[k];
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        n.remove();
+        el.childNodes.push(n);
+        n.parentElement = el;
+      }
+    },
+    remove() {
+      if (!el.parentElement) return;
+      const idx = el.parentElement.childNodes.indexOf(el);
+      if (idx >= 0) el.parentElement.childNodes.splice(idx, 1);
+      el.parentElement = null;
+    },
+    matches(sel) {
+      return matchesAny(el, sel);
+    },
+    closest(sel) {
+      for (let cur: MiniEl | null = el; cur; cur = cur.parentElement) {
+        if (matchesAny(cur, sel)) return cur;
+      }
+      return null;
+    },
+    querySelector(sel) {
+      return el.querySelectorAll(sel)[0] ?? null;
+    },
+    querySelectorAll(sel) {
+      const out: MiniEl[] = [];
+      const walk = (n: MiniEl) => {
+        for (const c of n.childNodes) {
+          if (c.nodeType === 1) {
+            if (matchesAny(c, sel)) out.push(c);
+            walk(c);
+          }
+        }
+      };
+      walk(el);
+      return out;
+    },
+  };
+  for (const k of opts.kids ?? []) {
+    el.append(typeof k === "string" ? makeText(k) : k);
+  }
+  return el;
+}
+
+describe("compactRightSidebar", () => {
+  test("extractButtonVisibleText reads visible label while ignoring mat-icon ligatures and SR-only spans", () => {
+    const btn = makeEl("button", {
+      kids: [
+        makeEl("mat-icon", { kids: ["dock_to_left"] }),
+        makeEl("span", { className: "mdc-button__label", kids: ["  Getting started  "] }),
+        makeEl("span", { className: "cdk-visually-hidden", kids: [" Opens side panel"] }),
+      ],
+    });
+    expect(extractButtonVisibleText(btn as unknown as Element)).toBe("Getting started");
+  });
+
+  test("finds Getting started pill in top-bar-actions while excluding star, menu, upgrade, temp-chat, and mode buttons", () => {
+    const gettingStartedBtn = makeEl("button", {
+      className: "mdc-button",
+      attrs: { title: "Getting started" },
+      kids: [makeEl("span", { className: "mdc-button__label", kids: ["Getting started"] })],
+    });
+    const rsbHost = makeEl("remy-panel-entry", { kids: [gettingStartedBtn] });
+    const upgradeBtn = makeEl("button", {
+      attrs: { "data-test-id": "desktop-upgrade-tier2-button" },
+      kids: ["Upgrade"],
+    });
+    const starBtn = makeEl("button", {
+      className: "ggpp-star-btn",
+      attrs: { "aria-label": "Starred messages" },
+    });
+    const tempBtn = makeEl("button", {
+      className: "temp-chat-button",
+      attrs: { "aria-label": "Temporary chat" },
+    });
+    const moreBtn = makeEl("button", {
+      attrs: { "aria-label": "More options" },
+      kids: [makeEl("mat-icon", { kids: ["more_vert"] })],
+    });
+    const moreHost = makeEl("conversation-actions-icon", { kids: [moreBtn] });
+    const topBar = makeEl("top-bar-actions", {
+      kids: [upgradeBtn, tempBtn, rsbHost, starBtn, moreHost],
+    });
+    const root = makeEl("div", { kids: [topBar] });
+
+    expect(isRightSidebarEntryCandidate(gettingStartedBtn as unknown as Element)).toBe(true);
+    expect(isRightSidebarEntryCandidate(upgradeBtn as unknown as Element)).toBe(false);
+    expect(isRightSidebarEntryCandidate(starBtn as unknown as Element)).toBe(false);
+    expect(isRightSidebarEntryCandidate(tempBtn as unknown as Element)).toBe(false);
+    expect(isRightSidebarEntryCandidate(moreBtn as unknown as Element)).toBe(false);
+
+    const found = findRightSidebarEntryButtons(root as unknown as ParentNode);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toBe(gettingStartedBtn as unknown as HTMLElement);
+  });
+
+  test("compactifyRightSidebarButton converts pill to icon with native tooltip and restoreRightSidebarButton reverts cleanly", () => {
+    const labelSpan = makeEl("span", { className: "mdc-button__label", kids: ["Getting started"] });
+    const pillBtn = makeEl("button", {
+      attrs: { title: "Getting started" },
+      kids: [labelSpan],
+    });
+    const customWrap = makeEl("remy-workspace-pill", { kids: [pillBtn] });
+
+    compactifyRightSidebarButton(pillBtn as unknown as HTMLElement);
+
+    expect(pillBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(pillBtn.hasAttribute("title")).toBe(false);
+    expect(pillBtn.getAttribute("data-ggpp-tooltip")).toBe("Getting started");
+    expect(pillBtn.getAttribute("data-ggpp-tooltip-pos")).toBe("below");
+    expect(pillBtn.getAttribute("aria-label")).toBe("Getting started");
+    expect(pillBtn.querySelector(`.${RSB_ICON_CLASS}`)).not.toBeNull();
+    expect(customWrap.getAttribute(RSB_WRAP_ATTR)).toBe("1");
+
+    // Dynamic title update from Gemini updates tooltip without duplicating icon
+    labelSpan.childNodes = [makeText("GG++ Refactor Plan")];
+    labelSpan.childNodes[0].parentElement = labelSpan;
+    compactifyRightSidebarButton(pillBtn as unknown as HTMLElement);
+    expect(pillBtn.getAttribute("data-ggpp-tooltip")).toBe("GG++ Refactor Plan");
+    expect(pillBtn.querySelectorAll(`.${RSB_ICON_CLASS}`)).toHaveLength(1);
+
+    // Full reversible cleanup
+    restoreRightSidebarButton(pillBtn as unknown as HTMLElement);
+    expect(pillBtn.hasAttribute(RSB_ATTR)).toBe(false);
+    expect(pillBtn.hasAttribute("data-ggpp-tooltip")).toBe(false);
+    expect(pillBtn.getAttribute("title")).toBe("Getting started");
+    expect(pillBtn.querySelector(`.${RSB_ICON_CLASS}`)).toBeNull();
+    expect(customWrap.hasAttribute(RSB_WRAP_ATTR)).toBe(false);
+  });
+});

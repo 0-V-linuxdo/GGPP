@@ -453,4 +453,213 @@ console.log(JSON.stringify({
     expect(out.runningAfterSwitch).toBe(0);
     expect(out.remainingAfterCleanup).toBe(0);
   });
+
+  test("preserves running and completed timers across chat switches and reactivates same-turn tool pauses", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let now = 50_000;
+Date.now = () => now;
+const intervals = new Map();
+let nextId = 1;
+globalThis.setInterval = (fn, ms) => { const id = nextId++; intervals.set(id, { fn, ms }); return id; };
+globalThis.clearInterval = (id) => { intervals.delete(id); };
+
+const badges = new Set();
+function makeEl(tag, cls = "", children = [], id = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    id,
+    dataset: {},
+    attrs: id ? { id } : {},
+    textContent: "",
+    parentNode: null,
+    parentElement: null,
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const i = el.parentNode.children.indexOf(el);
+      return i > 0 ? el.parentNode.children[i - 1] : null;
+    },
+    get lastElementChild() { return el.children[el.children.length - 1] ?? null; },
+    setAttribute(k, v) { el.attrs[k] = v; },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !el.parentNode) return null;
+      child.remove();
+      const i = el.parentNode.children.indexOf(el);
+      el.parentNode.children.splice(i + 1, 0, child);
+      child.parentNode = el.parentNode;
+      child.parentElement = el.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    append(...nodes) {
+      for (const c of nodes) {
+        c.remove();
+        el.children.push(c);
+        c.parentNode = el;
+        c.parentElement = el;
+        c.isConnected = true;
+      }
+    },
+    remove() {
+      if (el.parentNode) {
+        const i = el.parentNode.children.indexOf(el);
+        if (i >= 0) el.parentNode.children.splice(i, 1);
+      }
+      el.parentNode = null;
+      el.parentElement = null;
+      el.isConnected = false;
+    },
+    querySelector(sel) {
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (sel === "model-thoughts .thoughts-header-button" && c.className === "thoughts-header-button") return c;
+          if (sel.includes('data-state="done"') && c.className === "ggpp-response-timer" && c.dataset.state === "done") return c;
+          const r = walk(c);
+          if (r) return r;
+        }
+        return null;
+      };
+      return walk(el);
+    },
+    closest(sel) {
+      for (let cur = el; cur; cur = cur.parentNode) {
+        if (cur.tagName.toLowerCase() === sel.toLowerCase()) return cur;
+      }
+      return null;
+    },
+  };
+  for (const c of children) el.append(c);
+  return el;
+}
+
+function buildResponseDom(respId) {
+  const btn = makeEl("button", "thoughts-header-button");
+  const header = makeEl("div", "thoughts-header", [btn]);
+  const thoughts = makeEl("model-thoughts", "", [header]);
+  const resp = makeEl("model-response", "", [thoughts], respId);
+  return { btn, header, resp };
+}
+
+let currentDom = buildResponseDom("r_112233445566");
+let generating = true;
+let convId = "chat-a";
+
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; badges.add(el); return el; },
+  addEventListener() {},
+  querySelectorAll(sel) {
+    return [...badges].filter((b) => b.isConnected && (!sel.includes('data-state="done"') || b.dataset.state === "done"));
+  },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const def = mod.default;
+const listeners = new Map();
+const stored = {};
+
+def.start({
+  settings: { keepAfterComplete: true, showTenths: true },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  data: {
+    get: async () => stored,
+    set: async (_k, v) => Object.assign(stored, v),
+  },
+  use() {
+    return {
+      SEL: { modelResponse: "model-response", conversationTurn: ".conversation-container", thoughts: ":is(thinking-overlay, model-thoughts)", userQuery: "user-query" },
+      qa(sel) { return sel === "model-response" ? [currentDom.resp] : []; },
+      route() { return { conversationId: convId, href: "", path: "", isHome: false }; },
+      isGenerating() { return generating; },
+      responseId(el) { return el.id || null; },
+      messageText() { return "Sample reply"; },
+      watch() { return () => {}; },
+    };
+  },
+});
+
+// 1. Start in chat-a at t=50_000, run 2.5s -> switch to chat-b -> advance 6.0s -> return to chat-a while still generating
+now += 2500;
+for (const e of intervals.values()) e.fn();
+const beforeLeave = currentDom.header.children[1]?.textContent;
+
+listeners.get("gemini:response-left")({ conversationId: "chat-a", startedAt: 50_000 });
+convId = "chat-b";
+generating = false;
+currentDom = buildResponseDom("r_998877665544");
+listeners.get("gemini:route")({ route: { conversationId: "chat-b" }, prev: { conversationId: "chat-a" } });
+
+now += 6000;
+convId = "chat-a";
+generating = true;
+currentDom = buildResponseDom("r_112233445566");
+listeners.get("gemini:route")({ route: { conversationId: "chat-a" }, prev: { conversationId: "chat-b" } });
+const afterReturnRunning = currentDom.header.children[1]?.textContent;
+const afterReturnState = currentDom.header.children[1]?.dataset.state;
+
+// 2. Finish at t=60_000 (10.0s elapsed) -> switch to chat-b -> switch back to chat-a with fresh DOM -> done badge restored!
+now += 1500;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: "chat-a", duration: 10_000 });
+const completedText = currentDom.header.children[1]?.textContent;
+
+convId = "chat-b";
+currentDom = buildResponseDom("r_998877665544");
+listeners.get("gemini:route")({ route: { conversationId: "chat-b" }, prev: { conversationId: "chat-a" } });
+
+convId = "chat-a";
+currentDom = buildResponseDom("r_112233445566"); // Brand-new DOM node (Angular destroyed old one!)
+listeners.get("gemini:route")({ route: { conversationId: "chat-a" }, prev: { conversationId: "chat-b" } });
+const restoredAfterSwitchBack = currentDom.header.children[1]?.textContent;
+const restoredState = currentDom.header.children[1]?.dataset.state;
+
+console.log(JSON.stringify({
+  beforeLeave,
+  afterReturnRunning,
+  afterReturnState,
+  completedText,
+  restoredAfterSwitchBack,
+  restoredState,
+}));
+`;
+
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.beforeLeave).toBe("2.5s");
+    expect(out.afterReturnRunning).toBe("8.5s");
+    expect(out.afterReturnState).toBe("running");
+    expect(out.completedText).toBe("10.0s");
+    expect(out.restoredAfterSwitchBack).toBe("10.0s");
+    expect(out.restoredState).toBe("done");
+  });
 });

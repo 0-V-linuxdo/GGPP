@@ -55,12 +55,16 @@ export default definePlugin({
       const list = [...buttons.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       bar.replaceChildren(
         ...list.map((b) => {
+          const tip = typeof b.title === "string" ? b.title : "";
+          const usesOwnTooltip = b.id === "usageDisplay";
           const el = h(
             "button",
             {
               class: `ggpp-chatbar-btn${b.active?.() ? " ggpp-active" : ""}`,
               type: "button",
-              title: typeof b.title === "string" ? b.title : "",
+              ...(usesOwnTooltip
+                ? { title: tip }
+                : { "data-ggpp-tooltip": tip, "data-ggpp-tooltip-pos": "above" }),
               "aria-label": b.title,
               dataset: { ggppButton: b.id },
               onclick: (e: MouseEvent) => {

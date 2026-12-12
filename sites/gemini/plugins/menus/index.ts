@@ -3,6 +3,7 @@ import { h, icon, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { MenuEntry, UiApi } from "../ui";
+import { createSafeTriangleGuard } from "../ui/safeTriangle";
 import {
   applyNativeFlyoutChrome,
   copyNgAttrs,
@@ -404,14 +405,19 @@ export default definePlugin({
     }
 
     const nativeSubs: { el: HTMLElement; onClose?: () => void }[] = [];
+    const safeAim = createSafeTriangleGuard();
+    const onNativePointerMove = (e: PointerEvent) => safeAim.onMove(e.clientX, e.clientY);
     const closeNativeFrom = (level: number) => {
+      safeAim.cancel();
       for (const m of nativeSubs.splice(level)) {
         m.el.remove();
         m.onClose?.();
       }
       if (!nativeSubs.length) {
+        safeAim.reset();
         window.removeEventListener("mousedown", onNativeOutside, true);
         window.removeEventListener("keydown", onNativeKey, true);
+        window.removeEventListener("pointermove", onNativePointerMove, true);
       }
     };
     const onNativeOutside = (e: Event) => {
@@ -456,6 +462,7 @@ export default definePlugin({
           row.setAttribute("aria-haspopup", "menu");
           row.setAttribute("aria-expanded", "false");
           const show = () => {
+            safeAim.cancel();
             if (nativeSubs[level + 1]?.el.dataset.owner === row.dataset.key) return;
             row.setAttribute("aria-expanded", "true");
             highlightNativeItem(row, true);
@@ -468,7 +475,20 @@ export default definePlugin({
             });
             if (nativeSubs[level + 1]) nativeSubs[level + 1].el.dataset.owner = row.dataset.key!;
           };
-          row.addEventListener("pointerenter", show);
+          row.addEventListener("pointerenter", (e) => {
+            const openChild = nativeSubs[level + 1]?.el;
+            if (openChild && openChild.dataset.owner !== row.dataset.key) {
+              safeAim.deferOrRun(() => nativeSubs[level + 1]?.el, show, { x: e.clientX, y: e.clientY });
+              return;
+            }
+            safeAim.markOrigin(e.clientX, e.clientY);
+            show();
+          });
+          row.addEventListener("pointermove", (e) => {
+            if (nativeSubs[level + 1]?.el.dataset.owner === row.dataset.key) {
+              safeAim.markOrigin(e.clientX, e.clientY);
+            }
+          });
           row.addEventListener(
             "click",
             (e) => {
@@ -479,7 +499,13 @@ export default definePlugin({
             true,
           );
         } else {
-          row.addEventListener("pointerenter", () => closeNativeFrom(level + 1));
+          row.addEventListener("pointerenter", (e) => {
+            safeAim.deferOrRun(
+              () => nativeSubs[level + 1]?.el,
+              () => closeNativeFrom(level + 1),
+              { x: e.clientX, y: e.clientY },
+            );
+          });
           const run = "onClick" in it ? it.onClick : undefined;
           row.addEventListener(
             "click",
@@ -519,6 +545,7 @@ export default definePlugin({
           }
         }
       });
+      fly.addEventListener("pointerenter", () => safeAim.cancel());
       const host = document.getElementById("ggpp-layer") ?? document.body;
       host.append(fly);
       nativeSubs.push({ el: fly, onClose: opts.onClose });
@@ -526,6 +553,7 @@ export default definePlugin({
       const pos = positionNativeFlyout(anchor.getBoundingClientRect(), { width: fly.offsetWidth, height: fly.offsetHeight }, { width: innerWidth, height: innerHeight }, 4, 8, insetTop);
       Object.assign(fly.style, { top: `${pos.top}px`, left: `${pos.left}px` });
       if (nativeSubs.length === 1) {
+        window.addEventListener("pointermove", onNativePointerMove, true);
         setTimeout(() => {
           if (!nativeSubs.length) return;
           window.addEventListener("mousedown", onNativeOutside, true);
@@ -621,7 +649,14 @@ export default definePlugin({
             },
           });
         };
-        el.addEventListener("pointerenter", show);
+        el.addEventListener("pointerenter", (e) => {
+          safeAim.cancel();
+          safeAim.markOrigin(e.clientX, e.clientY);
+          show();
+        });
+        el.addEventListener("pointermove", (e) => {
+          if (closeSub) safeAim.markOrigin(e.clientX, e.clientY);
+        });
         if (typeof item.onSelect === "function") {
           el.addEventListener("pointerdown", activateSelect, true);
           el.addEventListener("click", activateSelect, true);
@@ -698,10 +733,17 @@ export default definePlugin({
           if (!panel.querySelector(".ggpp-native-item")) fill(panel, lastTrigger);
         };
         nextFrame(run);
-        // Hovering one of Gemini's own items closes a flyout opened from ours.
+        // Hovering one of Gemini's own items closes a flyout opened from ours (respecting safe triangle).
         const offHover = (e: Event) => {
           const t = (e.target as HTMLElement).closest?.(ITEM);
-          if (t && !t.closest(".ggpp-native-item")) dropSub();
+          if (t && !t.closest(".ggpp-native-item")) {
+            const pe = e as PointerEvent;
+            safeAim.deferOrRun(
+              () => nativeSubs[0]?.el,
+              dropSub,
+              typeof pe.clientX === "number" ? { x: pe.clientX, y: pe.clientY } : undefined,
+            );
+          }
         };
         panel.addEventListener("pointerover", offHover);
         // Menus may be rebuilt while open, or reused for the next opening (data-visible flips).

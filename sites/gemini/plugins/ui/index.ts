@@ -3,6 +3,8 @@ import { h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import { whenDocumentBody } from "../../runtime";
+import { computeNativeTooltipPosition, resolvePreferredPlacement, type TooltipPlacement } from "./nativeTooltip";
+import { createSafeTriangleGuard } from "./safeTriangle";
 import css from "./ui.css";
 
 /**
@@ -51,6 +53,8 @@ export interface UiApi {
   switch(checked: boolean, onChange: (v: boolean) => void, disabled?: boolean): HTMLElement;
   button(label: string | Node, onClick: (e: MouseEvent) => void, kind?: "primary" | "ghost" | "danger" | "default"): HTMLButtonElement;
   iconButton(paths: string[], title: string, onClick: (e: MouseEvent) => void): HTMLButtonElement;
+  /** Attach Gemini-native tooltip text to an element (removes native OS `title`). */
+  tooltip(el: HTMLElement, text: string, placement?: TooltipPlacement): void;
   /** A pop-up menu below the anchor (or to its right, for submenus). Returns a function that closes it. */
   menu(anchor: HTMLElement, items: MenuEntry[], opts?: { side?: "below" | "right"; level?: number; onClose?: () => void }): () => void;
   theme(): "dark" | "light";
@@ -70,7 +74,152 @@ export default definePlugin({
 
     const root = h("div", { id: "ggpp-layer" });
     const toasts = h("div", { class: "ggpp-toasts" });
-    root.append(toasts);
+    const tipEl = h("div", { class: "ggpp-mat-tooltip", role: "tooltip", hidden: true });
+    root.append(toasts, tipEl);
+
+    let tipAnchor: HTMLElement | null = null;
+    let tipShowTimer: ReturnType<typeof setTimeout> | undefined;
+    let tipHideTimer: ReturnType<typeof setTimeout> | undefined;
+    let tipWarmUntil = 0;
+    let tipTokensSampled = false;
+
+    const sampleNativeTooltipChrome = () => {
+      if (tipTokensSampled || !document.body) return;
+      tipTokensSampled = true;
+      try {
+        const hostHost = document.querySelector(".cdk-overlay-container") ?? document.body;
+        const probeWrap = document.createElement("mat-tooltip-component");
+        probeWrap.style.cssText = "position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;";
+        const probe = document.createElement("div");
+        probe.className = "mdc-tooltip mat-mdc-tooltip";
+        const surf = document.createElement("div");
+        surf.className = "mdc-tooltip__surface mat-mdc-tooltip-surface";
+        surf.textContent = "Settings";
+        probe.append(surf);
+        probeWrap.append(surf.parentElement!);
+        hostHost.append(probeWrap);
+        const cs = getComputedStyle(surf);
+        const br = parseFloat(cs.borderRadius || "0");
+        if (br >= 8) tipEl.style.borderRadius = cs.borderRadius;
+        if (cs.padding && cs.padding !== "0px") tipEl.style.padding = cs.padding;
+        if (cs.fontSize && parseFloat(cs.fontSize) >= 11) {
+          tipEl.style.fontSize = cs.fontSize;
+          if (cs.lineHeight && cs.lineHeight !== "normal") tipEl.style.lineHeight = cs.lineHeight;
+          if (cs.fontWeight) tipEl.style.fontWeight = cs.fontWeight;
+        }
+        if (cs.backgroundColor && cs.backgroundColor !== "rgba(0, 0, 0, 0)" && cs.backgroundColor !== "transparent") {
+          tipEl.style.backgroundColor = cs.backgroundColor;
+        }
+        if (cs.color) tipEl.style.color = cs.color;
+        probeWrap.remove();
+      } catch {
+        /* fallback CSS handles it */
+      }
+    };
+
+    const hideTip = (immediate = false) => {
+      clearTimeout(tipShowTimer);
+      clearTimeout(tipHideTimer);
+      if (!tipAnchor && tipEl.hidden) return;
+      const finishHide = () => {
+        tipEl.classList.remove("ggpp-in");
+        tipEl.hidden = true;
+        tipAnchor = null;
+      };
+      if (immediate) {
+        finishHide();
+      } else {
+        tipWarmUntil = Date.now() + 350;
+        tipEl.classList.remove("ggpp-in");
+        tipHideTimer = setTimeout(finishHide, 110);
+      }
+    };
+
+    const showTipFor = (target: HTMLElement) => {
+      const label = (target.getAttribute("data-ggpp-tooltip") ?? "").trim();
+      if (!label || !target.isConnected) {
+        hideTip(true);
+        return;
+      }
+      if (target.hasAttribute("title")) target.removeAttribute("title");
+      sampleNativeTooltipChrome();
+      clearTimeout(tipHideTimer);
+      tipAnchor = target;
+      tipEl.textContent = label;
+      tipEl.hidden = false;
+      const ar = target.getBoundingClientRect();
+      if (ar.width <= 0 && ar.height <= 0) {
+        hideTip(true);
+        return;
+      }
+      const pref = resolvePreferredPlacement(target, target.getAttribute("data-ggpp-tooltip-pos"));
+      const pos = computeNativeTooltipPosition({
+        anchor: ar,
+        tooltip: { width: tipEl.offsetWidth || 64, height: tipEl.offsetHeight || 30 },
+        viewport: { width: window.innerWidth || 1280, height: window.innerHeight || 800 },
+        placement: pref,
+      });
+      tipEl.style.left = `${pos.left}px`;
+      tipEl.style.top = `${pos.top}px`;
+      requestAnimationFrame(() => {
+        if (tipAnchor === target) tipEl.classList.add("ggpp-in");
+      });
+    };
+
+    const scheduleTip = (el: HTMLElement) => {
+      if (el.hasAttribute("title")) el.removeAttribute("title");
+      const label = (el.getAttribute("data-ggpp-tooltip") ?? "").trim();
+      if (!label) return;
+      clearTimeout(tipShowTimer);
+      clearTimeout(tipHideTimer);
+      if (tipAnchor === el && !tipEl.hidden) {
+        showTipFor(el);
+        return;
+      }
+      const delay = Date.now() < tipWarmUntil ? 40 : 280;
+      tipShowTimer = setTimeout(() => showTipFor(el), delay);
+    };
+
+    document.addEventListener(
+      "pointerover",
+      (e: PointerEvent) => {
+        if (e.pointerType === "touch") return;
+        const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-ggpp-tooltip]");
+        if (t) scheduleTip(t);
+        else if (tipAnchor) hideTip(false);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener(
+      "pointerout",
+      (e: PointerEvent) => {
+        if (!tipAnchor) return;
+        const related = e.relatedTarget as Node | null;
+        if (related && tipAnchor.contains(related)) return;
+        if ((e.target as Node | null) && tipAnchor.contains(e.target as Node)) hideTip(false);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener("pointerdown", () => hideTip(true), { capture: true, signal: ctx.signal });
+    document.addEventListener(
+      "focusin",
+      (e: FocusEvent) => {
+        const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-ggpp-tooltip]");
+        if (t && t.matches?.(":focus-visible")) scheduleTip(t);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener("focusout", () => hideTip(true), { capture: true, signal: ctx.signal });
+    document.addEventListener(
+      "keydown",
+      (e: KeyboardEvent) => {
+        if (e.key === "Escape") hideTip(true);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener("scroll", () => hideTip(true), { capture: true, passive: true, signal: ctx.signal });
+    ctx.on("gemini:route", () => hideTip(true));
+    ctx.cleanup(() => hideTip(true));
 
     const syncTheme = () => {
       document.documentElement.dataset.ggppTheme = gemini.theme();
@@ -118,7 +267,7 @@ export default definePlugin({
         ),
         h(
           "button",
-          { class: "ggpp-toast-x", title: "Dismiss", onclick: (e: Event) => (e.stopPropagation(), close()) },
+          { class: "ggpp-toast-x", "data-ggpp-tooltip": "Dismiss", "aria-label": "Dismiss", onclick: (e: Event) => (e.stopPropagation(), close()) },
           icon(I.x, 14),
         ),
       );
@@ -155,7 +304,7 @@ export default definePlugin({
           { class: "ggpp-modal-head" },
           o.icon && icon(o.icon, 20),
           h("h2", null, o.title),
-          h("button", { class: "ggpp-icon-btn", title: "Close", onclick: close }, icon(I.x, 18)),
+          h("button", { class: "ggpp-icon-btn", "data-ggpp-tooltip": "Close", "aria-label": "Close", onclick: close }, icon(I.x, 18)),
         ),
         body,
         o.footer && h("footer", { class: "ggpp-modal-foot" }, o.footer as any),
@@ -181,12 +330,19 @@ export default definePlugin({
 
     /** Open menus, outermost first. A submenu replaces any deeper ones. */
     const menus: { el: HTMLElement; onClose?: () => void }[] = [];
+    const menuAim = createSafeTriangleGuard();
+    const onMenuPointerMove = (e: PointerEvent) => menuAim.onMove(e.clientX, e.clientY);
     const closeFrom = (level: number) => {
+      menuAim.cancel();
       for (const m of menus.splice(level)) {
         m.el.remove();
         m.onClose?.();
       }
-      if (!menus.length) window.removeEventListener("mousedown", outside, true);
+      if (!menus.length) {
+        menuAim.reset();
+        window.removeEventListener("mousedown", outside, true);
+        window.removeEventListener("pointermove", onMenuPointerMove, true);
+      }
     };
     const outside = (e: Event) => {
       if (!menus.some((m) => m.el.contains(e.target as Node))) closeFrom(0);
@@ -198,11 +354,25 @@ export default definePlugin({
       closeFrom(level);
       const sub = (el: HTMLElement, entries: () => MenuEntry[]) => {
         const show = () => {
+          menuAim.cancel();
           if (menus[level + 1]?.el.dataset.owner === el.dataset.key) return;
           openMenu(el, entries(), { side: "right", level: level + 1 });
           menus[level + 1].el.dataset.owner = el.dataset.key!;
         };
-        el.addEventListener("pointerenter", show);
+        el.addEventListener("pointerenter", (e) => {
+          const openChild = menus[level + 1]?.el;
+          if (openChild && openChild.dataset.owner !== el.dataset.key) {
+            menuAim.deferOrRun(() => menus[level + 1]?.el, show, { x: e.clientX, y: e.clientY });
+            return;
+          }
+          menuAim.markOrigin(e.clientX, e.clientY);
+          show();
+        });
+        el.addEventListener("pointermove", (e) => {
+          if (menus[level + 1]?.el.dataset.owner === el.dataset.key) {
+            menuAim.markOrigin(e.clientX, e.clientY);
+          }
+        });
         el.addEventListener("click", (e) => (e.stopPropagation(), show()));
         el.addEventListener("keydown", (e) => {
           if (e.key !== "ArrowRight") return;
@@ -234,12 +404,19 @@ export default definePlugin({
           else {
             const run = it.onClick;
             el.addEventListener("click", () => (closeFrom(0), run()));
-            // Moving onto a plain item closes a sibling's submenu.
-            el.addEventListener("pointerenter", () => closeFrom(level + 1));
+            // Moving onto a plain item closes a sibling's submenu (respecting safe triangle).
+            el.addEventListener("pointerenter", (e) => {
+              menuAim.deferOrRun(
+                () => menus[level + 1]?.el,
+                () => closeFrom(level + 1),
+                { x: e.clientX, y: e.clientY },
+              );
+            });
           }
           return el;
         }),
       );
+      menu.addEventListener("pointerenter", () => menuAim.cancel());
       menu.addEventListener("keydown", (e) => {
         const all = [...menu.querySelectorAll<HTMLElement>(".ggpp-menu-item")];
         const i = all.indexOf(document.activeElement as HTMLElement);
@@ -267,7 +444,10 @@ export default definePlugin({
         left = Math.min(Math.max(8, r.left), innerWidth - mw - 8);
       }
       Object.assign(menu.style, { top: `${top}px`, left: `${left}px` });
-      if (menus.length === 1) setTimeout(() => menus.length && window.addEventListener("mousedown", outside, true));
+      if (menus.length === 1) {
+        window.addEventListener("pointermove", onMenuPointerMove, true);
+        setTimeout(() => menus.length && window.addEventListener("mousedown", outside, true));
+      }
       return () => closeFrom(menus.findIndex((m) => m.el === menu) === -1 ? menus.length : menus.findIndex((m) => m.el === menu));
     }
 
@@ -337,7 +517,27 @@ export default definePlugin({
       },
       button,
       iconButton: (paths, title, onClick) =>
-        h("button", { class: "ggpp-icon-btn", type: "button", title, "aria-label": title, onclick: onClick }, icon(paths, 18)),
+        h(
+          "button",
+          {
+            class: "ggpp-icon-btn",
+            type: "button",
+            "data-ggpp-tooltip": title,
+            "aria-label": title,
+            onclick: onClick,
+          },
+          icon(paths, 18),
+        ),
+      tooltip(el, text, placement) {
+        if (el.hasAttribute("title")) el.removeAttribute("title");
+        if (text) {
+          el.setAttribute("data-ggpp-tooltip", text);
+          if (placement) el.setAttribute("data-ggpp-tooltip-pos", placement);
+          if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", text);
+        } else {
+          el.removeAttribute("data-ggpp-tooltip");
+        }
+      },
       menu: openMenu,
       theme: gemini.theme,
     };

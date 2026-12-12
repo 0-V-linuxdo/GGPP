@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
   evaluateAwayCompletion,
+  hasActiveThinkingOrToolCall,
+  textIndicatesActiveThinking,
   textIndicatesSubagentsRunning,
   type AwayEntry,
 } from "./generationState";
@@ -25,6 +27,37 @@ describe("generationState", () => {
     expect(textIndicatesSubagentsRunning("2 个子代理正在运行")).toBe(true);
     expect(textIndicatesSubagentsRunning("Thinking it through...")).toBe(false);
     expect(textIndicatesSubagentsRunning("")).toBe(false);
+  });
+
+  it("recognizes active thinking headers during tool calls and rejects finished summaries", () => {
+    expect(textIndicatesActiveThinking("Thinking...")).toBe(true);
+    expect(textIndicatesActiveThinking("Thinking it through...")).toBe(true);
+    expect(textIndicatesActiveThinking("Thinking about the repository…")).toBe(true);
+    expect(textIndicatesActiveThinking("正在思考...")).toBe(true);
+    expect(textIndicatesActiveThinking("思考中…")).toBe(true);
+    expect(textIndicatesActiveThinking("Show thinking")).toBe(false);
+    expect(textIndicatesActiveThinking("Identified redundant code and obsolete file references after cleanup.")).toBe(false);
+    expect(textIndicatesActiveThinking("分析 Steer 消息中缺失时间戳的原因")).toBe(false);
+
+    const activeBtn = { childElementCount: 0, textContent: "Thinking it through..." };
+    const activeResp = {
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel.includes("thought-header") ? [activeBtn] : []),
+    };
+    const activeRoot = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [activeResp] : []),
+    };
+    expect(hasActiveThinkingOrToolCall(activeRoot as unknown as ParentNode)).toBe(true);
+
+    // Once message-actions footer mounts, the response is finished even if old text remains
+    const finishedResp = {
+      querySelector: (sel: string) => (sel === "message-actions" ? {} : null),
+      querySelectorAll: () => [activeBtn],
+    };
+    const finishedRoot = {
+      querySelectorAll: () => [finishedResp],
+    };
+    expect(hasActiveThinkingOrToolCall(finishedRoot as unknown as ParentNode)).toBe(false);
   });
 
   it("never emits completion while the background chat row is still spinning", () => {

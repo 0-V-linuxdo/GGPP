@@ -1,10 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { resolveModelTimestampStart, type ModelAnchorRect } from "./anchor";
 import {
+  buildModelFallbackKey,
   buildUserFallbackKey,
   computeUserTimestampOffsets,
   isFallbackTimestampConsistent,
+  isSameOrAdoptedConversation,
   isStableDomId,
+  NEW_CONV_BUCKET,
   resolveUserStoredTimestamp,
   shouldAutoStampLiveModelResponse,
   shouldAutoStampLiveUserQuery,
@@ -382,5 +385,61 @@ describe("buildUserFallbackKey & chronological guard", () => {
         hasExistingStamp: false,
       }),
     ).toBe(false);
+
+    // Explicit post-load user send bypasses the 2.5s route grace period safely
+    expect(
+      shouldAutoStampLiveModelResponse({
+        isLastModelResponse: true,
+        isGenerating: false,
+        hasRecentSendOrReply: true,
+        pairedUserRecentlyStamped: true,
+        now: t0 + 800,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+        hasPostLoadSend: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldAutoStampLiveUserQuery({
+        isLastUserQuery: true,
+        isGenerating: false,
+        now: t0 + 800,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+        hasPostLoadSend: true,
+      }),
+    ).toBe(true);
+  });
+
+  test("new-chat __new__ bucket, model fallback keys, and conversation adoption prevent mid-stream chat-switch loss", () => {
+    const newUserKey = buildUserFallbackKey(null, "检查项目", 0);
+    expect(newUserKey).toStartWith(`${NEW_CONV_BUCKET}:u:`);
+    expect(newUserKey).not.toStartWith("null:");
+
+    const m0 = buildModelFallbackKey({
+      conversationId: "chat-abc",
+      pairedUserFallbackKey: "chat-abc:u:12345",
+      subModelIndex: 0,
+    });
+    const m1 = buildModelFallbackKey({
+      conversationId: "chat-abc",
+      pairedUserFallbackKey: "chat-abc:u:12345",
+      subModelIndex: 1,
+    });
+    expect(m0).toBe("chat-abc:u:12345:m");
+    expect(m1).toBe("chat-abc:u:12345:m#1");
+
+    const standalone = buildModelFallbackKey({
+      conversationId: null,
+      modelText: "Thinking it through...",
+      occurrence: 0,
+    });
+    expect(standalone).toStartWith(`${NEW_CONV_BUCKET}:m:`);
+
+    expect(isSameOrAdoptedConversation(null, null)).toBe(true);
+    expect(isSameOrAdoptedConversation(null, "c_abc123")).toBe(true);
+    expect(isSameOrAdoptedConversation("c_abc123", "c_abc123")).toBe(true);
+    expect(isSameOrAdoptedConversation("c_abc123", "c_other")).toBe(false);
+    expect(isSameOrAdoptedConversation("c_abc123", null)).toBe(false);
   });
 });
