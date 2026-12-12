@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.73 - 2026-12-12
+
+- **ResponseTimer**: Detect Gemini's new Task/Agent thinking header buttons (e.g. `Thinking it through... >`) via broader selectors and visible label matching, search `.conversation-container` when thinking mounts outside `model-response`, and start reliably on `gemini:generating`, `gemini:route`, and response mount.
+- **ThinkingPanel**: Broaden thinking/tool-call container CSS scope (including scrim/mask/vignette and pseudo-elements) and add a lightweight runtime gradient-overlay cleaner (`cleanThinkingGradients`) so obfuscated dark top-fade bands over tool-call lists are removed cleanly.
+- **MessageTimestamps**: Disambiguate repeated identical user prompts (e.g. multiple `"重试"` messages in one chat) by preferring turn/sibling-response IDs and adding an occurrence index (`#1`, `#2`, ...) to fallback text-hash keys, so newer identical prompts no longer reuse the earliest message's date.
+
 ## 0.2.72 - 2026-12-12
 
 - **ChatListStatus**: Fix misaligned status marks (spinner and completed/error dots) in sidebar conversation rows by enforcing full-height flex centering on `remy-goal-status-badge` and `.hovered-trailing-content` hosts, keeping a uniform `16×16` centered `.ggpp-cls` box with `::after` 8px dots for `done`/`error` states so dots align on the exact same axis as the spinner, preserving pinned icons when unhovered, and anchoring the fallback row mount cleanly at the vertically centered trailing edge.

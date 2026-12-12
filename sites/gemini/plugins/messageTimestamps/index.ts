@@ -11,6 +11,28 @@ import { resolveModelTimestampStart } from "./anchor";
 
 const MAX = 5000;
 
+export function hashMessageText(text: string): number {
+  let hash = 0;
+  for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
+  return hash;
+}
+
+/**
+ * Fallback storage key for user prompts when Gemini does not assign a turn ID.
+ * Keeps the first occurrence (`occ === 0`) backwards-compatible and appends `#occ`
+ * for repeated identical prompts (e.g. multiple "重试" messages in one chat).
+ */
+export function buildUserFallbackKey(
+  conversationId: string | null | undefined,
+  text: string,
+  occurrence = 0,
+): string | null {
+  const trimmed = text.slice(0, 240);
+  if (!trimmed) return null;
+  const base = `${conversationId}:u:${hashMessageText(trimmed)}`;
+  return occurrence > 0 ? `${base}#${occurrence}` : base;
+}
+
 export default definePlugin({
   id: "messageTimestamps",
   name: "MessageTimestamps",
@@ -50,15 +72,23 @@ export default definePlugin({
       ${immersiveTimestampHideCss()} { display: none !important; }
     `);
 
-    /** Stable keys: the reply's id for replies; the turn id (plus a text hash as a fallback) for prompts. */
+    /** Stable keys: the reply's id for replies; turn/response id (or occurrence-indexed text hash fallback) for prompts. */
     const keyOf = (el: HTMLElement) => {
-      const turn = el.closest<HTMLElement>(gemini.SEL.conversationTurn)?.id;
+      const turnEl = el.closest<HTMLElement>(gemini.SEL.conversationTurn);
+      const turn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
       if (el.matches(gemini.SEL.modelResponse)) return turn ? `${turn}:m` : gemini.responseId(el);
       if (turn) return `${turn}:u`;
+      const siblingResp = turnEl?.querySelector<HTMLElement>(gemini.SEL.modelResponse);
+      const siblingRespId = siblingResp ? gemini.responseId(siblingResp) : null;
+      if (siblingRespId) return `${siblingRespId}:u`;
       const text = gemini.messageText(el, "user").slice(0, 240);
-      let hash = 0;
-      for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-      return text ? `${gemini.route().conversationId}:u:${hash}` : null;
+      if (!text) return null;
+      let occurrence = 0;
+      for (const other of gemini.qa(gemini.SEL.userQuery)) {
+        if (other === el) break;
+        if (gemini.messageText(other, "user").slice(0, 240) === text) occurrence++;
+      }
+      return buildUserFallbackKey(gemini.route().conversationId, text, occurrence);
     };
 
     const fmt = (t: number) => {
@@ -167,7 +197,13 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.userQuery, (el) => {
-        if (sentAt && Date.now() - sentAt < 15_000) stamp(el, sentAt);
+        if (sentAt && Date.now() - sentAt < 15_000) {
+          const all = gemini.qa(gemini.SEL.userQuery);
+          if (all.length === 0 || all[all.length - 1] === el) {
+            stamp(el, sentAt);
+            sentAt = 0;
+          }
+        }
         label(el);
       }),
     );

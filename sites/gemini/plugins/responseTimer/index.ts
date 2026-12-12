@@ -16,13 +16,25 @@ export const THINKING_BUTTON_SELECTORS = [
   "thinking-overlay .thoughts-header-button",
   "model-thoughts button",
   "thinking-overlay button",
+  '[data-test-id*="thought" i] button',
+  '[data-test-id*="thinking" i] button',
+  '[class*="thoughts-header" i] button',
+  '[class*="thought-header" i] button',
+  '[class*="thinking-header" i] button',
+  '[class*="thinking-toggle" i]',
 ] as const;
 
 export const THINKING_HEADER_SELECTORS = [
   "thought-header",
   "model-thoughts .thoughts-header",
   "thinking-overlay .thoughts-header",
+  '[class*="thoughts-header" i]',
+  '[class*="thought-header" i]',
+  '[class*="thinking-header" i]',
 ] as const;
+
+export const THINKING_LABEL_RE =
+  /^(?:thinking|thought|show thinking|hide thinking|finished thinking|思考|正在思考|思考过程|思考中|推理)/i;
 
 export const FALLBACK_HEADER_SELECTORS = [
   ".response-header",
@@ -67,6 +79,19 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
   for (const sel of THINKING_HEADER_SELECTORS) {
     const el = root.querySelector<HTMLElement>(sel);
     if (el) return { el, mode: "inside", isThinking: true };
+  }
+  if (typeof root.querySelectorAll === "function") {
+    try {
+      for (const el of root.querySelectorAll<HTMLElement>("button, [role='button']")) {
+        if (el.closest?.("user-query, message-actions, .ggpp-response-timer")) continue;
+        const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
+          return { el, mode: "after", isThinking: true };
+        }
+      }
+    } catch {
+      /* ignore test mocks without selector support */
+    }
   }
   for (const sel of FALLBACK_HEADER_SELECTORS) {
     const el = root.querySelector<HTMLElement>(sel);
@@ -118,7 +143,7 @@ export default definePlugin({
   icon: I.clock,
   enabledByDefault: true,
   liveSettings: true,
-  updated: "2026-12-11",
+  updated: "2026-12-12",
   dependencies: ["gemini"],
   settings: {
     keepAfterComplete: {
@@ -175,20 +200,27 @@ export default definePlugin({
       }
     };
 
-    const latestResponseRoot = (): ParentNode | null => {
+    const candidateRoots = (preferredRoot?: ParentNode | null): ParentNode[] => {
+      const roots: ParentNode[] = [];
+      const push = (node: ParentNode | null | undefined) => {
+        if (node && !roots.includes(node)) roots.push(node);
+      };
+      push(preferredRoot);
       const responses = gemini.qa(gemini.SEL.modelResponse);
-      if (responses.length > 0) return responses[responses.length - 1];
+      if (responses.length > 0) push(responses[responses.length - 1]);
       const turns = gemini.qa(gemini.SEL.conversationTurn);
-      return turns.length > 0 ? turns[turns.length - 1] : null;
+      if (turns.length > 0) push(turns[turns.length - 1]);
+      return roots;
     };
 
     const attachBadge = (timer: ActiveTimer, preferredRoot?: ParentNode | null): boolean => {
-      const root = preferredRoot ?? latestResponseRoot();
-      const anchor = findThinkingAnchor(root);
-      if (!anchor) return false;
-      if (placeTimerBadge(anchor, timer.badge)) {
-        timer.anchoredToThinking = anchor.isThinking;
-        return true;
+      for (const root of candidateRoots(preferredRoot)) {
+        const anchor = findThinkingAnchor(root);
+        if (!anchor) continue;
+        if (placeTimerBadge(anchor, timer.badge)) {
+          timer.anchoredToThinking = anchor.isThinking;
+          return true;
+        }
       }
       return false;
     };
@@ -286,24 +318,32 @@ export default definePlugin({
     document.addEventListener("visibilitychange", onVisibilityChange, { signal: ctx.signal });
 
     ctx.on("gemini:response-start", () => startTimer());
+    ctx.on("gemini:generating", (on: boolean) => {
+      if (on && !active) startTimer();
+    });
     ctx.on("gemini:response-end", (ev: ResponseEvent) => finishTimer(ev));
     ctx.on("gemini:route", () => {
       if (active && gemini.route().conversationId !== active.conversationId) {
         cancelActive();
       }
+      if (!active && gemini.isGenerating()) {
+        startTimer();
+      }
     });
 
-    ctx.cleanup(
-      gemini.watch(gemini.SEL.thoughts, (el) => {
-        if (!active) return;
-        if (gemini.route().conversationId !== active.conversationId) {
-          cancelActive();
-          return;
-        }
-        const root = el.closest?.(gemini.SEL.modelResponse) ?? el;
-        attachBadge(active, root);
-      }),
-    );
+    const onResponseMount = (el: HTMLElement) => {
+      if (!active && gemini.isGenerating()) startTimer();
+      if (!active) return;
+      if (gemini.route().conversationId !== active.conversationId) {
+        cancelActive();
+        return;
+      }
+      const root = el.closest?.(gemini.SEL.conversationTurn) ?? el.closest?.(gemini.SEL.modelResponse) ?? el;
+      attachBadge(active, root);
+    };
+
+    ctx.cleanup(gemini.watch(gemini.SEL.thoughts, onResponseMount));
+    ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, onResponseMount));
 
     ctx.on("settings:responseTimer", () => {
       if (active) {

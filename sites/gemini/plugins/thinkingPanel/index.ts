@@ -1,11 +1,20 @@
 import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
+import type { GeminiApi } from "../gemini";
 
 export interface ThinkingPanelOptions {
   cleanBackground?: unknown;
   scrollableHistory?: unknown;
   expandedMaxHeight?: unknown;
 }
+
+const THINKING_HOST_SEL =
+  ':is(model-thoughts, thinking-overlay, thought-process, thinking-process, [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="trajectory" i], [data-test-id*="thought" i], [data-test-id*="thinking" i])';
+
+const THINKING_SCOPED_HOST_SEL = `:is(model-thoughts, thinking-overlay, :is(model-response, .conversation-container) ${THINKING_HOST_SEL})`;
+
+export const CLEAN_BG_ATTR = "data-ggpp-tp-clean";
+export const CLEAN_PSEUDO_ATTR = "data-ggpp-tp-clean-pseudo";
 
 export function normalizeExpandedMaxHeight(value: unknown): number {
   const n = Number(value);
@@ -23,7 +32,7 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
   if (cleanBg) {
     parts.push(`
       /* Remove mismatched dark opaque fade bands over tool-call / thinking previews. */
-      :is(model-thoughts, thinking-overlay) :is(
+      ${THINKING_SCOPED_HOST_SEL} :is(
         .thoughts-content,
         .thoughts-container,
         .thought-content,
@@ -35,26 +44,57 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .top-fade,
         .bottom-fade,
         .gradient-overlay,
+        .top-gradient,
+        .bottom-gradient,
+        .scrim,
+        .top-scrim,
+        .bottom-scrim,
         [class*="fade" i],
-        [class*="gradient" i]
-      ) {
+        [class*="gradient" i],
+        [class*="scrim" i],
+        [class*="mask" i],
+        [class*="vignette" i]
+      ),
+      [${CLEAN_BG_ATTR}="1"] {
         background: transparent !important;
         background-image: none !important;
       }
-      :is(model-thoughts, thinking-overlay) :is(
+      ${THINKING_SCOPED_HOST_SEL} :is(
         .thoughts-content,
         .thoughts-container,
         .thought-content,
         .thinking-content,
-        .thoughts-preview
+        .thoughts-preview,
+        .tool-call-container,
+        .tool-calls-container,
+        [class*="thought" i],
+        [class*="thinking" i],
+        [class*="tool" i],
+        [class*="scroll" i],
+        [class*="preview" i],
+        [class*="fade" i],
+        [class*="gradient" i],
+        [class*="scrim" i]
       )::before,
-      :is(model-thoughts, thinking-overlay) :is(
+      ${THINKING_SCOPED_HOST_SEL} :is(
         .thoughts-content,
         .thoughts-container,
         .thought-content,
         .thinking-content,
-        .thoughts-preview
-      )::after {
+        .thoughts-preview,
+        .tool-call-container,
+        .tool-calls-container,
+        [class*="thought" i],
+        [class*="thinking" i],
+        [class*="tool" i],
+        [class*="scroll" i],
+        [class*="preview" i],
+        [class*="fade" i],
+        [class*="gradient" i],
+        [class*="scrim" i]
+      )::after,
+      [${CLEAN_PSEUDO_ATTR}="1"]::before,
+      [${CLEAN_PSEUDO_ATTR}="1"]::after {
         background: transparent !important;
         background-image: none !important;
       }
@@ -64,7 +104,7 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
   if (scrollable) {
     parts.push(`
       /* Allow scrolling through tool-call and thinking history. */
-      :is(model-thoughts, thinking-overlay) :is(
+      ${THINKING_SCOPED_HOST_SEL} :is(
         .thoughts-content,
         .thoughts-container,
         .thought-content,
@@ -84,7 +124,7 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
   if (maxHeight > 0) {
     parts.push(`
       /* Cap height when manually expanded so long tool-call traces stay manageable. */
-      :is(model-thoughts, thinking-overlay) :is(
+      ${THINKING_SCOPED_HOST_SEL} :is(
         .thoughts-content-expanded,
         .thoughts-content[aria-hidden="false"],
         .thoughts-container[aria-expanded="true"],
@@ -102,6 +142,57 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
   return parts.join("\n").trim();
 }
 
+/**
+ * Mark obfuscated gradient fade overlays (and ::before/::after gradient scrims)
+ * inside thinking / tool-call containers so CSS removes mismatched dark bands.
+ */
+export function cleanThinkingGradients(
+  root: ParentNode,
+  getStyle: typeof getComputedStyle = globalThis.getComputedStyle,
+): number {
+  if (!root || typeof root.querySelectorAll !== "function" || typeof getStyle !== "function") return 0;
+  let marked = 0;
+  const hosts = root.querySelectorAll<HTMLElement>(THINKING_SCOPED_HOST_SEL);
+  const visited = new Set<HTMLElement>();
+  const inspect = (el: HTMLElement) => {
+    if (visited.has(el)) return;
+    visited.add(el);
+    try {
+      const s = getStyle(el);
+      if (
+        s.backgroundImage &&
+        s.backgroundImage.includes("gradient(") &&
+        (s.pointerEvents === "none" ||
+          s.position === "absolute" ||
+          s.position === "sticky" ||
+          !(el.textContent ?? "").trim())
+      ) {
+        if (el.getAttribute(CLEAN_BG_ATTR) !== "1") {
+          el.setAttribute(CLEAN_BG_ATTR, "1");
+          marked++;
+        }
+      }
+      const beforeBg = getStyle(el, "::before").backgroundImage || "";
+      const afterBg = getStyle(el, "::after").backgroundImage || "";
+      if (beforeBg.includes("gradient(") || afterBg.includes("gradient(")) {
+        if (el.getAttribute(CLEAN_PSEUDO_ATTR) !== "1") {
+          el.setAttribute(CLEAN_PSEUDO_ATTR, "1");
+          marked++;
+        }
+      }
+    } catch {
+      /* detached / test stub */
+    }
+  };
+  for (const host of hosts) {
+    inspect(host);
+    for (const child of host.querySelectorAll<HTMLElement>("*")) {
+      inspect(child);
+    }
+  }
+  return marked;
+}
+
 export default definePlugin({
   id: "thinkingPanel",
   name: "ThinkingPanel",
@@ -111,7 +202,8 @@ export default definePlugin({
   icon: I.fold,
   enabledByDefault: true,
   liveSettings: true,
-  updated: "2026-12-11",
+  updated: "2026-12-12",
+  dependencies: ["gemini"],
   settings: {
     cleanBackground: {
       type: "boolean",
@@ -137,11 +229,33 @@ export default definePlugin({
     },
   },
   start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
     const style = ctx.css("");
+    const clearMarks = () => {
+      document.querySelectorAll(`[${CLEAN_BG_ATTR}]`).forEach((n) => n.removeAttribute(CLEAN_BG_ATTR));
+      document.querySelectorAll(`[${CLEAN_PSEUDO_ATTR}]`).forEach((n) => n.removeAttribute(CLEAN_PSEUDO_ATTR));
+    };
+    const sweep = (root: ParentNode = document) => {
+      if (ctx.settings.cleanBackground === false) return;
+      cleanThinkingGradients(root);
+    };
     const apply = () => {
       style.textContent = buildThinkingPanelCss(ctx.settings);
+      if (ctx.settings.cleanBackground === false) clearMarks();
+      else sweep();
     };
     ctx.on("settings:thinkingPanel", apply);
+    ctx.on("gemini:response-start", () => sweep());
+    ctx.on("gemini:response-end", () => sweep());
+    ctx.on("gemini:route", () => ctx.setTimeout(() => sweep(), 300));
+    ctx.cleanup(gemini.watch(gemini.SEL.thoughts, (el) => sweep(el.parentElement ?? el)));
+    ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, (el) => sweep(el)));
+    ctx.setInterval(() => {
+      if (!document.hidden && ctx.settings.cleanBackground !== false && gemini.isGenerating()) {
+        sweep();
+      }
+    }, 1000);
+    ctx.cleanup(clearMarks);
     apply();
   },
 });

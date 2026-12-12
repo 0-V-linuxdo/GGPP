@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { resolveModelTimestampStart, type ModelAnchorRect } from "./anchor";
+import { buildUserFallbackKey } from "./index";
 
 const SEL = {
   modelText: ":is(message-content .markdown-main-panel, message-content .markdown)",
@@ -50,5 +51,19 @@ describe("resolveModelTimestampStart", () => {
       [`${SEL.modelText} > *`]: [{ left: 164, width: 0, height: 0 }],
     });
     expect(resolveModelTimestampStart(host, 0, SEL)).toBeNull();
+  });
+});
+
+describe("buildUserFallbackKey", () => {
+  test("keeps first occurrence backwards-compatible and disambiguates duplicate prompts like 重试", () => {
+    const k0 = buildUserFallbackKey("chat-1", "重试", 0);
+    const k1 = buildUserFallbackKey("chat-1", "重试", 1);
+    const k2 = buildUserFallbackKey("chat-1", "重试", 2);
+    expect(k0).toBeTruthy();
+    expect(k0).not.toContain("#");
+    expect(k1).toBe(`${k0}#1`);
+    expect(k2).toBe(`${k0}#2`);
+    expect(new Set([k0, k1, k2]).size).toBe(3);
+    expect(buildUserFallbackKey("chat-1", "", 0)).toBeNull();
   });
 });

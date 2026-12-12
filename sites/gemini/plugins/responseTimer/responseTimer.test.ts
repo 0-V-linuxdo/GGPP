@@ -185,6 +185,21 @@ describe("responseTimer helpers", () => {
     expect(placeTimerBadge(anchor, badge as unknown as HTMLElement)).toBe(true);
     expect(header.children).toEqual([btn, badge, chevron]);
   });
+
+  test("findThinkingAnchor matches new Gemini Task thinking buttons by visible label", () => {
+    const taskBtn = makeNode("button", { className: "toggle-btn" });
+    taskBtn.textContent = "Thinking it through...";
+    const wrapper = makeNode("div", { className: "agent-step", children: [taskBtn] });
+    const turn = makeNode("div", { className: "conversation-container", children: [wrapper] });
+    (turn as unknown as { querySelectorAll: (s: string) => FakeNode[] }).querySelectorAll = (sel: string) =>
+      sel.includes("button") ? [taskBtn] : [];
+
+    const anchor = findThinkingAnchor(turn as unknown as ParentNode);
+    expect(anchor).not.toBeNull();
+    expect(anchor?.el).toBe(taskBtn as unknown as HTMLElement);
+    expect(anchor?.mode).toBe("after");
+    expect(anchor?.isThinking).toBe(true);
+  });
 });
 
 describe("responseTimer plugin lifecycle", () => {

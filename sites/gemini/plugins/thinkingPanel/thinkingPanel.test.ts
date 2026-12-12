@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { buildThinkingPanelCss, normalizeExpandedMaxHeight } from "./index";
+import {
+  buildThinkingPanelCss,
+  CLEAN_BG_ATTR,
+  CLEAN_PSEUDO_ATTR,
+  cleanThinkingGradients,
+  normalizeExpandedMaxHeight,
+} from "./index";
 
 describe("thinkingPanel", () => {
   it("normalizes expanded max height with safe clamps and 0 unlimited", () => {
@@ -39,5 +45,46 @@ describe("thinkingPanel", () => {
       expandedMaxHeight: 0,
     });
     expect(css).toBe("");
+  });
+
+  it("marks obfuscated gradient overlays and pseudo-element scrims inside thinking panels", () => {
+    const attrs = new Map<object, Record<string, string>>();
+    const makeStub = (text = "") => {
+      const el = {
+        textContent: text,
+        getAttribute(k: string) {
+          return attrs.get(el)?.[k] ?? null;
+        },
+        setAttribute(k: string, v: string) {
+          const bag = attrs.get(el) ?? {};
+          bag[k] = v;
+          attrs.set(el, bag);
+        },
+        querySelectorAll() {
+          return [];
+        },
+      };
+      return el;
+    };
+    const topBand = makeStub("");
+    const stepList = makeStub("Webcodex");
+    const host = makeStub("Thinking it through...");
+    host.querySelectorAll = () => [topBand, stepList];
+    const root = { querySelectorAll: () => [host] } as unknown as ParentNode;
+
+    const fakeGetStyle = ((el: unknown, pseudo?: string) => {
+      if (el === topBand && !pseudo) {
+        return { backgroundImage: "linear-gradient(rgb(14, 14, 14), transparent)", pointerEvents: "none", position: "absolute" };
+      }
+      if (el === stepList && pseudo === "::before") {
+        return { backgroundImage: "linear-gradient(to bottom, #0e0e0e, transparent)" };
+      }
+      return { backgroundImage: "none", pointerEvents: "auto", position: "static" };
+    }) as unknown as typeof getComputedStyle;
+
+    const marked = cleanThinkingGradients(root, fakeGetStyle);
+    expect(marked).toBe(2);
+    expect(topBand.getAttribute(CLEAN_BG_ATTR)).toBe("1");
+    expect(stepList.getAttribute(CLEAN_PSEUDO_ATTR)).toBe("1");
   });
 });
