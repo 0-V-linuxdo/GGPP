@@ -131,6 +131,23 @@ export function shouldAutoStampLiveUserQuery(opts: {
   return now - routeLoadedAt >= graceMs;
 }
 
+/**
+ * Compute non-negative inset offsets for `user-query[data-ggpp-ts]::before`
+ * inside `user-query`'s padded box (`padding-top: 18px`), so the timestamp never
+ * protrudes above the host edge into a clipping ancestor (`overflow: hidden` /
+ * `contain: paint`) on wide viewports, steer turns, or image-attached prompts.
+ */
+export function computeUserTimestampOffsets(
+  box: { top: number; right: number },
+  topMost: number,
+  rightMost: number,
+): { endPx: number; topPx: number } {
+  return {
+    endPx: Math.max(0, Math.round(box.right - rightMost + 4)),
+    topPx: Math.max(0, Math.round(topMost - box.top - 17)),
+  };
+}
+
 export default definePlugin({
   id: "messageTimestamps",
   name: "MessageTimestamps",
@@ -162,9 +179,9 @@ export default definePlugin({
         content: attr(data-ggpp-ts); display: block; font: 400 11px/16px var(--ggpp-font);
         color: var(--gem-sys-color--on-surface-variant, #888); opacity: .8; margin-bottom: .125rem;
       }
-      /* Prompts: pinned just above the right edge of the bubble (or attached image), whatever layout the host uses. */
-      user-query[data-ggpp-ts] { position: relative; }
-      user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, -16px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
+      /* Prompts: reserve 18px top headroom inside the host so ::before never protrudes into a clipping ancestor. */
+      user-query[data-ggpp-ts] { position: relative; padding-top: 18px !important; overflow: visible !important; }
+      user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, 0px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
       model-response[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); }
       @media print { :is(user-query, model-response)[data-ggpp-ts]::before { display: none; } }
       ${immersiveTimestampHideCss()} { display: none !important; }
@@ -296,20 +313,27 @@ export default definePlugin({
         }
       } else {
         const bubble = el.querySelector<HTMLElement>(gemini.SEL.userBubble);
+        let topMost = Number.POSITIVE_INFINITY;
+        let rightMost = Number.NEGATIVE_INFINITY;
         if (bubble) {
           const b = bubble.getBoundingClientRect();
-          let topMost = b.top;
-          let rightMost = b.right;
-          for (const media of el.querySelectorAll<HTMLElement>(
-            "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *",
-          )) {
-            const r = media.getBoundingClientRect();
-            if (r.width <= 0 || r.height <= 0) continue;
-            if (r.top < topMost) topMost = r.top;
-            if (r.right > rightMost) rightMost = r.right;
+          if (b.width > 0 && b.height > 0) {
+            topMost = b.top;
+            rightMost = b.right;
           }
-          el.style.setProperty("--ggpp-ts-end", `${Math.max(0, box.right - rightMost + 4)}px`);
-          el.style.setProperty("--ggpp-ts-top", `${topMost - box.top - 17}px`);
+        }
+        for (const media of el.querySelectorAll<HTMLElement>(
+          "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *",
+        )) {
+          const r = media.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) continue;
+          if (r.top < topMost) topMost = r.top;
+          if (r.right > rightMost) rightMost = r.right;
+        }
+        if (Number.isFinite(topMost) && Number.isFinite(rightMost)) {
+          const { endPx, topPx } = computeUserTimestampOffsets(box, topMost, rightMost);
+          el.style.setProperty("--ggpp-ts-end", `${endPx}px`);
+          el.style.setProperty("--ggpp-ts-top", `${topPx}px`);
         }
       }
     }

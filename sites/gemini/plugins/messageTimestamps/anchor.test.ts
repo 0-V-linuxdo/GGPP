@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { resolveModelTimestampStart, type ModelAnchorRect } from "./anchor";
 import {
   buildUserFallbackKey,
+  computeUserTimestampOffsets,
   isFallbackTimestampConsistent,
   isStableDomId,
   resolveUserStoredTimestamp,
@@ -318,5 +319,12 @@ describe("buildUserFallbackKey & chronological guard", () => {
         hasExistingStamp: true,
       }),
     ).toBe(false);
+  });
+
+  test("computeUserTimestampOffsets never produces negative top/end that clip outside user-query", () => {
+    // With 18px top padding on user-query, content starts at box.top + 18 -> topPx = 1
+    expect(computeUserTimestampOffsets({ top: 100, right: 800 }, 118, 760)).toEqual({ endPx: 44, topPx: 1 });
+    // Even if content is flush with box.top (0px gap), topPx clamps to 0 instead of -17px
+    expect(computeUserTimestampOffsets({ top: 100, right: 800 }, 100, 810)).toEqual({ endPx: 0, topPx: 0 });
   });
 });
