@@ -509,44 +509,40 @@ function pageObserverSource(): string {
     };
   }
 
-  if (typeof window.XMLHttpRequest === "function") {
-    var OrigXHR = window.XMLHttpRequest;
-    window.XMLHttpRequest = function () {
-      var xhr = new OrigXHR();
-      var reqMethod = "";
-      var reqUrl = "";
-      var reqBody = null;
-      var origOpen = xhr.open;
-      xhr.open = function (method, url) {
-        reqMethod = method;
-        reqUrl = url;
-        return origOpen.apply(xhr, arguments);
-      };
-      var origSend = xhr.send;
-      xhr.send = function (body) {
-        reqBody = body;
-        if (typeof reqUrl === "string" && reqUrl.indexOf("batchexecute") > -1 && onUsagePath()) {
-          var source = usageSource();
-          xhr.addEventListener(
-            "load",
-            function () {
-              try {
-                capture(reqUrl, reqBody, xhr.responseText, source);
-              } catch (e) {}
-            },
-            { once: true },
-          );
-        } else if (isGenRequest(reqUrl, body)) {
-          xhr.addEventListener("loadend", notifyGenComplete, { once: true });
-        } else if (isSessionPromptSend(reqMethod, reqUrl, body)) {
-          notifyGenComplete();
-        }
-        return origSend.apply(xhr, arguments);
-      };
-      return xhr;
+  if (typeof window.XMLHttpRequest === "function" && window.XMLHttpRequest.prototype) {
+    var xhrMeta = new WeakMap();
+    var origXhrOpen = window.XMLHttpRequest.prototype.open;
+    var origXhrSend = window.XMLHttpRequest.prototype.send;
+    window.XMLHttpRequest.prototype.open = function (method, url) {
+      try {
+        xhrMeta.set(this, { method: method, url: url });
+      } catch (e) {}
+      return origXhrOpen.apply(this, arguments);
     };
-    Object.setPrototypeOf(window.XMLHttpRequest, OrigXHR);
-    window.XMLHttpRequest.prototype = OrigXHR.prototype;
+    window.XMLHttpRequest.prototype.send = function (body) {
+      var xhr = this;
+      var meta = xhrMeta.get(xhr) || { method: "", url: "" };
+      var reqMethod = meta.method;
+      var reqUrl = meta.url;
+      var reqBody = body;
+      if (typeof reqUrl === "string" && reqUrl.indexOf("batchexecute") > -1 && onUsagePath()) {
+        var source = usageSource();
+        xhr.addEventListener(
+          "load",
+          function () {
+            try {
+              capture(reqUrl, reqBody, xhr.responseText, source);
+            } catch (e) {}
+          },
+          { once: true },
+        );
+      } else if (isGenRequest(reqUrl, body)) {
+        xhr.addEventListener("loadend", notifyGenComplete, { once: true });
+      } else if (isSessionPromptSend(reqMethod, reqUrl, body)) {
+        notifyGenComplete();
+      }
+      return origXhrSend.apply(this, arguments);
+    };
   }
 
   window.addEventListener("message", function (ev) {
@@ -623,6 +619,12 @@ function pageObserverSource(): string {
 
 /** Inject Voyager-style page IIFE (same compartment as Gemini fetch). Returns whether a script node was inserted — not whether CSP allowed it to run; wait for `ready` postMessage. */
 function injectPageObserver(): boolean {
+  // Skip raw script textContent/src injection when Trusted Types is enforced without a default policy
+  // (Gemini enforces require-trusted-types-for 'script', which otherwise logs two CSP console errors).
+  try {
+    const tt = (typeof window !== "undefined" ? (window as any).trustedTypes : undefined) ?? (typeof globalThis !== "undefined" ? (globalThis as any).trustedTypes : undefined);
+    if (tt && !tt.defaultPolicy) return false;
+  } catch {}
   const code = pageObserverSource();
   const parent = document.documentElement || document.head || document.body;
   if (!parent) return false;
@@ -646,8 +648,7 @@ function injectPageObserver(): boolean {
     };
     parent.appendChild(s);
     return true;
-  } catch (e) {
-    console.warn("[GG++] failed to inject usage observer into page", e);
+  } catch {
     return false;
   }
 }
@@ -837,25 +838,34 @@ function installDirectPageHooks(page: any, opts?: { requireExport?: boolean }): 
       }
       return p;
     };
-    page.fetch = toPageFn(page, hookedFetch, needExport);
+    const wrappedFetch = toPageFn(page, hookedFetch, needExport);
+    page.fetch = wrappedFetch;
+    if (page.fetch !== wrappedFetch) return false;
   }
 
-  if (typeof page.XMLHttpRequest === "function") {
-    const OrigXHR = page.XMLHttpRequest;
-    const HookedXHR = function (this: any) {
-      const xhr = new OrigXHR();
-      let reqMethod = "";
-      let reqUrl = "";
-      let reqBody: any = null;
-      const origOpen = xhr.open;
-      xhr.open = function (method: string, url: string) {
-        reqMethod = method;
-        reqUrl = url;
-        return origOpen.apply(xhr, arguments as any);
-      };
-      const origSend = xhr.send;
-      xhr.send = function (body: any) {
-        reqBody = body;
+  if (typeof page.XMLHttpRequest === "function" && page.XMLHttpRequest.prototype) {
+    const xhrProto = page.XMLHttpRequest.prototype;
+    const xhrMeta = new WeakMap<object, { method: string; url: string }>();
+    const origOpen = xhrProto.open;
+    const origSend = xhrProto.send;
+    xhrProto.open = toPageFn(
+      page,
+      function (this: XMLHttpRequest, method: string, url: string) {
+        try {
+          xhrMeta.set(this, { method: String(method || ""), url: String(url || "") });
+        } catch {}
+        return origOpen.apply(this, arguments as any);
+      },
+      needExport,
+    );
+    xhrProto.send = toPageFn(
+      page,
+      function (this: XMLHttpRequest, body: any) {
+        const xhr = this;
+        const meta = xhrMeta.get(xhr) || { method: "", url: "" };
+        const reqMethod = meta.method;
+        const reqUrl = meta.url;
+        const reqBody = body;
         if (typeof reqUrl === "string" && reqUrl.indexOf("batchexecute") > -1 && onUsagePath()) {
           const source = makeUsageSource();
           xhr.addEventListener(
@@ -872,15 +882,10 @@ function installDirectPageHooks(page: any, opts?: { requireExport?: boolean }): 
         } else if (isSessionPromptSend(reqMethod, reqUrl, body)) {
           emit({ kind: "generation-complete", metrics: null });
         }
-        return origSend.apply(xhr, arguments as any);
-      };
-      return xhr;
-    };
-    page.XMLHttpRequest = toPageFn(page, HookedXHR, needExport);
-    try {
-      Object.setPrototypeOf(page.XMLHttpRequest, OrigXHR);
-      page.XMLHttpRequest.prototype = OrigXHR.prototype;
-    } catch {}
+        return origSend.apply(this, arguments as any);
+      },
+      needExport,
+    );
   }
 
   return true;
@@ -1011,17 +1016,18 @@ export function installUsageObserver() {
     }
   }
 
-  // 3) Last resort on Firefox if inject path unavailable and exportFunction exists.
-  //    NOT preferred — compartment wrapping is manager-specific; left unverified in browser.
-  if (bridgeMode === "none" && viaUnsafe && typeof exportFunction === "function") {
+  // 3) Direct unsafeWindow hooks fallback (Chromium sandbox when Trusted Types blocks <script>,
+  //    or Firefox with exportFunction). installDirectPageHooks verifies page.fetch assignment took effect.
+  if (bridgeMode === "none" && viaUnsafe) {
+    const requireExport = typeof exportFunction === "function";
     try {
-      if (installDirectPageHooks(page, { requireExport: true })) {
-        bridgeMode = "exportFunction";
+      if (installDirectPageHooks(page, { requireExport })) {
+        bridgeMode = requireExport ? "exportFunction" : "same-world";
         pageObserverReady = true;
-      syncBridgeIntoDiag();
+        syncBridgeIntoDiag();
       }
     } catch (e) {
-      console.warn("[GG++] exportFunction usage hooks failed", e);
+      console.warn("[GG++] direct unsafeWindow usage hooks failed", e);
       pageOrigFetch = null;
       pageWindowRef = null;
     }

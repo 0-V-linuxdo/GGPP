@@ -1,4 +1,7 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   accountKeyFromPath,
   DEFAULT_USAGE_RECIPE,
@@ -99,4 +102,13 @@ test("normalizeRecipeArgs keeps Voyager string form", () => {
   expect(normalizeRecipeArgs([])).toBe("[]");
   expect(normalizeRecipeArgs(null)).toBe("[]");
   expect(normalizeRecipeArgs([1, 2])).toBe("[1,2]");
+});
+
+test("usageObserver patches XHR prototype instead of replacing constructor and guards Trusted Types", () => {
+  const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "usageObserver.ts"), "utf8");
+  expect(src).not.toContain("window.XMLHttpRequest = function");
+  expect(src).not.toContain("page.XMLHttpRequest = toPageFn");
+  expect(src).toContain("window.XMLHttpRequest.prototype.open");
+  expect(src).toContain("xhrProto.open = toPageFn");
+  expect(src).toContain("trustedTypes");
 });

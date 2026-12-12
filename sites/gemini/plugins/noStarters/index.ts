@@ -50,8 +50,11 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
           sib.matches("input-container, input-area-v2, .blur-bg, assistant-messages-primary, h1, chat-spark-toggle") ||
           !!sib.querySelector("input-container, input-area-v2, assistant-messages-primary, h1, chat-spark-toggle");
         if (!keep) {
-          if (hide) sib.setAttribute(HIDE_ATTR, "1");
-          else sib.removeAttribute(HIDE_ATTR);
+          if (hide) {
+            if (sib.getAttribute(HIDE_ATTR) !== "1") sib.setAttribute(HIDE_ATTR, "1");
+          } else if (sib.getAttribute(HIDE_ATTR) !== null) {
+            sib.removeAttribute(HIDE_ATTR);
+          }
         }
         sib = sib.nextElementSibling as HTMLElement | null;
       }

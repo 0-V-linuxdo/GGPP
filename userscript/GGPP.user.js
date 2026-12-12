@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.70
+// @version      0.2.71
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.70", date: "2026-12-12", notes: ["**CustomGreeting / Gemini Adapter**: Extend `SEL.greeting` to match Gemini's new home greeting (`modular-zero-state assistant-messages-primary h1` / `modular-zero-state h1:not(.ggpp-greeting)`), which no longer uses `.greeting-headline`.", "**NoStarters**: Harden both CSS sibling selectors and JS `markZeroStateRecommendations` guards to protect `assistant-messages-primary` and `h1` directly as well as wrapper elements."] }, { version: "0.2.69", date: "2026-12-12", notes: ["**NoStarters**: Scope `zero-state-block-picker` hiding strictly to `zero-state-block-picker:has(suggestion-block, suggestion)` so the greeting picker (`assistant-messages-primary` / `h1`) above the composer stays visible."] }, { version: "0.2.68", date: "2026-12-12", notes: ["**NoStarters**: Hide `zero-state-block-picker`, `suggestion-block`, `suggestion`, and its `.bottom-section-container` directly inside `modular-zero-state` (matching the live Gemini home screen DOM where Task/Neon recommendations live inside `<zero-state-block-picker>` rather than as its sibling)."] }, { version: "0.2.67", date: "2026-12-12", notes: ["**SidebarMore**: Fix **Hide New chat** to match all sidebar `New chat` entries across `side-nav-action-button`, nested `new-chat-button` triggers, icons (`edit_square` / `gemini_chat`), and localized labels (`New chat` / `新对话` / `发起新对话`).", "**NoStarters**: Extend home-screen declutter to hide the Task/Neon recommendation list below the `Chat | Task` toggle (`chat-spark-toggle`) via both CSS and safe sibling marking while keeping the greeting, composer, and toggle intact."] }, { version: "0.2.66", date: "2026-12-12", notes: ["**ChatListStatus**: Switch from a custom SVG ring to Gemini's native `progress_activity` (`lumi-symbols` `mat-icon`) spinner, exclude `.ggpp-cls-icon` from the `:has(...)` hide rule, and ignore wrapper containers hosting `.ggpp-cls` in `rowHasNativeGeneratingSpinner` so the spinner no longer blinks every 500ms."] }, { version: "0.2.65", date: "2026-12-12", notes: ["**ChatListStatus**: Build the official open-arc SVG progress spinner with `document.createElementNS` instead of `Element.innerHTML`, fixing Trusted Types CSP errors (`Sink type mismatch violation blocked by CSP`) that caused `chatListStatus` to auto-disable on Gemini."] }, { version: "0.2.64", date: "2026-12-12", notes: ["**MessageTimestamps**: Resolve model reply timestamp alignment using strict selector priority (`modelText > *` → `modelText` → thinking header button) instead of a combined `querySelectorAll`, preventing full-width wrappers from snapping all reply timestamps to the left edge.", "**SidebarMore**: Strip `data-ggpp-sidebar-more-hidden` from cloned `More` popup items and prefer a visible native item as the clone template so folded shortcuts (`Daily brief`, `Library`, `Images`, `Scheduled`) no longer disappear when `Customize` is promoted outside `More`."] }, { version: "0.2.63", date: "2026-12-11", notes: ["**Settings**: Move the `New` badge from the plugin card title row to the bottom-right footer corner so long plugin names no longer truncate.", '**SidebarMore**: Promote `Customize` outside into the sidebar right before `More` whenever "Move Customize into More" is off (even when Gemini natively places `Customize` inside `More`), and add a **Hide New chat** option to hide the sidebar\'s `New chat` entry.', "**ChatListStatus**: Replace the bordered CSS spinner with Gemini's official open-arc rounded-cap SVG spinner (`progress_activity` style, no background track).", "**MessageTimestamps**: Fix horizontal offset when a reply is still in thinking/tool-call state (`model-thoughts` fallback) and fix vertical occlusion when a user prompt includes uploaded images or file previews above the text bubble."] }, { version: "0.2.62", date: "2026-12-11", notes: ["Add **ComposerBottomOffset** plugin to customize the distance between the bottom composer and the bottom of the page (default `50%`, half of Gemini's original spacing, live slider).", "Add **ResponseTimer** plugin showing a subtle live elapsed timer next to `Thinking it through...` while Gemini responds (with optional tenths and post-completion retention).", "Add **ThinkingPanel** plugin to remove dark mismatched fade bands on tool-call previews, enable scrollable tool-call history, and support a customizable max height when manually expanded.", "Fix **SidebarMore**: fold `Daily brief` into `More` by default so `Customize` stays as the second sidebar item, and strip stale active/background styles on injected `More` popup items on the Connector/Discover page.", "Fix false completion notifications when switching away from a still-spinning chat (`evaluateAwayCompletion` checks sidebar spinner state and requires real stream/spinner transitions), and fix **ChatListStatus** to show the spinner on the active chat and while subagents are running (`N subagents running`).", 'Remove web **AutoAllow** plugin now that Gemini natively provides "Always allow".'] }, { version: "0.2.61", date: "2026-12-11", notes: ["Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists."] }, { version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }, { version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }, { version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }, { version: "0.2.2", date: "2026-11-30", notes: ["Hide Gemini Voyager's timeline ruler while a Task canvas is open."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.71", date: "2026-12-12", notes: ["**Network Hook (`netHook`)**: Return the original `window.fetch` Promise synchronously instead of wrapping every `fetch` in an isolated-world `async function` (which bypassed Angular/Zone.js Promise tracking and could leave Gemini's sidebar stuck on the loading spinner), limit `res.clone()` stream tapping to reply/model RPC URLs instead of all Google/signaler/asset fetches, and store XHR metadata in a `WeakMap`.", "**UsageObserver**: Patch `XMLHttpRequest.prototype.open`/`send` via a `WeakMap` instead of replacing the `window.XMLHttpRequest` constructor, skip raw `<script>` injection when Trusted Types is enforced without a default policy (eliminating `TrustedScript`/`TrustedScriptURL` console errors), and fall back cleanly to verified direct `unsafeWindow` hooks on Chromium.", "**SidebarMore & NoStarters**: Defer inserting the promoted `Customize` item into Angular's sidebar container until sidebar hydration completes (`.content-loaded` and not `.is-loading`), strip `ng-star-inserted` with block layout, add a `MutationObserver` self-mutation guard, and avoid redundant attribute writes on unchanged nodes."] }, { version: "0.2.70", date: "2026-12-12", notes: ["**CustomGreeting / Gemini Adapter**: Extend `SEL.greeting` to match Gemini's new home greeting (`modular-zero-state assistant-messages-primary h1` / `modular-zero-state h1:not(.ggpp-greeting)`), which no longer uses `.greeting-headline`.", "**NoStarters**: Harden both CSS sibling selectors and JS `markZeroStateRecommendations` guards to protect `assistant-messages-primary` and `h1` directly as well as wrapper elements."] }, { version: "0.2.69", date: "2026-12-12", notes: ["**NoStarters**: Scope `zero-state-block-picker` hiding strictly to `zero-state-block-picker:has(suggestion-block, suggestion)` so the greeting picker (`assistant-messages-primary` / `h1`) above the composer stays visible."] }, { version: "0.2.68", date: "2026-12-12", notes: ["**NoStarters**: Hide `zero-state-block-picker`, `suggestion-block`, `suggestion`, and its `.bottom-section-container` directly inside `modular-zero-state` (matching the live Gemini home screen DOM where Task/Neon recommendations live inside `<zero-state-block-picker>` rather than as its sibling)."] }, { version: "0.2.67", date: "2026-12-12", notes: ["**SidebarMore**: Fix **Hide New chat** to match all sidebar `New chat` entries across `side-nav-action-button`, nested `new-chat-button` triggers, icons (`edit_square` / `gemini_chat`), and localized labels (`New chat` / `新对话` / `发起新对话`).", "**NoStarters**: Extend home-screen declutter to hide the Task/Neon recommendation list below the `Chat | Task` toggle (`chat-spark-toggle`) via both CSS and safe sibling marking while keeping the greeting, composer, and toggle intact."] }, { version: "0.2.66", date: "2026-12-12", notes: ["**ChatListStatus**: Switch from a custom SVG ring to Gemini's native `progress_activity` (`lumi-symbols` `mat-icon`) spinner, exclude `.ggpp-cls-icon` from the `:has(...)` hide rule, and ignore wrapper containers hosting `.ggpp-cls` in `rowHasNativeGeneratingSpinner` so the spinner no longer blinks every 500ms."] }, { version: "0.2.65", date: "2026-12-12", notes: ["**ChatListStatus**: Build the official open-arc SVG progress spinner with `document.createElementNS` instead of `Element.innerHTML`, fixing Trusted Types CSP errors (`Sink type mismatch violation blocked by CSP`) that caused `chatListStatus` to auto-disable on Gemini."] }, { version: "0.2.64", date: "2026-12-12", notes: ["**MessageTimestamps**: Resolve model reply timestamp alignment using strict selector priority (`modelText > *` → `modelText` → thinking header button) instead of a combined `querySelectorAll`, preventing full-width wrappers from snapping all reply timestamps to the left edge.", "**SidebarMore**: Strip `data-ggpp-sidebar-more-hidden` from cloned `More` popup items and prefer a visible native item as the clone template so folded shortcuts (`Daily brief`, `Library`, `Images`, `Scheduled`) no longer disappear when `Customize` is promoted outside `More`."] }, { version: "0.2.63", date: "2026-12-11", notes: ["**Settings**: Move the `New` badge from the plugin card title row to the bottom-right footer corner so long plugin names no longer truncate.", '**SidebarMore**: Promote `Customize` outside into the sidebar right before `More` whenever "Move Customize into More" is off (even when Gemini natively places `Customize` inside `More`), and add a **Hide New chat** option to hide the sidebar\'s `New chat` entry.', "**ChatListStatus**: Replace the bordered CSS spinner with Gemini's official open-arc rounded-cap SVG spinner (`progress_activity` style, no background track).", "**MessageTimestamps**: Fix horizontal offset when a reply is still in thinking/tool-call state (`model-thoughts` fallback) and fix vertical occlusion when a user prompt includes uploaded images or file previews above the text bubble."] }, { version: "0.2.62", date: "2026-12-11", notes: ["Add **ComposerBottomOffset** plugin to customize the distance between the bottom composer and the bottom of the page (default `50%`, half of Gemini's original spacing, live slider).", "Add **ResponseTimer** plugin showing a subtle live elapsed timer next to `Thinking it through...` while Gemini responds (with optional tenths and post-completion retention).", "Add **ThinkingPanel** plugin to remove dark mismatched fade bands on tool-call previews, enable scrollable tool-call history, and support a customizable max height when manually expanded.", "Fix **SidebarMore**: fold `Daily brief` into `More` by default so `Customize` stays as the second sidebar item, and strip stale active/background styles on injected `More` popup items on the Connector/Discover page.", "Fix false completion notifications when switching away from a still-spinning chat (`evaluateAwayCompletion` checks sidebar spinner state and requires real stream/spinner transitions), and fix **ChatListStatus** to show the spinner on the active chat and while subagents are running (`N subagents running`).", 'Remove web **AutoAllow** plugin now that Gemini natively provides "Always allow".'] }, { version: "0.2.61", date: "2026-12-11", notes: ["Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists."] }, { version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }, { version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }, { version: "0.2.58", date: "2026-12-11", notes: ["Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens."] }, { version: "0.2.57", date: "2026-12-11", notes: ["Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top)."] }, { version: "0.2.56", date: "2026-12-11", notes: ["Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation."] }, { version: "0.2.55", date: "2026-12-08", notes: ["Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.", "Update changelog entries and recent plugin update dates."] }, { version: "0.2.54", date: "2026-12-08", notes: ["Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly."] }, { version: "0.2.53", date: "2026-12-08", notes: ["Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels."] }, { version: "0.2.51", date: "2026-12-08", notes: ['Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.'] }, { version: "0.2.50", date: "2026-12-08", notes: ["Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu."] }, { version: "0.2.49", date: "2026-12-08", notes: ["Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.", "Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail."] }, { version: "0.2.48", date: "2026-12-07", notes: ["Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app."] }, { version: "0.2.45", date: "2026-12-07", notes: ["Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering."] }, { version: "0.2.44", date: "2026-12-03", notes: ["Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none."] }, { version: "0.2.43", date: "2026-12-03", notes: ["Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone."] }, { version: "0.2.42", date: "2026-12-03", notes: ["Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.", "Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.", "New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.", "Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.", "Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage."] }, { version: "0.2.5", date: "2026-11-30", notes: ["Do not treat leftover chat-window `lm-canvas-styling` as an open Task canvas after Close."] }, { version: "0.2.4", date: "2026-11-30", notes: ["Hide remaining overlays on an open Task canvas (GG++ floating host, CTTF toolbar, Voyager usage pill)."] }, { version: "0.2.3", date: "2026-11-30", notes: ["Hide GG++ composer chrome on an open Task canvas (chat bar, mode chips, queue, floating).", "Ignore immersive/canvas stop controls in generating detection and BetterQueue.", "Hide user-message stars with the same detached/canvas rules as model stars.", "PreferTask uses Gemini adapter Task selectors and stays on the home screen."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1734,7 +1734,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.70" : "0.0.0";
+  var VERSION = true ? "0.2.71" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -2784,6 +2784,11 @@ Public License instead of this License.  But first, please read
     }
     return fn2;
   }
+  var REPLY_URL_RE = /\/processSession\b|StreamGenerate/i;
+  var MODEL_RPC_URL_RE = /batchexecute|StreamGenerate|\/processSession\b/i;
+  function shouldInspectFetchBody(url, isReply = false) {
+    return isReply || MODEL_RPC_URL_RE.test(url);
+  }
   function installNetHook() {
     const w4 = resolveNetHookWindow();
     if (w4.__ggppNetHook) return;
@@ -2796,8 +2801,8 @@ Public License instead of this License.  But first, please read
         return;
       }
     }
-    const REPLY = /\/processSession\b|StreamGenerate/i;
-    const MODEL_RPC = /batchexecute|StreamGenerate|\/processSession\b/i;
+    const REPLY = REPLY_URL_RE;
+    const MODEL_RPC = MODEL_RPC_URL_RE;
     const WATCH = /gemini\.google\.com|clients6\.google\.com|googleapis\.com/i;
     const CONV = /(?<![a-z0-9_])c_([0-9a-f]{12,})/gi;
     let seq4 = 0;
@@ -2880,84 +2885,107 @@ Public License instead of this License.  But first, please read
     const wrapFetch2 = () => {
       const orig = w4.fetch;
       if (typeof orig !== "function") return;
-      w4.fetch = toPageFn(w4, async function(input, init) {
+      w4.fetch = toPageFn(w4, function(input, init) {
         const url = String(input?.url ?? input);
-        const method = (init?.method || "GET").toUpperCase();
+        const method = String(init?.method || typeof input === "object" && input?.method || "GET").toUpperCase();
         const watched2 = WATCH.test(url);
         const reply = REPLY.test(url) && method !== "GET";
         const e3 = watched2 ? entry("fetch", url) : null;
         let requestId = null;
         if (reply) requestId = onReplyStart(url, init?.body);
+        let p3;
         try {
-          const res = await orig.apply(this, arguments);
-          if (e3) {
-            e3.end = Date.now();
-            try {
-              const clone3 = res.clone();
-              const reader = clone3.body?.getReader?.();
-              if (reader) {
-                (async () => {
-                  const captureModels = MODEL_RPC.test(url);
-                  let captured = "";
-                  try {
-                    for (; ; ) {
-                      const { done, value } = await reader.read();
-                      if (done) break;
-                      e3.chunks++;
-                      e3.bytes += value?.byteLength || 0;
-                      const text = value ? new TextDecoder().decode(value) : "";
-                      if (captureModels && captured.length < 2e6) captured += text;
-                      const ids = idsIn(text);
-                      if (ids.length) {
-                        e3.ids = [.../* @__PURE__ */ new Set([...e3.ids, ...ids])];
-                        emit12({ phase: "chunk", ids, bytes: e3.bytes, url: e3.url });
-                      }
-                    }
-                    if (captureModels && captured) inspectModels(url, captured);
-                  } catch {
-                  }
-                })();
-              }
-            } catch {
-            }
-          }
-          if (requestId) onReplyEnd(requestId, !res.ok);
-          return res;
+          p3 = orig.apply(this ?? w4, arguments);
         } catch (err) {
           if (e3) e3.end = Date.now();
           if (requestId) onReplyEnd(requestId, true);
           throw err;
         }
+        if ((e3 || requestId) && p3 && typeof p3.then === "function") {
+          p3.then(
+            (res) => {
+              if (e3) {
+                e3.end = Date.now();
+                if (res && shouldInspectFetchBody(url, reply) && !res.bodyUsed && res.type !== "opaque") {
+                  try {
+                    const clone3 = res.clone();
+                    const reader = clone3.body?.getReader?.();
+                    if (reader) {
+                      (async () => {
+                        const captureModels = MODEL_RPC.test(url);
+                        let captured = "";
+                        try {
+                          for (; ; ) {
+                            const { done, value } = await reader.read();
+                            if (done) break;
+                            e3.chunks++;
+                            e3.bytes += value?.byteLength || 0;
+                            const text = value ? new TextDecoder().decode(value) : "";
+                            if (captureModels && captured.length < 2e6) captured += text;
+                            const ids = idsIn(text);
+                            if (ids.length) {
+                              e3.ids = [.../* @__PURE__ */ new Set([...e3.ids, ...ids])];
+                              emit12({ phase: "chunk", ids, bytes: e3.bytes, url: e3.url });
+                            }
+                          }
+                          if (captureModels && captured) inspectModels(url, captured);
+                        } catch {
+                        }
+                      })();
+                    }
+                  } catch {
+                  }
+                }
+              }
+              if (requestId) onReplyEnd(requestId, !res?.ok);
+            },
+            () => {
+              if (e3) e3.end = Date.now();
+              if (requestId) onReplyEnd(requestId, true);
+            }
+          );
+        }
+        return p3;
       });
     };
     const wrapXhr2 = () => {
       const XO = w4.XMLHttpRequest;
-      if (!XO) return;
+      if (!XO?.prototype) return;
+      const xhrMeta = /* @__PURE__ */ new WeakMap();
       const open = XO.prototype.open;
       const send = XO.prototype.send;
       XO.prototype.open = toPageFn(w4, function(method, url) {
-        this.__ggpp = { method: String(method || "GET").toUpperCase(), url: String(url) };
+        try {
+          xhrMeta.set(this, { method: String(method || "GET").toUpperCase(), url: String(url) });
+        } catch {
+        }
         return open.apply(this, arguments);
       });
       XO.prototype.send = toPageFn(w4, function(body) {
-        const meta2 = this.__ggpp || {};
+        const meta2 = xhrMeta.get(this) || { method: "GET", url: "" };
         const watched2 = WATCH.test(meta2.url || "");
         const reply = REPLY.test(meta2.url || "") && meta2.method !== "GET";
         const e3 = watched2 ? entry("xhr", meta2.url) : null;
         let requestId = null;
         if (reply) requestId = onReplyStart(meta2.url, body);
-        this.addEventListener("loadend", () => {
-          if (e3) e3.end = Date.now();
-          if (requestId) onReplyEnd(requestId, this.status >= 400);
-          if (MODEL_RPC.test(meta2.url || "")) {
-            try {
-              if (!this.responseType || this.responseType === "text") {
-                inspectModels(meta2.url || "", String(this.responseText || ""));
+        if (e3 || requestId || MODEL_RPC.test(meta2.url || "")) {
+          this.addEventListener(
+            "loadend",
+            () => {
+              if (e3) e3.end = Date.now();
+              if (requestId) onReplyEnd(requestId, this.status >= 400);
+              if (MODEL_RPC.test(meta2.url || "")) {
+                try {
+                  if (!this.responseType || this.responseType === "text") {
+                    inspectModels(meta2.url || "", String(this.responseText || ""));
+                  }
+                } catch {
+                }
               }
-            } catch {
-            }
-          }
-        });
+            },
+            { once: true }
+          );
+        }
         if (e3) {
           this.addEventListener("progress", (ev) => {
             e3.bytes = ev.loaded || e3.bytes;
@@ -3417,44 +3445,40 @@ Public License instead of this License.  But first, please read
     };
   }
 
-  if (typeof window.XMLHttpRequest === "function") {
-    var OrigXHR = window.XMLHttpRequest;
-    window.XMLHttpRequest = function () {
-      var xhr = new OrigXHR();
-      var reqMethod = "";
-      var reqUrl = "";
-      var reqBody = null;
-      var origOpen = xhr.open;
-      xhr.open = function (method, url) {
-        reqMethod = method;
-        reqUrl = url;
-        return origOpen.apply(xhr, arguments);
-      };
-      var origSend = xhr.send;
-      xhr.send = function (body) {
-        reqBody = body;
-        if (typeof reqUrl === "string" && reqUrl.indexOf("batchexecute") > -1 && onUsagePath()) {
-          var source = usageSource();
-          xhr.addEventListener(
-            "load",
-            function () {
-              try {
-                capture(reqUrl, reqBody, xhr.responseText, source);
-              } catch (e) {}
-            },
-            { once: true },
-          );
-        } else if (isGenRequest(reqUrl, body)) {
-          xhr.addEventListener("loadend", notifyGenComplete, { once: true });
-        } else if (isSessionPromptSend(reqMethod, reqUrl, body)) {
-          notifyGenComplete();
-        }
-        return origSend.apply(xhr, arguments);
-      };
-      return xhr;
+  if (typeof window.XMLHttpRequest === "function" && window.XMLHttpRequest.prototype) {
+    var xhrMeta = new WeakMap();
+    var origXhrOpen = window.XMLHttpRequest.prototype.open;
+    var origXhrSend = window.XMLHttpRequest.prototype.send;
+    window.XMLHttpRequest.prototype.open = function (method, url) {
+      try {
+        xhrMeta.set(this, { method: method, url: url });
+      } catch (e) {}
+      return origXhrOpen.apply(this, arguments);
     };
-    Object.setPrototypeOf(window.XMLHttpRequest, OrigXHR);
-    window.XMLHttpRequest.prototype = OrigXHR.prototype;
+    window.XMLHttpRequest.prototype.send = function (body) {
+      var xhr = this;
+      var meta = xhrMeta.get(xhr) || { method: "", url: "" };
+      var reqMethod = meta.method;
+      var reqUrl = meta.url;
+      var reqBody = body;
+      if (typeof reqUrl === "string" && reqUrl.indexOf("batchexecute") > -1 && onUsagePath()) {
+        var source = usageSource();
+        xhr.addEventListener(
+          "load",
+          function () {
+            try {
+              capture(reqUrl, reqBody, xhr.responseText, source);
+            } catch (e) {}
+          },
+          { once: true },
+        );
+      } else if (isGenRequest(reqUrl, body)) {
+        xhr.addEventListener("loadend", notifyGenComplete, { once: true });
+      } else if (isSessionPromptSend(reqMethod, reqUrl, body)) {
+        notifyGenComplete();
+      }
+      return origXhrSend.apply(this, arguments);
+    };
   }
 
   window.addEventListener("message", function (ev) {
@@ -3529,6 +3553,11 @@ Public License instead of this License.  But first, please read
 })();`;
   }
   function injectPageObserver() {
+    try {
+      const tt = (typeof window !== "undefined" ? window.trustedTypes : void 0) ?? (typeof globalThis !== "undefined" ? globalThis.trustedTypes : void 0);
+      if (tt && !tt.defaultPolicy) return false;
+    } catch {
+    }
     const code = pageObserverSource();
     const parent = document.documentElement || document.head || document.body;
     if (!parent) return false;
@@ -3552,8 +3581,7 @@ Public License instead of this License.  But first, please read
       };
       parent.appendChild(s3);
       return true;
-    } catch (e3) {
-      console.warn("[GG++] failed to inject usage observer into page", e3);
+    } catch {
       return false;
     }
   }
@@ -3719,24 +3747,34 @@ Public License instead of this License.  But first, please read
         }
         return p3;
       };
-      page2.fetch = toPageFn2(page2, hookedFetch, needExport);
+      const wrappedFetch = toPageFn2(page2, hookedFetch, needExport);
+      page2.fetch = wrappedFetch;
+      if (page2.fetch !== wrappedFetch) return false;
     }
-    if (typeof page2.XMLHttpRequest === "function") {
-      const OrigXHR = page2.XMLHttpRequest;
-      const HookedXHR = function() {
-        const xhr = new OrigXHR();
-        let reqMethod = "";
-        let reqUrl = "";
-        let reqBody = null;
-        const origOpen = xhr.open;
-        xhr.open = function(method, url) {
-          reqMethod = method;
-          reqUrl = url;
-          return origOpen.apply(xhr, arguments);
-        };
-        const origSend = xhr.send;
-        xhr.send = function(body) {
-          reqBody = body;
+    if (typeof page2.XMLHttpRequest === "function" && page2.XMLHttpRequest.prototype) {
+      const xhrProto = page2.XMLHttpRequest.prototype;
+      const xhrMeta = /* @__PURE__ */ new WeakMap();
+      const origOpen = xhrProto.open;
+      const origSend = xhrProto.send;
+      xhrProto.open = toPageFn2(
+        page2,
+        function(method, url) {
+          try {
+            xhrMeta.set(this, { method: String(method || ""), url: String(url || "") });
+          } catch {
+          }
+          return origOpen.apply(this, arguments);
+        },
+        needExport
+      );
+      xhrProto.send = toPageFn2(
+        page2,
+        function(body) {
+          const xhr = this;
+          const meta2 = xhrMeta.get(xhr) || { method: "", url: "" };
+          const reqMethod = meta2.method;
+          const reqUrl = meta2.url;
+          const reqBody = body;
           if (typeof reqUrl === "string" && reqUrl.indexOf("batchexecute") > -1 && onUsagePath()) {
             const source = makeUsageSource();
             xhr.addEventListener(
@@ -3754,16 +3792,10 @@ Public License instead of this License.  But first, please read
           } else if (isSessionPromptSend(reqMethod, reqUrl, body)) {
             emit2({ kind: "generation-complete", metrics: null });
           }
-          return origSend.apply(xhr, arguments);
-        };
-        return xhr;
-      };
-      page2.XMLHttpRequest = toPageFn2(page2, HookedXHR, needExport);
-      try {
-        Object.setPrototypeOf(page2.XMLHttpRequest, OrigXHR);
-        page2.XMLHttpRequest.prototype = OrigXHR.prototype;
-      } catch {
-      }
+          return origSend.apply(this, arguments);
+        },
+        needExport
+      );
     }
     return true;
   }
@@ -3861,15 +3893,16 @@ Public License instead of this License.  But first, please read
         bridgeMode = "inject";
       }
     }
-    if (bridgeMode === "none" && viaUnsafe && typeof exportFunction === "function") {
+    if (bridgeMode === "none" && viaUnsafe) {
+      const requireExport = typeof exportFunction === "function";
       try {
-        if (installDirectPageHooks(page2, { requireExport: true })) {
-          bridgeMode = "exportFunction";
+        if (installDirectPageHooks(page2, { requireExport })) {
+          bridgeMode = requireExport ? "exportFunction" : "same-world";
           pageObserverReady = true;
           syncBridgeIntoDiag();
         }
       } catch (e3) {
-        console.warn("[GG++] exportFunction usage hooks failed", e3);
+        console.warn("[GG++] direct unsafeWindow usage hooks failed", e3);
         pageOrigFetch = null;
         pageWindowRef = null;
       }
@@ -10857,8 +10890,11 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
         while (sib) {
           const keep = sib.matches("input-container, input-area-v2, .blur-bg, assistant-messages-primary, h1, chat-spark-toggle") || !!sib.querySelector("input-container, input-area-v2, assistant-messages-primary, h1, chat-spark-toggle");
           if (!keep) {
-            if (hide) sib.setAttribute(HIDE_ATTR, "1");
-            else sib.removeAttribute(HIDE_ATTR);
+            if (hide) {
+              if (sib.getAttribute(HIDE_ATTR) !== "1") sib.setAttribute(HIDE_ATTR, "1");
+            } else if (sib.getAttribute(HIDE_ATTR) !== null) {
+              sib.removeAttribute(HIDE_ATTR);
+            }
           }
           sib = sib.nextElementSibling;
         }
@@ -12805,6 +12841,13 @@ ${depth === 0 ? "\n" : ""}`;
       return href.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
     }
   }
+  function isSidebarContentReady(root2) {
+    if (root2.querySelector("side-navigation-content .loading-content-spinner-container.is-loading")) return false;
+    const container3 = root2.querySelector("side-navigation-content .sidenav-with-history-container");
+    if (!container3) return true;
+    if (container3.classList.contains("content-loaded")) return true;
+    return !!container3.querySelector("expandable-section, gem-nav-list-item[data-test-id='conversation']");
+  }
   var sidebarMore_default = definePlugin({
     id: "sidebarMore",
     name: "SidebarMore",
@@ -12829,6 +12872,7 @@ ${depth === 0 ? "\n" : ""}`;
       let customizeHref = null;
       let customizeIcon = "settings_alt";
       let customizeLabel = "Customize";
+      let mutatingSidebar = false;
       ctx.css(`
       side-navigation-content [${FOLD_ATTR}="1"],
       gem-nav-list-item[${FOLD_ATTR}="1"],
@@ -12849,6 +12893,8 @@ ${depth === 0 ? "\n" : ""}`;
       const isKeyEnabled = (key) => !!ctx.settings[key];
       function buildPromotedSidebarItem(template, href) {
         const clone3 = template.cloneNode(true);
+        clone3.classList.remove("ng-star-inserted");
+        clone3.style.display = "block";
         clone3.removeAttribute("data-test-id");
         clone3.removeAttribute(FOLD_ATTR);
         clone3.removeAttribute(HIDE_MORE_ATTR);
@@ -12919,30 +12965,45 @@ ${depth === 0 ? "\n" : ""}`;
             if (label) customizeLabel = label;
           }
           if (isKeyEnabled(key)) {
-            item.setAttribute(FOLD_ATTR, "1");
+            if (item.getAttribute(FOLD_ATTR) !== "1") item.setAttribute(FOLD_ATTR, "1");
             const prev = folded.get(key);
             if (!prev || !prev.label && label || label && item.querySelector(".title-text")) {
               folded.set(key, { key, label: label || prev?.label || key, icon: iconName || prev?.icon || "", href: href || prev?.href || null, itemEl: item, triggerEl: trigger });
             }
-          } else {
+          } else if (item.hasAttribute(FOLD_ATTR)) {
             item.removeAttribute(FOLD_ATTR);
           }
         }
         for (const target2 of newChatTargets) {
-          if (ctx.settings.hideNewChat) target2.setAttribute(FOLD_ATTR, "1");
-          else target2.removeAttribute(FOLD_ATTR);
+          if (ctx.settings.hideNewChat) {
+            if (target2.getAttribute(FOLD_ATTR) !== "1") target2.setAttribute(FOLD_ATTR, "1");
+          } else if (target2.hasAttribute(FOLD_ATTR)) {
+            target2.removeAttribute(FOLD_ATTR);
+          }
         }
         const existingPromoted = document.querySelector(`gem-nav-list-item[${PROMOTE_ATTR}="customize"]`);
         const wantPromotedCustomize = !isKeyEnabled("customize") && !hasNativeCustomize;
         if (wantPromotedCustomize) {
-          const overflowItem = document.querySelector(OVERFLOW_ITEM_SEL);
-          if (overflowItem && !existingPromoted) {
-            const template = newChatListItem ?? overflowItem;
-            const fallbackHref = customizeHref ?? `${gemini.newChatUrl().replace(/\/app\/?$/, "")}/customize`;
-            overflowItem.before(buildPromotedSidebarItem(template, fallbackHref));
+          if (isSidebarContentReady(document)) {
+            const overflowItem = document.querySelector(OVERFLOW_ITEM_SEL);
+            if (overflowItem && !existingPromoted) {
+              const template = newChatListItem ?? overflowItem;
+              const fallbackHref = customizeHref ?? `${gemini.newChatUrl().replace(/\/app\/?$/, "")}/customize`;
+              mutatingSidebar = true;
+              try {
+                overflowItem.before(buildPromotedSidebarItem(template, fallbackHref));
+              } finally {
+                mutatingSidebar = false;
+              }
+            }
           }
-        } else {
-          existingPromoted?.remove();
+        } else if (existingPromoted) {
+          mutatingSidebar = true;
+          try {
+            existingPromoted.remove();
+          } finally {
+            mutatingSidebar = false;
+          }
         }
       }
       function buildMenuItem(template, entry) {
@@ -13089,8 +13150,17 @@ ${depth === 0 ? "\n" : ""}`;
       ctx.cleanup(
         gemini.watch("side-navigation-content", (nav) => {
           syncSidebar();
-          const mo3 = new MutationObserver(scheduleSync);
-          mo3.observe(nav, { childList: true, subtree: true });
+          const mo3 = new MutationObserver((records2) => {
+            if (mutatingSidebar) return;
+            const onlyOurs = records2.every((r3) => {
+              if (r3.type !== "childList") return false;
+              const nodes = [...r3.addedNodes, ...r3.removedNodes];
+              return nodes.length > 0 && nodes.every((n2) => n2 instanceof Element && n2.hasAttribute(PROMOTE_ATTR));
+            });
+            if (onlyOurs) return;
+            scheduleSync();
+          });
+          mo3.observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
           return () => mo3.disconnect();
         })
       );

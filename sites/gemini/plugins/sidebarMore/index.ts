@@ -50,6 +50,14 @@ function normalizePath(href: string | null | undefined): string {
   }
 }
 
+export function isSidebarContentReady(root: ParentNode): boolean {
+  if (root.querySelector("side-navigation-content .loading-content-spinner-container.is-loading")) return false;
+  const container = root.querySelector("side-navigation-content .sidenav-with-history-container");
+  if (!container) return true;
+  if (container.classList.contains("content-loaded")) return true;
+  return !!container.querySelector("expandable-section, gem-nav-list-item[data-test-id='conversation']");
+}
+
 export default definePlugin({
   id: "sidebarMore",
   name: "SidebarMore",
@@ -74,6 +82,7 @@ export default definePlugin({
     let customizeHref: string | null = null;
     let customizeIcon = "settings_alt";
     let customizeLabel = "Customize";
+    let mutatingSidebar = false;
 
     ctx.css(`
       side-navigation-content [${FOLD_ATTR}="1"],
@@ -97,6 +106,8 @@ export default definePlugin({
 
     function buildPromotedSidebarItem(template: HTMLElement, href: string): HTMLElement {
       const clone = template.cloneNode(true) as HTMLElement;
+      clone.classList.remove("ng-star-inserted");
+      clone.style.display = "block";
       clone.removeAttribute("data-test-id");
       clone.removeAttribute(FOLD_ATTR);
       clone.removeAttribute(HIDE_MORE_ATTR);
@@ -171,32 +182,48 @@ export default definePlugin({
           if (label) customizeLabel = label;
         }
         if (isKeyEnabled(key)) {
-          item.setAttribute(FOLD_ATTR, "1");
+          if (item.getAttribute(FOLD_ATTR) !== "1") item.setAttribute(FOLD_ATTR, "1");
           const prev = folded.get(key);
           if (!prev || (!prev.label && label) || (label && item.querySelector(".title-text"))) {
             folded.set(key, { key, label: label || prev?.label || key, icon: iconName || prev?.icon || "", href: href || prev?.href || null, itemEl: item, triggerEl: trigger });
           }
-        } else {
+        } else if (item.hasAttribute(FOLD_ATTR)) {
           item.removeAttribute(FOLD_ATTR);
         }
       }
 
       for (const target of newChatTargets) {
-        if (ctx.settings.hideNewChat) target.setAttribute(FOLD_ATTR, "1");
-        else target.removeAttribute(FOLD_ATTR);
+        if (ctx.settings.hideNewChat) {
+          if (target.getAttribute(FOLD_ATTR) !== "1") target.setAttribute(FOLD_ATTR, "1");
+        } else if (target.hasAttribute(FOLD_ATTR)) {
+          target.removeAttribute(FOLD_ATTR);
+        }
       }
 
       const existingPromoted = document.querySelector<HTMLElement>(`gem-nav-list-item[${PROMOTE_ATTR}="customize"]`);
       const wantPromotedCustomize = !isKeyEnabled("customize") && !hasNativeCustomize;
       if (wantPromotedCustomize) {
-        const overflowItem = document.querySelector<HTMLElement>(OVERFLOW_ITEM_SEL);
-        if (overflowItem && !existingPromoted) {
-          const template = newChatListItem ?? overflowItem;
-          const fallbackHref = customizeHref ?? `${gemini.newChatUrl().replace(/\/app\/?$/, "")}/customize`;
-          overflowItem.before(buildPromotedSidebarItem(template, fallbackHref));
+        // Defer inserting a sibling into Angular's *ngIf container until sidebar hydration completes.
+        if (isSidebarContentReady(document)) {
+          const overflowItem = document.querySelector<HTMLElement>(OVERFLOW_ITEM_SEL);
+          if (overflowItem && !existingPromoted) {
+            const template = newChatListItem ?? overflowItem;
+            const fallbackHref = customizeHref ?? `${gemini.newChatUrl().replace(/\/app\/?$/, "")}/customize`;
+            mutatingSidebar = true;
+            try {
+              overflowItem.before(buildPromotedSidebarItem(template, fallbackHref));
+            } finally {
+              mutatingSidebar = false;
+            }
+          }
         }
-      } else {
-        existingPromoted?.remove();
+      } else if (existingPromoted) {
+        mutatingSidebar = true;
+        try {
+          existingPromoted.remove();
+        } finally {
+          mutatingSidebar = false;
+        }
       }
     }
 
@@ -363,8 +390,17 @@ export default definePlugin({
     ctx.cleanup(
       gemini.watch("side-navigation-content", (nav) => {
         syncSidebar();
-        const mo = new MutationObserver(scheduleSync);
-        mo.observe(nav, { childList: true, subtree: true });
+        const mo = new MutationObserver((records) => {
+          if (mutatingSidebar) return;
+          const onlyOurs = records.every((r) => {
+            if (r.type !== "childList") return false;
+            const nodes = [...r.addedNodes, ...r.removedNodes];
+            return nodes.length > 0 && nodes.every((n) => n instanceof Element && n.hasAttribute(PROMOTE_ATTR));
+          });
+          if (onlyOurs) return;
+          scheduleSync();
+        });
+        mo.observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
         return () => mo.disconnect();
       }),
     );

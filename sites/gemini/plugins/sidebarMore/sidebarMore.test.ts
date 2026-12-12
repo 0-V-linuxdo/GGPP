@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { classifySidebarNavItem, isNewChatSidebarItem, isOverflowMoreMenu } from "./classifySidebarItem";
+import { isSidebarContentReady } from "./index";
 
 describe("classifySidebarNavItem", () => {
   test("classifies Library, Images, Scheduled, and Customize across locales", () => {
@@ -51,5 +52,34 @@ describe("isNewChatSidebarItem", () => {
     expect(isNewChatSidebarItem({ label: "新对话" })).toBe(true);
     expect(isNewChatSidebarItem({ testId: "conversation", label: "New chat" })).toBe(false);
     expect(isNewChatSidebarItem({ testId: "new-notebook-button", label: "New notebook" })).toBe(false);
+  });
+});
+
+describe("isSidebarContentReady", () => {
+  const fakeRoot = (opts: { loading?: boolean; containerLoaded?: boolean; hasContent?: boolean; hasContainer?: boolean }): ParentNode =>
+    ({
+      querySelector(sel: string) {
+        if (sel.includes("loading-content-spinner-container.is-loading")) return opts.loading ? {} : null;
+        if (sel.includes("sidenav-with-history-container")) {
+          if (opts.hasContainer === false) return null;
+          return {
+            classList: { contains: (c: string) => c === "content-loaded" && !!opts.containerLoaded },
+            querySelector: () => (opts.hasContent ? {} : null),
+          };
+        }
+        return null;
+      },
+    }) as unknown as ParentNode;
+
+  test("defers DOM injection while sidebar spinner is loading or container lacks content-loaded", () => {
+    expect(isSidebarContentReady(fakeRoot({ loading: true, containerLoaded: false }))).toBe(false);
+    expect(isSidebarContentReady(fakeRoot({ loading: false, containerLoaded: false, hasContent: false }))).toBe(false);
+    expect(isSidebarContentReady(fakeRoot({ loading: true, containerLoaded: true }))).toBe(false);
+  });
+
+  test("allows DOM injection once content-loaded or sidebar sections/conversations are rendered", () => {
+    expect(isSidebarContentReady(fakeRoot({ loading: false, containerLoaded: true }))).toBe(true);
+    expect(isSidebarContentReady(fakeRoot({ loading: false, containerLoaded: false, hasContent: true }))).toBe(true);
+    expect(isSidebarContentReady(fakeRoot({ hasContainer: false }))).toBe(true);
   });
 });
