@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.65 - 2026-12-12
+
+- **ChatListStatus**: Build the official open-arc SVG progress spinner with `document.createElementNS` instead of `Element.innerHTML`, fixing Trusted Types CSP errors (`Sink type mismatch violation blocked by CSP`) that caused `chatListStatus` to auto-disable on Gemini.
+
 ## 0.2.64 - 2026-12-12
 
 - **MessageTimestamps**: Resolve model reply timestamp alignment using strict selector priority (`modelText > *` → `modelText` → thinking header button) instead of a combined `querySelectorAll`, preventing full-width wrappers from snapping all reply timestamps to the left edge.

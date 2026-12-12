@@ -323,6 +323,27 @@ export default definePlugin({
       gem-nav-list-item[data-test-id='conversation']:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity'], [fonticon='progress_activity']) .ggpp-cls { display: none !important; }
     `);
 
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const createProgressRingSvg = () => {
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("class", "ggpp-cls-ring");
+      svg.setAttribute("viewBox", "0 0 18 18");
+      svg.setAttribute("width", "16");
+      svg.setAttribute("height", "16");
+      svg.setAttribute("aria-hidden", "true");
+      const circle = document.createElementNS(SVG_NS, "circle");
+      circle.setAttribute("cx", "9");
+      circle.setAttribute("cy", "9");
+      circle.setAttribute("r", "6.5");
+      circle.setAttribute("fill", "none");
+      circle.setAttribute("stroke", "currentColor");
+      circle.setAttribute("stroke-width", "1.8");
+      circle.setAttribute("stroke-linecap", "round");
+      circle.setAttribute("stroke-dasharray", "30.6 10.2");
+      svg.appendChild(circle);
+      return svg;
+    };
+
     const idOf = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/([0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
 
     function paint() {
@@ -342,8 +363,7 @@ export default definePlugin({
         mark.dataset.s = s;
         if (s === "live") {
           if (!mark.querySelector(".ggpp-cls-ring")) {
-            mark.innerHTML =
-              '<svg class="ggpp-cls-ring" viewBox="0 0 18 18" width="16" height="16" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="30.6 10.2"/></svg>';
+            mark.replaceChildren(createProgressRingSvg());
           }
         } else if (mark.firstChild) {
           mark.textContent = "";
