@@ -7,10 +7,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 const meta = readFileSync(resolve(ROOT, "userscript/GGPP.meta.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.79 with UILanguageLock, ResponseModel, PreferTask, ComposerBottomOffset, ResponseTimer, ThinkingPanel, AutoConnectConnector, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.79/);
-  expect(js).toMatch(/var VERSION = .*?"0\.2\.79"/);
-  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.79"');
+test("hand-spliced userscript is 0.2.80 with UILanguageLock, ResponseModel, PreferTask, ComposerBottomOffset, ResponseTimer, ThinkingPanel, AutoConnectConnector, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.80/);
+  expect(js).toMatch(/var VERSION = .*?"0\.2\.80"/);
+  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.80"');
   expect(js).toContain('id: "autoConnectConnector"');
   expect(js).toContain('id: "uiLanguageLock"');
   expect(js).toContain('id: "composerBottomOffset"');
@@ -27,7 +27,7 @@ test("hand-spliced userscript is 0.2.79 with UILanguageLock, ResponseModel, Pref
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
-  expect(meta).toMatch(/@version\s+0\.2\.79/);
+  expect(meta).toMatch(/@version\s+0\.2\.80/);
   expect(meta).not.toMatch(/@version\s+0\.2\.43/);
   expect(meta).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
@@ -48,7 +48,7 @@ test("hand-spliced userscript is 0.2.79 with UILanguageLock, ResponseModel, Pref
   expect(js).not.toMatch(/@version\s+0\.2\.26/);
   expect(js).not.toMatch(/@version\s+0\.2\.25/);
   expect(js).not.toMatch(/@version\s+0\.2\.24/);
-  expect(js).not.toMatch(/@version\s+0\.2\.8/);
+  expect(js).not.toMatch(/@version\s+0\.2\.8\b/);
   expect(js).toContain("function isNestedOverlayMenu");
   expect(js).toContain("function openNativeFlyout");
   expect(js).toContain("ggpp-native-flyout");

@@ -34,6 +34,25 @@ export function buildUserFallbackKey(
 }
 
 /**
+ * True only for server-generated unique turn/response IDs (e.g. `r_eb13b992a05c9c6f`,
+ * 12+ hex chars, UUIDs). Rejects positional or framework DOM IDs like
+ * `user-query-content-0`, `model-response-0`, `cdk-overlay-0`, or `mat-...`
+ * that collide across turns and conversations.
+ */
+export function isStableDomId(id: string | null | undefined): boolean {
+  if (!id) return false;
+  const s = id.trim();
+  if (!s) return false;
+  if (/(?:^|[-_])(?:r|c|rc)_[0-9a-f]{8,}(?:$|[-_])/i.test(s)) return true;
+  if (/^[0-9a-f]{12,}$/i.test(s)) return true;
+  if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(s)) return true;
+  if (/^(?:user-query|model-response|message-content|conversation-container|turn|cdk|mat|ng|mdc)(?:[-_]|$)/i.test(s)) {
+    return false;
+  }
+  return s.length >= 12 && /[a-z]/i.test(s) && /\d/.test(s);
+}
+
+/**
  * Guard against stale text-hash collisions in virtualized long chats (e.g. a
  * new "重试" at the bottom hitting an older "重试" scrolled out of the DOM).
  * Rejects any fallback timestamp that violates chronological order relative to
@@ -49,6 +68,48 @@ export function isFallbackTimestampConsistent(
   if (nextTimestamp !== undefined && candidate > nextTimestamp + 60_000) return false;
   if (nextTimestamp !== undefined && nextTimestamp - candidate > 10 * 60_000) return false;
   return true;
+}
+
+/**
+ * Validate a stored user-prompt timestamp against neighboring stable timestamps
+ * and its paired model response. Detects both fallback collisions and previously
+ * poisoned stable keys (e.g. from a stale `sentAt` or positional DOM ID), and
+ * self-heals to `pairedModelTimestamp - 1000` when the paired reply is known.
+ */
+export function resolveUserStoredTimestamp(opts: {
+  stored: number | undefined;
+  isFallback: boolean;
+  inMessageList: boolean;
+  prevTimestamp: number | undefined;
+  nextTimestamp: number | undefined;
+  pairedModelTimestamp: number | undefined;
+}): { timestamp: number | undefined; corrupted: boolean } {
+  const { stored, isFallback, inMessageList, prevTimestamp, nextTimestamp, pairedModelTimestamp } = opts;
+  const fallbackFromReply = pairedModelTimestamp !== undefined ? pairedModelTimestamp - 1000 : undefined;
+
+  if (stored === undefined || !Number.isFinite(stored) || stored <= 0) {
+    return { timestamp: undefined, corrupted: false };
+  }
+
+  if (isFallback) {
+    if (!inMessageList || !isFallbackTimestampConsistent(stored, prevTimestamp, nextTimestamp)) {
+      return { timestamp: fallbackFromReply, corrupted: true };
+    }
+    return { timestamp: stored, corrupted: false };
+  }
+
+  const violatesPrev = prevTimestamp !== undefined && stored < prevTimestamp - 60_000;
+  const violatesNext = nextTimestamp !== undefined && stored > nextTimestamp + 60_000;
+  const staleAgainstPairedReply =
+    prevTimestamp === undefined &&
+    pairedModelTimestamp !== undefined &&
+    pairedModelTimestamp - stored > 60 * 60_000;
+
+  if (violatesPrev || violatesNext || staleAgainstPairedReply) {
+    return { timestamp: fallbackFromReply, corrupted: true };
+  }
+
+  return { timestamp: stored, corrupted: false };
 }
 
 export default definePlugin({
@@ -96,13 +157,13 @@ export default definePlugin({
     const extractResponseId = (respEl: HTMLElement | null | undefined): string | null => {
       if (!respEl) return null;
       const direct = gemini.responseId(respEl);
-      if (direct) return direct;
+      if (isStableDomId(direct)) return direct;
       const idEl = respEl.querySelector<HTMLElement>(
         "[id^='message-content-id-'], [id^='model-response-message-content']",
       );
       const raw = idEl?.id || respEl.id || "";
       const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content)/, "");
-      return cleaned || null;
+      return isStableDomId(cleaned) ? cleaned : null;
     };
 
     const pairedModelResponse = (userEl: HTMLElement, msgs = gemini.messages()): HTMLElement | null => {
@@ -120,7 +181,8 @@ export default definePlugin({
       msgs = gemini.messages(),
     ): { key: string; isFallback: boolean } | null => {
       const turnEl = el.closest<HTMLElement>(gemini.SEL.conversationTurn);
-      const turn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
+      const rawTurn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
+      const turn = isStableDomId(rawTurn) ? rawTurn : "";
       if (el.matches(gemini.SEL.modelResponse)) {
         const k = turn ? `${turn}:m` : extractResponseId(el);
         return k ? { key: k, isFallback: false } : null;
@@ -163,26 +225,37 @@ export default definePlugin({
       }
       if (!t && info) {
         const stored = stamps[info.key];
-        if (stored) {
-          if (!info.isFallback) {
-            t = stored;
-          } else {
-            const idx = msgs.findIndex((m) => m.el === el);
-            let prevT: number | undefined;
-            let nextT: number | undefined;
-            if (idx >= 0) {
-              for (let i = idx - 1; i >= 0; i--) {
-                prevT = stableStampOf(msgs[i].el, msgs);
-                if (prevT !== undefined) break;
-              }
-              for (let i = idx + 1; i < msgs.length; i++) {
-                nextT = stableStampOf(msgs[i].el, msgs);
-                if (nextT !== undefined) break;
-              }
+        if (el.matches(gemini.SEL.modelResponse)) {
+          t = stored;
+        } else if (stored) {
+          const idx = msgs.findIndex((m) => m.el === el);
+          let prevT: number | undefined;
+          let nextT: number | undefined;
+          if (idx >= 0) {
+            for (let i = idx - 1; i >= 0; i--) {
+              prevT = stableStampOf(msgs[i].el, msgs);
+              if (prevT !== undefined) break;
             }
-            if (isFallbackTimestampConsistent(stored, prevT, nextT)) {
-              t = stored;
+            for (let i = idx + 1; i < msgs.length; i++) {
+              nextT = stableStampOf(msgs[i].el, msgs);
+              if (nextT !== undefined) break;
             }
+          }
+          const pairedEl = pairedModelResponse(el, msgs);
+          const pairedModelT = pairedEl ? stableStampOf(pairedEl, msgs) : undefined;
+          const resolved = resolveUserStoredTimestamp({
+            stored,
+            isFallback: info.isFallback,
+            inMessageList: idx >= 0,
+            prevTimestamp: prevT,
+            nextTimestamp: nextT,
+            pairedModelTimestamp: pairedModelT,
+          });
+          t = resolved.timestamp;
+          if (resolved.corrupted && !info.isFallback) {
+            if (resolved.timestamp !== undefined) stamps[info.key] = resolved.timestamp;
+            else delete stamps[info.key];
+            save();
           }
         }
       }
@@ -253,7 +326,17 @@ export default definePlugin({
 
     // Your prompt: the moment you send it, applied to the prompt that appears next.
     let sentAt = 0;
-    const onSend = () => (sentAt = Date.now());
+    let sentIn: string | null = null;
+    const onSend = () => {
+      sentAt = Date.now();
+      sentIn = gemini.route().conversationId;
+    };
+    const validSentAt = (refTime = Date.now(), maxAgeMs = 60_000): number => {
+      if (!sentAt) return 0;
+      if (sentIn !== gemini.route().conversationId) return 0;
+      if (refTime < sentAt - 5_000 || refTime - sentAt > maxAgeMs) return 0;
+      return sentAt;
+    };
     document.addEventListener(
       "keydown",
       (e) => {
@@ -274,13 +357,17 @@ export default definePlugin({
       replyStart = Date.now();
       unstampedReplyAt = replyStart;
       unstampedIn = gemini.route().conversationId;
-      if (!sentAt) sentAt = replyStart - 1000;
+      if (!validSentAt(replyStart)) {
+        sentAt = replyStart - 1000;
+        sentIn = unstampedIn;
+      }
     });
     // Ids settle while the reply streams, so stamp at the end using the real start time.
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       const start = replyStart || Date.now() - (e.duration ?? 0);
-      const sent = sentAt || start - 1000;
+      const sent = validSentAt(start) || start - 1000;
       sentAt = 0;
+      sentIn = null;
       replyStart = 0;
       setTimeout(() => {
         const msgs = gemini.messages();
@@ -298,11 +385,13 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.userQuery, (el) => {
-        if (sentAt && Date.now() - sentAt < 15_000) {
+        const freshSent = validSentAt(Date.now(), 15_000);
+        if (freshSent) {
           const all = gemini.qa(gemini.SEL.userQuery);
           if (all.length === 0 || all[all.length - 1] === el) {
-            stamp(el, sentAt);
+            stamp(el, freshSent);
             sentAt = 0;
+            sentIn = null;
           }
         }
         label(el);

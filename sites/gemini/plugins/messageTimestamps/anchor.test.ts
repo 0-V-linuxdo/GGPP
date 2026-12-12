@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { resolveModelTimestampStart, type ModelAnchorRect } from "./anchor";
-import { buildUserFallbackKey, isFallbackTimestampConsistent } from "./index";
+import {
+  buildUserFallbackKey,
+  isFallbackTimestampConsistent,
+  isStableDomId,
+  resolveUserStoredTimestamp,
+} from "./index";
 
 const SEL = {
   modelText: ":is(message-content .markdown-main-panel, message-content .markdown)",
@@ -197,5 +202,73 @@ describe("buildUserFallbackKey & chronological guard", () => {
     expect(isFallbackTimestampConsistent(dec11, dec12Prev, dec12Next)).toBe(false);
     expect(isFallbackTimestampConsistent(dec11, undefined, dec12Next)).toBe(false);
     expect(isFallbackTimestampConsistent(dec12Prev + 60_000, dec12Prev, dec12Next)).toBe(true);
+  });
+
+  test("isStableDomId accepts server turn/response IDs and rejects positional/framework DOM IDs", () => {
+    expect(isStableDomId("r_eb13b992a05c9c6f")).toBe(true);
+    expect(isStableDomId("eb13b992a05c9c6f")).toBe(true);
+    expect(isStableDomId("c_37bde2ba5e2d90a0")).toBe(true);
+    expect(isStableDomId("550e8400-e29b-41d4-a716-446655440000")).toBe(true);
+    expect(isStableDomId("user-query-content-0")).toBe(false);
+    expect(isStableDomId("user-query-0")).toBe(false);
+    expect(isStableDomId("model-response-0")).toBe(false);
+    expect(isStableDomId("cdk-overlay-0")).toBe(false);
+    expect(isStableDomId("mat-expansion-panel-header-1")).toBe(false);
+    expect(isStableDomId("0")).toBe(false);
+    expect(isStableDomId("")).toBe(false);
+  });
+
+  test("resolveUserStoredTimestamp rejects poisoned stable keys and self-heals from paired model reply", () => {
+    const dec11 = Date.UTC(2026, 11, 11, 10, 43);
+    const dec13Prev = Date.UTC(2026, 11, 12, 18, 59);
+    const dec13Reply = Date.UTC(2026, 11, 12, 19, 1);
+
+    // Poisoned stable key violating previous turn chronology -> heals to paired reply - 1s
+    expect(
+      resolveUserStoredTimestamp({
+        stored: dec11,
+        isFallback: false,
+        inMessageList: true,
+        prevTimestamp: dec13Prev,
+        nextTimestamp: dec13Reply,
+        pairedModelTimestamp: dec13Reply,
+      }),
+    ).toEqual({ timestamp: dec13Reply - 1000, corrupted: true });
+
+    // Poisoned stable key at top of virtualized window (no prev) > 1h older than paired reply -> heals
+    expect(
+      resolveUserStoredTimestamp({
+        stored: dec11,
+        isFallback: false,
+        inMessageList: true,
+        prevTimestamp: undefined,
+        nextTimestamp: dec13Reply,
+        pairedModelTimestamp: dec13Reply,
+      }),
+    ).toEqual({ timestamp: dec13Reply - 1000, corrupted: true });
+
+    // Fallback key when element isn't in message list -> rejected even without neighbors
+    expect(
+      resolveUserStoredTimestamp({
+        stored: dec11,
+        isFallback: true,
+        inMessageList: false,
+        prevTimestamp: undefined,
+        nextTimestamp: undefined,
+        pairedModelTimestamp: undefined,
+      }),
+    ).toEqual({ timestamp: undefined, corrupted: true });
+
+    // Normal valid stable key -> kept untouched
+    expect(
+      resolveUserStoredTimestamp({
+        stored: dec13Reply - 2000,
+        isFallback: false,
+        inMessageList: true,
+        prevTimestamp: dec13Prev,
+        nextTimestamp: dec13Reply,
+        pairedModelTimestamp: dec13Reply,
+      }),
+    ).toEqual({ timestamp: dec13Reply - 2000, corrupted: false });
   });
 });
