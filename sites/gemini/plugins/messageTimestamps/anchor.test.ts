@@ -95,6 +95,78 @@ describe("resolveModelTimestampStart", () => {
     };
     expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 0, SEL)).toBe(240);
   });
+
+  test("skips 0px leading text nodes (e.g. clipped sr-only / icon ligature) to find indented thinking header", () => {
+    const strayZero = {
+      closest: () => null,
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 0, width: 16, height: 16 }),
+    };
+    const headerSpan = {
+      closest: () => null,
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 240, width: 180, height: 24 }),
+    };
+    const nodes = [
+      { nodeValue: "spark", parentElement: strayZero },
+      { nodeValue: "Finished thinking", parentElement: headerSpan },
+    ];
+    let idx = 0;
+    let activeNode: (typeof nodes)[number] | null = null;
+    const host = {
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({
+          nextNode: () => (idx < nodes.length ? nodes[idx++] : null),
+        }),
+        createRange: () => ({
+          setStart(n: (typeof nodes)[number]) {
+            activeNode = n;
+          },
+          setEnd() {},
+          getBoundingClientRect: () =>
+            activeNode === nodes[1] ? { left: 240, width: 14, height: 20 } : { left: 0, width: 16, height: 16 },
+        }),
+      },
+    };
+    expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 0, SEL)).toBe(240);
+  });
+
+  test("aligns to aria-hidden visible thinking header label instead of skipping to .ggpp-response-timer badge", () => {
+    const ariaHiddenLabel = {
+      closest: (s: string) => (s.includes('[aria-hidden="true"]') ? {} : null),
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 164, width: 220, height: 24 }),
+    };
+    const timerBadge = {
+      closest: (s: string) => (s.includes(".ggpp-response-timer") || s.includes('[class*="ggpp-"]') ? {} : null),
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 420, width: 56, height: 20 }),
+    };
+    const nodes = [
+      { nodeValue: "分析并修复持续存在的异常问题", parentElement: ariaHiddenLabel },
+      { nodeValue: "1m 35s", parentElement: timerBadge },
+    ];
+    let idx = 0;
+    let activeNode: (typeof nodes)[number] | null = null;
+    const host = {
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({
+          nextNode: () => (idx < nodes.length ? nodes[idx++] : null),
+        }),
+        createRange: () => ({
+          setStart(n: (typeof nodes)[number]) {
+            activeNode = n;
+          },
+          setEnd() {},
+          getBoundingClientRect: () =>
+            activeNode === nodes[0] ? { left: 164, width: 14, height: 20 } : { left: 420, width: 10, height: 16 },
+        }),
+      },
+    };
+    expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 0, SEL)).toBe(164);
+  });
 });
 
 describe("buildUserFallbackKey & chronological guard", () => {
