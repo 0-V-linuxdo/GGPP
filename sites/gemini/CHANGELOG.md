@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.70 - 2026-12-12
+
+- **CustomGreeting / Gemini Adapter**: Extend `SEL.greeting` to match Gemini's new home greeting (`modular-zero-state assistant-messages-primary h1` / `modular-zero-state h1:not(.ggpp-greeting)`), which no longer uses `.greeting-headline`.
+- **NoStarters**: Harden both CSS sibling selectors and JS `markZeroStateRecommendations` guards to protect `assistant-messages-primary` and `h1` directly as well as wrapper elements.
+
 ## 0.2.69 - 2026-12-12
 
 - **NoStarters**: Scope `zero-state-block-picker` hiding strictly to `zero-state-block-picker:has(suggestion-block, suggestion)` so the greeting picker (`assistant-messages-primary` / `h1`) above the composer stays visible.

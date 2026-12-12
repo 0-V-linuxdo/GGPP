@@ -48,7 +48,7 @@ export const SEL = {
   conversationMenuButton: "conversation-actions-icon",
   tempChatButton: "gem-icon-button.temp-chat-button",
   zeroState: ":is(modular-zero-state, zero-state-block-picker)",
-  greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline)",
+  greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline, modular-zero-state assistant-messages-primary h1, modular-zero-state h1:not(.ggpp-greeting))",
   overlay: ".cdk-overlay-container",
   error: ":is(response-container .error-message, .response-error, [data-test-id='error-message'])",
   codeBlock: "code-block",

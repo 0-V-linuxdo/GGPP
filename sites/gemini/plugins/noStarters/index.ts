@@ -7,7 +7,7 @@ const HIDE_ATTR = "data-ggpp-no-starters";
 export const NO_STARTERS_CSS = `
   modular-zero-state :is(
     zero-state-block-picker:has(suggestion-block, suggestion),
-    zero-state-block-picker ~ :not(:has(assistant-messages-primary, h1)),
+    zero-state-block-picker ~ :not(assistant-messages-primary):not(h1):not(:has(assistant-messages-primary, h1)),
     suggestion-block,
     suggestion,
     .bottom-section-container:has(suggestion-block, suggestion),
@@ -47,8 +47,8 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
       let sib = cur.nextElementSibling as HTMLElement | null;
       while (sib) {
         const keep =
-          sib.matches("input-container, input-area-v2, .blur-bg, h1, chat-spark-toggle") ||
-          !!sib.querySelector("input-container, input-area-v2, h1.greeting-headline, chat-spark-toggle");
+          sib.matches("input-container, input-area-v2, .blur-bg, assistant-messages-primary, h1, chat-spark-toggle") ||
+          !!sib.querySelector("input-container, input-area-v2, assistant-messages-primary, h1, chat-spark-toggle");
         if (!keep) {
           if (hide) sib.setAttribute(HIDE_ATTR, "1");
           else sib.removeAttribute(HIDE_ATTR);
