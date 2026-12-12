@@ -6,7 +6,11 @@ const HIDE_ATTR = "data-ggpp-no-starters";
 
 export const NO_STARTERS_CSS = `
   modular-zero-state :is(
+    zero-state-block-picker,
     zero-state-block-picker ~ *,
+    suggestion-block,
+    suggestion,
+    .bottom-section-container:has(> zero-state-block-picker:only-child),
     chat-spark-toggle ~ :not(input-container):not(:has(input-container)):not(.blur-bg),
     :has(> chat-spark-toggle) ~ :not(input-container):not(:has(input-container)):not(.blur-bg),
     .zero-state-suggestions,
