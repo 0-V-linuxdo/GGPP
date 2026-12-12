@@ -211,7 +211,7 @@ export default definePlugin({
           for (const media of el.querySelectorAll<HTMLElement>(
             "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *",
           )) {
-            if (media.closest?.('[class*="ggpp-"], [id^="ggpp-"]')) continue;
+            if (media.closest?.(".ggpp-response-timer, #ggpp-response-model, .ggpp-star-btn, .ggpp-cls")) continue;
             const r = media.getBoundingClientRect();
             if (r.width <= 0 || r.height <= 0) continue;
             if (r.top < topMost) topMost = r.top;

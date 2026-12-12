@@ -132,14 +132,14 @@ describe("resolveModelTimestampStart", () => {
     expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 0, SEL)).toBe(240);
   });
 
-  test("aligns to aria-hidden visible thinking header label instead of skipping to .ggpp-response-timer badge", () => {
+  test("aligns to aria-hidden visible thinking header inside .ggpp-wide instead of skipping to .ggpp-response-timer badge", () => {
     const ariaHiddenLabel = {
-      closest: (s: string) => (s.includes('[aria-hidden="true"]') ? {} : null),
+      closest: (s: string) => (s.includes('[aria-hidden="true"]') || s.includes('[class*="ggpp-"]') ? {} : null),
       parentElement: null,
       getBoundingClientRect: () => ({ left: 164, width: 220, height: 24 }),
     };
     const timerBadge = {
-      closest: (s: string) => (s.includes(".ggpp-response-timer") || s.includes('[class*="ggpp-"]') ? {} : null),
+      closest: (s: string) => (s.includes(".ggpp-response-timer") ? {} : null),
       parentElement: null,
       getBoundingClientRect: () => ({ left: 420, width: 56, height: 20 }),
     };
