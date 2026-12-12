@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { resolveModelTimestampStart, type ModelAnchorRect } from "./anchor";
-import { buildUserFallbackKey } from "./index";
+import { buildUserFallbackKey, isFallbackTimestampConsistent } from "./index";
 
 const SEL = {
   modelText: ":is(message-content .markdown-main-panel, message-content .markdown)",
@@ -52,9 +52,17 @@ describe("resolveModelTimestampStart", () => {
     });
     expect(resolveModelTimestampStart(host, 0, SEL)).toBeNull();
   });
+
+  test("does not snap to 0 when a full-width wrapper precedes an indented thinking button", () => {
+    const host = mockHost({
+      [SEL.modelText]: [{ left: 0, width: 900, height: 24 }],
+      [`${SEL.thoughts} button`]: [{ left: 152, width: 180, height: 32 }],
+    });
+    expect(resolveModelTimestampStart(host, 0, SEL)).toBe(152);
+  });
 });
 
-describe("buildUserFallbackKey", () => {
+describe("buildUserFallbackKey & chronological guard", () => {
   test("keeps first occurrence backwards-compatible and disambiguates duplicate prompts like 重试", () => {
     const k0 = buildUserFallbackKey("chat-1", "重试", 0);
     const k1 = buildUserFallbackKey("chat-1", "重试", 1);
@@ -65,5 +73,14 @@ describe("buildUserFallbackKey", () => {
     expect(k2).toBe(`${k0}#2`);
     expect(new Set([k0, k1, k2]).size).toBe(3);
     expect(buildUserFallbackKey("chat-1", "", 0)).toBeNull();
+  });
+
+  test("rejects stale fallback timestamps that violate neighbor chronology", () => {
+    const dec11 = Date.UTC(2026, 11, 11, 10, 43);
+    const dec12Prev = Date.UTC(2026, 11, 12, 10, 35);
+    const dec12Next = Date.UTC(2026, 11, 12, 10, 39);
+    expect(isFallbackTimestampConsistent(dec11, dec12Prev, dec12Next)).toBe(false);
+    expect(isFallbackTimestampConsistent(dec11, undefined, dec12Next)).toBe(false);
+    expect(isFallbackTimestampConsistent(dec12Prev + 60_000, dec12Prev, dec12Next)).toBe(true);
   });
 });

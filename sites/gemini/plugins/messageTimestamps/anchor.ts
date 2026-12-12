@@ -27,22 +27,22 @@ export function resolveModelTimestampStart(
     `${selectors.thoughts} :is(.thoughts-header-button, [data-test-id='thoughts-header-button'])`,
     `${selectors.thoughts} button`,
     `${selectors.thoughts} .thoughts-header`,
+    `button[aria-expanded], [data-test-id*="thought" i] button, [class*="thought" i] button, [class*="thinking" i] button`,
     "message-content",
     selectors.thoughts,
   ];
 
+  let fallbackZero: number | null = null;
   for (const selector of prioritySelectors) {
     const nodes = host.querySelectorAll(selector);
-    let firstVisibleOffset: number | null = null;
     for (let i = 0; i < nodes.length; i++) {
       const rect = nodes[i].getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       const offset = Math.max(0, rect.left - boxLeft);
       if (offset > 0) return offset;
-      if (firstVisibleOffset === null) firstVisibleOffset = offset;
+      if (fallbackZero === null) fallbackZero = 0;
     }
-    if (firstVisibleOffset !== null) return firstVisibleOffset;
   }
 
-  return null;
+  return fallbackZero;
 }

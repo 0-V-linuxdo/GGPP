@@ -89,6 +89,14 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
           return { el, mode: "after", isThinking: true };
         }
       }
+      for (const el of root.querySelectorAll<HTMLElement>("span, div, p")) {
+        if ((el.childElementCount ?? 0) > 2) continue;
+        if (el.closest?.("user-query, message-actions, .ggpp-response-timer")) continue;
+        const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
+          return { el, mode: "after", isThinking: true };
+        }
+      }
     } catch {
       /* ignore test mocks without selector support */
     }
@@ -200,16 +208,40 @@ export default definePlugin({
       }
     };
 
+    const hasDoneBadge = (root: ParentNode): boolean => {
+      try {
+        return !!root.querySelector?.(`.${TIMER_BADGE_CLASS}[data-state="done"]`);
+      } catch {
+        return false;
+      }
+    };
+
+    const isStaleBeforeLatestUser = (node: ParentNode): boolean => {
+      const users = gemini.qa(gemini.SEL.userQuery);
+      const lastUser = users[users.length - 1];
+      if (!lastUser || node === lastUser) return false;
+      if (typeof (node as Node).contains === "function" && (node as Node).contains(lastUser)) return false;
+      if (typeof lastUser.compareDocumentPosition === "function") {
+        const pos = lastUser.compareDocumentPosition(node as Node);
+        // Reject nodes that precede the latest user query in document order (previous turn).
+        if (pos & 2 /* DOCUMENT_POSITION_PRECEDING */) return true;
+      }
+      return false;
+    };
+
     const candidateRoots = (preferredRoot?: ParentNode | null): ParentNode[] => {
       const roots: ParentNode[] = [];
       const push = (node: ParentNode | null | undefined) => {
-        if (node && !roots.includes(node)) roots.push(node);
+        if (!node || roots.includes(node)) return;
+        if (isStaleBeforeLatestUser(node) || hasDoneBadge(node)) return;
+        roots.push(node);
       };
+      // Prefer the newest conversation turn first so a new timer never attaches to the previous turn's response.
+      const turns = gemini.qa(gemini.SEL.conversationTurn);
+      if (turns.length > 0) push(turns[turns.length - 1]);
       push(preferredRoot);
       const responses = gemini.qa(gemini.SEL.modelResponse);
       if (responses.length > 0) push(responses[responses.length - 1]);
-      const turns = gemini.qa(gemini.SEL.conversationTurn);
-      if (turns.length > 0) push(turns[turns.length - 1]);
       return roots;
     };
 

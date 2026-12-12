@@ -33,6 +33,24 @@ export function buildUserFallbackKey(
   return occurrence > 0 ? `${base}#${occurrence}` : base;
 }
 
+/**
+ * Guard against stale text-hash collisions in virtualized long chats (e.g. a
+ * new "重试" at the bottom hitting an older "重试" scrolled out of the DOM).
+ * Rejects any fallback timestamp that violates chronological order relative to
+ * known neighboring timestamps in the same conversation.
+ */
+export function isFallbackTimestampConsistent(
+  candidate: number,
+  prevTimestamp: number | undefined,
+  nextTimestamp: number | undefined,
+): boolean {
+  if (!Number.isFinite(candidate) || candidate <= 0) return false;
+  if (prevTimestamp !== undefined && candidate < prevTimestamp - 60_000) return false;
+  if (nextTimestamp !== undefined && candidate > nextTimestamp + 60_000) return false;
+  if (nextTimestamp !== undefined && nextTimestamp - candidate > 10 * 60_000) return false;
+  return true;
+}
+
 export default definePlugin({
   id: "messageTimestamps",
   name: "MessageTimestamps",
@@ -72,15 +90,44 @@ export default definePlugin({
       ${immersiveTimestampHideCss()} { display: none !important; }
     `);
 
-    /** Stable keys: the reply's id for replies; turn/response id (or occurrence-indexed text hash fallback) for prompts. */
-    const keyOf = (el: HTMLElement) => {
+    /** Live timestamps for newly sent user prompts before Gemini assigns a stable turn/response ID. */
+    const pendingUserStamps = new WeakMap<HTMLElement, number>();
+
+    const extractResponseId = (respEl: HTMLElement | null | undefined): string | null => {
+      if (!respEl) return null;
+      const direct = gemini.responseId(respEl);
+      if (direct) return direct;
+      const idEl = respEl.querySelector<HTMLElement>(
+        "[id^='message-content-id-'], [id^='model-response-message-content']",
+      );
+      const raw = idEl?.id || respEl.id || "";
+      const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content)/, "");
+      return cleaned || null;
+    };
+
+    const pairedModelResponse = (userEl: HTMLElement, msgs = gemini.messages()): HTMLElement | null => {
+      const turnEl = userEl.closest<HTMLElement>(gemini.SEL.conversationTurn);
+      const inTurn = turnEl?.querySelector<HTMLElement>(gemini.SEL.modelResponse);
+      if (inTurn) return inTurn;
+      const idx = msgs.findIndex((m) => m.el === userEl);
+      if (idx >= 0 && msgs[idx + 1]?.role === "model") return msgs[idx + 1].el;
+      return null;
+    };
+
+    /** Stable keys: the reply's id for replies; turn/paired-response id (or occurrence-indexed text hash fallback) for prompts. */
+    const resolveKey = (
+      el: HTMLElement,
+      msgs = gemini.messages(),
+    ): { key: string; isFallback: boolean } | null => {
       const turnEl = el.closest<HTMLElement>(gemini.SEL.conversationTurn);
       const turn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
-      if (el.matches(gemini.SEL.modelResponse)) return turn ? `${turn}:m` : gemini.responseId(el);
-      if (turn) return `${turn}:u`;
-      const siblingResp = turnEl?.querySelector<HTMLElement>(gemini.SEL.modelResponse);
-      const siblingRespId = siblingResp ? gemini.responseId(siblingResp) : null;
-      if (siblingRespId) return `${siblingRespId}:u`;
+      if (el.matches(gemini.SEL.modelResponse)) {
+        const k = turn ? `${turn}:m` : extractResponseId(el);
+        return k ? { key: k, isFallback: false } : null;
+      }
+      if (turn) return { key: `${turn}:u`, isFallback: false };
+      const respId = extractResponseId(pairedModelResponse(el, msgs));
+      if (respId) return { key: `${respId}:u`, isFallback: false };
       const text = gemini.messageText(el, "user").slice(0, 240);
       if (!text) return null;
       let occurrence = 0;
@@ -88,7 +135,16 @@ export default definePlugin({
         if (other === el) break;
         if (gemini.messageText(other, "user").slice(0, 240) === text) occurrence++;
       }
-      return buildUserFallbackKey(gemini.route().conversationId, text, occurrence);
+      const key = buildUserFallbackKey(gemini.route().conversationId, text, occurrence);
+      return key ? { key, isFallback: true } : null;
+    };
+
+    const stableStampOf = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): number | undefined => {
+      const pending = pendingUserStamps.get(el);
+      if (pending) return pending;
+      const info = resolveKey(el, msgs);
+      if (!info || info.isFallback) return undefined;
+      return stamps[info.key];
     };
 
     const fmt = (t: number) => {
@@ -98,9 +154,38 @@ export default definePlugin({
       return today || !ctx.settings.showDate ? time : `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${time}`;
     };
 
-    function label(el: HTMLElement) {
-      const key = keyOf(el);
-      const t = key ? stamps[key] : undefined;
+    function label(el: HTMLElement, msgs = gemini.messages()) {
+      const info = resolveKey(el, msgs);
+      let t: number | undefined = pendingUserStamps.get(el);
+      if (t && info && !info.isFallback && !stamps[info.key]) {
+        stamps[info.key] = t;
+        save();
+      }
+      if (!t && info) {
+        const stored = stamps[info.key];
+        if (stored) {
+          if (!info.isFallback) {
+            t = stored;
+          } else {
+            const idx = msgs.findIndex((m) => m.el === el);
+            let prevT: number | undefined;
+            let nextT: number | undefined;
+            if (idx >= 0) {
+              for (let i = idx - 1; i >= 0; i--) {
+                prevT = stableStampOf(msgs[i].el, msgs);
+                if (prevT !== undefined) break;
+              }
+              for (let i = idx + 1; i < msgs.length; i++) {
+                nextT = stableStampOf(msgs[i].el, msgs);
+                if (nextT !== undefined) break;
+              }
+            }
+            if (isFallbackTimestampConsistent(stored, prevT, nextT)) {
+              t = stored;
+            }
+          }
+        }
+      }
       if (!t || (ctx.settings.hideOwnMessages && el.matches(gemini.SEL.userQuery))) {
         el.removeAttribute("data-ggpp-ts");
         return;
@@ -145,15 +230,25 @@ export default definePlugin({
         stamp(msgs.findLast((m) => m.role === "model")?.el, unstampedReplyAt);
         unstampedReplyAt = 0;
       }
-      msgs.forEach((m) => label(m.el));
+      msgs.forEach((m) => label(m.el, msgs));
     };
 
     const stamp = (el: HTMLElement | undefined, t: number) => {
-      const key = el && keyOf(el);
-      if (!el || !key || stamps[key]) return;
-      stamps[key] = t;
-      label(el);
-      save();
+      if (!el) return;
+      if (el.matches(gemini.SEL.userQuery) && !pendingUserStamps.has(el)) {
+        pendingUserStamps.set(el, t);
+      }
+      const msgs = gemini.messages();
+      const info = resolveKey(el, msgs);
+      if (!info) {
+        label(el, msgs);
+        return;
+      }
+      if (!stamps[info.key]) {
+        stamps[info.key] = t;
+        save();
+      }
+      label(el, msgs);
     };
 
     // Your prompt: the moment you send it, applied to the prompt that appears next.
@@ -189,9 +284,15 @@ export default definePlugin({
       replyStart = 0;
       setTimeout(() => {
         const msgs = gemini.messages();
-        stamp(msgs.findLast((m) => m.role === "model")?.el, start);
+        const lastUserIdx = msgs.findLastIndex((m) => m.role === "user");
+        const lastModelIdx = msgs.findLastIndex((m) => m.role === "model");
+        if (lastModelIdx > lastUserIdx) {
+          stamp(msgs[lastModelIdx]?.el, start);
+        }
         unstampedReplyAt = 0;
-        stamp(msgs.findLast((m) => m.role === "user")?.el, sent);
+        if (lastUserIdx >= 0) {
+          stamp(msgs[lastUserIdx]?.el, sent);
+        }
       }, 300);
     });
 

@@ -54,6 +54,10 @@ function makeStub(
         if (sel.includes('type="checkbox"') && n.tagName === "INPUT" && n.attrs.type === "checkbox") return true;
         if (sel.includes('role="checkbox"') && n.attrs.role === "checkbox") return true;
         if (sel.includes("mat-checkbox") && n.tagName === "MAT-CHECKBOX") return true;
+        if (sel.includes("gem-checkbox") && n.tagName === "GEM-CHECKBOX") return true;
+        if (sel.includes("md-checkbox") && n.tagName === "MD-CHECKBOX") return true;
+        if (sel.includes("mwc-checkbox") && n.tagName === "MWC-CHECKBOX") return true;
+        if (sel.includes("*")) return true;
         if (sel.includes('role="dialog"') && n.attrs.role === "dialog") return true;
         if (sel.includes("mat-dialog-container") && n.tagName === "MAT-DIALOG-CONTAINER") return true;
         return false;
@@ -154,7 +158,7 @@ describe("autoConnectConnector helpers", () => {
     expect(step2?.kind).toBe("connect");
     expect(step2?.target).toBe(connectBtn as unknown as HTMLElement);
 
-    // Expired handoff + non-matching URL is not auto-confirmed.
+    // Expired handoff + non-matching URL returns "wait" (never auto-confirms, and blocks re-clicking Continue behind the open modal).
     const expired = findMcpDialogAction(
       root as unknown as ParentNode,
       ["webcodex"],
@@ -162,7 +166,8 @@ describe("autoConnectConnector helpers", () => {
       now,
       alwaysVisible,
     );
-    expect(expired).toBeNull();
+    expect(expired?.kind).toBe("wait");
+    expect(expired?.target).toBeUndefined();
 
     // Direct URL/host match works even without Step-1 handoff.
     const direct = findMcpDialogAction(
@@ -173,5 +178,30 @@ describe("autoConnectConnector helpers", () => {
       alwaysVisible,
     );
     expect(direct?.kind).toBe("connect");
+  });
+
+  test("findMcpDialogAction detects custom Shadow DOM checkbox (gem-checkbox/md-checkbox) and waits while Connect is disabled", () => {
+    const innerInput = makeStub("input", { attrs: { type: "checkbox" }, checked: false });
+    const gemCheckbox = makeStub("gem-checkbox", {});
+    (gemCheckbox as unknown as { shadowRoot: unknown }).shadowRoot = {
+      querySelector: (sel: string) => (sel.includes('type="checkbox"') ? innerInput : null),
+    };
+    const heading = makeStub("h2", { text: "Connect this MCP server" });
+    const url = makeStub("div", { text: "https://macbook-pro.tail536f7a.ts.net:8443/mcp" });
+    const connectBtn = makeStub("button", { text: "Connect", disabled: true });
+    const dialog = makeStub("div", {
+      attrs: { role: "dialog" },
+      children: [heading, url, gemCheckbox, connectBtn],
+    });
+    const root = makeStub("div", { children: [dialog] });
+
+    const step1 = findMcpDialogAction(root as unknown as ParentNode, ["macbook-pro.tail536f7a.ts.net"], null, 1000, alwaysVisible);
+    expect(step1?.kind).toBe("check");
+    expect(step1?.target).toBe(gemCheckbox as unknown as HTMLElement);
+
+    // Checked, but Connect still disabled briefly -> returns "wait" so Continue card behind modal is never re-clicked.
+    innerInput.checked = true;
+    const waiting = findMcpDialogAction(root as unknown as ParentNode, ["macbook-pro.tail536f7a.ts.net"], null, 1000, alwaysVisible);
+    expect(waiting?.kind).toBe("wait");
   });
 });

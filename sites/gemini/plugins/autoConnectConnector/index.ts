@@ -18,10 +18,12 @@ export const MCP_DIALOG_RE =
 const CONTINUE_BTN_RE = /^(?:continue|connect|reconnect|继续|连接|重新连接)$/i;
 const DISMISS_BTN_RE = /^(?:no thanks|cancel|dismiss|不用了|取消)$/i;
 const CONNECT_BTN_RE = /^(?:connect|连接)$/i;
+const RISK_LABEL_RE = /understand and accept|security and privacy risks|了解并接受|安全与隐私风险|安全及隐私风险/i;
 
 export const PENDING_HANDOFF_MS = 15_000;
-const CLICK_COOLDOWN_MS = 2_500;
-const CHECKBOX_COOLDOWN_MS = 600;
+const CARD_CLICK_COOLDOWN_MS = 30_000;
+const CONNECT_CLICK_COOLDOWN_MS = 3_000;
+const CHECKBOX_COOLDOWN_MS = 800;
 
 /** Normalize user-configured connector names or URLs/hosts into lowercase tokens. */
 export function parseConnectorAllowlist(raw: unknown): string[] {
@@ -50,12 +52,60 @@ function isDisabled(el: Element): boolean {
   return !!html.disabled || el.getAttribute("disabled") !== null || el.getAttribute("aria-disabled") === "true";
 }
 
+function innerCheckboxControl(el: Element): HTMLElement | null {
+  const shadow = (el as HTMLElement & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+  if (shadow) {
+    const inner = shadow.querySelector<HTMLElement>('input[type="checkbox"], [role="checkbox"], button');
+    if (inner) return inner;
+  }
+  if (el.tagName === "INPUT" && el.getAttribute("type") === "checkbox") return el as HTMLElement;
+  const nested = el.querySelector?.<HTMLElement>('input[type="checkbox"], [role="checkbox"]');
+  if (nested) return nested;
+  return el as HTMLElement;
+}
+
 function isCheckboxChecked(el: Element): boolean {
-  const input = (el.tagName === "INPUT" ? el : el.querySelector?.("input[type='checkbox']")) as HTMLInputElement | null;
-  if (input && typeof input.checked === "boolean") return input.checked;
-  if (el.getAttribute("aria-checked") === "true") return true;
-  const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "";
-  return /\bmat-mdc-checkbox-checked\b|\bmdc-checkbox--selected\b/.test(cls);
+  const ctrl = innerCheckboxControl(el) as (HTMLInputElement & { selected?: boolean }) | null;
+  if (ctrl) {
+    if (typeof ctrl.checked === "boolean" && ctrl.checked) return true;
+    if (typeof ctrl.selected === "boolean" && ctrl.selected) return true;
+    if (ctrl.getAttribute?.("aria-checked") === "true") return true;
+  }
+  const host = el as HTMLElement & { checked?: boolean; selected?: boolean };
+  if (typeof host.checked === "boolean" && host.checked) return true;
+  if (typeof host.selected === "boolean" && host.selected) return true;
+  if (el.getAttribute("aria-checked") === "true" || el.getAttribute("checked") !== null) return true;
+  const cls = typeof host.className === "string" ? host.className : "";
+  return /\bmat-mdc-checkbox-checked\b|\bmdc-checkbox--selected\b|\bis-checked\b/.test(cls);
+}
+
+/** Find the risk-acknowledgement checkbox inside an MCP dialog (including custom/Shadow DOM checkboxes). */
+export function findDialogCheckbox(dialog: ParentNode): HTMLElement | null {
+  if (!dialog || typeof dialog.querySelector !== "function") return null;
+  const direct = dialog.querySelector<HTMLElement>(
+    'input[type="checkbox"], [role="checkbox"], mat-checkbox, gem-checkbox, md-checkbox, mwc-checkbox',
+  );
+  if (direct) return direct;
+  if (typeof dialog.querySelectorAll === "function") {
+    for (const el of dialog.querySelectorAll<HTMLElement>("label, *")) {
+      if (el.tagName.includes("CHECKBOX")) return el;
+      if (el.tagName === "LABEL" && RISK_LABEL_RE.test(el.textContent ?? "")) return el;
+    }
+  }
+  return null;
+}
+
+/** Click a checkbox reliably across native inputs, Angular Material mat-checkbox, and Shadow DOM checkboxes. */
+export function toggleCheckbox(el: HTMLElement): void {
+  const ctrl = innerCheckboxControl(el);
+  if (ctrl && typeof ctrl.click === "function") {
+    ctrl.click();
+  } else if (typeof el.click === "function") {
+    el.click();
+  }
+  if (!isCheckboxChecked(el) && ctrl !== el && typeof el.click === "function") {
+    el.click();
+  }
 }
 
 export interface ConnectorCardMatch {
@@ -105,15 +155,17 @@ export function findConnectorContinueCard(
 
 export interface McpDialogAction {
   dialog: HTMLElement;
-  kind: "check" | "connect";
-  target: HTMLElement;
-  matched: string;
+  kind: "check" | "connect" | "wait";
+  target?: HTMLElement;
+  matched?: string;
 }
 
 /**
  * Inspect visible dialogs for Gemini's "Connect this MCP server" confirmation
- * modal. Returns the next step ("check" the risk box, or click "Connect") when
- * authorized by `allowlist` or a recent Step-1 `pendingConnector` handoff.
+ * modal. Returns:
+ * - `"check"` to tick the risk checkbox
+ * - `"connect"` to click the enabled Connect button
+ * - `"wait"` when an MCP dialog is currently open (preventing re-clicking the inline Continue card behind it!)
  */
 export function findMcpDialogAction(
   root: ParentNode,
@@ -136,11 +188,9 @@ export function findMcpDialogAction(
     if (!text || !MCP_DIALOG_RE.test(text)) continue;
 
     const matched = matchesAllowlist(text, allowlist) ?? handoffActive;
-    if (!matched) continue;
+    if (!matched) return { dialog, kind: "wait" };
 
-    const checkbox = dialog.querySelector<HTMLElement>(
-      'input[type="checkbox"], [role="checkbox"], mat-checkbox',
-    );
+    const checkbox = findDialogCheckbox(dialog);
     if (checkbox && !isCheckboxChecked(checkbox)) {
       return { dialog, kind: "check", target: checkbox, matched };
     }
@@ -152,6 +202,7 @@ export function findMcpDialogAction(
         return { dialog, kind: "connect", target: btn, matched };
       }
     }
+    return { dialog, kind: "wait", matched };
   }
   return null;
 }
@@ -203,26 +254,27 @@ export default definePlugin({
         pendingHandoff = null;
       }
 
-      if (autoAcceptDialog) {
-        const dialogAction = findMcpDialogAction(document, allowlist, pendingHandoff, now);
-        if (dialogAction) {
-          const cooldown = dialogAction.kind === "check" ? CHECKBOX_COOLDOWN_MS : CLICK_COOLDOWN_MS;
+      const dialogAction = findMcpDialogAction(document, allowlist, pendingHandoff, now);
+      if (dialogAction) {
+        if (autoAcceptDialog && dialogAction.target) {
+          const cooldown = dialogAction.kind === "check" ? CHECKBOX_COOLDOWN_MS : CONNECT_CLICK_COOLDOWN_MS;
           if (canClick(dialogAction.target, cooldown, now)) {
             clickedAt.set(dialogAction.target, now);
-            dialogAction.target.click();
             if (dialogAction.kind === "check") {
-              // Re-scan shortly after checking the box so the enabled Connect button is clicked promptly.
+              toggleCheckbox(dialogAction.target);
               schedule(120);
             } else {
+              dialogAction.target.click();
               pendingHandoff = null;
             }
           }
-          return;
         }
+        // Never click the inline Continue card behind an already-open MCP dialog.
+        return;
       }
 
       const card = findConnectorContinueCard(document, allowlist);
-      if (card && canClick(card.button, CLICK_COOLDOWN_MS, now)) {
+      if (card && canClick(card.button, CARD_CLICK_COOLDOWN_MS, now)) {
         clickedAt.set(card.button, now);
         pendingHandoff = { matched: card.matched, at: now };
         card.button.click();
