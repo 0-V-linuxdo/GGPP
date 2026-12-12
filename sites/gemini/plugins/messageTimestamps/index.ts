@@ -1,6 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi, ResponseEvent } from "../gemini";
+import type { GeminiApi, ResponseEvent, Route } from "../gemini";
 import { immersiveTimestampHideCss } from "../gemini/taskLayout";
 import { resolveModelTimestampStart } from "./anchor";
 
@@ -161,6 +161,18 @@ export function shouldAutoStampLiveModelResponse(opts: {
   if (!isLastModelResponse || hasExistingStamp) return false;
   if (now - routeLoadedAt < graceMs) return false;
   return isGenerating || hasRecentSendOrReply || pairedUserRecentlyStamped;
+}
+
+/**
+ * True when an in-flight send/reply belongs to the active conversation, including
+ * a brand-new chat started from `/app` (`fromId === null`) that just adopted its
+ * server-assigned `conversationId`.
+ */
+export function isSameOrAdoptedConversation(
+  fromId: string | null,
+  currentId: string | null,
+): boolean {
+  return fromId === currentId || (fromId === null && currentId !== null);
 }
 
 /**
@@ -366,6 +378,9 @@ export default definePlugin({
           const { endPx, topPx } = computeUserTimestampOffsets(box, topMost, rightMost);
           el.style.setProperty("--ggpp-ts-end", `${endPx}px`);
           el.style.setProperty("--ggpp-ts-top", `${topPx}px`);
+        } else {
+          // Empty/hidden user-query (e.g. internal subagent wakeup turn with no bubble or media): don't show a floating timestamp.
+          el.removeAttribute("data-ggpp-ts");
         }
       }
     }
@@ -413,15 +428,30 @@ export default definePlugin({
       lastSendActivityAt = now;
       lastSendActivityIn = cid;
     };
+    const hasVisibleUserBox = (el: HTMLElement): boolean => {
+      const bubble = el.querySelector<HTMLElement>(gemini.SEL.userBubble);
+      if (bubble) {
+        const b = bubble.getBoundingClientRect();
+        if (b.width > 0 && b.height > 0) return true;
+      }
+      for (const media of el.querySelectorAll<HTMLElement>(
+        "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *",
+      )) {
+        const r = media.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return true;
+      }
+      return false;
+    };
+
     const validSentAt = (refTime = Date.now(), maxAgeMs = 60_000): number => {
       if (!sentAt) return 0;
-      if (sentIn !== gemini.route().conversationId) return 0;
+      if (!isSameOrAdoptedConversation(sentIn, gemini.route().conversationId)) return 0;
       if (refTime < sentAt - 5_000 || refTime - sentAt > maxAgeMs) return 0;
       return sentAt;
     };
     const hasRecentSendActivity = (now = Date.now(), maxAgeMs = 60_000): boolean =>
       lastSendActivityAt > 0 &&
-      lastSendActivityIn === gemini.route().conversationId &&
+      isSameOrAdoptedConversation(lastSendActivityIn, gemini.route().conversationId) &&
       now >= lastSendActivityAt - 5_000 &&
       now - lastSendActivityAt <= maxAgeMs;
     const SEND_OR_STEER_BTN_SEL = [
@@ -483,7 +513,7 @@ export default definePlugin({
           const userEl = msgs[lastUserIdx]?.el;
           const userInfo = userEl ? resolveKey(userEl, msgs) : null;
           const userAlreadyStamped = !!userEl && (pendingStamps.has(userEl) || !!(userInfo && !userInfo.isFallback && stamps[userInfo.key]));
-          if (!userAlreadyStamped) {
+          if (userEl && !userAlreadyStamped && hasVisibleUserBox(userEl)) {
             stamp(userEl, sent);
           }
         }
@@ -492,6 +522,10 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.userQuery, (el) => {
+        if (!hasVisibleUserBox(el)) {
+          label(el);
+          return;
+        }
         const now = Date.now();
         const all = gemini.qa(gemini.SEL.userQuery);
         const isLast = all.length === 0 || all[all.length - 1] === el;
@@ -544,14 +578,22 @@ export default definePlugin({
             hasExistingStamp,
           })
         ) {
-          stamp(el, replyStart || now);
+          const liveStart = replyStart > 0 && now - replyStart <= 15_000 ? replyStart : now;
+          stamp(el, liveStart);
         }
         label(el, msgs);
       }),
     );
     // Re-apply after navigation and layout changes (and in case Gemini replaced a host).
-    ctx.on("gemini:route", () => {
-      routeLoadedAt = Date.now();
+    ctx.on("gemini:route", ({ route, prev }: { route?: Route; prev?: Route } = {}) => {
+      if (prev?.conversationId === null && route?.conversationId) {
+        // Brand-new chat created from /app: adopt its new ID without blocking Turn 1 auto-stamping.
+        if (sentIn === null) sentIn = route.conversationId;
+        if (lastSendActivityIn === null) lastSendActivityIn = route.conversationId;
+        if (unstampedIn === null) unstampedIn = route.conversationId;
+      } else {
+        routeLoadedAt = Date.now();
+      }
       ctx.setTimeout(relabel, 600);
     });
     ctx.setInterval(relabel, 2000);
