@@ -8,6 +8,9 @@ import {
   isSameOrAdoptedConversation,
   isStableDomId,
   NEW_CONV_BUCKET,
+  normalizePromptTextForHash,
+  normalizeTurnOrResponseHex,
+  resolveConsistentFallbackFromStamps,
   resolveUserStoredTimestamp,
   shouldAutoStampLiveModelResponse,
   shouldAutoStampLiveUserQuery,
@@ -445,5 +448,57 @@ describe("buildUserFallbackKey & chronological guard", () => {
     expect(isSameOrAdoptedConversation("c_abc123", "c_abc123")).toBe(true);
     expect(isSameOrAdoptedConversation("c_abc123", "c_other")).toBe(false);
     expect(isSameOrAdoptedConversation("c_abc123", null)).toBe(false);
+  });
+
+  test("normalizeTurnOrResponseHex unifies bare .conversation-container hex and r_ message-content IDs", () => {
+    expect(normalizeTurnOrResponseHex("eb13b992a05c9c6f")).toBe("eb13b992a05c9c6f");
+    expect(normalizeTurnOrResponseHex("r_eb13b992a05c9c6f")).toBe("eb13b992a05c9c6f");
+    expect(normalizeTurnOrResponseHex("message-content-id-r_eb13b992a05c9c6f")).toBe("eb13b992a05c9c6f");
+    expect(normalizeTurnOrResponseHex("model-response-message-contentr_eb13b992a05c9c6f")).toBe("eb13b992a05c9c6f");
+    expect(normalizeTurnOrResponseHex("model-response-message-content-r_EB13B992A05C9C6F")).toBe("eb13b992a05c9c6f");
+    expect(normalizeTurnOrResponseHex("user-query-content-0")).toBeNull();
+    expect(normalizeTurnOrResponseHex("cdk-overlay-0")).toBeNull();
+    expect(normalizePromptTextForHash("  @Webcodex \n\n  检查时间戳  ")).toBe("@Webcodex 检查时间戳");
+  });
+
+  test("resolveConsistentFallbackFromStamps rescues virtualized duplicate #occ shifts and /app __new__ early switches", () => {
+    const dec11 = Date.UTC(2026, 11, 11, 10, 0);
+    const dec12Turn1 = Date.UTC(2026, 11, 12, 14, 0);
+    const dec12Turn2 = Date.UTC(2026, 11, 12, 14, 15);
+    const base = buildUserFallbackKey("chat-v", "观察结果:还是无响应!", 0)!;
+    const occ2 = buildUserFallbackKey("chat-v", "观察结果:还是无响应!", 2)!;
+
+    // Earlier two occurrences scrolled out of infinite-scroller -> DOM reports occ=0 (dec11), but prevTimestamp is dec12Turn1
+    const rescued = resolveConsistentFallbackFromStamps({
+      stamps: { [base]: dec11, [occ2]: dec12Turn2 },
+      primaryKeys: [base],
+      baseKeys: [base],
+      prevTimestamp: dec12Turn1,
+      nextTimestamp: dec12Turn2 + 3000,
+      now: dec12Turn2 + 5000,
+    });
+    expect(rescued).toEqual({
+      timestamp: dec12Turn2,
+      matchedKey: occ2,
+      fromNewBucket: false,
+    });
+
+    // User left /app before URL assignment -> __new__ key rescued when opening newly created chat-new
+    const newKey = buildUserFallbackKey(null, "新对话首条消息", 0)!;
+    const chatKey = buildUserFallbackKey("chat-new", "新对话首条消息", 0)!;
+    const adopted = resolveConsistentFallbackFromStamps({
+      stamps: { [newKey]: dec12Turn2 },
+      primaryKeys: [chatKey],
+      baseKeys: [chatKey],
+      newChatAltKeys: [newKey],
+      prevTimestamp: undefined,
+      nextTimestamp: undefined,
+      now: dec12Turn2 + 10_000,
+    });
+    expect(adopted).toEqual({
+      timestamp: dec12Turn2,
+      matchedKey: newKey,
+      fromNewBucket: true,
+    });
   });
 });

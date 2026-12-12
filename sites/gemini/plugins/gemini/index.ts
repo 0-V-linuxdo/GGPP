@@ -97,7 +97,7 @@ export type Watcher = (el: HTMLElement) => void | (() => void);
 
 function parseRoute(): Route {
   const path = location.pathname.replace(/^\/u\/\d+/, "");
-  const m = path.match(/\/(?:app|gem\/[^/]+|chat)\/([0-9a-f]{8,})/i);
+  const m = path.match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})/i);
   return {
     href: location.href,
     path,
@@ -107,7 +107,7 @@ function parseRoute(): Route {
 }
 
 function textOf(el: Element | null | undefined) {
-  return (el as HTMLElement | null)?.innerText?.trim() ?? el?.textContent?.trim() ?? "";
+  return (el as HTMLElement | null)?.innerText?.trim() || el?.textContent?.trim() || "";
 }
 
 /** innerText is empty for content-visibility-skipped / off-screen turns; textContent still has the card. */
@@ -362,7 +362,8 @@ export default definePlugin({
       watchers.clear();
     });
 
-    const responseId = (el: HTMLElement) => q(SEL.messageContent, el)?.id.replace(/^message-content-id-/, "") ?? null;
+    const responseId = (el: HTMLElement) =>
+      q(SEL.messageContent, el)?.id.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "") || null;
 
     function messageEls(): HTMLElement[] {
       // Named Chat/Task hosts only. Extra custom children of .conversation-container
@@ -381,12 +382,28 @@ export default definePlugin({
     function messageText(el: HTMLElement, role: Role = el.matches(SEL.userQuery) ? "user" : "model") {
       if (role === "user") {
         const lines = qa(SEL.userLine, el);
-        if (lines.length) return lines.map((l) => (l.textContent ?? "").trim()).join("\n").trim();
+        if (lines.length) {
+          const fromLines = lines.map((l) => (l.textContent ?? "").trim()).join("\n").trim();
+          if (fromLines) return fromLines;
+        }
         const box = q(SEL.userText, el);
-        if (!box) return textOf(el);
-        const clone = box.cloneNode(true) as HTMLElement;
-        clone.querySelectorAll(".cdk-visually-hidden").forEach((n) => n.remove());
-        return clone.textContent?.trim() ?? "";
+        if (box && typeof box.cloneNode === "function") {
+          const clone = box.cloneNode(true) as HTMLElement;
+          clone.querySelectorAll?.(".cdk-visually-hidden, .sr-only").forEach((n) => n.remove());
+          const fromBox = clone.textContent?.trim() ?? "";
+          if (fromBox) return fromBox;
+        }
+        if (typeof el.cloneNode === "function") {
+          const clone = el.cloneNode(true) as HTMLElement;
+          clone
+            .querySelectorAll?.(
+              ".cdk-visually-hidden, .sr-only, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, [class*='ggpp-'], [id^='ggpp-']",
+            )
+            .forEach((n) => n.remove());
+          const cleaned = clone.textContent?.trim() ?? "";
+          if (cleaned) return cleaned;
+        }
+        return textOf(el);
       }
       const fromMd = readableText(q(SEL.modelText, el));
       return fromMd || readableText(el);
@@ -582,7 +599,11 @@ export default definePlugin({
       sendButton: () => qa(SEL.sendButton).find(isVisible) ?? null,
       send() {
         const btn = qa(SEL.sendButton).find(isVisible);
-        if (btn && !btn.matches(".stop") && !btn.hasAttribute("disabled")) btn.click();
+        if (btn && !btn.matches(".stop") && !btn.hasAttribute("disabled")) {
+          onSend();
+          ctx.emit("gemini:send");
+          btn.click();
+        }
         return !!btn;
       },
       isGenerating: () => generating,

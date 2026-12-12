@@ -26,7 +26,7 @@ export interface SidebarSelectorSet {
 
 export function extractConversationIdFromHref(href: string | null | undefined): string | null {
   if (!href) return null;
-  const m = String(href).match(/\/(?:app|gem\/[^/]+|chat)\/([0-9a-f]{8,})(?:[/?#]|$)/i);
+  const m = String(href).match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i);
   return m ? m[1] : null;
 }
 

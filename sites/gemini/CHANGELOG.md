@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.89 - 2026-12-13
+
+- **MessageTimestamps**: Start synchronously with `sessionStorage` instant write-through (`120ms` IndexedDB persistence + `beforeunload`/`pagehide` flush + cross-tab `data:changed` sync) so rapid reloads never lose timestamps; unify `.conversation-container[id]` bare hex and `message-content[id]` `r_<hex>` keys (`normalizeTurnOrResponseHex`) with intra-turn sub-indexing; persist per-conversation `__inflight_u__` / `__inflight_m__` timestamps across immediate chat switches and reloads; guard `/app` new-chat adoption against leaking `__new__` keys when clicking an existing sidebar chat; scan `#0..#15` fallback occurrences across virtualized scroll windows; add symmetric `user <-> model` turn backfilling without destructive key deletion; and support multi-step Task/tool replies and `@mention`/chip-only prompts.
+- **Gemini Adapter**: Fix `textOf()` nullish coalescing (`??` -> `||`) so `content-visibility: auto` off-screen turns fall back to `textContent` instead of returning `""`, fall through empty `.query-text-line` nodes in `messageText(el, "user")`, strip `model-response-message-content` in `responseId()`, and emit `gemini:send` on programmatic `gemini.send()` calls (e.g. `BetterQueue`).
+
 ## 0.2.88 - 2026-12-13
 
 - **BetterQueue**: Portal the interactive `.ggpp-q` tray into `#ggpp-layer` (keeping an invisible in-flow `.ggpp-q-slot` spacer inside `input-container` synced to the tray's height and composer pill width) so Gemini's `input-container` stacking contexts, `::before`/`::after` overlays, and `pointer-events` rules can never occlude queue buttons; also disable row `draggable` during button `pointerdown` so slight pointer movement never cancels button clicks.

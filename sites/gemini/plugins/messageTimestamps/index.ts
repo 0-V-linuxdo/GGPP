@@ -1,6 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent, Route } from "../gemini";
+import { readSidebarConversations } from "../gemini/sidebarSync";
 import { immersiveTimestampHideCss } from "../gemini/taskLayout";
 import { resolveModelTimestampStart } from "./anchor";
 
@@ -10,7 +11,79 @@ import { resolveModelTimestampStart } from "./anchor";
  */
 
 const MAX = 5000;
+const SESSION_RECENT_KEY = "ggpp:messageTimestamps:recent";
+const SESSION_RECENT_MAX = 240;
+const INFLIGHT_MAX_AGE_MS = 30 * 60_000;
 export const NEW_CONV_BUCKET = "__new__";
+
+export function normalizePromptTextForHash(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
+
+export function normalizeTurnOrResponseHex(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const s = String(raw).trim();
+  if (!s) return null;
+  const rMatch = s.match(/(?:^|[^a-z0-9])(?:r|rc)_([0-9a-f]{8,})(?:$|[^0-9a-f])/i) ?? s.match(/r_([0-9a-f]{8,})/i);
+  if (rMatch) return rMatch[1].toLowerCase();
+  const bare = s.match(/^([0-9a-f]{12,})$/i);
+  if (bare) return bare[1].toLowerCase();
+  return null;
+}
+
+export function resolveConsistentFallbackFromStamps(opts: {
+  stamps: Readonly<Record<string, number>>;
+  primaryKeys: readonly string[];
+  baseKeys: readonly string[];
+  newChatAltKeys?: readonly string[];
+  prevTimestamp: number | undefined;
+  nextTimestamp: number | undefined;
+  now?: number;
+}): { timestamp: number; matchedKey: string; fromNewBucket: boolean } | null {
+  const {
+    stamps,
+    primaryKeys,
+    baseKeys,
+    newChatAltKeys = [],
+    prevTimestamp,
+    nextTimestamp,
+    now = Date.now(),
+  } = opts;
+
+  for (const k of primaryKeys) {
+    const v = stamps[k];
+    if (v !== undefined && isFallbackTimestampConsistent(v, prevTimestamp, nextTimestamp)) {
+      return { timestamp: v, matchedKey: k, fromNewBucket: false };
+    }
+  }
+
+  let best: { timestamp: number; matchedKey: string } | null = null;
+  for (const base of baseKeys) {
+    for (let occ = 0; occ <= 15; occ++) {
+      const candidateKey = occ === 0 ? base : `${base}#${occ}`;
+      if (primaryKeys.includes(candidateKey)) continue;
+      const v = stamps[candidateKey];
+      if (v === undefined || !isFallbackTimestampConsistent(v, prevTimestamp, nextTimestamp)) continue;
+      if (!best || (prevTimestamp !== undefined ? Math.abs(v - prevTimestamp) < Math.abs(best.timestamp - prevTimestamp) : v > best.timestamp)) {
+        best = { timestamp: v, matchedKey: candidateKey };
+      }
+    }
+  }
+  if (best) return { ...best, fromNewBucket: false };
+
+  for (const nk of newChatAltKeys) {
+    const v = stamps[nk];
+    if (
+      v !== undefined &&
+      now - v <= 24 * 60 * 60_000 &&
+      isFallbackTimestampConsistent(v, prevTimestamp, nextTimestamp)
+    ) {
+      return { timestamp: v, matchedKey: nk, fromNewBucket: true };
+    }
+  }
+
+  return null;
+}
 
 export function hashMessageText(text: string): number {
   let hash = 0;
@@ -134,7 +207,7 @@ export function resolveUserStoredTimestamp(opts: {
   }
 
   const violatesPrev = prevTimestamp !== undefined && stored < prevTimestamp - 60_000;
-  const violatesNext = nextTimestamp !== undefined && stored > nextTimestamp + 60_000;
+  const violatesNext = nextTimestamp !== undefined && stored > nextTimestamp + 2 * 60_000;
   const staleAgainstPairedReply =
     prevTimestamp === undefined &&
     pairedModelTimestamp !== undefined &&
@@ -252,28 +325,101 @@ export default definePlugin({
     showDate: { type: "boolean", label: "Show date", description: "Show the full date for messages older than today.", default: true },
     hideOwnMessages: { type: "boolean", label: "Hide on my messages", description: "Hide timestamps on your own messages.", default: false },
   },
-  async start(ctx) {
+  start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    const stamps = await ctx.data.get<Record<string, number>>("stamps", {});
+    const stamps: Record<string, number> = {};
+
+    try {
+      const rawRecent = sessionStorage.getItem(SESSION_RECENT_KEY);
+      if (rawRecent) {
+        const parsed = JSON.parse(rawRecent) as Record<string, unknown>;
+        if (parsed && typeof parsed === "object") {
+          for (const [k, v] of Object.entries(parsed)) {
+            if (typeof v === "number" && Number.isFinite(v) && v > 0) stamps[k] = v;
+          }
+        }
+      }
+    } catch {
+      /* ignore restricted sessionStorage */
+    }
+
+    const writeSessionRecent = () => {
+      try {
+        const entries = Object.entries(stamps).filter(([, v]) => Number.isFinite(v) && v > 0);
+        entries.sort((a, b) => b[1] - a[1]);
+        const recentObj: Record<string, number> = {};
+        for (const [k, v] of entries.slice(0, SESSION_RECENT_MAX)) recentObj[k] = v;
+        sessionStorage.setItem(SESSION_RECENT_KEY, JSON.stringify(recentObj));
+      } catch {
+        /* ignore quota / privacy errors */
+      }
+    };
+
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let saveDirty = false;
+    let idbHydrated = false;
+    let lastSavedSnapshot: Record<string, number> | null = null;
+
     const flushSave = () => {
       if (!saveDirty) return;
       clearTimeout(saveTimer);
       saveTimer = undefined;
+      writeSessionRecent();
+      if (!idbHydrated) return;
       saveDirty = false;
       const keys = Object.keys(stamps);
-      if (keys.length > MAX) keys.sort((a, b) => stamps[a] - stamps[b]).slice(0, keys.length - MAX).forEach((k) => delete stamps[k]);
-      void ctx.data.set("stamps", stamps);
+      if (keys.length > MAX) {
+        keys
+          .sort((a, b) => stamps[a] - stamps[b])
+          .slice(0, keys.length - MAX)
+          .forEach((k) => delete stamps[k]);
+      }
+      const snapshot = { ...stamps };
+      lastSavedSnapshot = snapshot;
+      void ctx.data.set("stamps", snapshot);
     };
+
     const save = () => {
       saveDirty = true;
+      writeSessionRecent();
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(flushSave, 400);
+      saveTimer = setTimeout(flushSave, 120);
     };
+
+    void Promise.resolve(ctx.data.get<Record<string, number>>("stamps", {}))
+      .then((loaded) => {
+        if (loaded && typeof loaded === "object") {
+          for (const [k, v] of Object.entries(loaded)) {
+            if (stamps[k] === undefined && typeof v === "number" && Number.isFinite(v) && v > 0) {
+              stamps[k] = v;
+            }
+          }
+        }
+        idbHydrated = true;
+        if (saveDirty) flushSave();
+        relabel();
+      })
+      .catch(() => {
+        idbHydrated = true;
+        if (saveDirty) flushSave();
+      });
+
+    ctx.on("data:changed", ({ key: k, value }: { key: string; value: Record<string, number> }) => {
+      if (k !== "messageTimestamps:stamps" || !value || typeof value !== "object" || value === lastSavedSnapshot) return;
+      let changed = false;
+      for (const [sk, sv] of Object.entries(value)) {
+        if (stamps[sk] === undefined && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
+          stamps[sk] = sv;
+          changed = true;
+        }
+      }
+      if (changed) relabel();
+    });
+
     const onVisHide = () => {
       if (document.visibilityState === "hidden") flushSave();
     };
+    window.addEventListener("beforeunload", flushSave, { signal: ctx.signal });
     window.addEventListener("pagehide", flushSave, { signal: ctx.signal });
     document.addEventListener("visibilitychange", onVisHide, { signal: ctx.signal });
 
@@ -297,15 +443,19 @@ export default definePlugin({
     const extractResponseId = (respEl: HTMLElement | null | undefined): string | null => {
       if (!respEl) return null;
       const direct = gemini.responseId(respEl);
+      const directHex = normalizeTurnOrResponseHex(direct);
+      if (directHex) return `r_${directHex}`;
       if (isStableDomId(direct)) return direct;
       const attrId =
         respEl.getAttribute("data-response-id") ||
         respEl.getAttribute("data-message-id") ||
         respEl.getAttribute("data-turn-id") ||
         "";
+      const attrHex = normalizeTurnOrResponseHex(attrId);
+      if (attrHex) return `r_${attrHex}`;
       if (isStableDomId(attrId)) return attrId.trim();
       const idEl = respEl.querySelector<HTMLElement>(
-        "[id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]",
+        "message-content[id], [id^='message-content-id-'], [id^='model-response-message-content'], [id*='r_'], [data-response-id], [data-message-id]",
       );
       const raw =
         idEl?.getAttribute("data-response-id") ||
@@ -313,49 +463,146 @@ export default definePlugin({
         idEl?.id ||
         respEl.id ||
         "";
-      const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content)/, "");
+      const rawHex = normalizeTurnOrResponseHex(raw);
+      if (rawHex) return `r_${rawHex}`;
+      const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
       return isStableDomId(cleaned) ? cleaned : null;
     };
 
+    const extractCleanUserText = (userEl: HTMLElement): string => {
+      const msgText = gemini.messageText(userEl, "user");
+      const norm = normalizePromptTextForHash(msgText);
+      if (norm) return norm;
+      if (typeof userEl.cloneNode === "function") {
+        const clone = userEl.cloneNode(true) as HTMLElement;
+        clone
+          .querySelectorAll?.(
+            ".cdk-visually-hidden, .sr-only, .visually-hidden, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, script, style, [class*='ggpp-'], [id^='ggpp-']",
+          )
+          .forEach((n) => n.remove());
+        const fallback = normalizePromptTextForHash(clone.textContent ?? "");
+        if (fallback) return fallback;
+      }
+      return "";
+    };
+
     const hasUserPromptContent = (userEl: HTMLElement): boolean => {
-      if (gemini.messageText(userEl, "user").trim().length > 0) return true;
-      return !!userEl.querySelector(
-        "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .file-preview-container, .uploaded-file-preview, [data-test-id*='attachment' i], [data-test-id*='file' i]",
-      );
+      if (extractCleanUserText(userEl).length > 0) return true;
+      if (
+        userEl.querySelector(
+          "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .file-preview-container, .uploaded-file-preview, [data-test-id*='attachment' i], [data-test-id*='file' i], [class*='file-preview' i], [class*='attachment' i], [class*='mention' i]",
+        )
+      ) {
+        return true;
+      }
+      const bubble = userEl.querySelector<HTMLElement>(gemini.SEL.userBubble);
+      if (bubble && typeof bubble.getBoundingClientRect === "function") {
+        const r = bubble.getBoundingClientRect();
+        if (r.width > 4 && r.height > 4) return true;
+      }
+      return false;
     };
 
     const pairedModelResponse = (userEl: HTMLElement, msgs = gemini.messages()): HTMLElement | null => {
       const turnEl = userEl.closest<HTMLElement>(gemini.SEL.conversationTurn);
+      const idx = msgs.findIndex((m) => m.el === userEl);
+      if (idx >= 0 && msgs[idx + 1]?.role === "model") {
+        const nextEl = msgs[idx + 1].el;
+        if (!turnEl || turnEl.contains(nextEl)) return nextEl;
+      }
       const inTurn = turnEl?.querySelector<HTMLElement>(gemini.SEL.modelResponse);
       if (inTurn) return inTurn;
-      const idx = msgs.findIndex((m) => m.el === userEl);
       if (idx >= 0 && msgs[idx + 1]?.role === "model") return msgs[idx + 1].el;
       return null;
     };
 
-    const computeUserFallbackForEl = (userEl: HTMLElement): string | null => {
-      const text = gemini.messageText(userEl, "user").slice(0, 240);
-      if (text) {
-        let occurrence = 0;
-        for (const other of gemini.qa(gemini.SEL.userQuery)) {
-          if (other === userEl) break;
-          if (gemini.messageText(other, "user").slice(0, 240) === text) occurrence++;
+    const pairedUserQuery = (modelEl: HTMLElement, msgs = gemini.messages()): HTMLElement | null => {
+      const turnEl = modelEl.closest<HTMLElement>(gemini.SEL.conversationTurn);
+      const idx = msgs.findIndex((m) => m.el === modelEl);
+      if (idx >= 0) {
+        for (let i = idx - 1; i >= 0; i--) {
+          if (msgs[i].role === "model") {
+            if (turnEl && !turnEl.contains(msgs[i].el)) break;
+            continue;
+          }
+          if (msgs[i].role === "user") {
+            if (turnEl && !turnEl.contains(msgs[i].el) && turnEl.querySelector(gemini.SEL.userQuery)) break;
+            if (hasUserPromptContent(msgs[i].el)) return msgs[i].el;
+          }
         }
-        return buildUserFallbackKey(gemini.route().conversationId, text, occurrence);
       }
-      if (!hasUserPromptContent(userEl)) return null;
+      if (turnEl) {
+        const users = [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.userQuery)].filter(hasUserPromptContent);
+        if (users.length) return users[users.length - 1];
+      }
+      return null;
+    };
+
+    type FallbackBundle = {
+      primary: string | null;
+      all: string[];
+      bases: string[];
+      newChatAlts: string[];
+    };
+
+    const computeUserFallbackBundle = (
+      userEl: HTMLElement,
+      cid = gemini.route().conversationId,
+    ): FallbackBundle => {
+      const rawText = gemini.messageText(userEl, "user").slice(0, 240);
+      const cleanText = extractCleanUserText(userEl).slice(0, 240);
+      const variants = [...new Set([cleanText, rawText].filter(Boolean))];
+      const all: string[] = [];
+      const bases: string[] = [];
+      const newChatAlts: string[] = [];
+
+      if (variants.length) {
+        const allUsers = gemini.qa(gemini.SEL.userQuery);
+        for (const vText of variants) {
+          const isClean = vText === cleanText;
+          let occurrence = 0;
+          for (const other of allUsers) {
+            if (other === userEl) break;
+            const otherText = (isClean ? extractCleanUserText(other) : gemini.messageText(other, "user")).slice(0, 240);
+            if (otherText === vText) occurrence++;
+          }
+          const k = buildUserFallbackKey(cid, vText, occurrence);
+          const base = buildUserFallbackKey(cid, vText, 0);
+          if (k && !all.includes(k)) all.push(k);
+          if (base && !bases.includes(base)) bases.push(base);
+          if (cid) {
+            const nk = buildUserFallbackKey(null, vText, 0);
+            if (nk && !newChatAlts.includes(nk)) newChatAlts.push(nk);
+          }
+        }
+        return { primary: all[0] ?? null, all, bases, newChatAlts };
+      }
+
+      if (!hasUserPromptContent(userEl)) return { primary: null, all: [], bases: [], newChatAlts: [] };
       let mediaIdx = 0;
       for (const other of gemini.qa(gemini.SEL.userQuery)) {
         if (other === userEl) break;
-        if (!gemini.messageText(other, "user").trim() && hasUserPromptContent(other)) mediaIdx++;
+        if (!extractCleanUserText(other) && hasUserPromptContent(other)) mediaIdx++;
       }
-      return buildUserFallbackKey(gemini.route().conversationId, `[media]`, mediaIdx);
+      const mk = buildUserFallbackKey(cid, "[media]", mediaIdx);
+      const mBase = buildUserFallbackKey(cid, "[media]", 0);
+      if (mk) all.push(mk);
+      if (mBase) bases.push(mBase);
+      if (cid) {
+        const mnk = buildUserFallbackKey(null, "[media]", 0);
+        if (mnk) newChatAlts.push(mnk);
+      }
+      return { primary: mk, all, bases, newChatAlts };
     };
 
-    const computeModelFallbackForEl = (
+    const computeModelFallbackBundle = (
       modelEl: HTMLElement,
       msgs = gemini.messages(),
-    ): string | null => {
+      cid = gemini.route().conversationId,
+    ): FallbackBundle => {
+      const all: string[] = [];
+      const bases: string[] = [];
+      const newChatAlts: string[] = [];
       const idx = msgs.findIndex((m) => m.el === modelEl);
       if (idx >= 0) {
         let subModelIndex = 0;
@@ -365,54 +612,161 @@ export default definePlugin({
             continue;
           }
           if (msgs[i].role === "user") {
-            const uKey = computeUserFallbackForEl(msgs[i].el);
-            if (uKey) {
-              return buildModelFallbackKey({
-                conversationId: gemini.route().conversationId,
-                pairedUserFallbackKey: uKey,
-                subModelIndex,
-              });
+            const uBundle = computeUserFallbackBundle(msgs[i].el, cid);
+            if (uBundle.all.length) {
+              for (const uk of uBundle.all) {
+                const mk = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: uk, subModelIndex });
+                if (mk && !all.includes(mk)) all.push(mk);
+                const m0 = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: uk, subModelIndex: 0 });
+                if (m0 && !bases.includes(m0)) bases.push(m0);
+              }
+              for (const ub of uBundle.bases) {
+                const mb = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: ub, subModelIndex });
+                if (mb && !all.includes(mb)) all.push(mb);
+              }
+              for (const unk of uBundle.newChatAlts) {
+                const mnk = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex });
+                if (mnk && !newChatAlts.includes(mnk)) newChatAlts.push(mnk);
+                if (subModelIndex > 0) {
+                  const mnk0 = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex: 0 });
+                  if (mnk0 && !newChatAlts.includes(mnk0)) newChatAlts.push(mnk0);
+                }
+              }
+              return { primary: all[0] ?? null, all, bases, newChatAlts };
             }
           }
         }
       }
-      const mText = gemini.messageText(modelEl, "model").slice(0, 240);
-      if (!mText) return null;
+      const mText = normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
+      if (!mText) return { primary: null, all: [], bases: [], newChatAlts: [] };
       let occ = 0;
       for (const other of gemini.qa(gemini.SEL.modelResponse)) {
         if (other === modelEl) break;
-        if (gemini.messageText(other, "model").slice(0, 240) === mText) occ++;
+        if (normalizePromptTextForHash(gemini.messageText(other, "model")).slice(0, 240) === mText) occ++;
       }
-      return buildModelFallbackKey({
-        conversationId: gemini.route().conversationId,
-        modelText: mText,
-        occurrence: occ,
-      });
+      const mk = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: occ });
+      const mb = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: 0 });
+      if (mk) all.push(mk);
+      if (mb) bases.push(mb);
+      if (cid) {
+        const mnk = buildModelFallbackKey({ conversationId: null, modelText: mText, occurrence: 0 });
+        if (mnk) newChatAlts.push(mnk);
+      }
+      return { primary: mk, all, bases, newChatAlts };
     };
 
-    /** Stable keys: both turn and response IDs when present (so arrival of one later never orphans the other), plus occurrence-indexed fallback. */
+    const pushUnique = (arr: string[], key: string | null | undefined) => {
+      if (key && !arr.includes(key)) arr.push(key);
+    };
+
     const resolveKey = (
       el: HTMLElement,
       msgs = gemini.messages(),
-    ): { key: string; isFallback: boolean; stableKeys: string[]; fallbackKey: string | null } | null => {
+    ): {
+      key: string;
+      isFallback: boolean;
+      stableKeys: string[];
+      fallbackKey: string | null;
+      fallbackKeys: string[];
+      fallbackBases: string[];
+      newChatAltKeys: string[];
+    } | null => {
       const turnEl = el.closest<HTMLElement>(gemini.SEL.conversationTurn);
       const rawTurn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
-      const turn = isStableDomId(rawTurn) ? rawTurn : "";
+      const turn = isStableDomId(rawTurn) ? rawTurn.trim() : "";
+      const turnHex = normalizeTurnOrResponseHex(turn);
       const stableKeys: string[] = [];
+
       if (el.matches(gemini.SEL.modelResponse)) {
-        const fallbackKey = computeModelFallbackForEl(el, msgs);
-        if (turn) stableKeys.push(`${turn}:m`);
+        const fb = computeModelFallbackBundle(el, msgs);
+        const inTurnModels = turnEl ? [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse)] : [];
+        const inTurnIdx = Math.max(0, inTurnModels.indexOf(el));
+        const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
+
         const respId = extractResponseId(el);
-        if (respId && !stableKeys.includes(respId)) stableKeys.push(respId);
-        if (stableKeys.length) return { key: stableKeys[0], isFallback: false, stableKeys, fallbackKey };
-        return fallbackKey ? { key: fallbackKey, isFallback: true, stableKeys: [], fallbackKey } : null;
+        const respHex = normalizeTurnOrResponseHex(respId);
+        if (respId) {
+          pushUnique(stableKeys, respId);
+          if (respHex) {
+            pushUnique(stableKeys, `r_${respHex}`);
+            pushUnique(stableKeys, `${respHex}:m`);
+          }
+        }
+        if (turn) {
+          pushUnique(stableKeys, `${turn}:m${suffix}`);
+          if (turnHex) {
+            pushUnique(stableKeys, `${turnHex}:m${suffix}`);
+            if (inTurnIdx === 0) pushUnique(stableKeys, `r_${turnHex}`);
+            else pushUnique(stableKeys, `r_${turnHex}#${inTurnIdx}`);
+          }
+        }
+        if (stableKeys.length) {
+          return {
+            key: stableKeys[0],
+            isFallback: false,
+            stableKeys,
+            fallbackKey: fb.primary,
+            fallbackKeys: fb.all,
+            fallbackBases: fb.bases,
+            newChatAltKeys: fb.newChatAlts,
+          };
+        }
+        return fb.primary
+          ? {
+              key: fb.primary,
+              isFallback: true,
+              stableKeys: [],
+              fallbackKey: fb.primary,
+              fallbackKeys: fb.all,
+              fallbackBases: fb.bases,
+              newChatAltKeys: fb.newChatAlts,
+            }
+          : null;
       }
-      const fallbackKey = computeUserFallbackForEl(el);
-      if (turn) stableKeys.push(`${turn}:u`);
+
+      const fb = computeUserFallbackBundle(el);
+      const inTurnUsers = turnEl ? [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.userQuery)].filter(hasUserPromptContent) : [];
+      const inTurnIdx = Math.max(0, inTurnUsers.indexOf(el));
+      const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
+
+      if (turn) {
+        pushUnique(stableKeys, `${turn}:u${suffix}`);
+        if (turnHex) {
+          pushUnique(stableKeys, `${turnHex}:u${suffix}`);
+          pushUnique(stableKeys, `r_${turnHex}:u${suffix}`);
+        }
+      }
       const respId = extractResponseId(pairedModelResponse(el, msgs));
-      if (respId && !stableKeys.includes(`${respId}:u`)) stableKeys.push(`${respId}:u`);
-      if (stableKeys.length) return { key: stableKeys[0], isFallback: false, stableKeys, fallbackKey };
-      return fallbackKey ? { key: fallbackKey, isFallback: true, stableKeys: [], fallbackKey } : null;
+      const respHex = normalizeTurnOrResponseHex(respId);
+      if (respId) {
+        pushUnique(stableKeys, `${respId}:u${suffix}`);
+        if (respHex) {
+          pushUnique(stableKeys, `r_${respHex}:u${suffix}`);
+          pushUnique(stableKeys, `${respHex}:u${suffix}`);
+        }
+      }
+      if (stableKeys.length) {
+        return {
+          key: stableKeys[0],
+          isFallback: false,
+          stableKeys,
+          fallbackKey: fb.primary,
+          fallbackKeys: fb.all,
+          fallbackBases: fb.bases,
+          newChatAltKeys: fb.newChatAlts,
+        };
+      }
+      return fb.primary
+        ? {
+            key: fb.primary,
+            isFallback: true,
+            stableKeys: [],
+            fallbackKey: fb.primary,
+            fallbackKeys: fb.all,
+            fallbackBases: fb.bases,
+            newChatAltKeys: fb.newChatAlts,
+          }
+        : null;
     };
 
     const lookupStable = (info: NonNullable<ReturnType<typeof resolveKey>>): number | undefined => {
@@ -442,7 +796,7 @@ export default definePlugin({
         info &&
         (info.stableKeys.some((k) => stamps[k] !== undefined) ||
           stamps[info.key] !== undefined ||
-          (info.fallbackKey && stamps[info.fallbackKey] !== undefined))
+          info.fallbackKeys.some((k) => stamps[k] !== undefined))
       );
 
     const stableStampOf = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): number | undefined => {
@@ -453,17 +807,44 @@ export default definePlugin({
       return lookupStable(info);
     };
 
-    const anyRecentStampOf = (
+    const verifiedStampOf = (
       el: HTMLElement,
       msgs: ReturnType<GeminiApi["messages"]>,
-      now: number,
     ): number | undefined => {
       const stable = stableStampOf(el, msgs);
       if (stable !== undefined) return stable;
       const info = resolveKey(el, msgs);
       if (!info) return undefined;
-      const candidate = lookupStable(info) ?? stamps[info.key] ?? (info.fallbackKey ? stamps[info.fallbackKey] : undefined);
-      if (candidate !== undefined && now >= candidate - 5_000 && now - candidate <= 120_000) {
+      const idx = msgs.findIndex((m) => m.el === el);
+      const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
+      const fb = resolveConsistentFallbackFromStamps({
+        stamps,
+        primaryKeys: info.fallbackKeys,
+        baseKeys: info.fallbackBases,
+        newChatAltKeys: idx >= 0 && idx <= 2 ? info.newChatAltKeys : [],
+        prevTimestamp: prevT,
+        nextTimestamp: nextT,
+      });
+      return fb?.timestamp;
+    };
+
+    const anyRecentStampOf = (
+      el: HTMLElement,
+      msgs: ReturnType<GeminiApi["messages"]>,
+      now: number,
+      maxAgeMs = INFLIGHT_MAX_AGE_MS,
+    ): number | undefined => {
+      const verified = verifiedStampOf(el, msgs);
+      if (verified !== undefined && now >= verified - 5_000 && now - verified <= maxAgeMs) {
+        return verified;
+      }
+      const info = resolveKey(el, msgs);
+      if (!info) return undefined;
+      const candidate =
+        lookupStable(info) ??
+        stamps[info.key] ??
+        info.fallbackKeys.map((k) => stamps[k]).find((v) => v !== undefined);
+      if (candidate !== undefined && now >= candidate - 5_000 && now - candidate <= maxAgeMs) {
         return candidate;
       }
       return undefined;
@@ -501,46 +882,68 @@ export default definePlugin({
       }
 
       const info = resolveKey(el, msgs);
-      let t: number | undefined = pendingStamps.get(el);
-      if (t && info) {
+      const persistToInfo = (val: number) => {
+        if (!info) return;
         let dirty = false;
         for (const k of info.stableKeys) {
           if (stamps[k] === undefined) {
-            stamps[k] = t;
+            stamps[k] = val;
             dirty = true;
           }
         }
-        if (info.fallbackKey && stamps[info.fallbackKey] === undefined) {
-          stamps[info.fallbackKey] = t;
-          dirty = true;
+        for (const fk of info.fallbackKeys) {
+          if (stamps[fk] === undefined) {
+            stamps[fk] = val;
+            dirty = true;
+          }
         }
         if (dirty) save();
+      };
+
+      let t: number | undefined = pendingStamps.get(el);
+      if (t && info) {
+        persistToInfo(t);
       }
       if (!t && info) {
         const idx = msgs.findIndex((m) => m.el === el);
         const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
-        let stored = info.isFallback ? stamps[info.key] : lookupStable(info);
+        let stored = info.isFallback ? undefined : lookupStable(info);
 
-        // Promote a previously persisted fallback key once the server turn/response ID arrives
-        // (e.g. after switching away mid-stream and returning when the reply finished).
-        if (stored === undefined && !info.isFallback && info.fallbackKey && stamps[info.fallbackKey] !== undefined) {
-          const fbVal = stamps[info.fallbackKey];
-          if (isFallbackTimestampConsistent(fbVal, prevT, nextT)) {
-            for (const k of info.stableKeys) stamps[k] = fbVal;
-            stored = fbVal;
-            save();
+        if (stored === undefined) {
+          const fbMatch = resolveConsistentFallbackFromStamps({
+            stamps,
+            primaryKeys: info.fallbackKeys,
+            baseKeys: info.fallbackBases,
+            newChatAltKeys: idx >= 0 && idx <= 2 ? info.newChatAltKeys : [],
+            prevTimestamp: prevT,
+            nextTimestamp: nextT,
+          });
+          if (fbMatch) {
+            stored = fbMatch.timestamp;
+            if (fbMatch.fromNewBucket) {
+              delete stamps[fbMatch.matchedKey];
+            }
+            persistToInfo(fbMatch.timestamp);
           }
         }
 
         if (!isUser) {
           if (stored !== undefined) {
-            if (!info.isFallback || (idx >= 0 && isFallbackTimestampConsistent(stored, prevT, nextT))) {
-              t = stored;
+            t = stored;
+          } else {
+            const ownerUser = pairedUserQuery(el, msgs);
+            const ownerUserT = ownerUser ? verifiedStampOf(ownerUser, msgs) : undefined;
+            if (ownerUserT !== undefined) {
+              const candidateT = prevT !== undefined ? Math.max(ownerUserT + 1000, prevT) : ownerUserT + 1000;
+              if (nextT === undefined || candidateT <= nextT + 60_000) {
+                t = candidateT;
+                persistToInfo(t);
+              }
             }
           }
         } else {
           const pairedEl = pairedModelResponse(el, msgs);
-          const pairedModelT = pairedEl ? stableStampOf(pairedEl, msgs) : undefined;
+          const pairedModelT = pairedEl ? verifiedStampOf(pairedEl, msgs) : undefined;
           if (stored) {
             const resolved = resolveUserStoredTimestamp({
               stored,
@@ -551,28 +954,15 @@ export default definePlugin({
               pairedModelTimestamp: pairedModelT,
             });
             t = resolved.timestamp;
-            if (resolved.corrupted && !info.isFallback) {
+            if (resolved.corrupted && !info.isFallback && resolved.timestamp !== undefined) {
               for (const k of info.stableKeys) {
-                if (resolved.timestamp !== undefined) stamps[k] = resolved.timestamp;
-                else delete stamps[k];
+                stamps[k] = resolved.timestamp;
               }
               save();
             }
           } else if (pairedModelT !== undefined) {
-            // If the paired reply has a verified timestamp, backfill the prompt (~1s earlier) so prompts never lose stamps.
             t = pairedModelT - 1000;
-            let dirty = false;
-            for (const k of info.stableKeys) {
-              if (stamps[k] === undefined) {
-                stamps[k] = t;
-                dirty = true;
-              }
-            }
-            if (info.fallbackKey && stamps[info.fallbackKey] === undefined) {
-              stamps[info.fallbackKey] = t;
-              dirty = true;
-            }
-            if (dirty) save();
+            persistToInfo(t);
           }
         }
       }
@@ -618,23 +1008,115 @@ export default definePlugin({
         }
       }
     }
-    /** Per-conversation in-flight reply start times preserved across chat switches. */
+    /** Per-conversation in-flight reply start times preserved across chat switches and reloads. */
     const unstampedReplyByConv = new Map<string, number>();
+    const knownSidebarConvIds = new Set<string>();
+    const refreshKnownSidebarIds = () => {
+      try {
+        const snap = readSidebarConversations(document, gemini.SEL);
+        for (const id of snap.byId.keys()) knownSidebarConvIds.add(id);
+      } catch {
+        /* ignore test stubs */
+      }
+    };
     const convBucket = (cid: string | null | undefined) => cid || NEW_CONV_BUCKET;
-    const relabel = () => {
-      const msgs = gemini.messages();
+    const inflightUserKey = (bKey: string) => `${bKey}:__inflight_u__`;
+    const inflightModelKey = (bKey: string) => `${bKey}:__inflight_m__`;
+
+    const setInflight = (bKey: string, userAt?: number, modelAt?: number) => {
+      let dirty = false;
+      if (userAt && userAt > 0) {
+        stamps[inflightUserKey(bKey)] = userAt;
+        dirty = true;
+      }
+      if (modelAt && modelAt > 0) {
+        stamps[inflightModelKey(bKey)] = modelAt;
+        unstampedReplyByConv.set(bKey, modelAt);
+        dirty = true;
+      }
+      if (dirty) save();
+    };
+
+    const clearInflightUser = (bKey: string) => {
+      const k = inflightUserKey(bKey);
+      if (stamps[k] !== undefined) {
+        delete stamps[k];
+        save();
+      }
+    };
+
+    const clearInflightModel = (bKey: string) => {
+      unstampedReplyByConv.delete(bKey);
+      const k = inflightModelKey(bKey);
+      if (stamps[k] !== undefined) {
+        delete stamps[k];
+        save();
+      }
+    };
+
+    const reconcileInflight = (msgs: ReturnType<GeminiApi["messages"]>) => {
+      const now = Date.now();
       const bKey = convBucket(gemini.route().conversationId);
-      const pendingReplyAt = unstampedReplyByConv.get(bKey);
-      if (pendingReplyAt && !gemini.isGenerating()) {
-        const lastModel = msgs.findLast((m) => m.role === "model")?.el;
-        if (lastModel) {
-          const mInfo = resolveKey(lastModel, msgs);
-          if (!hasStoredStamp(lastModel, mInfo)) stamp(lastModel, pendingReplyAt);
-          unstampedReplyByConv.delete(bKey);
-        } else if (Date.now() - pendingReplyAt > 30 * 60_000) {
-          unstampedReplyByConv.delete(bKey);
+      const inU = stamps[inflightUserKey(bKey)];
+      const inM = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
+
+      if (inU !== undefined && now - inU > INFLIGHT_MAX_AGE_MS) clearInflightUser(bKey);
+      if (inM !== undefined && now - inM > INFLIGHT_MAX_AGE_MS) clearInflightModel(bKey);
+
+      const validInU = inU !== undefined && now - inU <= INFLIGHT_MAX_AGE_MS ? inU : undefined;
+      const validInM = inM !== undefined && now - inM <= INFLIGHT_MAX_AGE_MS ? inM : undefined;
+      if (validInU === undefined && validInM === undefined) return;
+      if (!msgs.length) return;
+
+      const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
+      let prevTurnT: number | undefined;
+      const searchBefore = lastUserIdx >= 0 ? lastUserIdx : msgs.length - 1;
+      for (let i = searchBefore - 1; i >= 0; i--) {
+        prevTurnT = verifiedStampOf(msgs[i].el, msgs);
+        if (prevTurnT !== undefined) break;
+      }
+
+      if (validInU !== undefined && lastUserIdx >= 0) {
+        const lastUserEl = msgs[lastUserIdx].el;
+        const uInfo = resolveKey(lastUserEl, msgs);
+        if (!hasStoredStamp(lastUserEl, uInfo)) {
+          if (prevTurnT === undefined || validInU >= prevTurnT - 5_000) {
+            stamp(lastUserEl, validInU);
+            clearInflightUser(bKey);
+          }
+        } else {
+          clearInflightUser(bKey);
         }
       }
+
+      if (validInM !== undefined) {
+        const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
+        let stampedAnyModel = false;
+        let hasModelInTurn = false;
+        for (let i = modelStartIdx; i < msgs.length; i++) {
+          if (msgs[i].role !== "model") continue;
+          hasModelInTurn = true;
+          const mEl = msgs[i].el;
+          const mInfo = resolveKey(mEl, msgs);
+          if (!hasStoredStamp(mEl, mInfo)) {
+            if (prevTurnT === undefined || validInM >= prevTurnT - 5_000) {
+              stamp(mEl, validInM);
+              stampedAnyModel = true;
+            }
+          } else {
+            stampedAnyModel = true;
+          }
+        }
+        if (hasModelInTurn && stampedAnyModel && !gemini.isGenerating()) {
+          clearInflightModel(bKey);
+        }
+      }
+    };
+
+    const relabel = () => {
+      refreshKnownSidebarIds();
+      const msgs = gemini.messages();
+      reconcileInflight(msgs);
       msgs.forEach((m) => label(m.el, msgs));
     };
 
@@ -661,9 +1143,11 @@ export default definePlugin({
         stamps[info.key] = t;
         dirty = true;
       }
-      if (info.fallbackKey && stamps[info.fallbackKey] === undefined) {
-        stamps[info.fallbackKey] = t;
-        dirty = true;
+      for (const fk of info.fallbackKeys) {
+        if (stamps[fk] === undefined) {
+          stamps[fk] = t;
+          dirty = true;
+        }
       }
       if (dirty) save();
       label(el, msgs);
@@ -676,12 +1160,14 @@ export default definePlugin({
     let lastSendActivityIn: string | null = null;
     let routeLoadedAt = Date.now();
     const onSend = () => {
+      refreshKnownSidebarIds();
       const now = Date.now();
       const cid = gemini.route().conversationId;
       sentAt = now;
       sentIn = cid;
       lastSendActivityAt = now;
       lastSendActivityIn = cid;
+      setInflight(convBucket(cid), now, now + 1000);
     };
     const validSentAt = (refTime = Date.now(), maxAgeMs = 60_000): number => {
       if (!sentAt) return 0;
@@ -724,6 +1210,8 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
 
+    ctx.on("gemini:send", onSend);
+
     let replyStart = 0;
     ctx.on("gemini:response-start", (e?: ResponseEvent) => {
       const cid = gemini.route().conversationId;
@@ -733,51 +1221,62 @@ export default definePlugin({
           ? e.startedAt
           : Date.now();
       replyStart = start;
-      unstampedReplyByConv.set(bKey, start);
+      setInflight(bKey, undefined, start);
       if (!e?.resumed && !validSentAt(start)) {
         sentAt = start - 1000;
         sentIn = cid;
+        if (stamps[inflightUserKey(bKey)] === undefined) {
+          setInflight(bKey, start - 1000, undefined);
+        }
       }
     });
     ctx.on("gemini:response-left", (e: ResponseEvent) => {
       if (e?.conversationId) {
         const start = typeof e.startedAt === "number" && e.startedAt > 0 ? e.startedAt : replyStart;
-        if (start > 0) unstampedReplyByConv.set(e.conversationId, start);
+        if (start > 0) setInflight(e.conversationId, undefined, start);
+      }
+      replyStart = 0;
+    });
+    ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
+      if (e?.conversationId && typeof e.startedAt === "number" && e.startedAt > 0) {
+        setInflight(e.conversationId, undefined, e.startedAt);
       }
     });
     // Ids settle while the reply streams, so stamp at the end using the real start time.
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       const bKey = convBucket(e.conversationId ?? gemini.route().conversationId);
-      const savedStart = unstampedReplyByConv.get(bKey);
+      const savedStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
       const start = replyStart || savedStart || (typeof e.startedAt === "number" && e.startedAt > 0 ? e.startedAt : Date.now() - (e.duration ?? 0));
-      const sent = validSentAt(start) || start - 1000;
+      const sent = validSentAt(start) || stamps[inflightUserKey(bKey)] || start - 1000;
       sentAt = 0;
       sentIn = null;
       replyStart = 0;
       setTimeout(() => {
         const msgs = gemini.messages();
         const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
-        const lastModelIdx = msgs.findLastIndex((m) => m.role === "model");
-        if (lastModelIdx >= 0) {
-          const modelEl = msgs[lastModelIdx]?.el;
-          const modelInfo = modelEl ? resolveKey(modelEl, msgs) : null;
-          const modelAlreadyStamped = !!modelEl && hasStoredStamp(modelEl, modelInfo);
-          if (!modelAlreadyStamped) {
-            stamp(modelEl, start);
-          } else if (modelEl) {
+        const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m) => m.role === "model"));
+        let stepOffset = 0;
+        for (let i = modelStartIdx; i < msgs.length; i++) {
+          if (msgs[i]?.role !== "model") continue;
+          const modelEl = msgs[i].el;
+          const modelInfo = resolveKey(modelEl, msgs);
+          if (!hasStoredStamp(modelEl, modelInfo)) {
+            stamp(modelEl, start + stepOffset);
+          } else {
             label(modelEl, msgs);
           }
+          stepOffset += 500;
         }
-        unstampedReplyByConv.delete(bKey);
+        clearInflightModel(bKey);
         if (lastUserIdx >= 0) {
           const userEl = msgs[lastUserIdx]?.el;
           const userInfo = userEl ? resolveKey(userEl, msgs) : null;
-          const userAlreadyStamped = !!userEl && hasStoredStamp(userEl, userInfo);
-          if (userEl && !userAlreadyStamped) {
+          if (userEl && !hasStoredStamp(userEl, userInfo)) {
             stamp(userEl, sent);
           } else if (userEl) {
             label(userEl, msgs);
           }
+          clearInflightUser(bKey);
         }
       }, 300);
     });
@@ -799,6 +1298,7 @@ export default definePlugin({
       const freshSent = validSentAt(now, 15_000);
       if (freshSent && isLast) {
         stamp(el, freshSent);
+        clearInflightUser(convBucket(gemini.route().conversationId));
         sentAt = 0;
         sentIn = null;
       } else {
@@ -815,6 +1315,7 @@ export default definePlugin({
           })
         ) {
           stamp(el, now);
+          clearInflightUser(convBucket(gemini.route().conversationId));
         }
       }
       label(el);
@@ -835,18 +1336,21 @@ export default definePlugin({
         const hasExistingStamp = hasStoredStamp(el, info);
         const idx = msgs.findIndex((m) => m.el === el);
         let prevUser: HTMLElement | undefined;
+        let hasEarlierModelInTurn = false;
         for (let i = idx - 1; i >= 0; i--) {
           if (msgs[i]?.role === "user" && hasUserPromptContent(msgs[i].el)) {
             prevUser = msgs[i].el;
             break;
           }
-          if (msgs[i]?.role === "model") break;
+          if (msgs[i]?.role === "model") {
+            hasEarlierModelInTurn = true;
+          }
         }
         const prevUserStamp = prevUser ? anyRecentStampOf(prevUser, msgs, now) : undefined;
         const pairedUserRecentlyStamped =
-          prevUserStamp !== undefined && now >= prevUserStamp - 5_000 && now - prevUserStamp <= 120_000;
+          prevUserStamp !== undefined && now >= prevUserStamp - 5_000 && now - prevUserStamp <= INFLIGHT_MAX_AGE_MS;
         const bKey = convBucket(gemini.route().conversationId);
-        const convReplyStart = unstampedReplyByConv.get(bKey) ?? 0;
+        const convReplyStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)] ?? 0;
         const hasRecentReply =
           hasRecentSendActivity(now, 60_000) ||
           (replyStart > 0 && now - replyStart <= 120_000) ||
@@ -863,20 +1367,26 @@ export default definePlugin({
             hasPostLoadSend: hasPostLoadSendActivity(now),
           })
         ) {
-          const candidateStart = replyStart || convReplyStart;
+          const candidateStart = !hasEarlierModelInTurn ? (replyStart || convReplyStart) : 0;
           const liveStart = candidateStart > 0 && now - candidateStart <= 15_000 ? candidateStart : now;
-          replyStart = liveStart;
-          unstampedReplyByConv.set(bKey, liveStart);
+          if (!hasEarlierModelInTurn) replyStart = liveStart;
+          setInflight(bKey, undefined, liveStart);
           stamp(el, liveStart);
         }
+        reconcileInflight(msgs);
         label(el, msgs);
       }),
     );
     // Re-apply after navigation and layout changes (and in case Gemini replaced a host).
     ctx.on("gemini:route", ({ route, prev }: { route?: Route; prev?: Route } = {}) => {
-      if (prev?.conversationId === null && route?.conversationId) {
-        // Brand-new chat created from /app: adopt its new ID and migrate __new__ fallback keys without blocking Turn 1.
-        const nextId = route.conversationId;
+      const nextId = route?.conversationId ?? null;
+      const isAdoptedNewChat =
+        prev?.conversationId === null &&
+        !!nextId &&
+        !knownSidebarConvIds.has(nextId) &&
+        (lastSendActivityIn === null || unstampedReplyByConv.has(NEW_CONV_BUCKET) || stamps[inflightUserKey(NEW_CONV_BUCKET)] !== undefined);
+
+      if (isAdoptedNewChat && nextId) {
         if (sentIn === null) sentIn = nextId;
         if (lastSendActivityIn === null) lastSendActivityIn = nextId;
         const pendingNew = unstampedReplyByConv.get(NEW_CONV_BUCKET);
@@ -889,17 +1399,24 @@ export default definePlugin({
         for (const k of Object.keys(stamps)) {
           if (k.startsWith(prefix)) {
             const targetKey = `${nextId}:${k.slice(prefix.length)}`;
-            if (!stamps[targetKey]) stamps[targetKey] = stamps[k];
+            if (stamps[targetKey] === undefined) stamps[targetKey] = stamps[k];
             delete stamps[k];
             migrated = true;
           }
         }
         if (migrated) save();
+        knownSidebarConvIds.add(nextId);
       } else {
         routeLoadedAt = Date.now();
+        if (prev?.conversationId !== nextId) {
+          replyStart = 0;
+        }
       }
+      ctx.setTimeout(relabel, 120);
       ctx.setTimeout(relabel, 600);
+      ctx.setTimeout(relabel, 1500);
     });
+    refreshKnownSidebarIds();
     ctx.setInterval(relabel, 2000);
     window.addEventListener("resize", relabel, { signal: ctx.signal });
     ctx.cleanup(() => {

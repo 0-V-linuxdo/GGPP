@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.88
+// @version      0.2.89
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.88", date: "2026-12-13", notes: ["**BetterQueue**: Portal the interactive `.ggpp-q` tray into `#ggpp-layer` (keeping an invisible in-flow `.ggpp-q-slot` spacer inside `input-container` synced to the tray's height and composer pill width) so Gemini's `input-container` stacking contexts, `::before`/`::after` overlays, and `pointer-events` rules can never occlude queue buttons; also disable row `draggable` during button `pointerdown` so slight pointer movement never cancels button clicks.", "**MessageTimestamps**: Remove the 10-minute inter-turn cliff in `isFallbackTimestampConsistent` that dropped valid fallback timestamps whenever turns were >10 minutes apart; store and look up both `turn` and `responseId` stable keys together (cross-promoting when one arrives later); stop `relabel()` from discarding `unstampedReplyByConv` before chat DOM hydrates; retry late-hydrating `user-query` mounts up to 4 times; backfill missing user timestamps from verified paired model replies; and flush pending timestamp saves on `pagehide`/`visibilitychange`."] }, { version: "0.2.87", date: "2026-12-13", notes: ["**UI Tooltip**: Fix invisible light-on-light text and oversized pill geometry on GG++ native tooltips caused by unscoped `mat-tooltip-component` style probing inheriting dark-mode body text color; style `#ggpp-layer .ggpp-mat-tooltip` directly with theme-synced high-contrast Material 3 inverse pill tokens (`#e3e3e3` / `#1f1f1f` in dark mode, `#303030` / `#f2f2f2` in light mode, `9999px` capsule radius)."] }, { version: "0.2.86", date: "2026-12-13", notes: ['**CompactRightSidebar**: New plugin that collapses the wide right-sidebar entry pill in the top bar (e.g. "Getting started") into a compact icon button.', "**MessageTimestamps**: Persist fallback keys for streaming replies and new `/app` chats across chat switches, promote them to stable IDs on return, and skip empty subagent wakeup turns.", "**ResponseTimer**: Preserve running and completed reply timers across chat switches, keep active tool-call thinking turns running, and reactivate paused turn badges.", "**RecentTopics & UI**: Switch RecentTopics to the Google four-color tonal palette and align GG++ button tooltips with Gemini native Material pill tooltips.", "**Menus & BetterNavigator**: Add safe-triangle (menu-aim) protection to native flyout menus, `ui.menu` submenus, and root Settings panel hover-off so diagonal pointer movement into a submenu never closes it prematurely, plus a hover bridge on BetterNavigator's outline menu.", "**BetterQueue**: Re-enable `pointer-events: auto` on `.ggpp-q` (overriding Gemini's `pointer-events: none` on `input-container`), stop button click propagation, and prevent `draggable` rows from hijacking button clicks so all queue controls respond reliably."] }, { version: "0.2.85", date: "2026-12-13", notes: ["**MessageTimestamps**: Revert v0.2.84 changes (`9003ca6`) while performing root-cause analysis on missing timestamps and chat-switch timer stalls."] }, { version: "0.2.84", date: "2026-12-13", notes: ["**MessageTimestamps**: Fix missing Turn-1 timestamps in brand-new chats started from `/app` (adopt `null -> conversationId` without resetting the route grace window), skip empty/hidden subagent-wakeup `user-query` nodes so ghost timestamps never float in empty space, and stamp delayed subagent follow-up replies with their actual mount time."] }, { version: "0.2.83", date: "2026-12-13", notes: ["**MessageTimestamps**: Stamp newly mounted `model-response` elements immediately via `pendingStamps` and `shouldAutoStampLiveModelResponse` (covering fast connector/tool replies that finish before `response-end` and steered replies where a follow-up `user-query` arrives before completion), and stop skipping `lastModelIdx` in `gemini:response-end` when a steer prompt mounts after it."] }, { version: "0.2.82", date: "2026-12-13", notes: ["**MessageTimestamps**: Reserve `18px` top padding inside `user-query[data-ggpp-ts]` (`overflow: visible`) and clamp `--ggpp-ts-top` to `>= 0px` via `computeUserTimestampOffsets` (also supporting image-only prompts), preventing steer and attachment-bearing user timestamps from protruding above `user-query` at `-17px` and being clipped by ancestor overflow containers."] }, { version: "0.2.81", date: "2026-12-13", notes: ["**MessageTimestamps**: Stamp steer/follow-up user messages sent mid-generation by broadening send/steer button click detection and auto-stamping newly appended bottom `user-query` nodes while generating (guarded against route-load and scroll-up history).", "**BetterQueue**: Mount the queue tray inside `input-container` directly above `.input-area-container` / `input-area-v2` with `position: relative; z-index: 3` and match its width to the inner composer pill so Task/sticky composers never overlap the queue."] }, { version: "0.2.80", date: "2026-12-13", notes: ["**MessageTimestamps**: Reject positional/framework DOM IDs (`user-query-content-0`, `model-response-0`, `cdk-*`, `mat-*`) via `isStableDomId`, guard `sentAt` against staleness (`> 60s`) and cross-conversation leakage, and validate/self-heal stored user-prompt timestamps against neighbor chronology and their paired `model-response` timestamp (eliminating lingering wrong dates like `12月11日 18:43` on repeated prompts such as `重试`)."] }, { version: "0.2.79", date: "2026-12-12", notes: ['**MessageTimestamps**: Revert the over-broad ancestor checks and `[class*="avatar" i]` wildcard introduced in `v0.2.77` (which matched Gemini\'s `.response-container-with-gpi-avatar` wrapper and `display: contents` Angular hosts whose `getBoundingClientRect()` is `0×0`), returning to the clean `v0.2.76` `TreeWalker` + `Range` baseline with only two surgical fixes: remove `[aria-hidden="true"]` from the ignore list and replace `.ggpp-rt-badge` with exact injected badge selectors (`.ggpp-response-timer`, `#ggpp-response-model`, `.ggpp-star-btn`, `.ggpp-cls`).'] }, { version: "0.2.78", date: "2026-12-12", notes: ['**MessageTimestamps**: Replace the broad `[class*="ggpp-"]` ignore filter with exact injected badge selectors (`.ggpp-response-timer`, `#ggpp-response-model`, `.ggpp-star-btn`, `.ggpp-cls`) so `WiderChat`\'s `.ggpp-wide` class on response/query wrappers never causes `TreeWalker` to skip every text node inside `model-response`.'] }, { version: "0.2.77", date: "2026-12-12", notes: ['**MessageTimestamps**: Remove `[aria-hidden="true"]` from the text-anchor ignore list (Angular Material / GDS thinking header buttons wrap visible titles in `aria-hidden="true"`), replace `.ggpp-rt-badge` with `.ggpp-response-timer` + `[class*="ggpp-"]` / `[id^="ggpp-"]` so timestamps never align to GG++\'s own timer badge (`1m 35s`), walk ancestors up to `model-response` to skip clipped/hidden screen-reader containers and icon fonts (`Luminous Symbols` / `gem-icon`), traverse open Shadow DOM and sibling `.conversation-container` thinking headers, and never let a `0px` leading text node short-circuit an indented offset.'] }, { version: "0.2.76", date: "2026-12-12", notes: ["**MessageTimestamps**: Measure the exact rendered left edge of the first visible text character inside `model-response` via `TreeWalker` + `Range` (skipping `.cdk-visually-hidden`, icons, and timer badges), so timestamps align cleanly above collapsed thinking headers (`正在调查问题未解决的原因` / `Finished thinking`) even when outer wrappers or buttons span full width.", "**ChatListStatus**: Remove `min-height: 100%` on `remy-goal-status-badge` and enforce horizontal `flex-direction: row; flex-wrap: nowrap; width: auto` on trailing sidebar containers so the fallback spinner sits cleanly side-by-side with the pin icon instead of pushing it below the row.", '**AutoDismissBreak**: Broaden hourglass icon detection (`data-mat-icon-name` / `hourglass*`), add a safe `mat-dialog-container` / `[role="dialog"]` fallback matching break-reminder copy + `Got it` / `知道了` button (while continuing to exclude GG++ UI and message content), observe attribute updates, and re-scan on `visibilitychange`.'] }, { version: "0.2.75", date: "2026-12-12", notes: ["**AutoConnectConnector**: Support custom/Shadow DOM risk checkboxes (`gem-checkbox`, `md-checkbox`, `mat-checkbox`, `<label>`) in `Connect this MCP server` dialogs, and block re-clicking the inline `Continue` card behind an already-open MCP dialog (fixing infinite popup loops).", "**ResponseTimer**: Always prefer the newest `.conversation-container` turn, reject stale `model-response` nodes that precede the latest `user-query` or already carry a completed timer badge, and match non-button `Thinking it through...` headers before the chevron mounts so new timers never attach to the previous turn.", "**MessageTimestamps**: Fix model timestamp left-alignment snapping to `0` when a full-width wrapper precedes an indented thinking header, pair `user-query` keys with adjacent `model-response` IDs plus live `WeakMap` pending stamps, and reject stale legacy text-hash fallback timestamps that violate neighbor chronology in virtualized long chats."] }, { version: "0.2.74", date: "2026-12-12", notes: ["**AutoConnectConnector**: New opt-in plugin that automatically reconnects user-specified MCP connectors / custom apps (configured by name or MCP server URL/host) when Gemini disconnects mid-task — clicking `Continue` on the inline prompt card and then checking the risk acknowledgement and clicking `Connect` in the `Connect this MCP server` confirmation dialog."] }, { version: "0.2.73", date: "2026-12-12", notes: ["**ResponseTimer**: Detect Gemini's new Task/Agent thinking header buttons (e.g. `Thinking it through... >`) via broader selectors and visible label matching, search `.conversation-container` when thinking mounts outside `model-response`, and start reliably on `gemini:generating`, `gemini:route`, and response mount.", "**ThinkingPanel**: Broaden thinking/tool-call container CSS scope (including scrim/mask/vignette and pseudo-elements) and add a lightweight runtime gradient-overlay cleaner (`cleanThinkingGradients`) so obfuscated dark top-fade bands over tool-call lists are removed cleanly.", '**MessageTimestamps**: Disambiguate repeated identical user prompts (e.g. multiple `"重试"` messages in one chat) by preferring turn/sibling-response IDs and adding an occurrence index (`#1`, `#2`, ...) to fallback text-hash keys, so newer identical prompts no longer reuse the earliest message\'s date.'] }, { version: "0.2.72", date: "2026-12-12", notes: ["**ChatListStatus**: Fix misaligned status marks (spinner and completed/error dots) in sidebar conversation rows by enforcing full-height flex centering on `remy-goal-status-badge` and `.hovered-trailing-content` hosts, keeping a uniform `16×16` centered `.ggpp-cls` box with `::after` 8px dots for `done`/`error` states so dots align on the exact same axis as the spinner, preserving pinned icons when unhovered, and anchoring the fallback row mount cleanly at the vertically centered trailing edge."] }, { version: "0.2.71", date: "2026-12-12", notes: ["**Network Hook (`netHook`)**: Return the original `window.fetch` Promise synchronously instead of wrapping every `fetch` in an isolated-world `async function` (which bypassed Angular/Zone.js Promise tracking and could leave Gemini's sidebar stuck on the loading spinner), limit `res.clone()` stream tapping to reply/model RPC URLs instead of all Google/signaler/asset fetches, and store XHR metadata in a `WeakMap`.", "**UsageObserver**: Patch `XMLHttpRequest.prototype.open`/`send` via a `WeakMap` instead of replacing the `window.XMLHttpRequest` constructor, skip raw `<script>` injection when Trusted Types is enforced without a default policy (eliminating `TrustedScript`/`TrustedScriptURL` console errors), and fall back cleanly to verified direct `unsafeWindow` hooks on Chromium.", "**SidebarMore & NoStarters**: Defer inserting the promoted `Customize` item into Angular's sidebar container until sidebar hydration completes (`.content-loaded` and not `.is-loading`), strip `ng-star-inserted` with block layout, add a `MutationObserver` self-mutation guard, and avoid redundant attribute writes on unchanged nodes."] }, { version: "0.2.70", date: "2026-12-12", notes: ["**CustomGreeting / Gemini Adapter**: Extend `SEL.greeting` to match Gemini's new home greeting (`modular-zero-state assistant-messages-primary h1` / `modular-zero-state h1:not(.ggpp-greeting)`), which no longer uses `.greeting-headline`.", "**NoStarters**: Harden both CSS sibling selectors and JS `markZeroStateRecommendations` guards to protect `assistant-messages-primary` and `h1` directly as well as wrapper elements."] }, { version: "0.2.69", date: "2026-12-12", notes: ["**NoStarters**: Scope `zero-state-block-picker` hiding strictly to `zero-state-block-picker:has(suggestion-block, suggestion)` so the greeting picker (`assistant-messages-primary` / `h1`) above the composer stays visible."] }, { version: "0.2.68", date: "2026-12-12", notes: ["**NoStarters**: Hide `zero-state-block-picker`, `suggestion-block`, `suggestion`, and its `.bottom-section-container` directly inside `modular-zero-state` (matching the live Gemini home screen DOM where Task/Neon recommendations live inside `<zero-state-block-picker>` rather than as its sibling)."] }, { version: "0.2.67", date: "2026-12-12", notes: ["**SidebarMore**: Fix **Hide New chat** to match all sidebar `New chat` entries across `side-nav-action-button`, nested `new-chat-button` triggers, icons (`edit_square` / `gemini_chat`), and localized labels (`New chat` / `新对话` / `发起新对话`).", "**NoStarters**: Extend home-screen declutter to hide the Task/Neon recommendation list below the `Chat | Task` toggle (`chat-spark-toggle`) via both CSS and safe sibling marking while keeping the greeting, composer, and toggle intact."] }, { version: "0.2.66", date: "2026-12-12", notes: ["**ChatListStatus**: Switch from a custom SVG ring to Gemini's native `progress_activity` (`lumi-symbols` `mat-icon`) spinner, exclude `.ggpp-cls-icon` from the `:has(...)` hide rule, and ignore wrapper containers hosting `.ggpp-cls` in `rowHasNativeGeneratingSpinner` so the spinner no longer blinks every 500ms."] }, { version: "0.2.65", date: "2026-12-12", notes: ["**ChatListStatus**: Build the official open-arc SVG progress spinner with `document.createElementNS` instead of `Element.innerHTML`, fixing Trusted Types CSP errors (`Sink type mismatch violation blocked by CSP`) that caused `chatListStatus` to auto-disable on Gemini."] }, { version: "0.2.64", date: "2026-12-12", notes: ["**MessageTimestamps**: Resolve model reply timestamp alignment using strict selector priority (`modelText > *` → `modelText` → thinking header button) instead of a combined `querySelectorAll`, preventing full-width wrappers from snapping all reply timestamps to the left edge.", "**SidebarMore**: Strip `data-ggpp-sidebar-more-hidden` from cloned `More` popup items and prefer a visible native item as the clone template so folded shortcuts (`Daily brief`, `Library`, `Images`, `Scheduled`) no longer disappear when `Customize` is promoted outside `More`."] }, { version: "0.2.63", date: "2026-12-11", notes: ["**Settings**: Move the `New` badge from the plugin card title row to the bottom-right footer corner so long plugin names no longer truncate.", '**SidebarMore**: Promote `Customize` outside into the sidebar right before `More` whenever "Move Customize into More" is off (even when Gemini natively places `Customize` inside `More`), and add a **Hide New chat** option to hide the sidebar\'s `New chat` entry.', "**ChatListStatus**: Replace the bordered CSS spinner with Gemini's official open-arc rounded-cap SVG spinner (`progress_activity` style, no background track).", "**MessageTimestamps**: Fix horizontal offset when a reply is still in thinking/tool-call state (`model-thoughts` fallback) and fix vertical occlusion when a user prompt includes uploaded images or file previews above the text bubble."] }, { version: "0.2.62", date: "2026-12-11", notes: ["Add **ComposerBottomOffset** plugin to customize the distance between the bottom composer and the bottom of the page (default `50%`, half of Gemini's original spacing, live slider).", "Add **ResponseTimer** plugin showing a subtle live elapsed timer next to `Thinking it through...` while Gemini responds (with optional tenths and post-completion retention).", "Add **ThinkingPanel** plugin to remove dark mismatched fade bands on tool-call previews, enable scrollable tool-call history, and support a customizable max height when manually expanded.", "Fix **SidebarMore**: fold `Daily brief` into `More` by default so `Customize` stays as the second sidebar item, and strip stale active/background styles on injected `More` popup items on the Connector/Discover page.", "Fix false completion notifications when switching away from a still-spinning chat (`evaluateAwayCompletion` checks sidebar spinner state and requires real stream/spinner transitions), and fix **ChatListStatus** to show the spinner on the active chat and while subagents are running (`N subagents running`).", 'Remove web **AutoAllow** plugin now that Gemini natively provides "Always allow".'] }, { version: "0.2.61", date: "2026-12-11", notes: ["Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists."] }, { version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }, { version: "0.2.59", date: "2026-12-11", notes: ["Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.", "Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.89", date: "2026-12-13", notes: ["**MessageTimestamps**: Start synchronously with `sessionStorage` instant write-through (`120ms` IndexedDB persistence + `beforeunload`/`pagehide` flush + cross-tab `data:changed` sync) so rapid reloads never lose timestamps; unify `.conversation-container[id]` bare hex and `message-content[id]` `r_<hex>` keys (`normalizeTurnOrResponseHex`) with intra-turn sub-indexing; persist per-conversation `__inflight_u__` / `__inflight_m__` timestamps across immediate chat switches and reloads; guard `/app` new-chat adoption against leaking `__new__` keys when clicking an existing sidebar chat; scan `#0..#15` fallback occurrences across virtualized scroll windows; add symmetric `user <-> model` turn backfilling without destructive key deletion; and support multi-step Task/tool replies and `@mention`/chip-only prompts.", '**Gemini Adapter**: Fix `textOf()` nullish coalescing (`??` -> `||`) so `content-visibility: auto` off-screen turns fall back to `textContent` instead of returning `""`, fall through empty `.query-text-line` nodes in `messageText(el, "user")`, strip `model-response-message-content` in `responseId()`, and emit `gemini:send` on programmatic `gemini.send()` calls (e.g. `BetterQueue`).'] }, { version: "0.2.88", date: "2026-12-13", notes: ["**BetterQueue**: Portal the interactive `.ggpp-q` tray into `#ggpp-layer` (keeping an invisible in-flow `.ggpp-q-slot` spacer inside `input-container` synced to the tray's height and composer pill width) so Gemini's `input-container` stacking contexts, `::before`/`::after` overlays, and `pointer-events` rules can never occlude queue buttons; also disable row `draggable` during button `pointerdown` so slight pointer movement never cancels button clicks.", "**MessageTimestamps**: Remove the 10-minute inter-turn cliff in `isFallbackTimestampConsistent` that dropped valid fallback timestamps whenever turns were >10 minutes apart; store and look up both `turn` and `responseId` stable keys together (cross-promoting when one arrives later); stop `relabel()` from discarding `unstampedReplyByConv` before chat DOM hydrates; retry late-hydrating `user-query` mounts up to 4 times; backfill missing user timestamps from verified paired model replies; and flush pending timestamp saves on `pagehide`/`visibilitychange`."] }, { version: "0.2.87", date: "2026-12-13", notes: ["**UI Tooltip**: Fix invisible light-on-light text and oversized pill geometry on GG++ native tooltips caused by unscoped `mat-tooltip-component` style probing inheriting dark-mode body text color; style `#ggpp-layer .ggpp-mat-tooltip` directly with theme-synced high-contrast Material 3 inverse pill tokens (`#e3e3e3` / `#1f1f1f` in dark mode, `#303030` / `#f2f2f2` in light mode, `9999px` capsule radius)."] }, { version: "0.2.86", date: "2026-12-13", notes: ['**CompactRightSidebar**: New plugin that collapses the wide right-sidebar entry pill in the top bar (e.g. "Getting started") into a compact icon button.', "**MessageTimestamps**: Persist fallback keys for streaming replies and new `/app` chats across chat switches, promote them to stable IDs on return, and skip empty subagent wakeup turns.", "**ResponseTimer**: Preserve running and completed reply timers across chat switches, keep active tool-call thinking turns running, and reactivate paused turn badges.", "**RecentTopics & UI**: Switch RecentTopics to the Google four-color tonal palette and align GG++ button tooltips with Gemini native Material pill tooltips.", "**Menus & BetterNavigator**: Add safe-triangle (menu-aim) protection to native flyout menus, `ui.menu` submenus, and root Settings panel hover-off so diagonal pointer movement into a submenu never closes it prematurely, plus a hover bridge on BetterNavigator's outline menu.", "**BetterQueue**: Re-enable `pointer-events: auto` on `.ggpp-q` (overriding Gemini's `pointer-events: none` on `input-container`), stop button click propagation, and prevent `draggable` rows from hijacking button clicks so all queue controls respond reliably."] }, { version: "0.2.85", date: "2026-12-13", notes: ["**MessageTimestamps**: Revert v0.2.84 changes (`9003ca6`) while performing root-cause analysis on missing timestamps and chat-switch timer stalls."] }, { version: "0.2.84", date: "2026-12-13", notes: ["**MessageTimestamps**: Fix missing Turn-1 timestamps in brand-new chats started from `/app` (adopt `null -> conversationId` without resetting the route grace window), skip empty/hidden subagent-wakeup `user-query` nodes so ghost timestamps never float in empty space, and stamp delayed subagent follow-up replies with their actual mount time."] }, { version: "0.2.83", date: "2026-12-13", notes: ["**MessageTimestamps**: Stamp newly mounted `model-response` elements immediately via `pendingStamps` and `shouldAutoStampLiveModelResponse` (covering fast connector/tool replies that finish before `response-end` and steered replies where a follow-up `user-query` arrives before completion), and stop skipping `lastModelIdx` in `gemini:response-end` when a steer prompt mounts after it."] }, { version: "0.2.82", date: "2026-12-13", notes: ["**MessageTimestamps**: Reserve `18px` top padding inside `user-query[data-ggpp-ts]` (`overflow: visible`) and clamp `--ggpp-ts-top` to `>= 0px` via `computeUserTimestampOffsets` (also supporting image-only prompts), preventing steer and attachment-bearing user timestamps from protruding above `user-query` at `-17px` and being clipped by ancestor overflow containers."] }, { version: "0.2.81", date: "2026-12-13", notes: ["**MessageTimestamps**: Stamp steer/follow-up user messages sent mid-generation by broadening send/steer button click detection and auto-stamping newly appended bottom `user-query` nodes while generating (guarded against route-load and scroll-up history).", "**BetterQueue**: Mount the queue tray inside `input-container` directly above `.input-area-container` / `input-area-v2` with `position: relative; z-index: 3` and match its width to the inner composer pill so Task/sticky composers never overlap the queue."] }, { version: "0.2.80", date: "2026-12-13", notes: ["**MessageTimestamps**: Reject positional/framework DOM IDs (`user-query-content-0`, `model-response-0`, `cdk-*`, `mat-*`) via `isStableDomId`, guard `sentAt` against staleness (`> 60s`) and cross-conversation leakage, and validate/self-heal stored user-prompt timestamps against neighbor chronology and their paired `model-response` timestamp (eliminating lingering wrong dates like `12月11日 18:43` on repeated prompts such as `重试`)."] }, { version: "0.2.79", date: "2026-12-12", notes: ['**MessageTimestamps**: Revert the over-broad ancestor checks and `[class*="avatar" i]` wildcard introduced in `v0.2.77` (which matched Gemini\'s `.response-container-with-gpi-avatar` wrapper and `display: contents` Angular hosts whose `getBoundingClientRect()` is `0×0`), returning to the clean `v0.2.76` `TreeWalker` + `Range` baseline with only two surgical fixes: remove `[aria-hidden="true"]` from the ignore list and replace `.ggpp-rt-badge` with exact injected badge selectors (`.ggpp-response-timer`, `#ggpp-response-model`, `.ggpp-star-btn`, `.ggpp-cls`).'] }, { version: "0.2.78", date: "2026-12-12", notes: ['**MessageTimestamps**: Replace the broad `[class*="ggpp-"]` ignore filter with exact injected badge selectors (`.ggpp-response-timer`, `#ggpp-response-model`, `.ggpp-star-btn`, `.ggpp-cls`) so `WiderChat`\'s `.ggpp-wide` class on response/query wrappers never causes `TreeWalker` to skip every text node inside `model-response`.'] }, { version: "0.2.77", date: "2026-12-12", notes: ['**MessageTimestamps**: Remove `[aria-hidden="true"]` from the text-anchor ignore list (Angular Material / GDS thinking header buttons wrap visible titles in `aria-hidden="true"`), replace `.ggpp-rt-badge` with `.ggpp-response-timer` + `[class*="ggpp-"]` / `[id^="ggpp-"]` so timestamps never align to GG++\'s own timer badge (`1m 35s`), walk ancestors up to `model-response` to skip clipped/hidden screen-reader containers and icon fonts (`Luminous Symbols` / `gem-icon`), traverse open Shadow DOM and sibling `.conversation-container` thinking headers, and never let a `0px` leading text node short-circuit an indented offset.'] }, { version: "0.2.76", date: "2026-12-12", notes: ["**MessageTimestamps**: Measure the exact rendered left edge of the first visible text character inside `model-response` via `TreeWalker` + `Range` (skipping `.cdk-visually-hidden`, icons, and timer badges), so timestamps align cleanly above collapsed thinking headers (`正在调查问题未解决的原因` / `Finished thinking`) even when outer wrappers or buttons span full width.", "**ChatListStatus**: Remove `min-height: 100%` on `remy-goal-status-badge` and enforce horizontal `flex-direction: row; flex-wrap: nowrap; width: auto` on trailing sidebar containers so the fallback spinner sits cleanly side-by-side with the pin icon instead of pushing it below the row.", '**AutoDismissBreak**: Broaden hourglass icon detection (`data-mat-icon-name` / `hourglass*`), add a safe `mat-dialog-container` / `[role="dialog"]` fallback matching break-reminder copy + `Got it` / `知道了` button (while continuing to exclude GG++ UI and message content), observe attribute updates, and re-scan on `visibilitychange`.'] }, { version: "0.2.75", date: "2026-12-12", notes: ["**AutoConnectConnector**: Support custom/Shadow DOM risk checkboxes (`gem-checkbox`, `md-checkbox`, `mat-checkbox`, `<label>`) in `Connect this MCP server` dialogs, and block re-clicking the inline `Continue` card behind an already-open MCP dialog (fixing infinite popup loops).", "**ResponseTimer**: Always prefer the newest `.conversation-container` turn, reject stale `model-response` nodes that precede the latest `user-query` or already carry a completed timer badge, and match non-button `Thinking it through...` headers before the chevron mounts so new timers never attach to the previous turn.", "**MessageTimestamps**: Fix model timestamp left-alignment snapping to `0` when a full-width wrapper precedes an indented thinking header, pair `user-query` keys with adjacent `model-response` IDs plus live `WeakMap` pending stamps, and reject stale legacy text-hash fallback timestamps that violate neighbor chronology in virtualized long chats."] }, { version: "0.2.74", date: "2026-12-12", notes: ["**AutoConnectConnector**: New opt-in plugin that automatically reconnects user-specified MCP connectors / custom apps (configured by name or MCP server URL/host) when Gemini disconnects mid-task — clicking `Continue` on the inline prompt card and then checking the risk acknowledgement and clicking `Connect` in the `Connect this MCP server` confirmation dialog."] }, { version: "0.2.73", date: "2026-12-12", notes: ["**ResponseTimer**: Detect Gemini's new Task/Agent thinking header buttons (e.g. `Thinking it through... >`) via broader selectors and visible label matching, search `.conversation-container` when thinking mounts outside `model-response`, and start reliably on `gemini:generating`, `gemini:route`, and response mount.", "**ThinkingPanel**: Broaden thinking/tool-call container CSS scope (including scrim/mask/vignette and pseudo-elements) and add a lightweight runtime gradient-overlay cleaner (`cleanThinkingGradients`) so obfuscated dark top-fade bands over tool-call lists are removed cleanly.", '**MessageTimestamps**: Disambiguate repeated identical user prompts (e.g. multiple `"重试"` messages in one chat) by preferring turn/sibling-response IDs and adding an occurrence index (`#1`, `#2`, ...) to fallback text-hash keys, so newer identical prompts no longer reuse the earliest message\'s date.'] }, { version: "0.2.72", date: "2026-12-12", notes: ["**ChatListStatus**: Fix misaligned status marks (spinner and completed/error dots) in sidebar conversation rows by enforcing full-height flex centering on `remy-goal-status-badge` and `.hovered-trailing-content` hosts, keeping a uniform `16×16` centered `.ggpp-cls` box with `::after` 8px dots for `done`/`error` states so dots align on the exact same axis as the spinner, preserving pinned icons when unhovered, and anchoring the fallback row mount cleanly at the vertically centered trailing edge."] }, { version: "0.2.71", date: "2026-12-12", notes: ["**Network Hook (`netHook`)**: Return the original `window.fetch` Promise synchronously instead of wrapping every `fetch` in an isolated-world `async function` (which bypassed Angular/Zone.js Promise tracking and could leave Gemini's sidebar stuck on the loading spinner), limit `res.clone()` stream tapping to reply/model RPC URLs instead of all Google/signaler/asset fetches, and store XHR metadata in a `WeakMap`.", "**UsageObserver**: Patch `XMLHttpRequest.prototype.open`/`send` via a `WeakMap` instead of replacing the `window.XMLHttpRequest` constructor, skip raw `<script>` injection when Trusted Types is enforced without a default policy (eliminating `TrustedScript`/`TrustedScriptURL` console errors), and fall back cleanly to verified direct `unsafeWindow` hooks on Chromium.", "**SidebarMore & NoStarters**: Defer inserting the promoted `Customize` item into Angular's sidebar container until sidebar hydration completes (`.content-loaded` and not `.is-loading`), strip `ng-star-inserted` with block layout, add a `MutationObserver` self-mutation guard, and avoid redundant attribute writes on unchanged nodes."] }, { version: "0.2.70", date: "2026-12-12", notes: ["**CustomGreeting / Gemini Adapter**: Extend `SEL.greeting` to match Gemini's new home greeting (`modular-zero-state assistant-messages-primary h1` / `modular-zero-state h1:not(.ggpp-greeting)`), which no longer uses `.greeting-headline`.", "**NoStarters**: Harden both CSS sibling selectors and JS `markZeroStateRecommendations` guards to protect `assistant-messages-primary` and `h1` directly as well as wrapper elements."] }, { version: "0.2.69", date: "2026-12-12", notes: ["**NoStarters**: Scope `zero-state-block-picker` hiding strictly to `zero-state-block-picker:has(suggestion-block, suggestion)` so the greeting picker (`assistant-messages-primary` / `h1`) above the composer stays visible."] }, { version: "0.2.68", date: "2026-12-12", notes: ["**NoStarters**: Hide `zero-state-block-picker`, `suggestion-block`, `suggestion`, and its `.bottom-section-container` directly inside `modular-zero-state` (matching the live Gemini home screen DOM where Task/Neon recommendations live inside `<zero-state-block-picker>` rather than as its sibling)."] }, { version: "0.2.67", date: "2026-12-12", notes: ["**SidebarMore**: Fix **Hide New chat** to match all sidebar `New chat` entries across `side-nav-action-button`, nested `new-chat-button` triggers, icons (`edit_square` / `gemini_chat`), and localized labels (`New chat` / `新对话` / `发起新对话`).", "**NoStarters**: Extend home-screen declutter to hide the Task/Neon recommendation list below the `Chat | Task` toggle (`chat-spark-toggle`) via both CSS and safe sibling marking while keeping the greeting, composer, and toggle intact."] }, { version: "0.2.66", date: "2026-12-12", notes: ["**ChatListStatus**: Switch from a custom SVG ring to Gemini's native `progress_activity` (`lumi-symbols` `mat-icon`) spinner, exclude `.ggpp-cls-icon` from the `:has(...)` hide rule, and ignore wrapper containers hosting `.ggpp-cls` in `rowHasNativeGeneratingSpinner` so the spinner no longer blinks every 500ms."] }, { version: "0.2.65", date: "2026-12-12", notes: ["**ChatListStatus**: Build the official open-arc SVG progress spinner with `document.createElementNS` instead of `Element.innerHTML`, fixing Trusted Types CSP errors (`Sink type mismatch violation blocked by CSP`) that caused `chatListStatus` to auto-disable on Gemini."] }, { version: "0.2.64", date: "2026-12-12", notes: ["**MessageTimestamps**: Resolve model reply timestamp alignment using strict selector priority (`modelText > *` → `modelText` → thinking header button) instead of a combined `querySelectorAll`, preventing full-width wrappers from snapping all reply timestamps to the left edge.", "**SidebarMore**: Strip `data-ggpp-sidebar-more-hidden` from cloned `More` popup items and prefer a visible native item as the clone template so folded shortcuts (`Daily brief`, `Library`, `Images`, `Scheduled`) no longer disappear when `Customize` is promoted outside `More`."] }, { version: "0.2.63", date: "2026-12-11", notes: ["**Settings**: Move the `New` badge from the plugin card title row to the bottom-right footer corner so long plugin names no longer truncate.", '**SidebarMore**: Promote `Customize` outside into the sidebar right before `More` whenever "Move Customize into More" is off (even when Gemini natively places `Customize` inside `More`), and add a **Hide New chat** option to hide the sidebar\'s `New chat` entry.', "**ChatListStatus**: Replace the bordered CSS spinner with Gemini's official open-arc rounded-cap SVG spinner (`progress_activity` style, no background track).", "**MessageTimestamps**: Fix horizontal offset when a reply is still in thinking/tool-call state (`model-thoughts` fallback) and fix vertical occlusion when a user prompt includes uploaded images or file previews above the text bubble."] }, { version: "0.2.62", date: "2026-12-11", notes: ["Add **ComposerBottomOffset** plugin to customize the distance between the bottom composer and the bottom of the page (default `50%`, half of Gemini's original spacing, live slider).", "Add **ResponseTimer** plugin showing a subtle live elapsed timer next to `Thinking it through...` while Gemini responds (with optional tenths and post-completion retention).", "Add **ThinkingPanel** plugin to remove dark mismatched fade bands on tool-call previews, enable scrollable tool-call history, and support a customizable max height when manually expanded.", "Fix **SidebarMore**: fold `Daily brief` into `More` by default so `Customize` stays as the second sidebar item, and strip stale active/background styles on injected `More` popup items on the Connector/Discover page.", "Fix false completion notifications when switching away from a still-spinning chat (`evaluateAwayCompletion` checks sidebar spinner state and requires real stream/spinner transitions), and fix **ChatListStatus** to show the spinner on the active chat and while subagents are running (`N subagents running`).", 'Remove web **AutoAllow** plugin now that Gemini natively provides "Always allow".'] }, { version: "0.2.61", date: "2026-12-11", notes: ["Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists."] }, { version: "0.2.60", date: "2026-12-11", notes: ["Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.", "Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1734,7 +1734,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.88" : "0.0.0";
+  var VERSION = true ? "0.2.89" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -9173,7 +9173,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   var ERROR_TEXT = /^(something went wrong|an error occurred|i encountered an error|出了点问题|发生错误|我遇到了错误|出错了)/i;
   function parseRoute() {
     const path = location.pathname.replace(/^\/u\/\d+/, "");
-    const m3 = path.match(/\/(?:app|gem\/[^/]+|chat)\/([0-9a-f]{8,})/i);
+    const m3 = path.match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})/i);
     return {
       href: location.href,
       path,
@@ -9182,7 +9182,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
     };
   }
   function textOf(el) {
-    return el?.innerText?.trim() ?? el?.textContent?.trim() ?? "";
+    return el?.innerText?.trim() || el?.textContent?.trim() || "";
   }
   function readableText(el) {
     return el?.innerText?.trim() || el?.textContent?.trim() || "";
@@ -9400,7 +9400,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         for (const w4 of watchers) for (const d3 of w4.seen.values()) d3?.();
         watchers.clear();
       });
-      const responseId = (el) => q4(SEL.messageContent, el)?.id.replace(/^message-content-id-/, "") ?? null;
+      const responseId = (el) => q4(SEL.messageContent, el)?.id.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "") || null;
       function messageEls() {
         return qa(`${SEL.userQuery}, ${SEL.modelResponse}`);
       }
@@ -9413,12 +9413,26 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       function messageText(el, role = el.matches(SEL.userQuery) ? "user" : "model") {
         if (role === "user") {
           const lines = qa(SEL.userLine, el);
-          if (lines.length) return lines.map((l3) => (l3.textContent ?? "").trim()).join("\n").trim();
+          if (lines.length) {
+            const fromLines = lines.map((l3) => (l3.textContent ?? "").trim()).join("\n").trim();
+            if (fromLines) return fromLines;
+          }
           const box = q4(SEL.userText, el);
-          if (!box) return textOf(el);
-          const clone3 = box.cloneNode(true);
-          clone3.querySelectorAll(".cdk-visually-hidden").forEach((n2) => n2.remove());
-          return clone3.textContent?.trim() ?? "";
+          if (box && typeof box.cloneNode === "function") {
+            const clone3 = box.cloneNode(true);
+            clone3.querySelectorAll?.(".cdk-visually-hidden, .sr-only").forEach((n2) => n2.remove());
+            const fromBox = clone3.textContent?.trim() ?? "";
+            if (fromBox) return fromBox;
+          }
+          if (typeof el.cloneNode === "function") {
+            const clone3 = el.cloneNode(true);
+            clone3.querySelectorAll?.(
+              ".cdk-visually-hidden, .sr-only, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, [class*='ggpp-'], [id^='ggpp-']"
+            ).forEach((n2) => n2.remove());
+            const cleaned = clone3.textContent?.trim() ?? "";
+            if (cleaned) return cleaned;
+          }
+          return textOf(el);
         }
         const fromMd = readableText(q4(SEL.modelText, el));
         return fromMd || readableText(el);
@@ -9587,7 +9601,11 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         sendButton: () => qa(SEL.sendButton).find(isVisible) ?? null,
         send() {
           const btn = qa(SEL.sendButton).find(isVisible);
-          if (btn && !btn.matches(".stop") && !btn.hasAttribute("disabled")) btn.click();
+          if (btn && !btn.matches(".stop") && !btn.hasAttribute("disabled")) {
+            onSend();
+            ctx.emit("gemini:send");
+            btn.click();
+          }
           return !!btn;
         },
         isGenerating: () => generating,
@@ -11124,7 +11142,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   var FULL_SIDEBAR_THRESHOLD = 20;
   function extractConversationIdFromHref(href) {
     if (!href) return null;
-    const m3 = String(href).match(/\/(?:app|gem\/[^/]+|chat)\/([0-9a-f]{8,})(?:[/?#]|$)/i);
+    const m3 = String(href).match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i);
     return m3 ? m3[1] : null;
   }
   function readSidebarConversations(doc, sel) {
@@ -11663,7 +11681,60 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   }
 
   var MAX = 5e3;
+  var SESSION_RECENT_KEY = "ggpp:messageTimestamps:recent";
+  var SESSION_RECENT_MAX = 240;
+  var INFLIGHT_MAX_AGE_MS = 30 * 6e4;
   var NEW_CONV_BUCKET = "__new__";
+  function normalizePromptTextForHash(text) {
+    return text.replace(/\s+/g, " ").trim();
+  }
+  function normalizeTurnOrResponseHex(raw2) {
+    if (!raw2) return null;
+    const s3 = String(raw2).trim();
+    if (!s3) return null;
+    const rMatch = s3.match(/(?:^|[^a-z0-9])(?:r|rc)_([0-9a-f]{8,})(?:$|[^0-9a-f])/i) ?? s3.match(/r_([0-9a-f]{8,})/i);
+    if (rMatch) return rMatch[1].toLowerCase();
+    const bare = s3.match(/^([0-9a-f]{12,})$/i);
+    if (bare) return bare[1].toLowerCase();
+    return null;
+  }
+  function resolveConsistentFallbackFromStamps(opts) {
+    const {
+      stamps,
+      primaryKeys,
+      baseKeys,
+      newChatAltKeys = [],
+      prevTimestamp,
+      nextTimestamp,
+      now: now2 = Date.now()
+    } = opts;
+    for (const k4 of primaryKeys) {
+      const v3 = stamps[k4];
+      if (v3 !== void 0 && isFallbackTimestampConsistent(v3, prevTimestamp, nextTimestamp)) {
+        return { timestamp: v3, matchedKey: k4, fromNewBucket: false };
+      }
+    }
+    let best = null;
+    for (const base of baseKeys) {
+      for (let occ = 0; occ <= 15; occ++) {
+        const candidateKey = occ === 0 ? base : `${base}#${occ}`;
+        if (primaryKeys.includes(candidateKey)) continue;
+        const v3 = stamps[candidateKey];
+        if (v3 === void 0 || !isFallbackTimestampConsistent(v3, prevTimestamp, nextTimestamp)) continue;
+        if (!best || (prevTimestamp !== void 0 ? Math.abs(v3 - prevTimestamp) < Math.abs(best.timestamp - prevTimestamp) : v3 > best.timestamp)) {
+          best = { timestamp: v3, matchedKey: candidateKey };
+        }
+      }
+    }
+    if (best) return { ...best, fromNewBucket: false };
+    for (const nk of newChatAltKeys) {
+      const v3 = stamps[nk];
+      if (v3 !== void 0 && now2 - v3 <= 24 * 60 * 6e4 && isFallbackTimestampConsistent(v3, prevTimestamp, nextTimestamp)) {
+        return { timestamp: v3, matchedKey: nk, fromNewBucket: true };
+      }
+    }
+    return null;
+  }
   function hashMessageText(text) {
     let hash = 0;
     for (const ch of text) hash = hash * 31 + ch.charCodeAt(0) | 0;
@@ -11727,7 +11798,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       return { timestamp: stored, corrupted: false };
     }
     const violatesPrev = prevTimestamp !== void 0 && stored < prevTimestamp - 6e4;
-    const violatesNext = nextTimestamp !== void 0 && stored > nextTimestamp + 6e4;
+    const violatesNext = nextTimestamp !== void 0 && stored > nextTimestamp + 2 * 6e4;
     const staleAgainstPairedReply = prevTimestamp === void 0 && pairedModelTimestamp !== void 0 && pairedModelTimestamp - stored > 60 * 6e4;
     if (violatesPrev || violatesNext || staleAgainstPairedReply) {
       return { timestamp: fallbackFromReply, corrupted: true };
@@ -11786,28 +11857,86 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       showDate: { type: "boolean", label: "Show date", description: "Show the full date for messages older than today.", default: true },
       hideOwnMessages: { type: "boolean", label: "Hide on my messages", description: "Hide timestamps on your own messages.", default: false }
     },
-    async start(ctx) {
+    start(ctx) {
       const gemini = ctx.use("gemini");
-      const stamps = await ctx.data.get("stamps", {});
+      const stamps = {};
+      try {
+        const rawRecent = sessionStorage.getItem(SESSION_RECENT_KEY);
+        if (rawRecent) {
+          const parsed = JSON.parse(rawRecent);
+          if (parsed && typeof parsed === "object") {
+            for (const [k4, v3] of Object.entries(parsed)) {
+              if (typeof v3 === "number" && Number.isFinite(v3) && v3 > 0) stamps[k4] = v3;
+            }
+          }
+        }
+      } catch {
+      }
+      const writeSessionRecent = () => {
+        try {
+          const entries2 = Object.entries(stamps).filter(([, v3]) => Number.isFinite(v3) && v3 > 0);
+          entries2.sort((a3, b3) => b3[1] - a3[1]);
+          const recentObj = {};
+          for (const [k4, v3] of entries2.slice(0, SESSION_RECENT_MAX)) recentObj[k4] = v3;
+          sessionStorage.setItem(SESSION_RECENT_KEY, JSON.stringify(recentObj));
+        } catch {
+        }
+      };
       let saveTimer;
       let saveDirty = false;
+      let idbHydrated = false;
+      let lastSavedSnapshot = null;
       const flushSave = () => {
         if (!saveDirty) return;
         clearTimeout(saveTimer);
         saveTimer = void 0;
+        writeSessionRecent();
+        if (!idbHydrated) return;
         saveDirty = false;
         const keys = Object.keys(stamps);
-        if (keys.length > MAX) keys.sort((a3, b3) => stamps[a3] - stamps[b3]).slice(0, keys.length - MAX).forEach((k4) => delete stamps[k4]);
-        void ctx.data.set("stamps", stamps);
+        if (keys.length > MAX) {
+          keys.sort((a3, b3) => stamps[a3] - stamps[b3]).slice(0, keys.length - MAX).forEach((k4) => delete stamps[k4]);
+        }
+        const snapshot = { ...stamps };
+        lastSavedSnapshot = snapshot;
+        void ctx.data.set("stamps", snapshot);
       };
       const save2 = () => {
         saveDirty = true;
+        writeSessionRecent();
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(flushSave, 400);
+        saveTimer = setTimeout(flushSave, 120);
       };
+      void Promise.resolve(ctx.data.get("stamps", {})).then((loaded) => {
+        if (loaded && typeof loaded === "object") {
+          for (const [k4, v3] of Object.entries(loaded)) {
+            if (stamps[k4] === void 0 && typeof v3 === "number" && Number.isFinite(v3) && v3 > 0) {
+              stamps[k4] = v3;
+            }
+          }
+        }
+        idbHydrated = true;
+        if (saveDirty) flushSave();
+        relabel();
+      }).catch(() => {
+        idbHydrated = true;
+        if (saveDirty) flushSave();
+      });
+      ctx.on("data:changed", ({ key: k4, value }) => {
+        if (k4 !== "messageTimestamps:stamps" || !value || typeof value !== "object" || value === lastSavedSnapshot) return;
+        let changed = false;
+        for (const [sk, sv] of Object.entries(value)) {
+          if (stamps[sk] === void 0 && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
+            stamps[sk] = sv;
+            changed = true;
+          }
+        }
+        if (changed) relabel();
+      });
       const onVisHide = () => {
         if (document.visibilityState === "hidden") flushSave();
       };
+      window.addEventListener("beforeunload", flushSave, { signal: ctx.signal });
       window.addEventListener("pagehide", flushSave, { signal: ctx.signal });
       document.addEventListener("visibilitychange", onVisHide, { signal: ctx.signal });
       ctx.css(`
@@ -11826,49 +11955,131 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       const extractResponseId = (respEl) => {
         if (!respEl) return null;
         const direct = gemini.responseId(respEl);
+        const directHex = normalizeTurnOrResponseHex(direct);
+        if (directHex) return `r_${directHex}`;
         if (isStableDomId(direct)) return direct;
         const attrId = respEl.getAttribute("data-response-id") || respEl.getAttribute("data-message-id") || respEl.getAttribute("data-turn-id") || "";
+        const attrHex = normalizeTurnOrResponseHex(attrId);
+        if (attrHex) return `r_${attrHex}`;
         if (isStableDomId(attrId)) return attrId.trim();
         const idEl = respEl.querySelector(
-          "[id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]"
+          "message-content[id], [id^='message-content-id-'], [id^='model-response-message-content'], [id*='r_'], [data-response-id], [data-message-id]"
         );
         const raw2 = idEl?.getAttribute("data-response-id") || idEl?.getAttribute("data-message-id") || idEl?.id || respEl.id || "";
-        const cleaned = raw2.replace(/^(?:message-content-id-|model-response-message-content)/, "");
+        const rawHex = normalizeTurnOrResponseHex(raw2);
+        if (rawHex) return `r_${rawHex}`;
+        const cleaned = raw2.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
         return isStableDomId(cleaned) ? cleaned : null;
       };
+      const extractCleanUserText = (userEl) => {
+        const msgText = gemini.messageText(userEl, "user");
+        const norm3 = normalizePromptTextForHash(msgText);
+        if (norm3) return norm3;
+        if (typeof userEl.cloneNode === "function") {
+          const clone3 = userEl.cloneNode(true);
+          clone3.querySelectorAll?.(
+            ".cdk-visually-hidden, .sr-only, .visually-hidden, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, script, style, [class*='ggpp-'], [id^='ggpp-']"
+          ).forEach((n2) => n2.remove());
+          const fallback = normalizePromptTextForHash(clone3.textContent ?? "");
+          if (fallback) return fallback;
+        }
+        return "";
+      };
       const hasUserPromptContent = (userEl) => {
-        if (gemini.messageText(userEl, "user").trim().length > 0) return true;
-        return !!userEl.querySelector(
-          "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .file-preview-container, .uploaded-file-preview, [data-test-id*='attachment' i], [data-test-id*='file' i]"
-        );
+        if (extractCleanUserText(userEl).length > 0) return true;
+        if (userEl.querySelector(
+          "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .file-preview-container, .uploaded-file-preview, [data-test-id*='attachment' i], [data-test-id*='file' i], [class*='file-preview' i], [class*='attachment' i], [class*='mention' i]"
+        )) {
+          return true;
+        }
+        const bubble = userEl.querySelector(gemini.SEL.userBubble);
+        if (bubble && typeof bubble.getBoundingClientRect === "function") {
+          const r3 = bubble.getBoundingClientRect();
+          if (r3.width > 4 && r3.height > 4) return true;
+        }
+        return false;
       };
       const pairedModelResponse = (userEl, msgs = gemini.messages()) => {
         const turnEl = userEl.closest(gemini.SEL.conversationTurn);
+        const idx = msgs.findIndex((m3) => m3.el === userEl);
+        if (idx >= 0 && msgs[idx + 1]?.role === "model") {
+          const nextEl = msgs[idx + 1].el;
+          if (!turnEl || turnEl.contains(nextEl)) return nextEl;
+        }
         const inTurn = turnEl?.querySelector(gemini.SEL.modelResponse);
         if (inTurn) return inTurn;
-        const idx = msgs.findIndex((m3) => m3.el === userEl);
         if (idx >= 0 && msgs[idx + 1]?.role === "model") return msgs[idx + 1].el;
         return null;
       };
-      const computeUserFallbackForEl = (userEl) => {
-        const text = gemini.messageText(userEl, "user").slice(0, 240);
-        if (text) {
-          let occurrence = 0;
-          for (const other of gemini.qa(gemini.SEL.userQuery)) {
-            if (other === userEl) break;
-            if (gemini.messageText(other, "user").slice(0, 240) === text) occurrence++;
+      const pairedUserQuery = (modelEl, msgs = gemini.messages()) => {
+        const turnEl = modelEl.closest(gemini.SEL.conversationTurn);
+        const idx = msgs.findIndex((m3) => m3.el === modelEl);
+        if (idx >= 0) {
+          for (let i3 = idx - 1; i3 >= 0; i3--) {
+            if (msgs[i3].role === "model") {
+              if (turnEl && !turnEl.contains(msgs[i3].el)) break;
+              continue;
+            }
+            if (msgs[i3].role === "user") {
+              if (turnEl && !turnEl.contains(msgs[i3].el) && turnEl.querySelector(gemini.SEL.userQuery)) break;
+              if (hasUserPromptContent(msgs[i3].el)) return msgs[i3].el;
+            }
           }
-          return buildUserFallbackKey(gemini.route().conversationId, text, occurrence);
         }
-        if (!hasUserPromptContent(userEl)) return null;
+        if (turnEl) {
+          const users = [...turnEl.querySelectorAll(gemini.SEL.userQuery)].filter(hasUserPromptContent);
+          if (users.length) return users[users.length - 1];
+        }
+        return null;
+      };
+      const computeUserFallbackBundle = (userEl, cid = gemini.route().conversationId) => {
+        const rawText = gemini.messageText(userEl, "user").slice(0, 240);
+        const cleanText = extractCleanUserText(userEl).slice(0, 240);
+        const variants = [...new Set([cleanText, rawText].filter(Boolean))];
+        const all = [];
+        const bases = [];
+        const newChatAlts = [];
+        if (variants.length) {
+          const allUsers = gemini.qa(gemini.SEL.userQuery);
+          for (const vText of variants) {
+            const isClean = vText === cleanText;
+            let occurrence = 0;
+            for (const other of allUsers) {
+              if (other === userEl) break;
+              const otherText = (isClean ? extractCleanUserText(other) : gemini.messageText(other, "user")).slice(0, 240);
+              if (otherText === vText) occurrence++;
+            }
+            const k4 = buildUserFallbackKey(cid, vText, occurrence);
+            const base = buildUserFallbackKey(cid, vText, 0);
+            if (k4 && !all.includes(k4)) all.push(k4);
+            if (base && !bases.includes(base)) bases.push(base);
+            if (cid) {
+              const nk = buildUserFallbackKey(null, vText, 0);
+              if (nk && !newChatAlts.includes(nk)) newChatAlts.push(nk);
+            }
+          }
+          return { primary: all[0] ?? null, all, bases, newChatAlts };
+        }
+        if (!hasUserPromptContent(userEl)) return { primary: null, all: [], bases: [], newChatAlts: [] };
         let mediaIdx = 0;
         for (const other of gemini.qa(gemini.SEL.userQuery)) {
           if (other === userEl) break;
-          if (!gemini.messageText(other, "user").trim() && hasUserPromptContent(other)) mediaIdx++;
+          if (!extractCleanUserText(other) && hasUserPromptContent(other)) mediaIdx++;
         }
-        return buildUserFallbackKey(gemini.route().conversationId, `[media]`, mediaIdx);
+        const mk = buildUserFallbackKey(cid, "[media]", mediaIdx);
+        const mBase = buildUserFallbackKey(cid, "[media]", 0);
+        if (mk) all.push(mk);
+        if (mBase) bases.push(mBase);
+        if (cid) {
+          const mnk = buildUserFallbackKey(null, "[media]", 0);
+          if (mnk) newChatAlts.push(mnk);
+        }
+        return { primary: mk, all, bases, newChatAlts };
       };
-      const computeModelFallbackForEl = (modelEl, msgs = gemini.messages()) => {
+      const computeModelFallbackBundle = (modelEl, msgs = gemini.messages(), cid = gemini.route().conversationId) => {
+        const all = [];
+        const bases = [];
+        const newChatAlts = [];
         const idx = msgs.findIndex((m3) => m3.el === modelEl);
         if (idx >= 0) {
           let subModelIndex = 0;
@@ -11878,49 +12089,140 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
               continue;
             }
             if (msgs[i3].role === "user") {
-              const uKey = computeUserFallbackForEl(msgs[i3].el);
-              if (uKey) {
-                return buildModelFallbackKey({
-                  conversationId: gemini.route().conversationId,
-                  pairedUserFallbackKey: uKey,
-                  subModelIndex
-                });
+              const uBundle = computeUserFallbackBundle(msgs[i3].el, cid);
+              if (uBundle.all.length) {
+                for (const uk of uBundle.all) {
+                  const mk2 = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: uk, subModelIndex });
+                  if (mk2 && !all.includes(mk2)) all.push(mk2);
+                  const m0 = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: uk, subModelIndex: 0 });
+                  if (m0 && !bases.includes(m0)) bases.push(m0);
+                }
+                for (const ub of uBundle.bases) {
+                  const mb2 = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: ub, subModelIndex });
+                  if (mb2 && !all.includes(mb2)) all.push(mb2);
+                }
+                for (const unk of uBundle.newChatAlts) {
+                  const mnk = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex });
+                  if (mnk && !newChatAlts.includes(mnk)) newChatAlts.push(mnk);
+                  if (subModelIndex > 0) {
+                    const mnk0 = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex: 0 });
+                    if (mnk0 && !newChatAlts.includes(mnk0)) newChatAlts.push(mnk0);
+                  }
+                }
+                return { primary: all[0] ?? null, all, bases, newChatAlts };
               }
             }
           }
         }
-        const mText = gemini.messageText(modelEl, "model").slice(0, 240);
-        if (!mText) return null;
+        const mText = normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
+        if (!mText) return { primary: null, all: [], bases: [], newChatAlts: [] };
         let occ = 0;
         for (const other of gemini.qa(gemini.SEL.modelResponse)) {
           if (other === modelEl) break;
-          if (gemini.messageText(other, "model").slice(0, 240) === mText) occ++;
+          if (normalizePromptTextForHash(gemini.messageText(other, "model")).slice(0, 240) === mText) occ++;
         }
-        return buildModelFallbackKey({
-          conversationId: gemini.route().conversationId,
-          modelText: mText,
-          occurrence: occ
-        });
+        const mk = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: occ });
+        const mb = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: 0 });
+        if (mk) all.push(mk);
+        if (mb) bases.push(mb);
+        if (cid) {
+          const mnk = buildModelFallbackKey({ conversationId: null, modelText: mText, occurrence: 0 });
+          if (mnk) newChatAlts.push(mnk);
+        }
+        return { primary: mk, all, bases, newChatAlts };
+      };
+      const pushUnique = (arr, key) => {
+        if (key && !arr.includes(key)) arr.push(key);
       };
       const resolveKey = (el, msgs = gemini.messages()) => {
         const turnEl = el.closest(gemini.SEL.conversationTurn);
         const rawTurn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
-        const turn = isStableDomId(rawTurn) ? rawTurn : "";
+        const turn = isStableDomId(rawTurn) ? rawTurn.trim() : "";
+        const turnHex = normalizeTurnOrResponseHex(turn);
         const stableKeys = [];
         if (el.matches(gemini.SEL.modelResponse)) {
-          const fallbackKey2 = computeModelFallbackForEl(el, msgs);
-          if (turn) stableKeys.push(`${turn}:m`);
+          const fb2 = computeModelFallbackBundle(el, msgs);
+          const inTurnModels = turnEl ? [...turnEl.querySelectorAll(gemini.SEL.modelResponse)] : [];
+          const inTurnIdx2 = Math.max(0, inTurnModels.indexOf(el));
+          const suffix2 = inTurnIdx2 > 0 ? `#${inTurnIdx2}` : "";
           const respId2 = extractResponseId(el);
-          if (respId2 && !stableKeys.includes(respId2)) stableKeys.push(respId2);
-          if (stableKeys.length) return { key: stableKeys[0], isFallback: false, stableKeys, fallbackKey: fallbackKey2 };
-          return fallbackKey2 ? { key: fallbackKey2, isFallback: true, stableKeys: [], fallbackKey: fallbackKey2 } : null;
+          const respHex2 = normalizeTurnOrResponseHex(respId2);
+          if (respId2) {
+            pushUnique(stableKeys, respId2);
+            if (respHex2) {
+              pushUnique(stableKeys, `r_${respHex2}`);
+              pushUnique(stableKeys, `${respHex2}:m`);
+            }
+          }
+          if (turn) {
+            pushUnique(stableKeys, `${turn}:m${suffix2}`);
+            if (turnHex) {
+              pushUnique(stableKeys, `${turnHex}:m${suffix2}`);
+              if (inTurnIdx2 === 0) pushUnique(stableKeys, `r_${turnHex}`);
+              else pushUnique(stableKeys, `r_${turnHex}#${inTurnIdx2}`);
+            }
+          }
+          if (stableKeys.length) {
+            return {
+              key: stableKeys[0],
+              isFallback: false,
+              stableKeys,
+              fallbackKey: fb2.primary,
+              fallbackKeys: fb2.all,
+              fallbackBases: fb2.bases,
+              newChatAltKeys: fb2.newChatAlts
+            };
+          }
+          return fb2.primary ? {
+            key: fb2.primary,
+            isFallback: true,
+            stableKeys: [],
+            fallbackKey: fb2.primary,
+            fallbackKeys: fb2.all,
+            fallbackBases: fb2.bases,
+            newChatAltKeys: fb2.newChatAlts
+          } : null;
         }
-        const fallbackKey = computeUserFallbackForEl(el);
-        if (turn) stableKeys.push(`${turn}:u`);
+        const fb = computeUserFallbackBundle(el);
+        const inTurnUsers = turnEl ? [...turnEl.querySelectorAll(gemini.SEL.userQuery)].filter(hasUserPromptContent) : [];
+        const inTurnIdx = Math.max(0, inTurnUsers.indexOf(el));
+        const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
+        if (turn) {
+          pushUnique(stableKeys, `${turn}:u${suffix}`);
+          if (turnHex) {
+            pushUnique(stableKeys, `${turnHex}:u${suffix}`);
+            pushUnique(stableKeys, `r_${turnHex}:u${suffix}`);
+          }
+        }
         const respId = extractResponseId(pairedModelResponse(el, msgs));
-        if (respId && !stableKeys.includes(`${respId}:u`)) stableKeys.push(`${respId}:u`);
-        if (stableKeys.length) return { key: stableKeys[0], isFallback: false, stableKeys, fallbackKey };
-        return fallbackKey ? { key: fallbackKey, isFallback: true, stableKeys: [], fallbackKey } : null;
+        const respHex = normalizeTurnOrResponseHex(respId);
+        if (respId) {
+          pushUnique(stableKeys, `${respId}:u${suffix}`);
+          if (respHex) {
+            pushUnique(stableKeys, `r_${respHex}:u${suffix}`);
+            pushUnique(stableKeys, `${respHex}:u${suffix}`);
+          }
+        }
+        if (stableKeys.length) {
+          return {
+            key: stableKeys[0],
+            isFallback: false,
+            stableKeys,
+            fallbackKey: fb.primary,
+            fallbackKeys: fb.all,
+            fallbackBases: fb.bases,
+            newChatAltKeys: fb.newChatAlts
+          };
+        }
+        return fb.primary ? {
+          key: fb.primary,
+          isFallback: true,
+          stableKeys: [],
+          fallbackKey: fb.primary,
+          fallbackKeys: fb.all,
+          fallbackBases: fb.bases,
+          newChatAltKeys: fb.newChatAlts
+        } : null;
       };
       const lookupStable = (info) => {
         let found;
@@ -11942,7 +12244,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         }
         return found;
       };
-      const hasStoredStamp = (el, info) => pendingStamps.has(el) || !!(info && (info.stableKeys.some((k4) => stamps[k4] !== void 0) || stamps[info.key] !== void 0 || info.fallbackKey && stamps[info.fallbackKey] !== void 0));
+      const hasStoredStamp = (el, info) => pendingStamps.has(el) || !!(info && (info.stableKeys.some((k4) => stamps[k4] !== void 0) || stamps[info.key] !== void 0 || info.fallbackKeys.some((k4) => stamps[k4] !== void 0)));
       const stableStampOf = (el, msgs) => {
         const pending = pendingStamps.get(el);
         if (pending) return pending;
@@ -11950,13 +12252,32 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         if (!info || info.isFallback) return void 0;
         return lookupStable(info);
       };
-      const anyRecentStampOf = (el, msgs, now2) => {
+      const verifiedStampOf = (el, msgs) => {
         const stable = stableStampOf(el, msgs);
         if (stable !== void 0) return stable;
         const info = resolveKey(el, msgs);
         if (!info) return void 0;
-        const candidate = lookupStable(info) ?? stamps[info.key] ?? (info.fallbackKey ? stamps[info.fallbackKey] : void 0);
-        if (candidate !== void 0 && now2 >= candidate - 5e3 && now2 - candidate <= 12e4) {
+        const idx = msgs.findIndex((m3) => m3.el === el);
+        const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
+        const fb = resolveConsistentFallbackFromStamps({
+          stamps,
+          primaryKeys: info.fallbackKeys,
+          baseKeys: info.fallbackBases,
+          newChatAltKeys: idx >= 0 && idx <= 2 ? info.newChatAltKeys : [],
+          prevTimestamp: prevT,
+          nextTimestamp: nextT
+        });
+        return fb?.timestamp;
+      };
+      const anyRecentStampOf = (el, msgs, now2, maxAgeMs = INFLIGHT_MAX_AGE_MS) => {
+        const verified = verifiedStampOf(el, msgs);
+        if (verified !== void 0 && now2 >= verified - 5e3 && now2 - verified <= maxAgeMs) {
+          return verified;
+        }
+        const info = resolveKey(el, msgs);
+        if (!info) return void 0;
+        const candidate = lookupStable(info) ?? stamps[info.key] ?? info.fallbackKeys.map((k4) => stamps[k4]).find((v3) => v3 !== void 0);
+        if (candidate !== void 0 && now2 >= candidate - 5e3 && now2 - candidate <= maxAgeMs) {
           return candidate;
         }
         return void 0;
@@ -11989,42 +12310,65 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           return;
         }
         const info = resolveKey(el, msgs);
-        let t3 = pendingStamps.get(el);
-        if (t3 && info) {
+        const persistToInfo = (val) => {
+          if (!info) return;
           let dirty2 = false;
           for (const k4 of info.stableKeys) {
             if (stamps[k4] === void 0) {
-              stamps[k4] = t3;
+              stamps[k4] = val;
               dirty2 = true;
             }
           }
-          if (info.fallbackKey && stamps[info.fallbackKey] === void 0) {
-            stamps[info.fallbackKey] = t3;
-            dirty2 = true;
+          for (const fk of info.fallbackKeys) {
+            if (stamps[fk] === void 0) {
+              stamps[fk] = val;
+              dirty2 = true;
+            }
           }
           if (dirty2) save2();
+        };
+        let t3 = pendingStamps.get(el);
+        if (t3 && info) {
+          persistToInfo(t3);
         }
         if (!t3 && info) {
           const idx = msgs.findIndex((m3) => m3.el === el);
           const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
-          let stored = info.isFallback ? stamps[info.key] : lookupStable(info);
-          if (stored === void 0 && !info.isFallback && info.fallbackKey && stamps[info.fallbackKey] !== void 0) {
-            const fbVal = stamps[info.fallbackKey];
-            if (isFallbackTimestampConsistent(fbVal, prevT, nextT)) {
-              for (const k4 of info.stableKeys) stamps[k4] = fbVal;
-              stored = fbVal;
-              save2();
+          let stored = info.isFallback ? void 0 : lookupStable(info);
+          if (stored === void 0) {
+            const fbMatch = resolveConsistentFallbackFromStamps({
+              stamps,
+              primaryKeys: info.fallbackKeys,
+              baseKeys: info.fallbackBases,
+              newChatAltKeys: idx >= 0 && idx <= 2 ? info.newChatAltKeys : [],
+              prevTimestamp: prevT,
+              nextTimestamp: nextT
+            });
+            if (fbMatch) {
+              stored = fbMatch.timestamp;
+              if (fbMatch.fromNewBucket) {
+                delete stamps[fbMatch.matchedKey];
+              }
+              persistToInfo(fbMatch.timestamp);
             }
           }
           if (!isUser) {
             if (stored !== void 0) {
-              if (!info.isFallback || idx >= 0 && isFallbackTimestampConsistent(stored, prevT, nextT)) {
-                t3 = stored;
+              t3 = stored;
+            } else {
+              const ownerUser = pairedUserQuery(el, msgs);
+              const ownerUserT = ownerUser ? verifiedStampOf(ownerUser, msgs) : void 0;
+              if (ownerUserT !== void 0) {
+                const candidateT = prevT !== void 0 ? Math.max(ownerUserT + 1e3, prevT) : ownerUserT + 1e3;
+                if (nextT === void 0 || candidateT <= nextT + 6e4) {
+                  t3 = candidateT;
+                  persistToInfo(t3);
+                }
               }
             }
           } else {
             const pairedEl = pairedModelResponse(el, msgs);
-            const pairedModelT = pairedEl ? stableStampOf(pairedEl, msgs) : void 0;
+            const pairedModelT = pairedEl ? verifiedStampOf(pairedEl, msgs) : void 0;
             if (stored) {
               const resolved = resolveUserStoredTimestamp({
                 stored,
@@ -12035,27 +12379,15 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
                 pairedModelTimestamp: pairedModelT
               });
               t3 = resolved.timestamp;
-              if (resolved.corrupted && !info.isFallback) {
+              if (resolved.corrupted && !info.isFallback && resolved.timestamp !== void 0) {
                 for (const k4 of info.stableKeys) {
-                  if (resolved.timestamp !== void 0) stamps[k4] = resolved.timestamp;
-                  else delete stamps[k4];
+                  stamps[k4] = resolved.timestamp;
                 }
                 save2();
               }
             } else if (pairedModelT !== void 0) {
               t3 = pairedModelT - 1e3;
-              let dirty2 = false;
-              for (const k4 of info.stableKeys) {
-                if (stamps[k4] === void 0) {
-                  stamps[k4] = t3;
-                  dirty2 = true;
-                }
-              }
-              if (info.fallbackKey && stamps[info.fallbackKey] === void 0) {
-                stamps[info.fallbackKey] = t3;
-                dirty2 = true;
-              }
-              if (dirty2) save2();
+              persistToInfo(t3);
             }
           }
         }
@@ -12101,21 +12433,102 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         }
       }
       const unstampedReplyByConv = /* @__PURE__ */ new Map();
+      const knownSidebarConvIds = /* @__PURE__ */ new Set();
+      const refreshKnownSidebarIds = () => {
+        try {
+          const snap = readSidebarConversations(document, gemini.SEL);
+          for (const id of snap.byId.keys()) knownSidebarConvIds.add(id);
+        } catch {
+        }
+      };
       const convBucket = (cid) => cid || NEW_CONV_BUCKET;
-      const relabel = () => {
-        const msgs = gemini.messages();
+      const inflightUserKey = (bKey) => `${bKey}:__inflight_u__`;
+      const inflightModelKey = (bKey) => `${bKey}:__inflight_m__`;
+      const setInflight = (bKey, userAt, modelAt) => {
+        let dirty2 = false;
+        if (userAt && userAt > 0) {
+          stamps[inflightUserKey(bKey)] = userAt;
+          dirty2 = true;
+        }
+        if (modelAt && modelAt > 0) {
+          stamps[inflightModelKey(bKey)] = modelAt;
+          unstampedReplyByConv.set(bKey, modelAt);
+          dirty2 = true;
+        }
+        if (dirty2) save2();
+      };
+      const clearInflightUser = (bKey) => {
+        const k4 = inflightUserKey(bKey);
+        if (stamps[k4] !== void 0) {
+          delete stamps[k4];
+          save2();
+        }
+      };
+      const clearInflightModel = (bKey) => {
+        unstampedReplyByConv.delete(bKey);
+        const k4 = inflightModelKey(bKey);
+        if (stamps[k4] !== void 0) {
+          delete stamps[k4];
+          save2();
+        }
+      };
+      const reconcileInflight = (msgs) => {
+        const now2 = Date.now();
         const bKey = convBucket(gemini.route().conversationId);
-        const pendingReplyAt = unstampedReplyByConv.get(bKey);
-        if (pendingReplyAt && !gemini.isGenerating()) {
-          const lastModel = msgs.findLast((m3) => m3.role === "model")?.el;
-          if (lastModel) {
-            const mInfo = resolveKey(lastModel, msgs);
-            if (!hasStoredStamp(lastModel, mInfo)) stamp(lastModel, pendingReplyAt);
-            unstampedReplyByConv.delete(bKey);
-          } else if (Date.now() - pendingReplyAt > 30 * 6e4) {
-            unstampedReplyByConv.delete(bKey);
+        const inU = stamps[inflightUserKey(bKey)];
+        const inM = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
+        if (inU !== void 0 && now2 - inU > INFLIGHT_MAX_AGE_MS) clearInflightUser(bKey);
+        if (inM !== void 0 && now2 - inM > INFLIGHT_MAX_AGE_MS) clearInflightModel(bKey);
+        const validInU = inU !== void 0 && now2 - inU <= INFLIGHT_MAX_AGE_MS ? inU : void 0;
+        const validInM = inM !== void 0 && now2 - inM <= INFLIGHT_MAX_AGE_MS ? inM : void 0;
+        if (validInU === void 0 && validInM === void 0) return;
+        if (!msgs.length) return;
+        const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
+        let prevTurnT;
+        const searchBefore = lastUserIdx >= 0 ? lastUserIdx : msgs.length - 1;
+        for (let i3 = searchBefore - 1; i3 >= 0; i3--) {
+          prevTurnT = verifiedStampOf(msgs[i3].el, msgs);
+          if (prevTurnT !== void 0) break;
+        }
+        if (validInU !== void 0 && lastUserIdx >= 0) {
+          const lastUserEl = msgs[lastUserIdx].el;
+          const uInfo = resolveKey(lastUserEl, msgs);
+          if (!hasStoredStamp(lastUserEl, uInfo)) {
+            if (prevTurnT === void 0 || validInU >= prevTurnT - 5e3) {
+              stamp(lastUserEl, validInU);
+              clearInflightUser(bKey);
+            }
+          } else {
+            clearInflightUser(bKey);
           }
         }
+        if (validInM !== void 0) {
+          const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
+          let stampedAnyModel = false;
+          let hasModelInTurn = false;
+          for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
+            if (msgs[i3].role !== "model") continue;
+            hasModelInTurn = true;
+            const mEl = msgs[i3].el;
+            const mInfo = resolveKey(mEl, msgs);
+            if (!hasStoredStamp(mEl, mInfo)) {
+              if (prevTurnT === void 0 || validInM >= prevTurnT - 5e3) {
+                stamp(mEl, validInM);
+                stampedAnyModel = true;
+              }
+            } else {
+              stampedAnyModel = true;
+            }
+          }
+          if (hasModelInTurn && stampedAnyModel && !gemini.isGenerating()) {
+            clearInflightModel(bKey);
+          }
+        }
+      };
+      const relabel = () => {
+        refreshKnownSidebarIds();
+        const msgs = gemini.messages();
+        reconcileInflight(msgs);
         msgs.forEach((m3) => label(m3.el, msgs));
       };
       const stamp = (el, t3) => {
@@ -12141,9 +12554,11 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           stamps[info.key] = t3;
           dirty2 = true;
         }
-        if (info.fallbackKey && stamps[info.fallbackKey] === void 0) {
-          stamps[info.fallbackKey] = t3;
-          dirty2 = true;
+        for (const fk of info.fallbackKeys) {
+          if (stamps[fk] === void 0) {
+            stamps[fk] = t3;
+            dirty2 = true;
+          }
         }
         if (dirty2) save2();
         label(el, msgs);
@@ -12154,12 +12569,14 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
       let lastSendActivityIn = null;
       let routeLoadedAt = Date.now();
       const onSend = () => {
+        refreshKnownSidebarIds();
         const now2 = Date.now();
         const cid = gemini.route().conversationId;
         sentAt = now2;
         sentIn = cid;
         lastSendActivityAt = now2;
         lastSendActivityIn = cid;
+        setInflight(convBucket(cid), now2, now2 + 1e3);
       };
       const validSentAt = (refTime = Date.now(), maxAgeMs = 6e4) => {
         if (!sentAt) return 0;
@@ -12196,56 +12613,68 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         },
         { capture: true, signal: ctx.signal }
       );
+      ctx.on("gemini:send", onSend);
       let replyStart = 0;
       ctx.on("gemini:response-start", (e3) => {
         const cid = gemini.route().conversationId;
         const bKey = convBucket(cid);
         const start = e3?.resumed && typeof e3.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : Date.now();
         replyStart = start;
-        unstampedReplyByConv.set(bKey, start);
+        setInflight(bKey, void 0, start);
         if (!e3?.resumed && !validSentAt(start)) {
           sentAt = start - 1e3;
           sentIn = cid;
+          if (stamps[inflightUserKey(bKey)] === void 0) {
+            setInflight(bKey, start - 1e3, void 0);
+          }
         }
       });
       ctx.on("gemini:response-left", (e3) => {
         if (e3?.conversationId) {
           const start = typeof e3.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : replyStart;
-          if (start > 0) unstampedReplyByConv.set(e3.conversationId, start);
+          if (start > 0) setInflight(e3.conversationId, void 0, start);
+        }
+        replyStart = 0;
+      });
+      ctx.on("gemini:response-elsewhere", (e3) => {
+        if (e3?.conversationId && typeof e3.startedAt === "number" && e3.startedAt > 0) {
+          setInflight(e3.conversationId, void 0, e3.startedAt);
         }
       });
       ctx.on("gemini:response-end", (e3) => {
         const bKey = convBucket(e3.conversationId ?? gemini.route().conversationId);
-        const savedStart = unstampedReplyByConv.get(bKey);
+        const savedStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
         const start = replyStart || savedStart || (typeof e3.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : Date.now() - (e3.duration ?? 0));
-        const sent = validSentAt(start) || start - 1e3;
+        const sent = validSentAt(start) || stamps[inflightUserKey(bKey)] || start - 1e3;
         sentAt = 0;
         sentIn = null;
         replyStart = 0;
         setTimeout(() => {
           const msgs = gemini.messages();
           const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
-          const lastModelIdx = msgs.findLastIndex((m3) => m3.role === "model");
-          if (lastModelIdx >= 0) {
-            const modelEl = msgs[lastModelIdx]?.el;
-            const modelInfo = modelEl ? resolveKey(modelEl, msgs) : null;
-            const modelAlreadyStamped = !!modelEl && hasStoredStamp(modelEl, modelInfo);
-            if (!modelAlreadyStamped) {
-              stamp(modelEl, start);
-            } else if (modelEl) {
+          const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m3) => m3.role === "model"));
+          let stepOffset = 0;
+          for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
+            if (msgs[i3]?.role !== "model") continue;
+            const modelEl = msgs[i3].el;
+            const modelInfo = resolveKey(modelEl, msgs);
+            if (!hasStoredStamp(modelEl, modelInfo)) {
+              stamp(modelEl, start + stepOffset);
+            } else {
               label(modelEl, msgs);
             }
+            stepOffset += 500;
           }
-          unstampedReplyByConv.delete(bKey);
+          clearInflightModel(bKey);
           if (lastUserIdx >= 0) {
             const userEl = msgs[lastUserIdx]?.el;
             const userInfo = userEl ? resolveKey(userEl, msgs) : null;
-            const userAlreadyStamped = !!userEl && hasStoredStamp(userEl, userInfo);
-            if (userEl && !userAlreadyStamped) {
+            if (userEl && !hasStoredStamp(userEl, userInfo)) {
               stamp(userEl, sent);
             } else if (userEl) {
               label(userEl, msgs);
             }
+            clearInflightUser(bKey);
           }
         }, 300);
       });
@@ -12266,6 +12695,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         const freshSent = validSentAt(now2, 15e3);
         if (freshSent && isLast) {
           stamp(el, freshSent);
+          clearInflightUser(convBucket(gemini.route().conversationId));
           sentAt = 0;
           sentIn = null;
         } else {
@@ -12280,6 +12710,7 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
             hasPostLoadSend: hasPostLoadSendActivity(now2)
           })) {
             stamp(el, now2);
+            clearInflightUser(convBucket(gemini.route().conversationId));
           }
         }
         label(el);
@@ -12299,17 +12730,20 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           const hasExistingStamp = hasStoredStamp(el, info);
           const idx = msgs.findIndex((m3) => m3.el === el);
           let prevUser;
+          let hasEarlierModelInTurn = false;
           for (let i3 = idx - 1; i3 >= 0; i3--) {
             if (msgs[i3]?.role === "user" && hasUserPromptContent(msgs[i3].el)) {
               prevUser = msgs[i3].el;
               break;
             }
-            if (msgs[i3]?.role === "model") break;
+            if (msgs[i3]?.role === "model") {
+              hasEarlierModelInTurn = true;
+            }
           }
           const prevUserStamp = prevUser ? anyRecentStampOf(prevUser, msgs, now2) : void 0;
-          const pairedUserRecentlyStamped = prevUserStamp !== void 0 && now2 >= prevUserStamp - 5e3 && now2 - prevUserStamp <= 12e4;
+          const pairedUserRecentlyStamped = prevUserStamp !== void 0 && now2 >= prevUserStamp - 5e3 && now2 - prevUserStamp <= INFLIGHT_MAX_AGE_MS;
           const bKey = convBucket(gemini.route().conversationId);
-          const convReplyStart = unstampedReplyByConv.get(bKey) ?? 0;
+          const convReplyStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)] ?? 0;
           const hasRecentReply = hasRecentSendActivity(now2, 6e4) || replyStart > 0 && now2 - replyStart <= 12e4 || convReplyStart > 0 && now2 - convReplyStart <= 12e4;
           if (shouldAutoStampLiveModelResponse({
             isLastModelResponse: isLast,
@@ -12321,18 +12755,20 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
             hasExistingStamp,
             hasPostLoadSend: hasPostLoadSendActivity(now2)
           })) {
-            const candidateStart = replyStart || convReplyStart;
+            const candidateStart = !hasEarlierModelInTurn ? replyStart || convReplyStart : 0;
             const liveStart = candidateStart > 0 && now2 - candidateStart <= 15e3 ? candidateStart : now2;
-            replyStart = liveStart;
-            unstampedReplyByConv.set(bKey, liveStart);
+            if (!hasEarlierModelInTurn) replyStart = liveStart;
+            setInflight(bKey, void 0, liveStart);
             stamp(el, liveStart);
           }
+          reconcileInflight(msgs);
           label(el, msgs);
         })
       );
       ctx.on("gemini:route", ({ route, prev } = {}) => {
-        if (prev?.conversationId === null && route?.conversationId) {
-          const nextId = route.conversationId;
+        const nextId = route?.conversationId ?? null;
+        const isAdoptedNewChat = prev?.conversationId === null && !!nextId && !knownSidebarConvIds.has(nextId) && (lastSendActivityIn === null || unstampedReplyByConv.has(NEW_CONV_BUCKET) || stamps[inflightUserKey(NEW_CONV_BUCKET)] !== void 0);
+        if (isAdoptedNewChat && nextId) {
           if (sentIn === null) sentIn = nextId;
           if (lastSendActivityIn === null) lastSendActivityIn = nextId;
           const pendingNew = unstampedReplyByConv.get(NEW_CONV_BUCKET);
@@ -12345,17 +12781,24 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           for (const k4 of Object.keys(stamps)) {
             if (k4.startsWith(prefix)) {
               const targetKey = `${nextId}:${k4.slice(prefix.length)}`;
-              if (!stamps[targetKey]) stamps[targetKey] = stamps[k4];
+              if (stamps[targetKey] === void 0) stamps[targetKey] = stamps[k4];
               delete stamps[k4];
               migrated = true;
             }
           }
           if (migrated) save2();
+          knownSidebarConvIds.add(nextId);
         } else {
           routeLoadedAt = Date.now();
+          if (prev?.conversationId !== nextId) {
+            replyStart = 0;
+          }
         }
+        ctx.setTimeout(relabel, 120);
         ctx.setTimeout(relabel, 600);
+        ctx.setTimeout(relabel, 1500);
       });
+      refreshKnownSidebarIds();
       ctx.setInterval(relabel, 2e3);
       window.addEventListener("resize", relabel, { signal: ctx.signal });
       ctx.cleanup(() => {
