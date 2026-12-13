@@ -358,14 +358,28 @@ export default definePlugin({
         for (const n of [el, ...el.querySelectorAll<HTMLElement>("*")]) {
           for (const attr of STRIP_ATTRS) n.removeAttribute(attr);
         }
-        el.classList.remove("mat-mdc-menu-item-highlighted", "cdk-focused", "cdk-mouse-focused", "cdk-keyboard-focused", "active", "selected", "mat-mdc-menu-trigger", "mat-mdc-menu-item-submenu-trigger");
+        el.classList.remove(
+          "mat-mdc-menu-item-highlighted",
+          "cdk-focused",
+          "cdk-mouse-focused",
+          "cdk-keyboard-focused",
+          "active",
+          "selected",
+          "mat-mdc-menu-trigger",
+          "mat-mdc-menu-item-submenu-trigger",
+          "ggpp-smc-hidden",
+          "ggpp-smc-row",
+          "ggpp-smc-has-trail",
+        );
         if (el.hasAttribute("data-active")) el.setAttribute("data-active", "false");
+        el.hidden = false;
+        el.style.removeProperty("display");
         el.style.removeProperty("width");
         el.style.removeProperty("height");
         el.style.removeProperty("min-height");
         el.style.removeProperty("max-height");
         el.style.removeProperty("padding");
-        el.querySelectorAll(".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon").forEach((n) => n.remove());
+        el.querySelectorAll(".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon, .ggpp-smc-hide-btn").forEach((n) => n.remove());
         el.querySelectorAll(".trailing-container > *, .gem-menu-item-trailing-icon").forEach((n) => n.remove());
         const leading = [...el.querySelectorAll<HTMLElement>("gem-icon")].find((n) => !n.closest(".trailing-container") && !n.classList.contains("gem-menu-item-trailing-icon")) ?? null;
         paintNativeLeading(leading, el, iconPaths);
@@ -711,9 +725,12 @@ export default definePlugin({
       if (!native.length) return;
       // Conversation menus: just above the last (destructive) action, like Delete. Elsewhere: at the end.
       const anchor = c.location === "conversation" && native.length > 1 ? native[native.length - 1] : null;
+      const visibleNative = native.filter((n) => !n.classList.contains("ggpp-smc-hidden"));
+      const pool = visibleNative.length ? visibleNative : native;
       const template =
+        pool.find((n) => n.classList.contains("mat-mdc-menu-item-submenu-trigger") || n.getAttribute("aria-haspopup") === "menu") ??
         native.find((n) => n.classList.contains("mat-mdc-menu-item-submenu-trigger") || n.getAttribute("aria-haspopup") === "menu") ??
-        (anchor ? native[native.length - 2] : native[native.length - 1]) ??
+        (anchor ? native[native.length - 2] : pool[pool.length - 1]) ??
         native[0];
       const nodes = list.map((item) => makeItem(template, item, c, panel));
       if (anchor) anchor.before(...nodes);

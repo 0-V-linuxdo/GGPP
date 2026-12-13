@@ -17,7 +17,7 @@ import {
 } from "./rules";
 
 const CSS = `
-.ggpp-smc-hidden {
+.ggpp-smc-hidden:not(.ggpp-native-item) {
   display: none !important;
 }
 .ggpp-smc-row {

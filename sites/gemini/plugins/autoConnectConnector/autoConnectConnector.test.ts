@@ -3,6 +3,7 @@ import {
   findConnectorContinueCard,
   findMcpDialogAction,
   matchesAllowlist,
+  mergeDiscoveredConnectors,
   parseConnectorAllowlist,
   PENDING_HANDOFF_MS,
 } from "./index";
@@ -203,5 +204,11 @@ describe("autoConnectConnector helpers", () => {
     innerInput.checked = true;
     const waiting = findMcpDialogAction(root as unknown as ParentNode, ["macbook-pro.tail536f7a.ts.net"], null, 1000, alwaysVisible);
     expect(waiting?.kind).toBe("wait");
+  });
+
+  test("mergeDiscoveredConnectors strips @ prefixes and deduplicates case-insensitively", () => {
+    expect(
+      mergeDiscoveredConnectors(["Webcodex", "Tabbit MCP"], ["@webcodex", "  Helium DevTools  ", "Macbook RDC", ""]),
+    ).toEqual(["Webcodex", "Tabbit MCP", "Helium DevTools", "Macbook RDC"]);
   });
 });

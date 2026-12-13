@@ -600,4 +600,32 @@ describe("buildUserFallbackKey & chronological guard", () => {
     expect(shouldClearInflightOnExistingStamp(newSendAt + 2000, newSendAt)).toBe(true);
     expect(shouldClearInflightOnExistingStamp(newSendAt - 5000, newSendAt)).toBe(true);
   });
+
+  test("shouldAutoStampLiveUserQuery stamps a newly appended bottom prompt after settle even before isGenerating flips", () => {
+    const t0 = Date.UTC(2026, 11, 13, 21, 0, 0);
+    // Still inside initial route settle grace -> must NOT stamp historical messages
+    expect(
+      shouldAutoStampLiveUserQuery({
+        isLastUserQuery: true,
+        isGenerating: false,
+        now: t0 + 800,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+        hasPostLoadSend: false,
+        isAppendedBottomUser: true,
+      }),
+    ).toBe(false);
+    // After route settled, a newly appended bottom user-query MUST stamp even if onSend/isGenerating missed
+    expect(
+      shouldAutoStampLiveUserQuery({
+        isLastUserQuery: true,
+        isGenerating: false,
+        now: t0 + 5000,
+        routeLoadedAt: t0,
+        hasExistingStamp: false,
+        hasPostLoadSend: false,
+        isAppendedBottomUser: true,
+      }),
+    ).toBe(true);
+  });
 });

@@ -1,7 +1,10 @@
 import { definePlugin } from "../../shims/types";
 import { coerceListSetting } from "../../runtime";
-import { isVisible } from "../../../../src/lib/dom";
+import { h, icon, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
+import { collectPopupSections, isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
+import type { GeminiApi } from "../gemini";
+import type { UiApi } from "../ui";
 
 /**
  * Automatically reconnect user-specified MCP connectors / custom apps when
@@ -30,6 +33,49 @@ export function parseConnectorAllowlist(raw: unknown): string[] {
   return coerceListSetting(raw)
     .map((entry) => entry.trim().toLowerCase())
     .filter(Boolean);
+}
+
+const CONNECTOR_SECTION_RE = /^(?:connectors?|extensions?|apps?|tools?|连接器|扩展|应用|工具)$/i;
+
+/** Merge newly discovered connector labels into an existing list, deduplicating case-insensitively. */
+export function mergeDiscoveredConnectors(existing: readonly string[], incoming: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of [...existing, ...incoming]) {
+    const clean = String(raw ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    if (!clean || clean.length > 80) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(clean);
+  }
+  return out;
+}
+
+/**
+ * Extract connector names from any currently open `@` mention popup (`Connectors` / `Extensions` section)
+ * as well as `@mention` chips already rendered in the conversation.
+ */
+export function extractConnectorsFromDom(root: ParentNode = document): string[] {
+  if (!root || typeof root.querySelectorAll !== "function") return [];
+  const found: string[] = [];
+  const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
+  for (const popup of popups) {
+    if (!isMentionPopup(popup, false)) continue;
+    const sections = collectPopupSections(popup);
+    for (const sec of sections) {
+      if (!CONNECTOR_SECTION_RE.test(sec.sectionKey) && !CONNECTOR_SECTION_RE.test(sec.sectionLabel)) continue;
+      for (const item of sec.items) {
+        if (!item.fixedFooter && item.label) found.push(item.label);
+      }
+    }
+  }
+  const chips = Array.from(root.querySelectorAll<HTMLElement>("[data-at-mention-chip], .query-mention-chip"));
+  for (const chip of chips) {
+    const text = (chip.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    if (text && text.length <= 60) found.push(text);
+  }
+  return mergeDiscoveredConnectors([], found);
 }
 
 /** Check whether `text` matches any entry in the normalized allowlist. */
@@ -207,6 +253,64 @@ export function findMcpDialogAction(
   return null;
 }
 
+const PANEL_CSS = `
+.ggpp-acc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ggpp-acc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ggpp-acc-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ggpp-acc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ggpp-acc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ggpp-border-soft, #333537);
+  background: var(--ggpp-surface, #282a2c);
+  color: var(--ggpp-fg, #e3e3e3);
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.ggpp-acc-chip:hover {
+  border-color: var(--ggpp-accent, #a8c7fa);
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 12%, var(--ggpp-surface, #282a2c));
+}
+.ggpp-acc-chip.is-added {
+  border-color: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 60%, transparent);
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 18%, transparent);
+  color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-acc-chip svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.ggpp-acc-hint {
+  font-size: 12px;
+  color: var(--ggpp-fg-3, #8e918f);
+  line-height: 1.4;
+}
+`;
+
 export default definePlugin({
   id: "autoConnectConnector",
   name: "AutoConnectConnector",
@@ -216,7 +320,7 @@ export default definePlugin({
   icon: I.link,
   enabledByDefault: false,
   liveSettings: true,
-  updated: "2026-12-12",
+  updated: "2026-12-13",
   settings: {
     connectors: {
       type: "list",
@@ -234,19 +338,174 @@ export default definePlugin({
       default: true,
     },
   },
-  start(ctx) {
+  async start(ctx) {
+    ctx.css(PANEL_CSS);
     let allowlist = parseConnectorAllowlist(ctx.settings.connectors);
     let autoAcceptDialog = ctx.settings.autoAcceptDialog !== false;
+    let discovered: string[] = mergeDiscoveredConnectors([], await ctx.data.get<string[]>("discovered", []));
     let pendingHandoff: { matched: string; at: number } | null = null;
     const clickedAt = new WeakMap<Element, number>();
     let scanTimer: ReturnType<typeof setTimeout> | undefined;
+    let panelRender: (() => void) | null = null;
 
     const canClick = (el: Element, cooldownMs: number, now: number) => {
       const prev = clickedAt.get(el) ?? 0;
       return now - prev >= cooldownMs;
     };
 
+    const recordDiscovered = (names: readonly string[]) => {
+      if (!names.length) return false;
+      const merged = mergeDiscoveredConnectors(discovered, names);
+      if (merged.length === discovered.length && merged.every((v, i) => v === discovered[i])) return false;
+      discovered = merged;
+      void ctx.data.set("discovered", discovered);
+      panelRender?.();
+      return true;
+    };
+
+    const toggleConnector = (name: string) => {
+      const current = coerceListSetting(ctx.settings.connectors);
+      const lower = name.trim().toLowerCase();
+      const exists = current.some((x) => x.trim().toLowerCase() === lower);
+      const next = exists ? current.filter((x) => x.trim().toLowerCase() !== lower) : [...current, name];
+      ctx.setSetting("connectors", next);
+    };
+
+    const probeConnectorsViaComposer = async (): Promise<number> => {
+      const immediate = extractConnectorsFromDom(document);
+      recordDiscovered(immediate);
+      const gemini = ctx.tryUse<GeminiApi>("gemini");
+      const editor = gemini?.editor?.();
+      if (!editor) return immediate.length;
+      const beforeText = (gemini?.editorText?.() ?? editor.textContent ?? "").trim();
+      // Never disturb an active user draft; only probe when composer is empty.
+      if (beforeText.length > 0) return immediate.length;
+
+      try {
+        editor.focus();
+        document.execCommand?.("insertText", false, "@");
+        if (!(editor.textContent ?? "").includes("@")) {
+          editor.textContent = "@";
+          editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
+        }
+        await new Promise<void>((r) => ctx.setTimeout(r, 360));
+        const after = extractConnectorsFromDom(document);
+        recordDiscovered(after);
+        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        document.execCommand?.("selectAll", false);
+        document.execCommand?.("delete", false);
+        if ((editor.textContent ?? "").trim() === "@") {
+          editor.textContent = "";
+          editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+        }
+        return after.length;
+      } catch {
+        return immediate.length;
+      }
+    };
+
+    ctx.provide("panel:autoConnectConnector", (el: HTMLElement) => {
+      const ui = ctx.tryUse<UiApi>("ui");
+      let scanning = false;
+
+      const render = () => {
+        const currentLower = new Set(parseConnectorAllowlist(ctx.settings.connectors));
+        const unadded = discovered.filter((name) => !currentLower.has(name.toLowerCase()));
+
+        const scanBtn = ui
+          ? ui.button(
+              scanning ? "Scanning…" : "Scan connectors",
+              () => {
+                if (scanning) return;
+                scanning = true;
+                render();
+                void probeConnectorsViaComposer().finally(() => {
+                  scanning = false;
+                  render();
+                });
+              },
+              "ghost",
+            )
+          : h(
+              "button",
+              {
+                type: "button",
+                class: "ggpp-acc-chip",
+                onclick: () => {
+                  if (scanning) return;
+                  scanning = true;
+                  render();
+                  void probeConnectorsViaComposer().finally(() => {
+                    scanning = false;
+                    render();
+                  });
+                },
+              },
+              scanning ? "Scanning…" : "Scan connectors",
+            );
+
+        const headActions = h("div", { class: "ggpp-acc-head-actions" }, scanBtn);
+        if (unadded.length > 0) {
+          const addAllFn = () => {
+            const current = coerceListSetting(ctx.settings.connectors);
+            ctx.setSetting("connectors", mergeDiscoveredConnectors(current, unadded));
+          };
+          headActions.append(
+            ui
+              ? ui.button(`Add all (${unadded.length})`, addAllFn, "ghost")
+              : h("button", { type: "button", class: "ggpp-acc-chip", onclick: addAllFn }, `Add all (${unadded.length})`),
+          );
+        }
+
+        const body = discovered.length
+          ? h(
+              "div",
+              { class: "ggpp-acc-chips" },
+              ...discovered.map((name) => {
+                const added = currentLower.has(name.toLowerCase());
+                return h(
+                  "button",
+                  {
+                    type: "button",
+                    class: `ggpp-acc-chip${added ? " is-added" : ""}`,
+                    title: added ? `Remove ${name}` : `Add ${name}`,
+                    onclick: () => toggleConnector(name),
+                  },
+                  icon(added ? I.check : I.plus, 12),
+                  name,
+                );
+              }),
+            )
+          : h(
+              "div",
+              { class: "ggpp-acc-hint" },
+              "Click “Scan connectors” (when composer is empty) or type @ once in Gemini to auto-detect your connectors.",
+            );
+
+        el.replaceChildren(
+          h(
+            "div",
+            { class: "ggpp-acc-panel" },
+            h(
+              "div",
+              { class: "ggpp-acc-head" },
+              h("div", { class: "ggpp-section-label" }, "Detected connectors"),
+              headActions,
+            ),
+            body,
+          ),
+        );
+      };
+
+      panelRender = render;
+      // Passive immediate scan of any already-open @ popup or conversation chips when opening settings.
+      recordDiscovered(extractConnectorsFromDom(document));
+      render();
+    });
+
     const runScan = () => {
+      // Passively harvest connector names whenever Gemini's @ mention popup is open.
+      recordDiscovered(extractConnectorsFromDom(document));
       if (!allowlist.length) return;
       const now = Date.now();
 
@@ -288,22 +547,31 @@ export default definePlugin({
     };
 
     const mo = new MutationObserver(() => {
-      if (allowlist.length) schedule(150);
+      schedule(150);
     });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "aria-checked", "class"] });
 
     ctx.on("settings:autoConnectConnector", () => {
       allowlist = parseConnectorAllowlist(ctx.settings.connectors);
       autoAcceptDialog = ctx.settings.autoAcceptDialog !== false;
+      panelRender?.();
       if (allowlist.length) schedule(50);
     });
 
-    if (allowlist.length) runScan();
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key === "autoConnectConnector:discovered" && Array.isArray(value)) {
+        discovered = mergeDiscoveredConnectors([], value.map(String));
+        panelRender?.();
+      }
+    });
+
+    runScan();
 
     ctx.cleanup(() => {
       mo.disconnect();
       clearTimeout(scanTimer);
       pendingHandoff = null;
+      panelRender = null;
     });
   },
 });

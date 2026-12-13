@@ -178,19 +178,19 @@ const CSS = `
 }
 /* Resting pinned indicator: align with Gemini's native unboxed 16px muted pushpin */
 .ggpp-bm-actions.ggpp-bm-has-pin {
-  right: 12px;
-  padding: 0;
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
+  right: 12px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
 }
 .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn:not(.ggpp-bm-pin-btn) {
-  display: none;
+  display: none !important;
 }
 .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn {
   width: 20px;
   height: 20px;
-  color: var(--ggpp-fg-2, #c4c7c5);
+  color: var(--ggpp-fg-2, #c4c7c5) !important;
 }
 .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg {
   width: 16px;
@@ -201,17 +201,17 @@ const CSS = `
 .ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
 .ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin {
-  right: 8px;
-  padding: 2px 4px;
-  background: color-mix(in srgb, var(--ggpp-surface, #282a2c) 92%, transparent);
-  border-color: var(--ggpp-border-soft, #333537);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+  right: 8px !important;
+  padding: 2px 4px !important;
+  background: color-mix(in srgb, var(--ggpp-surface, #282a2c) 92%, transparent) !important;
+  border: 1px solid var(--ggpp-border-soft, #333537) !important;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 22%) !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
 .ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
 .ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn {
-  display: inline-flex;
+  display: inline-flex !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
 .ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
@@ -219,7 +219,7 @@ const CSS = `
 .ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn {
   width: 22px;
   height: 22px;
-  color: var(--ggpp-accent, #a8c7fa);
+  color: var(--ggpp-accent, #a8c7fa) !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
 .ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
@@ -988,6 +988,16 @@ export default definePlugin({
           row.el.classList.toggle("ggpp-bm-moved-to-top", movedToTop);
           if (movedToTop) topPinnedRows.push(row);
 
+          // Enforce inline display:none !important + hidden so Angular Material's display:flex !important cannot override collapsed/hidden rows.
+          const shouldHideRow = (isHidden && !revealHidden) || sectionFolded || movedToTop;
+          if (shouldHideRow) {
+            row.el.style.setProperty("display", "none", "important");
+            row.el.hidden = true;
+          } else {
+            row.el.style.removeProperty("display");
+            row.el.hidden = false;
+          }
+
           applyRowIcon(row.el, row.key, row.label, row.fixedFooter);
           const idx = reorderableKeys.indexOf(row.key);
           attachRowControls(row.el, row, reorderableKeys, idx, isPinned, isHidden);
@@ -1207,6 +1217,8 @@ export default definePlugin({
       });
       document.querySelectorAll(".ggpp-bm-row").forEach((el) => {
         el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag");
+        (el as HTMLElement).style.removeProperty("display");
+        (el as HTMLElement).hidden = false;
       });
     });
   },

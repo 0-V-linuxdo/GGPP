@@ -237,6 +237,7 @@ export function shouldAutoStampLiveUserQuery(opts: {
   routeLoadedAt: number;
   hasExistingStamp: boolean;
   hasPostLoadSend?: boolean;
+  isAppendedBottomUser?: boolean;
   graceMs?: number;
 }): boolean {
   const {
@@ -246,12 +247,13 @@ export function shouldAutoStampLiveUserQuery(opts: {
     routeLoadedAt,
     hasExistingStamp,
     hasPostLoadSend = false,
+    isAppendedBottomUser = false,
     graceMs = 2500,
   } = opts;
   if (!isLastUserQuery || hasExistingStamp) return false;
   if (hasPostLoadSend) return true;
-  if (!isGenerating) return false;
-  return now - routeLoadedAt >= graceMs;
+  if (now - routeLoadedAt < graceMs) return false;
+  return isGenerating || isAppendedBottomUser;
 }
 
 /**
@@ -1178,16 +1180,20 @@ export default definePlugin({
       }
     };
 
+    let lastKnownBottomUserEl: HTMLElement | null = null;
+
     const reconcileLiveTail = (msgs: ReturnType<GeminiApi["messages"]>) => {
       if (!msgs.length) return;
       const now = Date.now();
-      const bKey = convBucket(gemini.route().conversationId);
+      const cid = gemini.route().conversationId;
+      const bKey = convBucket(cid);
       const generating = gemini.isGenerating();
-      const postLoadSend = hasPostLoadSendActivity(now);
+      let postLoadSend = hasPostLoadSendActivity(now);
 
       const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
       if (lastUserIdx >= 0) {
         const lastUserEl = msgs[lastUserIdx].el;
+        const isAppendedBottomUser = lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== lastUserEl;
         const uInfo = resolveKey(lastUserEl, msgs);
         if (
           !hasStoredStamp(lastUserEl, uInfo) &&
@@ -1198,12 +1204,20 @@ export default definePlugin({
             routeLoadedAt,
             hasExistingStamp: false,
             hasPostLoadSend: postLoadSend,
+            isAppendedBottomUser,
           })
         ) {
           const freshSent = validSentAt(now, 60_000);
-          stamp(lastUserEl, freshSent || now);
+          const stampTime = freshSent || now;
+          stamp(lastUserEl, stampTime);
           clearInflightUser(bKey);
+          if (!postLoadSend) {
+            lastSendActivityAt = stampTime;
+            lastSendActivityIn = cid;
+            postLoadSend = true;
+          }
         }
+        lastKnownBottomUserEl = lastUserEl;
       }
 
       const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.length - 1);
@@ -1378,11 +1392,15 @@ export default definePlugin({
           : Date.now();
       replyStart = start;
       setInflight(bKey, undefined, start);
-      if (!e?.resumed && !validSentAt(start)) {
-        sentAt = start - 1000;
-        sentIn = cid;
-        if (stamps[inflightUserKey(bKey)] === undefined) {
-          setInflight(bKey, start - 1000, undefined);
+      if (!e?.resumed) {
+        lastSendActivityAt = start;
+        lastSendActivityIn = cid;
+        if (!validSentAt(start)) {
+          sentAt = start - 1000;
+          sentIn = cid;
+          if (stamps[inflightUserKey(bKey)] === undefined) {
+            setInflight(bKey, start - 1000, undefined);
+          }
         }
       }
       scheduleRelabel();
@@ -1450,12 +1468,14 @@ export default definePlugin({
         return;
       }
       const now = Date.now();
+      const cid = gemini.route().conversationId;
       const all = gemini.qa(gemini.SEL.userQuery).filter(hasUserPromptContent);
       const isLast = all.length === 0 || all[all.length - 1] === el;
+      const isAppendedBottomUser = isLast && lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== el;
       const freshSent = validSentAt(now, 15_000);
       if (freshSent && isLast) {
         stamp(el, freshSent);
-        clearInflightUser(convBucket(gemini.route().conversationId));
+        clearInflightUser(convBucket(cid));
         sentAt = 0;
         sentIn = null;
       } else {
@@ -1469,12 +1489,16 @@ export default definePlugin({
             routeLoadedAt,
             hasExistingStamp,
             hasPostLoadSend: hasPostLoadSendActivity(now),
+            isAppendedBottomUser,
           })
         ) {
           stamp(el, now);
-          clearInflightUser(convBucket(gemini.route().conversationId));
+          clearInflightUser(convBucket(cid));
+          lastSendActivityAt = now;
+          lastSendActivityIn = cid;
         }
       }
+      if (isLast) lastKnownBottomUserEl = el;
       label(el);
     };
 
@@ -1569,6 +1593,7 @@ export default definePlugin({
         routeLoadedAt = Date.now();
         if (prev?.conversationId !== nextId) {
           replyStart = 0;
+          lastKnownBottomUserEl = null;
         }
       }
       ctx.setTimeout(relabel, 120);
