@@ -1,0 +1,315 @@
+/**
+ * DOM detection and structural helpers for Gemini's `@` mention popup.
+ * Designed to work across Gemini's Angular CDK overlays and inline composer popups,
+ * while remaining unit-testable with lightweight DOM stubs.
+ */
+
+import { isFixedFooterLabel, normalizeMentionKey } from "./store";
+
+export const MENTION_POPUP_SEL = [
+  "at-mentions-menu",
+  "at-mention-menu",
+  "mention-menu",
+  "[data-test-id*='mention' i]",
+  ".cdk-overlay-pane [role='listbox']",
+  ".cdk-overlay-pane [role='menu']",
+  ".cdk-overlay-pane .mat-mdc-menu-panel",
+  ".cdk-overlay-pane .mat-mdc-autocomplete-panel",
+  "input-container [role='listbox']",
+  "input-container [role='menu']",
+].join(", ");
+
+export const MENTION_ITEM_SEL = [
+  "[role='option']",
+  "[role='menuitem']",
+  "mat-option",
+  "mat-list-item",
+  "gem-menu-item",
+  "button.mat-mdc-menu-item",
+  "button.at-mention-item",
+  ".at-mention-item",
+  ".mention-item",
+].join(", ");
+
+const SECTION_HEADING_RE =
+  /^(?:connectors?|extensions?|skills?|styles?|gems?|apps?|tools?|files?|people|pinned|连接器|扩展|技能|样式|工具|应用|文件)$/i;
+
+const MENTION_SIGNAL_RE =
+  /\b(?:connectors?|view all connectors?|reusable instructions|styles?|skills?|extensions?)\b|连接器|查看所有连接器|技能|样式/i;
+
+const PLACEHOLDER_ICON_GLYPH_RE = /^(?:crop_square|check_box_outline_blank|square|stop|rectangle)$/i;
+
+/**
+ * Return true when `el` is Gemini's `@` mention popup (not a model picker, sidebar menu, or GG++ menu).
+ */
+export function isMentionPopup(
+  el: {
+    tagName?: string;
+    className?: unknown;
+    id?: string;
+    textContent?: string | null;
+    closest?: (sel: string) => unknown;
+    querySelectorAll?: (sel: string) => Iterable<unknown>;
+  } | null | undefined,
+  editorHasAt: boolean,
+): boolean {
+  if (!el) return false;
+  if (el.closest?.("#ggpp-layer, [class*='ggpp-']")) return false;
+  const tag = (el.tagName ?? "").toLowerCase();
+  const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";
+  if (tag.includes("mention") || cls.includes("mention")) return true;
+
+  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return false;
+  if (MENTION_SIGNAL_RE.test(text)) return true;
+
+  if (editorHasAt) {
+    const items = el.querySelectorAll ? Array.from(el.querySelectorAll(MENTION_ITEM_SEL)) : [];
+    if (items.length >= 1) return true;
+  }
+  return false;
+}
+
+/**
+ * Extract the primary title label of a mention row, ignoring description subtitles and GG++ controls.
+ */
+export function extractItemLabel(row: Element): string {
+  // Prefer explicit title/name element if present.
+  const titleEl = row.querySelector?.(
+    "[class*='title' i]:not([class*='subtitle' i]):not([class*='ggpp-']), [class*='name' i]:not([class*='ggpp-']), [data-test-id*='title' i], [data-test-id*='name' i], .mdc-list-item__primary-text",
+  );
+  const titleText = titleEl?.textContent?.replace(/\s+/g, " ").trim();
+  if (titleText) return titleText;
+
+  // Fallback: collect non-GG++, non-icon text chunks and take the first meaningful line/segment.
+  const chunks: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      const t = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (t) chunks.push(t);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const el = node as Element;
+    const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "";
+    const tag = el.tagName.toLowerCase();
+    if (
+      cls.includes("ggpp-") ||
+      tag === "mat-icon" ||
+      tag === "gem-icon" ||
+      tag === "svg" ||
+      tag === "style" ||
+      tag === "script" ||
+      el.getAttribute("aria-hidden") === "true"
+    ) {
+      return;
+    }
+    for (const child of Array.from(el.childNodes ?? [])) walk(child);
+  };
+  walk(row);
+  return chunks[0] ?? "";
+}
+
+/** True when a sibling element inside a mention popup looks like a section header (e.g. "Connectors", "Styles"). */
+export function isSectionHeaderElement(el: Element): boolean {
+  if (el.matches?.(MENTION_ITEM_SEL)) return false;
+  if (el.querySelector?.(MENTION_ITEM_SEL)) return false;
+  const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className.toLowerCase() : "";
+  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (!text || text.length > 48) return false;
+  if (SECTION_HEADING_RE.test(text)) return true;
+  if (/(?:header|heading|section-title|group-title|category|subheader)/.test(cls)) return true;
+  return false;
+}
+
+export interface MentionRowInfo {
+  el: HTMLElement;
+  key: string;
+  label: string;
+  sectionKey: string;
+  sectionLabel: string;
+  fixedFooter: boolean;
+}
+
+export interface MentionSectionGroup {
+  sectionKey: string;
+  sectionLabel: string;
+  parent: HTMLElement;
+  items: MentionRowInfo[];
+}
+
+/**
+ * Group mention option rows into reorderable contiguous sibling groups by their section header
+ * (e.g. "Connectors", "Styles", or top-level ungrouped items).
+ */
+export function collectPopupSections(popup: HTMLElement): MentionSectionGroup[] {
+  const allRows = Array.from(popup.querySelectorAll<HTMLElement>(MENTION_ITEM_SEL)).filter(
+    (el) => !el.closest(".ggpp-bm-pinned-group, .ggpp-bm-actions") && !el.classList.contains("ggpp-bm-proxy-row"),
+  );
+  if (!allRows.length) return [];
+
+  // Keep only top-most matching rows (avoid nested button inside [role="option"]).
+  const rowSet = new Set(allRows);
+  const topRows = allRows.filter((el) => {
+    let p = el.parentElement;
+    while (p && p !== popup) {
+      if (rowSet.has(p)) return false;
+      p = p.parentElement;
+    }
+    return true;
+  });
+
+  // Group by parentElement, and within each parent split on section headers.
+  const byParent = new Map<HTMLElement, HTMLElement[]>();
+  for (const row of topRows) {
+    const parent = row.parentElement;
+    if (!parent) continue;
+    let list = byParent.get(parent);
+    if (!list) {
+      list = [];
+      byParent.set(parent, list);
+    }
+    list.push(row);
+  }
+
+  const groups: MentionSectionGroup[] = [];
+  for (const [parent, rows] of byParent) {
+    const parentRowSet = new Set(rows);
+    // Look for a section header immediately preceding `parent` if `parent` itself is a section container.
+    let currentLabel = "";
+    let prev = parent.previousElementSibling;
+    while (prev) {
+      if (isSectionHeaderElement(prev)) {
+        currentLabel = (prev.textContent ?? "").replace(/\s+/g, " ").trim();
+        break;
+      }
+      prev = prev.previousElementSibling;
+    }
+
+    let currentItems: MentionRowInfo[] = [];
+    const flush = () => {
+      if (!currentItems.length) return;
+      const sectionLabel = currentLabel || "General";
+      const sectionKey = normalizeMentionKey(sectionLabel) || "general";
+      groups.push({ sectionKey, sectionLabel, parent, items: currentItems });
+      currentItems = [];
+    };
+
+    for (const child of Array.from(parent.children)) {
+      if (child.classList?.contains("ggpp-bm-pinned-group")) continue;
+      if (isSectionHeaderElement(child)) {
+        flush();
+        currentLabel = (child.textContent ?? "").replace(/\s+/g, " ").trim();
+        continue;
+      }
+      if (parentRowSet.has(child as HTMLElement)) {
+        const el = child as HTMLElement;
+        const label = extractItemLabel(el);
+        const key = normalizeMentionKey(label);
+        if (!key) continue;
+        const sectionLabel = currentLabel || "General";
+        const sectionKey = normalizeMentionKey(sectionLabel) || "general";
+        currentItems.push({
+          el,
+          key,
+          label,
+          sectionKey,
+          sectionLabel,
+          fixedFooter: isFixedFooterLabel(label),
+        });
+      }
+    }
+    flush();
+  }
+
+  return groups;
+}
+
+/**
+ * Inspect whether an `<svg>` is just an empty square/rounded-rect placeholder outline
+ * (like Gemini's missing-icon connector box).
+ */
+export function isPlaceholderSvg(svg: Element): boolean {
+  const shapes = Array.from(
+    svg.querySelectorAll?.("path, rect, circle, ellipse, polygon, polyline, line") ?? [],
+  );
+  if (shapes.length === 0) return true;
+  if (shapes.length === 1) {
+    const tag = shapes[0].tagName.toLowerCase();
+    const fill = (shapes[0].getAttribute?.("fill") ?? "").trim().toLowerCase();
+    if (tag === "rect" && (fill === "none" || fill === "transparent" || fill === "")) return true;
+  }
+  return false;
+}
+
+/**
+ * Find the leading icon slot inside a mention row, if one exists.
+ */
+export function findItemIconSlot(row: Element): HTMLElement | null {
+  const explicit = row.querySelector<HTMLElement>(
+    ":scope > [class*='icon' i]:not([class*='ggpp-']), :scope > [class*='avatar' i]:not([class*='ggpp-']), :scope > [class*='logo' i]:not([class*='ggpp-']), :scope > [class*='thumb' i]:not([class*='ggpp-']), :scope > [class*='leading' i]:not([class*='ggpp-']), :scope > mat-icon, :scope > gem-icon, :scope > img",
+  );
+  if (explicit) return explicit;
+
+  const deep = row.querySelector<HTMLElement>(
+    "[class*='icon' i]:not([class*='ggpp-']):not(button), [class*='avatar' i]:not([class*='ggpp-']), [class*='logo' i]:not([class*='ggpp-']), mat-icon:not([class*='ggpp-']), gem-icon:not([class*='ggpp-']), img:not([class*='ggpp-'])",
+  );
+  if (deep && !deep.closest?.(".ggpp-bm-actions")) return deep;
+
+  // Fallback: first compact visual wrapper before text (e.g. an empty bordered <div>/<span>).
+  const firstChild = row.firstElementChild as HTMLElement | null;
+  if (firstChild && !firstChild.classList?.contains("ggpp-bm-actions")) {
+    const text = (firstChild.textContent ?? "").trim();
+    if (!text) return firstChild;
+  }
+  return null;
+}
+
+/**
+ * True when an icon slot has no real icon (empty box, broken/blank `<img>`, or square placeholder icon).
+ */
+export function isMissingIconSlot(slot: Element | null | undefined): boolean {
+  if (!slot) return true;
+
+  // Check for real loaded <img>
+  const img = slot.tagName?.toLowerCase() === "img" ? (slot as HTMLImageElement) : slot.querySelector?.<HTMLImageElement>("img");
+  if (img) {
+    const src = (img.getAttribute?.("src") ?? "").trim();
+    if (!src) return true;
+    // In browsers, broken images have complete === true && naturalWidth === 0.
+    if (typeof img.complete === "boolean" && img.complete && typeof img.naturalWidth === "number" && img.naturalWidth === 0) {
+      return true;
+    }
+    return false;
+  }
+
+  // Check for <mat-icon> / <gem-icon>
+  const iconEl =
+    slot.tagName?.toLowerCase() === "mat-icon" || slot.tagName?.toLowerCase() === "gem-icon"
+      ? slot
+      : slot.querySelector?.("mat-icon, gem-icon");
+  if (iconEl) {
+    const glyph = (
+      iconEl.getAttribute?.("fonticon") ??
+      iconEl.getAttribute?.("data-mat-icon-name") ??
+      iconEl.textContent ??
+      ""
+    ).trim();
+    const innerSvg = iconEl.querySelector?.("svg");
+    if (innerSvg) return isPlaceholderSvg(innerSvg);
+    if (!glyph || PLACEHOLDER_ICON_GLYPH_RE.test(glyph)) return true;
+    return false;
+  }
+
+  // Check for inline <svg>
+  const svg = slot.tagName?.toLowerCase() === "svg" ? slot : slot.querySelector?.("svg");
+  if (svg) return isPlaceholderSvg(svg);
+
+  // Check for CSS background-image url(...)
+  const styleAttr = slot.getAttribute?.("style") ?? "";
+  if (/background(?:-image)?\s*:\s*[^;]*url\(/i.test(styleAttr)) return false;
+
+  // No img, no icon glyph, no non-placeholder svg, no text => missing icon placeholder box!
+  const text = (slot.textContent ?? "").trim();
+  return text.length === 0;
+}

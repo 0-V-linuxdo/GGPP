@@ -1,0 +1,987 @@
+import { definePlugin } from "../../shims/types";
+import { debounce, eventElement, h, icon } from "../../../../src/lib/dom";
+import { I } from "../../../../src/lib/icons";
+import type { GeminiApi } from "../gemini";
+import type { UiApi } from "../ui";
+import {
+  collectPopupSections,
+  findItemIconSlot,
+  isMentionPopup,
+  isMissingIconSlot,
+  MENTION_POPUP_SEL,
+  type MentionRowInfo,
+} from "./dom";
+import {
+  emptyMentionState,
+  getIconPreset,
+  ICON_COLORS,
+  ICON_PRESETS,
+  moveItemInSection,
+  normalizeMentionState,
+  resolveAutoIcon,
+  sanitizeIconUrl,
+  setCustomIcon,
+  sortSectionItems,
+  toggleHidden,
+  togglePin,
+  type CustomIconSpec,
+  type MentionState,
+} from "./store";
+
+const AT_ICON = [
+  "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  "M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94",
+];
+
+const UP_ICON = ["M18 15l-6-6-6 6"];
+const DOWN_ICON = ["M6 9l6 6 6-6"];
+
+const CSS = `
+.ggpp-bm-row {
+  position: relative !important;
+}
+.ggpp-bm-row.ggpp-bm-hidden,
+.ggpp-bm-row.ggpp-bm-moved-to-top {
+  display: none !important;
+}
+.ggpp-bm-row.ggpp-bm-over {
+  box-shadow: inset 0 2px 0 0 var(--ggpp-accent, #a8c7fa) !important;
+}
+.ggpp-bm-row.ggpp-bm-drag {
+  opacity: 0.55;
+}
+.ggpp-bm-slot-replaced {
+  border-color: transparent !important;
+  background: transparent !important;
+  position: relative;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  overflow: visible !important;
+}
+.ggpp-bm-slot-replaced > :not(.ggpp-bm-icon) {
+  display: none !important;
+}
+.ggpp-bm-icon {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 13px;
+  line-height: 1;
+  user-select: none;
+  box-sizing: border-box;
+}
+.ggpp-bm-icon-injected {
+  margin-right: 10px;
+}
+.ggpp-bm-icon.ggpp-bm-icon-preset {
+  background: color-mix(in srgb, var(--ggpp-bm-c, #a78bfa) 18%, transparent);
+  color: var(--ggpp-bm-c, #a78bfa);
+  border: 1px solid color-mix(in srgb, var(--ggpp-bm-c, #a78bfa) 35%, transparent);
+}
+.ggpp-bm-icon.ggpp-bm-icon-preset svg {
+  width: 13px;
+  height: 13px;
+}
+.ggpp-bm-icon.ggpp-bm-icon-monogram {
+  background: color-mix(in srgb, var(--ggpp-bm-c, #60a5fa) 20%, transparent);
+  color: var(--ggpp-bm-c, #60a5fa);
+  border: 1px solid color-mix(in srgb, var(--ggpp-bm-c, #60a5fa) 38%, transparent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.ggpp-bm-icon.ggpp-bm-icon-emoji {
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+  font-size: 14px;
+}
+.ggpp-bm-icon.ggpp-bm-icon-url img {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  object-fit: cover;
+  display: block;
+}
+.ggpp-bm-actions {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ggpp-surface, #282a2c) 92%, transparent);
+  border: 1px solid var(--ggpp-border-soft, #333537);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+  z-index: 5;
+}
+.ggpp-bm-row:hover > .ggpp-bm-actions,
+.ggpp-bm-row:focus-within > .ggpp-bm-actions,
+.ggpp-bm-proxy-row:hover > .ggpp-bm-actions,
+.ggpp-bm-actions.ggpp-bm-has-pin {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn:not(.ggpp-bm-active) {
+  display: none;
+}
+.ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
+.ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn {
+  display: inline-flex;
+}
+.ggpp-bm-btn {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+.ggpp-bm-btn:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 12%));
+  color: var(--ggpp-fg, #e3e3e3);
+}
+.ggpp-bm-btn.ggpp-bm-active {
+  color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-bm-btn svg {
+  width: 13px;
+  height: 13px;
+}
+.ggpp-bm-pinned-group {
+  padding: 4px 0 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+}
+.ggpp-bm-pinned-head {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ggpp-fg-3, #8e918f);
+  padding: 4px 16px 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+}
+.ggpp-bm-pinned-head svg {
+  width: 12px;
+  height: 12px;
+  color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-bm-proxy-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  cursor: pointer;
+  border-radius: 8px;
+  color: var(--ggpp-fg, #e3e3e3);
+  font-size: 14px;
+  line-height: 1.35;
+  transition: background 0.1s ease;
+}
+.ggpp-bm-proxy-row:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+}
+.ggpp-bm-proxy-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ggpp-bm-hidden-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  margin-top: 4px;
+  border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  font-size: 12px;
+  color: var(--ggpp-fg-3, #8e918f);
+}
+.ggpp-bm-hidden-bar button {
+  border: none;
+  background: transparent;
+  color: var(--ggpp-accent, #a8c7fa);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.ggpp-bm-hidden-bar button:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+}
+/* Icon picker modal */
+.ggpp-bm-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ggpp-bm-picker-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ggpp-bm-picker-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ggpp-fg-2, #c4c7c5);
+}
+.ggpp-bm-preset-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.ggpp-bm-preset-btn {
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--ggpp-border-soft, #333537);
+  background: var(--ggpp-surface, #282a2c);
+  color: var(--ggpp-fg, #e3e3e3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ggpp-bm-preset-btn:hover {
+  border-color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-bm-preset-btn.selected {
+  border-color: var(--ggpp-accent, #a8c7fa);
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 20%, transparent);
+}
+.ggpp-bm-color-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ggpp-bm-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+}
+.ggpp-bm-swatch.selected {
+  border-color: var(--ggpp-fg, #fff);
+  transform: scale(1.1);
+}
+.ggpp-bm-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.ggpp-bm-input {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ggpp-border, #444746);
+  background: var(--ggpp-surface, #282a2c);
+  color: var(--ggpp-fg, #e3e3e3);
+  font-size: 13px;
+  outline: none;
+}
+.ggpp-bm-input:focus {
+  border-color: var(--ggpp-accent, #a8c7fa);
+}
+`;
+
+function buildCustomIconEl(spec: CustomIconSpec | null, autoLabel: string | null): HTMLElement | null {
+  if (spec) {
+    if (spec.kind === "preset") {
+      const preset = getIconPreset(spec.id);
+      if (preset) {
+        const color = spec.color || preset.defaultColor;
+        const el = h("span", { class: "ggpp-bm-icon ggpp-bm-icon-preset", "aria-hidden": "true" }, icon(preset.paths, 13));
+        el.style.setProperty("--ggpp-bm-c", color);
+        return el;
+      }
+    } else if (spec.kind === "emoji") {
+      return h("span", { class: "ggpp-bm-icon ggpp-bm-icon-emoji", "aria-hidden": "true" }, spec.value);
+    } else if (spec.kind === "url") {
+      const img = h("img", { src: spec.value, alt: "", referrerpolicy: "no-referrer" });
+      return h("span", { class: "ggpp-bm-icon ggpp-bm-icon-url", "aria-hidden": "true" }, img);
+    }
+  }
+  if (!autoLabel) return null;
+  const auto = resolveAutoIcon(autoLabel);
+  if (auto.kind === "preset") {
+    const el = h("span", { class: "ggpp-bm-icon ggpp-bm-icon-preset", "aria-hidden": "true" }, icon(auto.preset.paths, 13));
+    el.style.setProperty("--ggpp-bm-c", auto.color);
+    return el;
+  }
+  const el = h("span", { class: "ggpp-bm-icon ggpp-bm-icon-monogram", "aria-hidden": "true" }, auto.text);
+  el.style.setProperty("--ggpp-bm-c", auto.color);
+  return el;
+}
+
+export default definePlugin({
+  id: "betterMentions",
+  name: "BetterMentions",
+  description: "Pin, reorder, hide, and customize icons for options in Gemini's @ mention popup, with smart default icons for connectors without one.",
+  tags: ["Composer"],
+  icon: AT_ICON,
+  enabledByDefault: true,
+  updated: "2026-12-13",
+  dependencies: ["gemini", "ui"],
+  liveSettings: true,
+  settings: {
+    pinMode: {
+      type: "select",
+      label: "Pinned items placement",
+      description: "Place pinned options at the top of their own section, or collect them into a Pinned group at the top of the @ popup.",
+      options: [
+        { value: "section", label: "Top of each section" },
+        { value: "top", label: "Pinned group at top" },
+      ],
+      default: "section",
+    },
+    autoFillMissingIcons: {
+      type: "boolean",
+      label: "Auto-fill missing connector icons",
+      description: "Replace empty square placeholders on connectors that lack a native icon with crisp default icons.",
+      default: true,
+    },
+    allowHide: {
+      type: "boolean",
+      label: "Allow hiding options",
+      description: "Show a Hide button on @ popup items to hide unused connectors or styles (restorable from the popup footer).",
+      default: true,
+    },
+    showControls: {
+      type: "boolean",
+      label: "Show hover controls",
+      description: "Show pin, sort, icon, and hide buttons when hovering an option in the @ popup.",
+      default: true,
+    },
+  },
+  async start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
+    const ui = ctx.use<UiApi>("ui");
+    ctx.css(CSS);
+
+    let state: MentionState = normalizeMentionState(await ctx.data.get("state", emptyMentionState()));
+    let revealHidden = false;
+    let mutating = false;
+    let scheduled = false;
+    let dragState: { sectionKey: string; key: string } | null = null;
+
+    const persist = debounce(() => {
+      void ctx.data.set("state", state);
+    }, 200);
+    ctx.cleanup(() => persist.cancel());
+
+    const updateState = (next: MentionState) => {
+      state = next;
+      persist();
+      scheduleScan();
+    };
+
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key !== "betterMentions:state") return;
+      state = normalizeMentionState(value);
+      scheduleScan();
+    });
+
+    const preventFocusLoss = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    function makeActionBtn(paths: string[], title: string, active: boolean, onClick: () => void): HTMLButtonElement {
+      const btn = h(
+        "button",
+        {
+          type: "button",
+          class: `ggpp-bm-btn${active ? " ggpp-bm-active" : ""}`,
+          "aria-label": title,
+          "data-ggpp-tooltip": title,
+          "data-ggpp-tooltip-pos": "above",
+        },
+        icon(paths, 13),
+      );
+      btn.addEventListener("pointerdown", preventFocusLoss);
+      btn.addEventListener("mousedown", preventFocusLoss);
+      btn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onClick();
+      });
+      return btn;
+    }
+
+    function openIconPicker(itemKey: string, label: string) {
+      const current = state.icons[itemKey];
+      let selectedPresetId = current?.kind === "preset" ? current.id : ICON_PRESETS[0].id;
+      let selectedColor =
+        current?.kind === "preset" ? (current.color ?? getIconPreset(current.id)?.defaultColor ?? ICON_COLORS[0]) : ICON_COLORS[0];
+
+      const presetButtons: HTMLButtonElement[] = [];
+      const swatchButtons: HTMLButtonElement[] = [];
+
+      const refreshSelection = () => {
+        for (const btn of presetButtons) {
+          btn.classList.toggle("selected", btn.dataset.id === selectedPresetId);
+          btn.style.color = btn.dataset.id === selectedPresetId ? selectedColor : "";
+        }
+        for (const sw of swatchButtons) {
+          sw.classList.toggle("selected", sw.dataset.color === selectedColor);
+        }
+      };
+
+      const presetGrid = h(
+        "div",
+        { class: "ggpp-bm-preset-grid" },
+        ICON_PRESETS.map((p) => {
+          const b = h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-bm-preset-btn",
+              dataset: { id: p.id },
+              title: p.label,
+              "aria-label": p.label,
+              onclick: () => {
+                selectedPresetId = p.id;
+                refreshSelection();
+              },
+            },
+            icon(p.paths, 16),
+          );
+          presetButtons.push(b);
+          return b;
+        }),
+      );
+
+      const colorRow = h(
+        "div",
+        { class: "ggpp-bm-color-row" },
+        ICON_COLORS.map((c) => {
+          const sw = h("button", {
+            type: "button",
+            class: "ggpp-bm-swatch",
+            dataset: { color: c },
+            "aria-label": c,
+            style: `background:${c}`,
+            onclick: () => {
+              selectedColor = c;
+              refreshSelection();
+            },
+          });
+          swatchButtons.push(sw);
+          return sw;
+        }),
+      );
+
+      const emojiInput = h("input", {
+        type: "text",
+        class: "ggpp-bm-input",
+        placeholder: "e.g. 🚀, 💻, 🔧",
+        value: current?.kind === "emoji" ? current.value : "",
+      }) as HTMLInputElement;
+
+      const urlInput = h("input", {
+        type: "url",
+        class: "ggpp-bm-input",
+        placeholder: "https://example.com/icon.png",
+        value: current?.kind === "url" ? current.value : "",
+      }) as HTMLInputElement;
+
+      refreshSelection();
+
+      let modalHandle: ReturnType<UiApi["modal"]> | null = null;
+
+      const applyPreset = () => {
+        updateState(setCustomIcon(state, itemKey, { kind: "preset", id: selectedPresetId, color: selectedColor }));
+        modalHandle?.close();
+      };
+
+      const applyEmoji = () => {
+        const val = emojiInput.value.trim();
+        if (!val) return;
+        updateState(setCustomIcon(state, itemKey, { kind: "emoji", value: Array.from(val).slice(0, 4).join("") }));
+        modalHandle?.close();
+      };
+
+      const applyUrl = () => {
+        const safe = sanitizeIconUrl(urlInput.value);
+        if (!safe) {
+          ui.toast({ title: "Invalid icon URL", body: "Use an https://, http://, or data:image/ URL.", icon: I.info });
+          return;
+        }
+        updateState(setCustomIcon(state, itemKey, { kind: "url", value: safe }));
+        modalHandle?.close();
+      };
+
+      const content = h(
+        "div",
+        { class: "ggpp-bm-picker" },
+        h(
+          "div",
+          { class: "ggpp-bm-picker-sec" },
+          h("div", { class: "ggpp-bm-picker-label" }, "Built-in icon & color"),
+          presetGrid,
+          colorRow,
+          h("div", { class: "ggpp-bm-input-row" }, ui.button("Apply icon", applyPreset, "primary")),
+        ),
+        h(
+          "div",
+          { class: "ggpp-bm-picker-sec" },
+          h("div", { class: "ggpp-bm-picker-label" }, "Or use an Emoji"),
+          h("div", { class: "ggpp-bm-input-row" }, emojiInput, ui.button("Apply", applyEmoji)),
+        ),
+        h(
+          "div",
+          { class: "ggpp-bm-picker-sec" },
+          h("div", { class: "ggpp-bm-picker-label" }, "Or paste an image URL"),
+          h("div", { class: "ggpp-bm-input-row" }, urlInput, ui.button("Apply", applyUrl)),
+        ),
+      );
+
+      modalHandle = ui.modal({
+        title: `Icon for ${label}`,
+        icon: I.palette,
+        width: 420,
+        content,
+        footer: [
+          ui.button(
+            "Reset to default",
+            () => {
+              updateState(setCustomIcon(state, itemKey, null));
+              modalHandle?.close();
+            },
+            "ghost",
+          ),
+          ui.button("Close", () => modalHandle?.close()),
+        ],
+      });
+    }
+
+    function applyRowIcon(rowEl: HTMLElement, itemKey: string, label: string, fixedFooter: boolean) {
+      const custom = state.icons[itemKey] ?? null;
+      const slot = findItemIconSlot(rowEl);
+      const existingInjected = rowEl.querySelector<HTMLElement>(":scope > .ggpp-bm-icon-injected");
+
+      const clearReplaced = () => {
+        if (slot) {
+          slot.classList.remove("ggpp-bm-slot-replaced");
+          slot.querySelector(":scope > .ggpp-bm-icon")?.remove();
+          delete slot.dataset.ggppBmIconSig;
+        }
+        existingInjected?.remove();
+        delete rowEl.dataset.ggppBmIconSig;
+      };
+
+      const needsAuto = !custom && !fixedFooter && !!ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot);
+      if (!custom && !needsAuto) {
+        clearReplaced();
+        return;
+      }
+
+      const sig = custom ? JSON.stringify(custom) : `auto:${label}`;
+      if (slot) {
+        if (slot.dataset.ggppBmIconSig === sig && slot.querySelector(":scope > .ggpp-bm-icon")) return;
+        existingInjected?.remove();
+        slot.querySelector(":scope > .ggpp-bm-icon")?.remove();
+        const iconEl = buildCustomIconEl(custom, needsAuto ? label : null);
+        if (!iconEl) return;
+        slot.classList.add("ggpp-bm-slot-replaced");
+        slot.prepend(iconEl);
+        slot.dataset.ggppBmIconSig = sig;
+      } else {
+        if (rowEl.dataset.ggppBmIconSig === sig && existingInjected) return;
+        existingInjected?.remove();
+        const iconEl = buildCustomIconEl(custom, needsAuto ? label : null);
+        if (!iconEl) return;
+        iconEl.classList.add("ggpp-bm-icon-injected");
+        rowEl.prepend(iconEl);
+        rowEl.dataset.ggppBmIconSig = sig;
+      }
+    }
+
+    function attachRowControls(
+      host: HTMLElement,
+      row: MentionRowInfo,
+      sectionVisibleKeys: string[],
+      indexInSection: number,
+      isPinned: boolean,
+      isHidden: boolean,
+    ) {
+      host.querySelector(":scope > .ggpp-bm-actions")?.remove();
+      if (!ctx.settings.showControls || row.fixedFooter) return;
+
+      const actions = h("div", { class: `ggpp-bm-actions${isPinned ? " ggpp-bm-has-pin" : ""}` });
+      actions.addEventListener("pointerdown", preventFocusLoss);
+      actions.addEventListener("mousedown", preventFocusLoss);
+
+      actions.append(
+        makeActionBtn(I.pin, isPinned ? "Unpin" : "Pin to top", isPinned, () => {
+          updateState(togglePin(state, row.key));
+        }),
+      );
+
+      if (indexInSection > 0) {
+        actions.append(
+          makeActionBtn(UP_ICON, "Move up", false, () => {
+            updateState(moveItemInSection(state, row.sectionKey, sectionVisibleKeys, row.key, indexInSection - 1));
+          }),
+        );
+      }
+
+      if (indexInSection < sectionVisibleKeys.length - 1) {
+        actions.append(
+          makeActionBtn(DOWN_ICON, "Move down", false, () => {
+            updateState(moveItemInSection(state, row.sectionKey, sectionVisibleKeys, row.key, indexInSection + 1));
+          }),
+        );
+      }
+
+      actions.append(
+        makeActionBtn(I.palette, "Custom icon", !!state.icons[row.key], () => {
+          openIconPicker(row.key, row.label);
+        }),
+      );
+
+      if (ctx.settings.allowHide) {
+        actions.append(
+          makeActionBtn(I.eyeOff, isHidden ? "Unhide" : "Hide option", isHidden, () => {
+            updateState(toggleHidden(state, row.key));
+          }),
+        );
+      }
+
+      host.append(actions);
+    }
+
+    function bindRowDrag(row: MentionRowInfo, sectionVisibleKeys: string[]) {
+      const el = row.el;
+      if (row.fixedFooter) return;
+      el.dataset.ggppBmSection = row.sectionKey;
+      el.dataset.ggppBmKey = row.key;
+      if (el.dataset.ggppBmDragBound === "1") return;
+      el.dataset.ggppBmDragBound = "1";
+      el.draggable = false;
+
+      el.addEventListener("pointerdown", (e: PointerEvent) => {
+        if (e.button !== 0 || eventElement(e.target)?.closest?.(".ggpp-bm-actions, button")) {
+          el.draggable = false;
+          return;
+        }
+        el.draggable = true;
+        const disarm = () => {
+          el.draggable = false;
+          window.removeEventListener("pointerup", disarm, true);
+          window.removeEventListener("mouseup", disarm, true);
+        };
+        window.addEventListener("pointerup", disarm, true);
+        window.addEventListener("mouseup", disarm, true);
+      });
+
+      el.addEventListener("dragstart", (e: DragEvent) => {
+        const sk = el.dataset.ggppBmSection ?? "";
+        const k = el.dataset.ggppBmKey ?? "";
+        if (!sk || !k) return;
+        dragState = { sectionKey: sk, key: k };
+        e.dataTransfer?.setData("text/x-ggpp-mention", `${sk}\n${k}`);
+        if (e.dataTransfer) e.dataTransfer.effectAllowed = "move";
+        el.classList.add("ggpp-bm-drag");
+      });
+
+      el.addEventListener("dragend", () => {
+        dragState = null;
+        el.draggable = false;
+        el.classList.remove("ggpp-bm-drag");
+      });
+
+      el.addEventListener("dragover", (e: DragEvent) => {
+        if (!dragState || dragState.sectionKey !== el.dataset.ggppBmSection) return;
+        e.preventDefault();
+        el.classList.add("ggpp-bm-over");
+      });
+
+      el.addEventListener("dragleave", () => el.classList.remove("ggpp-bm-over"));
+
+      el.addEventListener("drop", (e: DragEvent) => {
+        el.classList.remove("ggpp-bm-over");
+        if (!dragState || dragState.sectionKey !== el.dataset.ggppBmSection) return;
+        e.preventDefault();
+        const targetKey = el.dataset.ggppBmKey ?? "";
+        if (!targetKey || targetKey === dragState.key) return;
+        const keys = (el.dataset.ggppBmSectionKeys ?? "").split("\n").filter(Boolean);
+        const targetIdx = keys.indexOf(targetKey);
+        if (targetIdx >= 0) {
+          updateState(moveItemInSection(state, dragState.sectionKey, keys, dragState.key, targetIdx));
+        }
+        dragState = null;
+      });
+    }
+
+    function enhancePopup(popup: HTMLElement) {
+      const sections = collectPopupSections(popup);
+      if (!sections.length) return;
+
+      const pinnedSet = new Set(state.pinned);
+      const hiddenSet = new Set(state.hidden);
+      const pinMode = ctx.settings.pinMode === "top" ? "top" : "section";
+
+      let hiddenCountInPopup = 0;
+      const topPinnedRows: MentionRowInfo[] = [];
+
+      for (const sec of sections) {
+        const sortable = sec.items.map((item) => ({
+          key: item.key,
+          label: item.label,
+          fixedFooter: item.fixedFooter,
+          ref: item,
+        }));
+        const sorted = sortSectionItems(sortable, state, sec.sectionKey).map((s) => s.ref);
+
+        // Reorder DOM nodes within the same parent only when order actually differs.
+        const currentEls = sec.items.map((x) => x.el);
+        const desiredEls = sorted.map((x) => x.el);
+        let orderDiffers = false;
+        for (let i = 0; i < desiredEls.length; i++) {
+          if (currentEls[i] !== desiredEls[i]) {
+            orderDiffers = true;
+            break;
+          }
+        }
+        if (orderDiffers && desiredEls.length > 1) {
+          // Insert sequentially before the anchor following the last item in this contiguous group.
+          const lastOrig = currentEls[currentEls.length - 1];
+          const anchor = lastOrig.nextSibling;
+          for (const el of desiredEls) {
+            sec.parent.insertBefore(el, anchor);
+          }
+        }
+
+        const reorderable = sorted.filter((r) => !r.fixedFooter && (revealHidden || !hiddenSet.has(r.key)));
+        const reorderableKeys = reorderable.map((r) => r.key);
+
+        for (const row of sorted) {
+          row.el.classList.add("ggpp-bm-row");
+          row.el.dataset.ggppBmSectionKeys = reorderableKeys.join("\n");
+          const isHidden = hiddenSet.has(row.key);
+          if (isHidden) hiddenCountInPopup++;
+          row.el.classList.toggle("ggpp-bm-hidden", isHidden && !revealHidden);
+
+          const isPinned = !row.fixedFooter && pinnedSet.has(row.key);
+          const movedToTop = pinMode === "top" && isPinned && (!isHidden || revealHidden);
+          row.el.classList.toggle("ggpp-bm-moved-to-top", movedToTop);
+          if (movedToTop) topPinnedRows.push(row);
+
+          applyRowIcon(row.el, row.key, row.label, row.fixedFooter);
+          const idx = reorderableKeys.indexOf(row.key);
+          attachRowControls(row.el, row, reorderableKeys, idx, isPinned, isHidden);
+          bindRowDrag(row, reorderableKeys);
+        }
+      }
+
+      // Render or remove the top "Pinned" group when pinMode === "top".
+      popup.querySelector(":scope > .ggpp-bm-pinned-group")?.remove();
+      if (pinMode === "top" && topPinnedRows.length > 0) {
+        const pinRank = new Map(state.pinned.map((k, i) => [k, i]));
+        topPinnedRows.sort((a, b) => (pinRank.get(a.key) ?? 0) - (pinRank.get(b.key) ?? 0));
+        const topKeys = topPinnedRows.map((r) => r.key);
+
+        const group = h(
+          "div",
+          { class: "ggpp-bm-pinned-group" },
+          h("div", { class: "ggpp-bm-pinned-head" }, icon(I.pin, 12), h("span", null, "Pinned")),
+        );
+
+        topPinnedRows.forEach((row, idx) => {
+          const proxy = h("div", { class: "ggpp-bm-proxy-row", role: "option" });
+          const customSpec = state.icons[row.key] ?? null;
+          const slot = findItemIconSlot(row.el);
+          const iconNode =
+            buildCustomIconEl(customSpec, !customSpec && ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot) ? row.label : null) ??
+            (slot ? (slot.cloneNode(true) as HTMLElement) : null);
+          if (iconNode) {
+            iconNode.classList.remove("ggpp-bm-icon-injected");
+            proxy.append(iconNode);
+          }
+          proxy.append(h("span", { class: "ggpp-bm-proxy-label" }, row.label));
+          proxy.addEventListener("mousedown", preventFocusLoss);
+          proxy.addEventListener("click", (e) => {
+            if (eventElement(e.target)?.closest?.(".ggpp-bm-actions")) return;
+            e.preventDefault();
+            e.stopPropagation();
+            row.el.click();
+          });
+
+          // Controls on the proxy row: unpin, move up/down within Pinned, custom icon.
+          if (ctx.settings.showControls) {
+            const actions = h("div", { class: "ggpp-bm-actions ggpp-bm-has-pin" });
+            actions.addEventListener("pointerdown", preventFocusLoss);
+            actions.addEventListener("mousedown", preventFocusLoss);
+            actions.append(
+              makeActionBtn(I.pin, "Unpin", true, () => updateState(togglePin(state, row.key))),
+            );
+            if (idx > 0) {
+              actions.append(
+                makeActionBtn(UP_ICON, "Move up", false, () => {
+                  const nextPinned = [...state.pinned];
+                  const from = nextPinned.indexOf(row.key);
+                  const prevKey = topKeys[idx - 1];
+                  const to = nextPinned.indexOf(prevKey);
+                  if (from >= 0 && to >= 0) {
+                    nextPinned.splice(from, 1);
+                    nextPinned.splice(to, 0, row.key);
+                    updateState({ ...state, pinned: nextPinned });
+                  }
+                }),
+              );
+            }
+            if (idx < topKeys.length - 1) {
+              actions.append(
+                makeActionBtn(DOWN_ICON, "Move down", false, () => {
+                  const nextPinned = [...state.pinned];
+                  const from = nextPinned.indexOf(row.key);
+                  const nextKey = topKeys[idx + 1];
+                  const to = nextPinned.indexOf(nextKey);
+                  if (from >= 0 && to >= 0) {
+                    nextPinned.splice(from, 1);
+                    nextPinned.splice(to, 0, row.key);
+                    updateState({ ...state, pinned: nextPinned });
+                  }
+                }),
+              );
+            }
+            actions.append(
+              makeActionBtn(I.palette, "Custom icon", !!state.icons[row.key], () => openIconPicker(row.key, row.label)),
+            );
+            proxy.append(actions);
+          }
+
+          group.append(proxy);
+        });
+
+        popup.prepend(group);
+      }
+
+      // Render or remove hidden-items footer bar.
+      popup.querySelector(":scope > .ggpp-bm-hidden-bar")?.remove();
+      if (hiddenCountInPopup > 0) {
+        const bar = h(
+          "div",
+          { class: "ggpp-bm-hidden-bar" },
+          h("span", null, `${hiddenCountInPopup} hidden`),
+          h(
+            "div",
+            null,
+            h(
+              "button",
+              {
+                type: "button",
+                onmousedown: preventFocusLoss,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  revealHidden = !revealHidden;
+                  scheduleScan();
+                },
+              },
+              revealHidden ? "Hide again" : "Show",
+            ),
+            h(
+              "button",
+              {
+                type: "button",
+                onmousedown: preventFocusLoss,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  revealHidden = false;
+                  updateState({ ...state, hidden: [] });
+                },
+              },
+              "Restore all",
+            ),
+          ),
+        );
+        popup.append(bar);
+      }
+    }
+
+    function scan() {
+      scheduled = false;
+      if (mutating) return;
+      const editorText = gemini.editorText();
+      const editorHasAt = /(?:^|\s)@[^\s]*$/.test(editorText) || editorText.includes("@");
+      const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
+      const popups = candidates.filter((el) => isMentionPopup(el, editorHasAt));
+      if (!popups.length) {
+        revealHidden = false;
+        return;
+      }
+      // Keep only outermost matched popups.
+      const popupSet = new Set(popups);
+      const roots = popups.filter((el) => {
+        let p = el.parentElement;
+        while (p) {
+          if (popupSet.has(p)) return false;
+          p = p.parentElement;
+        }
+        return true;
+      });
+      mutating = true;
+      try {
+        for (const p of roots) enhancePopup(p);
+      } finally {
+        mutating = false;
+      }
+    }
+
+    function scheduleScan() {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(scan);
+    }
+
+    const mo = new MutationObserver(() => {
+      if (!mutating) scheduleScan();
+    });
+    if (document.body) {
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+    scheduleScan();
+
+    ctx.on("settings:betterMentions", () => scheduleScan());
+
+    ctx.cleanup(() => {
+      mo.disconnect();
+      document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-hidden-bar, .ggpp-bm-icon").forEach((el) => el.remove());
+      document.querySelectorAll(".ggpp-bm-slot-replaced").forEach((el) => {
+        el.classList.remove("ggpp-bm-slot-replaced");
+        delete (el as HTMLElement).dataset.ggppBmIconSig;
+      });
+      document.querySelectorAll(".ggpp-bm-row").forEach((el) => {
+        el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-over", "ggpp-bm-drag");
+      });
+    });
+  },
+});

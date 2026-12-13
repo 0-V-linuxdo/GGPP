@@ -1,0 +1,174 @@
+import { describe, expect, test } from "bun:test";
+import {
+  emptyMentionState,
+  isFixedFooterLabel,
+  moveItemInSection,
+  normalizeMentionKey,
+  normalizeMentionState,
+  resolveAutoIcon,
+  sanitizeIconUrl,
+  setCustomIcon,
+  sortSectionItems,
+  toggleHidden,
+  togglePin,
+} from "./store";
+import { isMentionPopup, isMissingIconSlot, isPlaceholderSvg } from "./dom";
+
+describe("betterMentions store", () => {
+  test("pinning moves items to top of section while keeping fixed footer last", () => {
+    let state = emptyMentionState();
+    state = togglePin(state, "Webcodex");
+    state = togglePin(state, "Helium DevTools");
+
+    const raw = [
+      { key: normalizeMentionKey("Gemini Notebook"), label: "Gemini Notebook", ref: 1 },
+      { key: normalizeMentionKey("Tabbit MCP"), label: "Tabbit MCP", ref: 2 },
+      { key: normalizeMentionKey("Webcodex"), label: "Webcodex", ref: 3 },
+      { key: normalizeMentionKey("Macbook RDC"), label: "Macbook RDC", ref: 4 },
+      { key: normalizeMentionKey("Helium DevTools"), label: "Helium DevTools", ref: 5 },
+      { key: normalizeMentionKey("View all connectors"), label: "View all connectors", ref: 6 },
+    ];
+
+    const sorted = sortSectionItems(raw, state, "connectors").map((x) => x.label);
+    expect(sorted).toEqual([
+      "Webcodex",
+      "Helium DevTools",
+      "Gemini Notebook",
+      "Tabbit MCP",
+      "Macbook RDC",
+      "View all connectors",
+    ]);
+  });
+
+  test("moveItemInSection reorders unpinned and pinned items and preserves filtered-out keys", () => {
+    let state = emptyMentionState();
+    const visible = ["gemini notebook", "tabbit mcp", "webcodex", "macbook rdc"];
+
+    // Move "webcodex" (index 2) to index 0
+    state = moveItemInSection(state, "connectors", visible, "webcodex", 0);
+    expect(state.order.connectors).toEqual(["webcodex", "gemini notebook", "tabbit mcp", "macbook rdc"]);
+
+    // Pin two items and swap them
+    state = togglePin(state, "webcodex");
+    state = togglePin(state, "tabbit mcp");
+    state = moveItemInSection(state, "connectors", ["webcodex", "tabbit mcp", "gemini notebook"], "tabbit mcp", 0);
+    expect(state.pinned).toEqual(["tabbit mcp", "webcodex"]);
+  });
+
+  test("isFixedFooterLabel matches English and Chinese connector/style footer actions", () => {
+    expect(isFixedFooterLabel("View all connectors")).toBe(true);
+    expect(isFixedFooterLabel("查看所有连接器")).toBe(true);
+    expect(isFixedFooterLabel("Webcodex")).toBe(false);
+    expect(isFixedFooterLabel("Gemini Notebook")).toBe(false);
+  });
+
+  test("resolveAutoIcon picks semantic icons for missing-icon connectors and falls back to monogram", () => {
+    const webcodex = resolveAutoIcon("Webcodex");
+    expect(webcodex.kind).toBe("preset");
+    if (webcodex.kind === "preset") expect(webcodex.preset.id).toBe("code");
+
+    const devtools = resolveAutoIcon("Helium DevTools");
+    expect(devtools.kind).toBe("preset");
+    if (devtools.kind === "preset") expect(devtools.preset.id).toBe("wrench");
+
+    const mac = resolveAutoIcon("Macbook RDC");
+    expect(mac.kind).toBe("preset");
+    if (mac.kind === "preset") expect(mac.preset.id).toBe("laptop");
+
+    const tabbit = resolveAutoIcon("Tabbit MCP");
+    expect(tabbit.kind).toBe("preset");
+    if (tabbit.kind === "preset") expect(tabbit.preset.id).toBe("globe");
+
+    const generic = resolveAutoIcon("Acme Widget");
+    expect(generic.kind).toBe("monogram");
+    if (generic.kind === "monogram") expect(generic.text).toBe("AW");
+  });
+
+  test("sanitizeIconUrl rejects unsafe schemes and allows https/data:image", () => {
+    expect(sanitizeIconUrl("https://example.com/icon.png")).toBe("https://example.com/icon.png");
+    expect(sanitizeIconUrl("data:image/png;base64,AAAA")).toBe("data:image/png;base64,AAAA");
+    expect(sanitizeIconUrl("javascript:alert(1)")).toBeNull();
+    expect(sanitizeIconUrl("data:text/html,<script>1</script>")).toBeNull();
+    expect(sanitizeIconUrl("")).toBeNull();
+  });
+
+  test("normalizeMentionState cleans invalid entries and preserves valid icons/hidden/pins", () => {
+    let state = emptyMentionState();
+    state = togglePin(state, "Webcodex");
+    state = toggleHidden(state, "monochrome");
+    state = setCustomIcon(state, "Webcodex", { kind: "emoji", value: "🚀" });
+    const roundTrip = normalizeMentionState({
+      ...state,
+      icons: {
+        ...state.icons,
+        bad: { kind: "url", value: "javascript:alert(1)" },
+      },
+    });
+    expect(roundTrip.pinned).toEqual(["webcodex"]);
+    expect(roundTrip.hidden).toEqual(["monochrome"]);
+    expect(roundTrip.icons.webcodex).toEqual({ kind: "emoji", value: "🚀" });
+    expect(roundTrip.icons.bad).toBeUndefined();
+  });
+});
+
+describe("betterMentions dom helpers", () => {
+  test("isPlaceholderSvg distinguishes empty square box from real icon svg", () => {
+    const emptyBox = {
+      querySelectorAll: () => [{ tagName: "rect", getAttribute: (n: string) => (n === "fill" ? "none" : null) }],
+    };
+    const realIcon = {
+      querySelectorAll: () => [
+        { tagName: "path", getAttribute: () => null },
+        { tagName: "circle", getAttribute: () => null },
+      ],
+    };
+    expect(isPlaceholderSvg(emptyBox as unknown as Element)).toBe(true);
+    expect(isPlaceholderSvg(realIcon as unknown as Element)).toBe(false);
+  });
+
+  test("isMissingIconSlot detects empty placeholder box, broken img, and preserves loaded img", () => {
+    const emptyBox = {
+      tagName: "DIV",
+      textContent: "",
+      getAttribute: () => null,
+      querySelector: () => null,
+    };
+    expect(isMissingIconSlot(emptyBox as unknown as Element)).toBe(true);
+
+    const brokenImg = {
+      tagName: "IMG",
+      complete: true,
+      naturalWidth: 0,
+      getAttribute: (k: string) => (k === "src" ? "https://broken" : null),
+      querySelector: () => null,
+    };
+    expect(isMissingIconSlot(brokenImg as unknown as Element)).toBe(true);
+
+    const validImg = {
+      tagName: "IMG",
+      complete: true,
+      naturalWidth: 24,
+      getAttribute: (k: string) => (k === "src" ? "https://gstatic.com/notebook.png" : null),
+      querySelector: () => null,
+    };
+    expect(isMissingIconSlot(validImg as unknown as Element)).toBe(false);
+  });
+
+  test("isMentionPopup recognizes Connectors popup and rejects GG++ layer", () => {
+    const ggpp = {
+      tagName: "DIV",
+      className: "ggpp-menu",
+      textContent: "Connectors",
+      closest: () => ({}),
+    };
+    expect(isMentionPopup(ggpp, true)).toBe(false);
+
+    const realPopup = {
+      tagName: "DIV",
+      className: "mat-mdc-menu-panel",
+      textContent: "Skills Connectors Gemini Notebook Tabbit MCP View all connectors Styles",
+      closest: () => null,
+    };
+    expect(isMentionPopup(realPopup, false)).toBe(true);
+  });
+});
