@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.90 - 2026-12-13
+
+- **MessageTimestamps**: Fix `elementHasUserPromptContent` falsely matching Gemini's always-present empty `.file-preview-container` wrapper and `enable-inline-at-mention-chips` class on synthetic subagent-continuation `<user-query>` shells (which rendered a floating ghost timestamp on the empty subagent wakeup turn while hijacking `lastUserIdx` away from the real Turn-1 user prompt and subagent-dispatch reply); recover orphaned Turn-1 / multi-container subagent timestamps across the full logical turn (`resolveLogicalTurnEvidence` + cross-container `pairedUserQuery`); heal late-stamped user prompts recorded after their paired reply; include legacy `null:u:<hash>` keys in new-chat fallback lookup; and coalesce immediate `relabel()` passes on virtual-scroll mounts.
+- **Gemini Adapter**: Refresh `checkRoute()` synchronously inside `gemini.route()` and `checkGenerating()` whenever `location.href` changes so SPA `pushState` navigations never attribute a newly opened or created chat's timestamps to the previous conversation ID.
+
 ## 0.2.89 - 2026-12-13
 
 - **MessageTimestamps**: Start synchronously with `sessionStorage` instant write-through (`120ms` IndexedDB persistence + `beforeunload`/`pagehide` flush + cross-tab `data:changed` sync) so rapid reloads never lose timestamps; unify `.conversation-container[id]` bare hex and `message-content[id]` `r_<hex>` keys (`normalizeTurnOrResponseHex`) with intra-turn sub-indexing; persist per-conversation `__inflight_u__` / `__inflight_m__` timestamps across immediate chat switches and reloads; guard `/app` new-chat adoption against leaking `__new__` keys when clicking an existing sidebar chat; scan `#0..#15` fallback occurrences across virtualized scroll windows; add symmetric `user <-> model` turn backfilling without destructive key deletion; and support multi-step Task/tool replies and `@mention`/chip-only prompts.

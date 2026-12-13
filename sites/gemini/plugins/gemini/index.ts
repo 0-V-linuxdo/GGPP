@@ -231,6 +231,7 @@ export default definePlugin({
     const SETTLE_MS = 700;
 
     function checkGenerating() {
+      checkRoute();
       const now = isGenerating();
       if (now === generating) {
         if (now && route.conversationId !== generatingIn && generatingIn !== null) leave();
@@ -589,7 +590,10 @@ export default definePlugin({
           for (const d of w.seen.values()) d?.();
         };
       },
-      route: () => route,
+      route: () => {
+        if (location.href !== route.href) checkRoute();
+        return route;
+      },
       title,
       editor,
       editorText: () => textOf(editor()),

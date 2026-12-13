@@ -20,6 +20,35 @@ export function normalizePromptTextForHash(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
 
+/**
+ * True only when a `<user-query>` actually holds user-authored prompt text, an
+ * `@mention` chip, or real uploaded media/file items. Ignores Gemini's always-mounted
+ * empty `<div class="file-preview-container"><!----></div>` wrapper and feature-flag
+ * classes like `enable-inline-at-mention-chips` on synthetic subagent wakeup turns.
+ */
+export function elementHasUserPromptContent(
+  userEl: {
+    querySelector: (selector: string) => unknown;
+    querySelectorAll: (selector: string) => Iterable<{ children?: { length: number } }>;
+  },
+  cleanText: string,
+): boolean {
+  if (cleanText.length > 0) return true;
+  if (
+    userEl.querySelector(
+      "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .uploaded-file-preview, [data-at-mention-chip], .query-mention-chip",
+    )
+  ) {
+    return true;
+  }
+  for (const c of userEl.querySelectorAll(
+    ".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]",
+  )) {
+    if ((c.children?.length ?? 0) > 0) return true;
+  }
+  return false;
+}
+
 export function normalizeTurnOrResponseHex(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const s = String(raw).trim();
@@ -208,12 +237,13 @@ export function resolveUserStoredTimestamp(opts: {
 
   const violatesPrev = prevTimestamp !== undefined && stored < prevTimestamp - 60_000;
   const violatesNext = nextTimestamp !== undefined && stored > nextTimestamp + 2 * 60_000;
+  const violatesPairedReply = pairedModelTimestamp !== undefined && stored > pairedModelTimestamp + 5_000;
   const staleAgainstPairedReply =
     prevTimestamp === undefined &&
     pairedModelTimestamp !== undefined &&
     pairedModelTimestamp - stored > 60 * 60_000;
 
-  if (violatesPrev || violatesNext || staleAgainstPairedReply) {
+  if (violatesPrev || violatesNext || violatesPairedReply || staleAgainstPairedReply) {
     return { timestamp: fallbackFromReply, corrupted: true };
   }
 
@@ -319,7 +349,7 @@ export default definePlugin({
   description: "Show when each message was sent. Gemini doesn't keep times, so only messages sent while this is on get one.",
   tags: ["Messages"],
   icon: I.clock,
-  updated: "2026-12-12",
+  updated: "2026-12-13",
   dependencies: ["gemini"],
   settings: {
     showDate: { type: "boolean", label: "Show date", description: "Show the full date for messages older than today.", default: true },
@@ -486,22 +516,8 @@ export default definePlugin({
       return "";
     };
 
-    const hasUserPromptContent = (userEl: HTMLElement): boolean => {
-      if (extractCleanUserText(userEl).length > 0) return true;
-      if (
-        userEl.querySelector(
-          "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .file-preview-container, .uploaded-file-preview, [data-test-id*='attachment' i], [data-test-id*='file' i], [class*='file-preview' i], [class*='attachment' i], [class*='mention' i]",
-        )
-      ) {
-        return true;
-      }
-      const bubble = userEl.querySelector<HTMLElement>(gemini.SEL.userBubble);
-      if (bubble && typeof bubble.getBoundingClientRect === "function") {
-        const r = bubble.getBoundingClientRect();
-        if (r.width > 4 && r.height > 4) return true;
-      }
-      return false;
-    };
+    const hasUserPromptContent = (userEl: HTMLElement): boolean =>
+      elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
 
     const pairedModelResponse = (userEl: HTMLElement, msgs = gemini.messages()): HTMLElement | null => {
       const turnEl = userEl.closest<HTMLElement>(gemini.SEL.conversationTurn);
@@ -518,23 +534,19 @@ export default definePlugin({
 
     const pairedUserQuery = (modelEl: HTMLElement, msgs = gemini.messages()): HTMLElement | null => {
       const turnEl = modelEl.closest<HTMLElement>(gemini.SEL.conversationTurn);
+      const turnContentUsers = turnEl
+        ? [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.userQuery)].filter(hasUserPromptContent)
+        : [];
       const idx = msgs.findIndex((m) => m.el === modelEl);
       if (idx >= 0) {
         for (let i = idx - 1; i >= 0; i--) {
-          if (msgs[i].role === "model") {
-            if (turnEl && !turnEl.contains(msgs[i].el)) break;
-            continue;
-          }
-          if (msgs[i].role === "user") {
-            if (turnEl && !turnEl.contains(msgs[i].el) && turnEl.querySelector(gemini.SEL.userQuery)) break;
-            if (hasUserPromptContent(msgs[i].el)) return msgs[i].el;
+          if (msgs[i].role === "user" && hasUserPromptContent(msgs[i].el)) {
+            if (turnContentUsers.length && turnEl && !turnEl.contains(msgs[i].el)) break;
+            return msgs[i].el;
           }
         }
       }
-      if (turnEl) {
-        const users = [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.userQuery)].filter(hasUserPromptContent);
-        if (users.length) return users[users.length - 1];
-      }
+      if (turnContentUsers.length) return turnContentUsers[turnContentUsers.length - 1];
       return null;
     };
 
@@ -573,6 +585,8 @@ export default definePlugin({
           if (cid) {
             const nk = buildUserFallbackKey(null, vText, 0);
             if (nk && !newChatAlts.includes(nk)) newChatAlts.push(nk);
+            const legacyNullKey = `null:u:${hashMessageText(vText.slice(0, 240))}`;
+            if (!newChatAlts.includes(legacyNullKey)) newChatAlts.push(legacyNullKey);
           }
         }
         return { primary: all[0] ?? null, all, bases, newChatAlts };
@@ -862,10 +876,12 @@ export default definePlugin({
       let nextT: number | undefined;
       if (idx >= 0) {
         for (let i = idx - 1; i >= 0; i--) {
+          if (msgs[i].role === "user" && !hasUserPromptContent(msgs[i].el)) continue;
           prevT = stableStampOf(msgs[i].el, msgs);
           if (prevT !== undefined) break;
         }
         for (let i = idx + 1; i < msgs.length; i++) {
+          if (msgs[i].role === "user" && !hasUserPromptContent(msgs[i].el)) continue;
           nextT = stableStampOf(msgs[i].el, msgs);
           if (nextT !== undefined) break;
         }
@@ -873,11 +889,51 @@ export default definePlugin({
       return { prevT, nextT };
     }
 
+    /**
+     * Collect timestamp evidence across all containers belonging to one logical user turn
+     * (from `userIdx + 1` up to the next contentful `<user-query>`), covering multi-container
+     * subagent runs where Gemini inserts an empty synthetic `<user-query>` before the final
+     * synthesis `<model-response>`.
+     */
+    function resolveLogicalTurnEvidence(
+      userIdx: number,
+      msgs: ReturnType<GeminiApi["messages"]>,
+      prevT: number | undefined,
+      nextT: number | undefined,
+    ): { firstModelT: number | undefined; ghostUserT: number | undefined } {
+      let firstModelT: number | undefined;
+      let ghostUserT: number | undefined;
+      for (let i = userIdx + 1; i < msgs.length; i++) {
+        if (msgs[i].role === "user") {
+          if (hasUserPromptContent(msgs[i].el)) break;
+          if (ghostUserT === undefined) {
+            const ghostInfo = resolveKey(msgs[i].el, msgs);
+            const candidate = ghostInfo && !ghostInfo.isFallback ? lookupStable(ghostInfo) : undefined;
+            if (
+              candidate !== undefined &&
+              (prevT === undefined || candidate >= prevT - 60_000) &&
+              (nextT === undefined || candidate <= nextT + 60_000)
+            ) {
+              ghostUserT = candidate;
+            }
+          }
+          continue;
+        }
+        if (firstModelT === undefined) {
+          const mt = verifiedStampOf(msgs[i].el, msgs);
+          if (mt !== undefined) firstModelT = mt;
+        }
+      }
+      return { firstModelT, ghostUserT };
+    }
+
     function label(el: HTMLElement, msgs = gemini.messages()) {
       const isUser = el.matches(gemini.SEL.userQuery);
       if (isUser && !hasUserPromptContent(el)) {
         // Hidden/empty subagent wakeup placeholder: never display a floating ghost timestamp.
         el.removeAttribute("data-ggpp-ts");
+        el.style.removeProperty("--ggpp-ts-end");
+        el.style.removeProperty("--ggpp-ts-top");
         return;
       }
 
@@ -934,7 +990,10 @@ export default definePlugin({
             const ownerUser = pairedUserQuery(el, msgs);
             const ownerUserT = ownerUser ? verifiedStampOf(ownerUser, msgs) : undefined;
             if (ownerUserT !== undefined) {
-              const candidateT = prevT !== undefined ? Math.max(ownerUserT + 1000, prevT) : ownerUserT + 1000;
+              let candidateT = prevT !== undefined ? Math.max(ownerUserT + 1000, prevT) : ownerUserT + 1000;
+              if (nextT !== undefined && candidateT > nextT) {
+                candidateT = nextT >= ownerUserT ? nextT : ownerUserT;
+              }
               if (nextT === undefined || candidateT <= nextT + 60_000) {
                 t = candidateT;
                 persistToInfo(t);
@@ -943,7 +1002,9 @@ export default definePlugin({
           }
         } else {
           const pairedEl = pairedModelResponse(el, msgs);
-          const pairedModelT = pairedEl ? verifiedStampOf(pairedEl, msgs) : undefined;
+          const logicalEvidence =
+            idx >= 0 ? resolveLogicalTurnEvidence(idx, msgs, prevT, nextT) : { firstModelT: undefined, ghostUserT: undefined };
+          const pairedModelT = (pairedEl ? verifiedStampOf(pairedEl, msgs) : undefined) ?? logicalEvidence.firstModelT;
           if (stored) {
             const resolved = resolveUserStoredTimestamp({
               stored,
@@ -960,6 +1021,12 @@ export default definePlugin({
               }
               save();
             }
+          } else if (logicalEvidence.ghostUserT !== undefined) {
+            t =
+              pairedModelT !== undefined
+                ? Math.min(logicalEvidence.ghostUserT, pairedModelT)
+                : logicalEvidence.ghostUserT;
+            persistToInfo(t);
           } else if (pairedModelT !== undefined) {
             t = pairedModelT - 1000;
             persistToInfo(t);
@@ -1113,11 +1180,23 @@ export default definePlugin({
       }
     };
 
+    let relabelScheduled = false;
     const relabel = () => {
+      relabelScheduled = false;
       refreshKnownSidebarIds();
       const msgs = gemini.messages();
       reconcileInflight(msgs);
       msgs.forEach((m) => label(m.el, msgs));
+      for (const m of msgs) {
+        if (!m.el.dataset.ggppTs && (m.role === "model" || hasUserPromptContent(m.el))) {
+          label(m.el, msgs);
+        }
+      }
+    };
+    const scheduleRelabel = () => {
+      if (relabelScheduled) return;
+      relabelScheduled = true;
+      ctx.setTimeout(relabel, 60);
     };
 
     const stamp = (el: HTMLElement | undefined, t: number) => {
@@ -1324,6 +1403,7 @@ export default definePlugin({
     ctx.cleanup(
       gemini.watch(gemini.SEL.userQuery, (el) => {
         handleUserQueryMount(el, 0);
+        scheduleRelabel();
       }),
     );
     ctx.cleanup(
@@ -1375,6 +1455,7 @@ export default definePlugin({
         }
         reconcileInflight(msgs);
         label(el, msgs);
+        scheduleRelabel();
       }),
     );
     // Re-apply after navigation and layout changes (and in case Gemini replaced a host).

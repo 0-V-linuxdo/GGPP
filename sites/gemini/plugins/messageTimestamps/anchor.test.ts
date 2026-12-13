@@ -4,6 +4,7 @@ import {
   buildModelFallbackKey,
   buildUserFallbackKey,
   computeUserTimestampOffsets,
+  elementHasUserPromptContent,
   isFallbackTimestampConsistent,
   isSameOrAdoptedConversation,
   isStableDomId,
@@ -500,5 +501,48 @@ describe("buildUserFallbackKey & chronological guard", () => {
       matchedKey: newKey,
       fromNewBucket: true,
     });
+  });
+
+  test("elementHasUserPromptContent rejects empty synthetic subagent user-query shells while keeping mentions and real attachments", () => {
+    // Exact Gemini empty subagent wakeup DOM: has `enable-inline-at-mention-chips` class and empty `.file-preview-container`
+    const emptySubagentTurn = {
+      querySelector: () => null,
+      querySelectorAll: (sel: string) =>
+        sel.includes(".file-preview-container") ? [{ children: { length: 0 } }] : [],
+    };
+    expect(elementHasUserPromptContent(emptySubagentTurn, "")).toBe(false);
+
+    // Real uploaded file inside `.file-preview-container` with no text
+    const fileOnlyTurn = {
+      querySelector: () => null,
+      querySelectorAll: (sel: string) =>
+        sel.includes(".file-preview-container") ? [{ children: { length: 1 } }] : [],
+    };
+    expect(elementHasUserPromptContent(fileOnlyTurn, "")).toBe(true);
+
+    // `@mention` chip-only prompt (`data-at-mention-chip` / `.query-mention-chip`)
+    const mentionOnlyTurn = {
+      querySelector: (sel: string) => (sel.includes("[data-at-mention-chip]") ? {} : null),
+      querySelectorAll: () => [],
+    };
+    expect(elementHasUserPromptContent(mentionOnlyTurn, "")).toBe(true);
+
+    // Text prompt
+    expect(elementHasUserPromptContent(emptySubagentTurn, "检查文件列表")).toBe(true);
+  });
+
+  test("resolveUserStoredTimestamp heals late-stamped user prompts recorded >5s after their paired reply", () => {
+    const replyAt = Date.UTC(2026, 11, 13, 5, 0, 34);
+    const lateUserAt = Date.UTC(2026, 11, 13, 5, 6, 55);
+    expect(
+      resolveUserStoredTimestamp({
+        stored: lateUserAt,
+        isFallback: false,
+        inMessageList: true,
+        prevTimestamp: undefined,
+        nextTimestamp: replyAt + 9 * 60_000,
+        pairedModelTimestamp: replyAt,
+      }),
+    ).toEqual({ timestamp: replyAt - 1000, corrupted: true });
   });
 });
