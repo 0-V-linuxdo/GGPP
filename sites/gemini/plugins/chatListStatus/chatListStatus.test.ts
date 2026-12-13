@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  NATIVE_SIDEBAR_DOT_SEL,
   NATIVE_SIDEBAR_FLAG_SEL,
   NATIVE_SIDEBAR_SPINNER_SEL,
   placeStatusMark,
+  rowHasNativeDot,
   rowHasNativeFlag,
   rowHasNativeGeneratingSpinner,
   rowHasNativeStatusChrome,
@@ -48,12 +50,15 @@ describe("chatListStatus restore", () => {
     expect(src).not.toMatch(/Off by default: Gemini already shows a spinner/);
     expect(src).toContain("rowHasNativeStatusChrome(row)");
     expect(src).toContain("rowHasNativeFlag");
+    expect(src).toContain("rowHasNativeDot");
     expect(src).toContain("placeStatusMark(row, mark)");
     expect(src).toContain("remy-goal-status-badge");
     expect(src).not.toContain("title.before(mark)");
     expect(src).not.toContain("right: 36px");
     expect(src).toContain("width: 16px");
     expect(src).toContain("currentColor");
+    expect(src).toContain("--gem-sys-color--primary");
+    expect(src).not.toContain('.ggpp-cls[data-s="done"]::after { background: var(--gem-sys-color--on-surface');
     expect(src).not.toMatch(/if \(s === "live" && row\.querySelector\(/);
     expect(src).not.toMatch(/const PIN_SEL[\s\S]{0,500}aria-label\*='pin'/);
     expect(src).toContain("[aria-label='Pin' i]");
@@ -63,7 +68,7 @@ describe("chatListStatus restore", () => {
     expect(src).toContain("rowHasExtraTrailingStatus");
     expect(src).toContain("hovered-trailing-content");
     expect(src).toContain("gem-icon");
-    expect(src).toMatch(/status\.values\(\)[\s\S]{0,80}live[\s\S]{0,40}paint\(\)/);
+    expect(src).toMatch(/status\.size > 0[\s\S]{0,20}paint\(\)/);
     expect(src).toContain("}, 500)");
   });
 
@@ -119,6 +124,9 @@ function fakeRow(nodes: unknown[], hostBox = { left: 0, right: 260, width: 260, 
       if (sel.includes("[role='progressbar']") || sel.includes("circular-progress")) {
         return all.filter((n) => n._kind === "spinner");
       }
+      if (sel.includes("unread") || sel.includes("status-dot")) {
+        return all.filter((n) => n._kind === "dot-sel");
+      }
       if (sel.includes("flag") || sel.includes("红旗") || sel.includes("旗帜")) {
         return all.filter((n) => n._kind === "flag");
       }
@@ -129,7 +137,9 @@ function fakeRow(nodes: unknown[], hostBox = { left: 0, right: 260, width: 260, 
         return all.filter((n) => n._kind === "trail");
       }
       if (sel.startsWith("span,") || sel.includes("gem-icon-button") || sel.includes("gem-icon")) {
-        return all.filter((n) => n._kind === "ring" || n._kind === "svg-ring" || n._kind === "spinner" || n._kind === "svg" || n._kind === "gem-icon");
+        return all.filter(
+          (n) => n._kind === "ring" || n._kind === "svg-ring" || n._kind === "spinner" || n._kind === "svg" || n._kind === "gem-icon" || n._kind === "dot",
+        );
       }
       return [];
     },
@@ -340,6 +350,107 @@ describe("native flag hides GG++ status", () => {
   test("native spinner also counts as status chrome", () => {
     const spinner = fakeEl({ visible: true, kind: "spinner" });
     expect(rowHasNativeStatusChrome(fakeRow([spinner]))).toBe(true);
+  });
+
+  test("opacity:0 hidden flag does not hide GG++ status", () => {
+    const hiddenFlag = fakeEl({
+      visible: true,
+      kind: "flag",
+      attrs: { "data-mat-icon-name": "flag" },
+      style: { visibility: "visible", display: "block", opacity: "0" },
+    });
+    expect(rowHasNativeFlag(fakeRow([hiddenFlag]))).toBe(false);
+  });
+});
+
+describe("native unread/completed dot hides GG++ status", () => {
+  test("selector covers unread and status-dot markers", () => {
+    expect(NATIVE_SIDEBAR_DOT_SEL).toContain("unread");
+    expect(NATIVE_SIDEBAR_DOT_SEL).toContain("status-dot");
+  });
+
+  test("trailing solid blue dot hides GG++ status", () => {
+    const blueDot = fakeEl({
+      visible: true,
+      kind: "dot",
+      tagName: "SPAN",
+      box: { left: 222, right: 230, width: 8, height: 8 },
+      closest: () => null,
+      style: {
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        animationName: "none",
+        borderRadius: "50%",
+        backgroundColor: "rgb(66, 133, 244)",
+      },
+    });
+    expect(rowHasNativeDot(fakeRow([blueDot]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([blueDot]))).toBe(true);
+  });
+
+  test("semantic unread dot element hides GG++ status", () => {
+    const unread = fakeEl({
+      visible: true,
+      kind: "dot-sel",
+      tagName: "SPAN",
+      className: "unread-indicator",
+      closest: () => null,
+    });
+    expect(rowHasNativeDot(fakeRow([unread]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([unread]))).toBe(true);
+  });
+
+  test("left-side dot next to title or text pill is not a native trailing dot", () => {
+    const leftDot = fakeEl({
+      visible: true,
+      kind: "dot",
+      tagName: "SPAN",
+      box: { left: 12, right: 20, width: 8, height: 8 },
+      closest: () => null,
+      style: {
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        borderRadius: "50%",
+        backgroundColor: "rgb(66, 133, 244)",
+      },
+    });
+    const textBadge = fakeEl({
+      visible: true,
+      kind: "dot",
+      tagName: "SPAN",
+      attrs: { text: "3" },
+      box: { left: 220, right: 232, width: 12, height: 12 },
+      closest: () => null,
+      style: {
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        borderRadius: "50%",
+        backgroundColor: "rgb(66, 133, 244)",
+      },
+    });
+    expect(rowHasNativeDot(fakeRow([leftDot]))).toBe(false);
+    expect(rowHasNativeDot(fakeRow([textBadge]))).toBe(false);
+  });
+
+  test("remy-goal-status-badge hosting only .ggpp-cls inside trailing container never self-triggers", () => {
+    const badgeWithGgpp = {
+      ...fakeEl({
+        visible: true,
+        tagName: "REMY-GOAL-STATUS-BADGE",
+        box: { left: 210, right: 226, width: 16, height: 16 },
+        closest: () => null,
+      }),
+      querySelector: (sel: string) => (sel === ".ggpp-cls" ? {} : null),
+    };
+    const trail = {
+      _kind: "trail",
+      children: [badgeWithGgpp],
+    };
+    expect(rowHasNativeGeneratingSpinner(fakeRow([trail]))).toBe(false);
+    expect(rowHasNativeStatusChrome(fakeRow([trail]))).toBe(false);
   });
 });
 

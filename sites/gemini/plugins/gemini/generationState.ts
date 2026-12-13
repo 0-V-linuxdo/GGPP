@@ -208,7 +208,17 @@ export function rowShowsNativeSpinner(row: ParentNode | null | undefined): boole
   try {
     for (const el of row.querySelectorAll(SIDEBAR_NATIVE_SPINNER_SEL)) {
       if (el.closest(".ggpp-cls")) continue;
-      if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
+      const label = `${el.getAttribute?.("data-mat-icon-name") || ""} ${el.getAttribute?.("fonticon") || ""} ${el.getAttribute?.("aria-label") || ""}`.toLowerCase();
+      if (label.includes("flag") || label.includes("旗") || label.includes("unread") || label.includes("未读")) continue;
+      if (typeof getComputedStyle === "function") {
+        if (!isVisible(el)) continue;
+        try {
+          const s = getComputedStyle(el);
+          if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") continue;
+        } catch {
+          /* detached / stub */
+        }
+      }
       return true;
     }
   } catch {

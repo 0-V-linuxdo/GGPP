@@ -36,6 +36,22 @@ export const NATIVE_SIDEBAR_FLAG_SEL = [
   "[aria-label*='红旗']",
 ].join(", ");
 
+/** Native Gemini unread / completed dot indicators on a conversation row. */
+export const NATIVE_SIDEBAR_DOT_SEL = [
+  "[class*='unread' i]",
+  "[data-test-id*='unread' i]",
+  "[aria-label*='unread' i]",
+  "[aria-label*='未读']",
+  "[class*='status-dot' i]",
+  "[class*='unread-dot' i]",
+  "[class*='notification-dot' i]",
+  "[class*='indicator-dot' i]",
+  "[class*='completion-dot' i]",
+  "[class*='badge-dot' i]",
+].join(", ");
+
+const TRAILING_WRAPPER_RE = /\b(?:hovered-trailing-content|trailing-slot-content|trailing-content|conversation-actions-container)\b/;
+
 /** Word-boundary pin labels. `*=pin` also matches `spinner`. */
 const PIN_SEL = [
   "[aria-label='Pin' i]",
@@ -118,21 +134,42 @@ function isPinOnlyChrome(el: Element): boolean {
   return isPinChrome(el) && !looksLikeGeneratingMark(el);
 }
 
-/** Native spinner/flag is a sibling of the pin inside hovered-trailing-content. */
+function isTrailingWrapper(el: Element): boolean {
+  const tag = (el.tagName || "").toUpperCase();
+  if (tag === "REMY-GOAL-STATUS-BADGE") return true;
+  return TRAILING_WRAPPER_RE.test(classNameOf(el));
+}
+
+function containsGgppMark(el: Element): boolean {
+  if (el.closest?.(".ggpp-cls")) return true;
+  try {
+    return !!el.querySelector?.(".ggpp-cls");
+  } catch {
+    return false;
+  }
+}
+
+/** Native spinner/flag/dot is a sibling of the pin inside a trailing status slot. */
 function rowHasExtraTrailingStatus(row: Element): boolean {
   let trails: Element[] = [];
   try {
-    trails = [...row.querySelectorAll(".hovered-trailing-content, remy-goal-status-badge")];
+    trails = [...row.querySelectorAll(".hovered-trailing-content, .trailing-slot-content, .trailing-content, remy-goal-status-badge")];
   } catch {
     return false;
   }
   for (const trail of trails) {
-    const kids = [...((trail as { children?: ArrayLike<Element> }).children ?? [])] as Element[];
+    const kids = Array.from((trail as { children?: ArrayLike<Element> }).children ?? []);
     for (const child of kids) {
       if (!isShownStatus(child) || isMenuChrome(child)) continue;
+      if (isTrailingWrapper(child) || containsGgppMark(child)) continue;
       const cls = classNameOf(child);
       if (/\bggpp-sb-check\b|\bggpp-cls\b/.test(cls)) continue;
       if (isPinIconHost(child) && !looksLikeGeneratingMark(child)) continue;
+      try {
+        if (child.querySelector?.(MENU_SEL) && !looksLikeGeneratingMark(child)) continue;
+      } catch {
+        /* tests */
+      }
       return true;
     }
   }
@@ -241,14 +278,99 @@ export function rowHasNativeGeneratingSpinner(row: ParentNode): boolean {
   return false;
 }
 
+function isCircularRadius(br: string, size?: number): boolean {
+  if (!br) return false;
+  if (br === "50%" || br === "999px" || br === "9999px" || /50%/.test(br)) return true;
+  if (size && size > 0) {
+    const px = Number.parseFloat(br);
+    if (Number.isFinite(px) && px >= size / 2 - 1) return true;
+  }
+  return false;
+}
+
+function isSolidDotStyle(el: Element, size?: number): boolean {
+  if ((el.textContent || "").trim()) return false;
+  try {
+    const s = getComputedStyle(el);
+    if (!isCircularRadius(s.borderRadius || "", size)) return false;
+    return !isTransparentColor(s.backgroundColor || "");
+  } catch {
+    return false;
+  }
+}
+
+function hasPseudoDot(el: Element): boolean {
+  for (const pseudo of ["::before", "::after"] as const) {
+    try {
+      const s = getComputedStyle(el, pseudo);
+      if (!s) continue;
+      const content = (s.content || "").trim();
+      if (!content || content === "none" || content === "normal") continue;
+      if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") continue;
+      const w = Number.parseFloat(s.width || "");
+      const hVal = Number.parseFloat(s.height || "");
+      if (!Number.isFinite(w) || !Number.isFinite(hVal)) continue;
+      if (w < 4 || w > 16 || hVal < 4 || hVal > 16 || Math.abs(w - hVal) > 3) continue;
+      if (!isCircularRadius(s.borderRadius || "", Math.min(w, hVal))) continue;
+      if (!isTransparentColor(s.backgroundColor || "")) return true;
+    } catch {
+      /* tests */
+    }
+  }
+  return false;
+}
+
+function isTrailingDotBox(el: Element, hostBox: DOMRect): boolean {
+  const r = el.getBoundingClientRect();
+  if (r.width < 4 || r.width > 16 || r.height < 4 || r.height > 16) return false;
+  if (Math.abs(r.width - r.height) > 3) return false;
+  return r.left > hostBox.right - 88 && r.right <= hostBox.right + 4;
+}
+
+export function rowHasNativeDot(row: ParentNode): boolean {
+  const host = row as Element;
+  for (const el of host.querySelectorAll(NATIVE_SIDEBAR_DOT_SEL)) {
+    if (isShownStatus(el) && !isPinOnlyChrome(el) && !isMenuChrome(el) && !containsGgppMark(el)) return true;
+  }
+  try {
+    for (const slot of host.querySelectorAll("remy-goal-status-badge, .hovered-trailing-content, .trailing-slot-content, .trailing-content")) {
+      if (slot.closest?.(".ggpp-cls")) continue;
+      if (hasPseudoDot(slot)) return true;
+    }
+  } catch {
+    /* tests */
+  }
+  const box = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect() : null;
+  if (!box) return false;
+  const seen = new Set<Element>();
+  const consider = (el: Element) => {
+    if (seen.has(el)) return false;
+    seen.add(el);
+    if (!isShownStatus(el) || isPinOnlyChrome(el) || isMenuChrome(el) || containsGgppMark(el)) return false;
+    const tag = (el.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "BUTTON" || tag === "A") return false;
+    if (/\bggpp-sb-check\b|\bggpp-cls\b/.test(classNameOf(el))) return false;
+    if (!isTrailingDotBox(el, box)) return false;
+    const r = el.getBoundingClientRect();
+    return isSolidDotStyle(el, Math.min(r.width, r.height));
+  };
+  for (const el of host.querySelectorAll(TRAILING_RING_SEL)) {
+    if (consider(el)) return true;
+    for (const kid of shadowKids(el)) {
+      if (consider(kid)) return true;
+    }
+  }
+  return false;
+}
+
 export function rowHasNativeFlag(row: ParentNode): boolean {
   const host = row as Element;
   for (const el of host.querySelectorAll(NATIVE_SIDEBAR_FLAG_SEL)) {
-    if (isVisible(el) && !isPinChrome(el) && !el.closest(".ggpp-cls")) return true;
+    if (isShownStatus(el) && !isPinChrome(el) && !el.closest(".ggpp-cls")) return true;
   }
   const box = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect() : null;
   for (const el of host.querySelectorAll("svg, mat-icon, .google-symbols")) {
-    if (!isVisible(el) || isPinChrome(el) || el.closest("a[href]") || el.closest(".ggpp-cls")) continue;
+    if (!isShownStatus(el) || isPinChrome(el) || el.closest("a[href]") || el.closest(".ggpp-cls")) continue;
     const label = `${el.getAttribute("data-mat-icon-name") || ""} ${el.getAttribute("fonticon") || ""} ${el.getAttribute("aria-label") || ""} ${el.textContent || ""}`.toLowerCase();
     if (label.includes("flag") || label.includes("旗")) return true;
     const d = [...el.querySelectorAll("path")].map((p) => p.getAttribute("d") || "").join(" ");
@@ -261,16 +383,16 @@ export function rowHasNativeFlag(row: ParentNode): boolean {
   return false;
 }
 
-/** Native Gemini flag or spinner already occupies the status slot. */
+/** Native Gemini flag, spinner, or unread/completed dot already occupies the status slot. */
 export function rowHasNativeStatusChrome(row: ParentNode): boolean {
-  return rowHasNativeGeneratingSpinner(row) || rowHasNativeFlag(row);
+  return rowHasNativeGeneratingSpinner(row) || rowHasNativeFlag(row) || rowHasNativeDot(row);
 }
 
 /** True only when remy-goal-status-badge actually renders a visible native icon/spinner (not an empty host on the active chat). */
 export function goalBadgeHasVisibleNativeContent(row: ParentNode): boolean {
   const badge = row.querySelector("remy-goal-status-badge");
   if (!badge) return false;
-  const kids = [...((badge as { children?: ArrayLike<Element> }).children ?? [])] as Element[];
+  const kids = Array.from((badge as { children?: ArrayLike<Element> }).children ?? []);
   return kids.some((child) => !child.classList.contains("ggpp-cls") && isShownStatus(child));
 }
 
@@ -319,7 +441,7 @@ export default definePlugin({
       .ggpp-cls[data-s="live"] .ggpp-cls-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "lumi-symbols" !important; font-size: 16px; width: 16px; height: 16px; line-height: 16px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; animation: ggpp-cls-spin 1s linear infinite; }
       .ggpp-cls[data-s="live"] .ggpp-cls-icon::before { content: attr(fonticon); }
       .ggpp-cls[data-s="done"]::after, .ggpp-cls[data-s="error"]::after { content: ""; display: block; width: 8px; height: 8px; border-radius: 50%; }
-      .ggpp-cls[data-s="done"]::after { background: var(--gem-sys-color--on-surface, currentColor); }
+      .ggpp-cls[data-s="done"]::after { background: var(--gem-sys-color--primary, #3b82f6); }
       .ggpp-cls[data-s="error"]::after { background: #ef4444; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-icon { animation: none; } }
@@ -329,7 +451,8 @@ export default definePlugin({
       .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { opacity: 0; }
       gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }
       gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }
-      gem-nav-list-item[data-test-id='conversation']:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)) .ggpp-cls { display: none !important; }
+      gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }
+      gem-nav-list-item[data-test-id='conversation']:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon), [data-mat-icon-name='flag'], [fonticon='flag'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls { display: none !important; }
     `);
 
     const createNativeProgressIcon = () => {
@@ -391,7 +514,10 @@ export default definePlugin({
     ctx.on("gemini:response-left", (e: ResponseEvent) => set(e.conversationId, "live"));
     // A left chat whose stream was cut off: we can't tell how it ends, so drop the spinner.
     ctx.on("gemini:response-lost", (e: ResponseEvent) => status.get(e.conversationId ?? "") === "live" && set(e.conversationId, null));
-    ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => set(e.conversationId, e.error ? "error" : "done"));
+    ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
+      const open = e.conversationId === gemini.route().conversationId && !document.hidden;
+      set(e.conversationId, e.error ? "error" : open ? null : "done");
+    });
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       pendingNewLive = false;
       const open = e.conversationId === gemini.route().conversationId && !e.hidden;
@@ -415,7 +541,7 @@ export default definePlugin({
         set(id, "live");
         return true;
       }
-      if (!active && status.get(id) === "live") {
+      if (!active && (status.get(id) === "live" || (!document.hidden && status.get(id) === "done"))) {
         set(id, null);
         return true;
       }
@@ -423,7 +549,7 @@ export default definePlugin({
     };
     ctx.setInterval(() => {
       if (document.hidden) return;
-      if (!syncActiveGenerating() && [...status.values()].some((value) => value === "live")) paint();
+      if (!syncActiveGenerating() && status.size > 0) paint();
     }, 500);
     syncActiveGenerating();
     document.addEventListener(

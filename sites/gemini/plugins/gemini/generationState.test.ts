@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   evaluateAwayCompletion,
   hasActiveThinkingOrToolCall,
+  rowShowsNativeSpinner,
   textIndicatesActiveThinking,
   textIndicatesSubagentsRunning,
   type AwayEntry,
@@ -132,5 +133,24 @@ describe("generationState", () => {
       lastAnyStart: 1000,
     });
     expect(d).toBe("emit");
+  });
+
+  it("rowShowsNativeSpinner ignores flag/unread icons and hidden spinners", () => {
+    const flagSvg = {
+      closest: () => null,
+      getAttribute: (name: string) => (name === "data-mat-icon-name" ? "flag" : null),
+    };
+    const unreadEl = {
+      closest: () => null,
+      getAttribute: (name: string) => (name === "aria-label" ? "Unread reply" : null),
+    };
+    const spinnerEl = {
+      closest: () => null,
+      getAttribute: (name: string) => (name === "data-mat-icon-name" ? "progress_activity" : null),
+    };
+    const makeRow = (els: unknown[]) => ({ querySelectorAll: () => els }) as unknown as ParentNode;
+    expect(rowShowsNativeSpinner(makeRow([flagSvg]))).toBe(false);
+    expect(rowShowsNativeSpinner(makeRow([unreadEl]))).toBe(false);
+    expect(rowShowsNativeSpinner(makeRow([spinnerEl]))).toBe(true);
   });
 });
