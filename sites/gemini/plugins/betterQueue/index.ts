@@ -6,7 +6,7 @@ import type { CustomInstructionsApi } from "../customInstructions";
 import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
-import { adopt, MAX_ITEMS, MAX_TEXT, move, prune, type Item, type Queues } from "./store";
+import { adopt, MAX_ITEMS, MAX_TEXT, move, prune, stripUnpersistable, type Item, type Queues } from "./store";
 
 /**
  * A message queue for Gemini, which has none: press Enter while a reply is being written and the
@@ -50,13 +50,14 @@ export function hasQueueSendBeenAccepted(opts: {
   prevLastUser: unknown;
   curUsers: readonly unknown[];
   editorCleared: boolean;
+  attachmentsCleared?: boolean;
   wasReplying: boolean;
   isReplying: boolean;
 }): boolean {
-  const { prevUserCount, prevLastUser, curUsers, editorCleared, wasReplying, isReplying } = opts;
+  const { prevUserCount, prevLastUser, curUsers, editorCleared, attachmentsCleared, wasReplying, isReplying } = opts;
   if (curUsers.length > prevUserCount) return true;
   if (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser) return true;
-  if (editorCleared) return true;
+  if (editorCleared || attachmentsCleared) return true;
   if (!wasReplying && isReplying) return true;
   return false;
 }
@@ -109,6 +110,19 @@ export default definePlugin({
     };
     const trays = new Set<TrayMount>();
 
+    /** In-memory binary File objects for queued items with attachments, keyed by Item.id. */
+    const itemFiles = new Map<string, File[]>();
+    /** Pending local files staged in Gemini's composer (captured via paste, drop, or file input). */
+    let stagedFiles: File[] = [];
+    let internalAttach = false;
+
+    const pruneOrphanFiles = () => {
+      if (!itemFiles.size) return;
+      const liveIds = new Set<string>();
+      for (const items of Object.values(queues)) for (const it of items) liveIds.add(it.id);
+      for (const id of itemFiles.keys()) if (!liveIds.has(id)) itemFiles.delete(id);
+    };
+
     const keyOf = (r: Route) => r.conversationId ?? (r.isHome ? "new" : null);
     const key = () => keyOf(gemini.route());
     const list = (k = key()) => (k ? (queues[k] ?? []) : []);
@@ -119,10 +133,11 @@ export default definePlugin({
         queues = rest;
         paused.delete(k);
       }
+      pruneOrphanFiles();
       save();
       render();
     };
-    const save = debounce(() => void ctx.data.set("queues", ctx.settings.persistAcrossRefresh ? prune(queues, Date.now()) : {}), 300);
+    const save = debounce(() => void ctx.data.set("queues", ctx.settings.persistAcrossRefresh ? prune(stripUnpersistable(queues), Date.now()) : {}), 300);
     ctx.cleanup(() => save.cancel());
     // Queued in another tab, or sent from it.
     ctx.on("data:changed", ({ key: k, value }: { key: string; value: Queues }) => {
@@ -133,6 +148,9 @@ export default definePlugin({
 
     const replying = () => gemini.isGenerating();
     const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
+    const ATTACHMENT_PREVIEW_SEL =
+      "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]";
+
     const composerHasAttachments = (): boolean => {
       const comp = gemini.composer();
       if (!comp) return false;
@@ -142,6 +160,175 @@ export default definePlugin({
       }
       return false;
     };
+
+    const stageFiles = (incoming: File[]) => {
+      if (!incoming.length) return;
+      if (!composerHasAttachments() && stagedFiles.length) stagedFiles = [];
+      stagedFiles.push(...incoming);
+    };
+
+    const extractTransferFiles = (dt: DataTransfer | null | undefined): File[] => {
+      if (!dt) return [];
+      const out: File[] = [];
+      if (dt.files?.length) {
+        for (const f of Array.from(dt.files)) if (f) out.push(f);
+        return out;
+      }
+      if (dt.items?.length) {
+        for (const it of Array.from(dt.items)) {
+          if (it.kind === "file") {
+            const f = it.getAsFile();
+            if (f) out.push(f);
+          }
+        }
+      }
+      return out;
+    };
+
+    document.addEventListener(
+      "paste",
+      (e) => {
+        if (internalAttach) return;
+        const comp = gemini.composer();
+        const t = eventElement(e.target);
+        if (comp && t && !comp.contains(t) && !comp.contains(document.activeElement)) return;
+        stageFiles(extractTransferFiles(e.clipboardData));
+      },
+      { capture: true, signal: ctx.signal },
+    );
+
+    document.addEventListener(
+      "drop",
+      (e) => {
+        if (internalAttach) return;
+        stageFiles(extractTransferFiles(e.dataTransfer));
+      },
+      { capture: true, signal: ctx.signal },
+    );
+
+    document.addEventListener(
+      "change",
+      (e) => {
+        if (internalAttach) return;
+        const t = e.target;
+        if (t instanceof HTMLInputElement && t.type === "file" && t.files?.length) {
+          stageFiles(Array.from(t.files));
+        }
+      },
+      { capture: true, signal: ctx.signal },
+    );
+
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (internalAttach || !stagedFiles.length) return;
+        const comp = gemini.composer();
+        const t = eventElement(e.target);
+        if (!comp || !t || !comp.contains(t)) return;
+        if (t.closest?.("button") && t.closest?.(ATTACHMENT_PREVIEW_SEL)) {
+          setTimeout(() => {
+            if (!composerHasAttachments()) stagedFiles = [];
+          }, 150);
+        }
+      },
+      { capture: true, signal: ctx.signal },
+    );
+
+    ctx.on("gemini:response-start", () => {
+      setTimeout(() => {
+        if (!composerHasAttachments()) stagedFiles = [];
+      }, 200);
+    });
+
+    async function captureComposerFiles(): Promise<File[]> {
+      if (!composerHasAttachments()) {
+        stagedFiles = [];
+        return [];
+      }
+      if (stagedFiles.length) return [...stagedFiles];
+      // Fallback: reconstruct blob/data preview images already mounted in the composer.
+      const comp = gemini.composer();
+      if (!comp) return [];
+      const recovered: File[] = [];
+      const imgs = comp.querySelectorAll<HTMLImageElement>(
+        "uploader-file-preview img, .file-preview-container img, .uploaded-file-preview img, [data-test-id*='file-preview' i] img",
+      );
+      let idx = 1;
+      for (const img of imgs) {
+        const src = img.currentSrc || img.src || "";
+        if (!src.startsWith("blob:") && !src.startsWith("data:")) continue;
+        try {
+          const blob = await fetch(src).then((r) => r.blob());
+          const ext = (blob.type.split("/")[1] || "png").replace(/[^a-z0-9]/gi, "") || "png";
+          const name = img.alt?.trim() || `image-${idx++}.${ext}`;
+          recovered.push(new File([blob], name, { type: blob.type || "image/png" }));
+        } catch {
+          /* ignore unreadable preview */
+        }
+      }
+      return recovered;
+    }
+
+    function clearComposerAttachments() {
+      const comp = gemini.composer();
+      if (!comp) return;
+      const btns = comp.querySelectorAll<HTMLButtonElement>(
+        "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button",
+      );
+      for (const b of btns) {
+        const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""}`.toLowerCase();
+        if (!label.trim() || /remove|delete|cancel|close|clear|移除|删除|取消|关闭/.test(label)) {
+          b.click();
+        }
+      }
+      for (const inp of comp.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
+        try {
+          inp.value = "";
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+
+    async function attachFilesToComposer(files: File[]): Promise<boolean> {
+      if (!files.length) return true;
+      if (typeof DataTransfer === "undefined") return false;
+      const comp = gemini.composer();
+      const target = gemini.editor() ?? comp;
+      if (!target) return false;
+      const dt = new DataTransfer();
+      for (const f of files) dt.items.add(f);
+      internalAttach = true;
+      try {
+        // 1) Native paste event on the editor (supported for images and files in Gemini).
+        if (typeof ClipboardEvent === "function") {
+          target.focus?.();
+          target.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt }));
+          if (await until(composerHasAttachments, 700)) return true;
+        }
+        // 2) Fallback: drop event on editor / composer.
+        if (typeof DragEvent === "function") {
+          target.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
+          if (comp && comp !== target && !composerHasAttachments()) {
+            comp.dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: dt }));
+          }
+          if (await until(composerHasAttachments, 700)) return true;
+        }
+        // 3) Fallback: hidden <input type="file"> inside composer or document.
+        const input = comp?.querySelector<HTMLInputElement>('input[type="file"]') ?? document.querySelector<HTMLInputElement>('input[type="file"]');
+        if (input) {
+          input.files = dt.files;
+          input.dispatchEvent(new Event("change", { bubbles: true }));
+          if (await until(composerHasAttachments, 700)) return true;
+        }
+        return composerHasAttachments();
+      } catch (e) {
+        ctx.log.warn("re-attaching queued files failed", e);
+        return false;
+      } finally {
+        internalAttach = false;
+      }
+    }
 
     // ---------- queueing ----------
 
@@ -155,23 +342,43 @@ export default definePlugin({
           e.stopImmediatePropagation();
           return;
         }
-        if (composerHasAttachments()) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          ui.toast({ title: "Attachments can't be queued", body: "Wait for this reply to finish or stop it before sending files.", icon: I.list });
-          return;
-        }
         const k = key();
         const text = gemini.editorText().trim();
-        if (!k || !text) return;
+        const hasAtt = composerHasAttachments();
+        if (!k || (!text && !hasAtt)) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (list(k).length >= MAX_ITEMS) {
           ui.toast({ title: "Queue is full", body: `At most ${MAX_ITEMS} messages can wait in one chat.`, icon: I.list });
           return;
         }
-        setList(k, [...list(k), { id: uid("q"), text: text.slice(0, MAX_TEXT), model: models()?.current() ?? "", at: Date.now() }]);
-        gemini.setEditorText("");
+        if (!hasAtt) {
+          setList(k, [...list(k), { id: uid("q"), text: text.slice(0, MAX_TEXT), model: models()?.current() ?? "", at: Date.now() }]);
+          gemini.setEditorText("");
+          return;
+        }
+        void (async () => {
+          const files = await captureComposerFiles();
+          if (!files.length) {
+            ui.toast({ title: "Attachment couldn't be queued", body: "Only local files and pasted/dropped images can be queued.", icon: I.list });
+            return;
+          }
+          const id = uid("q");
+          itemFiles.set(id, files);
+          setList(k, [
+            ...list(k),
+            {
+              id,
+              text: text.slice(0, MAX_TEXT),
+              model: models()?.current() ?? "",
+              at: Date.now(),
+              attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
+            },
+          ]);
+          gemini.setEditorText("");
+          clearComposerAttachments();
+          stagedFiles = [];
+        })();
       },
       { capture: true, signal: ctx.signal },
     );
@@ -205,6 +412,12 @@ export default definePlugin({
         return;
       }
       if (key() !== resolveKey(k)) return;
+      if (composerHasAttachments()) {
+        paused.add(resolveKey(k));
+        render();
+        ui.toast({ title: "Queue paused", body: "Clear or send your draft attachment in the composer, then press Resume.", icon: I.list });
+        return;
+      }
       if (k === "new") adoptedNewKey = null;
       sending = true;
       stoppedAt = 0;
@@ -221,13 +434,25 @@ export default definePlugin({
         }
         if (key() !== resolveKey(k)) return;
         const curItem = list(resolveKey(k)).find((x) => x.id === it.id) ?? it;
-        const sendText = ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(curItem.text, resolveKey(k)) ?? curItem.text;
+        const files = itemFiles.get(curItem.id) ?? [];
+        if (curItem.attachments?.length && !files.length) {
+          paused.add(resolveKey(k));
+          ui.toast({ title: "Queued attachment unavailable", body: "Files cannot be restored after a reload. Remove or re-attach it.", icon: I.list });
+          return;
+        }
+        const sendText = curItem.text ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(curItem.text, resolveKey(k)) ?? curItem.text) : "";
 
         gemini.setEditorText(sendText);
+        if (files.length && !(await attachFilesToComposer(files))) {
+          gemini.setEditorText(draft);
+          paused.add(resolveKey(k));
+          ui.toast({ title: "Could not re-attach queued file", body: "The queue is paused; press Resume to retry.", icon: I.list });
+          return;
+        }
 
         if (immediate && replying()) {
-          // 1) In Task/Agent mode, Gemini exposes an active Steer/Send button once text enters the editor.
-          const canSteerLive = await until(canClickSend, 550);
+          // 1) In Task/Agent mode, Gemini exposes an active Steer/Send button once text/files enter the editor.
+          const canSteerLive = await until(canClickSend, files.length ? 3000 : 550);
           if (key() !== resolveKey(k)) return;
           if (!canSteerLive) {
             // 2) In standard Chat mode, stop the active reply without pausing the queue, then send immediately.
@@ -242,6 +467,7 @@ export default definePlugin({
               // Active tool/subagent step where Gemini temporarily hides Stop: promote to #1 without pausing queue.
               const ak = resolveKey(k);
               gemini.setEditorText(draft);
+              if (files.length) clearComposerAttachments();
               setList(ak, move(list(ak), curItem.id, 0));
               ui.toast({ title: "Moved to top of queue", body: "Sends automatically as soon as this tool step finishes.", icon: I.list });
               return;
@@ -252,32 +478,36 @@ export default definePlugin({
             }
             if (key() !== resolveKey(k)) return;
             gemini.setEditorText(sendText);
+            if (files.length && !composerHasAttachments()) await attachFilesToComposer(files);
           }
         }
 
         const ready = () => (immediate ? canClickSend() : canClickSend() && !replying());
         let clicked = false;
         let hadEditorText = false;
+        let hadAttachments = false;
         let prevCount = 0;
         let prevLastUser: HTMLElement | null = null;
         let wasReplying = replying();
 
-        if (await until(ready, 3500)) {
+        if (await until(ready, files.length ? 15000 : 3500)) {
           if (key() !== resolveKey(k)) return;
           if (!list(resolveKey(k)).some((x) => x.id === curItem.id)) {
             gemini.setEditorText(draft);
+            if (files.length) clearComposerAttachments();
             return;
           }
-          if (gemini.editorText().trim() !== sendText.trim()) {
+          if (sendText.trim() && gemini.editorText().trim() !== sendText.trim()) {
             gemini.setEditorText(sendText);
             if (!(await until(ready, 1200))) {
               gemini.setEditorText(draft);
+              if (files.length) clearComposerAttachments();
               paused.add(resolveKey(k));
               ui.toast({ title: "Queued message not sent", body: "Send button did not stay ready. Press Resume to try again.", icon: I.list });
               return;
             }
           }
-          if (key() !== resolveKey(k) || gemini.editorText().trim() !== sendText.trim()) {
+          if (key() !== resolveKey(k) || (sendText.trim() && gemini.editorText().trim() !== sendText.trim())) {
             return;
           }
           const prevUsers = contentUsers();
@@ -285,6 +515,7 @@ export default definePlugin({
           prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
           wasReplying = replying();
           hadEditorText = !!gemini.editorText().trim();
+          hadAttachments = files.length > 0 && composerHasAttachments();
           clicked = gemini.send();
         }
 
@@ -297,6 +528,7 @@ export default definePlugin({
               prevLastUser,
               curUsers,
               editorCleared: hadEditorText && !gemini.editorText().trim(),
+              attachmentsCleared: hadAttachments && !composerHasAttachments(),
               wasReplying,
               isReplying: replying(),
             });
@@ -304,11 +536,15 @@ export default definePlugin({
 
         const ak = resolveKey(k);
         if (!started) {
-          if (key() === ak) gemini.setEditorText(draft);
+          if (key() === ak) {
+            gemini.setEditorText(draft);
+            if (files.length) clearComposerAttachments();
+          }
           paused.add(ak);
           ui.toast({ title: "Queued message not sent", body: "Gemini didn't accept it. The queue is paused; press Resume to try again.", icon: I.list });
           return;
         }
+        itemFiles.delete(curItem.id);
         setList(
           ak,
           list(ak).filter((x) => x.id !== curItem.id),
@@ -402,24 +638,37 @@ export default definePlugin({
       .ggpp-q-title { font-weight: 500; }
       .ggpp-q-state { color: var(--ggpp-fg-2); font-size: 13px; }
       .ggpp-q-head .ggpp-spacer { flex: 1; }
-      .ggpp-q-list { display: grid; gap: 2px; padding: 0 8px 8px; max-height: 40vh; overflow: auto; }
-      .ggpp-q-row { display: flex; align-items: center; gap: 4px; padding: 4px 4px 4px 12px; border-radius: 14px; background: var(--ggpp-bg); cursor: grab; }
+      .ggpp-q-list { display: grid; gap: 2px; padding: 0 8px 8px; max-height: 40vh; overflow-y: auto; overflow-x: hidden; }
+      .ggpp-q-row { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 4px 4px 12px; border-radius: 14px; background: var(--ggpp-bg); cursor: grab; }
       .ggpp-q-row.ggpp-drag { opacity: .4; }
       .ggpp-q-row.ggpp-over { box-shadow: inset 0 2px 0 var(--ggpp-accent); }
       .ggpp-q-text { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
       .ggpp-q-num { color: var(--ggpp-fg-3); font-size: 12px; min-width: 1.5em; }
       .ggpp-q-chip { all: unset; box-sizing: border-box; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 12px; color: var(--ggpp-fg-2); box-shadow: inset 0 0 0 1px var(--ggpp-border); cursor: pointer; white-space: nowrap; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q-chip:hover { background: var(--ggpp-hover); }
+      .ggpp-q-att { display: inline-flex; align-items: center; gap: 3px; flex: none; height: 22px; padding: 0 7px; border-radius: 11px; font-size: 12px; color: var(--ggpp-fg-2); background: color-mix(in srgb, var(--ggpp-fg) 8%, transparent); white-space: nowrap; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q .ggpp-icon-btn { width: 32px; height: 32px; }
     `);
 
     function row(k: string, it: Item, i: number, items: Item[]) {
       const m = models();
+      const attNames = (it.attachments ?? []).map((a) => a.name).filter(Boolean);
+      const displayText = it.text || (attNames.length ? attNames.join(", ") : "Attachment");
       const el = h(
         "div",
         { class: "ggpp-q-row", dataset: { id: it.id } },
         h("span", { class: "ggpp-q-num" }, String(i + 1)),
-        h("span", { class: "ggpp-q-text", title: it.text }, it.text),
+        h("span", { class: "ggpp-q-text", title: displayText }, displayText),
+        it.attachments?.length &&
+          h(
+            "span",
+            {
+              class: "ggpp-q-att",
+              "data-ggpp-tooltip": attNames.length ? attNames.join(", ") : `${it.attachments.length} attachment(s)`,
+              "data-ggpp-tooltip-pos": "above",
+            },
+            `📎 ${it.attachments.length}`,
+          ),
         m &&
           it.model &&
           h(
@@ -453,7 +702,7 @@ export default definePlugin({
           const text = await ui.prompt({ title: "Edit queued message", value: it.text, multiline: true });
           if (text === null) return;
           const t = text.trim().slice(0, MAX_TEXT);
-          setList(k, t ? list(k).map((x) => (x.id === it.id ? { ...x, text: t } : x)) : list(k).filter((x) => x.id !== it.id));
+          setList(k, t || it.attachments?.length ? list(k).map((x) => (x.id === it.id ? { ...x, text: t } : x)) : list(k).filter((x) => x.id !== it.id));
         }),
         replying() &&
           items.length > 1 &&
@@ -464,7 +713,7 @@ export default definePlugin({
             paused.delete(k);
             setList(k, move(list(k), it.id, 0));
           }),
-        ui.iconButton(["M5 12h14", "M12 5l7 7-7 7"], "Send now", (e) => {
+        ui.iconButton(["M12 19V5", "M5 12l7-7 7 7"], "Send now", (e) => {
           e.preventDefault();
           e.stopPropagation();
           stoppedAt = 0;

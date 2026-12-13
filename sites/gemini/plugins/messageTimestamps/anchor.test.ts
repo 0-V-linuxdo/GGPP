@@ -190,6 +190,48 @@ describe("resolveModelTimestampStart", () => {
     };
     expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 0, SEL)).toBe(164);
   });
+
+  test("snaps thinking-in-progress timestamp back to leading spinner/button left edge instead of indenting past dots", () => {
+    const spinner = {
+      getBoundingClientRect: () => ({ left: 100, right: 124, top: 20, bottom: 40, width: 24, height: 20 }),
+    };
+    const thoughtsHeader = {
+      querySelectorAll: () => [spinner],
+      getBoundingClientRect: () => ({ left: 100, width: 600, height: 32 }),
+    };
+    const headerBtn = {
+      getBoundingClientRect: () => ({ left: 136, width: 180, height: 32 }),
+    };
+    const labelSpan = {
+      closest: (s: string) => {
+        if (s.includes("button")) return headerBtn;
+        if (s.includes("model-thoughts")) return thoughtsHeader;
+        return null;
+      },
+      getBoundingClientRect: () => ({ left: 136, top: 20, bottom: 40, width: 160, height: 20 }),
+    };
+    const nodes = [{ nodeValue: "Thinking it through...", parentElement: labelSpan }];
+    let idx = 0;
+    const host = {
+      querySelectorAll: (sel: string) =>
+        sel.includes("button") ? [{ left: 136, width: 180, height: 32 }] : [],
+      ownerDocument: {
+        createTreeWalker: () => ({
+          nextNode: () => (idx < nodes.length ? nodes[idx++] : null),
+        }),
+        createRange: () => ({
+          setStart() {},
+          setEnd() {},
+          getBoundingClientRect: () => ({ left: 136, right: 146, top: 20, bottom: 40, width: 10, height: 20 }),
+        }),
+      },
+    };
+    // Host itself starts at left=100; snapping to the leading spinner at left=100 yields 0px (aligned with finished replies).
+    expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 100, SEL)).toBe(0);
+    // When host starts at left=0 (full-width wrapper), snapping yields 100px (column edge, not 136px).
+    idx = 0;
+    expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 0, SEL)).toBe(100);
+  });
 });
 
 describe("buildUserFallbackKey & chronological guard", () => {

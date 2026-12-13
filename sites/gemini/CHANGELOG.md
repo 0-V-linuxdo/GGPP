@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.95 - 2026-12-13
+
+- **Horizontal Scrollbar & Overflow Hardening (`betterNavigator`, `inputHistory`, `betterQueue`, `messageStars`, `menus`, `ui`, `settings`, `recentTopics`)**: Remove `.ggpp-nav-menu::after` from inside the scrolling `.ggpp-nav-menu` container (where `right: -0.75rem` inflated `scrollWidth` by 12px and forced a permanent horizontal scrollbar) and relocate the hover bridge to `.ggpp-nav-rail::before` (active only while hovered/focused/open); replace outer `outline: 2px solid` on `.ggpp-ih-row.ggpp-live` with `box-shadow: inset 0 0 0 2px`; switch vertical-only popups, menus, lists, and settings panes to `overflow-y: auto; overflow-x: hidden;`; and add `min-width: 0` to flex/grid rows and ellipsized labels (`.ggpp-nav-row span:last-child`, `.ggpp-q-row`, `.ggpp-ih-row`, `.ggpp-rt-title-text`).
+- **BetterQueue Attachments & Send-Now Icon (`betterQueue`)**: Support queueing messages with local file/image attachments (including attachment-only messages) by capturing staged `File` objects from paste, drop, `<input type="file">`, and blob/data previews, clearing the composer on queue, showing a `📎` attachment badge in the queue row, and re-attaching files via `DataTransfer` when sending; also change the row **Send now** icon from a right arrow (`→`) to an upward arrow (`↑`).
+- **Thinking Timestamp Alignment (`messageTimestamps`)**: Snap the model response timestamp anchor left edge back to the leading thinking spinner/header button when a response is actively thinking (`Thinking it through...`), eliminating the ~36px rightward indent relative to finished responses.
+
 ## 0.2.94 - 2026-12-13
 
 - **Sidebar Scroll Fade Seam (`settings`)**: Extend Gemini's sticky `side-navigation-content` `.bottom-gradient` and `.top-gradient` overlays by `2px` (`bottom: -2px` / `top: -2px`, `height: 18px`) so fractional-DPR browsers (such as Firefox Nightly) no longer leak a 1px unmasked bright text sliver above `sidenav-mavatar-footer`.

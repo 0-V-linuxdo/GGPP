@@ -42,7 +42,7 @@
 .ggpp-pane-head { display: flex; align-items: center; gap: 8px; padding: 16px 24px 8px; }
 .ggpp-pane-head h3 { margin: 0; font: 400 18px/24px var(--ggpp-font); }
 .ggpp-hint { color: var(--ggpp-fg-3); cursor: help; }
-.ggpp-pane-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 24px 20px; overflow: auto; }
+.ggpp-pane-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; padding: 4px 24px 20px; overflow-y: auto; overflow-x: hidden; }
 
 .ggpp-banner {
   display: flex;
@@ -97,7 +97,8 @@
 .ggpp-plugin-scroll {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 8px 2px 16px;
   mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent);
 }

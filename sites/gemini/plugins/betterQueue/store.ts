@@ -1,11 +1,19 @@
 /** Queued messages per conversation ("new" for a chat that has no id yet). */
 
+export interface AttachmentMeta {
+  name: string;
+  type: string;
+  size: number;
+}
+
 export interface Item {
   id: string;
   text: string;
   /** Model name selected when it was queued; empty when unknown. */
   model: string;
   at: number;
+  /** Metadata for local files/images attached in memory (not restorable across page reload). */
+  attachments?: AttachmentMeta[];
 }
 
 export type Queues = Record<string, Item[]>;
@@ -33,6 +41,17 @@ export function move(items: Item[], id: string, to: number): Item[] {
   const [it] = next.splice(from, 1);
   next.splice(Math.max(0, Math.min(to, next.length)), 0, it);
   return next;
+}
+
+/** Drop items whose binary attachments cannot survive a browser reload before persisting. */
+export function stripUnpersistable(q: Queues): Queues {
+  const out: Queues = {};
+  for (const [key, items] of Object.entries(q)) {
+    if (!Array.isArray(items)) continue;
+    const persistable = items.filter((i) => i && !(i.attachments && i.attachments.length));
+    if (persistable.length) out[key] = persistable;
+  }
+  return out;
 }
 
 /** The first reply in a new chat gives it an id: its queue follows. */

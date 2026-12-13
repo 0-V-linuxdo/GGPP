@@ -136,9 +136,9 @@ export default definePlugin({
       .ggpp-ih-hud button:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }
       .ggpp-ih-count { font-variant-numeric: tabular-nums; }
       @keyframes ggpp-ih-in { from { opacity: 0; } }
-      .ggpp-ih-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow: auto; }
-      .ggpp-ih-row { display: flex; gap: 8px; align-items: flex-start; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--ggpp-surface); cursor: pointer; }
-      .ggpp-ih-row.ggpp-live { outline: 2px solid var(--ggpp-accent); }
+      .ggpp-ih-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; overflow-x: hidden; }
+      .ggpp-ih-row { display: flex; gap: 8px; align-items: flex-start; min-width: 0; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--ggpp-surface); cursor: pointer; }
+      .ggpp-ih-row.ggpp-live { box-shadow: inset 0 0 0 2px var(--ggpp-accent); }
       .ggpp-ih-idx { color: var(--ggpp-fg-3); font-variant-numeric: tabular-nums; min-width: 2.5em; }
       .ggpp-ih-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .ggpp-ih-row.ggpp-open .ggpp-ih-text { -webkit-line-clamp: unset; display: block; }

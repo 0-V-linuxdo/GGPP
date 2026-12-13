@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adopt, MAX_AGE, MAX_ITEMS, move, prune, type Item } from "./store";
+import { adopt, MAX_AGE, MAX_ITEMS, move, prune, stripUnpersistable, type Item } from "./store";
 import { hasQueueSendBeenAccepted, resolveQueueMount } from "./index";
 import { isActionableSendButton } from "../gemini";
 
@@ -128,4 +128,23 @@ test("hasQueueSendBeenAccepted handles live Steer mid-generation sends and virtu
       isReplying: true,
     }),
   ).toBe(true);
+
+  // Attachment-only queued message accepted when composer attachment previews clear
+  expect(
+    hasQueueSendBeenAccepted({
+      prevUserCount: 2,
+      prevLastUser: u2,
+      curUsers: [u1, u2],
+      editorCleared: false,
+      attachmentsCleared: true,
+      wasReplying: true,
+      isReplying: true,
+    }),
+  ).toBe(true);
+});
+
+test("stripUnpersistable drops attachment-bearing items before reload persistence while keeping text items", () => {
+  const textOnly = item("t1", 10);
+  const withAtt: Item = { id: "a1", text: "", model: "", at: 10, attachments: [{ name: "shot.png", type: "image/png", size: 1234 }] };
+  expect(stripUnpersistable({ c1: [textOnly, withAtt], c2: [withAtt] })).toEqual({ c1: [textOnly] });
 });

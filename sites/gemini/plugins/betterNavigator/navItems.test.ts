@@ -202,4 +202,12 @@ describe("BetterNavigator wiring", () => {
     expect(src).not.toMatch(/if \(isChromeNavText/);
     expect(src).not.toMatch(/items\.findLast\(\((?:m|m3)\) => \1\.role === "model"\)/);
   });
+
+  test("nav menu hides horizontal overflow and keeps hover bridge outside scroll container", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toMatch(/\.ggpp-nav-menu\s*\{[^}]*overflow-y:\s*auto;\s*overflow-x:\s*hidden;/);
+    expect(src).not.toContain(".ggpp-nav-menu::after");
+    expect(src).toContain(".ggpp-nav-rail::before");
+    expect(src).toMatch(/\.ggpp-nav-row span:last-child\s*\{[^}]*min-width:\s*0;/);
+  });
 });

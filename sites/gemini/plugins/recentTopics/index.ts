@@ -220,7 +220,7 @@ export default definePlugin({
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
       .ggpp-rt-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
-      .ggpp-rt-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ggpp-rt-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ggpp-rt-none { padding: 16px 24px; color: var(--ggpp-fg-2); }
     `);
 

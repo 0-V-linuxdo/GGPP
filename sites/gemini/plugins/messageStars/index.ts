@@ -132,7 +132,7 @@ export default definePlugin({
       .ggpp-stars-wrap { position: relative; display: inline-flex; align-items: center; pointer-events: auto; }
       .ggpp-stars-wrap.ggpp-has .ggpp-star-btn { color: ${ORANGE}; }
       .ggpp-stars-list {
-        position: fixed; z-index: 2147482600; box-sizing: border-box; width: min(18rem, 70vw); max-height: 60vh; overflow: auto; padding: 8px;
+        position: fixed; z-index: 2147482600; box-sizing: border-box; width: min(18rem, 70vw); max-height: 60vh; overflow-y: auto; overflow-x: hidden; padding: 8px;
         border-radius: 12px; background: var(--ggpp-surface); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow); font: 13px/18px var(--ggpp-font);
       }
       .ggpp-stars-list[hidden] { display: none; }

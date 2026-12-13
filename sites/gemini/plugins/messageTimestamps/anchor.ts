@@ -53,13 +53,64 @@ function isIgnoredTextParent(el: Element, host: Element): boolean {
   return false;
 }
 
+const LEADING_ICON_MAX_GAP_PX = 64;
+
+/**
+ * When the first visible text inside a model response is a thinking header label
+ * (e.g. "Thinking it through...") preceded by an animated dots/spinner icon,
+ * snap the anchor left edge back to the leading icon / header button so the
+ * timestamp stays aligned with the response column rather than indented past
+ * the spinner. Ignores full-width wrappers (> 64px to the left of the text).
+ */
+function snapToLeadingHeaderControl(
+  parent: Element,
+  hostEl: Element,
+  textRect: { left: number; top: number; bottom: number },
+): { left: number; snapped: boolean } {
+  let left = textRect.left;
+  let snapped = false;
+  try {
+    const btn = parent.closest?.("button, [role='button'], .thoughts-header-button, [data-test-id='thoughts-header-button']");
+    if (btn && btn !== hostEl && typeof btn.getBoundingClientRect === "function") {
+      const br = btn.getBoundingClientRect();
+      const gap = textRect.left - br.left;
+      if (br.width > 0 && br.height > 0 && gap > 0 && gap <= LEADING_ICON_MAX_GAP_PX) {
+        left = br.left;
+        snapped = true;
+      }
+    }
+    const thoughtsHost = parent.closest?.(
+      "model-thoughts, thinking-overlay, .thoughts-header, .thinking-header, [class*='thought' i], [class*='thinking' i]",
+    );
+    if (thoughtsHost && thoughtsHost !== hostEl && typeof thoughtsHost.querySelectorAll === "function") {
+      const candidates = thoughtsHost.querySelectorAll("svg, img, canvas, mat-icon, gem-icon, lottie-animation, [class*='spinner' i], [class*='dot' i], [class*='icon' i], [class*='loader' i]");
+      for (let i = 0; i < candidates.length; i++) {
+        const cr = candidates[i].getBoundingClientRect();
+        if (cr.width <= 0 || cr.height <= 0) continue;
+        if (cr.bottom <= textRect.top || cr.top >= textRect.bottom) continue;
+        const gap = textRect.left - cr.left;
+        if (gap > 0 && gap <= LEADING_ICON_MAX_GAP_PX && cr.right <= textRect.left + 12 && cr.left < left) {
+          left = cr.left;
+          snapped = true;
+        }
+      }
+    }
+  } catch {
+    /* stub / detached */
+  }
+  return { left, snapped };
+}
+
 /**
  * Measure the exact left edge of the first visible rendered text character inside
  * `host` (e.g. a collapsed thinking header "正在调查问题未解决的原因" / "Finished thinking"
  * or the first paragraph of a reply), immune to full-width wrapper elements and
  * obfuscated class names.
  */
-function resolveFirstVisibleTextStart(host: ModelAnchorHost, boxLeft: number): number | null {
+function resolveFirstVisibleTextStart(
+  host: ModelAnchorHost,
+  boxLeft: number,
+): { offset: number; authoritative: boolean } | null {
   const hostEl = host as unknown as Element & { ownerDocument?: Document | null };
   const doc = hostEl.ownerDocument;
   if (!doc || typeof doc.createTreeWalker !== "function" || typeof doc.createRange !== "function") {
@@ -80,7 +131,7 @@ function resolveFirstVisibleTextStart(host: ModelAnchorHost, boxLeft: number): n
   const range = doc.createRange();
   let node: Node | null;
   let scanned = 0;
-  let fallbackZero: number | null = null;
+  let fallbackZero: { offset: number; authoritative: boolean } | null = null;
   while ((node = walker.nextNode()) && scanned < 200) {
     scanned++;
     const raw = node.nodeValue ?? "";
@@ -93,9 +144,13 @@ function resolveFirstVisibleTextStart(host: ModelAnchorHost, boxLeft: number): n
       range.setEnd(node, Math.min(raw.length, idx + 1));
       const rect = range.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
-      const offset = Math.max(0, Math.round(rect.left - boxLeft - hostPaddingLeft));
-      if (offset > 0) return offset;
-      if (fallbackZero === null) fallbackZero = 0;
+      const rawOffset = Math.max(0, Math.round(rect.left - boxLeft - hostPaddingLeft));
+      if (rawOffset > 0) {
+        const { left, snapped } = snapToLeadingHeaderControl(parent, hostEl, rect);
+        const offset = Math.max(0, Math.round(left - boxLeft - hostPaddingLeft));
+        return { offset, authoritative: snapped || offset > 0 };
+      }
+      if (fallbackZero === null) fallbackZero = { offset: 0, authoritative: false };
     } catch {
       /* ignore invalid range */
     }
@@ -116,7 +171,7 @@ export function resolveModelTimestampStart(
   selectors: { modelText: string; thoughts: string },
 ): number | null {
   const textStart = resolveFirstVisibleTextStart(host, boxLeft);
-  if (textStart !== null && textStart > 0) return textStart;
+  if (textStart !== null && (textStart.offset > 0 || textStart.authoritative)) return textStart.offset;
 
   const prioritySelectors = [
     `${selectors.modelText} > *`,
@@ -129,7 +184,7 @@ export function resolveModelTimestampStart(
     selectors.thoughts,
   ];
 
-  let fallbackZero: number | null = textStart === 0 ? 0 : null;
+  let fallbackZero: number | null = textStart?.offset === 0 ? 0 : null;
   for (const selector of prioritySelectors) {
     const nodes = host.querySelectorAll(selector);
     for (let i = 0; i < nodes.length; i++) {

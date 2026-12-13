@@ -72,18 +72,19 @@ export default definePlugin({
       .ggpp-nav-tick.ggpp-live::after { background: none; border-top: 1px dashed var(--ggpp-fg-2); }
       .ggpp-nav-tick.ggpp-marked::after { background: #f59e0b; height: 2px; }
       .ggpp-nav-tick:focus-visible { outline: 2px solid var(--ggpp-accent); }
+      .ggpp-nav-rail::before { content: ""; position: absolute; top: -1rem; bottom: -1rem; left: -0.75rem; width: 0.75rem; pointer-events: none; }
+      .ggpp-nav-rail:hover::before, .ggpp-nav-rail:focus-within::before, .ggpp-nav-rail.ggpp-open::before { pointer-events: auto; }
       .ggpp-nav-menu {
-        position: absolute; right: 2.75rem; top: 50%; width: min(18rem, 70vw); max-height: 70vh; overflow: auto;
+        position: absolute; right: 2.75rem; top: 50%; width: min(18rem, 70vw); max-height: 70vh; overflow-y: auto; overflow-x: hidden;
         padding: 8px; border-radius: 12px; background: var(--ggpp-surface); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow);
         font: 13px/18px var(--ggpp-font); opacity: 0; pointer-events: none; transform: translate(6px, -50%); transition: opacity .2s, transform .2s;
       }
-      .ggpp-nav-menu::after { content: ""; position: absolute; top: 0; bottom: 0; right: -0.75rem; width: 0.75rem; }
       .ggpp-nav-rail:hover .ggpp-nav-menu, .ggpp-nav-rail:focus-within .ggpp-nav-menu, .ggpp-nav-rail.ggpp-open .ggpp-nav-menu { opacity: 1; pointer-events: auto; transform: translate(0, -50%); }
       .ggpp-nav-head { padding: 2px 8px 6px; color: var(--ggpp-fg-3); font-variant-numeric: tabular-nums; }
       .ggpp-nav-row { all: unset; box-sizing: border-box; display: flex; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
       .ggpp-nav-row:hover, .ggpp-nav-row.ggpp-aim { background: var(--ggpp-hover); }
       .ggpp-nav-row.ggpp-cur { border-color: var(--ggpp-accent); }
-      .ggpp-nav-row span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ggpp-nav-row span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ggpp-nav-flash { outline: 2px solid var(--ggpp-accent) !important; outline-offset: 4px; border-radius: 12px; transition: outline-color .3s; }
       @media (prefers-reduced-motion: reduce) {
         .ggpp-nav-tick::after, .ggpp-nav-menu { transition: none; }

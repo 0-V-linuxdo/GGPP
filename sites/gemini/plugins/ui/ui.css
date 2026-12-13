@@ -157,7 +157,8 @@
 
 .ggpp-modal-body {
   padding: 4px 24px 20px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -275,7 +276,8 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
   z-index: 40;
   min-width: 180px;
   max-height: 60vh;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 8px 0;
   border-radius: 8px;
   background: var(--ggpp-surface);
