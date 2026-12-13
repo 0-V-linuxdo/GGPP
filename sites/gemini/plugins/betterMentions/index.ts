@@ -49,7 +49,8 @@ const CSS = `
 .ggpp-bm-row.ggpp-bm-hidden,
 .ggpp-bm-row.ggpp-bm-moved-to-top,
 .ggpp-bm-row.ggpp-bm-section-collapsed,
-.ggpp-bm-divider-hidden {
+.ggpp-bm-divider-hidden,
+.ggpp-bm-empty-wrap {
   display: none !important;
 }
 .ggpp-bm-row.ggpp-bm-default-active,
@@ -57,8 +58,10 @@ const CSS = `
   background: var(--ggpp-hover, rgb(227 227 227 / 10%)) !important;
   border-radius: 12px;
 }
-.ggpp-bm-has-footer .mat-mdc-menu-content {
+.ggpp-bm-has-footer .mat-mdc-menu-content,
+.ggpp-bm-has-footer > :not(.ggpp-bm-row):not(.ggpp-bm-sec-toggle):not(.ggpp-bm-hidden-bar):not(.ggpp-bm-revealed-group):not(.ggpp-bm-pinned-group) {
   padding-bottom: 4px !important;
+  margin-bottom: 0 !important;
 }
 .ggpp-bm-sec-toggle {
   cursor: pointer !important;
@@ -311,7 +314,7 @@ const CSS = `
   justify-content: space-between;
   gap: 8px;
   padding: 6px 14px;
-  margin-top: 4px;
+  margin-top: 0;
   border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
   font-size: 12px;
   color: var(--ggpp-fg-3, #8e918f);
@@ -1321,9 +1324,57 @@ export default definePlugin({
       const hasFooter = hiddenCountInPopup > 0;
       popup.classList.toggle("ggpp-bm-has-footer", hasFooter);
 
+      // Reset prior empty-wrap & divider hides before recomputing cleanly.
+      popup.querySelectorAll<HTMLElement>(".ggpp-bm-empty-wrap, .ggpp-bm-divider-hidden").forEach((el) => {
+        el.classList.remove("ggpp-bm-empty-wrap", "ggpp-bm-divider-hidden");
+        el.style.removeProperty("display");
+        el.hidden = false;
+      });
+
+      // Collapse native wrapper containers whose only mention rows are hidden/collapsed (e.g. a Styles items/footer wrapper).
+      const candidateWrappers = new Set<HTMLElement>();
+      for (const sec of sections) {
+        let cur: HTMLElement | null = sec.parent;
+        while (cur && cur !== popup) {
+          containerSet.add(cur);
+          candidateWrappers.add(cur);
+          cur = cur.parentElement;
+        }
+      }
+      popup.querySelectorAll<HTMLElement>(".mat-mdc-menu-content").forEach((el) => containerSet.add(el));
+      for (const wrap of candidateWrappers) {
+        if (
+          wrap.classList.contains("ggpp-bm-row") ||
+          wrap.classList.contains("ggpp-bm-sec-toggle") ||
+          wrap.querySelector(".ggpp-bm-sec-toggle, .ggpp-bm-hidden-bar, .ggpp-bm-revealed-group, .ggpp-bm-pinned-group")
+        ) {
+          continue;
+        }
+        const rowsInWrap = Array.from(wrap.querySelectorAll<HTMLElement>(".ggpp-bm-row"));
+        if (!rowsInWrap.length) continue;
+        const anyVisibleRow = rowsInWrap.some(
+          (r) =>
+            !r.hidden &&
+            !r.classList.contains("ggpp-bm-hidden") &&
+            !r.classList.contains("ggpp-bm-moved-to-top") &&
+            !r.classList.contains("ggpp-bm-section-collapsed"),
+        );
+        if (!anyVisibleRow) {
+          wrap.classList.add("ggpp-bm-empty-wrap");
+          wrap.style.setProperty("display", "none", "important");
+          wrap.hidden = true;
+        }
+      }
+
       // Hide orphaned native dividers (leading, trailing right above empty space/GG++ footer, or consecutive)
-      // so collapsing Styles or hiding items never leaves double horizontal lines or blank bands.
-      for (const container of containerSet) {
+      // across every container inside the popup so collapsing Styles or hiding items never leaves double horizontal lines or blank bands.
+      const containersDeepestFirst = Array.from(containerSet).sort((a, b) => {
+        const pos = a.compareDocumentPosition(b);
+        if (pos & Node.DOCUMENT_POSITION_CONTAINED_BY) return 1;
+        if (pos & Node.DOCUMENT_POSITION_CONTAINS) return -1;
+        return 0;
+      });
+      for (const container of containersDeepestFirst) {
         const children = Array.from(container.children) as HTMLElement[];
         if (!children.length) continue;
         const entries: DividerCleanupEntry[] = children.map((child) => {
@@ -1341,6 +1392,8 @@ export default definePlugin({
             child.classList.contains("ggpp-bm-hidden") ||
             child.classList.contains("ggpp-bm-moved-to-top") ||
             child.classList.contains("ggpp-bm-section-collapsed") ||
+            child.classList.contains("ggpp-bm-empty-wrap") ||
+            child.classList.contains("ggpp-bm-divider-hidden") ||
             child.style.display === "none";
           return { kind: "content", visible: !isHiddenEl };
         });
@@ -1470,8 +1523,8 @@ export default definePlugin({
         el.classList.remove("ggpp-bm-slot-replaced", "ggpp-bm-native-hidden");
         delete (el as HTMLElement).dataset.ggppBmIconSig;
       });
-      document.querySelectorAll(".ggpp-bm-divider-hidden").forEach((el) => {
-        el.classList.remove("ggpp-bm-divider-hidden");
+      document.querySelectorAll(".ggpp-bm-divider-hidden, .ggpp-bm-empty-wrap").forEach((el) => {
+        el.classList.remove("ggpp-bm-divider-hidden", "ggpp-bm-empty-wrap");
         (el as HTMLElement).style.removeProperty("display");
         (el as HTMLElement).hidden = false;
       });

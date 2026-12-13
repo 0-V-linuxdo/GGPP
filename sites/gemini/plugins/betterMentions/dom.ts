@@ -233,12 +233,31 @@ export function isMentionDividerElement(el: Element): boolean {
   const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className.toLowerCase() : "";
   if (cls.includes("ggpp-")) return false;
   if (el.matches?.(MENTION_ITEM_SEL) || el.querySelector?.(MENTION_ITEM_SEL)) return false;
+  if (isSectionHeaderElement(el)) return false;
   const tag = (el.tagName ?? "").toLowerCase();
   if (tag === "mat-divider" || tag === "hr") return true;
   if (el.getAttribute?.("role") === "separator") return true;
-  if (/(?:^|\b)(?:mat-divider|menu-divider|section-divider|list-divider|divider|separator)(?:\b|$)/.test(cls)) {
-    const txt = (el.textContent ?? "").trim();
-    if (!txt) return true;
+  const txt = (el.textContent ?? "").trim();
+  if (txt) return false;
+  if (/(?:divider|separator)/.test(cls)) return true;
+  // Wrapper whose only element children are divider elements (e.g. <div class="..."><mat-divider/></div>).
+  const kids = Array.from(el.children ?? []);
+  if (kids.length > 0 && kids.every((k) => isMentionDividerElement(k))) return true;
+  // Visual 1-4px horizontal rule element with no media/interactive children.
+  if (
+    kids.length === 0 &&
+    typeof getComputedStyle === "function" &&
+    typeof (el as HTMLElement).getBoundingClientRect === "function"
+  ) {
+    const rect = (el as HTMLElement).getBoundingClientRect();
+    if (rect.height > 0 && rect.height <= 4 && rect.width >= 40) {
+      const cs = getComputedStyle(el);
+      const hasBorder =
+        (parseFloat(cs.borderTopWidth) || 0) > 0 || (parseFloat(cs.borderBottomWidth) || 0) > 0;
+      const bg = (cs.backgroundColor ?? "").trim().toLowerCase();
+      const hasBg = !!bg && bg !== "transparent" && bg !== "rgba(0, 0, 0, 0)";
+      if (hasBorder || hasBg) return true;
+    }
   }
   return false;
 }
