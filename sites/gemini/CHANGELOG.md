@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.93 - 2026-12-13
+
+- **Sidenav Collapsed Detection (`gemini`, `settings`, `customSidebarIdentity`, `ui`)**: Stop treating `side-navigation-content.rail` as "collapsed" (Gemini desktop keeps `.rail` even when the sidebar is expanded). Track actual collapsed state via `ResizeObserver` (`data-ggpp-sidenav-collapsed="1"` when `0 < width <= 120`), restoring horizontal footer button layout and 40px launcher sizing when expanded, honoring custom `avatarSize` when expanded, and keeping expanded footer tooltips positioned `above` instead of colliding to the `right`.
+- **Quill Editor Line-Break Fidelity (`gemini`, `betterQueue`, `inputHistory`, `customInstructions`)**: Extract `.ql-editor` text per paragraph block (`extractEditorText`) instead of Chromium's `innerText` (which inflates `<p><br></p>` empty lines into multiple extra newlines) and use the same reader inside `setEditorText` verification, preventing queued or restored messages from turning 1 blank line into 3–4 blank lines.
+
 ## 0.2.92 - 2026-12-13
 
 - **Gemini Adapter**: Filter synthetic empty subagent-continuation `<user-query>` shells out of `gemini.messages()` and `gemini.title()` by default (with `{ includeSynthetic: true }` for `MessageTimestamps` ghost-stamp recovery and `gemini.hasUserPromptContent()` shared across plugins, automatically eliminating empty `## You` turns in `ExportChat` and blank prompt previews in `RecentTopics`); prevent `messageText(el, "user")` from falling back to unstripped chrome text on empty `<user-query>` nodes and strip hidden thoughts/icons/badges in off-screen `content-visibility: auto` `messageText(el, "model")`; remove the `gemini.sendButton()` fallback that returned Gemini's `.stop` button while generating; rebuild Quill `<p>` paragraphs in `setEditorText` when `execCommand` no-ops on non-empty or unfocused editors; keep `isGenerating()` active during Task/Agent live `Steer` swaps and subagent continuation container mounts; refresh `checkRoute()` in stream listeners and guard `/app` new-chat route adoption against known sidebar conversations; and block `.stop` clicks from triggering `onSend()`.

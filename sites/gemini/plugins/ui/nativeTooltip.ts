@@ -9,11 +9,20 @@ export interface RectLike {
   height: number;
 }
 
+export function isCollapsedSidenav(nav: Element | null | undefined): boolean {
+  if (!nav) return false;
+  const attr = nav.getAttribute?.("data-ggpp-sidenav-collapsed");
+  if (attr === "1") return true;
+  if (attr === "0") return false;
+  const width = typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().width : 0;
+  return width > 0 && width <= 120;
+}
+
 export function resolvePreferredPlacement(
   anchor: Element,
   explicit?: string | null,
 ): TooltipPlacement {
-  if (anchor.closest?.("side-navigation-content.rail")) return "right";
+  if (isCollapsedSidenav(anchor.closest?.("side-navigation-content"))) return "right";
   if (explicit === "above" || explicit === "below" || explicit === "right" || explicit === "left") {
     return explicit;
   }

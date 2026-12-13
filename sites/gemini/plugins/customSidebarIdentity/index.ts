@@ -39,7 +39,7 @@ export default definePlugin({
     ctx.css(`
       sidenav-mavatar-footer .mavatar-container { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
       sidenav-mavatar-footer .mavatar-container img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
-      side-navigation-content.rail sidenav-mavatar-footer .mavatar-container { width: 32px !important; height: 32px !important; }
+      side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container { width: 32px !important; height: 32px !important; }
       ${
         name
           ? `sidenav-mavatar-footer .mavatar-user-name { font-size: 0 !important; }

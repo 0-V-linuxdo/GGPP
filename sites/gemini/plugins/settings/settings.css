@@ -258,7 +258,7 @@
 }
 .ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }
 .ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
-.mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { display: inline-flex; align-items: center; }
-side-navigation-content.rail .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { flex-direction: column; gap: 2px; }
-side-navigation-content.rail .ggpp-sidenav-settings { width: 32px; height: 32px; }
-side-navigation-content.rail .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }
+.mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }
+side-navigation-content[data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { flex-direction: column; gap: 2px; }
+side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings { width: 32px; height: 32px; }
+side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }

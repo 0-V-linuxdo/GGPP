@@ -118,6 +118,75 @@ function textOf(el: Element | null | undefined) {
   return (el as HTMLElement | null)?.innerText?.trim() || el?.textContent?.trim() || "";
 }
 
+const EDITOR_BLOCK_TAGS = new Set(["P", "DIV", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "PRE"]);
+const EDITOR_LIST_TAGS = new Set(["UL", "OL"]);
+
+/**
+ * Read plain text from Quill's `.ql-editor` without Chromium's `innerText`
+ * inflating `<p>` / `<p><br></p>` paragraph boundaries into extra blank lines.
+ */
+export function extractEditorText(ed: Element | null | undefined): string {
+  if (!ed) return "";
+  const children = Array.from(ed.childNodes ?? []);
+  const hasBlockChild = children.some(
+    (n) =>
+      n.nodeType === 1 &&
+      (EDITOR_BLOCK_TAGS.has((n as Element).tagName) || EDITOR_LIST_TAGS.has((n as Element).tagName)),
+  );
+  if (!hasBlockChild) {
+    return textOf(ed).replace(/\r\n?/g, "\n");
+  }
+
+  const readBlock = (block: Element): string => {
+    let out = "";
+    let endedWithBr = false;
+    const walk = (node: Node) => {
+      if (node.nodeType === 3) {
+        const text = node.textContent ?? "";
+        if (text) {
+          out += text;
+          endedWithBr = false;
+        }
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const el = node as Element;
+      if (el.tagName === "BR") {
+        out += "\n";
+        endedWithBr = true;
+        return;
+      }
+      for (const child of Array.from(el.childNodes ?? [])) walk(child);
+    };
+    for (const child of Array.from(block.childNodes ?? [])) walk(child);
+    if (endedWithBr && out.endsWith("\n")) out = out.slice(0, -1);
+    return out;
+  };
+
+  const lines: string[] = [];
+  for (const node of children) {
+    if (node.nodeType === 3) {
+      const t = (node.textContent ?? "").replace(/\r\n?/g, "\n");
+      if (t.trim()) lines.push(t);
+      continue;
+    }
+    if (node.nodeType !== 1) continue;
+    const el = node as Element;
+    if (EDITOR_LIST_TAGS.has(el.tagName)) {
+      for (const item of Array.from(el.childNodes ?? [])) {
+        if (item.nodeType === 1) lines.push(readBlock(item as Element));
+      }
+    } else if (EDITOR_BLOCK_TAGS.has(el.tagName)) {
+      lines.push(readBlock(el));
+    } else if (el.tagName === "BR") {
+      lines.push("");
+    } else {
+      lines.push(readBlock(el));
+    }
+  }
+  return lines.join("\n").replace(/\r\n?/g, "\n").trim();
+}
+
 /** innerText is empty for content-visibility-skipped / off-screen turns; textContent still has the card. */
 export function readableText(el: Element | null | undefined): string {
   const inner = (el as HTMLElement | null)?.innerText?.trim();
@@ -537,7 +606,7 @@ export default definePlugin({
     function setEditorText(text: string, append = false) {
       const ed = editor();
       if (!ed) return false;
-      const beforeText = textOf(ed);
+      const beforeText = extractEditorText(ed);
       const targetText = append && beforeText ? `${beforeText}${text}` : text;
       ed.focus();
       const sel = getSelection();
@@ -551,7 +620,7 @@ export default definePlugin({
       const norm = (s: string) => s.replace(/\r\n?/g, "\n").trim();
       if (!targetText) {
         const ok = document.execCommand("delete");
-        if (!ok || textOf(ed) || (ed.textContent ?? "").trim()) {
+        if (!ok || extractEditorText(ed) || (ed.textContent ?? "").trim()) {
           if (typeof ed.replaceChildren === "function" && typeof document.createElement === "function") {
             const p = document.createElement("p");
             p.append(document.createElement("br"));
@@ -563,7 +632,7 @@ export default definePlugin({
         }
       } else {
         const ok = document.execCommand("insertText", false, text);
-        const after = norm(textOf(ed));
+        const after = norm(extractEditorText(ed));
         const expected = norm(targetText);
         if (!ok || (append ? !after.endsWith(norm(text)) : after !== expected)) {
           if (typeof ed.replaceChildren === "function" && typeof document.createElement === "function") {
@@ -750,27 +819,50 @@ export default definePlugin({
       if (info?.title) a.title = info.title;
     });
 
+    /** Call fn for every current and future element matching selector; its return value runs on removal. */
+    function watch(selector: string, fn: Watcher) {
+      const w = { selector, fn, seen: new Map() };
+      watchers.add(w);
+      schedule();
+      return () => {
+        watchers.delete(w);
+        for (const d of w.seen.values()) d?.();
+      };
+    }
+
+    // Track true collapsed rail state by rendered width instead of `.rail`,
+    // because Gemini keeps `.rail` on `side-navigation-content` even when expanded.
+    const syncSidenavCollapsed = (nav: HTMLElement) => {
+      const width = typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().width : 0;
+      const collapsed = width > 0 && width <= 120 ? "1" : "0";
+      if (nav.getAttribute("data-ggpp-sidenav-collapsed") !== collapsed) {
+        nav.setAttribute("data-ggpp-sidenav-collapsed", collapsed);
+      }
+    };
+    ctx.cleanup(
+      watch(SEL.sidenav, (nav) => {
+        syncSidenavCollapsed(nav);
+        const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => syncSidenavCollapsed(nav)) : null;
+        ro?.observe(nav);
+        return () => {
+          ro?.disconnect();
+          nav.removeAttribute("data-ggpp-sidenav-collapsed");
+        };
+      }),
+    );
+
     ctx.provide("gemini", {
       SEL,
       q,
       qa,
-      /** Call fn for every current and future element matching selector; its return value runs on removal. */
-      watch(selector: string, fn: Watcher) {
-        const w = { selector, fn, seen: new Map() };
-        watchers.add(w);
-        schedule();
-        return () => {
-          watchers.delete(w);
-          for (const d of w.seen.values()) d?.();
-        };
-      },
+      watch,
       route: () => {
         if (location.href !== route.href) checkRoute();
         return route;
       },
       title,
       editor,
-      editorText: () => textOf(editor()),
+      editorText: () => extractEditorText(editor()),
       setEditorText,
       composer: () => editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer),
       responseId,

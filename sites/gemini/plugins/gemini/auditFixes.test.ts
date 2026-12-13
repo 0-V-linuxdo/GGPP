@@ -4,7 +4,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { classString, eventElement, isEditable } from "../../../../src/lib/dom";
 import { hasLiveSteerOrPendingContinuation } from "./generationState";
-import { elementHasUserPromptContent, isActionableSendButton } from "./index";
+import { elementHasUserPromptContent, extractEditorText, isActionableSendButton } from "./index";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PLUGINS = resolve(HERE, "..");
@@ -138,5 +138,68 @@ describe("v0.2.92 cross-plugin audit fixes", () => {
     expect(ciSrc).toContain("while (Date.now() < end && !isActionableSendButton(gemini.sendButton()))");
     expect(ciSrc).not.toContain("}, 60);");
     expect(arSrc).not.toContain("gemini.qa(RETRY).pop()");
+  });
+
+  test("collapsed sidenav rules gate on data-ggpp-sidenav-collapsed rather than side-navigation-content.rail", () => {
+    const settingsCss = readFileSync(resolve(PLUGINS, "settings/settings.css"), "utf8");
+    const csiSrc = readFileSync(resolve(PLUGINS, "customSidebarIdentity/index.ts"), "utf8");
+    const tooltipSrc = readFileSync(resolve(PLUGINS, "ui/nativeTooltip.ts"), "utf8");
+
+    expect(settingsCss).not.toContain("side-navigation-content.rail");
+    expect(csiSrc).not.toContain("side-navigation-content.rail");
+    expect(tooltipSrc).not.toContain("side-navigation-content.rail");
+
+    expect(settingsCss).toContain(
+      ".mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }",
+    );
+    expect(settingsCss).toContain(
+      'side-navigation-content[data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { flex-direction: column; gap: 2px; }',
+    );
+    expect(csiSrc).toContain(
+      'side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container',
+    );
+  });
+
+  test("extractEditorText preserves exact blank lines from Quill <p>/<p><br></p> without innerText newline inflation", () => {
+    const textNode = (text: string) => ({ nodeType: 3, textContent: text });
+    const elNode = (tagName: string, childNodes: unknown[] = []) => ({
+      nodeType: 1,
+      tagName,
+      childNodes,
+    });
+
+    // Simulate Chromium innerText inflating `<p>A</p><p><br></p><p>B</p>` into 4 blank lines.
+    const quillWithOneBlankLine = {
+      innerText: "仔细检查,是否存在类似的问题?\n\n\n\n\n一并修正",
+      textContent: "仔细检查,是否存在类似的问题?一并修正",
+      childNodes: [
+        elNode("P", [textNode("仔细检查,是否存在类似的问题?")]),
+        elNode("P", [elNode("BR")]),
+        elNode("P", [textNode("一并修正")]),
+      ],
+    };
+    expect(extractEditorText(quillWithOneBlankLine as unknown as Element)).toBe(
+      "仔细检查,是否存在类似的问题?\n\n一并修正",
+    );
+
+    const quillAdjacentLines = {
+      innerText: "line1\n\nline2",
+      childNodes: [
+        elNode("P", [textNode("line1")]),
+        elNode("P", [textNode("line2")]),
+      ],
+    };
+    expect(extractEditorText(quillAdjacentLines as unknown as Element)).toBe("line1\nline2");
+
+    const quillEmpty = {
+      innerText: "\n",
+      childNodes: [elNode("P", [elNode("BR")])],
+    };
+    expect(extractEditorText(quillEmpty as unknown as Element)).toBe("");
+
+    const quillInlineBr = {
+      childNodes: [elNode("P", [textNode("a"), elNode("BR"), textNode("b")])],
+    };
+    expect(extractEditorText(quillInlineBr as unknown as Element)).toBe("a\nb");
   });
 });

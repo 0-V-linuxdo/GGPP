@@ -6,11 +6,34 @@ import { computeNativeTooltipPosition, resolvePreferredPlacement } from "./nativ
 import { GOOGLE_TOPIC_PALETTE, pickGoogleTopicTone } from "../recentTopics/index";
 
 describe("nativeTooltip positioning & placement", () => {
-  test("auto-selects right placement in collapsed rail, below in top-bar-actions, and above otherwise", () => {
-    const railBtn = {
-      closest: (sel: string) => (sel === "side-navigation-content.rail" ? {} : null),
+  test("auto-selects right placement only when sidenav is truly collapsed, below in top-bar-actions, and above otherwise", () => {
+    const collapsedNavByAttr = {
+      getAttribute: (name: string) => (name === "data-ggpp-sidenav-collapsed" ? "1" : null),
+      getBoundingClientRect: () => ({ width: 72 }),
+    };
+    const collapsedRailBtn = {
+      closest: (sel: string) => (sel === "side-navigation-content" ? collapsedNavByAttr : null),
     } as unknown as Element;
-    expect(resolvePreferredPlacement(railBtn, "above")).toBe("right");
+    expect(resolvePreferredPlacement(collapsedRailBtn, "above")).toBe("right");
+
+    const collapsedNavByWidth = {
+      getAttribute: () => null,
+      getBoundingClientRect: () => ({ width: 68 }),
+    };
+    const narrowRailBtn = {
+      closest: (sel: string) => (sel === "side-navigation-content" ? collapsedNavByWidth : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(narrowRailBtn, "above")).toBe("right");
+
+    // Gemini keeps `.rail` on `side-navigation-content` even when expanded; keep explicit "above" when wide.
+    const expandedRailNav = {
+      getAttribute: (name: string) => (name === "data-ggpp-sidenav-collapsed" ? "0" : null),
+      getBoundingClientRect: () => ({ width: 280 }),
+    };
+    const expandedFooterBtn = {
+      closest: (sel: string) => (sel === "side-navigation-content" ? expandedRailNav : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(expandedFooterBtn, "above")).toBe("above");
 
     const topBarBtn = {
       closest: (sel: string) => (sel === "top-bar-actions" ? {} : null),
