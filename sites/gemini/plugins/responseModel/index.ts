@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi } from "../gemini";
+import { readableText, type GeminiApi } from "../gemini";
 import type { MenusApi } from "../menus";
 import {
   getModelCatalog,
@@ -132,28 +132,42 @@ export default definePlugin({
 
     // Soft fallback for brand-new replies generated in this tab before hNvQHb reloads.
     let activePickerModel: string | null = null;
+    let activePickerConvId: string | null = null;
     const readPickerModel = () => {
       const btn = gemini.q(gemini.SEL.modeButton);
-      const t = btn?.innerText?.replace(/\s+/g, " ").trim() ?? "";
+      const t = readableText(btn).replace(/\s+/g, " ").trim();
       return t && t.length <= 40 ? t : null;
     };
 
     ctx.on("gemini:generating", (on: boolean) => {
       if (on) {
         activePickerModel = readPickerModel();
+        activePickerConvId = gemini.route().conversationId;
         return;
       }
-      if (activePickerModel) {
-        const all = gemini.qa(gemini.SEL.modelResponse);
-        const last = all[all.length - 1];
-        const rid = responseIdOfElement(last);
-        if (rid && !getReplyModel(rid)) {
-          recordModelCapture({
-            replies: [{ responseId: rid, modelName: activePickerModel, inferred: true }],
-            catalog: [],
-          });
+      const curConvId = gemini.route().conversationId;
+      const sameConv =
+        activePickerConvId === curConvId || (activePickerConvId === null && !!curConvId);
+      if (activePickerModel && sameConv) {
+        const msgs = gemini.messages();
+        const lastUserIdx = msgs.findLastIndex((m) => m.role === "user");
+        const candidates =
+          lastUserIdx >= 0
+            ? msgs.slice(lastUserIdx + 1).filter((m) => m.role === "model").map((m) => m.el)
+            : gemini.qa(gemini.SEL.modelResponse).slice(-1);
+        const replies: { responseId: string; modelName: string; inferred: true }[] = [];
+        for (const el of candidates) {
+          const rid = responseIdOfElement(el);
+          if (rid && !getReplyModel(rid)) {
+            replies.push({ responseId: rid, modelName: activePickerModel, inferred: true });
+          }
+        }
+        if (replies.length) {
+          recordModelCapture({ replies, catalog: [] });
         }
       }
+      activePickerModel = null;
+      activePickerConvId = null;
       syncAll();
     });
 

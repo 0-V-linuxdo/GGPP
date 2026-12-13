@@ -55,7 +55,7 @@ export function isNestedOverlayMenu(
   menuTrigger: HTMLElement | null = null,
   pageTrigger: HTMLElement | null = null,
 ): boolean {
-  if (panel.closest("#ggpp-layer")) return true;
+  if (panel.closest("#ggpp-layer") || panel.classList?.contains("ggpp-native-flyout")) return true;
   if (panel.parentElement?.closest(MENU_PANEL_SEL)) return true;
   if (menuTrigger) {
     const ownerMenu = asEl(menuTrigger.closest(MENU_PANEL_SEL));
@@ -74,7 +74,7 @@ export function isNestedOverlayMenu(
   for (const node of root.querySelectorAll(MENU_PANEL_SEL)) {
     const other = asEl(node);
     if (!other || other === panel) continue;
-    if (other.closest("#ggpp-layer")) continue;
+    if (other.closest("#ggpp-layer") || other.classList?.contains("ggpp-native-flyout")) continue;
     if (other.contains(panel) || panel.contains(other)) continue;
     if (!isMenuPanelOpen(other)) continue;
     let submenuOpen = false;

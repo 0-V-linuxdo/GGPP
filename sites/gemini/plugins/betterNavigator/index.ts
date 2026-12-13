@@ -51,15 +51,17 @@ export default definePlugin({
     const { showAssistant, jumpEffect } = ctx.settings;
     let items: Message[] = [];
     let current = -1;
+    let currentEl: HTMLElement | null = null;
     let lockUntil = 0;
     let marks = new Set<HTMLElement>();
-    const labels = new WeakMap<HTMLElement, string>();
+    const labels = new WeakMap<HTMLElement, { raw: string; out: string }>();
 
     ctx.css(`
       .ggpp-nav-rail {
-        position: fixed; z-index: 30; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
+        position: fixed; z-index: 900; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
         width: 2.5rem; transform: translateY(-50%);
       }
+      .ggpp-nav-rail *, .ggpp-nav-rail *::before, .ggpp-nav-rail *::after { box-sizing: border-box; }
       .ggpp-nav-rail[hidden] { display: none; }
       ${foreignTimelineHideCss()} { display: none !important; }
       ${immersiveChromeHideCss()} { display: none !important; }
@@ -99,11 +101,14 @@ export default definePlugin({
 
     function label(m: Message) {
       const cached = labels.get(m.el);
-      if (cached && !(m.role === "model" && gemini.isGenerating())) return cached;
+      if (cached && cached.raw === m.text && !(m.role === "model" && gemini.isGenerating())) return cached.out;
       let text = navLabelText(m.text);
+      const isFallback = !text;
       if (!text) text = m.el.querySelector("img") ? "Image" : m.el.querySelector("uploader-file-preview, .file-preview-container *") ? "Attachment" : m.role === "model" && gemini.isGenerating() ? "Writing…" : "…";
       const out = truncate(text, 61);
-      labels.set(m.el, out);
+      if (!isFallback || out === "Image" || out === "Attachment") {
+        labels.set(m.el, { raw: m.text, out });
+      }
       return out;
     }
 
@@ -165,6 +170,13 @@ export default definePlugin({
 
     function render() {
       collect();
+      if (currentEl) {
+        const found = items.findIndex((m) => m.el === currentEl);
+        if (found >= 0) current = found;
+        else if (current >= items.length) current = items.length - 1;
+      } else if (current >= items.length) {
+        current = items.length - 1;
+      }
       const chips = collectImmersiveChips();
       syncImmersiveClass(chips);
       rail.hidden = items.length < 2 || railBlockedByImmersive(chips);
@@ -247,6 +259,7 @@ export default definePlugin({
     }
 
     function setCurrent(i: number) {
+      currentEl = items[i]?.el ?? null;
       if (i === current) return;
       current = i;
       ticks.querySelector(".ggpp-cur")?.classList.remove("ggpp-cur");
@@ -321,10 +334,11 @@ export default definePlugin({
     ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => (scheduleRender(), scheduleRender)));
     ctx.on("gemini:route", () => {
       current = -1;
+      currentEl = null;
       scheduleRender();
     });
     ctx.on("gemini:generating", scheduleRender);
-    ctx.on("gemini:response-end", () => setTimeout(render, 300));
+    ctx.on("gemini:response-end", () => setTimeout(() => { render(); track(); }, 300));
     document.addEventListener("scroll", () => nextFrame(track), { capture: true, passive: true, signal: ctx.signal });
     window.addEventListener("resize", place, { signal: ctx.signal });
     ctx.setInterval(() => {
@@ -337,17 +351,20 @@ export default definePlugin({
       let cancelled = false;
       const cancel = () => (cancelled = true);
       for (const ev of ["wheel", "pointerdown", "touchstart"]) scroller.addEventListener(ev, cancel, { once: true, passive: true });
-      if (!top) {
-        scroller.scrollTop = scroller.scrollHeight;
-        return;
-      }
-      // Gemini loads older turns when the top is reached; keep going until nothing new arrives.
+      const edgeNode = () => {
+        const turns = gemini.qa(gemini.SEL.conversationTurn);
+        return top ? (turns[0] ?? null) : (turns[turns.length - 1] ?? null);
+      };
+      // Gemini virtualizes turns in both directions; keep scrolling until neither scrollHeight nor the edge turn changes.
       for (let tries = 0; tries < 40 && !cancelled; tries++) {
-        const before = scroller.scrollHeight;
-        scroller.scrollTop = 0;
-        await new Promise((r) => setTimeout(r, 400));
-        if (scroller.scrollHeight === before) break;
+        const beforeH = scroller.scrollHeight;
+        const beforeEdge = edgeNode();
+        scroller.scrollTop = top ? 0 : scroller.scrollHeight;
+        await new Promise((r) => setTimeout(r, 380));
+        if (scroller.scrollHeight === beforeH && edgeNode() === beforeEdge) break;
       }
+      if (!cancelled && !top) scroller.scrollTop = scroller.scrollHeight;
+      track();
     }
 
     document.addEventListener(

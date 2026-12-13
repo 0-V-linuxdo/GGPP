@@ -248,8 +248,18 @@ export default definePlugin({
     ctx.on("gemini:response-start", () => sweep());
     ctx.on("gemini:response-end", () => sweep());
     ctx.on("gemini:route", () => ctx.setTimeout(() => sweep(), 300));
-    ctx.cleanup(gemini.watch(gemini.SEL.thoughts, (el) => sweep(el.parentElement ?? el)));
+    ctx.cleanup(gemini.watch(gemini.SEL.thoughts, (el) => sweep(el.closest(gemini.SEL.conversationTurn) ?? el.parentElement ?? el)));
+    ctx.cleanup(gemini.watch(gemini.SEL.conversationTurn, (el) => sweep(el)));
     ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, (el) => sweep(el)));
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (ctx.settings.cleanBackground === false) return;
+        const turn = (e.target instanceof Element ? e.target : null)?.closest(gemini.SEL.conversationTurn);
+        if (turn) setTimeout(() => sweep(turn), 80);
+      },
+      { capture: true, signal: ctx.signal },
+    );
     ctx.setInterval(() => {
       if (!document.hidden && ctx.settings.cleanBackground !== false && gemini.isGenerating()) {
         sweep();

@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { h, icon } from "../../../../src/lib/dom";
+import { eventElement, h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import { whenDocumentBody } from "../../runtime";
@@ -57,6 +57,7 @@ export interface UiApi {
   tooltip(el: HTMLElement, text: string, placement?: TooltipPlacement): void;
   /** A pop-up menu below the anchor (or to its right, for submenus). Returns a function that closes it. */
   menu(anchor: HTMLElement, items: MenuEntry[], opts?: { side?: "below" | "right"; level?: number; onClose?: () => void }): () => void;
+  ensureLayer(): HTMLElement;
   theme(): "dark" | "light";
 }
 
@@ -76,6 +77,12 @@ export default definePlugin({
     const toasts = h("div", { class: "ggpp-toasts" });
     const tipEl = h("div", { class: "ggpp-mat-tooltip", role: "tooltip", hidden: true });
     root.append(toasts, tipEl);
+    const ensureLayer = (): HTMLElement => {
+      if (document.body && root.parentElement !== document.body) {
+        document.body.append(root);
+      }
+      return root;
+    };
 
     let tipAnchor: HTMLElement | null = null;
     let tipShowTimer: ReturnType<typeof setTimeout> | undefined;
@@ -108,6 +115,7 @@ export default definePlugin({
       }
       if (target.hasAttribute("title")) target.removeAttribute("title");
       clearTimeout(tipHideTimer);
+      ensureLayer();
       tipAnchor = target;
       tipEl.textContent = label;
       tipEl.hidden = false;
@@ -148,7 +156,7 @@ export default definePlugin({
       "pointerover",
       (e: PointerEvent) => {
         if (e.pointerType === "touch") return;
-        const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-ggpp-tooltip]");
+        const t = eventElement(e.target)?.closest?.<HTMLElement>("[data-ggpp-tooltip]");
         if (t) scheduleTip(t);
         else if (tipAnchor) hideTip(false);
       },
@@ -168,7 +176,7 @@ export default definePlugin({
     document.addEventListener(
       "focusin",
       (e: FocusEvent) => {
-        const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>("[data-ggpp-tooltip]");
+        const t = eventElement(e.target)?.closest?.<HTMLElement>("[data-ggpp-tooltip]");
         if (t && t.matches?.(":focus-visible")) scheduleTip(t);
       },
       { capture: true, signal: ctx.signal },
@@ -192,7 +200,7 @@ export default definePlugin({
     // StartAt.Init may run before <body> exists — defer mount/observe.
     ctx.cleanup(
       whenDocumentBody((body) => {
-        body.append(root);
+        ensureLayer();
         const mo = new MutationObserver(syncTheme);
         mo.observe(body, { attributes: true, attributeFilter: ["class", "style"] });
         return () => {
@@ -236,6 +244,7 @@ export default definePlugin({
         ),
       );
       if (o.onClick) el.addEventListener("click", () => (o.onClick!(), close()));
+      ensureLayer();
       toasts.append(el);
       const duration = o.duration ?? 5000;
       if (duration > 0) setTimeout(close, duration);
@@ -283,7 +292,7 @@ export default definePlugin({
         backdropGesture = false;
       });
       window.addEventListener("keydown", onKey, true);
-      root.append(backdrop);
+      ensureLayer().append(backdrop);
       ctx.cleanup(() => backdrop.isConnected && close());
       return { root: dialog, body, close };
     }
@@ -394,7 +403,7 @@ export default definePlugin({
           if (level > 0) anchor.focus();
         }
       });
-      root.append(menu);
+      ensureLayer().append(menu);
       menus.push({ el: menu, onClose: opts.onClose });
       const r = anchor.getBoundingClientRect();
       const mh = menu.offsetHeight;
@@ -503,6 +512,7 @@ export default definePlugin({
         }
       },
       menu: openMenu,
+      ensureLayer,
       theme: gemini.theme,
     };
     ctx.provide("ui", api);

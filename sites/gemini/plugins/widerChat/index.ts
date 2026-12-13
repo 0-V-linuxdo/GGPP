@@ -39,10 +39,20 @@ export default definePlugin({
         }
       }
     };
+    const seenTurns = new WeakSet<HTMLElement>();
     const scan = () => {
-      for (const turn of gemini.qa(gemini.SEL.conversationTurn).slice(-3)) {
-        widen(turn.querySelector(`${gemini.SEL.modelResponse} message-content`), "chat-window");
-        widen(turn.querySelector(gemini.SEL.userQuery), "chat-window");
+      for (const el of [...marked]) {
+        if (!el.isConnected) marked.delete(el);
+      }
+      const turns = gemini.qa(gemini.SEL.conversationTurn);
+      for (let i = 0; i < turns.length; i++) {
+        const turn = turns[i];
+        if (seenTurns.has(turn) && i < turns.length - 2) continue;
+        const mc = turn.querySelector(`${gemini.SEL.modelResponse} message-content`);
+        const uq = turn.querySelector(gemini.SEL.userQuery);
+        widen(mc, "chat-window");
+        widen(uq, "chat-window");
+        if (mc && uq) seenTurns.add(turn);
       }
       widen(gemini.q("input-area-v2"), "input-container");
     };

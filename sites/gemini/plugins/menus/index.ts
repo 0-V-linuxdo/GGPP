@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { h, icon, nextFrame } from "../../../../src/lib/dom";
+import { eventElement, h, icon, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { MenuEntry, UiApi } from "../ui";
@@ -63,10 +63,10 @@ function classify(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
   const row = trigger.closest<HTMLElement>(sel.conversationRow);
   if (row) {
     const href = row.querySelector<HTMLAnchorElement>(sel.conversationLink)?.href ?? "";
-    return { location: "conversation", trigger, conversationId: href.match(/\/([0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null };
+    return { location: "conversation", trigger, conversationId: href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null };
   }
   if (trigger.closest(sel.conversationMenuButton) || /conversation actions/i.test(label)) {
-    return { location: "conversation", trigger, conversationId: location.pathname.match(/\/([0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null };
+    return { location: "conversation", trigger, conversationId: location.pathname.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null };
   }
   if (trigger.matches("[data-test-id='bard-mode-menu-button']") || trigger.closest("bard-mode-switcher")) {
     return { location: "model", trigger };
@@ -101,7 +101,7 @@ export default definePlugin({
   dependencies: ["gemini", "ui"],
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    ctx.use<UiApi>("ui");
+    const ui = ctx.use<UiApi>("ui");
     /** Closes the flyout opened from a native menu, if any. */
     let closeSub: (() => void) | null = null;
     const dropSub = () => {
@@ -121,7 +121,7 @@ export default definePlugin({
     const nested = (panel: HTMLElement) => isNestedOverlayMenu(panel, document, lastMenuTrigger, lastTrigger);
 
     const remember = (e: Event) => {
-      const t = (e.target as HTMLElement | null)?.closest?.<HTMLElement>(TRIGGER);
+      const t = eventElement(e.target)?.closest?.<HTMLElement>(TRIGGER);
       if (!t) return;
       if (inMenu(t)) {
         lastMenuTrigger = t;
@@ -423,7 +423,7 @@ export default definePlugin({
     const onNativeOutside = (e: Event) => {
       const t = e.target as Node | null;
       if (nativeSubs.some((m) => m.el.contains(t))) return;
-      if ((t as HTMLElement | null)?.closest?.(`.${NATIVE_FLYOUT_CLASS}, .ggpp-native-item[aria-haspopup='menu']`)) return;
+      if (eventElement(t)?.closest?.(`.${NATIVE_FLYOUT_CLASS}, .ggpp-native-item[aria-haspopup='menu']`)) return;
       closeNativeFrom(0);
     };
     const onNativeKey = (e: KeyboardEvent) => {
@@ -542,11 +542,14 @@ export default definePlugin({
             e.preventDefault();
             cur.click();
             nativeSubs[level + 1]?.el.querySelector<HTMLElement>(".ggpp-native-item[role='menuitem']")?.focus();
+          } else if (cur && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            cur.click();
           }
         }
       });
       fly.addEventListener("pointerenter", () => safeAim.cancel());
-      const host = document.getElementById("ggpp-layer") ?? document.body;
+      const host = ui.ensureLayer?.() ?? document.getElementById("ggpp-layer") ?? document.body;
       host.append(fly);
       nativeSubs.push({ el: fly, onClose: opts.onClose });
       const insetTop = nativeFlyoutInsetTop(getComputedStyle(content));
@@ -598,6 +601,9 @@ export default definePlugin({
         e.stopImmediatePropagation();
         if (selected) return;
         selected = true;
+        setTimeout(() => {
+          selected = false;
+        }, 0);
         const close = closeSub;
         closeSub = null;
         close?.();
@@ -682,6 +688,14 @@ export default definePlugin({
       }
       el.addEventListener("pointerdown", activateSelect, true);
       el.addEventListener("click", activateSelect, true);
+      el.addEventListener(
+        "keydown",
+        (e) => {
+          if (e.key !== "Enter" && e.key !== " ") return;
+          activateSelect(e);
+        },
+        true,
+      );
       return el;
     }
 
@@ -735,7 +749,7 @@ export default definePlugin({
         nextFrame(run);
         // Hovering one of Gemini's own items closes a flyout opened from ours (respecting safe triangle).
         const offHover = (e: Event) => {
-          const t = (e.target as HTMLElement).closest?.(ITEM);
+          const t = eventElement(e.target)?.closest?.(ITEM);
           if (t && !t.closest(".ggpp-native-item")) {
             const pe = e as PointerEvent;
             safeAim.deferOrRun(

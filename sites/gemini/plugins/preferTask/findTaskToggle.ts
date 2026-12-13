@@ -1,3 +1,5 @@
+import { classString } from "../../../../src/lib/dom";
+
 /** Find Gemini's new-chat Chat|Task segmented control. Not the Neon model picker. */
 
 export const TASK_TOGGLE_NAME = /^(chat|task|tasks|聊天|任务)$/i;
@@ -35,9 +37,9 @@ export function isTaskToggleSelected(el: Element): boolean {
     if (nested === true) return true;
     if (nested === false) return false;
   }
-  if (SELECTED_CLASS.test(el.className) || el.classList.contains("selected")) return true;
+  if (SELECTED_CLASS.test(classString(el)) || el.classList.contains("selected")) return true;
   const selectedWrap = el.closest("[class*='selected'], [class*='checked']");
-  return !!selectedWrap && selectedWrap !== el && SELECTED_CLASS.test(selectedWrap.className);
+  return !!selectedWrap && selectedWrap !== el && SELECTED_CLASS.test(classString(selectedWrap));
 }
 
 function isExcluded(el: Element): boolean {

@@ -1,9 +1,12 @@
 import { definePlugin } from "../../shims/types";
+import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi, ResponseEvent, Route } from "../gemini";
+import { elementHasUserPromptContent, isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import { immersiveTimestampHideCss } from "../gemini/taskLayout";
 import { resolveModelTimestampStart } from "./anchor";
+
+export { elementHasUserPromptContent };
 
 /**
  * Gemini shows no message times, so GG++ records them: when you send a prompt
@@ -18,35 +21,6 @@ export const NEW_CONV_BUCKET = "__new__";
 
 export function normalizePromptTextForHash(text: string): string {
   return text.replace(/\s+/g, " ").trim();
-}
-
-/**
- * True only when a `<user-query>` actually holds user-authored prompt text, an
- * `@mention` chip, or real uploaded media/file items. Ignores Gemini's always-mounted
- * empty `<div class="file-preview-container"><!----></div>` wrapper and feature-flag
- * classes like `enable-inline-at-mention-chips` on synthetic subagent wakeup turns.
- */
-export function elementHasUserPromptContent(
-  userEl: {
-    querySelector: (selector: string) => unknown;
-    querySelectorAll: (selector: string) => Iterable<{ children?: { length: number } }>;
-  },
-  cleanText: string,
-): boolean {
-  if (cleanText.length > 0) return true;
-  if (
-    userEl.querySelector(
-      "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .uploaded-file-preview, [data-at-mention-chip], .query-mention-chip",
-    )
-  ) {
-    return true;
-  }
-  for (const c of userEl.querySelectorAll(
-    ".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]",
-  )) {
-    if ((c.children?.length ?? 0) > 0) return true;
-  }
-  return false;
 }
 
 export function normalizeTurnOrResponseHex(raw: string | null | undefined): string | null {
@@ -519,7 +493,9 @@ export default definePlugin({
     const hasUserPromptContent = (userEl: HTMLElement): boolean =>
       elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
 
-    const pairedModelResponse = (userEl: HTMLElement, msgs = gemini.messages()): HTMLElement | null => {
+    const rawMessages = () => gemini.messages({ includeSynthetic: true });
+
+    const pairedModelResponse = (userEl: HTMLElement, msgs = rawMessages()): HTMLElement | null => {
       const turnEl = userEl.closest<HTMLElement>(gemini.SEL.conversationTurn);
       const idx = msgs.findIndex((m) => m.el === userEl);
       if (idx >= 0 && msgs[idx + 1]?.role === "model") {
@@ -532,7 +508,7 @@ export default definePlugin({
       return null;
     };
 
-    const pairedUserQuery = (modelEl: HTMLElement, msgs = gemini.messages()): HTMLElement | null => {
+    const pairedUserQuery = (modelEl: HTMLElement, msgs = rawMessages()): HTMLElement | null => {
       const turnEl = modelEl.closest<HTMLElement>(gemini.SEL.conversationTurn);
       const turnContentUsers = turnEl
         ? [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.userQuery)].filter(hasUserPromptContent)
@@ -611,7 +587,7 @@ export default definePlugin({
 
     const computeModelFallbackBundle = (
       modelEl: HTMLElement,
-      msgs = gemini.messages(),
+      msgs = rawMessages(),
       cid = gemini.route().conversationId,
     ): FallbackBundle => {
       const all: string[] = [];
@@ -675,7 +651,7 @@ export default definePlugin({
 
     const resolveKey = (
       el: HTMLElement,
-      msgs = gemini.messages(),
+      msgs = rawMessages(),
     ): {
       key: string;
       isFallback: boolean;
@@ -927,7 +903,7 @@ export default definePlugin({
       return { firstModelT, ghostUserT };
     }
 
-    function label(el: HTMLElement, msgs = gemini.messages()) {
+    function label(el: HTMLElement, msgs = rawMessages()) {
       const isUser = el.matches(gemini.SEL.userQuery);
       if (isUser && !hasUserPromptContent(el)) {
         // Hidden/empty subagent wakeup placeholder: never display a floating ghost timestamp.
@@ -1184,7 +1160,7 @@ export default definePlugin({
     const relabel = () => {
       relabelScheduled = false;
       refreshKnownSidebarIds();
-      const msgs = gemini.messages();
+      const msgs = rawMessages();
       reconcileInflight(msgs);
       msgs.forEach((m) => label(m.el, msgs));
       for (const m of msgs) {
@@ -1205,7 +1181,7 @@ export default definePlugin({
       if (!pendingStamps.has(el)) {
         pendingStamps.set(el, t);
       }
-      const msgs = gemini.messages();
+      const msgs = rawMessages();
       const info = resolveKey(el, msgs);
       if (!info) {
         label(el, msgs);
@@ -1276,15 +1252,26 @@ export default definePlugin({
     document.addEventListener(
       "keydown",
       (e) => {
-        if (e.key === "Enter" && !e.shiftKey && !e.isComposing && gemini.editor()?.contains(e.target as Node)) onSend();
+        if (
+          e.key === "Enter" &&
+          !e.shiftKey &&
+          !e.altKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.isComposing &&
+          e.keyCode !== 229 &&
+          gemini.editor()?.contains(e.target as Node)
+        ) {
+          onSend();
+        }
       },
       { capture: true, signal: ctx.signal },
     );
     document.addEventListener(
       "click",
       (e) => {
-        const btn = (e.target as HTMLElement).closest?.<HTMLElement>(SEND_OR_STEER_BTN_SEL);
-        if (btn && !btn.matches(".stop, [disabled]") && !btn.closest(".stop")) onSend();
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEND_OR_STEER_BTN_SEL);
+        if (btn && !btn.className?.toString().includes("ggpp-") && isActionableSendButton(btn)) onSend();
       },
       { capture: true, signal: ctx.signal },
     );
@@ -1331,7 +1318,7 @@ export default definePlugin({
       sentIn = null;
       replyStart = 0;
       setTimeout(() => {
-        const msgs = gemini.messages();
+        const msgs = rawMessages();
         const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
         const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m) => m.role === "model"));
         let stepOffset = 0;
@@ -1372,7 +1359,7 @@ export default definePlugin({
         return;
       }
       const now = Date.now();
-      const all = gemini.qa(gemini.SEL.userQuery);
+      const all = gemini.qa(gemini.SEL.userQuery).filter(hasUserPromptContent);
       const isLast = all.length === 0 || all[all.length - 1] === el;
       const freshSent = validSentAt(now, 15_000);
       if (freshSent && isLast) {
@@ -1411,7 +1398,7 @@ export default definePlugin({
         const now = Date.now();
         const all = gemini.qa(gemini.SEL.modelResponse);
         const isLast = all.length === 0 || all[all.length - 1] === el;
-        const msgs = gemini.messages();
+        const msgs = rawMessages();
         const info = resolveKey(el, msgs);
         const hasExistingStamp = hasStoredStamp(el, info);
         const idx = msgs.findIndex((m) => m.el === el);

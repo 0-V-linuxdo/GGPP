@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 
@@ -109,7 +110,7 @@ export default definePlugin({
       "click",
       (e) => {
         if (e.button !== 0 || getSelection()?.toString()) return;
-        const line = (e.target as HTMLElement).closest?.<HTMLElement>("user-query :is(.ggpp-uq, .ggpp-quote-line, blockquote)");
+        const line = eventElement(e.target)?.closest?.<HTMLElement>("user-query :is(.ggpp-uq, .ggpp-quote-line, blockquote)");
         const user = line?.closest<HTMLElement>(gemini.SEL.userQuery);
         if (!line || !user) return;
         if (jump(user, line.textContent ?? "")) {

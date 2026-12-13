@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { h, icon } from "../../../../src/lib/dom";
+import { eventElement, h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
@@ -56,14 +56,15 @@ export default definePlugin({
       @media (prefers-reduced-motion: reduce) { side-navigation-content .expandable-section-header-actions { transition: none; } }`
           : ""
       }
-      .ggpp-sb-plus { all: unset; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: inherit; }
+      .ggpp-sb-plus { all: unset; pointer-events: auto; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: inherit; }
+      .ggpp-sb-plus > * { pointer-events: none; }
       .ggpp-sb-plus:hover { background: rgb(127 127 127 / 16%); }
       .ggpp-sb-check {
         position: absolute; left: 4px; top: 50%; transform: translateY(-50%); z-index: 2; width: 16px; height: 16px; margin: 0;
-        accent-color: var(--ggpp-accent); cursor: pointer; opacity: 0;
+        accent-color: var(--ggpp-accent); cursor: pointer; opacity: 0; pointer-events: none;
       }
       gem-nav-list-item[data-test-id='conversation'] { position: relative; }
-      gem-nav-list-item[data-test-id='conversation']:hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check { opacity: 1; }
+      gem-nav-list-item[data-test-id='conversation']:hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check { opacity: 1; pointer-events: auto; }
       gem-nav-list-item.ggpp-sb-selected > a { background: color-mix(in srgb, var(--ggpp-accent) 14%, transparent) !important; }
       .ggpp-sb-bar {
         display: flex; align-items: center; gap: 6px; margin: 4px 8px; padding: 6px 6px 6px 12px; border-radius: 18px;
@@ -118,9 +119,9 @@ export default definePlugin({
       document.addEventListener(
         "click",
         (e) => {
-          const t = e.target as HTMLElement;
-          const nav = t.closest?.(gemini.SEL.sidenav);
-          if (!nav || t.closest("a, button, input, textarea, [role='button'], [role='menuitem'], sidenav-mavatar-footer, .ggpp-sb-bar")) return;
+          const t = eventElement(e.target);
+          const nav = t?.closest?.(gemini.SEL.sidenav);
+          if (!nav || t?.closest("a, button, input, textarea, [role='button'], [role='menuitem'], sidenav-mavatar-footer, .ggpp-sb-bar")) return;
           if (getSelection()?.toString()) return;
           gemini.toggleSidenav();
         },
@@ -133,7 +134,7 @@ export default definePlugin({
     const selected = new Set<string>();
     let bar: HTMLElement | null = null;
 
-    const rowId = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/([0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
+    const rowId = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
     const rowFor = (id: string) => gemini.qa(gemini.SEL.conversationRow).find((r) => rowId(r) === id) ?? null;
 
     function sync() {
@@ -242,7 +243,7 @@ export default definePlugin({
       "click",
       (e) => {
         if (!(e.ctrlKey || e.metaKey)) return;
-        const row = (e.target as HTMLElement).closest?.(gemini.SEL.conversationRow);
+        const row = eventElement(e.target)?.closest?.(gemini.SEL.conversationRow);
         const id = row && rowId(row);
         if (!id) return;
         e.preventDefault();

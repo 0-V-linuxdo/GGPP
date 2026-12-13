@@ -23,9 +23,10 @@ export default definePlugin({
     ctx.css(`
       code-block.ggpp-collapsed pre { max-height: calc(${previewLines} * 1.5em + 24px); overflow: hidden !important; mask-image: linear-gradient(#000 60%, transparent); }
       .ggpp-cb-toggle {
-        all: unset; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 6px 0;
+        all: unset; pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 6px 0;
         font: 500 12px/16px var(--ggpp-font); color: var(--gem-sys-color--on-surface-variant, currentColor); cursor: pointer;
       }
+      .ggpp-cb-toggle > * { pointer-events: none; }
       .ggpp-cb-toggle:hover { text-decoration: underline; }
       code-block:not(.ggpp-collapsed) .ggpp-cb-toggle svg { transform: rotate(180deg); }
     `);
@@ -48,15 +49,20 @@ export default definePlugin({
       };
     }
 
-    // Wait for streaming blocks to finish so the line count is final.
+    // Wait for streaming blocks to finish so the line count is final, while still folding remounted historical blocks.
+    const undos = new Map<HTMLElement, () => void>();
     const scan = () => {
-      if (gemini.isGenerating()) return;
+      for (const [el] of [...undos]) {
+        if (!el.isConnected) undos.delete(el);
+      }
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      const streamingResp = gemini.isGenerating() ? (responses[responses.length - 1] ?? null) : null;
       for (const b of gemini.qa(`${gemini.SEL.modelResponse} ${gemini.SEL.codeBlock}`)) {
+        if (streamingResp && streamingResp.contains(b)) continue;
         const undo = setup(b);
-        if (undo) undos.push(undo);
+        if (undo) undos.set(b, undo);
       }
     };
-    const undos: (() => void)[] = [];
     ctx.cleanup(() => undos.forEach((u) => u()));
     ctx.cleanup(gemini.watch(`${gemini.SEL.modelResponse} ${gemini.SEL.codeBlock}`, () => void setTimeout(scan, 200)));
     ctx.on("gemini:response-end", () => setTimeout(scan, 300));

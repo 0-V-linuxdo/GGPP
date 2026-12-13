@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { h, isEditable, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi } from "../gemini";
+import { readableText, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
 /** Pin models from Gemini's model picker as one-click chips next to it; Ctrl+M cycles the pinned ones. */
@@ -46,10 +46,10 @@ export default definePlugin({
 
     ctx.css(`
       body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, gem-menu) { opacity: 0 !important; pointer-events: none !important; }
-      .ggpp-ms { display: inline-flex; align-items: center; gap: 2px; margin-inline: 2px; }
+      .ggpp-ms { display: inline-flex; align-items: center; gap: 2px; margin-inline: 2px; pointer-events: auto; position: relative; z-index: 2; }
       .ggpp-ms:empty { display: none; }
       .ggpp-ms-chip {
-        all: unset; box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: 16px; cursor: pointer; white-space: nowrap;
+        all: unset; pointer-events: auto; box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: 16px; cursor: pointer; white-space: nowrap;
         font: 500 13px/32px "Google Sans", var(--ggpp-font); color: var(--gem-sys-color--on-surface-variant, currentColor);
       }
       .ggpp-ms-chip:hover { background: rgb(127 127 127 / 14%); }
@@ -62,7 +62,7 @@ export default definePlugin({
     `);
 
     const trigger = () => gemini.q(gemini.SEL.modeButton);
-    const currentName = () => trigger()?.getAttribute("aria-label")?.match(/currently\s+(.+)$/i)?.[1]?.trim() ?? trigger()?.innerText.trim() ?? "";
+    const currentName = () => trigger()?.getAttribute("aria-label")?.match(/currently\s+(.+)$/i)?.[1]?.trim() ?? readableText(trigger()) ?? "";
     const isCurrent = (m: Mode) => {
       const cur = currentName().toLowerCase();
       return !!cur && (m.name.toLowerCase() === cur || m.name.toLowerCase().endsWith(` ${cur}`));
@@ -70,7 +70,7 @@ export default definePlugin({
 
     function learn(items: HTMLElement[]) {
       const found = items.map((el) => {
-        const lines = el.innerText.split("\n").map((l) => l.trim()).filter(Boolean);
+        const lines = readableText(el).split("\n").map((l) => l.trim()).filter(Boolean);
         return { id: el.dataset.testId!.replace("bard-mode-option-", ""), name: lines[0] ?? "", hint: lines.slice(1).join(" ") };
       });
       if (!found.length || JSON.stringify(found) === JSON.stringify(catalog)) return;
@@ -82,22 +82,31 @@ export default definePlugin({
     // Learn the catalog whenever the picker is opened.
     ctx.cleanup(gemini.watch(OPTION, () => void nextFrame(() => learn(gemini.qa(OPTION)))));
 
-    async function silently<T>(fn: () => Promise<T>): Promise<T | undefined> {
-      const btn = trigger();
-      if (!btn) return undefined;
-      document.body.classList.add("ggpp-ms-silent");
-      try {
-        btn.click();
-        return await fn();
-      } finally {
-        await sleep(30);
-        if (document.querySelector(OPTION)) {
-          document.querySelector<HTMLElement>(".cdk-overlay-backdrop")?.click();
-          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    let silentQueue: Promise<unknown> = Promise.resolve();
+    let silentDepth = 0;
+    function silently<T>(fn: () => Promise<T>): Promise<T | undefined> {
+      const run = async (): Promise<T | undefined> => {
+        const btn = trigger();
+        if (!btn) return undefined;
+        silentDepth++;
+        document.body.classList.add("ggpp-ms-silent");
+        try {
+          btn.click();
+          return await fn();
+        } finally {
+          await sleep(30);
+          if (document.querySelector(OPTION)) {
+            document.querySelector<HTMLElement>(".cdk-overlay-backdrop")?.click();
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          }
+          await sleep(200);
+          silentDepth = Math.max(0, silentDepth - 1);
+          if (silentDepth === 0) document.body.classList.remove("ggpp-ms-silent");
         }
-        await sleep(200);
-        document.body.classList.remove("ggpp-ms-silent");
-      }
+      };
+      const next = silentQueue.then(run, run);
+      silentQueue = next.then(() => undefined, () => undefined);
+      return next;
     }
 
     async function waitOptions() {

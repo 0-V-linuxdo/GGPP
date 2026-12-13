@@ -1,7 +1,15 @@
 import { definePlugin } from "../../shims/types";
-import { isVisible, nextFrame } from "../../../../src/lib/dom";
+import { eventElement, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGenerating } from "./taskLayout";
-import { evaluateAwayCompletion, hasActiveThinkingOrToolCall, hasRunningSubagents, rowShowsNativeSpinner, type AwayEntry } from "./generationState";
+import {
+  evaluateAwayCompletion,
+  hasActiveThinkingOrToolCall,
+  hasLiveSteerOrPendingContinuation,
+  hasRunningSubagents,
+  rowShowsNativeSpinner,
+  type AwayEntry,
+} from "./generationState";
+import { readSidebarConversations } from "./sidebarSync";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -34,7 +42,7 @@ export const SEL = {
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: "[data-test-id='bard-mode-menu-button']",
-  sendButton: ":is([data-test-id='send-button-container'], .send-button-container) :is(gem-icon-button.send-button button, button)",
+  sendButton: ":is([data-test-id='send-button-container'], .send-button-container) :is(gem-icon-button.send-button button, button:not([class*='ggpp-']))",
   stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[aria-label='Stop response'], button[aria-label*='停止'])",
   mic: "speech-dictation-mic-button",
   sidenav: "side-navigation-content",
@@ -112,7 +120,48 @@ function textOf(el: Element | null | undefined) {
 
 /** innerText is empty for content-visibility-skipped / off-screen turns; textContent still has the card. */
 export function readableText(el: Element | null | undefined): string {
-  return (el as HTMLElement | null)?.innerText?.trim() || el?.textContent?.trim() || "";
+  const inner = (el as HTMLElement | null)?.innerText?.trim();
+  if (inner) return inner;
+  if (
+    el &&
+    typeof el.cloneNode === "function" &&
+    typeof (el as ParentNode).querySelector === "function" &&
+    (el as ParentNode).querySelector("script, style, [class*='ggpp-'], [id^='ggpp-']")
+  ) {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.("script, style, [class*='ggpp-'], [id^='ggpp-']").forEach((n) => n.remove());
+    return clone.textContent?.trim() ?? "";
+  }
+  return el?.textContent?.trim() || "";
+}
+
+/**
+ * True only when a `<user-query>` actually holds user-authored prompt text, an
+ * `@mention` chip, or real uploaded media/file items. Ignores Gemini's always-mounted
+ * empty `<div class="file-preview-container"><!----></div>` wrapper and feature-flag
+ * classes like `enable-inline-at-mention-chips` on synthetic subagent wakeup turns.
+ */
+export function elementHasUserPromptContent(
+  userEl: {
+    querySelector: (selector: string) => unknown;
+    querySelectorAll: (selector: string) => Iterable<{ children?: { length: number } }>;
+  },
+  cleanText: string,
+): boolean {
+  if (cleanText.length > 0) return true;
+  if (
+    userEl.querySelector(
+      "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .uploaded-file-preview, [data-at-mention-chip], .query-mention-chip",
+    )
+  ) {
+    return true;
+  }
+  for (const c of userEl.querySelectorAll(
+    ".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]",
+  )) {
+    if ((c.children?.length ?? 0) > 0) return true;
+  }
+  return false;
 }
 
 /**
@@ -122,16 +171,19 @@ export function readableText(el: Element | null | undefined): string {
  */
 export function isActionableSendButton(
   btn: {
+    disabled?: boolean;
     matches?: (sel: string) => boolean;
     closest?: (sel: string) => unknown;
+    querySelector?: (sel: string) => unknown;
     hasAttribute?: (name: string) => boolean;
     getAttribute?: (name: string) => string | null;
   } | null | undefined,
 ): boolean {
   if (!btn) return false;
-  if (btn.hasAttribute?.("disabled") || btn.getAttribute?.("aria-disabled") === "true") return false;
+  if (btn.disabled === true || btn.hasAttribute?.("disabled") || btn.getAttribute?.("aria-disabled") === "true") return false;
   if (btn.matches?.(".stop, [disabled], [aria-disabled='true']")) return false;
-  if (btn.closest?.(".stop")) return false;
+  if (btn.closest?.(".stop, [disabled], [aria-disabled='true']")) return false;
+  if (btn.querySelector?.("[fonticon='stop'], [data-mat-icon-name='stop']")) return false;
   const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
   if (/^(?:stop\b|停止)/i.test(aria)) return false;
   return true;
@@ -155,6 +207,14 @@ export default definePlugin({
     let generatingTitle = "";
     /** Per-conversation generation start times preserved across chat switches. */
     const startedAtByConv = new Map<string, number>();
+    const knownSidebarConvIds = new Set<string>();
+    const refreshKnownSidebarIds = () => {
+      try {
+        for (const id of readSidebarConversations(document, SEL).byId.keys()) knownSidebarConvIds.add(id);
+      } catch {
+        /* ignore in minimal test DOM */
+      }
+    };
     let scheduled = false;
 
     const q = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) =>
@@ -208,16 +268,37 @@ export default definePlugin({
     }
 
     function checkRoute() {
+      refreshKnownSidebarIds();
       if (location.href === route.href) return;
       const prev = route;
       route = parseRoute();
-      // A brand-new chat gets its id while the first reply streams.
-      if (generating && generatingIn === null && prev.conversationId === null) {
+      // A brand-new chat gets its id while the first reply streams (never when clicking an existing sidebar chat from /app).
+      const isNewPromotion =
+        prev.conversationId === null &&
+        !!route.conversationId &&
+        !knownSidebarConvIds.has(route.conversationId);
+      if (generating && generatingIn === null && isNewPromotion && isGenerating()) {
         generatingIn = route.conversationId;
         if (route.conversationId && generatingSince > 0) {
           startedAtByConv.set(route.conversationId, generatingSince);
         }
+      } else if (generating && prev.conversationId !== route.conversationId) {
+        if (generatingIn !== null && route.conversationId !== generatingIn) {
+          leave();
+          if (!isGenerating()) {
+            clearTimeout(endTimer);
+            endTimer = undefined;
+            generating = false;
+            ctx.emit("gemini:generating", false);
+          }
+        } else if (generatingIn === null && !isGenerating()) {
+          clearTimeout(endTimer);
+          endTimer = undefined;
+          generating = false;
+          ctx.emit("gemini:generating", false);
+        }
       }
+      if (route.conversationId) knownSidebarConvIds.add(route.conversationId);
       ctx.emit("gemini:route", { route, prev });
     }
 
@@ -226,6 +307,9 @@ export default definePlugin({
       return all.find(isVisible) ?? all[0] ?? null;
     }
 
+    const hasUserPromptContent = (el: HTMLElement): boolean =>
+      elementHasUserPromptContent(el, messageText(el, "user"));
+
     function isGenerating() {
       const hasStop = qa(SEL.stop).some((el) =>
         stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
@@ -233,7 +317,15 @@ export default definePlugin({
       return (
         hasStop ||
         hasRunningSubagents(document, SEL.modelResponse) ||
-        hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error)
+        hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error) ||
+        hasLiveSteerOrPendingContinuation(document, {
+          turnSel: SEL.conversationTurn,
+          userSel: SEL.userQuery,
+          modelSel: SEL.modelResponse,
+          actionsSel: SEL.responseActions,
+          errorSel: SEL.error,
+          hasPromptContent: hasUserPromptContent,
+        })
       );
     }
 
@@ -243,7 +335,8 @@ export default definePlugin({
       if (fromRow) return fromRow;
       const t = document.title.replace(/\s*[-–|]\s*(Google\s+)?Gemini\s*$/i, "").trim();
       if (t && !/^(Google )?Gemini$/i.test(t)) return t;
-      const first = messageEls().find((el) => el.matches(SEL.userQuery)) ?? messageEls()[0] ?? q(SEL.userQuery);
+      const contentEls = messageEls().filter((el) => !el.matches(SEL.userQuery) || hasUserPromptContent(el));
+      const first = contentEls.find((el) => el.matches(SEL.userQuery)) ?? contentEls[0];
       return first ? messageText(first, first.matches(SEL.userQuery) ? "user" : "model").replace(/\s+/g, " ").trim().slice(0, 60) || "Gemini" : "Gemini";
     }
 
@@ -385,8 +478,15 @@ export default definePlugin({
       watchers.clear();
     });
 
-    const responseId = (el: HTMLElement) =>
-      q(SEL.messageContent, el)?.id.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "") || null;
+    const responseId = (el: HTMLElement) => {
+      const raw =
+        q(SEL.messageContent, el)?.id ||
+        q("[id*='r_']", el)?.id ||
+        el.closest<HTMLElement>(".conversation-container[id]")?.id ||
+        "";
+      const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "").trim();
+      return cleaned || null;
+    };
 
     function messageEls(): HTMLElement[] {
       // Named Chat/Task hosts only. Extra custom children of .conversation-container
@@ -395,8 +495,11 @@ export default definePlugin({
       return qa(`${SEL.userQuery}, ${SEL.modelResponse}`);
     }
 
-    function messages(): Message[] {
-      return messageEls().map((el, index) => {
+    function messages(opts?: { includeSynthetic?: boolean }): Message[] {
+      const list = opts?.includeSynthetic
+        ? messageEls()
+        : messageEls().filter((el) => !el.matches(SEL.userQuery) || hasUserPromptContent(el));
+      return list.map((el, index) => {
         const role: Role = el.matches(SEL.userQuery) ? "user" : "model";
         return { role, el, index, text: messageText(el, role) };
       });
@@ -412,7 +515,7 @@ export default definePlugin({
         const box = q(SEL.userText, el);
         if (box && typeof box.cloneNode === "function") {
           const clone = box.cloneNode(true) as HTMLElement;
-          clone.querySelectorAll?.(".cdk-visually-hidden, .sr-only").forEach((n) => n.remove());
+          clone.querySelectorAll?.(".cdk-visually-hidden, .sr-only, .visually-hidden").forEach((n) => n.remove());
           const fromBox = clone.textContent?.trim() ?? "";
           if (fromBox) return fromBox;
         }
@@ -420,11 +523,10 @@ export default definePlugin({
           const clone = el.cloneNode(true) as HTMLElement;
           clone
             .querySelectorAll?.(
-              ".cdk-visually-hidden, .sr-only, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, [class*='ggpp-'], [id^='ggpp-']",
+              ".cdk-visually-hidden, .sr-only, .visually-hidden, script, style, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, [class*='ggpp-'], [id^='ggpp-']",
             )
             .forEach((n) => n.remove());
-          const cleaned = clone.textContent?.trim() ?? "";
-          if (cleaned) return cleaned;
+          return clone.textContent?.trim() ?? "";
         }
         return textOf(el);
       }
@@ -435,6 +537,8 @@ export default definePlugin({
     function setEditorText(text: string, append = false) {
       const ed = editor();
       if (!ed) return false;
+      const beforeText = textOf(ed);
+      const targetText = append && beforeText ? `${beforeText}${text}` : text;
       ed.focus();
       const sel = getSelection();
       if (sel) {
@@ -444,14 +548,44 @@ export default definePlugin({
         sel.removeAllRanges();
         sel.addRange(range);
       }
-      if (!text) {
-        if (!document.execCommand("delete") || textOf(ed)) {
-          ed.textContent = "";
+      const norm = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+      if (!targetText) {
+        const ok = document.execCommand("delete");
+        if (!ok || textOf(ed) || (ed.textContent ?? "").trim()) {
+          if (typeof ed.replaceChildren === "function" && typeof document.createElement === "function") {
+            const p = document.createElement("p");
+            p.append(document.createElement("br"));
+            ed.replaceChildren(p);
+          } else {
+            ed.textContent = "";
+          }
           ed.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
         }
-      } else if (!document.execCommand("insertText", false, text) || (!append && !textOf(ed))) {
-        ed.textContent = text;
-        ed.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+      } else {
+        const ok = document.execCommand("insertText", false, text);
+        const after = norm(textOf(ed));
+        const expected = norm(targetText);
+        if (!ok || (append ? !after.endsWith(norm(text)) : after !== expected)) {
+          if (typeof ed.replaceChildren === "function" && typeof document.createElement === "function") {
+            const paragraphs = targetText.replace(/\r\n?/g, "\n").split("\n").map((line) => {
+              const p = document.createElement("p");
+              if (line) p.textContent = line;
+              else p.append(document.createElement("br"));
+              return p;
+            });
+            ed.replaceChildren(...paragraphs);
+            if (sel) {
+              const endRange = document.createRange();
+              endRange.selectNodeContents(ed);
+              endRange.collapse(false);
+              sel.removeAllRanges();
+              sel.addRange(endRange);
+            }
+          } else {
+            ed.textContent = targetText;
+          }
+          ed.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
+        }
       }
       return true;
     }
@@ -497,6 +631,7 @@ export default definePlugin({
     const findConversationRow = (id: string) =>
       qa(SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(SEL.conversationLink)?.href.includes(id)) ?? null;
     ctx.setInterval(() => {
+      checkRoute();
       const now = Date.now();
       for (const [id, a] of away) {
         if (id === route.conversationId) {
@@ -543,18 +678,31 @@ export default definePlugin({
     document.addEventListener(
       "keydown",
       (e) => {
-        if (e.key === "Enter" && !e.shiftKey && !e.isComposing && editor()?.contains(e.target as Node)) onSend();
+        if (
+          e.key === "Enter" &&
+          !e.shiftKey &&
+          !e.altKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.isComposing &&
+          e.keyCode !== 229 &&
+          editor()?.contains(e.target as Node)
+        ) {
+          onSend();
+        }
       },
       { capture: true, signal: ctx.signal },
     );
     document.addEventListener(
       "click",
       (e) => {
-        if ((e.target as HTMLElement).closest?.("[data-test-id='send-button-container'] button")) onSend();
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEL.sendButton);
+        if (btn && isActionableSendButton(btn)) onSend();
       },
       { capture: true, signal: ctx.signal },
     );
     ctx.on("net:stream-start", (e: { conversationId: string | null; requestId: string }) => {
+      checkRoute();
       // A reply request you didn't just send (e.g. Gemini retrying a reply in a chat you left) cancels
       // pending "done" calls; one you sent in the chat on screen doesn't.
       if (Date.now() - sentAt > 1500) {
@@ -578,6 +726,7 @@ export default definePlugin({
       }
     });
     ctx.on("net:stream-end", (e: { conversationId: string | null; requestId: string; error: boolean }) => {
+      checkRoute();
       // Gemini opens a short and a long processSession per send; the reply text streams in the long one.
       const id = requests.get(e.requestId);
       requests.delete(e.requestId);
@@ -627,7 +776,6 @@ export default definePlugin({
       responseId,
       sendButton: () =>
         qa(SEL.sendButton).find((b) => isVisible(b) && isActionableSendButton(b)) ??
-        qa(SEL.sendButton).find(isVisible) ??
         null,
       send() {
         const btn = qa(SEL.sendButton).find((b) => isVisible(b) && isActionableSendButton(b));
@@ -638,6 +786,7 @@ export default definePlugin({
         return true;
       },
       isGenerating: () => generating,
+      hasUserPromptContent,
       messages,
       messageText,
       scroller: () => {
@@ -692,7 +841,8 @@ export type GeminiApi = {
   sendButton(): HTMLElement | null;
   send(): boolean;
   isGenerating(): boolean;
-  messages(): Message[];
+  hasUserPromptContent(userEl: HTMLElement): boolean;
+  messages(opts?: { includeSynthetic?: boolean }): Message[];
   messageText(el: HTMLElement, role?: Role): string;
   scroller(): HTMLElement | null;
   sidenav(): HTMLElement | null;

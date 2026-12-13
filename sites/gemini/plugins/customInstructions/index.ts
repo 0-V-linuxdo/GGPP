@@ -1,10 +1,17 @@
 import { definePlugin } from "../../shims/types";
-import { h, icon, uid } from "../../../../src/lib/dom";
+import { eventElement, h, icon, uid } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { ChatBarApi } from "../chatBar";
-import type { GeminiApi } from "../gemini";
+import { isActionableSendButton, type GeminiApi } from "../gemini";
+import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
+
+export interface CustomInstructionsApi {
+  apply(text: string, conversationKey?: string): string;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Named instruction presets you assign to conversations. When you send a
@@ -48,39 +55,84 @@ export default definePlugin({
     /** Key "new" holds the preset for the next new chat; it moves to the real id once Gemini assigns one. */
     const keyFor = () => gemini.route().conversationId ?? "new";
     const presetFor = (key: string) => presets.find((p) => p.id === assigned[key]);
+    const knownSidebarIds = new Set<string>();
+    const refreshSidebarIds = () => {
+      for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) knownSidebarIds.add(id);
+    };
+    refreshSidebarIds();
 
     ctx.on("gemini:route", ({ route, prev }) => {
-      if (prev.conversationId === null && route.conversationId && assigned.new) {
+      if (prev.conversationId === null && route.conversationId && assigned.new && !knownSidebarIds.has(route.conversationId)) {
         assigned[route.conversationId] = assigned.new;
         delete assigned.new;
         void save();
       }
+      refreshSidebarIds();
+      if (route.conversationId) knownSidebarIds.add(route.conversationId);
     });
 
+    function applyPreset(rawText: string, k = keyFor()): string {
+      const preset = presetFor(k);
+      const prefix = preset?.prompt.trim() ?? "";
+      if (!prefix) return rawText;
+      if (ctx.settings.scope === "first" && gemini.messages().some((m) => m.role === "user")) return rawText;
+      const trimmed = rawText.trim();
+      if (!trimmed || trimmed.startsWith(prefix)) return rawText;
+      return `${prefix}\n\n---\n\n${trimmed}`;
+    }
+
+    ctx.provide("customInstructions", { apply: applyPreset } satisfies CustomInstructionsApi);
+
     let bypass = false;
+    let inFlight = false;
     function intercept(e: Event) {
-      if (bypass) return false;
-      const preset = presetFor(keyFor());
-      if (!preset?.prompt.trim()) return false;
-      if (ctx.settings.scope === "first" && gemini.messages().some((m) => m.role === "user")) return false;
-      const text = gemini.editorText().trim();
-      if (!text || text.startsWith(preset.prompt.trim())) return false;
+      if (bypass || inFlight || !e.isTrusted) return false;
+      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
+      const raw = gemini.editorText();
+      const text = raw.trim();
+      const expanded = applyPreset(text);
+      if (expanded === text) return false;
       e.preventDefault();
       e.stopImmediatePropagation();
-      gemini.setEditorText(`${preset.prompt.trim()}\n\n---\n\n${text}`);
-      // Let Gemini's editor model catch up, then send for real.
-      setTimeout(() => {
-        bypass = true;
-        gemini.send();
-        bypass = false;
-      }, 60);
+      inFlight = true;
+      gemini.setEditorText(expanded);
+      // Angular mounts [data-test-id="send-button-container"] asynchronously (~50-150ms) after editor updates.
+      void (async () => {
+        try {
+          const end = Date.now() + 2000;
+          while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
+            await sleep(40);
+          }
+          bypass = true;
+          const sent = gemini.send();
+          bypass = false;
+          if (!sent) {
+            gemini.setEditorText(raw);
+            ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I.scroll });
+          }
+        } finally {
+          bypass = false;
+          inFlight = false;
+        }
+      })();
       return true;
     }
 
     document.addEventListener(
       "keydown",
       (e) => {
-        if (e.key !== "Enter" || e.shiftKey || e.altKey || e.isComposing || !gemini.editor()?.contains(e.target as Node)) return;
+        if (
+          e.key !== "Enter" ||
+          e.shiftKey ||
+          e.altKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.isComposing ||
+          e.keyCode === 229 ||
+          !gemini.editor()?.contains(e.target as Node)
+        ) {
+          return;
+        }
         intercept(e);
       },
       { capture: true, signal: ctx.signal },
@@ -88,8 +140,8 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
-        const btn = (e.target as HTMLElement).closest?.("[data-test-id='send-button-container'] button");
-        if (btn && !btn.closest(".stop")) intercept(e);
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
+        if (btn && isActionableSendButton(btn)) intercept(e);
       },
       { capture: true, signal: ctx.signal },
     );

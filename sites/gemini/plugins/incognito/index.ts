@@ -23,7 +23,11 @@ export default definePlugin({
       const btn = gemini.q(ENTRY);
       if (!btn) return;
       doneFor = r.href;
-      btn.click();
+      const alreadyOn =
+        btn.getAttribute("aria-pressed") === "true" ||
+        !!btn.closest("[aria-pressed='true']") ||
+        !!gemini.q("temp-chat-button button[aria-pressed='true'], gem-icon-button.temp-chat-button[aria-pressed='true']");
+      if (!alreadyOn) btn.click();
     };
     ctx.cleanup(gemini.watch(ENTRY, () => void setTimeout(tryEnable, 150)));
     ctx.on("gemini:route", ({ route }) => {

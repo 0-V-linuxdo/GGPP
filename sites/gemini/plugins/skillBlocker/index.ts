@@ -1,5 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { coerceListSetting } from "../../runtime";
+import { classString } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 
 /** Hide the Gemini skills (or Gems) you name from lists and menus. Hiding only; nothing is deleted. */
@@ -13,7 +14,7 @@ function container(el: HTMLElement | null): HTMLElement | null {
     const r = cur.getBoundingClientRect();
     const vw = document.documentElement.clientWidth || innerWidth || Number.POSITIVE_INFINITY;
     if (r.height > 420 || r.width > vw * 0.8) return null;
-    if (cur.matches(ROW) || CARDISH.test(cur.tagName) || CARDISH.test(cur.className.toString())) return cur;
+    if (cur.matches(ROW) || CARDISH.test(cur.tagName) || CARDISH.test(classString(cur))) return cur;
   }
   return null;
 }

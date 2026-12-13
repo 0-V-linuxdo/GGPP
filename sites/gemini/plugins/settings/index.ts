@@ -1,6 +1,6 @@
 import type { Kernel, PluginInfo } from "../../shims/kernel";
 import { definePlugin, TAGS, type Tag } from "../../shims/types";
-import { h, icon, isEditable } from "../../../../src/lib/dom";
+import { eventElement, h, icon, isEditable } from "../../../../src/lib/dom";
 import { brandMark } from "../../../../src/lib/brandMark";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
@@ -591,7 +591,7 @@ export default definePlugin({
       (e) => {
         if (!ctx.settings.shortcut) return;
         if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || (e.key !== "," && e.code !== "Comma")) return;
-        if (isEditable(e.target) && !(e.target as HTMLElement).closest?.("rich-textarea")) return;
+        if (isEditable(e.target) && !eventElement(e.target)?.closest?.("rich-textarea")) return;
         e.preventDefault();
         e.stopPropagation();
         if (open) open.close();

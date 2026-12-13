@@ -99,11 +99,40 @@ export function onReady(fn: () => void) {
   else document.addEventListener("DOMContentLoaded", fn, { once: true });
 }
 
+/** Normalize an EventTarget (including Text nodes in Gecko/Blink) to its nearest Element. */
+export function eventElement(target: EventTarget | null | undefined): HTMLElement | null {
+  if (!target) return null;
+  if (typeof Element !== "undefined" && target instanceof Element) return target as HTMLElement;
+  const cand = target as { closest?: unknown; parentElement?: unknown; nodeType?: unknown };
+  if (typeof cand.closest === "function") return target as HTMLElement;
+  const parent = cand.parentElement as { closest?: unknown } | null | undefined;
+  if (parent && (typeof parent.closest === "function" || (typeof Element !== "undefined" && parent instanceof Element))) {
+    return parent as HTMLElement;
+  }
+  return null;
+}
+
+/** Safe class string across HTMLElement (`string`), SVGElement (`SVGAnimatedString`), and test stubs. */
+export function classString(
+  el: { className?: unknown; getAttribute?: (name: string) => string | null } | null | undefined,
+): string {
+  if (!el) return "";
+  const raw = el.className;
+  if (typeof raw === "string") return raw;
+  if (raw && typeof (raw as { baseVal?: unknown }).baseVal === "string") {
+    return (raw as { baseVal: string }).baseVal;
+  }
+  return typeof el.getAttribute === "function" ? (el.getAttribute("class") ?? "") : "";
+}
+
 /** Is the event target an editable field (so global shortcuts should back off)? */
-export function isEditable(target: EventTarget | null) {
-  const el = target as HTMLElement | null;
+export function isEditable(target: EventTarget | null): boolean {
+  const el = eventElement(target);
   if (!el) return false;
-  return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  if (el.isContentEditable) return true;
+  if (typeof el.tagName === "string" && /^(INPUT|TEXTAREA|SELECT)$/i.test(el.tagName)) return true;
+  if (el.parentElement?.isContentEditable) return true;
+  return typeof el.closest === "function" && !!el.closest("[contenteditable='true'], [contenteditable='']");
 }
 
 export function download(filename: string, content: string | Blob, type = "text/plain") {

@@ -60,6 +60,7 @@
 /* toasts */
 #ggpp-layer .ggpp-toasts {
   position: fixed;
+  z-index: 20;
   right: 16px;
   bottom: 16px;
   display: flex;
@@ -110,6 +111,7 @@
 /* modal */
 .ggpp-backdrop {
   position: fixed;
+  z-index: 30;
   inset: 0;
   display: grid;
   place-items: center;
@@ -172,6 +174,7 @@
 /* controls */
 .ggpp-btn {
   all: unset;
+  pointer-events: auto;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -196,6 +199,7 @@
 
 .ggpp-icon-btn {
   all: unset;
+  pointer-events: auto;
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
@@ -207,12 +211,14 @@
   flex: none;
 }
 
+.ggpp-icon-btn > * { pointer-events: none; }
 .ggpp-icon-btn:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }
 .ggpp-icon-btn:focus-visible { outline: 2px solid var(--ggpp-accent); }
 .ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }
 
 .ggpp-switch {
   all: unset;
+  pointer-events: auto;
   box-sizing: border-box;
   position: relative;
   flex: none;
@@ -266,6 +272,7 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
 /* menu */
 .ggpp-menu {
   position: fixed;
+  z-index: 40;
   min-width: 180px;
   max-height: 60vh;
   overflow: auto;

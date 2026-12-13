@@ -1,6 +1,7 @@
 import { definePlugin } from "../../shims/types";
+import { isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi, ResponseEvent } from "../gemini";
+import { readableText, type GeminiApi, type ResponseEvent } from "../gemini";
 import type { UiApi } from "../ui";
 
 /** Retry a reply that ended in an error, using Gemini's own retry control. */
@@ -44,9 +45,18 @@ export default definePlugin({
       ui.toast({ title: `Retrying… (${n}/${ctx.settings.maxRetries})`, icon: I.retry, duration: ctx.settings.delay * 1000 + 1500 });
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (gemini.isGenerating() || gemini.route().conversationId !== e.conversationId) return;
+        const curConvId = gemini.route().conversationId;
+        const sameChat =
+          curConvId === e.conversationId ||
+          (e.conversationId === null && !!curConvId && gemini.qa(gemini.SEL.modelResponse).length <= 2);
+        if (gemini.isGenerating() || !sameChat || !!gemini.editorText().trim()) return;
         const last = gemini.qa(gemini.SEL.modelResponse).pop();
-        const btn = last?.querySelector<HTMLElement>(RETRY) ?? gemini.qa(RETRY).pop();
+        const turn = last?.closest<HTMLElement>(gemini.SEL.conversationTurn);
+        // Never fall back to document-wide `qa(RETRY).pop()`, which clicks an earlier turn's Redo button and wipes later history.
+        const btn =
+          [...(last?.querySelectorAll<HTMLElement>(RETRY) ?? []), ...(turn?.querySelectorAll<HTMLElement>(RETRY) ?? [])].find(
+            (b) => isVisible(b) && !b.hasAttribute("disabled") && b.getAttribute("aria-disabled") !== "true",
+          ) ?? null;
         if (!btn) {
           ui.toast({ title: "Couldn't find Gemini's retry button." });
           return;
@@ -55,9 +65,12 @@ export default definePlugin({
         btn.click();
         // Redo may open a small menu of variants; pick the plain retry.
         setTimeout(() => {
-          const opened = [...document.querySelectorAll<HTMLElement>(MENU_ITEM)].filter((el) => !before.has(el) && el.offsetParent);
+          const opened = [...document.querySelectorAll<HTMLElement>(MENU_ITEM)].filter((el) => !before.has(el) && isVisible(el));
           if (!opened.length) return;
-          (opened.find((el) => /try again|redo|regenerate|重试|重新生成/i.test(el.innerText)) ?? opened[0]).click();
+          const choice =
+            opened.find((el) => /try again|retry|redo|regenerate|重试|重新生成/i.test(readableText(el))) ??
+            opened.find((el) => !el.querySelector("input, textarea") && el.getAttribute("aria-disabled") !== "true");
+          choice?.click();
         }, 350);
       }, ctx.settings.delay * 1000);
     });

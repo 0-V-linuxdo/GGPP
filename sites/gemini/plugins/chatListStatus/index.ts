@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { h, isVisible, nextFrame } from "../../../../src/lib/dom";
+import { classString, h, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
 import { shouldHideChatListStatus } from "../gemini/taskLayout";
@@ -80,8 +80,7 @@ function isMenuChrome(el: Element): boolean {
 }
 
 function classNameOf(el: Element): string {
-  const value = (el as HTMLElement).className;
-  return typeof value === "string" ? value : String(value || "");
+  return classString(el);
 }
 
 function isPinChrome(el: Element): boolean {
@@ -345,7 +344,7 @@ export default definePlugin({
       return mi;
     };
 
-    const idOf = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/([0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
+    const idOf = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
 
     function paint() {
       for (const row of gemini.qa(gemini.SEL.conversationRow)) {

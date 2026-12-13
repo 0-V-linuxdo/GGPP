@@ -1,8 +1,10 @@
 import { definePlugin } from "../../shims/types";
-import { debounce, h, icon, uid } from "../../../../src/lib/dom";
+import { debounce, eventElement, h, icon, uid } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { ModelsApi } from "../betterModeSelect";
+import type { CustomInstructionsApi } from "../customInstructions";
 import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
 import { adopt, MAX_ITEMS, MAX_TEXT, move, prune, type Item, type Queues } from "./store";
 
@@ -91,6 +93,13 @@ export default definePlugin({
     let queues: Queues = ctx.settings.persistAcrossRefresh ? prune(await ctx.data.get<Queues>("queues", {}), Date.now()) : {};
     /** Chats whose queue stopped because a reply was stopped or failed. */
     const paused = new Set<string>();
+    const knownSidebarIds = new Set<string>();
+    const refreshSidebarIds = () => {
+      for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) knownSidebarIds.add(id);
+    };
+    refreshSidebarIds();
+    let adoptedNewKey: string | null = null;
+    let pendingImmediate: { k: string; id: string } | null = null;
     let sending = false;
     let collapsed = false;
     type TrayMount = {
@@ -123,14 +132,35 @@ export default definePlugin({
     });
 
     const replying = () => gemini.isGenerating();
+    const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
+    const composerHasAttachments = (): boolean => {
+      const comp = gemini.composer();
+      if (!comp) return false;
+      if (comp.querySelector("uploader-file-preview, user-query-file-preview, .uploaded-file-preview")) return true;
+      for (const c of comp.querySelectorAll(".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]")) {
+        if (c.children.length > 0) return true;
+      }
+      return false;
+    };
 
     // ---------- queueing ----------
 
     window.addEventListener(
       "keydown",
       (e) => {
-        if (e.key !== "Enter" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+        if (e.key !== "Enter" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.keyCode === 229) return;
         if (!gemini.editor()?.contains(e.target as Node) || !replying()) return;
+        if (sending) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          return;
+        }
+        if (composerHasAttachments()) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          ui.toast({ title: "Attachments can't be queued", body: "Wait for this reply to finish or stop it before sending files.", icon: I.list });
+          return;
+        }
         const k = key();
         const text = gemini.editorText().trim();
         if (!k || !text) return;
@@ -166,12 +196,19 @@ export default definePlugin({
     };
 
     const canClickSend = () => isActionableSendButton(gemini.sendButton());
+    const contentUsers = () => gemini.qa(gemini.SEL.userQuery).filter((u) => gemini.hasUserPromptContent(u));
 
     async function sendItem(k: string, it: Item, opts: { immediate?: boolean } = {}) {
       const immediate = !!opts.immediate;
-      if (sending || key() !== k) return;
+      if (sending) {
+        if (immediate && key() === resolveKey(k)) pendingImmediate = { k: resolveKey(k), id: it.id };
+        return;
+      }
+      if (key() !== resolveKey(k)) return;
+      if (k === "new") adoptedNewKey = null;
       sending = true;
-      paused.delete(k);
+      stoppedAt = 0;
+      paused.delete(resolveKey(k));
       render();
       const draft = gemini.editorText().trim();
       const m = models();
@@ -182,12 +219,16 @@ export default definePlugin({
           switchedModel = await m.pickByName(it.model);
           if (switchedModel) await sleep(250);
         }
+        if (key() !== resolveKey(k)) return;
+        const curItem = list(resolveKey(k)).find((x) => x.id === it.id) ?? it;
+        const sendText = ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(curItem.text, resolveKey(k)) ?? curItem.text;
 
-        gemini.setEditorText(it.text);
+        gemini.setEditorText(sendText);
 
         if (immediate && replying()) {
           // 1) In Task/Agent mode, Gemini exposes an active Steer/Send button once text enters the editor.
           const canSteerLive = await until(canClickSend, 550);
+          if (key() !== resolveKey(k)) return;
           if (!canSteerLive) {
             // 2) In standard Chat mode, stop the active reply without pausing the queue, then send immediately.
             const stopBtn = visibleStopButton();
@@ -196,28 +237,53 @@ export default definePlugin({
               stopBtn.click();
               await until(() => !visibleStopButton() && !replying(), 5000);
               await sleep(120);
+              if (key() !== resolveKey(k)) return;
+            } else if (!canClickSend()) {
+              // Active tool/subagent step where Gemini temporarily hides Stop: promote to #1 without pausing queue.
+              const ak = resolveKey(k);
+              gemini.setEditorText(draft);
+              setList(ak, move(list(ak), curItem.id, 0));
+              ui.toast({ title: "Moved to top of queue", body: "Sends automatically as soon as this tool step finishes.", icon: I.list });
+              return;
             }
-            if (!switchedModel && m && it.model && it.model !== (m.current() ?? "")) {
-              switchedModel = await m.pickByName(it.model);
+            if (!switchedModel && m && curItem.model && curItem.model !== (m.current() ?? "")) {
+              switchedModel = await m.pickByName(curItem.model);
               if (switchedModel) await sleep(250);
             }
-            gemini.setEditorText(it.text);
+            if (key() !== resolveKey(k)) return;
+            gemini.setEditorText(sendText);
           }
         }
 
         const ready = () => (immediate ? canClickSend() : canClickSend() && !replying());
-        const prevUsers = gemini.qa(gemini.SEL.userQuery);
-        const prevCount = prevUsers.length;
-        const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
-        const wasReplying = replying();
-
         let clicked = false;
         let hadEditorText = false;
+        let prevCount = 0;
+        let prevLastUser: HTMLElement | null = null;
+        let wasReplying = replying();
+
         if (await until(ready, 3500)) {
-          if (gemini.editorText().trim() !== it.text.trim()) {
-            gemini.setEditorText(it.text);
-            await until(ready, 1000);
+          if (key() !== resolveKey(k)) return;
+          if (!list(resolveKey(k)).some((x) => x.id === curItem.id)) {
+            gemini.setEditorText(draft);
+            return;
           }
+          if (gemini.editorText().trim() !== sendText.trim()) {
+            gemini.setEditorText(sendText);
+            if (!(await until(ready, 1200))) {
+              gemini.setEditorText(draft);
+              paused.add(resolveKey(k));
+              ui.toast({ title: "Queued message not sent", body: "Send button did not stay ready. Press Resume to try again.", icon: I.list });
+              return;
+            }
+          }
+          if (key() !== resolveKey(k) || gemini.editorText().trim() !== sendText.trim()) {
+            return;
+          }
+          const prevUsers = contentUsers();
+          prevCount = prevUsers.length;
+          prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
+          wasReplying = replying();
           hadEditorText = !!gemini.editorText().trim();
           clicked = gemini.send();
         }
@@ -225,7 +291,7 @@ export default definePlugin({
         const started =
           clicked &&
           (await until(() => {
-            const curUsers = gemini.qa(gemini.SEL.userQuery);
+            const curUsers = contentUsers();
             return hasQueueSendBeenAccepted({
               prevUserCount: prevCount,
               prevLastUser,
@@ -236,30 +302,40 @@ export default definePlugin({
             });
           }, 6000));
 
+        const ak = resolveKey(k);
         if (!started) {
-          gemini.setEditorText(draft);
-          paused.add(k);
+          if (key() === ak) gemini.setEditorText(draft);
+          paused.add(ak);
           ui.toast({ title: "Queued message not sent", body: "Gemini didn't accept it. The queue is paused; press Resume to try again.", icon: I.list });
           return;
         }
         setList(
-          k,
-          list(k).filter((x) => x.id !== it.id),
+          ak,
+          list(ak).filter((x) => x.id !== curItem.id),
         );
         // Gemini empties the box when it sends; put back what you were typing.
-        if (draft && draft !== it.text.trim()) {
-          setTimeout(() => !gemini.editorText().trim() && gemini.setEditorText(draft), 400);
+        if (draft && draft !== sendText.trim() && draft !== curItem.text.trim()) {
+          setTimeout(() => key() === resolveKey(k) && !gemini.editorText().trim() && gemini.setEditorText(draft), 400);
         }
-        if (switchedModel && m && it.model && before && before !== it.model) await m.pickByName(before);
+        if (switchedModel && m && curItem.model && before && before !== curItem.model && key() === ak) await m.pickByName(before);
       } catch (e) {
         ctx.log.error("sending a queued message failed", e);
-        paused.add(k);
+        paused.add(resolveKey(k));
       } finally {
         if (internalStopUntil > Date.now()) {
           internalStopUntil = Math.min(internalStopUntil, Date.now() + 2000);
         }
         sending = false;
         render();
+        if (pendingImmediate) {
+          const nextReq = pendingImmediate;
+          pendingImmediate = null;
+          const ak = resolveKey(nextReq.k);
+          const target = list(ak).find((x) => x.id === nextReq.id);
+          if (target && key() === ak) {
+            setTimeout(() => void sendItem(ak, target, { immediate: true }), 80);
+          }
+        }
       }
     }
 
@@ -274,8 +350,8 @@ export default definePlugin({
       "click",
       (e) => {
         if (Date.now() < internalStopUntil) return;
-        const t = e.target as HTMLElement;
-        if (!t.closest?.(gemini.SEL.stop) || t.closest?.(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) return;
+        const t = eventElement(e.target);
+        if (!t?.closest?.(gemini.SEL.stop) || t.closest?.(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) return;
         stoppedAt = Date.now();
       },
       { capture: true, signal: ctx.signal },
@@ -286,6 +362,7 @@ export default definePlugin({
       if (!k || !list(k).length) return;
       if (sending || Date.now() < internalStopUntil) return;
       if (e.interrupted || e.error || Date.now() - stoppedAt < 5000) {
+        stoppedAt = 0;
         paused.add(k);
         render();
         return;
@@ -295,10 +372,19 @@ export default definePlugin({
     });
 
     ctx.on("gemini:route", ({ route, prev }: { route: Route; prev: Route }) => {
-      if (prev.conversationId === null && route.conversationId && queues.new?.length) {
+      if (
+        prev.conversationId === null &&
+        route.conversationId &&
+        queues.new?.length &&
+        !knownSidebarIds.has(route.conversationId)
+      ) {
         queues = adopt(queues, route.conversationId);
+        adoptedNewKey = route.conversationId;
+        if (paused.delete("new")) paused.add(route.conversationId);
         save();
       }
+      refreshSidebarIds();
+      if (route.conversationId) knownSidebarIds.add(route.conversationId);
       render();
     });
 
@@ -307,8 +393,8 @@ export default definePlugin({
     ctx.css(`
       .ggpp-q-slot { flex: 0 0 auto; align-self: center; box-sizing: border-box; width: 100%; margin: 0 auto 8px; pointer-events: none; }
       .ggpp-q-slot[hidden] { display: none !important; }
-      body.ggpp-immersive-open .ggpp-q-slot { display: none !important; }
-      .ggpp-q { position: fixed; z-index: 2147482900; pointer-events: auto !important; box-sizing: border-box; margin: 0; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
+      body.ggpp-immersive-open .ggpp-q-slot, body.ggpp-immersive-open .ggpp-q { display: none !important; }
+      .ggpp-q { position: fixed; z-index: 10; pointer-events: auto !important; box-sizing: border-box; margin: 0; border-radius: 20px; background: var(--ggpp-surface); color: var(--ggpp-fg); font: 400 14px/20px var(--ggpp-font); box-shadow: 0 0 0 1px var(--ggpp-border-soft); }
       .ggpp-q[hidden] { display: none !important; }
       .ggpp-q button { pointer-events: auto !important; user-select: none; -webkit-user-drag: none; }
       .ggpp-q button * { pointer-events: none; }
@@ -359,7 +445,7 @@ export default definePlugin({
                 );
               },
             },
-            it.model,
+            h("span", null, it.model),
           ),
         ui.iconButton(I.edit, "Edit queued message", async (e) => {
           e.preventDefault();
@@ -381,6 +467,7 @@ export default definePlugin({
         ui.iconButton(["M5 12h14", "M12 5l7 7-7 7"], "Send now", (e) => {
           e.preventDefault();
           e.stopPropagation();
+          stoppedAt = 0;
           paused.delete(k);
           void sendItem(k, it, { immediate: true });
         }),
@@ -395,23 +482,32 @@ export default definePlugin({
       for (const btn of el.querySelectorAll<HTMLButtonElement>("button")) {
         btn.draggable = false;
       }
-      const syncDragArm = (e: Event) => {
-        if ((e.target as HTMLElement | null)?.closest?.("button")) {
-          el.draggable = false;
-          return;
-        }
-        el.draggable = true;
-        const disarm = () => {
-          el.draggable = false;
-        };
-        window.addEventListener("pointerup", disarm, { once: true });
-        window.addEventListener("pointercancel", disarm, { once: true });
-        window.addEventListener("mouseup", disarm, { once: true });
+      let cleanupDragListeners: (() => void) | null = null;
+      const disarm = () => {
+        el.draggable = false;
+        cleanupDragListeners?.();
+        cleanupDragListeners = null;
       };
-      el.addEventListener("pointerdown", syncDragArm, { capture: true });
-      el.addEventListener("mousedown", syncDragArm, { capture: true });
+      el.addEventListener(
+        "pointerdown",
+        (e: PointerEvent) => {
+          disarm();
+          if (e.button !== 0 || eventElement(e.target)?.closest?.("button")) {
+            return;
+          }
+          el.draggable = true;
+          const onUp = () => disarm();
+          window.addEventListener("pointerup", onUp, true);
+          window.addEventListener("mouseup", onUp, true);
+          cleanupDragListeners = () => {
+            window.removeEventListener("pointerup", onUp, true);
+            window.removeEventListener("mouseup", onUp, true);
+          };
+        },
+        { capture: true },
+      );
       el.addEventListener("dragstart", (e) => {
-        if (!el.draggable || (e.target as HTMLElement | null)?.closest?.("button")) {
+        if (!el.draggable || eventElement(e.target)?.closest?.("button")) {
           e.preventDefault();
           return;
         }
@@ -420,7 +516,7 @@ export default definePlugin({
         el.classList.add("ggpp-drag");
       });
       el.addEventListener("dragend", () => {
-        el.draggable = false;
+        disarm();
         el.classList.remove("ggpp-drag");
       });
       el.addEventListener("dragover", (e) => {
@@ -460,16 +556,18 @@ export default definePlugin({
             h("span", { class: "ggpp-q-title" }, `${items.length} queued`),
             h("span", { class: "ggpp-q-state" }, state),
             h("span", { class: "ggpp-spacer" }),
-            (stalled || (paused.has(k) && !sending)) &&
+            (stalled || (paused.has(k) && !sending) || (collapsed && busy && !sending)) &&
               ui.button(
-                stalled ? "Send next" : "Resume",
+                stalled ? "Send next" : paused.has(k) ? "Resume" : "Send now",
                 (e) => {
                   e.preventDefault();
                   e.stopPropagation();
+                  const wasCollapsedBusy = !stalled && !paused.has(k) && collapsed && busy;
+                  stoppedAt = 0;
                   paused.delete(k);
                   render();
                   const first = list(k)[0];
-                  if (first && !replying()) void sendItem(k, first, { immediate: true });
+                  if (first && (!replying() || wasCollapsedBusy)) void sendItem(k, first, { immediate: true });
                   else next(k);
                 },
                 "primary",
@@ -504,12 +602,12 @@ export default definePlugin({
 
         const tray = h("div", { class: "ggpp-q", hidden: true, role: "region", "aria-label": "Queued messages" });
         tray.addEventListener("pointerdown", (e) => {
-          if ((e.target as HTMLElement | null)?.closest?.("button")) e.stopPropagation();
+          if (eventElement(e.target)?.closest?.("button")) e.stopPropagation();
         });
         tray.addEventListener("mousedown", (e) => {
-          if ((e.target as HTMLElement | null)?.closest?.("button")) e.stopPropagation();
+          if (eventElement(e.target)?.closest?.("button")) e.stopPropagation();
         });
-        const layer = document.getElementById("ggpp-layer") ?? document.body;
+        const layer = ui.ensureLayer?.() ?? document.getElementById("ggpp-layer") ?? document.body;
         // Prepend so modals, menus, toasts, and tooltips appended to #ggpp-layer always sit above the queue tray.
         layer.prepend(tray);
 

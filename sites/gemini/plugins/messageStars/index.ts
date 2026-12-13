@@ -120,7 +120,8 @@ export default definePlugin({
     }
 
     ctx.css(`
-      .ggpp-star-btn { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
+      .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
+      .ggpp-star-btn > * { pointer-events: none; }
       .ggpp-star-btn[hidden] { display: none; }
       user-query .ggpp-star-btn { opacity: 0; pointer-events: none; }
       user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn { opacity: 1; pointer-events: auto; }
@@ -128,10 +129,10 @@ export default definePlugin({
       .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { background: rgb(127 127 127 / 14%); }
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }
       .ggpp-star-btn[aria-pressed="true"] svg { fill: currentColor; }
-      .ggpp-stars-wrap { position: relative; display: inline-flex; align-items: center; }
+      .ggpp-stars-wrap { position: relative; display: inline-flex; align-items: center; pointer-events: auto; }
       .ggpp-stars-wrap.ggpp-has .ggpp-star-btn { color: ${ORANGE}; }
       .ggpp-stars-list {
-        position: fixed; z-index: 2147482600; width: min(18rem, 70vw); max-height: 60vh; overflow: auto; padding: 8px;
+        position: fixed; z-index: 2147482600; box-sizing: border-box; width: min(18rem, 70vw); max-height: 60vh; overflow: auto; padding: 8px;
         border-radius: 12px; background: var(--ggpp-surface); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow); font: 13px/18px var(--ggpp-font);
       }
       .ggpp-stars-list[hidden] { display: none; }
@@ -254,20 +255,25 @@ export default definePlugin({
         const actions = row.closest("message-actions") ?? row;
         const host = pickModelStarHost(actions) as HTMLElement;
         const btn = mountStar(msg, host, row);
+        syncNavMarks();
         return () => {
           if (btn.parentElement === host) releaseStarButton(buttons, msg, btn);
+          syncNavMarks();
         };
       }),
     );
-    // Your prompts: the hover actions next to the bubble.
+    // Your prompts: the hover actions next to the bubble (skip empty synthetic subagent shells).
     // Re-home if Gemini stamps the inner copy/edit bar after the outer wrap.
     ctx.cleanup(
       gemini.watch(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions`, (row) => {
         const msg = row.closest<HTMLElement>(gemini.SEL.userQuery)!;
+        if (!gemini.hasUserPromptContent(msg)) return;
         const host = pickUserStarHost(row) as HTMLElement;
         const btn = mountStar(msg, host, row);
+        syncNavMarks();
         return () => {
           if (btn.parentElement === host) releaseStarButton(buttons, msg, btn);
+          syncNavMarks();
         };
       }),
     );
@@ -401,7 +407,23 @@ export default definePlugin({
       wrap?.classList.toggle("ggpp-has", stars.some((s) => s.conversationId === conv()));
     }
 
+    function syncNavMarks() {
+      const marked = new Set(
+        gemini
+          .messages()
+          .filter((m) => {
+            const id = idOf(m.el);
+            return !!id && isStarred(id);
+          })
+          .map((m) => m.el),
+      );
+      nav()?.setMarks(marked);
+    }
+
     function relocateStars() {
+      for (const [msg, btn] of [...buttons]) {
+        if (!msg.isConnected) releaseStarButton(buttons, msg, btn);
+      }
       for (const row of gemini.qa(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2`)) {
         const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse);
         if (!msg) continue;
@@ -411,7 +433,7 @@ export default definePlugin({
       }
       for (const row of gemini.qa(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions`)) {
         const msg = row.closest<HTMLElement>(gemini.SEL.userQuery);
-        if (!msg) continue;
+        if (!msg || !gemini.hasUserPromptContent(msg)) continue;
         const host = pickUserStarHost(row) as HTMLElement;
         mountStar(msg, host, row);
       }
@@ -424,8 +446,7 @@ export default definePlugin({
       syncStarVisibility();
       syncHeader();
       if (!list.hidden) renderList();
-      const marked = new Set(gemini.messages().filter((m) => { const id = idOf(m.el); return !!id && isStarred(id); }).map((m) => m.el));
-      nav()?.setMarks(marked);
+      syncNavMarks();
     }
     ctx.on("gemini:route", () => {
       closeList();

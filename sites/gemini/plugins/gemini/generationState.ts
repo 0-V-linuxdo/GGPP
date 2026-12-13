@@ -48,14 +48,19 @@ export function hasActiveThinkingOrToolCall(
     /* ignore selector fallback */
   }
 
+  const turnScope: ParentNode =
+    (typeof (lastResp as HTMLElement).closest === "function"
+      ? (lastResp as HTMLElement).closest(".conversation-container")
+      : null) ?? lastResp;
+
   try {
-    for (const sp of lastResp.querySelectorAll(
+    for (const sp of turnScope.querySelectorAll(
       "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner",
     )) {
       if (typeof getComputedStyle === "function" && !isVisible(sp)) continue;
       return true;
     }
-    for (const el of lastResp.querySelectorAll(
+    for (const el of turnScope.querySelectorAll(
       "model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, span, div",
     )) {
       if (el.childElementCount > 4) continue;
@@ -81,7 +86,11 @@ export function hasRunningSubagents(
   let scope: ParentNode = root;
   try {
     const responses = [...root.querySelectorAll(modelResponseSel)];
-    if (responses.length > 0) scope = responses[responses.length - 1];
+    if (responses.length > 0) {
+      const lastResp = responses[responses.length - 1] as HTMLElement;
+      scope =
+        (typeof lastResp.closest === "function" ? lastResp.closest(".conversation-container") : null) ?? lastResp;
+    }
   } catch {
     scope = root;
   }
@@ -103,6 +112,77 @@ export function hasRunningSubagents(
     if (!textIndicatesSubagentsRunning(text)) continue;
     if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
     return true;
+  }
+  return false;
+}
+
+/**
+ * True when Gemini is mid-turn even without a visible `.stop` button:
+ * 1) Task/Agent mode swapped `.stop` to a live `Steer` button while the latest
+ *    response still has no finished `message-actions` / error / stopped footer; or
+ * 2) A synthetic empty-`<user-query>` subagent continuation `.conversation-container`
+ *    has just mounted and its synthesis `<model-response>` has not finished yet.
+ */
+export function hasLiveSteerOrPendingContinuation(
+  root: ParentNode,
+  opts: {
+    turnSel?: string;
+    userSel?: string;
+    modelSel?: string;
+    actionsSel?: string;
+    errorSel?: string;
+    hasPromptContent?: (userEl: HTMLElement) => boolean;
+  } = {},
+): boolean {
+  const {
+    turnSel = ".conversation-container",
+    userSel = "user-query",
+    modelSel = "model-response",
+    actionsSel = "message-actions",
+    errorSel = ".error-message",
+    hasPromptContent,
+  } = opts;
+
+  try {
+    const responses = [...root.querySelectorAll<HTMLElement>(modelSel)];
+    const lastResp = responses[responses.length - 1] ?? null;
+    const lastRespDone =
+      !!lastResp &&
+      !!(
+        lastResp.querySelector(actionsSel) ||
+        lastResp.querySelector(errorSel) ||
+        lastResp.querySelector(".info-content")
+      );
+
+    if (lastResp && !lastRespDone) {
+      for (const steer of root.querySelectorAll<HTMLElement>(
+        "[data-test-id='send-button-container'] :is(button[aria-label*='Steer' i], [data-test-id*='steer' i] button, [data-test-id*='steer' i])",
+      )) {
+        if (typeof getComputedStyle === "function" && !isVisible(steer)) continue;
+        return true;
+      }
+    }
+
+    if (hasPromptContent) {
+      const turns = [...root.querySelectorAll<HTMLElement>(turnSel)];
+      const lastTurn = turns[turns.length - 1];
+      if (lastTurn && turns.length >= 2) {
+        const turnUsers = [...lastTurn.querySelectorAll<HTMLElement>(userSel)];
+        if (turnUsers.length > 0 && turnUsers.every((u) => !hasPromptContent(u))) {
+          const turnModels = [...lastTurn.querySelectorAll<HTMLElement>(modelSel)];
+          if (turnModels.length === 0) return true;
+          const tailModel = turnModels[turnModels.length - 1];
+          const tailDone = !!(
+            tailModel.querySelector(actionsSel) ||
+            tailModel.querySelector(errorSel) ||
+            tailModel.querySelector(".info-content")
+          );
+          if (!tailDone && !(tailModel.textContent ?? "").trim()) return true;
+        }
+      }
+    }
+  } catch {
+    return false;
   }
   return false;
 }

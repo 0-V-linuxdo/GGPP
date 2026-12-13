@@ -118,7 +118,16 @@ export default definePlugin({
 
     const seenReplies = new Set<string>();
     const claimReply = (e: ResponseEvent) => {
-      const key = e.responseId ?? (e.conversationId ? `${e.conversationId}:${(e.text ?? "").slice(0, 48)}` : null);
+      const textSample = (e.text ?? "").trim().slice(0, 48);
+      const key =
+        e.responseId ??
+        (e.conversationId
+          ? textSample
+            ? `${e.conversationId}:${textSample}`
+            : e.startedAt
+              ? `${e.conversationId}:t:${e.startedAt}`
+              : null
+          : null);
       if (!key) return true;
       if (seenReplies.has(key)) return false;
       if (seenReplies.size >= 80) {

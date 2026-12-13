@@ -44,6 +44,7 @@ export const NATIVE_NESTED_ITEM_DENSITY: Record<string, string> = {
 export const NATIVE_FLYOUT_CSS = `
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} {
   position: fixed;
+  z-index: 45;
   width: max-content;
   min-width: 112px;
   max-width: min(360px, calc(100vw - 16px));

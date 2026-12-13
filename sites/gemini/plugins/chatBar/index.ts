@@ -39,13 +39,14 @@ export default definePlugin({
     const bars = new Set<HTMLElement>();
 
     ctx.css(`
-      .ggpp-chatbar { display: inline-flex; align-items: center; gap: 2px; margin-inline: 4px; }
+      .ggpp-chatbar { display: inline-flex; align-items: center; gap: 2px; margin-inline: 4px; pointer-events: auto; position: relative; z-index: 2; }
       .ggpp-chatbar:empty { display: none; }
       .ggpp-chatbar-btn {
-        all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+        all: unset; pointer-events: auto; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
         min-width: 36px; height: 36px; padding: 0 8px; border-radius: 18px; cursor: pointer;
         color: var(--gem-sys-color--on-surface-variant, currentColor); font: 500 13px/1 "Google Sans", sans-serif;
       }
+      .ggpp-chatbar-btn > * { pointer-events: none; }
       .ggpp-chatbar-btn:hover, .ggpp-chatbar-btn.ggpp-active { background: rgb(127 127 127 / 14%); }
       .ggpp-chatbar-btn:focus-visible { outline: 2px solid #0b57d0; }
       .ggpp-chatbar-btn span:empty { display: none; }

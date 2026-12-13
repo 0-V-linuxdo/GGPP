@@ -2,7 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { download, h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { toMarkdown } from "../../../../src/lib/markdown";
-import type { GeminiApi } from "../gemini";
+import { readableText, type GeminiApi } from "../gemini";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
 
@@ -44,12 +44,16 @@ export default definePlugin({
       return gemini.messages().map((m) => {
         if (m.role === "user") return { role: "user", text: m.text, markdown: m.text, images: [...m.el.querySelectorAll<HTMLImageElement>("img")].map((i) => i.src).filter(safeUrl) };
         const body = m.el.querySelector(gemini.SEL.modelText);
-        const thoughts = m.el.querySelector<HTMLElement>(gemini.SEL.thoughts);
+        const turn = m.el.closest<HTMLElement>(gemini.SEL.conversationTurn);
+        const thoughts =
+          m.el.querySelector<HTMLElement>(gemini.SEL.thoughts) ??
+          turn?.querySelector<HTMLElement>(gemini.SEL.thoughts) ??
+          null;
         return {
           role: "model",
           text: m.text,
           markdown: body ? toMarkdown(body) : m.text,
-          thinking: ctx.settings.includeThinking ? thoughts?.innerText.trim() || undefined : undefined,
+          thinking: ctx.settings.includeThinking ? readableText(thoughts) || undefined : undefined,
           images: [...(body?.querySelectorAll<HTMLImageElement>("img") ?? [])].map((i) => i.src).filter(safeUrl),
         };
       });
@@ -57,7 +61,7 @@ export default definePlugin({
 
     function render(format: Format, title: string, turns: Turn[]): string {
       const who = (t: Turn) => (t.role === "user" ? "You" : "Gemini");
-      const model = gemini.q(gemini.SEL.modeButton)?.innerText.trim();
+      const model = readableText(gemini.q(gemini.SEL.modeButton)) || undefined;
       switch (format) {
         case "json":
           return JSON.stringify(

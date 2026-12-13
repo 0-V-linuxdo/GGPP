@@ -1,6 +1,8 @@
 import { definePlugin } from "../../shims/types";
+import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi, ResponseEvent, Route } from "../gemini";
+import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { readSidebarConversations } from "../gemini/sidebarSync";
 
 export const TIMER_BADGE_CLASS = "ggpp-response-timer";
 const MAX_STORED_DURATIONS = 5000;
@@ -228,6 +230,15 @@ export default definePlugin({
     const pendingCompletedByConv = new Map<string, number>();
     /** Persisted completed durations keyed by stable response/turn ID (or conversation fallback key). */
     let durations: Record<string, number> = {};
+    const knownSidebarIds = new Set<string>();
+    const refreshSidebarIds = () => {
+      try {
+        for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) knownSidebarIds.add(id);
+      } catch {
+        /* ignore in test stubs */
+      }
+    };
+    refreshSidebarIds();
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let lastSendAt = 0;
 
@@ -271,8 +282,21 @@ export default definePlugin({
       }
     };
 
-    const extractRespStableKey = (respEl: HTMLElement | null | undefined): string | null => {
-      if (!respEl) return null;
+    const normalizeTimerHex = (raw: string | null | undefined): string | null => {
+      if (!raw) return null;
+      const s = raw.trim();
+      const rMatch = s.match(/(?:^|[^a-z0-9])(?:r|rc)_([0-9a-f]{8,})(?:$|[^0-9a-f])/i);
+      if (rMatch) return rMatch[1].toLowerCase();
+      if (/^[0-9a-f]{12,}$/i.test(s)) return s.toLowerCase();
+      return null;
+    };
+
+    const extractRespStableKeys = (respEl: HTMLElement | null | undefined): string[] => {
+      if (!respEl) return [];
+      const keys: string[] = [];
+      const add = (k: string) => {
+        if (k && !keys.includes(k)) keys.push(k);
+      };
       const turnEl = respEl.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
       const rawTurn =
         turnEl?.id ||
@@ -280,9 +304,19 @@ export default definePlugin({
         respEl.getAttribute?.("data-turn-id") ||
         respEl.getAttribute?.("data-response-id") ||
         "";
-      if (isStableTimerId(rawTurn)) return `t:${rawTurn.trim()}`;
+      if (isStableTimerId(rawTurn)) {
+        const t = rawTurn.trim();
+        const hex = normalizeTimerHex(t);
+        if (hex) add(`hex:${hex}`);
+        add(`t:${t}`);
+      }
       const direct = gemini.responseId?.(respEl) ?? null;
-      if (isStableTimerId(direct)) return `r:${direct!.trim()}`;
+      if (isStableTimerId(direct)) {
+        const d = direct!.trim();
+        const hex = normalizeTimerHex(d);
+        if (hex) add(`hex:${hex}`);
+        add(`r:${d}`);
+      }
       try {
         const idEl = respEl.querySelector?.<HTMLElement>(
           "[id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]",
@@ -293,30 +327,37 @@ export default definePlugin({
           idEl?.id ||
           respEl.id ||
           "";
-        const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content)/, "");
-        if (isStableTimerId(cleaned)) return `r:${cleaned.trim()}`;
+        const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
+        if (isStableTimerId(cleaned)) {
+          const c = cleaned.trim();
+          const hex = normalizeTimerHex(c);
+          if (hex) add(`hex:${hex}`);
+          add(`r:${c}`);
+        }
       } catch {
         /* ignore mock without selector support */
       }
-      return null;
+      return keys;
     };
 
-    const extractRespFallbackKey = (
+    const extractRespFallbackKeys = (
       respEl: HTMLElement | null | undefined,
       convKeyStr: string,
       allResponses?: HTMLElement[],
-    ): string | null => {
-      if (!respEl || !convKeyStr) return null;
+    ): string[] => {
+      if (!respEl || !convKeyStr) return [];
       const list = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
       const idx = list.indexOf(respEl);
       const rawText = (gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "")
         .replace(/\s+/g, " ")
         .trim()
         .slice(0, 180);
-      if (!rawText && idx < 0) return null;
-      return rawText
-        ? `${convKeyStr}:m:${quickHash(rawText)}#${Math.max(0, idx)}`
-        : `${convKeyStr}:idx:${idx}`;
+      if (!rawText && idx < 0) return [];
+      if (rawText) {
+        const h = quickHash(rawText);
+        return [`${convKeyStr}:mh:${h}`, `${convKeyStr}:m:${h}#${Math.max(0, idx)}`];
+      }
+      return [`${convKeyStr}:idx:${idx}`];
     };
 
     const recordDurationForElement = (
@@ -335,16 +376,18 @@ export default definePlugin({
         const responses = gemini.qa(gemini.SEL.modelResponse);
         respEl = responses[responses.length - 1] ?? null;
       }
-      const stable = extractRespStableKey(respEl);
-      const fallback = extractRespFallbackKey(respEl, convKeyStr);
-      if (stable) durations[stable] = elapsedMs;
-      if (fallback) durations[fallback] = elapsedMs;
-      if (stable || fallback) scheduleSaveDurations();
+      const stables = extractRespStableKeys(respEl);
+      const fallbacks = extractRespFallbackKeys(respEl, convKeyStr);
+      for (const k of stables) durations[k] = elapsedMs;
+      for (const k of fallbacks) durations[k] = elapsedMs;
+      if (stables.length || fallbacks.length) scheduleSaveDurations();
     };
 
     const isStaleBeforeLatestUser = (node: ParentNode): boolean => {
       if (!gemini.SEL.userQuery) return false;
-      const users = gemini.qa(gemini.SEL.userQuery);
+      const users = gemini
+        .qa(gemini.SEL.userQuery)
+        .filter((u) => (typeof gemini.hasUserPromptContent === "function" ? gemini.hasUserPromptContent(u) : true));
       const lastUser = users[users.length - 1];
       if (!lastUser || node === lastUser) return false;
       if (typeof (node as Node).contains === "function" && (node as Node).contains(lastUser)) return false;
@@ -436,25 +479,39 @@ export default definePlugin({
         if (idx === responses.length - 1 && gemini.isGenerating() && runningByConv.has(cKey)) {
           return;
         }
-        const stable = extractRespStableKey(resp);
-        const fallback = extractRespFallbackKey(resp, cKey, responses);
+        const stables = extractRespStableKeys(resp);
+        const fallbacks = extractRespFallbackKeys(resp, cKey, responses);
         const existing = findDoneBadge(turn) ?? findDoneBadge(resp);
         if (existing) {
           const savedMs = Number(existing.dataset.elapsedMs);
-          if (Number.isFinite(savedMs) && stable && durations[stable] === undefined) {
-            durations[stable] = savedMs;
-            scheduleSaveDurations();
+          if (Number.isFinite(savedMs)) {
+            let backfilled = false;
+            for (const k of stables) {
+              if (durations[k] === undefined) {
+                durations[k] = savedMs;
+                backfilled = true;
+              }
+            }
+            if (backfilled) scheduleSaveDurations();
           }
           return;
         }
-        let elapsedMs: number | undefined =
-          (stable ? durations[stable] : undefined) ??
-          (fallback ? durations[fallback] : undefined);
-        if (elapsedMs === undefined) return;
-        if (stable && durations[stable] === undefined) {
-          durations[stable] = elapsedMs;
-          scheduleSaveDurations();
+        let elapsedMs: number | undefined;
+        for (const k of [...stables, ...fallbacks]) {
+          if (durations[k] !== undefined) {
+            elapsedMs = durations[k];
+            break;
+          }
         }
+        if (elapsedMs === undefined) return;
+        let backfilled = false;
+        for (const k of stables) {
+          if (durations[k] === undefined) {
+            durations[k] = elapsedMs;
+            backfilled = true;
+          }
+        }
+        if (backfilled) scheduleSaveDurations();
         const anchor = findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
         if (!anchor) return;
         const badge = createBadgeEl("done", elapsedMs);
@@ -606,21 +663,35 @@ export default definePlugin({
     document.addEventListener(
       "keydown",
       (e: KeyboardEvent) => {
-        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) lastSendAt = Date.now();
+        if (
+          e.key === "Enter" &&
+          !e.shiftKey &&
+          !e.altKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.isComposing &&
+          e.keyCode !== 229
+        ) {
+          const ed = typeof gemini.editor === "function" ? gemini.editor() : null;
+          if (!ed || !e.target || ed.contains(e.target as Node)) lastSendAt = Date.now();
+        }
       },
       { capture: true, signal: ctx.signal },
     );
     document.addEventListener(
       "click",
       (e: MouseEvent) => {
-        const t = e.target as HTMLElement | null;
+        const t = eventElement(e.target);
         const btn = t?.closest?.<HTMLElement>(
           "[data-test-id='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送']",
         );
-        if (btn && !btn.matches?.(".stop, [disabled]")) lastSendAt = Date.now();
+        if (btn && !btn.className?.toString().includes("ggpp-") && isActionableSendButton(btn)) lastSendAt = Date.now();
       },
       { capture: true, signal: ctx.signal },
     );
+    ctx.on("gemini:send", () => {
+      lastSendAt = Date.now();
+    });
 
     ctx.on("gemini:response-start", (ev?: ResponseEvent) => startTimer(ev));
     ctx.on("gemini:generating", (on: boolean) => {
@@ -652,7 +723,7 @@ export default definePlugin({
       const nextId = payload?.route?.conversationId ?? gemini.route().conversationId;
 
       // Brand-new chat created from /app adopts its server-assigned conversationId without losing its timer.
-      if (prevId === null && nextId) {
+      if (prevId === null && nextId && !knownSidebarIds.has(nextId)) {
         const newStart = runningByConv.get(NEW_CONV_BUCKET);
         if (newStart !== undefined) {
           runningByConv.set(nextId, newStart);
@@ -666,9 +737,13 @@ export default definePlugin({
         }
         if (active && active.convKey === NEW_CONV_BUCKET) {
           active.convKey = nextId;
+          refreshSidebarIds();
+          knownSidebarIds.add(nextId);
           return;
         }
       }
+      refreshSidebarIds();
+      if (nextId) knownSidebarIds.add(nextId);
 
       const currentKey = bucketOf(nextId);
       if (active && currentKey !== active.convKey) {
@@ -703,6 +778,9 @@ export default definePlugin({
         }
       }
       restoreCompletedBadges();
+      if (typeof ctx.setTimeout === "function") {
+        ctx.setTimeout(restoreCompletedBadges, 140);
+      }
     };
 
     ctx.cleanup(gemini.watch(gemini.SEL.thoughts, onResponseMount));

@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
-import { h, icon } from "../../../../src/lib/dom";
+import { eventElement, h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi } from "../gemini";
+import { isActionableSendButton, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
 /**
@@ -43,6 +43,7 @@ export default definePlugin({
     let shown = "";
     let lastCapture = { text: "", at: 0 };
     let modalOpen = false;
+    let modalClosedAt = 0;
     let settleUntil = 0;
     let userMovedCaret = false;
 
@@ -56,15 +57,8 @@ export default definePlugin({
     });
 
     /** A send is only recorded once Gemini actually accepts it (a reply starts or a new prompt appears). */
-    let pendingSend = "";
-    function capture() {
-      const text = normalize(gemini.editorText());
-      if (text) pendingSend = text;
-      endBrowsing();
-    }
-    function commit() {
-      const text = pendingSend;
-      pendingSend = "";
+    const pendingQueue: { text: string; at: number }[] = [];
+    function pushHistoryEntry(text: string) {
       if (!text) return;
       const now = Date.now();
       if (text === lastCapture.text && now - lastCapture.at < DEDUPE_MS) return;
@@ -72,7 +66,33 @@ export default definePlugin({
       if (list[list.length - 1] === text) return;
       list.push(text);
       trim();
-      void save();
+    }
+    function capture() {
+      const text = normalize(gemini.editorText());
+      if (text) {
+        const now = Date.now();
+        const prev = pendingQueue[pendingQueue.length - 1];
+        if (!prev || prev.text !== text || now - prev.at >= DEDUPE_MS) {
+          pendingQueue.push({ text, at: now });
+          if (pendingQueue.length > 25) pendingQueue.shift();
+        }
+      }
+      endBrowsing();
+    }
+    function commit() {
+      if (!pendingQueue.length) return;
+      const cutoff = Date.now() - 120_000;
+      let changed = false;
+      while (pendingQueue.length) {
+        const item = pendingQueue.shift()!;
+        if (item.at >= cutoff) {
+          const beforeLen = list.length;
+          const beforeTop = list[list.length - 1];
+          pushHistoryEntry(item.text);
+          if (list.length !== beforeLen || list[list.length - 1] !== beforeTop) changed = true;
+        }
+      }
+      if (changed) void save();
     }
 
     // ---------- HUD ----------
@@ -84,7 +104,7 @@ export default definePlugin({
       counter,
       h("button", { class: "ggpp-ih-x", type: "button", "data-ggpp-tooltip": "Exit history", "data-ggpp-tooltip-pos": "above", "aria-label": "Exit history", onclick: () => restoreDraft() }, icon(I.x, 14)),
     );
-    document.body.append(hud);
+    ui.ensureLayer().append(hud);
     ctx.cleanup(() => hud.remove());
 
     function placeHud() {
@@ -102,10 +122,11 @@ export default definePlugin({
       hud.style.top = `${r.top - 8}px`;
     }
     window.addEventListener("resize", placeHud, { signal: ctx.signal });
+    document.addEventListener("scroll", placeHud, { capture: true, passive: true, signal: ctx.signal });
 
     ctx.css(`
       .ggpp-ih-hud {
-        position: fixed; z-index: 2147482000; transform: translate(-50%, -100%);
+        position: fixed; z-index: 15; transform: translate(-50%, -100%);
         display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border-radius: 14px;
         background: var(--ggpp-surface-2); color: var(--ggpp-fg-2); box-shadow: var(--ggpp-shadow);
         font: 500 12px/20px var(--ggpp-font); animation: ggpp-ih-in .12s ease-out;
@@ -191,7 +212,7 @@ export default definePlugin({
       }
       if (!ed.contains(e.target as Node)) return;
 
-      if (e.key === "Enter" && !e.shiftKey && !e.altKey) {
+      if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
         capture();
         return;
       }
@@ -237,7 +258,11 @@ export default definePlugin({
     ctx.on("key:early", (e: KeyboardEvent) => {
       if (e.key === "Escape") escAt = Date.now();
     });
-    window.addEventListener("keyup", (e) => e.key === "Escape" && restoreFromEsc("keyup"), { capture: true, signal: ctx.signal });
+    window.addEventListener(
+      "keyup",
+      (e) => e.key === "Escape" && !modalOpen && Date.now() - modalClosedAt >= 250 && restoreFromEsc("keyup"),
+      { capture: true, signal: ctx.signal },
+    );
     // Gemini's Esc handling blurs the message box. Even if no key event reaches GG++, a blur to nowhere
     // (no new focus target, no click just before) while browsing history is that Esc: restore the draft.
     // (Firefox may not deliver this Esc to the page at all, so the blur is the only signal.)
@@ -288,15 +313,25 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
-        const btn = (e.target as HTMLElement).closest?.("[data-test-id='send-button-container'] button");
-        if (btn && !btn.closest(".stop")) capture();
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
+        if (btn && isActionableSendButton(btn)) capture();
       },
       { capture: true, signal: ctx.signal },
     );
     ctx.on("gemini:route", () => endBrowsing());
     ctx.on("gemini:response-start", commit);
     ctx.on("gemini:stream-start", commit);
-    ctx.cleanup(gemini.watch(gemini.SEL.userQuery, () => void (pendingSend && setTimeout(commit, 50))));
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.userQuery, (el) => {
+        if (
+          pendingQueue.length &&
+          Date.now() - pendingQueue[pendingQueue.length - 1].at < 15_000 &&
+          gemini.hasUserPromptContent(el)
+        ) {
+          setTimeout(commit, 50);
+        }
+      }),
+    );
 
     // ---------- history browser ----------
 
@@ -378,6 +413,7 @@ export default definePlugin({
         content: [h("p", { class: "ggpp-muted" }, "Stored on this device."), body],
         onClose: () => {
           modalOpen = false;
+          modalClosedAt = Date.now();
           placeHud();
         },
       });
