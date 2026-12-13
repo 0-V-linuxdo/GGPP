@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.105 - 2026-12-13
+
+- **BetterMentions Default-Select First Connector (`betterMentions`)**: Highlight the first visible non-footer connector (e.g. `Webcodex`) automatically when the `@` mention popup opens (`defaultSelectFirstConnector`, enabled by default), syncing native hover/active state and allowing immediate `Enter`/`Tab` confirmation while cleanly yielding to `ArrowUp`/`ArrowDown`/`Escape`, mouse hover, or `@query` filtering.
+- **BetterMentions & SettingsMenuCleaner Orphaned Divider & Blank-Band Cleanup (`betterMentions`, `settingsMenuCleaner`)**: Hide orphaned native dividers (`<mat-divider>`, `<hr>`, `[role="separator"]`) that become leading, consecutive, or trailing right above the GG++ footer / empty collapsed `Styles` section, eliminating the double horizontal line and blank vertical gap between `> Styles` and the `N hidden | Show | Restore all` bar.
+
 ## 0.2.104 - 2026-12-13
 
 - **SettingsMenuCleaner & BetterMentions Hover-Only Controls (`settingsMenuCleaner`, `betterMentions`)**: Replace `.ggpp-smc-row:focus-within > .ggpp-smc-hide-btn` with `.ggpp-smc-hide-btn:focus-visible` (and scope `BetterMentions` focus reveal to `.ggpp-bm-actions:focus-within`) so Angular CDK's automatic initial focus on the first menu item (`Usage limits`, etc.) when opening a popup no longer immediately displays the hide icon or hover toolbar without hovering.

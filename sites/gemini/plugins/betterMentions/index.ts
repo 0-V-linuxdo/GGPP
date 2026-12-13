@@ -6,11 +6,15 @@ import type { UiApi } from "../ui";
 import {
   collectPopupSections,
   findItemIconSlot,
+  findOrphanedDividerIndices,
   isLeafIconSlot,
+  isMentionDividerElement,
   isMentionPopup,
   isMissingIconSlot,
   isStylesSection,
   MENTION_POPUP_SEL,
+  pickDefaultMentionRow,
+  type DividerCleanupEntry,
   type MentionRowInfo,
 } from "./dom";
 import {
@@ -44,8 +48,17 @@ const CSS = `
 }
 .ggpp-bm-row.ggpp-bm-hidden,
 .ggpp-bm-row.ggpp-bm-moved-to-top,
-.ggpp-bm-row.ggpp-bm-section-collapsed {
+.ggpp-bm-row.ggpp-bm-section-collapsed,
+.ggpp-bm-divider-hidden {
   display: none !important;
+}
+.ggpp-bm-row.ggpp-bm-default-active,
+.ggpp-bm-proxy-row.ggpp-bm-default-active {
+  background: var(--ggpp-hover, rgb(227 227 227 / 10%)) !important;
+  border-radius: 12px;
+}
+.ggpp-bm-has-footer .mat-mdc-menu-content {
+  padding-bottom: 4px !important;
 }
 .ggpp-bm-sec-toggle {
   cursor: pointer !important;
@@ -484,6 +497,12 @@ export default definePlugin({
       description: "Start with the Styles section folded in the @ popup; click Styles to expand or collapse (auto-expands when filtering with @query).",
       default: true,
     },
+    defaultSelectFirstConnector: {
+      type: "boolean",
+      label: "Select first connector by default",
+      description: "Automatically highlight the first visible connector when the @ popup opens so pressing Enter or Tab selects it immediately.",
+      default: true,
+    },
     autoFillMissingIcons: {
       type: "boolean",
       label: "Auto-fill missing connector icons",
@@ -514,6 +533,41 @@ export default definePlugin({
     let mutating = false;
     let scheduled = false;
     let dragState: { sectionKey: string; key: string } | null = null;
+    let activeDefaultEl: HTMLElement | null = null;
+    let activeDefaultClickTarget: HTMLElement | null = null;
+    let defaultSelectionApplied = false;
+    let synthesizingHover = false;
+
+    const clearDefaultSelection = () => {
+      if (activeDefaultEl) {
+        activeDefaultEl.classList.remove("ggpp-bm-default-active");
+      }
+      document.querySelectorAll(".ggpp-bm-default-active").forEach((el) => el.classList.remove("ggpp-bm-default-active"));
+      activeDefaultEl = null;
+      activeDefaultClickTarget = null;
+    };
+
+    const onDefaultKeyDown = (e: KeyboardEvent) => {
+      if (!activeDefaultEl || !activeDefaultClickTarget || !activeDefaultClickTarget.isConnected) return;
+      if (activeDefaultEl.hidden || !activeDefaultEl.isConnected) {
+        clearDefaultSelection();
+        return;
+      }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Escape") {
+        clearDefaultSelection();
+        return;
+      }
+      if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        const target = activeDefaultClickTarget;
+        clearDefaultSelection();
+        target.click();
+      }
+    };
+    window.addEventListener("keydown", onDefaultKeyDown, true);
+    ctx.cleanup(() => window.removeEventListener("keydown", onDefaultKeyDown, true));
 
     const persist = debounce(() => {
       void ctx.data.set("state", state);
@@ -936,10 +990,27 @@ export default definePlugin({
       let hiddenCountInPopup = 0;
       const hiddenRows: MentionRowInfo[] = [];
       const topPinnedRows: MentionRowInfo[] = [];
+      const sortedSections: { sectionKey: string; items: MentionRowInfo[] }[] = [];
+      const collapsedSectionKeys = new Set<string>();
+      const containerSet = new Set<HTMLElement>([popup]);
+
+      if (popup.dataset.ggppBmHoverClearBound !== "1") {
+        popup.dataset.ggppBmHoverClearBound = "1";
+        popup.addEventListener("pointerover", (e) => {
+          if (synthesizingHover || !activeDefaultEl) return;
+          const row = eventElement(e.target)?.closest?.(".ggpp-bm-row, .ggpp-bm-proxy-row") as HTMLElement | null;
+          if (row && row !== activeDefaultEl) clearDefaultSelection();
+        });
+      }
 
       for (const sec of sections) {
         const isStyles = isStylesSection(sec.sectionKey);
         const sectionFolded = isStyles && stylesCollapsed;
+        if (sectionFolded) collapsedSectionKeys.add(sec.sectionKey);
+        containerSet.add(sec.parent);
+        if (sec.parent.parentElement && popup.contains(sec.parent.parentElement)) {
+          containerSet.add(sec.parent.parentElement);
+        }
 
         // Wire collapsible toggle on the Styles section header.
         if (isStyles && sec.headerEl) {
@@ -984,6 +1055,7 @@ export default definePlugin({
           ref: item,
         }));
         const sorted = sortSectionItems(sortable, state, sec.sectionKey).map((s) => s.ref);
+        sortedSections.push({ sectionKey: sec.sectionKey, items: sorted });
 
         // Reorder DOM nodes within the same parent only when order actually differs.
         const currentEls = sec.items.map((x) => x.el);
@@ -1245,6 +1317,81 @@ export default definePlugin({
       } else {
         existingBar?.remove();
       }
+
+      const hasFooter = hiddenCountInPopup > 0;
+      popup.classList.toggle("ggpp-bm-has-footer", hasFooter);
+
+      // Hide orphaned native dividers (leading, trailing right above empty space/GG++ footer, or consecutive)
+      // so collapsing Styles or hiding items never leaves double horizontal lines or blank bands.
+      for (const container of containerSet) {
+        const children = Array.from(container.children) as HTMLElement[];
+        if (!children.length) continue;
+        const entries: DividerCleanupEntry[] = children.map((child) => {
+          if (
+            child.classList.contains("ggpp-bm-hidden-bar") ||
+            child.classList.contains("ggpp-bm-revealed-group")
+          ) {
+            return { kind: "footer" };
+          }
+          if (isMentionDividerElement(child)) {
+            return { kind: "divider" };
+          }
+          const isHiddenEl =
+            child.hidden ||
+            child.classList.contains("ggpp-bm-hidden") ||
+            child.classList.contains("ggpp-bm-moved-to-top") ||
+            child.classList.contains("ggpp-bm-section-collapsed") ||
+            child.style.display === "none";
+          return { kind: "content", visible: !isHiddenEl };
+        });
+        const orphaned = findOrphanedDividerIndices(entries);
+        children.forEach((child, idx) => {
+          if (entries[idx].kind !== "divider") return;
+          const shouldHide = orphaned.has(idx);
+          child.classList.toggle("ggpp-bm-divider-hidden", shouldHide);
+          if (shouldHide) {
+            child.style.setProperty("display", "none", "important");
+            child.hidden = true;
+          } else {
+            child.style.removeProperty("display");
+            child.hidden = false;
+          }
+        });
+      }
+
+      // Default-select the first visible Connector when the popup opens (not while filtering).
+      if (isFiltering) {
+        if (activeDefaultEl) clearDefaultSelection();
+        defaultSelectionApplied = true;
+      } else if (ctx.settings.defaultSelectFirstConnector && !defaultSelectionApplied) {
+        const defaultRow = pickDefaultMentionRow(sortedSections, hiddenSet, collapsedSectionKeys);
+        if (defaultRow) {
+          defaultSelectionApplied = true;
+          let visualEl: HTMLElement = defaultRow.el;
+          if (pinMode === "top" && defaultRow.el.classList.contains("ggpp-bm-moved-to-top")) {
+            const pinnedGroup = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-pinned-group");
+            const proxies = pinnedGroup ? Array.from(pinnedGroup.querySelectorAll<HTMLElement>(".ggpp-bm-proxy-row")) : [];
+            const matchProxy = proxies.find((p) => p.querySelector(".ggpp-bm-proxy-label")?.textContent === defaultRow.label);
+            if (matchProxy) visualEl = matchProxy;
+          }
+          clearDefaultSelection();
+          visualEl.classList.add("ggpp-bm-default-active");
+          activeDefaultEl = visualEl;
+          activeDefaultClickTarget = defaultRow.el;
+          synthesizingHover = true;
+          try {
+            defaultRow.el.dispatchEvent(new MouseEvent("pointerenter", { bubbles: false }));
+            defaultRow.el.dispatchEvent(new MouseEvent("mouseenter", { bubbles: false }));
+            defaultRow.el.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+          } catch {
+            // Ignore synthetic MouseEvent issues in non-browser stubs.
+          } finally {
+            synthesizingHover = false;
+          }
+        }
+      } else if (activeDefaultEl && (activeDefaultEl.hidden || !activeDefaultEl.isConnected)) {
+        clearDefaultSelection();
+      }
     }
 
     function scan() {
@@ -1258,6 +1405,8 @@ export default definePlugin({
       if (!popups.length) {
         revealHidden = false;
         stylesExpandedOverride = null;
+        defaultSelectionApplied = false;
+        if (activeDefaultEl) clearDefaultSelection();
         return;
       }
       // Keep only outermost matched popups.
@@ -1320,6 +1469,14 @@ export default definePlugin({
       document.querySelectorAll(".ggpp-bm-slot-replaced, .ggpp-bm-native-hidden").forEach((el) => {
         el.classList.remove("ggpp-bm-slot-replaced", "ggpp-bm-native-hidden");
         delete (el as HTMLElement).dataset.ggppBmIconSig;
+      });
+      document.querySelectorAll(".ggpp-bm-divider-hidden").forEach((el) => {
+        el.classList.remove("ggpp-bm-divider-hidden");
+        (el as HTMLElement).style.removeProperty("display");
+        (el as HTMLElement).hidden = false;
+      });
+      document.querySelectorAll(".ggpp-bm-has-footer, .ggpp-bm-default-active").forEach((el) => {
+        el.classList.remove("ggpp-bm-has-footer", "ggpp-bm-default-active");
       });
       document.querySelectorAll(".ggpp-bm-row").forEach((el) => {
         el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag");

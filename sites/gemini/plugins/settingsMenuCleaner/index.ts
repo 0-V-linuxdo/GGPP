@@ -6,6 +6,7 @@ import { isNestedOverlayMenu } from "../menus/overlayMenu";
 import {
   findEmptySectionHeaderIndices,
   isProtectedGgppRow,
+  isSettingsDividerElement,
   isSettingsMenuPanel,
   isSettingsSectionHeader,
   matchBuiltInSettingsItem,
@@ -370,6 +371,39 @@ export default definePlugin({
           if (classified[idx].kind === "header") {
             child.classList.toggle("ggpp-smc-hidden", emptyHeaderIndices.has(idx));
           }
+        });
+        // Hide orphaned native dividers (leading, trailing right before GG++ footer/revealed group, or consecutive).
+        let seenVisible = false;
+        let prevVisibleWasDivider = false;
+        const dividerOrphan = new Set<number>();
+        const isDiv = children.map((c) => isSettingsDividerElement(c));
+        const isFooterEl = (c: HTMLElement) =>
+          c.classList.contains("ggpp-smc-footer") || c.classList.contains("ggpp-smc-revealed-group");
+        for (let i = 0; i < children.length; i++) {
+          const c = children[i];
+          if (isFooterEl(c)) continue;
+          if (isDiv[i]) {
+            if (!seenVisible || prevVisibleWasDivider) dividerOrphan.add(i);
+            else prevVisibleWasDivider = true;
+            continue;
+          }
+          if (!c.classList.contains("ggpp-smc-hidden")) {
+            seenVisible = true;
+            prevVisibleWasDivider = false;
+          }
+        }
+        let hasVisibleAfter = false;
+        for (let i = children.length - 1; i >= 0; i--) {
+          const c = children[i];
+          if (isFooterEl(c)) continue;
+          if (isDiv[i]) {
+            if (!hasVisibleAfter) dividerOrphan.add(i);
+            continue;
+          }
+          if (!c.classList.contains("ggpp-smc-hidden")) hasVisibleAfter = true;
+        }
+        children.forEach((child, idx) => {
+          if (isDiv[idx]) child.classList.toggle("ggpp-smc-hidden", dividerOrphan.has(idx));
         });
       }
 

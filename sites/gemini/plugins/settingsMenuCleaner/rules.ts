@@ -144,6 +144,27 @@ export function isSettingsSectionHeader(el: {
   return /(?:section-header|menu-header|subheader|group-label)/.test(cls);
 }
 
+/** True when an element inside the settings menu is a native visual divider (never a GG++ element). */
+export function isSettingsDividerElement(el: {
+  tagName?: string;
+  className?: unknown;
+  getAttribute?: (name: string) => string | null;
+  matches?: (sel: string) => boolean;
+  querySelector?: (sel: string) => unknown;
+  textContent?: string | null;
+}): boolean {
+  const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";
+  if (cls.includes("ggpp-")) return false;
+  if (el.matches?.(SETTINGS_ROW_SEL) || el.querySelector?.(SETTINGS_ROW_SEL)) return false;
+  const tag = (el.tagName ?? "").toLowerCase();
+  if (tag === "mat-divider" || tag === "hr") return true;
+  if (el.getAttribute?.("role") === "separator") return true;
+  if (/(?:^|\b)(?:mat-divider|menu-divider|section-divider|divider|separator)(?:\b|$)/.test(cls)) {
+    return (el.textContent ?? "").trim().length === 0;
+  }
+  return false;
+}
+
 /**
  * Given an ordered sequence of sibling nodes classified as headers or items (with hidden flags),
  * returns the indices of headers whose following section has zero visible items.

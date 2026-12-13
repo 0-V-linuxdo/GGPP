@@ -12,7 +12,20 @@ import {
   toggleHidden,
   togglePin,
 } from "./store";
-import { extractSectionHeaderText, isLeafIconSlot, isMentionPopup, isMissingIconSlot, isPlaceholderSvg, isSectionHeaderElement, isStylesSection } from "./dom";
+import {
+  extractSectionHeaderText,
+  findOrphanedDividerIndices,
+  isConnectorsSection,
+  isLeafIconSlot,
+  isMentionDividerElement,
+  isMentionPopup,
+  isMissingIconSlot,
+  isPlaceholderSvg,
+  isSectionHeaderElement,
+  isStylesSection,
+  pickDefaultMentionRow,
+  type MentionRowInfo,
+} from "./dom";
 
 describe("betterMentions store", () => {
   test("pinning moves items to top of section while keeping fixed footer last", () => {
@@ -249,5 +262,61 @@ describe("betterMentions dom helpers", () => {
     expect(isLeafIconSlot({ tagName: "DIV" } as Element)).toBe(false);
     expect(isLeafIconSlot({ tagName: "SPAN" } as Element)).toBe(false);
     expect(isLeafIconSlot(null)).toBe(false);
+  });
+
+  test("findOrphanedDividerIndices hides leading, trailing-before-footer, and duplicate dividers while keeping live separators", () => {
+    const orphaned = findOrphanedDividerIndices([
+      { kind: "divider" }, // 0: leading orphan
+      { kind: "content", visible: true }, // 1: Skills
+      { kind: "divider" }, // 2: valid separator between Skills and Connectors
+      { kind: "divider" }, // 3: consecutive duplicate orphan
+      { kind: "content", visible: true }, // 4: Connectors
+      { kind: "content", visible: true }, // 5: > Styles 8 header
+      { kind: "content", visible: false }, // 6: collapsed style item
+      { kind: "divider" }, // 7: trailing orphan above hidden View all styles + GG++ footer
+      { kind: "content", visible: false }, // 8: collapsed View all styles
+      { kind: "footer" }, // 9: .ggpp-bm-hidden-bar
+    ]);
+    expect(Array.from(orphaned).sort((a, b) => a - b)).toEqual([0, 3, 7]);
+  });
+
+  test("isMentionDividerElement matches native dividers and ignores GG++ elements", () => {
+    expect(isMentionDividerElement({ tagName: "MAT-DIVIDER", className: "mat-divider", getAttribute: () => null } as unknown as Element)).toBe(true);
+    expect(isMentionDividerElement({ tagName: "HR", className: "", getAttribute: () => null } as unknown as Element)).toBe(true);
+    expect(isMentionDividerElement({ tagName: "DIV", className: "section-divider", textContent: "", getAttribute: () => "separator" } as unknown as Element)).toBe(true);
+    expect(isMentionDividerElement({ tagName: "DIV", className: "ggpp-bm-hidden-bar", textContent: "", getAttribute: () => null } as unknown as Element)).toBe(false);
+  });
+
+  test("pickDefaultMentionRow selects the first visible non-footer connector ahead of Skills", () => {
+    const mk = (key: string, label: string, sectionKey: string, fixedFooter = false): MentionRowInfo => ({
+      el: {} as HTMLElement,
+      key,
+      label,
+      sectionKey,
+      sectionLabel: sectionKey,
+      fixedFooter,
+    });
+    const sections = [
+      { sectionKey: "general", items: [mk("skills", "Skills", "general")] },
+      {
+        sectionKey: "connectors",
+        items: [
+          mk("webcodex", "Webcodex", "connectors"),
+          mk("tabbit mcp", "Tabbit MCP", "connectors"),
+          mk("view all connectors", "View all connectors", "connectors", true),
+        ],
+      },
+      { sectionKey: "styles", items: [mk("concise", "Concise", "styles")] },
+    ];
+    expect(isConnectorsSection("connectors")).toBe(true);
+    expect(isConnectorsSection("连接器")).toBe(true);
+    expect(isConnectorsSection("styles")).toBe(false);
+
+    // Defaults to Webcodex (first connector), NOT Skills
+    expect(pickDefaultMentionRow(sections, new Set(), new Set(["styles"]))?.key).toBe("webcodex");
+    // Skips hidden first connector -> picks Tabbit MCP
+    expect(pickDefaultMentionRow(sections, new Set(["webcodex"]), new Set(["styles"]))?.key).toBe("tabbit mcp");
+    // Falls back to Skills when all non-footer connectors are hidden
+    expect(pickDefaultMentionRow(sections, new Set(["webcodex", "tabbit mcp"]), new Set(["styles"]))?.key).toBe("skills");
   });
 });

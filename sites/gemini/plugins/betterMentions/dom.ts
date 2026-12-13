@@ -224,6 +224,99 @@ export function isStylesSection(sectionKey: string): boolean {
   return /^(?:styles?|样式|樣式)$/i.test(sectionKey.trim());
 }
 
+export function isConnectorsSection(sectionKey: string): boolean {
+  return /^(?:connectors?|extensions?|apps?|tools?|连接器|扩展|应用|工具)$/i.test(sectionKey.trim());
+}
+
+/** True when a DOM element is a native visual divider/separator inside a mention popup (never a GG++ element). */
+export function isMentionDividerElement(el: Element): boolean {
+  const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className.toLowerCase() : "";
+  if (cls.includes("ggpp-")) return false;
+  if (el.matches?.(MENTION_ITEM_SEL) || el.querySelector?.(MENTION_ITEM_SEL)) return false;
+  const tag = (el.tagName ?? "").toLowerCase();
+  if (tag === "mat-divider" || tag === "hr") return true;
+  if (el.getAttribute?.("role") === "separator") return true;
+  if (/(?:^|\b)(?:mat-divider|menu-divider|section-divider|list-divider|divider|separator)(?:\b|$)/.test(cls)) {
+    const txt = (el.textContent ?? "").trim();
+    if (!txt) return true;
+  }
+  return false;
+}
+
+export type DividerCleanupEntry =
+  | { kind: "divider" }
+  | { kind: "content"; visible: boolean }
+  | { kind: "footer" };
+
+/**
+ * Return indices of dividers that are orphaned (leading, trailing before empty space/GG++ footer,
+ * or immediately consecutive to another visible divider).
+ */
+export function findOrphanedDividerIndices(entries: readonly DividerCleanupEntry[]): Set<number> {
+  const orphaned = new Set<number>();
+  let seenVisibleContent = false;
+  let lastVisibleKind: "none" | "content" | "divider" = "none";
+
+  // Forward pass: hide leading dividers and consecutive duplicate dividers.
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i];
+    if (e.kind === "footer") continue;
+    if (e.kind === "content") {
+      if (e.visible) {
+        seenVisibleContent = true;
+        lastVisibleKind = "content";
+      }
+      continue;
+    }
+    if (!seenVisibleContent || lastVisibleKind === "divider") {
+      orphaned.add(i);
+    } else {
+      lastVisibleKind = "divider";
+    }
+  }
+
+  // Backward pass: hide trailing dividers with no visible content after them (e.g. above GG++ footer).
+  let hasVisibleContentAfter = false;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    if (e.kind === "footer") continue;
+    if (e.kind === "content") {
+      if (e.visible) hasVisibleContentAfter = true;
+      continue;
+    }
+    if (!hasVisibleContentAfter) {
+      orphaned.add(i);
+    }
+  }
+
+  return orphaned;
+}
+
+/**
+ * Pick the default highlighted mention item when the `@` popup opens:
+ * prefers the first visible non-footer row in a Connectors section,
+ * falling back to the first visible non-footer row in any non-collapsed section.
+ */
+export function pickDefaultMentionRow(
+  sections: readonly { sectionKey: string; items: readonly MentionRowInfo[] }[],
+  hiddenSet: ReadonlySet<string>,
+  collapsedSectionKeys: ReadonlySet<string>,
+): MentionRowInfo | null {
+  for (const sec of sections) {
+    if (!isConnectorsSection(sec.sectionKey) || collapsedSectionKeys.has(sec.sectionKey)) continue;
+    for (const row of sec.items) {
+      if (!row.fixedFooter && !hiddenSet.has(row.key)) return row;
+    }
+  }
+  for (const sec of sections) {
+    if (collapsedSectionKeys.has(sec.sectionKey)) continue;
+    for (const row of sec.items) {
+      if (!row.fixedFooter && !hiddenSet.has(row.key)) return row;
+    }
+  }
+  return null;
+}
+
 /**
  * Group mention option rows into reorderable contiguous sibling groups by their section header
  * (e.g. "Connectors", "Styles", or top-level ungrouped items).
