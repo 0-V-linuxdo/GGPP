@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.100 - 2026-12-13
+
+- **BetterMentions (`betterMentions`)**: Collapse the `Styles` section in Gemini's `@` mention popup by default (`collapseStylesByDefault: true`), turning the `Styles` header into a click-to-toggle fold header with item count badge and automatically expanding it whenever filtering with `@<query>`.
+
 ## 0.2.99 - 2026-12-13
 
 - **BetterMentions & SettingsMenuCleaner Stability (`betterMentions`, `settingsMenuCleaner`)**: Ignore `.ggpp-bm-icon` inside `isMissingIconSlot()` so auto-filled icons no longer oscillate in a 60fps add/remove jitter loop; diff `.ggpp-bm-actions`, `.ggpp-bm-pinned-group`, `.ggpp-bm-hidden-bar`, `.ggpp-smc-hide-btn`, and `.ggpp-smc-footer` by signature instead of tearing them down on every `MutationObserver` tick (and ignore Material `.mat-ripple-element` noise), fixing unresponsive Pin / Hide clicks.

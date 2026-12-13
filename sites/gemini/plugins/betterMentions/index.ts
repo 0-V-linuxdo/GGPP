@@ -8,6 +8,7 @@ import {
   findItemIconSlot,
   isMentionPopup,
   isMissingIconSlot,
+  isStylesSection,
   MENTION_POPUP_SEL,
   type MentionRowInfo,
 } from "./dom";
@@ -41,8 +42,43 @@ const CSS = `
   position: relative !important;
 }
 .ggpp-bm-row.ggpp-bm-hidden,
-.ggpp-bm-row.ggpp-bm-moved-to-top {
+.ggpp-bm-row.ggpp-bm-moved-to-top,
+.ggpp-bm-row.ggpp-bm-section-collapsed {
   display: none !important;
+}
+.ggpp-bm-sec-toggle {
+  cursor: pointer !important;
+  user-select: none;
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+}
+.ggpp-bm-sec-toggle:hover {
+  color: var(--ggpp-fg, #e3e3e3) !important;
+}
+.ggpp-bm-sec-caret {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  opacity: 0.8;
+  transition: transform 0.14s ease;
+}
+.ggpp-bm-sec-caret svg {
+  width: 13px;
+  height: 13px;
+}
+.ggpp-bm-sec-toggle[data-ggpp-bm-collapsed="1"] .ggpp-bm-sec-caret {
+  transform: rotate(-90deg);
+}
+.ggpp-bm-sec-count {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--ggpp-hover, rgb(227 227 227 / 10%));
+  color: var(--ggpp-fg-3, #8e918f);
+  line-height: 16px;
 }
 .ggpp-bm-row.ggpp-bm-over {
   box-shadow: inset 0 2px 0 0 var(--ggpp-accent, #a8c7fa) !important;
@@ -359,6 +395,12 @@ export default definePlugin({
       ],
       default: "section",
     },
+    collapseStylesByDefault: {
+      type: "boolean",
+      label: "Collapse Styles section by default",
+      description: "Start with the Styles section folded in the @ popup; click Styles to expand or collapse (auto-expands when filtering with @query).",
+      default: true,
+    },
     autoFillMissingIcons: {
       type: "boolean",
       label: "Auto-fill missing connector icons",
@@ -385,6 +427,7 @@ export default definePlugin({
 
     let state: MentionState = normalizeMentionState(await ctx.data.get("state", emptyMentionState()));
     let revealHidden = false;
+    let stylesExpandedOverride: boolean | null = null;
     let mutating = false;
     let scheduled = false;
     let dragState: { sectionKey: string; key: string } | null = null;
@@ -749,18 +792,58 @@ export default definePlugin({
       });
     }
 
-    function enhancePopup(popup: HTMLElement) {
+    function enhancePopup(popup: HTMLElement, isFiltering: boolean) {
       const sections = collectPopupSections(popup);
       if (!sections.length) return;
 
       const pinnedSet = new Set(state.pinned);
       const hiddenSet = new Set(state.hidden);
       const pinMode = ctx.settings.pinMode === "top" ? "top" : "section";
+      const stylesCollapsed =
+        !isFiltering && (stylesExpandedOverride !== null ? !stylesExpandedOverride : !!ctx.settings.collapseStylesByDefault);
 
       let hiddenCountInPopup = 0;
       const topPinnedRows: MentionRowInfo[] = [];
 
       for (const sec of sections) {
+        const isStyles = isStylesSection(sec.sectionKey);
+        const sectionFolded = isStyles && stylesCollapsed;
+
+        // Wire collapsible toggle on the Styles section header.
+        if (isStyles && sec.headerEl) {
+          const hdr = sec.headerEl;
+          hdr.classList.add("ggpp-bm-sec-toggle");
+          hdr.dataset.ggppBmCollapsed = sectionFolded ? "1" : "0";
+          hdr.setAttribute("aria-expanded", sectionFolded ? "false" : "true");
+          if (hdr.dataset.ggppBmToggleBound !== "1") {
+            hdr.dataset.ggppBmToggleBound = "1";
+            hdr.addEventListener("pointerdown", preventFocusLoss);
+            hdr.addEventListener("mousedown", preventFocusLoss);
+            hdr.addEventListener("click", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const currentlyCollapsed = hdr.dataset.ggppBmCollapsed === "1";
+              stylesExpandedOverride = currentlyCollapsed;
+              scheduleScan();
+            });
+          }
+          const nonFooterCount = sec.items.filter((x) => !x.fixedFooter && (revealHidden || !hiddenSet.has(x.key))).length;
+          const badgeSig = `${sectionFolded ? 1 : 0}|${nonFooterCount}`;
+          const existingCaret = hdr.querySelector<HTMLElement>(":scope > .ggpp-bm-sec-caret");
+          const existingCount = hdr.querySelector<HTMLElement>(":scope > .ggpp-bm-sec-count");
+          if (!existingCaret) {
+            hdr.prepend(h("span", { class: "ggpp-bm-sec-caret", "aria-hidden": "true" }, icon(DOWN_ICON, 13)));
+          }
+          if (sectionFolded && nonFooterCount > 0) {
+            if (!existingCount || existingCount.dataset.ggppBmSig !== badgeSig) {
+              existingCount?.remove();
+              hdr.append(h("span", { class: "ggpp-bm-sec-count", dataset: { ggppBmSig: badgeSig } }, String(nonFooterCount)));
+            }
+          } else {
+            existingCount?.remove();
+          }
+        }
+
         const sortable = sec.items.map((item) => ({
           key: item.key,
           label: item.label,
@@ -797,6 +880,7 @@ export default definePlugin({
           const isHidden = hiddenSet.has(row.key);
           if (isHidden) hiddenCountInPopup++;
           row.el.classList.toggle("ggpp-bm-hidden", isHidden && !revealHidden);
+          row.el.classList.toggle("ggpp-bm-section-collapsed", sectionFolded);
 
           const isPinned = !row.fixedFooter && pinnedSet.has(row.key);
           const movedToTop = pinMode === "top" && isPinned && (!isHidden || revealHidden);
@@ -952,10 +1036,12 @@ export default definePlugin({
       if (mutating) return;
       const editorText = gemini.editorText();
       const editorHasAt = /(?:^|\s)@[^\s]*$/.test(editorText) || editorText.includes("@");
+      const isFiltering = /(?:^|\s)@[^\s]+$/.test(editorText);
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
       const popups = candidates.filter((el) => isMentionPopup(el, editorHasAt));
       if (!popups.length) {
         revealHidden = false;
+        stylesExpandedOverride = null;
         return;
       }
       // Keep only outermost matched popups.
@@ -970,7 +1056,7 @@ export default definePlugin({
       });
       mutating = true;
       try {
-        for (const p of roots) enhancePopup(p);
+        for (const p of roots) enhancePopup(p, isFiltering);
       } finally {
         mutating = false;
       }
@@ -986,7 +1072,9 @@ export default definePlugin({
       n.nodeType === 1 &&
       ((n as Element).classList?.contains("mat-ripple-element") ||
         (n as Element).classList?.contains("ggpp-bm-actions") ||
-        (n as Element).classList?.contains("ggpp-bm-icon"));
+        (n as Element).classList?.contains("ggpp-bm-icon") ||
+        (n as Element).classList?.contains("ggpp-bm-sec-caret") ||
+        (n as Element).classList?.contains("ggpp-bm-sec-count"));
 
     const mo = new MutationObserver((records) => {
       if (mutating) return;
@@ -1006,13 +1094,18 @@ export default definePlugin({
 
     ctx.cleanup(() => {
       mo.disconnect();
-      document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-hidden-bar, .ggpp-bm-icon").forEach((el) => el.remove());
+      document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-hidden-bar, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count").forEach((el) => el.remove());
+      document.querySelectorAll(".ggpp-bm-sec-toggle").forEach((el) => {
+        el.classList.remove("ggpp-bm-sec-toggle");
+        el.removeAttribute("aria-expanded");
+        delete (el as HTMLElement).dataset.ggppBmCollapsed;
+      });
       document.querySelectorAll(".ggpp-bm-slot-replaced").forEach((el) => {
         el.classList.remove("ggpp-bm-slot-replaced");
         delete (el as HTMLElement).dataset.ggppBmIconSig;
       });
       document.querySelectorAll(".ggpp-bm-row").forEach((el) => {
-        el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-over", "ggpp-bm-drag");
+        el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag");
       });
     });
   },

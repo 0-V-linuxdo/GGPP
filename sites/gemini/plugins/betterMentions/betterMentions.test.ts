@@ -12,7 +12,7 @@ import {
   toggleHidden,
   togglePin,
 } from "./store";
-import { isMentionPopup, isMissingIconSlot, isPlaceholderSvg } from "./dom";
+import { isMentionPopup, isMissingIconSlot, isPlaceholderSvg, isStylesSection } from "./dom";
 
 describe("betterMentions store", () => {
   test("pinning moves items to top of section while keeping fixed footer last", () => {
@@ -187,5 +187,13 @@ describe("betterMentions dom helpers", () => {
       closest: () => null,
     };
     expect(isMentionPopup(realPopup, false)).toBe(true);
+  });
+
+  test("isStylesSection matches English and Chinese Styles headings only", () => {
+    expect(isStylesSection("styles")).toBe(true);
+    expect(isStylesSection("Styles")).toBe(true);
+    expect(isStylesSection("样式")).toBe(true);
+    expect(isStylesSection("connectors")).toBe(false);
+    expect(isStylesSection("skills")).toBe(false);
   });
 });

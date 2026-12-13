@@ -134,8 +134,13 @@ export interface MentionRowInfo {
 export interface MentionSectionGroup {
   sectionKey: string;
   sectionLabel: string;
+  headerEl: HTMLElement | null;
   parent: HTMLElement;
   items: MentionRowInfo[];
+}
+
+export function isStylesSection(sectionKey: string): boolean {
+  return /^(?:styles?|样式|樣式)$/i.test(sectionKey.trim());
 }
 
 /**
@@ -177,10 +182,12 @@ export function collectPopupSections(popup: HTMLElement): MentionSectionGroup[] 
     const parentRowSet = new Set(rows);
     // Look for a section header immediately preceding `parent` if `parent` itself is a section container.
     let currentLabel = "";
+    let currentHeaderEl: HTMLElement | null = null;
     let prev = parent.previousElementSibling;
     while (prev) {
       if (isSectionHeaderElement(prev)) {
         currentLabel = (prev.textContent ?? "").replace(/\s+/g, " ").trim();
+        currentHeaderEl = prev as HTMLElement;
         break;
       }
       prev = prev.previousElementSibling;
@@ -191,7 +198,7 @@ export function collectPopupSections(popup: HTMLElement): MentionSectionGroup[] 
       if (!currentItems.length) return;
       const sectionLabel = currentLabel || "General";
       const sectionKey = normalizeMentionKey(sectionLabel) || "general";
-      groups.push({ sectionKey, sectionLabel, parent, items: currentItems });
+      groups.push({ sectionKey, sectionLabel, headerEl: currentHeaderEl, parent, items: currentItems });
       currentItems = [];
     };
 
@@ -200,6 +207,7 @@ export function collectPopupSections(popup: HTMLElement): MentionSectionGroup[] 
       if (isSectionHeaderElement(child)) {
         flush();
         currentLabel = (child.textContent ?? "").replace(/\s+/g, " ").trim();
+        currentHeaderEl = child as HTMLElement;
         continue;
       }
       if (parentRowSet.has(child as HTMLElement)) {
