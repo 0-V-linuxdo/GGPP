@@ -289,6 +289,22 @@ export function shouldAutoStampLiveModelResponse(opts: {
 }
 
 /**
+ * True only when an already-stamped trailing message clearly corresponds to the
+ * current in-flight send/reply (within `toleranceMs`), preventing `reconcileInflight`
+ * from wiping a fresh in-flight timestamp when `relabel()` runs before the new turn mounts.
+ */
+export function shouldClearInflightOnExistingStamp(
+  existingTimestamp: number | undefined,
+  inflightTimestamp: number,
+  toleranceMs = 15_000,
+): boolean {
+  if (existingTimestamp === undefined || !Number.isFinite(existingTimestamp) || existingTimestamp <= 0) {
+    return false;
+  }
+  return existingTimestamp >= inflightTimestamp - toleranceMs;
+}
+
+/**
  * True when an in-flight send/reply belongs to the active conversation, including
  * a brand-new chat started from `/app` (`fromId === null`) that just adopted its
  * server-assigned `conversationId`.
@@ -1128,7 +1144,10 @@ export default definePlugin({
             clearInflightUser(bKey);
           }
         } else {
-          clearInflightUser(bKey);
+          const existingU = verifiedStampOf(lastUserEl, msgs) ?? pendingStamps.get(lastUserEl);
+          if (shouldClearInflightOnExistingStamp(existingU, validInU)) {
+            clearInflightUser(bKey);
+          }
         }
       }
 
@@ -1147,12 +1166,82 @@ export default definePlugin({
               stampedAnyModel = true;
             }
           } else {
-            stampedAnyModel = true;
+            const existingM = verifiedStampOf(mEl, msgs) ?? pendingStamps.get(mEl);
+            if (shouldClearInflightOnExistingStamp(existingM, validInM)) {
+              stampedAnyModel = true;
+            }
           }
         }
         if (hasModelInTurn && stampedAnyModel && !gemini.isGenerating()) {
           clearInflightModel(bKey);
         }
+      }
+    };
+
+    const reconcileLiveTail = (msgs: ReturnType<GeminiApi["messages"]>) => {
+      if (!msgs.length) return;
+      const now = Date.now();
+      const bKey = convBucket(gemini.route().conversationId);
+      const generating = gemini.isGenerating();
+      const postLoadSend = hasPostLoadSendActivity(now);
+
+      const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
+      if (lastUserIdx >= 0) {
+        const lastUserEl = msgs[lastUserIdx].el;
+        const uInfo = resolveKey(lastUserEl, msgs);
+        if (
+          !hasStoredStamp(lastUserEl, uInfo) &&
+          shouldAutoStampLiveUserQuery({
+            isLastUserQuery: true,
+            isGenerating: generating,
+            now,
+            routeLoadedAt,
+            hasExistingStamp: false,
+            hasPostLoadSend: postLoadSend,
+          })
+        ) {
+          const freshSent = validSentAt(now, 60_000);
+          stamp(lastUserEl, freshSent || now);
+          clearInflightUser(bKey);
+        }
+      }
+
+      const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.length - 1);
+      const prevUserEl = lastUserIdx >= 0 ? msgs[lastUserIdx].el : undefined;
+      const prevUserStamp = prevUserEl ? anyRecentStampOf(prevUserEl, msgs, now) : undefined;
+      const pairedUserRecentlyStamped =
+        prevUserStamp !== undefined && now >= prevUserStamp - 5_000 && now - prevUserStamp <= INFLIGHT_MAX_AGE_MS;
+      const convReplyStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)] ?? 0;
+      const hasRecentReply =
+        hasRecentSendActivity(now, 60_000) ||
+        (replyStart > 0 && now - replyStart <= 120_000) ||
+        (convReplyStart > 0 && now - convReplyStart <= 120_000);
+
+      let seenEarlierModel = false;
+      for (let i = modelStartIdx; i < msgs.length; i++) {
+        if (msgs[i].role !== "model") continue;
+        const mEl = msgs[i].el;
+        const mInfo = resolveKey(mEl, msgs);
+        if (
+          !hasStoredStamp(mEl, mInfo) &&
+          shouldAutoStampLiveModelResponse({
+            isLastModelResponse: true,
+            isGenerating: generating,
+            hasRecentSendOrReply: hasRecentReply,
+            pairedUserRecentlyStamped,
+            now,
+            routeLoadedAt,
+            hasExistingStamp: false,
+            hasPostLoadSend: postLoadSend,
+          })
+        ) {
+          const candidateStart = !seenEarlierModel ? (replyStart || convReplyStart) : 0;
+          const liveStart = candidateStart > 0 && now - candidateStart <= 15_000 ? candidateStart : now;
+          if (!seenEarlierModel) replyStart = liveStart;
+          setInflight(bKey, undefined, liveStart);
+          stamp(mEl, liveStart);
+        }
+        seenEarlierModel = true;
       }
     };
 
@@ -1162,6 +1251,7 @@ export default definePlugin({
       refreshKnownSidebarIds();
       const msgs = rawMessages();
       reconcileInflight(msgs);
+      reconcileLiveTail(msgs);
       msgs.forEach((m) => label(m.el, msgs));
       for (const m of msgs) {
         if (!m.el.dataset.ggppTs && (m.role === "model" || hasUserPromptContent(m.el))) {
@@ -1295,6 +1385,7 @@ export default definePlugin({
           setInflight(bKey, start - 1000, undefined);
         }
       }
+      scheduleRelabel();
     });
     ctx.on("gemini:response-left", (e: ResponseEvent) => {
       if (e?.conversationId) {

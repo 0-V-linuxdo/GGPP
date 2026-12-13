@@ -15,6 +15,7 @@ import {
   resolveUserStoredTimestamp,
   shouldAutoStampLiveModelResponse,
   shouldAutoStampLiveUserQuery,
+  shouldClearInflightOnExistingStamp,
 } from "./index";
 
 const SEL = {
@@ -586,5 +587,17 @@ describe("buildUserFallbackKey & chronological guard", () => {
         pairedModelTimestamp: replyAt,
       }),
     ).toEqual({ timestamp: replyAt - 1000, corrupted: true });
+  });
+
+  test("shouldClearInflightOnExistingStamp keeps fresh inflight timestamps when relabel runs before the new turn mounts", () => {
+    const prevTurnAt = Date.UTC(2026, 11, 13, 20, 59, 0);
+    const newSendAt = Date.UTC(2026, 11, 13, 21, 1, 0);
+    // Older turn's existing stamp must NOT clear a freshly recorded inflight timestamp.
+    expect(shouldClearInflightOnExistingStamp(prevTurnAt, newSendAt)).toBe(false);
+    expect(shouldClearInflightOnExistingStamp(undefined, newSendAt)).toBe(false);
+    // Once the new turn itself is stamped (at or near newSendAt), clearing inflight is safe.
+    expect(shouldClearInflightOnExistingStamp(newSendAt, newSendAt)).toBe(true);
+    expect(shouldClearInflightOnExistingStamp(newSendAt + 2000, newSendAt)).toBe(true);
+    expect(shouldClearInflightOnExistingStamp(newSendAt - 5000, newSendAt)).toBe(true);
   });
 });

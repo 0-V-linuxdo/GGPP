@@ -12,7 +12,7 @@ import {
   toggleHidden,
   togglePin,
 } from "./store";
-import { isMentionPopup, isMissingIconSlot, isPlaceholderSvg, isStylesSection } from "./dom";
+import { isLeafIconSlot, isMentionPopup, isMissingIconSlot, isPlaceholderSvg, isStylesSection } from "./dom";
 
 describe("betterMentions store", () => {
   test("pinning moves items to top of section while keeping fixed footer last", () => {
@@ -195,5 +195,16 @@ describe("betterMentions dom helpers", () => {
     expect(isStylesSection("样式")).toBe(true);
     expect(isStylesSection("connectors")).toBe(false);
     expect(isStylesSection("skills")).toBe(false);
+  });
+
+  test("isLeafIconSlot detects void/replaced/SVG/icon leaf tags that cannot host prepended HTML", () => {
+    expect(isLeafIconSlot({ tagName: "IMG" } as Element)).toBe(true);
+    expect(isLeafIconSlot({ tagName: "svg" } as Element)).toBe(true);
+    expect(isLeafIconSlot({ tagName: "MAT-ICON" } as Element)).toBe(true);
+    expect(isLeafIconSlot({ tagName: "GEM-ICON" } as Element)).toBe(true);
+    expect(isLeafIconSlot({ tagName: "CANVAS" } as Element)).toBe(true);
+    expect(isLeafIconSlot({ tagName: "DIV" } as Element)).toBe(false);
+    expect(isLeafIconSlot({ tagName: "SPAN" } as Element)).toBe(false);
+    expect(isLeafIconSlot(null)).toBe(false);
   });
 });

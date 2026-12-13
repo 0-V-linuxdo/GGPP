@@ -6,6 +6,7 @@ import type { UiApi } from "../ui";
 import {
   collectPopupSections,
   findItemIconSlot,
+  isLeafIconSlot,
   isMentionPopup,
   isMissingIconSlot,
   isStylesSection,
@@ -87,7 +88,10 @@ const CSS = `
   opacity: 0.55;
 }
 .ggpp-bm-slot-replaced {
+  border: none !important;
   border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
   background: transparent !important;
   position: relative;
   display: inline-flex !important;
@@ -96,6 +100,9 @@ const CSS = `
   overflow: visible !important;
 }
 .ggpp-bm-slot-replaced > :not(.ggpp-bm-icon) {
+  display: none !important;
+}
+.ggpp-bm-native-hidden {
   display: none !important;
 }
 .ggpp-bm-icon {
@@ -158,22 +165,68 @@ const CSS = `
   box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.12s ease;
+  transition: opacity 0.12s ease, background 0.12s ease, border-color 0.12s ease;
   z-index: 5;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions,
 .ggpp-bm-row:focus-within > .ggpp-bm-actions,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions,
+.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions,
 .ggpp-bm-actions.ggpp-bm-has-pin {
   opacity: 1;
   pointer-events: auto;
 }
-.ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn:not(.ggpp-bm-active) {
+/* Resting pinned indicator: align with Gemini's native unboxed 16px muted pushpin */
+.ggpp-bm-actions.ggpp-bm-has-pin {
+  right: 12px;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+.ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn:not(.ggpp-bm-pin-btn) {
   display: none;
 }
+.ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn {
+  width: 20px;
+  height: 20px;
+  color: var(--ggpp-fg-2, #c4c7c5);
+}
+.ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg {
+  width: 16px;
+  height: 16px;
+}
+/* Expand into full hover toolbar on row hover / keyboard focus */
+.ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
+.ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin,
+.ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
+.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin {
+  right: 8px;
+  padding: 2px 4px;
+  background: color-mix(in srgb, var(--ggpp-surface, #282a2c) 92%, transparent);
+  border-color: var(--ggpp-border-soft, #333537);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+}
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
-.ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn {
+.ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
+.ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
+.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn {
   display: inline-flex;
+}
+.ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
+.ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
+.ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
+.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn {
+  width: 22px;
+  height: 22px;
+  color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
+.ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
+.ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
+.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg {
+  width: 14px;
+  height: 14px;
 }
 .ggpp-bm-btn {
   width: 22px;
@@ -198,8 +251,8 @@ const CSS = `
   color: var(--ggpp-accent, #a8c7fa);
 }
 .ggpp-bm-btn svg {
-  width: 13px;
-  height: 13px;
+  width: 14px;
+  height: 14px;
 }
 .ggpp-bm-pinned-group {
   padding: 4px 0 6px;
@@ -217,9 +270,9 @@ const CSS = `
   user-select: none;
 }
 .ggpp-bm-pinned-head svg {
-  width: 12px;
-  height: 12px;
-  color: var(--ggpp-accent, #a8c7fa);
+  width: 14px;
+  height: 14px;
+  color: var(--ggpp-fg-2, #c4c7c5);
 }
 .ggpp-bm-proxy-row {
   position: relative;
@@ -454,17 +507,23 @@ export default definePlugin({
       e.stopPropagation();
     };
 
-    function makeActionBtn(paths: string[], title: string, active: boolean, onClick: () => void): HTMLButtonElement {
+    function makeActionBtn(
+      paths: string[],
+      title: string,
+      active: boolean,
+      onClick: () => void,
+      extraClass = "",
+    ): HTMLButtonElement {
       const btn = h(
         "button",
         {
           type: "button",
-          class: `ggpp-bm-btn${active ? " ggpp-bm-active" : ""}`,
+          class: `ggpp-bm-btn${active ? " ggpp-bm-active" : ""}${extraClass ? ` ${extraClass}` : ""}`,
           "aria-label": title,
           "data-ggpp-tooltip": title,
           "data-ggpp-tooltip-pos": "above",
         },
-        icon(paths, 13),
+        icon(paths, 14),
       );
       btn.addEventListener("pointerdown", preventFocusLoss);
       btn.addEventListener("mousedown", preventFocusLoss);
@@ -627,13 +686,28 @@ export default definePlugin({
       const custom = state.icons[itemKey] ?? null;
       const slot = findItemIconSlot(rowEl);
       const existingInjected = rowEl.querySelector<HTMLElement>(":scope > .ggpp-bm-icon-injected");
+      const existingSibling =
+        slot?.previousElementSibling?.classList.contains("ggpp-bm-icon-sibling")
+          ? (slot.previousElementSibling as HTMLElement)
+          : null;
+
+      // Re-scan automatically if a native connector <img> finishes failing after the first scan.
+      const nativeImg =
+        slot?.tagName?.toLowerCase() === "img"
+          ? (slot as HTMLImageElement)
+          : slot?.querySelector<HTMLImageElement>("img:not([class*='ggpp-'])") ?? null;
+      if (nativeImg && !nativeImg.closest(".ggpp-bm-icon") && nativeImg.dataset.ggppBmImgBound !== "1") {
+        nativeImg.dataset.ggppBmImgBound = "1";
+        nativeImg.addEventListener("error", () => scheduleScan(), { once: true });
+      }
 
       const clearReplaced = () => {
         if (slot) {
-          slot.classList.remove("ggpp-bm-slot-replaced");
+          slot.classList.remove("ggpp-bm-slot-replaced", "ggpp-bm-native-hidden");
           slot.querySelector(":scope > .ggpp-bm-icon")?.remove();
           delete slot.dataset.ggppBmIconSig;
         }
+        existingSibling?.remove();
         existingInjected?.remove();
         delete rowEl.dataset.ggppBmIconSig;
       };
@@ -646,14 +720,35 @@ export default definePlugin({
 
       const sig = custom ? JSON.stringify(custom) : `auto:${label}`;
       if (slot) {
-        if (slot.dataset.ggppBmIconSig === sig && slot.querySelector(":scope > .ggpp-bm-icon")) return;
-        existingInjected?.remove();
-        slot.querySelector(":scope > .ggpp-bm-icon")?.remove();
-        const iconEl = buildCustomIconEl(custom, needsAuto ? label : null);
-        if (!iconEl) return;
-        slot.classList.add("ggpp-bm-slot-replaced");
-        slot.prepend(iconEl);
-        slot.dataset.ggppBmIconSig = sig;
+        if (isLeafIconSlot(slot)) {
+          if (slot.dataset.ggppBmIconSig === sig && existingSibling && slot.classList.contains("ggpp-bm-native-hidden")) {
+            return;
+          }
+          existingInjected?.remove();
+          existingSibling?.remove();
+          slot.classList.remove("ggpp-bm-slot-replaced");
+          const iconEl = buildCustomIconEl(custom, needsAuto ? label : null);
+          if (!iconEl) return;
+          iconEl.classList.add("ggpp-bm-icon-sibling");
+          if (typeof getComputedStyle === "function") {
+            const mr = getComputedStyle(slot).marginRight;
+            if (mr && mr !== "0px" && mr !== "auto") iconEl.style.marginRight = mr;
+          }
+          slot.classList.add("ggpp-bm-native-hidden");
+          slot.before(iconEl);
+          slot.dataset.ggppBmIconSig = sig;
+        } else {
+          if (slot.dataset.ggppBmIconSig === sig && slot.querySelector(":scope > .ggpp-bm-icon")) return;
+          existingInjected?.remove();
+          existingSibling?.remove();
+          slot.classList.remove("ggpp-bm-native-hidden");
+          slot.querySelector(":scope > .ggpp-bm-icon")?.remove();
+          const iconEl = buildCustomIconEl(custom, needsAuto ? label : null);
+          if (!iconEl) return;
+          slot.classList.add("ggpp-bm-slot-replaced");
+          slot.prepend(iconEl);
+          slot.dataset.ggppBmIconSig = sig;
+        }
       } else {
         if (rowEl.dataset.ggppBmIconSig === sig && existingInjected) return;
         existingInjected?.remove();
@@ -691,9 +786,15 @@ export default definePlugin({
       actions.addEventListener("mousedown", preventFocusLoss);
 
       actions.append(
-        makeActionBtn(I.pin, isPinned ? "Unpin" : "Pin to top", isPinned, () => {
-          updateState(togglePin(state, row.key));
-        }),
+        makeActionBtn(
+          I.pin,
+          isPinned ? "Unpin" : "Pin to top",
+          isPinned,
+          () => {
+            updateState(togglePin(state, row.key));
+          },
+          "ggpp-bm-pin-btn",
+        ),
       );
 
       if (canUp) {
@@ -906,7 +1007,7 @@ export default definePlugin({
           const group = h(
             "div",
             { class: "ggpp-bm-pinned-group", dataset: { ggppBmSig: pinnedSig } },
-            h("div", { class: "ggpp-bm-pinned-head" }, icon(I.pin, 12), h("span", null, "Pinned")),
+            h("div", { class: "ggpp-bm-pinned-head" }, icon(I.pin, 14), h("span", null, "Pinned")),
           );
 
           topPinnedRows.forEach((row, idx) => {
@@ -917,7 +1018,7 @@ export default definePlugin({
               buildCustomIconEl(customSpec, !customSpec && ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot) ? row.label : null) ??
               (slot ? (slot.cloneNode(true) as HTMLElement) : null);
             if (iconNode) {
-              iconNode.classList.remove("ggpp-bm-icon-injected");
+              iconNode.classList.remove("ggpp-bm-icon-injected", "ggpp-bm-icon-sibling", "ggpp-bm-native-hidden");
               proxy.append(iconNode);
             }
             proxy.append(h("span", { class: "ggpp-bm-proxy-label" }, row.label));
@@ -934,7 +1035,7 @@ export default definePlugin({
               actions.addEventListener("pointerdown", preventFocusLoss);
               actions.addEventListener("mousedown", preventFocusLoss);
               actions.append(
-                makeActionBtn(I.pin, "Unpin", true, () => updateState(togglePin(state, row.key))),
+                makeActionBtn(I.pin, "Unpin", true, () => updateState(togglePin(state, row.key)), "ggpp-bm-pin-btn"),
               );
               if (idx > 0) {
                 actions.append(
@@ -1100,8 +1201,8 @@ export default definePlugin({
         el.removeAttribute("aria-expanded");
         delete (el as HTMLElement).dataset.ggppBmCollapsed;
       });
-      document.querySelectorAll(".ggpp-bm-slot-replaced").forEach((el) => {
-        el.classList.remove("ggpp-bm-slot-replaced");
+      document.querySelectorAll(".ggpp-bm-slot-replaced, .ggpp-bm-native-hidden").forEach((el) => {
+        el.classList.remove("ggpp-bm-slot-replaced", "ggpp-bm-native-hidden");
         delete (el as HTMLElement).dataset.ggppBmIconSig;
       });
       document.querySelectorAll(".ggpp-bm-row").forEach((el) => {

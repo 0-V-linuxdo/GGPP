@@ -28,14 +28,13 @@ const CSS = `
   right: 34px;
   top: 50%;
   transform: translateY(-50%);
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   margin: 0;
   border: none;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--ggpp-surface, #282a2c) 92%, transparent);
-  border: 1px solid var(--ggpp-border-soft, #333537);
+  border-radius: 999px;
+  background: transparent;
   color: var(--ggpp-fg-2, #c4c7c5);
   display: inline-flex;
   align-items: center;
@@ -47,7 +46,7 @@ const CSS = `
   z-index: 5;
 }
 .ggpp-smc-row:not(.ggpp-smc-has-trail) > .ggpp-smc-hide-btn {
-  right: 10px;
+  right: 12px;
 }
 .ggpp-smc-row:hover > .ggpp-smc-hide-btn,
 .ggpp-smc-row:focus-within > .ggpp-smc-hide-btn {
@@ -55,12 +54,12 @@ const CSS = `
   pointer-events: auto;
 }
 .ggpp-smc-hide-btn:hover {
-  background: var(--ggpp-hover, rgb(227 227 227 / 14%));
+  background: var(--ggpp-hover, rgb(227 227 227 / 12%));
   color: var(--ggpp-fg, #e3e3e3);
 }
 .ggpp-smc-hide-btn svg {
-  width: 13px;
-  height: 13px;
+  width: 15px;
+  height: 15px;
 }
 .ggpp-smc-footer {
   display: flex;

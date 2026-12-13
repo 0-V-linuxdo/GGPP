@@ -250,6 +250,18 @@ export function isPlaceholderSvg(svg: Element): boolean {
   return false;
 }
 
+const LEAF_ICON_TAGS = new Set(["img", "svg", "mat-icon", "gem-icon", "canvas"]);
+
+/**
+ * True when an icon slot is a void/replaced/SVG/icon leaf element (e.g. `<img>`, `<svg>`, `<mat-icon>`).
+ * Inserting an HTML `<span>` inside such elements either does nothing (`<img>`) or fails to render (`<svg>`),
+ * so replacements must hide the native element and insert a sibling icon before it.
+ */
+export function isLeafIconSlot(slot: Element | null | undefined): boolean {
+  if (!slot?.tagName) return false;
+  return LEAF_ICON_TAGS.has(slot.tagName.toLowerCase());
+}
+
 /**
  * Find the leading icon slot inside a mention row, if one exists.
  */
