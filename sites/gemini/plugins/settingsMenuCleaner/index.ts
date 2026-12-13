@@ -49,7 +49,7 @@ const CSS = `
   right: 12px;
 }
 .ggpp-smc-row:hover > .ggpp-smc-hide-btn,
-.ggpp-smc-row:focus-within > .ggpp-smc-hide-btn {
+.ggpp-smc-hide-btn:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
@@ -83,6 +83,56 @@ const CSS = `
 }
 .ggpp-smc-footer button:hover {
   background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+}
+.ggpp-smc-revealed-group {
+  margin-top: 2px;
+  padding: 4px 0 2px;
+  border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+}
+.ggpp-smc-revealed-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  font-size: 13px;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  opacity: 0.78;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.1s ease, opacity 0.1s ease;
+}
+.ggpp-smc-revealed-row:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+  opacity: 1;
+}
+.ggpp-smc-revealed-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ggpp-smc-unhide-btn {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ggpp-smc-unhide-btn:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 12%));
+  color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-smc-unhide-btn svg {
+  width: 14px;
+  height: 14px;
 }
 `;
 
@@ -238,6 +288,7 @@ export default definePlugin({
       const rowHiddenMap = new Map<HTMLElement, boolean>();
       const parents = new Set<HTMLElement>();
       let hiddenCount = 0;
+      const hiddenRows: { el: HTMLElement; label: string }[] = [];
 
       for (const row of rows) {
         const label = extractRowText(row);
@@ -250,14 +301,16 @@ export default definePlugin({
         }
 
         const hidden = shouldHideSettingsItem(label, enabledKeys, customLower);
-        if (hidden) hiddenCount++;
-        const effectivelyHidden = hidden && !revealHidden;
-        row.classList.toggle("ggpp-smc-hidden", effectivelyHidden);
-        rowHiddenMap.set(row, effectivelyHidden);
+        if (hidden) {
+          hiddenCount++;
+          hiddenRows.push({ el: row, label });
+        }
+        row.classList.toggle("ggpp-smc-hidden", hidden);
+        rowHiddenMap.set(row, hidden);
         if (row.parentElement) parents.add(row.parentElement);
 
         const existingBtn = row.querySelector<HTMLElement>(":scope > .ggpp-smc-hide-btn");
-        if (ctx.settings.quickHideButton && !effectivelyHidden) {
+        if (ctx.settings.quickHideButton && !hidden) {
           row.classList.add("ggpp-smc-row");
           row.classList.toggle("ggpp-smc-has-trail", rowHasTrailingIndicator(row));
           const btnSig = `${label}|${hidden ? 1 : 0}`;
@@ -320,50 +373,124 @@ export default definePlugin({
         });
       }
 
-      // Optional restore footer bar (diffed by signature so hover/ripple never kills clicks).
+      const host = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
+      const existingRevealed = host.querySelector<HTMLElement>(":scope > .ggpp-smc-revealed-group");
       const existingFooter = panel.querySelector<HTMLElement>(".ggpp-smc-footer");
-      const footerSig = `${hiddenCount}|${revealHidden ? 1 : 0}`;
+
+      // Render revealed hidden settings items at the bottom (right above the footer bar) so showing them never jumps the menu.
+      if (ctx.settings.showRestoreFooter && revealHidden && hiddenRows.length > 0) {
+        const revSig = hiddenRows.map((r) => r.label).join("|");
+        if (!existingRevealed || existingRevealed.dataset.ggppSmcSig !== revSig) {
+          existingRevealed?.remove();
+          const revGroup = h("div", {
+            class: "ggpp-smc-revealed-group",
+            dataset: { ggppSmcSig: revSig },
+            onpointerdown: preventClose,
+            onmousedown: preventClose,
+          });
+          for (const item of hiddenRows) {
+            const unhideBtn = h(
+              "button",
+              {
+                type: "button",
+                class: "ggpp-smc-unhide-btn",
+                "aria-label": `Unhide ${item.label}`,
+                title: `Unhide ${item.label}`,
+                onpointerdown: preventClose,
+                onmousedown: preventClose,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const def = matchBuiltInSettingsItem(item.label);
+                  if (def && ctx.settings[def.key]) ctx.setSetting(def.key, false);
+                  const lower = normalizeSettingsItemLabel(item.label).toLowerCase();
+                  if (quickHidden.includes(lower)) {
+                    quickHidden = quickHidden.filter((x) => x !== lower);
+                    persistQuick();
+                  }
+                  scan();
+                },
+              },
+              icon(I.eyeOff, 14),
+            );
+            const revRow = h(
+              "div",
+              {
+                class: "ggpp-smc-revealed-row",
+                onpointerdown: preventClose,
+                onmousedown: preventClose,
+                onclick: (e: MouseEvent) => {
+                  if ((e.target as Element | null)?.closest?.(".ggpp-smc-unhide-btn")) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  item.el.click();
+                },
+              },
+              h("span", { class: "ggpp-smc-revealed-label" }, item.label),
+              unhideBtn,
+            );
+            revGroup.append(revRow);
+          }
+          if (existingFooter && existingFooter.parentElement === host) existingFooter.before(revGroup);
+          else host.append(revGroup);
+        }
+      } else {
+        existingRevealed?.remove();
+      }
+
+      // Optional restore footer bar updated in-place so clicking Show / Hide again never drops the button mid-click.
       if (ctx.settings.showRestoreFooter && hiddenCount > 0) {
-        if (!existingFooter || existingFooter.dataset.ggppSmcSig !== footerSig) {
-          existingFooter?.remove();
+        if (!existingFooter) {
+          const countSpan = h("span", { class: "ggpp-smc-footer-count" }, `${hiddenCount} hidden`);
+          const toggleBtn = h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-smc-footer-toggle",
+              onpointerdown: preventClose,
+              onmousedown: preventClose,
+              onclick: (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                revealHidden = !revealHidden;
+                scan();
+              },
+            },
+            revealHidden ? "Hide again" : "Show",
+          );
+          const restoreBtn = h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-smc-footer-restore",
+              onpointerdown: preventClose,
+              onmousedown: preventClose,
+              onclick: (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                restoreAll();
+              },
+            },
+            "Restore all",
+          );
           const footer = h(
             "div",
-            { class: "ggpp-smc-footer", dataset: { ggppSmcSig: footerSig } },
-            h("span", null, `${hiddenCount} hidden`),
-            h(
-              "div",
-              null,
-              h(
-                "button",
-                {
-                  type: "button",
-                  onmousedown: preventClose,
-                  onclick: (e: MouseEvent) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    revealHidden = !revealHidden;
-                    scheduleScan();
-                  },
-                },
-                revealHidden ? "Hide again" : "Show",
-              ),
-              h(
-                "button",
-                {
-                  type: "button",
-                  onmousedown: preventClose,
-                  onclick: (e: MouseEvent) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    restoreAll();
-                  },
-                },
-                "Restore all",
-              ),
-            ),
+            {
+              class: "ggpp-smc-footer",
+              onpointerdown: preventClose,
+              onmousedown: preventClose,
+            },
+            countSpan,
+            h("div", null, toggleBtn, restoreBtn),
           );
-          const host = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
           host.append(footer);
+        } else {
+          const countSpan = existingFooter.querySelector<HTMLElement>(".ggpp-smc-footer-count");
+          const nextCount = `${hiddenCount} hidden`;
+          if (countSpan && countSpan.textContent !== nextCount) countSpan.textContent = nextCount;
+          const toggleBtn = existingFooter.querySelector<HTMLElement>(".ggpp-smc-footer-toggle");
+          const nextToggle = revealHidden ? "Hide again" : "Show";
+          if (toggleBtn && toggleBtn.textContent !== nextToggle) toggleBtn.textContent = nextToggle;
         }
       } else {
         existingFooter?.remove();
@@ -426,7 +553,7 @@ export default definePlugin({
 
     ctx.cleanup(() => {
       mo.disconnect();
-      document.querySelectorAll(".ggpp-smc-hide-btn, .ggpp-smc-footer").forEach((el) => el.remove());
+      document.querySelectorAll(".ggpp-smc-hide-btn, .ggpp-smc-revealed-group, .ggpp-smc-footer").forEach((el) => el.remove());
       document.querySelectorAll(".ggpp-smc-hidden, .ggpp-smc-row, .ggpp-smc-has-trail").forEach((el) => {
         el.classList.remove("ggpp-smc-hidden", "ggpp-smc-row", "ggpp-smc-has-trail");
       });

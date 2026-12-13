@@ -169,9 +169,8 @@ const CSS = `
   z-index: 5;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions,
-.ggpp-bm-row:focus-within > .ggpp-bm-actions,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions,
-.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions,
+.ggpp-bm-actions:focus-within,
 .ggpp-bm-actions.ggpp-bm-has-pin {
   opacity: 1;
   pointer-events: auto;
@@ -196,11 +195,10 @@ const CSS = `
   width: 16px;
   height: 16px;
 }
-/* Expand into full hover toolbar on row hover / keyboard focus */
+/* Expand into full hover toolbar on row hover / action focus */
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
-.ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
-.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin {
+.ggpp-bm-actions.ggpp-bm-has-pin:focus-within {
   right: 8px !important;
   padding: 2px 4px !important;
   background: color-mix(in srgb, var(--ggpp-surface, #282a2c) 92%, transparent) !important;
@@ -208,23 +206,20 @@ const CSS = `
   box-shadow: 0 2px 6px rgb(0 0 0 / 22%) !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
-.ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
-.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn {
+.ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-btn {
   display: inline-flex !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
-.ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
-.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn {
+.ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-pin-btn {
   width: 22px;
   height: 22px;
   color: var(--ggpp-accent, #a8c7fa) !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
-.ggpp-bm-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
-.ggpp-bm-proxy-row:focus-within > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg {
+.ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-pin-btn svg {
   width: 14px;
   height: 14px;
 }
@@ -319,6 +314,41 @@ const CSS = `
 }
 .ggpp-bm-hidden-bar button:hover {
   background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+}
+.ggpp-bm-revealed-group {
+  margin-top: 4px;
+  padding: 4px 0 2px;
+  border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+}
+.ggpp-bm-revealed-row {
+  opacity: 0.72;
+}
+.ggpp-bm-revealed-row:hover {
+  opacity: 1;
+}
+.ggpp-bm-unhide-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.1s ease, color 0.1s ease;
+}
+.ggpp-bm-unhide-btn:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 12%));
+  color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-bm-unhide-btn svg {
+  width: 14px;
+  height: 14px;
 }
 /* Icon picker modal */
 .ggpp-bm-picker {
@@ -904,6 +934,7 @@ export default definePlugin({
         !isFiltering && (stylesExpandedOverride !== null ? !stylesExpandedOverride : !!ctx.settings.collapseStylesByDefault);
 
       let hiddenCountInPopup = 0;
+      const hiddenRows: MentionRowInfo[] = [];
       const topPinnedRows: MentionRowInfo[] = [];
 
       for (const sec of sections) {
@@ -929,7 +960,7 @@ export default definePlugin({
               scheduleScan();
             });
           }
-          const nonFooterCount = sec.items.filter((x) => !x.fixedFooter && (revealHidden || !hiddenSet.has(x.key))).length;
+          const nonFooterCount = sec.items.filter((x) => !x.fixedFooter && !hiddenSet.has(x.key)).length;
           const badgeSig = `${sectionFolded ? 1 : 0}|${nonFooterCount}`;
           const existingCaret = hdr.querySelector<HTMLElement>(":scope > .ggpp-bm-sec-caret");
           const existingCount = hdr.querySelector<HTMLElement>(":scope > .ggpp-bm-sec-count");
@@ -973,24 +1004,27 @@ export default definePlugin({
           }
         }
 
-        const reorderable = sorted.filter((r) => !r.fixedFooter && (revealHidden || !hiddenSet.has(r.key)));
+        const reorderable = sorted.filter((r) => !r.fixedFooter && !hiddenSet.has(r.key));
         const reorderableKeys = reorderable.map((r) => r.key);
 
         for (const row of sorted) {
           row.el.classList.add("ggpp-bm-row");
           row.el.dataset.ggppBmSectionKeys = reorderableKeys.join("\n");
           const isHidden = hiddenSet.has(row.key);
-          if (isHidden) hiddenCountInPopup++;
-          row.el.classList.toggle("ggpp-bm-hidden", isHidden && !revealHidden);
+          if (isHidden) {
+            hiddenCountInPopup++;
+            hiddenRows.push(row);
+          }
+          row.el.classList.toggle("ggpp-bm-hidden", isHidden);
           row.el.classList.toggle("ggpp-bm-section-collapsed", sectionFolded);
 
           const isPinned = !row.fixedFooter && pinnedSet.has(row.key);
-          const movedToTop = pinMode === "top" && isPinned && (!isHidden || revealHidden);
+          const movedToTop = pinMode === "top" && isPinned && !isHidden;
           row.el.classList.toggle("ggpp-bm-moved-to-top", movedToTop);
           if (movedToTop) topPinnedRows.push(row);
 
           // Enforce inline display:none !important + hidden so Angular Material's display:flex !important cannot override collapsed/hidden rows.
-          const shouldHideRow = (isHidden && !revealHidden) || sectionFolded || movedToTop;
+          const shouldHideRow = isHidden || sectionFolded || movedToTop;
           if (shouldHideRow) {
             row.el.style.setProperty("display", "none", "important");
             row.el.hidden = true;
@@ -1093,50 +1127,120 @@ export default definePlugin({
         existingPinnedGroup?.remove();
       }
 
-      // Render or update hidden-items footer bar only when count or reveal state changes.
+      // Render revealed hidden items at the bottom (right above the hidden footer bar) so showing them never shifts the active list.
+      const existingRevealed = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-revealed-group");
       const existingBar = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
-      const barSig = `${hiddenCountInPopup}|${revealHidden ? 1 : 0}`;
+      if (revealHidden && hiddenRows.length > 0) {
+        const revSig = hiddenRows.map((r) => `${r.key}:${JSON.stringify(state.icons[r.key] ?? null)}`).join(",");
+        if (!existingRevealed || existingRevealed.dataset.ggppBmSig !== revSig) {
+          existingRevealed?.remove();
+          const revGroup = h("div", {
+            class: "ggpp-bm-revealed-group",
+            dataset: { ggppBmSig: revSig },
+            onpointerdown: preventFocusLoss,
+            onmousedown: preventFocusLoss,
+          });
+          for (const row of hiddenRows) {
+            const proxy = h("div", { class: "ggpp-bm-proxy-row ggpp-bm-revealed-row", role: "option" });
+            const customSpec = state.icons[row.key] ?? null;
+            const slot = findItemIconSlot(row.el);
+            const iconNode =
+              buildCustomIconEl(customSpec, !customSpec && ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot) ? row.label : null) ??
+              (slot ? (slot.cloneNode(true) as HTMLElement) : null);
+            if (iconNode) {
+              iconNode.classList.remove("ggpp-bm-icon-injected", "ggpp-bm-icon-sibling", "ggpp-bm-native-hidden");
+              proxy.append(iconNode);
+            }
+            proxy.append(h("span", { class: "ggpp-bm-proxy-label" }, row.label));
+            const unhideBtn = h(
+              "button",
+              {
+                type: "button",
+                class: "ggpp-bm-unhide-btn",
+                "aria-label": `Unhide ${row.label}`,
+                title: `Unhide ${row.label}`,
+                onpointerdown: preventFocusLoss,
+                onmousedown: preventFocusLoss,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  updateState(toggleHidden(state, row.key));
+                },
+              },
+              icon(I.eyeOff, 14),
+            );
+            proxy.append(unhideBtn);
+            proxy.addEventListener("pointerdown", preventFocusLoss);
+            proxy.addEventListener("mousedown", preventFocusLoss);
+            proxy.addEventListener("click", (e) => {
+              if (eventElement(e.target)?.closest?.(".ggpp-bm-unhide-btn")) return;
+              e.preventDefault();
+              e.stopPropagation();
+              row.el.click();
+            });
+            revGroup.append(proxy);
+          }
+          if (existingBar) existingBar.before(revGroup);
+          else popup.append(revGroup);
+        }
+      } else {
+        existingRevealed?.remove();
+      }
+
+      // Render or update hidden-items footer bar in-place so clicking Show / Hide again never drops the button mid-click.
       if (hiddenCountInPopup > 0) {
-        if (!existingBar || existingBar.dataset.ggppBmSig !== barSig) {
-          existingBar?.remove();
+        if (!existingBar) {
+          const countSpan = h("span", { class: "ggpp-bm-hidden-count" }, `${hiddenCountInPopup} hidden`);
+          const toggleBtn = h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-bm-hidden-toggle",
+              onpointerdown: preventFocusLoss,
+              onmousedown: preventFocusLoss,
+              onclick: (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                revealHidden = !revealHidden;
+                scan();
+              },
+            },
+            revealHidden ? "Hide again" : "Show",
+          );
+          const restoreBtn = h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-bm-hidden-restore",
+              onpointerdown: preventFocusLoss,
+              onmousedown: preventFocusLoss,
+              onclick: (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                revealHidden = false;
+                updateState({ ...state, hidden: [] });
+              },
+            },
+            "Restore all",
+          );
           const bar = h(
             "div",
-            { class: "ggpp-bm-hidden-bar", dataset: { ggppBmSig: barSig } },
-            h("span", null, `${hiddenCountInPopup} hidden`),
-            h(
-              "div",
-              null,
-              h(
-                "button",
-                {
-                  type: "button",
-                  onmousedown: preventFocusLoss,
-                  onclick: (e: MouseEvent) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    revealHidden = !revealHidden;
-                    scheduleScan();
-                  },
-                },
-                revealHidden ? "Hide again" : "Show",
-              ),
-              h(
-                "button",
-                {
-                  type: "button",
-                  onmousedown: preventFocusLoss,
-                  onclick: (e: MouseEvent) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    revealHidden = false;
-                    updateState({ ...state, hidden: [] });
-                  },
-                },
-                "Restore all",
-              ),
-            ),
+            {
+              class: "ggpp-bm-hidden-bar",
+              onpointerdown: preventFocusLoss,
+              onmousedown: preventFocusLoss,
+            },
+            countSpan,
+            h("div", null, toggleBtn, restoreBtn),
           );
           popup.append(bar);
+        } else {
+          const countSpan = existingBar.querySelector<HTMLElement>(".ggpp-bm-hidden-count");
+          const nextCount = `${hiddenCountInPopup} hidden`;
+          if (countSpan && countSpan.textContent !== nextCount) countSpan.textContent = nextCount;
+          const toggleBtn = existingBar.querySelector<HTMLElement>(".ggpp-bm-hidden-toggle");
+          const nextToggle = revealHidden ? "Hide again" : "Show";
+          if (toggleBtn && toggleBtn.textContent !== nextToggle) toggleBtn.textContent = nextToggle;
         }
       } else {
         existingBar?.remove();
@@ -1206,7 +1310,7 @@ export default definePlugin({
 
     ctx.cleanup(() => {
       mo.disconnect();
-      document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-hidden-bar, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count").forEach((el) => el.remove());
+      document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count").forEach((el) => el.remove());
       document.querySelectorAll(".ggpp-bm-sec-toggle").forEach((el) => {
         el.classList.remove("ggpp-bm-sec-toggle");
         el.removeAttribute("aria-expanded");
