@@ -1,0 +1,172 @@
+/**
+ * Pure matching & section-header cleanup rules for Gemini's bottom-left Settings popup menu.
+ * Kept DOM-light so every rule is unit-tested directly under Bun.
+ */
+
+export interface SettingsMenuItemDef {
+  /** Setting key on the plugin schema. */
+  key: string;
+  /** Human-readable English label for the GG++ settings toggle. */
+  label: string;
+  /** Section in Gemini's Settings popup (for organization). */
+  section: "Account" | "Preferences" | "Data & privacy";
+  /** Matches the item's normalized visible label across EN / ZH / common variants. */
+  pattern: RegExp;
+}
+
+export const SETTINGS_MENU_ITEMS: readonly SettingsMenuItemDef[] = [
+  { key: "hideUsageLimits", label: "Hide Usage limits", section: "Account", pattern: /^(?:usage limits?|使用限[额額]|用量限制)$/i },
+  { key: "hideManageSubscription", label: "Hide Manage subscription", section: "Account", pattern: /^(?:manage subscription|subscription|管理[订訂][阅閱])$/i },
+  { key: "hidePersonalIntelligence", label: "Hide Personal Intelligence", section: "Preferences", pattern: /^(?:personal intelligence|[个個]人智能|个性化智能)$/i },
+  { key: "hideAvatar", label: "Hide Avatar", section: "Preferences", pattern: /^(?:avatar|[头頭]像)$/i },
+  { key: "hideGems", label: "Hide Gems", section: "Preferences", pattern: /^(?:gems?|gem\s*管理器)$/i },
+  { key: "hideTheme", label: "Hide Theme", section: "Preferences", pattern: /^(?:theme|appearance|主[题題]|外[观觀])$/i },
+  { key: "hideTaskSettings", label: "Hide Task settings", section: "Preferences", pattern: /^(?:task settings?|任[务務][设設]置)$/i },
+  { key: "hideBrowser", label: "Hide Browser", section: "Preferences", pattern: /^(?:browser|[浏瀏][览覽]器)$/i },
+  { key: "hideChannels", label: "Hide Channels", section: "Preferences", pattern: /^(?:channels?|[频頻]道)$/i },
+  { key: "hideCartAndOrders", label: "Hide Cart and orders", section: "Preferences", pattern: /^(?:cart and orders?|[购購]物[车車][与與和][订訂][单單])$/i },
+  { key: "hideMediaWatermark", label: "Hide Media watermark", section: "Preferences", pattern: /^(?:media watermark|媒体水印|媒體浮水印)$/i },
+  { key: "hideDeveloperMode", label: "Hide Developer Mode", section: "Preferences", pattern: /^(?:developer mode|[开開][发發]者模式)$/i },
+  { key: "hideKeyboardShortcuts", label: "Hide Keyboard shortcuts", section: "Preferences", pattern: /^(?:keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵])$/i },
+  { key: "hideImportMemory", label: "Hide Import memory to Gemini", section: "Data & privacy", pattern: /^(?:import memory(?: to gemini)?|[导導]入[记記][忆憶](?:到\s*gemini)?)$/i },
+  { key: "hidePublicLinks", label: "Hide Your public links", section: "Data & privacy", pattern: /^(?:your public links?|public links?|你的公[开開][链鏈]接|公[开開][链鏈]接)$/i },
+  { key: "hideSendFeedback", label: "Hide Send feedback", section: "Data & privacy", pattern: /^(?:send feedback|feedback|[发發]送反[馈饋]|意[见見]反[馈饋])$/i },
+  { key: "hideHelp", label: "Hide Help", section: "Data & privacy", pattern: /^(?:help|[帮幫]助|[说說]明)$/i },
+  { key: "hideLocation", label: "Hide Location", section: "Data & privacy", pattern: /^(?:location|位置|地点|地點)$/i },
+  { key: "hideGeminiHistory", label: "Hide Gemini History", section: "Data & privacy", pattern: /^(?:gemini history|activity|gemini\s*活动记录|gemini\s*[历歷]史[记記][录錄]|活[动動][记記][录錄])$/i },
+];
+
+export const SETTINGS_PANEL_SEL =
+  ".cdk-overlay-container .mat-mdc-menu-panel, .cdk-overlay-container [role='menu'], .desktop-settings-menu";
+
+export const SETTINGS_ROW_SEL =
+  "[role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], button.mat-mdc-menu-item, a.mat-mdc-menu-item, gem-menu-item";
+
+const SECTION_HEADER_RE = /^(?:preferences|data\s*&\s*privacy|account|偏好[设設]置|[数數]据[与與和][隐隱]私|[账帳][户戶])$/i;
+
+const SETTINGS_MENU_SIGNALS = [
+  /usage limits?|使用限[额額]/i,
+  /manage subscription|管理[订訂][阅閱]/i,
+  /personal intelligence|[个個]人智能/i,
+  /keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]/i,
+  /your public links?|公[开開][链鏈]接/i,
+  /send feedback|[发發]送反[馈饋]/i,
+  /gemini history|活动记录|[历歷]史[记記][录錄]/i,
+  /data\s*&\s*privacy|[数數]据[与與和][隐隱]私/i,
+  /preferences|偏好[设設]置/i,
+];
+
+/** Strip shortcut hints (e.g. "⌘/", "Ctrl+/") and extra whitespace from a menu item label. */
+export function normalizeSettingsItemLabel(raw: string): string {
+  return raw
+    .replace(/(?:⌘|⌃|⌥|⇧|Ctrl\+|Alt\+|Shift\+)+\S*/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Never allow hiding GG++'s own settings entry. */
+export function isProtectedGgppRow(el: {
+  classList?: { contains: (c: string) => boolean };
+  closest?: (sel: string) => unknown;
+}, label: string): boolean {
+  if (el.classList?.contains("ggpp-native-item")) return true;
+  if (el.closest?.(".ggpp-native-item, #ggpp-layer")) return true;
+  return /^gg\+\+$/i.test(label.trim());
+}
+
+/**
+ * True when `panel` is Gemini's root Settings popup menu (and not a nested submenu like
+ * Theme/Help/Location, a conversation 3-dot menu, a model picker, or a GG++ menu).
+ */
+export function isSettingsMenuPanel(panel: {
+  className?: unknown;
+  textContent?: string | null;
+  closest?: (sel: string) => unknown;
+} | null | undefined): boolean {
+  if (!panel) return false;
+  if (panel.closest?.("#ggpp-layer, .ggpp-native-flyout")) return false;
+  const cls = typeof panel.className === "string" ? panel.className : "";
+  if (/\bdesktop-settings-menu\b/i.test(cls)) return true;
+
+  const text = (panel.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return false;
+  let hits = 0;
+  for (const re of SETTINGS_MENU_SIGNALS) {
+    if (re.test(text)) {
+      hits++;
+      if (hits >= 2) return true;
+    }
+  }
+  return false;
+}
+
+/** Match a normalized row label against the built-in catalog. */
+export function matchBuiltInSettingsItem(label: string): SettingsMenuItemDef | null {
+  const clean = normalizeSettingsItemLabel(label);
+  if (!clean) return null;
+  for (const def of SETTINGS_MENU_ITEMS) {
+    if (def.pattern.test(clean)) return def;
+  }
+  return null;
+}
+
+/** Decide whether a row label should be hidden given active built-in toggle keys and custom hidden names. */
+export function shouldHideSettingsItem(
+  label: string,
+  enabledBuiltInKeys: ReadonlySet<string>,
+  customHiddenLower: ReadonlySet<string>,
+): boolean {
+  const clean = normalizeSettingsItemLabel(label);
+  if (!clean || /^gg\+\+$/i.test(clean)) return false;
+  const lower = clean.toLowerCase();
+  if (customHiddenLower.has(lower)) return true;
+  const def = matchBuiltInSettingsItem(clean);
+  if (def && enabledBuiltInKeys.has(def.key)) return true;
+  return false;
+}
+
+/** True when an element inside the settings menu is a section heading (e.g. "Preferences", "Data & privacy"). */
+export function isSettingsSectionHeader(el: {
+  matches?: (sel: string) => boolean;
+  querySelector?: (sel: string) => unknown;
+  textContent?: string | null;
+  className?: unknown;
+}): boolean {
+  if (el.matches?.(SETTINGS_ROW_SEL)) return false;
+  if (el.querySelector?.(SETTINGS_ROW_SEL)) return false;
+  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (!text || text.length > 40) return false;
+  if (SECTION_HEADER_RE.test(text)) return true;
+  const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";
+  return /(?:section-header|menu-header|subheader|group-label)/.test(cls);
+}
+
+/**
+ * Given an ordered sequence of sibling nodes classified as headers or items (with hidden flags),
+ * returns the indices of headers whose following section has zero visible items.
+ */
+export function findEmptySectionHeaderIndices(
+  entries: readonly ({ kind: "header" } | { kind: "item"; hidden: boolean } | { kind: "other" })[],
+): Set<number> {
+  const emptyHeaders = new Set<number>();
+  let activeHeaderIdx = -1;
+  let visibleInSection = 0;
+
+  const flush = () => {
+    if (activeHeaderIdx >= 0 && visibleInSection === 0) {
+      emptyHeaders.add(activeHeaderIdx);
+    }
+  };
+
+  entries.forEach((entry, idx) => {
+    if (entry.kind === "header") {
+      flush();
+      activeHeaderIdx = idx;
+      visibleInSection = 0;
+    } else if (entry.kind === "item") {
+      if (!entry.hidden) visibleInSection++;
+    }
+  });
+  flush();
+  return emptyHeaders;
+}

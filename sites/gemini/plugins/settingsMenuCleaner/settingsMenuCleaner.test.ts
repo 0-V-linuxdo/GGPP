@@ -1,0 +1,112 @@
+import { describe, expect, test } from "bun:test";
+import {
+  findEmptySectionHeaderIndices,
+  isProtectedGgppRow,
+  isSettingsMenuPanel,
+  matchBuiltInSettingsItem,
+  normalizeSettingsItemLabel,
+  SETTINGS_MENU_ITEMS,
+  shouldHideSettingsItem,
+} from "./rules";
+
+describe("settingsMenuCleaner rules", () => {
+  test("matches all built-in Gemini Settings popup items in English and Chinese", () => {
+    const cases: [string, string][] = [
+      ["Usage limits", "hideUsageLimits"],
+      ["使用限额", "hideUsageLimits"],
+      ["Manage subscription", "hideManageSubscription"],
+      ["Personal Intelligence", "hidePersonalIntelligence"],
+      ["Avatar", "hideAvatar"],
+      ["Gems", "hideGems"],
+      ["Theme", "hideTheme"],
+      ["Task settings", "hideTaskSettings"],
+      ["Browser", "hideBrowser"],
+      ["Channels", "hideChannels"],
+      ["Cart and orders", "hideCartAndOrders"],
+      ["Media watermark", "hideMediaWatermark"],
+      ["Developer Mode", "hideDeveloperMode"],
+      ["Keyboard shortcuts ⌘/", "hideKeyboardShortcuts"],
+      ["Import memory to Gemini", "hideImportMemory"],
+      ["Your public links", "hidePublicLinks"],
+      ["Send feedback", "hideSendFeedback"],
+      ["Help", "hideHelp"],
+      ["Location", "hideLocation"],
+      ["位置", "hideLocation"],
+      ["Gemini History", "hideGeminiHistory"],
+    ];
+
+    for (const [label, expectedKey] of cases) {
+      const hit = matchBuiltInSettingsItem(label);
+      expect(hit?.key).toBe(expectedKey);
+    }
+    expect(SETTINGS_MENU_ITEMS.length).toBe(19);
+  });
+
+  test("normalizeSettingsItemLabel strips keyboard shortcut suffixes", () => {
+    expect(normalizeSettingsItemLabel("Keyboard shortcuts   ⌘/")).toBe("Keyboard shortcuts");
+    expect(normalizeSettingsItemLabel("Keyboard shortcuts Ctrl+/")).toBe("Keyboard shortcuts");
+  });
+
+  test("never hides GG++ even if listed in customHidden", () => {
+    const enabled = new Set<string>(["hideLocation"]);
+    const custom = new Set<string>(["gg++", "custom experimental"]);
+
+    expect(shouldHideSettingsItem("GG++", enabled, custom)).toBe(false);
+    expect(shouldHideSettingsItem("Location", enabled, custom)).toBe(true);
+    expect(shouldHideSettingsItem("Custom Experimental", enabled, custom)).toBe(true);
+    expect(shouldHideSettingsItem("Theme", enabled, custom)).toBe(false);
+    expect(isProtectedGgppRow({}, "GG++")).toBe(true);
+    expect(isProtectedGgppRow({ classList: { contains: (c) => c === "ggpp-native-item" } }, "Location")).toBe(true);
+  });
+
+  test("isSettingsMenuPanel identifies Settings popup and rejects GG++ flyouts / unrelated menus", () => {
+    expect(
+      isSettingsMenuPanel({
+        className: "mat-mdc-menu-panel desktop-settings-menu",
+        textContent: "Theme",
+        closest: () => null,
+      }),
+    ).toBe(true);
+
+    expect(
+      isSettingsMenuPanel({
+        className: "mat-mdc-menu-panel",
+        textContent: "Usage limits Manage subscription Preferences Theme Data & privacy Location",
+        closest: () => null,
+      }),
+    ).toBe(true);
+
+    // Nested Theme submenu only has Light / Dark / System
+    expect(
+      isSettingsMenuPanel({
+        className: "mat-mdc-menu-panel",
+        textContent: "System Light Dark",
+        closest: () => null,
+      }),
+    ).toBe(false);
+
+    // GG++ flyout
+    expect(
+      isSettingsMenuPanel({
+        className: "mat-mdc-menu-panel ggpp-native-flyout",
+        textContent: "Preferences Data & privacy",
+        closest: () => ({}),
+      }),
+    ).toBe(false);
+  });
+
+  test("findEmptySectionHeaderIndices hides section headers when all items under them are hidden", () => {
+    const entries = [
+      { kind: "item" as const, hidden: false }, // Usage limits
+      { kind: "header" as const }, // Preferences (idx 1)
+      { kind: "item" as const, hidden: true },
+      { kind: "item" as const, hidden: true },
+      { kind: "header" as const }, // Data & privacy (idx 4)
+      { kind: "item" as const, hidden: true },
+      { kind: "item" as const, hidden: false }, // Gemini History visible
+    ];
+    const empty = findEmptySectionHeaderIndices(entries);
+    expect(empty.has(1)).toBe(true);
+    expect(empty.has(4)).toBe(false);
+  });
+});
