@@ -158,6 +158,8 @@ describe("v0.2.92 cross-plugin audit fixes", () => {
     expect(csiSrc).toContain(
       'side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container',
     );
+    expect(settingsCss).toContain("side-navigation-content .bottom-gradient { bottom: -2px !important; height: 18px !important; }");
+    expect(settingsCss).toContain("side-navigation-content .top-gradient { top: -2px !important; height: 18px !important; }");
   });
 
   test("extractEditorText preserves exact blank lines from Quill <p>/<p><br></p> without innerText newline inflation", () => {
