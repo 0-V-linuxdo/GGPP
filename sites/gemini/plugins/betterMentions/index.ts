@@ -7,6 +7,7 @@ import {
   collectPopupSections,
   findItemIconSlot,
   findOrphanedDividerIndices,
+  isConnectorsSection,
   isLeafIconSlot,
   isMentionDividerElement,
   isMentionPopup,
@@ -539,6 +540,8 @@ export default definePlugin({
     let activeDefaultEl: HTMLElement | null = null;
     let activeDefaultClickTarget: HTMLElement | null = null;
     let defaultSelectionApplied = false;
+    let defaultSelectionIsConnector = false;
+    let defaultHoverOrigin: { x: number; y: number } | null = null;
     let synthesizingHover = false;
 
     const clearDefaultSelection = () => {
@@ -548,6 +551,7 @@ export default definePlugin({
       document.querySelectorAll(".ggpp-bm-default-active").forEach((el) => el.classList.remove("ggpp-bm-default-active"));
       activeDefaultEl = null;
       activeDefaultClickTarget = null;
+      defaultHoverOrigin = null;
     };
 
     const onDefaultKeyDown = (e: KeyboardEvent) => {
@@ -999,8 +1003,13 @@ export default definePlugin({
 
       if (popup.dataset.ggppBmHoverClearBound !== "1") {
         popup.dataset.ggppBmHoverClearBound = "1";
-        popup.addEventListener("pointerover", (e) => {
+        popup.addEventListener("pointermove", (e: PointerEvent) => {
           if (synthesizingHover || !activeDefaultEl) return;
+          if (!defaultHoverOrigin) {
+            defaultHoverOrigin = { x: e.clientX, y: e.clientY };
+            return;
+          }
+          if (Math.hypot(e.clientX - defaultHoverOrigin.x, e.clientY - defaultHoverOrigin.y) < 4) return;
           const row = eventElement(e.target)?.closest?.(".ggpp-bm-row, .ggpp-bm-proxy-row") as HTMLElement | null;
           if (row && row !== activeDefaultEl) clearDefaultSelection();
         });
@@ -1413,13 +1422,18 @@ export default definePlugin({
       }
 
       // Default-select the first visible Connector when the popup opens (not while filtering).
+      // If an earlier scan only saw non-connector rows (e.g. Skills before Connectors mounted asynchronously),
+      // promote selection as soon as the first Connector appears.
       if (isFiltering) {
         if (activeDefaultEl) clearDefaultSelection();
         defaultSelectionApplied = true;
-      } else if (ctx.settings.defaultSelectFirstConnector && !defaultSelectionApplied) {
+        defaultSelectionIsConnector = true;
+      } else if (ctx.settings.defaultSelectFirstConnector !== false && (!defaultSelectionApplied || !defaultSelectionIsConnector)) {
         const defaultRow = pickDefaultMentionRow(sortedSections, hiddenSet, collapsedSectionKeys);
-        if (defaultRow) {
+        const pickedIsConnector = !!defaultRow && isConnectorsSection(defaultRow.sectionKey);
+        if (defaultRow && (!defaultSelectionApplied || pickedIsConnector)) {
           defaultSelectionApplied = true;
+          defaultSelectionIsConnector = pickedIsConnector;
           let visualEl: HTMLElement = defaultRow.el;
           if (pinMode === "top" && defaultRow.el.classList.contains("ggpp-bm-moved-to-top")) {
             const pinnedGroup = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-pinned-group");
@@ -1459,6 +1473,7 @@ export default definePlugin({
         revealHidden = false;
         stylesExpandedOverride = null;
         defaultSelectionApplied = false;
+        defaultSelectionIsConnector = false;
         if (activeDefaultEl) clearDefaultSelection();
         return;
       }
