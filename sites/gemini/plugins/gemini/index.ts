@@ -34,8 +34,8 @@ export const SEL = {
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: "[data-test-id='bard-mode-menu-button']",
-  sendButton: ":is([data-test-id='send-button-container'] gem-icon-button.send-button button, [data-test-id='send-button-container'] button)",
-  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, button[aria-label='Stop response'])",
+  sendButton: ":is([data-test-id='send-button-container'], .send-button-container) :is(gem-icon-button.send-button button, button)",
+  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[aria-label='Stop response'], button[aria-label*='停止'])",
   mic: "speech-dictation-mic-button",
   sidenav: "side-navigation-content",
   sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
@@ -113,6 +113,28 @@ function textOf(el: Element | null | undefined) {
 /** innerText is empty for content-visibility-skipped / off-screen turns; textContent still has the card. */
 export function readableText(el: Element | null | undefined): string {
   return (el as HTMLElement | null)?.innerText?.trim() || el?.textContent?.trim() || "";
+}
+
+/**
+ * True when a composer button is an enabled Send/Steer action rather than a
+ * disabled control or Gemini's Stop button (where `.stop` sits on the outer
+ * `<gem-icon-button class="send-button stop">` wrapper).
+ */
+export function isActionableSendButton(
+  btn: {
+    matches?: (sel: string) => boolean;
+    closest?: (sel: string) => unknown;
+    hasAttribute?: (name: string) => boolean;
+    getAttribute?: (name: string) => string | null;
+  } | null | undefined,
+): boolean {
+  if (!btn) return false;
+  if (btn.hasAttribute?.("disabled") || btn.getAttribute?.("aria-disabled") === "true") return false;
+  if (btn.matches?.(".stop, [disabled], [aria-disabled='true']")) return false;
+  if (btn.closest?.(".stop")) return false;
+  const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
+  if (/^(?:stop\b|停止)/i.test(aria)) return false;
+  return true;
 }
 
 export default definePlugin({
@@ -423,10 +445,13 @@ export default definePlugin({
         sel.addRange(range);
       }
       if (!text) {
-        document.execCommand("delete");
-      } else if (!document.execCommand("insertText", false, text)) {
+        if (!document.execCommand("delete") || textOf(ed)) {
+          ed.textContent = "";
+          ed.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+        }
+      } else if (!document.execCommand("insertText", false, text) || (!append && !textOf(ed))) {
         ed.textContent = text;
-        ed.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        ed.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
       }
       return true;
     }
@@ -600,15 +625,17 @@ export default definePlugin({
       setEditorText,
       composer: () => editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer),
       responseId,
-      sendButton: () => qa(SEL.sendButton).find(isVisible) ?? null,
+      sendButton: () =>
+        qa(SEL.sendButton).find((b) => isVisible(b) && isActionableSendButton(b)) ??
+        qa(SEL.sendButton).find(isVisible) ??
+        null,
       send() {
-        const btn = qa(SEL.sendButton).find(isVisible);
-        if (btn && !btn.matches(".stop") && !btn.hasAttribute("disabled")) {
-          onSend();
-          ctx.emit("gemini:send");
-          btn.click();
-        }
-        return !!btn;
+        const btn = qa(SEL.sendButton).find((b) => isVisible(b) && isActionableSendButton(b));
+        if (!btn) return false;
+        onSend();
+        ctx.emit("gemini:send");
+        btn.click();
+        return true;
       },
       isGenerating: () => generating,
       messages,

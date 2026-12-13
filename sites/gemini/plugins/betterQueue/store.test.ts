@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { adopt, MAX_AGE, MAX_ITEMS, move, prune, type Item } from "./store";
-import { resolveQueueMount } from "./index";
+import { hasQueueSendBeenAccepted, resolveQueueMount } from "./index";
+import { isActionableSendButton } from "../gemini";
 
 const item = (id: string, at = 0): Item => ({ id, text: id, model: "", at });
 
@@ -55,4 +56,76 @@ test("queue tray portals into #ggpp-layer above composer overlays and disables r
   expect(src).toContain("layer.prepend(tray)");
   expect(src).toContain('closest?.("button")');
   expect(src).toContain("el.draggable = false");
+  expect(src).toContain(".ggpp-q button * { pointer-events: none; }");
+  // Every queued row must expose an immediate "Send now" action even while Gemini is replying
+  expect(src).toContain('"Send now"');
+  expect(src).toContain("sendItem(k, it, { immediate: true })");
+});
+
+test("isActionableSendButton rejects outer gem-icon-button.stop, Stop aria-labels, and disabled buttons", () => {
+  const stopInnerBtn = {
+    hasAttribute: () => false,
+    getAttribute: (n: string) => (n === "aria-label" ? "Stop response" : null),
+    matches: () => false,
+    closest: (sel: string) => (sel === ".stop" ? {} : null),
+  };
+  expect(isActionableSendButton(stopInnerBtn)).toBe(false);
+
+  const ariaDisabledBtn = {
+    hasAttribute: () => false,
+    getAttribute: (n: string) => (n === "aria-disabled" ? "true" : n === "aria-label" ? "Send message" : null),
+    matches: () => false,
+    closest: () => null,
+  };
+  expect(isActionableSendButton(ariaDisabledBtn)).toBe(false);
+
+  const liveSendOrSteerBtn = {
+    hasAttribute: () => false,
+    getAttribute: (n: string) => (n === "aria-disabled" ? "false" : n === "aria-label" ? "Send message" : null),
+    matches: () => false,
+    closest: () => null,
+  };
+  expect(isActionableSendButton(liveSendOrSteerBtn)).toBe(true);
+});
+
+test("hasQueueSendBeenAccepted handles live Steer mid-generation sends and virtualized 10-turn scroll windows", () => {
+  const u1 = { id: 1 };
+  const u2 = { id: 2 };
+  const u3 = { id: 3 };
+
+  // While already replying (live Steer): `isReplying` alone must NOT prematurely report accepted before editor clears or new user-query mounts
+  expect(
+    hasQueueSendBeenAccepted({
+      prevUserCount: 2,
+      prevLastUser: u2,
+      curUsers: [u1, u2],
+      editorCleared: false,
+      wasReplying: true,
+      isReplying: true,
+    }),
+  ).toBe(false);
+
+  // Virtualized infinite-scroller window capped at 2 user-query nodes: oldest unmounts as u3 mounts (count stays 2, last node changes!)
+  expect(
+    hasQueueSendBeenAccepted({
+      prevUserCount: 2,
+      prevLastUser: u2,
+      curUsers: [u2, u3],
+      editorCleared: false,
+      wasReplying: true,
+      isReplying: true,
+    }),
+  ).toBe(true);
+
+  // Editor cleared after clicking enabled Send/Steer button
+  expect(
+    hasQueueSendBeenAccepted({
+      prevUserCount: 2,
+      prevLastUser: u2,
+      curUsers: [u1, u2],
+      editorCleared: true,
+      wasReplying: true,
+      isReplying: true,
+    }),
+  ).toBe(true);
 });
