@@ -11,6 +11,7 @@ import {
   NEW_CONV_BUCKET,
   normalizePromptTextForHash,
   normalizeTurnOrResponseHex,
+  persistFallbackTimestamp,
   resolveConsistentFallbackFromStamps,
   resolveUserStoredTimestamp,
   shouldAutoStampLiveModelResponse,
@@ -627,5 +628,32 @@ describe("buildUserFallbackKey & chronological guard", () => {
         isAppendedBottomUser: true,
       }),
     ).toBe(true);
+  });
+
+  test("persistFallbackTimestamp allocates next #occ slot when base fallback key belongs to an older repeated prompt", () => {
+    const oldTurnAt = Date.UTC(2026, 11, 13, 20, 50, 0);
+    const prevReplyAt = Date.UTC(2026, 11, 13, 20, 59, 0);
+    const repeatedSendAt = Date.UTC(2026, 11, 13, 21, 0, 10);
+    const base = buildUserFallbackKey("chat-repeat", "仔细检查,是否存在类似的问题? 一并修正", 0)!;
+    const stamps: Record<string, number> = { [base]: oldTurnAt };
+
+    const dirty = persistFallbackTimestamp(stamps, [base], [base], repeatedSendAt);
+    expect(dirty).toBe(true);
+    expect(stamps[base]).toBe(oldTurnAt);
+    expect(stamps[`${base}#1`]).toBe(repeatedSendAt);
+
+    const resolved = resolveConsistentFallbackFromStamps({
+      stamps,
+      primaryKeys: [base],
+      baseKeys: [base],
+      prevTimestamp: prevReplyAt,
+      nextTimestamp: undefined,
+      now: repeatedSendAt + 2000,
+    });
+    expect(resolved).toEqual({
+      timestamp: repeatedSendAt,
+      matchedKey: `${base}#1`,
+      fromNewBucket: false,
+    });
   });
 });

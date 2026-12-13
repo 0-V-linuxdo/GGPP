@@ -35,12 +35,39 @@ const SECTION_HEADING_RE =
   /^(?:connectors?|extensions?|skills?|styles?|gems?|apps?|tools?|files?|people|pinned|连接器|扩展|技能|样式|工具|应用|文件)$/i;
 
 const MENTION_SIGNAL_RE =
-  /\b(?:connectors?|view all connectors?|reusable instructions|styles?|skills?|extensions?)\b|连接器|查看所有连接器|技能|样式/i;
+  /\b(?:connectors?|view all connectors?|view all styles?|reusable instructions)\b|连接器|查看所有连接器|查看所有样式/i;
+
+const NON_MENTION_CHILD_SEL = [
+  ".ggpp-native-item",
+  ".ggpp-native-flyout",
+  "[data-test-id='overflow-menu-item']",
+  "[data-test-id='delete-button']",
+  "[data-test-id='pin-button']",
+  "[data-test-id='rename-button']",
+  "[data-test-id='share-button']",
+  "[data-test-id='toggle-shared-links-button']",
+].join(", ");
+
+const NON_MENTION_MENU_SIGNALS = [
+  /\busage limits?\b|使用限[额額]/i,
+  /\bmanage subscription\b|管理[订訂][阅閱]/i,
+  /\bpersonal intelligence\b|[个個]人智能/i,
+  /\bkeyboard shortcuts?\b|[键鍵][盘盤]快捷[键鍵]/i,
+  /\byour public links?\b|公[开開][链鏈]接/i,
+  /\bsend feedback\b|[发發]送反[馈饋]/i,
+  /\bgemini history\b|活动记录|[历歷]史[记記][录錄]/i,
+  /\bdata\s*&\s*privacy\b|[数數]据[与與和][隐隱]私/i,
+  /\bpreferences\b|偏好[设設]置/i,
+  /\bdeveloper mode\b|[开開][发發]者模式/i,
+  /\btask settings?\b|任[务務][设設]置/i,
+  /\bmedia watermark\b|媒体水印/i,
+  /\bcart and orders?\b|[购購]物[车車][与與和][订訂][单單]/i,
+];
 
 const PLACEHOLDER_ICON_GLYPH_RE = /^(?:crop_square|check_box_outline_blank|square|stop|rectangle)$/i;
 
 /**
- * Return true when `el` is Gemini's `@` mention popup (not a model picker, sidebar menu, or GG++ menu).
+ * Return true when `el` is Gemini's `@` mention popup (not a Settings menu, model picker, sidebar menu, or GG++ menu).
  */
 export function isMentionPopup(
   el: {
@@ -49,17 +76,33 @@ export function isMentionPopup(
     id?: string;
     textContent?: string | null;
     closest?: (sel: string) => unknown;
+    querySelector?: (sel: string) => unknown;
     querySelectorAll?: (sel: string) => Iterable<unknown>;
   } | null | undefined,
   editorHasAt: boolean,
 ): boolean {
   if (!el) return false;
-  if (el.closest?.("#ggpp-layer, [class*='ggpp-']")) return false;
+  if (el.closest?.("#ggpp-layer, [class*='ggpp-'], .desktop-settings-menu, bard-mode-switcher, .model-picker-container")) {
+    return false;
+  }
   const tag = (el.tagName ?? "").toLowerCase();
   const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";
-  if (tag.includes("mention") || cls.includes("mention")) return true;
+  if (/\bdesktop-settings-menu\b|\bggpp-native-flyout\b/.test(cls)) return false;
+  if (el.querySelector?.(NON_MENTION_CHILD_SEL)) return false;
 
   const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (text) {
+    let nonMentionHits = 0;
+    for (const re of NON_MENTION_MENU_SIGNALS) {
+      if (re.test(text)) {
+        nonMentionHits++;
+        if (nonMentionHits >= 2) return false;
+      }
+    }
+  }
+
+  if (tag.includes("mention") || cls.includes("mention")) return true;
+
   if (!text) return false;
   if (MENTION_SIGNAL_RE.test(text)) return true;
 
@@ -110,12 +153,50 @@ export function extractItemLabel(row: Element): string {
   return chunks[0] ?? "";
 }
 
+/**
+ * Extract the native section heading label while ignoring any GG++-injected
+ * caret or count badge (e.g. `<span class="ggpp-bm-sec-count">8</span>`), so
+ * repeated scans never turn `"Styles"` into `"Styles 8"` and unfold the section.
+ */
+export function extractSectionHeaderText(el: Element): string {
+  const cached = (el as HTMLElement).dataset?.ggppBmSectionLabel;
+  if (cached) return cached;
+  const childNodes = Array.from(el.childNodes ?? []);
+  if (childNodes.length) {
+    const parts: string[] = [];
+    const walk = (node: Node) => {
+      if (node.nodeType === 3) {
+        const t = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (t) parts.push(t);
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const nEl = node as Element;
+      const cls = typeof (nEl as HTMLElement).className === "string" ? (nEl as HTMLElement).className : "";
+      const tag = (nEl.tagName ?? "").toLowerCase();
+      if (
+        cls.includes("ggpp-") ||
+        tag === "svg" ||
+        tag === "mat-icon" ||
+        tag === "gem-icon" ||
+        nEl.getAttribute?.("aria-hidden") === "true"
+      ) {
+        return;
+      }
+      for (const c of Array.from(nEl.childNodes ?? [])) walk(c);
+    };
+    for (const c of childNodes) walk(c);
+    return parts.join(" ").replace(/\s+/g, " ").trim();
+  }
+  return (el.textContent ?? "").replace(/\s+/g, " ").trim();
+}
+
 /** True when a sibling element inside a mention popup looks like a section header (e.g. "Connectors", "Styles"). */
 export function isSectionHeaderElement(el: Element): boolean {
   if (el.matches?.(MENTION_ITEM_SEL)) return false;
   if (el.querySelector?.(MENTION_ITEM_SEL)) return false;
   const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className.toLowerCase() : "";
-  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  const text = extractSectionHeaderText(el);
   if (!text || text.length > 48) return false;
   if (SECTION_HEADING_RE.test(text)) return true;
   if (/(?:header|heading|section-title|group-title|category|subheader)/.test(cls)) return true;
@@ -186,7 +267,7 @@ export function collectPopupSections(popup: HTMLElement): MentionSectionGroup[] 
     let prev = parent.previousElementSibling;
     while (prev) {
       if (isSectionHeaderElement(prev)) {
-        currentLabel = (prev.textContent ?? "").replace(/\s+/g, " ").trim();
+        currentLabel = extractSectionHeaderText(prev);
         currentHeaderEl = prev as HTMLElement;
         break;
       }
@@ -206,7 +287,7 @@ export function collectPopupSections(popup: HTMLElement): MentionSectionGroup[] 
       if (child.classList?.contains("ggpp-bm-pinned-group")) continue;
       if (isSectionHeaderElement(child)) {
         flush();
-        currentLabel = (child.textContent ?? "").replace(/\s+/g, " ").trim();
+        currentLabel = extractSectionHeaderText(child);
         currentHeaderEl = child as HTMLElement;
         continue;
       }

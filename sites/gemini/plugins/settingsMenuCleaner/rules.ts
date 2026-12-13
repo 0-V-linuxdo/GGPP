@@ -79,12 +79,15 @@ export function isProtectedGgppRow(el: {
  * Theme/Help/Location, a conversation 3-dot menu, a model picker, or a GG++ menu).
  */
 export function isSettingsMenuPanel(panel: {
+  tagName?: string;
   className?: unknown;
   textContent?: string | null;
   closest?: (sel: string) => unknown;
 } | null | undefined): boolean {
   if (!panel) return false;
-  if (panel.closest?.("#ggpp-layer, .ggpp-native-flyout")) return false;
+  if (panel.closest?.("#ggpp-layer, .ggpp-native-flyout, at-mentions-menu, at-mention-menu, mention-menu")) return false;
+  const tag = (panel.tagName ?? "").toLowerCase();
+  if (tag.includes("mention")) return false;
   const cls = typeof panel.className === "string" ? panel.className : "";
   if (/\bdesktop-settings-menu\b/i.test(cls)) return true;
 

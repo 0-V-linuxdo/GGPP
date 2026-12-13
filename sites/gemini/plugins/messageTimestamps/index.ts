@@ -88,6 +88,45 @@ export function resolveConsistentFallbackFromStamps(opts: {
   return null;
 }
 
+/**
+ * Persist a fallback timestamp without letting an older identical prompt's
+ * occupied base key silently discard the new turn's timestamp. When a fallback
+ * key already holds a timestamp >60s away (e.g. repeated prompt scrolled out of
+ * a virtualized list), allocates the next free `#occ` slot (`#1..#15`) so
+ * `resolveConsistentFallbackFromStamps` recovers it accurately across reloads.
+ */
+export function persistFallbackTimestamp(
+  stamps: Record<string, number>,
+  fallbackKeys: readonly string[],
+  fallbackBases: readonly string[],
+  t: number,
+): boolean {
+  let dirty = false;
+  for (const fk of fallbackKeys) {
+    if (stamps[fk] === undefined) {
+      stamps[fk] = t;
+      dirty = true;
+    }
+  }
+  if (dirty) return true;
+  for (const fk of fallbackKeys) {
+    const existing = stamps[fk];
+    if (existing !== undefined && Math.abs(existing - t) <= 60_000) return false;
+  }
+  for (const base of fallbackBases) {
+    for (let occ = 1; occ <= 15; occ++) {
+      const slot = `${base}#${occ}`;
+      const existing = stamps[slot];
+      if (existing !== undefined && Math.abs(existing - t) <= 60_000) return false;
+      if (existing === undefined) {
+        stamps[slot] = t;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function hashMessageText(text: string): number {
   let hash = 0;
   for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
@@ -798,14 +837,8 @@ export default definePlugin({
       return found;
     };
 
-    const hasStoredStamp = (el: HTMLElement, info: ReturnType<typeof resolveKey>): boolean =>
-      pendingStamps.has(el) ||
-      !!(
-        info &&
-        (info.stableKeys.some((k) => stamps[k] !== undefined) ||
-          stamps[info.key] !== undefined ||
-          info.fallbackKeys.some((k) => stamps[k] !== undefined))
-      );
+    const hasValidStamp = (el: HTMLElement, msgs = rawMessages()): boolean =>
+      pendingStamps.has(el) || verifiedStampOf(el, msgs) !== undefined;
 
     const stableStampOf = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): number | undefined => {
       const pending = pendingStamps.get(el);
@@ -941,11 +974,8 @@ export default definePlugin({
             dirty = true;
           }
         }
-        for (const fk of info.fallbackKeys) {
-          if (stamps[fk] === undefined) {
-            stamps[fk] = val;
-            dirty = true;
-          }
+        if (persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, val)) {
+          dirty = true;
         }
         if (dirty) save();
       };
@@ -1139,13 +1169,12 @@ export default definePlugin({
 
       if (validInU !== undefined && lastUserIdx >= 0) {
         const lastUserEl = msgs[lastUserIdx].el;
-        const uInfo = resolveKey(lastUserEl, msgs);
-        if (!hasStoredStamp(lastUserEl, uInfo)) {
+        if (!hasValidStamp(lastUserEl, msgs)) {
           if (prevTurnT === undefined || validInU >= prevTurnT - 5_000) {
             stamp(lastUserEl, validInU);
             clearInflightUser(bKey);
           }
-        } else {
+        } else if (lastUserEl !== lastUserElAtSend) {
           const existingU = verifiedStampOf(lastUserEl, msgs) ?? pendingStamps.get(lastUserEl);
           if (shouldClearInflightOnExistingStamp(existingU, validInU)) {
             clearInflightUser(bKey);
@@ -1161,8 +1190,7 @@ export default definePlugin({
           if (msgs[i].role !== "model") continue;
           hasModelInTurn = true;
           const mEl = msgs[i].el;
-          const mInfo = resolveKey(mEl, msgs);
-          if (!hasStoredStamp(mEl, mInfo)) {
+          if (!hasValidStamp(mEl, msgs)) {
             if (prevTurnT === undefined || validInM >= prevTurnT - 5_000) {
               stamp(mEl, validInM);
               stampedAnyModel = true;
@@ -1181,6 +1209,7 @@ export default definePlugin({
     };
 
     let lastKnownBottomUserEl: HTMLElement | null = null;
+    let lastUserElAtSend: HTMLElement | null = null;
 
     const reconcileLiveTail = (msgs: ReturnType<GeminiApi["messages"]>) => {
       if (!msgs.length) return;
@@ -1194,9 +1223,8 @@ export default definePlugin({
       if (lastUserIdx >= 0) {
         const lastUserEl = msgs[lastUserIdx].el;
         const isAppendedBottomUser = lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== lastUserEl;
-        const uInfo = resolveKey(lastUserEl, msgs);
         if (
-          !hasStoredStamp(lastUserEl, uInfo) &&
+          !hasValidStamp(lastUserEl, msgs) &&
           shouldAutoStampLiveUserQuery({
             isLastUserQuery: true,
             isGenerating: generating,
@@ -1235,9 +1263,8 @@ export default definePlugin({
       for (let i = modelStartIdx; i < msgs.length; i++) {
         if (msgs[i].role !== "model") continue;
         const mEl = msgs[i].el;
-        const mInfo = resolveKey(mEl, msgs);
         if (
-          !hasStoredStamp(mEl, mInfo) &&
+          !hasValidStamp(mEl, msgs) &&
           shouldAutoStampLiveModelResponse({
             isLastModelResponse: true,
             isGenerating: generating,
@@ -1302,11 +1329,8 @@ export default definePlugin({
         stamps[info.key] = t;
         dirty = true;
       }
-      for (const fk of info.fallbackKeys) {
-        if (stamps[fk] === undefined) {
-          stamps[fk] = t;
-          dirty = true;
-        }
+      if (persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, t)) {
+        dirty = true;
       }
       if (dirty) save();
       label(el, msgs);
@@ -1322,6 +1346,8 @@ export default definePlugin({
       refreshKnownSidebarIds();
       const now = Date.now();
       const cid = gemini.route().conversationId;
+      const existingUsers = gemini.qa(gemini.SEL.userQuery).filter(hasUserPromptContent);
+      lastUserElAtSend = existingUsers.length ? existingUsers[existingUsers.length - 1] : null;
       sentAt = now;
       sentIn = cid;
       lastSendActivityAt = now;
@@ -1434,8 +1460,7 @@ export default definePlugin({
         for (let i = modelStartIdx; i < msgs.length; i++) {
           if (msgs[i]?.role !== "model") continue;
           const modelEl = msgs[i].el;
-          const modelInfo = resolveKey(modelEl, msgs);
-          if (!hasStoredStamp(modelEl, modelInfo)) {
+          if (!hasValidStamp(modelEl, msgs)) {
             stamp(modelEl, start + stepOffset);
           } else {
             label(modelEl, msgs);
@@ -1445,8 +1470,7 @@ export default definePlugin({
         clearInflightModel(bKey);
         if (lastUserIdx >= 0) {
           const userEl = msgs[lastUserIdx]?.el;
-          const userInfo = userEl ? resolveKey(userEl, msgs) : null;
-          if (userEl && !hasStoredStamp(userEl, userInfo)) {
+          if (userEl && !hasValidStamp(userEl, msgs)) {
             stamp(userEl, sent);
           } else if (userEl) {
             label(userEl, msgs);
@@ -1472,15 +1496,15 @@ export default definePlugin({
       const all = gemini.qa(gemini.SEL.userQuery).filter(hasUserPromptContent);
       const isLast = all.length === 0 || all[all.length - 1] === el;
       const isAppendedBottomUser = isLast && lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== el;
-      const freshSent = validSentAt(now, 15_000);
+      const freshSent = validSentAt(now, 60_000);
       if (freshSent && isLast) {
         stamp(el, freshSent);
         clearInflightUser(convBucket(cid));
         sentAt = 0;
         sentIn = null;
       } else {
-        const info = resolveKey(el);
-        const hasExistingStamp = hasStoredStamp(el, info);
+        const msgs = rawMessages();
+        const hasExistingStamp = hasValidStamp(el, msgs);
         if (
           shouldAutoStampLiveUserQuery({
             isLastUserQuery: isLast,
@@ -1514,8 +1538,7 @@ export default definePlugin({
         const all = gemini.qa(gemini.SEL.modelResponse);
         const isLast = all.length === 0 || all[all.length - 1] === el;
         const msgs = rawMessages();
-        const info = resolveKey(el, msgs);
-        const hasExistingStamp = hasStoredStamp(el, info);
+        const hasExistingStamp = hasValidStamp(el, msgs);
         const idx = msgs.findIndex((m) => m.el === el);
         let prevUser: HTMLElement | undefined;
         let hasEarlierModelInTurn = false;
@@ -1594,6 +1617,7 @@ export default definePlugin({
         if (prev?.conversationId !== nextId) {
           replyStart = 0;
           lastKnownBottomUserEl = null;
+          lastUserElAtSend = null;
         }
       }
       ctx.setTimeout(relabel, 120);

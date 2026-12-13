@@ -913,6 +913,7 @@ export default definePlugin({
         // Wire collapsible toggle on the Styles section header.
         if (isStyles && sec.headerEl) {
           const hdr = sec.headerEl;
+          if (!hdr.dataset.ggppBmSectionLabel) hdr.dataset.ggppBmSectionLabel = sec.sectionLabel;
           hdr.classList.add("ggpp-bm-sec-toggle");
           hdr.dataset.ggppBmCollapsed = sectionFolded ? "1" : "0";
           hdr.setAttribute("aria-expanded", sectionFolded ? "false" : "true");
@@ -1146,7 +1147,7 @@ export default definePlugin({
       scheduled = false;
       if (mutating) return;
       const editorText = gemini.editorText();
-      const editorHasAt = /(?:^|\s)@[^\s]*$/.test(editorText) || editorText.includes("@");
+      const editorHasAt = /(?:^|\s)@[^\s]*$/.test(editorText);
       const isFiltering = /(?:^|\s)@[^\s]+$/.test(editorText);
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
       const popups = candidates.filter((el) => isMentionPopup(el, editorHasAt));
@@ -1210,6 +1211,7 @@ export default definePlugin({
         el.classList.remove("ggpp-bm-sec-toggle");
         el.removeAttribute("aria-expanded");
         delete (el as HTMLElement).dataset.ggppBmCollapsed;
+        delete (el as HTMLElement).dataset.ggppBmSectionLabel;
       });
       document.querySelectorAll(".ggpp-bm-slot-replaced, .ggpp-bm-native-hidden").forEach((el) => {
         el.classList.remove("ggpp-bm-slot-replaced", "ggpp-bm-native-hidden");

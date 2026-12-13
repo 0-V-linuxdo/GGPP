@@ -12,7 +12,7 @@ import {
   toggleHidden,
   togglePin,
 } from "./store";
-import { isLeafIconSlot, isMentionPopup, isMissingIconSlot, isPlaceholderSvg, isStylesSection } from "./dom";
+import { extractSectionHeaderText, isLeafIconSlot, isMentionPopup, isMissingIconSlot, isPlaceholderSvg, isSectionHeaderElement, isStylesSection } from "./dom";
 
 describe("betterMentions store", () => {
   test("pinning moves items to top of section while keeping fixed footer last", () => {
@@ -187,6 +187,49 @@ describe("betterMentions dom helpers", () => {
       closest: () => null,
     };
     expect(isMentionPopup(realPopup, false)).toBe(true);
+
+    // Must reject Gemini Settings menu even when editorHasAt is true
+    const settingsPopup = {
+      tagName: "DIV",
+      className: "mat-mdc-menu-panel",
+      textContent: "Account Usage limits Manage subscription Preferences Personal Intelligence Gems Developer Mode Keyboard shortcuts Data & privacy Your public links Gemini History GG++",
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [{}, {}],
+    };
+    expect(isMentionPopup(settingsPopup, true)).toBe(false);
+    expect(isMentionPopup(settingsPopup, false)).toBe(false);
+
+    // Must reject menus containing GG++ native items or sidebar overflow items
+    const withGgppItem = {
+      tagName: "DIV",
+      className: "mat-mdc-menu-panel",
+      textContent: "Extensions",
+      closest: () => null,
+      querySelector: (sel: string) => (sel.includes(".ggpp-native-item") ? {} : null),
+      querySelectorAll: () => [{}],
+    };
+    expect(isMentionPopup(withGgppItem, true)).toBe(false);
+  });
+
+  test("extractSectionHeaderText ignores GG++ caret and count badge so Styles stays collapsed on re-scan", () => {
+    const headerWithBadge = {
+      tagName: "DIV",
+      className: "section-title ggpp-bm-sec-toggle",
+      textContent: "Styles8",
+      dataset: {},
+      matches: () => false,
+      querySelector: () => null,
+      childNodes: [
+        { nodeType: 1, tagName: "SPAN", className: "ggpp-bm-sec-caret", textContent: "", getAttribute: () => "true", childNodes: [] },
+        { nodeType: 3, textContent: "Styles" },
+        { nodeType: 1, tagName: "SPAN", className: "ggpp-bm-sec-count", textContent: "8", getAttribute: () => null, childNodes: [] },
+      ],
+    };
+    const label = extractSectionHeaderText(headerWithBadge as unknown as Element);
+    expect(label).toBe("Styles");
+    expect(isSectionHeaderElement(headerWithBadge as unknown as Element)).toBe(true);
+    expect(isStylesSection(label)).toBe(true);
   });
 
   test("isStylesSection matches English and Chinese Styles headings only", () => {
