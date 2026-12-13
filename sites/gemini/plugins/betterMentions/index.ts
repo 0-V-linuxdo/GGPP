@@ -630,10 +630,20 @@ export default definePlugin({
       isPinned: boolean,
       isHidden: boolean,
     ) {
-      host.querySelector(":scope > .ggpp-bm-actions")?.remove();
-      if (!ctx.settings.showControls || row.fixedFooter) return;
+      const existing = host.querySelector<HTMLElement>(":scope > .ggpp-bm-actions");
+      if (!ctx.settings.showControls || row.fixedFooter) {
+        existing?.remove();
+        return;
+      }
 
-      const actions = h("div", { class: `ggpp-bm-actions${isPinned ? " ggpp-bm-has-pin" : ""}` });
+      const canUp = indexInSection > 0;
+      const canDown = indexInSection < sectionVisibleKeys.length - 1;
+      const hasCustomIcon = !!state.icons[row.key];
+      const sig = `${row.key}|${row.sectionKey}|${isPinned ? 1 : 0}|${isHidden ? 1 : 0}|${hasCustomIcon ? 1 : 0}|${canUp ? 1 : 0}|${canDown ? 1 : 0}|${ctx.settings.allowHide ? 1 : 0}|${indexInSection}|${sectionVisibleKeys.join(",")}`;
+      if (existing && existing.dataset.ggppBmSig === sig) return;
+
+      existing?.remove();
+      const actions = h("div", { class: `ggpp-bm-actions${isPinned ? " ggpp-bm-has-pin" : ""}`, dataset: { ggppBmSig: sig } });
       actions.addEventListener("pointerdown", preventFocusLoss);
       actions.addEventListener("mousedown", preventFocusLoss);
 
@@ -643,7 +653,7 @@ export default definePlugin({
         }),
       );
 
-      if (indexInSection > 0) {
+      if (canUp) {
         actions.append(
           makeActionBtn(UP_ICON, "Move up", false, () => {
             updateState(moveItemInSection(state, row.sectionKey, sectionVisibleKeys, row.key, indexInSection - 1));
@@ -651,7 +661,7 @@ export default definePlugin({
         );
       }
 
-      if (indexInSection < sectionVisibleKeys.length - 1) {
+      if (canDown) {
         actions.append(
           makeActionBtn(DOWN_ICON, "Move down", false, () => {
             updateState(moveItemInSection(state, row.sectionKey, sectionVisibleKeys, row.key, indexInSection + 1));
@@ -660,7 +670,7 @@ export default definePlugin({
       }
 
       actions.append(
-        makeActionBtn(I.palette, "Custom icon", !!state.icons[row.key], () => {
+        makeActionBtn(I.palette, "Custom icon", hasCustomIcon, () => {
           openIconPicker(row.key, row.label);
         }),
       );
@@ -800,130 +810,140 @@ export default definePlugin({
         }
       }
 
-      // Render or remove the top "Pinned" group when pinMode === "top".
-      popup.querySelector(":scope > .ggpp-bm-pinned-group")?.remove();
+      // Render or update the top "Pinned" group only when its content/order changes.
+      const existingPinnedGroup = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-pinned-group");
       if (pinMode === "top" && topPinnedRows.length > 0) {
         const pinRank = new Map(state.pinned.map((k, i) => [k, i]));
         topPinnedRows.sort((a, b) => (pinRank.get(a.key) ?? 0) - (pinRank.get(b.key) ?? 0));
         const topKeys = topPinnedRows.map((r) => r.key);
+        const pinnedSig = `${ctx.settings.showControls ? 1 : 0}|${ctx.settings.autoFillMissingIcons ? 1 : 0}|${topKeys.map((k) => `${k}:${JSON.stringify(state.icons[k] ?? null)}`).join(",")}`;
+        if (!existingPinnedGroup || existingPinnedGroup.dataset.ggppBmSig !== pinnedSig) {
+          existingPinnedGroup?.remove();
+          const group = h(
+            "div",
+            { class: "ggpp-bm-pinned-group", dataset: { ggppBmSig: pinnedSig } },
+            h("div", { class: "ggpp-bm-pinned-head" }, icon(I.pin, 12), h("span", null, "Pinned")),
+          );
 
-        const group = h(
-          "div",
-          { class: "ggpp-bm-pinned-group" },
-          h("div", { class: "ggpp-bm-pinned-head" }, icon(I.pin, 12), h("span", null, "Pinned")),
-        );
+          topPinnedRows.forEach((row, idx) => {
+            const proxy = h("div", { class: "ggpp-bm-proxy-row", role: "option" });
+            const customSpec = state.icons[row.key] ?? null;
+            const slot = findItemIconSlot(row.el);
+            const iconNode =
+              buildCustomIconEl(customSpec, !customSpec && ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot) ? row.label : null) ??
+              (slot ? (slot.cloneNode(true) as HTMLElement) : null);
+            if (iconNode) {
+              iconNode.classList.remove("ggpp-bm-icon-injected");
+              proxy.append(iconNode);
+            }
+            proxy.append(h("span", { class: "ggpp-bm-proxy-label" }, row.label));
+            proxy.addEventListener("mousedown", preventFocusLoss);
+            proxy.addEventListener("click", (e) => {
+              if (eventElement(e.target)?.closest?.(".ggpp-bm-actions")) return;
+              e.preventDefault();
+              e.stopPropagation();
+              row.el.click();
+            });
 
-        topPinnedRows.forEach((row, idx) => {
-          const proxy = h("div", { class: "ggpp-bm-proxy-row", role: "option" });
-          const customSpec = state.icons[row.key] ?? null;
-          const slot = findItemIconSlot(row.el);
-          const iconNode =
-            buildCustomIconEl(customSpec, !customSpec && ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot) ? row.label : null) ??
-            (slot ? (slot.cloneNode(true) as HTMLElement) : null);
-          if (iconNode) {
-            iconNode.classList.remove("ggpp-bm-icon-injected");
-            proxy.append(iconNode);
-          }
-          proxy.append(h("span", { class: "ggpp-bm-proxy-label" }, row.label));
-          proxy.addEventListener("mousedown", preventFocusLoss);
-          proxy.addEventListener("click", (e) => {
-            if (eventElement(e.target)?.closest?.(".ggpp-bm-actions")) return;
-            e.preventDefault();
-            e.stopPropagation();
-            row.el.click();
+            if (ctx.settings.showControls) {
+              const actions = h("div", { class: "ggpp-bm-actions ggpp-bm-has-pin" });
+              actions.addEventListener("pointerdown", preventFocusLoss);
+              actions.addEventListener("mousedown", preventFocusLoss);
+              actions.append(
+                makeActionBtn(I.pin, "Unpin", true, () => updateState(togglePin(state, row.key))),
+              );
+              if (idx > 0) {
+                actions.append(
+                  makeActionBtn(UP_ICON, "Move up", false, () => {
+                    const nextPinned = [...state.pinned];
+                    const from = nextPinned.indexOf(row.key);
+                    const prevKey = topKeys[idx - 1];
+                    const to = nextPinned.indexOf(prevKey);
+                    if (from >= 0 && to >= 0) {
+                      nextPinned.splice(from, 1);
+                      nextPinned.splice(to, 0, row.key);
+                      updateState({ ...state, pinned: nextPinned });
+                    }
+                  }),
+                );
+              }
+              if (idx < topKeys.length - 1) {
+                actions.append(
+                  makeActionBtn(DOWN_ICON, "Move down", false, () => {
+                    const nextPinned = [...state.pinned];
+                    const from = nextPinned.indexOf(row.key);
+                    const nextKey = topKeys[idx + 1];
+                    const to = nextPinned.indexOf(nextKey);
+                    if (from >= 0 && to >= 0) {
+                      nextPinned.splice(from, 1);
+                      nextPinned.splice(to, 0, row.key);
+                      updateState({ ...state, pinned: nextPinned });
+                    }
+                  }),
+                );
+              }
+              actions.append(
+                makeActionBtn(I.palette, "Custom icon", !!state.icons[row.key], () => openIconPicker(row.key, row.label)),
+              );
+              proxy.append(actions);
+            }
+
+            group.append(proxy);
           });
 
-          // Controls on the proxy row: unpin, move up/down within Pinned, custom icon.
-          if (ctx.settings.showControls) {
-            const actions = h("div", { class: "ggpp-bm-actions ggpp-bm-has-pin" });
-            actions.addEventListener("pointerdown", preventFocusLoss);
-            actions.addEventListener("mousedown", preventFocusLoss);
-            actions.append(
-              makeActionBtn(I.pin, "Unpin", true, () => updateState(togglePin(state, row.key))),
-            );
-            if (idx > 0) {
-              actions.append(
-                makeActionBtn(UP_ICON, "Move up", false, () => {
-                  const nextPinned = [...state.pinned];
-                  const from = nextPinned.indexOf(row.key);
-                  const prevKey = topKeys[idx - 1];
-                  const to = nextPinned.indexOf(prevKey);
-                  if (from >= 0 && to >= 0) {
-                    nextPinned.splice(from, 1);
-                    nextPinned.splice(to, 0, row.key);
-                    updateState({ ...state, pinned: nextPinned });
-                  }
-                }),
-              );
-            }
-            if (idx < topKeys.length - 1) {
-              actions.append(
-                makeActionBtn(DOWN_ICON, "Move down", false, () => {
-                  const nextPinned = [...state.pinned];
-                  const from = nextPinned.indexOf(row.key);
-                  const nextKey = topKeys[idx + 1];
-                  const to = nextPinned.indexOf(nextKey);
-                  if (from >= 0 && to >= 0) {
-                    nextPinned.splice(from, 1);
-                    nextPinned.splice(to, 0, row.key);
-                    updateState({ ...state, pinned: nextPinned });
-                  }
-                }),
-              );
-            }
-            actions.append(
-              makeActionBtn(I.palette, "Custom icon", !!state.icons[row.key], () => openIconPicker(row.key, row.label)),
-            );
-            proxy.append(actions);
-          }
-
-          group.append(proxy);
-        });
-
-        popup.prepend(group);
+          popup.prepend(group);
+        }
+      } else {
+        existingPinnedGroup?.remove();
       }
 
-      // Render or remove hidden-items footer bar.
-      popup.querySelector(":scope > .ggpp-bm-hidden-bar")?.remove();
+      // Render or update hidden-items footer bar only when count or reveal state changes.
+      const existingBar = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
+      const barSig = `${hiddenCountInPopup}|${revealHidden ? 1 : 0}`;
       if (hiddenCountInPopup > 0) {
-        const bar = h(
-          "div",
-          { class: "ggpp-bm-hidden-bar" },
-          h("span", null, `${hiddenCountInPopup} hidden`),
-          h(
+        if (!existingBar || existingBar.dataset.ggppBmSig !== barSig) {
+          existingBar?.remove();
+          const bar = h(
             "div",
-            null,
+            { class: "ggpp-bm-hidden-bar", dataset: { ggppBmSig: barSig } },
+            h("span", null, `${hiddenCountInPopup} hidden`),
             h(
-              "button",
-              {
-                type: "button",
-                onmousedown: preventFocusLoss,
-                onclick: (e: MouseEvent) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  revealHidden = !revealHidden;
-                  scheduleScan();
+              "div",
+              null,
+              h(
+                "button",
+                {
+                  type: "button",
+                  onmousedown: preventFocusLoss,
+                  onclick: (e: MouseEvent) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    revealHidden = !revealHidden;
+                    scheduleScan();
+                  },
                 },
-              },
-              revealHidden ? "Hide again" : "Show",
-            ),
-            h(
-              "button",
-              {
-                type: "button",
-                onmousedown: preventFocusLoss,
-                onclick: (e: MouseEvent) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  revealHidden = false;
-                  updateState({ ...state, hidden: [] });
+                revealHidden ? "Hide again" : "Show",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  onmousedown: preventFocusLoss,
+                  onclick: (e: MouseEvent) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    revealHidden = false;
+                    updateState({ ...state, hidden: [] });
+                  },
                 },
-              },
-              "Restore all",
+                "Restore all",
+              ),
             ),
-          ),
-        );
-        popup.append(bar);
+          );
+          popup.append(bar);
+        }
+      } else {
+        existingBar?.remove();
       }
     }
 
@@ -962,8 +982,20 @@ export default definePlugin({
       requestAnimationFrame(scan);
     }
 
-    const mo = new MutationObserver(() => {
-      if (!mutating) scheduleScan();
+    const isNoiseNode = (n: Node) =>
+      n.nodeType === 1 &&
+      ((n as Element).classList?.contains("mat-ripple-element") ||
+        (n as Element).classList?.contains("ggpp-bm-actions") ||
+        (n as Element).classList?.contains("ggpp-bm-icon"));
+
+    const mo = new MutationObserver((records) => {
+      if (mutating) return;
+      const relevant = records.some((r) => {
+        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) return true;
+        for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) return true;
+        return false;
+      });
+      if (relevant) scheduleScan();
     });
     if (document.body) {
       mo.observe(document.body, { childList: true, subtree: true });

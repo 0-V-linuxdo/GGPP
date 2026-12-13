@@ -177,7 +177,17 @@ export function extractEditorText(ed: Element | null | undefined): string {
         if (item.nodeType === 1) lines.push(readBlock(item as Element));
       }
     } else if (EDITOR_BLOCK_TAGS.has(el.tagName)) {
-      lines.push(readBlock(el));
+      const blockText = readBlock(el);
+      if (el.tagName === "BLOCKQUOTE" && blockText.trim()) {
+        lines.push(
+          blockText
+            .split("\n")
+            .map((line) => (/^\s*>/.test(line) ? line : `> ${line}`))
+            .join("\n"),
+        );
+      } else {
+        lines.push(blockText);
+      }
     } else if (el.tagName === "BR") {
       lines.push("");
     } else {

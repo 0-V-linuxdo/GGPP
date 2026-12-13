@@ -152,6 +152,23 @@ describe("betterMentions dom helpers", () => {
       querySelector: () => null,
     };
     expect(isMissingIconSlot(validImg as unknown as Element)).toBe(false);
+
+    // Slot containing ONLY our own injected .ggpp-bm-icon must still report missing=true so scan() never oscillates!
+    const injectedSvg = {
+      tagName: "SVG",
+      classList: { contains: () => false },
+      closest: (sel: string) => (sel === ".ggpp-bm-icon" ? {} : null),
+      querySelectorAll: () => [{ tagName: "path", getAttribute: () => null }, { tagName: "path", getAttribute: () => null }],
+    };
+    const slotWithInjected = {
+      tagName: "DIV",
+      textContent: "WC",
+      childNodes: [{ nodeType: 1, textContent: "WC", classList: { contains: (c: string) => c === "ggpp-bm-icon" }, closest: () => null }],
+      getAttribute: () => null,
+      querySelector: (sel: string) => (sel === "svg" ? injectedSvg : null),
+      querySelectorAll: (sel: string) => (sel === "svg" ? [injectedSvg] : []),
+    };
+    expect(isMissingIconSlot(slotWithInjected as unknown as Element)).toBe(true);
   });
 
   test("isMentionPopup recognizes Connectors popup and rejects GG++ layer", () => {

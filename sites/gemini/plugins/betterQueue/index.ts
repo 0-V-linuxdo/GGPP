@@ -6,7 +6,7 @@ import type { CustomInstructionsApi } from "../customInstructions";
 import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
-import { adopt, MAX_ITEMS, MAX_TEXT, move, prune, stripUnpersistable, type Item, type Queues } from "./store";
+import { adopt, formatQuotedSendText, MAX_ITEMS, MAX_TEXT, move, prune, stripUnpersistable, type Item, type Queues } from "./store";
 
 /**
  * A message queue for Gemini, which has none: press Enter while a reply is being written and the
@@ -38,6 +38,93 @@ export function resolveQueueMount(composer: HTMLElement): QueueMountTarget {
     areaContainer ??
     composer;
   return { beforeEl, widthRef };
+}
+
+const NATIVE_QUOTE_SEL = [
+  "quoted-text",
+  "selection-quote",
+  "reply-preview",
+  "[data-test-id*='quote' i]",
+  "[class*='quoted-text' i]",
+  "[class*='quote-container' i]",
+  "[class*='quote-preview' i]",
+  "[class*='selection-quote' i]",
+  "[class*='reply-context' i]",
+].join(", ");
+
+const QUOTE_ICON_SEL =
+  "[fonticon='subdirectory_arrow_right'], [data-mat-icon-name='subdirectory_arrow_right'], [fonticon='format_quote'], [data-mat-icon-name='format_quote']";
+
+/** Locate Gemini's native quote pill inside `composer` (outside `.ql-editor` and GG++ nodes). */
+export function findComposerNativeQuoteEl(composer: Element | null | undefined): HTMLElement | null {
+  if (!composer) return null;
+  const isIgnored = (el: Element) =>
+    !!el.closest?.("rich-textarea, .ql-editor, [class*='ggpp-'], .ggpp-q-slot, .leading-actions-wrapper, .trailing-actions-wrapper");
+
+  const direct = composer.querySelector?.<HTMLElement>(NATIVE_QUOTE_SEL);
+  if (direct && !isIgnored(direct) && (direct.textContent ?? "").trim()) {
+    return direct;
+  }
+
+  // Fallback: Gemini's `↳ <quoted text>` pill uses a `subdirectory_arrow_right` icon inside the composer header.
+  const icons = composer.querySelectorAll?.<HTMLElement>(QUOTE_ICON_SEL) ?? [];
+  for (const ic of icons) {
+    if (isIgnored(ic)) continue;
+    let host: HTMLElement | null = ic.parentElement;
+    for (let depth = 0; host && host !== composer && depth < 5; depth++, host = host.parentElement) {
+      if (host.querySelector?.("rich-textarea, .ql-editor")) break;
+      const text = (host.textContent ?? "")
+        .replace(/\b(?:subdirectory_arrow_right|format_quote|close|clear)\b/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (text) return host;
+    }
+  }
+  return null;
+}
+
+/** Extract clean quoted text from Gemini's native composer quote pill, or empty string if absent. */
+export function readComposerNativeQuote(composer: Element | null | undefined): string {
+  const el = findComposerNativeQuoteEl(composer);
+  if (!el) return "";
+  if (typeof el.cloneNode === "function") {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.("mat-icon, gem-icon, svg, button, [aria-hidden='true']").forEach((n) => n.remove());
+    const cleaned = (clone.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (cleaned) return cleaned;
+  }
+  return (el.textContent ?? "")
+    .replace(/\b(?:subdirectory_arrow_right|format_quote|close|clear)\b/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Dismiss Gemini's native composer quote pill if it exposes a close/remove button. */
+export function clearComposerNativeQuote(composer: Element | null | undefined): boolean {
+  const el = findComposerNativeQuoteEl(composer);
+  if (!el) return false;
+  const btns = el.querySelectorAll?.<HTMLButtonElement>("button") ?? [];
+  for (const b of btns) {
+    const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""}`.toLowerCase();
+    if (!label.trim() || /remove|delete|cancel|close|clear|移除|删除|取消|关闭/.test(label)) {
+      b.click();
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Compute fixed viewport `top` for the queue tray so it stays flush above the composer pill
+ * even when a native quote bar (`↳ ...`) expands the composer upward.
+ */
+export function computeTrayTop(slotTop: number, refTop: number, trayHeight: number): number {
+  const gap = 8;
+  let top = Math.round(slotTop);
+  if (trayHeight > 0 && refTop > 0 && top + trayHeight > refTop - 4) {
+    top = Math.round(refTop - trayHeight - gap);
+  }
+  return Math.max(8, top);
 }
 
 /**
@@ -344,8 +431,9 @@ export default definePlugin({
         }
         const k = key();
         const text = gemini.editorText().trim();
+        const quote = readComposerNativeQuote(gemini.composer());
         const hasAtt = composerHasAttachments();
-        if (!k || (!text && !hasAtt)) return;
+        if (!k || (!text && !hasAtt && !quote)) return;
         e.preventDefault();
         e.stopImmediatePropagation();
         if (list(k).length >= MAX_ITEMS) {
@@ -353,8 +441,18 @@ export default definePlugin({
           return;
         }
         if (!hasAtt) {
-          setList(k, [...list(k), { id: uid("q"), text: text.slice(0, MAX_TEXT), model: models()?.current() ?? "", at: Date.now() }]);
+          setList(k, [
+            ...list(k),
+            {
+              id: uid("q"),
+              text: text.slice(0, MAX_TEXT),
+              ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
+              model: models()?.current() ?? "",
+              at: Date.now(),
+            },
+          ]);
           gemini.setEditorText("");
+          if (quote) clearComposerNativeQuote(gemini.composer());
           return;
         }
         void (async () => {
@@ -370,6 +468,7 @@ export default definePlugin({
             {
               id,
               text: text.slice(0, MAX_TEXT),
+              ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
               model: models()?.current() ?? "",
               at: Date.now(),
               attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
@@ -377,6 +476,7 @@ export default definePlugin({
           ]);
           gemini.setEditorText("");
           clearComposerAttachments();
+          if (quote) clearComposerNativeQuote(gemini.composer());
           stagedFiles = [];
         })();
       },
@@ -418,6 +518,12 @@ export default definePlugin({
         ui.toast({ title: "Queue paused", body: "Clear or send your draft attachment in the composer, then press Resume.", icon: I.list });
         return;
       }
+      if (readComposerNativeQuote(gemini.composer())) {
+        paused.add(resolveKey(k));
+        render();
+        ui.toast({ title: "Queue paused", body: "Clear or send your quoted draft in the composer, then press Resume.", icon: I.list });
+        return;
+      }
       if (k === "new") adoptedNewKey = null;
       sending = true;
       stoppedAt = 0;
@@ -440,7 +546,8 @@ export default definePlugin({
           ui.toast({ title: "Queued attachment unavailable", body: "Files cannot be restored after a reload. Remove or re-attach it.", icon: I.list });
           return;
         }
-        const sendText = curItem.text ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(curItem.text, resolveKey(k)) ?? curItem.text) : "";
+        const rawSendText = formatQuotedSendText(curItem.text, curItem.quote);
+        const sendText = rawSendText ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawSendText, resolveKey(k)) ?? rawSendText) : "";
 
         gemini.setEditorText(sendText);
         if (files.length && !(await attachFilesToComposer(files))) {
@@ -549,9 +656,15 @@ export default definePlugin({
           ak,
           list(ak).filter((x) => x.id !== curItem.id),
         );
-        // Gemini empties the box when it sends; put back what you were typing.
+        // Gemini empties the box asynchronously when it sends (including live Steer); wait for it to clear before restoring the user's draft.
         if (draft && draft !== sendText.trim() && draft !== curItem.text.trim()) {
-          setTimeout(() => key() === resolveKey(k) && !gemini.editorText().trim() && gemini.setEditorText(draft), 400);
+          void (async () => {
+            await until(() => key() !== ak || !gemini.editorText().trim(), 3000);
+            await sleep(120);
+            if (key() === ak && !gemini.editorText().trim()) {
+              gemini.setEditorText(draft);
+            }
+          })();
         }
         if (switchedModel && m && curItem.model && before && before !== curItem.model && key() === ak) await m.pickByName(before);
       } catch (e) {
@@ -642,7 +755,9 @@ export default definePlugin({
       .ggpp-q-row { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 4px 4px 12px; border-radius: 14px; background: var(--ggpp-bg); cursor: grab; }
       .ggpp-q-row.ggpp-drag { opacity: .4; }
       .ggpp-q-row.ggpp-over { box-shadow: inset 0 2px 0 var(--ggpp-accent); }
-      .ggpp-q-text { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
+      .ggpp-q-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+      .ggpp-q-quote { display: block; max-width: 100%; font-size: 12px; line-height: 16px; color: var(--ggpp-fg-2); padding: 1px 6px; border-left: 2px solid var(--ggpp-accent); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--ggpp-fg) 6%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .ggpp-q-text { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
       .ggpp-q-num { color: var(--ggpp-fg-3); font-size: 12px; min-width: 1.5em; }
       .ggpp-q-chip { all: unset; box-sizing: border-box; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 12px; color: var(--ggpp-fg-2); box-shadow: inset 0 0 0 1px var(--ggpp-border); cursor: pointer; white-space: nowrap; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q-chip:hover { background: var(--ggpp-hover); }
@@ -653,12 +768,17 @@ export default definePlugin({
     function row(k: string, it: Item, i: number, items: Item[]) {
       const m = models();
       const attNames = (it.attachments ?? []).map((a) => a.name).filter(Boolean);
-      const displayText = it.text || (attNames.length ? attNames.join(", ") : "Attachment");
+      const displayText = it.text || (attNames.length ? attNames.join(", ") : it.quote ? "" : "Attachment");
       const el = h(
         "div",
         { class: "ggpp-q-row", dataset: { id: it.id } },
         h("span", { class: "ggpp-q-num" }, String(i + 1)),
-        h("span", { class: "ggpp-q-text", title: displayText }, displayText),
+        h(
+          "div",
+          { class: "ggpp-q-main" },
+          it.quote && h("span", { class: "ggpp-q-quote", title: it.quote }, `↳ ${it.quote}`),
+          displayText && h("span", { class: "ggpp-q-text", title: displayText }, displayText),
+        ),
         it.attachments?.length &&
           h(
             "span",
@@ -845,7 +965,7 @@ export default definePlugin({
         // Reserve exact in-flow height inside `input-container` while mounting the interactive tray in `#ggpp-layer`
         // so Gemini's composer stacking contexts, ::before/::after overlays, and pointer-events rules can never occlude it.
         const slot = h("div", { class: "ggpp-q-slot", hidden: true, "aria-hidden": "true" });
-        const { beforeEl, widthRef } = resolveQueueMount(composer);
+        let { beforeEl, widthRef } = resolveQueueMount(composer);
         if (beforeEl) beforeEl.before(slot);
         else composer.prepend(slot);
 
@@ -869,9 +989,23 @@ export default definePlugin({
           if (liveLayer && tray.parentElement !== liveLayer) {
             liveLayer.prepend(tray);
           }
-          if (tray.hidden || !slot.isConnected || !composer.isConnected) {
+          if (!composer.isConnected) {
             if (!slot.hidden) slot.hidden = true;
-            lastH = -1;
+            lastH = lastTop = lastLeft = lastWidth = -1;
+            return;
+          }
+          if (!widthRef.isConnected || !slot.isConnected) {
+            const nextMount = resolveQueueMount(composer);
+            beforeEl = nextMount.beforeEl;
+            widthRef = nextMount.widthRef;
+            if (!slot.isConnected) {
+              if (beforeEl && beforeEl.isConnected) beforeEl.before(slot);
+              else composer.prepend(slot);
+            }
+          }
+          if (tray.hidden) {
+            if (!slot.hidden) slot.hidden = true;
+            lastH = lastTop = lastLeft = lastWidth = -1;
             return;
           }
           if (slot.hidden) slot.hidden = false;
@@ -898,7 +1032,7 @@ export default definePlugin({
             slot.style.height = `${hPx}px`;
           }
           const slotRect = slot.getBoundingClientRect();
-          const top = Math.round(slotRect.top);
+          const top = computeTrayTop(slotRect.top, refRect.top || compRect.top, hPx);
           if (top !== lastTop) {
             lastTop = top;
             tray.style.top = `${top}px`;
@@ -913,6 +1047,10 @@ export default definePlugin({
         ro.observe(slot);
         ro.observe(tray);
         if (widthRef !== composer) ro.observe(widthRef);
+        const composerMo = new MutationObserver(() => {
+          if (!tray.hidden) requestAnimationFrame(syncPos);
+        });
+        composerMo.observe(composer, { childList: true, subtree: true });
         const onViewport = () => {
           if (!tray.hidden) syncPos();
         };
@@ -921,6 +1059,7 @@ export default definePlugin({
         const syncTimer = window.setInterval(onViewport, 250);
         return () => {
           clearInterval(syncTimer);
+          composerMo.disconnect();
           window.removeEventListener("resize", onViewport);
           window.removeEventListener("scroll", onViewport, true);
           ro.disconnect();

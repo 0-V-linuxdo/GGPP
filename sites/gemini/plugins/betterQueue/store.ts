@@ -9,11 +9,25 @@ export interface AttachmentMeta {
 export interface Item {
   id: string;
   text: string;
+  /** Captured Gemini native quote text (from the composer's `↳ ...` quote pill), if any. */
+  quote?: string;
   /** Model name selected when it was queued; empty when unknown. */
   model: string;
   at: number;
   /** Metadata for local files/images attached in memory (not restorable across page reload). */
   attachments?: AttachmentMeta[];
+}
+
+/** Combine a queued message's captured native quote and body text into markdown quote format. */
+export function formatQuotedSendText(text: string, quote?: string): string {
+  const q = (quote ?? "").replace(/\r\n?/g, "\n").trim();
+  const body = text.replace(/\r\n?/g, "\n").trim();
+  if (!q) return body;
+  const quoted = q
+    .split("\n")
+    .map((line) => (/^\s*>/.test(line) ? line : `> ${line}`))
+    .join("\n");
+  return body ? `${quoted}\n\n${body}` : quoted;
 }
 
 export type Queues = Record<string, Item[]>;

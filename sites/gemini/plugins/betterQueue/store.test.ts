@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adopt, MAX_AGE, MAX_ITEMS, move, prune, stripUnpersistable, type Item } from "./store";
-import { hasQueueSendBeenAccepted, resolveQueueMount } from "./index";
+import { adopt, formatQuotedSendText, MAX_AGE, MAX_ITEMS, move, prune, stripUnpersistable, type Item } from "./store";
+import { computeTrayTop, hasQueueSendBeenAccepted, readComposerNativeQuote, resolveQueueMount } from "./index";
 import { isActionableSendButton } from "../gemini";
 
 const item = (id: string, at = 0): Item => ({ id, text: id, model: "", at });
@@ -147,4 +147,36 @@ test("stripUnpersistable drops attachment-bearing items before reload persistenc
   const textOnly = item("t1", 10);
   const withAtt: Item = { id: "a1", text: "", model: "", at: 10, attachments: [{ name: "shot.png", type: "image/png", size: 1234 }] };
   expect(stripUnpersistable({ c1: [textOnly, withAtt], c2: [withAtt] })).toEqual({ c1: [textOnly] });
+});
+
+test("formatQuotedSendText preserves native quote as markdown blockquote above message body", () => {
+  expect(formatQuotedSendText("继续分析", "betterMentions")).toBe("> betterMentions\n\n继续分析");
+  expect(formatQuotedSendText("line2", "line1\n> already")).toBe("> line1\n> already\n\nline2");
+  expect(formatQuotedSendText("", "only quote")).toBe("> only quote");
+  expect(formatQuotedSendText("plain", "")).toBe("plain");
+});
+
+test("readComposerNativeQuote extracts quoted pill text and ignores editor/ggpp chrome", () => {
+  const quoteEl = {
+    textContent: "subdirectory_arrow_right betterMentions close",
+    closest: () => null,
+    cloneNode: () => ({
+      textContent: "betterMentions",
+      querySelectorAll: () => [],
+    }),
+  };
+  const composer = {
+    querySelector: (sel: string) => (sel.includes("quoted-text") ? quoteEl : null),
+    querySelectorAll: () => [],
+  };
+  expect(readComposerNativeQuote(composer as unknown as Element)).toBe("betterMentions");
+});
+
+test("computeTrayTop clamps queue tray above composer when a native quote pill expands the composer upward", () => {
+  // Normal: slotTop is well above refTop
+  expect(computeTrayTop(600, 690, 80)).toBe(600);
+  // Overlap: composer grew upward so refTop (650) overlaps slotTop (600) + trayHeight (80) = 680
+  expect(computeTrayTop(600, 650, 80)).toBe(562);
+  // Viewport top floor
+  expect(computeTrayTop(2, 40, 80)).toBe(8);
 });

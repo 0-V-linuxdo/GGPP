@@ -203,5 +203,13 @@ describe("v0.2.92 cross-plugin audit fixes", () => {
       childNodes: [elNode("P", [textNode("a"), elNode("BR"), textNode("b")])],
     };
     expect(extractEditorText(quillInlineBr as unknown as Element)).toBe("a\nb");
+
+    const quillBlockquote = {
+      childNodes: [
+        elNode("BLOCKQUOTE", [textNode("quoted line")]),
+        elNode("P", [textNode("follow up")]),
+      ],
+    };
+    expect(extractEditorText(quillBlockquote as unknown as Element)).toBe("> quoted line\nfollow up");
   });
 });

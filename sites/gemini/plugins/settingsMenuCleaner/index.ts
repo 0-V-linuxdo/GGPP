@@ -257,40 +257,46 @@ export default definePlugin({
         rowHiddenMap.set(row, effectivelyHidden);
         if (row.parentElement) parents.add(row.parentElement);
 
-        row.querySelector(":scope > .ggpp-smc-hide-btn")?.remove();
+        const existingBtn = row.querySelector<HTMLElement>(":scope > .ggpp-smc-hide-btn");
         if (ctx.settings.quickHideButton && !effectivelyHidden) {
           row.classList.add("ggpp-smc-row");
           row.classList.toggle("ggpp-smc-has-trail", rowHasTrailingIndicator(row));
-          const btn = h(
-            "button",
-            {
-              type: "button",
-              class: "ggpp-smc-hide-btn",
-              "aria-label": hidden ? `Unhide ${label}` : `Hide ${label}`,
-              title: hidden ? `Unhide ${label}` : `Hide ${label}`,
-            },
-            icon(I.eyeOff, 13),
-          );
-          btn.addEventListener("pointerdown", preventClose);
-          btn.addEventListener("mousedown", preventClose);
-          btn.addEventListener("click", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (hidden) {
-              const def = matchBuiltInSettingsItem(label);
-              if (def && ctx.settings[def.key]) ctx.setSetting(def.key, false);
-              const lower = normalizeSettingsItemLabel(label).toLowerCase();
-              if (quickHidden.includes(lower)) {
-                quickHidden = quickHidden.filter((x) => x !== lower);
-                persistQuick();
+          const btnSig = `${label}|${hidden ? 1 : 0}`;
+          if (!existingBtn || existingBtn.dataset.ggppSmcSig !== btnSig) {
+            existingBtn?.remove();
+            const btn = h(
+              "button",
+              {
+                type: "button",
+                class: "ggpp-smc-hide-btn",
+                dataset: { ggppSmcSig: btnSig },
+                "aria-label": hidden ? `Unhide ${label}` : `Hide ${label}`,
+                title: hidden ? `Unhide ${label}` : `Hide ${label}`,
+              },
+              icon(I.eyeOff, 13),
+            );
+            btn.addEventListener("pointerdown", preventClose);
+            btn.addEventListener("mousedown", preventClose);
+            btn.addEventListener("click", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (hidden) {
+                const def = matchBuiltInSettingsItem(label);
+                if (def && ctx.settings[def.key]) ctx.setSetting(def.key, false);
+                const lower = normalizeSettingsItemLabel(label).toLowerCase();
+                if (quickHidden.includes(lower)) {
+                  quickHidden = quickHidden.filter((x) => x !== lower);
+                  persistQuick();
+                }
+                scheduleScan();
+              } else {
+                hideLabel(label);
               }
-              scheduleScan();
-            } else {
-              hideLabel(label);
-            }
-          });
-          row.append(btn);
+            });
+            row.append(btn);
+          }
         } else {
+          existingBtn?.remove();
           row.classList.remove("ggpp-smc-row", "ggpp-smc-has-trail");
         }
       }
@@ -315,47 +321,53 @@ export default definePlugin({
         });
       }
 
-      // Optional restore footer bar.
-      panel.querySelector(".ggpp-smc-footer")?.remove();
+      // Optional restore footer bar (diffed by signature so hover/ripple never kills clicks).
+      const existingFooter = panel.querySelector<HTMLElement>(".ggpp-smc-footer");
+      const footerSig = `${hiddenCount}|${revealHidden ? 1 : 0}`;
       if (ctx.settings.showRestoreFooter && hiddenCount > 0) {
-        const footer = h(
-          "div",
-          { class: "ggpp-smc-footer" },
-          h("span", null, `${hiddenCount} hidden`),
-          h(
+        if (!existingFooter || existingFooter.dataset.ggppSmcSig !== footerSig) {
+          existingFooter?.remove();
+          const footer = h(
             "div",
-            null,
+            { class: "ggpp-smc-footer", dataset: { ggppSmcSig: footerSig } },
+            h("span", null, `${hiddenCount} hidden`),
             h(
-              "button",
-              {
-                type: "button",
-                onmousedown: preventClose,
-                onclick: (e: MouseEvent) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  revealHidden = !revealHidden;
-                  scheduleScan();
+              "div",
+              null,
+              h(
+                "button",
+                {
+                  type: "button",
+                  onmousedown: preventClose,
+                  onclick: (e: MouseEvent) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    revealHidden = !revealHidden;
+                    scheduleScan();
+                  },
                 },
-              },
-              revealHidden ? "Hide again" : "Show",
-            ),
-            h(
-              "button",
-              {
-                type: "button",
-                onmousedown: preventClose,
-                onclick: (e: MouseEvent) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  restoreAll();
+                revealHidden ? "Hide again" : "Show",
+              ),
+              h(
+                "button",
+                {
+                  type: "button",
+                  onmousedown: preventClose,
+                  onclick: (e: MouseEvent) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    restoreAll();
+                  },
                 },
-              },
-              "Restore all",
+                "Restore all",
+              ),
             ),
-          ),
-        );
-        const host = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
-        host.append(footer);
+          );
+          const host = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
+          host.append(footer);
+        }
+      } else {
+        existingFooter?.remove();
       }
     }
 
@@ -392,8 +404,19 @@ export default definePlugin({
       requestAnimationFrame(scan);
     }
 
-    const mo = new MutationObserver(() => {
-      if (!mutating) scheduleScan();
+    const isNoiseNode = (n: Node) =>
+      n.nodeType === 1 &&
+      ((n as Element).classList?.contains("mat-ripple-element") ||
+        (n as Element).classList?.contains("ggpp-smc-hide-btn"));
+
+    const mo = new MutationObserver((records) => {
+      if (mutating) return;
+      const relevant = records.some((r) => {
+        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) return true;
+        for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) return true;
+        return false;
+      });
+      if (relevant) scheduleScan();
     });
     if (document.body) {
       mo.observe(document.body, { childList: true, subtree: true });

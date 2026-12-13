@@ -266,13 +266,26 @@ export function findItemIconSlot(row: Element): HTMLElement | null {
 }
 
 /**
- * True when an icon slot has no real icon (empty box, broken/blank `<img>`, or square placeholder icon).
+ * True when an icon slot has no real native icon (empty box, broken/blank `<img>`, or square placeholder icon).
+ * Ignores any `.ggpp-bm-icon` node injected by BetterMentions so repeated scans never oscillate.
  */
 export function isMissingIconSlot(slot: Element | null | undefined): boolean {
   if (!slot) return true;
 
+  const isOwn = (el: Element) =>
+    !!(el.classList?.contains("ggpp-bm-icon") || el.closest?.(".ggpp-bm-icon"));
+
+  const firstNative = <T extends Element>(sel: string): T | null => {
+    const all = slot.querySelectorAll ? Array.from(slot.querySelectorAll<T>(sel)) : [];
+    for (const el of all) {
+      if (!isOwn(el)) return el;
+    }
+    const single = slot.querySelector?.<T>(sel) ?? null;
+    return single && !isOwn(single) ? single : null;
+  };
+
   // Check for real loaded <img>
-  const img = slot.tagName?.toLowerCase() === "img" ? (slot as HTMLImageElement) : slot.querySelector?.<HTMLImageElement>("img");
+  const img = slot.tagName?.toLowerCase() === "img" ? (slot as HTMLImageElement) : firstNative<HTMLImageElement>("img");
   if (img) {
     const src = (img.getAttribute?.("src") ?? "").trim();
     if (!src) return true;
@@ -287,7 +300,7 @@ export function isMissingIconSlot(slot: Element | null | undefined): boolean {
   const iconEl =
     slot.tagName?.toLowerCase() === "mat-icon" || slot.tagName?.toLowerCase() === "gem-icon"
       ? slot
-      : slot.querySelector?.("mat-icon, gem-icon");
+      : firstNative("mat-icon, gem-icon");
   if (iconEl) {
     const glyph = (
       iconEl.getAttribute?.("fonticon") ??
@@ -296,20 +309,29 @@ export function isMissingIconSlot(slot: Element | null | undefined): boolean {
       ""
     ).trim();
     const innerSvg = iconEl.querySelector?.("svg");
-    if (innerSvg) return isPlaceholderSvg(innerSvg);
+    if (innerSvg && !isOwn(innerSvg)) return isPlaceholderSvg(innerSvg);
     if (!glyph || PLACEHOLDER_ICON_GLYPH_RE.test(glyph)) return true;
     return false;
   }
 
   // Check for inline <svg>
-  const svg = slot.tagName?.toLowerCase() === "svg" ? slot : slot.querySelector?.("svg");
+  const svg = slot.tagName?.toLowerCase() === "svg" ? slot : firstNative("svg");
   if (svg) return isPlaceholderSvg(svg);
 
   // Check for CSS background-image url(...)
   const styleAttr = slot.getAttribute?.("style") ?? "";
   if (/background(?:-image)?\s*:\s*[^;]*url\(/i.test(styleAttr)) return false;
 
-  // No img, no icon glyph, no non-placeholder svg, no text => missing icon placeholder box!
-  const text = (slot.textContent ?? "").trim();
-  return text.length === 0;
+  // Check non-GG++ text content (ignoring our injected .ggpp-bm-icon text/emoji/monogram).
+  let nativeText = "";
+  const children = Array.from(slot.childNodes ?? []);
+  if (children.length) {
+    for (const n of children) {
+      if (n.nodeType === 3) nativeText += n.textContent ?? "";
+      else if (n.nodeType === 1 && !isOwn(n as Element)) nativeText += n.textContent ?? "";
+    }
+  } else {
+    nativeText = slot.textContent ?? "";
+  }
+  return nativeText.trim().length === 0;
 }
