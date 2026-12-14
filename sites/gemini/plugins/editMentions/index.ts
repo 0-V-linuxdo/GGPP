@@ -313,34 +313,13 @@ function setNativeTextareaValue(ta: HTMLTextAreaElement, nextValue: string, next
   ta.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
-function readContentEditableToken(root: HTMLElement): { token: ActiveAtMentionToken; caretRect: DOMRect | null } | null {
-  const sel = window.getSelection?.();
-  if (!sel || sel.rangeCount === 0 || !sel.isCollapsed || !sel.focusNode) return null;
-  if (!root.contains(sel.focusNode)) return null;
-
-  const focusEl = sel.focusNode.nodeType === 1 ? (sel.focusNode as Element) : sel.focusNode.parentElement;
-  const block = focusEl?.closest?.("p, div, li, blockquote") ?? null;
-  const scopeNode: Node = block && root.contains(block) && block !== root ? block : root;
-
-  try {
-    const range = document.createRange();
-    range.selectNodeContents(scopeNode);
-    range.setEnd(sel.focusNode, sel.focusOffset);
-    const beforeText = range.toString();
-    const token = findActiveAtMentionToken(beforeText, beforeText.length);
-    if (!token) return null;
-
-    let caretRect: DOMRect | null = null;
-    try {
-      const cr = sel.getRangeAt(0).getBoundingClientRect();
-      if (cr && (cr.height > 0 || cr.width > 0)) caretRect = cr;
-    } catch {
-      /* ignore */
-    }
-    return { token, caretRect };
-  } catch {
-    return null;
+function resolveCurrentBlock(root: HTMLElement, focusNode: Node): Node {
+  const focusEl = focusNode.nodeType === 1 ? (focusNode as Element) : focusNode.parentElement;
+  let block = focusEl?.closest?.("p, li, blockquote, div") ?? null;
+  if (block && (!root.contains(block) || block === root)) {
+    block = null;
   }
+  return block ?? root;
 }
 
 function findContentEditableReplaceRange(root: HTMLElement, charsBack: number): { range: Range; nextChar: string } | null {
@@ -348,14 +327,21 @@ function findContentEditableReplaceRange(root: HTMLElement, charsBack: number): 
   if (!sel || sel.rangeCount === 0 || !sel.focusNode || !root.contains(sel.focusNode)) return null;
   const endNode = sel.focusNode;
   const endOffset = sel.focusOffset;
+  const scopeNode = resolveCurrentBlock(root, endNode);
 
   let nextChar = "";
-  if (endNode.nodeType === Node.TEXT_NODE) {
-    const txt = endNode.textContent ?? "";
-    nextChar = txt[endOffset] ?? "";
+  try {
+    const afterRange = document.createRange();
+    afterRange.selectNodeContents(scopeNode);
+    afterRange.setStart(endNode, endOffset);
+    nextChar = (afterRange.toString()[0] ?? "").replace(/\u00a0/g, " ");
+  } catch {
+    if (endNode.nodeType === Node.TEXT_NODE) {
+      nextChar = ((endNode.textContent ?? "")[endOffset] ?? "").replace(/\u00a0/g, " ");
+    }
   }
 
-  // Fast path: entire token lives in the current text node.
+  // Fast path: entire `@query` token is inside the active Text node.
   if (endNode.nodeType === Node.TEXT_NODE && endOffset >= charsBack) {
     const r = document.createRange();
     r.setStart(endNode, endOffset - charsBack);
@@ -363,27 +349,30 @@ function findContentEditableReplaceRange(root: HTMLElement, charsBack: number): 
     return { range: r, nextChar };
   }
 
-  // General path: walk text nodes backward inside `root`.
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(scopeNode, NodeFilter.SHOW_TEXT);
   const textNodes: Text[] = [];
   let cur: Node | null;
   while ((cur = walker.nextNode())) {
     textNodes.push(cur as Text);
   }
 
-  let remaining = charsBack;
-  let startNode: Node = endNode;
-  let startOffset = endOffset;
-
   const endRange = document.createRange();
   endRange.setStart(endNode, endOffset);
   endRange.setEnd(endNode, endOffset);
 
+  let remaining = charsBack;
+  let startNode: Node = endNode;
+  let startOffset = endOffset;
+
   for (let i = textNodes.length - 1; i >= 0; i--) {
     const tn = textNodes[i];
-    const cmp = tn === endNode ? 0 : endRange.comparePoint(tn, 0);
-    if (tn !== endNode && cmp > 0) continue;
-    const available = tn === endNode ? endOffset : tn.data.length;
+    if (tn !== endNode && endRange.comparePoint(tn, 0) > 0) continue;
+    let available = tn.data.length;
+    if (tn === endNode) {
+      available = endOffset;
+    } else if (endRange.comparePoint(tn, tn.data.length) > 0) {
+      continue;
+    }
     if (available >= remaining) {
       startNode = tn;
       startOffset = available - remaining;
@@ -398,6 +387,38 @@ function findContentEditableReplaceRange(root: HTMLElement, charsBack: number): 
   r.setStart(startNode, startOffset);
   r.setEnd(endNode, endOffset);
   return { range: r, nextChar };
+}
+
+function readContentEditableToken(root: HTMLElement): { token: ActiveAtMentionToken; tokenRect: DOMRect | null } | null {
+  const sel = window.getSelection?.();
+  if (!sel || sel.rangeCount === 0 || !sel.isCollapsed || !sel.focusNode) return null;
+  if (!root.contains(sel.focusNode)) return null;
+
+  const scopeNode = resolveCurrentBlock(root, sel.focusNode);
+
+  try {
+    const range = document.createRange();
+    range.selectNodeContents(scopeNode);
+    range.setEnd(sel.focusNode, sel.focusOffset);
+    const beforeText = range.toString();
+    const token = findActiveAtMentionToken(beforeText, beforeText.length);
+    if (!token) return null;
+
+    let tokenRect: DOMRect | null = null;
+    try {
+      // Measure the non-collapsed `@query` range first so Firefox never returns {0,0,0,0} on a collapsed caret.
+      const replaceFound = findContentEditableReplaceRange(root, token.end - token.start);
+      const rect = replaceFound?.range.getBoundingClientRect() ?? sel.getRangeAt(0).getBoundingClientRect();
+      if (rect && (rect.height > 0 || rect.width > 0)) {
+        tokenRect = rect;
+      }
+    } catch {
+      /* ignore */
+    }
+    return { token, tokenRect };
+  } catch {
+    return null;
+  }
 }
 
 function applyContentEditableCompletion(root: HTMLElement, token: ActiveAtMentionToken, label: string): void {
@@ -415,9 +436,11 @@ function applyContentEditableCompletion(root: HTMLElement, token: ActiveAtMentio
     sel.addRange(range);
   }
 
+  const beforeFull = root.textContent ?? "";
   let applied = false;
   try {
-    applied = document.execCommand?.("insertText", false, inserted) ?? false;
+    const ok = document.execCommand?.("insertText", false, inserted) ?? false;
+    applied = ok && (root.textContent ?? "") !== beforeFull;
   } catch {
     applied = false;
   }
@@ -438,7 +461,7 @@ function applyContentEditableCompletion(root: HTMLElement, token: ActiveAtMentio
         new InputEvent("input", {
           bubbles: true,
           cancelable: false,
-          inputType: "insertReplacementText",
+          inputType: "insertText",
           data: inserted,
         }),
       );
@@ -492,6 +515,26 @@ function harvestNativeMentionPopups(): MentionCatalogEntry[] {
   return harvested;
 }
 
+function harvestRenderedChatMentions(): MentionCatalogEntry[] {
+  const titles = Array.from(
+    document.querySelectorAll<HTMLElement>(
+      '[data-at-mention-chip="true"] .query-mention-chip-title, .query-mention-chip .query-mention-chip-title',
+    ),
+  );
+  const entries: MentionCatalogEntry[] = [];
+  for (const el of titles) {
+    const label = (el.textContent ?? "").replace(/^@+/, "").trim();
+    if (!label) continue;
+    entries.push({
+      key: normalizeMentionKey(label),
+      label,
+      sectionKey: "connectors",
+      sectionLabel: "Connectors",
+    });
+  }
+  return entries;
+}
+
 export default definePlugin({
   id: "editMentions",
   name: "EditMentions",
@@ -511,25 +554,53 @@ export default definePlugin({
     const t = (zh: string, en: string) => (isZhLocale() ? zh : en);
 
     let catalog: MentionCatalogEntry[] = normalizeCatalogData(await ctx.data.get("catalog", []));
-    const seedFromAutoConnect = () => {
-      const discovered = ctx.tryUse<{ getDiscovered?: () => string[] }>("autoConnectConnector")?.getDiscovered?.() ?? [];
-      if (!discovered.length) return;
-      const incoming: MentionCatalogEntry[] = discovered
-        .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
-        .map((label) => ({
-          key: normalizeMentionKey(label),
-          label: label.trim(),
-          sectionKey: "connectors",
-          sectionLabel: "Connectors",
-        }));
-      catalog = mergeMentionCatalog(catalog, incoming);
+    let hasPopupSync = catalog.length > 0;
+
+    const persistCatalog = (incoming: readonly MentionCatalogEntry[], fromNativePopup = false) => {
+      if (fromNativePopup && incoming.length > 0) hasPopupSync = true;
+      if (!incoming.length) return false;
+      const merged = mergeMentionCatalog(catalog, incoming);
+      const changed =
+        merged.length !== catalog.length ||
+        merged.some(
+          (e, i) =>
+            e.key !== catalog[i]?.key ||
+            e.label !== catalog[i]?.label ||
+            e.sectionKey !== catalog[i]?.sectionKey ||
+            e.iconUrl !== catalog[i]?.iconUrl,
+        );
+      if (!changed) return false;
+      catalog = merged;
+      void ctx.data.set("catalog", catalog);
+      return true;
     };
-    seedFromAutoConnect();
+
+    const seedFromAmbientSources = () => {
+      const discovered = ctx.tryUse<{ getDiscovered?: () => string[] }>("autoConnectConnector")?.getDiscovered?.() ?? [];
+      if (discovered.length > 0) {
+        persistCatalog(
+          discovered
+            .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+            .map((label) => ({
+              key: normalizeMentionKey(label),
+              label: label.trim(),
+              sectionKey: "connectors",
+              sectionLabel: "Connectors",
+            })),
+        );
+      }
+      const chatChips = harvestRenderedChatMentions();
+      if (chatChips.length > 0) {
+        persistCatalog(chatChips);
+      }
+    };
+    seedFromAmbientSources();
 
     let bmStateOverride: MentionState | null = null;
     let activeInput: EditMessageInput | null = null;
     let activeToken: ActiveAtMentionToken | null = null;
-    let activeCaretRect: DOMRect | null = null;
+    let activeTokenRect: DOMRect | null = null;
+    let lastTokenSig = "";
     let flatEntries: MentionCatalogEntry[] = [];
     let rowButtons: HTMLButtonElement[] = [];
     let activeIndex = 0;
@@ -537,6 +608,7 @@ export default definePlugin({
     let probing = false;
     let autoProbedOnce = false;
     let harvestScheduled = false;
+    let microUpdatePending = false;
 
     const popup = h("div", {
       class: "ggpp-em-popup",
@@ -587,30 +659,12 @@ export default definePlugin({
       };
     };
 
-    const persistCatalog = (incoming: readonly MentionCatalogEntry[]) => {
-      if (!incoming.length) return false;
-      const merged = mergeMentionCatalog(catalog, incoming);
-      const changed =
-        merged.length !== catalog.length ||
-        merged.some(
-          (e, i) =>
-            e.key !== catalog[i]?.key ||
-            e.label !== catalog[i]?.label ||
-            e.sectionKey !== catalog[i]?.sectionKey ||
-            e.iconUrl !== catalog[i]?.iconUrl,
-        );
-      if (!changed) return false;
-      catalog = merged;
-      void ctx.data.set("catalog", catalog);
-      return true;
-    };
-
     const harvestNow = () => {
       harvestScheduled = false;
       const entries = harvestNativeMentionPopups();
-      if (entries.length > 0 && persistCatalog(entries)) {
+      if (entries.length > 0 && persistCatalog(entries, true)) {
         if (!popup.hidden && activeInput) {
-          updateForInput(activeInput);
+          updateForInput(activeInput, true);
         }
       }
     };
@@ -623,16 +677,16 @@ export default definePlugin({
 
     const syncFromMainComposer = async (silentIfBusy = false): Promise<number> => {
       if (probing) return 0;
-      seedFromAutoConnect();
+      seedFromAmbientSources();
       const immediate = harvestNativeMentionPopups();
       if (immediate.length > 0) {
-        persistCatalog(immediate);
-        if (activeInput && !popup.hidden) updateForInput(activeInput);
+        persistCatalog(immediate, true);
+        if (activeInput && !popup.hidden) updateForInput(activeInput, true);
         return immediate.length;
       }
 
       const editor = gemini.editor?.();
-      if (!editor) return 0;
+      if (!editor || editor === activeInput || activeInput?.contains(editor)) return 0;
       const beforeText = (gemini.editorText?.() ?? editor.textContent ?? "").trim();
       if (beforeText.length > 0) {
         if (!silentIfBusy) {
@@ -654,7 +708,9 @@ export default definePlugin({
       let prevRange: Range | null = null;
       if (prevInput && !(prevInput instanceof HTMLTextAreaElement)) {
         const sel = window.getSelection?.();
-        if (sel && sel.rangeCount > 0) prevRange = sel.getRangeAt(0).cloneRange();
+        if (sel && sel.rangeCount > 0 && prevInput.contains(sel.focusNode)) {
+          prevRange = sel.getRangeAt(0).cloneRange();
+        }
       }
 
       probing = true;
@@ -667,7 +723,7 @@ export default definePlugin({
         }
         await new Promise<void>((r) => ctx.setTimeout(r, 380));
         const after = harvestNativeMentionPopups();
-        if (after.length > 0) persistCatalog(after);
+        if (after.length > 0) persistCatalog(after, true);
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         document.execCommand?.("selectAll", false);
         document.execCommand?.("delete", false);
@@ -693,7 +749,7 @@ export default definePlugin({
           } catch {
             /* ignore */
           }
-          updateForInput(prevInput);
+          updateForInput(prevInput, true);
         }
       }
     };
@@ -707,7 +763,8 @@ export default definePlugin({
     const closePopup = () => {
       popup.hidden = true;
       activeToken = null;
-      activeCaretRect = null;
+      activeTokenRect = null;
+      lastTokenSig = "";
       flatEntries = [];
       rowButtons = [];
       activeIndex = 0;
@@ -719,7 +776,7 @@ export default definePlugin({
         closePopup();
         return;
       }
-      const anchor = activeCaretRect && (activeCaretRect.height > 0 || activeCaretRect.width > 0) ? activeCaretRect : boxRect;
+      const anchor = activeTokenRect && (activeTokenRect.height > 0 || activeTokenRect.width > 0) ? activeTokenRect : boxRect;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
       const popupWidth = Math.min(340, Math.max(260, vw - 24));
@@ -733,7 +790,7 @@ export default definePlugin({
       } else {
         top = Math.max(8, anchor.top - measuredHeight - 6);
       }
-      const preferredLeft = anchor === boxRect ? boxRect.left : Math.min(anchor.left, boxRect.right - 80);
+      const preferredLeft = anchor === boxRect ? boxRect.left : Math.max(boxRect.left, Math.min(anchor.left, boxRect.right - 80));
       const left = Math.max(8, Math.min(preferredLeft, vw - popupWidth - 8));
 
       popup.style.left = `${Math.round(left)}px`;
@@ -769,7 +826,7 @@ export default definePlugin({
 
     const renderPopup = (input: EditMessageInput, token: ActiveAtMentionToken) => {
       ensurePopupMounted();
-      seedFromAutoConnect();
+      seedFromAmbientSources();
       const bmState = getBmState();
       const bmSettings = getBmSettings();
       const isDark = ui.theme() === "dark";
@@ -816,6 +873,11 @@ export default definePlugin({
           void syncFromMainComposer(true);
         }
         return;
+      }
+
+      if (!hasPopupSync && !autoProbedOnce && !probing) {
+        autoProbedOnce = true;
+        void syncFromMainComposer(true);
       }
 
       if (groups.length === 0) {
@@ -869,13 +931,13 @@ export default definePlugin({
       positionPopup(input);
     };
 
-    const updateForInput = (input: EditMessageInput) => {
+    const updateForInput = (input: EditMessageInput, forceRender = false) => {
       if (!input.isConnected) {
         closePopup();
         return;
       }
       let token: ActiveAtMentionToken | null = null;
-      let caretRect: DOMRect | null = null;
+      let tokenRect: DOMRect | null = null;
 
       if (input.tagName === "TEXTAREA") {
         const ta = input as HTMLTextAreaElement;
@@ -890,7 +952,7 @@ export default definePlugin({
         const res = readContentEditableToken(input);
         if (res) {
           token = res.token;
-          caretRect = res.caretRect;
+          tokenRect = res.tokenRect;
         }
       }
 
@@ -903,40 +965,61 @@ export default definePlugin({
         closePopup();
         return;
       }
+
+      const nextSig = `${token.start}:${token.query}`;
+      const sameToken = !popup.hidden && activeInput === input && lastTokenSig === nextSig;
+      if (sameToken && !forceRender) {
+        activeToken = token;
+        if (tokenRect) activeTokenRect = tokenRect;
+        positionPopup(input);
+        return;
+      }
+
+      const resetSelection = activeInput !== input || lastTokenSig !== nextSig;
       activeInput = input;
       activeToken = token;
-      activeCaretRect = caretRect;
-      activeIndex = 0;
+      activeTokenRect = tokenRect;
+      lastTokenSig = nextSig;
+      if (resetSelection) activeIndex = 0;
       renderPopup(input, token);
     };
 
-    const resolveTargetInput = (targetEl: Element | null): EditMessageInput | null => {
-      return resolveEditMessageInput(targetEl, gemini.editor?.() ?? null);
+    const scheduleMicroUpdate = (input: EditMessageInput) => {
+      updateForInput(input);
+      if (microUpdatePending) return;
+      microUpdatePending = true;
+      queueMicrotask(() => {
+        microUpdatePending = false;
+        if (!probing && input.isConnected) {
+          updateForInput(input);
+        }
+      });
     };
 
     const onInputOrCaret = (e: Event) => {
       if (probing) return;
-      const input = resolveTargetInput(composedEventElement(e));
+      const input = resolveEditMessageInput(composedEventElement(e));
       if (!input) return;
-      updateForInput(input);
+      scheduleMicroUpdate(input);
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
-      if (probing) return;
+      if (probing || e.isComposing) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === "Tab" || e.key === "Escape") {
         return;
       }
-      const input = resolveTargetInput(composedEventElement(e));
+      const input = resolveEditMessageInput(composedEventElement(e));
       if (!input) return;
-      updateForInput(input);
+      scheduleMicroUpdate(input);
     };
 
     const onSelectionChange = () => {
       if (probing) return;
-      const active = document.activeElement;
-      const input = resolveTargetInput(active);
+      const selNode = window.getSelection?.()?.focusNode ?? null;
+      const selEl = selNode ? (selNode.nodeType === 1 ? (selNode as Element) : selNode.parentElement) : null;
+      const input = resolveEditMessageInput(selEl) ?? resolveEditMessageInput(document.activeElement);
       if (!input) {
-        if (!popup.hidden && activeInput && activeInput !== active && !popup.contains(active)) {
+        if (!popup.hidden && activeInput && activeInput !== document.activeElement && !popup.contains(document.activeElement)) {
           closePopup();
         }
         return;
@@ -945,7 +1028,7 @@ export default definePlugin({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (popup.hidden || !activeInput || !activeToken) return;
+      if (popup.hidden || !activeInput || !activeToken || e.isComposing) return;
       const targetEl = composedEventElement(e);
       if (!targetEl || (targetEl !== activeInput && !activeInput.contains(targetEl))) return;
 
@@ -1040,7 +1123,7 @@ export default definePlugin({
       if (!payload?.key) return;
       if (payload.key === "betterMentions:state") {
         bmStateOverride = normalizeMentionState(payload.value);
-        if (!popup.hidden && activeInput) updateForInput(activeInput);
+        if (!popup.hidden && activeInput) updateForInput(activeInput, true);
       } else if (payload.key === "autoConnectConnector:discovered" && Array.isArray(payload.value)) {
         const incoming: MentionCatalogEntry[] = payload.value
           .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
@@ -1051,13 +1134,13 @@ export default definePlugin({
             sectionLabel: "Connectors",
           }));
         if (persistCatalog(incoming) && !popup.hidden && activeInput) {
-          updateForInput(activeInput);
+          updateForInput(activeInput, true);
         }
       }
     });
 
     ctx.on("settings:betterMentions", () => {
-      if (!popup.hidden && activeInput) updateForInput(activeInput);
+      if (!popup.hidden && activeInput) updateForInput(activeInput, true);
     });
 
     ctx.cleanup(() => {

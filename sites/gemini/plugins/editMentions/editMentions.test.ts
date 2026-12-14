@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { SEL } from "../gemini";
 import { emptyMentionState, type MentionState } from "../betterMentions/store";
 import {
   applyMentionCompletion,
@@ -6,21 +7,24 @@ import {
   findActiveAtMentionToken,
   mergeMentionCatalog,
   normalizeCatalogData,
+  resolveEditMessageInput,
   type MentionCatalogEntry,
 } from "./helper";
 
 describe("EditMentions token detection", () => {
-  test("detects bare @ at start of message or after newline/space", () => {
+  test("detects bare @ at start of message, after newline/space, and normalizes Quill &nbsp; (\\u00a0)", () => {
     expect(findActiveAtMentionToken("@", 1)).toEqual({ start: 0, end: 1, query: "" });
     expect(findActiveAtMentionToken("一并修正\n\n@", 7)).toEqual({ start: 6, end: 7, query: "" });
     expect(findActiveAtMentionToken("hello @Web", 10)).toEqual({ start: 6, end: 10, query: "Web" });
-    expect(findActiveAtMentionToken("请用(@Tabbit MCP", 14)).toEqual({ start: 3, end: 14, query: "Tabbit MCP" });
+    expect(findActiveAtMentionToken("请用(@Tabbit\u00a0MCP", 14)).toEqual({ start: 3, end: 14, query: "Tabbit MCP" });
+    expect(findActiveAtMentionToken("\u00a0@Webcodex", 10)).toEqual({ start: 1, end: 10, query: "Webcodex" });
   });
 
   test("ignores email addresses, newlines, leading space after @, and long multi-word sentences", () => {
     expect(findActiveAtMentionToken("user@example.com", 16)).toBeNull();
     expect(findActiveAtMentionToken("@Webcodex\nnext line", 19)).toBeNull();
     expect(findActiveAtMentionToken("@ ", 2)).toBeNull();
+    expect(findActiveAtMentionToken("@\u00a0", 2)).toBeNull();
     expect(findActiveAtMentionToken("@one two three four", 19)).toBeNull();
   });
 
@@ -107,78 +111,93 @@ describe("EditMentions catalog merging, filtering & BetterMentions sync", () => 
     expect(groupedTop[1].items.map((i) => i.label)).toEqual(["Macbook RDC"]);
   });
 
-  test("matches substring and compact whitespace queries with prefix-first ranking", () => {
+  test("matches substring, &nbsp;, and compact whitespace queries with prefix-first ranking", () => {
     const bmState = emptyMentionState();
-    const res1 = filterAndGroupEditMentions(sampleCatalog, "web", bmState);
-    expect(res1[0].items.map((i) => i.label)).toEqual(["Webcodex"]);
-
-    const res2 = filterAndGroupEditMentions(sampleCatalog, "tabbitmcp", bmState);
-    expect(res2[0].items.map((i) => i.label)).toEqual(["Tabbit MCP"]);
+    expect(filterAndGroupEditMentions(sampleCatalog, "web", bmState)[0].items.map((i) => i.label)).toEqual(["Webcodex"]);
+    expect(filterAndGroupEditMentions(sampleCatalog, "Tabbit\u00a0M", bmState)[0].items.map((i) => i.label)).toEqual(["Tabbit MCP"]);
+    expect(filterAndGroupEditMentions(sampleCatalog, "tabbitmcp", bmState)[0].items.map((i) => i.label)).toEqual(["Tabbit MCP"]);
   });
 });
 
-import { resolveEditMessageInput } from "./helper";
-
-function fakeEl(
+function fakeNode(
   tagName: string,
   opts: {
+    classes?: string[];
+    contenteditable?: string;
     disabled?: boolean;
     readOnly?: boolean;
-    contenteditable?: string;
-    ancestors?: string[];
     parentElement?: any;
+    queryResult?: any;
   } = {},
 ) {
-  const ancestors = opts.ancestors ?? [];
+  const classes = new Set(opts.classes ?? []);
   const el: any = {
     tagName: tagName.toUpperCase(),
     disabled: !!opts.disabled,
     readOnly: !!opts.readOnly,
     parentElement: opts.parentElement ?? null,
-    contains(other: any) {
-      let cur = other;
-      while (cur) {
-        if (cur === el) return true;
-        cur = cur.parentElement;
+    querySelector: () => opts.queryResult ?? null,
+    matchesSingle(token: string) {
+      const s = token.trim();
+      if (s === '.ql-editor[contenteditable="true"]') {
+        return classes.has("ql-editor") && opts.contenteditable === "true";
       }
-      return false;
+      if (s === '[contenteditable="true"]:not(.ql-clipboard)') {
+        return opts.contenteditable === "true" && !classes.has("ql-clipboard");
+      }
+      if (s === '[contenteditable=""]:not(.ql-clipboard)') {
+        return opts.contenteditable === "" && !classes.has("ql-clipboard");
+      }
+      if (s === '[contenteditable="plaintext-only"]:not(.ql-clipboard)') {
+        return opts.contenteditable === "plaintext-only" && !classes.has("ql-clipboard");
+      }
+      if (s.startsWith(".")) return classes.has(s.slice(1));
+      if (s.startsWith("#") || s.startsWith("[")) return false;
+      return s.toUpperCase() === el.tagName;
     },
     closest(sel: string) {
-      const parts = sel.split(",").map((s) => s.trim().toLowerCase());
-      const matchesSelf =
-        (opts.contenteditable !== undefined &&
-          parts.some((p) => p === `[contenteditable="${opts.contenteditable}"]` || (opts.contenteditable === "" && p === '[contenteditable=""]'))) ||
-        parts.includes(tagName.toLowerCase());
-      if (matchesSelf) return el;
-      for (const a of ancestors) {
-        if (parts.includes(a.toLowerCase())) return { tagName: a.toUpperCase() };
+      const parts = sel.split(",").map((x) => x.trim());
+      let cur: any = el;
+      while (cur) {
+        if (parts.some((p) => cur.matchesSingle?.(p))) return cur;
+        cur = cur.parentElement;
       }
-      if (el.parentElement?.closest) return el.parentElement.closest(sel);
       return null;
     },
   };
   return el;
 }
 
-describe("EditMentions input resolution (textarea + contenteditable)", () => {
-  test("accepts textarea and contenteditable/rich-textarea inside user-query or chat-window", () => {
-    const ta = fakeEl("textarea", { ancestors: ["user-query", "chat-window"] });
-    expect(resolveEditMessageInput(ta)).toBe(ta);
-
-    const editableHost = fakeEl("div", { contenteditable: "true", ancestors: ["rich-textarea", "user-query", "main"] });
-    const innerP = fakeEl("p", { parentElement: editableHost });
-    expect(resolveEditMessageInput(innerP)).toBe(editableHost);
+describe("EditMentions live Gemini DOM input resolution & SEL.editor isolation", () => {
+  test("SEL.editor excludes .edit-rich-textarea so gemini.editor() never hijacks sent-message edit box", () => {
+    expect(SEL.editor).toContain(":not(.edit-rich-textarea)");
   });
 
-  test("rejects main composer, GG++ modals, and sidebar inputs", () => {
-    const mainComposer = fakeEl("div", { contenteditable: "true", ancestors: ["rich-textarea", "input-container", "main"] });
-    expect(resolveEditMessageInput(mainComposer, mainComposer)).toBeNull();
-    expect(resolveEditMessageInput(mainComposer)).toBeNull();
+  test("resolves Quill .ql-editor and inner <p> inside user-query > user-query-content > .edit-container > rich-textarea.edit-rich-textarea", () => {
+    const uq = fakeNode("user-query");
+    const uqc = fakeNode("user-query-content", { parentElement: uq });
+    const editContainer = fakeNode("div", { classes: ["edit-container"], parentElement: uqc });
+    const editRichTa = fakeNode("rich-textarea", { classes: ["edit-rich-textarea", "gds-body-l"], parentElement: editContainer });
+    const qlEditor = fakeNode("div", { classes: ["ql-editor", "textarea"], contenteditable: "true", parentElement: editRichTa });
+    const qlClipboard = fakeNode("div", { classes: ["ql-clipboard"], contenteditable: "true", parentElement: editRichTa });
+    const innerP = fakeNode("p", { parentElement: qlEditor });
+    editRichTa.querySelector = () => qlEditor;
 
-    const modalTa = fakeEl("textarea", { ancestors: ["#ggpp-layer", ".ggpp-modal", "main"] });
-    expect(resolveEditMessageInput(modalTa)).toBeNull();
+    expect(resolveEditMessageInput(qlEditor)).toBe(qlEditor);
+    expect(resolveEditMessageInput(innerP)).toBe(qlEditor);
+    expect(resolveEditMessageInput(editRichTa)).toBe(qlEditor);
+    expect(resolveEditMessageInput(qlClipboard)).toBeNull();
+  });
 
-    const sidebarTa = fakeEl("textarea", { ancestors: ["side-navigation-content", "main"] });
-    expect(resolveEditMessageInput(sidebarTa)).toBeNull();
+  test("resolves legacy matInput <textarea> inside user-query-content and rejects input-container main composer", () => {
+    const uqc = fakeNode("user-query-content");
+    const editForm = fakeNode("mat-form-field", { classes: ["edit-form"], parentElement: uqc });
+    const ta = fakeNode("textarea", { parentElement: editForm });
+    expect(resolveEditMessageInput(ta)).toBe(ta);
+
+    const inputContainer = fakeNode("input-container");
+    const mainRichTa = fakeNode("rich-textarea", { parentElement: inputContainer });
+    const mainQl = fakeNode("div", { classes: ["ql-editor"], contenteditable: "true", parentElement: mainRichTa });
+    expect(resolveEditMessageInput(mainQl)).toBeNull();
   });
 });

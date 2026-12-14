@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.2.118 - 2026-12-14
+## 0.2.119 - 2026-12-14
 
-- **EditMentions ContentEditable, Shadow/Caret & Startup Seed Fix (`editMentions`, `autoConnectConnector`)**: Support both `<textarea>` and `contenteditable` / `<rich-textarea>` sent-message edit boxes (resolving nested `<p>`/`<span>` targets and excluding only the main bottom composer, sidebar, and `#ggpp-layer` modals); listen on `window` capture (`input`, `compositionend`, `keyup`, `click`, `focusin`, `keydown`) plus `document` `selectionchange` with Shadow-DOM `composedPath()` resolution; anchor the popup to the live caret rect in `contenteditable` editors; and seed the mention catalog immediately on startup from `AutoConnectConnector`'s discovered list.
+- **EditMentions & Gemini Adapter Main-Composer Isolation Fix (`editMentions`, `gemini`, `autoConnectConnector`)**: Exclude `<rich-textarea class="edit-rich-textarea">` inside `<user-query>` / `<user-query-content>` from `SEL.editor` and `gemini.editor()` so sent-message Quill edit boxes mounted above `<input-container>` in DOM order are never mistaken for the bottom main composer (fixing the self-rejection collision where `EditMentions` ignored the edit box, while preventing other composer plugins from hijacking message edits); support both Gemini's `enable-rich-query-formatting` `<rich-textarea class="edit-rich-textarea"> .ql-editor[contenteditable="true"]` (excluding `.ql-clipboard`) and fallback `<textarea matInput>` edit inputs; normalize Quill `\u00a0` (`&nbsp;`) spaces, anchor the popup to the non-collapsed `@query` `Range` rect in Firefox, preserve keyboard highlight across `selectionchange`, verify Quill `execCommand("insertText")` mutations so Angular's `Update` button enables immediately, and seed connectors from `AutoConnectConnector` + rendered chat `@mention` chips + silent main-composer sync.
 
 ## 0.2.117 - 2026-12-14
 

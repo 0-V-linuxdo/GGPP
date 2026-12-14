@@ -38,7 +38,7 @@ export const SEL = {
   responseActions: "message-actions",
   composer: "input-container",
   inputArea: ":is(input-area-v2 .input-area, input-area-v2)",
-  editor: "rich-textarea .ql-editor[contenteditable='true']",
+  editor: "rich-textarea:not(.edit-rich-textarea) .ql-editor[contenteditable='true']",
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: "[data-test-id='bard-mode-menu-button']",
@@ -382,7 +382,11 @@ export default definePlugin({
     }
 
     function editor() {
-      const all = qa(SEL.editor);
+      const isMainComposerEditor = (el: HTMLElement) =>
+        !el.closest("user-query, user-query-content, .edit-rich-textarea, .edit-container, .edit-form");
+      const all = qa(SEL.editor).filter(isMainComposerEditor);
+      const inComposer = all.filter((el) => !!el.closest("input-container, input-area-v2"));
+      if (inComposer.length) return inComposer.find(isVisible) ?? inComposer[0] ?? null;
       return all.find(isVisible) ?? all[0] ?? null;
     }
 

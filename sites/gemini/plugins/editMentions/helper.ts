@@ -51,30 +51,30 @@ const EXCLUDED_INPUT_ANCESTOR_SEL = [
   "[data-test-id='input-area']",
   "side-navigation-content",
   "bard-sidenav",
+  ".ql-clipboard",
 ].join(", ");
 
 const EDIT_HOST_ANCESTOR_SEL = [
   "user-query",
+  "user-query-content",
+  ".edit-rich-textarea",
+  ".edit-container",
+  ".edit-form",
   ".user-query-container",
   ".query-edit-container",
-  ".edit-container",
-  ".conversation-container",
-  "infinite-scroller",
-  "#chat-history",
-  "chat-window",
-  "bard-sidenav-content",
-  "main",
-  "[role='main']",
 ].join(", ");
 
-const CONTENTEDITABLE_SEL = '[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
+const CONTENTEDITABLE_SEL =
+  '.ql-editor[contenteditable="true"], [contenteditable="true"]:not(.ql-clipboard), [contenteditable=""]:not(.ql-clipboard), [contenteditable="plaintext-only"]:not(.ql-clipboard)';
 
 /**
  * Detect an active `@query` token ending at `caret` inside a plain-text edit box
- * or the current block of a contenteditable editor.
+ * or the current paragraph block of a Quill / contenteditable edit box.
+ * Normalizes `\u00a0` (`&nbsp;`) to ASCII space while preserving 1:1 indices.
  */
-export function findActiveAtMentionToken(text: string, caret: number): ActiveAtMentionToken | null {
-  if (!text || caret <= 0 || caret > text.length) return null;
+export function findActiveAtMentionToken(rawText: string, caret: number): ActiveAtMentionToken | null {
+  if (!rawText || caret <= 0 || caret > rawText.length) return null;
+  const text = rawText.replace(/\u00a0/g, " ");
   const minScan = Math.max(0, caret - MAX_QUERY_LEN - 1);
   let atIdx = -1;
   for (let i = caret - 1; i >= minScan; i--) {
@@ -220,7 +220,7 @@ export function filterAndGroupEditMentions(
   const hiddenSet = new Set(bmState.hidden ?? []);
   const hiddenSectionSet = new Set(bmState.hiddenSections ?? []);
   const pinnedSet = new Set(bmState.pinned ?? []);
-  const queryLower = query.trim().toLowerCase();
+  const queryLower = query.replace(/\u00a0/g, " ").trim().toLowerCase();
   const pinMode = opts.pinMode ?? "section";
 
   const visible = catalog.filter((entry) => {
@@ -305,28 +305,27 @@ export function filterAndGroupEditMentions(
 }
 
 /**
- * Resolve an event target (including child nodes inside a contenteditable edit box)
- * to Gemini's sent-message edit input (`<textarea>` OR `contenteditable` editor).
- * Explicitly excludes the main bottom composer, sidebar, and `#ggpp-layer` modals.
+ * Resolve an event target inside `<user-query>` / `<user-query-content>` to Gemini's
+ * sent-message edit box — supporting BOTH Gemini's `<rich-textarea class="edit-rich-textarea">`
+ * Quill `.ql-editor[contenteditable="true"]` (`enable-rich-query-formatting`) AND the
+ * fallback `<textarea cdkTextareaAutosize matInput aria-label="Edit prompt">`.
+ * Never relies on `gemini.editor()` (which could collide in DOM order), and strictly
+ * excludes `#ggpp-layer`, `.ql-clipboard`, `input-container`, `input-area-v2`, and sidebars.
  */
-export function resolveEditMessageInput(
-  el: Element | null | undefined,
-  mainComposerEditor?: Element | null,
-): EditMessageInput | null {
+export function resolveEditMessageInput(el: Element | null | undefined): EditMessageInput | null {
   if (!el) return null;
-  if (mainComposerEditor && (el === mainComposerEditor || mainComposerEditor.contains(el))) {
-    return null;
-  }
+  if (el.closest?.(EXCLUDED_INPUT_ANCESTOR_SEL)) return null;
 
   let candidate: HTMLElement | null = null;
   if (el.tagName === "TEXTAREA") {
     const ta = el as HTMLTextAreaElement;
     if (ta.disabled || ta.readOnly) return null;
     candidate = ta;
+  } else if (el.tagName === "RICH-TEXTAREA") {
+    candidate = el.querySelector?.<HTMLElement>('.ql-editor[contenteditable="true"]') ?? null;
   } else {
     const editable = el.closest?.<HTMLElement>(CONTENTEDITABLE_SEL) ?? null;
     if (!editable) return null;
-    // Walk up to outermost contenteditable host if nested.
     let root = editable;
     while (root.parentElement) {
       const parentEditable = root.parentElement.closest?.<HTMLElement>(CONTENTEDITABLE_SEL);
@@ -337,21 +336,12 @@ export function resolveEditMessageInput(
   }
 
   if (!candidate) return null;
-  if (mainComposerEditor && (candidate === mainComposerEditor || mainComposerEditor.contains(candidate))) {
-    return null;
-  }
   if (candidate.closest?.(EXCLUDED_INPUT_ANCESTOR_SEL)) return null;
   if (candidate.closest?.(EDIT_HOST_ANCESTOR_SEL)) return candidate;
   return null;
 }
 
-/**
- * Compatibility helper checking whether an element is a valid edit-message `<textarea>`.
- */
-export function isEditMessageTextarea(
-  el: Element | null | undefined,
-  mainComposerEditor?: Element | null,
-): el is HTMLTextAreaElement {
-  const resolved = resolveEditMessageInput(el, mainComposerEditor);
+export function isEditMessageTextarea(el: Element | null | undefined): el is HTMLTextAreaElement {
+  const resolved = resolveEditMessageInput(el);
   return !!resolved && resolved.tagName === "TEXTAREA";
 }
