@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.114 - 2026-12-13
+
+- **BetterMentions Upgraded Icon Picker UI/UX (`betterMentions`)**: Redesign the `@` mention icon picker modal inspired by `Template_shortcuts.js`—introducing bilingual (`zh`/`en`) segmented tabs (`Image URL` / `Built-in` / `Emoji`), auto-resizing icon URL `<textarea>` fields paired with debounced `40×40` live preview boxes (with CSP-safe external image prefetch caching), optional dark-mode icon URL with live dark preview, conditional **SVG adaptive processing** toggle with tooltip hint (auto-inverting monochrome SVGs in dark mode when no dark icon URL is set), a collapsible preset + user-saved **Icon library** with `+ Add to library`, click-to-apply, and long-press-to-remove, plus quick-pick Emoji buttons and a unified Save/Cancel/Reset footer.
+
 ## 0.2.113 - 2026-12-13
 
 - **Modal & Overlay Click-Through / Input-Leak Isolation (`ui`, `betterMentions`, `menus`, `betterQueue`, `settingsMenuCleaner`)**: Add full event and focus isolation to `ui.modal` (`modalIsolation.ts`)—suppressing outside `.ql-editor` `focusout`/`blur` when focus enters a modal, isolating text-input and backdrop pointer/click events from `document`-capture outside-click dispatchers (Angular CDK), stopping bubble-phase pointer/keyboard/IME/paste/focus events on `.ggpp-backdrop`, blocking outside keyboard/input/paste events while a modal is open so typing never leaks into Gemini's composer, focusing the modal on open (`tabindex="-1"`), and restoring focus on close; isolate `ui.menu`, `ui.toast`, and `menus` native flyout overlays; guard `BetterMentions` `onDefaultKeyDown`/`onWindowClickCapture`, `SettingsMenuCleaner` `onWindowClickCapture`, and `BetterQueue` `paste`/`drop`/`change` listeners against `#ggpp-layer` modals; and add `Enter`-to-apply + `className: "ggpp-bm-modal"` in `openIconPicker`.

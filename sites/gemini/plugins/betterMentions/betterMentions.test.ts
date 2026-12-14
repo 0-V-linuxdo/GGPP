@@ -1,10 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import {
+  addLibraryIcon,
+  DEFAULT_ICON_LIBRARY,
   emptyMentionState,
   isFixedFooterLabel,
+  isSvgIconUrl,
   moveItemInSection,
   normalizeMentionKey,
   normalizeMentionState,
+  removeLibraryIcon,
   resolveAutoIcon,
   sanitizeIconUrl,
   setCustomIcon,
@@ -477,5 +481,69 @@ describe("betterMentions dom helpers", () => {
     } finally {
       g.GM = prevGm;
     }
+  });
+
+  test("upgraded icon store supports SVG detection, dark-mode URL, SVG adaptive flag, and custom icon library", () => {
+    expect(isSvgIconUrl("https://example.com/logo.svg")).toBe(true);
+    expect(isSvgIconUrl("https://example.com/logo.svg?v=2#icon")).toBe(true);
+    expect(isSvgIconUrl("data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=")).toBe(true);
+    expect(isSvgIconUrl("https://example.com/logo.png")).toBe(false);
+    expect(DEFAULT_ICON_LIBRARY.length).toBeGreaterThanOrEqual(8);
+
+    let state = emptyMentionState();
+    state = setCustomIcon(state, "Webcodex", {
+      kind: "url",
+      value: "https://example.com/light.svg",
+      darkValue: "https://example.com/dark.svg",
+      adaptive: true,
+    });
+    state = addLibraryIcon(state, {
+      name: "My Logo",
+      url: "https://example.com/light.svg",
+      adaptive: true,
+    });
+    // Duplicate URL updates existing entry in place without duplicating.
+    state = addLibraryIcon(state, {
+      name: "My Logo Renamed",
+      url: "https://example.com/light.svg",
+      adaptive: true,
+    });
+    expect(state.iconLibrary).toHaveLength(1);
+    expect(state.iconLibrary?.[0]?.name).toBe("My Logo Renamed");
+
+    const normalized = normalizeMentionState({
+      ...state,
+      iconLibrary: [
+        ...(state.iconLibrary ?? []),
+        { name: "Bad", url: "javascript:alert(1)" },
+      ],
+    });
+    expect(normalized.icons["webcodex"]).toEqual({
+      kind: "url",
+      value: "https://example.com/light.svg",
+      darkValue: "https://example.com/dark.svg",
+      adaptive: true,
+    });
+    expect(normalized.iconLibrary).toEqual([
+      { name: "My Logo Renamed", url: "https://example.com/light.svg", adaptive: true },
+    ]);
+
+    const removed = removeLibraryIcon(normalized, "https://example.com/light.svg");
+    expect(removed.iconLibrary).toBeUndefined();
+  });
+
+  test("upgraded openIconPicker exposes segmented tabs, live previews, dark-mode URL, SVG adaptive toggle, and collapsible library", async () => {
+    const fs = await import("node:fs");
+    const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    const pickerBlock = bmSrc.slice(bmSrc.indexOf("function openIconPicker("), bmSrc.indexOf("const resolvingExternalUrls ="));
+    expect(pickerBlock).toContain("ggpp-bm-tabs");
+    expect(pickerBlock).toContain("ggpp-bm-preview-box");
+    expect(pickerBlock).toContain("ggpp-bm-preview-dark");
+    expect(pickerBlock).toContain("ggpp-bm-adaptive-row");
+    expect(pickerBlock).toContain("ggpp-bm-lib-grid");
+    expect(pickerBlock).toContain("ggpp-bm-emoji-grid");
+    expect(pickerBlock).toContain("addLibraryIcon");
+    expect(pickerBlock).toContain("removeLibraryIcon");
+    expect(pickerBlock).toContain('className: "ggpp-bm-modal"');
   });
 });

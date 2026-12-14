@@ -20,12 +20,17 @@ import {
   type MentionRowInfo,
 } from "./dom";
 import {
+  addLibraryIcon,
+  DEFAULT_ICON_LIBRARY,
   emptyMentionState,
   getIconPreset,
   ICON_COLORS,
   ICON_PRESETS,
+  isSvgIconUrl,
   moveItemInSection,
   normalizeMentionState,
+  QUICK_PICK_EMOJIS,
+  removeLibraryIcon,
   resolveAutoIcon,
   sanitizeIconUrl,
   setCustomIcon,
@@ -34,6 +39,7 @@ import {
   togglePin,
   type CustomIconSpec,
   type MentionState,
+  type SavedLibraryIcon,
 } from "./store";
 
 const AT_ICON = [
@@ -369,20 +375,265 @@ const CSS = `
   height: 14px;
 }
 /* Icon picker modal */
+.ggpp-bm-icon-url img.ggpp-bm-icon-adaptive,
+.ggpp-bm-preview-box img.ggpp-bm-icon-adaptive {
+  filter: invert(1) hue-rotate(180deg);
+}
 .ggpp-bm-picker {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+}
+.ggpp-bm-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--ggpp-surface, #282a2c);
+  border: 1px solid var(--ggpp-border-soft, #333537);
+}
+.ggpp-bm-tab {
+  height: 30px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.ggpp-bm-tab:hover {
+  color: var(--ggpp-fg, #e3e3e3);
+}
+.ggpp-bm-tab.active {
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 22%, transparent);
+  color: var(--ggpp-accent, #a8c7fa);
+  font-weight: 600;
+}
+.ggpp-bm-tab-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ggpp-bm-tab-panel[hidden] {
+  display: none !important;
 }
 .ggpp-bm-picker-sec {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+.ggpp-bm-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 8px;
 }
 .ggpp-bm-picker-label {
   font-size: 12px;
   font-weight: 600;
   color: var(--ggpp-fg-2, #c4c7c5);
+}
+.ggpp-bm-picker-hint {
+  font-size: 11px;
+  color: var(--ggpp-fg-3, #8e918f);
+}
+.ggpp-bm-url-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px;
+  column-gap: 10px;
+  align-items: start;
+}
+.ggpp-bm-textarea {
+  width: 100%;
+  min-height: 40px;
+  max-height: 88px;
+  padding: 9px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ggpp-border, #444746);
+  background: var(--ggpp-surface, #282a2c);
+  color: var(--ggpp-fg, #e3e3e3);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  resize: none;
+  overflow-y: auto;
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.14s ease;
+}
+.ggpp-bm-textarea:focus {
+  border-color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-bm-preview-box {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1px solid var(--ggpp-border-soft, #333537);
+  background: var(--ggpp-surface, #282a2c);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+  position: relative;
+  color: var(--ggpp-fg-3, #8e918f);
+  font-size: 18px;
+}
+.ggpp-bm-preview-box.ggpp-bm-preview-dark {
+  background: #131314;
+  border-color: #3c4043;
+}
+.ggpp-bm-preview-box img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 5px;
+}
+.ggpp-bm-preview-box.is-loading {
+  opacity: 0.55;
+}
+.ggpp-bm-preview-box.is-error {
+  border-color: var(--ggpp-danger, #f28b82);
+  color: var(--ggpp-danger, #f28b82);
+  font-size: 13px;
+  font-weight: 600;
+}
+.ggpp-bm-adaptive-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ggpp-border-soft, #333537);
+  background: var(--ggpp-surface, #282a2c);
+}
+.ggpp-bm-adaptive-row[hidden] {
+  display: none !important;
+}
+.ggpp-bm-adaptive-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ggpp-fg, #e3e3e3);
+}
+.ggpp-bm-help-badge {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  border: 1px solid var(--ggpp-border, #5f6368);
+  color: var(--ggpp-fg-2, #c4c7c5);
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: help;
+  user-select: none;
+}
+.ggpp-bm-lib-box {
+  border-radius: 10px;
+  border: 1px solid var(--ggpp-border-soft, #333537);
+  background: var(--ggpp-surface, #282a2c);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ggpp-bm-lib-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 6px;
+  max-height: 168px;
+  overflow-y: auto;
+}
+.ggpp-bm-lib-item {
+  position: relative;
+  height: 44px;
+  padding: 4px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--ggpp-fg, #e3e3e3) 4%, transparent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
+  user-select: none;
+}
+.ggpp-bm-lib-item:hover {
+  border-color: var(--ggpp-accent, #a8c7fa);
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 12%, transparent);
+}
+.ggpp-bm-lib-item.selected {
+  border-color: var(--ggpp-accent, #a8c7fa);
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 22%, transparent);
+}
+.ggpp-bm-lib-item.is-extra[hidden] {
+  display: none !important;
+}
+.ggpp-bm-lib-item img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border-radius: 4px;
+  pointer-events: none;
+}
+.ggpp-bm-lib-item.is-custom::after {
+  content: "";
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-bm-lib-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 8%));
+}
+.ggpp-bm-lib-btn {
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 4px 8px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+.ggpp-bm-lib-btn:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 10%));
+  color: var(--ggpp-fg, #e3e3e3);
+}
+.ggpp-bm-lib-btn.ggpp-bm-lib-add {
+  color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-bm-preset-preview {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ggpp-border-soft, #333537);
+  background: var(--ggpp-surface, #282a2c);
+  font-size: 13.5px;
+  color: var(--ggpp-fg, #e3e3e3);
 }
 .ggpp-bm-preset-grid {
   display: grid;
@@ -404,6 +655,27 @@ const CSS = `
   border-color: var(--ggpp-accent, #a8c7fa);
 }
 .ggpp-bm-preset-btn.selected {
+  border-color: var(--ggpp-accent, #a8c7fa);
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 20%, transparent);
+}
+.ggpp-bm-emoji-grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 6px;
+}
+.ggpp-bm-emoji-btn {
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--ggpp-border-soft, #333537);
+  background: var(--ggpp-surface, #282a2c);
+  font-size: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ggpp-bm-emoji-btn:hover,
+.ggpp-bm-emoji-btn.selected {
   border-color: var(--ggpp-accent, #a8c7fa);
   background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 20%, transparent);
 }
@@ -435,6 +707,7 @@ const CSS = `
 .ggpp-bm-input {
   flex: 1;
   min-width: 0;
+  height: 40px;
   padding: 7px 10px;
   border-radius: 8px;
   border: 1px solid var(--ggpp-border, #444746);
@@ -442,13 +715,22 @@ const CSS = `
   color: var(--ggpp-fg, #e3e3e3);
   font-size: 13px;
   outline: none;
+  box-sizing: border-box;
 }
 .ggpp-bm-input:focus {
   border-color: var(--ggpp-accent, #a8c7fa);
 }
 `;
 
-function buildCustomIconEl(spec: CustomIconSpec | null, autoLabel: string | null): HTMLElement | null {
+function isZhLocale(): boolean {
+  const lang =
+    (typeof document !== "undefined" ? document.documentElement?.lang : "") ||
+    (typeof navigator !== "undefined" ? navigator.language : "") ||
+    "";
+  return lang.toLowerCase().startsWith("zh");
+}
+
+function buildCustomIconEl(spec: CustomIconSpec | null, autoLabel: string | null, isDark = false): HTMLElement | null {
   if (spec) {
     if (spec.kind === "preset") {
       const preset = getIconPreset(spec.id);
@@ -461,7 +743,9 @@ function buildCustomIconEl(spec: CustomIconSpec | null, autoLabel: string | null
     } else if (spec.kind === "emoji") {
       return h("span", { class: "ggpp-bm-icon ggpp-bm-icon-emoji", "aria-hidden": "true" }, spec.value);
     } else if (spec.kind === "url") {
-      const img = h("img", { src: spec.value, alt: "", referrerpolicy: "no-referrer" });
+      const src = isDark && spec.darkValue ? spec.darkValue : spec.value;
+      const adaptiveCls = isDark && !spec.darkValue && spec.adaptive ? "ggpp-bm-icon-adaptive" : undefined;
+      const img = h("img", { src, alt: "", referrerpolicy: "no-referrer", class: adaptiveCls });
       return h("span", { class: "ggpp-bm-icon ggpp-bm-icon-url", "aria-hidden": "true" }, img);
     }
   }
@@ -673,15 +957,357 @@ export default definePlugin({
     }
 
     function openIconPicker(itemKey: string, label: string) {
+      const zh = isZhLocale();
+      const t = (zhText: string, enText: string) => (zh ? zhText : enText);
       const current = state.icons[itemKey];
+      const isDarkNow = ui.theme() === "dark";
+
+      type PickerTab = "url" | "preset" | "emoji";
+      let activeTab: PickerTab = current?.kind ?? "url";
       let selectedPresetId = current?.kind === "preset" ? current.id : ICON_PRESETS[0].id;
       let selectedColor =
         current?.kind === "preset" ? (current.color ?? getIconPreset(current.id)?.defaultColor ?? ICON_COLORS[0]) : ICON_COLORS[0];
+      let svgAdaptive = current?.kind === "url" ? Boolean(current.adaptive) : false;
+      let libExpanded = false;
 
+      const resolvedPreviewCache = new Map<string, string>();
+      const resolveUrlForRender = async (rawUrl: string): Promise<string> => {
+        if (isCspAllowedGeminiImageUrl(rawUrl)) return rawUrl;
+        const cached = resolvedPreviewCache.get(rawUrl);
+        if (cached) return cached;
+        const inlined = await fetchExternalImageAsDataUrl(rawUrl, { maxSize: 64 });
+        resolvedPreviewCache.set(rawUrl, inlined);
+        return inlined;
+      };
+
+      const autoResizeTextarea = (ta: HTMLTextAreaElement) => {
+        ta.style.height = "auto";
+        const next = Math.min(88, Math.max(40, ta.scrollHeight));
+        ta.style.height = `${next}px`;
+      };
+
+      // --- Tab 1: Image URL (Template_shortcuts.js-inspired UX) ---
+      const urlInput = h("textarea", {
+        class: "ggpp-bm-textarea",
+        rows: "1",
+        placeholder: t("粘贴图标链接（支持 https:// 或 data:image/）", "Paste an image URL (https:// or data:image/)"),
+      }) as HTMLTextAreaElement;
+      urlInput.value = current?.kind === "url" ? current.value : "";
+
+      const darkUrlInput = h("textarea", {
+        class: "ggpp-bm-textarea",
+        rows: "1",
+        placeholder: t("可选：深色模式专用图标链接", "Optional: dark-mode icon URL"),
+      }) as HTMLTextAreaElement;
+      darkUrlInput.value = current?.kind === "url" && current.darkValue ? current.darkValue : "";
+
+      const mainPreviewBox = h("div", { class: "ggpp-bm-preview-box", "aria-label": t("主图标预览", "Icon preview") });
+      const darkPreviewBox = h("div", {
+        class: "ggpp-bm-preview-box ggpp-bm-preview-dark",
+        "aria-label": t("深色模式图标预览", "Dark-mode icon preview"),
+      });
+
+      let mainPreviewToken = 0;
+      let darkPreviewToken = 0;
+
+      const renderPreviewBox = async (
+        box: HTMLElement,
+        rawValue: string,
+        isDarkSlot: boolean,
+        getToken: () => number,
+        nextToken: () => number,
+      ) => {
+        const token = nextToken();
+        const trimmed = rawValue.trim();
+        box.classList.remove("is-loading", "is-error");
+        if (!trimmed) {
+          box.replaceChildren(icon(I.palette, 16));
+          return;
+        }
+        const safe = sanitizeIconUrl(trimmed);
+        if (!safe) {
+          box.classList.add("is-error");
+          box.replaceChildren("!");
+          return;
+        }
+        box.classList.add("is-loading");
+        try {
+          const displaySrc = await resolveUrlForRender(safe);
+          if (token !== getToken()) return;
+          const adaptiveCls = !isDarkSlot && isDarkNow && !darkUrlInput.value.trim() && svgAdaptive ? "ggpp-bm-icon-adaptive" : undefined;
+          const img = h("img", { src: displaySrc, alt: "", referrerpolicy: "no-referrer", class: adaptiveCls });
+          img.addEventListener("error", () => {
+            if (token !== getToken()) return;
+            box.classList.remove("is-loading");
+            box.classList.add("is-error");
+            box.replaceChildren("!");
+          });
+          box.classList.remove("is-loading", "is-error");
+          box.replaceChildren(img);
+        } catch {
+          if (token !== getToken()) return;
+          box.classList.remove("is-loading");
+          box.classList.add("is-error");
+          box.replaceChildren("!");
+        }
+      };
+
+      const updateMainPreview = () =>
+        void renderPreviewBox(
+          mainPreviewBox,
+          urlInput.value,
+          false,
+          () => mainPreviewToken,
+          () => ++mainPreviewToken,
+        );
+      const updateDarkPreview = () =>
+        void renderPreviewBox(
+          darkPreviewBox,
+          darkUrlInput.value,
+          true,
+          () => darkPreviewToken,
+          () => ++darkPreviewToken,
+        );
+      const debouncedMainPreview = debounce(updateMainPreview, 300);
+      const debouncedDarkPreview = debounce(updateDarkPreview, 300);
+
+      // SVG adaptive toggle row (only visible when main URL is SVG and dark URL is empty)
+      const helpBadge = h("span", { class: "ggpp-bm-help-badge", tabindex: "0" }, "?");
+      ui.tooltip(
+        helpBadge,
+        t(
+          "仅在主图标为 SVG 且未设置深色模式图标链接时生效；深色模式下自动反色适配",
+          "Only applies when the main icon is an SVG and no dark-mode icon URL is set; auto-inverts in dark mode.",
+        ),
+      );
+      const adaptiveSwitch = ui.switch(svgAdaptive, (checked) => {
+        svgAdaptive = checked;
+        const img = mainPreviewBox.querySelector<HTMLImageElement>("img");
+        if (img) img.classList.toggle("ggpp-bm-icon-adaptive", isDarkNow && !darkUrlInput.value.trim() && svgAdaptive);
+      });
+      const adaptiveRow = h(
+        "div",
+        { class: "ggpp-bm-adaptive-row" },
+        h("div", { class: "ggpp-bm-adaptive-label" }, h("span", null, t("SVG 自适应处理", "SVG adaptive processing")), helpBadge),
+        adaptiveSwitch,
+      );
+
+      const syncAdaptiveVisibility = () => {
+        const show = isSvgIconUrl(urlInput.value) && !darkUrlInput.value.trim();
+        adaptiveRow.hidden = !show;
+        const img = mainPreviewBox.querySelector<HTMLImageElement>("img");
+        if (img) img.classList.toggle("ggpp-bm-icon-adaptive", isDarkNow && show && svgAdaptive);
+      };
+
+      // Collapsible Preset + User Icon Library
+      const libGrid = h("div", { class: "ggpp-bm-lib-grid" });
+      const libExpandBtn = h("button", { type: "button", class: "ggpp-bm-lib-btn" });
+      const libAddBtn = h(
+        "button",
+        {
+          type: "button",
+          class: "ggpp-bm-lib-btn ggpp-bm-lib-add",
+          onclick: async () => {
+            const safe = sanitizeIconUrl(urlInput.value);
+            if (!safe) {
+              ui.toast({
+                title: t("无法添加到图标库", "Cannot add to library"),
+                body: t("请先输入有效的图标链接。", "Enter a valid icon URL first."),
+                icon: I.info,
+              });
+              return;
+            }
+            let defaultName = label;
+            try {
+              const host = new URL(safe).hostname.replace(/^www\./, "");
+              if (host) defaultName = label || host;
+            } catch {
+              // keep label
+            }
+            const name = await ui.prompt({
+              title: t("保存到图标库", "Save to icon library"),
+              label: t("图标名称", "Icon name"),
+              value: defaultName,
+            });
+            if (!name || !name.trim()) return;
+            let storedUrl = safe;
+            try {
+              storedUrl = await resolveUrlForRender(safe);
+            } catch {
+              // Keep original URL if prefetch fails; user can still save it.
+            }
+            const safeDark = sanitizeIconUrl(darkUrlInput.value);
+            let storedDark: string | undefined;
+            if (safeDark) {
+              try {
+                storedDark = await resolveUrlForRender(safeDark);
+              } catch {
+                storedDark = safeDark;
+              }
+            }
+            const nextItem: SavedLibraryIcon = {
+              name: name.trim(),
+              url: storedUrl,
+              ...(storedDark ? { darkUrl: storedDark } : {}),
+              ...(!storedDark && isSvgIconUrl(storedUrl) && svgAdaptive ? { adaptive: true } : {}),
+            };
+            updateState(addLibraryIcon(state, nextItem));
+            renderLibraryGrid();
+            ui.toast({
+              title: t("已保存到图标库", "Saved to icon library"),
+              body: nextItem.name,
+              icon: I.check,
+            });
+          },
+        },
+        t("＋ 存到图标库", "+ Add to library"),
+      );
+
+      const renderLibraryGrid = () => {
+        const userIcons = state.iconLibrary ?? [];
+        const allItems: Array<{ item: SavedLibraryIcon; isCustom: boolean }> = [
+          ...userIcons.map((item) => ({ item, isCustom: true })),
+          ...DEFAULT_ICON_LIBRARY.map((item) => ({ item, isCustom: false })),
+        ];
+        const visibleCollapsedCount = 6;
+        const currentUrl = urlInput.value.trim();
+
+        const nodes = allItems.map(({ item, isCustom }, idx) => {
+          const isExtra = idx >= visibleCollapsedCount;
+          const btn = h(
+            "button",
+            {
+              type: "button",
+              class: `ggpp-bm-lib-item${isCustom ? " is-custom" : ""}${isExtra ? " is-extra" : ""}${currentUrl === item.url ? " selected" : ""}`,
+              hidden: isExtra && !libExpanded ? true : undefined,
+              "aria-label": item.name,
+            },
+            h("img", { src: item.url, alt: item.name, referrerpolicy: "no-referrer" }),
+          ) as HTMLButtonElement;
+          ui.tooltip(
+            btn,
+            isCustom ? t(`${item.name}（长按删除）`, `${item.name} (long-press to remove)`) : item.name,
+          );
+
+          let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+          let longPressed = false;
+          const cancelLongPress = () => {
+            if (longPressTimer !== null) {
+              clearTimeout(longPressTimer);
+              longPressTimer = null;
+            }
+          };
+
+          if (isCustom) {
+            btn.addEventListener("pointerdown", (e) => {
+              if (e.button !== 0) return;
+              longPressed = false;
+              cancelLongPress();
+              longPressTimer = setTimeout(() => {
+                longPressTimer = null;
+                longPressed = true;
+                void ui
+                  .confirm({
+                    title: t(`从图标库删除“${item.name}”？`, `Remove "${item.name}" from library?`),
+                    body: t("删除后不会影响已应用到菜单项的图标。", "Icons already applied to menu items are unaffected."),
+                    confirm: t("删除", "Remove"),
+                    danger: true,
+                  })
+                  .then((ok) => {
+                    if (!ok) return;
+                    updateState(removeLibraryIcon(state, item.url));
+                    renderLibraryGrid();
+                  });
+              }, 700);
+            });
+            btn.addEventListener("pointerup", cancelLongPress);
+            btn.addEventListener("pointerleave", cancelLongPress);
+            btn.addEventListener("pointercancel", cancelLongPress);
+          }
+
+          btn.addEventListener("click", () => {
+            if (longPressed) {
+              longPressed = false;
+              return;
+            }
+            urlInput.value = item.url;
+            darkUrlInput.value = item.darkUrl ?? "";
+            svgAdaptive = Boolean(item.adaptive);
+            autoResizeTextarea(urlInput);
+            autoResizeTextarea(darkUrlInput);
+            syncAdaptiveVisibility();
+            updateMainPreview();
+            updateDarkPreview();
+            renderLibraryGrid();
+          });
+
+          return btn;
+        });
+
+        libGrid.replaceChildren(...nodes);
+        const hiddenCount = Math.max(0, allItems.length - visibleCollapsedCount);
+        libExpandBtn.hidden = hiddenCount === 0;
+        libExpandBtn.textContent = libExpanded
+          ? t("▲ 收起图标库", "▲ Collapse")
+          : t(`▼ 展开更多 (${hiddenCount})`, `▼ Show more (${hiddenCount})`);
+      };
+
+      libExpandBtn.addEventListener("click", () => {
+        libExpanded = !libExpanded;
+        renderLibraryGrid();
+      });
+
+      urlInput.addEventListener("input", () => {
+        autoResizeTextarea(urlInput);
+        syncAdaptiveVisibility();
+        debouncedMainPreview();
+      });
+      darkUrlInput.addEventListener("input", () => {
+        autoResizeTextarea(darkUrlInput);
+        syncAdaptiveVisibility();
+        debouncedDarkPreview();
+      });
+
+      const urlPanel = h(
+        "div",
+        { class: "ggpp-bm-tab-panel" },
+        h(
+          "div",
+          { class: "ggpp-bm-picker-sec" },
+          h("div", { class: "ggpp-bm-picker-label" }, t("图标链接", "Icon URL")),
+          h("div", { class: "ggpp-bm-url-row" }, urlInput, mainPreviewBox),
+        ),
+        h(
+          "div",
+          { class: "ggpp-bm-picker-sec" },
+          h("div", { class: "ggpp-bm-picker-label" }, t("深色模式图标链接（可选）", "Dark-mode icon URL (optional)")),
+          h("div", { class: "ggpp-bm-url-row" }, darkUrlInput, darkPreviewBox),
+        ),
+        adaptiveRow,
+        h(
+          "div",
+          { class: "ggpp-bm-picker-sec" },
+          h(
+            "div",
+            { class: "ggpp-bm-picker-head" },
+            h("div", { class: "ggpp-bm-picker-label" }, t("图标库", "Icon library")),
+            h("span", { class: "ggpp-bm-picker-hint" }, t("点击选用 · 长按删除自定义图标", "Click to pick · Long-press to remove")),
+          ),
+          h(
+            "div",
+            { class: "ggpp-bm-lib-box" },
+            libGrid,
+            h("div", { class: "ggpp-bm-lib-bar" }, libExpandBtn, libAddBtn),
+          ),
+        ),
+      );
+
+      // --- Tab 2: Built-in preset icon & color ---
       const presetButtons: HTMLButtonElement[] = [];
       const swatchButtons: HTMLButtonElement[] = [];
+      const presetPreviewSlot = h("span", { class: "ggpp-bm-preset-preview-icon" });
 
-      const refreshSelection = () => {
+      const refreshPresetSelection = () => {
         for (const btn of presetButtons) {
           btn.classList.toggle("selected", btn.dataset.id === selectedPresetId);
           btn.style.color = btn.dataset.id === selectedPresetId ? selectedColor : "";
@@ -689,6 +1315,8 @@ export default definePlugin({
         for (const sw of swatchButtons) {
           sw.classList.toggle("selected", sw.dataset.color === selectedColor);
         }
+        const previewIcon = buildCustomIconEl({ kind: "preset", id: selectedPresetId, color: selectedColor }, null, isDarkNow);
+        if (previewIcon) presetPreviewSlot.replaceChildren(previewIcon);
       };
 
       const presetGrid = h(
@@ -705,7 +1333,7 @@ export default definePlugin({
               "aria-label": p.label,
               onclick: () => {
                 selectedPresetId = p.id;
-                refreshSelection();
+                refreshPresetSelection();
               },
             },
             icon(p.paths, 16),
@@ -727,7 +1355,7 @@ export default definePlugin({
             style: { backgroundColor: c },
             onclick: () => {
               selectedColor = c;
-              refreshSelection();
+              refreshPresetSelection();
             },
           });
           swatchButtons.push(sw);
@@ -735,148 +1363,262 @@ export default definePlugin({
         }),
       );
 
+      const presetPanel = h(
+        "div",
+        { class: "ggpp-bm-tab-panel" },
+        h("div", { class: "ggpp-bm-preset-preview" }, presetPreviewSlot, h("span", null, `@${label}`)),
+        h("div", { class: "ggpp-bm-picker-sec" }, h("div", { class: "ggpp-bm-picker-label" }, t("图标", "Icon")), presetGrid),
+        h("div", { class: "ggpp-bm-picker-sec" }, h("div", { class: "ggpp-bm-picker-label" }, t("颜色", "Color")), colorRow),
+      );
+
+      // --- Tab 3: Emoji ---
       const emojiInput = h("input", {
         type: "text",
         class: "ggpp-bm-input",
-        placeholder: "e.g. 🚀, 💻, 🔧",
+        placeholder: t("输入或粘贴 Emoji，例如 🚀", "Type or paste an emoji, e.g. 🚀"),
         value: current?.kind === "emoji" ? current.value : "",
       }) as HTMLInputElement;
+      const emojiPreviewBox = h("div", { class: "ggpp-bm-preview-box", "aria-label": t("Emoji 预览", "Emoji preview") });
+      const emojiQuickButtons: HTMLButtonElement[] = [];
 
-      const urlInput = h("input", {
-        type: "url",
-        class: "ggpp-bm-input",
-        placeholder: "https://example.com/icon.png",
-        value: current?.kind === "url" ? current.value : "",
-      }) as HTMLInputElement;
+      const refreshEmojiPreview = () => {
+        const val = Array.from(emojiInput.value.trim()).slice(0, 4).join("");
+        emojiPreviewBox.replaceChildren(val || "✨");
+        for (const btn of emojiQuickButtons) {
+          btn.classList.toggle("selected", btn.dataset.emoji === val);
+        }
+      };
 
-      refreshSelection();
+      const emojiGrid = h(
+        "div",
+        { class: "ggpp-bm-emoji-grid" },
+        QUICK_PICK_EMOJIS.map((em) => {
+          const btn = h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-bm-emoji-btn",
+              dataset: { emoji: em },
+              "aria-label": em,
+              onclick: () => {
+                emojiInput.value = em;
+                refreshEmojiPreview();
+              },
+            },
+            em,
+          );
+          emojiQuickButtons.push(btn);
+          return btn;
+        }),
+      );
+
+      emojiInput.addEventListener("input", refreshEmojiPreview);
+
+      const emojiPanel = h(
+        "div",
+        { class: "ggpp-bm-tab-panel" },
+        h(
+          "div",
+          { class: "ggpp-bm-picker-sec" },
+          h("div", { class: "ggpp-bm-picker-label" }, t("Emoji 图标", "Emoji icon")),
+          h("div", { class: "ggpp-bm-url-row" }, emojiInput, emojiPreviewBox),
+        ),
+        h("div", { class: "ggpp-bm-picker-sec" }, h("div", { class: "ggpp-bm-picker-label" }, t("快捷选择", "Quick pick")), emojiGrid),
+      );
+
+      // --- Segmented Tabs ---
+      const tabDefs: Array<{ id: PickerTab; label: string; panel: HTMLElement }> = [
+        { id: "url", label: t("图片链接", "Image URL"), panel: urlPanel },
+        { id: "preset", label: t("内置图标", "Built-in"), panel: presetPanel },
+        { id: "emoji", label: "Emoji", panel: emojiPanel },
+      ];
+      const tabButtons: Array<{ id: PickerTab; btn: HTMLButtonElement; panel: HTMLElement }> = [];
+      const setActiveTab = (next: PickerTab) => {
+        activeTab = next;
+        for (const item of tabButtons) {
+          const on = item.id === next;
+          item.btn.classList.toggle("active", on);
+          item.btn.setAttribute("aria-selected", on ? "true" : "false");
+          item.panel.hidden = !on;
+        }
+      };
+      const tabBar = h(
+        "div",
+        { class: "ggpp-bm-tabs", role: "tablist" },
+        tabDefs.map((def) => {
+          const btn = h(
+            "button",
+            {
+              type: "button",
+              role: "tab",
+              class: "ggpp-bm-tab",
+              onclick: () => setActiveTab(def.id),
+            },
+            def.label,
+          ) as HTMLButtonElement;
+          tabButtons.push({ id: def.id, btn, panel: def.panel });
+          return btn;
+        }),
+      );
+
+      // Initialize all views
+      refreshPresetSelection();
+      refreshEmojiPreview();
+      syncAdaptiveVisibility();
+      renderLibraryGrid();
+      updateMainPreview();
+      updateDarkPreview();
+      setActiveTab(activeTab);
 
       let modalHandle: ReturnType<UiApi["modal"]> | null = null;
+      let saveBusy = false;
+      const saveBtn = ui.button(t("保存", "Save"), () => void applyActiveTab(), "primary");
 
-      const applyPreset = () => {
-        updateState(setCustomIcon(state, itemKey, { kind: "preset", id: selectedPresetId, color: selectedColor }));
-        modalHandle?.close();
-      };
-
-      const applyEmoji = () => {
-        const val = emojiInput.value.trim();
-        if (!val) return;
-        updateState(setCustomIcon(state, itemKey, { kind: "emoji", value: Array.from(val).slice(0, 4).join("") }));
-        modalHandle?.close();
-      };
-
-      let urlApplyBusy = false;
-      const urlApplyBtn = ui.button("Apply", () => void applyUrl());
-
-      const applyUrl = async () => {
-        if (urlApplyBusy) return;
-        const safe = sanitizeIconUrl(urlInput.value);
-        if (!safe) {
-          ui.toast({ title: "Invalid icon URL", body: "Use an https://, http://, or data:image/ URL.", icon: I.info });
+      const applyActiveTab = async () => {
+        if (saveBusy) return;
+        if (activeTab === "preset") {
+          updateState(setCustomIcon(state, itemKey, { kind: "preset", id: selectedPresetId, color: selectedColor }));
+          modalHandle?.close();
           return;
         }
-        let finalValue = safe;
-        if (!isCspAllowedGeminiImageUrl(safe)) {
-          urlApplyBusy = true;
-          const prevLabel = urlApplyBtn.textContent;
-          urlApplyBtn.disabled = true;
-          urlApplyBtn.textContent = "Loading…";
+        if (activeTab === "emoji") {
+          const val = emojiInput.value.trim();
+          if (!val) {
+            ui.toast({
+              title: t("请输入 Emoji", "Enter an emoji"),
+              body: t("请先输入或点选一个 Emoji。", "Type or pick an emoji first."),
+              icon: I.info,
+            });
+            return;
+          }
+          updateState(setCustomIcon(state, itemKey, { kind: "emoji", value: Array.from(val).slice(0, 4).join("") }));
+          modalHandle?.close();
+          return;
+        }
+
+        const safeMain = sanitizeIconUrl(urlInput.value);
+        if (!safeMain) {
+          ui.toast({
+            title: t("图标链接无效", "Invalid icon URL"),
+            body: t("请使用 https://、http:// 或 data:image/ 链接。", "Use an https://, http://, or data:image/ URL."),
+            icon: I.info,
+          });
+          return;
+        }
+        const darkRaw = darkUrlInput.value.trim();
+        const safeDark = darkRaw ? sanitizeIconUrl(darkRaw) : null;
+        if (darkRaw && !safeDark) {
+          ui.toast({
+            title: t("深色模式图标链接无效", "Invalid dark-mode icon URL"),
+            body: t("请使用 https://、http:// 或 data:image/ 链接，或留空。", "Use an https://, http://, or data:image/ URL, or leave blank."),
+            icon: I.info,
+          });
+          return;
+        }
+
+        const needsFetch = !isCspAllowedGeminiImageUrl(safeMain) || (safeDark !== null && !isCspAllowedGeminiImageUrl(safeDark));
+        let finalMain = safeMain;
+        let finalDark = safeDark ?? undefined;
+        if (needsFetch) {
+          saveBusy = true;
+          const prevLabel = saveBtn.textContent;
+          saveBtn.disabled = true;
+          saveBtn.textContent = t("加载中…", "Loading…");
           try {
-            finalValue = await fetchExternalImageAsDataUrl(safe, { maxSize: 64 });
+            finalMain = await resolveUrlForRender(safeMain);
+            if (safeDark) finalDark = await resolveUrlForRender(safeDark);
           } catch (err) {
             ui.toast({
-              title: "Could not load external icon",
-              body: err instanceof Error ? err.message : "Failed to fetch external image.",
+              title: t("无法加载外部图标", "Could not load external icon"),
+              body: err instanceof Error ? err.message : t("获取外部图片失败。", "Failed to fetch external image."),
               icon: I.info,
             });
             return;
           } finally {
-            urlApplyBusy = false;
-            urlApplyBtn.disabled = false;
-            urlApplyBtn.textContent = prevLabel;
+            saveBusy = false;
+            saveBtn.disabled = false;
+            saveBtn.textContent = prevLabel;
           }
         }
-        updateState(setCustomIcon(state, itemKey, { kind: "url", value: finalValue }));
+
+        const useAdaptive = !finalDark && isSvgIconUrl(urlInput.value) && svgAdaptive;
+        updateState(
+          setCustomIcon(state, itemKey, {
+            kind: "url",
+            value: finalMain,
+            ...(finalDark ? { darkValue: finalDark } : {}),
+            ...(useAdaptive ? { adaptive: true } : {}),
+          }),
+        );
         modalHandle?.close();
       };
 
-      emojiInput.addEventListener("keydown", (e: KeyboardEvent) => {
-        if (e.key === "Enter" && !e.isComposing) {
+      const onEnterSubmit = (e: KeyboardEvent) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
           e.preventDefault();
           e.stopPropagation();
-          applyEmoji();
+          void applyActiveTab();
         }
-      });
-      urlInput.addEventListener("keydown", (e: KeyboardEvent) => {
-        if (e.key === "Enter" && !e.isComposing) {
-          e.preventDefault();
-          e.stopPropagation();
-          void applyUrl();
-        }
-      });
+      };
+      emojiInput.addEventListener("keydown", onEnterSubmit);
+      urlInput.addEventListener("keydown", onEnterSubmit);
+      darkUrlInput.addEventListener("keydown", onEnterSubmit);
 
-      const content = h(
-        "div",
-        { class: "ggpp-bm-picker" },
-        h(
-          "div",
-          { class: "ggpp-bm-picker-sec" },
-          h("div", { class: "ggpp-bm-picker-label" }, "Built-in icon & color"),
-          presetGrid,
-          colorRow,
-          h("div", { class: "ggpp-bm-input-row" }, ui.button("Apply icon", applyPreset, "primary")),
-        ),
-        h(
-          "div",
-          { class: "ggpp-bm-picker-sec" },
-          h("div", { class: "ggpp-bm-picker-label" }, "Or use an Emoji"),
-          h("div", { class: "ggpp-bm-input-row" }, emojiInput, ui.button("Apply", applyEmoji)),
-        ),
-        h(
-          "div",
-          { class: "ggpp-bm-picker-sec" },
-          h("div", { class: "ggpp-bm-picker-label" }, "Or paste an image URL"),
-          h("div", { class: "ggpp-bm-input-row" }, urlInput, urlApplyBtn),
-        ),
-      );
+      const content = h("div", { class: "ggpp-bm-picker" }, tabBar, urlPanel, presetPanel, emojiPanel);
 
       modalHandle = ui.modal({
-        title: `Icon for ${label}`,
+        title: t(`图标设置 · ${label}`, `Icon for ${label}`),
         icon: I.palette,
-        width: 420,
+        width: 460,
         className: "ggpp-bm-modal",
         content,
         footer: [
           ui.button(
-            "Reset to default",
+            t("恢复默认", "Reset to default"),
             () => {
               updateState(setCustomIcon(state, itemKey, null));
               modalHandle?.close();
             },
             "ghost",
           ),
-          ui.button("Close", () => modalHandle?.close()),
+          ui.button(t("取消", "Cancel"), () => modalHandle?.close(), "ghost"),
+          saveBtn,
         ],
+      });
+
+      queueMicrotask(() => {
+        autoResizeTextarea(urlInput);
+        autoResizeTextarea(darkUrlInput);
       });
     }
 
     const resolvingExternalUrls = new Set<string>();
 
     function maybeInlineExternalIcon(itemKey: string, custom: CustomIconSpec | null) {
-      if (!custom || custom.kind !== "url" || isCspAllowedGeminiImageUrl(custom.value)) return;
-      const cacheKey = `${itemKey}\0${custom.value}`;
-      if (resolvingExternalUrls.has(cacheKey)) return;
-      resolvingExternalUrls.add(cacheKey);
-      void fetchExternalImageAsDataUrl(custom.value, { maxSize: 64 })
-        .then((dataUrl) => {
-          const cur = state.icons[itemKey];
-          if (cur?.kind === "url" && cur.value === custom.value) {
-            updateState(setCustomIcon(state, itemKey, { kind: "url", value: dataUrl }));
-          }
-        })
-        .catch(() => {
-          // Leave untouched if the remote host is unreachable.
-        });
+      if (!custom || custom.kind !== "url") return;
+      const targets: Array<{ field: "value" | "darkValue"; url: string }> = [];
+      if (!isCspAllowedGeminiImageUrl(custom.value)) targets.push({ field: "value", url: custom.value });
+      if (custom.darkValue && !isCspAllowedGeminiImageUrl(custom.darkValue)) {
+        targets.push({ field: "darkValue", url: custom.darkValue });
+      }
+      for (const target of targets) {
+        const cacheKey = `${itemKey}\0${target.field}\0${target.url}`;
+        if (resolvingExternalUrls.has(cacheKey)) continue;
+        resolvingExternalUrls.add(cacheKey);
+        void fetchExternalImageAsDataUrl(target.url, { maxSize: 64 })
+          .then((dataUrl) => {
+            const cur = state.icons[itemKey];
+            if (cur?.kind !== "url") return;
+            if (target.field === "value" && cur.value === target.url) {
+              updateState(setCustomIcon(state, itemKey, { ...cur, value: dataUrl }));
+            } else if (target.field === "darkValue" && cur.darkValue === target.url) {
+              updateState(setCustomIcon(state, itemKey, { ...cur, darkValue: dataUrl }));
+            }
+          })
+          .catch(() => {
+            // Leave untouched if the remote host is unreachable.
+          });
+      }
     }
 
     function applyRowIcon(rowEl: HTMLElement, itemKey: string, label: string, fixedFooter: boolean) {
@@ -916,7 +1658,8 @@ export default definePlugin({
         return;
       }
 
-      const sig = custom ? JSON.stringify(custom) : `auto:${label}`;
+      const isDark = ui.theme() === "dark";
+      const sig = `${isDark ? 1 : 0}|${custom ? JSON.stringify(custom) : `auto:${label}`}`;
       if (slot) {
         if (isLeafIconSlot(slot)) {
           if (slot.dataset.ggppBmIconSig === sig && existingSibling && slot.classList.contains("ggpp-bm-native-hidden")) {
@@ -925,7 +1668,7 @@ export default definePlugin({
           existingInjected?.remove();
           existingSibling?.remove();
           slot.classList.remove("ggpp-bm-slot-replaced");
-          const iconEl = buildCustomIconEl(custom, needsAuto ? label : null);
+          const iconEl = buildCustomIconEl(custom, needsAuto ? label : null, isDark);
           if (!iconEl) return;
           iconEl.classList.add("ggpp-bm-icon-sibling");
           if (typeof getComputedStyle === "function") {
@@ -941,7 +1684,7 @@ export default definePlugin({
           existingSibling?.remove();
           slot.classList.remove("ggpp-bm-native-hidden");
           slot.querySelector(":scope > .ggpp-bm-icon")?.remove();
-          const iconEl = buildCustomIconEl(custom, needsAuto ? label : null);
+          const iconEl = buildCustomIconEl(custom, needsAuto ? label : null, isDark);
           if (!iconEl) return;
           slot.classList.add("ggpp-bm-slot-replaced");
           slot.prepend(iconEl);
@@ -950,7 +1693,7 @@ export default definePlugin({
       } else {
         if (rowEl.dataset.ggppBmIconSig === sig && existingInjected) return;
         existingInjected?.remove();
-        const iconEl = buildCustomIconEl(custom, needsAuto ? label : null);
+        const iconEl = buildCustomIconEl(custom, needsAuto ? label : null, isDark);
         if (!iconEl) return;
         iconEl.classList.add("ggpp-bm-icon-injected");
         rowEl.prepend(iconEl);
@@ -1238,7 +1981,8 @@ export default definePlugin({
         const pinRank = new Map(state.pinned.map((k, i) => [k, i]));
         topPinnedRows.sort((a, b) => (pinRank.get(a.key) ?? 0) - (pinRank.get(b.key) ?? 0));
         const topKeys = topPinnedRows.map((r) => r.key);
-        const pinnedSig = `${ctx.settings.showControls ? 1 : 0}|${ctx.settings.autoFillMissingIcons ? 1 : 0}|${topKeys.map((k) => `${k}:${JSON.stringify(state.icons[k] ?? null)}`).join(",")}`;
+        const isDark = ui.theme() === "dark";
+        const pinnedSig = `${isDark ? 1 : 0}|${ctx.settings.showControls ? 1 : 0}|${ctx.settings.autoFillMissingIcons ? 1 : 0}|${topKeys.map((k) => `${k}:${JSON.stringify(state.icons[k] ?? null)}`).join(",")}`;
         if (!existingPinnedGroup || existingPinnedGroup.dataset.ggppBmSig !== pinnedSig) {
           existingPinnedGroup?.remove();
           const group = h(
@@ -1252,7 +1996,7 @@ export default definePlugin({
             const customSpec = state.icons[row.key] ?? null;
             const slot = findItemIconSlot(row.el);
             const iconNode =
-              buildCustomIconEl(customSpec, !customSpec && ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot) ? row.label : null) ??
+              buildCustomIconEl(customSpec, !customSpec && ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot) ? row.label : null, isDark) ??
               (slot ? (slot.cloneNode(true) as HTMLElement) : null);
             if (iconNode) {
               iconNode.classList.remove("ggpp-bm-icon-injected", "ggpp-bm-icon-sibling", "ggpp-bm-native-hidden");
@@ -1324,7 +2068,8 @@ export default definePlugin({
       const existingRevealed = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-revealed-group");
       const existingBar = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
       if (revealHidden && hiddenRows.length > 0) {
-        const revSig = hiddenRows.map((r) => `${r.key}:${JSON.stringify(state.icons[r.key] ?? null)}`).join(",");
+        const isDark = ui.theme() === "dark";
+        const revSig = `${isDark ? 1 : 0}|${hiddenRows.map((r) => `${r.key}:${JSON.stringify(state.icons[r.key] ?? null)}`).join(",")}`;
         if (!existingRevealed || existingRevealed.dataset.ggppBmSig !== revSig) {
           existingRevealed?.remove();
           const revGroup = h("div", {
@@ -1338,7 +2083,7 @@ export default definePlugin({
             const customSpec = state.icons[row.key] ?? null;
             const slot = findItemIconSlot(row.el);
             const iconNode =
-              buildCustomIconEl(customSpec, !customSpec && ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot) ? row.label : null) ??
+              buildCustomIconEl(customSpec, !customSpec && ctx.settings.autoFillMissingIcons && isMissingIconSlot(slot) ? row.label : null, isDark) ??
               (slot ? (slot.cloneNode(true) as HTMLElement) : null);
             if (iconNode) {
               iconNode.classList.remove("ggpp-bm-icon-injected", "ggpp-bm-icon-sibling", "ggpp-bm-native-hidden");

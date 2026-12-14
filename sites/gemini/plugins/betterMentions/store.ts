@@ -6,7 +6,14 @@
 export type CustomIconSpec =
   | { kind: "preset"; id: string; color?: string }
   | { kind: "emoji"; value: string }
-  | { kind: "url"; value: string };
+  | { kind: "url"; value: string; darkValue?: string; adaptive?: boolean };
+
+export interface SavedLibraryIcon {
+  name: string;
+  url: string;
+  darkUrl?: string;
+  adaptive?: boolean;
+}
 
 export interface MentionState {
   /** Normalized item keys pinned by the user (order preserved). */
@@ -17,6 +24,36 @@ export interface MentionState {
   icons: Record<string, CustomIconSpec>;
   /** Normalized item keys hidden by the user. */
   hidden: string[];
+  /** User-saved reusable custom icon URLs (Template_shortcuts.js style library). */
+  iconLibrary?: SavedLibraryIcon[];
+}
+
+export const DEFAULT_ICON_LIBRARY: readonly SavedLibraryIcon[] = [
+  { name: "Gemini", url: "https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png" },
+  { name: "GitHub", url: "https://www.google.com/s2/favicons?domain=github.com&sz=64" },
+  { name: "Google", url: "https://www.google.com/s2/favicons?domain=google.com&sz=64" },
+  { name: "Notion", url: "https://www.google.com/s2/favicons?domain=notion.so&sz=64" },
+  { name: "Linear", url: "https://www.google.com/s2/favicons?domain=linear.app&sz=64" },
+  { name: "Slack", url: "https://www.google.com/s2/favicons?domain=slack.com&sz=64" },
+  { name: "Figma", url: "https://www.google.com/s2/favicons?domain=figma.com&sz=64" },
+  { name: "Vercel", url: "https://www.google.com/s2/favicons?domain=vercel.com&sz=64" },
+  { name: "YouTube", url: "https://www.google.com/s2/favicons?domain=youtube.com&sz=64" },
+  { name: "X / Twitter", url: "https://www.google.com/s2/favicons?domain=x.com&sz=64" },
+  { name: "Reddit", url: "https://www.google.com/s2/favicons?domain=reddit.com&sz=64" },
+  { name: "Stack Overflow", url: "https://www.google.com/s2/favicons?domain=stackoverflow.com&sz=64" },
+];
+
+export const QUICK_PICK_EMOJIS = [
+  "🚀", "💻", "🔧", "⚡", "✨", "🧠", "🌐", "📁",
+  "🔍", "🎨", "📌", "🤖", "📦", "🛠️", "🔥", "💡",
+] as const;
+
+export function isSvgIconUrl(raw: string): boolean {
+  const s = raw.trim();
+  if (!s) return false;
+  if (/^data:image\/svg\+xml/i.test(s)) return true;
+  const path = s.split(/[?#]/, 1)[0]?.toLowerCase() ?? "";
+  return path.endsWith(".svg");
 }
 
 export interface IconPreset {
@@ -238,16 +275,81 @@ export function normalizeMentionState(raw: unknown): MentionState {
         icons[nk] = { kind: "emoji", value: Array.from(sp.value.trim()).slice(0, 4).join("") };
       } else if (sp.kind === "url" && typeof sp.value === "string") {
         const safe = sanitizeIconUrl(sp.value);
-        if (safe) icons[nk] = { kind: "url", value: safe };
+        if (safe) {
+          const safeDark = typeof sp.darkValue === "string" ? sanitizeIconUrl(sp.darkValue) : null;
+          const adaptive = sp.adaptive === true;
+          icons[nk] = {
+            kind: "url",
+            value: safe,
+            ...(safeDark ? { darkValue: safeDark } : {}),
+            ...(adaptive ? { adaptive: true } : {}),
+          };
+        }
       }
     }
+  }
+  let iconLibrary: SavedLibraryIcon[] | undefined;
+  if (Array.isArray(obj.iconLibrary)) {
+    const seen = new Set<string>();
+    const cleaned: SavedLibraryIcon[] = [];
+    for (const rawItem of obj.iconLibrary) {
+      if (!rawItem || typeof rawItem !== "object") continue;
+      const item = rawItem as Record<string, unknown>;
+      const safeUrl = typeof item.url === "string" ? sanitizeIconUrl(item.url) : null;
+      if (!safeUrl || seen.has(safeUrl)) continue;
+      seen.add(safeUrl);
+      const name = typeof item.name === "string" && item.name.trim() ? item.name.trim().slice(0, 60) : "Icon";
+      const safeDark = typeof item.darkUrl === "string" ? sanitizeIconUrl(item.darkUrl) : null;
+      cleaned.push({
+        name,
+        url: safeUrl,
+        ...(safeDark ? { darkUrl: safeDark } : {}),
+        ...(item.adaptive === true ? { adaptive: true } : {}),
+      });
+      if (cleaned.length >= 60) break;
+    }
+    if (cleaned.length) iconLibrary = cleaned;
   }
   return {
     pinned: uniq(obj.pinned),
     order,
     icons,
     hidden: uniq(obj.hidden),
+    ...(iconLibrary ? { iconLibrary } : {}),
   };
+}
+
+export function addLibraryIcon(state: MentionState, entry: SavedLibraryIcon): MentionState {
+  const safeUrl = sanitizeIconUrl(entry.url);
+  if (!safeUrl) return state;
+  const existing = state.iconLibrary ?? [];
+  const safeDark = entry.darkUrl ? sanitizeIconUrl(entry.darkUrl) : null;
+  const next: SavedLibraryIcon = {
+    name: entry.name.trim().slice(0, 60) || "Icon",
+    url: safeUrl,
+    ...(safeDark ? { darkUrl: safeDark } : {}),
+    ...(entry.adaptive ? { adaptive: true } : {}),
+  };
+  const idx = existing.findIndex((x) => x.url === safeUrl);
+  const updated =
+    idx >= 0
+      ? existing.map((item, i) => (i === idx ? next : item))
+      : [next, ...existing].slice(0, 60);
+  return {
+    ...state,
+    iconLibrary: updated,
+  };
+}
+
+export function removeLibraryIcon(state: MentionState, url: string): MentionState {
+  const existing = state.iconLibrary ?? [];
+  const next = existing.filter((x) => x.url !== url);
+  if (next.length === existing.length) return state;
+  if (!next.length) {
+    const { iconLibrary: _drop, ...rest } = state;
+    return rest;
+  }
+  return { ...state, iconLibrary: next };
 }
 
 export function togglePin(state: MentionState, key: string): MentionState {
