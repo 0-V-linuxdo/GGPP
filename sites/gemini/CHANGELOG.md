@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.117 - 2026-12-14
+
+- **New plugin: EditMentions (`editMentions`)**: Support typing `@` while editing a sent user message to pop up a Gemini-native mention picker with connectors and styles, keyboard navigation (`↑`/`↓`/`Enter`/`Tab`/`Esc`), automatic sync from the main composer's `@` menu, and full inheritance of `BetterMentions` pinned order, custom icons, hidden items, and hidden categories.
+
 ## 0.2.116 - 2026-12-14
 
 - **BetterMentions Complete Hide Coverage (`betterMentions`)**: Allow hiding fixed-footer action rows (such as `View all connectors` / `查看所有连接器`) via a hover hide button while keeping them non-pinnable and non-reorderable; add the missing hover hide button to `Pinned` group proxy rows (`pinMode: "top"`); generalize whole-category hiding (`hiddenSections`) to every section header (`Connectors`, `Skills`, `Styles`, etc.) with one-click recovery in `Show` and `Restore all`; and automatically collapse section headers when every row inside them has been hidden.

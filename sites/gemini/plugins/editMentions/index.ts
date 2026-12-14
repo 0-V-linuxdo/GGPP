@@ -1,0 +1,853 @@
+import { definePlugin } from "../../shims/types";
+import { getKernelFacade } from "../../runtime";
+import { eventElement, h, icon } from "../../../../src/lib/dom";
+import { isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
+import type { GeminiApi } from "../gemini";
+import type { UiApi } from "../ui";
+import {
+  collectPopupSections,
+  findItemIconSlot,
+  isMentionPopup,
+  MENTION_POPUP_SEL,
+} from "../betterMentions/dom";
+import {
+  emptyMentionState,
+  getIconPreset,
+  isFixedFooterLabel,
+  normalizeMentionKey,
+  normalizeMentionState,
+  resolveAutoIcon,
+  type CustomIconSpec,
+  type MentionState,
+} from "../betterMentions/store";
+import {
+  applyMentionCompletion,
+  filterAndGroupEditMentions,
+  findActiveAtMentionToken,
+  isEditMessageTextarea,
+  mergeMentionCatalog,
+  normalizeCatalogData,
+  type ActiveAtMentionToken,
+  type MentionCatalogEntry,
+} from "./helper";
+
+const AT_ICON = [
+  "M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8z",
+  "M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94",
+];
+
+const REFRESH_ICON = [
+  "M21 12a9 9 0 1 1-2.64-6.36",
+  "M21 3v6h-6",
+];
+
+const PIN_ICON = [
+  "M12 17v5",
+  "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z",
+];
+
+const CSS = `
+.ggpp-em-popup {
+  position: fixed;
+  z-index: 42;
+  width: clamp(260px, 340px, calc(100vw - 24px));
+  max-height: 320px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: var(--ggpp-surface, #1e1f20);
+  color: var(--ggpp-fg, #e3e3e3);
+  border: 1px solid var(--ggpp-border, rgb(255 255 255 / 12%));
+  box-shadow: 0 10px 28px rgb(0 0 0 / 34%), 0 2px 8px rgb(0 0 0 / 20%);
+  overflow: hidden;
+  pointer-events: auto;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+.ggpp-em-popup[hidden] {
+  display: none !important;
+}
+.ggpp-em-list {
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overscroll-behavior: contain;
+}
+.ggpp-em-sec-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ggpp-muted, #9aa0a6);
+  user-select: none;
+}
+.ggpp-em-row {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.3;
+  transition: background 0.1s ease;
+}
+.ggpp-em-row:hover,
+.ggpp-em-row.ggpp-em-active {
+  background: var(--ggpp-hover, rgb(227 227 227 / 10%));
+}
+.ggpp-em-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ggpp-em-pin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ggpp-muted, #9aa0a6);
+  opacity: 0.72;
+  flex: 0 0 auto;
+}
+.ggpp-em-icon {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  overflow: hidden;
+}
+.ggpp-em-icon-preset {
+  color: var(--ggpp-em-c, #a8c7fa);
+  background: color-mix(in srgb, var(--ggpp-em-c, #a8c7fa) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ggpp-em-c, #a8c7fa) 32%, transparent);
+}
+.ggpp-em-icon-monogram {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ggpp-em-c, #a8c7fa);
+  background: color-mix(in srgb, var(--ggpp-em-c, #a8c7fa) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ggpp-em-c, #a8c7fa) 32%, transparent);
+}
+.ggpp-em-icon-emoji {
+  font-size: 15px;
+  line-height: 1;
+}
+.ggpp-em-icon-url img {
+  width: 20px;
+  height: 20px;
+  object-fit: contain;
+  border-radius: 4px;
+  display: block;
+}
+.ggpp-em-icon-adaptive {
+  filter: invert(1) brightness(1.15);
+}
+.ggpp-em-empty {
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ggpp-muted, #9aa0a6);
+}
+.ggpp-em-sync-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 1px solid var(--ggpp-border, rgb(255 255 255 / 16%));
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+  color: var(--ggpp-fg, #e3e3e3);
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ggpp-em-sync-btn:hover {
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 18%, transparent);
+  border-color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-em-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-top: 1px solid var(--ggpp-border, rgb(255 255 255 / 8%));
+  font-size: 11px;
+  color: var(--ggpp-muted, #9aa0a6);
+  user-select: none;
+}
+.ggpp-em-icon-btn {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ggpp-muted, #9aa0a6);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.ggpp-em-icon-btn:hover {
+  color: var(--ggpp-fg, #e3e3e3);
+  background: var(--ggpp-hover, rgb(227 227 227 / 10%));
+}
+`;
+
+function isZhLocale(): boolean {
+  const lang =
+    (typeof document !== "undefined" ? document.documentElement?.lang : "") ||
+    (typeof navigator !== "undefined" ? navigator.language : "") ||
+    "";
+  return lang.toLowerCase().startsWith("zh");
+}
+
+function buildEditMentionIcon(
+  entry: MentionCatalogEntry,
+  customSpec: CustomIconSpec | null,
+  autoFillMissingIcons: boolean,
+  isDark: boolean,
+): HTMLElement | null {
+  if (customSpec) {
+    if (customSpec.kind === "preset") {
+      const preset = getIconPreset(customSpec.id);
+      if (preset) {
+        const color = customSpec.color || preset.defaultColor;
+        const el = h("span", { class: "ggpp-em-icon ggpp-em-icon-preset", "aria-hidden": "true" }, icon(preset.paths, 13));
+        el.style.setProperty("--ggpp-em-c", color);
+        return el;
+      }
+    } else if (customSpec.kind === "emoji") {
+      return h("span", { class: "ggpp-em-icon ggpp-em-icon-emoji", "aria-hidden": "true" }, customSpec.value);
+    } else if (customSpec.kind === "url") {
+      const src = isDark && customSpec.darkValue ? customSpec.darkValue : customSpec.value;
+      const adaptiveCls = isDark && !customSpec.darkValue && customSpec.adaptive ? "ggpp-em-icon-adaptive" : undefined;
+      const img = h("img", { src, alt: "", referrerpolicy: "no-referrer", class: adaptiveCls });
+      return h("span", { class: "ggpp-em-icon ggpp-em-icon-url", "aria-hidden": "true" }, img);
+    }
+  }
+
+  if (entry.iconUrl && (entry.iconUrl.startsWith("data:image/") || isCspAllowedGeminiImageUrl(entry.iconUrl))) {
+    const img = h("img", { src: entry.iconUrl, alt: "", referrerpolicy: "no-referrer" });
+    return h("span", { class: "ggpp-em-icon ggpp-em-icon-url", "aria-hidden": "true" }, img);
+  }
+
+  if (!autoFillMissingIcons) return null;
+  const auto = resolveAutoIcon(entry.label);
+  if (auto.kind === "preset") {
+    const el = h("span", { class: "ggpp-em-icon ggpp-em-icon-preset", "aria-hidden": "true" }, icon(auto.preset.paths, 13));
+    el.style.setProperty("--ggpp-em-c", auto.color);
+    return el;
+  }
+  const el = h("span", { class: "ggpp-em-icon ggpp-em-icon-monogram", "aria-hidden": "true" }, auto.text);
+  el.style.setProperty("--ggpp-em-c", auto.color);
+  return el;
+}
+
+function setNativeTextareaValue(ta: HTMLTextAreaElement, nextValue: string, nextCaret: number, insertedData: string): void {
+  const protoSetter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+  if (protoSetter) {
+    protoSetter.call(ta, nextValue);
+  } else {
+    ta.value = nextValue;
+  }
+  try {
+    ta.focus();
+    ta.setSelectionRange(nextCaret, nextCaret);
+  } catch {
+    /* ignore */
+  }
+  try {
+    ta.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        cancelable: false,
+        inputType: "insertReplacementText",
+        data: insertedData,
+      }),
+    );
+  } catch {
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  ta.dispatchEvent(new Event("change", { bubbles: true }));
+}
+
+function extractNativeIconUrl(row: HTMLElement): string | undefined {
+  const slot = findItemIconSlot(row);
+  const scope = slot ?? row;
+  const imgs = Array.from(scope.querySelectorAll("img"));
+  for (const img of imgs) {
+    if (img.closest(".ggpp-bm-icon")) continue;
+    const src = (img.getAttribute("src") || img.src || "").trim();
+    if (!src) continue;
+    if (src.startsWith("data:image/") || isCspAllowedGeminiImageUrl(src)) {
+      return src;
+    }
+  }
+  return undefined;
+}
+
+function harvestNativeMentionPopups(): MentionCatalogEntry[] {
+  const popups = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL)).filter((el) =>
+    isMentionPopup(el),
+  );
+  if (!popups.length) return [];
+
+  const harvested: MentionCatalogEntry[] = [];
+  for (const popup of popups) {
+    const sections = collectPopupSections(popup);
+    for (const sec of sections) {
+      const sectionLabel = sec.headerText || "Connectors";
+      const sectionKey = sec.sectionKey || normalizeMentionKey(sectionLabel) || "connectors";
+      for (const item of sec.items) {
+        if (item.fixedFooter || isFixedFooterLabel(item.label)) continue;
+        const iconUrl = extractNativeIconUrl(item.el);
+        harvested.push({
+          key: item.key,
+          label: item.label,
+          sectionKey,
+          sectionLabel,
+          ...(iconUrl ? { iconUrl } : {}),
+        });
+      }
+    }
+  }
+  return harvested;
+}
+
+export default definePlugin({
+  id: "editMentions",
+  name: "EditMentions",
+  description: "Trigger the @ mention popup when editing a sent user message so you can pick connectors and styles just like in the main composer.",
+  tags: ["Composer"],
+  icon: AT_ICON,
+  enabledByDefault: true,
+  updated: "2026-12-14",
+  dependencies: ["gemini", "ui"],
+  liveSettings: true,
+  settings: {},
+  async start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
+    const ui = ctx.use<UiApi>("ui");
+    ctx.css(CSS);
+
+    const t = (zh: string, en: string) => (isZhLocale() ? zh : en);
+
+    let catalog: MentionCatalogEntry[] = normalizeCatalogData(await ctx.data.get("catalog", []));
+    let bmStateOverride: MentionState | null = null;
+    let activeTextarea: HTMLTextAreaElement | null = null;
+    let activeToken: ActiveAtMentionToken | null = null;
+    let flatEntries: MentionCatalogEntry[] = [];
+    let rowButtons: HTMLButtonElement[] = [];
+    let activeIndex = 0;
+    let dismissedToken: { target: HTMLTextAreaElement; start: number } | null = null;
+    let probing = false;
+    let autoProbedOnce = false;
+    let harvestScheduled = false;
+
+    const popup = h("div", {
+      class: "ggpp-em-popup",
+      role: "listbox",
+      hidden: true,
+    });
+    const listEl = h("div", { class: "ggpp-em-list" });
+    const footerHint = h("span", {}, "↑↓ · Enter · Esc");
+    const syncFooterBtn = h(
+      "button",
+      {
+        type: "button",
+        class: "ggpp-em-icon-btn",
+        title: t("从主输入框的 @ 菜单同步选项", "Sync options from main composer's @ menu"),
+      },
+      icon(REFRESH_ICON, 12),
+      h("span", {}, t("同步", "Sync")),
+    );
+    const footerEl = h("div", { class: "ggpp-em-footer" }, footerHint, syncFooterBtn);
+    popup.append(listEl, footerEl);
+
+    const preventFocusLoss = (e: Event) => {
+      e.preventDefault();
+    };
+    popup.addEventListener("mousedown", preventFocusLoss);
+    popup.addEventListener("pointerdown", preventFocusLoss);
+
+    const ensurePopupMounted = () => {
+      const layer = ui.ensureLayer();
+      if (popup.parentElement !== layer) {
+        layer.append(popup);
+      }
+    };
+
+    const getBmState = (): MentionState => {
+      if (bmStateOverride) return bmStateOverride;
+      const api = ctx.tryUse<{ getState?: () => MentionState }>("betterMentions");
+      if (api?.getState) return api.getState();
+      return emptyMentionState();
+    };
+
+    const getBmSettings = () => {
+      const vals = getKernelFacade()?.values("betterMentions") ?? {};
+      return {
+        hideStylesSection: Boolean(vals.hideStylesSection),
+        autoFillMissingIcons: vals.autoFillMissingIcons !== false,
+        pinMode: (vals.pinMode === "top" ? "top" : "section") as "section" | "top",
+      };
+    };
+
+    const persistCatalog = (incoming: readonly MentionCatalogEntry[]) => {
+      if (!incoming.length) return false;
+      const merged = mergeMentionCatalog(catalog, incoming);
+      const changed =
+        merged.length !== catalog.length ||
+        merged.some(
+          (e, i) =>
+            e.key !== catalog[i]?.key ||
+            e.label !== catalog[i]?.label ||
+            e.sectionKey !== catalog[i]?.sectionKey ||
+            e.iconUrl !== catalog[i]?.iconUrl,
+        );
+      if (!changed) return false;
+      catalog = merged;
+      void ctx.data.set("catalog", catalog);
+      return true;
+    };
+
+    const harvestNow = () => {
+      harvestScheduled = false;
+      const entries = harvestNativeMentionPopups();
+      if (entries.length > 0 && persistCatalog(entries)) {
+        if (!popup.hidden && activeTextarea) {
+          updateForTextarea(activeTextarea);
+        }
+      }
+    };
+
+    const scheduleHarvest = () => {
+      if (harvestScheduled) return;
+      harvestScheduled = true;
+      requestAnimationFrame(harvestNow);
+    };
+
+    const syncFromMainComposer = async (silentIfBusy = false): Promise<number> => {
+      if (probing) return 0;
+      const immediate = harvestNativeMentionPopups();
+      if (immediate.length > 0) {
+        persistCatalog(immediate);
+        if (activeTextarea && !popup.hidden) updateForTextarea(activeTextarea);
+        return immediate.length;
+      }
+
+      const editor = gemini.editor?.();
+      if (!editor) return 0;
+      const beforeText = (gemini.editorText?.() ?? editor.textContent ?? "").trim();
+      if (beforeText.length > 0) {
+        if (!silentIfBusy) {
+          ui.toast({
+            title: t("无法自动同步 @ 菜单", "Cannot auto-sync @ menu"),
+            body: t(
+              "主输入框当前有草稿，请在主输入框中手动输入一次 @ 即可自动记住所有选项。",
+              "Main composer has a draft. Type @ once in the main composer to sync options.",
+            ),
+            duration: 3800,
+          });
+        }
+        return 0;
+      }
+
+      const prevTa = activeTextarea;
+      const prevStart = prevTa?.selectionStart ?? null;
+      const prevEnd = prevTa?.selectionEnd ?? null;
+
+      probing = true;
+      try {
+        editor.focus();
+        document.execCommand?.("insertText", false, "@");
+        if (!(editor.textContent ?? "").includes("@")) {
+          editor.textContent = "@";
+          editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
+        }
+        await new Promise<void>((r) => ctx.setTimeout(r, 380));
+        const after = harvestNativeMentionPopups();
+        if (after.length > 0) persistCatalog(after);
+        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        document.execCommand?.("selectAll", false);
+        document.execCommand?.("delete", false);
+        if ((editor.textContent ?? "").trim() === "@") {
+          editor.textContent = "";
+          editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+        }
+        return after.length;
+      } catch {
+        return 0;
+      } finally {
+        probing = false;
+        if (prevTa && prevTa.isConnected) {
+          try {
+            prevTa.focus();
+            if (prevStart !== null && prevEnd !== null) {
+              prevTa.setSelectionRange(prevStart, prevEnd);
+            }
+          } catch {
+            /* ignore */
+          }
+          updateForTextarea(prevTa);
+        }
+      }
+    };
+
+    syncFooterBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      void syncFromMainComposer(false);
+    });
+
+    const closePopup = () => {
+      popup.hidden = true;
+      activeToken = null;
+      flatEntries = [];
+      rowButtons = [];
+      activeIndex = 0;
+    };
+
+    const positionPopup = (ta: HTMLTextAreaElement) => {
+      const rect = ta.getBoundingClientRect();
+      if (rect.width === 0 && rect.height === 0) {
+        closePopup();
+        return;
+      }
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const popupWidth = Math.min(340, Math.max(260, vw - 24));
+      const measuredHeight = popup.offsetHeight || 260;
+      const spaceBelow = vh - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+
+      let top: number;
+      if (spaceBelow >= Math.min(measuredHeight, 200) || spaceBelow >= spaceAbove) {
+        top = Math.min(vh - measuredHeight - 8, rect.bottom + 6);
+      } else {
+        top = Math.max(8, rect.top - measuredHeight - 6);
+      }
+      const left = Math.max(8, Math.min(rect.left, vw - popupWidth - 8));
+
+      popup.style.left = `${Math.round(left)}px`;
+      popup.style.top = `${Math.round(Math.max(8, top))}px`;
+    };
+
+    const setActiveRow = (idx: number) => {
+      if (!rowButtons.length) return;
+      const next = ((idx % rowButtons.length) + rowButtons.length) % rowButtons.length;
+      activeIndex = next;
+      rowButtons.forEach((btn, i) => {
+        const isAct = i === activeIndex;
+        btn.classList.toggle("ggpp-em-active", isAct);
+        btn.setAttribute("aria-selected", isAct ? "true" : "false");
+      });
+      rowButtons[activeIndex]?.scrollIntoView?.({ block: "nearest" });
+    };
+
+    const commitEntry = (entry: MentionCatalogEntry) => {
+      const ta = activeTextarea;
+      const token = activeToken;
+      if (!ta || !token) return;
+      const { nextText, nextCaret } = applyMentionCompletion(ta.value, token, entry.label);
+      dismissedToken = null;
+      closePopup();
+      setNativeTextareaValue(ta, nextText, nextCaret, `@${entry.label} `);
+    };
+
+    const renderPopup = (ta: HTMLTextAreaElement, token: ActiveAtMentionToken) => {
+      ensurePopupMounted();
+      const bmState = getBmState();
+      const bmSettings = getBmSettings();
+      const isDark = ui.theme() === "dark";
+      const groups = filterAndGroupEditMentions(catalog, token.query, bmState, {
+        hideStylesSection: bmSettings.hideStylesSection,
+        pinMode: bmSettings.pinMode,
+        pinnedSectionLabel: t("已置顶", "Pinned"),
+      });
+
+      flatEntries = [];
+      rowButtons = [];
+      listEl.replaceChildren();
+
+      if (catalog.length === 0) {
+        const syncBtn = h(
+          "button",
+          { type: "button", class: "ggpp-em-sync-btn" },
+          icon(REFRESH_ICON, 13),
+          h("span", {}, probing ? t("同步中…", "Syncing…") : t("从 @ 菜单同步", "Sync from @ menu")),
+        );
+        syncBtn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          void syncFromMainComposer(false);
+        });
+        listEl.append(
+          h(
+            "div",
+            { class: "ggpp-em-empty" },
+            h(
+              "div",
+              {},
+              probing
+                ? t("正在从主输入框同步 @ 选项…", "Syncing @ options from main composer…")
+                : t("尚未同步 @ 选项，点击同步或在主输入框输入一次 @。", "No @ options cached yet. Sync now or type @ once in the main composer."),
+            ),
+            syncBtn,
+          ),
+        );
+        popup.hidden = false;
+        positionPopup(ta);
+        if (!autoProbedOnce && !probing) {
+          autoProbedOnce = true;
+          void syncFromMainComposer(true);
+        }
+        return;
+      }
+
+      if (groups.length === 0) {
+        listEl.append(
+          h(
+            "div",
+            { class: "ggpp-em-empty" },
+            h("div", {}, t(`未找到匹配 “@${token.query}” 的选项`, `No matches for "@${token.query}"`)),
+          ),
+        );
+        popup.hidden = false;
+        positionPopup(ta);
+        return;
+      }
+
+      const pinnedSet = new Set(bmState.pinned);
+
+      for (const group of groups) {
+        listEl.append(h("div", { class: "ggpp-em-sec-hdr" }, group.sectionLabel));
+        for (const entry of group.items) {
+          const rowIndex = flatEntries.length;
+          flatEntries.push(entry);
+          const customSpec = bmState.icons[entry.key] ?? null;
+          const iconEl = buildEditMentionIcon(entry, customSpec, bmSettings.autoFillMissingIcons, isDark);
+          const btn = h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-em-row",
+              role: "option",
+              "aria-selected": "false",
+            },
+            ...(iconEl ? [iconEl] : []),
+            h("span", { class: "ggpp-em-label" }, entry.label),
+            ...(pinnedSet.has(entry.key) ? [h("span", { class: "ggpp-em-pin", "aria-hidden": "true" }, icon(PIN_ICON, 12))] : []),
+          );
+          btn.addEventListener("mouseenter", () => setActiveRow(rowIndex));
+          btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            commitEntry(entry);
+          });
+          rowButtons.push(btn);
+          listEl.append(btn);
+        }
+      }
+
+      activeIndex = Math.min(activeIndex, Math.max(0, rowButtons.length - 1));
+      popup.hidden = false;
+      setActiveRow(activeIndex);
+      positionPopup(ta);
+    };
+
+    const updateForTextarea = (ta: HTMLTextAreaElement) => {
+      if (!isEditMessageTextarea(ta) || !ta.isConnected) {
+        closePopup();
+        return;
+      }
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      if (start === null || end === null || start !== end) {
+        closePopup();
+        return;
+      }
+      const token = findActiveAtMentionToken(ta.value, start);
+      if (!token) {
+        dismissedToken = null;
+        closePopup();
+        return;
+      }
+      if (dismissedToken && dismissedToken.target === ta && dismissedToken.start === token.start) {
+        closePopup();
+        return;
+      }
+      activeTextarea = ta;
+      activeToken = token;
+      activeIndex = 0;
+      renderPopup(ta, token);
+    };
+
+    const onInputOrCaret = (e: Event) => {
+      if (probing) return;
+      const target = eventElement(e.target);
+      if (!isEditMessageTextarea(target)) return;
+      updateForTextarea(target);
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (probing) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Enter" || e.key === "Tab" || e.key === "Escape") {
+        return;
+      }
+      const target = eventElement(e.target);
+      if (!isEditMessageTextarea(target)) return;
+      updateForTextarea(target);
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (popup.hidden || !activeTextarea || !activeToken) return;
+      const target = eventElement(e.target);
+      if (target !== activeTextarea) return;
+
+      if (e.key === "ArrowDown") {
+        if (rowButtons.length > 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          setActiveRow(activeIndex + 1);
+        }
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        if (rowButtons.length > 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          setActiveRow(activeIndex - 1);
+        }
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        if (flatEntries.length > 0) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          commitEntry(flatEntries[activeIndex] ?? flatEntries[0]);
+        }
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        dismissedToken = { target: activeTextarea, start: activeToken.start };
+        closePopup();
+      }
+    };
+
+    const onFocusOut = (e: FocusEvent) => {
+      if (probing) return;
+      const target = eventElement(e.target);
+      if (target !== activeTextarea) return;
+      const nextTarget = eventElement(e.relatedTarget);
+      if (nextTarget && popup.contains(nextTarget)) return;
+      closePopup();
+    };
+
+    const onDocumentPointerDown = (e: Event) => {
+      if (popup.hidden) return;
+      const target = eventElement(e.target);
+      if (!target) return;
+      if (popup.contains(target) || target === activeTextarea) return;
+      closePopup();
+    };
+
+    const onViewportMove = () => {
+      if (popup.hidden || !activeTextarea) return;
+      if (!activeTextarea.isConnected) {
+        closePopup();
+        return;
+      }
+      positionPopup(activeTextarea);
+    };
+
+    document.addEventListener("input", onInputOrCaret, true);
+    document.addEventListener("click", onInputOrCaret, true);
+    document.addEventListener("keyup", onKeyUp, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("focusout", onFocusOut, true);
+    document.addEventListener("pointerdown", onDocumentPointerDown, true);
+    window.addEventListener("resize", onViewportMove);
+    window.addEventListener("scroll", onViewportMove, true);
+
+    const mo = new MutationObserver((records) => {
+      for (const r of records) {
+        if (r.addedNodes.length > 0) {
+          scheduleHarvest();
+          break;
+        }
+      }
+    });
+    if (document.body) {
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+    scheduleHarvest();
+
+    ctx.on("data:changed", (payload: { key?: string; value?: unknown }) => {
+      if (!payload?.key) return;
+      if (payload.key === "betterMentions:state") {
+        bmStateOverride = normalizeMentionState(payload.value);
+        if (!popup.hidden && activeTextarea) updateForTextarea(activeTextarea);
+      } else if (payload.key === "autoConnectConnector:discovered" && Array.isArray(payload.value)) {
+        const incoming: MentionCatalogEntry[] = payload.value
+          .filter((x): x is string => typeof x === "string" && x.trim().length > 0)
+          .map((label) => ({
+            key: normalizeMentionKey(label),
+            label: label.trim(),
+            sectionKey: "connectors",
+            sectionLabel: "Connectors",
+          }));
+        if (persistCatalog(incoming) && !popup.hidden && activeTextarea) {
+          updateForTextarea(activeTextarea);
+        }
+      }
+    });
+
+    ctx.on("settings:betterMentions", () => {
+      if (!popup.hidden && activeTextarea) updateForTextarea(activeTextarea);
+    });
+
+    ctx.cleanup(() => {
+      mo.disconnect();
+      document.removeEventListener("input", onInputOrCaret, true);
+      document.removeEventListener("click", onInputOrCaret, true);
+      document.removeEventListener("keyup", onKeyUp, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("focusout", onFocusOut, true);
+      document.removeEventListener("pointerdown", onDocumentPointerDown, true);
+      window.removeEventListener("resize", onViewportMove);
+      window.removeEventListener("scroll", onViewportMove, true);
+      popup.remove();
+    });
+  },
+});

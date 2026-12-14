@@ -2587,6 +2587,9 @@ export default definePlugin({
     scheduleScan();
 
     ctx.on("settings:betterMentions", () => scheduleScan());
+    ctx.provide("betterMentions", {
+      getState: () => state,
+    });
 
     ctx.cleanup(() => {
       mo.disconnect();
