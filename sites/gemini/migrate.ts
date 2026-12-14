@@ -1,5 +1,6 @@
 /** Import legacy GG++ settings (ggpp:settings) into Userscript++ plugins.* shape once. */
-import { getU } from "./runtime";
+import { coerceListSetting, getU, serializeListSetting } from "./runtime";
+import { DEFAULT_GREETING_PHRASES, isLegacyOverwrittenGreetingPhrases } from "./plugins/customGreeting";
 
 const LEGACY_GM = "ggpp:settings";
 const LEGACY_LS = "ggpp:settings";
@@ -69,7 +70,7 @@ function applyLegacy(bag: Record<string, any>) {
         if (p.settings?.store) {
           for (const [k, v] of Object.entries(entry)) {
             if (k === "enabled") continue;
-            p.settings.store[k] = v;
+            p.settings.store[k] = (p.settings.def?.[k] as any)?.ggList ? serializeListSetting(v) : v;
           }
         }
       }
@@ -161,5 +162,22 @@ export function preserveLegacyDeclutterDefaults(existingProfile: boolean) {
   }
   try {
     localStorage.setItem(PRESERVE_DECLUTTER_FLAG_V3, "1");
+  } catch {}
+}
+
+/**
+ * Restore the original 3 CustomGreeting default phrases if storage still holds
+ * the untouched legacy overwritten defaults — including when CustomGreeting is
+ * currently disabled so its Settings modal shows the restored defaults too.
+ */
+export function restoreLegacyGreetingDefaults() {
+  const U = getU();
+  try {
+    const store = U.plugins?.customGreeting?.settings?.store;
+    if (!store || typeof store !== "object") return;
+    const phrases = coerceListSetting(store.phrases).map((p) => p.trim()).filter(Boolean);
+    if (isLegacyOverwrittenGreetingPhrases(phrases)) {
+      store.phrases = serializeListSetting([...DEFAULT_GREETING_PHRASES]);
+    }
   } catch {}
 }

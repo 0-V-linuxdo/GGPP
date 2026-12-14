@@ -30,3 +30,28 @@ test("0.2.22 declutter default-off does not clobber existing profiles", () => {
   expect(retire).toBeGreaterThan(start);
   expect(preserve).toBeGreaterThan(retire);
 });
+
+test("restoreLegacyGreetingDefaults migrates untouched legacy defaults even when CustomGreeting is disabled", async () => {
+  const { bindApi } = await import("./runtime");
+  const { restoreLegacyGreetingDefaults } = await import("./migrate");
+  const { DEFAULT_GREETING_PHRASES } = await import("./plugins/customGreeting");
+
+  const store: Record<string, unknown> = {
+    phrases: [
+      "Stay hungry, stay foolish.",
+      "The best way to predict the future is to invent it.",
+      "Simplicity is the ultimate sophistication.",
+    ].join("\n"),
+  };
+  bindApi({
+    plugins: { customGreeting: { started: false, settings: { store } } },
+  } as any);
+
+  restoreLegacyGreetingDefaults();
+  expect(store.phrases).toBe(DEFAULT_GREETING_PHRASES.join("\n"));
+
+  store.phrases = "My custom greeting";
+  restoreLegacyGreetingDefaults();
+  expect(store.phrases).toBe("My custom greeting");
+  expect(site).toContain("restoreLegacyGreetingDefaults()");
+});

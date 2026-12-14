@@ -27,10 +27,13 @@ describe("coerceListSetting / serializeListSetting", () => {
   });
 
   test("newline-joined default phrases become string[]", () => {
-    const raw = ["Stay hungry, stay foolish.", "The best way to predict the future is to invent it."].join("\n");
+    const raw = [
+      "Ask not what your country can do for you — ask what you can do for your country.",
+      "It always seems impossible until it is done.",
+    ].join("\n");
     expect(coerceListSetting(raw)).toEqual([
-      "Stay hungry, stay foolish.",
-      "The best way to predict the future is to invent it.",
+      "Ask not what your country can do for you — ask what you can do for your country.",
+      "It always seems impossible until it is done.",
     ]);
   });
 
