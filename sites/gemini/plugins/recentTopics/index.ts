@@ -207,12 +207,14 @@ export default definePlugin({
       .ggpp-rt-thumb[data-theme="light"] .ggpp-rt-m { color: #444746; }
       .ggpp-rt-thumb[data-theme="dark"] .ggpp-rt-u { color: #e8eaed; }
       .ggpp-rt-thumb[data-theme="dark"] .ggpp-rt-m { color: #c4c7c5; }
-      .ggpp-rt-thumb.ggpp-rt-empty { align-items: center; justify-content: center; font-size: 30px; }
+      .ggpp-rt-thumb.ggpp-rt-empty { align-items: center; justify-content: center; }
       .ggpp-rt-spark {
-        background: linear-gradient(135deg, #4285f4 0%, #ea4335 42%, #fbbc04 72%, #34a853 100%);
-        -webkit-background-clip: text;
-        background-clip: text;
-        color: transparent;
+        width: 30px;
+        height: 30px;
+        display: block;
+        object-fit: contain;
+        user-select: none;
+        pointer-events: none;
       }
       .ggpp-rt-title {
         margin-top: 7px; padding-inline: 2px; font-size: 12px; font-weight: 500;
@@ -295,7 +297,15 @@ export default definePlugin({
             : h(
                 "div",
                 { class: "ggpp-rt-thumb ggpp-rt-empty", dataset: { theme: cardTheme } },
-                h("span", { class: "ggpp-rt-spark" }, "✦"),
+                h("img", {
+                  class: "ggpp-rt-spark",
+                  src: "https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png",
+                  alt: "",
+                  width: 30,
+                  height: 30,
+                  draggable: false,
+                  decoding: "async",
+                }),
               ),
           h(
             "div",

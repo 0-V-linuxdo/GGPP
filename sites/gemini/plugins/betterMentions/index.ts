@@ -1,5 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { debounce, eventElement, h, icon } from "../../../../src/lib/dom";
+import { fetchExternalImageAsDataUrl, isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
@@ -413,6 +414,8 @@ const CSS = `
   flex-wrap: wrap;
 }
 .ggpp-bm-swatch {
+  appearance: none;
+  -webkit-appearance: none;
   width: 22px;
   height: 22px;
   border-radius: 999px;
@@ -717,7 +720,7 @@ export default definePlugin({
             class: "ggpp-bm-swatch",
             dataset: { color: c },
             "aria-label": c,
-            style: `background:${c}`,
+            style: { backgroundColor: c },
             onclick: () => {
               selectedColor = c;
               refreshSelection();
@@ -758,13 +761,38 @@ export default definePlugin({
         modalHandle?.close();
       };
 
-      const applyUrl = () => {
+      let urlApplyBusy = false;
+      const urlApplyBtn = ui.button("Apply", () => void applyUrl());
+
+      const applyUrl = async () => {
+        if (urlApplyBusy) return;
         const safe = sanitizeIconUrl(urlInput.value);
         if (!safe) {
           ui.toast({ title: "Invalid icon URL", body: "Use an https://, http://, or data:image/ URL.", icon: I.info });
           return;
         }
-        updateState(setCustomIcon(state, itemKey, { kind: "url", value: safe }));
+        let finalValue = safe;
+        if (!isCspAllowedGeminiImageUrl(safe)) {
+          urlApplyBusy = true;
+          const prevLabel = urlApplyBtn.textContent;
+          urlApplyBtn.disabled = true;
+          urlApplyBtn.textContent = "Loading…";
+          try {
+            finalValue = await fetchExternalImageAsDataUrl(safe, { maxSize: 64 });
+          } catch (err) {
+            ui.toast({
+              title: "Could not load external icon",
+              body: err instanceof Error ? err.message : "Failed to fetch external image.",
+              icon: I.info,
+            });
+            return;
+          } finally {
+            urlApplyBusy = false;
+            urlApplyBtn.disabled = false;
+            urlApplyBtn.textContent = prevLabel;
+          }
+        }
+        updateState(setCustomIcon(state, itemKey, { kind: "url", value: finalValue }));
         modalHandle?.close();
       };
 
@@ -789,7 +817,7 @@ export default definePlugin({
           "div",
           { class: "ggpp-bm-picker-sec" },
           h("div", { class: "ggpp-bm-picker-label" }, "Or paste an image URL"),
-          h("div", { class: "ggpp-bm-input-row" }, urlInput, ui.button("Apply", applyUrl)),
+          h("div", { class: "ggpp-bm-input-row" }, urlInput, urlApplyBtn),
         ),
       );
 
@@ -812,8 +840,28 @@ export default definePlugin({
       });
     }
 
+    const resolvingExternalUrls = new Set<string>();
+
+    function maybeInlineExternalIcon(itemKey: string, custom: CustomIconSpec | null) {
+      if (!custom || custom.kind !== "url" || isCspAllowedGeminiImageUrl(custom.value)) return;
+      const cacheKey = `${itemKey}\0${custom.value}`;
+      if (resolvingExternalUrls.has(cacheKey)) return;
+      resolvingExternalUrls.add(cacheKey);
+      void fetchExternalImageAsDataUrl(custom.value, { maxSize: 64 })
+        .then((dataUrl) => {
+          const cur = state.icons[itemKey];
+          if (cur?.kind === "url" && cur.value === custom.value) {
+            updateState(setCustomIcon(state, itemKey, { kind: "url", value: dataUrl }));
+          }
+        })
+        .catch(() => {
+          // Leave untouched if the remote host is unreachable.
+        });
+    }
+
     function applyRowIcon(rowEl: HTMLElement, itemKey: string, label: string, fixedFooter: boolean) {
       const custom = state.icons[itemKey] ?? null;
+      maybeInlineExternalIcon(itemKey, custom);
       const slot = findItemIconSlot(rowEl);
       const existingInjected = rowEl.querySelector<HTMLElement>(":scope > .ggpp-bm-icon-injected");
       const existingSibling =

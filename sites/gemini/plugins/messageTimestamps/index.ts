@@ -19,6 +19,47 @@ const SESSION_RECENT_MAX = 240;
 const INFLIGHT_MAX_AGE_MS = 30 * 60_000;
 export const NEW_CONV_BUCKET = "__new__";
 
+export function resolveTimestampLocale(opts?: {
+  htmlLang?: string | null;
+  navigatorLang?: string | null;
+}): string | undefined {
+  const html = (opts?.htmlLang ?? "").trim();
+  if (html) {
+    const low = html.toLowerCase();
+    if (low === "en") return "en-US";
+    if (low === "zh") return "zh-CN";
+    return html;
+  }
+  const nav = (opts?.navigatorLang ?? "").trim();
+  return nav || undefined;
+}
+
+export function formatMessageTimestamp(
+  t: number,
+  opts: { showDate: boolean; now?: number; htmlLang?: string | null; navigatorLang?: string | null; timeZone?: string },
+): string {
+  const d = new Date(t);
+  const nowDate = new Date(opts.now ?? Date.now());
+  const tzOpt = opts.timeZone ? { timeZone: opts.timeZone } : {};
+  const today =
+    opts.timeZone
+      ? new Intl.DateTimeFormat("en-CA", tzOpt).format(nowDate) === new Intl.DateTimeFormat("en-CA", tzOpt).format(d)
+      : nowDate.toDateString() === d.toDateString();
+  const locale = resolveTimestampLocale({
+    htmlLang:
+      opts.htmlLang !== undefined
+        ? opts.htmlLang
+        : typeof document !== "undefined"
+          ? (document.documentElement?.getAttribute?.("lang") ?? document.documentElement?.lang ?? "")
+          : "",
+    navigatorLang: opts.navigatorLang !== undefined ? opts.navigatorLang : typeof navigator !== "undefined" ? navigator.language : "",
+  });
+  const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false, ...tzOpt });
+  if (today || !opts.showDate) return time;
+  const date = d.toLocaleDateString(locale, { month: "short", day: "numeric", ...tzOpt });
+  return `${date} ${time}`;
+}
+
 export function normalizePromptTextForHash(text: string): string {
   return text.replace(/\s+/g, " ").trim();
 }
@@ -891,12 +932,7 @@ export default definePlugin({
       return undefined;
     };
 
-    const fmt = (t: number) => {
-      const d = new Date(t);
-      const today = new Date().toDateString() === d.toDateString();
-      const time = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
-      return today || !ctx.settings.showDate ? time : `${d.toLocaleDateString(undefined, { month: "short", day: "numeric" })} ${time}`;
-    };
+    const fmt = (t: number) => formatMessageTimestamp(t, { showDate: !!ctx.settings.showDate });
 
     function neighborStableTimestamps(idx: number, msgs: ReturnType<GeminiApi["messages"]>) {
       let prevT: number | undefined;

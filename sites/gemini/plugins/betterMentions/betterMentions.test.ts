@@ -339,4 +339,65 @@ describe("betterMentions dom helpers", () => {
     expect(smcSrc).toContain('class: "ggpp-smc-hide-btn"');
     expect(smcSrc).toContain("suppressRowClickUntil");
   });
+
+  test("color swatches pass object style and dom.ts also supports string style", () => {
+    const { readFileSync } = require("node:fs") as typeof import("node:fs");
+    const { dirname, resolve } = require("node:path") as typeof import("node:path");
+    const { fileURLToPath } = require("node:url") as typeof import("node:url");
+    const here = dirname(fileURLToPath(import.meta.url));
+    const bmSrc = readFileSync(resolve(here, "index.ts"), "utf8");
+    expect(bmSrc).toContain("style: { backgroundColor: c }");
+    expect(bmSrc).not.toContain("style: `background:${c}`");
+
+    const domSrc = readFileSync(resolve(here, "../../../../src/lib/dom.ts"), "utf8");
+    expect(domSrc).toContain('typeof value === "string"');
+    expect(domSrc).toContain("style.cssText = value");
+  });
+
+  test("sanitizeIconUrl allows inlined data:image URIs > 4KB while rejecting unsafe schemes", () => {
+    const bigDataUrl = `data:image/png;base64,${"A".repeat(8192)}`;
+    expect(sanitizeIconUrl(bigDataUrl)).toBe(bigDataUrl);
+    expect(sanitizeIconUrl(`data:image/png;base64,${"A".repeat(140000)}`)).toBeNull();
+    expect(sanitizeIconUrl("javascript:alert(1)")).toBeNull();
+  });
+
+  test("externalImage helper detects CSP hosts, sniffs image bytes, and inlines via GM.xmlHttpRequest", async () => {
+    const {
+      fetchExternalImageAsDataUrl,
+      isCspAllowedGeminiImageUrl,
+      sniffImageMime,
+    } = await import("../../../../src/lib/externalImage");
+
+    expect(isCspAllowedGeminiImageUrl("data:image/png;base64,abc")).toBe(true);
+    expect(isCspAllowedGeminiImageUrl("https://lh3.googleusercontent.com/a/avatar")).toBe(true);
+    expect(
+      isCspAllowedGeminiImageUrl("https://raw.githubusercontent.com/yyjeqhc/webcodex/main/docs/assets/brand/webcodex-app-icon.png"),
+    ).toBe(false);
+
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+    expect(sniffImageMime(pngBytes, "application/octet-stream", "https://example.com/icon")).toBe("image/png");
+    expect(sniffImageMime(new TextEncoder().encode("<!DOCTYPE html><html>404</html>"), "text/html", "https://example.com/x.png")).toBeNull();
+    expect(sniffImageMime(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>'), "text/plain")).toBe("image/svg+xml");
+
+    const prevGm = (globalThis as Record<string, unknown>).GM;
+    try {
+      (globalThis as Record<string, unknown>).GM = {
+        xmlHttpRequest: (details: { onload?: (res: unknown) => void }) => {
+          details.onload?.({
+            status: 200,
+            response: pngBytes.buffer,
+            responseHeaders: "content-type: application/octet-stream\r\n",
+          });
+        },
+      };
+      const inlined = await fetchExternalImageAsDataUrl(
+        "https://raw.githubusercontent.com/yyjeqhc/webcodex/main/docs/assets/brand/webcodex-app-icon.png",
+        { maxSize: 0 },
+      );
+      expect(inlined.startsWith("data:image/png;base64,")).toBe(true);
+    } finally {
+      if (prevGm === undefined) delete (globalThis as Record<string, unknown>).GM;
+      else (globalThis as Record<string, unknown>).GM = prevGm;
+    }
+  });
 });

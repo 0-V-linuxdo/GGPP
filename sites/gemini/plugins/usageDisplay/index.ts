@@ -412,7 +412,9 @@ export default definePlugin({
       if (date === dayKey(Date.now())) return dayLabelToday(uiLang());
       const [y, m, d] = date.split("-").map(Number);
       const t = new Date(y, m - 1, d);
-      return short ? String(d) : t.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+      return short
+        ? String(d)
+        : t.toLocaleDateString(uiLang() === "zh" ? "zh-CN" : "en-US", { weekday: "short", month: "short", day: "numeric" });
     };
 
     /** Re-renders the open history modal, if any. */

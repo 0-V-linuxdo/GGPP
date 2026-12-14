@@ -188,9 +188,11 @@ export function isFixedFooterLabel(label: string): boolean {
 /** Validate a custom image URL (allow https/http/data:image only; reject javascript: etc.). */
 export function sanitizeIconUrl(raw: string): string | null {
   const s = raw.trim();
-  if (!s || s.length > 4096) return null;
-  if (/^https?:\/\/\S+$/i.test(s)) return s;
-  if (/^data:image\/(?:png|jpeg|jpg|gif|webp|svg\+xml|x-icon|vnd\.microsoft\.icon);/i.test(s)) return s;
+  if (!s) return null;
+  if (/^https?:\/\/\S+$/i.test(s)) return s.length <= 4096 ? s : null;
+  if (/^data:image\/(?:png|jpeg|jpg|gif|webp|svg\+xml|x-icon|vnd\.microsoft\.icon|avif);/i.test(s)) {
+    return s.length <= 131072 ? s : null;
+  }
   return null;
 }
 

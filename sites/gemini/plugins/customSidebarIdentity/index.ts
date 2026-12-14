@@ -1,5 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { h } from "../../../../src/lib/dom";
+import { fetchExternalImageAsDataUrl, isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 
@@ -34,7 +35,39 @@ export default definePlugin({
     const gemini = ctx.use<GeminiApi>("gemini");
     const { displayName, avatarUrl, avatarSize } = ctx.settings;
     const name = displayName.trim();
-    const url = /^(https:|data:image\/)/.test(avatarUrl.trim()) ? avatarUrl.trim() : "";
+    const rawUrl = /^(https:|data:image\/)/.test(avatarUrl.trim()) ? avatarUrl.trim() : "";
+    let url = rawUrl && isCspAllowedGeminiImageUrl(rawUrl) ? rawUrl : "";
+    let disposed = false;
+    const syncAvatars = () => {
+      if (!url) return;
+      for (const img of gemini.qa<HTMLImageElement>(`${gemini.SEL.accountFooter} .mavatar-container img`)) {
+        if (img.src !== url) {
+          delete img.dataset.ggppFailed;
+          img.dataset.ggppOriginal ??= img.src;
+          img.src = url;
+        }
+      }
+    };
+    const pendingPreviewImgs = new Set<HTMLImageElement>();
+    if (rawUrl && !url) {
+      void fetchExternalImageAsDataUrl(rawUrl, { maxSize: SIZE, cropSquare: true })
+        .then((dataUrl) => {
+          if (disposed) return;
+          url = dataUrl;
+          syncAvatars();
+          for (const preview of pendingPreviewImgs) {
+            preview.src = url;
+            preview.style.display = "block";
+          }
+        })
+        .catch(() => {
+          // External URL failed to load; leave Google's avatar intact.
+        });
+    }
+    ctx.cleanup(() => {
+      disposed = true;
+      pendingPreviewImgs.clear();
+    });
 
     ctx.css(`
       sidenav-mavatar-footer .mavatar-container { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
@@ -76,8 +109,9 @@ export default definePlugin({
     );
 
     // Gemini can swap the footer image without adding a new element; keep ours in place.
-    if (url) {
+    if (rawUrl) {
       ctx.setInterval(() => {
+        if (!url) return;
         for (const img of gemini.qa<HTMLImageElement>(`${gemini.SEL.accountFooter} .mavatar-container img`)) {
           if (img.src !== url && !img.dataset.ggppFailed) {
             img.dataset.ggppOriginal ??= img.src;
@@ -89,6 +123,7 @@ export default definePlugin({
 
     ctx.provide("panel:customSidebarIdentity", (panel: HTMLElement) => {
       const preview = h("img", { alt: "", src: url, style: { width: "64px", height: "64px", borderRadius: "50%", objectFit: "cover", display: url ? "block" : "none" } });
+      pendingPreviewImgs.add(preview);
       const drop = h(
         "div",
         {

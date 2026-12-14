@@ -9,7 +9,7 @@ export const OWN = "data-ggpp-own";
 type Child = Node | string | number | false | null | undefined | Child[];
 type Props = Record<string, any> & {
   class?: string;
-  style?: Partial<CSSStyleDeclaration> | Record<string, string>;
+  style?: string | Partial<CSSStyleDeclaration> | Record<string, string>;
   dataset?: Record<string, string>;
 };
 
@@ -24,9 +24,13 @@ function applyProps(el: Element, props: Props) {
     if (value === undefined || value === null || value === false) continue;
     if (key === "class") el.setAttribute("class", value);
     else if (key === "style") {
-      for (const [k, v] of Object.entries(value)) {
-        if (k.startsWith("--")) (el as HTMLElement).style.setProperty(k, v as string);
-        else ((el as HTMLElement).style as any)[k] = v;
+      if (typeof value === "string") {
+        (el as HTMLElement).style.cssText = value;
+      } else {
+        for (const [k, v] of Object.entries(value)) {
+          if (k.startsWith("--")) (el as HTMLElement).style.setProperty(k, v as string);
+          else ((el as HTMLElement).style as any)[k] = v;
+        }
       }
     } else if (key === "dataset") Object.assign((el as HTMLElement).dataset, value);
     else if (key.startsWith("on") && typeof value === "function") {
