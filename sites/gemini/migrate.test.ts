@@ -55,3 +55,51 @@ test("restoreLegacyGreetingDefaults migrates untouched legacy defaults even when
   expect(store.phrases).toBe("My custom greeting");
   expect(site).toContain("restoreLegacyGreetingDefaults()");
 });
+
+test("migrateSidebarMoreToBetterSidebar carries enabled SidebarMore settings once and ignores disabled profiles", async () => {
+  const { bindApi } = await import("./runtime");
+  const { migrateSidebarMoreToBetterSidebar } = await import("./migrate");
+
+  const store: Record<string, unknown> = {
+    hideNewChat: false,
+    foldShortcuts: false,
+    dailyBrief: true,
+    library: true,
+    images: true,
+    scheduled: true,
+    customize: false,
+  };
+  bindApi({
+    exportSettings: () => ({
+      settings: {
+        plugins: {
+          sidebarMore: { enabled: true, hideNewChat: true, library: false, customize: true },
+        },
+      },
+    }),
+    plugins: { betterSidebar: { started: false, settings: { store } } },
+  } as any);
+
+  migrateSidebarMoreToBetterSidebar();
+  expect(store.foldShortcuts).toBe(true);
+  expect(store.hideNewChat).toBe(true);
+  expect(store.library).toBe(false);
+  expect(store.customize).toBe(true);
+  expect(store.dailyBrief).toBe(true);
+
+  const disabledStore: Record<string, unknown> = { foldShortcuts: false, hideNewChat: false };
+  bindApi({
+    exportSettings: () => ({
+      settings: {
+        plugins: {
+          sidebarMore: { enabled: false, hideNewChat: true },
+        },
+      },
+    }),
+    plugins: { betterSidebar: { started: false, settings: { store: disabledStore } } },
+  } as any);
+  migrateSidebarMoreToBetterSidebar();
+  expect(disabledStore.foldShortcuts).toBe(false);
+  expect(disabledStore.hideNewChat).toBe(false);
+  expect(site).toContain("migrateSidebarMoreToBetterSidebar()");
+});

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { classifySidebarNavItem, isNewChatSidebarItem, isOverflowMoreMenu } from "./classifySidebarItem";
-import { isSidebarContentReady } from "./index";
+import betterSidebarPlugin, { isSidebarContentReady } from "./index";
 
 describe("classifySidebarNavItem", () => {
   test("classifies Library, Images, Scheduled, and Customize across locales", () => {
@@ -36,11 +36,28 @@ describe("isOverflowMoreMenu", () => {
   });
 });
 
-describe("sidebarMore cloned menu item visibility", () => {
+describe("betterSidebar merged shortcut folding", () => {
   test("strips HIDE_MORE_ATTR on cloned More items and prefers visible native templates", () => {
     const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
     expect(src).toContain("clone.removeAttribute(HIDE_MORE_ATTR);");
     expect(src).toContain("!el.hasAttribute(HIDE_MORE_ATTR)");
+  });
+
+  test("exposes sidebarMore settings under betterSidebar with opt-in foldShortcuts default", () => {
+    const def = (betterSidebarPlugin as any)({
+      definePlugin: (d: any) => d,
+      definePluginSettings: (d: any) => ({ def: d, store: {} }),
+      OptionType: { BOOLEAN: 0, STRING: 1, NUMBER: 2, SELECT: 3, SLIDER: 4 },
+      StartAt: { Init: 0, SiteReady: 1 },
+    });
+    expect(def.name).toBe("betterSidebar");
+    expect(def.settings.def.hideNewChat.default).toBe(false);
+    expect(def.settings.def.foldShortcuts.default).toBe(false);
+    expect(def.settings.def.dailyBrief.default).toBe(true);
+    expect(def.settings.def.library.default).toBe(true);
+    expect(def.settings.def.images.default).toBe(true);
+    expect(def.settings.def.scheduled.default).toBe(true);
+    expect(def.settings.def.customize.default).toBe(false);
   });
 });
 

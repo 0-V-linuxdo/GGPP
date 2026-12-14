@@ -181,3 +181,36 @@ export function restoreLegacyGreetingDefaults() {
     }
   } catch {}
 }
+
+export const MIGRATE_SIDEBAR_MORE_FLAG = "ggpp:migrated-sidebarMore-to-betterSidebar-v1";
+const SIDEBAR_MORE_KEYS = ["hideNewChat", "dailyBrief", "library", "images", "scheduled", "customize"] as const;
+
+/**
+ * SidebarMore was merged into BetterSidebar in 0.2.125.
+ * If an existing profile had SidebarMore enabled, carry its settings and turn on
+ * `betterSidebar.foldShortcuts` once; profiles where SidebarMore was off stay untouched.
+ */
+export function migrateSidebarMoreToBetterSidebar() {
+  try {
+    if (typeof localStorage !== "undefined" && localStorage.getItem(MIGRATE_SIDEBAR_MORE_FLAG) === "1") return;
+  } catch {}
+  const U = getU();
+  try {
+    const legacy = U.exportSettings?.()?.settings?.plugins?.sidebarMore;
+    if (legacy && typeof legacy === "object" && legacy.enabled === true) {
+      const store = U.plugins?.betterSidebar?.settings?.store;
+      if (store && typeof store === "object") {
+        store.foldShortcuts = true;
+        for (const key of SIDEBAR_MORE_KEYS) {
+          if (typeof legacy[key] === "boolean") store[key] = legacy[key];
+        }
+      }
+      if (storedPluginEnabled(U, "betterSidebar") === undefined) {
+        U.setPluginEnabled?.("betterSidebar", true);
+      }
+    }
+  } catch {}
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(MIGRATE_SIDEBAR_MORE_FLAG, "1");
+  } catch {}
+}

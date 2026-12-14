@@ -5,7 +5,7 @@
  * is invoked at build time for metadata.
  */
 import { bindApi, getKernelFacade } from "./runtime";
-import { hadExistingGgProfile, migrateGgSettings, preserveLegacyDeclutterDefaults, restoreLegacyGreetingDefaults, retireRedundantPlugins } from "./migrate";
+import { hadExistingGgProfile, migrateGgSettings, migrateSidebarMoreToBetterSidebar, preserveLegacyDeclutterDefaults, restoreLegacyGreetingDefaults, retireRedundantPlugins } from "./migrate";
 import { installNetHook } from "./netHook";
 import { installUsageObserver } from "./usageObserver";
 import { recordModelCapture } from "./plugins/responseModel/parseModelInfo";
@@ -62,6 +62,7 @@ export default (U: any) => {
       retireRedundantPlugins();
       preserveLegacyDeclutterDefaults(existingGgProfile);
       restoreLegacyGreetingDefaults();
+      migrateSidebarMoreToBetterSidebar();
       installNetHook();
       // Voyager-style MAIN-world batchexecute capture/replay (userscript sandbox ≠ page fetch/WIZ).
       installUsageObserver();

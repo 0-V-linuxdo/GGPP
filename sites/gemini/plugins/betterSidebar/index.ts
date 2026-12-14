@@ -1,13 +1,15 @@
 import { definePlugin } from "../../shims/types";
-import { eventElement, h, icon } from "../../../../src/lib/dom";
+import { eventElement, h, icon, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
+import { classifySidebarNavItem, isNewChatSidebarItem, isOverflowMoreMenu, type SidebarFoldKey } from "./classifySidebarItem";
 
 /**
  * Side panel improvements: section header actions on hover, a new-chat plus on
- * the chats header, default section states, click-empty-space to toggle, and
- * bulk select + delete of chats.
+ * the chats header, default section states, click-empty-space to toggle, bulk
+ * select + delete of chats, hiding New chat, and folding sidebar shortcuts into
+ * the More popup menu.
  */
 
 const SECTION = (key: string) => `expandable-section[storagekey='${key}']`;
@@ -23,14 +25,67 @@ async function waitFor<T extends Element>(find: () => T | null | undefined, ms =
   }
 }
 
+interface FoldedSidebarEntry {
+  key: SidebarFoldKey;
+  label: string;
+  icon: string;
+  href: string | null;
+  itemEl: HTMLElement;
+  triggerEl: HTMLElement;
+}
+
+const FOLD_ATTR = "data-ggpp-sidebar-folded";
+const INJECT_ATTR = "data-ggpp-sidebar-more";
+const PROMOTE_ATTR = "data-ggpp-sidebar-promoted";
+const HIDE_MORE_ATTR = "data-ggpp-sidebar-more-hidden";
+const OVERFLOW_ITEM_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button']";
+const OVERFLOW_BTN_SEL = `${OVERFLOW_ITEM_SEL} button`;
+
+function readIconName(el: Element | null | undefined): string {
+  const ic = el?.querySelector("mat-icon, .lumi-symbols, .google-symbols");
+  if (!ic) return "";
+  return (
+    ic.getAttribute("fonticon") ||
+    ic.getAttribute("data-mat-icon-name") ||
+    ic.textContent?.trim() ||
+    ""
+  );
+}
+
+function readLabel(item: HTMLElement, trigger: HTMLElement): string {
+  const titleEl = item.querySelector<HTMLElement>(".title-text, .label");
+  const fromTitle = titleEl?.textContent?.replace(/\s+/g, " ").trim();
+  if (fromTitle) return fromTitle;
+  const fromAria = trigger.getAttribute("aria-label")?.trim() || item.getAttribute("title")?.trim();
+  if (fromAria) return fromAria;
+  return (item.textContent || "").replace(/\s+/g, " ").trim();
+}
+
+function normalizePath(href: string | null | undefined): string {
+  if (!href) return "";
+  try {
+    return new URL(href, location.origin).pathname.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/\/+$/, "").toLowerCase();
+  } catch {
+    return href.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+  }
+}
+
+export function isSidebarContentReady(root: ParentNode): boolean {
+  if (root.querySelector("side-navigation-content .loading-content-spinner-container.is-loading")) return false;
+  const container = root.querySelector("side-navigation-content .sidenav-with-history-container");
+  if (!container) return true;
+  if (container.classList.contains("content-loaded")) return true;
+  return !!container.querySelector("expandable-section, gem-nav-list-item[data-test-id='conversation']");
+}
+
 export default definePlugin({
   id: "betterSidebar",
   name: "BetterSidebar",
-  description: "Side panel tweaks: hover-only header actions, a new-chat plus, default section states, and bulk delete of chats.",
+  description: "Side panel tweaks: hover-only header actions, a new-chat plus, default section states, bulk delete of chats, and folding sidebar shortcuts into More.",
   tags: ["Navigation", "Chats"],
   icon: I.sidebar,
   enabledByDefault: true,
-  updated: "2026-10-14",
+  updated: "2026-12-14",
   dependencies: ["gemini", "ui"],
   settings: {
     titleRowHover: { type: "boolean", label: "Header actions on hover", description: "Show section header buttons (filter, add) only when hovering that section.", default: true },
@@ -39,6 +94,13 @@ export default definePlugin({
     chatsDefaultExpanded: { type: "boolean", label: "Expand chats", description: "Start with the chats section expanded on page load.", default: false },
     clickToToggle: { type: "boolean", label: "Click to toggle", description: "Click empty space in the side panel to collapse or expand it.", default: false },
     batchSelect: { type: "boolean", label: "Bulk delete", description: "Checkboxes on chats for selecting several and deleting them together. Ctrl/⌘-click a chat to select it.", default: true },
+    hideNewChat: { type: "boolean", label: "Hide New chat", description: "Hide the New chat button from the sidebar.", default: false },
+    foldShortcuts: { type: "boolean", label: "Fold shortcuts into More", description: "Move selected sidebar shortcuts (Daily brief, Library, Images, Scheduled, Customize) into the More popup menu.", default: false },
+    dailyBrief: { type: "boolean", label: "Move Daily brief into More", description: "Hide Daily brief from the sidebar and show it in the More popup when folding is enabled.", default: true },
+    library: { type: "boolean", label: "Move Library into More", description: "Hide Library from the sidebar and show it in the More popup when folding is enabled.", default: true },
+    images: { type: "boolean", label: "Move Images into More", description: "Hide Images from the sidebar and show it in the More popup when folding is enabled.", default: true },
+    scheduled: { type: "boolean", label: "Move Scheduled into More", description: "Hide Scheduled from the sidebar and show it in the More popup when folding is enabled.", default: true },
+    customize: { type: "boolean", label: "Move Customize into More", description: "Hide Customize from the sidebar and show it in the More popup when folding is enabled.", default: false },
   },
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
@@ -72,6 +134,21 @@ export default definePlugin({
       }
       .ggpp-sb-bar span { flex: 1; }
       .ggpp-sb-bar .ggpp-btn { height: 28px; padding: 0 12px; font-size: 12px; }
+      side-navigation-content [${FOLD_ATTR}="1"],
+      gem-nav-list-item[${FOLD_ATTR}="1"],
+      gem-menu-item[${HIDE_MORE_ATTR}="1"] { display: none !important; }
+      gem-menu-item[${INJECT_ATTR}],
+      gem-menu-item[${INJECT_ATTR}] > a,
+      gem-menu-item[${INJECT_ATTR}] > button,
+      gem-menu-item[${INJECT_ATTR}] gem-menu-item-content {
+        background: transparent !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+      gem-menu-item[${INJECT_ATTR}]:is(:hover, .active, [data-active="true"]),
+      gem-menu-item[${INJECT_ATTR}]:is(:hover, .active, [data-active="true"]) gem-menu-item-content {
+        background-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 8%, transparent) !important;
+      }
     `);
 
     // ---------- default section states ----------
@@ -129,134 +206,512 @@ export default definePlugin({
       );
     }
 
+    // ---------- hide New chat & fold shortcuts into More ----------
+    if (s.hideNewChat || s.foldShortcuts) {
+      const folded = new Map<SidebarFoldKey, FoldedSidebarEntry>();
+      let customizeHref: string | null = null;
+      let customizeIcon = "settings_alt";
+      let customizeLabel = "Customize";
+      let mutatingSidebar = false;
+      let mutatingMenu = false;
+
+      const isKeyEnabled = (key: SidebarFoldKey): boolean => !!ctx.settings.foldShortcuts && !!ctx.settings[key];
+
+      function buildPromotedSidebarItem(template: HTMLElement, href: string): HTMLElement {
+        const clone = template.cloneNode(true) as HTMLElement;
+        clone.classList.remove("ng-star-inserted");
+        clone.style.display = "block";
+        clone.removeAttribute("data-test-id");
+        clone.removeAttribute(FOLD_ATTR);
+        clone.removeAttribute(HIDE_MORE_ATTR);
+        clone.removeAttribute("jslog");
+        clone.removeAttribute("id");
+        clone.setAttribute(PROMOTE_ATTR, "customize");
+
+        const trigger = clone.querySelector<HTMLElement>("a, button");
+        if (trigger) {
+          trigger.removeAttribute("jslog");
+          trigger.removeAttribute("aria-expanded");
+          trigger.removeAttribute("aria-haspopup");
+          trigger.setAttribute("aria-label", customizeLabel);
+          if (trigger.tagName === "A") trigger.setAttribute("href", href);
+        }
+        const matIcon = clone.querySelector<HTMLElement>("mat-icon, .lumi-symbols, .google-symbols");
+        if (matIcon) {
+          matIcon.setAttribute("fonticon", customizeIcon);
+          matIcon.setAttribute("data-mat-icon-name", customizeIcon);
+          matIcon.setAttribute("data-mat-icon-type", "font");
+          matIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+          matIcon.classList.add("lumi-symbols", "mat-ligature-font");
+          matIcon.textContent = "";
+        }
+        const titleEl = clone.querySelector<HTMLElement>(".title-text, .label");
+        if (titleEl) titleEl.textContent = customizeLabel;
+
+        const onClick = (e: Event) => {
+          e.preventDefault();
+          e.stopPropagation();
+          gemini.navigate(href);
+        };
+        (trigger ?? clone).addEventListener("click", onClick);
+        return clone;
+      }
+
+      function syncSidebar() {
+        folded.clear();
+        const newChatTargets = new Set<HTMLElement>();
+        let newChatListItem: HTMLElement | null = null;
+        for (const el of document.querySelectorAll<HTMLElement>("side-navigation-content [data-test-id='new-chat-button'], bard-sidenav [data-test-id='new-chat-button']")) {
+          const host = el.closest<HTMLElement>("gem-nav-list-item, side-nav-action-button") ?? el;
+          newChatTargets.add(host);
+          if (!newChatListItem && host.tagName.toLowerCase() === "gem-nav-list-item") newChatListItem = host;
+        }
+
+        let hasNativeCustomize = false;
+        const items = document.querySelectorAll<HTMLElement>(`side-navigation-content gem-nav-list-item:not([${PROMOTE_ATTR}])`);
+        for (const item of items) {
+          const trigger = item.querySelector<HTMLElement>("a, button");
+          if (!trigger) continue;
+          const href = trigger.getAttribute("href");
+          const iconName = readIconName(item);
+          const label = readLabel(item, trigger);
+          const testId = item.getAttribute("data-test-id") || trigger.getAttribute("data-test-id");
+          if (isNewChatSidebarItem({ testId, href, icon: iconName, label })) {
+            newChatTargets.add(item);
+            if (!newChatListItem) newChatListItem = item;
+            continue;
+          }
+          const key = classifySidebarNavItem({
+            testId,
+            href,
+            icon: iconName,
+            label,
+          });
+          if (!key) continue;
+          if (key === "customize") {
+            hasNativeCustomize = true;
+            if (href) customizeHref = href;
+            if (iconName) customizeIcon = iconName;
+            if (label) customizeLabel = label;
+          }
+          if (isKeyEnabled(key)) {
+            if (item.getAttribute(FOLD_ATTR) !== "1") item.setAttribute(FOLD_ATTR, "1");
+            const prev = folded.get(key);
+            if (!prev || (!prev.label && label) || (label && item.querySelector(".title-text"))) {
+              folded.set(key, { key, label: label || prev?.label || key, icon: iconName || prev?.icon || "", href: href || prev?.href || null, itemEl: item, triggerEl: trigger });
+            }
+          } else if (item.hasAttribute(FOLD_ATTR)) {
+            item.removeAttribute(FOLD_ATTR);
+          }
+        }
+
+        for (const target of newChatTargets) {
+          if (ctx.settings.hideNewChat) {
+            if (target.getAttribute(FOLD_ATTR) !== "1") target.setAttribute(FOLD_ATTR, "1");
+          } else if (target.hasAttribute(FOLD_ATTR)) {
+            target.removeAttribute(FOLD_ATTR);
+          }
+        }
+
+        const existingPromoted = document.querySelector<HTMLElement>(`gem-nav-list-item[${PROMOTE_ATTR}="customize"]`);
+        const wantPromotedCustomize = !!ctx.settings.foldShortcuts && !isKeyEnabled("customize") && !hasNativeCustomize;
+        if (wantPromotedCustomize) {
+          // Defer inserting a sibling into Angular's *ngIf container until sidebar hydration completes.
+          if (isSidebarContentReady(document)) {
+            const overflowItem = document.querySelector<HTMLElement>(OVERFLOW_ITEM_SEL);
+            if (overflowItem && !existingPromoted) {
+              const template = newChatListItem ?? overflowItem;
+              const fallbackHref = customizeHref ?? `${gemini.newChatUrl().replace(/\/app\/?$/, "")}/customize`;
+              mutatingSidebar = true;
+              try {
+                overflowItem.before(buildPromotedSidebarItem(template, fallbackHref));
+              } finally {
+                mutatingSidebar = false;
+              }
+            }
+          }
+        } else if (existingPromoted) {
+          mutatingSidebar = true;
+          try {
+            existingPromoted.remove();
+          } finally {
+            mutatingSidebar = false;
+          }
+        }
+      }
+
+      function buildMenuItem(template: HTMLElement, entry: FoldedSidebarEntry): HTMLElement {
+        const clone = template.cloneNode(true) as HTMLElement;
+        clone.removeAttribute(HIDE_MORE_ATTR);
+        clone.removeAttribute(FOLD_ATTR);
+        clone.removeAttribute("jslog");
+        clone.removeAttribute("id");
+        clone.removeAttribute("data-active");
+        clone.removeAttribute("aria-current");
+        clone.removeAttribute("aria-selected");
+        clone.removeAttribute("data-selected");
+        clone.setAttribute("value", entry.key);
+        clone.setAttribute("tabindex", "-1");
+        clone.setAttribute(INJECT_ATTR, entry.key);
+        const staleClasses = [
+          "active",
+          "selected",
+          "is-active",
+          "router-link-active",
+          "mdc-list-item--selected",
+          "mdc-list-item--activated",
+          "mat-mdc-list-item-active",
+        ];
+        clone.classList.remove(...staleClasses);
+        clone.style.removeProperty("background");
+        clone.style.removeProperty("background-color");
+        for (const el of clone.querySelectorAll<HTMLElement>("a, button, gem-menu-item-content")) {
+          el.classList.remove(...staleClasses);
+          el.removeAttribute("aria-current");
+          el.removeAttribute("aria-selected");
+          el.removeAttribute("data-active");
+          el.removeAttribute("data-selected");
+          el.style.removeProperty("background");
+          el.style.removeProperty("background-color");
+        }
+
+        const matIcon = clone.querySelector<HTMLElement>("mat-icon");
+        if (matIcon && entry.icon) {
+          matIcon.setAttribute("fonticon", entry.icon);
+          matIcon.setAttribute("data-mat-icon-name", entry.icon);
+          matIcon.setAttribute("data-mat-icon-type", "font");
+          matIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+          matIcon.classList.add("lumi-symbols", "mat-ligature-font");
+          matIcon.textContent = "";
+        }
+
+        const labelEl = clone.querySelector<HTMLElement>(".label");
+        if (labelEl) labelEl.textContent = ` ${entry.label} `;
+
+        const link = clone.querySelector<HTMLAnchorElement>("a");
+        if (link) {
+          if (entry.href) link.setAttribute("href", entry.href);
+          else link.removeAttribute("href");
+        }
+
+        const activate = (e: Event) => {
+          e.preventDefault();
+          e.stopPropagation();
+          document.querySelector<HTMLElement>(".cdk-overlay-backdrop")?.click();
+          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          entry.triggerEl.click();
+        };
+        clone.addEventListener("pointerenter", () => {
+          clone.classList.add("active");
+          clone.setAttribute("data-active", "true");
+          clone.querySelector("gem-menu-item-content")?.classList.add("active");
+        });
+        clone.addEventListener("pointerleave", () => {
+          clone.classList.remove("active");
+          clone.removeAttribute("data-active");
+          clone.querySelector("gem-menu-item-content")?.classList.remove("active");
+        });
+        clone.addEventListener("click", activate);
+        return clone;
+      }
+
+      function syncMenu(menu: HTMLElement) {
+        if (mutatingMenu) return;
+        const moreBtn = document.querySelector<HTMLElement>(OVERFLOW_BTN_SEL);
+        const isMore = isOverflowMoreMenu({
+          hasOverflowMenuItem: !!menu.querySelector("gem-menu-item.overflow-menu-item"),
+          moreButtonExpanded: moreBtn?.getAttribute("aria-expanded") === "true",
+        });
+        if (!isMore) return;
+
+        if (!ctx.settings.foldShortcuts) {
+          mutatingMenu = true;
+          try {
+            for (const old of menu.querySelectorAll<HTMLElement>(`[${INJECT_ATTR}]`)) old.remove();
+            for (const el of menu.querySelectorAll<HTMLElement>(`[${HIDE_MORE_ATTR}]`)) el.removeAttribute(HIDE_MORE_ATTR);
+          } finally {
+            mutatingMenu = false;
+          }
+          return;
+        }
+
+        const nativeItems = [...menu.querySelectorAll<HTMLElement>(`gem-menu-item:not([${INJECT_ATTR}])`)];
+        if (!nativeItems.length) return;
+
+        for (const nativeItem of nativeItems) {
+          const linkHref = nativeItem.querySelector("a")?.getAttribute("href");
+          const nativeKey = classifySidebarNavItem({
+            testId: nativeItem.getAttribute("data-test-id"),
+            href: linkHref,
+            icon: readIconName(nativeItem),
+            label: nativeItem.querySelector(".label")?.textContent ?? nativeItem.textContent,
+          });
+          if (nativeKey === "customize") {
+            if (linkHref) customizeHref = linkHref;
+            const ic = readIconName(nativeItem);
+            if (ic) customizeIcon = ic;
+            const lbl = nativeItem.querySelector(".label")?.textContent?.replace(/\s+/g, " ").trim();
+            if (lbl) customizeLabel = lbl;
+            if (!isKeyEnabled("customize")) nativeItem.setAttribute(HIDE_MORE_ATTR, "1");
+            else nativeItem.removeAttribute(HIDE_MORE_ATTR);
+          }
+        }
+
+        const template =
+          nativeItems.find((el) => el.classList.contains("overflow-menu-item") && !el.hasAttribute(HIDE_MORE_ATTR)) ??
+          nativeItems.find((el) => !el.hasAttribute(HIDE_MORE_ATTR)) ??
+          nativeItems.find((el) => el.classList.contains("overflow-menu-item")) ??
+          nativeItems[0];
+        if (!template) return;
+
+        const visibleNativeItems = nativeItems.filter((el) => !el.hasAttribute(HIDE_MORE_ATTR));
+        const existingValues = new Set(visibleNativeItems.map((el) => (el.getAttribute("value") || "").toLowerCase()));
+        const existingPaths = new Set(
+          visibleNativeItems.map((el) => normalizePath(el.querySelector("a")?.getAttribute("href"))).filter(Boolean),
+        );
+        const desired = [...folded.values()].filter((entry) => {
+          if (existingValues.has(entry.key)) return false;
+          const entryPath = normalizePath(entry.href);
+          if (entryPath && existingPaths.has(entryPath)) return false;
+          return true;
+        });
+
+        const currentInjected = [...menu.querySelectorAll<HTMLElement>(`[${INJECT_ATTR}]`)];
+        const currentKeys = currentInjected.map((el) => el.getAttribute(INJECT_ATTR) ?? "").join(",");
+        const desiredKeys = desired.map((e) => e.key).join(",");
+        if (currentKeys === desiredKeys) return;
+
+        mutatingMenu = true;
+        try {
+          for (const old of currentInjected) old.remove();
+          const firstNative = nativeItems[0];
+          for (const entry of desired) {
+            firstNative.before(buildMenuItem(template, entry));
+          }
+        } finally {
+          mutatingMenu = false;
+        }
+      }
+
+      function syncAllOpenMenus() {
+        for (const menu of document.querySelectorAll<HTMLElement>("gem-menu")) {
+          syncMenu(menu);
+        }
+      }
+
+      let raf = 0;
+      const scheduleSync = () => {
+        if (raf) return;
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          syncSidebar();
+          syncAllOpenMenus();
+        });
+      };
+
+      ctx.cleanup(
+        gemini.watch("side-navigation-content", (nav) => {
+          syncSidebar();
+          const mo = new MutationObserver((records) => {
+            if (mutatingSidebar) return;
+            const onlyOurs = records.every((r) => {
+              if (r.type !== "childList") return false;
+              const nodes = [...r.addedNodes, ...r.removedNodes];
+              return nodes.length > 0 && nodes.every((n) => n instanceof Element && n.hasAttribute(PROMOTE_ATTR));
+            });
+            if (onlyOurs) return;
+            scheduleSync();
+          });
+          mo.observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+          return () => mo.disconnect();
+        }),
+      );
+
+      ctx.cleanup(
+        gemini.watch("gem-menu", (menu) => {
+          const mo = new MutationObserver((records) => {
+            if (mutatingMenu) return;
+            const onlyOurs = records.every((r) => {
+              if (r.type !== "childList") return false;
+              const nodes = [...r.addedNodes, ...r.removedNodes];
+              return nodes.length > 0 && nodes.every((n) => n instanceof Element && n.hasAttribute(INJECT_ATTR));
+            });
+            if (onlyOurs) return;
+            run();
+          });
+          const run = () => {
+            if (!menu.isConnected) return;
+            syncSidebar();
+            syncMenu(menu);
+            mo.takeRecords();
+          };
+          run();
+          nextFrame(run);
+          mo.observe(menu, { childList: true, attributes: true, attributeFilter: ["data-visible"] });
+          return () => mo.disconnect();
+        }),
+      );
+
+      ctx.cleanup(
+        gemini.watch("gem-menu-item.overflow-menu-item", (item) => {
+          const menu = item.closest<HTMLElement>("gem-menu");
+          if (!menu) return;
+          syncSidebar();
+          syncMenu(menu);
+        }),
+      );
+
+      ctx.on("settings:betterSidebar", () => {
+        syncSidebar();
+        syncAllOpenMenus();
+      });
+
+      ctx.cleanup(() => {
+        if (raf) cancelAnimationFrame(raf);
+        for (const el of document.querySelectorAll<HTMLElement>(`[${FOLD_ATTR}]`)) {
+          el.removeAttribute(FOLD_ATTR);
+        }
+        for (const el of document.querySelectorAll(`[${INJECT_ATTR}], [${PROMOTE_ATTR}]`)) {
+          el.remove();
+        }
+        for (const el of document.querySelectorAll<HTMLElement>(`[${HIDE_MORE_ATTR}]`)) {
+          el.removeAttribute(HIDE_MORE_ATTR);
+        }
+      });
+
+      syncSidebar();
+      syncAllOpenMenus();
+    }
+
     // ---------- bulk select ----------
-    if (!s.batchSelect) return;
-    const selected = new Set<string>();
-    let bar: HTMLElement | null = null;
+    if (s.batchSelect) {
+      const selected = new Set<string>();
+      let bar: HTMLElement | null = null;
 
-    const rowId = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
-    const rowFor = (id: string) => gemini.qa(gemini.SEL.conversationRow).find((r) => rowId(r) === id) ?? null;
+      const rowId = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
+      const rowFor = (id: string) => gemini.qa(gemini.SEL.conversationRow).find((r) => rowId(r) === id) ?? null;
 
-    function sync() {
-      const rows = gemini.qa(gemini.SEL.conversationRow);
-      if (selected.size && gemini.sidenav()) {
-        const present = new Set<string>();
+      function sync() {
+        const rows = gemini.qa(gemini.SEL.conversationRow);
+        if (selected.size && gemini.sidenav()) {
+          const present = new Set<string>();
+          for (const row of rows) {
+            const id = rowId(row);
+            if (id) present.add(id);
+          }
+          for (const id of [...selected]) {
+            if (!present.has(id)) selected.delete(id);
+          }
+        }
         for (const row of rows) {
           const id = rowId(row);
-          if (id) present.add(id);
+          const on = !!id && selected.has(id);
+          row.classList.toggle("ggpp-sb-selected", on);
+          const box = row.querySelector<HTMLInputElement>(".ggpp-sb-check");
+          if (box) box.checked = on;
         }
-        for (const id of [...selected]) {
-          if (!present.has(id)) selected.delete(id);
+        gemini.sidenav()?.classList.toggle("ggpp-sb-selecting", selected.size > 0);
+        if (!selected.size) {
+          bar?.remove();
+          bar = null;
+          return;
         }
-      }
-      for (const row of rows) {
-        const id = rowId(row);
-        const on = !!id && selected.has(id);
-        row.classList.toggle("ggpp-sb-selected", on);
-        const box = row.querySelector<HTMLInputElement>(".ggpp-sb-check");
-        if (box) box.checked = on;
-      }
-      gemini.sidenav()?.classList.toggle("ggpp-sb-selecting", selected.size > 0);
-      if (!selected.size) {
-        bar?.remove();
-        bar = null;
-        return;
-      }
-      if (!bar) {
-        bar = h(
-          "div",
-          { class: "ggpp-sb-bar", role: "toolbar" },
-          h("span"),
-          ui.button("Cancel", () => (selected.clear(), sync()), "ghost"),
-          ui.button("Delete", () => void remove(), "danger"),
-        );
-      }
-      bar.querySelector("span")!.textContent = `Selected · ${selected.size}`;
-      const header = gemini.q(`${SECTION("chats")} .expandable-section-header-row`);
-      if (header && bar.nextElementSibling !== header) header.before(bar);
-    }
-
-    function toggle(id: string) {
-      if (selected.has(id)) selected.delete(id);
-      else selected.add(id);
-      sync();
-    }
-
-    async function remove() {
-      const ids = [...selected];
-      const n = ids.length;
-      if (
-        !(await ui.confirm({
-          title: "Delete conversations",
-          body: `Are you sure you want to delete ${n} conversation${n === 1 ? "" : "s"}? This cannot be undone.`,
-          confirm: "Delete",
-          danger: true,
-        }))
-      )
-        return;
-      selected.clear();
-      sync();
-      if (ids.includes(gemini.route().conversationId ?? "")) gemini.navigate(gemini.newChatUrl());
-      let failed = 0;
-      // Gemini has no bulk API here, so drive each row's own Delete, one at a time.
-      for (const id of ids) {
-        try {
-          const row = await waitFor(() => rowFor(id));
-          const menuBtn = row?.querySelector<HTMLElement>(`${gemini.SEL.rowMenuButton} button, ${gemini.SEL.rowMenuButton}`);
-          if (!menuBtn) throw new Error("row menu not found");
-          menuBtn.click();
-          const del = await waitFor(() => document.querySelector<HTMLElement>("gem-menu-item[data-test-id='delete-button'], [role='menuitem'][data-test-id='delete-button']"));
-          if (!del) throw new Error("delete item not found");
-          del.click();
-          const confirm = await waitFor(() => document.querySelector<HTMLElement>("[data-test-id='confirm-button']"));
-          if (!confirm) throw new Error("confirm button not found");
-          confirm.click();
-          await waitFor(() => (rowFor(id) ? null : document.body), 4000);
-        } catch (e) {
-          failed++;
-          ctx.log.warn(`could not delete ${id}`, e);
-          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-          await sleep(300);
+        if (!bar) {
+          bar = h(
+            "div",
+            { class: "ggpp-sb-bar", role: "toolbar" },
+            h("span"),
+            ui.button("Cancel", () => (selected.clear(), sync()), "ghost"),
+            ui.button("Delete", () => void remove(), "danger"),
+          );
         }
+        bar.querySelector("span")!.textContent = `Selected · ${selected.size}`;
+        const header = gemini.q(`${SECTION("chats")} .expandable-section-header-row`);
+        if (header && bar.nextElementSibling !== header) header.before(bar);
       }
-      ui.toast({ title: failed ? `Deleted ${n - failed} of ${n}` : `Deleted ${n} conversation${n === 1 ? "" : "s"}`, icon: failed ? I.x : I.trash });
-    }
 
-    ctx.cleanup(
-      gemini.watch(gemini.SEL.conversationRow, (row) => {
-        const box = h("input", {
-          type: "checkbox",
-          class: "ggpp-sb-check",
-          "aria-label": "Select conversation",
-          onclick: (e: Event) => {
-            e.stopPropagation();
-            const id = rowId(row);
-            if (id) toggle(id);
-          },
-        });
-        row.append(box);
+      function toggle(id: string) {
+        if (selected.has(id)) selected.delete(id);
+        else selected.add(id);
         sync();
-        return () => box.remove();
-      }),
-    );
-    document.addEventListener(
-      "click",
-      (e) => {
-        if (!(e.ctrlKey || e.metaKey)) return;
-        const row = eventElement(e.target)?.closest?.(gemini.SEL.conversationRow);
-        const id = row && rowId(row);
-        if (!id) return;
-        e.preventDefault();
-        e.stopPropagation();
-        toggle(id);
-      },
-      { capture: true, signal: ctx.signal },
-    );
-    ctx.cleanup(() => {
-      selected.clear();
-      bar?.remove();
-      gemini.qa(".ggpp-sb-selected").forEach((r) => r.classList.remove("ggpp-sb-selected"));
-      gemini.sidenav()?.classList.remove("ggpp-sb-selecting");
-    });
+      }
+
+      async function remove() {
+        const ids = [...selected];
+        const n = ids.length;
+        if (
+          !(await ui.confirm({
+            title: "Delete conversations",
+            body: `Are you sure you want to delete ${n} conversation${n === 1 ? "" : "s"}? This cannot be undone.`,
+            confirm: "Delete",
+            danger: true,
+          }))
+        )
+          return;
+        selected.clear();
+        sync();
+        if (ids.includes(gemini.route().conversationId ?? "")) gemini.navigate(gemini.newChatUrl());
+        let failed = 0;
+        // Gemini has no bulk API here, so drive each row's own Delete, one at a time.
+        for (const id of ids) {
+          try {
+            const row = await waitFor(() => rowFor(id));
+            const menuBtn = row?.querySelector<HTMLElement>(`${gemini.SEL.rowMenuButton} button, ${gemini.SEL.rowMenuButton}`);
+            if (!menuBtn) throw new Error("row menu not found");
+            menuBtn.click();
+            const del = await waitFor(() => document.querySelector<HTMLElement>("gem-menu-item[data-test-id='delete-button'], [role='menuitem'][data-test-id='delete-button']"));
+            if (!del) throw new Error("delete item not found");
+            del.click();
+            const confirm = await waitFor(() => document.querySelector<HTMLElement>("[data-test-id='confirm-button']"));
+            if (!confirm) throw new Error("confirm button not found");
+            confirm.click();
+            await waitFor(() => (rowFor(id) ? null : document.body), 4000);
+          } catch (e) {
+            failed++;
+            ctx.log.warn(`could not delete ${id}`, e);
+            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            await sleep(300);
+          }
+        }
+        ui.toast({ title: failed ? `Deleted ${n - failed} of ${n}` : `Deleted ${n} conversation${n === 1 ? "" : "s"}`, icon: failed ? I.x : I.trash });
+      }
+
+      ctx.cleanup(
+        gemini.watch(gemini.SEL.conversationRow, (row) => {
+          const box = h("input", {
+            type: "checkbox",
+            class: "ggpp-sb-check",
+            "aria-label": "Select conversation",
+            onclick: (e: Event) => {
+              e.stopPropagation();
+              const id = rowId(row);
+              if (id) toggle(id);
+            },
+          });
+          row.append(box);
+          sync();
+          return () => box.remove();
+        }),
+      );
+      document.addEventListener(
+        "click",
+        (e) => {
+          if (!(e.ctrlKey || e.metaKey)) return;
+          const row = eventElement(e.target)?.closest?.(gemini.SEL.conversationRow);
+          const id = row && rowId(row);
+          if (!id) return;
+          e.preventDefault();
+          e.stopPropagation();
+          toggle(id);
+        },
+        { capture: true, signal: ctx.signal },
+      );
+      ctx.cleanup(() => {
+        selected.clear();
+        bar?.remove();
+        gemini.qa(".ggpp-sb-selected").forEach((r) => r.classList.remove("ggpp-sb-selected"));
+        gemini.sidenav()?.classList.remove("ggpp-sb-selecting");
+      });
+    }
   },
 });
