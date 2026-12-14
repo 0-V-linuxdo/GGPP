@@ -6,13 +6,32 @@ import type { GeminiApi } from "../gemini";
 
 /** Your own rotating greetings on the Gemini home screen (and optionally the message box placeholder). */
 
+export const DEFAULT_GREETING_PHRASES = [
+  "Ask not what your country can do for you — ask what you can do for your country.",
+  "It always seems impossible until it is done.",
+  "The best way to predict the future is to create it.",
+] as const;
+
+const LEGACY_OVERWRITTEN_PHRASES = [
+  "Stay hungry, stay foolish.",
+  "The best way to predict the future is to invent it.",
+  "Simplicity is the ultimate sophistication.",
+] as const;
+
+export function isLegacyOverwrittenGreetingPhrases(phrases: readonly string[]): boolean {
+  return (
+    phrases.length === LEGACY_OVERWRITTEN_PHRASES.length &&
+    phrases.every((phrase, idx) => phrase === LEGACY_OVERWRITTEN_PHRASES[idx])
+  );
+}
+
 export default definePlugin({
   id: "customGreeting",
   name: "CustomGreeting",
   description: "Replace the home greeting with your own phrases, rotating per visit, on a timer, or on click.",
   tags: ["Appearance"],
   icon: I.message,
-  updated: "2026-10-14",
+  updated: "2026-12-13",
   dependencies: ["gemini"],
   settings: {
     phrases: {
@@ -20,7 +39,7 @@ export default definePlugin({
       label: "Phrases",
       description: "One greeting per row. Empty keeps Gemini's own.",
       placeholder: "What are we making today?",
-      default: ["Stay hungry, stay foolish.", "The best way to predict the future is to invent it.", "Simplicity is the ultimate sophistication."],
+      default: [...DEFAULT_GREETING_PHRASES],
     },
     mode: {
       type: "select",
@@ -47,7 +66,11 @@ export default definePlugin({
   },
   async start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    const phrases = coerceListSetting(ctx.settings.phrases).map((p) => p.trim()).filter(Boolean);
+    let phrases = coerceListSetting(ctx.settings.phrases).map((p) => p.trim()).filter(Boolean);
+    if (isLegacyOverwrittenGreetingPhrases(phrases)) {
+      phrases = [...DEFAULT_GREETING_PHRASES];
+      ctx.settings.phrases = [...DEFAULT_GREETING_PHRASES];
+    }
     if (!phrases.length) return;
     let index = await ctx.data.get("index", -1);
 
