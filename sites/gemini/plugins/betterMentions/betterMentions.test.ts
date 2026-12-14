@@ -546,4 +546,15 @@ describe("betterMentions dom helpers", () => {
     expect(pickerBlock).toContain("removeLibraryIcon");
     expect(pickerBlock).toContain('className: "ggpp-bm-modal"');
   });
+
+  test("hideStylesSection setting and hover hide/restore controls cover header, rows, wrappers, dividers, and footer", async () => {
+    const fs = await import("node:fs");
+    const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(bmSrc).toContain("hideStylesSection:");
+    expect(bmSrc).toContain("ggpp-bm-section-hidden");
+    expect(bmSrc).toContain("ggpp-bm-sec-hide-btn");
+    expect(bmSrc).toContain('ctx.setSetting("hideStylesSection", true)');
+    expect(bmSrc).toContain('ctx.setSetting("hideStylesSection", false)');
+    expect(bmSrc).toContain(".ggpp-bm-sec-toggle:not(.ggpp-bm-section-hidden)");
+  });
 });

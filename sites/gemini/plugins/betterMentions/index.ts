@@ -57,6 +57,7 @@ const CSS = `
 .ggpp-bm-row.ggpp-bm-hidden,
 .ggpp-bm-row.ggpp-bm-moved-to-top,
 .ggpp-bm-row.ggpp-bm-section-collapsed,
+.ggpp-bm-section-hidden,
 .ggpp-bm-divider-hidden,
 .ggpp-bm-empty-wrap {
   display: none !important;
@@ -104,6 +105,34 @@ const CSS = `
   background: var(--ggpp-hover, rgb(227 227 227 / 10%));
   color: var(--ggpp-fg-3, #8e918f);
   line-height: 16px;
+}
+.ggpp-bm-sec-hide-btn {
+  margin-left: auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, background 0.1s ease, color 0.1s ease;
+}
+.ggpp-bm-sec-toggle:hover .ggpp-bm-sec-hide-btn,
+.ggpp-bm-sec-hide-btn:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ggpp-bm-sec-hide-btn:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 12%));
+  color: var(--ggpp-fg, #e3e3e3);
+}
+.ggpp-bm-sec-hide-btn svg {
+  width: 14px;
+  height: 14px;
+  pointer-events: none;
 }
 .ggpp-bm-row.ggpp-bm-over {
   box-shadow: inset 0 2px 0 0 var(--ggpp-accent, #a8c7fa) !important;
@@ -781,6 +810,12 @@ export default definePlugin({
         { value: "top", label: "Pinned group at top" },
       ],
       default: "section",
+    },
+    hideStylesSection: {
+      type: "boolean",
+      label: "Hide Styles section",
+      description: "Completely hide the Styles category (header and all style items) from the @ mention popup.",
+      default: false,
     },
     collapseStylesByDefault: {
       type: "boolean",
@@ -1842,10 +1877,13 @@ export default definePlugin({
       const pinnedSet = new Set(state.pinned);
       const hiddenSet = new Set(state.hidden);
       const pinMode = ctx.settings.pinMode === "top" ? "top" : "section";
+      const stylesHidden = !!ctx.settings.hideStylesSection;
       const stylesCollapsed =
         !isFiltering && (stylesExpandedOverride !== null ? !stylesExpandedOverride : !!ctx.settings.collapseStylesByDefault);
 
       let hiddenCountInPopup = 0;
+      let sawStylesSection = false;
+      let stylesSectionHiddenLabel = "Styles";
       const hiddenRows: MentionRowInfo[] = [];
       const topPinnedRows: MentionRowInfo[] = [];
       const sortedSections: { sectionKey: string; items: MentionRowInfo[] }[] = [];
@@ -1868,25 +1906,39 @@ export default definePlugin({
 
       for (const sec of sections) {
         const isStyles = isStylesSection(sec.sectionKey);
-        const sectionFolded = isStyles && stylesCollapsed;
-        if (sectionFolded) collapsedSectionKeys.add(sec.sectionKey);
+        if (isStyles) {
+          sawStylesSection = true;
+          if (sec.sectionLabel) stylesSectionHiddenLabel = sec.sectionLabel;
+        }
+        const sectionHidden = isStyles && stylesHidden;
+        const sectionFolded = isStyles && !sectionHidden && stylesCollapsed;
+        if (sectionFolded || sectionHidden) collapsedSectionKeys.add(sec.sectionKey);
         containerSet.add(sec.parent);
         if (sec.parent.parentElement && popup.contains(sec.parent.parentElement)) {
           containerSet.add(sec.parent.parentElement);
         }
 
-        // Wire collapsible toggle on the Styles section header.
+        // Wire collapsible toggle and one-click hide button on the Styles section header.
         if (isStyles && sec.headerEl) {
           const hdr = sec.headerEl;
           if (!hdr.dataset.ggppBmSectionLabel) hdr.dataset.ggppBmSectionLabel = sec.sectionLabel;
           hdr.classList.add("ggpp-bm-sec-toggle");
+          hdr.classList.toggle("ggpp-bm-section-hidden", sectionHidden);
+          if (sectionHidden) {
+            hdr.style.setProperty("display", "none", "important");
+            hdr.hidden = true;
+          } else {
+            hdr.style.removeProperty("display");
+            hdr.hidden = false;
+          }
           hdr.dataset.ggppBmCollapsed = sectionFolded ? "1" : "0";
-          hdr.setAttribute("aria-expanded", sectionFolded ? "false" : "true");
+          hdr.setAttribute("aria-expanded", sectionFolded || sectionHidden ? "false" : "true");
           if (hdr.dataset.ggppBmToggleBound !== "1") {
             hdr.dataset.ggppBmToggleBound = "1";
             hdr.addEventListener("pointerdown", preventFocusLoss);
             hdr.addEventListener("mousedown", preventFocusLoss);
             hdr.addEventListener("click", (e) => {
+              if (eventElement(e.target)?.closest?.(".ggpp-bm-sec-hide-btn")) return;
               e.preventDefault();
               e.stopPropagation();
               const currentlyCollapsed = hdr.dataset.ggppBmCollapsed === "1";
@@ -1898,16 +1950,56 @@ export default definePlugin({
           const badgeSig = `${sectionFolded ? 1 : 0}|${nonFooterCount}`;
           const existingCaret = hdr.querySelector<HTMLElement>(":scope > .ggpp-bm-sec-caret");
           const existingCount = hdr.querySelector<HTMLElement>(":scope > .ggpp-bm-sec-count");
+          const existingSecHide = hdr.querySelector<HTMLElement>(":scope > .ggpp-bm-sec-hide-btn");
           if (!existingCaret) {
             hdr.prepend(h("span", { class: "ggpp-bm-sec-caret", "aria-hidden": "true" }, icon(DOWN_ICON, 13)));
           }
           if (sectionFolded && nonFooterCount > 0) {
             if (!existingCount || existingCount.dataset.ggppBmSig !== badgeSig) {
               existingCount?.remove();
-              hdr.append(h("span", { class: "ggpp-bm-sec-count", dataset: { ggppBmSig: badgeSig } }, String(nonFooterCount)));
+              const countBadge = h("span", { class: "ggpp-bm-sec-count", dataset: { ggppBmSig: badgeSig } }, String(nonFooterCount));
+              if (existingSecHide) existingSecHide.before(countBadge);
+              else hdr.append(countBadge);
             }
           } else {
             existingCount?.remove();
+          }
+          const showSecHide = !sectionHidden && !!ctx.settings.showControls && !!ctx.settings.allowHide;
+          if (showSecHide) {
+            if (!existingSecHide) {
+              const zh = isZhLocale();
+              const hideTip = zh ? `隐藏整个 ${sec.sectionLabel || "Styles"} 类别` : `Hide ${sec.sectionLabel || "Styles"} section`;
+              const secHideBtn = h(
+                "span",
+                {
+                  role: "button",
+                  tabindex: "0",
+                  class: "ggpp-bm-sec-hide-btn",
+                  "aria-label": hideTip,
+                  title: hideTip,
+                },
+                icon(I.eyeOff, 14),
+              );
+              const triggerHideStyles = (e: Event) => {
+                e.preventDefault();
+                e.stopPropagation();
+                e.stopImmediatePropagation?.();
+                ctx.setSetting("hideStylesSection", true);
+                scan();
+              };
+              secHideBtn.addEventListener("pointerdown", (e: PointerEvent) => {
+                if (e.button !== 0) return;
+                triggerHideStyles(e);
+              });
+              secHideBtn.addEventListener("mousedown", preventFocusLoss);
+              secHideBtn.addEventListener("click", preventFocusLoss);
+              secHideBtn.addEventListener("keydown", (e: KeyboardEvent) => {
+                if (e.key === "Enter" || e.key === " ") triggerHideStyles(e);
+              });
+              hdr.append(secHideBtn);
+            }
+          } else {
+            existingSecHide?.remove();
           }
         }
 
@@ -1946,20 +2038,21 @@ export default definePlugin({
           row.el.classList.add("ggpp-bm-row");
           row.el.dataset.ggppBmSectionKeys = reorderableKeys.join("\n");
           const isHidden = hiddenSet.has(row.key);
-          if (isHidden) {
+          if (isHidden && !sectionHidden) {
             hiddenCountInPopup++;
             hiddenRows.push(row);
           }
           row.el.classList.toggle("ggpp-bm-hidden", isHidden);
           row.el.classList.toggle("ggpp-bm-section-collapsed", sectionFolded);
+          row.el.classList.toggle("ggpp-bm-section-hidden", sectionHidden);
 
           const isPinned = !row.fixedFooter && pinnedSet.has(row.key);
-          const movedToTop = pinMode === "top" && isPinned && !isHidden;
+          const movedToTop = pinMode === "top" && isPinned && !isHidden && !sectionHidden;
           row.el.classList.toggle("ggpp-bm-moved-to-top", movedToTop);
           if (movedToTop) topPinnedRows.push(row);
 
           // Enforce inline display:none !important + hidden so Angular Material's display:flex !important cannot override collapsed/hidden rows.
-          const shouldHideRow = isHidden || sectionFolded || movedToTop;
+          const shouldHideRow = isHidden || sectionFolded || sectionHidden || movedToTop;
           if (shouldHideRow) {
             row.el.style.setProperty("display", "none", "important");
             row.el.hidden = true;
@@ -2067,9 +2160,11 @@ export default definePlugin({
       // Render revealed hidden items at the bottom (right above the hidden footer bar) so showing them never shifts the active list.
       const existingRevealed = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-revealed-group");
       const existingBar = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
-      if (revealHidden && hiddenRows.length > 0) {
+      const hasHiddenStyles = stylesHidden && sawStylesSection;
+      const hasAnyHidden = hiddenCountInPopup > 0 || hasHiddenStyles;
+      if (revealHidden && hasAnyHidden) {
         const isDark = ui.theme() === "dark";
-        const revSig = `${isDark ? 1 : 0}|${hiddenRows.map((r) => `${r.key}:${JSON.stringify(state.icons[r.key] ?? null)}`).join(",")}`;
+        const revSig = `${isDark ? 1 : 0}|${hasHiddenStyles ? stylesSectionHiddenLabel : ""}|${hiddenRows.map((r) => `${r.key}:${JSON.stringify(state.icons[r.key] ?? null)}`).join(",")}`;
         if (!existingRevealed || existingRevealed.dataset.ggppBmSig !== revSig) {
           existingRevealed?.remove();
           const revGroup = h("div", {
@@ -2118,6 +2213,41 @@ export default definePlugin({
             });
             revGroup.append(proxy);
           }
+          if (hasHiddenStyles) {
+            const zh = isZhLocale();
+            const stylesProxy = h("div", { class: "ggpp-bm-proxy-row ggpp-bm-revealed-row", role: "option" });
+            stylesProxy.append(
+              h("span", { class: "ggpp-bm-icon", "aria-hidden": "true" }, icon(I.palette, 15)),
+              h("span", { class: "ggpp-bm-proxy-label" }, zh ? `${stylesSectionHiddenLabel}（类别）` : `${stylesSectionHiddenLabel} (section)`),
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "ggpp-bm-unhide-btn",
+                  "aria-label": zh ? `恢复显示 ${stylesSectionHiddenLabel}` : `Unhide ${stylesSectionHiddenLabel} section`,
+                  title: zh ? `恢复显示 ${stylesSectionHiddenLabel}` : `Unhide ${stylesSectionHiddenLabel} section`,
+                  onpointerdown: preventFocusLoss,
+                  onmousedown: preventFocusLoss,
+                  onclick: (e: MouseEvent) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    ctx.setSetting("hideStylesSection", false);
+                    scan();
+                  },
+                },
+                icon(I.eyeOff, 14),
+              ),
+            );
+            stylesProxy.addEventListener("pointerdown", preventFocusLoss);
+            stylesProxy.addEventListener("mousedown", preventFocusLoss);
+            stylesProxy.addEventListener("click", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              ctx.setSetting("hideStylesSection", false);
+              scan();
+            });
+            revGroup.append(stylesProxy);
+          }
           if (existingBar) existingBar.before(revGroup);
           else popup.append(revGroup);
         }
@@ -2126,9 +2256,15 @@ export default definePlugin({
       }
 
       // Render or update hidden-items footer bar in-place so clicking Show / Hide again never drops the button mid-click.
-      if (hiddenCountInPopup > 0) {
+      const hiddenSummaryText =
+        hiddenCountInPopup > 0 && hasHiddenStyles
+          ? `${hiddenCountInPopup} hidden · ${stylesSectionHiddenLabel} hidden`
+          : hasHiddenStyles
+            ? `${stylesSectionHiddenLabel} hidden`
+            : `${hiddenCountInPopup} hidden`;
+      if (hasAnyHidden) {
         if (!existingBar) {
-          const countSpan = h("span", { class: "ggpp-bm-hidden-count" }, `${hiddenCountInPopup} hidden`);
+          const countSpan = h("span", { class: "ggpp-bm-hidden-count" }, hiddenSummaryText);
           const toggleBtn = h(
             "button",
             {
@@ -2156,7 +2292,9 @@ export default definePlugin({
                 e.preventDefault();
                 e.stopPropagation();
                 revealHidden = false;
-                updateState({ ...state, hidden: [] });
+                if (ctx.settings.hideStylesSection) ctx.setSetting("hideStylesSection", false);
+                if (state.hidden.length > 0) updateState({ ...state, hidden: [] });
+                else scan();
               },
             },
             "Restore all",
@@ -2174,8 +2312,7 @@ export default definePlugin({
           popup.append(bar);
         } else {
           const countSpan = existingBar.querySelector<HTMLElement>(".ggpp-bm-hidden-count");
-          const nextCount = `${hiddenCountInPopup} hidden`;
-          if (countSpan && countSpan.textContent !== nextCount) countSpan.textContent = nextCount;
+          if (countSpan && countSpan.textContent !== hiddenSummaryText) countSpan.textContent = hiddenSummaryText;
           const toggleBtn = existingBar.querySelector<HTMLElement>(".ggpp-bm-hidden-toggle");
           const nextToggle = revealHidden ? "Hide again" : "Show";
           if (toggleBtn && toggleBtn.textContent !== nextToggle) toggleBtn.textContent = nextToggle;
@@ -2184,7 +2321,7 @@ export default definePlugin({
         existingBar?.remove();
       }
 
-      const hasFooter = hiddenCountInPopup > 0;
+      const hasFooter = hasAnyHidden;
       popup.classList.toggle("ggpp-bm-has-footer", hasFooter);
 
       // Reset prior empty-wrap & divider hides before recomputing cleanly.
@@ -2209,7 +2346,7 @@ export default definePlugin({
         if (
           wrap.classList.contains("ggpp-bm-row") ||
           wrap.classList.contains("ggpp-bm-sec-toggle") ||
-          wrap.querySelector(".ggpp-bm-sec-toggle, .ggpp-bm-hidden-bar, .ggpp-bm-revealed-group, .ggpp-bm-pinned-group")
+          wrap.querySelector(".ggpp-bm-sec-toggle:not(.ggpp-bm-section-hidden), .ggpp-bm-hidden-bar, .ggpp-bm-revealed-group, .ggpp-bm-pinned-group")
         ) {
           continue;
         }
@@ -2220,7 +2357,8 @@ export default definePlugin({
             !r.hidden &&
             !r.classList.contains("ggpp-bm-hidden") &&
             !r.classList.contains("ggpp-bm-moved-to-top") &&
-            !r.classList.contains("ggpp-bm-section-collapsed"),
+            !r.classList.contains("ggpp-bm-section-collapsed") &&
+            !r.classList.contains("ggpp-bm-section-hidden"),
         );
         if (!anyVisibleRow) {
           wrap.classList.add("ggpp-bm-empty-wrap");
@@ -2255,6 +2393,7 @@ export default definePlugin({
             child.classList.contains("ggpp-bm-hidden") ||
             child.classList.contains("ggpp-bm-moved-to-top") ||
             child.classList.contains("ggpp-bm-section-collapsed") ||
+            child.classList.contains("ggpp-bm-section-hidden") ||
             child.classList.contains("ggpp-bm-empty-wrap") ||
             child.classList.contains("ggpp-bm-divider-hidden") ||
             child.style.display === "none";
@@ -2381,10 +2520,12 @@ export default definePlugin({
 
     ctx.cleanup(() => {
       mo.disconnect();
-      document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count").forEach((el) => el.remove());
-      document.querySelectorAll(".ggpp-bm-sec-toggle").forEach((el) => {
-        el.classList.remove("ggpp-bm-sec-toggle");
+      document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count, .ggpp-bm-sec-hide-btn").forEach((el) => el.remove());
+      document.querySelectorAll(".ggpp-bm-sec-toggle, .ggpp-bm-section-hidden").forEach((el) => {
+        el.classList.remove("ggpp-bm-sec-toggle", "ggpp-bm-section-hidden");
         el.removeAttribute("aria-expanded");
+        (el as HTMLElement).style.removeProperty("display");
+        (el as HTMLElement).hidden = false;
         delete (el as HTMLElement).dataset.ggppBmCollapsed;
         delete (el as HTMLElement).dataset.ggppBmSectionLabel;
       });
