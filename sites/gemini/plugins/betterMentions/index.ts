@@ -873,7 +873,7 @@ export default definePlugin({
       const nativeImg =
         slot?.tagName?.toLowerCase() === "img"
           ? (slot as HTMLImageElement)
-          : slot?.querySelector<HTMLImageElement>("img:not([class*='ggpp-'])") ?? null;
+          : slot?.querySelector<HTMLImageElement>("img:not(.ggpp-bm-icon):not([data-ggpp-own])") ?? null;
       if (nativeImg && !nativeImg.closest(".ggpp-bm-icon") && nativeImg.dataset.ggppBmImgBound !== "1") {
         nativeImg.dataset.ggppBmImgBound = "1";
         nativeImg.addEventListener("error", () => scheduleScan(), { once: true });

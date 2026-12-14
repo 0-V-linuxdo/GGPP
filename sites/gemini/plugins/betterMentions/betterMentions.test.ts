@@ -400,4 +400,22 @@ describe("betterMentions dom helpers", () => {
       else (globalThis as Record<string, unknown>).GM = prevGm;
     }
   });
+
+  test("isMentionPopup keeps matching an enhanced popup with ggpp-bm-has-footer on live re-scans", () => {
+    // Regression: adding ggpp-bm-has-footer to the native popup previously made
+    // el.closest("[class*='ggpp-']") match the popup itself, blocking all live
+    // Pin / reorder / icon updates until the popup was closed and reopened.
+    const enhancedPopup = {
+      tagName: "DIV",
+      className: "mat-mdc-menu-panel ggpp-bm-has-footer",
+      textContent: "Skills Connectors Webcodex Tabbit MCP View all connectors Styles",
+      closest: (sel: string) => {
+        if (sel.includes("[class*='ggpp-']")) return enhancedPopup;
+        return null;
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [{}],
+    };
+    expect(isMentionPopup(enhancedPopup, true)).toBe(true);
+  });
 });

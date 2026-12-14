@@ -82,7 +82,11 @@ export function isMentionPopup(
   editorHasAt: boolean,
 ): boolean {
   if (!el) return false;
-  if (el.closest?.("#ggpp-layer, [class*='ggpp-'], .desktop-settings-menu, bard-mode-switcher, .model-picker-container")) {
+  if (
+    el.closest?.(
+      "#ggpp-layer, [data-ggpp-own], .ggpp-menu, .ggpp-modal, .ggpp-native-flyout, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .desktop-settings-menu, bard-mode-switcher, .model-picker-container",
+    )
+  ) {
     return false;
   }
   const tag = (el.tagName ?? "").toLowerCase();
@@ -460,12 +464,12 @@ export function isLeafIconSlot(slot: Element | null | undefined): boolean {
  */
 export function findItemIconSlot(row: Element): HTMLElement | null {
   const explicit = row.querySelector<HTMLElement>(
-    ":scope > [class*='icon' i]:not([class*='ggpp-']), :scope > [class*='avatar' i]:not([class*='ggpp-']), :scope > [class*='logo' i]:not([class*='ggpp-']), :scope > [class*='thumb' i]:not([class*='ggpp-']), :scope > [class*='leading' i]:not([class*='ggpp-']), :scope > mat-icon, :scope > gem-icon, :scope > img",
+    ":scope > [class*='icon' i]:not(.ggpp-bm-icon):not([data-ggpp-own]), :scope > [class*='avatar' i]:not(.ggpp-bm-icon):not([data-ggpp-own]), :scope > [class*='logo' i]:not(.ggpp-bm-icon):not([data-ggpp-own]), :scope > [class*='thumb' i]:not(.ggpp-bm-icon):not([data-ggpp-own]), :scope > [class*='leading' i]:not(.ggpp-bm-icon):not([data-ggpp-own]), :scope > mat-icon:not(.ggpp-bm-icon):not([data-ggpp-own]), :scope > gem-icon:not(.ggpp-bm-icon):not([data-ggpp-own]), :scope > img:not(.ggpp-bm-icon):not([data-ggpp-own])",
   );
   if (explicit) return explicit;
 
   const deep = row.querySelector<HTMLElement>(
-    "[class*='icon' i]:not([class*='ggpp-']):not(button), [class*='avatar' i]:not([class*='ggpp-']), [class*='logo' i]:not([class*='ggpp-']), mat-icon:not([class*='ggpp-']), gem-icon:not([class*='ggpp-']), img:not([class*='ggpp-'])",
+    "[class*='icon' i]:not(.ggpp-bm-icon):not([data-ggpp-own]):not(button), [class*='avatar' i]:not(.ggpp-bm-icon):not([data-ggpp-own]), [class*='logo' i]:not(.ggpp-bm-icon):not([data-ggpp-own]), mat-icon:not(.ggpp-bm-icon):not([data-ggpp-own]), gem-icon:not(.ggpp-bm-icon):not([data-ggpp-own]), img:not(.ggpp-bm-icon):not([data-ggpp-own])",
   );
   if (deep && !deep.closest?.(".ggpp-bm-actions")) return deep;
 
