@@ -412,6 +412,7 @@ describe("product source markers", () => {
     expect(src).toContain("user-query:hover .luminous-actions-container .ggpp-star-btn");
     expect(src).toContain(".query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn");
     expect(src).toContain("message-actions .buttons-container-v2");
+    expect(src).toContain(".message-actions-hover-boundary .hide-action-bar");
     expect(src).toContain("enabledByDefault: true");
     expect(src).toContain("function relocateStars");
     expect(src).toContain("ctx.setInterval(relocateStars, 700)");

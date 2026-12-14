@@ -123,6 +123,12 @@ export default definePlugin({
       .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
       .ggpp-star-btn > * { pointer-events: none; }
       .ggpp-star-btn[hidden] { display: none; }
+      model-response message-actions.hide-action-bar,
+      .message-actions-hover-boundary message-actions.hide-action-bar,
+      .message-actions-hover-boundary .hide-action-bar {
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
       user-query .ggpp-star-btn { opacity: 0; pointer-events: none; }
       user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn { opacity: 1; pointer-events: auto; }
       @media (hover: none) { user-query .luminous-actions-container .ggpp-star-btn, user-query .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn { opacity: 1; pointer-events: auto; } }

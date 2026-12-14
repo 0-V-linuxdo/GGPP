@@ -218,11 +218,11 @@ export default definePlugin({
       }
       body.ggpp-immersive-open .${TIMER_BADGE_CLASS} { display: none !important; }
       @media (max-width: 840px) {
-        :has(> .${TIMER_BADGE_CLASS}) {
+        model-response :is(model-thoughts, thinking-overlay, thought-header, .thoughts-header, .response-header, .model-response-header):has(> .${TIMER_BADGE_CLASS}) {
           max-width: calc(100% - 18px);
           box-sizing: border-box;
         }
-        :is(button, [role="button"]):has(+ .${TIMER_BADGE_CLASS}) {
+        model-response :is(button, [role="button"]):has(+ .${TIMER_BADGE_CLASS}) {
           min-width: 0;
           max-width: calc(100% - 68px);
         }

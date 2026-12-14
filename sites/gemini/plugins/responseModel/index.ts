@@ -90,6 +90,12 @@ export default definePlugin({
         align-self: center;
       }
       body.ggpp-immersive-open .${BADGE_CLASS} { display: none !important; }
+      model-response message-actions.hide-action-bar,
+      .message-actions-hover-boundary message-actions.hide-action-bar,
+      .message-actions-hover-boundary .hide-action-bar {
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
     `);
 
     const labelFor = (message: Element | null | undefined, fmt: ModelLabelFormat): string | null => {
