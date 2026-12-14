@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.122 - 2026-12-14
+
+- **Fix Modal Close `×` Button Blocked by Duplicate USPP Overlay (`settings`, `ui`, `gemini`)**: Implement real `settingsHost.isOpen()` (backed by `settingsUI.isOpen()` and `#ggpp-layer .ggpp-settings`) so Userscript++ no longer spawns a duplicate `.uspp-ggpp-overlay` inside `<uspp-ggpp-root>` 800ms after `openSettings()` on top of GG++'s modal; exempt `<uspp-ggpp-root>` targets from `ui.modal`'s outside-pointer blocker so any framework overlay remains clickable; and add `type="button"` + `hideTip(true)` on modal close.
+- **Narrow-Viewport Layout Fixes (`betterNavigator`, `editMentions`, `chatBar`)**: Switch `BetterNavigator` to a sleek compact `1.125rem` edge rail (`ggpp-nav-compact`) whenever the chat scroller is `<= 840px` or right gutter is `< 52px` (and auto-hide below `360px`) so the timeline no longer overlaps message text or star buttons; replace `EditMentions`'s `clamp(260px, 340px, calc(100vw - 24px))` with `min(340px, calc(100vw - 24px))` so ultra-narrow viewports never overflow; and compact `ChatBar` buttons (`32×32`) below `560px` to preserve top-bar title room.
+
 ## 0.2.121 - 2026-12-14
 
 - **New plugin: HideGlowShadow (`hideGlowShadow`)**: Hide Gemini's dark zero-state ambient bloom shadow layer (`chat-window.show-lm-background > div.lm-glow::after`, which paints `var(--bard-color-lm-glow-bloom)` — `rgb(0, 0, 0)` at `opacity: 0.5` in dark mode — through the bottom half of `glow_mask.svg` behind the greeting and composer), stopping its bloom animation without altering host layout, `::before`, composer inputs, or voice controls.

@@ -9,6 +9,7 @@ import {
   shouldBlockOutsideInputEvent,
   shouldSuppressOutsideFocusLoss,
 } from "./modalIsolation";
+import { isUsppOverlayTarget } from "./modalIsolation";
 
 describe("modalIsolation", () => {
   test("isTextEntryElement identifies text inputs, textareas, and contenteditable only", () => {
@@ -70,5 +71,17 @@ describe("modalIsolation", () => {
     expect(uiSrc).toContain("isTextEntryElement");
     expect(uiSrc).toContain("stopBubbleEvents(menu, OVERLAY_BUBBLE_ISOLATE_EVENTS)");
     expect(uiSrc).toContain("stopBubbleEvents(el, OVERLAY_BUBBLE_ISOLATE_EVENTS)");
+  });
+});
+
+describe("isUsppOverlayTarget", () => {
+  test("recognizes uspp-ggpp-root and its descendants without matching regular nodes", () => {
+    const root = { tagName: "USPP-GGPP-ROOT", parentNode: null };
+    const shadowChild = { tagName: "BUTTON", parentNode: { host: root } };
+    const regular = { tagName: "DIV", parentNode: { tagName: "BODY", parentNode: null } };
+    expect(isUsppOverlayTarget(root)).toBe(true);
+    expect(isUsppOverlayTarget(shadowChild)).toBe(true);
+    expect(isUsppOverlayTarget(regular)).toBe(false);
+    expect(isUsppOverlayTarget(null)).toBe(false);
   });
 });

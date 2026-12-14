@@ -50,6 +50,10 @@ export default definePlugin({
       .ggpp-chatbar-btn:hover, .ggpp-chatbar-btn.ggpp-active { background: rgb(127 127 127 / 14%); }
       .ggpp-chatbar-btn:focus-visible { outline: 2px solid #0b57d0; }
       .ggpp-chatbar-btn span:empty { display: none; }
+      @media (max-width: 560px) {
+        .ggpp-chatbar { margin-inline: 2px; gap: 0; }
+        .ggpp-chatbar-btn { min-width: 32px; height: 32px; padding: 0 6px; }
+      }
     `);
 
     function render(bar: HTMLElement) {

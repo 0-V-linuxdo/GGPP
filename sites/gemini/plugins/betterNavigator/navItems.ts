@@ -257,3 +257,48 @@ export function filterNavMessages<T extends MessageLike>(
   }
   return messages.filter((_, i) => keep[i]);
 }
+
+export interface NavRailLayoutInput {
+  scrollerRight: number;
+  scrollerWidth: number;
+  contentRight: number | null;
+  rem: number;
+}
+
+export interface NavRailLayout {
+  hidden: boolean;
+  compact: boolean;
+  left: number;
+  width: number;
+}
+
+/**
+ * Compute BetterNavigator rail visibility, compact mode, and horizontal anchor.
+ * - Ultra-narrow (< 360px): hide rail so it never crushes chat content.
+ * - Narrow (<= 840px) or tight right gutter (< 52px): compact 1.125rem rail tucked
+ *   against the scroller's right edge so it avoids overlapping message text and star buttons.
+ * - Wide desktop: standard 2.5rem rail inset 0.75rem from the scroller's right edge.
+ */
+export function computeNavRailLayout(input: NavRailLayoutInput): NavRailLayout {
+  const rem = input.rem > 0 ? input.rem : 16;
+  if (input.scrollerWidth < 360) {
+    return { hidden: true, compact: true, left: 0, width: 0 };
+  }
+  const gutter = input.contentRight != null ? input.scrollerRight - input.contentRight : input.scrollerWidth;
+  if (input.scrollerWidth <= 840 || gutter < 52) {
+    const width = 1.125 * rem;
+    return {
+      hidden: false,
+      compact: true,
+      left: Math.max(0, input.scrollerRight - width - 2),
+      width,
+    };
+  }
+  const width = 2.5 * rem;
+  return {
+    hidden: false,
+    compact: false,
+    left: Math.max(0, input.scrollerRight - width - 0.75 * rem),
+    width,
+  };
+}

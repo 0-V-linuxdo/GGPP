@@ -10,6 +10,7 @@ import {
   MODAL_CAPTURE_KEY_EVENTS,
   MODAL_CAPTURE_POINTER_EVENTS,
   OVERLAY_BUBBLE_ISOLATE_EVENTS,
+  isUsppOverlayTarget,
   shouldBlockOutsideInputEvent,
   shouldSuppressOutsideFocusLoss,
   stopBubbleEvents,
@@ -322,6 +323,7 @@ export default definePlugin({
         }
         return;
       }
+      if (isUsppOverlayTarget(target)) return;
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -370,6 +372,7 @@ export default definePlugin({
       const close = () => {
         if (closed) return;
         closed = true;
+        hideTip(true);
         const idx = openModals.findIndex((m) => m.backdrop === backdrop);
         if (idx >= 0) openModals.splice(idx, 1);
         if (!openModals.length) detachModalGuards();
@@ -396,7 +399,7 @@ export default definePlugin({
           { class: "ggpp-modal-head" },
           o.icon && icon(o.icon, 20),
           h("h2", null, o.title),
-          h("button", { class: "ggpp-icon-btn", "data-ggpp-tooltip": "Close", "aria-label": "Close", onclick: close }, icon(I.x, 18)),
+          h("button", { class: "ggpp-icon-btn", type: "button", "data-ggpp-tooltip": "Close", "aria-label": "Close", onclick: close }, icon(I.x, 18)),
         ),
         body,
         o.footer && h("footer", { class: "ggpp-modal-foot" }, o.footer as any),

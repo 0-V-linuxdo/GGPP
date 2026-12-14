@@ -51,7 +51,7 @@ const CSS = `
 .ggpp-em-popup {
   position: fixed;
   z-index: 42;
-  width: clamp(260px, 340px, calc(100vw - 24px));
+  width: min(340px, calc(100vw - 24px));
   max-height: 320px;
   display: flex;
   flex-direction: column;

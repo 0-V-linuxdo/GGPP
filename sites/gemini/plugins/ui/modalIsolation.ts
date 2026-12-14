@@ -138,6 +138,21 @@ export function shouldBlockOutsideInputEvent(backdrop: ContainsLike, target: unk
   return !backdrop.contains(target);
 }
 
+/**
+ * True when an event target is (or sits inside) Userscript++'s own shadow-DOM
+ * host (`<uspp-ggpp-root>`). Never swallow pointer events targeting it, so any
+ * framework toast/dialog above `#ggpp-layer` remains clickable and closeable.
+ */
+export function isUsppOverlayTarget(node: unknown): boolean {
+  let cur = node as { tagName?: unknown; parentNode?: unknown; host?: unknown } | null;
+  while (cur && typeof cur === "object") {
+    const tag = typeof cur.tagName === "string" ? cur.tagName.toLowerCase() : "";
+    if (tag === "uspp-ggpp-root" || tag.startsWith("uspp-ggpp-")) return true;
+    cur = (cur.parentNode ?? cur.host ?? null) as typeof cur;
+  }
+  return false;
+}
+
 export function stopBubbleEvents(target: EventTarget, events: readonly string[]): void {
   const stop = (e: Event) => {
     e.stopPropagation();

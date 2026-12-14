@@ -51,7 +51,9 @@ export default (U: any) => {
         }
       },
       isOpen() {
-        return false;
+        const ui = getKernelFacade()?.service<{ isOpen?: () => boolean }>("settingsUI");
+        if (ui?.isOpen?.()) return true;
+        return typeof document !== "undefined" && Boolean(document.querySelector("#ggpp-layer .ggpp-settings"));
       },
     },
     start() {

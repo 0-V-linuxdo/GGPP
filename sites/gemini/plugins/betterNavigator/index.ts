@@ -4,7 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { GeminiApi, Message } from "../gemini";
 import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, shouldHideRailForImmersive, type ImmersiveChipSignal } from "../gemini/taskLayout";
-import { filterNavMessages, isPermissionWaitText, navLabelText } from "./navItems";
+import { computeNavRailLayout, filterNavMessages, isPermissionWaitText, navLabelText } from "./navItems";
 
 /**
  * A Notion-style outline of the conversation: a tick rail at the right edge of
@@ -74,8 +74,15 @@ export default definePlugin({
       .ggpp-nav-tick:focus-visible { outline: 2px solid var(--ggpp-accent); }
       .ggpp-nav-rail::before { content: ""; position: absolute; top: -1rem; bottom: -1rem; left: -0.75rem; width: 0.75rem; pointer-events: none; }
       .ggpp-nav-rail:hover::before, .ggpp-nav-rail:focus-within::before, .ggpp-nav-rail.ggpp-open::before { pointer-events: auto; }
+      .ggpp-nav-rail.ggpp-nav-compact { width: 1.125rem; opacity: .55; transition: opacity .15s; }
+      .ggpp-nav-rail.ggpp-nav-compact:hover, .ggpp-nav-rail.ggpp-nav-compact:focus-within, .ggpp-nav-rail.ggpp-nav-compact.ggpp-open { opacity: 1; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick { width: 1.125rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick::after { width: .25rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick[data-role="model"]::after { width: .5rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick.ggpp-cur::after { width: .75rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-menu { right: 1.375rem; width: min(18rem, calc(100vw - 2.5rem)); }
       .ggpp-nav-menu {
-        position: absolute; right: 2.75rem; top: 50%; width: min(18rem, 70vw); max-height: 70vh; overflow-y: auto; overflow-x: hidden;
+        position: absolute; right: 2.75rem; top: 50%; width: min(18rem, calc(100vw - 4rem)); max-height: 70vh; overflow-y: auto; overflow-x: hidden;
         padding: 8px; border-radius: 12px; background: var(--ggpp-surface); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow);
         font: 13px/18px var(--ggpp-font); opacity: 0; pointer-events: none; transform: translate(6px, -50%); transition: opacity .2s, transform .2s;
       }
@@ -237,12 +244,31 @@ export default definePlugin({
       const fit = Math.max(2, Math.min(per * rem, (height - 32) / items.length));
       rail.dataset.ticks = String(items.length);
       rail.style.setProperty("--ggpp-tick-h", `${fit}px`);
-      let left = r.right - 2.5 * rem - 0.75 * rem;
+      let contentRight: number | null = null;
+      for (const it of items) {
+        const mr = it.el.getBoundingClientRect();
+        if (mr.width > 0 && mr.bottom > 0 && mr.top < (innerHeight || 9999)) {
+          contentRight = contentRight == null ? mr.right : Math.max(contentRight, mr.right);
+        }
+      }
+      const layout = computeNavRailLayout({
+        scrollerRight: r.right,
+        scrollerWidth: r.width,
+        contentRight,
+        rem,
+      });
+      rail.classList.toggle("ggpp-nav-compact", layout.compact);
+      if (layout.hidden) {
+        rail.hidden = true;
+        return;
+      }
+      let left = layout.left;
+      const railW = layout.width;
       // Other extensions (e.g. Gemini Voyager's timeline) put their own rail at the same edge; sit beside it.
       for (const other of document.querySelectorAll<HTMLElement>(".gemini-timeline-bar, [class*='timeline-bar']")) {
         if (rail.contains(other)) continue;
         const o = other.getBoundingClientRect();
-        if (o.width && o.left < left + 2.5 * rem && o.right > left) left = o.left - 2.5 * rem - 8;
+        if (o.width && o.left < left + railW && o.right > left) left = Math.max(0, o.left - railW - 8);
       }
       rail.style.left = `${left}px`;
       // Keep every tick on screen: clamp the centred rail inside the visible chat area.

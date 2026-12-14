@@ -28,6 +28,7 @@ export interface SettingsTab {
 export interface SettingsUiApi {
   open(tab?: string, pluginId?: string): void;
   close(): void;
+  isOpen(): boolean;
   registerTab(tab: SettingsTab): () => void;
   openPluginDialog(id: string): void;
   /** Settings tabs in display order. */
@@ -511,6 +512,7 @@ export default definePlugin({
     Object.assign(settingsUIApi, {
       open: openSettings,
       close: () => open?.close(),
+      isOpen: () => Boolean(open),
       openPluginDialog,
       tabs: () => allTabs().map(({ id, label, icon }) => ({ id, label, icon })),
       configurable: () =>

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { filterNavMessages, isChromeNavText, isTopLevelMessageEl, navLabelText, type MessageLike } from "./navItems";
+import { computeNavRailLayout } from "./navItems";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -209,5 +210,33 @@ describe("BetterNavigator wiring", () => {
     expect(src).not.toContain(".ggpp-nav-menu::after");
     expect(src).toContain(".ggpp-nav-rail::before");
     expect(src).toMatch(/\.ggpp-nav-row span:last-child\s*\{[^}]*min-width:\s*0;/);
+  });
+});
+
+describe("computeNavRailLayout", () => {
+  test("hides rail on ultra-narrow viewports (< 360px)", () => {
+    const res = computeNavRailLayout({ scrollerRight: 236, scrollerWidth: 236, contentRight: 210, rem: 16 });
+    expect(res.hidden).toBe(true);
+    expect(res.compact).toBe(true);
+  });
+
+  test("uses compact 1.125rem edge rail on narrow viewports or tight right gutter", () => {
+    const narrow = computeNavRailLayout({ scrollerRight: 479, scrollerWidth: 479, contentRight: 453, rem: 16 });
+    expect(narrow.hidden).toBe(false);
+    expect(narrow.compact).toBe(true);
+    expect(narrow.width).toBe(18);
+    expect(narrow.left).toBe(459);
+
+    const tightGutter = computeNavRailLayout({ scrollerRight: 1000, scrollerWidth: 1000, contentRight: 970, rem: 16 });
+    expect(tightGutter.compact).toBe(true);
+    expect(tightGutter.left).toBe(980);
+  });
+
+  test("uses standard 2.5rem rail on wide desktop with ample right gutter", () => {
+    const wide = computeNavRailLayout({ scrollerRight: 1400, scrollerWidth: 1200, contentRight: 1050, rem: 16 });
+    expect(wide.hidden).toBe(false);
+    expect(wide.compact).toBe(false);
+    expect(wide.width).toBe(40);
+    expect(wide.left).toBe(1348);
   });
 });
