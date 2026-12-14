@@ -584,7 +584,8 @@ export default definePlugin({
     const updateState = (next: MentionState) => {
       state = next;
       persist();
-      scheduleScan();
+      if (mutating) scheduleScan();
+      else scan();
     };
 
     ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
@@ -598,17 +599,33 @@ export default definePlugin({
       e.stopPropagation();
     };
 
+    let suppressRowClickUntil = 0;
+    const onWindowClickCapture = (e: MouseEvent) => {
+      if (Date.now() >= suppressRowClickUntil) return;
+      const target = eventElement(e.target);
+      if (target?.closest?.(".ggpp-bm-modal")) return;
+      suppressRowClickUntil = 0;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("click", onWindowClickCapture, true);
+    ctx.cleanup(() => window.removeEventListener("click", onWindowClickCapture, true));
+
     function makeActionBtn(
       paths: string[],
       title: string,
       active: boolean,
       onClick: () => void,
       extraClass = "",
-    ): HTMLButtonElement {
+    ): HTMLElement {
+      // Render as <span role="button"> rather than <button> because mention rows are native
+      // <button> elements; nesting <button> inside <button> breaks click dispatch in Firefox/Gecko.
       const btn = h(
-        "button",
+        "span",
         {
-          type: "button",
+          role: "button",
+          tabindex: "0",
           class: `ggpp-bm-btn${active ? " ggpp-bm-active" : ""}${extraClass ? ` ${extraClass}` : ""}`,
           "aria-label": title,
           "data-ggpp-tooltip": title,
@@ -616,11 +633,33 @@ export default definePlugin({
         },
         icon(paths, 14),
       );
-      btn.addEventListener("pointerdown", preventFocusLoss);
-      btn.addEventListener("mousedown", preventFocusLoss);
-      btn.addEventListener("click", (e) => {
+      let lastPointerTriggerAt = 0;
+      btn.addEventListener("pointerdown", (e: PointerEvent) => {
+        if (e.button !== 0) return;
         e.preventDefault();
         e.stopPropagation();
+        e.stopImmediatePropagation();
+        lastPointerTriggerAt = Date.now();
+        suppressRowClickUntil = lastPointerTriggerAt + 450;
+        onClick();
+      });
+      btn.addEventListener("mousedown", (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      });
+      btn.addEventListener("click", (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        if (Date.now() - lastPointerTriggerAt < 500) return;
+        onClick();
+      });
+      btn.addEventListener("keydown", (e: KeyboardEvent) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
         onClick();
       });
       return btn;
@@ -875,6 +914,7 @@ export default definePlugin({
       const actions = h("div", { class: `ggpp-bm-actions${isPinned ? " ggpp-bm-has-pin" : ""}`, dataset: { ggppBmSig: sig } });
       actions.addEventListener("pointerdown", preventFocusLoss);
       actions.addEventListener("mousedown", preventFocusLoss);
+      actions.addEventListener("click", preventFocusLoss);
 
       actions.append(
         makeActionBtn(
@@ -1163,6 +1203,7 @@ export default definePlugin({
               const actions = h("div", { class: "ggpp-bm-actions ggpp-bm-has-pin" });
               actions.addEventListener("pointerdown", preventFocusLoss);
               actions.addEventListener("mousedown", preventFocusLoss);
+              actions.addEventListener("click", preventFocusLoss);
               actions.append(
                 makeActionBtn(I.pin, "Unpin", true, () => updateState(togglePin(state, row.key)), "ggpp-bm-pin-btn"),
               );

@@ -277,6 +277,17 @@ export default definePlugin({
       e.stopPropagation();
     };
 
+    let suppressRowClickUntil = 0;
+    const onWindowClickCapture = (e: MouseEvent) => {
+      if (Date.now() >= suppressRowClickUntil) return;
+      suppressRowClickUntil = 0;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("click", onWindowClickCapture, true);
+    ctx.cleanup(() => window.removeEventListener("click", onWindowClickCapture, true));
+
     function processPanel(panel: HTMLElement) {
       if (isNestedOverlayMenu(panel, document)) return;
 
@@ -318,9 +329,10 @@ export default definePlugin({
           if (!existingBtn || existingBtn.dataset.ggppSmcSig !== btnSig) {
             existingBtn?.remove();
             const btn = h(
-              "button",
+              "span",
               {
-                type: "button",
+                role: "button",
+                tabindex: "0",
                 class: "ggpp-smc-hide-btn",
                 dataset: { ggppSmcSig: btnSig },
                 "aria-label": hidden ? `Unhide ${label}` : `Hide ${label}`,
@@ -328,11 +340,7 @@ export default definePlugin({
               },
               icon(I.eyeOff, 13),
             );
-            btn.addEventListener("pointerdown", preventClose);
-            btn.addEventListener("mousedown", preventClose);
-            btn.addEventListener("click", (e) => {
-              e.preventDefault();
-              e.stopPropagation();
+            const runHideAction = () => {
               if (hidden) {
                 const def = matchBuiltInSettingsItem(label);
                 if (def && ctx.settings[def.key]) ctx.setSetting(def.key, false);
@@ -341,10 +349,39 @@ export default definePlugin({
                   quickHidden = quickHidden.filter((x) => x !== lower);
                   persistQuick();
                 }
-                scheduleScan();
+                scan();
               } else {
                 hideLabel(label);
               }
+            };
+            let lastPointerTriggerAt = 0;
+            btn.addEventListener("pointerdown", (e: PointerEvent) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              lastPointerTriggerAt = Date.now();
+              suppressRowClickUntil = lastPointerTriggerAt + 450;
+              runHideAction();
+            });
+            btn.addEventListener("mousedown", (e: MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+            });
+            btn.addEventListener("click", (e: MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              if (Date.now() - lastPointerTriggerAt < 500) return;
+              runHideAction();
+            });
+            btn.addEventListener("keydown", (e: KeyboardEvent) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              runHideAction();
             });
             row.append(btn);
           }

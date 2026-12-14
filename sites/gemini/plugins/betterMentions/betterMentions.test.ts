@@ -319,4 +319,24 @@ describe("betterMentions dom helpers", () => {
     // Falls back to Skills when all non-footer connectors are hidden
     expect(pickDefaultMentionRow(sections, new Set(["webcodex", "tabbit mcp"]), new Set(["styles"]))?.key).toBe("skills");
   });
+
+  test("action buttons avoid nested <button> inside native mention rows and trigger reliably on pointerdown", () => {
+    const { readFileSync } = require("node:fs") as typeof import("node:fs");
+    const { dirname, resolve } = require("node:path") as typeof import("node:path");
+    const { fileURLToPath } = require("node:url") as typeof import("node:url");
+    const here = dirname(fileURLToPath(import.meta.url));
+    const bmSrc = readFileSync(resolve(here, "index.ts"), "utf8");
+    const makeBtnBlock = bmSrc.slice(bmSrc.indexOf("function makeActionBtn("), bmSrc.indexOf("function openIconPicker("));
+    expect(makeBtnBlock).toContain('"span"');
+    expect(makeBtnBlock).toContain('role: "button"');
+    expect(makeBtnBlock).not.toContain('h(\n        "button"');
+    expect(makeBtnBlock).toContain("suppressRowClickUntil");
+    expect(makeBtnBlock).toContain("lastPointerTriggerAt");
+    expect(bmSrc).toContain("if (mutating) scheduleScan();\n      else scan();");
+
+    const smcSrc = readFileSync(resolve(here, "../settingsMenuCleaner/index.ts"), "utf8");
+    expect(smcSrc).toContain('role: "button"');
+    expect(smcSrc).toContain('class: "ggpp-smc-hide-btn"');
+    expect(smcSrc).toContain("suppressRowClickUntil");
+  });
 });
