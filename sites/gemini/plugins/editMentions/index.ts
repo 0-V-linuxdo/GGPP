@@ -604,7 +604,7 @@ export default definePlugin({
     let flatEntries: MentionCatalogEntry[] = [];
     let rowButtons: HTMLButtonElement[] = [];
     let activeIndex = 0;
-    let dismissedToken: { target: EditMessageInput; start: number } | null = null;
+    let dismissedToken: { target: EditMessageInput; start: number; minEnd?: number } | null = null;
     let probing = false;
     let autoProbedOnce = false;
     let harvestScheduled = false;
@@ -813,14 +813,19 @@ export default definePlugin({
       const input = activeInput;
       const token = activeToken;
       if (!input || !token) return;
-      dismissedToken = null;
+      const cleanLabel = entry.label.trim();
+      dismissedToken = {
+        target: input,
+        start: token.start,
+        minEnd: token.start + 1 + cleanLabel.length + 1,
+      };
       closePopup();
       if (input.tagName === "TEXTAREA") {
         const ta = input as HTMLTextAreaElement;
-        const { nextText, nextCaret } = applyMentionCompletion(ta.value, token, entry.label);
-        setNativeTextareaValue(ta, nextText, nextCaret, `@${entry.label} `);
+        const { nextText, nextCaret } = applyMentionCompletion(ta.value, token, cleanLabel);
+        setNativeTextareaValue(ta, nextText, nextCaret, `@${cleanLabel} `);
       } else {
-        applyContentEditableCompletion(input, token, entry.label);
+        applyContentEditableCompletion(input, token, cleanLabel);
       }
     };
 
@@ -881,6 +886,10 @@ export default definePlugin({
       }
 
       if (groups.length === 0) {
+        if (/\s/.test(token.query)) {
+          closePopup();
+          return;
+        }
         listEl.append(
           h(
             "div",
@@ -962,8 +971,12 @@ export default definePlugin({
         return;
       }
       if (dismissedToken && dismissedToken.target === input && dismissedToken.start === token.start) {
-        closePopup();
-        return;
+        if (dismissedToken.minEnd !== undefined && token.end < dismissedToken.minEnd) {
+          dismissedToken = null;
+        } else {
+          closePopup();
+          return;
+        }
       }
 
       const nextSig = `${token.start}:${token.query}`;

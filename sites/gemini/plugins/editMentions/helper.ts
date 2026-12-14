@@ -39,7 +39,7 @@ export type EditMessageInput = HTMLTextAreaElement | HTMLElement;
 
 const MAX_QUERY_LEN = 48;
 const MAX_QUERY_SPACES = 2;
-const VALID_BEFORE_AT_RE = /[\s(\[{（【「『"'`.,，。;；:：!！?？/\\|+-]/;
+const EMAIL_LOCAL_BEFORE_AT_RE = /[0-9A-Za-z._%+-]/;
 
 const EXCLUDED_INPUT_ANCESTOR_SEL = [
   "#ggpp-layer",
@@ -87,7 +87,7 @@ export function findActiveAtMentionToken(rawText: string, caret: number): Active
   }
   if (atIdx < 0) return null;
 
-  if (atIdx > 0 && !VALID_BEFORE_AT_RE.test(text[atIdx - 1])) {
+  if (atIdx > 0 && EMAIL_LOCAL_BEFORE_AT_RE.test(text[atIdx - 1])) {
     return null;
   }
 
@@ -189,9 +189,13 @@ export function normalizeCatalogData(raw: unknown): MentionCatalogEntry[] {
   return mergeMentionCatalog([], valid);
 }
 
-function matchesMentionQuery(entry: MentionCatalogEntry, queryLower: string): boolean {
+function matchesMentionQuery(entry: MentionCatalogEntry, queryLower: string, hasTrailingSpace = false): boolean {
   if (!queryLower) return true;
   const labelLower = entry.label.toLowerCase();
+  if (hasTrailingSpace) {
+    const prefixWithSpace = `${queryLower} `;
+    return labelLower.includes(prefixWithSpace) || entry.key.includes(prefixWithSpace);
+  }
   if (labelLower.includes(queryLower) || entry.key.includes(queryLower)) return true;
   const compactQuery = queryLower.replace(/\s+/g, "");
   if (compactQuery && labelLower.replace(/\s+/g, "").includes(compactQuery)) return true;
@@ -220,14 +224,16 @@ export function filterAndGroupEditMentions(
   const hiddenSet = new Set(bmState.hidden ?? []);
   const hiddenSectionSet = new Set(bmState.hiddenSections ?? []);
   const pinnedSet = new Set(bmState.pinned ?? []);
-  const queryLower = query.replace(/\u00a0/g, " ").trim().toLowerCase();
+  const normQuery = query.replace(/\u00a0/g, " ").replace(/[ \t]+/g, " ");
+  const hasTrailingSpace = normQuery.length > 0 && /\s$/.test(normQuery);
+  const queryLower = normQuery.trim().toLowerCase();
   const pinMode = opts.pinMode ?? "section";
 
   const visible = catalog.filter((entry) => {
     if (hiddenSet.has(entry.key)) return false;
     if (hiddenSectionSet.has(entry.sectionKey)) return false;
     if (opts.hideStylesSection && isStylesSection(entry.sectionKey)) return false;
-    return matchesMentionQuery(entry, queryLower);
+    return matchesMentionQuery(entry, queryLower, hasTrailingSpace);
   });
 
   if (!visible.length) return [];

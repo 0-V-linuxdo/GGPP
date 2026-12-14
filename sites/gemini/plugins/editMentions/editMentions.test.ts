@@ -18,6 +18,7 @@ describe("EditMentions token detection", () => {
     expect(findActiveAtMentionToken("hello @Web", 10)).toEqual({ start: 6, end: 10, query: "Web" });
     expect(findActiveAtMentionToken("请用(@Tabbit\u00a0MCP", 14)).toEqual({ start: 3, end: 14, query: "Tabbit MCP" });
     expect(findActiveAtMentionToken("\u00a0@Webcodex", 10)).toEqual({ start: 1, end: 10, query: "Webcodex" });
+    expect(findActiveAtMentionToken("请用@Webcodex", 11)).toEqual({ start: 2, end: 11, query: "Webcodex" });
   });
 
   test("ignores email addresses, newlines, leading space after @, and long multi-word sentences", () => {
@@ -116,6 +117,10 @@ describe("EditMentions catalog merging, filtering & BetterMentions sync", () => 
     expect(filterAndGroupEditMentions(sampleCatalog, "web", bmState)[0].items.map((i) => i.label)).toEqual(["Webcodex"]);
     expect(filterAndGroupEditMentions(sampleCatalog, "Tabbit\u00a0M", bmState)[0].items.map((i) => i.label)).toEqual(["Tabbit MCP"]);
     expect(filterAndGroupEditMentions(sampleCatalog, "tabbitmcp", bmState)[0].items.map((i) => i.label)).toEqual(["Tabbit MCP"]);
+    // Trailing space keeps multi-word continuation ("Tabbit " -> "Tabbit MCP") but closes on completed labels ("Webcodex ", "Tabbit MCP ")
+    expect(filterAndGroupEditMentions(sampleCatalog, "Tabbit ", bmState)[0].items.map((i) => i.label)).toEqual(["Tabbit MCP"]);
+    expect(filterAndGroupEditMentions(sampleCatalog, "Webcodex ", bmState)).toEqual([]);
+    expect(filterAndGroupEditMentions(sampleCatalog, "Tabbit MCP ", bmState)).toEqual([]);
   });
 });
 
