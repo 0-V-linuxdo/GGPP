@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.123 - 2026-12-14
+
+- **Complete Narrow-Viewport Polish (`betterNavigator`, `chatBar`, `compactRightSidebar`, `messageStars`, `editMentions`, `responseTimer`)**: Anchor `BetterNavigator` to `scroller.clientWidth` (sitting cleanly inside non-overlay vertical scrollbars without stealing scrollbar thumb clicks), slim the compact rail to `0.875rem` (`14px`) with loop-free `hiddenByViewport` resize recovery so it clears user bubbles, star buttons, and reply text; collapse `ChatBar` text labels to icon-only below `560px` while shrinking `ChatBar` (`30px`), `MessageStars` (`30px`), and `CompactRightSidebar` (`32px`) top-bar buttons and clamping `.ggpp-stars-list` horizontally; fix `EditMentions`'s JS horizontal clamping (`popup.offsetWidth` + `6px`/`12px` viewport margin, removing the stale `Math.max(260, ...)` floor); and reserve right-rail clearance + thinking-button `max-width` truncation for `ResponseTimer` below `840px` so long thinking summaries never push the timer badge into the navigator rail.
+
 ## 0.2.122 - 2026-12-14
 
 - **Fix Modal Close `×` Button Blocked by Duplicate USPP Overlay (`settings`, `ui`, `gemini`)**: Implement real `settingsHost.isOpen()` (backed by `settingsUI.isOpen()` and `#ggpp-layer .ggpp-settings`) so Userscript++ no longer spawns a duplicate `.uspp-ggpp-overlay` inside `<uspp-ggpp-root>` 800ms after `openSettings()` on top of GG++'s modal; exempt `<uspp-ggpp-root>` targets from `ui.modal`'s outside-pointer blocker so any framework overlay remains clickable; and add `type="button"` + `hideTip(true)` on modal close.

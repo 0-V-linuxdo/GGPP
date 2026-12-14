@@ -51,8 +51,9 @@ export default definePlugin({
       .ggpp-chatbar-btn:focus-visible { outline: 2px solid #0b57d0; }
       .ggpp-chatbar-btn span:empty { display: none; }
       @media (max-width: 560px) {
-        .ggpp-chatbar { margin-inline: 2px; gap: 0; }
-        .ggpp-chatbar-btn { min-width: 32px; height: 32px; padding: 0 6px; }
+        .ggpp-chatbar { margin-inline: 1px; gap: 0; }
+        .ggpp-chatbar-btn { min-width: 30px; height: 30px; padding: 0 5px; }
+        .ggpp-chatbar-btn .ggpp-chatbar-label { display: none; }
       }
     `);
 
@@ -83,7 +84,7 @@ export default definePlugin({
               },
             },
             b.render ? b.render() : icon(b.icon, 20),
-            h("span", null, b.text?.() ?? ""),
+            h("span", { class: "ggpp-chatbar-label" }, b.text?.() ?? ""),
           );
           return el;
         }),

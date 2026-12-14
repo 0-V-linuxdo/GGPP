@@ -220,16 +220,17 @@ describe("computeNavRailLayout", () => {
     expect(res.compact).toBe(true);
   });
 
-  test("uses compact 1.125rem edge rail on narrow viewports or tight right gutter", () => {
-    const narrow = computeNavRailLayout({ scrollerRight: 479, scrollerWidth: 479, contentRight: 453, rem: 16 });
+  test("uses compact 0.875rem inner-edge rail on narrow viewports or tight right gutter", () => {
+    const narrow = computeNavRailLayout({ scrollerRight: 463, scrollerWidth: 463, contentRight: 453, rem: 16 });
     expect(narrow.hidden).toBe(false);
     expect(narrow.compact).toBe(true);
-    expect(narrow.width).toBe(18);
-    expect(narrow.left).toBe(459);
+    expect(narrow.width).toBe(14);
+    expect(narrow.left).toBe(448);
 
     const tightGutter = computeNavRailLayout({ scrollerRight: 1000, scrollerWidth: 1000, contentRight: 970, rem: 16 });
     expect(tightGutter.compact).toBe(true);
-    expect(tightGutter.left).toBe(980);
+    expect(tightGutter.width).toBe(14);
+    expect(tightGutter.left).toBe(985);
   });
 
   test("uses standard 2.5rem rail on wide desktop with ample right gutter", () => {

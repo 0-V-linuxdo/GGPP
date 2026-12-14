@@ -74,13 +74,14 @@ export default definePlugin({
       .ggpp-nav-tick:focus-visible { outline: 2px solid var(--ggpp-accent); }
       .ggpp-nav-rail::before { content: ""; position: absolute; top: -1rem; bottom: -1rem; left: -0.75rem; width: 0.75rem; pointer-events: none; }
       .ggpp-nav-rail:hover::before, .ggpp-nav-rail:focus-within::before, .ggpp-nav-rail.ggpp-open::before { pointer-events: auto; }
-      .ggpp-nav-rail.ggpp-nav-compact { width: 1.125rem; opacity: .55; transition: opacity .15s; }
+      .ggpp-nav-rail.ggpp-nav-compact { width: 0.875rem; padding-right: 1px; opacity: .55; transition: opacity .15s; }
       .ggpp-nav-rail.ggpp-nav-compact:hover, .ggpp-nav-rail.ggpp-nav-compact:focus-within, .ggpp-nav-rail.ggpp-nav-compact.ggpp-open { opacity: 1; }
-      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick { width: 1.125rem; }
+      .ggpp-nav-rail.ggpp-nav-compact::before { left: -0.375rem; width: 0.375rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick { width: 0.875rem; }
       .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick::after { width: .25rem; }
-      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick[data-role="model"]::after { width: .5rem; }
-      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick.ggpp-cur::after { width: .75rem; }
-      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-menu { right: 1.375rem; width: min(18rem, calc(100vw - 2.5rem)); }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick[data-role="model"]::after { width: .4375rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick.ggpp-cur::after { width: .625rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-menu { right: 1.05rem; width: min(16.5rem, calc(100vw - 2rem)); max-height: min(62vh, calc(100vh - 7rem)); }
       .ggpp-nav-menu {
         position: absolute; right: 2.75rem; top: 50%; width: min(18rem, calc(100vw - 4rem)); max-height: 70vh; overflow-y: auto; overflow-x: hidden;
         padding: 8px; border-radius: 12px; background: var(--ggpp-surface); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow);
@@ -187,6 +188,7 @@ export default definePlugin({
       }
       const chips = collectImmersiveChips();
       syncImmersiveClass(chips);
+      hiddenByViewport = false;
       rail.hidden = items.length < 2 || railBlockedByImmersive(chips);
       if (rail.hidden) return;
       const waiting = gemini.messages().some((m) => isPermissionWaitText(m.text));
@@ -218,24 +220,30 @@ export default definePlugin({
       place();
     }
 
+    let hiddenByViewport = false;
+
     function place() {
       if (items.length < 2) {
+        hiddenByViewport = false;
         rail.hidden = true;
         return;
       }
       const chips = collectImmersiveChips();
       syncImmersiveClass(chips);
       if (railBlockedByImmersive(chips)) {
+        hiddenByViewport = false;
         rail.hidden = true;
         return;
       }
-      if (rail.hidden) {
+      if (rail.hidden && !hiddenByViewport) {
         render();
         return;
       }
       const scroller = gemini.scroller();
-      if (!scroller || rail.hidden) return;
+      if (!scroller) return;
       const r = scroller.getBoundingClientRect();
+      const innerWidthPx = scroller.clientWidth > 0 ? Math.min(r.width, scroller.clientWidth) : r.width;
+      const innerRight = r.left + innerWidthPx;
       const composer = gemini.composer()?.getBoundingClientRect();
       const bottom = composer && composer.top > r.top ? composer.top : r.bottom;
       const height = bottom - Math.max(r.top, 0);
@@ -252,16 +260,26 @@ export default definePlugin({
         }
       }
       const layout = computeNavRailLayout({
-        scrollerRight: r.right,
-        scrollerWidth: r.width,
+        scrollerRight: innerRight,
+        scrollerWidth: innerWidthPx,
         contentRight,
         rem,
       });
       rail.classList.toggle("ggpp-nav-compact", layout.compact);
       if (layout.hidden) {
+        hiddenByViewport = true;
         rail.hidden = true;
         return;
       }
+      if (hiddenByViewport) {
+        hiddenByViewport = false;
+        rail.hidden = false;
+        if (ticks.childElementCount !== items.length) {
+          render();
+          return;
+        }
+      }
+      if (rail.hidden) return;
       let left = layout.left;
       const railW = layout.width;
       // Other extensions (e.g. Gemini Voyager's timeline) put their own rail at the same edge; sit beside it.

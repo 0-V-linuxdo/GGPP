@@ -68,6 +68,11 @@ const CSS = `
 .ggpp-em-popup[hidden] {
   display: none !important;
 }
+@media (max-width: 359.98px) {
+  .ggpp-em-popup {
+    width: calc(100vw - 12px);
+  }
+}
 .ggpp-em-list {
   overflow-y: auto;
   padding: 6px;
@@ -779,7 +784,8 @@ export default definePlugin({
       const anchor = activeTokenRect && (activeTokenRect.height > 0 || activeTokenRect.width > 0) ? activeTokenRect : boxRect;
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const popupWidth = Math.min(340, Math.max(260, vw - 24));
+      const margin = vw < 360 ? 6 : 12;
+      const popupWidth = popup.offsetWidth || Math.max(120, Math.min(340, vw - margin * 2));
       const measuredHeight = popup.offsetHeight || 260;
       const spaceBelow = vh - anchor.bottom - 12;
       const spaceAbove = anchor.top - 12;
@@ -791,7 +797,7 @@ export default definePlugin({
         top = Math.max(8, anchor.top - measuredHeight - 6);
       }
       const preferredLeft = anchor === boxRect ? boxRect.left : Math.max(boxRect.left, Math.min(anchor.left, boxRect.right - 80));
-      const left = Math.max(8, Math.min(preferredLeft, vw - popupWidth - 8));
+      const left = Math.max(margin, Math.min(preferredLeft, vw - popupWidth - margin));
 
       popup.style.left = `${Math.round(left)}px`;
       popup.style.top = `${Math.round(Math.max(8, top))}px`;

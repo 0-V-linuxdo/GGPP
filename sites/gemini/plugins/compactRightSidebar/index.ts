@@ -334,6 +334,16 @@ export default definePlugin({
         width: 20px;
         height: 20px;
       }
+      @media (max-width: 560px) {
+        button[${RSB_ATTR}="1"],
+        [role="button"][${RSB_ATTR}="1"] {
+          width: 32px !important;
+          height: 32px !important;
+          min-width: 32px !important;
+          max-width: 32px !important;
+          flex: 0 0 32px !important;
+        }
+      }
     `);
 
     let syncScheduled = false;

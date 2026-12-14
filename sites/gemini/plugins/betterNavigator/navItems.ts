@@ -286,11 +286,11 @@ export function computeNavRailLayout(input: NavRailLayoutInput): NavRailLayout {
   }
   const gutter = input.contentRight != null ? input.scrollerRight - input.contentRight : input.scrollerWidth;
   if (input.scrollerWidth <= 840 || gutter < 52) {
-    const width = 1.125 * rem;
+    const width = 0.875 * rem;
     return {
       hidden: false,
       compact: true,
-      left: Math.max(0, input.scrollerRight - width - 2),
+      left: Math.max(0, input.scrollerRight - width - 1),
       width,
     };
   }

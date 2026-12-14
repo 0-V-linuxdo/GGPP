@@ -217,6 +217,23 @@ export default definePlugin({
         background: color-mix(in srgb, currentColor 11%, transparent);
       }
       body.ggpp-immersive-open .${TIMER_BADGE_CLASS} { display: none !important; }
+      @media (max-width: 840px) {
+        :has(> .${TIMER_BADGE_CLASS}) {
+          max-width: calc(100% - 18px);
+          box-sizing: border-box;
+        }
+        :is(button, [role="button"]):has(+ .${TIMER_BADGE_CLASS}) {
+          min-width: 0;
+          max-width: calc(100% - 68px);
+        }
+      }
+      @media (max-width: 560px) {
+        .${TIMER_BADGE_CLASS} {
+          margin-inline-start: 6px;
+          padding: 1px 6px;
+          font-size: 11px;
+        }
+      }
     `);
 
     const showTenths = () => ctx.settings.showTenths !== false;
