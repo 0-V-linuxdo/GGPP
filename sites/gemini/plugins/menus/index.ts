@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { MenuEntry, UiApi } from "../ui";
 import { createSafeTriangleGuard } from "../ui/safeTriangle";
+import { OVERLAY_BUBBLE_ISOLATE_EVENTS, stopBubbleEvents } from "../ui/modalIsolation";
 import {
   applyNativeFlyoutChrome,
   copyNgAttrs,
@@ -539,7 +540,9 @@ export default definePlugin({
         }
         content.append(row);
       });
+      stopBubbleEvents(fly, OVERLAY_BUBBLE_ISOLATE_EVENTS);
       fly.addEventListener("keydown", (e) => {
+        e.stopPropagation();
         const all = [...fly.querySelectorAll<HTMLElement>(".ggpp-native-item[role='menuitem']")];
         const i = all.indexOf(document.activeElement as HTMLElement);
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {

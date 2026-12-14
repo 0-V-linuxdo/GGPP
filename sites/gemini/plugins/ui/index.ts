@@ -4,6 +4,16 @@ import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import { whenDocumentBody } from "../../runtime";
 import { computeNativeTooltipPosition, resolvePreferredPlacement, type TooltipPlacement } from "./nativeTooltip";
+import {
+  isTextEntryElement,
+  MODAL_BUBBLE_ISOLATE_EVENTS,
+  MODAL_CAPTURE_KEY_EVENTS,
+  MODAL_CAPTURE_POINTER_EVENTS,
+  OVERLAY_BUBBLE_ISOLATE_EVENTS,
+  shouldBlockOutsideInputEvent,
+  shouldSuppressOutsideFocusLoss,
+  stopBubbleEvents,
+} from "./modalIsolation";
 import { createSafeTriangleGuard } from "./safeTriangle";
 import css from "./ui.css";
 
@@ -243,7 +253,14 @@ export default definePlugin({
           icon(I.x, 14),
         ),
       );
-      if (o.onClick) el.addEventListener("click", () => (o.onClick!(), close()));
+      stopBubbleEvents(el, OVERLAY_BUBBLE_ISOLATE_EVENTS);
+      if (o.onClick) {
+        el.addEventListener("click", (e) => {
+          e.stopPropagation();
+          o.onClick!();
+          close();
+        });
+      }
       ensureLayer();
       toasts.append(el);
       const duration = o.duration ?? 5000;
@@ -251,17 +268,118 @@ export default definePlugin({
       return { close };
     }
 
-    function modal(o: ModalOptions): ModalHandle {
-      const body = h("div", { class: "ggpp-modal-body" }, o.content as any);
-      const close = () => {
-        backdrop.remove();
-        window.removeEventListener("keydown", onKey, true);
-        o.onClose?.();
-      };
-      const onKey = (e: KeyboardEvent) => {
-        if (e.key !== "Escape" || root.lastElementChild !== backdrop) return;
+    const openModals: { backdrop: HTMLElement; dialog: HTMLElement; close: () => void; backdropGesture: boolean }[] = [];
+    let modalGuardsAttached = false;
+    let modalFocusTransitionUntil = 0;
+
+    const topModal = () => {
+      for (let i = openModals.length - 1; i >= 0; i--) {
+        if (openModals[i].backdrop.isConnected) return openModals[i];
+      }
+      return null;
+    };
+
+    const onModalWindowFocusOut = (e: FocusEvent) => {
+      const top = topModal();
+      if (!top) return;
+      if (shouldSuppressOutsideFocusLoss(top.backdrop, e.target, e.relatedTarget, Date.now() < modalFocusTransitionUntil)) {
         e.stopPropagation();
-        close();
+        e.stopImmediatePropagation();
+      }
+    };
+
+    const onModalWindowPointer = (e: Event) => {
+      const top = topModal();
+      if (!top) return;
+      const target = e.target as Node | null;
+      if (target === top.backdrop) {
+        if (e.type === "pointerdown") {
+          top.backdropGesture = true;
+          hideTip(true);
+          modalFocusTransitionUntil = Date.now() + 300;
+        } else if (e.type === "click") {
+          const shouldClose = top.backdropGesture;
+          top.backdropGesture = false;
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          if (shouldClose) top.close();
+          return;
+        }
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        return;
+      }
+      if (target && top.backdrop.contains(target)) {
+        if (e.type === "pointerdown" || e.type === "mousedown") {
+          top.backdropGesture = false;
+          modalFocusTransitionUntil = Date.now() + 300;
+        }
+        if (isTextEntryElement(target)) {
+          if (e.type === "pointerdown") hideTip(true);
+          e.stopPropagation();
+        }
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
+
+    const onModalWindowKey = (e: Event) => {
+      const top = topModal();
+      if (!top) return;
+      if (e.type === "keydown" && (e as KeyboardEvent).key === "Escape" && root.lastElementChild === top.backdrop) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        top.close();
+        return;
+      }
+      if (shouldBlockOutsideInputEvent(top.backdrop, e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
+    };
+
+    const attachModalGuards = () => {
+      if (modalGuardsAttached) return;
+      modalGuardsAttached = true;
+      window.addEventListener("focusout", onModalWindowFocusOut, true);
+      window.addEventListener("blur", onModalWindowFocusOut, true);
+      for (const ev of MODAL_CAPTURE_POINTER_EVENTS) window.addEventListener(ev, onModalWindowPointer, true);
+      for (const ev of MODAL_CAPTURE_KEY_EVENTS) window.addEventListener(ev, onModalWindowKey, true);
+    };
+
+    const detachModalGuards = () => {
+      if (!modalGuardsAttached) return;
+      modalGuardsAttached = false;
+      window.removeEventListener("focusout", onModalWindowFocusOut, true);
+      window.removeEventListener("blur", onModalWindowFocusOut, true);
+      for (const ev of MODAL_CAPTURE_POINTER_EVENTS) window.removeEventListener(ev, onModalWindowPointer, true);
+      for (const ev of MODAL_CAPTURE_KEY_EVENTS) window.removeEventListener(ev, onModalWindowKey, true);
+    };
+    ctx.cleanup(detachModalGuards);
+
+    function modal(o: ModalOptions): ModalHandle {
+      const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      const body = h("div", { class: "ggpp-modal-body" }, o.content as any);
+      let closed = false;
+      const close = () => {
+        if (closed) return;
+        closed = true;
+        const idx = openModals.findIndex((m) => m.backdrop === backdrop);
+        if (idx >= 0) openModals.splice(idx, 1);
+        if (!openModals.length) detachModalGuards();
+        backdrop.remove();
+        if (!openModals.length && prevFocus?.isConnected && !backdrop.contains(prevFocus)) {
+          try {
+            prevFocus.focus({ preventScroll: true });
+          } catch {}
+        }
+        o.onClose?.();
       };
       const dialog = h(
         "div",
@@ -270,6 +388,7 @@ export default definePlugin({
           role: "dialog",
           "aria-modal": "true",
           "aria-label": o.title,
+          tabindex: "-1",
           style: { width: `min(${o.width ?? 560}px, calc(100vw - 32px))` },
         },
         h(
@@ -283,16 +402,16 @@ export default definePlugin({
         o.footer && h("footer", { class: "ggpp-modal-foot" }, o.footer as any),
       );
       const backdrop = h("div", { class: "ggpp-backdrop" }, dialog);
-      let backdropGesture = false;
-      backdrop.addEventListener("pointerdown", (e) => {
-        backdropGesture = e.target === backdrop;
-      });
-      backdrop.addEventListener("click", (e) => {
-        if (backdropGesture && e.target === backdrop) close();
-        backdropGesture = false;
-      });
-      window.addEventListener("keydown", onKey, true);
+      stopBubbleEvents(backdrop, MODAL_BUBBLE_ISOLATE_EVENTS);
+      openModals.push({ backdrop, dialog, close, backdropGesture: false });
+      attachModalGuards();
+      modalFocusTransitionUntil = Date.now() + 300;
       ensureLayer().append(backdrop);
+      if (!dialog.contains(document.activeElement)) {
+        try {
+          dialog.focus({ preventScroll: true });
+        } catch {}
+      }
       ctx.cleanup(() => backdrop.isConnected && close());
       return { root: dialog, body, close };
     }
@@ -376,7 +495,7 @@ export default definePlugin({
           if (it.submenu) sub(el, it.submenu);
           else {
             const run = it.onClick;
-            el.addEventListener("click", () => (closeFrom(0), run()));
+            el.addEventListener("click", (e) => (e.stopPropagation(), closeFrom(0), run()));
             // Moving onto a plain item closes a sibling's submenu (respecting safe triangle).
             el.addEventListener("pointerenter", (e) => {
               menuAim.deferOrRun(
@@ -389,8 +508,10 @@ export default definePlugin({
           return el;
         }),
       );
+      stopBubbleEvents(menu, OVERLAY_BUBBLE_ISOLATE_EVENTS);
       menu.addEventListener("pointerenter", () => menuAim.cancel());
       menu.addEventListener("keydown", (e) => {
+        e.stopPropagation();
         const all = [...menu.querySelectorAll<HTMLElement>(".ggpp-menu-item")];
         const i = all.indexOf(document.activeElement as HTMLElement);
         if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -461,7 +582,11 @@ export default definePlugin({
           };
           input.addEventListener("keydown", (e) => {
             const k = e as KeyboardEvent;
-            if (k.key === "Enter" && (!o.multiline || k.metaKey || k.ctrlKey)) finish(input.value);
+            if (k.key === "Enter" && (!o.multiline || k.metaKey || k.ctrlKey)) {
+              k.preventDefault();
+              k.stopPropagation();
+              finish(input.value);
+            }
           });
           const m = modal({
             title: o.title,

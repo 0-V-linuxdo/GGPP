@@ -418,4 +418,64 @@ describe("betterMentions dom helpers", () => {
     };
     expect(isMentionPopup(enhancedPopup, true)).toBe(true);
   });
+
+  test("onDefaultKeyDown and onWindowClickCapture ignore events inside GG++ modals and openIconPicker sets ggpp-bm-modal", async () => {
+    const fs = await import("node:fs");
+    const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    const defaultKeyBlock = bmSrc.slice(bmSrc.indexOf("const onDefaultKeyDown ="), bmSrc.indexOf("window.addEventListener(\"keydown\", onDefaultKeyDown"));
+    expect(defaultKeyBlock).toContain("#ggpp-layer, .ggpp-backdrop, .ggpp-modal");
+    expect(defaultKeyBlock).toContain('document.querySelector("#ggpp-layer .ggpp-backdrop")');
+
+    const clickCaptureBlock = bmSrc.slice(bmSrc.indexOf("const onWindowClickCapture ="), bmSrc.indexOf("window.addEventListener(\"click\", onWindowClickCapture"));
+    expect(clickCaptureBlock).toContain("#ggpp-layer, .ggpp-backdrop, .ggpp-modal, .ggpp-bm-modal");
+
+    const pickerBlock = bmSrc.slice(bmSrc.indexOf("function openIconPicker("), bmSrc.indexOf("const resolvingExternalUrls ="));
+    expect(pickerBlock).toContain('className: "ggpp-bm-modal"');
+  });
+
+  test("externalImage retries HTTP 403 with same-origin Referer and falls back to Google favicon for WAF-blocked site icons", async () => {
+    const { buildGoogleFaviconFallbackUrl, fetchExternalImageAsDataUrl, isSiteIconUrl } = await import(
+      "../../../../src/lib/externalImage"
+    );
+    expect(isSiteIconUrl("https://www.tabbit.ai/apple-touch-icon.png")).toBe(true);
+    expect(isSiteIconUrl("https://example.com/favicon.ico")).toBe(true);
+    expect(isSiteIconUrl("https://example.com/photos/banner.png")).toBe(false);
+    expect(buildGoogleFaviconFallbackUrl("https://www.tabbit.ai/apple-touch-icon.png", 128)).toBe(
+      "https://www.google.com/s2/favicons?domain=www.tabbit.ai&sz=128",
+    );
+
+    const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+    const calls: { url: string; anonymous?: boolean; referer?: string }[] = [];
+    const g = globalThis as unknown as { GM?: unknown };
+    const prevGm = g.GM;
+    g.GM = {
+      xmlHttpRequest(details: {
+        url: string;
+        anonymous?: boolean;
+        headers?: Record<string, string>;
+        onload?: (r: { status: number; response: ArrayBuffer; responseHeaders: string }) => void;
+      }) {
+        calls.push({ url: details.url, anonymous: details.anonymous, referer: details.headers?.Referer });
+        if (details.url.includes("www.google.com/s2/favicons")) {
+          details.onload?.({ status: 200, response: pngBytes.buffer, responseHeaders: "content-type: image/png\r\n" });
+        } else {
+          details.onload?.({ status: 403, response: new TextEncoder().encode("<html>403</html>").buffer, responseHeaders: "content-type: text/html\r\n" });
+        }
+      },
+    };
+    try {
+      const dataUrl = await fetchExternalImageAsDataUrl("https://www.tabbit.ai/apple-touch-icon.png", { maxSize: 0 });
+      expect(dataUrl.startsWith("data:image/png;base64,")).toBe(true);
+      expect(calls.length).toBe(3);
+      expect(calls[0]).toEqual({ url: "https://www.tabbit.ai/apple-touch-icon.png", anonymous: true, referer: undefined });
+      expect(calls[1]).toEqual({
+        url: "https://www.tabbit.ai/apple-touch-icon.png",
+        anonymous: false,
+        referer: "https://www.tabbit.ai/",
+      });
+      expect(calls[2]?.url).toBe("https://www.google.com/s2/favicons?domain=www.tabbit.ai&sz=128");
+    } finally {
+      g.GM = prevGm;
+    }
+  });
 });

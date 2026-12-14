@@ -1,6 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { coerceListSetting } from "../../runtime";
-import { debounce, h, icon } from "../../../../src/lib/dom";
+import { debounce, eventElement, h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { isNestedOverlayMenu } from "../menus/overlayMenu";
 import {
@@ -280,6 +280,7 @@ export default definePlugin({
     let suppressRowClickUntil = 0;
     const onWindowClickCapture = (e: MouseEvent) => {
       if (Date.now() >= suppressRowClickUntil) return;
+      if (eventElement(e.target)?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
       suppressRowClickUntil = 0;
       e.preventDefault();
       e.stopPropagation();

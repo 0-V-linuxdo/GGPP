@@ -28,6 +28,7 @@ type GmXhrDetails = {
   responseType: "blob" | "arraybuffer";
   timeout?: number;
   anonymous?: boolean;
+  headers?: Record<string, string>;
   onload?: (res: GmXhrResponse) => void;
   onerror?: (err: unknown) => void;
   ontimeout?: () => void;
@@ -140,11 +141,40 @@ function resolveGmXhr(): GmXhrFn | null {
   return null;
 }
 
-async function fetchRawBytesViaGm(url: string, timeoutMs: number): Promise<{ bytes: Uint8Array; contentType: string }> {
-  const gmXhr = resolveGmXhr();
-  if (!gmXhr) {
-    throw new Error("GM.xmlHttpRequest is unavailable in this environment.");
+const IMAGE_ACCEPT_HEADER = "image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8,*/*;q=0.5";
+const SITE_ICON_PATH_RE =
+  /(?:^|\/)(?:favicon|apple-touch-icon|touch-icon|mstile|mask-icon|site-icon|app-icon|icon|logo)[^/]*\.(?:png|ico|svg|webp|jpg|jpeg)$/i;
+const RETRYABLE_HTTP_STATUSES = new Set([401, 403, 406, 429, 503]);
+
+/** True when a URL path looks like a site favicon / touch icon (safe for Google favicon fallback on WAF 403). */
+export function isSiteIconUrl(url: string): boolean {
+  try {
+    const u = new URL(url.trim());
+    if (u.protocol !== "https:" && u.protocol !== "http:") return false;
+    return SITE_ICON_PATH_RE.test(u.pathname);
+  } catch {
+    return false;
   }
+}
+
+/** Build a first-party Google favicon service URL for the host of `url` when direct fetch is WAF-blocked. */
+export function buildGoogleFaviconFallbackUrl(url: string, size = 128): string | null {
+  try {
+    const u = new URL(url.trim());
+    if (!u.hostname || GOOGLE_CSP_IMG_HOST_RE.test(u.hostname)) return null;
+    const sz = Math.max(16, Math.min(256, Math.round(size)));
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=${sz}`;
+  } catch {
+    return null;
+  }
+}
+
+async function gmFetchOnce(
+  gmXhr: GmXhrFn,
+  url: string,
+  timeoutMs: number,
+  opts: { anonymous: boolean; headers?: Record<string, string> },
+): Promise<{ status: number; bytes: Uint8Array | null; contentType: string }> {
   const res = await new Promise<GmXhrResponse>((resolve, reject) => {
     try {
       gmXhr({
@@ -152,7 +182,8 @@ async function fetchRawBytesViaGm(url: string, timeoutMs: number): Promise<{ byt
         url,
         responseType: "arraybuffer",
         timeout: timeoutMs,
-        anonymous: true,
+        anonymous: opts.anonymous,
+        ...(opts.headers ? { headers: opts.headers } : {}),
         onload: (r) => resolve(r),
         onerror: () => reject(new Error("Network error while fetching external image.")),
         ontimeout: () => reject(new Error("Timed out while fetching external image.")),
@@ -163,10 +194,6 @@ async function fetchRawBytesViaGm(url: string, timeoutMs: number): Promise<{ byt
   });
 
   const status = typeof res.status === "number" ? res.status : 0;
-  if (status < 200 || status >= 300) {
-    throw new Error(`HTTP ${status || "error"} while fetching image.`);
-  }
-
   let bytes: Uint8Array | null = null;
   let blobType = "";
   if (res.response instanceof ArrayBuffer) {
@@ -177,11 +204,81 @@ async function fetchRawBytesViaGm(url: string, timeoutMs: number): Promise<{ byt
     blobType = res.response.type || "";
     bytes = new Uint8Array(await res.response.arrayBuffer());
   }
-  if (!bytes || bytes.length === 0) {
+  const contentType = parseContentTypeHeader(res.responseHeaders) || blobType;
+  return { status, bytes, contentType };
+}
+
+async function fetchRawBytesViaGm(
+  url: string,
+  timeoutMs: number,
+): Promise<{ bytes: Uint8Array; contentType: string; resolvedUrl: string }> {
+  const gmXhr = resolveGmXhr();
+  if (!gmXhr) {
+    throw new Error("GM.xmlHttpRequest is unavailable in this environment.");
+  }
+
+  const isUsableImage = (r: { status: number; bytes: Uint8Array | null; contentType: string }, u: string) =>
+    r.status >= 200 && r.status < 300 && !!r.bytes && r.bytes.length > 0 && !!sniffImageMime(r.bytes, r.contentType, u);
+
+  // Stage 1: Anonymous direct fetch (clean, no cookies leaked).
+  let first = await gmFetchOnce(gmXhr, url, timeoutMs, {
+    anonymous: true,
+    headers: { Accept: IMAGE_ACCEPT_HEADER },
+  });
+  if (isUsableImage(first, url)) {
+    return { bytes: first.bytes!, contentType: first.contentType, resolvedUrl: url };
+  }
+
+  // Stage 2: Retry with browser cookies + same-origin Referer/Origin for anti-hotlink CDNs & WAF clearances.
+  const shouldRetryAuth =
+    RETRYABLE_HTTP_STATUSES.has(first.status) ||
+    (first.status >= 200 && first.status < 300 && (!first.bytes?.length || !sniffImageMime(first.bytes, first.contentType, url)));
+  if (shouldRetryAuth) {
+    try {
+      const origin = new URL(url).origin;
+      const retry = await gmFetchOnce(gmXhr, url, timeoutMs, {
+        anonymous: false,
+        headers: {
+          Accept: IMAGE_ACCEPT_HEADER,
+          Referer: `${origin}/`,
+          Origin: origin,
+        },
+      });
+      if (isUsableImage(retry, url)) {
+        return { bytes: retry.bytes!, contentType: retry.contentType, resolvedUrl: url };
+      }
+      first = retry;
+    } catch {
+      // Keep original failure for potential favicon fallback below.
+    }
+  }
+
+  // Stage 3: For WAF-blocked site icons (e.g. apple-touch-icon.png / favicon.ico returning 403),
+  // fall back to Google's first-party favicon service for the same host.
+  if (isSiteIconUrl(url)) {
+    const fallbackUrl = buildGoogleFaviconFallbackUrl(url, 128);
+    if (fallbackUrl) {
+      try {
+        const fb = await gmFetchOnce(gmXhr, fallbackUrl, timeoutMs, {
+          anonymous: true,
+          headers: { Accept: IMAGE_ACCEPT_HEADER },
+        });
+        if (isUsableImage(fb, fallbackUrl)) {
+          return { bytes: fb.bytes!, contentType: fb.contentType, resolvedUrl: fallbackUrl };
+        }
+      } catch {
+        // Fall through to report the original error below.
+      }
+    }
+  }
+
+  if (first.status < 200 || first.status >= 300) {
+    throw new Error(`HTTP ${first.status || "error"} while fetching image.`);
+  }
+  if (!first.bytes || first.bytes.length === 0) {
     throw new Error("Empty image response.");
   }
-  const contentType = parseContentTypeHeader(res.responseHeaders) || blobType;
-  return { bytes, contentType };
+  return { bytes: first.bytes, contentType: first.contentType, resolvedUrl: url };
 }
 
 async function downscaleRasterToDataUrl(
@@ -245,8 +342,8 @@ export async function fetchExternalImageAsDataUrl(rawUrl: string, opts: External
   const maxDataUrlLength = opts.maxDataUrlLength ?? 131072;
   const timeoutMs = opts.timeoutMs ?? 15000;
 
-  const { bytes, contentType } = await fetchRawBytesViaGm(url, timeoutMs);
-  const mime = sniffImageMime(bytes, contentType, url);
+  const { bytes, contentType, resolvedUrl } = await fetchRawBytesViaGm(url, timeoutMs);
+  const mime = sniffImageMime(bytes, contentType, resolvedUrl);
   if (!mime) {
     throw new Error("URL did not return a valid image.");
   }

@@ -559,6 +559,10 @@ export default definePlugin({
 
     const onDefaultKeyDown = (e: KeyboardEvent) => {
       if (!activeDefaultEl || !activeDefaultClickTarget || !activeDefaultClickTarget.isConnected) return;
+      const target = eventElement(e.target);
+      if (target?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal") || document.querySelector("#ggpp-layer .ggpp-backdrop")) {
+        return;
+      }
       if (activeDefaultEl.hidden || !activeDefaultEl.isConnected) {
         clearDefaultSelection();
         return;
@@ -606,7 +610,7 @@ export default definePlugin({
     const onWindowClickCapture = (e: MouseEvent) => {
       if (Date.now() >= suppressRowClickUntil) return;
       const target = eventElement(e.target);
-      if (target?.closest?.(".ggpp-bm-modal")) return;
+      if (target?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal, .ggpp-bm-modal")) return;
       suppressRowClickUntil = 0;
       e.preventDefault();
       e.stopPropagation();
@@ -796,6 +800,21 @@ export default definePlugin({
         modalHandle?.close();
       };
 
+      emojiInput.addEventListener("keydown", (e: KeyboardEvent) => {
+        if (e.key === "Enter" && !e.isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          applyEmoji();
+        }
+      });
+      urlInput.addEventListener("keydown", (e: KeyboardEvent) => {
+        if (e.key === "Enter" && !e.isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          void applyUrl();
+        }
+      });
+
       const content = h(
         "div",
         { class: "ggpp-bm-picker" },
@@ -825,6 +844,7 @@ export default definePlugin({
         title: `Icon for ${label}`,
         icon: I.palette,
         width: 420,
+        className: "ggpp-bm-modal",
         content,
         footer: [
           ui.button(

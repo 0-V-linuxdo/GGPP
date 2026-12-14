@@ -276,8 +276,9 @@ export default definePlugin({
       "paste",
       (e) => {
         if (internalAttach) return;
-        const comp = gemini.composer();
         const t = eventElement(e.target);
+        if (t?.closest?.("#ggpp-layer")) return;
+        const comp = gemini.composer();
         if (comp && t && !comp.contains(t) && !comp.contains(document.activeElement)) return;
         stageFiles(extractTransferFiles(e.clipboardData));
       },
@@ -288,6 +289,7 @@ export default definePlugin({
       "drop",
       (e) => {
         if (internalAttach) return;
+        if (eventElement(e.target)?.closest?.("#ggpp-layer")) return;
         stageFiles(extractTransferFiles(e.dataTransfer));
       },
       { capture: true, signal: ctx.signal },
@@ -298,6 +300,7 @@ export default definePlugin({
       (e) => {
         if (internalAttach) return;
         const t = e.target;
+        if (eventElement(t)?.closest?.("#ggpp-layer")) return;
         if (t instanceof HTMLInputElement && t.type === "file" && t.files?.length) {
           stageFiles(Array.from(t.files));
         }
