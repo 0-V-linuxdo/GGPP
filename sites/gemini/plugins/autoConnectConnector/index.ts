@@ -404,6 +404,8 @@ export default definePlugin({
       }
     };
 
+    ctx.provide("autoConnectConnector", { getDiscovered: () => [...discovered] });
+
     ctx.provide("panel:autoConnectConnector", (el: HTMLElement) => {
       const ui = ctx.tryUse<UiApi>("ui");
       let scanning = false;

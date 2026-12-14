@@ -116,3 +116,69 @@ describe("EditMentions catalog merging, filtering & BetterMentions sync", () => 
     expect(res2[0].items.map((i) => i.label)).toEqual(["Tabbit MCP"]);
   });
 });
+
+import { resolveEditMessageInput } from "./helper";
+
+function fakeEl(
+  tagName: string,
+  opts: {
+    disabled?: boolean;
+    readOnly?: boolean;
+    contenteditable?: string;
+    ancestors?: string[];
+    parentElement?: any;
+  } = {},
+) {
+  const ancestors = opts.ancestors ?? [];
+  const el: any = {
+    tagName: tagName.toUpperCase(),
+    disabled: !!opts.disabled,
+    readOnly: !!opts.readOnly,
+    parentElement: opts.parentElement ?? null,
+    contains(other: any) {
+      let cur = other;
+      while (cur) {
+        if (cur === el) return true;
+        cur = cur.parentElement;
+      }
+      return false;
+    },
+    closest(sel: string) {
+      const parts = sel.split(",").map((s) => s.trim().toLowerCase());
+      const matchesSelf =
+        (opts.contenteditable !== undefined &&
+          parts.some((p) => p === `[contenteditable="${opts.contenteditable}"]` || (opts.contenteditable === "" && p === '[contenteditable=""]'))) ||
+        parts.includes(tagName.toLowerCase());
+      if (matchesSelf) return el;
+      for (const a of ancestors) {
+        if (parts.includes(a.toLowerCase())) return { tagName: a.toUpperCase() };
+      }
+      if (el.parentElement?.closest) return el.parentElement.closest(sel);
+      return null;
+    },
+  };
+  return el;
+}
+
+describe("EditMentions input resolution (textarea + contenteditable)", () => {
+  test("accepts textarea and contenteditable/rich-textarea inside user-query or chat-window", () => {
+    const ta = fakeEl("textarea", { ancestors: ["user-query", "chat-window"] });
+    expect(resolveEditMessageInput(ta)).toBe(ta);
+
+    const editableHost = fakeEl("div", { contenteditable: "true", ancestors: ["rich-textarea", "user-query", "main"] });
+    const innerP = fakeEl("p", { parentElement: editableHost });
+    expect(resolveEditMessageInput(innerP)).toBe(editableHost);
+  });
+
+  test("rejects main composer, GG++ modals, and sidebar inputs", () => {
+    const mainComposer = fakeEl("div", { contenteditable: "true", ancestors: ["rich-textarea", "input-container", "main"] });
+    expect(resolveEditMessageInput(mainComposer, mainComposer)).toBeNull();
+    expect(resolveEditMessageInput(mainComposer)).toBeNull();
+
+    const modalTa = fakeEl("textarea", { ancestors: ["#ggpp-layer", ".ggpp-modal", "main"] });
+    expect(resolveEditMessageInput(modalTa)).toBeNull();
+
+    const sidebarTa = fakeEl("textarea", { ancestors: ["side-navigation-content", "main"] });
+    expect(resolveEditMessageInput(sidebarTa)).toBeNull();
+  });
+});

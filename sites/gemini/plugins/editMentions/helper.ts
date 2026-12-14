@@ -35,14 +35,43 @@ export interface FilterEditMentionsOptions {
   pinnedSectionLabel?: string;
 }
 
+export type EditMessageInput = HTMLTextAreaElement | HTMLElement;
+
 const MAX_QUERY_LEN = 48;
 const MAX_QUERY_SPACES = 2;
 const VALID_BEFORE_AT_RE = /[\s(\[{（【「『"'`.,，。;；:：!！?？/\\|+-]/;
 
+const EXCLUDED_INPUT_ANCESTOR_SEL = [
+  "#ggpp-layer",
+  ".ggpp-modal",
+  ".ggpp-backdrop",
+  "[data-ggpp-own]",
+  "input-container",
+  "input-area-v2",
+  "[data-test-id='input-area']",
+  "side-navigation-content",
+  "bard-sidenav",
+].join(", ");
+
+const EDIT_HOST_ANCESTOR_SEL = [
+  "user-query",
+  ".user-query-container",
+  ".query-edit-container",
+  ".edit-container",
+  ".conversation-container",
+  "infinite-scroller",
+  "#chat-history",
+  "chat-window",
+  "bard-sidenav-content",
+  "main",
+  "[role='main']",
+].join(", ");
+
+const CONTENTEDITABLE_SEL = '[contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]';
+
 /**
- * Detect an active `@query` token ending at `caret` inside a plain-text edit box.
- * Returns null if the caret is not inside a valid mention token (e.g. email address
- * `user@domain.com`, newline between `@` and caret, or too many spaces).
+ * Detect an active `@query` token ending at `caret` inside a plain-text edit box
+ * or the current block of a contenteditable editor.
  */
 export function findActiveAtMentionToken(text: string, caret: number): ActiveAtMentionToken | null {
   if (!text || caret <= 0 || caret > text.length) return null;
@@ -276,15 +305,53 @@ export function filterAndGroupEditMentions(
 }
 
 /**
- * Identify whether an element is Gemini's sent-message edit `<textarea>`.
- * Explicitly excludes `#ggpp-layer` modals and the main composer.
+ * Resolve an event target (including child nodes inside a contenteditable edit box)
+ * to Gemini's sent-message edit input (`<textarea>` OR `contenteditable` editor).
+ * Explicitly excludes the main bottom composer, sidebar, and `#ggpp-layer` modals.
  */
-export function isEditMessageTextarea(el: Element | null | undefined): el is HTMLTextAreaElement {
-  if (!el || el.tagName !== "TEXTAREA") return false;
-  const ta = el as HTMLTextAreaElement;
-  if (ta.disabled || ta.readOnly) return false;
-  if (ta.closest("#ggpp-layer, .ggpp-modal, .ggpp-backdrop, input-container, rich-textarea")) return false;
-  if (ta.closest("user-query, .user-query-container, .query-edit-container")) return true;
-  if (ta.closest(".conversation-container, infinite-scroller.chat-history, #chat-history")) return true;
-  return false;
+export function resolveEditMessageInput(
+  el: Element | null | undefined,
+  mainComposerEditor?: Element | null,
+): EditMessageInput | null {
+  if (!el) return null;
+  if (mainComposerEditor && (el === mainComposerEditor || mainComposerEditor.contains(el))) {
+    return null;
+  }
+
+  let candidate: HTMLElement | null = null;
+  if (el.tagName === "TEXTAREA") {
+    const ta = el as HTMLTextAreaElement;
+    if (ta.disabled || ta.readOnly) return null;
+    candidate = ta;
+  } else {
+    const editable = el.closest?.<HTMLElement>(CONTENTEDITABLE_SEL) ?? null;
+    if (!editable) return null;
+    // Walk up to outermost contenteditable host if nested.
+    let root = editable;
+    while (root.parentElement) {
+      const parentEditable = root.parentElement.closest?.<HTMLElement>(CONTENTEDITABLE_SEL);
+      if (!parentEditable) break;
+      root = parentEditable;
+    }
+    candidate = root;
+  }
+
+  if (!candidate) return null;
+  if (mainComposerEditor && (candidate === mainComposerEditor || mainComposerEditor.contains(candidate))) {
+    return null;
+  }
+  if (candidate.closest?.(EXCLUDED_INPUT_ANCESTOR_SEL)) return null;
+  if (candidate.closest?.(EDIT_HOST_ANCESTOR_SEL)) return candidate;
+  return null;
+}
+
+/**
+ * Compatibility helper checking whether an element is a valid edit-message `<textarea>`.
+ */
+export function isEditMessageTextarea(
+  el: Element | null | undefined,
+  mainComposerEditor?: Element | null,
+): el is HTMLTextAreaElement {
+  const resolved = resolveEditMessageInput(el, mainComposerEditor);
+  return !!resolved && resolved.tagName === "TEXTAREA";
 }

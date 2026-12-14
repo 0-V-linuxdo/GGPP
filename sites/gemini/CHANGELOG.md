@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.118 - 2026-12-14
+
+- **EditMentions ContentEditable, Shadow/Caret & Startup Seed Fix (`editMentions`, `autoConnectConnector`)**: Support both `<textarea>` and `contenteditable` / `<rich-textarea>` sent-message edit boxes (resolving nested `<p>`/`<span>` targets and excluding only the main bottom composer, sidebar, and `#ggpp-layer` modals); listen on `window` capture (`input`, `compositionend`, `keyup`, `click`, `focusin`, `keydown`) plus `document` `selectionchange` with Shadow-DOM `composedPath()` resolution; anchor the popup to the live caret rect in `contenteditable` editors; and seed the mention catalog immediately on startup from `AutoConnectConnector`'s discovered list.
+
 ## 0.2.117 - 2026-12-14
 
 - **New plugin: EditMentions (`editMentions`)**: Support typing `@` while editing a sent user message to pop up a Gemini-native mention picker with connectors and styles, keyboard navigation (`↑`/`↓`/`Enter`/`Tab`/`Esc`), automatic sync from the main composer's `@` menu, and full inheritance of `BetterMentions` pinned order, custom icons, hidden items, and hidden categories.
