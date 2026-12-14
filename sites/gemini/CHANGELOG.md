@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.121 - 2026-12-14
+
+- **New plugin: HideGlowShadow (`hideGlowShadow`)**: Hide Gemini's dark zero-state ambient bloom shadow layer (`chat-window.show-lm-background > div.lm-glow::after`, which paints `var(--bard-color-lm-glow-bloom)` — `rgb(0, 0, 0)` at `opacity: 0.5` in dark mode — through the bottom half of `glow_mask.svg` behind the greeting and composer), stopping its bloom animation without altering host layout, `::before`, composer inputs, or voice controls.
+
 ## 0.2.120 - 2026-12-14
 
 - **EditMentions Post-Completion Close & Inline CJK Trigger Polish (`editMentions`)**: Keep the `@` popup closed immediately after completing an `@Connector ` selection (preventing Quill's post-insertion `input`/`selectionchange` events from re-opening the popup on the trailing space while re-enabling if the user backspaces into the mention or types a new `@`); only match trailing-space queries when a multi-word option actually continues after the space (e.g. `@Tabbit ` -> `Tabbit MCP`) and auto-close when typing prose after `@mention `; and allow triggering `@` directly after CJK characters without a space (e.g. `请用@Webcodex`) while still ignoring email addresses (`user@example.com`).
