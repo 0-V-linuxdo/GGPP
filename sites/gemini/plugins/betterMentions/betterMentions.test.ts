@@ -14,6 +14,7 @@ import {
   setCustomIcon,
   sortSectionItems,
   toggleHidden,
+  toggleHiddenSection,
   togglePin,
 } from "./store";
 import {
@@ -556,5 +557,27 @@ describe("betterMentions dom helpers", () => {
     expect(bmSrc).toContain('ctx.setSetting("hideStylesSection", true)');
     expect(bmSrc).toContain('ctx.setSetting("hideStylesSection", false)');
     expect(bmSrc).toContain(".ggpp-bm-sec-toggle:not(.ggpp-bm-section-hidden)");
+  });
+
+  test("fixedFooter rows (View all connectors), Pinned proxies, and all section headers support hiding and recovery", async () => {
+    let state = emptyMentionState();
+    state = toggleHiddenSection(state, "Skills");
+    expect(state.hiddenSections).toEqual(["skills"]);
+    expect(normalizeMentionState(state).hiddenSections).toEqual(["skills"]);
+    state = toggleHiddenSection(state, "Skills");
+    expect(state.hiddenSections).toBeUndefined();
+
+    const fs = await import("node:fs");
+    const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    const controlsBlock = bmSrc.slice(bmSrc.indexOf("function attachRowControls("), bmSrc.indexOf("function bindRowDrag("));
+    expect(controlsBlock).toContain("if (row.fixedFooter)");
+    expect(controlsBlock).toContain("toggleHidden(state, row.key)");
+
+    const pinnedBlock = bmSrc.slice(bmSrc.indexOf("topPinnedRows.forEach("), bmSrc.indexOf("popup.prepend(group);"));
+    expect(pinnedBlock).toContain("if (ctx.settings.allowHide)");
+    expect(pinnedBlock).toContain("toggleHidden(state, row.key)");
+
+    expect(bmSrc).toContain("ggpp-bm-sec-hdr");
+    expect(bmSrc).toContain("toggleHiddenSection(state, sec.sectionKey)");
   });
 });

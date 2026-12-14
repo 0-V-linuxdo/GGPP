@@ -24,6 +24,8 @@ export interface MentionState {
   icons: Record<string, CustomIconSpec>;
   /** Normalized item keys hidden by the user. */
   hidden: string[];
+  /** Normalized section keys (e.g. "skills", "styles") hidden as whole categories. */
+  hiddenSections?: string[];
   /** User-saved reusable custom icon URLs (Template_shortcuts.js style library). */
   iconLibrary?: SavedLibraryIcon[];
 }
@@ -310,11 +312,13 @@ export function normalizeMentionState(raw: unknown): MentionState {
     }
     if (cleaned.length) iconLibrary = cleaned;
   }
+  const hiddenSections = uniq(obj.hiddenSections);
   return {
     pinned: uniq(obj.pinned),
     order,
     icons,
     hidden: uniq(obj.hidden),
+    ...(hiddenSections.length ? { hiddenSections } : {}),
     ...(iconLibrary ? { iconLibrary } : {}),
   };
 }
@@ -369,6 +373,22 @@ export function toggleHidden(state: MentionState, key: string): MentionState {
   return {
     ...state,
     hidden: has ? state.hidden.filter((x) => x !== nk) : [...state.hidden, nk],
+  };
+}
+
+export function toggleHiddenSection(state: MentionState, sectionKey: string): MentionState {
+  const sk = normalizeMentionKey(sectionKey);
+  if (!sk) return state;
+  const prev = state.hiddenSections ?? [];
+  const has = prev.includes(sk);
+  const next = has ? prev.filter((x) => x !== sk) : [...prev, sk];
+  if (!next.length) {
+    const { hiddenSections: _drop, ...rest } = state;
+    return rest;
+  }
+  return {
+    ...state,
+    hiddenSections: next,
   };
 }
 
