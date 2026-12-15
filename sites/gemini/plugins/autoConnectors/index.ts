@@ -233,6 +233,8 @@ export default definePlugin({
       gemini.setEditorText(expanded);
       void (async () => {
         try {
+          // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send.
+          await sleep(80);
           const end = Date.now() + 2000;
           while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
             await sleep(40);
@@ -256,15 +258,13 @@ export default definePlugin({
       return true;
     }
 
-    document.addEventListener(
+    window.addEventListener(
       "keydown",
       (e) => {
         if (
           e.key !== "Enter" ||
           e.shiftKey ||
           e.altKey ||
-          e.ctrlKey ||
-          e.metaKey ||
           e.isComposing ||
           e.keyCode === 229 ||
           !gemini.editor()?.contains(e.target as Node) ||
@@ -277,7 +277,7 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
 
-    document.addEventListener(
+    window.addEventListener(
       "click",
       (e) => {
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);

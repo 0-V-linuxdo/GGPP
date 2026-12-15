@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { debounce, eventElement, h, icon } from "../../../../src/lib/dom";
+import { debounce, eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
 import { fetchExternalImageAsDataUrl, isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";

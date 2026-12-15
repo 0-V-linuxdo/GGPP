@@ -1,8 +1,9 @@
 /**
- * Put the GG++ composer button bar next to Gemini's model picker.
- * Hydrogen keeps that picker in the page header, so looking only inside
- * the composer leaves the usage ring disconnected. Prefer the in-composer
- * picker when present, then the header picker, then trailing actions.
+ * Put the GG++ composer button bar inside the composer next to Gemini's model picker
+ * or trailing actions. On narrow viewports Gemini moves the model picker into the top
+ * page header; keep composer controls anchored inside the composer's trailing actions
+ * whenever present, and only fall back to a header picker if the composer has no
+ * trailing actions / send button container at all.
  */
 
 const MODE_BUTTON = "[data-test-id='bard-mode-menu-button']";
@@ -39,15 +40,6 @@ export function placeComposerChatBar(
     return;
   }
 
-  const headerHost = modeHost(searchRootOf(composer, searchRoot));
-  if (headerHost && !composer.contains(headerHost)) {
-    const otherComposer = headerHost.closest("input-container");
-    if (!otherComposer && !alreadyHasBar(headerHost, bar)) {
-      if (headerHost.previousElementSibling !== bar) headerHost.before(bar);
-      return;
-    }
-  }
-
   const sendBox = composer.querySelector<HTMLElement>("[data-test-id='send-button-container']");
   const sendIcon = composer.querySelector<HTMLElement>("gem-icon-button.send-button");
   const sendBtn = sendBox?.querySelector<HTMLElement>("button") ?? sendIcon?.querySelector<HTMLElement>("button");
@@ -62,6 +54,15 @@ export function placeComposerChatBar(
   if (trailing && trailing !== bar && composer.contains(trailing)) {
     if (trailing.firstElementChild !== bar) trailing.prepend(bar);
     return;
+  }
+
+  const headerHost = modeHost(searchRootOf(composer, searchRoot));
+  if (headerHost && !composer.contains(headerHost)) {
+    const otherComposer = headerHost.closest("input-container");
+    if (!otherComposer && !alreadyHasBar(headerHost, bar)) {
+      if (headerHost.previousElementSibling !== bar) headerHost.before(bar);
+      return;
+    }
   }
 
   if (!bar.isConnected || !composer.contains(bar)) composer.append(bar);

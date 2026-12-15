@@ -182,7 +182,7 @@ describe("placeComposerChatBar", () => {
     };
   }
 
-  test("puts the bar before a header Hydrogen picker even when trailing actions exist", () => {
+  test("keeps the bar inside composer trailing actions on narrow viewports when mode picker moves to header", () => {
     const host = el("bard-mode-switcher", {
       kids: [el("button", { attrs: { "data-test-id": "bard-mode-menu-button" } })],
     });
@@ -193,39 +193,32 @@ describe("placeComposerChatBar", () => {
     composer.ownerDocument = pageDoc(page);
     const bar = el("div", { className: "ggpp-chatbar" });
     placeComposerChatBar(bar as unknown as HTMLElement, composer as unknown as HTMLElement);
-    expect(host.previousElementSibling).toBe(bar);
-    expect(bar.parent).toBe(header);
-    expect(trailing.kids[0].className).not.toBe("ggpp-chatbar");
+    expect(bar.parent).toBe(trailing);
+    expect(trailing.kids[0]).toBe(bar);
+    expect(host.previousElementSibling).toBe(null);
   });
 
-  test("moves the bar from trailing actions once a late header picker appears", () => {
-    const trailing = el("div", { className: "trailing-actions-wrapper" });
-    const composer = el("input-container", { kids: [trailing] });
-    const page = connected(el("div", { kids: [composer] }));
+  test("falls back to header picker only when composer has no trailing actions or send container", () => {
+    const host = el("bard-mode-switcher", {
+      kids: [el("button", { attrs: { "data-test-id": "bard-mode-menu-button" } })],
+    });
+    const header = el("top-bar-actions", { kids: [host] });
+    const composer = el("input-container");
+    const page = connected(el("div", { kids: [header, composer] }));
     composer.ownerDocument = pageDoc(page);
     const bar = el("div", { className: "ggpp-chatbar" });
     placeComposerChatBar(bar as unknown as HTMLElement, composer as unknown as HTMLElement);
-    expect(bar.parent).toBe(trailing);
-
-    const host = el("bard-mode-switcher", {
-      kids: [el("button", { attrs: { "data-test-id": "bard-mode-menu-button" } })],
-    });
-    const header = el("top-bar-actions", { kids: [host] });
-    page.prepend(header);
-    placeComposerChatBar(bar as unknown as HTMLElement, composer as unknown as HTMLElement);
     expect(host.previousElementSibling).toBe(bar);
     expect(bar.parent).toBe(header);
   });
 
-  test("does not steal a second composer's picker; extra bar stays in trailing actions", () => {
+  test("does not place two bars in the same header picker when two bare composers exist", () => {
     const host = el("bard-mode-switcher", {
       kids: [el("button", { attrs: { "data-test-id": "bard-mode-menu-button" } })],
     });
     const header = el("top-bar-actions", { kids: [host] });
-    const trailingA = el("div", { className: "trailing-actions-wrapper" });
-    const trailingB = el("div", { className: "trailing-actions-wrapper" });
-    const composerA = el("input-container", { kids: [trailingA] });
-    const composerB = el("input-container", { kids: [trailingB] });
+    const composerA = el("input-container");
+    const composerB = el("input-container");
     const page = connected(el("div", { kids: [header, composerA, composerB] }));
     composerA.ownerDocument = pageDoc(page);
     composerB.ownerDocument = pageDoc(page);
@@ -234,8 +227,7 @@ describe("placeComposerChatBar", () => {
     placeComposerChatBar(barA as unknown as HTMLElement, composerA as unknown as HTMLElement);
     placeComposerChatBar(barB as unknown as HTMLElement, composerB as unknown as HTMLElement);
     expect(host.previousElementSibling).toBe(barA);
-    expect(barB.parent).toBe(trailingB);
-    expect(trailingB.kids[0]).toBe(barB);
+    expect(barB.parent).toBe(composerB);
   });
 
   test("does not steal a model picker that belongs to another composer", () => {

@@ -39,7 +39,7 @@ export default definePlugin({
     const bars = new Set<HTMLElement>();
 
     ctx.css(`
-      .ggpp-chatbar { display: inline-flex; align-items: center; gap: 2px; margin-inline: 4px; pointer-events: auto; position: relative; z-index: 2; }
+      .ggpp-chatbar { display: inline-flex; align-items: center; flex-shrink: 0; gap: 2px; margin-inline: 4px; pointer-events: auto; position: relative; z-index: 2; }
       .ggpp-chatbar:empty { display: none; }
       .ggpp-chatbar-btn {
         all: unset; pointer-events: auto; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px;

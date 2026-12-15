@@ -105,3 +105,9 @@ describe("autoConnectors helpers", () => {
     expect(bqSrc).toContain(`ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey)`);
   });
 });
+
+test("autoConnectors listens on window capture and waits for Quill/Angular sync before sending", () => {
+  const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  expect(src).toContain('window.addEventListener(\n      "keydown"');
+  expect(src).toContain("await sleep(80);");
+});

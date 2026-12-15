@@ -95,9 +95,10 @@ export default definePlugin({
       e.stopImmediatePropagation();
       inFlight = true;
       gemini.setEditorText(expanded);
-      // Angular mounts [data-test-id="send-button-container"] asynchronously (~50-150ms) after editor updates.
+      // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send.
       void (async () => {
         try {
+          await sleep(80);
           const end = Date.now() + 2000;
           while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
             await sleep(40);

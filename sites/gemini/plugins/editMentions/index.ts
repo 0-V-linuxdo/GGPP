@@ -494,7 +494,7 @@ function extractNativeIconUrl(row: HTMLElement): string | undefined {
 
 function harvestNativeMentionPopups(): MentionCatalogEntry[] {
   const popups = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL)).filter((el) =>
-    isMentionPopup(el),
+    isMentionPopup(el, false),
   );
   if (!popups.length) return [];
 
@@ -502,7 +502,7 @@ function harvestNativeMentionPopups(): MentionCatalogEntry[] {
   for (const popup of popups) {
     const sections = collectPopupSections(popup);
     for (const sec of sections) {
-      const sectionLabel = sec.headerText || "Connectors";
+      const sectionLabel = (sec.headerEl?.textContent ?? "").trim() || "Connectors";
       const sectionKey = sec.sectionKey || normalizeMentionKey(sectionLabel) || "connectors";
       for (const item of sec.items) {
         if (item.fixedFooter || isFixedFooterLabel(item.label)) continue;

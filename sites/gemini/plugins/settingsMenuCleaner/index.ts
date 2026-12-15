@@ -326,7 +326,7 @@ export default definePlugin({
       const targetEl = eventElement(e.target);
       if (targetEl?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
       const openPanel = Array.from(document.querySelectorAll<HTMLElement>(SETTINGS_PANEL_SEL)).find(
-        (p) => isVisible(p) && isSettingsMenuPanel(p, document) && !isNestedOverlayMenu(p, document),
+        (p) => isVisible(p) && isSettingsMenuPanel(p) && !isNestedOverlayMenu(p, document),
       );
       if (!openPanel || !openPanel.querySelector(".ggpp-smc-hidden")) return;
       const rows = collectVisibleSettingsRows(openPanel);

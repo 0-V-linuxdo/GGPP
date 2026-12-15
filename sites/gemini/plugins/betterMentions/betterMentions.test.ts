@@ -614,3 +614,9 @@ describe("betterMentions keyboard navigation skips hidden rows", () => {
     expect(stepVisibleMenuIndex(0, 2, "End")).toBe(1);
   });
 });
+
+test("betterMentions/index.ts imports isVisible used by onDefaultKeyDown", () => {
+  const fs = require("node:fs");
+  const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  expect(src).toMatch(/import\s*\{[^}]*\bisVisible\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/\.\.\/\.\.\/src\/lib\/dom["']/);
+});
