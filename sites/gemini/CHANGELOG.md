@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.141
+- BetterMentions: exclude Gemini's `+` upload menu (`.simplified-input-menu` / `Upload files` / `Add from Drive`) from mention popup detection so the connector loading hint and row enhancements only target the real `@` mention popup.
+
 ## 0.2.140
 - BetterMentions: show a lightweight loading placeholder ("正在加载连接器…" / "Loading connectors…") while the `@` popup is mounted and waiting for connectors to load when other sections are hidden or collapsed, auto-clearing once items arrive or after 8s.
 

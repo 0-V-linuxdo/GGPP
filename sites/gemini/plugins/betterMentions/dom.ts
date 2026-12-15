@@ -62,6 +62,8 @@ const NON_MENTION_MENU_SIGNALS = [
   /\btask settings?\b|任[务務][设設]置/i,
   /\bmedia watermark\b|媒体水印/i,
   /\bcart and orders?\b|[购購]物[车車][与與和][订訂][单單]/i,
+  /\bupload files?\b|上传文件|上傳檔案/i,
+  /\badd from drive\b|从\s*(?:google\s*)?(?:云端硬盘|drive)\s*添加|從\s*(?:google\s*)?(?:雲端硬碟|drive)\s*新增/i,
 ];
 
 const PLACEHOLDER_ICON_GLYPH_RE = /^(?:crop_square|check_box_outline_blank|square|stop|rectangle)$/i;
@@ -84,14 +86,14 @@ export function isMentionPopup(
   if (!el) return false;
   if (
     el.closest?.(
-      "#ggpp-layer, [data-ggpp-own], .ggpp-menu, .ggpp-modal, .ggpp-native-flyout, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .desktop-settings-menu, bard-mode-switcher, .model-picker-container",
+      "#ggpp-layer, [data-ggpp-own], .ggpp-menu, .ggpp-modal, .ggpp-native-flyout, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .desktop-settings-menu, bard-mode-switcher, .model-picker-container, .simplified-input-menu",
     )
   ) {
     return false;
   }
   const tag = (el.tagName ?? "").toLowerCase();
   const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";
-  if (/\bdesktop-settings-menu\b|\bggpp-native-flyout\b/.test(cls)) return false;
+  if (/\bdesktop-settings-menu\b|\bggpp-native-flyout\b|\bsimplified-input-menu\b/.test(cls)) return false;
   if (el.querySelector?.(NON_MENTION_CHILD_SEL)) return false;
 
   const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();

@@ -641,3 +641,16 @@ test("betterMentions/index.ts renders a lightweight loading hint while connector
   expect(src).toContain('classList?.contains("ggpp-bm-loading-hint")');
   expect(src).toContain("clearLoadingHintTimer();");
 });
+
+test("isMentionPopup rejects Gemini simplified-input-menu (Upload files / Add from Drive) even when editorHasAt is true", async () => {
+  const { isMentionPopup } = await import("./dom");
+  const uploadMenu = {
+    tagName: "MAT-ACTION-LIST",
+    className: "mat-mdc-action-list mat-mdc-list-base mdc-list ui-improvements-phase-1 simplified-input-menu",
+    textContent: "Upload files Add from Drive",
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [{}, {}],
+  };
+  expect(isMentionPopup(uploadMenu, true)).toBe(false);
+});
