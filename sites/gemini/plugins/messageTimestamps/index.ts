@@ -10,11 +10,12 @@ export { elementHasUserPromptContent };
 
 /**
  * Gemini shows no message times, so GG++ records them: when you send a prompt
- * and when each reply starts. Messages from before the plugin was on stay unlabeled.
+ * and when each reply starts and finishes. Messages from before the plugin was on stay unlabeled.
  */
 
 const MAX = 5000;
 const SESSION_RECENT_KEY = "ggpp:messageTimestamps:recent";
+const SESSION_RECENT_END_KEY = "ggpp:messageTimestamps:recentEnd";
 const SESSION_RECENT_MAX = 240;
 const INFLIGHT_MAX_AGE_MS = 30 * 60_000;
 export const NEW_CONV_BUCKET = "__new__";
@@ -58,6 +59,46 @@ export function formatMessageTimestamp(
   if (today || !opts.showDate) return time;
   const date = d.toLocaleDateString(locale, { month: "short", day: "numeric", ...tzOpt });
   return `${date} ${time}`;
+}
+
+export function formatMessageTimestampRange(
+  start: number,
+  end: number | undefined,
+  opts: {
+    showDate: boolean;
+    now?: number;
+    htmlLang?: string | null;
+    navigatorLang?: string | null;
+    timeZone?: string;
+    inProgress?: boolean;
+  },
+): string {
+  const startText = formatMessageTimestamp(start, opts);
+  if (end === undefined || !Number.isFinite(end) || end <= 0) {
+    return opts.inProgress ? `${startText} - …` : startText;
+  }
+  const effectiveEnd = end < start ? start : end;
+  const startDate = new Date(start);
+  const endDate = new Date(effectiveEnd);
+  const tzOpt = opts.timeZone ? { timeZone: opts.timeZone } : {};
+  const sameDay = opts.timeZone
+    ? new Intl.DateTimeFormat("en-CA", tzOpt).format(startDate) === new Intl.DateTimeFormat("en-CA", tzOpt).format(endDate)
+    : startDate.toDateString() === endDate.toDateString();
+  const locale = resolveTimestampLocale({
+    htmlLang:
+      opts.htmlLang !== undefined
+        ? opts.htmlLang
+        : typeof document !== "undefined"
+          ? (document.documentElement?.getAttribute?.("lang") ?? document.documentElement?.lang ?? "")
+          : "",
+    navigatorLang: opts.navigatorLang !== undefined ? opts.navigatorLang : typeof navigator !== "undefined" ? navigator.language : "",
+  });
+  const endTime = endDate.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false, ...tzOpt });
+  if (sameDay || !opts.showDate) {
+    return `${startText} - ${endTime}`;
+  }
+  const endDateStr = endDate.toLocaleDateString(locale, { month: "short", day: "numeric", ...tzOpt });
+  return `${startText} - ${endDateStr} ${endTime}`;
 }
 
 export function normalizePromptTextForHash(text: string): string {
@@ -418,10 +459,10 @@ export function computeUserTimestampOffsets(
 export default definePlugin({
   id: "messageTimestamps",
   name: "MessageTimestamps",
-  description: "Show when each message was sent. Gemini doesn't keep times, so only messages sent while this is on get one.",
+  description: "Show when each message was sent and when each reply started and finished. Gemini doesn't keep times, so only messages while this is on get one.",
   tags: ["Messages"],
   icon: I.clock,
-  updated: "2026-12-13",
+  updated: "2026-12-14",
   dependencies: ["gemini"],
   settings: {
     showDate: { type: "boolean", label: "Show date", description: "Show the full date for messages older than today.", default: true },
@@ -430,66 +471,101 @@ export default definePlugin({
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     const stamps: Record<string, number> = {};
+    const endStamps: Record<string, number> = {};
 
-    try {
-      const rawRecent = sessionStorage.getItem(SESSION_RECENT_KEY);
-      if (rawRecent) {
-        const parsed = JSON.parse(rawRecent) as Record<string, unknown>;
-        if (parsed && typeof parsed === "object") {
-          for (const [k, v] of Object.entries(parsed)) {
-            if (typeof v === "number" && Number.isFinite(v) && v > 0) stamps[k] = v;
+    const hydrateSessionMap = (storageKey: string, target: Record<string, number>) => {
+      try {
+        const rawRecent = sessionStorage.getItem(storageKey);
+        if (rawRecent) {
+          const parsed = JSON.parse(rawRecent) as Record<string, unknown>;
+          if (parsed && typeof parsed === "object") {
+            for (const [k, v] of Object.entries(parsed)) {
+              if (typeof v === "number" && Number.isFinite(v) && v > 0) target[k] = v;
+            }
           }
         }
+      } catch {
+        /* ignore restricted sessionStorage */
       }
-    } catch {
-      /* ignore restricted sessionStorage */
-    }
+    };
+    hydrateSessionMap(SESSION_RECENT_KEY, stamps);
+    hydrateSessionMap(SESSION_RECENT_END_KEY, endStamps);
 
-    const writeSessionRecent = () => {
+    const writeSessionMap = (storageKey: string, source: Record<string, number>) => {
       try {
-        const entries = Object.entries(stamps).filter(([, v]) => Number.isFinite(v) && v > 0);
+        const entries = Object.entries(source).filter(([, v]) => Number.isFinite(v) && v > 0);
         entries.sort((a, b) => b[1] - a[1]);
         const recentObj: Record<string, number> = {};
         for (const [k, v] of entries.slice(0, SESSION_RECENT_MAX)) recentObj[k] = v;
-        sessionStorage.setItem(SESSION_RECENT_KEY, JSON.stringify(recentObj));
+        sessionStorage.setItem(storageKey, JSON.stringify(recentObj));
       } catch {
         /* ignore quota / privacy errors */
       }
     };
 
+    const writeSessionRecent = () => {
+      writeSessionMap(SESSION_RECENT_KEY, stamps);
+      writeSessionMap(SESSION_RECENT_END_KEY, endStamps);
+    };
+
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let saveDirty = false;
+    let endSaveDirty = false;
     let idbHydrated = false;
     let lastSavedSnapshot: Record<string, number> | null = null;
+    let lastSavedEndSnapshot: Record<string, number> | null = null;
+
+    const pruneMap = (map: Record<string, number>) => {
+      const keys = Object.keys(map);
+      if (keys.length > MAX) {
+        keys
+          .sort((a, b) => map[a] - map[b])
+          .slice(0, keys.length - MAX)
+          .forEach((k) => delete map[k]);
+      }
+    };
 
     const flushSave = () => {
-      if (!saveDirty) return;
+      if (!saveDirty && !endSaveDirty) return;
       clearTimeout(saveTimer);
       saveTimer = undefined;
       writeSessionRecent();
       if (!idbHydrated) return;
-      saveDirty = false;
-      const keys = Object.keys(stamps);
-      if (keys.length > MAX) {
-        keys
-          .sort((a, b) => stamps[a] - stamps[b])
-          .slice(0, keys.length - MAX)
-          .forEach((k) => delete stamps[k]);
+      if (saveDirty) {
+        saveDirty = false;
+        pruneMap(stamps);
+        const snapshot = { ...stamps };
+        lastSavedSnapshot = snapshot;
+        void ctx.data.set("stamps", snapshot);
       }
-      const snapshot = { ...stamps };
-      lastSavedSnapshot = snapshot;
-      void ctx.data.set("stamps", snapshot);
+      if (endSaveDirty) {
+        endSaveDirty = false;
+        pruneMap(endStamps);
+        const endSnapshot = { ...endStamps };
+        lastSavedEndSnapshot = endSnapshot;
+        void ctx.data.set("endStamps", endSnapshot);
+      }
     };
 
     const save = () => {
       saveDirty = true;
-      writeSessionRecent();
+      writeSessionMap(SESSION_RECENT_KEY, stamps);
       clearTimeout(saveTimer);
       saveTimer = setTimeout(flushSave, 120);
     };
 
-    void Promise.resolve(ctx.data.get<Record<string, number>>("stamps", {}))
-      .then((loaded) => {
+    const saveEnd = () => {
+      endSaveDirty = true;
+      writeSessionMap(SESSION_RECENT_END_KEY, endStamps);
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(flushSave, 120);
+    };
+
+    void Promise.all([
+      Promise.resolve(ctx.data.get<Record<string, number>>("stamps", {})),
+      Promise.resolve(ctx.data.get<Record<string, number>>("endStamps", {})),
+    ])
+      .then(([loaded, loadedEnd]) => {
         if (loaded && typeof loaded === "object") {
           for (const [k, v] of Object.entries(loaded)) {
             if (stamps[k] === undefined && typeof v === "number" && Number.isFinite(v) && v > 0) {
@@ -497,25 +573,43 @@ export default definePlugin({
             }
           }
         }
+        if (loadedEnd && typeof loadedEnd === "object") {
+          for (const [k, v] of Object.entries(loadedEnd)) {
+            if (endStamps[k] === undefined && typeof v === "number" && Number.isFinite(v) && v > 0) {
+              endStamps[k] = v;
+            }
+          }
+        }
         idbHydrated = true;
-        if (saveDirty) flushSave();
+        if (saveDirty || endSaveDirty) flushSave();
         relabel();
       })
       .catch(() => {
         idbHydrated = true;
-        if (saveDirty) flushSave();
+        if (saveDirty || endSaveDirty) flushSave();
       });
 
     ctx.on("data:changed", ({ key: k, value }: { key: string; value: Record<string, number> }) => {
-      if (k !== "messageTimestamps:stamps" || !value || typeof value !== "object" || value === lastSavedSnapshot) return;
-      let changed = false;
-      for (const [sk, sv] of Object.entries(value)) {
-        if (stamps[sk] === undefined && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
-          stamps[sk] = sv;
-          changed = true;
+      if (!value || typeof value !== "object") return;
+      if (k === "messageTimestamps:stamps" && value !== lastSavedSnapshot) {
+        let changed = false;
+        for (const [sk, sv] of Object.entries(value)) {
+          if (stamps[sk] === undefined && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
+            stamps[sk] = sv;
+            changed = true;
+          }
         }
+        if (changed) relabel();
+      } else if (k === "messageTimestamps:endStamps" && value !== lastSavedEndSnapshot) {
+        let changed = false;
+        for (const [sk, sv] of Object.entries(value)) {
+          if (endStamps[sk] === undefined && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
+            endStamps[sk] = sv;
+            changed = true;
+          }
+        }
+        if (changed) relabel();
       }
-      if (changed) relabel();
     });
 
     const onVisHide = () => {
@@ -529,18 +623,23 @@ export default definePlugin({
     ctx.css(`
       :is(user-query, model-response)[data-ggpp-ts]::before {
         content: attr(data-ggpp-ts); display: block; font: 400 11px/16px var(--ggpp-font);
+        font-variant-numeric: tabular-nums;
         color: var(--gem-sys-color--on-surface-variant, #888); opacity: .8; margin-bottom: .125rem;
       }
       /* Prompts: reserve 18px top headroom inside the host so ::before never protrudes into a clipping ancestor. */
       user-query[data-ggpp-ts] { position: relative; padding-top: 18px !important; overflow: visible !important; }
       user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, 0px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
-      model-response[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); }
+      model-response[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); white-space: nowrap; }
       @media print { :is(user-query, model-response)[data-ggpp-ts]::before { display: none; } }
       ${immersiveTimestampHideCss()} { display: none !important; }
     `);
 
     /** Live timestamps for newly mounted prompts/replies before Gemini assigns a stable turn/response ID. */
     const pendingStamps = new WeakMap<HTMLElement, number>();
+    /** Live end timestamps for model replies before Gemini assigns a stable turn/response ID. */
+    const pendingEndStamps = new WeakMap<HTMLElement, number>();
+    /** Model response elements observed while actively generating, used as a fallback if response-end is missed. */
+    const seenGeneratingModels = new WeakSet<HTMLElement>();
 
     const extractResponseId = (respEl: HTMLElement | null | undefined): string | null => {
       if (!respEl) return null;
@@ -878,6 +977,27 @@ export default definePlugin({
       return found;
     };
 
+    const lookupStableEnd = (info: NonNullable<ReturnType<typeof resolveKey>>): number | undefined => {
+      let found: number | undefined;
+      for (const k of info.stableKeys) {
+        if (endStamps[k] !== undefined) {
+          found = endStamps[k];
+          break;
+        }
+      }
+      if (found !== undefined) {
+        let dirty = false;
+        for (const k of info.stableKeys) {
+          if (endStamps[k] === undefined) {
+            endStamps[k] = found;
+            dirty = true;
+          }
+        }
+        if (dirty) saveEnd();
+      }
+      return found;
+    };
+
     const hasValidStamp = (el: HTMLElement, msgs = rawMessages()): boolean =>
       pendingStamps.has(el) || verifiedStampOf(el, msgs) !== undefined;
 
@@ -933,6 +1053,19 @@ export default definePlugin({
     };
 
     const fmt = (t: number) => formatMessageTimestamp(t, { showDate: !!ctx.settings.showDate });
+    const fmtRange = (start: number, end: number | undefined, inProgress: boolean) =>
+      formatMessageTimestampRange(start, end, { showDate: !!ctx.settings.showDate, inProgress });
+
+    const isModelInProgress = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): boolean => {
+      if (!gemini.isGenerating()) return false;
+      const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
+      const elIdx = msgs.findIndex((m) => m.el === el);
+      if (elIdx < 0 || elIdx < lastUserIdx) return false;
+      for (let i = elIdx + 1; i < msgs.length; i++) {
+        if (msgs[i].role === "model") return false;
+      }
+      return true;
+    };
 
     function neighborStableTimestamps(idx: number, msgs: ReturnType<GeminiApi["messages"]>) {
       let prevT: number | undefined;
@@ -1097,7 +1230,78 @@ export default definePlugin({
         el.removeAttribute("data-ggpp-ts");
         return;
       }
-      const text = fmt(t);
+
+      let text: string;
+      if (isUser) {
+        text = fmt(t);
+      } else {
+        const persistEndToInfo = (val: number) => {
+          if (!info) return;
+          let dirty = false;
+          for (const k of info.stableKeys) {
+            if (endStamps[k] === undefined) {
+              endStamps[k] = val;
+              dirty = true;
+            }
+          }
+          if (!info.stableKeys.length && endStamps[info.key] === undefined) {
+            endStamps[info.key] = val;
+            dirty = true;
+          }
+          if (persistFallbackTimestamp(endStamps, info.fallbackKeys, info.fallbackBases, val)) {
+            dirty = true;
+          }
+          if (dirty) saveEnd();
+        };
+
+        let endT: number | undefined = pendingEndStamps.get(el);
+        if (endT && info) {
+          persistEndToInfo(endT);
+        }
+        if (!endT && info) {
+          const idx = msgs.findIndex((m) => m.el === el);
+          const { nextT } = neighborStableTimestamps(idx, msgs);
+          let storedEnd = info.isFallback ? undefined : lookupStableEnd(info);
+          if (storedEnd === undefined) {
+            const fbEndMatch = resolveConsistentFallbackFromStamps({
+              stamps: endStamps,
+              primaryKeys: info.fallbackKeys,
+              baseKeys: info.fallbackBases,
+              newChatAltKeys: idx >= 0 && idx <= 2 ? info.newChatAltKeys : [],
+              prevTimestamp: t - 5_000,
+              nextTimestamp: nextT,
+            });
+            if (fbEndMatch) {
+              storedEnd = fbEndMatch.timestamp;
+              if (fbEndMatch.fromNewBucket) {
+                delete endStamps[fbEndMatch.matchedKey];
+              }
+              persistEndToInfo(fbEndMatch.timestamp);
+            }
+          }
+          if (storedEnd !== undefined) {
+            endT = storedEnd;
+          }
+        }
+        if (endT !== undefined) {
+          if (t - endT > 5_000) {
+            endT = undefined;
+          } else if (endT < t) {
+            endT = t;
+          }
+        }
+
+        const inProgress = endT === undefined && isModelInProgress(el, msgs);
+        if (inProgress) {
+          seenGeneratingModels.add(el);
+        } else if (endT === undefined && !gemini.isGenerating() && seenGeneratingModels.has(el)) {
+          seenGeneratingModels.delete(el);
+          endT = Math.max(t, Date.now());
+          pendingEndStamps.set(el, endT);
+          persistEndToInfo(endT);
+        }
+        text = fmtRange(t, endT, inProgress);
+      }
       if (el.dataset.ggppTs !== text) el.dataset.ggppTs = text;
       // Line the label up with the visible text column (Gemini centres reply blocks and right-aligns prompts).
       const box = el.getBoundingClientRect();
@@ -1372,6 +1576,36 @@ export default definePlugin({
       label(el, msgs);
     };
 
+    const stampEnd = (el: HTMLElement | undefined, t: number) => {
+      if (!el || !Number.isFinite(t) || t <= 0) return;
+      if (el.matches(gemini.SEL.userQuery)) return;
+      if (!pendingEndStamps.has(el)) {
+        pendingEndStamps.set(el, t);
+      }
+      const msgs = rawMessages();
+      const info = resolveKey(el, msgs);
+      if (!info) {
+        label(el, msgs);
+        return;
+      }
+      let dirty = false;
+      for (const k of info.stableKeys) {
+        if (endStamps[k] === undefined) {
+          endStamps[k] = t;
+          dirty = true;
+        }
+      }
+      if (!info.stableKeys.length && endStamps[info.key] === undefined) {
+        endStamps[info.key] = t;
+        dirty = true;
+      }
+      if (persistFallbackTimestamp(endStamps, info.fallbackKeys, info.fallbackBases, t)) {
+        dirty = true;
+      }
+      if (dirty) saveEnd();
+      label(el, msgs);
+    };
+
     // Your prompt: the moment you send it, applied to the prompt that appears next.
     let sentAt = 0;
     let sentIn: string | null = null;
@@ -1479,16 +1713,21 @@ export default definePlugin({
         setInflight(e.conversationId, undefined, e.startedAt);
       }
     });
-    // Ids settle while the reply streams, so stamp at the end using the real start time.
+    // Ids settle while the reply streams, so stamp at the end using the real start and end times.
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
-      const bKey = convBucket(e.conversationId ?? gemini.route().conversationId);
+      const endAt = Date.now();
+      const targetCid = e.conversationId ?? gemini.route().conversationId;
+      const bKey = convBucket(targetCid);
       const savedStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
-      const start = replyStart || savedStart || (typeof e.startedAt === "number" && e.startedAt > 0 ? e.startedAt : Date.now() - (e.duration ?? 0));
+      const start = replyStart || savedStart || (typeof e.startedAt === "number" && e.startedAt > 0 ? e.startedAt : endAt - (e.duration ?? 0));
       const sent = validSentAt(start) || stamps[inflightUserKey(bKey)] || start - 1000;
       sentAt = 0;
       sentIn = null;
       replyStart = 0;
-      setTimeout(() => {
+
+      const applyEnd = () => {
+        const currentCid = gemini.route().conversationId;
+        if (targetCid && currentCid && targetCid !== currentCid) return;
         const msgs = rawMessages();
         const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
         const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m) => m.role === "model"));
@@ -1496,11 +1735,12 @@ export default definePlugin({
         for (let i = modelStartIdx; i < msgs.length; i++) {
           if (msgs[i]?.role !== "model") continue;
           const modelEl = msgs[i].el;
+          seenGeneratingModels.delete(modelEl);
           if (!hasValidStamp(modelEl, msgs)) {
             stamp(modelEl, start + stepOffset);
-          } else {
-            label(modelEl, msgs);
           }
+          const modelStart = pendingStamps.get(modelEl) ?? verifiedStampOf(modelEl, msgs) ?? start + stepOffset;
+          stampEnd(modelEl, Math.max(modelStart, endAt));
           stepOffset += 500;
         }
         clearInflightModel(bKey);
@@ -1513,7 +1753,10 @@ export default definePlugin({
           }
           clearInflightUser(bKey);
         }
-      }, 300);
+      };
+
+      applyEnd();
+      setTimeout(applyEnd, 300);
     });
 
     const MOUNT_RETRY_DELAYS = [150, 300, 600, 1200];
@@ -1637,6 +1880,7 @@ export default definePlugin({
           unstampedReplyByConv.delete(NEW_CONV_BUCKET);
         }
         let migrated = false;
+        let migratedEnd = false;
         const prefix = `${NEW_CONV_BUCKET}:`;
         for (const k of Object.keys(stamps)) {
           if (k.startsWith(prefix)) {
@@ -1646,7 +1890,16 @@ export default definePlugin({
             migrated = true;
           }
         }
+        for (const k of Object.keys(endStamps)) {
+          if (k.startsWith(prefix)) {
+            const targetKey = `${nextId}:${k.slice(prefix.length)}`;
+            if (endStamps[targetKey] === undefined) endStamps[targetKey] = endStamps[k];
+            delete endStamps[k];
+            migratedEnd = true;
+          }
+        }
         if (migrated) save();
+        if (migratedEnd) saveEnd();
         knownSidebarConvIds.add(nextId);
       } else {
         routeLoadedAt = Date.now();
