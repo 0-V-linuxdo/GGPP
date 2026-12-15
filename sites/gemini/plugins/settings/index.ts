@@ -1,4 +1,4 @@
-import type { Kernel, PluginInfo } from "../../shims/kernel";
+import type { KernelFacade as Kernel, PluginInfo } from "../../runtime";
 import { definePlugin, TAGS, type Tag } from "../../shims/types";
 import { eventElement, h, icon, isEditable } from "../../../../src/lib/dom";
 import { brandMark } from "../../../../src/lib/brandMark";

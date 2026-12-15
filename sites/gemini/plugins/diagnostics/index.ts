@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { Kernel } from "../../shims/kernel";
+import type { KernelFacade as Kernel } from "../../runtime";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 

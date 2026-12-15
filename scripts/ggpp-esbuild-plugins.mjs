@@ -5,7 +5,6 @@ import { join } from "node:path";
 export function ggppPlugins(srcRoot) {
   const site = join(srcRoot, "sites/gemini");
   const shimTypes = join(site, "shims/types.ts");
-  const shimKernel = join(site, "shims/kernel.ts");
   const libRoot = join(srcRoot, "src/lib");
   const kernelRoot = join(srcRoot, "src/kernel");
 
@@ -24,7 +23,6 @@ export function ggppPlugins(srcRoot) {
       setup(b) {
         // Catch unresolved relative imports used by plugins.
         b.onResolve({ filter: /^\.\.\/\.\.\/kernel\/types$/ }, () => ({ path: shimTypes }));
-        b.onResolve({ filter: /^\.\.\/\.\.\/kernel\/kernel$/ }, () => ({ path: shimKernel }));
         b.onResolve({ filter: /^\.\.\/\.\.\/kernel\/logger$/ }, () => firstExisting(join(kernelRoot, "logger"), [".ts"]));
         b.onResolve({ filter: /^\.\.\/\.\.\/lib\/([^/]+)$/ }, (args) => {
           const name = args.path.replace(/^\.\.\/\.\.\/lib\//, "");
@@ -32,7 +30,6 @@ export function ggppPlugins(srcRoot) {
         });
         // Absolute-style fallbacks if esbuild normalizes paths
         b.onResolve({ filter: /sites\/gemini\/kernel\/types$/ }, () => ({ path: shimTypes }));
-        b.onResolve({ filter: /sites\/gemini\/kernel\/kernel$/ }, () => ({ path: shimKernel }));
         b.onResolve({ filter: /sites\/gemini\/lib\/([^/]+)$/ }, (args) => {
           const name = args.path.split("/lib/").pop();
           return firstExisting(join(libRoot, name), ["", ".ts", ".js"]);
@@ -42,11 +39,6 @@ export function ggppPlugins(srcRoot) {
           if (under(args.importer, "sites/gemini/shims")) return;
           if (under(args.importer, "src/kernel")) return;
           if (under(args.importer, "sites/gemini")) return { path: shimTypes };
-        });
-        b.onResolve({ filter: /kernel\/kernel$/ }, (args) => {
-          if (under(args.importer, "sites/gemini/shims")) return;
-          if (under(args.importer, "src/kernel")) return;
-          if (under(args.importer, "sites/gemini")) return { path: shimKernel };
         });
       },
     },
