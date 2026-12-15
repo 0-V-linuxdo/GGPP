@@ -1,3 +1,8 @@
+## 0.2.154 (2026-12-15)
+- **Menus & ResponseMenuCleaner**: Fixed missing bottom model footer (`Used <model> model`) in the response overflow (`...`) menu when moved Like/Star items were injected first; `menus` now ignores `.ggpp-rmc-moved-item` when checking whether it already populated the menu.
+- **ResponseMenuCleaner**: Replaced boolean Like/Star move toggles with 3-way options (`Move to More (…) menu`, `Hide completely`, `Keep inline`) so inline Like and Star buttons can also be hidden directly without adding them to the `...` menu.
+- **AutoConnectors & BetterQueue**: Moved AutoConnectors capture listeners to `document` (running strictly after BetterQueue's `window` capture), gated on `e.defaultPrevented` instead of unconditionally bailing while `gemini.isGenerating()`, so live-steer / generating sends still prepend auto-connectors; also passed empty `existingChips` when BetterQueue drains queued messages.
+
 ## 0.2.153 (2026-12-15)
 
 - **BetterQueue**: Added `Send countdown when reply finishes` toggle (enabled by default) so countdown-scheduled queued messages send immediately if the current chat's reply finishes before the timer expires.

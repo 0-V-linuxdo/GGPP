@@ -359,10 +359,10 @@ export default definePlugin({
     let inFlight = false;
 
     function intercept(e: Event): boolean {
-      if (paused || bypass || inFlight) return false;
+      if (e.defaultPrevented || paused || bypass || inFlight) return false;
       const list = selectedFor(keyFor());
       if (!list.length) return false;
-      if (gemini.isGenerating()) return false;
+      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
       const raw = gemini.editorText();
       if (!raw.trim()) return false;
       const expanded = applyConnectors(raw);
@@ -380,7 +380,9 @@ export default definePlugin({
             await sleep(40);
           }
           bypass = true;
+          document.documentElement.dataset.ggppAcSending = "1";
           const sent = gemini.send();
+          delete document.documentElement.dataset.ggppAcSending;
           bypass = false;
           if (!sent) {
             gemini.setEditorText(raw);
@@ -391,6 +393,7 @@ export default definePlugin({
             });
           }
         } finally {
+          delete document.documentElement.dataset.ggppAcSending;
           bypass = false;
           inFlight = false;
         }
@@ -398,7 +401,7 @@ export default definePlugin({
       return true;
     }
 
-    window.addEventListener(
+    document.addEventListener(
       "keydown",
       (e) => {
         if (
@@ -417,7 +420,7 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
 
-    window.addEventListener(
+    document.addEventListener(
       "click",
       (e) => {
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);

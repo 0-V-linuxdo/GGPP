@@ -100,23 +100,25 @@ describe("autoConnectors helpers", () => {
     expect(src).toContain("background: transparent !important;");
   });
 
-  test("betterQueue applies autoConnectors when draining queued messages", () => {
+  test("betterQueue applies autoConnectors with empty existingChips when draining queued messages", () => {
     const bqSrc = readFileSync(resolve(HERE, "../betterQueue/index.ts"), "utf8");
-    expect(bqSrc).toContain(`ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey)`);
+    expect(bqSrc).toContain(`ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey, [])`);
+    expect(bqSrc).toContain('document.documentElement.dataset.ggppAcSending === "1"');
   });
 });
 
-test("autoConnectors listens on window capture and waits for Quill/Angular sync before sending", () => {
+test("autoConnectors listens on document capture (after betterQueue window capture) and waits for Quill/Angular sync", () => {
   const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
-  expect(src).toContain('window.addEventListener(\n      "keydown"');
+  expect(src).toContain('document.addEventListener(\n      "keydown"');
+  expect(src).toContain('document.addEventListener(\n      "click"');
   expect(src).toContain("await sleep(80);");
 });
 
-test("autoConnectors yields to betterQueue while generating and supports right-click pause/resume", () => {
+test("autoConnectors yields when betterQueue prevented default, still handles live steer sends, and supports right-click pause/resume", () => {
   const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
-  expect(src).toContain("if (gemini.isGenerating()) return false;");
-  expect(src).not.toContain("if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;");
+  expect(src).toContain("if (e.defaultPrevented || paused || bypass || inFlight) return false;");
+  expect(src).toContain("if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;");
+  expect(src).toContain('document.documentElement.dataset.ggppAcSending = "1"');
   expect(src).toContain('"contextmenu"');
   expect(src).toContain("if (paused) return rawText;");
-  expect(src).toContain("if (paused || bypass || inFlight) return false;");
 });

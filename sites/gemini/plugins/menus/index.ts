@@ -766,10 +766,10 @@ export default definePlugin({
         ) return;
         const run = () => {
           if (nested(panel)) {
-            panel.querySelectorAll(".ggpp-native-item").forEach((n) => n.remove());
+            panel.querySelectorAll(".ggpp-native-item:not(.ggpp-rmc-moved-item)").forEach((n) => n.remove());
             return;
           }
-          if (!panel.querySelector(".ggpp-native-item")) fill(panel, lastTrigger);
+          if (!panel.querySelector(".ggpp-native-item:not(.ggpp-rmc-moved-item)")) fill(panel, lastTrigger);
         };
         if (panel.querySelector(ITEM)) run();
         nextFrame(run);

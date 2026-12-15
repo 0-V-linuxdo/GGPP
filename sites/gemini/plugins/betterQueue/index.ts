@@ -482,7 +482,7 @@ export default definePlugin({
     window.addEventListener(
       "click",
       (e) => {
-        if (bypassSendClick || !isReplyingNow()) return;
+        if (bypassSendClick || document.documentElement.dataset.ggppAcSending === "1" || !isReplyingNow()) return;
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
         if (!btn || !isActionableSendButton(btn)) return;
         enqueueComposerDraft(e);
@@ -549,7 +549,7 @@ export default definePlugin({
           ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawSendText, convKey) ?? rawSendText)
           : "";
         const sendText = withInstructions
-          ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey) ?? withInstructions)
+          ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey, []) ?? withInstructions)
           : "";
 
         gemini.setEditorText(sendText);

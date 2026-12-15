@@ -633,3 +633,21 @@ describe("responseMenuCleaner Like & Star move-to-menu helpers", () => {
     }
   });
 });
+
+describe("responseMenuCleaner inline action & menus coexistence", () => {
+  test("resolveInlineButtonAction supports menu, hide, keep and legacy boolean fallback", async () => {
+    const { resolveInlineButtonAction } = await import("./index");
+    expect(resolveInlineButtonAction("menu", true)).toBe("menu");
+    expect(resolveInlineButtonAction("hide", true)).toBe("hide");
+    expect(resolveInlineButtonAction("keep", true)).toBe("keep");
+    expect(resolveInlineButtonAction(undefined, false)).toBe("keep");
+    expect(resolveInlineButtonAction(undefined, true)).toBe("menu");
+    expect(resolveInlineButtonAction(undefined, undefined)).toBe("menu");
+  });
+
+  test("menus/index.ts ignores .ggpp-rmc-moved-item when checking whether fill() already ran", async () => {
+    const { readFileSync } = await import("node:fs");
+    const menusSrc = readFileSync(new URL("../menus/index.ts", import.meta.url), "utf8");
+    expect(menusSrc).toContain('!panel.querySelector(".ggpp-native-item:not(.ggpp-rmc-moved-item)")');
+  });
+});

@@ -358,10 +358,18 @@ export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActi
   }
 }
 
+export type InlineButtonAction = "menu" | "hide" | "keep";
+
+export function resolveInlineButtonAction(actionVal: unknown, legacyMoveVal: unknown): InlineButtonAction {
+  if (actionVal === "menu" || actionVal === "hide" || actionVal === "keep") return actionVal;
+  if (legacyMoveVal === false) return "keep";
+  return "menu";
+}
+
 export default definePlugin({
   id: "responseMenuCleaner",
   name: "ResponseMenuCleaner",
-  description: "Hide unwanted options in Gemini's response overflow (...) menu, and optionally move Like and Star into it.",
+  description: "Hide unwanted options in Gemini's response overflow (...) menu, and move or hide inline Like and Star buttons.",
   tags: ["Messages", "Declutter"],
   icon: I.eyeOff,
   enabledByDefault: true,
@@ -369,17 +377,27 @@ export default definePlugin({
   dependencies: ["gemini"],
   liveSettings: true,
   settings: {
-    moveLikeToMenu: {
-      type: "boolean",
-      label: "Move Like button into menu",
-      description: "Hide the inline thumbs-up (Like) button under replies and add it to the response overflow (...) menu.",
-      default: true,
+    likeAction: {
+      type: "select",
+      label: "Inline Like button",
+      description: "Move the inline thumbs-up button into the (...) menu, hide it completely, or keep it inline.",
+      default: "menu",
+      options: [
+        { value: "menu", label: "Move to More (…) menu" },
+        { value: "hide", label: "Hide completely" },
+        { value: "keep", label: "Keep inline" },
+      ],
     },
-    moveStarToMenu: {
-      type: "boolean",
-      label: "Move Star button into menu",
-      description: "Hide the inline Star button under replies and add it to the response overflow (...) menu.",
-      default: true,
+    starAction: {
+      type: "select",
+      label: "Inline Star button",
+      description: "Move the inline Star button into the (...) menu, hide it completely, or keep it inline.",
+      default: "menu",
+      options: [
+        { value: "menu", label: "Move to More (…) menu" },
+        { value: "hide", label: "Hide completely" },
+        { value: "keep", label: "Keep inline" },
+      ],
     },
     ...buildBuiltInSettingsSchema(),
     customHidden: {
@@ -425,22 +443,24 @@ export default definePlugin({
     });
 
     function syncInlineButtons() {
-      const moveLike = Boolean(ctx.settings.moveLikeToMenu);
-      const moveStar = Boolean(ctx.settings.moveStarToMenu);
+      const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
+      const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
+      const hideLikeInline = likeAction === "menu" || likeAction === "hide";
+      const hideStarInline = starAction === "menu" || starAction === "hide";
 
       // Only hide inline Like & Star inside model-response / message-actions (never user-query or top bar).
       const actionBars = Array.from(document.querySelectorAll<HTMLElement>("model-response message-actions, model-response .response-actions"));
       const activeHidden = new Set<Element>();
 
       for (const bar of actionBars) {
-        if (moveLike) {
+        if (hideLikeInline) {
           const likeBtn = findLikeButton(bar);
           if (likeBtn) {
             likeBtn.classList.add("ggpp-rmc-moved-inline");
             activeHidden.add(likeBtn);
           }
         }
-        if (moveStar) {
+        if (hideStarInline) {
           const starBtn = findStarButton(bar);
           if (starBtn) {
             starBtn.classList.add("ggpp-rmc-moved-inline");
@@ -500,7 +520,10 @@ export default definePlugin({
       const movedSpecs: MovedActionSpec[] = [];
       const zh = isZhMenu(panel);
 
-      if (owner && ctx.settings.moveLikeToMenu) {
+      const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
+      const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
+
+      if (owner && likeAction === "menu") {
         const likeBtn = findLikeButton(owner);
         const clickable = resolveClickableTarget(likeBtn);
         if (likeBtn && clickable) {
@@ -517,7 +540,7 @@ export default definePlugin({
         }
       }
 
-      if (owner && ctx.settings.moveStarToMenu) {
+      if (owner && starAction === "menu") {
         const starBtn = findStarButton(owner);
         const clickable = resolveClickableTarget(starBtn);
         if (starBtn && clickable) {
