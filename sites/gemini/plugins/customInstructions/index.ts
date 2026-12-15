@@ -86,7 +86,7 @@ export default definePlugin({
     let inFlight = false;
     function intercept(e: Event) {
       if (bypass || inFlight || !e.isTrusted) return false;
-      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
+      if (gemini.isGenerating()) return false;
       const raw = gemini.editorText();
       const text = raw.trim();
       const expanded = applyPreset(text);

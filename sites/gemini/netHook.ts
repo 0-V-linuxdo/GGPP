@@ -157,6 +157,7 @@ export function installNetHook() {
       if ((e || requestId) && p && typeof p.then === "function") {
         p.then(
           (res: any) => {
+            let deferredReplyEnd = false;
             if (e) {
               e.end = Date.now();
               if (res && shouldInspectFetchBody(url, reply) && !res.bodyUsed && res.type !== "opaque") {
@@ -164,9 +165,12 @@ export function installNetHook() {
                   const clone = res.clone();
                   const reader = clone.body?.getReader?.();
                   if (reader) {
+                    if (requestId && res.ok) deferredReplyEnd = true;
+                    const rid = deferredReplyEnd ? requestId : null;
                     (async () => {
                       const captureModels = MODEL_RPC.test(url);
                       let captured = "";
+                      let readError = false;
                       try {
                         for (;;) {
                           const { done, value } = await reader.read();
@@ -182,13 +186,18 @@ export function installNetHook() {
                           }
                         }
                         if (captureModels && captured) inspectModels(url, captured);
-                      } catch {}
+                      } catch {
+                        readError = true;
+                      } finally {
+                        e.end = Date.now();
+                        if (rid) onReplyEnd(rid, readError);
+                      }
                     })();
                   }
                 } catch {}
               }
             }
-            if (requestId) onReplyEnd(requestId, !res?.ok);
+            if (requestId && !deferredReplyEnd) onReplyEnd(requestId, !res?.ok);
           },
           () => {
             if (e) e.end = Date.now();

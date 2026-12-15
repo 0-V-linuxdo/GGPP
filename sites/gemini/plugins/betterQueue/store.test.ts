@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adopt, formatQuotedSendText, MAX_AGE, MAX_ITEMS, move, normalizeQuote, prune, stripUnpersistable, updateItemText, type Item } from "./store";
+import { adopt, findDueCountdownItem, findNextImmediateCandidate, formatCountdown, formatQuotedSendText, MAX_AGE, MAX_COUNTDOWN_MS, MAX_ITEMS, move, normalizeQuote, parseCountdownInput, prune, setItemCountdown, stripUnpersistable, updateItemText, type Item } from "./store";
 import { computeTrayTop, hasQueueSendBeenAccepted, readComposerNativeQuote, resolveQueueMount } from "./index";
 import { isActionableSendButton } from "../gemini";
 
@@ -239,4 +239,97 @@ test("formatQuotedSendText and normalizeQuote handle blank lines, NBSP, and zero
   expect(normalizeQuote("   ")).toBeUndefined();
   expect(formatQuotedSendText("follow up", "line1\n\nline2")).toBe("> line1\n>\n> line2\n\nfollow up");
   expect(formatQuotedSendText("follow\u00a0up", "quoted\u00a0text\ufeff")).toBe("> quoted text\n\nfollow up");
+});
+
+test("parseCountdownInput parses seconds, English/Chinese units, compound durations, and colon notation", () => {
+  expect(parseCountdownInput("30")).toBe(30_000);
+  expect(parseCountdownInput("30s")).toBe(30_000);
+  expect(parseCountdownInput("2m")).toBe(120_000);
+  expect(parseCountdownInput("1m30s")).toBe(90_000);
+  expect(parseCountdownInput("1:30")).toBe(90_000);
+  expect(parseCountdownInput("1:05:00")).toBe(3_900_000);
+  expect(parseCountdownInput("1h")).toBe(3_600_000);
+  expect(parseCountdownInput("1h2m3s")).toBe(3_723_000);
+  expect(parseCountdownInput("1h 2m 3s")).toBe(3_723_000);
+  expect(parseCountdownInput("30秒")).toBe(30_000);
+  expect(parseCountdownInput("2分")).toBe(120_000);
+  expect(parseCountdownInput("2分钟")).toBe(120_000);
+  expect(parseCountdownInput("1小时")).toBe(3_600_000);
+  expect(parseCountdownInput("1小时30分10秒")).toBe(5_410_000);
+  expect(parseCountdownInput("24h")).toBe(MAX_COUNTDOWN_MS);
+
+  // Invalid, zero, negative, or > 24h inputs
+  expect(parseCountdownInput("")).toBeNull();
+  expect(parseCountdownInput("   ")).toBeNull();
+  expect(parseCountdownInput("0")).toBeNull();
+  expect(parseCountdownInput("0s")).toBeNull();
+  expect(parseCountdownInput("-5s")).toBeNull();
+  expect(parseCountdownInput("25h")).toBeNull();
+  expect(parseCountdownInput("1:75")).toBeNull();
+  expect(parseCountdownInput("abc")).toBeNull();
+  expect(parseCountdownInput("2m xyz")).toBeNull();
+});
+
+test("formatCountdown formats remaining milliseconds compactly", () => {
+  expect(formatCountdown(0)).toBe("0s");
+  expect(formatCountdown(-5000)).toBe("0s");
+  expect(formatCountdown(Number.NaN)).toBe("0s");
+  expect(formatCountdown(400)).toBe("1s");
+  expect(formatCountdown(45_000)).toBe("45s");
+  expect(formatCountdown(150_000)).toBe("02:30");
+  expect(formatCountdown(3_900_000)).toBe("1:05:00");
+});
+
+test("setItemCountdown sets, updates, and clears sendAt on matching items", () => {
+  const items: Item[] = [item("a", 1), item("b", 2)];
+  const withTimer = setItemCountdown(items, "a", 50_000);
+  expect(withTimer[0].sendAt).toBe(50_000);
+  expect(withTimer[1].sendAt).toBeUndefined();
+
+  const updated = setItemCountdown(withTimer, "a", 90_000);
+  expect(updated[0].sendAt).toBe(90_000);
+
+  const cleared = setItemCountdown(updated, "a", undefined);
+  expect("sendAt" in cleared[0]).toBe(false);
+  expect(cleared).toEqual(items);
+});
+
+test("findNextImmediateCandidate skips future-scheduled items and returns first ready item", () => {
+  const now = 10_000;
+  const future: Item = { ...item("f1", 1), sendAt: now + 60_000 };
+  const plain: Item = item("p1", 2);
+  const due: Item = { ...item("d1", 3), sendAt: now - 1_000 };
+
+  expect(findNextImmediateCandidate([future], now)).toBeUndefined();
+  expect(findNextImmediateCandidate([future, plain, due], now)?.id).toBe("p1");
+  expect(findNextImmediateCandidate([future, due], now)?.id).toBe("d1");
+});
+
+test("findDueCountdownItem returns the earliest-due countdown item", () => {
+  const now = 10_000;
+  const plain: Item = item("p1", 1);
+  const future: Item = { ...item("f1", 2), sendAt: now + 5_000 };
+  const dueLate: Item = { ...item("d2", 3), sendAt: now - 1_000 };
+  const dueEarly: Item = { ...item("d1", 4), sendAt: now - 5_000 };
+
+  expect(findDueCountdownItem([plain, future], now)).toBeUndefined();
+  expect(findDueCountdownItem([plain, future, dueLate, dueEarly], now)?.id).toBe("d1");
+});
+
+test("prune preserves valid finite positive sendAt and drops invalid sendAt values", () => {
+  const now = 10_000;
+  const valid: Item = { ...item("ok", now), sendAt: now + 30_000 };
+  const badNan = { ...item("nan", now), sendAt: Number.NaN } as Item;
+  const badInf = { ...item("inf", now), sendAt: Number.POSITIVE_INFINITY } as Item;
+  const badZero = { ...item("zero", now), sendAt: 0 } as Item;
+  const badNeg = { ...item("neg", now), sendAt: -100 } as Item;
+
+  const pruned = prune({ c1: [valid, badNan, badInf, badZero, badNeg] }, now + 100);
+  expect(pruned.c1).toEqual([
+    { id: "ok", text: "ok", model: "", at: now, sendAt: now + 30_000 },
+    { id: "nan", text: "nan", model: "", at: now },
+    { id: "inf", text: "inf", model: "", at: now },
+    { id: "zero", text: "zero", model: "", at: now },
+    { id: "neg", text: "neg", model: "", at: now },
+  ]);
 });

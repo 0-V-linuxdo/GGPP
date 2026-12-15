@@ -34,6 +34,8 @@ export default definePlugin({
   liveSettings: true,
   settings: {
     hideNativeTrigger: { type: "boolean", label: "Hide model picker", description: "Hide Gemini's own model button when chips are shown. Thinking level stays reachable only through it.", default: false },
+    hideTriggerChevron: { type: "boolean", label: "Hide picker chevron", description: "Hide the expand/collapse chevron icon on Gemini's model button to save horizontal space.", default: true },
+    compactMenuWidth: { type: "boolean", label: "Compact model menu", description: "Remove excessive right-side whitespace in the model picker popup.", default: true },
     shortcut: { type: "boolean", label: "Ctrl+M", description: "Cycle pinned models with Ctrl+M.", default: true },
   },
   async start(ctx) {
@@ -55,6 +57,29 @@ export default definePlugin({
       .ggpp-ms-chip[aria-pressed='true'] { color: #ff7a17; }
       .ggpp-ms-chip:focus-visible { outline: 2px solid var(--ggpp-accent); }
       body.ggpp-ms-hide bard-mode-switcher { display: none !important; }
+      body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
+      body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
+      body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="chevron"],
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .mat-icon:last-of-type {
+        display: none !important; width: 0 !important; margin: 0 !important;
+      }
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] {
+        padding-inline: 10px !important; gap: 0 !important; min-width: 0 !important;
+      }
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .logo-pill-label-container {
+        gap: 0 !important; padding-inline-end: 0 !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]) {
+        min-width: 0 !important; width: max-content !important;
+      }
+      body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) {
+        min-width: 0 !important; width: auto !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu-item:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] {
+        min-width: 0 !important; padding-inline-end: 12px !important; margin-inline-end: 0 !important;
+      }
       .ggpp-ms-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
       .ggpp-ms-row > span { flex: 1; min-width: 0; }
       .ggpp-ms-row small { display: block; color: var(--ggpp-fg-3); }
@@ -138,6 +163,8 @@ export default definePlugin({
     function render() {
       const list = pins.map((p) => catalog.find((m) => m.id === p)).filter((m): m is Mode => !!m);
       document.body.classList.toggle("ggpp-ms-hide", ctx.settings.hideNativeTrigger && list.length > 0);
+      document.body.classList.toggle("ggpp-ms-no-chevron", ctx.settings.hideTriggerChevron);
+      document.body.classList.toggle("ggpp-ms-compact-menu", ctx.settings.compactMenuWidth);
       bars.forEach((bar) =>
         bar.replaceChildren(
           ...list.map((m) =>
@@ -179,8 +206,9 @@ export default definePlugin({
         };
       }),
     );
-    ctx.cleanup(() => document.body.classList.remove("ggpp-ms-hide", "ggpp-ms-silent"));
+    ctx.cleanup(() => document.body.classList.remove("ggpp-ms-hide", "ggpp-ms-silent", "ggpp-ms-no-chevron", "ggpp-ms-compact-menu"));
     ctx.on("settings:betterModeSelect", render);
+    render();
 
     // Lets other plugins (BetterQueue) read and switch the model.
     ctx.provide("models", {

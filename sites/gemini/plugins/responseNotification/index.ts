@@ -103,50 +103,106 @@ export default definePlugin({
       );
     };
 
-    ctx.on("gemini:response-end", (e: ResponseEvent) => {
-      if (e.error || e.interrupted) return;
+    const pendingRetries = new Map<string, ReturnType<typeof setTimeout>>();
+    const clearPendingRetry = (convId: string | null | undefined) => {
+      if (!convId) return;
+      const t = pendingRetries.get(convId);
+      if (t !== undefined) {
+        clearTimeout(t);
+        pendingRetries.delete(convId);
+      }
+    };
+    ctx.cleanup(() => {
+      for (const t of pendingRetries.values()) clearTimeout(t);
+      pendingRetries.clear();
+    });
+    ctx.on("gemini:response-start", (e?: ResponseEvent) => {
+      clearPendingRetry(e?.conversationId ?? gemini.route().conversationId);
+    });
+    ctx.on("gemini:stream-start", (e?: ResponseEvent) => {
+      clearPendingRetry(e?.conversationId);
+    });
+
+    const scheduleSpinnerRetry = (convId: string, deliver: () => boolean, attempt = 0) => {
+      clearPendingRetry(convId);
+      if (attempt >= 50) return;
+      const timer = setTimeout(() => {
+        pendingRetries.delete(convId);
+        if (ctx.signal.aborted) return;
+        if (!deliver()) {
+          scheduleSpinnerRetry(convId, deliver, attempt + 1);
+        }
+      }, 300);
+      (timer as { unref?: () => void }).unref?.();
+      pendingRetries.set(convId, timer);
+    };
+
+    const tryNotifyResponseEnd = (e: ResponseEvent, allowRetry: boolean): boolean => {
+      if (e.error || e.interrupted) return true;
       const curId = gemini.route().conversationId;
       const isActive = e.conversationId == null || e.conversationId === curId;
-      if (isActive && gemini.isGenerating()) return;
-      if (e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) return;
+      if (isActive && gemini.isGenerating()) return true;
       const trimmedText = (e.text ?? "").trim();
-      if (isActive && hasRunningSubagents(document, gemini.SEL?.modelResponse)) return;
+      if (isActive && hasRunningSubagents(document, gemini.SEL?.modelResponse)) return true;
       if (!trimmedText && isActive && hasActiveThinkingOrToolCall(document, gemini.SEL?.modelResponse, gemini.SEL?.responseActions, gemini.SEL?.error)) {
-        return;
+        return true;
       }
+      if (e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) {
+        if (allowRetry) {
+          scheduleSpinnerRetry(e.conversationId, () => tryNotifyResponseEnd(e, false));
+        }
+        return false;
+      }
+      clearPendingRetry(e.conversationId);
       const textSample = trimmedText.slice(0, 64);
       const key =
         e.responseId ??
         `${e.conversationId ?? "new"}:${textSample || (e.startedAt ? `t:${e.startedAt}` : String(Date.now()))}`;
-      if (notified.has(key)) return;
+      if (notified.has(key)) return true;
       if (notified.size >= 80) {
         const oldest = notified.values().next().value;
         if (oldest !== undefined) notified.delete(oldest);
       }
       notified.add(key);
-      if (ctx.settings.onlyWhenHidden && !document.hidden) return;
+      if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
       if (ctx.settings.sound) play();
       notify(e);
+      return true;
+    };
+
+    const tryNotifyElsewhere = (e: ResponseEvent, allowRetry: boolean): boolean => {
+      if (e.error || e.interrupted || !e.conversationId) return true;
+      const isCurrent = e.conversationId === gemini.route().conversationId;
+      if (isCurrent && gemini.isGenerating()) return true;
+      if (rowShowsNativeSpinner(findSidebarRow(e.conversationId))) {
+        if (allowRetry) {
+          scheduleSpinnerRetry(e.conversationId, () => tryNotifyElsewhere(e, false));
+        }
+        return false;
+      }
+      clearPendingRetry(e.conversationId);
+      const key =
+        e.responseId ??
+        `${e.conversationId}:${e.startedAt ? `t:${e.startedAt}` : "elsewhere"}`;
+      if (notified.has(key)) return true;
+      if (notified.size >= 80) {
+        const oldest = notified.values().next().value;
+        if (oldest !== undefined) notified.delete(oldest);
+      }
+      notified.add(key);
+      if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
+      if (ctx.settings.sound) play();
+      notify(e);
+      return true;
+    };
+
+    ctx.on("gemini:response-end", (e: ResponseEvent) => {
+      tryNotifyResponseEnd(e, true);
     });
 
     // Also notify when a reply finishes in another chat (emitted by background/away tracking).
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
-      if (e.error || e.interrupted || !e.conversationId) return;
-      const isCurrent = e.conversationId === gemini.route().conversationId;
-      if (isCurrent && gemini.isGenerating()) return;
-      if (rowShowsNativeSpinner(findSidebarRow(e.conversationId))) return;
-      const key =
-        e.responseId ??
-        `${e.conversationId}:${e.startedAt ? `t:${e.startedAt}` : "elsewhere"}`;
-      if (notified.has(key)) return;
-      if (notified.size >= 80) {
-        const oldest = notified.values().next().value;
-        if (oldest !== undefined) notified.delete(oldest);
-      }
-      notified.add(key);
-      if (ctx.settings.onlyWhenHidden && !document.hidden) return;
-      if (ctx.settings.sound) play();
-      notify(e);
+      tryNotifyElsewhere(e, true);
     });
 
     ctx.provide("panel:responseNotification", (el: HTMLElement) => {

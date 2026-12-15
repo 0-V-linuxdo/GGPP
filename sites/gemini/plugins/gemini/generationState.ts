@@ -21,7 +21,7 @@ const SUBAGENT_PARTIAL_ZH_FRAC_RE =
 export const ACTIVE_THINKING_TEXT_RE =
   /^(?:thinking(?:\s+it\s+through|\s+about\b.*)?(?:\.\.\.|…)|正在思考.*|思考中.*)$/i;
 
-export const DEFAULT_SETTLE_MS = 700;
+export const DEFAULT_SETTLE_MS = 350;
 export const SUBAGENT_SETTLE_MS = 2500;
 
 export function textIndicatesSubagentsRunning(text: string | null | undefined): boolean {
@@ -392,8 +392,8 @@ export const SIDEBAR_NATIVE_SPINNER_SEL = [
   "[data-mat-icon-name='autorenew']",
   "[fonticon='progress_activity']",
   "[fonticon='autorenew']",
-  "remy-goal-status-badge svg",
   "remy-goal-status-badge [class*='spinner' i]",
+  "remy-goal-status-badge [class*='loading' i]",
   "[class*='spinner' i]",
   "[class*='loading' i]",
 ].join(", ");
@@ -403,8 +403,29 @@ export function rowShowsNativeSpinner(row: ParentNode | null | undefined): boole
   try {
     for (const el of row.querySelectorAll(SIDEBAR_NATIVE_SPINNER_SEL)) {
       if (el.closest(".ggpp-cls")) continue;
-      const label = `${el.getAttribute?.("data-mat-icon-name") || ""} ${el.getAttribute?.("fonticon") || ""} ${el.getAttribute?.("aria-label") || ""}`.toLowerCase();
-      if (label.includes("flag") || label.includes("旗") || label.includes("unread") || label.includes("未读")) continue;
+      const hostBadge = el.closest?.("remy-goal-status-badge, mat-icon");
+      const label = [
+        el.getAttribute?.("data-mat-icon-name"),
+        el.getAttribute?.("fonticon"),
+        el.getAttribute?.("aria-label"),
+        hostBadge?.getAttribute?.("data-mat-icon-name"),
+        hostBadge?.getAttribute?.("fonticon"),
+        hostBadge?.getAttribute?.("aria-label"),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (
+        label.includes("flag") ||
+        label.includes("旗") ||
+        label.includes("unread") ||
+        label.includes("未读") ||
+        label.includes("complete") ||
+        label.includes("done") ||
+        label.includes("完成")
+      ) {
+        continue;
+      }
       if (typeof getComputedStyle === "function") {
         if (!isVisible(el)) continue;
         try {
@@ -459,11 +480,14 @@ export function evaluateAwayCompletion(opts: {
     rowHasNativeSpinner,
     lastAnyData,
     lastAnyStart,
-    confirmMs = 3000,
-    quietMs = 5000,
-    spinnerSettleMs = 1500,
+    confirmMs = 1200,
+    quietMs = 2500,
+    spinnerSettleMs = 600,
     giveUpMs = 15 * 60_000,
   } = opts;
+
+  void lastAnyData;
+  void lastAnyStart;
 
   const effectiveConfirmMs = entry.hadSubagents ? Math.max(confirmMs, SUBAGENT_SETTLE_MS) : confirmMs;
   const effectiveSpinnerSettleMs = entry.hadSubagents ? Math.max(spinnerSettleMs, SUBAGENT_SETTLE_MS) : spinnerSettleMs;
@@ -484,12 +508,13 @@ export function evaluateAwayCompletion(opts: {
     return "wait";
   }
 
+  // Once this conversation's own stream explicitly ended and is no longer in-flight,
+  // activity in OTHER chats (lastAnyData / lastAnyStart) must not block its completion.
   if (
     entry.endedAt > 0 &&
     !inFlight &&
     now - entry.endedAt >= effectiveConfirmMs &&
-    now - lastAnyData >= 2000 &&
-    lastAnyStart <= entry.endedAt
+    (entry.lastData === 0 || now - entry.lastData >= 800)
   ) {
     return "emit";
   }
@@ -498,8 +523,7 @@ export function evaluateAwayCompletion(opts: {
     entry.lastData > 0 &&
     !inFlight &&
     now - entry.leftAt >= quietMs &&
-    now - entry.lastData >= quietMs &&
-    now - lastAnyStart >= quietMs
+    now - entry.lastData >= quietMs
   ) {
     return "emit";
   }

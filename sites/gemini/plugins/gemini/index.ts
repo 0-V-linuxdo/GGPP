@@ -515,6 +515,36 @@ export default definePlugin({
       // 1-2s handoff gap before the main agent begins its final synthesis reply. Wait before finishing.
       clearTimeout(endTimer);
       const delayMs = getSettleDelayMs();
+      const armedConvId = generatingIn;
+      const armedLast = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
+      const armedAlreadyFinalized =
+        !!armedLast &&
+        !!(
+          armedLast.querySelector(SEL.responseActions) ||
+          armedLast.querySelector(SEL.error) ||
+          armedLast.querySelector(".info-content")
+        ) &&
+        (!sawSubagentsInTurn || armedLast !== subagentLaunchResp);
+      const armedSnapshot = armedAlreadyFinalized
+        ? (() => {
+            const lastText = messageText(armedLast, "model");
+            const interrupted =
+              INTERRUPT.test(lastText.slice(-200)) ||
+              INTERRUPT.test(armedLast.querySelector(".info-content")?.textContent ?? "");
+            const error =
+              !interrupted &&
+              (armedLast.querySelector(SEL.error) !== null || (lastText.length < 400 && ERROR_TEXT.test(lastText.trim())));
+            return {
+              conversationId: armedConvId,
+              title: title(),
+              responseId: responseId(armedLast),
+              text: lastText,
+              error,
+              interrupted,
+              startedAt: generatingSince,
+            };
+          })()
+        : null;
       endTimer = setTimeout(() => {
         endTimer = undefined;
         checkRoute();
@@ -524,8 +554,28 @@ export default definePlugin({
           recordSubagentState(recheck.subagentsRunning);
           return;
         }
-        if (route.conversationId !== generatingIn && generatingIn !== null) leave();
-        else finish();
+        if (route.conversationId !== generatingIn && generatingIn !== null) {
+          if (armedSnapshot) {
+            sawSubagentsInTurn = false;
+            subagentLaunchResp = null;
+            if (armedSnapshot.conversationId) startedAtByConv.delete(armedSnapshot.conversationId);
+            ctx.emit("gemini:response-end", {
+              conversationId: armedSnapshot.conversationId,
+              title: armedSnapshot.title,
+              hidden: document.hidden,
+              responseId: armedSnapshot.responseId,
+              text: armedSnapshot.text,
+              error: armedSnapshot.error,
+              interrupted: armedSnapshot.interrupted,
+              duration: Date.now() - armedSnapshot.startedAt,
+              startedAt: armedSnapshot.startedAt,
+            } satisfies ResponseEvent);
+          } else {
+            leave();
+          }
+        } else {
+          finish();
+        }
         ctx.emit("gemini:generating", false);
       }, delayMs);
     }
@@ -574,24 +624,27 @@ export default definePlugin({
         startedAtByConv.set(generatingIn, generatingSince);
       }
       generatingTitle = title();
+      const initialSpinner = rowShowsNativeSpinner(findConversationRow(left));
       away.set(left, {
         title: leftTitle,
         leftAt: Date.now(),
         lastData: 0,
         endedAt: 0,
-        sawNativeSpinner: false,
+        sawNativeSpinner: initialSpinner,
         spinnerClearedAt: 0,
         hadSubagents: leftHadSubagents,
       });
     }
 
     let domDirty = true;
+    let checkAwayFn: (() => void) | null = null;
 
     function tick() {
       scheduled = false;
       lastTick = Date.now();
       checkRoute();
       checkGenerating();
+      checkAwayFn?.();
       if (domDirty) {
         domDirty = false;
         runWatchers();
@@ -617,15 +670,23 @@ export default definePlugin({
     };
 
     const mo = new MutationObserver(schedule);
-    mo.observe(document.documentElement, { childList: true, subtree: true });
+    mo.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled"],
+    });
     ctx.cleanup(() => mo.disconnect());
     window.addEventListener("popstate", schedule, { signal: ctx.signal });
     document.addEventListener(
       "visibilitychange",
       () => {
-        if (!document.hidden && (generating || endTimer)) {
-          checkRoute();
-          checkGenerating();
+        if (!document.hidden) {
+          if (generating || endTimer) {
+            checkRoute();
+            checkGenerating();
+          }
+          checkAwayFn?.();
         }
       },
       { signal: ctx.signal },
@@ -779,24 +840,30 @@ export default definePlugin({
      * chat (or, if ids can't be seen, no data at all) for QUIET_MS.
      */
     const away = new Map<string, AwayEntry>();
-    const QUIET_MS = 5000;
+    const QUIET_MS = 2500;
     /** After the reply request ends, wait this long for Gemini to retry before calling the reply done. */
-    const CONFIRM_MS = 3000;
+    const CONFIRM_MS = 1200;
+    const SPINNER_SETTLE_MS = 600;
     let lastAnyStart = 0;
     const GIVE_UP_MS = 15 * 60_000;
     let lastAnyData = 0;
+    const findAwayEntry = (id: string | null | undefined): AwayEntry | undefined => {
+      if (!id) return undefined;
+      return away.get(id) ?? away.get(id.replace(/^c_/i, "")) ?? away.get(`c_${id.replace(/^c_/i, "")}`);
+    };
     ctx.on("net:chunk", (e: { ids: string[]; bytes: number }) => {
       if (!e.bytes) return;
       const now = Date.now();
       lastAnyData = now;
       for (const id of e.ids) {
-        const a = away.get(id);
+        const a = findAwayEntry(id);
         if (a) a.lastData = now;
       }
     });
     const findConversationRow = (id: string) =>
       qa(SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(SEL.conversationLink)?.href.includes(id)) ?? null;
-    ctx.setInterval(() => {
+    const checkAway = () => {
+      if (away.size === 0) return;
       checkRoute();
       const now = Date.now();
       for (const [id, a] of away) {
@@ -815,6 +882,7 @@ export default definePlugin({
           lastAnyStart,
           confirmMs: CONFIRM_MS,
           quietMs: QUIET_MS,
+          spinnerSettleMs: SPINNER_SETTLE_MS,
           giveUpMs: GIVE_UP_MS,
         });
         if (decision === "wait") continue;
@@ -831,7 +899,9 @@ export default definePlugin({
           duration: startedAt ? Math.max(0, now - startedAt) : undefined,
         } satisfies ResponseEvent);
       }
-    }, 1000);
+    };
+    checkAwayFn = checkAway;
+    ctx.setInterval(checkAway, 500);
     const rowTitle = (id: string) =>
       qa(SEL.conversationRow)
         .find((r) => r.querySelector<HTMLAnchorElement>(SEL.conversationLink)?.href.includes(id))
@@ -874,7 +944,9 @@ export default definePlugin({
       // pending "done" calls; one you sent in the chat on screen doesn't.
       if (now - sentAt > 1500) {
         lastAnyStart = now;
-        for (const a of away.values()) a.endedAt = 0;
+        if (!e.conversationId && !generating) {
+          for (const a of away.values()) a.endedAt = 0;
+        }
       }
       const isTrackedAway = !!e.conversationId && away.has(e.conversationId);
       if (!isTrackedAway && now - sentAt > 5000 && !generating) return;
@@ -908,6 +980,7 @@ export default definePlugin({
       const info = streams.get(id);
       if (!hasOtherActiveRequests) streams.delete(id);
       if (id === route.conversationId) {
+        if (!hasOtherActiveRequests) checkGenerating();
         if (!hasOtherActiveRequests) schedule();
         return;
       }
@@ -932,6 +1005,7 @@ export default definePlugin({
       }
       a.endedAt = Date.now();
       if (info?.title) a.title = info.title;
+      ctx.setTimeout(checkAway, CONFIRM_MS + 25);
     });
 
     /** Call fn for every current and future element matching selector; its return value runs on removal. */

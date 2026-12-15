@@ -1,13 +1,30 @@
 import { definePlugin } from "../../shims/types";
-import {debounce, eventElement, h, icon, uid, sleep} from "../../../../src/lib/dom";
+import { debounce, eventElement, h, icon, isVisible, sleep, uid } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { ModelsApi } from "../betterModeSelect";
 import type { AutoConnectorsApi } from "../autoConnectors";
+import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { CustomInstructionsApi } from "../customInstructions";
 import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
-import { adopt, formatQuotedSendText, MAX_ITEMS, MAX_TEXT, move, prune, stripUnpersistable, updateItemText, type Item, type Queues } from "./store";
+import {
+  adopt,
+  findDueCountdownItem,
+  findNextImmediateCandidate,
+  formatCountdown,
+  formatQuotedSendText,
+  MAX_ITEMS,
+  MAX_TEXT,
+  move,
+  parseCountdownInput,
+  prune,
+  setItemCountdown,
+  stripUnpersistable,
+  updateItemText,
+  type Item,
+  type Queues,
+} from "./store";
 import { clearComposerNativeQuote, findComposerNativeQuoteEl, readComposerNativeQuote } from "./quoteHelper";
 import { createAutoSendScheduler } from "./autoSendHelper";
 import { isManualStopEvent } from "./stopPauseHelper";
@@ -78,6 +95,11 @@ export function hasQueueSendBeenAccepted(opts: {
   if (editorCleared || attachmentsCleared) return true;
   if (!wasReplying && isReplying) return true;
   return false;
+}
+
+function isAnyMentionPopupVisible(root: ParentNode = document): boolean {
+  const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
+  return popups.some((p) => isVisible(p) && isMentionPopup(p, false));
 }
 
 export default definePlugin({
@@ -165,6 +187,17 @@ export default definePlugin({
     });
 
     const replying = () => gemini.isGenerating();
+    const visibleStopButton = (): HTMLElement | null => {
+      for (const el of gemini.qa(gemini.SEL.stop)) {
+        if (el.closest(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) continue;
+        const btn = el.matches("button") ? el : el.querySelector<HTMLElement>("button") ?? el;
+        const r = btn.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) return btn;
+      }
+      return null;
+    };
+    const isReplyingNow = () => replying() || !!visibleStopButton();
+    let bypassSendClick = false;
     const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
     const ATTACHMENT_PREVIEW_SEL =
       "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]";
@@ -353,66 +386,89 @@ export default definePlugin({
 
     // ---------- queueing ----------
 
+    function enqueueComposerDraft(e: Event, opts: { openCountdown?: boolean } = {}) {
+      if (sending) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+      const k = key();
+      const text = gemini.editorText().trim();
+      const quote = readComposerNativeQuote(gemini.composer());
+      const hasAtt = composerHasAttachments();
+      if (!k || (!text && !hasAtt && !quote)) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (list(k).length >= MAX_ITEMS) {
+        ui.toast({ title: "Queue is full", body: `At most ${MAX_ITEMS} messages can wait in one chat.`, icon: I.list });
+        return;
+      }
+      if (!hasAtt) {
+        const id = uid("q");
+        setList(k, [
+          ...list(k),
+          {
+            id,
+            text: text.slice(0, MAX_TEXT),
+            ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
+            model: models()?.current() ?? "",
+            at: Date.now(),
+          },
+        ]);
+        gemini.setEditorText("");
+        if (quote) clearComposerNativeQuote(gemini.composer());
+        if (opts.openCountdown) openCountdownModal(k, id);
+        return;
+      }
+      void (async () => {
+        const files = await captureComposerFiles();
+        if (!files.length) {
+          ui.toast({ title: "Attachment couldn't be queued", body: "Only local files and pasted/dropped images can be queued.", icon: I.list });
+          return;
+        }
+        const id = uid("q");
+        itemFiles.set(id, files);
+        setList(k, [
+          ...list(k),
+          {
+            id,
+            text: text.slice(0, MAX_TEXT),
+            ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
+            model: models()?.current() ?? "",
+            at: Date.now(),
+            attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
+          },
+        ]);
+        gemini.setEditorText("");
+        clearComposerAttachments();
+        if (quote) clearComposerNativeQuote(gemini.composer());
+        stagedFiles = [];
+        if (opts.openCountdown) openCountdownModal(k, id);
+      })();
+    }
+
     window.addEventListener(
       "keydown",
       (e) => {
-        if (e.key !== "Enter" || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || e.isComposing || e.keyCode === 229) return;
-        if (!gemini.editor()?.contains(e.target as Node) || !replying()) return;
-        if (sending) {
-          e.preventDefault();
-          e.stopImmediatePropagation();
+        if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing || e.keyCode === 229) return;
+        if (!gemini.editor()?.contains(e.target as Node) || isAnyMentionPopupVisible(document)) return;
+        if (e.altKey) {
+          enqueueComposerDraft(e, { openCountdown: true });
           return;
         }
-        const k = key();
-        const text = gemini.editorText().trim();
-        const quote = readComposerNativeQuote(gemini.composer());
-        const hasAtt = composerHasAttachments();
-        if (!k || (!text && !hasAtt && !quote)) return;
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        if (list(k).length >= MAX_ITEMS) {
-          ui.toast({ title: "Queue is full", body: `At most ${MAX_ITEMS} messages can wait in one chat.`, icon: I.list });
-          return;
-        }
-        if (!hasAtt) {
-          setList(k, [
-            ...list(k),
-            {
-              id: uid("q"),
-              text: text.slice(0, MAX_TEXT),
-              ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
-              model: models()?.current() ?? "",
-              at: Date.now(),
-            },
-          ]);
-          gemini.setEditorText("");
-          if (quote) clearComposerNativeQuote(gemini.composer());
-          return;
-        }
-        void (async () => {
-          const files = await captureComposerFiles();
-          if (!files.length) {
-            ui.toast({ title: "Attachment couldn't be queued", body: "Only local files and pasted/dropped images can be queued.", icon: I.list });
-            return;
-          }
-          const id = uid("q");
-          itemFiles.set(id, files);
-          setList(k, [
-            ...list(k),
-            {
-              id,
-              text: text.slice(0, MAX_TEXT),
-              ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
-              model: models()?.current() ?? "",
-              at: Date.now(),
-              attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
-            },
-          ]);
-          gemini.setEditorText("");
-          clearComposerAttachments();
-          if (quote) clearComposerNativeQuote(gemini.composer());
-          stagedFiles = [];
-        })();
+        if (!isReplyingNow()) return;
+        enqueueComposerDraft(e);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+
+    window.addEventListener(
+      "click",
+      (e) => {
+        if (bypassSendClick || !isReplyingNow()) return;
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
+        if (!btn || !isActionableSendButton(btn)) return;
+        enqueueComposerDraft(e);
       },
       { capture: true, signal: ctx.signal },
     );
@@ -425,16 +481,6 @@ export default definePlugin({
     }
 
     let internalStopUntil = 0;
-
-    const visibleStopButton = (): HTMLElement | null => {
-      for (const el of gemini.qa(gemini.SEL.stop)) {
-        if (el.closest(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) continue;
-        const btn = el.matches("button") ? el : el.querySelector<HTMLElement>("button") ?? el;
-        const r = btn.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) return btn;
-      }
-      return null;
-    };
 
     const canClickSend = () => isActionableSendButton(gemini.sendButton());
     const contentUsers = () => gemini.qa(gemini.SEL.userQuery).filter((u) => gemini.hasUserPromptContent(u));
@@ -563,7 +609,12 @@ export default definePlugin({
           wasReplying = replying();
           hadEditorText = !!gemini.editorText().trim();
           hadAttachments = files.length > 0 && composerHasAttachments();
-          clicked = gemini.send();
+          bypassSendClick = true;
+          try {
+            clicked = gemini.send();
+          } finally {
+            bypassSendClick = false;
+          }
         }
 
         const started =
@@ -632,14 +683,14 @@ export default definePlugin({
 
     function next(k: string) {
       const ak = resolveKey(k);
-      const first = list(ak)[0];
+      const first = findNextImmediateCandidate(list(ak), Date.now());
       if (first && !paused.has(ak) && !replying() && !sending) void sendItem(ak, first);
     }
 
     const autoSend = createAutoSendScheduler({
       resolveKey,
       getActiveKey: key,
-      hasItems: (k) => list(k).length > 0,
+      hasItems: (k) => !!findNextImmediateCandidate(list(k), Date.now()),
       isPaused: (k) => paused.has(k),
       isSending: () => sending,
       isReplying: replying,
@@ -735,7 +786,113 @@ export default definePlugin({
       .ggpp-q-chip:hover { background: var(--ggpp-hover); }
       .ggpp-q-att { display: inline-flex; align-items: center; gap: 3px; flex: none; height: 22px; padding: 0 7px; border-radius: 11px; font-size: 12px; color: var(--ggpp-fg-2); background: color-mix(in srgb, var(--ggpp-fg) 8%, transparent); white-space: nowrap; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q .ggpp-icon-btn { width: 32px; height: 32px; }
+      .ggpp-q-timer { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; flex: none; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 500; color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 30%, transparent); cursor: pointer; white-space: nowrap; }
+      .ggpp-q-timer:hover { background: color-mix(in srgb, var(--ggpp-accent) 20%, transparent); }
+      .ggpp-q-timer-presets { display: flex; flex-wrap: wrap; gap: 6px; }
+      .ggpp-q-timer-preset { all: unset; box-sizing: border-box; height: 28px; padding: 0 10px; border-radius: 14px; font-size: 12px; font-weight: 500; color: var(--ggpp-fg); background: var(--ggpp-bg); box-shadow: inset 0 0 0 1px var(--ggpp-border); cursor: pointer; }
+      .ggpp-q-timer-preset:hover { background: var(--ggpp-hover); }
+      .ggpp-q-timer-error { color: var(--ggpp-danger, #d93025); font-size: 12px; min-height: 16px; }
     `);
+
+    const COUNTDOWN_PRESETS = ["30s", "1m", "3m", "5m", "10m", "30m"] as const;
+
+    function openCountdownModal(k: string, itemId: string) {
+      const ak = resolveKey(k);
+      const cur = list(ak).find((x) => x.id === itemId);
+      if (!cur) return;
+
+      const input = h("input", {
+        class: "ggpp-input",
+        type: "text",
+        placeholder: "30s, 2m, 1:30, 1h",
+        "aria-label": "Countdown duration",
+      }) as HTMLInputElement;
+      const errEl = h("div", { class: "ggpp-q-timer-error", role: "alert" });
+
+      const applyMs = (ms: number) => {
+        const liveKey = resolveKey(ak);
+        setList(liveKey, setItemCountdown(list(liveKey), itemId, Date.now() + ms));
+        m.close();
+      };
+
+      const applyCustom = () => {
+        const ms = parseCountdownInput(input.value);
+        if (ms === null) {
+          errEl.textContent = "Invalid duration. Use e.g. 30s, 2m, 1:30, 1h (max 24h).";
+          input.focus();
+          return;
+        }
+        applyMs(ms);
+      };
+
+      input.addEventListener("input", () => {
+        if (errEl.textContent) errEl.textContent = "";
+      });
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && !ev.isComposing) {
+          ev.preventDefault();
+          applyCustom();
+        }
+      });
+
+      const presetsRow = h(
+        "div",
+        { class: "ggpp-q-timer-presets" },
+        ...COUNTDOWN_PRESETS.map((label) =>
+          h(
+            "button",
+            {
+              class: "ggpp-q-timer-preset",
+              type: "button",
+              onclick: () => {
+                const ms = parseCountdownInput(label);
+                if (ms !== null) applyMs(ms);
+              },
+            },
+            label,
+          ),
+        ),
+      );
+
+      const content = h(
+        "div",
+        { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+        h(
+          "div",
+          { style: { fontSize: "13px", color: "var(--ggpp-fg-2)" } },
+          "Send this queued message immediately when the countdown reaches zero:",
+        ),
+        presetsRow,
+        input,
+        errEl,
+      );
+
+      const footer: Node[] = [];
+      if (typeof cur.sendAt === "number" && Number.isFinite(cur.sendAt)) {
+        footer.push(
+          ui.button(
+            "Clear timer",
+            () => {
+              const liveKey = resolveKey(ak);
+              setList(liveKey, setItemCountdown(list(liveKey), itemId, undefined));
+              m.close();
+            },
+            "danger",
+          ),
+        );
+      }
+      footer.push(ui.button("Cancel", () => m.close(), "ghost"));
+      footer.push(ui.button("Apply", applyCustom, "primary"));
+
+      const m = ui.modal({
+        title: "Countdown timer",
+        icon: I.clock,
+        width: 380,
+        content,
+        footer,
+      });
+      requestAnimationFrame(() => input.focus());
+    }
 
     function row(k: string, it: Item, i: number, items: Item[]) {
       const m = models();
@@ -788,6 +945,31 @@ export default definePlugin({
             },
             h("span", null, it.model),
           ),
+        typeof it.sendAt === "number" &&
+          Number.isFinite(it.sendAt) &&
+          h(
+            "button",
+            {
+              class: "ggpp-q-timer",
+              type: "button",
+              dataset: { timerId: it.id },
+              "data-ggpp-tooltip": "Countdown timer — click to edit or clear",
+              "data-ggpp-tooltip-pos": "above",
+              "aria-label": `Countdown ${formatCountdown(Math.max(0, it.sendAt - Date.now()))}`,
+              onclick: (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                openCountdownModal(k, it.id);
+              },
+            },
+            icon(I.clock, 12),
+            h("span", { class: "ggpp-q-timer-text" }, formatCountdown(Math.max(0, it.sendAt - Date.now()))),
+          ),
+        ui.iconButton(I.clock, it.sendAt ? "Edit countdown timer" : "Set countdown timer", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openCountdownModal(k, it.id);
+        }),
         ui.iconButton(I.edit, "Edit queued message", async (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -887,7 +1069,16 @@ export default definePlugin({
           tray.replaceChildren();
           continue;
         }
-        const state = sending ? "Sending…" : paused.has(k) ? "Paused" : busy ? "Sends when this reply finishes" : "Waiting";
+        const hasImmediate = !!findNextImmediateCandidate(items, Date.now());
+        const state = sending
+          ? "Sending…"
+          : paused.has(k)
+            ? "Paused"
+            : busy
+              ? "Sends when this reply finishes"
+              : hasImmediate
+                ? "Waiting"
+                : "Countdown scheduled";
         tray.replaceChildren(
           h(
             "div",
@@ -906,7 +1097,7 @@ export default definePlugin({
                   stoppedAt = 0;
                   paused.delete(k);
                   render();
-                  const first = list(k)[0];
+                  const first = findNextImmediateCandidate(list(k), Date.now()) ?? list(k)[0];
                   if (first && (!replying() || wasCollapsedBusy)) void sendItem(k, first, { immediate: true });
                   else next(k);
                 },
@@ -1045,6 +1236,36 @@ export default definePlugin({
       render();
       autoSend.onGeneratingChange(isGen);
     });
+    ctx.setInterval(() => {
+      const ak = key();
+      if (!ak) return;
+      const items = list(ak);
+      if (!items.length) return;
+      const now = Date.now();
+      const byId = new Map<string, Item>();
+      for (const it of items) {
+        if (typeof it.sendAt === "number" && Number.isFinite(it.sendAt)) byId.set(it.id, it);
+      }
+      if (!byId.size) return;
+      for (const { tray } of trays) {
+        if (tray.hidden) continue;
+        for (const badge of tray.querySelectorAll<HTMLElement>(".ggpp-q-timer[data-timer-id]")) {
+          const it = byId.get(badge.dataset.timerId ?? "");
+          if (!it || typeof it.sendAt !== "number") continue;
+          const label = formatCountdown(Math.max(0, it.sendAt - now));
+          const textEl = badge.querySelector<HTMLElement>(".ggpp-q-timer-text");
+          if (textEl && textEl.textContent !== label) textEl.textContent = label;
+        }
+      }
+      const due = findDueCountdownItem(items, now);
+      if (due) {
+        stoppedAt = 0;
+        paused.delete(ak);
+        setList(ak, setItemCountdown(list(ak), due.id, undefined));
+        void sendItem(ak, { ...due, sendAt: undefined }, { immediate: true });
+      }
+    }, 1000);
+
     ctx.on("settings:betterQueue", () => {
       save();
       render();

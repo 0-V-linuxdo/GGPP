@@ -509,4 +509,50 @@ describe("hasRunningSubagents ignores chat prose and user queries", () => {
     expect(src).toContain('"visibilitychange"');
     expect(src).toContain("if (!hasOtherActiveRequests) schedule();");
   });
+
+  it("evaluateAwayCompletion does not stall when user is active in another chat after background stream ends", () => {
+    const entry = makeEntry({ leftAt: 1000, endedAt: 5000, lastData: 4900 });
+    // User sent a new prompt in Chat B at t=5500 and received Chat B chunks at t=6200.
+    // Chat A's own stream ended at t=5000 and is not inFlight -> must emit once confirmMs elapses.
+    const d = evaluateAwayCompletion({
+      entry,
+      now: 6300,
+      inFlight: false,
+      rowHasNativeSpinner: false,
+      lastAnyData: 6200,
+      lastAnyStart: 5500,
+    });
+    expect(d).toBe("emit");
+  });
+
+  it("rowShowsNativeSpinner ignores ancestor flag/completed badges and does not match arbitrary remy-goal-status-badge svg", () => {
+    const fs = require("node:fs");
+    const gsSrc = fs.readFileSync(new URL("./generationState.ts", import.meta.url), "utf8");
+    expect(gsSrc).not.toContain('"remy-goal-status-badge svg"');
+
+    const badgeSvg = {
+      closest: (sel: string) =>
+        sel.includes("remy-goal-status-badge")
+          ? { getAttribute: (name: string) => (name === "aria-label" ? "Task complete" : null) }
+          : null,
+      getAttribute: () => null,
+    };
+    const makeRow = (els: unknown[]) => ({ querySelectorAll: () => els }) as unknown as ParentNode;
+    expect(rowShowsNativeSpinner(makeRow([badgeSvg]))).toBe(false);
+  });
+
+  it("gemini/index.ts and netHook.ts eliminate notification lag on attribute mutations, away checks, and fetch stream EOF", () => {
+    const fs = require("node:fs");
+    const indexSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(indexSrc).toContain("attributes: true");
+    expect(indexSrc).toContain("sawNativeSpinner: initialSpinner");
+    expect(indexSrc).toContain("checkAwayFn?.();");
+    expect(indexSrc).toContain("if (!hasOtherActiveRequests) checkGenerating();");
+    expect(indexSrc).toContain("ctx.setTimeout(checkAway, CONFIRM_MS + 25);");
+    expect(indexSrc).toContain("if (!e.conversationId && !generating) {");
+
+    const netSrc = fs.readFileSync(new URL("../../netHook.ts", import.meta.url), "utf8");
+    expect(netSrc).toContain("if (requestId && res.ok) deferredReplyEnd = true;");
+    expect(netSrc).toContain("if (rid) onReplyEnd(rid, readError);");
+  });
 });

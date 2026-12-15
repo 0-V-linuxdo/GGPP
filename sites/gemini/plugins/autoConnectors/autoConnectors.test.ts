@@ -111,3 +111,12 @@ test("autoConnectors listens on window capture and waits for Quill/Angular sync 
   expect(src).toContain('window.addEventListener(\n      "keydown"');
   expect(src).toContain("await sleep(80);");
 });
+
+test("autoConnectors yields to betterQueue while generating and supports right-click pause/resume", () => {
+  const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  expect(src).toContain("if (gemini.isGenerating()) return false;");
+  expect(src).not.toContain("if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;");
+  expect(src).toContain('"contextmenu"');
+  expect(src).toContain("if (paused) return rawText;");
+  expect(src).toContain("if (paused || bypass || inFlight) return false;");
+});

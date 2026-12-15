@@ -193,4 +193,86 @@ console.log(JSON.stringify({
     expect(src).toContain('ctx.on("gemini:response-elsewhere"');
     expect(src).toContain('audio.state === "suspended" && typeof audio.resume === "function"');
   });
+
+  test("automatically retries and notifies once a lagging sidebar spinner clears without needing a second event or chat switch", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESP_NOTIF_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let notifications = [];
+class FakeNotification {
+  static permission = "granted";
+  constructor(title, opts) { notifications.push({ title, opts }); }
+  close() {}
+}
+globalThis.Notification = FakeNotification;
+globalThis.window = { Notification: FakeNotification, addEventListener() {}, focus() {} };
+globalThis.document = { hidden: true, querySelectorAll() { return []; } };
+
+let rowSpinning = true;
+const gemini = {
+  SEL: { conversationRow: ".row", conversationLink: "a", modelResponse: "model-response", responseActions: "message-actions", error: ".error-message" },
+  route: () => ({ conversationId: "conv-lag" }),
+  isGenerating: () => false,
+  qa: (sel) => sel === ".row" ? [{
+    querySelector: (s) => (s === "a" ? { href: "https://gemini.google.com/app/conv-lag" } : null),
+    querySelectorAll: () => (rowSpinning ? [{ closest: () => null, getAttribute: () => "progress_activity" }] : []),
+  }] : [],
+};
+
+const listeners = new Map();
+const cleanups = [];
+const ctx = {
+  settings: { sound: false, soundUrl: "", volume: 50, browserNotification: true, onlyWhenHidden: true },
+  signal: new AbortController().signal,
+  cleanup(fn) { cleanups.push(fn); },
+  provide() {},
+  use: (id) => (id === "gemini" ? gemini : { button: () => ({}) }),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+listeners.get("gemini:response-end")({
+  conversationId: "conv-lag",
+  title: "Lag Test",
+  hidden: true,
+  responseId: "r-lag",
+  text: "Done!",
+});
+const immediate = notifications.length;
+
+setTimeout(() => { rowSpinning = false; }, 120);
+await new Promise((r) => setTimeout(r, 700));
+const afterSpinnerCleared = notifications.length;
+for (const fn of cleanups) fn();
+console.log(JSON.stringify({ immediate, afterSpinnerCleared }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESP_NOTIF_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.immediate).toBe(0);
+    expect(out.afterSpinnerCleared).toBe(1);
+  });
 });

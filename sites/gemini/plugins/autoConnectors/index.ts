@@ -105,13 +105,75 @@ export default definePlugin({
       .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"].ggpp-active:not(:hover) {
         background: transparent !important;
       }
+      .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"].is-paused,
+      .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"][data-paused="true"] {
+        opacity: 0.48;
+      }
+      .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"].is-paused .ggpp-chatbar-label,
+      .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"][data-paused="true"] .ggpp-chatbar-label {
+        text-decoration: line-through;
+      }
+      .ggpp-ac-plug-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .ggpp-ac-plug-wrap.is-paused::after {
+        content: "";
+        position: absolute;
+        width: 20px;
+        height: 1.75px;
+        background: currentColor;
+        border-radius: 1px;
+        transform: rotate(-45deg);
+      }
+      .ggpp-ac-paused-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        font-size: 12px;
+        color: var(--ggpp-fg-2);
+        background: color-mix(in srgb, var(--ggpp-fg) 6%, transparent);
+      }
     `);
 
     let assigned = await ctx.data.get<Record<string, string[]>>("assigned", {});
     let catalog = normalizeConnectorList(await ctx.data.get<string[]>("catalog", []));
+    let paused = !!(await ctx.data.get<boolean>("paused", false));
 
     const saveAssigned = () => ctx.data.set("assigned", assigned);
     const saveCatalog = () => ctx.data.set("catalog", catalog);
+    const savePaused = () => ctx.data.set("paused", paused);
+
+    const syncPausedButtonState = () => {
+      for (const btn of document.querySelectorAll<HTMLElement>('.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"]')) {
+        btn.classList.toggle("is-paused", paused);
+        if (paused) btn.dataset.paused = "true";
+        else delete btn.dataset.paused;
+      }
+    };
+
+    const togglePaused = () => {
+      paused = !paused;
+      void savePaused();
+      bar.refresh();
+      syncPausedButtonState();
+      const zh = isZhLocale();
+      ui.toast({
+        title: paused
+          ? (zh ? "自动连接器已暂停" : "AutoConnectors paused")
+          : (zh ? "自动连接器已恢复" : "AutoConnectors resumed"),
+        body: paused
+          ? (zh ? "右键插头按钮可随时恢复。" : "Right-click the plug button to resume.")
+          : (zh ? "发送消息时将自动附带已选连接器。" : "Selected connectors will be attached on send."),
+        icon: I.plug,
+        duration: 2200,
+      });
+    };
 
     const keyFor = () => gemini.route().conversationId ?? "new";
     const selectedFor = (key: string) => normalizeConnectorList(assigned[key]);
@@ -124,15 +186,37 @@ export default definePlugin({
         icon: I.plug,
         order: AUTO_CONNECTORS_CHATBAR_ORDER,
         get title() {
+          if (paused) {
+            return isZhLocale() ? "自动连接器已暂停（右键恢复）" : "AutoConnectors paused (right-click to resume)";
+          }
           return isZhLocale() ? "自动连接器" : "Auto connectors";
         },
-        active: () => selectedFor(keyFor()).length > 0,
+        active: () => !paused && selectedFor(keyFor()).length > 0,
         text: () => {
           const n = selectedFor(keyFor()).length;
           return n > 0 ? String(n) : "";
         },
+        render: () =>
+          h(
+            "span",
+            { class: `ggpp-ac-plug-wrap${paused ? " is-paused" : ""}`, dataset: { paused: paused ? "true" : "false" } },
+            icon(I.plug, 18),
+          ),
         onClick: () => openPicker(keyFor()),
       }),
+    );
+    syncPausedButtonState();
+
+    window.addEventListener(
+      "contextmenu",
+      (e) => {
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>('.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"]');
+        if (!btn) return;
+        e.preventDefault();
+        e.stopPropagation();
+        togglePaused();
+      },
+      { capture: true, signal: ctx.signal },
     );
 
     const setSelectedFor = (key: string, next: readonly string[]) => {
@@ -141,6 +225,7 @@ export default definePlugin({
       else delete assigned[key];
       void saveAssigned();
       bar.refresh();
+      syncPausedButtonState();
     };
 
     const mergeCatalog = (incoming: readonly string[]) => {
@@ -178,6 +263,7 @@ export default definePlugin({
       if (route.conversationId) knownSidebarIds.add(route.conversationId);
       discoverNow();
       bar.refresh();
+      syncPausedButtonState();
     });
 
     let discoverTimer: number | null = null;
@@ -188,7 +274,10 @@ export default definePlugin({
         discoverNow();
       }, 300);
     };
-    const mo = new MutationObserver(() => scheduleDiscover());
+    const mo = new MutationObserver(() => {
+      syncPausedButtonState();
+      scheduleDiscover();
+    });
     if (document.body) mo.observe(document.body, { childList: true, subtree: true });
     ctx.cleanup(() => {
       mo.disconnect();
@@ -205,6 +294,7 @@ export default definePlugin({
       conversationKey = keyFor(),
       existingChips = readEditorChipNames(gemini.editor()),
     ): string {
+      if (paused) return rawText;
       const list = selectedFor(conversationKey);
       if (!list.length) return rawText;
       return formatMessageWithConnectors(rawText, list, existingChips);
@@ -219,10 +309,10 @@ export default definePlugin({
     let inFlight = false;
 
     function intercept(e: Event): boolean {
-      if (bypass || inFlight) return false;
+      if (paused || bypass || inFlight) return false;
       const list = selectedFor(keyFor());
       if (!list.length) return false;
-      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
+      if (gemini.isGenerating()) return false;
       const raw = gemini.editorText();
       if (!raw.trim()) return false;
       const expanded = applyConnectors(raw);
@@ -292,6 +382,22 @@ export default definePlugin({
       discoverNow();
       const zh = isZhLocale();
       const body = h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } });
+      if (paused) {
+        const banner = h(
+          "div",
+          { class: "ggpp-ac-paused-banner" },
+          h("span", null, zh ? "自动连接器当前已暂停" : "AutoConnectors is currently paused"),
+          ui.button(
+            zh ? "恢复" : "Resume",
+            () => {
+              togglePaused();
+              banner.remove();
+            },
+            "primary",
+          ),
+        );
+        body.append(banner);
+      }
       const list = h("div", { style: { display: "flex", flexDirection: "column", gap: "4px", maxHeight: "260px", overflowY: "auto" } });
       const input = h("input", {
         class: "ggpp-input",
