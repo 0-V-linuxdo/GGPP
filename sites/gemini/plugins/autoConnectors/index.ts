@@ -6,7 +6,6 @@ import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { ChatBarApi } from "../chatBar";
 import { isActionableSendButton, type GeminiApi } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
-import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
 
 export interface AutoConnectorsApi {
@@ -93,13 +92,12 @@ export default definePlugin({
   icon: I.plug,
   enabledByDefault: true,
   updated: "2026-12-15",
-  dependencies: ["gemini", "chatBar", "ui", "menus"],
+  dependencies: ["gemini", "chatBar", "ui"],
 
   async start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     const bar = ctx.use<ChatBarApi>("chatBar");
     const ui = ctx.use<UiApi>("ui");
-    const menus = ctx.use<MenusApi>("menus");
 
     ctx.css(`
       .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"].ggpp-active:not(:hover) {
@@ -508,20 +506,5 @@ export default definePlugin({
       });
     }
 
-    ctx.cleanup(
-      menus.register({
-        id: "autoConnectors",
-        location: "conversation",
-        label: (c) => {
-          const list = selectedFor(c.conversationId ?? keyFor());
-          const zh = isZhLocale();
-          if (!list.length) return zh ? "自动连接器…" : "Auto connectors…";
-          const preview = list.map((x) => `@${x}`).join(", ");
-          return zh ? `自动连接器：${preview}` : `Connectors: ${preview}`;
-        },
-        icon: I.plug,
-        onSelect: (c) => openPicker(c.conversationId ?? keyFor()),
-      }),
-    );
   },
 });
