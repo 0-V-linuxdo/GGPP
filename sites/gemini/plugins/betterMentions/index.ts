@@ -15,7 +15,9 @@ import {
   isMissingIconSlot,
   isStylesSection,
   MENTION_POPUP_SEL,
+  collectVisibleMentionNavRows,
   pickDefaultMentionRow,
+  stepVisibleMenuIndex,
   type DividerCleanupEntry,
   type MentionRowInfo,
 } from "./dom";
@@ -67,6 +69,10 @@ const CSS = `
 .ggpp-bm-proxy-row.ggpp-bm-default-active {
   background: var(--ggpp-hover, rgb(227 227 227 / 10%)) !important;
   border-radius: 12px;
+}
+.ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active),
+.ggpp-bm-kbd-nav .ggpp-bm-proxy-row:not(.ggpp-bm-default-active) {
+  background: transparent !important;
 }
 .ggpp-bm-has-footer .mat-mdc-menu-content,
 .ggpp-bm-has-footer > :not(.ggpp-bm-row):not(.ggpp-bm-sec-hdr):not(.ggpp-bm-sec-toggle):not(.ggpp-bm-hidden-bar):not(.ggpp-bm-revealed-group):not(.ggpp-bm-pinned-group) {
@@ -866,6 +872,8 @@ export default definePlugin({
     let mutating = false;
     let scheduled = false;
     let dragState: { sectionKey: string; key: string } | null = null;
+    let activePopup: HTMLElement | null = null;
+    const proxyClickTargets = new WeakMap<HTMLElement, HTMLElement>();
     let activeDefaultEl: HTMLElement | null = null;
     let activeDefaultClickTarget: HTMLElement | null = null;
     let defaultSelectionApplied = false;
@@ -878,32 +886,76 @@ export default definePlugin({
         activeDefaultEl.classList.remove("ggpp-bm-default-active");
       }
       document.querySelectorAll(".ggpp-bm-default-active").forEach((el) => el.classList.remove("ggpp-bm-default-active"));
+      document.querySelectorAll(".ggpp-bm-kbd-nav").forEach((el) => el.classList.remove("ggpp-bm-kbd-nav"));
       activeDefaultEl = null;
       activeDefaultClickTarget = null;
       defaultHoverOrigin = null;
     };
 
+    const setKeyboardSelection = (popup: HTMLElement, visualEl: HTMLElement) => {
+      const clickTarget = proxyClickTargets.get(visualEl) ?? visualEl;
+      if (activeDefaultEl && activeDefaultEl !== visualEl) {
+        activeDefaultEl.classList.remove("ggpp-bm-default-active");
+      }
+      popup.classList.add("ggpp-bm-kbd-nav");
+      visualEl.classList.add("ggpp-bm-default-active");
+      activeDefaultEl = visualEl;
+      activeDefaultClickTarget = clickTarget;
+      defaultHoverOrigin = null;
+      try {
+        visualEl.scrollIntoView?.({ block: "nearest" });
+      } catch {
+        /* ignore in stubs */
+      }
+    };
+
     const onDefaultKeyDown = (e: KeyboardEvent) => {
-      if (!activeDefaultEl || !activeDefaultClickTarget || !activeDefaultClickTarget.isConnected) return;
       const target = eventElement(e.target);
       if (target?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal") || document.querySelector("#ggpp-layer .ggpp-backdrop")) {
         return;
       }
+      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const popup = activePopup && activePopup.isConnected && isVisible(activePopup) ? activePopup : null;
+      if (
+        popup &&
+        !e.shiftKey &&
+        (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End")
+      ) {
+        const rows = collectVisibleMentionNavRows(popup);
+        if (!rows.length) return;
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        let curIdx = activeDefaultEl ? rows.indexOf(activeDefaultEl) : -1;
+        if (curIdx < 0) {
+          curIdx = rows.findIndex((r) =>
+            r.matches?.(".mdc-list-item--selected, .mat-mdc-option-active, .cdk-option-active, .active, .selected, [aria-selected='true']"),
+          );
+        }
+        const nextIdx = stepVisibleMenuIndex(curIdx, rows.length, e.key);
+        if (nextIdx >= 0) {
+          setKeyboardSelection(popup, rows[nextIdx]);
+        }
+        return;
+      }
+
+      if (!activeDefaultEl || !activeDefaultClickTarget || !activeDefaultClickTarget.isConnected) return;
       if (activeDefaultEl.hidden || !activeDefaultEl.isConnected) {
         clearDefaultSelection();
         return;
       }
-      if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Escape") {
+      if (e.key === "Escape") {
         clearDefaultSelection();
         return;
       }
-      if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
-        const target = activeDefaultClickTarget;
+        const clickTarget = activeDefaultClickTarget;
         clearDefaultSelection();
-        target.click();
+        clickTarget.click();
       }
     };
     window.addEventListener("keydown", onDefaultKeyDown, true);
@@ -2133,6 +2185,7 @@ export default definePlugin({
 
           topPinnedRows.forEach((row, idx) => {
             const proxy = h("div", { class: "ggpp-bm-proxy-row", role: "option" });
+            proxyClickTargets.set(proxy, row.el);
             const customSpec = state.icons[row.key] ?? null;
             const slot = findItemIconSlot(row.el);
             const iconNode =
@@ -2533,6 +2586,7 @@ export default definePlugin({
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
       const popups = candidates.filter((el) => isMentionPopup(el, editorHasAt));
       if (!popups.length) {
+        activePopup = null;
         revealHidden = false;
         stylesExpandedOverride = null;
         defaultSelectionApplied = false;
@@ -2550,6 +2604,7 @@ export default definePlugin({
         }
         return true;
       });
+      activePopup = roots[0] ?? null;
       mutating = true;
       try {
         for (const p of roots) enhancePopup(p, isFiltering);

@@ -552,3 +552,64 @@ export function isMissingIconSlot(slot: Element | null | undefined): boolean {
   }
   return nativeText.trim().length === 0;
 }
+
+export type MenuNavKey = "ArrowDown" | "ArrowUp" | "Home" | "End";
+
+/** Compute the next index in a list of visible menu rows, wrapping on ArrowDown/ArrowUp. */
+export function stepVisibleMenuIndex(currentIndex: number, count: number, key: MenuNavKey): number {
+  if (count <= 0) return -1;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  if (key === "ArrowDown") {
+    return currentIndex < 0 || currentIndex >= count ? 0 : (currentIndex + 1) % count;
+  }
+  return currentIndex < 0 || currentIndex >= count ? count - 1 : (currentIndex - 1 + count) % count;
+}
+
+/** Collect visible, selectable @-mention rows in visual top-to-bottom order, skipping hidden/collapsed/moved rows. */
+export function collectVisibleMentionNavRows(popup: ParentNode): HTMLElement[] {
+  let candidates: HTMLElement[] = [];
+  try {
+    candidates = Array.from(
+      popup.querySelectorAll<HTMLElement>(".ggpp-bm-pinned-group > .ggpp-bm-proxy-row, .ggpp-bm-row"),
+    );
+  } catch {
+    return [];
+  }
+  const visible: HTMLElement[] = [];
+  for (const el of candidates) {
+    if (el.hidden) continue;
+    const cl = el.classList;
+    if (
+      cl &&
+      (cl.contains("ggpp-bm-hidden") ||
+        cl.contains("ggpp-bm-moved-to-top") ||
+        cl.contains("ggpp-bm-section-collapsed") ||
+        cl.contains("ggpp-bm-section-hidden") ||
+        cl.contains("ggpp-bm-empty-wrap"))
+    ) {
+      continue;
+    }
+    if (
+      typeof el.closest === "function" &&
+      el.closest(".ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-section-hidden, .ggpp-bm-empty-wrap")
+    ) {
+      continue;
+    }
+    if (el.style?.display === "none") continue;
+    if (typeof getComputedStyle === "function") {
+      try {
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") continue;
+      } catch {
+        /* stub */
+      }
+      if (typeof el.getBoundingClientRect === "function") {
+        const rect = el.getBoundingClientRect();
+        if (rect.width === 0 && rect.height === 0) continue;
+      }
+    }
+    visible.push(el);
+  }
+  return visible;
+}

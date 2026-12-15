@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.135 — 2026-12-14
+
+- **Gemini core & SubagentPill**: Ignore `user-query`, `message-content`, `.markdown`, `.model-response-text`, `pre`, `code`, and `blockquote` when scanning for active subagent status text so chat prose mentioning running subagents never leaves `isGenerating()` stuck `true` or causes a permanent sidebar spinner.
+- **AutoConnectors**: Simplify the composer button tooltip to a concise label (`Auto connectors` / `自动连接器`) without listing `@...` connector names.
+- **BetterMentions & SettingsMenuCleaner**: Intercept `ArrowDown` / `ArrowUp` / `Home` / `End` keyboard navigation in the `@` mention popup and Settings menu to automatically skip hidden, collapsed, and moved-to-top items.
+
 ## 0.2.134 — 2026-12-15
 
 - **autoConnectors**: Move connector button into the composer toolbar immediately to the left of the usage ring (`chatBar` order `0` before `usageDisplay` order `1`) and replace the puzzle icon with a plug (`I.plug`) icon.

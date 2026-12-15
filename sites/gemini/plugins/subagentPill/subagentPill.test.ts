@@ -519,3 +519,23 @@ describe("resolvePillMount & computePillAlignOffset", () => {
     expect(computePillAlignOffset({ left: 10.2, width: 1000 }, { left: 250.6, width: 500 })).toBe(240);
   });
 });
+
+describe("findActiveSubagentStatus ignores reply markdown prose", () => {
+  it("does not match subagent running text inside message-content or .markdown", () => {
+    const proseEl = {
+      tagName: "SPAN",
+      childElementCount: 0,
+      textContent: "3 subagents running",
+      closest: (sel: string) => (sel.includes("message-content") ? {} : null),
+    };
+    const fakeResp = {
+      closest: () => null,
+      querySelectorAll: () => [proseEl],
+    };
+    const fakeRoot = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [fakeResp] : []),
+    } as unknown as ParentNode;
+
+    expect(findActiveSubagentStatus(fakeRoot)).toBeNull();
+  });
+});

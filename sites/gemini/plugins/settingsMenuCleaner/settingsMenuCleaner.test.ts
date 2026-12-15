@@ -110,3 +110,24 @@ describe("settingsMenuCleaner rules", () => {
     expect(empty.has(4)).toBe(false);
   });
 });
+
+describe("settingsMenuCleaner keyboard navigation skips hidden items", () => {
+  test("collectVisibleSettingsRows excludes .ggpp-smc-hidden and stepVisibleSettingsIndex wraps cleanly", async () => {
+    const { collectVisibleSettingsRows, stepVisibleSettingsIndex } = await import("./index");
+    const makeRow = (hiddenClass: boolean, hiddenAttr = false) => ({
+      hidden: hiddenAttr,
+      style: { display: "" },
+      classList: { contains: (c: string) => hiddenClass && c === "ggpp-smc-hidden" },
+      closest: () => null,
+    });
+    const r1 = makeRow(false);
+    const r2 = makeRow(true);
+    const r3 = makeRow(false);
+    const fakePanel = { querySelectorAll: () => [r1, r2, r3] } as unknown as ParentNode;
+
+    expect(collectVisibleSettingsRows(fakePanel)).toEqual([r1 as unknown as HTMLElement, r3 as unknown as HTMLElement]);
+    expect(stepVisibleSettingsIndex(0, 2, "ArrowDown")).toBe(1);
+    expect(stepVisibleSettingsIndex(1, 2, "ArrowDown")).toBe(0);
+    expect(stepVisibleSettingsIndex(0, 2, "ArrowUp")).toBe(1);
+  });
+});

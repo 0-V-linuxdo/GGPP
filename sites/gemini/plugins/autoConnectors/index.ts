@@ -118,13 +118,7 @@ export default definePlugin({
         icon: I.plug,
         order: AUTO_CONNECTORS_CHATBAR_ORDER,
         get title() {
-          const selected = selectedFor(keyFor());
-          const zh = isZhLocale();
-          if (selected.length > 0) {
-            const preview = selected.map((c) => `@${c}`).join(", ");
-            return zh ? `当前对话自动连接器：${preview}` : `Auto connectors for this chat: ${preview}`;
-          }
-          return zh ? "当前对话自动包含连接器" : "Auto-include connectors for this chat";
+          return isZhLocale() ? "自动连接器" : "Auto connectors";
         },
         active: () => selectedFor(keyFor()).length > 0,
         text: () => {

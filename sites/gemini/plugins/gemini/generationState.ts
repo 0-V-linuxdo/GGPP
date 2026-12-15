@@ -61,7 +61,7 @@ export function textIndicatesActiveThinking(text: string | null | undefined): bo
 
 function isIgnoredOrHiddenNode(el: Element): boolean {
   try {
-    if (el.closest?.(".ggpp-subagent-pill, #ggpp-layer, .ggpp-cls")) return true;
+    if (el.closest?.(".ggpp-subagent-pill, #ggpp-layer, .ggpp-cls, user-query, user-query-content, message-content, .markdown, .model-response-text, pre, code, blockquote")) return true;
   } catch {
     /* ignore stub */
   }

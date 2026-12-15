@@ -581,3 +581,36 @@ describe("betterMentions dom helpers", () => {
     expect(bmSrc).toContain("toggleHiddenSection(state, sec.sectionKey)");
   });
 });
+
+describe("betterMentions keyboard navigation skips hidden rows", () => {
+  test("collectVisibleMentionNavRows skips hidden, moved-to-top, collapsed, and section-hidden rows while keeping pinned proxies", async () => {
+    const { collectVisibleMentionNavRows, stepVisibleMenuIndex } = await import("./dom");
+    const makeRow = (classes: string[], hidden = false, inRevealed = false) => ({
+      hidden,
+      style: { display: "" },
+      classList: { contains: (c: string) => classes.includes(c) },
+      closest: (sel: string) => (inRevealed && sel.includes("ggpp-bm-revealed-group") ? {} : null),
+    });
+
+    const pinnedProxy = makeRow(["ggpp-bm-proxy-row"]);
+    const hiddenRow = makeRow(["ggpp-bm-row", "ggpp-bm-hidden"], true);
+    const movedRow = makeRow(["ggpp-bm-row", "ggpp-bm-moved-to-top"], true);
+    const collapsedRow = makeRow(["ggpp-bm-row", "ggpp-bm-section-collapsed"], true);
+    const visibleRow = makeRow(["ggpp-bm-row"]);
+    const revealedRow = makeRow(["ggpp-bm-proxy-row"], false, true);
+
+    const fakePopup = {
+      querySelectorAll: () => [pinnedProxy, hiddenRow, movedRow, collapsedRow, visibleRow, revealedRow],
+    } as unknown as ParentNode;
+
+    const visible = collectVisibleMentionNavRows(fakePopup);
+    expect(visible).toEqual([pinnedProxy as unknown as HTMLElement, visibleRow as unknown as HTMLElement]);
+
+    expect(stepVisibleMenuIndex(-1, 2, "ArrowDown")).toBe(0);
+    expect(stepVisibleMenuIndex(0, 2, "ArrowDown")).toBe(1);
+    expect(stepVisibleMenuIndex(1, 2, "ArrowDown")).toBe(0);
+    expect(stepVisibleMenuIndex(0, 2, "ArrowUp")).toBe(1);
+    expect(stepVisibleMenuIndex(1, 2, "Home")).toBe(0);
+    expect(stepVisibleMenuIndex(0, 2, "End")).toBe(1);
+  });
+});

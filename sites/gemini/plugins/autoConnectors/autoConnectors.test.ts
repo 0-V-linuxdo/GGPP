@@ -86,4 +86,11 @@ describe("autoConnectors helpers", () => {
       expect(call).not.toMatch(/\b&&\b/);
     }
   });
+
+  test("chatBar tooltip stays concise without listing @connector names", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).not.toContain("Auto connectors for this chat:");
+    expect(src).not.toContain("当前对话自动连接器：");
+    expect(src).toContain(`return isZhLocale() ? "自动连接器" : "Auto connectors";`);
+  });
 });

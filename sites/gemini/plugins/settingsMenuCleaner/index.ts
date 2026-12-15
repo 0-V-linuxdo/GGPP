@@ -1,6 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { coerceListSetting } from "../../runtime";
-import { debounce, eventElement, h, icon } from "../../../../src/lib/dom";
+import { debounce, eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { isNestedOverlayMenu } from "../menus/overlayMenu";
 import {
@@ -16,6 +16,37 @@ import {
   SETTINGS_ROW_SEL,
   shouldHideSettingsItem,
 } from "./rules";
+
+export function stepVisibleSettingsIndex(
+  currentIndex: number,
+  count: number,
+  key: "ArrowDown" | "ArrowUp" | "Home" | "End",
+): number {
+  if (count <= 0) return -1;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  if (key === "ArrowDown") return currentIndex < 0 || currentIndex >= count ? 0 : (currentIndex + 1) % count;
+  return currentIndex < 0 || currentIndex >= count ? count - 1 : (currentIndex - 1 + count) % count;
+}
+
+export function collectVisibleSettingsRows(panel: ParentNode): HTMLElement[] {
+  let rows: HTMLElement[] = [];
+  try {
+    rows = Array.from(panel.querySelectorAll<HTMLElement>(SETTINGS_ROW_SEL));
+  } catch {
+    return [];
+  }
+  return rows.filter((row) => {
+    if (row.hidden) return false;
+    if (row.classList?.contains("ggpp-smc-hidden")) return false;
+    if (typeof row.closest === "function" && row.closest(".ggpp-smc-revealed-group, .ggpp-smc-hidden-bar")) {
+      return false;
+    }
+    if (row.style?.display === "none") return false;
+    if (typeof getComputedStyle === "function" && !isVisible(row)) return false;
+    return true;
+  });
+}
 
 const CSS = `
 .ggpp-smc-hidden:not(.ggpp-native-item) {
@@ -288,6 +319,28 @@ export default definePlugin({
     };
     window.addEventListener("click", onWindowClickCapture, true);
     ctx.cleanup(() => window.removeEventListener("click", onWindowClickCapture, true));
+
+    const onMenuKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+      const targetEl = eventElement(e.target);
+      if (targetEl?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
+      const openPanel = Array.from(document.querySelectorAll<HTMLElement>(SETTINGS_PANEL_SEL)).find(
+        (p) => isVisible(p) && isSettingsMenuPanel(p, document) && !isNestedOverlayMenu(p, document),
+      );
+      if (!openPanel || !openPanel.querySelector(".ggpp-smc-hidden")) return;
+      const rows = collectVisibleSettingsRows(openPanel);
+      if (!rows.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const activeEl = (document.activeElement as HTMLElement | null)?.closest?.<HTMLElement>(SETTINGS_ROW_SEL) ?? null;
+      const curIdx = activeEl ? rows.indexOf(activeEl) : -1;
+      const nextIdx = stepVisibleSettingsIndex(curIdx, rows.length, e.key);
+      if (nextIdx >= 0) rows[nextIdx].focus();
+    };
+    window.addEventListener("keydown", onMenuKeyDown, true);
+    ctx.cleanup(() => window.removeEventListener("keydown", onMenuKeyDown, true));
 
     function processPanel(panel: HTMLElement) {
       if (isNestedOverlayMenu(panel, document)) return;

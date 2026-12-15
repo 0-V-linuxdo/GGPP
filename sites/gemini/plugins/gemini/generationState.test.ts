@@ -471,3 +471,34 @@ describe("generationState", () => {
     expect(indexSrc).toContain("const inFlight = [...requests.values()].includes(id) || streams.has(id);");
   });
 });
+
+describe("hasRunningSubagents ignores chat prose and user queries", () => {
+  it("ignores subagent running text inside message-content, .markdown, code, and user-query", () => {
+    const makeNode = (text: string, ancestorMatch: string | null) => ({
+      tagName: "SPAN",
+      childElementCount: 0,
+      textContent: text,
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      closest: (sel: string) => (ancestorMatch && sel.includes(ancestorMatch) ? {} : null),
+    });
+
+    const proseNodes = [
+      makeNode("3 subagents running", "message-content"),
+      makeNode("1 of 3 subagents completed", ".markdown"),
+      makeNode("2 个子代理运行中", "user-query"),
+      makeNode("3 subagents running", "code"),
+    ];
+
+    const fakeResp = {
+      closest: () => null,
+      querySelectorAll: (sel: string) => (sel.includes("span") ? proseNodes : []),
+    };
+
+    const fakeRoot = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [fakeResp] : []),
+    } as unknown as ParentNode;
+
+    expect(hasRunningSubagents(fakeRoot)).toBe(false);
+  });
+});
