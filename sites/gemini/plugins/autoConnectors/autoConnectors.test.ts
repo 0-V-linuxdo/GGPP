@@ -99,4 +99,9 @@ describe("autoConnectors helpers", () => {
     expect(src).toContain(`.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"].ggpp-active:not(:hover)`);
     expect(src).toContain("background: transparent !important;");
   });
+
+  test("betterQueue applies autoConnectors when draining queued messages", () => {
+    const bqSrc = readFileSync(resolve(HERE, "../betterQueue/index.ts"), "utf8");
+    expect(bqSrc).toContain(`ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey)`);
+  });
 });

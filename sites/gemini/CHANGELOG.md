@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.137 — 2026-12-14
+
+- **BetterQueue + AutoConnectors**: Apply per-conversation `autoConnectors` when draining or immediately sending queued messages so follow-up messages sent via the queue always retain selected `@connector` mentions.
+
 ## 0.2.136 — 2026-12-14
 
 - **AutoConnectors**: Separate injected `@connector` mentions from the user message with a newline (`\n`), and keep the composer plug button background transparent unless hovered.

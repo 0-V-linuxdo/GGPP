@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import {debounce, eventElement, h, icon, uid, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { ModelsApi } from "../betterModeSelect";
+import type { AutoConnectorsApi } from "../autoConnectors";
 import type { CustomInstructionsApi } from "../customInstructions";
 import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
@@ -479,8 +480,14 @@ export default definePlugin({
           ui.toast({ title: "Queued attachment unavailable", body: "Files cannot be restored after a reload. Remove or re-attach it.", icon: I.list });
           return;
         }
+        const convKey = resolveKey(k);
         const rawSendText = formatQuotedSendText(curItem.text, curItem.quote);
-        const sendText = rawSendText ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawSendText, resolveKey(k)) ?? rawSendText) : "";
+        const withInstructions = rawSendText
+          ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawSendText, convKey) ?? rawSendText)
+          : "";
+        const sendText = withInstructions
+          ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey) ?? withInstructions)
+          : "";
 
         gemini.setEditorText(sendText);
         if (files.length && !(await attachFilesToComposer(files))) {
