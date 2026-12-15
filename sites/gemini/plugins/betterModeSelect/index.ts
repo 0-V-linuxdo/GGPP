@@ -22,6 +22,32 @@ export interface ModelsApi {
 
 const OPTION = "[data-test-id^='bard-mode-option-']";
 
+/**
+ * Center the model picker popup horizontally on the model trigger button,
+ * clamped safely inside the viewport, with a clean gap above (or below) the trigger.
+ */
+export function computeCenteredMenuPosition(
+  triggerRect: { left: number; width: number; top: number; bottom: number },
+  paneSize: { width: number; height: number },
+  viewport: { width: number; height: number },
+  gap = 8,
+  margin = 8,
+): { left: number; top?: number; bottom?: number } {
+  const triggerCenter = triggerRect.left + triggerRect.width / 2;
+  const idealLeft = Math.round(triggerCenter - paneSize.width / 2);
+  const maxLeft = Math.max(margin, Math.round(viewport.width - paneSize.width - margin));
+  const left = Math.max(margin, Math.min(idealLeft, maxLeft));
+
+  const spaceAbove = triggerRect.top - gap - margin;
+  const spaceBelow = viewport.height - triggerRect.bottom - gap - margin;
+  if (spaceAbove >= paneSize.height || spaceAbove >= spaceBelow) {
+    const bottom = Math.max(margin, Math.round(viewport.height - triggerRect.top + gap));
+    return { left, bottom };
+  }
+  const top = Math.max(margin, Math.round(triggerRect.bottom + gap));
+  return { left, top };
+}
+
 export default definePlugin({
   id: "betterModeSelect",
   name: "BetterModeSelect",
@@ -114,8 +140,42 @@ export default definePlugin({
       void ctx.data.set("catalog", catalog);
       render();
     }
-    // Learn the catalog whenever the picker is opened.
-    ctx.cleanup(gemini.watch(OPTION, () => void nextFrame(() => learn(gemini.qa(OPTION)))));
+    function alignModelMenu(optionEl?: HTMLElement) {
+      if (silentDepth > 0) return;
+      const pane = (optionEl ?? gemini.q(OPTION))?.closest<HTMLElement>(".cdk-overlay-pane");
+      const btn = trigger();
+      if (!pane || !btn) return;
+      const btnRect = btn.getBoundingClientRect();
+      const paneRect = pane.getBoundingClientRect();
+      if (btnRect.width <= 0 || paneRect.width <= 0) return;
+      const pos = computeCenteredMenuPosition(
+        btnRect,
+        { width: paneRect.width, height: paneRect.height },
+        { width: window.innerWidth, height: window.innerHeight },
+      );
+      pane.style.setProperty("position", "fixed", "important");
+      pane.style.setProperty("left", `${pos.left}px`, "important");
+      pane.style.setProperty("right", "auto", "important");
+      if (pos.bottom !== undefined) {
+        pane.style.setProperty("bottom", `${pos.bottom}px`, "important");
+        pane.style.setProperty("top", "auto", "important");
+      } else if (pos.top !== undefined) {
+        pane.style.setProperty("top", `${pos.top}px`, "important");
+        pane.style.setProperty("bottom", "auto", "important");
+      }
+    }
+
+    // Learn the catalog and center-align the popup on the model button whenever the picker opens.
+    ctx.cleanup(
+      gemini.watch(OPTION, (el) => {
+        void nextFrame(() => {
+          learn(gemini.qa(OPTION));
+          alignModelMenu(el);
+        });
+        window.setTimeout(() => alignModelMenu(el), 60);
+      }),
+    );
+    window.addEventListener("resize", () => alignModelMenu(), { passive: true, signal: ctx.signal });
 
     let silentQueue: Promise<unknown> = Promise.resolve();
     let silentDepth = 0;

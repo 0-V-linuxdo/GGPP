@@ -43,3 +43,30 @@ describe("betterModeSelect compactMenuWidth CSS", () => {
     expect(css).toContain("display: none !important; width: 0 !important; min-width: 0 !important;");
   });
 });
+
+test("computeCenteredMenuPosition centers popup horizontally on model trigger button with viewport clamping", async () => {
+  const { computeCenteredMenuPosition } = await import("./index");
+  // Normal bottom composer trigger: center X = 900 + 36 = 936; pane width 240 -> left = 816, bottom = 1000 - 920 + 8 = 88
+  const centered = computeCenteredMenuPosition(
+    { left: 900, width: 72, top: 920, bottom: 956 },
+    { width: 240, height: 180 },
+    { width: 1440, height: 1000 },
+  );
+  expect(centered).toEqual({ left: 816, bottom: 88 });
+
+  // Near right edge: clamp to viewport.width - paneSize.width - margin = 1000 - 240 - 8 = 752
+  const clampedRight = computeCenteredMenuPosition(
+    { left: 930, width: 60, top: 920, bottom: 956 },
+    { width: 240, height: 180 },
+    { width: 1000, height: 1000 },
+  );
+  expect(clampedRight).toEqual({ left: 752, bottom: 88 });
+
+  // Top header trigger: opens below trigger with 8px gap
+  const topHeader = computeCenteredMenuPosition(
+    { left: 160, width: 72, top: 12, bottom: 48 },
+    { width: 220, height: 180 },
+    { width: 1000, height: 800 },
+  );
+  expect(topHeader).toEqual({ left: 86, top: 56 });
+});
