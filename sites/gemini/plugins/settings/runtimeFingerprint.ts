@@ -7,7 +7,7 @@
 /** Fixed build label for this hideBlue investigation pack — not a content hash. */
 export const RUNTIME_FINGERPRINT_BUILD = "GGPP-HB-20261118-R1";
 
-const HIDE_BLUE_ID = "hideBlueBackground";
+const HIDE_BLUE_IDS = new Set(["hideBlueBackground", "betterComposer"]);
 
 /** Allowed plugin.state values shown in the fingerprint; absent plugin → missing. */
 export const FINGERPRINT_STATES = ["running", "stopped", "error", "missing"] as const;
@@ -44,7 +44,7 @@ export function buildRuntimeFingerprint(
   let has = false;
   let state: FingerprintPluginState = "missing";
   for (const p of plugins) {
-    if (p?.def?.id !== HIDE_BLUE_ID) continue;
+    if (!HIDE_BLUE_IDS.has(p?.def?.id)) continue;
     has = true;
     state = mapState(p.state);
     break;

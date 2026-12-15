@@ -106,7 +106,6 @@ export const PRE_0222_DEFAULT_ON = [
   "noShareLink",
   "noDictation",
   "noSidebarIdentity",
-  "composerOpacity",
   "skillBlocker",
 ] as const;
 
@@ -212,5 +211,56 @@ export function migrateSidebarMoreToBetterSidebar() {
   } catch {}
   try {
     if (typeof localStorage !== "undefined") localStorage.setItem(MIGRATE_SIDEBAR_MORE_FLAG, "1");
+  } catch {}
+}
+
+export const MIGRATE_BETTER_COMPOSER_FLAG = "ggpp:migrated-composer-to-betterComposer-v1";
+
+/**
+ * ComposerBottomOffset, ComposerOpacity, HideBlueBackground, and HideGlowShadow
+ * were merged into BetterComposer in 0.2.127.
+ * Carry any existing user customizations/off-states into BetterComposer once.
+ */
+export function migrateComposerPluginsToBetterComposer() {
+  try {
+    if (typeof localStorage !== "undefined" && localStorage.getItem(MIGRATE_BETTER_COMPOSER_FLAG) === "1") return;
+  } catch {}
+  const U = getU();
+  try {
+    const plugins = U.exportSettings?.()?.settings?.plugins;
+    const store = U.plugins?.betterComposer?.settings?.store;
+    if (plugins && typeof plugins === "object" && store && typeof store === "object") {
+      const legacyBottom = plugins.composerBottomOffset;
+      if (legacyBottom && typeof legacyBottom === "object") {
+        if (legacyBottom.enabled === false) {
+          store.bottomScale = 100;
+        } else if (typeof legacyBottom.bottomScale === "number" && Number.isFinite(legacyBottom.bottomScale)) {
+          store.bottomScale = legacyBottom.bottomScale;
+        }
+      }
+
+      const legacyOpacity = plugins.composerOpacity;
+      if (legacyOpacity && typeof legacyOpacity === "object" && legacyOpacity.enabled === true) {
+        if (typeof legacyOpacity.opacity === "number" && Number.isFinite(legacyOpacity.opacity)) {
+          store.opacity = legacyOpacity.opacity;
+        }
+        if (typeof legacyOpacity.blur === "number" && Number.isFinite(legacyOpacity.blur)) {
+          store.blur = legacyOpacity.blur;
+        }
+      }
+
+      const legacyBlue = plugins.hideBlueBackground;
+      if (legacyBlue && typeof legacyBlue === "object" && legacyBlue.enabled === false) {
+        store.hideBlueBackground = false;
+      }
+
+      const legacyGlow = plugins.hideGlowShadow;
+      if (legacyGlow && typeof legacyGlow === "object" && legacyGlow.enabled === false) {
+        store.hideGlowShadow = false;
+      }
+    }
+  } catch {}
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(MIGRATE_BETTER_COMPOSER_FLAG, "1");
   } catch {}
 }

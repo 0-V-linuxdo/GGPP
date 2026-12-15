@@ -7,21 +7,24 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 const meta = readFileSync(resolve(ROOT, "userscript/GGPP.meta.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.126 with SettingsMenuCleaner, BetterMentions, UILanguageLock, ResponseModel, PreferTask, ComposerBottomOffset, ResponseTimer, ThinkingPanel, AutoConnectConnector, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.126/);
-  expect(js).toMatch(/var VERSION = .*?"0\.2\.126"/);
-  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.126"');
+test("hand-spliced userscript is 0.2.127 with SettingsMenuCleaner, BetterMentions, UILanguageLock, ResponseModel, PreferTask, BetterComposer, ResponseTimer, ThinkingPanel, AutoConnectConnector, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.127/);
+  expect(js).toMatch(/var VERSION = .*?"0\.2\.127"/);
+  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.127"');
   expect(js).toContain('id: "settingsMenuCleaner"');
   expect(js).toContain('id: "betterMentions"');
   expect(js).toContain('id: "editMentions"');
-  expect(js).toContain('id: "hideGlowShadow"');
+  expect(js).toContain('id: "betterComposer"');
   expect(js).toContain('id: "autoConnectConnector"');
   expect(js).toContain('id: "uiLanguageLock"');
-  expect(js).toContain('id: "composerBottomOffset"');
   expect(js).toContain('id: "responseTimer"');
   expect(js).toContain('id: "thinkingPanel"');
   expect(js).not.toContain('id: "autoAllow"');
   expect(js).not.toContain('id: "sidebarMore"');
+  expect(js).not.toContain('id: "composerBottomOffset"');
+  expect(js).not.toContain('id: "composerOpacity"');
+  expect(js).not.toContain('id: "hideBlueBackground"');
+  expect(js).not.toContain('id: "hideGlowShadow"');
   expect(js).not.toMatch(/@version\s+0\.2\.47/);
   expect(js).not.toMatch(/@version\s+0\.2\.46/);
   expect(js).not.toMatch(/@version\s+0\.2\.45/);
@@ -32,7 +35,7 @@ test("hand-spliced userscript is 0.2.126 with SettingsMenuCleaner, BetterMention
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
-  expect(meta).toMatch(/@version\s+0\.2\.126/);
+  expect(meta).toMatch(/@version\s+0\.2\.127/);
   expect(meta).not.toMatch(/@version\s+0\.2\.43/);
   expect(meta).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
@@ -140,7 +143,7 @@ test("hand-spliced userscript is 0.2.126 with SettingsMenuCleaner, BetterMention
   expect(js).toContain("width: 16px");
   expect(js).toContain("currentColor");
   expect(js).toMatch(/id: "chatListStatus"[\s\S]{0,500}enabledByDefault: true/);
-  for (const id of ["cleaner", "noStarters", "noShareLink", "noDictation", "noSidebarIdentity", "composerOpacity", "skillBlocker"]) {
+  for (const id of ["cleaner", "noStarters", "noShareLink", "noDictation", "noSidebarIdentity", "skillBlocker"]) {
     const start = js.indexOf(`id: "${id}"`);
     expect(start).toBeGreaterThan(0);
     const snippet = js.slice(start, start + 280);

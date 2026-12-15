@@ -15,7 +15,7 @@ test("0.2.22 declutter default-off does not clobber existing profiles", () => {
 
   expect(migrate).toContain("preserveLegacyDeclutterDefaults");
   expect(migrate).toContain("hadExistingGgProfile");
-  for (const id of ["cleaner", "noStarters", "noShareLink", "noDictation", "noSidebarIdentity", "composerOpacity", "skillBlocker"]) {
+  for (const id of ["cleaner", "noStarters", "noShareLink", "noDictation", "noSidebarIdentity", "skillBlocker"]) {
     expect(migrate).toContain(`"${id}"`);
   }
   expect(migrate).toContain("storedPluginEnabled(U, id) === true");
@@ -102,4 +102,43 @@ test("migrateSidebarMoreToBetterSidebar carries enabled SidebarMore settings onc
   expect(disabledStore.foldShortcuts).toBe(false);
   expect(disabledStore.hideNewChat).toBe(false);
   expect(site).toContain("migrateSidebarMoreToBetterSidebar()");
+});
+
+test("migrateComposerPluginsToBetterComposer carries legacy composer settings and off-states once", async () => {
+  const { bindApi } = await import("./runtime");
+  const { MIGRATE_BETTER_COMPOSER_FLAG, migrateComposerPluginsToBetterComposer } = await import("./migrate");
+  const storage = new Map<string, string>();
+  (globalThis as any).localStorage = {
+    getItem: (k: string) => storage.get(k) ?? null,
+    setItem: (k: string, v: string) => { storage.set(k, String(v)); },
+    removeItem: (k: string) => { storage.delete(k); },
+  };
+  const store: Record<string, unknown> = {
+    bottomScale: 50,
+    opacity: 100,
+    blur: 16,
+    hideBlueBackground: true,
+    hideGlowShadow: true,
+  };
+  bindApi({
+    exportSettings: () => ({
+      settings: {
+        plugins: {
+          composerBottomOffset: { enabled: true, bottomScale: 25 },
+          composerOpacity: { enabled: true, opacity: 70, blur: 10 },
+          hideBlueBackground: { enabled: false },
+          hideGlowShadow: { enabled: true },
+        },
+      },
+    }),
+    plugins: { betterComposer: { started: false, settings: { store } } },
+  });
+
+  migrateComposerPluginsToBetterComposer();
+  expect(storage.get(MIGRATE_BETTER_COMPOSER_FLAG)).toBe("1");
+  expect(store.bottomScale).toBe(25);
+  expect(store.opacity).toBe(70);
+  expect(store.blur).toBe(10);
+  expect(store.hideBlueBackground).toBe(false);
+  expect(store.hideGlowShadow).toBe(true);
 });
