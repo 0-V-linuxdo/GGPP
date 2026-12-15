@@ -191,7 +191,7 @@ describe("buildHoverTooltip short body (synthetic fixtures — not live quota)",
 
   test("waiting state when not liveVerified", () => {
     const s = buildHoverTooltip({ ...base, lang: "zh", liveVerified: false });
-    expect(s).toBe("用量 — 等待本会话实时读取（不显示缓存）");
+    expect(s).toBe("用量 — 等待实时读取");
   });
 
   test("omit reset clause when epoch+raw both unusable", () => {
@@ -228,11 +228,18 @@ describe("detail term labels + weekly reset caption", () => {
 });
 
 describe("todayBaselineExplain detail-only", () => {
-  test("mentions first sample and browser local TZ disclaimer", () => {
+  test("stays concise and avoids internal RPC / hardcoded timezone jargon", () => {
     const zh = todayBaselineExplain("zh");
-    expect(zh).toContain("首次");
+    const en = todayBaselineExplain("en");
     expect(zh).toContain("本机");
-    expect(zh).toContain("Asia/Shanghai");
-    expect(zh).toContain("整数");
+    expect(zh).toContain("时区");
+    expect(zh.length).toBeLessThanOrEqual(40);
+    expect(en).toContain("locally");
+    expect(en).toContain("timezone");
+    expect(en.length).toBeLessThanOrEqual(80);
+    expect(zh).not.toContain("Asia/Shanghai");
+    expect(zh).not.toContain("RPC");
+    expect(en).not.toContain("Asia/Shanghai");
+    expect(en).not.toContain("RPC");
   });
 });

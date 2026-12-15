@@ -197,9 +197,7 @@ export function hoverFooter(lang: UsageUiLang): string {
 }
 
 export function hoverWaiting(lang: UsageUiLang): string {
-  return lang === "zh"
-    ? "用量 — 等待本会话实时读取（不显示缓存）"
-    : "Usage — waiting for a live read this session (cache hidden)";
+  return lang === "zh" ? "用量 — 等待实时读取" : "Usage — waiting for live data";
 }
 
 export function hoverTitle(lang: UsageUiLang): string {
@@ -212,9 +210,9 @@ export function hoverTitle(lang: UsageUiLang): string {
  */
 export function todayBaselineExplain(lang: UsageUiLang): string {
   if (lang === "zh") {
-    return "「今日」是本机从当日首次采样起算的周额度记录增量，不是服务端「今日总量」。无前日基线时首次记为 +0%；跨日本地日历日切分。百分点来自 RPC 整数四舍五入；展示最多一位小数。重置时间按浏览器本地时区，非固定 Asia/Shanghai。";
+    return "数据按本机日历与时区在本地记录，仅反映本机周额度变化。";
   }
-  return "“Today” is this device’s recorded weekly-limit delta since the first sample today — not a server “today total.” With no prior baseline the first sample is +0%. Day boundaries use the browser’s local calendar. Percents are integer-rounded from RPC; display uses at most one decimal. Reset times use the browser’s local timezone (not a hard-coded Asia/Shanghai).";
+  return "Tracked locally on this device using your local calendar and timezone.";
 }
 
 export function modalTitle(lang: UsageUiLang): string {
@@ -223,8 +221,8 @@ export function modalTitle(lang: UsageUiLang): string {
 
 export function modalNoLive(lang: UsageUiLang): string {
   return lang === "zh"
-    ? "本会话尚无实时用量读取。打开 /usage 或等待 RPC 回放。"
-    : "No live usage read yet this session. Open /usage or wait for RPC replay.";
+    ? "暂未读取到本次会话的实时用量。打开 /usage 或发送一条消息后刷新。"
+    : "No live usage data yet. Open /usage or send a message to refresh.";
 }
 
 /** Detail formula term labels (user-facing). */
@@ -327,8 +325,8 @@ export function statsOffHint(lang: UsageUiLang): string {
 
 export function statsEmptyHint(lang: UsageUiLang): string {
   return lang === "zh"
-    ? "尚无记录。统计从开启后的首次用量读取起算。"
-    : "No days recorded yet. Stats start from the moment you enable tracking, each time usage is read.";
+    ? "暂无记录，下次读取用量后开始统计。"
+    : "No data yet. Tracking starts on the next usage read.";
 }
 
 export function nothingThatDay(lang: UsageUiLang): string {
