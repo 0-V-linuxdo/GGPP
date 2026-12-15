@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.131 — 2026-12-15
+
+- **Left-Side AutoConnectors Button (`autoConnectors`)**: Moved the per-conversation AutoConnectors button to the left side of the composer inside `.leading-actions-wrapper` (next to the `+` button) instead of the right-side toolbar.
+
 ## 0.2.130 — 2026-12-15
 
 - **Hide "Answer now" Button (`hideAnswerNow`)**: Added a default-on plugin that hides Gemini's floating "Answer now" / "立即回复" button above the composer while thinking.

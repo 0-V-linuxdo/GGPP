@@ -3,6 +3,7 @@ import {
   formatMessageWithConnectors,
   hasConnectorMention,
   normalizeConnectorList,
+  placeLeadingConnectorButton,
   readEditorChipNames,
 } from "./index";
 
@@ -42,5 +43,23 @@ describe("autoConnectors helpers", () => {
       querySelectorAll: () => chips,
     };
     expect(readEditorChipNames(editor as unknown as Element)).toEqual(["Webcodex", "Mini Rdc"]);
+  });
+
+  test("placeLeadingConnectorButton mounts inside .leading-actions-wrapper on the left of the composer", () => {
+    const appended: unknown[] = [];
+    const leading = {
+      append(node: unknown) {
+        appended.push(node);
+      },
+    };
+    const btn = { parentElement: null as unknown };
+    const composer = {
+      querySelector(sel: string) {
+        return sel === ".leading-actions-wrapper" ? leading : null;
+      },
+      contains: () => true,
+    };
+    placeLeadingConnectorButton(btn as unknown as HTMLElement, composer as unknown as HTMLElement);
+    expect(appended).toEqual([btn]);
   });
 });

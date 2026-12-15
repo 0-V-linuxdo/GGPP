@@ -3,7 +3,6 @@ import { eventElement, h, icon, isVisible, sleep } from "../../../../src/lib/dom
 import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom, mergeDiscoveredConnectors } from "../autoConnectConnector";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
-import type { ChatBarApi } from "../chatBar";
 import { isActionableSendButton, type GeminiApi } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { MenusApi } from "../menus";
@@ -15,6 +14,54 @@ export interface AutoConnectorsApi {
 }
 
 const EDITOR_CHIP_SEL = "[data-at-mention-chip], .query-mention-chip, [data-mention-name], .mention-chip";
+
+const CSS = `
+.ggpp-ac-btn {
+  all: unset;
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 36px;
+  min-width: 36px;
+  padding: 0 8px;
+  margin-inline-start: 2px;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  color: var(--gem-sys-color--on-surface-variant, #c4c7c5);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+.ggpp-ac-btn:hover {
+  background: var(--gem-sys-color--surface-container-highest, rgba(255, 255, 255, 0.1));
+  color: var(--gem-sys-color--on-surface, #e3e3e3);
+}
+.ggpp-ac-btn.ggpp-active {
+  padding: 0 11px;
+  background: var(--gem-sys-color--surface-container-highest, rgba(255, 255, 255, 0.12));
+  color: var(--gem-sys-color--on-surface, #e3e3e3);
+}
+.ggpp-ac-btn svg {
+  display: block;
+  flex-shrink: 0;
+}
+@media (max-width: 560px) {
+  .ggpp-ac-btn {
+    height: 32px;
+    min-width: 32px;
+    padding: 0 6px;
+  }
+  .ggpp-ac-btn.ggpp-active {
+    padding: 0 9px;
+  }
+}
+`;
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -77,6 +124,32 @@ export function formatMessageWithConnectors(
   return `${prefix}\n${rawText.trimStart()}`;
 }
 
+/**
+ * Mount the AutoConnectors button on the left side of the composer:
+ * inside `.leading-actions-wrapper` (next to the `+` button), falling back
+ * to right before `rich-textarea` / `.text-input-field`, or prepended to composer.
+ */
+export function placeLeadingConnectorButton(btn: HTMLElement, composer: HTMLElement): void {
+  const leading =
+    composer.querySelector<HTMLElement>(".leading-actions-wrapper") ??
+    composer.querySelector<HTMLElement>("[class*='leading-actions']");
+  if (leading && leading !== btn) {
+    if (btn.parentElement !== leading) leading.append(btn);
+    return;
+  }
+
+  const textField =
+    composer.querySelector<HTMLElement>("rich-textarea") ??
+    composer.querySelector<HTMLElement>(".text-input-field") ??
+    composer.querySelector<HTMLElement>(".ql-editor");
+  if (textField && textField.parentElement && composer.contains(textField)) {
+    if (textField.previousElementSibling !== btn) textField.before(btn);
+    return;
+  }
+
+  if (composer.firstElementChild !== btn) composer.prepend(btn);
+}
+
 function isAnyMentionPopupVisible(root: ParentNode = document): boolean {
   const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
   return popups.some((p) => isVisible(p) && isMentionPopup(p, false));
@@ -90,12 +163,12 @@ export default definePlugin({
   icon: I.puzzle,
   enabledByDefault: true,
   updated: "2026-12-15",
-  dependencies: ["gemini", "ui", "chatBar", "menus"],
+  dependencies: ["gemini", "ui", "menus"],
 
   async start(ctx) {
+    ctx.css(CSS);
     const gemini = ctx.use<GeminiApi>("gemini");
     const ui = ctx.use<UiApi>("ui");
-    const bar = ctx.use<ChatBarApi>("chatBar");
     const menus = ctx.use<MenusApi>("menus");
 
     let assigned = await ctx.data.get<Record<string, string[]>>("assigned", {});
@@ -107,12 +180,64 @@ export default definePlugin({
     const keyFor = () => gemini.route().conversationId ?? "new";
     const selectedFor = (key: string) => normalizeConnectorList(assigned[key]);
 
+    // ---------- left-side composer button(s) ----------
+
+    const buttons = new Map<HTMLElement, HTMLButtonElement>();
+
+    const updateButtonVisual = (btn: HTMLButtonElement) => {
+      const selected = selectedFor(keyFor());
+      const n = selected.length;
+      const zh = isZhLocale();
+      btn.classList.toggle("ggpp-active", n > 0);
+      btn.title = n > 0
+        ? (zh
+            ? `当前对话自动连接器：${selected.map((c) => `@${c}`).join(", ")}`
+            : `Auto connectors for this chat: ${selected.map((c) => `@${c}`).join(", ")}`)
+        : (zh ? "当前对话自动包含连接器" : "Auto-include connectors for this chat");
+      btn.setAttribute("aria-label", btn.title);
+      btn.replaceChildren(
+        icon(I.puzzle, 18),
+        n > 0 && h("span", { class: "ggpp-ac-count" }, String(n)),
+      );
+    };
+
+    const refreshButtons = () => {
+      for (const [composer, btn] of buttons) {
+        if (!composer.isConnected) {
+          btn.remove();
+          buttons.delete(composer);
+          continue;
+        }
+        placeLeadingConnectorButton(btn, composer);
+        updateButtonVisual(btn);
+      }
+    };
+
+    const mountOnComposer = (composer: HTMLElement) => {
+      let btn = buttons.get(composer);
+      if (!btn) {
+        btn = h("button", {
+          type: "button",
+          class: "ggpp-ac-btn",
+          "data-ggpp-button": "autoConnectors",
+          onclick: (e: MouseEvent) => {
+            e.preventDefault();
+            e.stopPropagation();
+            openPicker(keyFor());
+          },
+        }) as HTMLButtonElement;
+        buttons.set(composer, btn);
+      }
+      placeLeadingConnectorButton(btn, composer);
+      updateButtonVisual(btn);
+    };
+
     const setSelectedFor = (key: string, next: readonly string[]) => {
       const clean = normalizeConnectorList(next);
       if (clean.length) assigned[key] = clean;
       else delete assigned[key];
       void saveAssigned();
-      bar.refresh();
+      refreshButtons();
     };
 
     const mergeCatalog = (incoming: readonly string[]) => {
@@ -128,13 +253,14 @@ export default definePlugin({
       if (found.length) mergeCatalog(found);
     };
 
-    // Track known sidebar IDs so `"new"` assignment migrates cleanly only to a newly created chat.
     const knownSidebarIds = new Set<string>();
     const refreshSidebarIds = () => {
       for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) knownSidebarIds.add(id);
     };
     refreshSidebarIds();
     discoverNow();
+
+    ctx.cleanup(gemini.watch(gemini.SEL.composer, (composer) => mountOnComposer(composer)));
 
     ctx.on("gemini:route", ({ route, prev }) => {
       if (
@@ -150,16 +276,16 @@ export default definePlugin({
       refreshSidebarIds();
       if (route.conversationId) knownSidebarIds.add(route.conversationId);
       discoverNow();
-      bar.refresh();
+      refreshButtons();
     });
 
-    // Passively discover connectors whenever an `@` mention popup or chip renders.
     let discoverTimer: number | null = null;
     const scheduleDiscover = () => {
       if (discoverTimer !== null) return;
       discoverTimer = window.setTimeout(() => {
         discoverTimer = null;
         discoverNow();
+        refreshButtons();
       }, 300);
     };
     const mo = new MutationObserver(() => scheduleDiscover());
@@ -170,6 +296,8 @@ export default definePlugin({
         clearTimeout(discoverTimer);
         discoverTimer = null;
       }
+      for (const btn of buttons.values()) btn.remove();
+      buttons.clear();
     });
 
     function applyConnectors(
@@ -368,21 +496,6 @@ export default definePlugin({
         content: body,
       });
     }
-
-    ctx.cleanup(
-      bar.register({
-        id: "autoConnectors",
-        icon: I.puzzle,
-        title: isZhLocale() ? "当前对话自动包含连接器" : "Auto-include connectors for this chat",
-        order: 12,
-        active: () => selectedFor(keyFor()).length > 0,
-        text: () => {
-          const n = selectedFor(keyFor()).length;
-          return n > 0 ? String(n) : "";
-        },
-        onClick: () => openPicker(keyFor()),
-      }),
-    );
 
     ctx.cleanup(
       menus.register({
