@@ -36,20 +36,42 @@ export default definePlugin({
     const notified = new Set<string>();
     let audio: AudioContext | null = null;
     let gestured = false;
+    let lastChimeAt = 0;
+
+    const unlockAudio = () => {
+      if (typeof AudioContext === "undefined") return;
+      try {
+        audio ??= new AudioContext();
+        if (audio.state === "suspended" && typeof audio.resume === "function") {
+          void audio.resume().catch(() => {});
+        }
+      } catch {}
+    };
 
     const onGesture = () => {
       gestured = true;
+      if (ctx.settings.sound) unlockAudio();
       if (ctx.settings.browserNotification && "Notification" in window && Notification.permission === "default") {
         void Notification.requestPermission();
       }
     };
-    for (const ev of ["pointerdown", "keydown", "touchstart"]) window.addEventListener(ev, onGesture, { capture: true, once: true, signal: ctx.signal });
+    for (const ev of ["pointerdown", "keydown", "touchstart"]) {
+      window.addEventListener(ev, onGesture, { capture: true, passive: true, signal: ctx.signal });
+    }
     ctx.cleanup(() => void audio?.close());
 
     function chime() {
+      const requestedAt = Date.now();
+      if (requestedAt - lastChimeAt < 1000) return;
       audio ??= new AudioContext();
       const scheduleNotes = () => {
-        if (!audio) return;
+        if (!audio || ctx.signal.aborted) return;
+        // Never fire a stale chime if audio.resume() only resolved later on a chat-switch click.
+        if (Date.now() - requestedAt > 2000) return;
+        if (audio.state === "suspended") return;
+        const now = Date.now();
+        if (now - lastChimeAt < 1000) return;
+        lastChimeAt = now;
         const vol = ctx.settings.volume / 100;
         const t = audio.currentTime;
         for (const [i, freq] of [880, 1318.5].entries()) {
@@ -155,15 +177,17 @@ export default definePlugin({
       }
       clearPendingRetry(e.conversationId);
       const textSample = trimmedText.slice(0, 64);
+      const turnKey = e.conversationId && e.startedAt ? `${e.conversationId}:t:${e.startedAt}` : null;
       const key =
         e.responseId ??
         `${e.conversationId ?? "new"}:${textSample || (e.startedAt ? `t:${e.startedAt}` : String(Date.now()))}`;
-      if (notified.has(key)) return true;
+      if (notified.has(key) || (turnKey && notified.has(turnKey))) return true;
       if (notified.size >= 80) {
         const oldest = notified.values().next().value;
         if (oldest !== undefined) notified.delete(oldest);
       }
       notified.add(key);
+      if (turnKey) notified.add(turnKey);
       if (ctx.settings.onlyWhenHidden && !document.hidden) return true;
       if (ctx.settings.sound) play();
       notify(e);

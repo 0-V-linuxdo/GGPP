@@ -282,6 +282,8 @@ export default definePlugin({
   start(ctx) {
     const watchers = new Set<{ selector: string; fn: Watcher; seen: Map<HTMLElement, (() => void) | void> }>();
     let route = parseRoute();
+    let lastRouteChangeAt = 0;
+    let lastStreamStartAt = 0;
     let generating = false;
     let generatingSince = 0;
     /** Conversation the in-flight reply belongs to. */
@@ -385,6 +387,7 @@ export default definePlugin({
         }
       }
       if (route.conversationId) knownSidebarConvIds.add(route.conversationId);
+      lastRouteChangeAt = Date.now();
       ctx.emit("gemini:route", { route, prev });
     }
 
@@ -581,9 +584,17 @@ export default definePlugin({
     }
 
     function finish() {
+      const elapsed = Date.now() - generatingSince;
+      const isRouteFlicker =
+        lastRouteChangeAt > 0 &&
+        generatingSince >= lastRouteChangeAt - 100 &&
+        generatingSince - lastRouteChangeAt < 1200 &&
+        elapsed < 1500 &&
+        lastStreamStartAt < lastRouteChangeAt;
       sawSubagentsInTurn = false;
       subagentLaunchResp = null;
       if (route.conversationId) startedAtByConv.delete(route.conversationId);
+      if (isRouteFlicker) return;
       const last = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
       const lastText = last ? messageText(last, "model") : "";
       // "You stopped this response" is a note below the reply, outside the reply text.
@@ -959,6 +970,7 @@ export default definePlugin({
         awayEntry.lastData = now;
       }
       streams.set(id, { title: rowTitle(id) ?? awayEntry?.title ?? title() });
+      lastStreamStartAt = Date.now();
       ctx.emit("gemini:stream-start", { conversationId: id === "new" ? null : id, title: streams.get(id)!.title, hidden: document.hidden } satisfies ResponseEvent);
     });
     ctx.on("gemini:route", ({ route: r, prev }: { route: Route; prev: Route }) => {

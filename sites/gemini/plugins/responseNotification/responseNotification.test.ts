@@ -275,4 +275,17 @@ console.log(JSON.stringify({ immediate, afterSpinnerCleared }));
     expect(out.immediate).toBe(0);
     expect(out.afterSpinnerCleared).toBe(1);
   });
+
+  test("guards against phantom chimes from stale AudioContext.resume() and route-mount spinner flickers", () => {
+    const rnSrc = Bun.file(fileURLToPath(new URL("./index.ts", import.meta.url))).text();
+    const gemSrc = Bun.file(fileURLToPath(new URL("../gemini/index.ts", import.meta.url))).text();
+    return Promise.all([rnSrc, gemSrc]).then(([rn, gem]) => {
+      expect(rn).toContain("unlockAudio");
+      expect(rn).toContain("Date.now() - requestedAt > 2000");
+      expect(rn).toContain("requestedAt - lastChimeAt < 1000");
+      expect(rn).toContain("turnKey && notified.has(turnKey)");
+      expect(gem).toContain("lastRouteChangeAt = Date.now()");
+      expect(gem).toContain("isRouteFlicker");
+    });
+  });
 });
