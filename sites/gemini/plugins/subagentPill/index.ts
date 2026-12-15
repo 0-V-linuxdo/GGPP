@@ -1,0 +1,471 @@
+import { definePlugin } from "../../shims/types";
+import { h, icon, isVisible } from "../../../../src/lib/dom";
+import { I } from "../../../../src/lib/icons";
+import type { GeminiApi } from "../gemini";
+
+/**
+ * Floating pill button above Gemini's composer showing how many subagents are
+ * currently running in the active turn. Clicking it scrolls directly to the
+ * live subagent status element.
+ */
+
+export interface SubagentRunningInfo {
+  running: number;
+  total?: number;
+}
+
+export interface ActiveSubagentStatus extends SubagentRunningInfo {
+  sourceEl: HTMLElement;
+}
+
+export interface FindActiveSubagentOptions {
+  modelSel?: string;
+  turnSel?: string;
+  userSel?: string;
+  hasPromptContent?: (el: HTMLElement) => boolean;
+}
+
+const MAX_STATUS_TEXT_LEN = 80;
+const DOCUMENT_POSITION_FOLLOWING = 4;
+
+const EN_OF_RE = /\b(\d+)\s+of\s+(\d+)\s+subagents?\s+running\b/i;
+const EN_SLASH_RE = /\b(\d+)\s*\/\s*(\d+)\s+subagents?\s+running\b/i;
+const EN_COUNT_RE = /\b(\d+)\s+subagents?\s+running\b/i;
+
+const ZH_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*个?子代理(?:正在运行|运行中)/;
+const ZH_OF_RE = /(\d+)\s*个?子代理中有\s*(\d+)\s*个?(?:正在运行|运行中)/;
+const ZH_COUNT_RE = /(\d+)\s*个?子代理(?:正在运行|运行中)/;
+const ZH_BARE_RE = /子代理(?:正在运行|运行中)/;
+
+const SUBAGENT_CANDIDATE_SEL = [
+  "model-thoughts",
+  "[data-test-id*='subagent' i]",
+  "[class*='subagent' i]",
+  "[class*='thought' i]",
+  "[class*='thinking' i]",
+  "[class*='status' i]",
+  "button",
+  "span",
+  "div",
+].join(", ");
+
+/**
+ * Parse English and Chinese running-subagent status lines.
+ * Returns `null` when `running === 0`, text indicates completion, or text is
+ * longer than 80 characters.
+ */
+export function parseSubagentRunningText(
+  text: string | null | undefined,
+): SubagentRunningInfo | null {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!s || s.length > MAX_STATUS_TEXT_LEN) return null;
+
+  let m = EN_OF_RE.exec(s);
+  if (m) {
+    const running = Number.parseInt(m[1], 10);
+    const total = Number.parseInt(m[2], 10);
+    if (!Number.isFinite(running) || running <= 0) return null;
+    return Number.isFinite(total) && total > 0 ? { running, total } : { running };
+  }
+
+  m = EN_SLASH_RE.exec(s);
+  if (m) {
+    const running = Number.parseInt(m[1], 10);
+    const total = Number.parseInt(m[2], 10);
+    if (!Number.isFinite(running) || running <= 0) return null;
+    return Number.isFinite(total) && total > 0 ? { running, total } : { running };
+  }
+
+  m = EN_COUNT_RE.exec(s);
+  if (m) {
+    const running = Number.parseInt(m[1], 10);
+    if (!Number.isFinite(running) || running <= 0) return null;
+    return { running };
+  }
+
+  m = ZH_SLASH_RE.exec(s);
+  if (m) {
+    const running = Number.parseInt(m[1], 10);
+    const total = Number.parseInt(m[2], 10);
+    if (!Number.isFinite(running) || running <= 0) return null;
+    return Number.isFinite(total) && total > 0 ? { running, total } : { running };
+  }
+
+  m = ZH_OF_RE.exec(s);
+  if (m) {
+    const total = Number.parseInt(m[1], 10);
+    const running = Number.parseInt(m[2], 10);
+    if (!Number.isFinite(running) || running <= 0) return null;
+    return Number.isFinite(total) && total > 0 ? { running, total } : { running };
+  }
+
+  m = ZH_COUNT_RE.exec(s);
+  if (m) {
+    const running = Number.parseInt(m[1], 10);
+    if (!Number.isFinite(running) || running <= 0) return null;
+    return { running };
+  }
+
+  if (ZH_BARE_RE.test(s)) {
+    return { running: 1 };
+  }
+
+  return null;
+}
+
+function defaultHasPromptContent(el: HTMLElement): boolean {
+  return Boolean((el.textContent ?? "").replace(/\s+/g, " ").trim());
+}
+
+function isAfterNode(ref: Node, target: Node): boolean {
+  if (typeof ref.compareDocumentPosition === "function") {
+    return Boolean(ref.compareDocumentPosition(target) & DOCUMENT_POSITION_FOLLOWING);
+  }
+  return true;
+}
+
+function resolveTurnScope(el: HTMLElement, turnSel: string): ParentNode {
+  if (typeof el.closest === "function") {
+    const turn = el.closest<HTMLElement>(turnSel);
+    if (turn) return turn;
+  }
+  return el;
+}
+
+/**
+ * Scan all `model-response` / `.conversation-container` scopes from the latest
+ * real non-empty `user-query` onward (ignoring turns preceding it via
+ * `compareDocumentPosition`; falling back to the last 3 `model-response` scopes
+ * or `root` when no real `user-query` exists).
+ */
+export function findActiveSubagentStatus(
+  root: ParentNode,
+  opts: FindActiveSubagentOptions = {},
+): ActiveSubagentStatus | null {
+  const {
+    modelSel = "model-response",
+    turnSel = ".conversation-container",
+    userSel = "user-query",
+    hasPromptContent = defaultHasPromptContent,
+  } = opts;
+
+  let latestRealUser: HTMLElement | null = null;
+  try {
+    const userQueries = [...root.querySelectorAll<HTMLElement>(userSel)];
+    for (let i = userQueries.length - 1; i >= 0; i--) {
+      if (hasPromptContent(userQueries[i])) {
+        latestRealUser = userQueries[i];
+        break;
+      }
+    }
+  } catch {
+    latestRealUser = null;
+  }
+
+  const scopeSet = new Set<ParentNode>();
+  try {
+    const responses = [...root.querySelectorAll<HTMLElement>(modelSel)];
+    if (latestRealUser) {
+      const latestTurn = resolveTurnScope(latestRealUser, turnSel);
+      if (latestTurn !== latestRealUser) {
+        scopeSet.add(latestTurn);
+      }
+      for (const resp of responses) {
+        if (!isAfterNode(latestRealUser, resp)) continue;
+        scopeSet.add(resolveTurnScope(resp, turnSel));
+      }
+    } else if (responses.length > 0) {
+      for (const resp of responses.slice(-3)) {
+        scopeSet.add(resolveTurnScope(resp, turnSel));
+      }
+    } else {
+      scopeSet.add(root);
+    }
+  } catch {
+    scopeSet.add(root);
+  }
+
+  const scopes = [...scopeSet];
+  for (let sIdx = scopes.length - 1; sIdx >= 0; sIdx--) {
+    const scope = scopes[sIdx];
+    let candidates: HTMLElement[] = [];
+    try {
+      candidates = [...scope.querySelectorAll<HTMLElement>(SUBAGENT_CANDIDATE_SEL)];
+    } catch {
+      continue;
+    }
+
+    // Walk in reverse pre-order so more specific (innermost) and later nodes match first.
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const el = candidates[i];
+      if (typeof el.closest === "function" && el.closest("[data-ggpp-own], .ggpp-subagent-pill-wrap")) {
+        continue;
+      }
+      if ((el.childElementCount ?? 0) > 4) continue;
+      const parsed = parseSubagentRunningText(el.textContent);
+      if (!parsed) continue;
+      if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
+      return { ...parsed, sourceEl: el };
+    }
+  }
+
+  return null;
+}
+
+/** Format the pill label in English or Simplified Chinese. */
+export function formatSubagentPillLabel(info: SubagentRunningInfo, isZh: boolean): string {
+  if (isZh) {
+    if (info.total !== undefined) {
+      return `${info.running}/${info.total} 个子代理运行中`;
+    }
+    return `${info.running} 个子代理运行中`;
+  }
+  if (info.total !== undefined) {
+    return `${info.running}/${info.total} subagents running`;
+  }
+  return info.running === 1 ? "1 subagent running" : `${info.running} subagents running`;
+}
+
+function detectIsZh(): boolean {
+  const lang = (document.documentElement?.lang || navigator.language || "").toLowerCase();
+  return lang.startsWith("zh");
+}
+
+function resolvePillBeforeEl(composer: HTMLElement): HTMLElement | null {
+  return (
+    composer.querySelector<HTMLElement>(".input-area-container") ??
+    composer.querySelector<HTMLElement>("input-area-v2") ??
+    null
+  );
+}
+
+export default definePlugin({
+  id: "subagentPill",
+  name: "SubagentPill",
+  description:
+    "Show a pill button above the composer displaying how many subagents are currently running. Click it to jump to the active subagent status.",
+  tags: ["Composer", "Notifications"],
+  icon: I.layers,
+  enabledByDefault: true,
+  updated: "2026-12-15",
+  dependencies: ["gemini"],
+
+  start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
+
+    ctx.css(`
+      .ggpp-subagent-pill-wrap {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        width: 100%;
+        margin: 0 auto 8px;
+        pointer-events: none;
+        position: relative;
+        z-index: 2;
+      }
+      .ggpp-subagent-pill {
+        pointer-events: auto;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 14px;
+        border-radius: 9999px;
+        border: 1px solid var(--gem-sys-color--outline-variant, rgba(128, 128, 128, 0.28));
+        background: var(--gem-sys-color--surface-container, #f0f4f9);
+        color: var(--gem-sys-color--on-surface, #1f1f1f);
+        font: 500 13px/1.2 var(--ggpp-font, "Google Sans", system-ui, -apple-system, sans-serif);
+        cursor: pointer;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+        transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+      }
+      .ggpp-subagent-pill:hover,
+      .ggpp-subagent-pill:focus-visible {
+        transform: translateY(-1px);
+        box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+        border-color: var(--gem-sys-color--primary, #1a73e8);
+        outline: none;
+      }
+      .ggpp-subagent-pill:active {
+        transform: translateY(0);
+      }
+      .ggpp-subagent-pill-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--gem-sys-color--primary, #1a73e8);
+        flex-shrink: 0;
+        animation: ggpp-subagent-pulse 1.4s ease-in-out infinite;
+      }
+      .ggpp-subagent-pill-icon {
+        color: var(--gem-sys-color--primary, #1a73e8);
+        flex-shrink: 0;
+      }
+      .ggpp-subagent-pill-text {
+        white-space: nowrap;
+      }
+      @keyframes ggpp-subagent-pulse {
+        0%, 100% {
+          opacity: 1;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 0.35;
+          transform: scale(0.72);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ggpp-subagent-pill,
+        .ggpp-subagent-pill-dot {
+          animation: none;
+          transition: none;
+        }
+      }
+    `);
+
+    let currentComposer: HTMLElement | null = gemini.composer();
+    let activeStatus: ActiveSubagentStatus | null = null;
+    let rafId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let lastLabel = "";
+
+    const dotEl = h("span", { class: "ggpp-subagent-pill-dot", "aria-hidden": "true" });
+    const iconEl = icon(I.layers, 14, { class: "ggpp-subagent-pill-icon" });
+    const textEl = h("span", { class: "ggpp-subagent-pill-text" });
+    const buttonEl = h(
+      "button",
+      {
+        type: "button",
+        class: "ggpp-subagent-pill",
+        "aria-live": "polite",
+        onClick: () => {
+          const target =
+            activeStatus?.sourceEl?.isConnected
+              ? activeStatus.sourceEl
+              : findActiveSubagentStatus(document, {
+                  modelSel: gemini.SEL.modelResponse,
+                  turnSel: gemini.SEL.conversationTurn,
+                  userSel: gemini.SEL.userQuery,
+                  hasPromptContent: gemini.hasUserPromptContent,
+                })?.sourceEl;
+          target?.scrollIntoView({ behavior: "smooth", block: "center" });
+        },
+      },
+      dotEl,
+      iconEl,
+      textEl,
+    );
+    const wrapEl = h("div", { class: "ggpp-subagent-pill-wrap" }, buttonEl);
+
+    function unmountPill() {
+      if (wrapEl.isConnected) {
+        wrapEl.remove();
+      }
+      lastLabel = "";
+    }
+
+    function ensureMounted(composer: HTMLElement) {
+      const beforeEl = resolvePillBeforeEl(composer);
+      if (beforeEl) {
+        if (wrapEl.parentElement !== beforeEl.parentElement || wrapEl.nextElementSibling !== beforeEl) {
+          beforeEl.before(wrapEl);
+        }
+      } else if (wrapEl.parentElement !== composer) {
+        composer.prepend(wrapEl);
+      }
+    }
+
+    function refresh() {
+      if (ctx.signal.aborted) return;
+
+      const status = findActiveSubagentStatus(document, {
+        modelSel: gemini.SEL.modelResponse,
+        turnSel: gemini.SEL.conversationTurn,
+        userSel: gemini.SEL.userQuery,
+        hasPromptContent: gemini.hasUserPromptContent,
+      });
+      activeStatus = status;
+
+      if (!status) {
+        unmountPill();
+        return;
+      }
+
+      const composer = currentComposer?.isConnected ? currentComposer : gemini.composer();
+      currentComposer = composer;
+      if (!composer || !composer.isConnected) {
+        unmountPill();
+        return;
+      }
+
+      const label = formatSubagentPillLabel(status, detectIsZh());
+      if (label !== lastLabel) {
+        textEl.textContent = label;
+        buttonEl.setAttribute("aria-label", label);
+        lastLabel = label;
+      }
+      ensureMounted(composer);
+    }
+
+    function scheduleRefresh() {
+      if (ctx.signal.aborted) return;
+      if (timerId !== null) return;
+      timerId = setTimeout(() => {
+        timerId = null;
+        if (rafId !== null) return;
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          refresh();
+        });
+      }, 60);
+    }
+
+    const observer = new MutationObserver((records) => {
+      for (const rec of records) {
+        const target = rec.target;
+        if (target instanceof Node && wrapEl.contains(target)) continue;
+        scheduleRefresh();
+        return;
+      }
+    });
+    if (document.body) {
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    }
+
+    const stopComposerWatch = gemini.watch(gemini.SEL.composer, (composer) => {
+      currentComposer = composer;
+      scheduleRefresh();
+    });
+
+    const stopResponseWatch = gemini.watch(gemini.SEL.modelResponse, () => {
+      scheduleRefresh();
+    });
+
+    ctx.on("gemini:route", scheduleRefresh);
+    ctx.on("gemini:response-start", scheduleRefresh);
+    ctx.on("gemini:response-end", scheduleRefresh);
+    ctx.on("gemini:generating", scheduleRefresh);
+
+    ctx.cleanup(() => {
+      observer.disconnect();
+      stopComposerWatch();
+      stopResponseWatch();
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      activeStatus = null;
+      unmountPill();
+    });
+
+    refresh();
+  },
+});

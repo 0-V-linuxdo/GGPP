@@ -662,4 +662,304 @@ console.log(JSON.stringify({
     expect(out.restoredAfterSwitchBack).toBe("10.0s");
     expect(out.restoredState).toBe("done");
   });
+
+  test("only keeps or restores timer badge on the latest response and prunes older or stale turns", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let now = 100_000;
+Date.now = () => now;
+const intervals = new Map();
+let nextId = 1;
+globalThis.setInterval = (fn, ms) => { const id = nextId++; intervals.set(id, { fn, ms }); return id; };
+globalThis.clearInterval = (id) => { intervals.delete(id); };
+
+const badges = new Set();
+let docOrderCounter = 1;
+function makeEl(tag, cls = "", children = [], id = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    id,
+    docOrder: docOrderCounter++,
+    dataset: {},
+    attrs: id ? { id } : {},
+    textContent: "",
+    parentNode: null,
+    parentElement: null,
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const i = el.parentNode.children.indexOf(el);
+      return i > 0 ? el.parentNode.children[i - 1] : null;
+    },
+    get lastElementChild() { return el.children[el.children.length - 1] ?? null; },
+    setAttribute(k, v) { el.attrs[k] = v; },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    contains(other) {
+      if (other === el) return true;
+      for (const c of el.children) {
+        if (c.contains(other)) return true;
+      }
+      return false;
+    },
+    compareDocumentPosition(other) {
+      if (!other || other === el) return 0;
+      if (other.docOrder < el.docOrder) return 2; // DOCUMENT_POSITION_PRECEDING
+      if (other.docOrder > el.docOrder) return 4; // DOCUMENT_POSITION_FOLLOWING
+      return 0;
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !el.parentNode) return null;
+      child.remove();
+      const i = el.parentNode.children.indexOf(el);
+      el.parentNode.children.splice(i + 1, 0, child);
+      child.parentNode = el.parentNode;
+      child.parentElement = el.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    append(...nodes) {
+      for (const c of nodes) {
+        c.remove();
+        el.children.push(c);
+        c.parentNode = el;
+        c.parentElement = el;
+        c.isConnected = true;
+      }
+    },
+    remove() {
+      if (el.parentNode) {
+        const i = el.parentNode.children.indexOf(el);
+        if (i >= 0) el.parentNode.children.splice(i, 1);
+      }
+      el.parentNode = null;
+      el.parentElement = null;
+      el.isConnected = false;
+    },
+    querySelector(sel) {
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (sel === "model-thoughts .thoughts-header-button" && c.className === "thoughts-header-button") return c;
+          if (sel.includes('data-state="done"') && c.className === "ggpp-response-timer" && c.dataset.state === "done") return c;
+          const r = walk(c);
+          if (r) return r;
+        }
+        return null;
+      };
+      return walk(el);
+    },
+    closest(sel) {
+      for (let cur = el; cur; cur = cur.parentNode) {
+        if (sel.startsWith(".")) {
+          if ((cur.className || "").split(/\s+/).includes(sel.slice(1))) return cur;
+        } else if (cur.tagName.toLowerCase() === sel.toLowerCase()) {
+          return cur;
+        }
+      }
+      return null;
+    },
+  };
+  for (const c of children) el.append(c);
+  return el;
+}
+
+function buildTurn(respId, userText = "Hello") {
+  const userQuery = makeEl("user-query");
+  userQuery.textContent = userText;
+  const btn = makeEl("button", "thoughts-header-button");
+  const header = makeEl("div", "thoughts-header", [btn]);
+  const thoughts = makeEl("model-thoughts", "", [header]);
+  const resp = makeEl("model-response", "", [thoughts], respId);
+  const turn = makeEl("div", "conversation-container", [userQuery, resp]);
+  return { userQuery, btn, header, resp, turn };
+}
+
+let turns = [buildTurn("r_111111111111", "Prompt 1")];
+let extraUsers = [];
+let generating = false;
+let convId = "chat-multi";
+
+const connectedBadges = () => [...badges].filter((b) => b.isConnected);
+
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; badges.add(el); return el; },
+  addEventListener() {},
+  querySelectorAll(sel) {
+    return [...badges].filter((b) => b.isConnected && (!sel.includes('data-state="done"') || b.dataset.state === "done"));
+  },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const def = mod.default;
+const listeners = new Map();
+const stored = {};
+
+def.start({
+  settings: { keepAfterComplete: true, showTenths: true },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  data: {
+    get: async () => stored,
+    set: async (_k, v) => Object.assign(stored, v),
+  },
+  use() {
+    return {
+      SEL: {
+        modelResponse: "model-response",
+        conversationTurn: ".conversation-container",
+        thoughts: ":is(thinking-overlay, model-thoughts)",
+        userQuery: "user-query",
+      },
+      qa(sel) {
+        if (sel === "model-response") return turns.map((t) => t.resp);
+        if (sel === ".conversation-container") return turns.map((t) => t.turn);
+        if (sel === "user-query") return [...turns.map((t) => t.userQuery), ...extraUsers];
+        return [];
+      },
+      hasUserPromptContent(u) { return Boolean((u.textContent || "").trim()); },
+      route() { return { conversationId: convId, href: "", path: "", isHome: false }; },
+      isGenerating() { return generating; },
+      responseId(el) { return el.id || null; },
+      messageText(el) { return "Reply " + el.id; },
+      watch() { return () => {}; },
+    };
+  },
+});
+
+// 1. Turn 1 runs for 3.0s and finishes -> Turn 1 has done badge "3.0s"
+generating = true;
+listeners.get("gemini:response-start")();
+now += 3000;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: convId });
+const turn1DoneText = turns[0].header.children[1]?.textContent ?? null;
+
+// 2. User sends a new prompt -> Turn 1's done badge vanishes immediately
+listeners.get("gemini:send")();
+const badgesAfterSend = connectedBadges().length;
+const turn1BadgeAfterSend = turns[0].header.children[1] ?? null;
+
+// 3. Turn 2 mounts, runs 4.5s, and finishes -> only Turn 2 has a badge
+turns.push(buildTurn("r_222222222222", "Prompt 2"));
+generating = true;
+listeners.get("gemini:response-start")();
+now += 4500;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: convId });
+const turn1BadgeAfterTurn2 = turns[0].header.children[1] ?? null;
+const turn2DoneText = turns[1].header.children[1]?.textContent ?? null;
+const totalBadgesAfterTurn2 = connectedBadges().length;
+
+// 4. Same-turn tool-pause reactivation (no recent send): continues from 4.5s -> 6.5s without duplicating badges
+now += 5000; // past the 4000ms recent-send window
+generating = true;
+listeners.get("gemini:response-start")();
+now += 2000;
+for (const e of intervals.values()) e.fn();
+const reactivatedText = turns[1].header.children[1]?.textContent ?? null;
+const totalBadgesDuringReactivate = connectedBadges().length;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: convId });
+const reactivatedDoneText = turns[1].header.children[1]?.textContent ?? null;
+
+// 5. Switch away and back with fresh DOM for both turns (both have stored durations) -> only latest turn restored
+convId = "chat-other";
+turns = [buildTurn("r_999999999999", "Other")];
+listeners.get("gemini:route")({ route: { conversationId: "chat-other" }, prev: { conversationId: "chat-multi" } });
+
+convId = "chat-multi";
+turns = [buildTurn("r_111111111111", "Prompt 1"), buildTurn("r_222222222222", "Prompt 2")];
+// Also inject a stray older badge on Turn 1 to verify restoreCompletedBadges prunes it
+const strayOld = globalThis.document.createElement("span");
+strayOld.className = "ggpp-response-timer";
+strayOld.dataset.state = "done";
+strayOld.dataset.elapsedMs = "3000";
+strayOld.textContent = "3.0s";
+turns[0].header.append(strayOld);
+
+listeners.get("gemini:route")({ route: { conversationId: "chat-multi" }, prev: { conversationId: "chat-other" } });
+const turn1AfterRestore = turns[0].header.children[1] ?? null;
+const turn2AfterRestore = turns[1].header.children[1]?.textContent ?? null;
+const totalBadgesAfterRestore = connectedBadges().length;
+
+// 6. A newer real user-query appears after responses[responses.length - 1] -> stale latest response badge is pruned and not restored
+const pendingUser = makeEl("user-query");
+pendingUser.textContent = "Prompt 3 (pending reply)";
+extraUsers = [pendingUser];
+listeners.get("gemini:route")({ route: { conversationId: "chat-multi" }, prev: { conversationId: "chat-multi" } });
+const badgesWhenStaleExisting = connectedBadges().length;
+const turn2WhenStaleExisting = turns[1].header.children[1] ?? null;
+
+// Also verify fresh DOM with newer real user-query does not restore a badge on the stale older response
+turns = [buildTurn("r_111111111111", "Prompt 1"), buildTurn("r_222222222222", "Prompt 2")];
+const pendingUser2 = makeEl("user-query");
+pendingUser2.textContent = "Prompt 3 fresh";
+extraUsers = [pendingUser2];
+listeners.get("gemini:route")({ route: { conversationId: "chat-multi" }, prev: { conversationId: "chat-other" } });
+const badgesWhenStaleFresh = connectedBadges().length;
+
+console.log(JSON.stringify({
+  turn1DoneText,
+  badgesAfterSend,
+  turn1BadgeAfterSend,
+  turn1BadgeAfterTurn2,
+  turn2DoneText,
+  totalBadgesAfterTurn2,
+  reactivatedText,
+  totalBadgesDuringReactivate,
+  reactivatedDoneText,
+  turn1AfterRestore,
+  turn2AfterRestore,
+  totalBadgesAfterRestore,
+  badgesWhenStaleExisting,
+  turn2WhenStaleExisting,
+  badgesWhenStaleFresh,
+}));
+`;
+
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.turn1DoneText).toBe("3.0s");
+    expect(out.badgesAfterSend).toBe(0);
+    expect(out.turn1BadgeAfterSend).toBeNull();
+    expect(out.turn1BadgeAfterTurn2).toBeNull();
+    expect(out.turn2DoneText).toBe("4.5s");
+    expect(out.totalBadgesAfterTurn2).toBe(1);
+    expect(out.reactivatedText).toBe("6.5s");
+    expect(out.totalBadgesDuringReactivate).toBe(1);
+    expect(out.reactivatedDoneText).toBe("6.5s");
+    expect(out.turn1AfterRestore).toBeNull();
+    expect(out.turn2AfterRestore).toBe("6.5s");
+    expect(out.totalBadgesAfterRestore).toBe(1);
+    expect(out.badgesWhenStaleExisting).toBe(0);
+    expect(out.turn2WhenStaleExisting).toBeNull();
+    expect(out.badgesWhenStaleFresh).toBe(0);
+  });
 });

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.128 — 2026-12-15
+
+- **Subagent Status Pill (`subagentPill`)**: Added a default-on pill button above the composer showing the live count of running subagents (supporting English/Chinese and partial-completion counts like `1/2 subagents running`), with smooth scroll-to-status on click and automatic hiding when idle.
+- **Subagent Partial-Completion Status Detection (`gemini`, `chatListStatus`, `chatStateFavicons`)**: Expanded `SUBAGENT_RUNNING_RE` to recognize English/Chinese partial-completion counters (e.g. `1 of 2 subagents running`, `1/2 个子代理正在运行`, excluding `0`) and scanned all `model-response` / `.conversation-container` scopes from the latest real non-empty `user-query` onward so synthetic continuation responses no longer clear the running indicator.
+- **Latest-Only Response Timer (`responseTimer`)**: Prune older timer badges on send, start, attach, finish, and restore so only the reply corresponding to the latest user message retains a timer badge.
+- **Sidebar Status Dot Alignment (`chatListStatus`)**: Hide inactive trailing menu buttons with `display: none !important` when not hovered or focused so the `.ggpp-cls` status dot aligns flush with the spinner column.
+
 ## 0.2.127 — 2026-12-14
 
 - **Plugin consolidation (`BetterComposer`)**: Merged `ComposerBottomOffset`, `ComposerOpacity`, `HideBlueBackground`, and `HideGlowShadow` into a single live-updating **BetterComposer** plugin (`bottomScale`, `opacity`, `blur`, `hideBlueBackground`, `hideGlowShadow`) with one-time automatic migration of existing user settings.

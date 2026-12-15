@@ -399,7 +399,11 @@ export default definePlugin({
       );
       return (
         hasStop ||
-        hasRunningSubagents(document, SEL.modelResponse) ||
+        hasRunningSubagents(document, SEL.modelResponse, {
+          turnSel: SEL.conversationTurn,
+          userSel: SEL.userQuery,
+          hasPromptContent: hasUserPromptContent,
+        }) ||
         hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error) ||
         hasLiveSteerOrPendingContinuation(document, {
           turnSel: SEL.conversationTurn,

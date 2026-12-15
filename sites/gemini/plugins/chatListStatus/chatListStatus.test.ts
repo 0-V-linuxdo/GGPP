@@ -576,4 +576,17 @@ describe("placeStatusMark", () => {
     expect(src).toContain("min-height: 0 !important;");
     expect(src).toContain("gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }");
   });
+
+  test("collapses non-hovered trailing menu siblings with display: none so .ggpp-cls aligns with the spinner column", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain(
+      "gem-nav-list-item[data-test-id='conversation']:not(:hover):not(:focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { display: none !important; }",
+    );
+    expect(src).not.toContain(
+      ".hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { opacity: 0; }",
+    );
+    expect(src).toContain(
+      "gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }",
+    );
+  });
 });

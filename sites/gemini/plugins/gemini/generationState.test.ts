@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 import {
   evaluateAwayCompletion,
   hasActiveThinkingOrToolCall,
+  hasRunningSubagents,
   rowShowsNativeSpinner,
   textIndicatesActiveThinking,
   textIndicatesSubagentsRunning,
@@ -21,13 +22,115 @@ function makeEntry(overrides: Partial<AwayEntry> = {}): AwayEntry {
 }
 
 describe("generationState", () => {
-  it("recognizes English and Chinese subagent running labels", () => {
+  it("recognizes English and Chinese subagent running labels including partial completion", () => {
+    expect(textIndicatesSubagentsRunning("1 of 2 subagents running")).toBe(true);
+    expect(textIndicatesSubagentsRunning("1/2 subagents running")).toBe(true);
     expect(textIndicatesSubagentsRunning("2 subagents running")).toBe(true);
     expect(textIndicatesSubagentsRunning("1 subagent running")).toBe(true);
     expect(textIndicatesSubagentsRunning("subagents running")).toBe(true);
+    expect(textIndicatesSubagentsRunning("10 of 20 subagents running")).toBe(true);
     expect(textIndicatesSubagentsRunning("2 个子代理正在运行")).toBe(true);
+    expect(textIndicatesSubagentsRunning("1/2 个子代理正在运行")).toBe(true);
+    expect(textIndicatesSubagentsRunning("2 个子代理中有 1 个正在运行")).toBe(true);
+    expect(textIndicatesSubagentsRunning("子代理运行中")).toBe(true);
+    expect(textIndicatesSubagentsRunning("1 个子代理运行中")).toBe(true);
+    // Negative cases: 0 running or completed
+    expect(textIndicatesSubagentsRunning("0 of 2 subagents running")).toBe(false);
+    expect(textIndicatesSubagentsRunning("0/2 subagents running")).toBe(false);
+    expect(textIndicatesSubagentsRunning("0 subagents running")).toBe(false);
+    expect(textIndicatesSubagentsRunning("0/2 个子代理正在运行")).toBe(false);
+    expect(textIndicatesSubagentsRunning("0 个子代理正在运行")).toBe(false);
+    expect(textIndicatesSubagentsRunning("2 个子代理中有 0 个正在运行")).toBe(false);
+    expect(textIndicatesSubagentsRunning("2 of 2 subagents completed")).toBe(false);
     expect(textIndicatesSubagentsRunning("Thinking it through...")).toBe(false);
     expect(textIndicatesSubagentsRunning("")).toBe(false);
+  });
+
+  it("hasRunningSubagents detects partial subagent running in parent response before synthetic continuation turn", () => {
+    const makeOrderedNode = (order: number, extra: Record<string, unknown> = {}) => {
+      const node: Record<string, unknown> = {
+        __order: order,
+        compareDocumentPosition(other: { __order?: number }) {
+          const otherOrder = other?.__order ?? -1;
+          if (otherOrder > order) return 4; // DOCUMENT_POSITION_FOLLOWING
+          if (otherOrder < order) return 2; // DOCUMENT_POSITION_PRECEDING
+          return 0;
+        },
+        ...extra,
+      };
+      return node;
+    };
+
+    const userReal = makeOrderedNode(10, { textContent: "并行排查网页与App端冗余文件并汇总清单" });
+    const statusEl = { childElementCount: 0, textContent: "1 of 2 subagents running" };
+    const parentResp = makeOrderedNode(20, {
+      closest: () => null,
+      querySelectorAll: () => [statusEl],
+    });
+    const syntheticUser = makeOrderedNode(30, { textContent: "" });
+    const syntheticActions = { childElementCount: 0, textContent: "Gemini initiated the subagent execution process." };
+    const syntheticResp = makeOrderedNode(40, {
+      closest: () => null,
+      querySelector: (sel: string) => (sel === "message-actions" ? {} : null),
+      querySelectorAll: () => [syntheticActions],
+    });
+
+    const root = {
+      querySelectorAll: (sel: string) => {
+        if (sel === "user-query") return [userReal, syntheticUser];
+        if (sel === "model-response") return [parentResp, syntheticResp];
+        return [];
+      },
+    } as unknown as ParentNode;
+
+    expect(
+      hasRunningSubagents(root, "model-response", {
+        turnSel: ".conversation-container",
+        userSel: "user-query",
+        hasPromptContent: (el) => Boolean((el.textContent ?? "").trim()),
+      }),
+    ).toBe(true);
+  });
+
+  it("hasRunningSubagents ignores running subagent text in an older turn before the latest real user query", () => {
+    const makeOrderedNode = (order: number, extra: Record<string, unknown> = {}) => ({
+      __order: order,
+      compareDocumentPosition(other: { __order?: number }) {
+        const otherOrder = other?.__order ?? -1;
+        if (otherOrder > order) return 4; // DOCUMENT_POSITION_FOLLOWING
+        if (otherOrder < order) return 2; // DOCUMENT_POSITION_PRECEDING
+        return 0;
+      },
+      ...extra,
+    });
+
+    const oldUser = makeOrderedNode(10, { textContent: "Earlier prompt" });
+    const oldStatusEl = { childElementCount: 0, textContent: "1 of 2 subagents running" };
+    const oldResp = makeOrderedNode(20, {
+      closest: () => null,
+      querySelectorAll: () => [oldStatusEl],
+    });
+    const latestUser = makeOrderedNode(30, { textContent: "New prompt" });
+    const latestResp = makeOrderedNode(40, {
+      closest: () => null,
+      querySelectorAll: () => [{ childElementCount: 0, textContent: "All done." }],
+    });
+
+    const root = {
+      querySelectorAll: (sel: string) => {
+        if (sel === "user-query") return [oldUser, latestUser];
+        if (sel === "model-response") return [oldResp, latestResp];
+        return [];
+      },
+    } as unknown as ParentNode;
+
+    expect(
+      hasRunningSubagents(root, "model-response", {
+        turnSel: ".conversation-container",
+        userSel: "user-query",
+        hasPromptContent: (el) => Boolean((el.textContent ?? "").trim()),
+      }),
+    ).toBe(false);
   });
 
   it("recognizes active thinking headers during tool calls and rejects finished summaries", () => {

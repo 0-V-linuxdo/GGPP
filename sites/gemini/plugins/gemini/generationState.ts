@@ -1,7 +1,7 @@
 import { isVisible } from "../../../../src/lib/dom";
 
 export const SUBAGENT_RUNNING_RE =
-  /\b(?:\d+\s+)?subagents?\s+running\b|子代理运行中|个子代理正在运行/i;
+  /^(?!.*\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+running\b)(?!.*(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中)).*(?:\b(?:[1-9]\d*(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+)?subagents?\s+running\b|(?:[1-9]\d*(?:\s*\/\s*\d+)?\s*个\s*)?子代理(?:正在运行|运行中)|\d+\s*个子代理中有\s*[1-9]\d*\s*个\s*(?:正在运行|运行中))/i;
 
 export const ACTIVE_THINKING_TEXT_RE =
   /^(?:thinking(?:\s+it\s+through|\s+about\b.*)?(?:\.\.\.|…)|正在思考.*|思考中.*)$/i;
@@ -75,43 +75,103 @@ export function hasActiveThinkingOrToolCall(
   return false;
 }
 
+const SUBAGENT_CANDIDATE_SEL =
+  "model-thoughts, [data-test-id*='subagent' i], [class*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='status' i], button, span, div";
+
 /**
- * Detect Gemini's active subagent status line (e.g. "2 subagents running"),
- * where the composer Stop button is absent even though the turn is still active.
+ * Detect Gemini's active subagent status line (e.g. "2 subagents running" or
+ * "1 of 2 subagents running"), where the composer Stop button is absent even
+ * though the turn is still active — including when a synthetic continuation
+ * `model-response` has been appended below the parent response.
  */
 export function hasRunningSubagents(
   root: ParentNode,
   modelResponseSel = "model-response",
+  opts: {
+    turnSel?: string;
+    userSel?: string;
+    hasPromptContent?: (userEl: HTMLElement) => boolean;
+  } = {},
 ): boolean {
-  let scope: ParentNode = root;
+  const {
+    turnSel = ".conversation-container",
+    userSel = "user-query",
+    hasPromptContent,
+  } = opts;
+
+  let responses: HTMLElement[] = [];
   try {
-    const responses = [...root.querySelectorAll(modelResponseSel)];
-    if (responses.length > 0) {
-      const lastResp = responses[responses.length - 1] as HTMLElement;
-      scope =
-        (typeof lastResp.closest === "function" ? lastResp.closest(".conversation-container") : null) ?? lastResp;
+    responses = [...root.querySelectorAll<HTMLElement>(modelResponseSel)];
+  } catch {
+    responses = [];
+  }
+
+  const scopes: ParentNode[] = [];
+  const seen = new Set<ParentNode>();
+  const addScope = (node: ParentNode | null | undefined) => {
+    if (!node || seen.has(node)) return;
+    seen.add(node);
+    scopes.push(node);
+  };
+
+  if (responses.length === 0) {
+    addScope(root);
+  } else {
+    let latestRealUser: HTMLElement | null = null;
+    try {
+      const users = [...root.querySelectorAll<HTMLElement>(userSel)];
+      for (let i = users.length - 1; i >= 0; i--) {
+        const u = users[i];
+        const isReal = hasPromptContent
+          ? hasPromptContent(u)
+          : Boolean((u.textContent ?? "").replace(/\s+/g, " ").trim());
+        if (isReal) {
+          latestRealUser = u;
+          break;
+        }
+      }
+    } catch {
+      latestRealUser = null;
     }
-  } catch {
-    scope = root;
+
+    let targetResponses: HTMLElement[];
+    if (latestRealUser && typeof latestRealUser.compareDocumentPosition === "function") {
+      const FOLLOWING = 4; // Node.DOCUMENT_POSITION_FOLLOWING
+      targetResponses = responses.filter((resp) => {
+        try {
+          return (latestRealUser!.compareDocumentPosition(resp) & FOLLOWING) !== 0;
+        } catch {
+          return false;
+        }
+      });
+    } else {
+      targetResponses = responses.slice(-3);
+    }
+
+    for (const resp of targetResponses) {
+      const turnContainer = typeof resp.closest === "function" ? resp.closest(turnSel) : null;
+      addScope(turnContainer ?? resp);
+      if (turnContainer && turnContainer !== resp) {
+        addScope(resp);
+      }
+    }
   }
 
-  let candidates: Element[] = [];
-  try {
-    candidates = [
-      ...scope.querySelectorAll(
-        "model-thoughts, [data-test-id*='subagent' i], [class*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='status' i], button, span, div",
-      ),
-    ];
-  } catch {
-    return false;
-  }
+  for (const scope of scopes) {
+    let candidates: Element[] = [];
+    try {
+      candidates = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
+    } catch {
+      continue;
+    }
 
-  for (const el of candidates) {
-    if (el.childElementCount > 4) continue;
-    const text = el.textContent;
-    if (!textIndicatesSubagentsRunning(text)) continue;
-    if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
-    return true;
+    for (const el of candidates) {
+      if (el.childElementCount > 4) continue;
+      const text = el.textContent;
+      if (!textIndicatesSubagentsRunning(text)) continue;
+      if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
+      return true;
+    }
   }
   return false;
 }
