@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.136 — 2026-12-14
+
+- **AutoConnectors**: Separate injected `@connector` mentions from the user message with a newline (`\n`), and keep the composer plug button background transparent unless hovered.
+- **Gemini core & SubagentPill**: Further exclude thinking-body prose (`.thoughts-content`, `.thought-content`, `.thinking-content`) and composer/queue containers from active-subagent text scanning so idle chats never falsely trigger generating spinners or BetterQueue queueing.
+
 ## 0.2.135 — 2026-12-14
 
 - **Gemini core & SubagentPill**: Ignore `user-query`, `message-content`, `.markdown`, `.model-response-text`, `pre`, `code`, and `blockquote` when scanning for active subagent status text so chat prose mentioning running subagents never leaves `isGenerating()` stuck `true` or causes a permanent sidebar spinner.

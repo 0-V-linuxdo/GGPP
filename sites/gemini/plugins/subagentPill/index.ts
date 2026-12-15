@@ -211,7 +211,7 @@ export function findActiveSubagentStatus(
       const el = candidates[i];
       if (
         typeof el.closest === "function" &&
-        (el.closest("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, #ggpp-layer, message-content, .markdown, .model-response-text, pre, code, blockquote") ||
+        (el.closest("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, #ggpp-layer, .ggpp-queue, .ggpp-queue-tray, message-content, .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, pre, code, blockquote, input-container, input-area-v2, rich-textarea") ||
           (userSel && el.closest(userSel)))
       ) {
         continue;

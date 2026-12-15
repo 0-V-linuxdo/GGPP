@@ -32,10 +32,10 @@ describe("autoConnectors helpers", () => {
 
   test("formatMessageWithConnectors prepends only missing connectors and keeps message intact", () => {
     expect(formatMessageWithConnectors("fix the bug", ["Webcodex", "Mini Rdc"])).toBe(
-      "@Webcodex @Mini Rdc fix the bug",
+      "@Webcodex @Mini Rdc\nfix the bug",
     );
     expect(formatMessageWithConnectors("@Webcodex fix the bug", ["Webcodex", "Mini Rdc"])).toBe(
-      "@Mini Rdc @Webcodex fix the bug",
+      "@Mini Rdc\n@Webcodex fix the bug",
     );
     expect(formatMessageWithConnectors("fix the bug", ["Webcodex"], ["Webcodex"])).toBe("fix the bug");
     expect(formatMessageWithConnectors("fix the bug", [])).toBe("fix the bug");
@@ -92,5 +92,11 @@ describe("autoConnectors helpers", () => {
     expect(src).not.toContain("Auto connectors for this chat:");
     expect(src).not.toContain("当前对话自动连接器：");
     expect(src).toContain(`return isZhLocale() ? "自动连接器" : "Auto connectors";`);
+  });
+
+  test("autoConnectors plug button only shows background on hover", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain(`.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"].ggpp-active:not(:hover)`);
+    expect(src).toContain("background: transparent !important;");
   });
 });

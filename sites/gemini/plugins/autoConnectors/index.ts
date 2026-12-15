@@ -77,7 +77,7 @@ export function formatMessageWithConnectors(
   if (!missing.length) return rawText;
   const prefix = missing.map((c) => `@${c}`).join(" ");
   if (!rawText.trim()) return prefix;
-  return `${prefix} ${rawText}`;
+  return `${prefix}\n${rawText}`;
 }
 
 function isAnyMentionPopupVisible(root: ParentNode = document): boolean {
@@ -100,6 +100,12 @@ export default definePlugin({
     const bar = ctx.use<ChatBarApi>("chatBar");
     const ui = ctx.use<UiApi>("ui");
     const menus = ctx.use<MenusApi>("menus");
+
+    ctx.css(`
+      .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"].ggpp-active:not(:hover) {
+        background: transparent !important;
+      }
+    `);
 
     let assigned = await ctx.data.get<Record<string, string[]>>("assigned", {});
     let catalog = normalizeConnectorList(await ctx.data.get<string[]>("catalog", []));
