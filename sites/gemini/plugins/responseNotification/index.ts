@@ -48,20 +48,28 @@ export default definePlugin({
 
     function chime() {
       audio ??= new AudioContext();
-      const vol = ctx.settings.volume / 100;
-      const t = audio.currentTime;
-      for (const [i, freq] of [880, 1318.5].entries()) {
-        const osc = audio.createOscillator();
-        const gain = audio.createGain();
-        osc.type = "sine";
-        osc.frequency.value = freq;
-        const start = t + i * 0.12;
-        gain.gain.setValueAtTime(0, start);
-        gain.gain.linearRampToValueAtTime(0.25 * vol, start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
-        osc.connect(gain).connect(audio.destination);
-        osc.start(start);
-        osc.stop(start + 0.55);
+      const scheduleNotes = () => {
+        if (!audio) return;
+        const vol = ctx.settings.volume / 100;
+        const t = audio.currentTime;
+        for (const [i, freq] of [880, 1318.5].entries()) {
+          const osc = audio.createOscillator();
+          const gain = audio.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          const start = t + i * 0.12;
+          gain.gain.setValueAtTime(0, start);
+          gain.gain.linearRampToValueAtTime(0.25 * vol, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.5);
+          osc.connect(gain).connect(audio.destination);
+          osc.start(start);
+          osc.stop(start + 0.55);
+        }
+      };
+      if (audio.state === "suspended" && typeof audio.resume === "function") {
+        void audio.resume().then(scheduleNotes).catch(() => {});
+      } else {
+        scheduleNotes();
       }
     }
 
@@ -110,6 +118,26 @@ export default definePlugin({
       const key =
         e.responseId ??
         `${e.conversationId ?? "new"}:${textSample || (e.startedAt ? `t:${e.startedAt}` : String(Date.now()))}`;
+      if (notified.has(key)) return;
+      if (notified.size >= 80) {
+        const oldest = notified.values().next().value;
+        if (oldest !== undefined) notified.delete(oldest);
+      }
+      notified.add(key);
+      if (ctx.settings.onlyWhenHidden && !document.hidden) return;
+      if (ctx.settings.sound) play();
+      notify(e);
+    });
+
+    // Also notify when a reply finishes in another chat (emitted by background/away tracking).
+    ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
+      if (e.error || e.interrupted || !e.conversationId) return;
+      const isCurrent = e.conversationId === gemini.route().conversationId;
+      if (isCurrent && gemini.isGenerating()) return;
+      if (rowShowsNativeSpinner(findSidebarRow(e.conversationId))) return;
+      const key =
+        e.responseId ??
+        `${e.conversationId}:${e.startedAt ? `t:${e.startedAt}` : "elsewhere"}`;
       if (notified.has(key)) return;
       if (notified.size >= 80) {
         const oldest = notified.values().next().value;

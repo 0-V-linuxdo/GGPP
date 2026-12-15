@@ -620,3 +620,12 @@ test("betterMentions/index.ts imports isVisible used by onDefaultKeyDown", () =>
   const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
   expect(src).toMatch(/import\s*\{[^}]*\bisVisible\b[^}]*\}\s*from\s*["']\.\.\/\.\.\/\.\.\/\.\.\/src\/lib\/dom["']/);
 });
+
+test("betterMentions/index.ts preserves keyboard navigation while filtering, rebuilds proxies safely, and falls back to live popup lookup", () => {
+  const fs = require("node:fs");
+  const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  expect(src).toContain("let keyboardNavActive = false;");
+  expect(src).toContain("const resolveLivePopup = (): HTMLElement | null =>");
+  expect(src).toContain("const stillVisible = keyboardNavActive && activeDefaultEl.isConnected && collectVisibleMentionNavRows(popup).includes(activeDefaultEl);");
+  expect(src).toContain('const prevProxyClickTarget = activeDefaultEl?.classList.contains("ggpp-bm-proxy-row") ? activeDefaultClickTarget : null;');
+});

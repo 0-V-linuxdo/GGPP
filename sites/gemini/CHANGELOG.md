@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.139 — 2026-12-15
+- **BetterMentions**: Fix `@` popup keyboard navigation when filtering (`@query`), typing `@` mid-text, pressing arrow keys before debounced scan completes, or when pinned proxies rebuild; suppress native Material focus/selected pseudo-element double highlights.
+- **ResponseNotification & Gemini**: Fix delayed completion notifications/chimes by avoiding `requestAnimationFrame` stalls in background tabs, checking completion immediately on `visibilitychange` and current-chat `net:stream-end`, resuming suspended `AudioContext`, and notifying on `gemini:response-elsewhere`.
+
 ## v0.2.138 (2026-12-15)
 
 - **BetterMentions**: Import missing `isVisible` helper in `betterMentions/index.ts` so `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation skips hidden, collapsed, and moved-to-top items without throwing `ReferenceError`.

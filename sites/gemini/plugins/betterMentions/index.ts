@@ -73,6 +73,13 @@ const CSS = `
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active),
 .ggpp-bm-kbd-nav .ggpp-bm-proxy-row:not(.ggpp-bm-default-active) {
   background: transparent !important;
+  box-shadow: none !important;
+}
+.ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active)::before,
+.ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mat-mdc-focus-indicator::before,
+.ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mdc-list-item__ripple::before {
+  opacity: 0 !important;
+  background: transparent !important;
 }
 .ggpp-bm-has-footer .mat-mdc-menu-content,
 .ggpp-bm-has-footer > :not(.ggpp-bm-row):not(.ggpp-bm-sec-hdr):not(.ggpp-bm-sec-toggle):not(.ggpp-bm-hidden-bar):not(.ggpp-bm-revealed-group):not(.ggpp-bm-pinned-group) {
@@ -878,6 +885,7 @@ export default definePlugin({
     let activeDefaultClickTarget: HTMLElement | null = null;
     let defaultSelectionApplied = false;
     let defaultSelectionIsConnector = false;
+    let keyboardNavActive = false;
     let defaultHoverOrigin: { x: number; y: number } | null = null;
     let synthesizingHover = false;
 
@@ -889,6 +897,7 @@ export default definePlugin({
       document.querySelectorAll(".ggpp-bm-kbd-nav").forEach((el) => el.classList.remove("ggpp-bm-kbd-nav"));
       activeDefaultEl = null;
       activeDefaultClickTarget = null;
+      keyboardNavActive = false;
       defaultHoverOrigin = null;
     };
 
@@ -901,12 +910,25 @@ export default definePlugin({
       visualEl.classList.add("ggpp-bm-default-active");
       activeDefaultEl = visualEl;
       activeDefaultClickTarget = clickTarget;
+      keyboardNavActive = true;
       defaultHoverOrigin = null;
       try {
         visualEl.scrollIntoView?.({ block: "nearest" });
       } catch {
         /* ignore in stubs */
       }
+    };
+
+    const resolveLivePopup = (): HTMLElement | null => {
+      if (activePopup && activePopup.isConnected && isVisible(activePopup)) return activePopup;
+      const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
+      const found = candidates.find((el) => isVisible(el) && isMentionPopup(el, true)) ?? null;
+      if (found) {
+        scan();
+        if (activePopup && activePopup.isConnected && isVisible(activePopup)) return activePopup;
+        return found;
+      }
+      return null;
     };
 
     const onDefaultKeyDown = (e: KeyboardEvent) => {
@@ -916,13 +938,14 @@ export default definePlugin({
       }
       if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
 
-      const popup = activePopup && activePopup.isConnected && isVisible(activePopup) ? activePopup : null;
-      if (
-        popup &&
-        !e.shiftKey &&
-        (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End")
-      ) {
-        const rows = collectVisibleMentionNavRows(popup);
+      const isNavKey = !e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End");
+      const popup = isNavKey ? resolveLivePopup() : (activePopup && activePopup.isConnected && isVisible(activePopup) ? activePopup : null);
+      if (popup && isNavKey) {
+        let rows = collectVisibleMentionNavRows(popup);
+        if (!rows.length) {
+          scan();
+          rows = collectVisibleMentionNavRows(popup);
+        }
         if (!rows.length) return;
         e.preventDefault();
         e.stopPropagation();
@@ -2176,6 +2199,7 @@ export default definePlugin({
         const isDark = ui.theme() === "dark";
         const pinnedSig = `${isDark ? 1 : 0}|${ctx.settings.showControls ? 1 : 0}|${ctx.settings.autoFillMissingIcons ? 1 : 0}|${topKeys.map((k) => `${k}:${JSON.stringify(state.icons[k] ?? null)}`).join(",")}`;
         if (!existingPinnedGroup || existingPinnedGroup.dataset.ggppBmSig !== pinnedSig) {
+          const prevProxyClickTarget = activeDefaultEl?.classList.contains("ggpp-bm-proxy-row") ? activeDefaultClickTarget : null;
           existingPinnedGroup?.remove();
           const group = h(
             "div",
@@ -2186,6 +2210,11 @@ export default definePlugin({
           topPinnedRows.forEach((row, idx) => {
             const proxy = h("div", { class: "ggpp-bm-proxy-row", role: "option" });
             proxyClickTargets.set(proxy, row.el);
+            if (prevProxyClickTarget && prevProxyClickTarget === row.el) {
+              activeDefaultEl = proxy;
+              activeDefaultClickTarget = row.el;
+              proxy.classList.add("ggpp-bm-default-active");
+            }
             const customSpec = state.icons[row.key] ?? null;
             const slot = findItemIconSlot(row.el);
             const iconNode =
@@ -2541,7 +2570,10 @@ export default definePlugin({
       // If an earlier scan only saw non-connector rows (e.g. Skills before Connectors mounted asynchronously),
       // promote selection as soon as the first Connector appears.
       if (isFiltering) {
-        if (activeDefaultEl) clearDefaultSelection();
+        if (activeDefaultEl) {
+          const stillVisible = keyboardNavActive && activeDefaultEl.isConnected && collectVisibleMentionNavRows(popup).includes(activeDefaultEl);
+          if (!stillVisible) clearDefaultSelection();
+        }
         defaultSelectionApplied = true;
         defaultSelectionIsConnector = true;
       } else if (ctx.settings.defaultSelectFirstConnector !== false && (!defaultSelectionApplied || !defaultSelectionIsConnector)) {
@@ -2577,12 +2609,30 @@ export default definePlugin({
       }
     }
 
+    function getEditorTextBeforeCaret(): string {
+      const full = gemini.editorText();
+      try {
+        const ed = gemini.editor();
+        const sel = window.getSelection?.();
+        if (ed && sel && sel.rangeCount > 0 && ed.contains(sel.anchorNode)) {
+          const r = document.createRange();
+          r.setStart(ed, 0);
+          r.setEnd(sel.anchorNode, sel.anchorOffset);
+          const before = r.toString();
+          if (before.includes("@")) return before;
+        }
+      } catch {
+        /* ignore in stubs */
+      }
+      return full;
+    }
+
     function scan() {
       scheduled = false;
       if (mutating) return;
-      const editorText = gemini.editorText();
-      const editorHasAt = /(?:^|\s)@[^\s]*$/.test(editorText);
-      const isFiltering = /(?:^|\s)@[^\s]+$/.test(editorText);
+      const caretText = getEditorTextBeforeCaret();
+      const editorHasAt = /(?:^|\s)@[^\s]*$/.test(caretText) || /@[^\s]*$/.test(caretText);
+      const isFiltering = /(?:^|\s)@[^\s]+$/.test(caretText);
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
       const popups = candidates.filter((el) => isMentionPopup(el, editorHasAt));
       if (!popups.length) {

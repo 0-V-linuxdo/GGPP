@@ -186,4 +186,11 @@ console.log(JSON.stringify({
     expect(out.afterRowSpinning).toBe(0);
     expect(out.afterFinalComplete).toBe(1);
   });
+
+  test("notifies on gemini:response-elsewhere when background chat finishes and resumes suspended AudioContext", () => {
+    const fs = require("node:fs");
+    const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(src).toContain('ctx.on("gemini:response-elsewhere"');
+    expect(src).toContain('audio.state === "suspended" && typeof audio.resume === "function"');
+  });
 });

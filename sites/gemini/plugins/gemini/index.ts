@@ -599,20 +599,37 @@ export default definePlugin({
     }
 
     // At most one pass every ~180 ms: Gemini mutates the DOM thousands of times while loading.
+    // Never schedule via requestAnimationFrame while document.hidden is true: rAF is suspended in
+    // background tabs, which would latch `scheduled = true` and stall completion detection until return.
     let lastTick = 0;
     const schedule = () => {
       domDirty = true;
       if (scheduled) return;
       scheduled = true;
-      const wait = 180 - (Date.now() - lastTick);
-      if (wait > 0) setTimeout(() => nextFrame(tick), wait);
-      else nextFrame(tick);
+      const wait = Math.max(0, 180 - (Date.now() - lastTick));
+      if (document.hidden) {
+        setTimeout(tick, Math.max(wait, 180));
+      } else if (wait > 0) {
+        setTimeout(() => nextFrame(tick), wait);
+      } else {
+        nextFrame(tick);
+      }
     };
 
     const mo = new MutationObserver(schedule);
     mo.observe(document.documentElement, { childList: true, subtree: true });
     ctx.cleanup(() => mo.disconnect());
     window.addEventListener("popstate", schedule, { signal: ctx.signal });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (!document.hidden && (generating || endTimer)) {
+          checkRoute();
+          checkGenerating();
+        }
+      },
+      { signal: ctx.signal },
+    );
     // rAF is paused in background tabs; keep detecting completion there without idle full-DOM scans.
     ctx.setInterval(() => {
       checkRoute();
@@ -890,7 +907,10 @@ export default definePlugin({
       const hasOtherActiveRequests = [...requests.values()].includes(id);
       const info = streams.get(id);
       if (!hasOtherActiveRequests) streams.delete(id);
-      if (id === route.conversationId) return;
+      if (id === route.conversationId) {
+        if (!hasOtherActiveRequests) schedule();
+        return;
+      }
       // The reply text streams in the longest of these requests. When the last one for a chat you left
       // ends, start the confirmation wait; the interval above reports it once nothing restarts.
       const a = away.get(id);

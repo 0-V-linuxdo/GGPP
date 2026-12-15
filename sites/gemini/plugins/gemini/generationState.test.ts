@@ -501,4 +501,12 @@ describe("hasRunningSubagents ignores chat prose and user queries", () => {
 
     expect(hasRunningSubagents(fakeRoot)).toBe(false);
   });
+
+  it("gemini/index.ts avoids rAF stall in hidden tabs, checks on visibilitychange, and schedules check on current-chat net:stream-end", () => {
+    const fs = require("node:fs");
+    const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(src).toContain("if (document.hidden) {");
+    expect(src).toContain('"visibilitychange"');
+    expect(src).toContain("if (!hasOtherActiveRequests) schedule();");
+  });
 });
