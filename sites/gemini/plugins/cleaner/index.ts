@@ -1,6 +1,5 @@
 import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
-import { FOOTER_DISCLAIMER_CSS } from "../hideFooterDisclaimer/index";
 
 const RULES = {
   hideUpgrade: [
@@ -18,13 +17,11 @@ const RULES = {
   ],
 };
 
-/** Display-none rules, plus the footer disclaimer when that switch is on. The disclaimer keeps its box. */
+/** Display-none rules for enabled Cleaner toggles. Footer disclaimer is owned by hideFooterDisclaimer. */
 export function cleanerCss(settings: Record<string, unknown>): string[] {
   const hide = (Object.keys(RULES) as (keyof typeof RULES)[]).filter((k) => settings[k]);
-  const css: string[] = [];
-  if (hide.length) css.push(`${hide.flatMap((k) => RULES[k]).join(",\n")} { display: none !important; }`);
-  if (settings.hideDisclaimer) css.push(FOOTER_DISCLAIMER_CSS);
-  return css;
+  if (!hide.length) return [];
+  return [`${hide.flatMap((k) => RULES[k]).join(",\n")} { display: none !important; }`];
 }
 
 export default definePlugin({
@@ -41,7 +38,6 @@ export default definePlugin({
     hideGetApp: { type: "boolean", label: "Get app button", description: "The \"Get app\" promo in the top bar.", default: true },
     hideBanners: { type: "boolean", label: "Promo banners", description: "Promotional banners and cards.", default: true },
     hideLockedModels: { type: "boolean", label: "Locked models", description: "Models you cannot use (upgrade gated) in the model picker.", default: true },
-    hideDisclaimer: { type: "boolean", label: "Disclaimer line", description: "Hide the footer \"AI can make mistakes\" line in every language, and keep its space so the bottom bar does not shift.", default: false },
   },
   start(ctx) {
     for (const css of cleanerCss(ctx.settings as Record<string, unknown>)) ctx.css(css);

@@ -3,9 +3,6 @@
  * HTML strings: every node is built with createElement / createElementNS.
  */
 
-/** Marks nodes GG++ created, so a later GG++ instance can remove what a dead one left behind. */
-export const OWN = "data-ggpp-own";
-
 type Child = Node | string | number | false | null | undefined | Child[];
 type Props = Record<string, any> & {
   class?: string;
@@ -166,26 +163,4 @@ export function nextFrame(fn: () => void) {
   };
   requestAnimationFrame(run);
   setTimeout(run, 100);
-}
-
-/**
- * Remove everything an earlier GG++ instance left in the page. When the extension is reloaded or
- * updated, the old content script is cut off but its elements and classes stay behind.
- */
-export function sweepLeftovers() {
-  document.querySelectorAll(`[${OWN}], style[data-ggpp], link[data-ggpp], .ggpp-native-item, canvas.ggpp-starry`).forEach((n) => n.remove());
-  for (const el of document.querySelectorAll<HTMLElement>("[class*='ggpp-']")) {
-    [...el.classList].filter((c) => c.startsWith("ggpp-")).forEach((c) => el.classList.remove(c));
-  }
-  for (const el of document.querySelectorAll<HTMLElement>("*")) {
-    for (const attr of [...el.attributes]) {
-      if (!attr.name.startsWith("data-ggpp")) continue;
-      if (attr.name === "data-ggpp-label") el.setAttribute("aria-label", attr.value);
-      if (attr.name === "data-ggpp-blocked") el.style.removeProperty("display");
-      if (attr.name === "data-ggpp-original" && el instanceof HTMLImageElement) el.src = attr.value;
-      el.removeAttribute(attr.name);
-    }
-    for (const prop of [...el.style].filter((p) => p.startsWith("--ggpp-"))) el.style.removeProperty(prop);
-  }
-  delete document.documentElement.dataset.ggppTheme;
 }

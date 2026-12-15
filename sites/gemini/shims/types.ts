@@ -140,8 +140,3 @@ export function definePlugin<S extends SettingsSchema>(def: GgPluginDef<S>) {
   };
 }
 
-export const StartAt = {
-  Init: "Init",
-  DOMContentLoaded: "DOMContentLoaded",
-  SiteReady: "SiteReady",
-} as const;

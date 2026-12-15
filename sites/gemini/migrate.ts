@@ -14,10 +14,6 @@ export function migrateGgSettings() {
 
   let raw: any = null;
   try {
-    const gm = (globalThis as any).GM;
-    // Sync path unavailable; try localStorage mirror / website storage used by older builds.
-  } catch {}
-  try {
     const s = localStorage.getItem(LEGACY_LS);
     if (s) raw = JSON.parse(s);
   } catch {}

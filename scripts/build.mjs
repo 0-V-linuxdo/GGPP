@@ -3,7 +3,7 @@
 //   node scripts/build.mjs            → userscript/GGPP.user.js (+ .dev)
 //   node scripts/build.mjs --dev
 //   USPP_DIR=/path/to/pinned/UserscriptPP node scripts/build.mjs
-import { spawnSync, execSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { prepareRelease } from "./release-output.mjs";
 import { applyUpdateUiPatches } from "./patch-update-ui.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, cpSync } from "node:fs";
