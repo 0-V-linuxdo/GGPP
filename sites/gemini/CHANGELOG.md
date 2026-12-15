@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.130 — 2026-12-15
+
+- **Hide "Answer now" Button (`hideAnswerNow`)**: Added a default-on plugin that hides Gemini's floating "Answer now" / "立即回复" button above the composer while thinking.
+- **Per-Conversation Auto Connectors (`autoConnectors`)**: Added a default-on plugin that lets you select one or more `@connectors` for the current conversation (from the composer toolbar button or conversation `⋮` menu, with passive auto-discovery from `@` popups/chips plus manual entry) and automatically includes missing `@connector` mentions whenever you send a message in that conversation.
+
 ## 0.2.129 — 2026-12-15
 
 - **Clean In-Progress Message Timestamp (`messageTimestamps`)**: Show only the start time (e.g. `11:16`) while a reply is still generating instead of appending a trailing ` - …` placeholder; switch to the full `start - end` range once the reply finishes.

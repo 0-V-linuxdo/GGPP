@@ -7,10 +7,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 const meta = readFileSync(resolve(ROOT, "userscript/GGPP.meta.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.129 with SettingsMenuCleaner, BetterMentions, UILanguageLock, ResponseModel, PreferTask, BetterComposer, ResponseTimer, ThinkingPanel, AutoConnectConnector, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.129/);
-  expect(js).toMatch(/var VERSION = .*?"0\.2\.129"/);
-  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.129"');
+test("hand-spliced userscript is 0.2.130 with SettingsMenuCleaner, BetterMentions, UILanguageLock, ResponseModel, PreferTask, BetterComposer, ResponseTimer, ThinkingPanel, AutoConnectConnector, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.130/);
+  expect(js).toMatch(/var VERSION = .*?"0\.2\.130"/);
+  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.130"');
   expect(js).toContain('id: "settingsMenuCleaner"');
   expect(js).toContain('id: "betterMentions"');
   expect(js).toContain('id: "editMentions"');
@@ -19,6 +19,8 @@ test("hand-spliced userscript is 0.2.129 with SettingsMenuCleaner, BetterMention
   expect(js).toContain('id: "uiLanguageLock"');
   expect(js).toContain('id: "responseTimer"');
   expect(js).toContain('id: "subagentPill"');
+  expect(js).toContain('id: "autoConnectors"');
+  expect(js).toContain('id: "hideAnswerNow"');
   expect(js).toContain('id: "thinkingPanel"');
   expect(js).not.toContain('id: "autoAllow"');
   expect(js).not.toContain('id: "sidebarMore"');
@@ -29,7 +31,7 @@ test("hand-spliced userscript is 0.2.129 with SettingsMenuCleaner, BetterMention
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
-  expect(meta).toMatch(/@version\s+0\.2\.129/);
+  expect(meta).toMatch(/@version\s+0\.2\.130/);
   expect(meta).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
