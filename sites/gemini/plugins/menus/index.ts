@@ -311,7 +311,7 @@ export default definePlugin({
         slot.setAttribute("size", "small");
         return;
       }
-      const svgIcon = icon(iconPaths ?? I.puzzle, 20);
+      const svgIcon = icon(iconPaths ?? I.puzzle, 18, { "stroke-width": "1.7" });
       const wrap = h("span", { class: "ggpp-native-icon" }, svgIcon);
       if (host) {
         wrap.classList.add("gem-menu-item-icon");
@@ -771,6 +771,7 @@ export default definePlugin({
           }
           if (!panel.querySelector(".ggpp-native-item")) fill(panel, lastTrigger);
         };
+        if (panel.querySelector(ITEM)) run();
         nextFrame(run);
         // Hovering one of Gemini's own items closes a flyout opened from ours (respecting safe triangle).
         const offHover = (e: Event) => {

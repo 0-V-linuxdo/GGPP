@@ -68,13 +68,21 @@ const CSS = `
 .ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active .gem-menu-item-label {
   color: var(--gem-sys-color--primary, #a8c7fa);
 }
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active mat-icon {
+  color: var(--gem-sys-color--primary, #a8c7fa);
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20;
+}
 .ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active svg {
   fill: currentColor;
 }
 .ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active,
 .ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .ggpp-rmc-moved-icon,
-.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .gem-menu-item-label {
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .gem-menu-item-label,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active mat-icon {
   color: #ff7a17;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active mat-icon {
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20;
 }
 .ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active svg {
   fill: currentColor;
@@ -159,7 +167,11 @@ function findNativeMenuTemplate(host: HTMLElement): HTMLElement | null {
 }
 
 function buildMovedMenuItem(template: HTMLElement | null, spec: MovedActionSpec, sig: string): HTMLElement {
-  const svgIcon = spec.kind === "like" ? icon(THUMBS_UP_ICON, 20) : icon(I.star, 20);
+  const fontIconName = spec.kind === "like" ? "thumb_up" : "star";
+  const svgIcon =
+    spec.kind === "like"
+      ? icon(THUMBS_UP_ICON, 18, { "stroke-width": "1.7" })
+      : icon(I.star, 18, { "stroke-width": "1.7" });
   let el: HTMLElement;
 
   if (template) {
@@ -199,16 +211,33 @@ function buildMovedMenuItem(template: HTMLElement | null, spec: MovedActionSpec,
       Array.from(el.querySelectorAll<HTMLElement>("gem-icon, mat-icon, .ggpp-native-icon")).find(
         (n) => !n.closest?.(".trailing-container") && !n.classList.contains("gem-menu-item-trailing-icon"),
       ) ?? null;
-    const iconWrap = h(
-      "span",
-      { class: "ggpp-native-icon gem-menu-item-icon ggpp-rmc-moved-icon", "aria-hidden": "true" },
-      svgIcon,
-    );
-    if (leading) {
-      leading.replaceWith(iconWrap);
+    const nativeMatIcon =
+      leading?.tagName?.toLowerCase() === "mat-icon"
+        ? leading
+        : leading?.querySelector?.<HTMLElement>("mat-icon") ?? null;
+    if (leading && nativeMatIcon) {
+      nativeMatIcon.setAttribute("role", "img");
+      nativeMatIcon.setAttribute("aria-hidden", "true");
+      nativeMatIcon.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
+      nativeMatIcon.setAttribute("fonticon", fontIconName);
+      nativeMatIcon.setAttribute("data-mat-icon-type", "font");
+      nativeMatIcon.setAttribute("data-mat-icon-name", fontIconName);
+      nativeMatIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+      if (typeof nativeMatIcon.replaceChildren === "function") nativeMatIcon.replaceChildren();
+      else nativeMatIcon.textContent = "";
+      leading.classList.add("ggpp-rmc-moved-icon");
     } else {
-      iconWrap.classList.add("ggpp-native-icon-pad");
-      el.prepend(iconWrap);
+      const iconWrap = h(
+        "span",
+        { class: "ggpp-native-icon gem-menu-item-icon ggpp-rmc-moved-icon", "aria-hidden": "true" },
+        svgIcon,
+      );
+      if (leading) {
+        leading.replaceWith(iconWrap);
+      } else {
+        iconWrap.classList.add("ggpp-native-icon-pad");
+        el.prepend(iconWrap);
+      }
     }
 
     const textEl = [".gem-menu-item-label", ".label span", ".label"]
@@ -563,14 +592,38 @@ export default definePlugin({
       ((n as Element).classList?.contains("mat-ripple-element") ||
         (n as Element).classList?.contains("ggpp-rmc-moved-item"));
 
+    const isOverlayMutation = (r: MutationRecord): boolean => {
+      const t = r.target as Element | null;
+      if (t?.closest?.(".cdk-overlay-container")) return true;
+      for (const n of Array.from(r.addedNodes)) {
+        if (n.nodeType === 1 && (n as Element).matches?.(".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu']")) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const mo = new MutationObserver((records) => {
       if (mutating) return;
-      const relevant = records.some((r) => {
-        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) return true;
-        for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) return true;
-        return false;
-      });
-      if (relevant) scheduleScan();
+      let relevant = false;
+      let urgentOverlay = false;
+      for (const r of records) {
+        let hit = false;
+        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        if (!hit) {
+          for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        }
+        if (hit) {
+          relevant = true;
+          if (isOverlayMutation(r)) urgentOverlay = true;
+        }
+      }
+      if (urgentOverlay) {
+        scan();
+        scheduleScan();
+      } else if (relevant) {
+        scheduleScan();
+      }
     });
 
     if (document.body) {

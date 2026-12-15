@@ -177,11 +177,19 @@ export default definePlugin({
 
     // Synchronously align the model picker pane in a microtask before the browser paints frame 0
     // so the popup never flashes at CDK's initial position and then shifts sideways.
+    let aligningPane = false;
     const overlayObserver = new MutationObserver(() => {
-      if (silentDepth > 0) return;
+      if (silentDepth > 0 || aligningPane) return;
       const opt = gemini.q(OPTION);
       if (!opt) return;
-      if (!alignModelMenu(opt)) {
+      aligningPane = true;
+      let aligned = false;
+      try {
+        aligned = alignModelMenu(opt);
+      } finally {
+        aligningPane = false;
+      }
+      if (!aligned) {
         void nextFrame(() => {
           const cur = gemini.q(OPTION);
           if (cur && !alignModelMenu(cur)) {
@@ -192,7 +200,12 @@ export default definePlugin({
     });
     const overlayRoot = document.querySelector(".cdk-overlay-container") ?? document.body;
     if (overlayRoot) {
-      overlayObserver.observe(overlayRoot, { childList: true, subtree: true });
+      overlayObserver.observe(overlayRoot, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["style"],
+      });
     }
     ctx.cleanup(() => overlayObserver.disconnect());
 

@@ -660,14 +660,38 @@ export default definePlugin({
       ((n as Element).classList?.contains("mat-ripple-element") ||
         (n as Element).classList?.contains("ggpp-smc-hide-btn"));
 
+    const isOverlayMutation = (r: MutationRecord): boolean => {
+      const t = r.target as Element | null;
+      if (t?.closest?.(".cdk-overlay-container")) return true;
+      for (const n of Array.from(r.addedNodes)) {
+        if (n.nodeType === 1 && (n as Element).matches?.(".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu']")) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const mo = new MutationObserver((records) => {
       if (mutating) return;
-      const relevant = records.some((r) => {
-        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) return true;
-        for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) return true;
-        return false;
-      });
-      if (relevant) scheduleScan();
+      let relevant = false;
+      let urgentOverlay = false;
+      for (const r of records) {
+        let hit = false;
+        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        if (!hit) {
+          for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        }
+        if (hit) {
+          relevant = true;
+          if (isOverlayMutation(r)) urgentOverlay = true;
+        }
+      }
+      if (urgentOverlay) {
+        scan();
+        scheduleScan();
+      } else if (relevant) {
+        scheduleScan();
+      }
     });
     if (document.body) {
       mo.observe(document.body, { childList: true, subtree: true });
