@@ -118,7 +118,7 @@ describe("messageTimestamps reply start-end range formatting", () => {
     ).toBe("23:59 - 00:01");
   });
 
-  test("shows ellipsis while in progress and falls back to single timestamp for historical replies", () => {
+  test("shows only start timestamp while in progress (no trailing placeholder) and for historical replies", () => {
     const start = Date.parse("2026-12-14T20:32:00Z");
     expect(
       formatMessageTimestampRange(start, undefined, {
@@ -128,7 +128,7 @@ describe("messageTimestamps reply start-end range formatting", () => {
         timeZone: "UTC",
         inProgress: true,
       }),
-    ).toBe("20:32 - …");
+    ).toBe("20:32");
     expect(
       formatMessageTimestampRange(start, undefined, {
         showDate: true,

@@ -75,7 +75,7 @@ export function formatMessageTimestampRange(
 ): string {
   const startText = formatMessageTimestamp(start, opts);
   if (end === undefined || !Number.isFinite(end) || end <= 0) {
-    return opts.inProgress ? `${startText} - …` : startText;
+    return startText;
   }
   const effectiveEnd = end < start ? start : end;
   const startDate = new Date(start);
