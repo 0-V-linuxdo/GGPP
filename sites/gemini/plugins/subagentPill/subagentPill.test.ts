@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import {
   findActiveSubagentStatus,
+  formatSubagentPillCompactLabel,
   formatSubagentPillLabel,
+  SUBAGENT_BOT_ICON,
   parseSubagentRunningText,
 } from "./index";
 
@@ -295,5 +297,16 @@ describe("findActiveSubagentStatus", () => {
     );
 
     expect(findActiveSubagentStatus(root as unknown as ParentNode)).toBeNull();
+  });
+});
+
+describe("formatSubagentPillCompactLabel & SUBAGENT_BOT_ICON", () => {
+  it("formats compact capsule labels for English and Chinese", () => {
+    expect(formatSubagentPillCompactLabel({ running: 3 }, false)).toBe("3 subagents");
+    expect(formatSubagentPillCompactLabel({ running: 1 }, false)).toBe("1 subagent");
+    expect(formatSubagentPillCompactLabel({ running: 1, total: 2 }, false)).toBe("1/2 subagents");
+    expect(formatSubagentPillCompactLabel({ running: 3 }, true)).toBe("3 子代理");
+    expect(formatSubagentPillCompactLabel({ running: 1, total: 2 }, true)).toBe("1/2 子代理");
+    expect(SUBAGENT_BOT_ICON.length).toBeGreaterThanOrEqual(4);
   });
 });

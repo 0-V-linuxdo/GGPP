@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adopt, formatQuotedSendText, MAX_AGE, MAX_ITEMS, move, prune, stripUnpersistable, type Item } from "./store";
+import { adopt, formatQuotedSendText, MAX_AGE, MAX_ITEMS, move, normalizeQuote, prune, stripUnpersistable, updateItemText, type Item } from "./store";
 import { computeTrayTop, hasQueueSendBeenAccepted, readComposerNativeQuote, resolveQueueMount } from "./index";
 import { isActionableSendButton } from "../gemini";
 
@@ -179,4 +179,64 @@ test("computeTrayTop clamps queue tray above composer when a native quote pill e
   expect(computeTrayTop(600, 650, 80)).toBe(562);
   // Viewport top floor
   expect(computeTrayTop(2, 40, 80)).toBe(8);
+});
+
+test("multiple queued items preserve distinct native quotes across prune, move, adopt, stripUnpersistable, and JSON reload", () => {
+  const now = 10_000;
+  const q1: Item = { id: "q1", text: "first follow-up", quote: "quote one\r\nline two", model: "Pro", at: now };
+  const q2: Item = { id: "q2", text: "second follow-up", quote: "quote\u00a0two\u200b", model: "Flash", at: now + 1 };
+  const q3: Item = { id: "q3", text: "", quote: "quote only item", model: "", at: now + 2 };
+  const qBlank: Item = { id: "q4", text: "no quote", quote: "   ", model: "", at: now + 3 };
+
+  // Adopt from "new" into a real conversation id while preserving quotes on both existing and adopted items
+  const adopted = adopt({ c1: [q1], new: [q2, q3, qBlank] }, "c1");
+  expect(adopted.c1.map((x) => x.quote)).toEqual(["quote one\r\nline two", "quote\u00a0two\u200b", "quote only item", "   "]);
+
+  // Reorder with move
+  const reordered = move(adopted.c1, "q3", 0);
+  expect(reordered.map((x) => [x.id, x.quote])).toEqual([
+    ["q3", "quote only item"],
+    ["q1", "quote one\r\nline two"],
+    ["q2", "quote\u00a0two\u200b"],
+    ["q4", "   "],
+  ]);
+
+  // Persist -> reload round-trip (stripUnpersistable + JSON + prune)
+  const persisted = JSON.parse(JSON.stringify(prune(stripUnpersistable({ c1: reordered }), now + 10)));
+  const hydrated = prune(persisted, now + 20);
+  expect(hydrated.c1).toEqual([
+    { id: "q3", text: "", quote: "quote only item", model: "", at: now + 2 },
+    { id: "q1", text: "first follow-up", quote: "quote one\nline two", model: "Pro", at: now },
+    { id: "q2", text: "second follow-up", quote: "quote two", model: "Flash", at: now + 1 },
+    { id: "q4", text: "no quote", model: "", at: now + 3 },
+  ]);
+});
+
+test("updateItemText preserves quote when editing text and keeps quote-only items when body is cleared", () => {
+  const items: Item[] = [
+    { id: "q1", text: "old text", quote: "keep this quote", model: "", at: 1 },
+    { id: "q2", text: "plain text", model: "", at: 2 },
+  ];
+
+  // Editing text keeps quote intact
+  const edited = updateItemText(items, "q1", "new text");
+  expect(edited[0]).toEqual({ id: "q1", text: "new text", quote: "keep this quote", model: "", at: 1 });
+
+  // Clearing body text on a quoted item retains the item instead of dropping its quote
+  const clearedQuoted = updateItemText(edited, "q1", "   ");
+  expect(clearedQuoted).toEqual([
+    { id: "q1", text: "", quote: "keep this quote", model: "", at: 1 },
+    { id: "q2", text: "plain text", model: "", at: 2 },
+  ]);
+
+  // Clearing body text on a plain item without quote or attachments removes it
+  const clearedPlain = updateItemText(clearedQuoted, "q2", "");
+  expect(clearedPlain).toEqual([{ id: "q1", text: "", quote: "keep this quote", model: "", at: 1 }]);
+});
+
+test("formatQuotedSendText and normalizeQuote handle blank lines, NBSP, and zero-width chars cleanly", () => {
+  expect(normalizeQuote("  a\u00a0b\u200b  ")).toBe("a b");
+  expect(normalizeQuote("   ")).toBeUndefined();
+  expect(formatQuotedSendText("follow up", "line1\n\nline2")).toBe("> line1\n>\n> line2\n\nfollow up");
+  expect(formatQuotedSendText("follow\u00a0up", "quoted\u00a0text\ufeff")).toBe("> quoted text\n\nfollow up");
 });

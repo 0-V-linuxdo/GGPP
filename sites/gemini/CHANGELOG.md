@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.132 — 2026-12-15
+
+- **BetterQueue Multi-Item Reliability & Manual-Stop Pause (`betterQueue`)**:
+  - Extracted and hardened native quote detection/clearing (`quoteHelper.ts`) and quote persistence (`store.ts`) so multi-item queues preserve native quotes across outer sibling bars, edits, and consecutive sends without losing or leaking quotes.
+  - Added a deduplicated, bounded-retry auto-send scheduler (`autoSendHelper.ts`) wired to `gemini:response-end`, `gemini:generating`, `sendItem` completion, and `gemini:route` so multi-item queues reliably auto-drain without stalling.
+  - Added immediate manual-stop pause detection (`stopPauseHelper.ts`) on capture-phase `pointerdown` + `click` so clicking Stop immediately pauses the queue and cancels pending auto-send timers (never suppressed by `internalStopUntil` for trusted user clicks).
+- **SubagentPill Left Alignment, Bot Icon & Compact Toggle (`subagentPill`)**: Left-aligned the floating pill with the composer, replaced the icon with a Lucide `bot` subagent icon, and added click-to-toggle between the compact capsule (e.g. `3 subagents`) and full running status.
+
 ## 0.2.131 — 2026-12-15
 
 - **Left-Side AutoConnectors Button (`autoConnectors`)**: Moved the per-conversation AutoConnectors button to the left side of the composer inside `.leading-actions-wrapper` (next to the `+` button) instead of the right-side toolbar.

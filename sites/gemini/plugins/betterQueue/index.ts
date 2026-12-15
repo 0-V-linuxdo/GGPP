@@ -6,7 +6,12 @@ import type { CustomInstructionsApi } from "../customInstructions";
 import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
-import { adopt, formatQuotedSendText, MAX_ITEMS, MAX_TEXT, move, prune, stripUnpersistable, type Item, type Queues } from "./store";
+import { adopt, formatQuotedSendText, MAX_ITEMS, MAX_TEXT, move, prune, stripUnpersistable, updateItemText, type Item, type Queues } from "./store";
+import { clearComposerNativeQuote, findComposerNativeQuoteEl, readComposerNativeQuote } from "./quoteHelper";
+import { createAutoSendScheduler } from "./autoSendHelper";
+import { isManualStopEvent } from "./stopPauseHelper";
+
+export { clearComposerNativeQuote, findComposerNativeQuoteEl, readComposerNativeQuote };
 
 /**
  * A message queue for Gemini, which has none: press Enter while a reply is being written and the
@@ -37,80 +42,6 @@ export function resolveQueueMount(composer: HTMLElement): QueueMountTarget {
     areaContainer ??
     composer;
   return { beforeEl, widthRef };
-}
-
-const NATIVE_QUOTE_SEL = [
-  "quoted-text",
-  "selection-quote",
-  "reply-preview",
-  "[data-test-id*='quote' i]",
-  "[class*='quoted-text' i]",
-  "[class*='quote-container' i]",
-  "[class*='quote-preview' i]",
-  "[class*='selection-quote' i]",
-  "[class*='reply-context' i]",
-].join(", ");
-
-const QUOTE_ICON_SEL =
-  "[fonticon='subdirectory_arrow_right'], [data-mat-icon-name='subdirectory_arrow_right'], [fonticon='format_quote'], [data-mat-icon-name='format_quote']";
-
-/** Locate Gemini's native quote pill inside `composer` (outside `.ql-editor` and GG++ nodes). */
-export function findComposerNativeQuoteEl(composer: Element | null | undefined): HTMLElement | null {
-  if (!composer) return null;
-  const isIgnored = (el: Element) =>
-    !!el.closest?.("rich-textarea, .ql-editor, [class*='ggpp-'], .ggpp-q-slot, .leading-actions-wrapper, .trailing-actions-wrapper");
-
-  const direct = composer.querySelector?.<HTMLElement>(NATIVE_QUOTE_SEL);
-  if (direct && !isIgnored(direct) && (direct.textContent ?? "").trim()) {
-    return direct;
-  }
-
-  // Fallback: Gemini's `↳ <quoted text>` pill uses a `subdirectory_arrow_right` icon inside the composer header.
-  const icons = composer.querySelectorAll?.<HTMLElement>(QUOTE_ICON_SEL) ?? [];
-  for (const ic of icons) {
-    if (isIgnored(ic)) continue;
-    let host: HTMLElement | null = ic.parentElement;
-    for (let depth = 0; host && host !== composer && depth < 5; depth++, host = host.parentElement) {
-      if (host.querySelector?.("rich-textarea, .ql-editor")) break;
-      const text = (host.textContent ?? "")
-        .replace(/\b(?:subdirectory_arrow_right|format_quote|close|clear)\b/gi, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (text) return host;
-    }
-  }
-  return null;
-}
-
-/** Extract clean quoted text from Gemini's native composer quote pill, or empty string if absent. */
-export function readComposerNativeQuote(composer: Element | null | undefined): string {
-  const el = findComposerNativeQuoteEl(composer);
-  if (!el) return "";
-  if (typeof el.cloneNode === "function") {
-    const clone = el.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll?.("mat-icon, gem-icon, svg, button, [aria-hidden='true']").forEach((n) => n.remove());
-    const cleaned = (clone.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (cleaned) return cleaned;
-  }
-  return (el.textContent ?? "")
-    .replace(/\b(?:subdirectory_arrow_right|format_quote|close|clear)\b/gi, "")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/** Dismiss Gemini's native composer quote pill if it exposes a close/remove button. */
-export function clearComposerNativeQuote(composer: Element | null | undefined): boolean {
-  const el = findComposerNativeQuoteEl(composer);
-  if (!el) return false;
-  const btns = el.querySelectorAll?.<HTMLButtonElement>("button") ?? [];
-  for (const b of btns) {
-    const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""}`.toLowerCase();
-    if (!label.trim() || /remove|delete|cancel|close|clear|移除|删除|取消|关闭/.test(label)) {
-      b.click();
-      return true;
-    }
-  }
-  return false;
 }
 
 /**
@@ -663,7 +594,7 @@ export default definePlugin({
           void (async () => {
             await until(() => key() !== ak || !gemini.editorText().trim(), 3000);
             await sleep(120);
-            if (key() === ak && !gemini.editorText().trim()) {
+            if (!sending && key() === ak && !gemini.editorText().trim()) {
               gemini.setEditorText(draft);
             }
           })();
@@ -686,43 +617,73 @@ export default definePlugin({
           if (target && key() === ak) {
             setTimeout(() => void sendItem(ak, target, { immediate: true }), 80);
           }
+        } else {
+          autoSend.onSendComplete(k);
         }
       }
     }
 
     function next(k: string) {
-      const first = list(k)[0];
-      if (first && !paused.has(k) && !replying()) void sendItem(k, first);
+      const ak = resolveKey(k);
+      const first = list(ak)[0];
+      if (first && !paused.has(ak) && !replying() && !sending) void sendItem(ak, first);
     }
 
-    // Stopping a reply pauses the queue, so you can step in before the next message goes out.
-    let stoppedAt = 0;
-    document.addEventListener(
-      "click",
-      (e) => {
-        if (Date.now() < internalStopUntil) return;
-        const t = eventElement(e.target);
-        if (!t?.closest?.(gemini.SEL.stop) || t.closest?.(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) return;
-        stoppedAt = Date.now();
-      },
-      { capture: true, signal: ctx.signal },
-    );
-
-    ctx.on("gemini:response-end", (e: ResponseEvent) => {
-      const k = e.conversationId ?? key();
-      if (!k || !list(k).length) return;
-      if (sending || Date.now() < internalStopUntil) return;
-      if (e.interrupted || e.error || Date.now() - stoppedAt < 5000) {
-        stoppedAt = 0;
+    const autoSend = createAutoSendScheduler({
+      resolveKey,
+      getActiveKey: key,
+      hasItems: (k) => list(k).length > 0,
+      isPaused: (k) => paused.has(k),
+      isSending: () => sending,
+      isReplying: replying,
+      pauseKey: (k) => {
         paused.add(k);
         render();
+      },
+      triggerSend: (k) => next(k),
+    });
+    ctx.cleanup(() => autoSend.cancelAll());
+
+    // Stopping a reply pauses the queue immediately so you can step in before the next message goes out.
+    let stoppedAt = 0;
+    const onManualStop = (e: Event) => {
+      if (
+        !isManualStopEvent(e as MouseEvent, {
+          stopSel: gemini.SEL.stop,
+          immersiveSel: gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip,
+          internalStopActive: Date.now() < internalStopUntil,
+        })
+      ) {
         return;
       }
-      // Let Gemini finish rendering the reply before the next send.
-      setTimeout(() => next(k), 800);
+      internalStopUntil = 0;
+      stoppedAt = Date.now();
+      pendingImmediate = null;
+      autoSend.onManualPauseOrStop();
+      const k = key();
+      if (k && list(k).length) {
+        paused.add(k);
+        render();
+      }
+    };
+    document.addEventListener("pointerdown", onManualStop, { capture: true, signal: ctx.signal });
+    document.addEventListener("click", onManualStop, { capture: true, signal: ctx.signal });
+
+    ctx.on("gemini:response-end", (e: ResponseEvent) => {
+      autoSend.onResponseEnd({
+        conversationId: e.conversationId,
+        interrupted: e.interrupted,
+        error: e.error,
+        stoppedAt,
+        internalStopUntil,
+        onManualStopConsumed: () => {
+          stoppedAt = 0;
+        },
+      });
     });
 
     ctx.on("gemini:route", ({ route, prev }: { route: Route; prev: Route }) => {
+      let adoptedFromNew = false;
       if (
         prev.conversationId === null &&
         route.conversationId &&
@@ -731,12 +692,14 @@ export default definePlugin({
       ) {
         queues = adopt(queues, route.conversationId);
         adoptedNewKey = route.conversationId;
+        adoptedFromNew = true;
         if (paused.delete("new")) paused.add(route.conversationId);
         save();
       }
       refreshSidebarIds();
       if (route.conversationId) knownSidebarIds.add(route.conversationId);
       render();
+      autoSend.onRouteChange(keyOf(route), { adoptedFromNew });
     });
 
     // ---------- tray ----------
@@ -823,8 +786,7 @@ export default definePlugin({
           e.stopPropagation();
           const text = await ui.prompt({ title: "Edit queued message", value: it.text, multiline: true });
           if (text === null) return;
-          const t = text.trim().slice(0, MAX_TEXT);
-          setList(k, t || it.attachments?.length ? list(k).map((x) => (x.id === it.id ? { ...x, text: t } : x)) : list(k).filter((x) => x.id !== it.id));
+          setList(k, updateItemText(list(k), it.id, text));
         }),
         replying() &&
           items.length > 1 &&
@@ -1072,7 +1034,10 @@ export default definePlugin({
       }),
     );
     // The state line and send buttons follow the reply starting and stopping.
-    ctx.on("gemini:generating", () => render());
+    ctx.on("gemini:generating", (isGen: boolean) => {
+      render();
+      autoSend.onGeneratingChange(isGen);
+    });
     ctx.on("settings:betterQueue", () => {
       save();
       render();

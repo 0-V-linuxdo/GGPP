@@ -25,6 +25,16 @@ export interface FindActiveSubagentOptions {
   hasPromptContent?: (el: HTMLElement) => boolean;
 }
 
+/** Lucide "bot" icon (24x24 stroke paths) for subagent status. */
+export const SUBAGENT_BOT_ICON = [
+  "M12 8V4H8",
+  "M6 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z",
+  "M2 14h2",
+  "M20 14h2",
+  "M15 13v2",
+  "M9 13v2",
+];
+
 const MAX_STATUS_TEXT_LEN = 80;
 const DOCUMENT_POSITION_FOLLOWING = 4;
 
@@ -226,6 +236,18 @@ export function formatSubagentPillLabel(info: SubagentRunningInfo, isZh: boolean
   return info.running === 1 ? "1 subagent running" : `${info.running} subagents running`;
 }
 
+export function formatSubagentPillCompactLabel(
+  info: SubagentRunningInfo,
+  isZh: boolean,
+): string {
+  const { running, total } = info;
+  if (typeof total === "number" && total > 0) {
+    return isZh ? `${running}/${total} 子代理` : `${running}/${total} subagents`;
+  }
+  if (isZh) return `${running} 子代理`;
+  return running === 1 ? "1 subagent" : `${running} subagents`;
+}
+
 function detectIsZh(): boolean {
   const lang = (document.documentElement?.lang || navigator.language || "").toLowerCase();
   return lang.startsWith("zh");
@@ -245,7 +267,7 @@ export default definePlugin({
   description:
     "Show a pill button above the composer displaying how many subagents are currently running. Click it to jump to the active subagent status.",
   tags: ["Composer", "Notifications"],
-  icon: I.layers,
+  icon: SUBAGENT_BOT_ICON,
   enabledByDefault: true,
   updated: "2026-12-15",
   dependencies: ["gemini"],
@@ -256,10 +278,12 @@ export default definePlugin({
     ctx.css(`
       .ggpp-subagent-pill-wrap {
         display: flex;
-        justify-content: center;
+        justify-content: flex-start;
         align-items: center;
         width: 100%;
-        margin: 0 auto 8px;
+        margin: 0 0 8px;
+        padding-inline-start: 4px;
+        box-sizing: border-box;
         pointer-events: none;
         position: relative;
         z-index: 2;
@@ -288,6 +312,15 @@ export default definePlugin({
       }
       .ggpp-subagent-pill:active {
         transform: translateY(0);
+      }
+      .ggpp-subagent-pill.ggpp-compact {
+        padding: 3px 10px;
+        gap: 0;
+        font-size: 12px;
+      }
+      .ggpp-subagent-pill.ggpp-compact .ggpp-subagent-pill-dot,
+      .ggpp-subagent-pill.ggpp-compact .ggpp-subagent-pill-icon {
+        display: none;
       }
       .ggpp-subagent-pill-dot {
         width: 8px;
@@ -328,27 +361,38 @@ export default definePlugin({
     let rafId: number | null = null;
     let timerId: ReturnType<typeof setTimeout> | null = null;
     let lastLabel = "";
+    let collapsed = false;
 
     const dotEl = h("span", { class: "ggpp-subagent-pill-dot", "aria-hidden": "true" });
-    const iconEl = icon(I.layers, 14, { class: "ggpp-subagent-pill-icon" });
+    const iconEl = icon(SUBAGENT_BOT_ICON, 15, { class: "ggpp-subagent-pill-icon" });
     const textEl = h("span", { class: "ggpp-subagent-pill-text" });
+
+    function applyLabel(status: ActiveSubagentStatus) {
+      const zh = detectIsZh();
+      const label = collapsed
+        ? formatSubagentPillCompactLabel(status, zh)
+        : formatSubagentPillLabel(status, zh);
+      buttonEl.classList.toggle("ggpp-compact", collapsed);
+      buttonEl.setAttribute("aria-expanded", String(!collapsed));
+      if (label !== lastLabel) {
+        textEl.textContent = label;
+        buttonEl.setAttribute("aria-label", label);
+        lastLabel = label;
+      }
+    }
+
     const buttonEl = h(
       "button",
       {
         type: "button",
         class: "ggpp-subagent-pill",
         "aria-live": "polite",
-        onClick: () => {
-          const target =
-            activeStatus?.sourceEl?.isConnected
-              ? activeStatus.sourceEl
-              : findActiveSubagentStatus(document, {
-                  modelSel: gemini.SEL.modelResponse,
-                  turnSel: gemini.SEL.conversationTurn,
-                  userSel: gemini.SEL.userQuery,
-                  hasPromptContent: gemini.hasUserPromptContent,
-                })?.sourceEl;
-          target?.scrollIntoView({ behavior: "smooth", block: "center" });
+        "aria-expanded": "true",
+        onClick: (e: MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          collapsed = !collapsed;
+          if (activeStatus) applyLabel(activeStatus);
         },
       },
       dotEl,
@@ -398,12 +442,7 @@ export default definePlugin({
         return;
       }
 
-      const label = formatSubagentPillLabel(status, detectIsZh());
-      if (label !== lastLabel) {
-        textEl.textContent = label;
-        buttonEl.setAttribute("aria-label", label);
-        lastLabel = label;
-      }
+      applyLabel(status);
       ensureMounted(composer);
     }
 

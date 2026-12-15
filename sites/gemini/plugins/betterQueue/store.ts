@@ -18,31 +18,79 @@ export interface Item {
   attachments?: AttachmentMeta[];
 }
 
-/** Combine a queued message's captured native quote and body text into markdown quote format. */
-export function formatQuotedSendText(text: string, quote?: string): string {
-  const q = (quote ?? "").replace(/\r\n?/g, "\n").trim();
-  const body = text.replace(/\r\n?/g, "\n").trim();
-  if (!q) return body;
-  const quoted = q
-    .split("\n")
-    .map((line) => (/^\s*>/.test(line) ? line : `> ${line}`))
-    .join("\n");
-  return body ? `${quoted}\n\n${body}` : quoted;
-}
-
 export type Queues = Record<string, Item[]>;
 
 export const MAX_ITEMS = 30;
 export const MAX_AGE = 24 * 60 * 60_000;
 export const MAX_TEXT = 100_000;
 
-/** Drop stale items, cap each queue, and drop empty queues and the unsaved "new" chat. */
+/** Normalize a captured native quote string, returning undefined when empty. */
+export function normalizeQuote(quote?: unknown): string | undefined {
+  if (typeof quote !== "string") return undefined;
+  const cleaned = quote
+    .replace(/\r\n?/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .trim()
+    .slice(0, MAX_TEXT);
+  return cleaned || undefined;
+}
+
+/** Combine a queued message's captured native quote and body text into markdown quote format. */
+export function formatQuotedSendText(text: string, quote?: string): string {
+  const q = normalizeQuote(quote) ?? "";
+  const body = text
+    .replace(/\r\n?/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .trim();
+  if (!q) return body;
+  const quoted = q
+    .split("\n")
+    .map((line) => {
+      if (!line.trim()) return ">";
+      return /^\s*>/.test(line) ? line : `> ${line}`;
+    })
+    .join("\n");
+  return body ? `${quoted}\n\n${body}` : quoted;
+}
+
+/** Drop stale items, cap each queue, preserve valid quotes, and drop empty queues and the unsaved "new" chat. */
 export function prune(q: Queues, now: number): Queues {
   const out: Queues = {};
   for (const [key, items] of Object.entries(q)) {
     if (key === "new" || !Array.isArray(items)) continue;
-    const fresh = items.filter((i) => i && typeof i.text === "string" && now - i.at < MAX_AGE).slice(0, MAX_ITEMS);
+    const fresh: Item[] = [];
+    for (const i of items) {
+      if (!i || typeof i.text !== "string" || now - i.at >= MAX_AGE) continue;
+      const quote = normalizeQuote(i.quote);
+      if (quote !== undefined) {
+        fresh.push(quote === i.quote ? i : { ...i, quote });
+      } else if ("quote" in i) {
+        const { quote: _drop, ...rest } = i;
+        fresh.push(rest);
+      } else {
+        fresh.push(i);
+      }
+      if (fresh.length >= MAX_ITEMS) break;
+    }
     if (fresh.length) out[key] = fresh;
+  }
+  return out;
+}
+
+/** Update a queued item's body text while preserving its quote/attachments; drop only if all content is empty. */
+export function updateItemText(items: Item[], id: string, nextText: string): Item[] {
+  const t = nextText.trim().slice(0, MAX_TEXT);
+  const out: Item[] = [];
+  for (const x of items) {
+    if (x.id !== id) {
+      out.push(x);
+      continue;
+    }
+    if (t || x.attachments?.length || normalizeQuote(x.quote)) {
+      out.push({ ...x, text: t });
+    }
   }
   return out;
 }
