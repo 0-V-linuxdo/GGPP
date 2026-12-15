@@ -736,8 +736,10 @@ export default definePlugin({
         (anchor ? native[native.length - 2] : pool[pool.length - 1]) ??
         native[0];
       const nodes = list.map((item) => makeItem(template, item, c, panel));
+      const moved = [...panel.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-item")];
+      const tail = moved.length ? moved[moved.length - 1] : native[native.length - 1];
       if (anchor) anchor.before(...nodes);
-      else native[native.length - 1].after(h("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes);
+      else tail.after(h("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes);
     }
 
     ctx.css(`

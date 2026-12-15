@@ -650,4 +650,13 @@ describe("responseMenuCleaner inline action & menus coexistence", () => {
     const menusSrc = readFileSync(new URL("../menus/index.ts", import.meta.url), "utf8");
     expect(menusSrc).toContain('!panel.querySelector(".ggpp-native-item:not(.ggpp-rmc-moved-item)")');
   });
+
+  test("menus/index.ts inserts ggpp-native-sep after .ggpp-rmc-moved-item and syncMovedMenuItems anchors before ggpp-native-sep", async () => {
+    const { readFileSync } = await import("node:fs");
+    const menusSrc = readFileSync(new URL("../menus/index.ts", import.meta.url), "utf8");
+    expect(menusSrc).toContain('const moved = [...panel.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-item")];');
+    expect(menusSrc).toContain('tail.after(h("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes)');
+    const rmcSrc = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(rmcSrc).toContain('el.classList.contains("ggpp-native-sep")');
+  });
 });

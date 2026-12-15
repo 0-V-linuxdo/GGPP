@@ -321,20 +321,24 @@ export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActi
 
   const template = findNativeMenuTemplate(host);
 
-  // Insert right before the footer divider (or before the model footer) when present.
+  // Insert right before the footer divider (native or GG++ .ggpp-native-sep) or before the model footer when present.
   const children = Array.from(host.children) as HTMLElement[];
+  const isFooterSep = (el: HTMLElement) =>
+    isResponseDividerElement(el) || el.classList.contains("ggpp-native-sep");
+  const isModelFooter = (el: HTMLElement) =>
+    el.classList.contains("ggpp-native-info") || MODEL_FOOTER_RE.test(normalizeResponseMenuLabel(el.textContent ?? ""));
   let insertAnchor: HTMLElement | null = null;
   for (let i = 0; i < children.length; i++) {
     const child = children[i];
     if (child.classList.contains("ggpp-rmc-moved-item")) continue;
-    if (isResponseDividerElement(child)) {
-      const next = children[i + 1];
-      if (next && MODEL_FOOTER_RE.test(normalizeResponseMenuLabel(next.textContent ?? ""))) {
+    if (isFooterSep(child)) {
+      const next = children.slice(i + 1).find((n) => !n.classList.contains("ggpp-rmc-moved-item"));
+      if (next && isModelFooter(next)) {
         insertAnchor = child;
         break;
       }
     }
-    if (MODEL_FOOTER_RE.test(normalizeResponseMenuLabel(child.textContent ?? ""))) {
+    if (isModelFooter(child)) {
       insertAnchor = child;
       break;
     }
@@ -344,6 +348,14 @@ export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActi
     const sig = `${spec.kind}|${spec.active ? 1 : 0}|${spec.label}|${template ? "tpl" : "fb"}`;
     let btn = host.querySelector<HTMLElement>(`.ggpp-rmc-moved-item[data-ggpp-rmc-moved="${spec.kind}"]`);
     if (btn && btn.getAttribute("data-ggpp-rmc-sig") === sig) {
+      if (
+        insertAnchor &&
+        insertAnchor.parentElement === host &&
+        typeof btn.compareDocumentPosition === "function" &&
+        (btn.compareDocumentPosition(insertAnchor) & 4) === 0
+      ) {
+        host.insertBefore(btn, insertAnchor);
+      }
       continue;
     }
     if (btn) btn.remove();
