@@ -23,7 +23,6 @@ static void GGPPPreferTaskResetForNewChat(NSString *reason);
 static BOOL GGPPIdentLooksModePill(NSString *ident, BOOL assign);
 static BOOL GGPPTextLooksAskMode(NSString *text);
 static BOOL GGPPTextLooksTaskMode(NSString *text);
-static NSString *GGPPViewAxIdent(NSView *view);
 static void GGPPPreferTaskHideChatComposers(NSWindow *window);
 static void GGPPPreferTaskRestoreChatComposers(void);
 static BOOL GGPPWindowHasTaskComposer(NSWindow *window);
@@ -91,16 +90,6 @@ static NSString *GGPPAxString(AXUIElementRef el, CFStringRef attr) {
 static BOOL GGPPPreferTaskEnabled(void) {
     GGPPPatch *patch = GGPPPatchNamed(@"preferTask");
     return patch ? GGPPEffectiveOn(patch) : NO;
-}
-
-static BOOL GGPPTitleLooksNewChat(NSString *title) {
-    if (title.length == 0) {
-        return NO;
-    }
-    return [title localizedCaseInsensitiveContainsString:@"New chat"] ||
-           [title localizedCaseInsensitiveContainsString:@"新聊天"] ||
-           [title localizedCaseInsensitiveContainsString:@"新对话"] ||
-           [title containsString:@"发起新对话"];
 }
 
 static BOOL GGPPTitleLooksThread(NSString *title) {
@@ -181,7 +170,7 @@ static void GGPPLogAxButtonOnce(NSString *ident, NSString *desc, NSString *title
 }
 
 static void GGPPClickTaskIfNeeded(id element, NSWindow *window);
-BOOL GGPPAnyWindowIsTaskMode(void);
+static BOOL GGPPAnyWindowIsTaskMode(void);
 
 static BOOL GGPPNoDictationEnabled(void) {
     GGPPPatch *patch = GGPPPatchNamed(@"noDictation");
@@ -335,6 +324,8 @@ static NSMapTable<NSView *, id> *GGPPPreviousMasks;
 static NSMapTable<NSWindow *, NSValue *> *GGPPStcFrames;
 static NSMapTable<NSWindow *, NSMutableArray<NSValue *> *> *GGPPSendFrames;
 static NSMapTable<NSWindow *, NSNumber *> *GGPPComposerHasText;
+static NSMapTable<NSWindow *, NSNumber *> *GGPPComposerHasTextAt;
+static NSMapTable<NSWindow *, NSView *> *GGPPKnownComposerEditors;
 static NSMapTable<NSWindow *, NSNumber *> *GGPPTaskSelected;
 static NSMapTable<NSWindow *, NSValue *> *GGPPModelFrames;
 static NSMapTable<NSWindow *, NSMutableArray<NSValue *> *> *GGPPModePillFrames;
@@ -1054,6 +1045,8 @@ static void GGPPEnsureAppKitState(void) {
         GGPPStcFrames = [NSMapTable weakToStrongObjectsMapTable];
         GGPPSendFrames = [NSMapTable weakToStrongObjectsMapTable];
         GGPPComposerHasText = [NSMapTable weakToStrongObjectsMapTable];
+        GGPPComposerHasTextAt = [NSMapTable weakToStrongObjectsMapTable];
+        GGPPKnownComposerEditors = [NSMapTable weakToWeakObjectsMapTable];
         GGPPTaskSelected = [NSMapTable weakToStrongObjectsMapTable];
         GGPPModelFrames = [NSMapTable weakToStrongObjectsMapTable];
         GGPPModePillFrames = [NSMapTable weakToStrongObjectsMapTable];
@@ -1319,7 +1312,7 @@ BOOL GGPPWindowIsTaskMode(NSWindow *window) {
     return flag.boolValue && GGPPWindowIsNewChat(window);
 }
 
-BOOL GGPPAnyWindowIsTaskMode(void) {
+static BOOL GGPPAnyWindowIsTaskMode(void) {
     if (!GGPPTaskSelected) {
         return NO;
     }
@@ -2381,20 +2374,6 @@ static BOOL GGPPIdentLooksModePill(NSString *ident, BOOL assign) {
     return [folded containsString:@"input-mode-ask"];
 }
 
-static NSString *GGPPViewAxIdent(NSView *view) {
-    NSString *ident = view.identifier ?: @"";
-    @try {
-        if ([view respondsToSelector:@selector(accessibilityIdentifier)]) {
-            NSString *ax = [view accessibilityIdentifier];
-            if (ax.length) {
-                ident = ax;
-            }
-        }
-    } @catch (__unused NSException *ex) {
-    }
-    return ident;
-}
-
 static void GGPPScanPreferTask(void) {
     if (!GGPPPreferTaskEnabled()) {
         return;
@@ -2795,12 +2774,6 @@ static void GGPPRemoveCovers(NSWindow *window) {
     }
 }
 
-void GGPPStripStaleMicCovers(void) {
-    for (NSWindow *window in [NSApp windows]) {
-        GGPPRemoveCovers(window);
-    }
-}
-
 static void GGPPApplyMask(NSView *host, NSArray<NSValue *> *holes) {
     if (!host) {
         return;
@@ -2994,11 +2967,11 @@ static NSRect GGPPWindowRectInView(NSView *host, NSRect winRect) {
         return NSZeroRect;
     }
     NSRect local = winRect;
-    local.origin.x = NSMinX(winRect) - NSMinX(hostWin);
+    local.origin.x = NSMinX(host.bounds) + (NSMinX(winRect) - NSMinX(hostWin));
     if (host.isFlipped) {
-        local.origin.y = NSMaxY(hostWin) - NSMaxY(winRect);
+        local.origin.y = NSMinY(host.bounds) + (NSMaxY(hostWin) - NSMaxY(winRect));
     } else {
-        local.origin.y = NSMinY(winRect) - NSMinY(hostWin);
+        local.origin.y = NSMinY(host.bounds) + (NSMinY(winRect) - NSMinY(hostWin));
     }
     return local;
 }
@@ -3064,7 +3037,7 @@ static NSRect GGPPTightKillFromMic(NSView *host, NSView *mic) {
 }
 
 static BOOL GGPPHideMicGlyph(NSView *mic);
-static NSView *GGPPFindMicButton(NSWindow *window);
+static NSArray<NSView *> *GGPPFindAllMicButtons(NSWindow *window);
 
 static NSView *GGPPMicViewForLayer(CALayer *layer) {
     for (CALayer *current = layer; current; current = current.superlayer) {
@@ -3136,26 +3109,46 @@ static BOOL GGPPViewLooksComposerEditor(NSView *view) {
         return NO;
     }
     if ([view isKindOfClass:[NSTextView class]]) {
-        return YES;
+        return GGPPIsComposerTextView((NSTextView *)view);
     }
     NSString *cls = NSStringFromClass(view.class);
-    return [cls containsString:@"RichNSTextView"] || [cls containsString:@"TextView"];
+    if ([cls containsString:@"RichNSTextView"]) {
+        return YES;
+    }
+    if ([cls containsString:@"RichTextScrollView"] && [view isKindOfClass:[NSScrollView class]]) {
+        NSView *doc = [(NSScrollView *)view documentView];
+        return [doc isKindOfClass:[NSTextView class]] && GGPPIsComposerTextView((NSTextView *)doc);
+    }
+    return NO;
 }
 
 static BOOL GGPPScanComposerHasText(NSWindow *window) {
     if (!window) {
         return NO;
     }
+    GGPPEnsureAppKitState();
+    NSView *known = [GGPPKnownComposerEditors objectForKey:window];
+    if (known && known.window == window && !known.hidden && GGPPViewLooksComposerEditor(known)) {
+        return GGPPEditorTextPlaceholderGone(known);
+    }
     NSResponder *fr = window.firstResponder;
     if ([fr isKindOfClass:[NSView class]]) {
         NSView *node = (NSView *)fr;
         for (NSInteger hop = 0; hop < 8 && node; hop++, node = node.superview) {
-            if (GGPPViewLooksComposerEditor(node) && GGPPEditorTextPlaceholderGone(node)) {
-                return YES;
+            if (GGPPViewLooksComposerEditor(node)) {
+                [GGPPKnownComposerEditors setObject:node forKey:window];
+                if (GGPPEditorTextPlaceholderGone(node)) {
+                    return YES;
+                }
             }
-            if ([node isKindOfClass:[NSScrollView class]] &&
-                GGPPEditorTextPlaceholderGone([(NSScrollView *)node documentView])) {
-                return YES;
+            if ([node isKindOfClass:[NSScrollView class]]) {
+                NSView *doc = [(NSScrollView *)node documentView];
+                if (GGPPViewLooksComposerEditor(doc)) {
+                    [GGPPKnownComposerEditors setObject:doc forKey:window];
+                    if (GGPPEditorTextPlaceholderGone(doc)) {
+                        return YES;
+                    }
+                }
             }
         }
     }
@@ -3170,8 +3163,9 @@ static BOOL GGPPScanComposerHasText(NSWindow *window) {
         NSView *view = stack.lastObject;
         [stack removeLastObject];
         visits += 1;
-        if (GGPPViewLooksComposerEditor(view) && GGPPEditorTextPlaceholderGone(view)) {
-            return YES;
+        if (GGPPViewLooksComposerEditor(view)) {
+            [GGPPKnownComposerEditors setObject:view forKey:window];
+            return GGPPEditorTextPlaceholderGone(view);
         }
         if (view.subviews.count) {
             [stack addObjectsFromArray:view.subviews];
@@ -3186,11 +3180,14 @@ static BOOL GGPPWindowComposerHasText(NSWindow *window) {
     }
     GGPPEnsureAppKitState();
     NSNumber *cached = [GGPPComposerHasText objectForKey:window];
-    if (cached && cached.boolValue) {
-        return YES;
+    NSNumber *at = [GGPPComposerHasTextAt objectForKey:window];
+    NSTimeInterval now = CACurrentMediaTime();
+    if (cached != nil && at != nil && (now - at.doubleValue) < 0.25) {
+        return cached.boolValue;
     }
     BOOL found = GGPPScanComposerHasText(window);
     [GGPPComposerHasText setObject:@(found) forKey:window];
+    [GGPPComposerHasTextAt setObject:@(now) forKey:window];
     return found;
 }
 
@@ -3244,8 +3241,8 @@ static BOOL GGPPLayerLooksLikeComposerGlyph(NSView *host, CALayer *layer, NSRect
     if (!host || NSWidth(host.bounds) < 160.0) {
         return NO;
     }
-    if (NSMaxX(layerRect) < NSWidth(host.bounds) - 132.0 &&
-        NSMinX(layerRect) >= 0.0 &&
+    if (NSMaxX(layerRect) < NSMaxX(host.bounds) - 132.0 &&
+        NSMinX(layerRect) >= NSMinX(host.bounds) &&
         w >= 4.0 && h >= 4.0 && w <= 80.0 && h <= 48.0) {
         return YES;
     }
@@ -3311,9 +3308,29 @@ static NSRect GGPPLayerRectInView(NSView *host, CALayer *layer) {
     NSRect rect = NSMakeRect(frame.origin.x, frame.origin.y,
                              CGRectGetWidth(frame), CGRectGetHeight(frame));
     if (host.isFlipped != host.layer.geometryFlipped) {
-        rect.origin.y = host.bounds.size.height - NSMinY(rect) - NSHeight(rect);
+        rect.origin.y = NSMinY(host.bounds) + NSMaxY(host.bounds) - NSMaxY(rect);
     }
     return rect;
+}
+
+static CGRect GGPPMicRootLayerRect(NSView *mic, CALayer *rootLayer) {
+    if (!mic || !rootLayer) {
+        return CGRectZero;
+    }
+    if (mic.layer && GGPPLayerIsDescendantOf(mic.layer, rootLayer)) {
+        return [mic.layer convertRect:mic.layer.bounds toLayer:rootLayer];
+    }
+    NSWindow *window = mic.window;
+    NSView *content = window.contentView;
+    if (!content || !content.layer) {
+        return CGRectZero;
+    }
+    NSRect r = GGPPMicRectInHost(content, mic);
+    if (content.isFlipped != content.layer.geometryFlipped) {
+        r.origin.y = NSMinY(content.bounds) + NSMaxY(content.bounds) - NSMaxY(r);
+    }
+    CGRect cr = NSRectToCGRect(r);
+    return (content.layer == rootLayer) ? cr : [content.layer convertRect:cr toLayer:rootLayer];
 }
 
 static BOOL GGPPLayerStillInMicKill(CALayer *layer) {
@@ -3324,16 +3341,27 @@ static BOOL GGPPLayerStillInMicKill(CALayer *layer) {
         if (!mic.window || !GGPPViewIsMicButton(mic)) {
             continue;
         }
+        NSWindow *win = mic.window;
+        if (GGPPWindowComposerHasText(win)) {
+            continue;
+        }
         NSView *host = GGPPTightMicHost(mic) ?: mic;
-        if (host.bounds.size.width > 48.0 || host.bounds.size.height > 48.0) {
-            continue;
+        if (host.layer && GGPPLayerIsDescendantOf(layer, host.layer) &&
+            host.bounds.size.width <= 48.0 && host.bounds.size.height <= 48.0) {
+            NSRect kill = GGPPTightKillFromMic(host, mic);
+            if (GGPPRectHitsKill(GGPPLayerRectInView(host, layer), kill)) {
+                return YES;
+            }
         }
-        if (!host.layer || !GGPPLayerIsDescendantOf(layer, host.layer)) {
-            continue;
-        }
-        NSRect kill = GGPPTightKillFromMic(host, mic);
-        if (GGPPRectHitsKill(GGPPLayerRectInView(host, layer), kill)) {
-            return YES;
+        if (GGPPLayerMatchesMarkedMicGlyph(layer)) {
+            CALayer *rootLayer = win.contentView.layer;
+            if (rootLayer && GGPPLayerIsDescendantOf(layer, rootLayer)) {
+                CGRect micRoot = GGPPMicRootLayerRect(mic, rootLayer);
+                CGRect lr = [layer convertRect:layer.bounds toLayer:rootLayer];
+                if (!CGRectIsEmpty(micRoot) && CGRectIntersectsRect(lr, CGRectInset(micRoot, 2.0, 2.0))) {
+                    return YES;
+                }
+            }
         }
     }
     return NO;
@@ -3394,12 +3422,13 @@ static void GGPPUnhideStaleMicLayers(NSWindow *window, NSView *host, NSRect kill
         NSRect layerRect = GGPPLayerRectInView(host, layer);
         BOOL inKill = GGPPRectHitsKill(layerRect, kill);
         NSView *layerView = GGPPMicViewForLayer(layer);
-        BOOL micView = GGPPViewIsMicButton(layerView);
-        if (!text && !send && GGPPLayerIsDescendantOf(layer, hostLayer)) {
+        BOOL markedGlyph = GGPPLayerMatchesMarkedMicGlyph(layer);
+        BOOL micView = GGPPViewIsMicButton(layerView) || markedGlyph;
+        if (!markedGlyph && !text && !send && GGPPLayerIsDescendantOf(layer, hostLayer)) {
             text = GGPPLayerLooksLikeComposerGlyph(host, layer, layerRect);
             send = send || GGPPLayerLooksLikeSendInMicSlot(window, host, layer, layerRect, kill);
         }
-        if (GGPPViewIsProtectedComposerChrome(layerView) && !micView) {
+        if (!markedGlyph && GGPPViewIsProtectedComposerChrome(layerView) && !micView) {
             text = YES;
         }
         if (!micView || text || send) {
@@ -3822,15 +3851,16 @@ static BOOL GGPPHideLayersIntersecting(NSView *host, NSRect kill, NSWindow *wind
 
 
 
-static NSView *GGPPFindMicButton(NSWindow *window) {
+static NSArray<NSView *> *GGPPFindAllMicButtons(NSWindow *window) {
     NSView *root = window.contentView;
     if (!root) {
-        return nil;
+        return @[];
     }
-    NSTimeInterval deadline = CACurrentMediaTime() + 0.008;
+    NSMutableArray<NSView *> *matches = [NSMutableArray array];
+    NSTimeInterval deadline = CACurrentMediaTime() + 0.015;
     NSMutableArray<NSView *> *stack = [NSMutableArray arrayWithObject:root];
     NSInteger visits = 0;
-    while (stack.count && visits < 800 && CACurrentMediaTime() < deadline) {
+    while (stack.count && visits < 2500 && CACurrentMediaTime() < deadline) {
         NSView *view = stack.lastObject;
         [stack removeLastObject];
         visits += 1;
@@ -3842,14 +3872,15 @@ static NSView *GGPPFindMicButton(NSWindow *window) {
             size.height >= 8.0 && size.height <= 48.0 &&
             GGPPViewIsMicButton(view) &&
             !GGPPIdentIsSendButton(GGPPViewAxIdent(view))) {
-            return view;
+            [matches addObject:view];
+            continue;
         }
         NSArray<NSView *> *subs = [view.subviews copy];
         for (NSView *sub in subs) {
             [stack addObject:sub];
         }
     }
-    return nil;
+    return matches;
 }
 
 static BOOL GGPPHideMicSiblingViews(NSView *mic) {
@@ -3896,6 +3927,105 @@ static BOOL GGPPHideMicSiblingViews(NSView *mic) {
     return hid;
 }
 
+static BOOL GGPPHideSwiftUIMicGlyphLayers(NSView *mic, NSWindow *window) {
+    if (!mic || !window || !window.contentView.layer) {
+        return NO;
+    }
+    if (GGPPWindowComposerHasText(window)) {
+        return NO;
+    }
+    CALayer *rootLayer = window.contentView.layer;
+    CGRect micRoot = GGPPMicRootLayerRect(mic, rootLayer);
+    if (CGRectIsEmpty(micRoot) || CGRectGetWidth(micRoot) < 8.0 || CGRectGetHeight(micRoot) < 8.0) {
+        return NO;
+    }
+    NSView *searchRoot = mic;
+    for (NSInteger hop = 0; hop < 10 && searchRoot.superview; hop++) {
+        NSView *parent = searchRoot.superview;
+        NSString *pCls = NSStringFromClass(parent.class);
+        if (GGPPViewIsThemeFrameHost(parent) ||
+            [parent isKindOfClass:[NSSplitView class]] ||
+            [pCls containsString:@"NavigationSplit"]) {
+            break;
+        }
+        if (parent.layer) {
+            searchRoot = parent;
+        }
+        if ([pCls containsString:@"HostingScrollView"] ||
+            [pCls containsString:@"PlatformGroupContainer"] ||
+            [pCls containsString:@"_NSSplitViewItemViewWrapper"]) {
+            break;
+        }
+    }
+    CALayer *startLayer = searchRoot.layer ?: rootLayer;
+    NSRect micInContent = [window.contentView convertRect:mic.bounds fromView:mic];
+    CGRect targetArea = CGRectInset(micRoot, -6.0, -6.0);
+    NSMutableArray<CALayer *> *stack = [NSMutableArray arrayWithObject:startLayer];
+    NSInteger visits = 0;
+    BOOL hid = NO;
+    while (stack.count && visits < 12000) {
+        CALayer *layer = stack.lastObject;
+        [stack removeLastObject];
+        visits += 1;
+        if ([layer.name isEqualToString:@"GGPP.NoDictationCover"]) {
+            continue;
+        }
+        if (GGPPLayerIsSendControl(layer)) {
+            continue;
+        }
+        NSView *layerView = GGPPMicViewForLayer(layer);
+        if (layerView) {
+            NSString *lvCls = NSStringFromClass(layerView.class);
+            if (GGPPIsWebContent(layerView) ||
+                [layerView isKindOfClass:[NSTextView class]] ||
+                [layerView isKindOfClass:[NSOutlineView class]] ||
+                [lvCls containsString:@"BottomAnchored"]) {
+                continue;
+            }
+            if (GGPPViewIsProtectedComposerChrome(layerView) && !GGPPViewIsMicButton(layerView)) {
+                if (layer.sublayers.count) {
+                    [stack addObjectsFromArray:layer.sublayers];
+                }
+                continue;
+            }
+        }
+        CGRect lr = [layer convertRect:layer.bounds toLayer:rootLayer];
+        if (layer != startLayer && layer.masksToBounds && !CGRectIntersectsRect(lr, targetArea)) {
+            continue;
+        }
+        CGFloat w = CGRectGetWidth(lr);
+        CGFloat h = CGRectGetHeight(lr);
+        if (w >= 6.0 && w <= 42.0 && h >= 6.0 && h <= 42.0 && !(w > h + 8.0 && w > 30.0)) {
+            CGPoint center = CGPointMake(CGRectGetMidX(lr), CGRectGetMidY(lr));
+            if (CGRectContainsPoint(targetArea, center) && CGRectIntersectsRect(lr, micRoot)) {
+                if (!GGPPRectHitsModel(window, window.contentView, NSInsetRect(micInContent, 2, 2))) {
+                    [CATransaction begin];
+                    [CATransaction setDisableActions:YES];
+                    layer.opacity = 0;
+                    layer.hidden = YES;
+                    [CATransaction commit];
+                    GGPPEnsureAppKitState();
+                    GGPPMarkMicGlyphLayerHidden(layer, mic);
+                    [GGPPHiddenMicLayers addObject:layer];
+                    hid = YES;
+                    static NSInteger glyphLogs;
+                    if (glyphLogs < 16) {
+                        glyphLogs += 1;
+                        GGPPLog(@"mic glyph hidden class=%@ layerRoot=%@ micRoot=%@",
+                                NSStringFromClass(layer.class),
+                                NSStringFromRect(NSRectFromCGRect(lr)),
+                                NSStringFromRect(NSRectFromCGRect(micRoot)));
+                    }
+                }
+            }
+        }
+        if (layer.sublayers.count) {
+            [stack addObjectsFromArray:layer.sublayers];
+        }
+    }
+    return hid;
+}
+
 static BOOL GGPPHideMicGlyph(NSView *mic) {
     if (!mic || GGPPIdentIsSendButton(GGPPViewAxIdent(mic))) {
         return NO;
@@ -3921,6 +4051,7 @@ static BOOL GGPPHideMicGlyph(NSView *mic) {
         NSRect kill = GGPPTightKillFromMic(walk, mic);
         hid = GGPPHideLayersIntersecting(walk, kill, window, &hidIcon) || hid;
     }
+    hid = GGPPHideSwiftUIMicGlyphLayers(mic, window) || hid;
     hid = GGPPHideMicSiblingViews(mic) || hid;
     NSView *climb = mic;
     NSMutableArray<NSString *> *chain = [NSMutableArray array];
@@ -3999,7 +4130,7 @@ static void GGPPRememberHole(NSMutableDictionary<NSValue *, NSMutableArray<NSVal
     if (micView && GGPPIdentIsSendButton(GGPPViewAxIdent(micView))) {
         return;
     }
-    if (GGPPRectHitsSend(window, content, NSInsetRect(kill, 1, 1))) {
+    if (!micView && GGPPRectHitsSend(window, content, NSInsetRect(kill, 1, 1))) {
         return;
     }
     if (micView) {
@@ -4010,9 +4141,11 @@ static void GGPPRememberHole(NSMutableDictionary<NSValue *, NSMutableArray<NSVal
     if (walkHost && GGPPIdentIsSendButton(GGPPViewAxIdent(walkHost))) {
         return;
     }
-    if (walkHost && micView && !GGPPViewIsThemeFrameHost(walkHost)) {
+    if (walkHost && !micView && !GGPPViewIsThemeFrameHost(walkHost)) {
         NSRect killInWalk = GGPPTightKillFromMic(walkHost, micView);
-        hidLayer = GGPPHideLayersIntersecting(walkHost, killInWalk, window, &hidIcon) || hidLayer;
+        BOOL walkIcon = NO;
+        hidLayer = GGPPHideLayersIntersecting(walkHost, killInWalk, window, &walkIcon) || hidLayer;
+        hidIcon = hidIcon || walkIcon;
     }
     GGPPLogAppKitHide(label);
     static NSInteger layerLogs;
@@ -4026,13 +4159,13 @@ static void GGPPRememberHole(NSMutableDictionary<NSValue *, NSMutableArray<NSVal
                 walkHost ? NSStringFromClass(walkHost.class) : @"-");
     }
     NSView *coverHost = GGPPTightMicHost(micView);
-    if (!taskMode && coverHost && !GGPPViewIsThemeFrameHost(coverHost) &&
+    if (coverHost && !GGPPViewIsThemeFrameHost(coverHost) &&
         !GGPPViewIsWideMicHost(coverHost) &&
         coverHost.bounds.size.width <= 48.0 &&
         coverHost.bounds.size.height <= 48.0 &&
         !GGPPWindowComposerHasText(window) &&
-        !GGPPRectHitsSend(window, coverHost, NSInsetRect(GGPPTightKillFromMic(coverHost, micView), 1, 1))) {
-        GGPPPlaceMicCover(window, coverHost, GGPPTightKillFromMic(coverHost, micView), @"chat");
+        (!micView ? !GGPPRectHitsSend(window, coverHost, NSInsetRect(GGPPTightKillFromMic(coverHost, micView), 1, 1)) : YES)) {
+        GGPPPlaceMicCover(window, coverHost, GGPPTightKillFromMic(coverHost, micView), taskMode ? @"task" : @"chat");
     }
 }
 
@@ -4219,9 +4352,13 @@ static void GGPPVisitAppKitElement(id element,
         [NSStringFromClass([element class]) containsString:@"TextView"]) {
         if ([element isKindOfClass:[NSView class]]) {
             NSView *editor = (NSView *)element;
-            if (GGPPEditorTextPlaceholderGone(editor) && editor.window) {
+            if (GGPPViewLooksComposerEditor(editor) && editor.window) {
                 GGPPEnsureAppKitState();
-                [GGPPComposerHasText setObject:@YES forKey:editor.window];
+                [GGPPKnownComposerEditors setObject:editor forKey:editor.window];
+                if (GGPPEditorTextPlaceholderGone(editor)) {
+                    [GGPPComposerHasText setObject:@YES forKey:editor.window];
+                    [GGPPComposerHasTextAt setObject:@(CACurrentMediaTime()) forKey:editor.window];
+                }
             }
         }
         return;
@@ -4259,6 +4396,53 @@ static void GGPPVisitAppKitElement(id element,
 static _Atomic BOOL GGPPScanQueued;
 static BOOL GGPPScanRunning;
 static NSTimeInterval GGPPLastAppKitScan;
+static _Atomic BOOL GGPPForceMicScan;
+
+static void GGPPTriggerMicRescanSoon(void) {
+    atomic_store(&GGPPForceMicScan, true);
+    for (NSNumber *delay in @[ @0.0, @0.06, @0.25, @0.60 ]) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            atomic_store(&GGPPForceMicScan, true);
+            GGPPBeginWorkBudget();
+            GGPPScanDictationAppKit(NO);
+        });
+    }
+}
+
+static void GGPPInstallModeSwitchMicMonitor(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseUp handler:^NSEvent *(NSEvent *event) {
+            NSWindow *w = event.window;
+            if (w && ![w.title isEqualToString:@"GG++"] && GGPPNoDictationEnabled()) {
+                GGPPTriggerMicRescanSoon();
+            }
+            return event;
+        }];
+    });
+}
+
+static NSInteger GGPPCountLiveHiddenMicLayers(void) {
+    if (!GGPPHiddenMicLayers) {
+        return 0;
+    }
+    NSInteger live = 0;
+    for (CALayer *layer in GGPPHiddenMicLayers.allObjects) {
+        if (!layer.superlayer || !GGPPLayerKeepMicHidden(layer)) {
+            continue;
+        }
+        NSView *layerView = GGPPMicViewForLayer(layer);
+        BOOL validMicLayer = GGPPLayerMatchesMarkedMicGlyph(layer) ||
+                             (GGPPViewIsMicButton(layerView) &&
+                              layerView.bounds.size.width <= 48.0 &&
+                              layerView.bounds.size.height <= 48.0);
+        if (validMicLayer && GGPPLayerStillInMicKill(layer)) {
+            live += 1;
+        }
+    }
+    return live;
+}
 
 static void GGPPScanDictationAppKit(BOOL allowAx) {
     if (![NSThread isMainThread]) {
@@ -4275,7 +4459,8 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
     if (GGPPScanRunning) {
         return;
     }
-    if (GGPPBusyInput() && !allowAx) {
+    BOOL forced = atomic_exchange(&GGPPForceMicScan, false);
+    if (GGPPBusyInput() && !allowAx && !forced) {
         if (GGPPNoDictationEnabled()) {
             GGPPEnsureAppKitState();
             for (NSWindow *window in [NSApp windows]) {
@@ -4288,8 +4473,7 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
                         GGPPHideMicGlyph(mic);
                     }
                 }
-                NSView *found = GGPPFindMicButton(window);
-                if (found) {
+                for (NSView *found in GGPPFindAllMicButtons(window)) {
                     GGPPHideMicGlyph(found);
                 }
             }
@@ -4297,25 +4481,15 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
         return;
     }
     NSTimeInterval now = CACurrentMediaTime();
-    if (GGPPPreferTaskIsSettled() && !GGPPPreferTaskHomeNeedsSwitch()) {
-        NSInteger liveMic = 0;
-        for (CALayer *layer in GGPPHiddenMicLayers.allObjects) {
-            NSView *layerView = GGPPMicViewForLayer(layer);
-            if (layer.superlayer && GGPPLayerKeepMicHidden(layer) &&
-                GGPPViewIsMicButton(layerView) &&
-                layerView.bounds.size.width <= 48.0 &&
-                layerView.bounds.size.height <= 48.0 &&
-                GGPPLayerStillInMicKill(layer)) {
-                liveMic += 1;
-            }
-        }
+    if (!forced && GGPPPreferTaskIsSettled() && !GGPPPreferTaskHomeNeedsSwitch()) {
+        NSInteger liveMic = GGPPCountLiveHiddenMicLayers();
         BOOL micPending = GGPPNoDictationEnabled() && liveMic == 0;
-        NSTimeInterval minGap = micPending ? 0.6 : 8.0;
+        NSTimeInterval minGap = micPending ? 0.35 : 6.0;
         if (GGPPLastAppKitScan > 0 && now - GGPPLastAppKitScan < minGap) {
             return;
         }
     }
-    if (GGPPPreferTaskEnabled() && !GGPPPreferTaskSettled && !GGPPPreferTaskMenuReady()) {
+    if (!forced && GGPPPreferTaskEnabled() && !GGPPPreferTaskSettled && !GGPPPreferTaskMenuReady()) {
         GGPPPreferTaskExpirePending();
         GGPPPreferTaskTryMenu(@"catalog idle", YES);
         static NSInteger skipLogs;
@@ -4328,6 +4502,9 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
     if (!GGPPNoDictationEnabled()) {
         GGPPRestoreAppKitDictation();
         return;
+    }
+    if (GGPPWorkExpired()) {
+        GGPPBeginWorkBudget();
     }
     GGPPScanRunning = YES;
     static NSInteger scans;
@@ -4342,6 +4519,7 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
     NSMapTable<NSWindow *, NSMutableArray<NSValue *> *> *pillSnap = [NSMapTable weakToStrongObjectsMapTable];
     NSMapTable<NSWindow *, NSMutableArray<NSValue *> *> *sendSnap = [NSMapTable weakToStrongObjectsMapTable];
     NSMapTable<NSWindow *, NSValue *> *modelSnap = [NSMapTable weakToStrongObjectsMapTable];
+    NSMapTable<NSWindow *, NSView *> *modelViewSnap = [NSMapTable weakToStrongObjectsMapTable];
     NSMapTable<NSWindow *, NSNumber *> *textSnap = [NSMapTable weakToStrongObjectsMapTable];
     for (NSWindow *window in GGPPModePillFrames.keyEnumerator) {
         NSArray *list = [GGPPModePillFrames objectForKey:window];
@@ -4361,6 +4539,12 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
             [modelSnap setObject:val forKey:window];
         }
     }
+    for (NSWindow *window in GGPPModelViews.keyEnumerator) {
+        NSView *mv = [GGPPModelViews objectForKey:window];
+        if (mv) {
+            [modelViewSnap setObject:mv forKey:window];
+        }
+    }
     for (NSWindow *window in GGPPComposerHasText.keyEnumerator) {
         NSNumber *val = [GGPPComposerHasText objectForKey:window];
         if (val.boolValue) {
@@ -4373,12 +4557,13 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
     [GGPPModelViews removeAllObjects];
     [GGPPSendFrames removeAllObjects];
     [GGPPComposerHasText removeAllObjects];
+    [GGPPComposerHasTextAt removeAllObjects];
     [GGPPPendingMics removeAllObjects];
     for (CALayer *layer in GGPPHiddenMicLayers.allObjects) {
         BOOL text = GGPPLayerLooksLikeText(layer, CGRectGetWidth(layer.bounds), CGRectGetHeight(layer.bounds));
         BOOL send = GGPPLayerIsSendControl(layer);
         NSView *layerView = GGPPMicViewForLayer(layer);
-        BOOL micView = GGPPViewIsMicButton(layerView);
+        BOOL micView = GGPPViewIsMicButton(layerView) || GGPPLayerMatchesMarkedMicGlyph(layer);
         BOOL stillMic = micView && GGPPLayerStillInMicKill(layer);
         if (!layer.superlayer || text || send || !micView || !stillMic ||
             (GGPPViewIsProtectedComposerChrome(layerView) && !micView)) {
@@ -4414,10 +4599,12 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
             [GGPPModePillFrames setObject:[pillSnap objectForKey:window] forKey:window];
         }
     }
-    for (NSWindow *window in sendSnap.keyEnumerator) {
-        NSArray *now = [GGPPSendFrames objectForKey:window];
-        if (now.count == 0) {
-            [GGPPSendFrames setObject:[sendSnap objectForKey:window] forKey:window];
+    if (visits == 0) {
+        for (NSWindow *window in sendSnap.keyEnumerator) {
+            NSArray *now = [GGPPSendFrames objectForKey:window];
+            if (now.count == 0) {
+                [GGPPSendFrames setObject:[sendSnap objectForKey:window] forKey:window];
+            }
         }
     }
     for (NSWindow *window in modelSnap.keyEnumerator) {
@@ -4425,9 +4612,18 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
             [GGPPModelFrames setObject:[modelSnap objectForKey:window] forKey:window];
         }
     }
-    for (NSWindow *window in textSnap.keyEnumerator) {
-        if (![GGPPComposerHasText objectForKey:window]) {
-            [GGPPComposerHasText setObject:[textSnap objectForKey:window] forKey:window];
+    for (NSWindow *window in modelViewSnap.keyEnumerator) {
+        if (![GGPPModelViews objectForKey:window]) {
+            [GGPPModelViews setObject:[modelViewSnap objectForKey:window] forKey:window];
+        }
+    }
+    if (visits == 0) {
+        NSTimeInterval snapAt = CACurrentMediaTime();
+        for (NSWindow *window in textSnap.keyEnumerator) {
+            if (![GGPPComposerHasText objectForKey:window]) {
+                [GGPPComposerHasText setObject:[textSnap objectForKey:window] forKey:window];
+                [GGPPComposerHasTextAt setObject:@(snapAt) forKey:window];
+            }
         }
     }
     /* Task threads drop the assign pill. Re-read composer chrome before
@@ -4442,12 +4638,18 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
         }
     }
     /* Place covers after the full walk so STC vs Task is known. */
+    NSMutableSet<NSValue *> *handledMics = [NSMutableSet set];
+    NSMutableSet<NSValue *> *windowsWithMic = [NSMutableSet set];
     for (NSDictionary *hit in [GGPPPendingMics copy]) {
         NSWindow *window = hit[@"window"];
         NSValue *rectValue = hit[@"rect"];
         NSString *label = hit[@"label"];
         NSView *micView = [hit[@"view"] isKindOfClass:[NSView class]] ? hit[@"view"] : nil;
         if (window && rectValue) {
+            if (micView) {
+                [handledMics addObject:[NSValue valueWithNonretainedObject:micView]];
+                [windowsWithMic addObject:[NSValue valueWithNonretainedObject:window]];
+            }
             GGPPRememberHole(holes, window, rectValue.rectValue, label, micView);
         }
     }
@@ -4457,19 +4659,23 @@ static void GGPPScanDictationAppKit(BOOL allowAx) {
             if ([window.title isEqualToString:@"GG++"]) {
                 continue;
             }
-            BOOL have = holes[[NSValue valueWithNonretainedObject:window]].count > 0;
+            NSValue *winKey = [NSValue valueWithNonretainedObject:window];
             for (NSView *mic in GGPPKnownMicViews.allObjects) {
                 if (mic.window != window || !GGPPViewIsMicButton(mic)) {
                     continue;
                 }
+                [windowsWithMic addObject:winKey];
+                NSValue *micKey = [NSValue valueWithNonretainedObject:mic];
+                if ([handledMics containsObject:micKey]) {
+                    continue;
+                }
+                [handledMics addObject:micKey];
                 NSRect winRect = [mic convertRect:mic.bounds toView:nil];
                 NSRect screen = [window convertRectToScreen:winRect];
                 GGPPRememberHole(holes, window, screen, GGPPViewAxIdent(mic), mic);
-                have = YES;
             }
-            if (!have) {
-                NSView *found = GGPPFindMicButton(window);
-                if (found) {
+            if (![windowsWithMic containsObject:winKey]) {
+                for (NSView *found in GGPPFindAllMicButtons(window)) {
                     NSRect winRect = [found convertRect:found.bounds toView:nil];
                     NSRect screen = [window convertRectToScreen:winRect];
                     GGPPRememberHole(holes, window, screen, GGPPViewAxIdent(found), found);
@@ -4570,19 +4776,10 @@ static void GGPPInstallDictationPulse(void) {
             static _Atomic BOOL queued;
             static NSTimeInterval last;
             NSTimeInterval now = CACurrentMediaTime();
-            NSInteger liveMic = 0;
-            if (GGPPHiddenMicLayers) {
-                for (CALayer *layer in GGPPHiddenMicLayers.allObjects) {
-                    NSView *layerView = GGPPMicViewForLayer(layer);
-                    if (layer.superlayer && GGPPLayerKeepMicHidden(layer) &&
-                        GGPPViewIsMicButton(layerView) &&
-                        layerView.bounds.size.width <= 48.0 &&
-                        layerView.bounds.size.height <= 48.0 &&
-                        GGPPLayerStillInMicKill(layer)) {
-                        liveMic += 1;
-                    }
-                }
+            if (last > 0 && now - last < 0.45) {
+                return;
             }
+            NSInteger liveMic = GGPPCountLiveHiddenMicLayers();
             BOOL micPending = GGPPNoDictationEnabled() && liveMic == 0;
             NSTimeInterval gap = micPending ? 0.45 : ((GGPPPreferTaskIsSettled() && !GGPPPreferTaskHomeNeedsSwitch()) ? 8.0 : 0.45);
             if (last > 0 && now - last < gap) {
@@ -4595,25 +4792,13 @@ static void GGPPInstallDictationPulse(void) {
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.18 * NSEC_PER_SEC)),
                            dispatch_get_main_queue(), ^{
                 atomic_store(&queued, false);
-                NSInteger liveNow = 0;
-                if (GGPPHiddenMicLayers) {
-                    for (CALayer *layer in GGPPHiddenMicLayers.allObjects) {
-                        NSView *layerView = GGPPMicViewForLayer(layer);
-                        if (layer.superlayer && GGPPLayerKeepMicHidden(layer) &&
-                            GGPPViewIsMicButton(layerView) &&
-                            layerView.bounds.size.width <= 48.0 &&
-                            layerView.bounds.size.height <= 48.0 &&
-                            GGPPLayerStillInMicKill(layer)) {
-                            liveNow += 1;
-                        }
-                    }
-                }
+                NSInteger liveNow = GGPPCountLiveHiddenMicLayers();
                 BOOL pendingNow = GGPPNoDictationEnabled() && liveNow == 0;
                 if (GGPPBusyInput() && !pendingNow) {
                     return;
                 }
                 NSTimeInterval fired = CACurrentMediaTime();
-                NSTimeInterval firedGap = pendingNow ? 0.45 : ((GGPPPreferTaskIsSettled() && !GGPPPreferTaskHomeNeedsSwitch()) ? 8.0 : 0.45);
+                NSTimeInterval firedGap = pendingNow ? 0.35 : 8.0;
                 if (last > 0 && fired - last < firedGap) {
                     return;
                 }
@@ -4633,10 +4818,9 @@ void GGPPChromeNoteInserted(NSView *view) {
     if ([view.identifier hasPrefix:@"GGPP."]) {
         return;
     }
-    NSString *label = GGPPMatchingDictationLabel(view);
     NSString *ident = view.identifier ?: @"";
     @try {
-        if ([view respondsToSelector:@selector(accessibilityIdentifier)]) {
+        if (!ident.length && [view respondsToSelector:@selector(accessibilityIdentifier)]) {
             NSString *ax = [view accessibilityIdentifier];
             if (ax.length) {
                 ident = ax;
@@ -4658,6 +4842,17 @@ void GGPPChromeNoteInserted(NSView *view) {
         [ident isEqualToString:@"tab_stop_model_selector"]) {
         return;
     }
+    if ([ident containsString:@"chat-input-mode"] ||
+        [clsName containsString:@"ChatInputControls"]) {
+        GGPPTriggerMicRescanSoon();
+        return;
+    }
+    NSString *label = @"";
+    if (!micIdent && !GGPPBusyInput() &&
+        (GGPPViewIsComposerBranch(view) ||
+         (view.bounds.size.width <= 48.0 && view.bounds.size.height <= 48.0))) {
+        label = GGPPMatchingDictationLabel(view);
+    }
     if (!micIdent && label.length == 0) {
         return;
     }
@@ -4675,13 +4870,7 @@ void GGPPChromeNoteInserted(NSView *view) {
                     hid,
                     NSStringFromRect(view.bounds));
         }
-        dispatch_async(dispatch_get_main_queue(), ^{
-            GGPPHideMicGlyph(view);
-        });
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)),
-                       dispatch_get_main_queue(), ^{
-            GGPPHideMicGlyph(view);
-        });
+        GGPPTriggerMicRescanSoon();
     }
 }
 
@@ -4689,6 +4878,7 @@ void GGPPChromeScan(void) {
     GGPPInstallInsertHooks();
     GGPPPreferTaskInstallMonitor();
     GGPPPreferTaskInstallComposerFocus();
+    GGPPInstallModeSwitchMicMonitor();
     GGPPInstallDictationPulse();
     if (GGPPPreferTaskEnabled() && !GGPPPreferTaskSettled && !GGPPPreferTaskMenuReady()) {
         GGPPPreferTaskExpirePending();
@@ -4723,11 +4913,45 @@ void GGPPChromeScan(void) {
     }
 }
 
+void GGPPChromeForceScan(void) {
+    if (!NSApp) {
+        return;
+    }
+    atomic_store(&GGPPForceMicScan, true);
+    GGPPBeginWorkBudget();
+    GGPPScanDictationAppKit(NO);
+}
+
 void GGPPChromeRestoreDictation(void) {
     GGPPRestoreAppKitDictation();
 }
 
 NSView *GGPPModelView(NSWindow *window) {
     GGPPEnsureAppKitState();
-    return window ? [GGPPModelViews objectForKey:window] : nil;
+    if (!window) {
+        return nil;
+    }
+    NSView *cached = [GGPPModelViews objectForKey:window];
+    if (cached && cached.window == window) {
+        return cached;
+    }
+    if (!window.contentView) {
+        return nil;
+    }
+    NSMutableArray<NSView *> *stack = [NSMutableArray arrayWithObject:window.contentView];
+    NSInteger visits = 0;
+    while (stack.count && visits < 2500) {
+        NSView *v = stack.lastObject;
+        [stack removeLastObject];
+        visits += 1;
+        if (!v) continue;
+        if (GGPPIsModelSelectorView(v)) {
+            [GGPPModelViews setObject:v forKey:window];
+            return v;
+        }
+        for (NSView *sub in v.subviews) {
+            [stack addObject:sub];
+        }
+    }
+    return nil;
 }

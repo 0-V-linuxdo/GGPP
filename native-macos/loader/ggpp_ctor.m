@@ -16,10 +16,12 @@ static BOOL GGPPClaimMainGemini(void) {
     }
     char resolved[4096];
     const char *image = realpath(path, resolved) ? resolved : path;
-    FILE *fp = fopen("/tmp/ggpp-ctor.log", "a");
-    if (fp) {
-        fprintf(fp, "pid=%d nsexec=%s\n", getpid(), image);
-        fclose(fp);
+    if (getenv("GGPP_CTOR_DEBUG")) {
+        FILE *fp = fopen("/tmp/ggpp-ctor.log", "a");
+        if (fp) {
+            fprintf(fp, "pid=%d nsexec=%s\n", getpid(), image);
+            fclose(fp);
+        }
     }
     const char *base = strrchr(image, '/');
     base = base ? base + 1 : image;
@@ -42,6 +44,9 @@ static BOOL GGPPClaimMainGemini(void) {
 }
 
 static void GGPPCtorLog(const char *msg) {
+    if (!getenv("GGPP_CTOR_DEBUG")) {
+        return;
+    }
     FILE *fp = fopen("/tmp/ggpp-ctor.log", "a");
     if (!fp) {
         return;
@@ -68,17 +73,32 @@ static void GGPPHostTick(void) {
     if (GGPPTickRunning) {
         return;
     }
+    if (GGPPBusyInput()) {
+        return;
+    }
+    static NSTimeInterval startAt;
+    static NSTimeInterval lastFullTickAt;
+    NSTimeInterval now = CACurrentMediaTime();
+    if (startAt <= 0.0) {
+        startAt = now;
+    }
+    if (lastFullTickAt > 0.0 && (now - startAt) > 12.0 && (now - lastFullTickAt) < 3.0) {
+        return;
+    }
+    lastFullTickAt = now;
     GGPPTickRunning = YES;
     GGPPBeginWorkBudget();
     @autoreleasepool {
         static NSTimeInterval lastBeat;
-        NSTimeInterval now = CACurrentMediaTime();
-        if (lastBeat <= 0 || now - lastBeat > 8.0) {
+        static NSInteger beats;
+        if (beats < 8 && (lastBeat <= 0 || now - lastBeat > 8.0)) {
+            beats += 1;
             lastBeat = now;
             GGPPLog(@"HostTick");
         }
-        GGPPPunchSidebarFooters();
+        GGPPHostSyncSidebarButton();
         if (!GGPPBusyInput()) {
+            GGPPBeginWorkBudget();
             GGPPChromeScan();
             GGPPBeginWorkBudget();
             GGPPApplyPatches();
@@ -99,6 +119,7 @@ static void GGPPStart(void) {
     GGPPInstallPatches();
     dispatch_async(dispatch_get_main_queue(), ^{
         GGPPStartHost();
+        GGPPInstallQA();
         GGPPHostTick();
     });
     dispatch_queue_t queue = dispatch_get_global_queue(QOS_CLASS_UTILITY, 0);
@@ -126,12 +147,16 @@ static void ggpp_constructor(void) {
         GGPPCtorLog("skip-not-copy-gemini");
         return;
     }
-    /* Weak Frameworks + DYLD_INSERT sidecar both construct. One host only. */
-    if (getenv("GGPP_HOST_STARTED")) {
+    /* Weak Frameworks + weak-loaded dylib both construct in the same PID,
+     * while Gemini's restart helper spawns a new PID inheriting env vars. */
+    char pidStr[32];
+    snprintf(pidStr, sizeof(pidStr), "%d", (int)getpid());
+    const char *startedPid = getenv("GGPP_HOST_STARTED");
+    if (startedPid && strcmp(startedPid, pidStr) == 0) {
         GGPPCtorLog("skip-already-started");
         return;
     }
-    setenv("GGPP_HOST_STARTED", "1", 1);
+    setenv("GGPP_HOST_STARTED", pidStr, 1);
     GGPPCtorLog("claimed");
     @autoreleasepool {
         GGPPStart();

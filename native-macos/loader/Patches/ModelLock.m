@@ -51,21 +51,11 @@ static BOOL GGPPModelLockSkipWindow(NSWindow *window) {
     return [title isEqualToString:@"GG++"] || [title hasPrefix:@"GG++ "];
 }
 
-static BOOL GGPPModelLockTitleLooksNewChat(NSString *title) {
-    if (title.length == 0) {
-        return NO;
-    }
-    return [title localizedCaseInsensitiveContainsString:@"New chat"] ||
-           [title localizedCaseInsensitiveContainsString:@"新聊天"] ||
-           [title localizedCaseInsensitiveContainsString:@"新对话"] ||
-           [title containsString:@"发起新对话"];
-}
-
 static BOOL GGPPModelLockTitleLooksThread(NSString *title) {
     if (title.length == 0) {
         return NO;
     }
-    if (GGPPModelLockTitleLooksNewChat(title)) {
+    if (GGPPTitleLooksNewChat(title)) {
         return NO;
     }
     if ([title isEqualToString:@"Gemini"] ||
@@ -87,22 +77,8 @@ static BOOL GGPPModelLockIsSyntheticNow(void) {
     return GGPPModelLockSynthetic || (GGPPModelLockSyntheticUntil > 0 && now < GGPPModelLockSyntheticUntil);
 }
 
-static NSString *GGPPModelLockIdent(NSView *view) {
-    NSString *ident = view.identifier ?: @"";
-    @try {
-        if ([view respondsToSelector:@selector(accessibilityIdentifier)]) {
-            NSString *ax = [view accessibilityIdentifier];
-            if (ax.length) {
-                ident = ax;
-            }
-        }
-    } @catch (__unused NSException *ex) {
-    }
-    return ident;
-}
-
 static BOOL GGPPModelLockIsPicker(NSView *view) {
-    return [GGPPModelLockIdent(view) isEqualToString:@"tab_stop_model_selector"];
+    return [GGPPViewAxIdent(view) isEqualToString:@"tab_stop_model_selector"];
 }
 
 static BOOL GGPPModelLockChromeIdent(NSString *ident) {
@@ -522,7 +498,7 @@ static NSSize GGPPModelLockAXSize(id element) {
 
 static NSString *GGPPModelLockAXIdent(id element) {
     if ([element isKindOfClass:[NSView class]]) {
-        return GGPPModelLockIdent((NSView *)element);
+        return GGPPViewAxIdent((NSView *)element);
     }
     @try {
         if ([element respondsToSelector:@selector(accessibilityIdentifier)]) {
@@ -1150,7 +1126,7 @@ static BOOL GGPPModelLockMenuLooksOpen(NSString *target, NSTimeInterval deadline
         GGPPModelLockWalk(root, deadline, visited, ^(NSView *view, BOOL *stop) {
             (void)stop;
             if (GGPPModelLockIsPicker(view) ||
-                [GGPPModelLockIdent(view) isEqualToString:@"tab_stop_model_selector"]) {
+                [GGPPViewAxIdent(view) isEqualToString:@"tab_stop_model_selector"]) {
                 return;
             }
             NSString *name = NSStringFromClass(view.class);
@@ -2400,7 +2376,7 @@ static void GGPPModelLockApply(GGPPPatch *patch) {
             GGPPLog(@"modelLock already %@ class=%@ ident=%@",
                     current,
                     NSStringFromClass(picker.class),
-                    GGPPModelLockIdent(picker));
+                    GGPPViewAxIdent(picker));
         }
         GGPPModelLockSettled = YES;
         GGPPModelLockPressedOnce = YES;

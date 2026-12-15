@@ -53,3 +53,67 @@ Pro only when StreamerMode is on or `hidePlan` is on.
 Do not `killall Gemini`. Restart only `Gemini++.app`. After replacing `libggpp.dylib`,
 copy + ad-hoc `codesign --force --sign -` the dest file, then `open -n` the copy.
 Overwriting a mapped dylib in place can SIGKILL with `Code Signature Invalid`.
+
+## Keyboard Shortcuts
+
+- `⌘⇧,` — Open **GG++ Patches…** settings window
+- `⌘⇧E` — **Export Chat…** (Markdown / JSON / Plain Text / HTML)
+- `⌘⇧S` — **Starred Messages…** window
+- `⌘⇧Q` — **Quote Selection** into composer (`>` lines)
+- `⌃M` — **BetterModeSelect** (open Gemini's model picker)
+- `` ⌃` `` — **RecentTopics** (cycle recently opened sidebar chats)
+- `⌃S` — **BetterSidebar** (toggle sidebar, when enabled)
+- `↑` / `↓` / `Home` / `End` / `⌘↑` / `⌘↓` — **BetterNavigator** jump between messages (when composer is unfocused)
+
+## Web GG++ ↔ macOS Native Parity
+
+| Web Plugin | macOS Status | Implementation / Notes |
+|---|---|---|
+| `accountSwitcher` | Native Built-in | Native macOS app account menu in sidebar footer |
+| `autoAllow` | Native Patch | `AutoAllow.m` (`autoAllow`) |
+| `autoCollapse` | Native Patch | `AutoCollapse.m` (`autoCollapse`) + `phoenix-transcript.js` |
+| `autoRetry` | Native Patch | `AutoRetry.m` (`autoRetry`) |
+| `betterLinks` | Native Patch | `BetterLinks.m` (`betterLinks`) + `phoenix-transcript.js` |
+| `betterModeSelect` | Native Patch | `BetterModeSelect.m` (`betterModeSelect`, `⌃M`) |
+| `betterNavigator` | Native Patch | `Phoenix.m` (`betterNavigator`, rail, hover outline, keyboard nav) |
+| `betterQueue` | Native Built-in | `BetterQueue.m` (`betterQueue`) detects Gemini's native queue tray |
+| `betterQuotes` | Native Patch | `BetterQuotes.m` (`betterQuotes`, floating Quote pill & `⌘⇧Q`) + `phoenix-transcript.js` |
+| `betterSidebar` | Native Patch | `BetterSidebar.m` (`betterSidebar`, `⌃S` toggle, start collapsed) |
+| `chatBar` | Host Menu / UI | Exposed via `GG++` menu bar & Patches window |
+| `chatListStatus` | Native Patch | `ChatListStatus.m` (`chatListStatus`) inspects native status badges |
+| `chatStateFavicons` | Desktop Equivalent | `ChatStateDock.m` (`chatStateDock`, Dock icon badge `…` / `✓` / `!`) |
+| `cleaner` | Native Patch | `Cleaner.m` (`cleaner`: upgrade, get app, promo, banners, disclaimer) |
+| `completeToast` | Native Patch | `CompleteToast.m` (`completeToast`, floating non-activating HUD toast) |
+| `composerOpacity` | Native Patch | `ComposerOpacity.m` (`composerOpacity`) |
+| `customGreeting` | Native Patch | `CustomGreeting.m` (`customGreeting`) |
+| `customInstructions` | Native Patch | `CustomInstructions.m` (`customInstructions`, prepends preset on send) |
+| `customSidebarIdentity` | Native Patch | `CustomSidebarIdentity.m` (`customSidebarIdentity`, layer-hide + transparent overlay) |
+| `diagnostics` | Host Built-in | `Copy View Tree` & `Open log` (`~/Library/Logs/GGPP/loader.log`) |
+| `exportChat` | Native Patch | `ExportChat.m` (`exportChat`, Markdown / JSON / Text / HTML save dialog) |
+| `gemini` | Native Core | `StdPatch.m` & `ChromeScan.m` |
+| `hideBlueBackground` | Web-Only N/A | Web `modular-zero-state .blur-bg` / `.lm-glow` layer does not exist in native AppKit |
+| `incognito` | Native Patch | `Incognito.m` (`incognito`) |
+| `inputHistory` | Native Patch | `InputHistory.m` (`inputHistory`, multiline-safe `↑`/`↓` + history window) |
+| `menus` | Host Menu | `Host.m` (`GG++` menu bar + `Gemini → Patches…`) |
+| `messageStars` | Native Patch | `Phoenix.m` (`messageStars` + **Starred Messages…** window) |
+| `messageTimestamps` | Native Patch | `MessageTimestamps.m` (`messageTimestamps`) |
+| `modelLock` | Native Patch | `ModelLock.m` (`modelLock`) |
+| `noDictation` | Native Patch | `NoDictation.m` (`noDictation`, layer-hide + clear click cover) |
+| `noShareLink` | Native Patch | `NoShareLink.m` (`noShareLink`) |
+| `noSidebarIdentity` | Native Patch | `NoSidebarIdentity.m` (`noSidebarIdentity`, layer-hide only) |
+| `noStarters` | Native Patch | `NoStarters.m` (`noStarters`) |
+| `oneko` | Native Patch | `Oneko.m` (`oneko`, floating click-through cursor cat) |
+| `preferTask` | Native Patch | `PreferTask.m` (`preferTask`) |
+| `quickCss` | Web-Only N/A | Native Gemini.app UI is SwiftUI/AppKit, not DOM/CSS |
+| `recentTopics` | Native Patch | `RecentTopics.m` (`recentTopics`, `` ⌃` ``) |
+| `responseNotification` | Native Patch | `ResponseNotification.m` (`responseNotification`, sound + macOS notification) |
+| `settings` | Host Window | `Host.m` (`Patches…` with search filter & inline per-patch settings) |
+| `settingsFlyout` | Host Menu | `GG++` top-level menu bar |
+| `skillBlocker` | Native Patch | `SkillBlocker.m` (`skillBlocker`) |
+| `starry` | Native Patch | `Starry.m` (`starry`, transparent click-through star field) |
+| `streamerMode` | Native Patch | `StreamerMode.m` (`streamerMode`, layer-hide only) |
+| `themes` | Web-Only N/A | Native Gemini.app uses macOS system Light/Dark appearance |
+| `ui` | Host Core | `StdPatch.m` floating toast & `Host.m` native AppKit controls |
+| `usageDisplay` | Native Patch | `UsageDisplay.m` (`usageDisplay`, `GetUsageInfo` RPC + on-screen fallback) |
+| `userQuotes` | Native Patch | `UserQuotes.m` (`userQuotes`) + `phoenix-transcript.js` |
+| `widerChat` | Web-Only N/A | Native macOS window/column sizing is controlled natively by resizing the window |

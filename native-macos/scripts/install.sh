@@ -14,7 +14,7 @@ root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 loader_src="$root/loader"
 launcher_app="$HOME/Applications/GG++.app"
 inject="$root/scripts/add_weak_dylib"
-weak_name="@executable_path/../Frameworks/libggpp.dylib"
+weak_name="@rpath/libggpp.dylib"
 
 if [ "$(uname -s)" != Darwin ] || [ "$(uname -m)" != arm64 ]; then
   echo "GG++ native host is Apple silicon macOS only." >&2
@@ -115,18 +115,42 @@ else
   printf '%s\n' "$stamp" >"$home/stamp"
 fi
 
+cp -f "$inject" "$home/add_weak_dylib"
+chmod +x "$home/add_weak_dylib"
+
 mkdir -p "$launcher_app/Contents/MacOS" "$launcher_app/Contents/Resources"
-mkdir -p "$launcher_app/Contents/Resources"
 if [ -f "$original/Contents/Resources/AppIcon.icns" ]; then
   /bin/cp -f "$original/Contents/Resources/AppIcon.icns" "$launcher_app/Contents/Resources/AppIcon.icns"
 fi
 cat >"$launcher_app/Contents/MacOS/ggpp" <<LAUNCH
 #!/bin/sh
 set -eu
+home=$(printf '%q' "$home")
 copy=$(printf '%q' "$copy")
+weak=$(printf '%q' "$weak_name")
 if [ ! -d "\$copy" ]; then
   echo "GG++ copy missing: \$copy" >&2
   exit 1
+fi
+if ! /usr/bin/otool -L "\$copy/Contents/MacOS/Gemini" 2>/dev/null | /usr/bin/grep -q libggpp; then
+  if ! /usr/bin/pgrep -f 'Application Support/GGPP/Gemini' >/dev/null 2>&1; then
+    /usr/bin/xattr -cr "\$copy" || true
+    rm -rf "\$copy/Contents/PlugIns"
+    plist="\$copy/Contents/Info.plist"
+    /usr/bin/plutil -remove CFBundleURLTypes "\$plist" 2>/dev/null || true
+    /usr/bin/plutil -remove LSEnvironment "\$plist" 2>/dev/null || true
+    /usr/bin/plutil -insert LSEnvironment -xml '<dict/>' "\$plist"
+    /usr/bin/plutil -replace LSEnvironment.GGPP -string "\$home" "\$plist"
+    mkdir -p "\$copy/Contents/Frameworks"
+    if [ -f "\$home/libggpp.dylib" ]; then
+      /bin/cp -f "\$home/libggpp.dylib" "\$copy/Contents/Frameworks/libggpp.dylib"
+      /usr/bin/codesign --force --sign - "\$copy/Contents/Frameworks/libggpp.dylib" >/dev/null 2>&1 || true
+    fi
+    if [ -x "\$home/add_weak_dylib" ]; then
+      "\$home/add_weak_dylib" "\$copy/Contents/MacOS/Gemini" "\$weak" >/dev/null 2>&1 || true
+    fi
+    /usr/bin/codesign --force --sign - "\$copy" >/dev/null 2>&1 || true
+  fi
 fi
 exec /usr/bin/open -n -- "\$copy"
 LAUNCH

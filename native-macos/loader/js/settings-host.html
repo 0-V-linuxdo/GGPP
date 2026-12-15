@@ -1,0 +1,1470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GG++</title>
+<style>
+:root {
+  --ggpp-font: "Google Sans Text", "Google Sans", -apple-system, BlinkMacSystemFont, "SF Pro Text", Roboto, system-ui, sans-serif;
+  --ggpp-mono: "Google Sans Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --ggpp-bg: #fff;
+  --ggpp-surface: #f0f4f9;
+  --ggpp-surface-2: #e9eef6;
+  --ggpp-hover: rgb(68 71 70 / 8%);
+  --ggpp-fg: #1f1f1f;
+  --ggpp-fg-2: #444746;
+  --ggpp-fg-3: #747775;
+  --ggpp-border: #c4c7c5;
+  --ggpp-border-soft: #e1e3e1;
+  --ggpp-accent: #0b57d0;
+  --ggpp-accent-fg: #fff;
+  --ggpp-accent-soft: #d3e3fd;
+  --ggpp-danger: #b3261e;
+  --ggpp-warn: #b06000;
+  --ggpp-ok: #146c2e;
+  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 15%), 0 1px 3px rgb(0 0 0 / 30%);
+  --ggpp-radius: 16px;
+}
+
+:root[data-ggpp-theme="dark"] {
+  --ggpp-bg: #1e1f20;
+  --ggpp-surface: #282a2c;
+  --ggpp-surface-2: #333537;
+  --ggpp-hover: rgb(227 227 227 / 8%);
+  --ggpp-fg: #e3e3e3;
+  --ggpp-fg-2: #c4c7c5;
+  --ggpp-fg-3: #8e918f;
+  --ggpp-border: #444746;
+  --ggpp-border-soft: #333537;
+  --ggpp-accent: #a8c7fa;
+  --ggpp-accent-fg: #062e6f;
+  --ggpp-accent-soft: #0842a0;
+  --ggpp-danger: #f2b8b5;
+  --ggpp-warn: #fdd663;
+  --ggpp-ok: #6dd58c;
+  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-ggpp-theme="light"]) {
+    --ggpp-bg: #1e1f20;
+    --ggpp-surface: #282a2c;
+    --ggpp-surface-2: #333537;
+    --ggpp-hover: rgb(227 227 227 / 8%);
+    --ggpp-fg: #e3e3e3;
+    --ggpp-fg-2: #c4c7c5;
+    --ggpp-fg-3: #8e918f;
+    --ggpp-border: #444746;
+    --ggpp-border-soft: #333537;
+    --ggpp-accent: #a8c7fa;
+    --ggpp-accent-fg: #062e6f;
+    --ggpp-accent-soft: #0842a0;
+    --ggpp-danger: #f2b8b5;
+    --ggpp-warn: #fdd663;
+    --ggpp-ok: #6dd58c;
+    --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden], .ggpp-pane[hidden], .ggpp-backdrop[hidden], .ggpp-searchbar[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--ggpp-bg);
+  color: var(--ggpp-fg);
+  font-family: var(--ggpp-font);
+  font-size: 14px;
+  line-height: 20px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+.ggpp-icon { flex: none; display: block; }
+.ggpp-muted { color: var(--ggpp-fg-2); margin: 0; line-height: 1.5; user-select: text; }
+
+/* Outer Settings modal header (also macOS native window top bar) */
+.ggpp-topbar {
+  flex: none;
+  height: 56px;
+  padding: 14px 16px 10px 80px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--ggpp-bg);
+  cursor: default;
+}
+
+.ggpp-topbar h2 {
+  flex: 1;
+  margin: 0;
+  font: 400 22px/28px var(--ggpp-font);
+  color: var(--ggpp-fg);
+}
+
+/* Main Settings shell matching settings.css */
+.ggpp-shell {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--ggpp-border-soft);
+}
+
+.ggpp-nav {
+  flex: none;
+  width: 200px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-right: 1px solid var(--ggpp-border-soft);
+  background: var(--ggpp-bg);
+}
+
+.ggpp-nav-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 20px;
+  font: 500 14px/20px var(--ggpp-font);
+  color: var(--ggpp-fg-2);
+  cursor: pointer;
+}
+
+.ggpp-nav-item:hover { background: var(--ggpp-hover); }
+.ggpp-nav-item.ggpp-on { background: var(--ggpp-accent-soft); color: var(--ggpp-fg); }
+.ggpp-nav-item:focus-visible { outline: 2px solid var(--ggpp-accent); }
+
+.ggpp-version {
+  margin-top: auto;
+  padding: 8px 16px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ggpp-fg-3);
+  opacity: 0.7;
+}
+
+.ggpp-pane {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ggpp-bg);
+}
+
+.ggpp-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 24px 8px;
+}
+
+.ggpp-pane-head h3 {
+  margin: 0;
+  font: 400 18px/24px var(--ggpp-font);
+  color: var(--ggpp-fg);
+}
+
+.ggpp-hint {
+  color: var(--ggpp-fg-3);
+  cursor: help;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ggpp-pane-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 24px 20px;
+  overflow: hidden;
+}
+
+.ggpp-cats {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--ggpp-border-soft);
+}
+.ggpp-cats::-webkit-scrollbar { display: none; }
+
+.ggpp-cat {
+  all: unset;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
+  margin-bottom: -1px;
+  font: 500 14px/20px var(--ggpp-font);
+  color: var(--ggpp-fg-3);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ggpp-cat:hover { color: var(--ggpp-fg); }
+.ggpp-cat.ggpp-on { color: var(--ggpp-fg); border-bottom-color: var(--ggpp-accent); }
+.ggpp-cat:focus-visible { outline: 2px solid var(--ggpp-accent); }
+
+.ggpp-searchbar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.ggpp-input {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--ggpp-border);
+  background: transparent;
+  color: var(--ggpp-fg);
+  font: 400 14px/20px var(--ggpp-font);
+  white-space: pre-wrap;
+  user-select: text;
+}
+.ggpp-input:focus { border-color: var(--ggpp-accent); outline: 1px solid var(--ggpp-accent); }
+.ggpp-input::placeholder { color: var(--ggpp-fg-3); }
+.ggpp-search { flex: 1; min-width: 0; }
+.ggpp-filter { width: 8rem; flex: none; appearance: auto; cursor: pointer; }
+select.ggpp-input { appearance: auto; cursor: pointer; }
+select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
+
+.ggpp-plugin-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 2px 16px;
+  -webkit-mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent);
+  mask-image: linear-gradient(transparent, #000 8px, #000 calc(100% - 16px), transparent);
+}
+
+.ggpp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 10px;
+}
+
+.ggpp-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 112px;
+  border: 1px solid var(--ggpp-border-soft);
+  border-radius: 12px;
+  background: var(--ggpp-surface);
+  overflow: hidden;
+}
+
+.ggpp-card.ggpp-unavailable {
+  opacity: 0.7;
+  border-color: var(--ggpp-danger);
+}
+
+.ggpp-card-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 4px 12px;
+  min-width: 0;
+}
+
+.ggpp-card-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--ggpp-accent-soft);
+  color: var(--ggpp-fg);
+}
+
+.ggpp-card-name {
+  font: 500 14px/20px var(--ggpp-font);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.ggpp-spacer { flex: 1; }
+
+.ggpp-badge {
+  display: inline-grid;
+  color: var(--ggpp-fg-3);
+  cursor: help;
+}
+.ggpp-badge-err { color: var(--ggpp-danger); }
+
+.ggpp-icon-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--ggpp-fg-2);
+  cursor: pointer;
+  flex: none;
+}
+.ggpp-icon-btn:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }
+.ggpp-icon-btn:focus-visible { outline: 2px solid var(--ggpp-accent); }
+.ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }
+.ggpp-icon-btn.ggpp-active svg { fill: currentColor; }
+
+.ggpp-card .ggpp-icon-btn {
+  width: 28px;
+  height: 28px;
+  color: var(--ggpp-fg-3);
+}
+.ggpp-card .ggpp-icon-btn:hover { color: var(--ggpp-fg); }
+.ggpp-card .ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }
+
+.ggpp-switch {
+  all: unset;
+  box-sizing: border-box;
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border-radius: 16px;
+  border: 2px solid var(--ggpp-fg-3);
+  background: var(--ggpp-surface-2);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+.ggpp-card .ggpp-switch { transform: scale(0.8); margin-left: -4px; }
+.ggpp-switch::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ggpp-fg-3);
+  transition: 0.15s cubic-bezier(0.2, 0, 0, 1);
+}
+.ggpp-switch[aria-checked="true"] { background: var(--ggpp-accent); border-color: var(--ggpp-accent); }
+.ggpp-switch[aria-checked="true"]::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--ggpp-accent-fg); }
+.ggpp-switch:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }
+.ggpp-switch[disabled] { opacity: 0.38; cursor: default; }
+
+.ggpp-card-desc {
+  margin: 0 12px 10px;
+  padding: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ggpp-fg-2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ggpp-card-foot {
+  margin-top: auto;
+  padding: 6px 12px;
+  border-top: 1px solid var(--ggpp-border-soft);
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--ggpp-fg-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ggpp-empty {
+  padding: 32px 0;
+  text-align: center;
+  color: var(--ggpp-fg-2);
+}
+
+/* Inner plugin settings modal matching ui.css + settings.css */
+.ggpp-backdrop {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 40%);
+  z-index: 100;
+  animation: ggpp-fade 0.15s;
+}
+@keyframes ggpp-fade {
+  from { opacity: 0; }
+}
+
+.ggpp-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  background: var(--ggpp-bg);
+  color: var(--ggpp-fg);
+  border-radius: 28px;
+  box-shadow: var(--ggpp-shadow);
+  overflow: hidden;
+  animation: ggpp-pop 0.18s cubic-bezier(0.2, 0, 0, 1);
+}
+@keyframes ggpp-pop {
+  from { opacity: 0; transform: scale(0.96); }
+}
+
+.ggpp-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 16px 12px 24px;
+  cursor: grab;
+  touch-action: none;
+}
+.ggpp-modal-head.ggpp-dragging {
+  cursor: grabbing;
+}
+
+.ggpp-modal-head h2 {
+  flex: 1;
+  margin: 0;
+  font: 400 22px/28px var(--ggpp-font);
+  color: var(--ggpp-fg);
+}
+
+.ggpp-modal-body {
+  padding: 4px 24px 20px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.ggpp-section-label {
+  margin-top: 4px;
+  font: 500 12px/16px var(--ggpp-font);
+  color: var(--ggpp-fg-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.ggpp-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ggpp-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ggpp-field-inline {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+}
+
+.ggpp-field-head { flex: 1; min-width: 0; }
+.ggpp-field-label { font-weight: 500; display: flex; align-items: center; color: var(--ggpp-fg); }
+.ggpp-field-desc { font-size: 13px; line-height: 18px; color: var(--ggpp-fg-2); margin-top: 2px; }
+
+.ggpp-number-wrap { display: flex; align-items: center; gap: 6px; }
+.ggpp-number { width: 96px; }
+.ggpp-unit { color: var(--ggpp-fg-3); }
+
+.ggpp-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.ggpp-slider {
+  flex: 1;
+  accent-color: var(--ggpp-accent);
+}
+.ggpp-slider-value {
+  min-width: 48px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ggpp-fg-2);
+}
+
+.ggpp-color-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ggpp-color {
+  width: 48px;
+  height: 32px;
+  border: 1px solid var(--ggpp-border);
+  border-radius: 8px;
+  background: none;
+  padding: 2px;
+  cursor: pointer;
+}
+
+.ggpp-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 24px 20px;
+}
+
+.ggpp-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  font: 500 14px/20px var(--ggpp-font);
+  cursor: pointer;
+  color: var(--ggpp-accent);
+  border: 1px solid var(--ggpp-border);
+  white-space: nowrap;
+}
+.ggpp-btn:hover { background: var(--ggpp-hover); }
+.ggpp-btn:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<header class="ggpp-topbar" id="window-topbar">
+  <span id="brand-icon" class="ggpp-icon" aria-hidden="true"></span>
+  <h2>GG++</h2>
+  <button class="ggpp-icon-btn" id="window-close" type="button" title="Close" aria-label="Close"></button>
+</header>
+<div class="ggpp-shell">
+  <nav class="ggpp-nav">
+    <button class="ggpp-nav-item ggpp-on" data-tab="plugins" type="button">
+      <span id="nav-plugins-icon" class="ggpp-icon"></span>
+      <span>Plugins</span>
+    </button>
+    <div class="ggpp-version" id="nav-version">GG++ 0.2.5<br>macos</div>
+  </nav>
+
+  <section class="ggpp-pane" id="pane-plugins">
+    <header class="ggpp-pane-head">
+      <h3>Plugins</h3>
+      <span class="ggpp-hint" id="plugin-hint" title="Toggle features. Click the gear to configure."></span>
+    </header>
+    <div class="ggpp-pane-body">
+      <div class="ggpp-cats" id="cat-strip" role="tablist"></div>
+      <div class="ggpp-searchbar">
+        <input class="ggpp-input ggpp-search" id="search-input" type="search" placeholder="Search plugins...">
+        <select class="ggpp-input ggpp-filter" id="filter-select">
+          <option value="all">All</option>
+          <option value="enabled">Enabled</option>
+          <option value="disabled">Disabled</option>
+        </select>
+      </div>
+      <div class="ggpp-plugin-scroll" id="plugin-scroll"></div>
+    </div>
+  </section>
+</div>
+
+<div class="ggpp-backdrop" id="modal-backdrop" hidden>
+  <div class="ggpp-modal" id="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <header class="ggpp-modal-head" id="modal-head">
+      <span id="modal-icon" class="ggpp-icon" aria-hidden="true"></span>
+      <h2 id="modal-title"></h2>
+      <button class="ggpp-icon-btn" id="modal-close" type="button" title="Close" aria-label="Close"></button>
+    </header>
+    <div class="ggpp-modal-body">
+      <p class="ggpp-muted" id="modal-desc"></p>
+      <div class="ggpp-section-label" id="modal-authors-label" hidden>Authors</div>
+      <div class="ggpp-muted" id="modal-authors" hidden></div>
+      <div class="ggpp-section-label">Settings</div>
+      <div class="ggpp-fields" id="modal-fields"></div>
+    </div>
+    <footer class="ggpp-modal-foot" id="modal-foot">
+      <button class="ggpp-btn" id="modal-reset" type="button">Reset</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function () {
+  var state = {
+    theme: "dark",
+    usage: "Usage: waiting for GetUsageInfo",
+    favorites: [],
+    pins: [],
+    patches: []
+  };
+  var activeTab = "plugins";
+  var activeCat = "All";
+  var initializedCat = false;
+  var filterMode = "all";
+  var query = "";
+  var modalKey = null;
+  var modalDX = 0;
+  var modalDY = 0;
+
+  var TAG_ORDER = [
+    "Composer",
+    "Messages",
+    "Chats",
+    "Media",
+    "Navigation",
+    "Notifications",
+    "Appearance",
+    "Declutter",
+    "Privacy",
+    "Developer"
+  ];
+
+  // Exact 24x24 Lucide-style stroke icons from src/lib/icons.ts
+  var I = {
+    x: ["M18 6 6 18", "M6 6l12 12"],
+    check: ["M20 6 9 17l-5-5"],
+    plus: ["M12 5v14", "M5 12h14"],
+    settings: [
+      "M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z",
+      "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"
+    ],
+    star: ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"],
+    pin: [
+      "M12 17v5",
+      "M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"
+    ],
+    puzzle: [
+      "M15.39 4.39a1 1 0 0 0 1.68-.47 2.5 2.5 0 1 1 3.01 3.01 1 1 0 0 0-.47 1.68l1.57 1.57a2.41 2.41 0 0 1 0 3.41l-1.57 1.57a1 1 0 0 1-1.68-.47 2.5 2.5 0 1 0-3.01 3.01 1 1 0 0 1 .47 1.68l-1.57 1.57a2.41 2.41 0 0 1-3.41 0l-1.57-1.57a1 1 0 0 0-1.68.47 2.5 2.5 0 1 1-3.01-3.01 1 1 0 0 0 .47-1.68l-1.57-1.57a2.41 2.41 0 0 1 0-3.41l1.57-1.57a1 1 0 0 1 1.68.47 2.5 2.5 0 1 0 3.01-3.01 1 1 0 0 1-.47-1.68l1.57-1.57a2.41 2.41 0 0 1 3.41 0z"
+    ],
+    info: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M12 16v-4", "M12 8h.01"],
+    history: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2"],
+    download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+    bell: ["M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9", "M10.3 21a1.94 1.94 0 0 0 3.4 0"],
+    list: ["M8 6h13", "M8 12h13", "M8 18h13", "M3 6h.01", "M3 12h.01", "M3 18h.01"],
+    sidebar: ["M3 3h18v18H3z", "M9 3v18"],
+    eyeOff: [
+      "M9.88 9.88a3 3 0 1 0 4.24 4.24",
+      "M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68",
+      "M6.61 6.61A13.53 13.53 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61",
+      "M2 2l20 20"
+    ],
+    brush: [
+      "M9.06 11.9l8.07-8.06a2.85 2.85 0 1 1 4.03 4.03l-8.06 8.08",
+      "M7.07 14.94c-1.66 0-3 1.35-3 3.02 0 1.33-2.5 1.52-2 2.02 1.08 1.1 2.49 2.02 4 2.02 2.2 0 4-1.8 4-4.04a3.01 3.01 0 0 0-3-3.02z"
+    ],
+    blend: ["M9 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12z", "M15 21a6 6 0 1 0 0-12 6 6 0 0 0 0 12z"],
+    message: ["M7.9 20A9 9 0 1 0 4 16.1L2 22z"],
+    quote: [
+      "M3 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2H4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .01-1 1.03V20c0 1 0 1 1 1z",
+      "M15 21c3 0 7-1 7-8V5c0-1.25-.76-2.02-2-2h-4c-1.25 0-2 .75-2 1.97V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z"
+    ],
+    link: [
+      "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",
+      "M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"
+    ],
+    fold: ["M7 20l5-5 5 5", "M7 4l5 5 5-5"],
+    scroll: [
+      "M15 12h-5",
+      "M15 8h-5",
+      "M19 17V5a2 2 0 0 0-2-2H4",
+      "M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"
+    ],
+    clock: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M12 6v6l4 2"],
+    favicon: ["M3 4h18v14H3z", "M3 8h18", "M8 21h8"],
+    grid: ["M3 3h7v7H3z", "M14 3h7v7h-7z", "M14 14h7v7h-7z", "M3 14h7v7H3z"],
+    micOff: [
+      "M2 2l20 20",
+      "M18.89 13.23A7.12 7.12 0 0 0 19 12v-2",
+      "M5 10v2a7 7 0 0 0 12 5",
+      "M15 9.34V5a3 3 0 0 0-5.68-1.33",
+      "M9 9v3a3 3 0 0 0 5.12 2.12",
+      "M12 19v3"
+    ],
+    share: ["M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8", "M16 6l-4-4-4 4", "M12 2v13"],
+    user: ["M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"],
+    userX: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M17 8l5 5", "M22 8l-5 5"],
+    sparkles: ["M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"],
+    cat: [
+      "M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5z",
+      "M8 14v.5",
+      "M16 14v.5",
+      "M11.25 16.25h1.5L12 17z"
+    ],
+    bug: [
+      "M8 2l1.88 1.88",
+      "M14.12 3.88L16 2",
+      "M9 7.13v-1a3 3 0 1 1 6 0v1",
+      "M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6",
+      "M12 20v-9",
+      "M6.53 9C4.6 8.8 3 7.1 3 5",
+      "M6 13H2",
+      "M3 21c0-2.1 1.7-3.9 3.8-4",
+      "M20.97 5c0 2.1-1.6 3.8-3.5 4",
+      "M22 13h-4",
+      "M17.2 17c2.1.1 3.8 1.9 3.8 4"
+    ],
+    retry: [
+      "M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
+      "M3 3v5h5",
+      "M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16",
+      "M16 16h5v5"
+    ],
+    layers: ["M12 2l10 5-10 5L2 7z", "M2 17l10 5 10-5", "M2 12l10 5 10-5"],
+    ban: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M4.9 4.9l14.2 14.2"],
+    incognito: [
+      "M2 12h20",
+      "M5 12l2-7h10l2 7",
+      "M7 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+      "M17 19a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+      "M10 16h4"
+    ],
+    ggpp: ["M4 7h6", "M7 4v6", "M14 7h6", "M17 4v6", "M12 13a5 5 0 1 0 5 5h-5"]
+  };
+
+  // Per-plugin icon & canonical tag mapping aligned with Web GG++
+  var PLUGIN_META = {
+    autoAllow:             { icon: "check",     tags: ["Composer"] },
+    autoCollapse:          { icon: "fold",      tags: ["Messages"] },
+    autoRetry:             { icon: "retry",     tags: ["Messages"] },
+    betterLinks:           { icon: "link",      tags: ["Messages"] },
+    betterModeSelect:      { icon: "layers",    tags: ["Composer"] },
+    betterNavigator:       { icon: "scroll",    tags: ["Navigation"] },
+    betterQueue:           { icon: "list",      tags: ["Composer"] },
+    betterQuotes:          { icon: "quote",     tags: ["Messages"] },
+    betterSidebar:         { icon: "sidebar",   tags: ["Navigation"] },
+    chatListStatus:        { icon: "list",      tags: ["Chats", "Notifications"] },
+    chatStateDock:         { icon: "favicon",   tags: ["Notifications"] },
+    cleaner:               { icon: "brush",     tags: ["Declutter"] },
+    completeToast:         { icon: "check",     tags: ["Notifications"] },
+    composerOpacity:       { icon: "blend",     tags: ["Composer", "Appearance"] },
+    customGreeting:        { icon: "message",   tags: ["Appearance"] },
+    customInstructions:    { icon: "scroll",    tags: ["Chats", "Composer"] },
+    customSidebarIdentity: { icon: "user",      tags: ["Appearance", "Privacy"] },
+    exportChat:            { icon: "download",  tags: ["Chats"] },
+    hideBlueBackground:    { icon: "eyeOff",    tags: ["Composer", "Appearance"] },
+    incognito:             { icon: "incognito", tags: ["Privacy"] },
+    inputHistory:          { icon: "history",   tags: ["Composer"] },
+    layoutReflow:          { icon: "retry",     tags: ["Messages"] },
+    messageStars:          { icon: "star",      tags: ["Messages"] },
+    messageTimestamps:     { icon: "clock",     tags: ["Messages"] },
+    modelLock:             { icon: "layers",    tags: ["Composer"] },
+    noDictation:           { icon: "micOff",    tags: ["Declutter"] },
+    noShareLink:           { icon: "share",     tags: ["Declutter", "Privacy"] },
+    noSidebarIdentity:     { icon: "userX",     tags: ["Privacy"] },
+    noStarters:            { icon: "sparkles",  tags: ["Declutter"] },
+    oneko:                 { icon: "cat",       tags: ["Appearance"] },
+    preferTask:            { icon: "sparkles",  tags: ["Composer"] },
+    recentTopics:          { icon: "grid",      tags: ["Navigation"] },
+    responseNotification:  { icon: "bell",      tags: ["Notifications"] },
+    settingsFlyout:        { icon: "settings",  tags: ["Navigation"] },
+    skillBlocker:          { icon: "ban",       tags: ["Privacy", "Declutter"] },
+    starry:                { icon: "sparkles",  tags: ["Appearance"] },
+    streamerMode:          { icon: "eyeOff",    tags: ["Privacy"] },
+    usageDisplay:          { icon: "clock",     tags: ["Composer"] },
+    userQuotes:            { icon: "quote",     tags: ["Messages"] }
+  };
+
+  var SETTING_META = {
+    alwaysAllow:        { label: "Always allow consent", description: "Automatically approve computer-use consent prompts." },
+    minLines:           { label: "Collapse after", description: "Only collapse code blocks longer than this many lines.", unit: " lines" },
+    previewLines:       { label: "Preview", description: "Lines left visible while collapsed.", unit: " lines" },
+    maxRetries:         { label: "Maximum retries", description: "Maximum consecutive retries per conversation." },
+    delay:              { label: "Delay", description: "Seconds to wait before retrying.", unit: "s" },
+    linkifyDomains:     { label: "Linkify domains", description: "Detect bare domains in messages and make them clickable." },
+    linkColor:          { label: "Link color" },
+    quoteButton:        { label: "Floating quote button", description: "Show a Quote button when reply text is selected." },
+    startCollapsed:     { label: "Start collapsed", description: "Start with the sidebar collapsed when opening Gemini." },
+    shortcutToggle:     { label: "Ctrl+S", description: "Toggle the sidebar with Ctrl+S." },
+    slimScrollbar:      { label: "Slim scrollbar", description: "Use a narrower, subtle overlay scrollbar in the left sidebar." },
+    showGenerating:     { label: "Generating badge", description: "Show generating indicator on the Dock badge." },
+    showDone:           { label: "Done badge", description: "Show finished indicator on the Dock badge." },
+    showError:          { label: "Error badge", description: "Show error indicator on the Dock badge." },
+    hideUpgrade:        { label: "Upgrade buttons", description: "The Upgrade / Google AI plan buttons and links." },
+    hidePromoGreeting:  { label: "Home promo", description: "The new-model promo headline on the home screen." },
+    hideGetApp:         { label: "Get app button", description: "The Get app promo in the window." },
+    hideBanners:        { label: "Promo banners", description: "Promotional banners and cards." },
+    hideLockedModels:   { label: "Locked models", description: "Models you cannot use." },
+    hideDisclaimer:     { label: "Footer note", description: "The disclaimer line below the message box." },
+    keepUntilDismissed: { label: "Keep until dismissed", description: "Don't auto-close the toast." },
+    duration:           { label: "Duration", description: "Seconds before the toast closes.", unit: "s", slider: true },
+    showPreview:        { label: "Show preview", description: "Show a short preview of the finished reply." },
+    whenHidden:         { label: "Only when backgrounded", description: "Show toast only when Gemini is not focused." },
+    opacity:            { label: "Opacity", description: "Background opacity of the message box. 100 is fully opaque.", unit: "%", slider: true },
+    phrases:            { label: "Phrases", description: "Phrases separated by | to rotate on home." },
+    mode:               { label: "Rotate", description: "When the greeting changes to the next phrase." },
+    order:              { label: "Order" },
+    intervalSec:        { label: "Interval", description: "Seconds between automatic rotations.", unit: "s" },
+    prompt:             { label: "Instruction preset", description: "Text prepended when sending messages." },
+    scope:              { label: "Send preset with" },
+    displayName:        { label: "Display name", description: "Empty keeps your Google name." },
+    avatarPath:         { label: "Avatar image path", description: "Local file path to an avatar image." },
+    includeThinking:    { label: "Include thinking", description: "Include thinking steps when Gemini shows them." },
+    maxEntries:         { label: "Maximum stored prompts", slider: true, step: 10 },
+    showDate:           { label: "Show date", description: "Show full date for messages older than today." },
+    hideOwnMessages:    { label: "Hide on my messages", description: "Hide timestamps on your own messages." },
+    target:             { label: "Target model", description: "Model selected automatically on a new chat." },
+    hideChatShare:      { label: "Share conversation", description: "Hide Share conversation controls." },
+    hidePublicLinks:    { label: "Your public links", description: "Hide Your public links items." },
+    hideName:           { label: "Name", description: "Your name next to the side-panel avatar." },
+    hideEmail:          { label: "Email", description: "Your email in the account menu." },
+    hidePlan:           { label: "Plan label", description: "The plan label (Pro, Ultra…) under your name." },
+    speed:              { label: "Speed", unit: "px", slider: true },
+    showAssistant:      { label: "Show replies", description: "List Gemini's replies in the outline, not only your messages." },
+    jumpEffect:         { label: "Jump effect", description: "Highlight the message after jumping to it." },
+    keyboard:           { label: "Keyboard navigation", description: "Navigate messages with keyboard shortcuts." },
+    maxRecent:          { label: "Chats to show", description: "How many recently opened chats to keep." },
+    includeHome:        { label: "Include new chat", description: "Include the new-chat page in the switcher." },
+    sound:              { label: "Sound", description: "Play a notification sound." },
+    soundName:          { label: "macOS sound name", description: "System sound name (e.g. Glass)." },
+    systemNotification: { label: "System notification", description: "Show a macOS notification banner." },
+    onlyWhenHidden:     { label: "Only when backgrounded" },
+    showOpenSettings:   { label: "Open Settings", description: "Show an item that opens GG++ settings." },
+    tabShortcuts:       { label: "Tab shortcuts", description: "Show items for each settings tab." },
+    pluginShortcuts:    { label: "Plugin settings", description: "Show a submenu that opens plugin settings directly." },
+    blocked:            { label: "Names to hide", description: "Comma-separated exact Skill or Gem names." },
+    density:            { label: "Density", description: "Star density.", slider: true, step: 0.1 },
+    darkOnly:           { label: "Dark theme only", description: "Hide the stars in light theme." },
+    starColor:          { label: "Star color" },
+    italic:             { label: "Italic", description: "Render quoted lines in italic." },
+    onStreamEnd:        { label: "Reflow on stream end", description: "Re-measure transcript rows and attachments after a response finishes streaming." },
+    detectOverlap:      { label: "Detect row overlap", description: "Automatically reflow rows when embedded blocks or attachments overlap." }
+  };
+
+  var ENUM_OPTS = {
+    scope: [
+      { value: "first", label: "The first message of the chat" },
+      { value: "every", label: "Every message" }
+    ],
+    mode: [
+      { value: "refresh", label: "Each visit to home" },
+      { value: "interval", label: "On a timer" },
+      { value: "manual", label: "When I click it" }
+    ],
+    order: [
+      { value: "sequential", label: "Sequential" },
+      { value: "random", label: "Random" }
+    ]
+  };
+
+  function svgIcon(paths, size) {
+    var s = size || 16;
+    var p = (paths || I.puzzle).map(function (d) {
+      return '<path d="' + d + '"/>';
+    }).join("");
+    return '<svg class="ggpp-icon" width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + p + "</svg>";
+  }
+
+  function pluginIconPaths(key) {
+    var meta = PLUGIN_META[key];
+    return (meta && I[meta.icon]) ? I[meta.icon] : I.puzzle;
+  }
+
+  function pluginTags(p) {
+    var meta = PLUGIN_META[p.key];
+    if (meta && meta.tags && meta.tags.length) return meta.tags;
+    return [p.section || "Patches"];
+  }
+
+  function post(payload) {
+    try {
+      window.webkit.messageHandlers.ggppHost.postMessage(payload);
+    } catch (e) {}
+  }
+
+  function humanTitle(key) {
+    return String(key || "")
+      .replace(/([A-Z])/g, " $1")
+      .replace(/^./, function (c) { return c.toUpperCase(); })
+      .trim();
+  }
+
+  function renderTabs() {
+    var strip = document.getElementById("cat-strip");
+    var used = {};
+    state.patches.forEach(function (p) {
+      pluginTags(p).forEach(function (t) { used[t] = true; });
+    });
+    var orderedTags = TAG_ORDER.filter(function (t) { return !!used[t]; });
+    Object.keys(used).forEach(function (t) {
+      if (TAG_ORDER.indexOf(t) < 0) orderedTags.push(t);
+    });
+    var cats = ["Favorites", "All"].concat(orderedTags);
+    if (cats.indexOf(activeCat) < 0) activeCat = "All";
+    strip.innerHTML = "";
+    cats.forEach(function (c) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ggpp-cat" + (c === activeCat ? " ggpp-on" : "");
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", c === activeCat ? "true" : "false");
+      btn.textContent = c;
+      btn.onclick = function () {
+        activeCat = c;
+        renderTabs();
+        renderCards();
+      };
+      strip.appendChild(btn);
+    });
+  }
+
+  function renderCards() {
+    var scroll = document.getElementById("plugin-scroll");
+    var prevTop = scroll.scrollTop;
+    var q = query.trim().toLowerCase();
+    var items = state.patches.filter(function (p) {
+      var tags = pluginTags(p);
+      if (activeCat === "Favorites" && state.favorites.indexOf(p.key) < 0) return false;
+      if (activeCat !== "All" && activeCat !== "Favorites" && tags.indexOf(activeCat) < 0) return false;
+      if (filterMode === "enabled" && !p.on) return false;
+      if (filterMode === "disabled" && p.on) return false;
+      if (q) {
+        var hay = (p.title + " " + p.detail + " " + p.key + " " + tags.join(" ")).toLowerCase();
+        if (hay.indexOf(q) < 0) return false;
+      }
+      return true;
+    });
+
+    items.sort(function (a, b) {
+      var pa = state.pins.indexOf(a.key);
+      var pb = state.pins.indexOf(b.key);
+      if (pa >= 0 && pb < 0) return -1;
+      if (pb >= 0 && pa < 0) return 1;
+      if (pa >= 0 && pb >= 0) return pa - pb;
+      return (a.title || a.key).localeCompare(b.title || b.key, undefined, { sensitivity: "base" });
+    });
+
+    document.getElementById("nav-version").innerHTML = "GG++ 0.2.5<br>macos";
+    document.getElementById("search-input").placeholder = "Search " + state.patches.length + " plugins...";
+
+    scroll.innerHTML = "";
+    if (!items.length) {
+      var empty = document.createElement("div");
+      empty.className = "ggpp-empty";
+      empty.textContent = q
+        ? "No plugins match your search."
+        : (activeCat === "Favorites" ? "No favorites yet. Star a plugin to see it here." : "No plugins available.");
+      scroll.appendChild(empty);
+      return;
+    }
+
+    var grid = document.createElement("div");
+    grid.className = "ggpp-grid";
+    items.forEach(function (p) {
+      var card = document.createElement("article");
+      card.className = "ggpp-card" + (p.unavailable ? " ggpp-unavailable" : "");
+      card.setAttribute("data-patch-key", p.key);
+      card.setAttribute("data-plugin", p.key);
+      card.dataset.verify = p.verify || "";
+
+      var head = document.createElement("div");
+      head.className = "ggpp-card-head";
+
+      var ico = document.createElement("span");
+      ico.className = "ggpp-card-icon";
+      ico.innerHTML = svgIcon(pluginIconPaths(p.key), 16);
+      head.appendChild(ico);
+
+      var name = document.createElement("span");
+      name.className = "ggpp-card-name";
+      name.textContent = p.title || p.key;
+      name.title = p.title || p.key;
+      head.appendChild(name);
+
+      if (p.unavailable) {
+        var badge = document.createElement("span");
+        badge.className = "ggpp-badge ggpp-badge-err";
+        badge.title = "Unavailable on this build";
+        badge.innerHTML = svgIcon(I.ban, 14);
+        head.appendChild(badge);
+      }
+
+      var spacer = document.createElement("span");
+      spacer.className = "ggpp-spacer";
+      head.appendChild(spacer);
+
+      var fav = state.favorites.indexOf(p.key) >= 0;
+      var favBtn = document.createElement("button");
+      favBtn.type = "button";
+      favBtn.className = "ggpp-icon-btn" + (fav ? " ggpp-active" : "");
+      favBtn.title = fav ? "Remove from favorites" : "Add to favorites";
+      favBtn.setAttribute("aria-label", favBtn.title);
+      favBtn.innerHTML = svgIcon(I.star, 18);
+      favBtn.onclick = function () {
+        var next = fav ? state.favorites.filter(function (k) { return k !== p.key; }) : [p.key].concat(state.favorites);
+        state.favorites = next;
+        post({ type: "setFavorites", value: next });
+        renderCards();
+      };
+      head.appendChild(favBtn);
+
+      var pinned = state.pins.indexOf(p.key) >= 0;
+      var pinBtn = document.createElement("button");
+      pinBtn.type = "button";
+      pinBtn.className = "ggpp-icon-btn" + (pinned ? " ggpp-active" : "");
+      pinBtn.title = pinned ? "Unpin from top" : "Pin to top";
+      pinBtn.setAttribute("aria-label", pinBtn.title);
+      pinBtn.innerHTML = svgIcon(I.pin, 18);
+      pinBtn.onclick = function () {
+        var next = pinned ? state.pins.filter(function (k) { return k !== p.key; }) : [p.key].concat(state.pins);
+        state.pins = next;
+        post({ type: "setPins", value: next });
+        renderCards();
+      };
+      head.appendChild(pinBtn);
+
+      if (p.settings && p.settings.length) {
+        var gearBtn = document.createElement("button");
+        gearBtn.type = "button";
+        gearBtn.className = "ggpp-icon-btn";
+        gearBtn.title = "Settings";
+        gearBtn.setAttribute("aria-label", "Settings");
+        gearBtn.innerHTML = svgIcon(I.settings, 18);
+        gearBtn.onclick = function () { openModal(p.key); };
+        head.appendChild(gearBtn);
+      }
+
+      var sw = document.createElement("button");
+      sw.type = "button";
+      sw.className = "ggpp-switch";
+      sw.setAttribute("role", "switch");
+      sw.setAttribute("aria-checked", p.on ? "true" : "false");
+      if (p.unavailable) sw.disabled = true;
+      sw.onclick = function () {
+        if (p.unavailable) return;
+        var next = !p.on;
+        p.on = next;
+        sw.setAttribute("aria-checked", next ? "true" : "false");
+        post({ type: "toggle", key: p.key, on: next });
+      };
+      head.appendChild(sw);
+
+      card.appendChild(head);
+
+      var desc = document.createElement("p");
+      desc.className = "ggpp-card-desc";
+      desc.textContent = p.detail || "";
+      desc.title = p.detail || "";
+      card.appendChild(desc);
+
+      var foot = document.createElement("footer");
+      foot.className = "ggpp-card-foot";
+      foot.textContent = "GG++";
+      if (p.verify) foot.title = p.verify;
+      card.appendChild(foot);
+
+      grid.appendChild(card);
+    });
+    scroll.appendChild(grid);
+    scroll.scrollTop = prevTop;
+  }
+
+  function openModal(key) {
+    var changedKey = modalKey !== key;
+    modalKey = key;
+    var p = state.patches.find(function (x) { return x.key === key; });
+    if (!p) return;
+    if (changedKey) {
+      modalDX = 0;
+      modalDY = 0;
+      document.getElementById("modal-card").style.transform = "";
+    }
+    document.getElementById("modal-icon").innerHTML = svgIcon(pluginIconPaths(p.key), 20);
+    document.getElementById("modal-title").textContent = p.title || p.key;
+    document.getElementById("modal-desc").textContent = p.detail || "";
+    var authorsEl = document.getElementById("modal-authors");
+    var authorsLbl = document.getElementById("modal-authors-label");
+    var authors = Array.isArray(p.authors)
+      ? p.authors.filter(Boolean).join(", ")
+      : (typeof p.authors === "string" ? p.authors.trim() : "");
+    if (authorsLbl) authorsLbl.hidden = !authors;
+    if (authorsEl) {
+      authorsEl.hidden = !authors;
+      authorsEl.textContent = authors;
+    }
+    var fields = document.getElementById("modal-fields");
+    fields.innerHTML = "";
+
+    var settings = p.settings || [];
+    var resetBtn = document.getElementById("modal-reset");
+    var modalFoot = document.getElementById("modal-foot");
+    if (resetBtn) resetBtn.hidden = settings.length === 0;
+    if (modalFoot) modalFoot.hidden = settings.length === 0;
+
+    if (!settings.length) {
+      var none = document.createElement("p");
+      none.className = "ggpp-muted";
+      none.textContent = "No configurable settings.";
+      fields.appendChild(none);
+    }
+
+    settings.forEach(function (s) {
+      var sm = SETTING_META[s.key] || {};
+      var labelText = sm.label || humanTitle(s.key);
+      var descText = sm.description || "";
+      var wrap = document.createElement("div");
+      if (s.kind === "bool") {
+        wrap.className = "ggpp-field ggpp-field-inline";
+        var head = document.createElement("div");
+        head.className = "ggpp-field-head";
+        var lbl = document.createElement("div");
+        lbl.className = "ggpp-field-label";
+        lbl.textContent = labelText;
+        head.appendChild(lbl);
+        if (descText) {
+          var ds = document.createElement("div");
+          ds.className = "ggpp-field-desc";
+          ds.textContent = descText;
+          head.appendChild(ds);
+        }
+        wrap.appendChild(head);
+
+        var sw = document.createElement("button");
+        sw.type = "button";
+        sw.className = "ggpp-switch";
+        sw.setAttribute("role", "switch");
+        sw.setAttribute("aria-checked", s.value ? "true" : "false");
+        sw.onclick = function () {
+          s.value = !s.value;
+          sw.setAttribute("aria-checked", s.value ? "true" : "false");
+          post({ type: "setSetting", patch: p.key, key: s.key, kind: "bool", value: s.value });
+        };
+        wrap.appendChild(sw);
+      } else if (s.kind === "number") {
+        var useSlider = !!sm.slider;
+        var unit = sm.unit || "";
+        var stepVal = sm.step != null ? String(sm.step) : (s.max <= 5 ? "0.1" : "1");
+        if (useSlider) {
+          wrap.className = "ggpp-field";
+          var headS = document.createElement("div");
+          headS.className = "ggpp-field-head";
+          var lblS = document.createElement("div");
+          lblS.className = "ggpp-field-label";
+          lblS.textContent = labelText;
+          headS.appendChild(lblS);
+          if (descText) {
+            var dsS = document.createElement("div");
+            dsS.className = "ggpp-field-desc";
+            dsS.textContent = descText;
+            headS.appendChild(dsS);
+          }
+          wrap.appendChild(headS);
+
+          var row = document.createElement("div");
+          row.className = "ggpp-slider-row";
+          var slider = document.createElement("input");
+          slider.type = "range";
+          slider.className = "ggpp-slider";
+          slider.min = s.min;
+          slider.max = s.max > s.min ? s.max : s.min + 100;
+          slider.step = stepVal;
+          slider.value = s.value;
+
+          var out = document.createElement("output");
+          out.className = "ggpp-slider-value";
+          out.textContent = String(s.value) + unit;
+
+          slider.oninput = function () {
+            s.value = Number(slider.value);
+            out.textContent = String(slider.value) + unit;
+            post({ type: "setSetting", patch: p.key, key: s.key, kind: "number", value: s.value });
+          };
+          row.appendChild(slider);
+          row.appendChild(out);
+          wrap.appendChild(row);
+        } else {
+          wrap.className = "ggpp-field ggpp-field-inline";
+          var headN = document.createElement("div");
+          headN.className = "ggpp-field-head";
+          var lblN = document.createElement("div");
+          lblN.className = "ggpp-field-label";
+          lblN.textContent = labelText;
+          headN.appendChild(lblN);
+          if (descText) {
+            var dsN = document.createElement("div");
+            dsN.className = "ggpp-field-desc";
+            dsN.textContent = descText;
+            headN.appendChild(dsN);
+          }
+          wrap.appendChild(headN);
+
+          var nwrap = document.createElement("div");
+          nwrap.className = "ggpp-number-wrap";
+          var num = document.createElement("input");
+          num.type = "number";
+          num.className = "ggpp-input ggpp-number";
+          num.min = s.min;
+          num.max = s.max > s.min ? s.max : s.min + 100;
+          num.step = stepVal;
+          num.value = s.value;
+          num.onchange = function () {
+            var n = Number(num.value);
+            if (isNaN(n)) n = s.defaultNumber;
+            if (s.max > s.min) n = Math.max(s.min, Math.min(s.max, n));
+            s.value = n;
+            num.value = n;
+            post({ type: "setSetting", patch: p.key, key: s.key, kind: "number", value: n });
+          };
+          nwrap.appendChild(num);
+          if (unit) {
+            var uel = document.createElement("span");
+            uel.className = "ggpp-unit";
+            uel.textContent = unit.trim();
+            nwrap.appendChild(uel);
+          }
+          wrap.appendChild(nwrap);
+        }
+      } else if (s.kind === "string") {
+        wrap.className = "ggpp-field";
+        var headT = document.createElement("div");
+        headT.className = "ggpp-field-head";
+        var lblT = document.createElement("div");
+        lblT.className = "ggpp-field-label";
+        lblT.textContent = labelText;
+        headT.appendChild(lblT);
+        if (descText) {
+          var dsT = document.createElement("div");
+          dsT.className = "ggpp-field-desc";
+          dsT.textContent = descText;
+          headT.appendChild(dsT);
+        }
+        wrap.appendChild(headT);
+
+        if (ENUM_OPTS[s.key]) {
+          var sel = document.createElement("select");
+          sel.className = "ggpp-input";
+          ENUM_OPTS[s.key].forEach(function (opt) {
+            var o = document.createElement("option");
+            o.value = opt.value;
+            o.textContent = opt.label;
+            sel.appendChild(o);
+          });
+          sel.value = s.value || s.defaultString || ENUM_OPTS[s.key][0].value;
+          sel.onchange = function () {
+            s.value = sel.value;
+            post({ type: "setSetting", patch: p.key, key: s.key, kind: "string", value: s.value });
+          };
+          wrap.appendChild(sel);
+        } else if (/Color$/i.test(s.key)) {
+          var crow = document.createElement("div");
+          crow.className = "ggpp-color-row";
+          var picker = document.createElement("input");
+          picker.type = "color";
+          picker.className = "ggpp-color";
+          var hex = /^#[0-9a-f]{6}$/i.test(s.value || "") ? s.value : "#4a9eff";
+          picker.value = hex;
+          var txt = document.createElement("input");
+          txt.type = "text";
+          txt.className = "ggpp-input";
+          txt.value = s.value || hex;
+          picker.oninput = function () {
+            txt.value = picker.value;
+            s.value = picker.value;
+            post({ type: "setSetting", patch: p.key, key: s.key, kind: "string", value: s.value });
+          };
+          txt.onchange = function () {
+            s.value = txt.value;
+            if (/^#[0-9a-f]{6}$/i.test(txt.value)) picker.value = txt.value;
+            post({ type: "setSetting", patch: p.key, key: s.key, kind: "string", value: s.value });
+          };
+          crow.appendChild(picker);
+          crow.appendChild(txt);
+          wrap.appendChild(crow);
+        } else {
+          var inp = document.createElement("input");
+          inp.type = "text";
+          inp.className = "ggpp-input";
+          inp.placeholder = s.defaultString || "";
+          inp.value = s.value || "";
+          var timer = 0;
+          var flush = function () {
+            if (timer) { clearTimeout(timer); timer = 0; }
+            s.value = inp.value;
+            post({ type: "setSetting", patch: p.key, key: s.key, kind: "string", value: s.value });
+          };
+          inp.oninput = function () {
+            if (timer) clearTimeout(timer);
+            timer = setTimeout(flush, 250);
+          };
+          inp.onchange = flush;
+          wrap.appendChild(inp);
+        }
+      }
+      fields.appendChild(wrap);
+    });
+
+    document.getElementById("modal-backdrop").hidden = false;
+    post({ type: "modalState", open: true });
+  }
+
+  function closeModal() {
+    modalKey = null;
+    modalDX = 0;
+    modalDY = 0;
+    document.getElementById("modal-card").style.transform = "";
+    document.getElementById("modal-backdrop").hidden = true;
+    post({ type: "modalState", open: false });
+  }
+
+  // Enable native NSWindow dragging from any non-interactive part of .ggpp-topbar
+  var topbarEl = document.getElementById("window-topbar");
+  topbarEl.addEventListener("mousedown", function (e) {
+    if (e.button !== 0) return;
+    if (e.target && e.target.closest && e.target.closest("button, input, select, a")) return;
+    e.preventDefault();
+    post({ type: "startWindowDrag" });
+  });
+
+  // Enable pointer dragging on the inner modal dialog header
+  (function () {
+    var head = document.getElementById("modal-head");
+    var card = document.getElementById("modal-card");
+    var drag = null;
+    head.addEventListener("pointerdown", function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest("button, input, select, a")) return;
+      e.preventDefault();
+      var r = card.getBoundingClientRect();
+      var baseLeft = r.left - modalDX;
+      var baseTop = r.top - modalDY;
+      drag = {
+        sx: e.clientX,
+        sy: e.clientY,
+        ox: modalDX,
+        oy: modalDY,
+        minDX: 16 - (baseLeft + r.width - 80),
+        maxDX: (window.innerWidth - 16) - (baseLeft + 80),
+        minDY: 8 - baseTop,
+        maxDY: (window.innerHeight - 56) - baseTop
+      };
+      head.classList.add("ggpp-dragging");
+    });
+    window.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var nx = drag.ox + (e.clientX - drag.sx);
+      var ny = drag.oy + (e.clientY - drag.sy);
+      modalDX = Math.max(drag.minDX, Math.min(drag.maxDX, nx));
+      modalDY = Math.max(drag.minDY, Math.min(drag.maxDY, ny));
+      card.style.transform = "translate(" + modalDX + "px, " + modalDY + "px)";
+    });
+    var endDrag = function () {
+      if (!drag) return;
+      drag = null;
+      head.classList.remove("ggpp-dragging");
+    };
+    window.addEventListener("pointerup", endDrag);
+    window.addEventListener("pointercancel", endDrag);
+  })();
+
+  document.getElementById("brand-icon").innerHTML = svgIcon(I.ggpp, 20);
+  document.getElementById("window-close").innerHTML = svgIcon(I.x, 18);
+  document.getElementById("window-close").onclick = function () { post({ type: "closeWindow" }); };
+  document.getElementById("nav-plugins-icon").innerHTML = svgIcon(I.puzzle, 18);
+  document.getElementById("plugin-hint").innerHTML = svgIcon(I.info, 16);
+  document.getElementById("modal-close").innerHTML = svgIcon(I.x, 18);
+
+  document.querySelectorAll(".ggpp-nav-item").forEach(function (btn) {
+    btn.onclick = function () {
+      activeTab = btn.getAttribute("data-tab") || "plugins";
+      document.querySelectorAll(".ggpp-nav-item").forEach(function (b) {
+        b.classList.toggle("ggpp-on", b === btn);
+      });
+      document.getElementById("pane-plugins").hidden = activeTab !== "plugins";
+    };
+  });
+
+  document.getElementById("search-input").oninput = function (e) {
+    query = e.target.value || "";
+    renderCards();
+  };
+  document.getElementById("filter-select").onchange = function (e) {
+    filterMode = e.target.value || "all";
+    renderCards();
+  };
+
+  document.getElementById("modal-close").onclick = closeModal;
+  document.getElementById("modal-backdrop").onclick = function (e) {
+    if (e.target.id === "modal-backdrop") closeModal();
+  };
+  document.getElementById("modal-reset").onclick = function () {
+    if (!modalKey) return;
+    post({ type: "resetSettings", patch: modalKey });
+  };
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && modalKey) closeModal();
+  });
+
+  window.GGPPHostUI = {
+    setState: function (next) {
+      if (!next) return;
+      state.theme = next.theme || state.theme;
+      state.usage = next.usage || state.usage;
+      state.favorites = Array.isArray(next.favorites) ? next.favorites : state.favorites;
+      state.pins = Array.isArray(next.pins) ? next.pins : state.pins;
+      state.patches = Array.isArray(next.patches) ? next.patches : state.patches;
+      if (!initializedCat) {
+        initializedCat = true;
+        activeCat = state.favorites.length ? "Favorites" : "All";
+      }
+      document.documentElement.setAttribute("data-ggpp-theme", state.theme);
+      renderTabs();
+      renderCards();
+      if (modalKey) openModal(modalKey);
+    },
+    setUsage: function (text) {
+      state.usage = text || "";
+    },
+    setVerify: function (key, text) {
+      var p = state.patches.find(function (x) { return x.key === key; });
+      if (p) p.verify = text || "";
+      var esc = (window.CSS && CSS.escape) ? CSS.escape(key) : key;
+      var card = document.querySelector('.ggpp-card[data-patch-key="' + esc + '"]');
+      if (card) {
+        card.dataset.verify = text || "";
+        var foot = card.querySelector(".ggpp-card-foot");
+        if (foot) {
+          foot.textContent = "GG++";
+          if (text) foot.title = text;
+          else foot.removeAttribute("title");
+        }
+      }
+    },
+    openSection: function (tab, patchKey) {
+      var navBtn = document.querySelector('.ggpp-nav-item[data-tab="plugins"]');
+      if (navBtn) navBtn.click();
+      if (patchKey) {
+        activeCat = "All";
+        query = "";
+        var si = document.getElementById("search-input");
+        if (si) si.value = "";
+        renderTabs();
+        renderCards();
+        openModal(patchKey);
+      }
+    }
+  };
+
+  post({ type: "ready" });
+})();
+</script>
+</body>
+</html>

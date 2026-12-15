@@ -2,20 +2,6 @@
 
 static id GGPPModeKeyMonitor;
 
-static NSString *GGPPModeIdent(NSView *view) {
-    NSString *ident = view.identifier ?: @"";
-    @try {
-        if ([view respondsToSelector:@selector(accessibilityIdentifier)]) {
-            NSString *ax = [view accessibilityIdentifier];
-            if (ax.length) {
-                ident = ax;
-            }
-        }
-    } @catch (__unused NSException *ex) {
-    }
-    return ident;
-}
-
 static BOOL GGPPModeLooksButton(NSView *view) {
     @try {
         if ([view respondsToSelector:@selector(accessibilityRole)]) {
@@ -57,7 +43,7 @@ static BOOL GGPPModePressPicker(NSView *picker) {
     GGPPLog(@"betterModeSelect open picker ok=%d class=%@ ident=%@ frame=%@",
             ok,
             NSStringFromClass([picker class]),
-            GGPPModeIdent(picker),
+            GGPPViewAxIdent(picker),
             NSStringFromRect(picker.frame));
     if (ok) {
         return YES;
@@ -70,7 +56,7 @@ static BOOL GGPPModePressPicker(NSView *picker) {
         GGPPLog(@"betterModeSelect open picker ok=%d class=%@ ident=%@ frame=%@",
                 ok,
                 NSStringFromClass([sub class]),
-                GGPPModeIdent(sub),
+                GGPPViewAxIdent(sub),
                 NSStringFromRect(sub.frame));
         if (ok) {
             return YES;

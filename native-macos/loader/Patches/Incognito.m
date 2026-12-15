@@ -17,20 +17,6 @@ static BOOL GGPPIncognitoLooksButton(NSString *text) {
     ]);
 }
 
-static NSString *GGPPIncognitoIdent(NSView *view) {
-    NSString *ident = view.identifier ?: @"";
-    @try {
-        if ([view respondsToSelector:@selector(accessibilityIdentifier)]) {
-            NSString *ax = [view accessibilityIdentifier];
-            if (ax.length) {
-                ident = ax;
-            }
-        }
-    } @catch (__unused NSException *ex) {
-    }
-    return ident;
-}
-
 static BOOL GGPPIncognitoIsOn(NSArray<NSString *> *labels) {
     for (NSString *label in labels) {
         if ([label localizedCaseInsensitiveContainsString:@"Exit temporary"] ||
@@ -149,7 +135,7 @@ static void GGPPIncognitoApply(GGPPPatch *patch) {
         return;
     }
     NSArray<NSView *> *buttons = GGPPFindViews(^BOOL(NSView *view) {
-        NSString *ident = GGPPIncognitoIdent(view);
+        NSString *ident = GGPPViewAxIdent(view);
         if ([ident isEqualToString:@"tempChat_button"] ||
             [ident.lowercaseString containsString:@"tempchat"]) {
             return YES;
@@ -164,7 +150,7 @@ static void GGPPIncognitoApply(GGPPPatch *patch) {
     NSMutableArray<NSView *> *exact = [NSMutableArray array];
     NSMutableArray<NSView *> *rest = [NSMutableArray array];
     for (NSView *view in buttons) {
-        if ([GGPPIncognitoIdent(view) isEqualToString:@"tempChat_button"]) {
+        if ([GGPPViewAxIdent(view) isEqualToString:@"tempChat_button"]) {
             [exact addObject:view];
         } else {
             [rest addObject:view];
@@ -180,7 +166,7 @@ static void GGPPIncognitoApply(GGPPPatch *patch) {
             continue;
         }
         NSArray<NSString *> *labels = GGPPElementLabels(view);
-        NSString *ident = GGPPIncognitoIdent(view);
+        NSString *ident = GGPPViewAxIdent(view);
         if (GGPPIncognitoIsOn(labels)) {
             sawOn = YES;
             GGPPIncognitoDidOn = YES;
@@ -218,13 +204,13 @@ static void GGPPIncognitoApply(GGPPPatch *patch) {
         GGPPIncognitoDidOn = YES;
         GGPPLog(@"incognito press class=%@ ident=%@ labels=%@",
                 NSStringFromClass([candidate class]),
-                GGPPIncognitoIdent(candidate),
+                GGPPViewAxIdent(candidate),
                 [candidateLabels componentsJoinedByString:@" | "]);
         return;
     }
     GGPPIncognitoSkip([NSString stringWithFormat:@"press failed class=%@ ident=%@ labels=%@",
                        NSStringFromClass([candidate class]),
-                       GGPPIncognitoIdent(candidate),
+                       GGPPViewAxIdent(candidate),
                        [candidateLabels componentsJoinedByString:@" | "]]);
 }
 
@@ -232,7 +218,7 @@ static NSString *GGPPIncognitoVerify(GGPPPatch *patch) {
     (void)patch;
     __block NSString *state = @"no tempChat_button";
     GGPPFindViews(^BOOL(NSView *view) {
-        if (![GGPPIncognitoIdent(view) isEqualToString:@"tempChat_button"]) {
+        if (![GGPPViewAxIdent(view) isEqualToString:@"tempChat_button"]) {
             return NO;
         }
         NSArray<NSString *> *labels = GGPPElementLabels(view);

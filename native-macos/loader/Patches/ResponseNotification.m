@@ -4,43 +4,26 @@ static BOOL GGPPResponseNotificationSawStop;
 static BOOL GGPPResponseNotificationReady;
 static NSTimeInterval GGPPResponseNotificationLastFire;
 
-static BOOL GGPPResponseNotificationLooksLikeStop(NSString *text) {
-    if (text.length == 0) {
-        return NO;
+static void GGPPResponseNotificationPlaySound(GGPPPatch *patch) {
+    NSString *name = [GGPPStringSetting(patch, @"soundName", @"Glass") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+    if (name.length) {
+        NSSound *sound = [NSSound soundNamed:name];
+        if (sound) {
+            [sound play];
+            return;
+        }
     }
-    if ([text isEqualToString:@"Stop"] || [text isEqualToString:@"停止"]) {
-        return YES;
-    }
-    return [text localizedCaseInsensitiveContainsString:@"Stop generating"] ||
-           [text containsString:@"停止生成"];
-}
-
-static BOOL GGPPResponseNotificationStopVisible(void) {
-    NSArray<NSView *> *views = GGPPFindViews(^BOOL(NSView *view) {
-        if (GGPPResponseNotificationLooksLikeStop(view.identifier)) {
-            return YES;
-        }
-        @try {
-            if ([view respondsToSelector:@selector(accessibilityIdentifier)] &&
-                GGPPResponseNotificationLooksLikeStop([view accessibilityIdentifier])) {
-                return YES;
-            }
-        } @catch (__unused NSException *ex) {
-        }
-        for (NSString *label in GGPPElementLabels(view)) {
-            if (GGPPResponseNotificationLooksLikeStop(label)) {
-                return YES;
-            }
-        }
-        return NO;
-    });
-    return views.count > 0;
-}
-
-static void GGPPResponseNotificationNotify(void) {
     NSBeep();
-    NSWindow *window = GGPPFrontGeminiWindow();
-    GGPPNotifyGemini(window.title.length ? window.title : @"Gemini", @"Response complete");
+}
+
+static void GGPPResponseNotificationNotify(GGPPPatch *patch) {
+    if (GGPPBoolSetting(patch, @"sound", YES)) {
+        GGPPResponseNotificationPlaySound(patch);
+    }
+    if (GGPPBoolSetting(patch, @"systemNotification", YES)) {
+        NSWindow *window = GGPPFrontGeminiWindow();
+        GGPPNotifyGemini(window.title.length ? window.title : @"Gemini", @"Response complete");
+    }
 }
 
 static void GGPPResponseNotificationApply(GGPPPatch *patch) {
@@ -55,11 +38,15 @@ static void GGPPResponseNotificationApply(GGPPPatch *patch) {
         GGPPResponseNotificationReady = NO;
         return;
     }
-    BOOL stop = GGPPResponseNotificationStopVisible();
+    NSWindow *window = GGPPFrontGeminiWindow();
+    BOOL stop = GGPPWindowIsGenerating(window);
     BOOL ended = GGPPResponseNotificationReady && GGPPResponseNotificationSawStop && !stop;
     GGPPResponseNotificationSawStop = stop;
     GGPPResponseNotificationReady = YES;
     if (!ended) {
+        return;
+    }
+    if (GGPPBoolSetting(patch, @"onlyWhenHidden", NO) && [NSApp isActive]) {
         return;
     }
     NSTimeInterval now = CACurrentMediaTime();
@@ -67,7 +54,7 @@ static void GGPPResponseNotificationApply(GGPPPatch *patch) {
         return;
     }
     GGPPResponseNotificationLastFire = now;
-    GGPPResponseNotificationNotify();
+    GGPPResponseNotificationNotify(patch);
 }
 
 GGPP_PATCH(GGPPResponseNotificationPatch) {
@@ -75,8 +62,14 @@ GGPP_PATCH(GGPPResponseNotificationPatch) {
     .defaultOn = NO,
     .order = 45,
     .title = @"ResponseNotification",
-    .detail = @"Beep and notify when Gemini finishes generating.",
+    .detail = @"Play a sound and notify when Gemini finishes generating.",
     .section = @"Notifications",
     .symbol = @"bell",
+    .settings = GGPPSettingList(
+        { .kind = GGPPSettingBool, .key = @"sound", .defaultBool = YES },
+        { .kind = GGPPSettingString, .key = @"soundName", .defaultString = @"Glass" },
+        { .kind = GGPPSettingBool, .key = @"systemNotification", .defaultBool = YES },
+        { .kind = GGPPSettingBool, .key = @"onlyWhenHidden", .defaultBool = NO }
+    ),
     .apply = GGPPResponseNotificationApply,
 };

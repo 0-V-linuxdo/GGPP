@@ -1,10 +1,6 @@
-# Phoenix transcript JS
+# Embedded WebView Assets
 
-Injected into Gemini.app's in-process `ReactTranscriptWKWebView` via `WKUserScript` (document-start, main frame). This is not a `gemini.google.com` wrapper.
+- `phoenix-transcript.js` — injected into Gemini's `ReactTranscriptWKWebView` by `Patches/Phoenix.m` to provide Navigator, MessageStars, AutoCollapse, BetterLinks, BetterQuotes, and UserQuotes.
+- `settings-host.html` — rendered inside the GG++ settings `WKWebView` by `Host.m`.
 
-Native: `Patches/Phoenix.m` adds the script and `webkit.messageHandlers.ggpp`.
-
-Bridge:
-- wrap `window.__janusReceiveState`
-- scroller `[data-testid="chat-transcript-scroller"]`
-- `next.chat.messages` / `next.chat.chatId`
+Both files are compiled automatically into `include/phoenix_transcript_js.h` and `include/settings_host_html.h` by `native-macos/loader/Makefile` during `make`.

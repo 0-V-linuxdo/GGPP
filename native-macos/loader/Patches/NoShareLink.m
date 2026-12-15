@@ -1,24 +1,10 @@
 #import "StdPatch.h"
 
 static BOOL GGPPNoShareLinkSkipHeaderIdent(NSString *ident);
-static NSString *GGPPNoShareLinkIdent(NSView *view) {
-    NSString *ident = view.identifier ?: @"";
-    @try {
-        if ([view respondsToSelector:@selector(accessibilityIdentifier)]) {
-            NSString *ax = [view accessibilityIdentifier];
-            if (ax.length) {
-                ident = ax;
-            }
-        }
-    } @catch (__unused NSException *ex) {
-    }
-    return ident ?: @"";
-}
-
 static NSArray<NSString *> *GGPPNoShareLinkTexts(NSView *view) {
     NSArray<NSString *> *labels = GGPPElementLabels(view);
     NSMutableArray<NSString *> *texts = labels.count ? [labels mutableCopy] : [NSMutableArray array];
-    NSString *ident = GGPPNoShareLinkIdent(view);
+    NSString *ident = GGPPViewAxIdent(view);
     if (ident.length && ![texts containsObject:ident]) {
         [texts addObject:ident];
     }
@@ -95,7 +81,7 @@ static BOOL GGPPNoShareLinkHides(NSView *view) {
             return NO;
         }
     }
-    if (GGPPNoShareLinkSkipHeaderIdent(GGPPNoShareLinkIdent(view))) {
+    if (GGPPNoShareLinkSkipHeaderIdent(GGPPViewAxIdent(view))) {
         return NO;
     }
     if (GGPPViewKeepHidden(view)) {
@@ -289,7 +275,7 @@ static BOOL GGPPNoShareLinkIsHeaderClusterIcon(NSView *view, NSWindow *window, N
         ![name containsString:@"FocusRingView"]) {
         return NO;
     }
-    if (GGPPNoShareLinkSkipHeaderIdent(GGPPNoShareLinkIdent(view))) {
+    if (GGPPNoShareLinkSkipHeaderIdent(GGPPViewAxIdent(view))) {
         return NO;
     }
     for (NSString *item in GGPPNoShareLinkTexts(view)) {
@@ -363,7 +349,7 @@ static void GGPPNoShareLinkCollect(NSView *view,
     NSRect conv = [view convertRect:view.bounds toView:nil];
     NSRect win = GGPPNoShareLinkWindowRect(view);
     NSString *name = NSStringFromClass(view.class);
-    NSString *ident = GGPPNoShareLinkIdent(view);
+    NSString *ident = GGPPViewAxIdent(view);
     NSArray<NSString *> *texts = GGPPNoShareLinkTexts(view);
     BOOL remote = [name containsString:@"RemoteView"];
     BOOL localZero = win.origin.x <= 1.0 && win.origin.y <= 1.0;
@@ -502,7 +488,7 @@ static NSRect GGPPNoShareLinkShareHoleInHost(NSView *host) {
         [stack removeLastObject];
         visits += 1;
         if (view != host) {
-            NSString *ident = GGPPNoShareLinkIdent(view);
+            NSString *ident = GGPPViewAxIdent(view);
             NSArray<NSString *> *texts = GGPPNoShareLinkTexts(view);
             BOOL screen = GGPPNoShareLinkIsScreenShare(ident);
             for (NSString *item in texts) {
@@ -673,10 +659,10 @@ static void GGPPNoShareLinkProbeHeader(NSView *view,
         *logs += 1;
         GGPPLog(@"noShare headerProbe class=%@ ident=%@ frame=%@ size=%@",
                 NSStringFromClass(view.class),
-                GGPPNoShareLinkIdent(view),
+                GGPPViewAxIdent(view),
                 NSStringFromRect(win),
                 NSStringFromSize(size));
-        NSString *ident = GGPPNoShareLinkIdent(view);
+        NSString *ident = GGPPViewAxIdent(view);
         if ([ident.lowercaseString containsString:@"share_button"]) {
             GGPPHideView(view);
             GGPPNoShareLinkPunchLeaf(view);
@@ -881,11 +867,11 @@ static void GGPPNoShareLinkPunchColumn(NSWindow *window) {
             walkLogs += 1;
             GGPPLog(@"noShare columnWalk class=%@ ident=%@ size=%@ win=%@",
                     name,
-                    GGPPNoShareLinkIdent(view),
+                    GGPPViewAxIdent(view),
                     NSStringFromSize(size),
                     NSStringFromRect(win));
         }
-        NSString *ident = GGPPNoShareLinkIdent(view);
+        NSString *ident = GGPPViewAxIdent(view);
         if ([ident.lowercaseString containsString:@"share_button"] ||
             [ident.lowercaseString containsString:@"tab_stop_share"]) {
             shareLeaf = view;
@@ -901,8 +887,8 @@ static void GGPPNoShareLinkPunchColumn(NSWindow *window) {
                    size.height >= 24.0 && size.height <= 48.0 &&
                    ![name containsString:@"FocusRingView"] &&
                    NSMinX(win) + 1.0 < NSMinX([shareLeaf convertRect:shareLeaf.bounds toView:nil]) &&
-                   !([GGPPNoShareLinkIdent(shareLeaf).lowercaseString containsString:@"share_button"] ||
-                     [GGPPNoShareLinkIdent(shareLeaf).lowercaseString containsString:@"tab_stop_share"])) {
+                   !([GGPPViewAxIdent(shareLeaf).lowercaseString containsString:@"share_button"] ||
+                     [GGPPViewAxIdent(shareLeaf).lowercaseString containsString:@"tab_stop_share"])) {
             shareLeaf = view;
         }
         if (NSIntersectsRect(win, headerBand) && NSMinX(win) >= 200.0) {
@@ -959,6 +945,12 @@ static void GGPPNoShareLinkApply(GGPPPatch *patch) {
     if (!GGPPEffectiveOn(patch) || !GGPPBoolSetting(patch, @"hideChatShare", YES)) {
         return;
     }
+    static NSTimeInterval lastPeriodicAt;
+    NSTimeInterval now = CACurrentMediaTime();
+    if (GGPPIsPeriodicApply() && lastPeriodicAt > 0.0 && (now - lastPeriodicAt) < 4.0) {
+        return;
+    }
+    lastPeriodicAt = now;
     GGPPBeginWorkBudget();
     NSTimeInterval deadline = CACurrentMediaTime() + 0.024;
     static NSInteger applyLogs;
@@ -1009,7 +1001,7 @@ static void GGPPNoShareLinkApply(GGPPPatch *patch) {
         NSMutableArray<NSString *> *iconFrames = [NSMutableArray array];
         for (NSView *icon in topRow) {
             [iconFrames addObject:[NSString stringWithFormat:@"%@%@",
-                                   GGPPNoShareLinkIdent(icon),
+                                   GGPPViewAxIdent(icon),
                                    NSStringFromRect(GGPPNoShareLinkWindowRect(icon))]];
         }
         NSMutableArray<NSString *> *slotFrames = [NSMutableArray array];
@@ -1041,7 +1033,7 @@ static void GGPPNoShareLinkApply(GGPPPatch *patch) {
         }
         NSView *share = nil;
         for (NSView *slot in shareSlots) {
-            BOOL screen = GGPPNoShareLinkIsScreenShare(GGPPNoShareLinkIdent(slot));
+            BOOL screen = GGPPNoShareLinkIsScreenShare(GGPPViewAxIdent(slot));
             BOOL shareText = NO;
             for (NSString *item in GGPPNoShareLinkTexts(slot)) {
                 if (GGPPNoShareLinkIsScreenShare(item)) {
@@ -1052,7 +1044,7 @@ static void GGPPNoShareLinkApply(GGPPPatch *patch) {
                     shareText = YES;
                 }
             }
-            if (screen || GGPPNoShareLinkSkipHeaderIdent(GGPPNoShareLinkIdent(slot))) {
+            if (screen || GGPPNoShareLinkSkipHeaderIdent(GGPPViewAxIdent(slot))) {
                 continue;
             }
             if (shareText) {
@@ -1062,14 +1054,14 @@ static void GGPPNoShareLinkApply(GGPPPatch *patch) {
         }
         if (!share && shareSlots.count >= 3) {
             NSView *leftmost = shareSlots.firstObject;
-            BOOL screen = GGPPNoShareLinkIsScreenShare(GGPPNoShareLinkIdent(leftmost));
+            BOOL screen = GGPPNoShareLinkIsScreenShare(GGPPViewAxIdent(leftmost));
             for (NSString *item in GGPPNoShareLinkTexts(leftmost)) {
                 if (GGPPNoShareLinkIsScreenShare(item)) {
                     screen = YES;
                     break;
                 }
             }
-            if (!screen && !GGPPNoShareLinkSkipHeaderIdent(GGPPNoShareLinkIdent(leftmost))) {
+            if (!screen && !GGPPNoShareLinkSkipHeaderIdent(GGPPViewAxIdent(leftmost))) {
                 share = leftmost;
             }
         }
@@ -1080,7 +1072,7 @@ static void GGPPNoShareLinkApply(GGPPPatch *patch) {
                 NSRect shareWin = GGPPNoShareLinkWindowRect(share);
                 GGPPLog(@"noShare headerShare class=%@ ident=%@ labels=%@ frame=%@",
                         NSStringFromClass(share.class),
-                        GGPPNoShareLinkIdent(share),
+                        GGPPViewAxIdent(share),
                         [GGPPNoShareLinkTexts(share) componentsJoinedByString:@"|"],
                         NSStringFromRect(shareWin));
             }

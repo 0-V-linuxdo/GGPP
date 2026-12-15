@@ -1,7 +1,11 @@
 #import "StdPatch.h"
 
 static void GGPPNoDictationApply(GGPPPatch *patch) {
-    if (!GGPPEffectiveOn(patch)) {
+    if (GGPPEffectiveOn(patch)) {
+        if (!GGPPIsPeriodicApply()) {
+            GGPPChromeForceScan();
+        }
+    } else {
         GGPPChromeRestoreDictation();
     }
 }

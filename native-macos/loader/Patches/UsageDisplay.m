@@ -605,17 +605,24 @@ static NSString *GGPPUsageVerify(GGPPPatch *patch) {
 }
 
 static void GGPPUsageApply(GGPPPatch *patch) {
+    static BOOL wasOff = YES;
+    static NSTimeInterval last;
     if (!GGPPEffectiveOn(patch)) {
+        wasOff = YES;
+        last = 0;
         GGPPHostSetUsageTitle(@"Usage: off");
         return;
     }
     if (GGPPUsageRPCSummary.length) {
+        wasOff = NO;
         GGPPUsagePublish(GGPPUsageRPCSummary);
         return;
     }
-    static NSTimeInterval last;
     NSTimeInterval now = CACurrentMediaTime();
-    if (last > 0 && now - last < 8) {
+    if (wasOff) {
+        wasOff = NO;
+        last = 0;
+    } else if (last > 0 && now - last < 8) {
         return;
     }
     last = now;
@@ -640,15 +647,14 @@ static void GGPPUsageInstall(void) {
 
 GGPP_PATCH(GGPPUsageDisplayPatch) {
     .key = @"usageDisplay",
-    .defaultOn = NO,
+    .defaultOn = YES,
     .order = 40,
     .title = @"UsageDisplay",
     .detail = @"Show real GetUsageInfo in the GG++ menu. Falls back to on-screen text. Never invents percentages.",
     .section = @"Usage",
     .symbol = @"chart.pie",
     .classes = GGPPClasses(
-        "_TtC96googlemac_Janus_MacApplication_Services_UsageLimitsService_Implementation_Implementation_ImplLib22UsageLimitsServiceImpl",
-        "ROBINQuotaGetUsageInfoResponse"
+        "_TtC96googlemac_Janus_MacApplication_Services_UsageLimitsService_Implementation_Implementation_ImplLib22UsageLimitsServiceImpl"
     ),
     .install = GGPPUsageInstall,
     .apply = GGPPUsageApply,

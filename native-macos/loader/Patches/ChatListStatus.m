@@ -15,7 +15,7 @@ static NSString *GGPPChatListStatusVerify(GGPPPatch *patch) {
 
 GGPP_PATCH(GGPPChatListStatusPatch) {
     .key = @"chatListStatus",
-    .defaultOn = NO,
+    .defaultOn = YES,
     .order = 41,
     .title = @"ChatListStatus",
     .detail = @"Use native sidebar status if present. Does not draw fake dots.",

@@ -99,6 +99,12 @@ static void GGPPCleanerApply(GGPPPatch *patch) {
     if (!GGPPEffectiveOn(patch) || !GGPPBoolSetting(patch, @"hideDisclaimer", YES)) {
         return;
     }
+    static NSTimeInterval lastPeriodicAt;
+    NSTimeInterval now = CACurrentMediaTime();
+    if (GGPPIsPeriodicApply() && lastPeriodicAt > 0.0 && (now - lastPeriodicAt) < 4.0) {
+        return;
+    }
+    lastPeriodicAt = now;
     GGPPBeginWorkBudget();
     NSArray<NSView *> *views = GGPPFindViews(^BOOL(NSView *view) {
         if (!view || [view.identifier hasPrefix:@"GGPP."] || GGPPIsWebContent(view)) {

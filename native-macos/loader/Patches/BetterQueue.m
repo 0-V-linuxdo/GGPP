@@ -1,19 +1,5 @@
 #import "StdPatch.h"
 
-static NSString *GGPPBetterQueueViewIdent(NSView *view) {
-    NSString *ident = view.identifier ?: @"";
-    @try {
-        if ([view respondsToSelector:@selector(accessibilityIdentifier)]) {
-            NSString *ax = [view accessibilityIdentifier];
-            if (ax.length) {
-                ident = ax;
-            }
-        }
-    } @catch (__unused NSException *ex) {
-    }
-    return ident;
-}
-
 static BOOL GGPPBetterQueueLooksNative(NSString *ident) {
     return [ident containsString:@"chatInput.queuedPromptsTray"] ||
            [ident containsString:@"queuedPromptsTray"] ||
@@ -22,7 +8,7 @@ static BOOL GGPPBetterQueueLooksNative(NSString *ident) {
 
 static BOOL GGPPBetterQueueNativeTrayPresent(void) {
     NSArray<NSView *> *views = GGPPFindViews(^BOOL(NSView *view) {
-        return GGPPBetterQueueLooksNative(GGPPBetterQueueViewIdent(view));
+        return GGPPBetterQueueLooksNative(GGPPViewAxIdent(view));
     });
     return views.count > 0;
 }

@@ -58,6 +58,9 @@ void GGPPLoadPatches(void);
 void GGPPInstallPatches(void);
 void GGPPApplyPatches(void);
 BOOL GGPPBusyInput(void);
+void GGPPNoteScrollActivity(void);
+void GGPPClearScrollActivity(void);
+BOOL GGPPIsPeriodicApply(void);
 void GGPPSetInsideSendEvent(BOOL inside);
 void GGPPBeginWorkBudget(void);
 BOOL GGPPWorkExpired(void);
@@ -83,44 +86,83 @@ NSArray<NSView *> *GGPPFindViews(BOOL (^match)(NSView *view));
 BOOL GGPPHasLabel(NSView *view, NSString *needle);
 BOOL GGPPLabelInList(NSString *label, NSArray<NSString *> *needles);
 NSArray<NSString *> *GGPPElementLabels(id element);
+NSString *GGPPViewAxIdent(NSView *view);
+BOOL GGPPTitleLooksNewChat(NSString *title);
 NSWindow *GGPPFrontGeminiWindow(void);
 NSArray<NSWindow *> *GGPPGeminiWindows(void);
 BOOL GGPPIsWebContent(id element);
-NSString *GGPPDumpViewTree(void);
 void GGPPCopyViewTree(void);
 void GGPPPunchSidebarFooters(void);
 void GGPPApplyHides(void);
-void GGPPRestoreHides(GGPPPatch *patch);
 void GGPPHideView(NSView *view);
 BOOL GGPPViewIsComposerBranch(NSView *view);
 BOOL GGPPViewContainsComposer(NSView *view);
-void GGPPCoverChromeSlot(NSView *fromView, NSRect slotInView, NSString *reason);
 void GGPPCoverChromeSlotAbove(NSView *host, NSView *relative, NSRect slotInHost, NSString *reason);
 BOOL GGPPViewKeepHidden(NSView *view);
 void GGPPMarkMicLayerHidden(CALayer *layer);
+void GGPPMarkMicGlyphLayerHidden(CALayer *layer, NSView *micView);
 void GGPPClearMicLayerHidden(CALayer *layer);
 BOOL GGPPLayerKeepMicHidden(CALayer *layer);
+BOOL GGPPLayerMatchesMarkedMicGlyph(CALayer *layer);
 void GGPPPunchHolesInHost(NSView *host, NSArray<NSValue *> *holes);
 NSView *GGPPFindCellGraphicsHost(NSView *leaf);
-NSView *GGPPFindColumnHost(NSView *leaf);
-void GGPPHideInsertedView(NSView *view);
 void GGPPInstallInsertHooks(void);
 void GGPPChromeNoteInserted(NSView *view);
 void GGPPShowHost(void);
 void GGPPStartHost(void);
 void GGPPHostSetUsageTitle(NSString *title);
+id GGPPHostWebView(void);
+NSMenu *GGPPBuildSettingsFlyoutMenu(void);
+void GGPPHostRefreshMenus(void);
+void GGPPHostSyncSidebarButton(void);
+void GGPPInstallQA(void);
 void GGPPActivateGemini(void);
 void GGPPNotifyGemini(NSString *title, NSString *info);
 BOOL GGPPPressView(id element);
 void GGPPShowInputHistory(void);
 
+BOOL GGPPAutoAllowLooksConsentClass(NSString *name);
+BOOL GGPPAutoAllowSensitiveChrome(NSString *text);
+NSInteger GGPPAutoAllowRank(NSString *text);
+NSInteger GGPPAutoAllowSelectBestIndex(NSArray<NSDictionary *> *candidates,
+                                       BOOL always,
+                                       BOOL inConsentContainer,
+                                       BOOL hasDenyOrCancelSibling,
+                                       BOOL hasSensitiveChrome);
+
+BOOL GGPPLayoutReflowHasRectAnomaly(NSRect containerBounds,
+                                    NSArray<NSValue *> *subRects,
+                                    NSArray<NSNumber *> *fittingHeights);
+BOOL GGPPLayoutReflowHasRowOverlap(NSArray<NSValue *> *rowRects,
+                                   NSArray<NSNumber *> *fittingHeights);
+NSRect GGPPLayoutReflowAdjustedAttachmentBounds(NSRect origBounds,
+                                                CGFloat viewH,
+                                                CGFloat fitH,
+                                                CGFloat maxChildY,
+                                                CGFloat proposedW);
+
+BOOL GGPPViewIsInGGPPWindow(NSView *view);
+BOOL GGPPIsComposerTextView(NSTextView *tv);
+NSTextView *GGPPFindComposerTextView(NSWindow *window);
+BOOL GGPPSetComposerText(NSTextView *tv, NSString *text);
+BOOL GGPPWindowIsGenerating(NSWindow *window);
+BOOL GGPPWindowHasErrorBanner(NSWindow *window);
+void GGPPShowFloatingToast(NSString *title, NSString *body, double duration, BOOL sticky, dispatch_block_t onClick);
+void GGPPHideFloatingToast(void);
+
+/* Implemented by feature patches and exposed for menus / cross-patch wiring */
+NSArray<NSDictionary *> *GGPPTranscriptMessages(NSWindow *window);
+void GGPPShowStarredMessages(void);
+void GGPPExportChatDialog(void);
+void GGPPQuoteCurrentSelection(void);
+void GGPPToggleSidebar(void);
+
 void GGPPChromeScan(void);
+void GGPPChromeForceScan(void);
 void GGPPChromeRestoreDictation(void);
-void GGPPStripStaleMicCovers(void);
 BOOL GGPPWindowIsTaskMode(NSWindow *window);
 BOOL GGPPWindowHasTranscript(NSWindow *window);
 NSArray<NSView *> *GGPPFindBottomAnchoredScrollers(NSWindow *window);
-BOOL GGPPAnyWindowIsTaskMode(void);
 NSView *GGPPModelView(NSWindow *window);
 BOOL GGPPPreferTaskPatchOn(void);
 BOOL GGPPPreferTaskIsSettled(void);

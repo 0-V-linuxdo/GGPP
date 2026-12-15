@@ -6,19 +6,34 @@
 #include <mach-o/ldsyms.h>
 #include <stdarg.h>
 #include <string.h>
+#include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 #include <math.h>
 
 static const NSTimeInterval GGPPWorkBudget = 0.016;
 static _Atomic BOOL GGPPInsideSendEvent;
+static _Atomic double GGPPLastScrollAt;
 static NSTimeInterval GGPPWorkUntil;
 
 void GGPPSetInsideSendEvent(BOOL inside) {
     atomic_store(&GGPPInsideSendEvent, inside);
 }
 
+void GGPPNoteScrollActivity(void) {
+    atomic_store(&GGPPLastScrollAt, CACurrentMediaTime());
+}
+
+void GGPPClearScrollActivity(void) {
+    atomic_store(&GGPPLastScrollAt, 0.0);
+}
+
 BOOL GGPPBusyInput(void) {
     if (atomic_load(&GGPPInsideSendEvent)) {
+        return YES;
+    }
+    double lastScroll = atomic_load(&GGPPLastScrollAt);
+    if (lastScroll > 0.0 && (CACurrentMediaTime() - lastScroll) < 0.35) {
         return YES;
     }
     if ([NSEvent pressedMouseButtons] != 0) {
@@ -79,8 +94,11 @@ NSString *GGPPLogDir(void) {
 
 void GGPPLog(NSString *fmt, ...) {
     static NSFileHandle *handle;
+    static dispatch_queue_t logQueue;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
+        logQueue = dispatch_queue_create("local.ggpp.log",
+                                         dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
         NSString *dir = GGPPLogDir();
         [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
         NSString *path = [dir stringByAppendingPathComponent:@"loader.log"];
@@ -94,16 +112,27 @@ void GGPPLog(NSString *fmt, ...) {
     va_start(args, fmt);
     NSString *body = [[NSString alloc] initWithFormat:fmt arguments:args];
     va_end(args);
-    NSString *line = [NSString stringWithFormat:@"%@ [GG++] %@\n",
-                      [NSDateFormatter localizedStringFromDate:[NSDate date]
-                                                     dateStyle:NSDateFormatterShortStyle
-                                                     timeStyle:NSDateFormatterMediumStyle],
-                      body];
-    NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
-    @synchronized(handle) {
-        [handle writeData:data];
-        [handle synchronizeFile];
-    }
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    dispatch_async(logQueue, ^{
+        if (!handle) {
+            return;
+        }
+        struct tm tmNow;
+        localtime_r(&tv.tv_sec, &tmNow);
+        char ts[32];
+        snprintf(ts, sizeof(ts), "%04d-%02d-%02d %02d:%02d:%02d.%03d",
+                 tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday,
+                 tmNow.tm_hour, tmNow.tm_min, tmNow.tm_sec, (int)(tv.tv_usec / 1000));
+        NSString *line = [NSString stringWithFormat:@"%s [GG++] %@\n", ts, body];
+        NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
+        if (data.length) {
+            @try {
+                [handle writeData:data];
+            } @catch (__unused NSException *ex) {
+            }
+        }
+    });
 }
 
 NSUserDefaults *GGPPDefaults(void) {
@@ -159,6 +188,7 @@ BOOL GGPPBoolSetting(GGPPPatch *patch, NSString *key, BOOL fallback) {
 
 void GGPPSetBoolSetting(GGPPPatch *patch, NSString *key, BOOL value) {
     [GGPPDefaults() setBool:value forKey:GGPPSettingKey(patch, key)];
+    [GGPPDefaults() synchronize];
 }
 
 NSString *GGPPStringSetting(GGPPPatch *patch, NSString *key, NSString *fallback) {
@@ -172,6 +202,7 @@ NSString *GGPPStringSetting(GGPPPatch *patch, NSString *key, NSString *fallback)
 
 void GGPPSetStringSetting(GGPPPatch *patch, NSString *key, NSString *value) {
     [GGPPDefaults() setObject:value ?: @"" forKey:GGPPSettingKey(patch, key)];
+    [GGPPDefaults() synchronize];
 }
 
 double GGPPNumberSetting(GGPPPatch *patch, NSString *key, double fallback) {
@@ -185,6 +216,7 @@ double GGPPNumberSetting(GGPPPatch *patch, NSString *key, double fallback) {
 
 void GGPPSetNumberSetting(GGPPPatch *patch, NSString *key, double value) {
     [GGPPDefaults() setDouble:value forKey:GGPPSettingKey(patch, key)];
+    [GGPPDefaults() synchronize];
 }
 
 static BOOL GGPPClassesPresent(GGPPPatch *patch) {
@@ -280,6 +312,10 @@ void GGPPInstallPatches(void) {
 
 static BOOL GGPPApplyRunning;
 
+BOOL GGPPIsPeriodicApply(void) {
+    return GGPPApplyRunning;
+}
+
 void GGPPApplyPatches(void) {
     if (![NSThread isMainThread]) {
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -298,10 +334,12 @@ void GGPPApplyPatches(void) {
         BOOL highBudget = NO;
         for (NSUInteger i = 0; i < GGPPPatchCount; i++) {
             GGPPPatch *patch = (GGPPPatch *)GGPPPatches[i];
-            if (patch->order >= 50) {
-                if (!highBudget) {
+            if (patch->order >= 50 || [patch->key isEqualToString:@"autoAllow"]) {
+                if (!highBudget || [patch->key isEqualToString:@"autoAllow"]) {
                     GGPPBeginWorkBudget();
-                    highBudget = YES;
+                    if (patch->order >= 50) {
+                        highBudget = YES;
+                    }
                 } else if (GGPPWorkExpired()) {
                     GGPPBeginWorkBudget();
                 }
@@ -1177,10 +1215,6 @@ static void GGPPPlaceChromeCover(NSView *paintHost, NSRect slot, NSString *reaso
 }
 
 
-void GGPPCoverChromeSlot(NSView *fromView, NSRect slotInView, NSString *reason) {
-    GGPPPlaceChromeCover(fromView, slotInView, reason ?: @"share", NO, nil);
-}
-
 void GGPPCoverChromeSlotAbove(NSView *host, NSView *relative, NSRect slotInHost, NSString *reason) {
     GGPPPlaceChromeCover(host, slotInHost, reason ?: @"share", NO, relative);
 }
@@ -1340,7 +1374,10 @@ static BOOL GGPPShouldMaskSidebarIdentityFooter(NSView *view) {
     GGPPPatch *patch = GGPPPatchNamed(@"noSidebarIdentity");
     BOOL hideName = patch && GGPPEffectiveOn(patch) && GGPPBoolSetting(patch, @"hideName", YES);
     BOOL streamer = GGPPEffectiveOn(GGPPPatchNamed(@"streamerMode"));
-    if (!hideName && !streamer) {
+    GGPPPatch *custom = GGPPPatchNamed(@"customSidebarIdentity");
+    BOOL customName = custom && GGPPEffectiveOn(custom) &&
+                      [GGPPStringSetting(custom, @"displayName", @"") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length > 0;
+    if (!hideName && !streamer && !customName) {
         return NO;
     }
     NSString *name = NSStringFromClass(view.class);
@@ -1508,6 +1545,43 @@ static BOOL GGPPIdentityRectLooksText(NSRect rect) {
     return w > h + 4.0;
 }
 
+static CFMutableSetRef GGPPMarkedHiddenLayerSet;
+static os_unfair_lock GGPPMarkedLayerLock = OS_UNFAIR_LOCK_INIT;
+
+static void GGPPAddMarkedLayer(CALayer *layer) {
+    if (!layer) {
+        return;
+    }
+    os_unfair_lock_lock(&GGPPMarkedLayerLock);
+    if (!GGPPMarkedHiddenLayerSet) {
+        GGPPMarkedHiddenLayerSet = CFSetCreateMutable(kCFAllocatorDefault, 0, NULL);
+    }
+    CFSetAddValue(GGPPMarkedHiddenLayerSet, (__bridge const void *)layer);
+    os_unfair_lock_unlock(&GGPPMarkedLayerLock);
+}
+
+static void GGPPRemoveMarkedLayer(CALayer *layer) {
+    if (!layer) {
+        return;
+    }
+    os_unfair_lock_lock(&GGPPMarkedLayerLock);
+    if (GGPPMarkedHiddenLayerSet) {
+        CFSetRemoveValue(GGPPMarkedHiddenLayerSet, (__bridge const void *)layer);
+    }
+    os_unfair_lock_unlock(&GGPPMarkedLayerLock);
+}
+
+static BOOL GGPPLayerInMarkedSet(CALayer *layer) {
+    if (!layer) {
+        return NO;
+    }
+    os_unfair_lock_lock(&GGPPMarkedLayerLock);
+    BOOL hit = GGPPMarkedHiddenLayerSet &&
+               CFSetContainsValue(GGPPMarkedHiddenLayerSet, (__bridge const void *)layer);
+    os_unfair_lock_unlock(&GGPPMarkedLayerLock);
+    return hit;
+}
+
 static BOOL GGPPLayerKeepIdentityHidden(CALayer *layer) {
     return layer && [objc_getAssociatedObject(layer, GGPPIdentityKeepHiddenKey) boolValue];
 }
@@ -1520,8 +1594,97 @@ static void GGPPInstallIdentityLayerHooks(void);
 static BOOL GGPPLayerIsMicControl(CALayer *layer);
 static BOOL GGPPLayerIsComposerTextGlyph(CALayer *layer, NSView *host);
 
+static NSMapTable<CALayer *, NSView *> *GGPPMicGlyphOwners(void) {
+    static NSMapTable<CALayer *, NSView *> *table;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        table = [NSMapTable weakToWeakObjectsMapTable];
+    });
+    return table;
+}
+
 BOOL GGPPLayerKeepMicHidden(CALayer *layer) {
     return layer && [objc_getAssociatedObject(layer, GGPPMicKeepHiddenKey) boolValue];
+}
+
+static NSString *GGPPMicOwnerIdent(NSView *owner) {
+    if (!owner) {
+        return @"";
+    }
+    NSString *ident = owner.identifier ?: @"";
+    @try {
+        if ([owner respondsToSelector:@selector(accessibilityIdentifier)]) {
+            NSString *ax = [owner accessibilityIdentifier];
+            if (ax.length) {
+                ident = ax;
+            }
+        }
+    } @catch (__unused NSException *ex) {
+    }
+    return ident;
+}
+
+static BOOL GGPPMicIdentIsPrimary(NSString *ident) {
+    return [ident isEqualToString:@"mic_button"] ||
+           [ident isEqualToString:@"tab_stop_mic_button"];
+}
+
+BOOL GGPPLayerMatchesMarkedMicGlyph(CALayer *layer) {
+    if (!layer || [layer.name hasPrefix:@"GGPP."]) {
+        return NO;
+    }
+    CGSize sz = layer.bounds.size;
+    if (sz.width < 4.0 || sz.height < 4.0 || sz.width > 42.0 || sz.height > 42.0) {
+        return NO;
+    }
+    NSView *owner = [GGPPMicGlyphOwners() objectForKey:layer];
+    if (!owner || !owner.window) {
+        return NO;
+    }
+    NSString *ident = GGPPMicOwnerIdent(owner);
+    NSString *cls = NSStringFromClass(owner.class);
+    BOOL looksMic = GGPPMicIdentIsPrimary(ident) ||
+                    (![ident containsString:@"send"] &&
+                     owner.bounds.size.width <= 48.0 &&
+                     owner.bounds.size.height <= 48.0 &&
+                     ([cls containsString:@"StaticTooltip"] || [cls containsString:@"LumiKey"]));
+    if (!looksMic) {
+        return NO;
+    }
+    NSView *live = GGPPViewForLayer(layer);
+    if ((live || sz.width > 36.0 || sz.height > 36.0 || sz.width > sz.height + 2.0) &&
+        GGPPLayerIsComposerTextGlyph(layer, live)) {
+        return NO;
+    }
+    NSString *liveIdent = live.identifier ?: @"";
+    if ([liveIdent containsString:@"send_button"] || [liveIdent containsString:@"send-button"]) {
+        return NO;
+    }
+    return YES;
+}
+
+void GGPPMarkMicGlyphLayerHidden(CALayer *layer, NSView *micView) {
+    if (!layer || !micView || [layer.name hasPrefix:@"GGPP."]) {
+        return;
+    }
+    NSView *live = GGPPViewForLayer(layer);
+    if (GGPPLayerIsComposerTextGlyph(layer, live)) {
+        return;
+    }
+    NSString *liveIdent = live.identifier ?: @"";
+    if ([liveIdent containsString:@"send_button"] || [liveIdent containsString:@"send-button"]) {
+        return;
+    }
+    GGPPInstallIdentityLayerHooks();
+    NSView *existing = [GGPPMicGlyphOwners() objectForKey:layer];
+    BOOL keepExisting = existing && existing.window &&
+                        GGPPMicIdentIsPrimary(GGPPMicOwnerIdent(existing)) &&
+                        !GGPPMicIdentIsPrimary(GGPPMicOwnerIdent(micView));
+    if (!keepExisting) {
+        [GGPPMicGlyphOwners() setObject:micView forKey:layer];
+    }
+    objc_setAssociatedObject(layer, GGPPMicKeepHiddenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    GGPPAddMarkedLayer(layer);
 }
 
 void GGPPMarkMicLayerHidden(CALayer *layer) {
@@ -1534,13 +1697,18 @@ void GGPPMarkMicLayerHidden(CALayer *layer) {
     }
     GGPPInstallIdentityLayerHooks();
     objc_setAssociatedObject(layer, GGPPMicKeepHiddenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    GGPPAddMarkedLayer(layer);
 }
 
 void GGPPClearMicLayerHidden(CALayer *layer) {
     if (!layer) {
         return;
     }
+    [GGPPMicGlyphOwners() removeObjectForKey:layer];
     objc_setAssociatedObject(layer, GGPPMicKeepHiddenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (!GGPPLayerKeepIdentityHidden(layer) && !GGPPLayerKeepIdentityMasked(layer)) {
+        GGPPRemoveMarkedLayer(layer);
+    }
 }
 
 static CGFloat GGPPIdentityPlanKeepHeight(CGFloat hostH) {
@@ -1738,6 +1906,9 @@ static BOOL GGPPClearStrayIdentityLayer(CALayer *layer) {
     if ([layer.mask.name isEqualToString:@"GGPP.IdentityGlyphMask"]) {
         layer.mask = nil;
     }
+    if (!GGPPLayerKeepMicHidden(layer)) {
+        GGPPRemoveMarkedLayer(layer);
+    }
     return YES;
 }
 
@@ -1757,12 +1928,26 @@ static void GGPPRestoreStrayIdentityLayers(void) {
 }
 
 static void GGPPIdentityLayerSetHidden(CALayer *self, SEL sel, BOOL hidden) {
+    IMP orig = GGPPOriginalIMP(self, sel, (IMP)GGPPIdentityLayerSetHidden);
+    if (!GGPPLayerInMarkedSet(self)) {
+        if (orig) {
+            ((void (*)(id, SEL, BOOL))orig)(self, sel, hidden);
+        }
+        return;
+    }
+    BOOL wasMic = GGPPLayerKeepMicHidden(self);
+    BOOL wasIdent = GGPPLayerKeepIdentityHidden(self) || GGPPLayerKeepIdentityMasked(self);
+    if (!wasMic && !wasIdent) {
+        GGPPRemoveMarkedLayer(self);
+        if (orig) {
+            ((void (*)(id, SEL, BOOL))orig)(self, sel, hidden);
+        }
+        return;
+    }
     NSView *live = GGPPViewForLayer(self);
     NSView *fadeHost = [GGPPIdentityFadeHosts objectForKey:self];
     BOOL composerText = GGPPLayerIsComposerTextGlyph(self, live) ||
                         GGPPLayerIsComposerTextGlyph(self, fadeHost);
-    BOOL wasMic = GGPPLayerKeepMicHidden(self);
-    BOOL wasIdent = GGPPLayerKeepIdentityHidden(self) || GGPPLayerKeepIdentityMasked(self);
     if (composerText) {
         GGPPClearMicLayerHidden(self);
         GGPPClearStrayIdentityLayer(self);
@@ -1772,7 +1957,7 @@ static void GGPPIdentityLayerSetHidden(CALayer *self, SEL sel, BOOL hidden) {
     } else if (wasMic) {
         NSString *ident = live.identifier ?: @"";
         if ([ident containsString:@"send_button"] || [ident containsString:@"send-button"] ||
-            !GGPPLayerIsMicControl(self)) {
+            (!GGPPLayerIsMicControl(self) && !GGPPLayerMatchesMarkedMicGlyph(self))) {
             GGPPClearMicLayerHidden(self);
         } else {
             hidden = YES;
@@ -1780,19 +1965,32 @@ static void GGPPIdentityLayerSetHidden(CALayer *self, SEL sel, BOOL hidden) {
     } else if (wasIdent && !GGPPClearStrayIdentityLayer(self)) {
         hidden = YES;
     }
-    IMP orig = GGPPOriginalIMP(self, sel, (IMP)GGPPIdentityLayerSetHidden);
     if (orig) {
         ((void (*)(id, SEL, BOOL))orig)(self, sel, hidden);
     }
 }
 
 static void GGPPIdentityLayerSetOpacity(CALayer *self, SEL sel, float opacity) {
+    IMP orig = GGPPOriginalIMP(self, sel, (IMP)GGPPIdentityLayerSetOpacity);
+    if (!GGPPLayerInMarkedSet(self)) {
+        if (orig) {
+            ((void (*)(id, SEL, float))orig)(self, sel, opacity);
+        }
+        return;
+    }
+    BOOL wasMic = GGPPLayerKeepMicHidden(self);
+    BOOL wasIdent = GGPPLayerKeepIdentityHidden(self) || GGPPLayerKeepIdentityMasked(self);
+    if (!wasMic && !wasIdent) {
+        GGPPRemoveMarkedLayer(self);
+        if (orig) {
+            ((void (*)(id, SEL, float))orig)(self, sel, opacity);
+        }
+        return;
+    }
     NSView *live = GGPPViewForLayer(self);
     NSView *fadeHost = [GGPPIdentityFadeHosts objectForKey:self];
     BOOL composerText = GGPPLayerIsComposerTextGlyph(self, live) ||
                         GGPPLayerIsComposerTextGlyph(self, fadeHost);
-    BOOL wasMic = GGPPLayerKeepMicHidden(self);
-    BOOL wasIdent = GGPPLayerKeepIdentityHidden(self) || GGPPLayerKeepIdentityMasked(self);
     if (composerText) {
         GGPPClearMicLayerHidden(self);
         GGPPClearStrayIdentityLayer(self);
@@ -1802,7 +2000,7 @@ static void GGPPIdentityLayerSetOpacity(CALayer *self, SEL sel, float opacity) {
     } else if (wasMic) {
         NSString *ident = live.identifier ?: @"";
         if ([ident containsString:@"send_button"] || [ident containsString:@"send-button"] ||
-            !GGPPLayerIsMicControl(self)) {
+            (!GGPPLayerIsMicControl(self) && !GGPPLayerMatchesMarkedMicGlyph(self))) {
             GGPPClearMicLayerHidden(self);
         } else {
             opacity = 0;
@@ -1810,7 +2008,6 @@ static void GGPPIdentityLayerSetOpacity(CALayer *self, SEL sel, float opacity) {
     } else if (wasIdent && !GGPPClearStrayIdentityLayer(self)) {
         opacity = 0;
     }
-    IMP orig = GGPPOriginalIMP(self, sel, (IMP)GGPPIdentityLayerSetOpacity);
     if (orig) {
         ((void (*)(id, SEL, float))orig)(self, sel, opacity);
     }
@@ -1852,6 +2049,7 @@ static void GGPPFadeIdentityLayerInHost(CALayer *layer, NSView *host) {
         layer.mask = nil;
     }
     objc_setAssociatedObject(layer, GGPPIdentityKeepHiddenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    GGPPAddMarkedLayer(layer);
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     layer.opacity = 0;
@@ -2183,40 +2381,6 @@ NSView *GGPPFindCellGraphicsHost(NSView *leaf) {
         }
     }
     return hosting;
-}
-
-NSView *GGPPFindColumnHost(NSView *leaf) {
-    if (!leaf) {
-        return nil;
-    }
-    NSView *best = nil;
-    NSView *current = leaf;
-    for (NSInteger hop = 0; hop < 12 && current; hop++, current = current.superview) {
-        NSString *name = NSStringFromClass(current.class);
-        if ([name containsString:@"ScrollView"] ||
-            [name containsString:@"ClipView"] ||
-            [name containsString:@"NSTableView"] ||
-            [name containsString:@"NSTableRowView"] ||
-            [name containsString:@"BottomAnchoredListCell"]) {
-            continue;
-        }
-        NSSize size = current.bounds.size;
-        if (size.width < 500.0 || size.width > 1200.0 ||
-            size.height < 500.0 || size.height > 1400.0) {
-            continue;
-        }
-        if ([name containsString:@"NSHostingView"] ||
-            [name containsString:@"_NSGraphicsView"] ||
-            [name containsString:@"ColumnView"] ||
-            [name containsString:@"NSView"]) {
-            best = current;
-            if ([name containsString:@"NSHostingView"] ||
-                [name containsString:@"_NSGraphicsView"]) {
-                return current;
-            }
-        }
-    }
-    return best;
 }
 
 static void GGPPClearIdentityHostMask(NSView *host) {
@@ -2656,50 +2820,6 @@ void GGPPHideView(NSView *view) {
     GGPPMaskSlotInChromeGraphics(leaf);
 }
 
-void GGPPRestoreHides(GGPPPatch *patch) {
-    (void)patch;
-    GGPPEnsureHideSet();
-    for (NSView *view in GGPPHiddenByHides.allObjects) {
-        if ([view.identifier hasPrefix:@"GGPP."]) {
-            continue;
-        }
-        objc_setAssociatedObject(view, GGPPKeepHiddenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        view.hidden = NO;
-        view.alphaValue = 1;
-        if (view.layer) {
-            view.layer.opacity = 1;
-            view.layer.hidden = NO;
-        }
-    }
-    [GGPPHiddenByHides removeAllObjects];
-    for (NSView *view in GGPPMaskedByHides.allObjects) {
-        objc_setAssociatedObject(view, GGPPPunchHolesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        GGPPClearLayerMask(view);
-    }
-    [GGPPMaskedByHides removeAllObjects];
-    for (NSView *cover in GGPPChromeCovers.allObjects) {
-        [cover removeFromSuperview];
-    }
-    [GGPPChromeCovers removeAllObjects];
-    for (CALayer *layer in GGPPHiddenIdentityLayers.allObjects) {
-        objc_setAssociatedObject(layer, GGPPIdentityKeepHiddenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(layer, GGPPIdentityKeepMaskedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(layer, GGPPIdentityMaskKeepKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        NSValue *contentsRect = objc_getAssociatedObject(layer, GGPPIdentityContentsRectKey);
-        if (contentsRect) {
-            layer.contentsRect = NSRectToCGRect(contentsRect.rectValue);
-            objc_setAssociatedObject(layer, GGPPIdentityContentsRectKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
-        [GGPPIdentityFadeHosts removeObjectForKey:layer];
-        if ([layer.mask.name isEqualToString:@"GGPP.IdentityGlyphMask"]) {
-            layer.mask = nil;
-        }
-        layer.opacity = 1;
-        layer.hidden = NO;
-    }
-    [GGPPHiddenIdentityLayers removeAllObjects];
-}
-
 static void GGPPWalkHides(NSView *view, NSMutableSet<NSValue *> *seen, NSInteger depth, NSTimeInterval deadline) {
     if (!view || depth > 32 || seen.count > 4000 || CACurrentMediaTime() >= deadline) {
         return;
@@ -2710,6 +2830,17 @@ static void GGPPWalkHides(NSView *view, NSMutableSet<NSValue *> *seen, NSInteger
     }
     [seen addObject:key];
     if (GGPPIsWebContent(view) || [view.identifier hasPrefix:@"GGPP."]) {
+        return;
+    }
+    NSString *viewCls = NSStringFromClass(view.class);
+    if ([viewCls containsString:@"LinkAccessibleTextView"] ||
+        [viewCls containsString:@"AccessibleMarkdown"] ||
+        [viewCls containsString:@"UnifiedMessageTextView"] ||
+        [viewCls containsString:@"AttachmentTextView"] ||
+        [viewCls containsString:@"AppKitTextInteractionView"] ||
+        [viewCls containsString:@"_NSTextViewportElementView"] ||
+        [viewCls containsString:@"_NSTextContentView"] ||
+        [viewCls containsString:@"_NSTextRenderingSurfacesGroupView"]) {
         return;
     }
     NSArray<NSString *> *labels = GGPPElementLabels(view);
@@ -2839,8 +2970,7 @@ static void GGPPWalkHides(NSView *view, NSMutableSet<NSValue *> *seen, NSInteger
     NSString *walkCls = NSStringFromClass(view.class);
     BOOL probeAx = (subs.count == 0) ||
                    GGPPViewLooksDisclaimerStrip(view) ||
-                   [walkCls containsString:@"ChatFooter"] ||
-                   [walkCls containsString:@"BottomAnchoredListCellView"];
+                   [walkCls containsString:@"ChatFooter"];
     if (!probeAx) {
         return;
     }
@@ -2918,12 +3048,21 @@ static void GGPPHideNameDrawingLayers(NSView *host) {
 
 static void GGPPIdentityTick(void) {
     static BOOL running;
-    if (running) {
+    if (running || GGPPBusyInput()) {
+        return;
+    }
+    BOOL streamer = GGPPEffectiveOn(GGPPPatchNamed(@"streamerMode"));
+    GGPPPatch *ident = GGPPPatchNamed(@"noSidebarIdentity");
+    BOOL hideName = ident && GGPPEffectiveOn(ident) && GGPPBoolSetting(ident, @"hideName", YES);
+    GGPPPatch *custom = GGPPPatchNamed(@"customSidebarIdentity");
+    BOOL customName = custom && GGPPEffectiveOn(custom) &&
+                      [GGPPStringSetting(custom, @"displayName", @"") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length > 0;
+    if (!streamer && !hideName && !customName && GGPPHiddenIdentityLayers.count == 0) {
         return;
     }
     running = YES;
     GGPPRestoreStrayIdentityLayers();
-    if (GGPPBusyInput()) {
+    if (!streamer && !hideName && !customName) {
         running = NO;
         return;
     }
@@ -2958,8 +3097,8 @@ static void GGPPStartIdentityTimer(void) {
         timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
         dispatch_source_set_timer(timer,
                                   dispatch_time(DISPATCH_TIME_NOW, 0),
-                                  (uint64_t)(1.0 / 60.0 * NSEC_PER_SEC),
-                                  (uint64_t)(2.0 * NSEC_PER_MSEC));
+                                  (uint64_t)(1.5 * NSEC_PER_SEC),
+                                  (uint64_t)(250.0 * NSEC_PER_MSEC));
         dispatch_source_set_event_handler(timer, ^{
             GGPPIdentityTick();
         });
@@ -2972,7 +3111,10 @@ void GGPPPunchSidebarFooters(void) {
     BOOL streamer = GGPPEffectiveOn(GGPPPatchNamed(@"streamerMode"));
     GGPPPatch *ident = GGPPPatchNamed(@"noSidebarIdentity");
     BOOL hideName = ident && GGPPEffectiveOn(ident) && GGPPBoolSetting(ident, @"hideName", YES);
-    if (!streamer && !hideName) {
+    GGPPPatch *custom = GGPPPatchNamed(@"customSidebarIdentity");
+    BOOL customName = custom && GGPPEffectiveOn(custom) &&
+                      [GGPPStringSetting(custom, @"displayName", @"") stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]].length > 0;
+    if (!streamer && !hideName && !customName) {
         return;
     }
     NSMutableSet<NSValue *> *seen = [NSMutableSet set];
@@ -3058,19 +3200,10 @@ void GGPPPunchSidebarFooters(void) {
         walk(root ?: window.contentView, 0);
     }
     static NSInteger logs;
-    static NSInteger lastWindows = -1;
-    static NSInteger lastSeen = -1;
-    static NSInteger lastRails = -1;
-    static NSInteger lastFooters = -1;
     NSInteger windowCount = (NSInteger)windows.count;
     NSInteger seenCount = (NSInteger)seen.count;
-    BOOL changed = (windowCount != lastWindows) || (seenCount != lastSeen) || (rails != lastRails) || (footers != lastFooters);
-    if (logs < 12 || changed) {
+    if (logs < 12) {
         logs += 1;
-        lastWindows = windowCount;
-        lastSeen = seenCount;
-        lastRails = rails;
-        lastFooters = footers;
         GGPPLog(@"streamer identity start windows=%lu seen=%lu rails=%ld footers=%ld",
                 (unsigned long)windowCount,
                 (unsigned long)seenCount,
@@ -3227,7 +3360,7 @@ static void GGPPHideInsertedTree(NSView *view, NSInteger depth) {
     }
 }
 
-void GGPPHideInsertedView(NSView *view) {
+static void GGPPHideInsertedView(NSView *view) {
     if (!view) {
         return;
     }
@@ -3265,16 +3398,47 @@ static BOOL GGPPInsertLooksHot(NSView *view) {
     return strip || mic;
 }
 
+static BOOL GGPPViewIsInsideVirtualizedList(NSView *view) {
+    NSInteger hops = 0;
+    for (NSView *cur = view; cur && hops < 16; cur = cur.superview, hops++) {
+        NSString *ident = cur.identifier ?: @"";
+        if ([ident isEqualToString:@"tab_zone_sidebar"] ||
+            [ident hasPrefix:@"sidebar.conversation"]) {
+            return YES;
+        }
+        NSString *cls = NSStringFromClass(cur.class);
+        if ([cls containsString:@"RichInput"] ||
+            [cls containsString:@"ChatInput"] ||
+            [cls containsString:@"ChatFooter"]) {
+            return NO;
+        }
+        if ([cls containsString:@"BottomAnchoredListCell"] ||
+            [cls containsString:@"_NSTextViewport"] ||
+            [cls containsString:@"_NSTextContentView"] ||
+            [cls containsString:@"NSTableRowView"]) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
 static void GGPPNoteInsertedIfHot(NSView *view) {
     if (!view || GGPPInsertBusy || [view.identifier hasPrefix:@"GGPP."]) {
         return;
     }
-    if (!GGPPInsertLooksHot(view)) {
-        return;
+    NSString *ident = view.identifier ?: @"";
+    BOOL micIdent = [ident isEqualToString:@"mic_button"] ||
+                    [ident isEqualToString:@"tab_stop_mic_button"];
+    if (!micIdent) {
+        if (GGPPViewIsInsideVirtualizedList(view) || !GGPPInsertLooksHot(view)) {
+            return;
+        }
     }
     GGPPInsertBusy = YES;
-    GGPPHideInsertedView(view);
-    GGPPChromeNoteInserted(view);
+    if (micIdent || !GGPPBusyInput()) {
+        GGPPHideInsertedView(view);
+        GGPPChromeNoteInserted(view);
+    }
     GGPPInsertBusy = NO;
 }
 
@@ -3404,7 +3568,9 @@ NSWindow *GGPPFrontGeminiWindow(void) {
 NSArray<NSView *> *GGPPFindViews(BOOL (^match)(NSView *view)) {
     NSMutableArray<NSView *> *found = [NSMutableArray array];
     NSMutableSet<NSValue *> *seen = [NSMutableSet set];
-    NSTimeInterval deadline = GGPPWorkDeadline();
+    NSTimeInterval deadline = (!GGPPApplyRunning && GGPPWorkExpired())
+        ? (CACurrentMediaTime() + 0.04)
+        : GGPPWorkDeadline();
     void (^__block walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
         if (!view || depth > 32 || seen.count > 5000 || CACurrentMediaTime() >= deadline) {
             return;
@@ -3509,7 +3675,7 @@ static NSString *GGPPDumpView(NSView *view, NSInteger depth, NSMutableSet<NSValu
     return out;
 }
 
-NSString *GGPPDumpViewTree(void) {
+static NSString *GGPPDumpViewTree(void) {
     NSMutableString *out = [NSMutableString string];
     NSDateFormatter *fmt = [[NSDateFormatter alloc] init];
     fmt.dateFormat = @"yyyy-MM-dd HH:mm:ss";
@@ -3538,6 +3704,41 @@ void GGPPCopyViewTree(void) {
 }
 
 
+static BOOL GGPPPostClickAtWindowPoint(NSWindow *window, NSPoint winPoint) {
+    if (!window || !window.isVisible) {
+        return NO;
+    }
+    NSString *title = window.title ?: @"";
+    if ([title isEqualToString:@"GG++"] || [title hasPrefix:@"GG++ "]) {
+        return NO;
+    }
+    NSTimeInterval now = CACurrentMediaTime();
+    NSEvent *down = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
+                                       location:winPoint
+                                  modifierFlags:0
+                                      timestamp:now
+                                   windowNumber:window.windowNumber
+                                        context:nil
+                                    eventNumber:0
+                                     clickCount:1
+                                       pressure:1.0];
+    NSEvent *up = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp
+                                     location:winPoint
+                                modifierFlags:0
+                                    timestamp:now + 0.02
+                                 windowNumber:window.windowNumber
+                                      context:nil
+                                  eventNumber:0
+                                   clickCount:1
+                                     pressure:0.0];
+    if (!down || !up) {
+        return NO;
+    }
+    [NSApp postEvent:down atStart:NO];
+    [NSApp postEvent:up atStart:NO];
+    return YES;
+}
+
 BOOL GGPPPressView(id element) {
     if (!element) {
         return NO;
@@ -3557,52 +3758,53 @@ BOOL GGPPPressView(id element) {
     } @catch (__unused NSException *ex) {
     }
     if (![element isKindOfClass:[NSView class]]) {
-        return NO;
+        @try {
+            if (![element respondsToSelector:@selector(accessibilityFrame)]) {
+                return NO;
+            }
+            NSRect screenRect = [element accessibilityFrame];
+            if (screenRect.size.width <= 1.0 || screenRect.size.height <= 1.0) {
+                return NO;
+            }
+            NSPoint center = NSMakePoint(NSMidX(screenRect), NSMidY(screenRect));
+            NSWindow *targetWindow = nil;
+            for (NSWindow *candidate in GGPPGeminiWindows()) {
+                if (!candidate.isVisible) {
+                    continue;
+                }
+                if ([candidate respondsToSelector:@selector(attachedSheet)] &&
+                    candidate.attachedSheet &&
+                    candidate.attachedSheet.isVisible &&
+                    NSPointInRect(center, candidate.attachedSheet.frame)) {
+                    targetWindow = candidate.attachedSheet;
+                    break;
+                }
+                if (NSPointInRect(center, candidate.frame)) {
+                    targetWindow = candidate;
+                    break;
+                }
+            }
+            if (!targetWindow) {
+                return NO;
+            }
+            NSPoint winPoint = [targetWindow convertPointFromScreen:center];
+            return GGPPPostClickAtWindowPoint(targetWindow, winPoint);
+        } @catch (__unused NSException *ex) {
+            return NO;
+        }
     }
     NSView *view = (NSView *)element;
     NSWindow *window = view.window;
-    if (!window) {
+    if (!window || view.hiddenOrHasHiddenAncestor) {
         return NO;
     }
-    NSString *title = window.title ?: @"";
-    if ([title isEqualToString:@"GG++"] || [title hasPrefix:@"GG++ "]) {
+    NSRect vis = view.visibleRect;
+    if (NSIsEmptyRect(vis) || vis.size.width <= 1.0 || vis.size.height <= 1.0) {
         return NO;
     }
-    NSPoint local = NSMakePoint(NSMidX(view.bounds), NSMidY(view.bounds));
+    NSPoint local = NSMakePoint(NSMidX(vis), NSMidY(vis));
     NSPoint winPoint = [view convertPoint:local toView:nil];
-    NSTimeInterval now = CACurrentMediaTime();
-    NSEvent *down = [NSEvent mouseEventWithType:NSEventTypeLeftMouseDown
-                                       location:winPoint
-                                  modifierFlags:0
-                                      timestamp:now
-                                   windowNumber:window.windowNumber
-                                        context:nil
-                                    eventNumber:0
-                                     clickCount:1
-                                       pressure:1.0];
-    NSEvent *up = [NSEvent mouseEventWithType:NSEventTypeLeftMouseUp
-                                     location:winPoint
-                                modifierFlags:0
-                                    timestamp:now
-                                 windowNumber:window.windowNumber
-                                      context:nil
-                                  eventNumber:0
-                                   clickCount:1
-                                     pressure:1.0];
-    if (!down || !up) {
-        return NO;
-    }
-    [window sendEvent:down];
-    [window sendEvent:up];
-    @try {
-        NSView *hit = [window.contentView hitTest:winPoint];
-        if (hit) {
-            [hit mouseDown:down];
-            [hit mouseUp:up];
-        }
-    } @catch (__unused NSException *ex) {
-    }
-    return YES;
+    return GGPPPostClickAtWindowPoint(window, winPoint);
 }
 
 void GGPPActivateGemini(void) {
@@ -3654,4 +3856,443 @@ void GGPPNotifyGemini(NSString *title, NSString *info) {
     note.actionButtonTitle = @"Show";
     [[NSUserNotificationCenter defaultUserNotificationCenter] deliverNotification:note];
 #pragma clang diagnostic pop
+}
+
+BOOL GGPPViewIsInGGPPWindow(NSView *view) {
+    NSString *title = view.window.title ?: @"";
+    return [title isEqualToString:@"GG++"] || [title hasPrefix:@"GG++ "];
+}
+
+BOOL GGPPIsComposerTextView(NSTextView *tv) {
+    if (!tv || ![tv isKindOfClass:[NSTextView class]] || !tv.isEditable) {
+        return NO;
+    }
+    if (GGPPViewIsInGGPPWindow(tv)) {
+        return NO;
+    }
+    NSString *cls = NSStringFromClass(tv.class);
+    return [cls containsString:@"RichNSTextView"] || GGPPViewIsComposerBranch(tv);
+}
+
+NSTextView *GGPPFindComposerTextView(NSWindow *window) {
+    NSWindow *target = window ?: GGPPFrontGeminiWindow();
+    if (!target || !target.contentView) {
+        return nil;
+    }
+    NSResponder *fr = target.firstResponder;
+    if ([fr isKindOfClass:[NSTextView class]] && GGPPIsComposerTextView((NSTextView *)fr)) {
+        return (NSTextView *)fr;
+    }
+    __block NSTextView *rich = nil;
+    __block NSTextView *fallback = nil;
+    NSMutableArray<NSView *> *stack = [NSMutableArray arrayWithObject:target.contentView];
+    NSInteger visits = 0;
+    while (stack.count && visits < 4000) {
+        NSView *v = stack.lastObject;
+        [stack removeLastObject];
+        visits += 1;
+        if (!v || v.hidden || [v.identifier hasPrefix:@"GGPP."] || GGPPIsWebContent(v)) {
+            continue;
+        }
+        if ([v isKindOfClass:[NSTextView class]]) {
+            NSTextView *tv = (NSTextView *)v;
+            if (tv.isEditable) {
+                NSString *cls = NSStringFromClass(tv.class);
+                if ([cls containsString:@"RichNSTextView"]) {
+                    rich = tv;
+                    break;
+                }
+                if (!fallback && GGPPViewIsComposerBranch(tv)) {
+                    fallback = tv;
+                }
+            }
+        }
+        [stack addObjectsFromArray:v.subviews];
+    }
+    return rich ?: fallback;
+}
+
+BOOL GGPPSetComposerText(NSTextView *tv, NSString *text) {
+    if (!tv || ![tv isKindOfClass:[NSTextView class]] || !tv.isEditable) {
+        return NO;
+    }
+    NSString *replacement = text ?: @"";
+    NSRange all = NSMakeRange(0, tv.string.length);
+    if ([tv shouldChangeTextInRange:all replacementString:replacement]) {
+        [tv replaceCharactersInRange:all withString:replacement];
+        [tv didChangeText];
+    } else {
+        tv.string = replacement;
+        [tv didChangeText];
+    }
+    [tv setSelectedRange:NSMakeRange(tv.string.length, 0)];
+    return YES;
+}
+
+static BOOL GGPPViewLooksStopControl(NSView *view) {
+    if (!view || view.hidden || view.alphaValue < 0.05 ||
+        view.bounds.size.width < 10.0 || view.bounds.size.height < 10.0) {
+        return NO;
+    }
+    if (GGPPViewIsInGGPPWindow(view) || [view.identifier hasPrefix:@"GGPP."]) {
+        return NO;
+    }
+    NSString *ident = view.identifier ?: @"";
+    @try {
+        if ([view respondsToSelector:@selector(accessibilityIdentifier)]) {
+            NSString *ax = [view accessibilityIdentifier];
+            if (ax.length) {
+                ident = ax;
+            }
+        }
+    } @catch (__unused NSException *ex) {
+    }
+    if ([ident containsString:@"stop_generating"] ||
+        [ident containsString:@"stop-button"] ||
+        [ident containsString:@"chatInput.stop"]) {
+        return YES;
+    }
+    NSSize sz = view.bounds.size;
+    if (sz.width > 72.0 || sz.height > 72.0) {
+        return NO;
+    }
+    for (NSString *label in GGPPElementLabels(view)) {
+        if ([label localizedCaseInsensitiveContainsString:@"Stop generating"] ||
+            [label containsString:@"停止生成"]) {
+            return YES;
+        }
+        if (([label isEqualToString:@"Stop"] || [label isEqualToString:@"停止"]) &&
+            (GGPPViewIsComposerBranch(view) || [ident containsString:@"stop"])) {
+            return YES;
+        }
+    }
+    return NO;
+}
+
+BOOL GGPPWindowIsGenerating(NSWindow *window) {
+    NSWindow *target = window ?: GGPPFrontGeminiWindow();
+    if (!target || !target.contentView) {
+        return NO;
+    }
+    NSMutableArray<NSView *> *stack = [NSMutableArray arrayWithObject:target.contentView];
+    NSInteger visits = 0;
+    while (stack.count && visits < 4000) {
+        NSView *v = stack.lastObject;
+        [stack removeLastObject];
+        visits += 1;
+        if (!v || v.hidden || v.alphaValue < 0.05 || [v.identifier hasPrefix:@"GGPP."]) {
+            continue;
+        }
+        if ([v.identifier isEqualToString:@"tab_zone_sidebar"] ||
+            [v.identifier hasPrefix:@"sidebar.conversation"]) {
+            continue;
+        }
+        NSString *vCls = NSStringFromClass(v.class);
+        if ([vCls containsString:@"BottomAnchoredListCell"] ||
+            [vCls containsString:@"_NSTextContentView"]) {
+            continue;
+        }
+        if (GGPPViewLooksStopControl(v)) {
+            return YES;
+        }
+        [stack addObjectsFromArray:v.subviews];
+    }
+    return NO;
+}
+
+BOOL GGPPWindowHasErrorBanner(NSWindow *window) {
+    NSWindow *target = window ?: GGPPFrontGeminiWindow();
+    if (!target || !target.contentView) {
+        return NO;
+    }
+    NSMutableArray<NSView *> *stack = [NSMutableArray arrayWithObject:target.contentView];
+    NSInteger visits = 0;
+    while (stack.count && visits < 4000) {
+        NSView *v = stack.lastObject;
+        [stack removeLastObject];
+        visits += 1;
+        if (!v || v.hidden || v.alphaValue < 0.05 || [v.identifier hasPrefix:@"GGPP."] || GGPPIsWebContent(v)) {
+            continue;
+        }
+        NSString *cls = NSStringFromClass(v.class);
+        if (([cls containsString:@"ChatFailedTurnBannerView"] || [cls containsString:@"FailedTurnBanner"]) &&
+            v.bounds.size.height > 10.0) {
+            return YES;
+        }
+        [stack addObjectsFromArray:v.subviews];
+    }
+    return NO;
+}
+
+@interface GGPPToastPanel : NSPanel
+@end
+
+@implementation GGPPToastPanel
+- (BOOL)canBecomeKeyWindow {
+    return NO;
+}
+- (BOOL)canBecomeMainWindow {
+    return NO;
+}
+@end
+
+@interface GGPPToastCloseButton : NSButton
+@property(nonatomic, strong) NSTrackingArea *hoverArea;
+@end
+
+@implementation GGPPToastCloseButton
+- (void)updateTrackingAreas {
+    [super updateTrackingAreas];
+    if (self.hoverArea) {
+        [self removeTrackingArea:self.hoverArea];
+    }
+    self.hoverArea = [[NSTrackingArea alloc] initWithRect:self.bounds
+                                                  options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
+                                                    owner:self
+                                                 userInfo:nil];
+    [self addTrackingArea:self.hoverArea];
+}
+- (void)mouseEntered:(NSEvent *)event {
+    (void)event;
+    self.alphaValue = 1.0;
+}
+- (void)mouseExited:(NSEvent *)event {
+    (void)event;
+    self.alphaValue = 0.70;
+}
+@end
+
+@interface GGPPToastController : NSObject
+@property(nonatomic, strong) GGPPToastPanel *panel;
+@property(nonatomic, strong) NSView *cardView;
+@property(nonatomic, strong) NSTextField *titleField;
+@property(nonatomic, strong) NSTextField *bodyField;
+@property(nonatomic, strong) GGPPToastCloseButton *closeBtn;
+@property(nonatomic, strong) NSTimer *timer;
+@property(nonatomic, strong) NSTrackingArea *trackingArea;
+@property(nonatomic, copy) dispatch_block_t onClick;
+@property(nonatomic, assign) double remaining;
+@property(nonatomic, assign) NSTimeInterval startedAt;
+@property(nonatomic, assign) BOOL sticky;
+@end
+
+@implementation GGPPToastController
+
++ (instancetype)shared {
+    static GGPPToastController *shared;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        shared = [[GGPPToastController alloc] init];
+    });
+    return shared;
+}
+
+- (void)ensurePanel {
+    if (self.panel) {
+        return;
+    }
+    NSRect frame = NSMakeRect(0, 0, 356, 68);
+    GGPPToastPanel *panel = [[GGPPToastPanel alloc] initWithContentRect:frame
+                                                              styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
+                                                                backing:NSBackingStoreBuffered
+                                                                  defer:NO];
+    panel.title = @"GG++ Toast";
+    panel.opaque = NO;
+    panel.backgroundColor = [NSColor clearColor];
+    panel.level = NSFloatingWindowLevel;
+    panel.hasShadow = YES;
+    panel.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces | NSWindowCollectionBehaviorTransient;
+
+    NSView *bg = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 356, 68)];
+    bg.wantsLayer = YES;
+    bg.layer.cornerRadius = 12.0;
+    bg.layer.masksToBounds = YES;
+    bg.layer.borderWidth = 0.0;
+    bg.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+
+    NSTextField *titleField = [NSTextField labelWithString:@""];
+    titleField.font = [NSFont systemFontOfSize:14.0 weight:NSFontWeightMedium];
+    titleField.lineBreakMode = NSLineBreakByTruncatingTail;
+    titleField.frame = NSMakeRect(16, 36, 304, 18);
+    [bg addSubview:titleField];
+
+    NSTextField *bodyField = [NSTextField labelWithString:@""];
+    bodyField.font = [NSFont systemFontOfSize:13.0 weight:NSFontWeightRegular];
+    bodyField.lineBreakMode = NSLineBreakByTruncatingTail;
+    bodyField.frame = NSMakeRect(16, 14, 304, 18);
+    [bg addSubview:bodyField];
+
+    NSButton *bodyBtn = [[NSButton alloc] initWithFrame:NSMakeRect(0, 0, 322, 68)];
+    bodyBtn.title = @"";
+    bodyBtn.bordered = NO;
+    bodyBtn.transparent = YES;
+    bodyBtn.target = self;
+    bodyBtn.action = @selector(handleBodyClick:);
+    [bg addSubview:bodyBtn];
+
+    GGPPToastCloseButton *closeBtn = [GGPPToastCloseButton buttonWithTitle:@"×" target:self action:@selector(dismiss)];
+    closeBtn.bordered = NO;
+    closeBtn.buttonType = NSButtonTypeMomentaryChange;
+    closeBtn.bezelStyle = NSBezelStyleShadowlessSquare;
+    closeBtn.focusRingType = NSFocusRingTypeNone;
+    closeBtn.font = [NSFont systemFontOfSize:15.0 weight:NSFontWeightMedium];
+    closeBtn.alphaValue = 0.70;
+    closeBtn.frame = NSMakeRect(322, 36, 24, 22);
+    [bg addSubview:closeBtn];
+
+    NSTrackingArea *area = [[NSTrackingArea alloc] initWithRect:bg.bounds
+                                                        options:NSTrackingMouseEnteredAndExited | NSTrackingActiveAlways | NSTrackingInVisibleRect
+                                                          owner:self
+                                                       userInfo:nil];
+    [bg addTrackingArea:area];
+
+    panel.contentView = bg;
+    self.panel = panel;
+    self.cardView = bg;
+    self.titleField = titleField;
+    self.bodyField = bodyField;
+    self.closeBtn = closeBtn;
+    self.trackingArea = area;
+}
+
+- (void)armTimer {
+    [self.timer invalidate];
+    self.timer = nil;
+    if (self.sticky || self.remaining <= 0) {
+        return;
+    }
+    self.startedAt = CACurrentMediaTime();
+    __weak typeof(self) weakSelf = self;
+    self.timer = [NSTimer scheduledTimerWithTimeInterval:self.remaining repeats:NO block:^(__unused NSTimer *t) {
+        [weakSelf dismiss];
+    }];
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    (void)event;
+    if (self.timer && !self.sticky) {
+        [self.timer invalidate];
+        self.timer = nil;
+        self.remaining = MAX(0.5, self.remaining - (CACurrentMediaTime() - self.startedAt));
+    }
+}
+
+- (void)mouseExited:(NSEvent *)event {
+    (void)event;
+    if (self.panel.isVisible && !self.sticky) {
+        [self armTimer];
+    }
+}
+
+- (void)handleBodyClick:(id)sender {
+    (void)sender;
+    dispatch_block_t cb = self.onClick;
+    [self dismiss];
+    if (cb) {
+        cb();
+    }
+}
+
+- (void)dismiss {
+    [self.timer invalidate];
+    self.timer = nil;
+    self.onClick = nil;
+    [self.panel orderOut:nil];
+}
+
+- (void)showTitle:(NSString *)title body:(NSString *)body duration:(double)duration sticky:(BOOL)sticky onClick:(dispatch_block_t)onClick {
+    [self ensurePanel];
+    self.titleField.stringValue = title.length ? title : @"Gemini";
+    self.bodyField.stringValue = body.length ? body : @"Response ready";
+    self.onClick = onClick;
+    self.sticky = sticky;
+    self.remaining = duration > 0 ? duration : 6.0;
+
+    NSWindow *host = GGPPFrontGeminiWindow();
+    NSAppearance *app = host.effectiveAppearance ?: NSApp.effectiveAppearance;
+    NSAppearanceName best = [app bestMatchFromAppearancesWithNames:@[NSAppearanceNameDarkAqua, NSAppearanceNameAqua]];
+    BOOL dark = [best isEqualToString:NSAppearanceNameDarkAqua];
+    NSColor *bgColor = dark
+        ? [NSColor colorWithSRGBRed:227.0 / 255.0 green:227.0 / 255.0 blue:227.0 / 255.0 alpha:1.0]
+        : [NSColor colorWithSRGBRed:31.0 / 255.0 green:31.0 / 255.0 blue:31.0 / 255.0 alpha:1.0];
+    NSColor *fgColor = dark
+        ? [NSColor colorWithSRGBRed:19.0 / 255.0 green:19.0 / 255.0 blue:20.0 / 255.0 alpha:1.0]
+        : [NSColor colorWithSRGBRed:1.0 green:1.0 blue:1.0 alpha:1.0];
+    self.cardView.layer.backgroundColor = bgColor.CGColor;
+    self.titleField.textColor = fgColor;
+    self.bodyField.textColor = [fgColor colorWithAlphaComponent:0.80];
+    NSMutableParagraphStyle *ps = [[NSMutableParagraphStyle alloc] init];
+    ps.alignment = NSTextAlignmentCenter;
+    self.closeBtn.attributedTitle = [[NSAttributedString alloc] initWithString:@"×" attributes:@{
+        NSFontAttributeName: [NSFont systemFontOfSize:15.0 weight:NSFontWeightMedium],
+        NSForegroundColorAttributeName: fgColor,
+        NSParagraphStyleAttributeName: ps,
+    }];
+    self.closeBtn.alphaValue = 0.70;
+
+    NSRect anchor = (host && host.isVisible) ? host.frame : [NSScreen mainScreen].visibleFrame;
+    if (NSIsEmptyRect(anchor)) {
+        anchor = NSMakeRect(0, 0, 1280, 800);
+    }
+    CGFloat w = MIN(356.0, MAX(240.0, anchor.size.width - 32.0));
+    CGFloat h = 68.0;
+    CGFloat x = NSMaxX(anchor) - w - 16.0;
+    CGFloat y = NSMinY(anchor) + 16.0;
+    [self.panel setFrame:NSMakeRect(x, y, w, h) display:YES];
+    self.panel.alphaValue = 0.0;
+    [self.panel orderFrontRegardless];
+    [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
+        ctx.duration = 0.18;
+        self.panel.animator.alphaValue = 1.0;
+    } completionHandler:nil];
+    [self armTimer];
+}
+
+@end
+
+void GGPPShowFloatingToast(NSString *title, NSString *body, double duration, BOOL sticky, dispatch_block_t onClick) {
+    NSString *t = [title copy];
+    NSString *b = [body copy];
+    dispatch_block_t cb = [onClick copy];
+    if ([NSThread isMainThread]) {
+        [[GGPPToastController shared] showTitle:t body:b duration:duration sticky:sticky onClick:cb];
+    } else {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [[GGPPToastController shared] showTitle:t body:b duration:duration sticky:sticky onClick:cb];
+        });
+    }
+}
+
+void GGPPHideFloatingToast(void) {
+    if ([NSThread isMainThread]) {
+        [[GGPPToastController shared] dismiss];
+    } else {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [[GGPPToastController shared] dismiss];
+        });
+    }
+}
+
+NSString *GGPPViewAxIdent(NSView *view) {
+    NSString *ident = view.identifier ?: @"";
+    @try {
+        if ([view respondsToSelector:@selector(accessibilityIdentifier)]) {
+            NSString *ax = [view accessibilityIdentifier];
+            if (ax.length) {
+                ident = ax;
+            }
+        }
+    } @catch (__unused NSException *ex) {
+    }
+    return ident;
+}
+
+BOOL GGPPTitleLooksNewChat(NSString *title) {
+    if (title.length == 0) {
+        return NO;
+    }
+    return [title localizedCaseInsensitiveContainsString:@"New chat"] ||
+           [title localizedCaseInsensitiveContainsString:@"新聊天"] ||
+           [title localizedCaseInsensitiveContainsString:@"新对话"] ||
+           [title containsString:@"发起新对话"];
 }
