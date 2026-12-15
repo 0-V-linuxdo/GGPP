@@ -57,7 +57,7 @@ describe("chatListStatus restore", () => {
     expect(src).not.toContain("right: 36px");
     expect(src).toContain("width: 16px");
     expect(src).toContain("currentColor");
-    expect(src).toContain("--gem-sys-color--primary");
+    expect(src).toContain('.ggpp-cls[data-s="done"]::after { background: #3186ff; }');
     expect(src).not.toContain('.ggpp-cls[data-s="done"]::after { background: var(--gem-sys-color--on-surface');
     expect(src).not.toMatch(/if \(s === "live" && row\.querySelector\(/);
     expect(src).not.toMatch(/const PIN_SEL[\s\S]{0,500}aria-label\*='pin'/);
@@ -588,5 +588,11 @@ describe("placeStatusMark", () => {
     expect(src).toContain(
       "gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }",
     );
+  });
+
+  test("uses Gemini native #3186ff blue for the done dot instead of pale --gem-sys-color--primary", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain('.ggpp-cls[data-s="done"]::after { background: #3186ff; }');
+    expect(src).not.toContain("--gem-sys-color--primary");
   });
 });

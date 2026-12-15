@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.133 — 2026-12-15
+
+- **autoConnectors**: Move connector toggle button outside the left edge of the rounded input box (instead of inside `.leading-actions-wrapper`) and fix stray `"false"` text rendering when 0 connectors are selected.
+- **subagentPill**: Align the floating pill strictly with the left edge of the rounded input box via live container offset syncing.
+- **chatListStatus**: Match sidebar completed blue dot color to Gemini native `#3186ff`.
+
 ## 0.2.132 — 2026-12-15
 
 - **BetterQueue Multi-Item Reliability & Manual-Stop Pause (`betterQueue`)**:

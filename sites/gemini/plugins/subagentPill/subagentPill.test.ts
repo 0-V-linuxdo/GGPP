@@ -1,8 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import {
+  computePillAlignOffset,
   findActiveSubagentStatus,
   formatSubagentPillCompactLabel,
   formatSubagentPillLabel,
+  resolvePillMount,
   SUBAGENT_BOT_ICON,
   parseSubagentRunningText,
 } from "./index";
@@ -308,5 +310,98 @@ describe("formatSubagentPillCompactLabel & SUBAGENT_BOT_ICON", () => {
     expect(formatSubagentPillCompactLabel({ running: 3 }, true)).toBe("3 子代理");
     expect(formatSubagentPillCompactLabel({ running: 1, total: 2 }, true)).toBe("1/2 子代理");
     expect(SUBAGENT_BOT_ICON.length).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe("resolvePillMount & computePillAlignOffset", () => {
+  function makeMockEl(
+    name: string,
+    rect?: { left: number; width: number },
+    selectorMap?: Record<string, HTMLElement | null>,
+  ): HTMLElement {
+    return {
+      id: name,
+      getBoundingClientRect: () => ({
+        left: rect?.left ?? 0,
+        width: rect?.width ?? 0,
+        top: 0,
+        right: (rect?.left ?? 0) + (rect?.width ?? 0),
+        bottom: 48,
+        height: 48,
+        x: rect?.left ?? 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
+      querySelector: (sel: string) => selectorMap?.[sel] ?? null,
+    } as unknown as HTMLElement;
+  }
+
+  it("mounts before .input-area-container and aligns to the visible input-area-v2 .input-area pill", () => {
+    const areaContainer = makeMockEl("input-area-container", { left: 0, width: 1200 });
+    const inputAreaV2 = makeMockEl("input-area-v2", { left: 0, width: 1200 });
+    const innerPill = makeMockEl("input-area", { left: 220, width: 760 });
+    const composer = makeMockEl("input-container", { left: 0, width: 1200 }, {
+      ".input-area-container": areaContainer,
+      "input-area-v2": inputAreaV2,
+      "input-area-v2 .input-area": innerPill,
+    });
+
+    const mount = resolvePillMount(composer);
+    expect(mount.beforeEl).toBe(areaContainer);
+    expect(mount.alignRef).toBe(innerPill);
+    expect(
+      computePillAlignOffset(
+        { left: 0, width: 1200 },
+        mount.alignRef.getBoundingClientRect(),
+      ),
+    ).toBe(220);
+  });
+
+  it("skips zero-width hidden .input-area and aligns to visible fieldset fallback", () => {
+    const inputAreaV2 = makeMockEl("input-area-v2", { left: 0, width: 1000 });
+    const hiddenInputArea = makeMockEl("hidden-input-area", { left: 0, width: 0 });
+    const visibleFieldset = makeMockEl("fieldset", { left: 260, width: 480 });
+    const composer = makeMockEl("input-container", { left: 0, width: 1000 }, {
+      "input-area-v2": inputAreaV2,
+      "input-area-v2 .input-area": hiddenInputArea,
+      "input-area-v2 fieldset": visibleFieldset,
+    });
+
+    const mount = resolvePillMount(composer);
+    expect(mount.beforeEl).toBe(inputAreaV2);
+    expect(mount.alignRef).toBe(visibleFieldset);
+    expect(
+      computePillAlignOffset(
+        { left: 0, width: 1000 },
+        mount.alignRef.getBoundingClientRect(),
+      ),
+    ).toBe(260);
+  });
+
+  it("falls back to first matching element or composer when layout rects are zero", () => {
+    const textField = makeMockEl("text-input-field", { left: 0, width: 0 });
+    const composer = makeMockEl("input-container", { left: 0, width: 0 }, {
+      ".text-input-field": textField,
+    });
+    expect(resolvePillMount(composer)).toEqual({
+      beforeEl: null,
+      alignRef: textField,
+    });
+
+    const bareComposer = makeMockEl("bare-composer", { left: 0, width: 0 }, {});
+    expect(resolvePillMount(bareComposer)).toEqual({
+      beforeEl: null,
+      alignRef: bareComposer,
+    });
+  });
+
+  it("returns 0 offset when already aligned, negative, zero-width, or out-of-bounds", () => {
+    expect(computePillAlignOffset({ left: 120, width: 760 }, { left: 120, width: 760 })).toBe(0);
+    expect(computePillAlignOffset({ left: 200, width: 760 }, { left: 120, width: 760 })).toBe(0);
+    expect(computePillAlignOffset({ left: 0, width: 0 }, { left: 220, width: 760 })).toBe(0);
+    expect(computePillAlignOffset({ left: 0, width: 1200 }, { left: 220, width: 0 })).toBe(0);
+    expect(computePillAlignOffset({ left: 0, width: 500 }, { left: 600, width: 300 })).toBe(0);
+    expect(computePillAlignOffset(null, { left: 220, width: 760 })).toBe(0);
+    expect(computePillAlignOffset({ left: 10.2, width: 1000 }, { left: 250.6, width: 500 })).toBe(240);
   });
 });

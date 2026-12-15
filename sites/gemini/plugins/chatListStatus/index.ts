@@ -441,7 +441,7 @@ export default definePlugin({
       .ggpp-cls[data-s="live"] .ggpp-cls-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "lumi-symbols" !important; font-size: 16px; width: 16px; height: 16px; line-height: 16px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; animation: ggpp-cls-spin 1s linear infinite; }
       .ggpp-cls[data-s="live"] .ggpp-cls-icon::before { content: attr(fonticon); }
       .ggpp-cls[data-s="done"]::after, .ggpp-cls[data-s="error"]::after { content: ""; display: block; width: 8px; height: 8px; border-radius: 50%; }
-      .ggpp-cls[data-s="done"]::after { background: var(--gem-sys-color--primary, #3b82f6); }
+      .ggpp-cls[data-s="done"]::after { background: #3186ff; }
       .ggpp-cls[data-s="error"]::after { background: #ef4444; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-icon { animation: none; } }

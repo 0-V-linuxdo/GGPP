@@ -253,12 +253,67 @@ function detectIsZh(): boolean {
   return lang.startsWith("zh");
 }
 
-function resolvePillBeforeEl(composer: HTMLElement): HTMLElement | null {
-  return (
-    composer.querySelector<HTMLElement>(".input-area-container") ??
-    composer.querySelector<HTMLElement>("input-area-v2") ??
-    null
-  );
+export interface PillMountTarget {
+  /** Element to insert the pill wrapper before (inside `input-container`), or null to prepend to `composer`. */
+  beforeEl: HTMLElement | null;
+  /** Visible rounded composer input box whose left edge the pill should align with. */
+  alignRef: HTMLElement;
+}
+
+export interface HorizontalRect {
+  left: number;
+  width: number;
+}
+
+const ALIGN_REF_SELECTORS = [
+  "input-area-v2 .input-area",
+  "input-area-v2 fieldset",
+  ".input-area",
+  "fieldset",
+  "input-area-v2",
+  ".text-input-field",
+  ".input-area-container",
+] as const;
+
+/**
+ * Resolve where to mount the subagent pill wrapper inside `composer` and which
+ * inner rounded input box element defines its visible left edge.
+ */
+export function resolvePillMount(composer: HTMLElement): PillMountTarget {
+  const areaContainer = composer.querySelector<HTMLElement>(".input-area-container");
+  const inputAreaV2 = composer.querySelector<HTMLElement>("input-area-v2");
+  const beforeEl = areaContainer ?? inputAreaV2 ?? null;
+
+  let firstMatch: HTMLElement | null = null;
+  for (const sel of ALIGN_REF_SELECTORS) {
+    const el = composer.querySelector<HTMLElement>(sel);
+    if (!el) continue;
+    if (!firstMatch) firstMatch = el;
+    if (typeof el.getBoundingClientRect === "function") {
+      const rect = el.getBoundingClientRect();
+      if (rect && rect.width > 0) {
+        return { beforeEl, alignRef: el };
+      }
+    }
+  }
+
+  return { beforeEl, alignRef: firstMatch ?? composer };
+}
+
+/**
+ * Compute the left padding offset (in px) needed on the full-width pill wrapper
+ * so the pill's left edge aligns strictly with the rounded composer input box.
+ */
+export function computePillAlignOffset(
+  wrapRect: HorizontalRect | null | undefined,
+  refRect: HorizontalRect | null | undefined,
+): number {
+  if (!wrapRect || !refRect) return 0;
+  if (!Number.isFinite(wrapRect.left) || !Number.isFinite(refRect.left)) return 0;
+  if (wrapRect.width <= 0 || refRect.width <= 0) return 0;
+  const delta = Math.round(refRect.left - wrapRect.left);
+  if (delta <= 0 || delta >= wrapRect.width) return 0;
+  return delta;
 }
 
 export default definePlugin({
@@ -282,7 +337,7 @@ export default definePlugin({
         align-items: center;
         width: 100%;
         margin: 0 0 8px;
-        padding-inline-start: 4px;
+        padding: 0;
         box-sizing: border-box;
         pointer-events: none;
         position: relative;
@@ -401,15 +456,70 @@ export default definePlugin({
     );
     const wrapEl = h("div", { class: "ggpp-subagent-pill-wrap" }, buttonEl);
 
+    let lastAlignOffset = -1;
+    let observedComposer: HTMLElement | null = null;
+    let observedAlignRef: HTMLElement | null = null;
+
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            if (wrapEl.isConnected && currentComposer?.isConnected) {
+              syncAlignment(currentComposer);
+            }
+          })
+        : null;
+
+    function clearResizeTargets() {
+      resizeObserver?.disconnect();
+      observedComposer = null;
+      observedAlignRef = null;
+    }
+
+    function syncResizeTargets(composer: HTMLElement, alignRef: HTMLElement) {
+      if (!resizeObserver) return;
+      if (observedComposer === composer && observedAlignRef === alignRef) return;
+      resizeObserver.disconnect();
+      resizeObserver.observe(composer);
+      resizeObserver.observe(wrapEl);
+      if (alignRef !== composer && alignRef !== wrapEl) {
+        resizeObserver.observe(alignRef);
+      }
+      observedComposer = composer;
+      observedAlignRef = alignRef;
+    }
+
+    function syncAlignment(composer: HTMLElement) {
+      if (!wrapEl.isConnected) return;
+      const { alignRef } = resolvePillMount(composer);
+      syncResizeTargets(composer, alignRef);
+      if (
+        typeof wrapEl.getBoundingClientRect !== "function" ||
+        typeof alignRef.getBoundingClientRect !== "function"
+      ) {
+        return;
+      }
+      const offset = computePillAlignOffset(
+        wrapEl.getBoundingClientRect(),
+        alignRef.getBoundingClientRect(),
+      );
+      if (offset !== lastAlignOffset) {
+        lastAlignOffset = offset;
+        wrapEl.style.paddingLeft = offset > 0 ? `${offset}px` : "";
+      }
+    }
+
     function unmountPill() {
+      clearResizeTargets();
       if (wrapEl.isConnected) {
         wrapEl.remove();
       }
+      wrapEl.style.paddingLeft = "";
+      lastAlignOffset = -1;
       lastLabel = "";
     }
 
     function ensureMounted(composer: HTMLElement) {
-      const beforeEl = resolvePillBeforeEl(composer);
+      const { beforeEl } = resolvePillMount(composer);
       if (beforeEl) {
         if (wrapEl.parentElement !== beforeEl.parentElement || wrapEl.nextElementSibling !== beforeEl) {
           beforeEl.before(wrapEl);
@@ -417,6 +527,7 @@ export default definePlugin({
       } else if (wrapEl.parentElement !== composer) {
         composer.prepend(wrapEl);
       }
+      syncAlignment(composer);
     }
 
     function refresh() {
@@ -484,12 +595,20 @@ export default definePlugin({
       scheduleRefresh();
     });
 
+    const onWindowResize = () => {
+      if (wrapEl.isConnected && currentComposer?.isConnected) {
+        syncAlignment(currentComposer);
+      }
+    };
+    window.addEventListener("resize", onWindowResize);
+
     ctx.on("gemini:route", scheduleRefresh);
     ctx.on("gemini:response-start", scheduleRefresh);
     ctx.on("gemini:response-end", scheduleRefresh);
     ctx.on("gemini:generating", scheduleRefresh);
 
     ctx.cleanup(() => {
+      window.removeEventListener("resize", onWindowResize);
       observer.disconnect();
       stopComposerWatch();
       stopResponseWatch();

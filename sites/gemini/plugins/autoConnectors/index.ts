@@ -16,8 +16,22 @@ export interface AutoConnectorsApi {
 const EDITOR_CHIP_SEL = "[data-at-mention-chip], .query-mention-chip, [data-mention-name], .mention-chip";
 
 const CSS = `
+[data-ggpp-ac-host] {
+  position: relative !important;
+  overflow: visible !important;
+}
+input-container:has([data-ggpp-ac-host]),
+input-container .input-area-container:has([data-ggpp-ac-host]),
+input-area-v2:has([data-ggpp-ac-host]) {
+  overflow: visible !important;
+}
 .ggpp-ac-btn {
   all: unset;
+  position: absolute;
+  top: var(--ggpp-ac-top, 50%);
+  right: var(--ggpp-ac-right, calc(100% + 8px));
+  transform: translateY(-50%);
+  z-index: 4;
   pointer-events: auto;
   box-sizing: border-box;
   display: inline-flex;
@@ -27,24 +41,28 @@ const CSS = `
   height: 36px;
   min-width: 36px;
   padding: 0 8px;
-  margin-inline-start: 2px;
   flex-shrink: 0;
   border-radius: 9999px;
+  border: 1px solid var(--gem-sys-color--outline-variant, rgba(128, 128, 128, 0.24));
+  background: var(--gem-sys-color--surface-container, rgba(128, 128, 128, 0.14));
   color: var(--gem-sys-color--on-surface-variant, #c4c7c5);
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, system-ui, sans-serif);
   font-size: 13px;
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
   user-select: none;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
 }
 .ggpp-ac-btn:hover {
   background: var(--gem-sys-color--surface-container-highest, rgba(255, 255, 255, 0.1));
+  border-color: var(--gem-sys-color--outline, rgba(128, 128, 128, 0.4));
   color: var(--gem-sys-color--on-surface, #e3e3e3);
 }
 .ggpp-ac-btn.ggpp-active {
   padding: 0 11px;
   background: var(--gem-sys-color--surface-container-highest, rgba(255, 255, 255, 0.12));
+  border-color: var(--gem-sys-color--primary, rgba(138, 180, 248, 0.5));
   color: var(--gem-sys-color--on-surface, #e3e3e3);
 }
 .ggpp-ac-btn svg {
@@ -124,30 +142,79 @@ export function formatMessageWithConnectors(
   return `${prefix}\n${rawText.trimStart()}`;
 }
 
-/**
- * Mount the AutoConnectors button on the left side of the composer:
- * inside `.leading-actions-wrapper` (next to the `+` button), falling back
- * to right before `rich-textarea` / `.text-input-field`, or prepended to composer.
- */
-export function placeLeadingConnectorButton(btn: HTMLElement, composer: HTMLElement): void {
-  const leading =
-    composer.querySelector<HTMLElement>(".leading-actions-wrapper") ??
-    composer.querySelector<HTMLElement>("[class*='leading-actions']");
-  if (leading && leading !== btn) {
-    if (btn.parentElement !== leading) leading.append(btn);
-    return;
-  }
+const OUTSIDE_GAP_PX = 8;
 
-  const textField =
-    composer.querySelector<HTMLElement>("rich-textarea") ??
+/** Locate the visible rounded composer input box inside `composer`. */
+export function resolveInputBox(composer: HTMLElement): HTMLElement {
+  return (
+    composer.querySelector<HTMLElement>("input-area-v2 .input-area") ??
+    composer.querySelector<HTMLElement>(".input-area") ??
+    composer.querySelector<HTMLElement>("input-area-v2") ??
+    composer.querySelector<HTMLElement>("fieldset") ??
     composer.querySelector<HTMLElement>(".text-input-field") ??
-    composer.querySelector<HTMLElement>(".ql-editor");
-  if (textField && textField.parentElement && composer.contains(textField)) {
-    if (textField.previousElementSibling !== btn) textField.before(btn);
-    return;
+    composer
+  );
+}
+
+/**
+ * Render the puzzle icon and optional count badge into `.ggpp-ac-btn`.
+ * Uses an explicit Node array instead of passing `false` to `replaceChildren`,
+ * because `Element.prototype.replaceChildren` stringifies booleans to `"false"`.
+ */
+export function renderConnectorButtonContent(btn: HTMLElement, count: number): void {
+  const nodes: Node[] = [icon(I.puzzle, 18)];
+  if (count > 0) nodes.push(h("span", { class: "ggpp-ac-count" }, String(count)));
+  btn.replaceChildren(...nodes);
+}
+
+/**
+ * Mount the AutoConnectors button OUTSIDE the left side of the rounded input box
+ * (never inside `.leading-actions-wrapper` or `.input-area`), anchored on the
+ * box's parent host with `position: absolute` so the input box's centered layout
+ * is never shifted and ancestor `overflow: hidden` never clips the button.
+ */
+export function placeLeadingConnectorButton(
+  btn: HTMLElement,
+  composer: HTMLElement,
+): { host: HTMLElement; box: HTMLElement } {
+  const box = resolveInputBox(composer);
+  const host =
+    box !== composer && box.parentElement && composer.contains(box.parentElement)
+      ? box.parentElement
+      : composer;
+
+  const prevHost = btn.parentElement;
+  if (prevHost && prevHost !== host) {
+    prevHost.removeAttribute?.("data-ggpp-ac-host");
+  }
+  host.setAttribute?.("data-ggpp-ac-host", "");
+
+  if (box !== host && box.parentElement === host) {
+    if (box.previousElementSibling !== btn) box.before(btn);
+  } else if (btn.parentElement !== host) {
+    host.prepend(btn);
   }
 
-  if (composer.firstElementChild !== btn) composer.prepend(btn);
+  const boxRect = typeof box.getBoundingClientRect === "function" ? box.getBoundingClientRect() : null;
+  const hostRect = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect() : null;
+  if (
+    boxRect &&
+    hostRect &&
+    boxRect.width > 0 &&
+    boxRect.height > 0 &&
+    hostRect.width > 0 &&
+    hostRect.height > 0
+  ) {
+    const rightPx = Math.round(hostRect.right - boxRect.left + OUTSIDE_GAP_PX);
+    const topPx = Math.round(boxRect.top - hostRect.top + boxRect.height / 2);
+    btn.style?.setProperty("--ggpp-ac-right", `${rightPx}px`);
+    btn.style?.setProperty("--ggpp-ac-top", `${topPx}px`);
+  } else {
+    btn.style?.removeProperty("--ggpp-ac-right");
+    btn.style?.removeProperty("--ggpp-ac-top");
+  }
+
+  return { host, box };
 }
 
 function isAnyMentionPopupVisible(root: ParentNode = document): boolean {
@@ -182,7 +249,13 @@ export default definePlugin({
 
     // ---------- left-side composer button(s) ----------
 
-    const buttons = new Map<HTMLElement, HTMLButtonElement>();
+    type ButtonEntry = {
+      btn: HTMLButtonElement;
+      ro?: ResizeObserver;
+      observedHost?: HTMLElement;
+      observedBox?: HTMLElement;
+    };
+    const buttons = new Map<HTMLElement, ButtonEntry>();
 
     const updateButtonVisual = (btn: HTMLButtonElement) => {
       const selected = selectedFor(keyFor());
@@ -195,28 +268,49 @@ export default definePlugin({
             : `Auto connectors for this chat: ${selected.map((c) => `@${c}`).join(", ")}`)
         : (zh ? "当前对话自动包含连接器" : "Auto-include connectors for this chat");
       btn.setAttribute("aria-label", btn.title);
-      btn.replaceChildren(
-        icon(I.puzzle, 18),
-        n > 0 && h("span", { class: "ggpp-ac-count" }, String(n)),
-      );
+      renderConnectorButtonContent(btn, n);
+    };
+
+    const syncEntryPlacement = (composer: HTMLElement, entry: ButtonEntry) => {
+      const { host, box } = placeLeadingConnectorButton(entry.btn, composer);
+      if (typeof ResizeObserver !== "undefined") {
+        if (!entry.ro) {
+          entry.ro = new ResizeObserver(() => {
+            if (composer.isConnected) placeLeadingConnectorButton(entry.btn, composer);
+          });
+        }
+        if (entry.observedHost !== host || entry.observedBox !== box) {
+          entry.ro.disconnect();
+          entry.ro.observe(host);
+          if (box !== host) entry.ro.observe(box);
+          entry.observedHost = host;
+          entry.observedBox = box;
+        }
+      }
+    };
+
+    const detachEntry = (entry: ButtonEntry) => {
+      entry.ro?.disconnect();
+      entry.btn.parentElement?.removeAttribute?.("data-ggpp-ac-host");
+      entry.btn.remove();
     };
 
     const refreshButtons = () => {
-      for (const [composer, btn] of buttons) {
+      for (const [composer, entry] of buttons) {
         if (!composer.isConnected) {
-          btn.remove();
+          detachEntry(entry);
           buttons.delete(composer);
           continue;
         }
-        placeLeadingConnectorButton(btn, composer);
-        updateButtonVisual(btn);
+        syncEntryPlacement(composer, entry);
+        updateButtonVisual(entry.btn);
       }
     };
 
     const mountOnComposer = (composer: HTMLElement) => {
-      let btn = buttons.get(composer);
-      if (!btn) {
-        btn = h("button", {
+      let entry = buttons.get(composer);
+      if (!entry) {
+        const btn = h("button", {
           type: "button",
           class: "ggpp-ac-btn",
           "data-ggpp-button": "autoConnectors",
@@ -226,10 +320,11 @@ export default definePlugin({
             openPicker(keyFor());
           },
         }) as HTMLButtonElement;
-        buttons.set(composer, btn);
+        entry = { btn };
+        buttons.set(composer, entry);
       }
-      placeLeadingConnectorButton(btn, composer);
-      updateButtonVisual(btn);
+      syncEntryPlacement(composer, entry);
+      updateButtonVisual(entry.btn);
     };
 
     const setSelectedFor = (key: string, next: readonly string[]) => {
@@ -290,13 +385,16 @@ export default definePlugin({
     };
     const mo = new MutationObserver(() => scheduleDiscover());
     if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+    if (typeof window !== "undefined") {
+      window.addEventListener("resize", refreshButtons, { signal: ctx.signal });
+    }
     ctx.cleanup(() => {
       mo.disconnect();
       if (discoverTimer !== null) {
         clearTimeout(discoverTimer);
         discoverTimer = null;
       }
-      for (const btn of buttons.values()) btn.remove();
+      for (const entry of buttons.values()) detachEntry(entry);
       buttons.clear();
     });
 
@@ -466,7 +564,7 @@ export default definePlugin({
           );
         }
 
-        footer.replaceChildren(
+        const footerNodes: Node[] = [
           h(
             "span",
             { class: "ggpp-field-desc", style: { margin: "0" } },
@@ -474,7 +572,9 @@ export default definePlugin({
               ? `仅对当前对话生效（已选 ${selected.length} 个）`
               : `Current chat only (${selected.length} selected)`,
           ),
-          selected.length > 0 &&
+        ];
+        if (selected.length > 0) {
+          footerNodes.push(
             ui.button(
               zh ? "清空" : "Clear",
               () => {
@@ -483,7 +583,9 @@ export default definePlugin({
               },
               "ghost",
             ),
-        );
+          );
+        }
+        footer.replaceChildren(...footerNodes);
       };
 
       draw();
