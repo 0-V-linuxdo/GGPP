@@ -82,7 +82,7 @@ const CSS = `
   background: transparent !important;
 }
 .ggpp-bm-has-footer .mat-mdc-menu-content,
-.ggpp-bm-has-footer > :not(.ggpp-bm-row):not(.ggpp-bm-sec-hdr):not(.ggpp-bm-sec-toggle):not(.ggpp-bm-hidden-bar):not(.ggpp-bm-revealed-group):not(.ggpp-bm-pinned-group) {
+.ggpp-bm-has-footer > :not(.ggpp-bm-row):not(.ggpp-bm-sec-hdr):not(.ggpp-bm-sec-toggle):not(.ggpp-bm-hidden-bar):not(.ggpp-bm-revealed-group):not(.ggpp-bm-pinned-group):not(.ggpp-bm-loading-hint) {
   padding-bottom: 4px !important;
   margin-bottom: 0 !important;
 }
@@ -387,6 +387,27 @@ const CSS = `
 }
 .ggpp-bm-hidden-bar button:hover {
   background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+}
+@keyframes ggpp-bm-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1); }
+}
+.ggpp-bm-loading-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  user-select: none;
+}
+.ggpp-bm-loading-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ggpp-accent, #a8c7fa);
+  flex: 0 0 auto;
+  animation: ggpp-bm-pulse 1.1s ease-in-out infinite;
 }
 .ggpp-bm-revealed-group {
   margin-top: 4px;
@@ -888,6 +909,51 @@ export default definePlugin({
     let keyboardNavActive = false;
     let defaultHoverOrigin: { x: number; y: number } | null = null;
     let synthesizingHover = false;
+    let loadingHintTimedOut = false;
+    let loadingHintTimer: ReturnType<typeof setTimeout> | null = null;
+    const LOADING_HINT_TIMEOUT_MS = 8000;
+
+    const clearLoadingHintTimer = () => {
+      if (loadingHintTimer !== null) {
+        clearTimeout(loadingHintTimer);
+        loadingHintTimer = null;
+      }
+    };
+
+    const syncLoadingHint = (popup: HTMLElement, shouldShow: boolean) => {
+      const existing = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-loading-hint");
+      if (!shouldShow) {
+        existing?.remove();
+        clearLoadingHintTimer();
+        return;
+      }
+      const label = isZhLocale() ? "正在加载连接器…" : "Loading connectors…";
+      if (!existing) {
+        const hint = h(
+          "div",
+          {
+            class: "ggpp-bm-loading-hint",
+            role: "status",
+            "aria-live": "polite",
+            onpointerdown: preventFocusLoss,
+            onmousedown: preventFocusLoss,
+          },
+          h("span", { class: "ggpp-bm-loading-dot", "aria-hidden": "true" }),
+          h("span", null, label),
+        );
+        popup.prepend(hint);
+      } else {
+        const span = existing.querySelector("span:last-child");
+        if (span && span.textContent !== label) span.textContent = label;
+      }
+      if (loadingHintTimer === null && !loadingHintTimedOut) {
+        loadingHintTimer = setTimeout(() => {
+          loadingHintTimer = null;
+          loadingHintTimedOut = true;
+          scheduleScan();
+        }, LOADING_HINT_TIMEOUT_MS);
+      }
+    };
 
     const clearDefaultSelection = () => {
       if (activeDefaultEl) {
@@ -1971,7 +2037,10 @@ export default definePlugin({
 
     function enhancePopup(popup: HTMLElement, isFiltering: boolean) {
       const sections = collectPopupSections(popup);
-      if (!sections.length) return;
+      if (!sections.length) {
+        syncLoadingHint(popup, !isFiltering && !loadingHintTimedOut);
+        return;
+      }
 
       const pinnedSet = new Set(state.pinned);
       const hiddenSet = new Set(state.hidden);
@@ -2497,7 +2566,7 @@ export default definePlugin({
           wrap.classList.contains("ggpp-bm-sec-hdr") ||
           wrap.classList.contains("ggpp-bm-sec-toggle") ||
           wrap.querySelector(
-            ".ggpp-bm-sec-hdr:not(.ggpp-bm-section-hidden):not(.ggpp-bm-empty-wrap), .ggpp-bm-sec-toggle:not(.ggpp-bm-section-hidden):not(.ggpp-bm-empty-wrap), .ggpp-bm-hidden-bar, .ggpp-bm-revealed-group, .ggpp-bm-pinned-group",
+            ".ggpp-bm-sec-hdr:not(.ggpp-bm-section-hidden):not(.ggpp-bm-empty-wrap), .ggpp-bm-sec-toggle:not(.ggpp-bm-section-hidden):not(.ggpp-bm-empty-wrap), .ggpp-bm-hidden-bar, .ggpp-bm-revealed-group, .ggpp-bm-pinned-group, .ggpp-bm-loading-hint",
           )
         ) {
           continue;
@@ -2565,6 +2634,13 @@ export default definePlugin({
           }
         });
       }
+
+      const hasConnectors = sections.some((s) => isConnectorsSection(s.sectionKey));
+      const hasVisibleNavRows = collectVisibleMentionNavRows(popup).length > 0;
+      syncLoadingHint(
+        popup,
+        !isFiltering && !loadingHintTimedOut && !hasConnectors && !hasVisibleNavRows && !revealHidden,
+      );
 
       // Default-select the first visible Connector when the popup opens (not while filtering).
       // If an earlier scan only saw non-connector rows (e.g. Skills before Connectors mounted asynchronously),
@@ -2641,6 +2717,8 @@ export default definePlugin({
         stylesExpandedOverride = null;
         defaultSelectionApplied = false;
         defaultSelectionIsConnector = false;
+        loadingHintTimedOut = false;
+        clearLoadingHintTimer();
         if (activeDefaultEl) clearDefaultSelection();
         return;
       }
@@ -2675,7 +2753,9 @@ export default definePlugin({
         (n as Element).classList?.contains("ggpp-bm-actions") ||
         (n as Element).classList?.contains("ggpp-bm-icon") ||
         (n as Element).classList?.contains("ggpp-bm-sec-caret") ||
-        (n as Element).classList?.contains("ggpp-bm-sec-count"));
+        (n as Element).classList?.contains("ggpp-bm-sec-count") ||
+        (n as Element).classList?.contains("ggpp-bm-loading-hint") ||
+        (n as Element).classList?.contains("ggpp-bm-loading-dot"));
 
     const mo = new MutationObserver((records) => {
       if (mutating) return;
@@ -2698,7 +2778,8 @@ export default definePlugin({
 
     ctx.cleanup(() => {
       mo.disconnect();
-      document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count, .ggpp-bm-sec-hide-btn").forEach((el) => el.remove());
+      clearLoadingHintTimer();
+      document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-loading-hint, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count, .ggpp-bm-sec-hide-btn").forEach((el) => el.remove());
       document.querySelectorAll(".ggpp-bm-sec-hdr, .ggpp-bm-sec-toggle, .ggpp-bm-section-hidden").forEach((el) => {
         el.classList.remove("ggpp-bm-sec-hdr", "ggpp-bm-sec-toggle", "ggpp-bm-section-hidden");
         el.removeAttribute("aria-expanded");

@@ -629,3 +629,15 @@ test("betterMentions/index.ts preserves keyboard navigation while filtering, reb
   expect(src).toContain("const stillVisible = keyboardNavActive && activeDefaultEl.isConnected && collectVisibleMentionNavRows(popup).includes(activeDefaultEl);");
   expect(src).toContain('const prevProxyClickTarget = activeDefaultEl?.classList.contains("ggpp-bm-proxy-row") ? activeDefaultClickTarget : null;');
 });
+
+test("betterMentions/index.ts renders a lightweight loading hint while connectors are pending and cleans it up", () => {
+  const fs = require("node:fs");
+  const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  expect(src).toContain(".ggpp-bm-loading-hint");
+  expect(src).toContain("正在加载连接器…");
+  expect(src).toContain("Loading connectors…");
+  expect(src).toContain("const LOADING_HINT_TIMEOUT_MS = 8000;");
+  expect(src).toContain("syncLoadingHint(");
+  expect(src).toContain('classList?.contains("ggpp-bm-loading-hint")');
+  expect(src).toContain("clearLoadingHintTimer();");
+});

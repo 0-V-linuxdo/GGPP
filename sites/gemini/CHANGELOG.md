@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.2.140
+- BetterMentions: show a lightweight loading placeholder ("正在加载连接器…" / "Loading connectors…") while the `@` popup is mounted and waiting for connectors to load when other sections are hidden or collapsed, auto-clearing once items arrive or after 8s.
+
 ## 0.2.139 — 2026-12-15
 - **BetterMentions**: Fix `@` popup keyboard navigation when filtering (`@query`), typing `@` mid-text, pressing arrow keys before debounced scan completes, or when pinned proxies rebuild; suppress native Material focus/selected pseudo-element double highlights.
 - **ResponseNotification & Gemini**: Fix delayed completion notifications/chimes by avoiding `requestAnimationFrame` stalls in background tabs, checking completion immediately on `visibilitychange` and current-chat `net:stream-end`, resuming suspended `AudioContext`, and notifying on `gemini:response-elsewhere`.
