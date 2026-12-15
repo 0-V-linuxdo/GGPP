@@ -543,7 +543,7 @@ function harvestRenderedChatMentions(): MentionCatalogEntry[] {
 export default definePlugin({
   id: "editMentions",
   name: "EditMentions",
-  description: "Trigger the @ mention popup when editing a sent user message so you can pick connectors and styles just like in the main composer.",
+  description: "Enable the @ mention popup when editing a sent message.",
   tags: ["Composer"],
   icon: AT_ICON,
   enabledByDefault: true,

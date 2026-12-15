@@ -325,7 +325,7 @@ export default definePlugin({
   id: "subagentPill",
   name: "SubagentPill",
   description:
-    "Show a pill button above the composer displaying how many subagents are currently running. Click it to jump to the active subagent status.",
+    "Show a pill above the composer for running subagents; click to jump to them.",
   tags: ["Composer", "Notifications"],
   icon: SUBAGENT_BOT_ICON,
   enabledByDefault: true,

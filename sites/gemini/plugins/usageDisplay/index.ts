@@ -148,7 +148,7 @@ function fillComposerAppearanceSlot(slot: HTMLElement) {
   const data = sanitizeComposerAppearanceForView(raw);
   const kids: Node[] = [
     h("div", { class: "ggpp-ud-strong" }, "Composer appearance"),
-    h("p", { class: "ggpp-muted" }, "只读取样（打开本面板时）。不含 URL / 路径 / 聊天内容 / 按钮文案。"),
+    h("p", { class: "ggpp-muted" }, "仅在打开面板时采样，不含聊天内容与链接。"),
     h(
       "div",
       { class: "ggpp-ud-diag-dl", role: "group", "aria-label": "composer summary" },
@@ -698,7 +698,7 @@ export default definePlugin({
           h(
             "p",
             { class: "ggpp-muted" },
-            "打开本面板不会发起 RPC。仅点「刷新用量」会走原 refresh 一次。字段为白名单；解析 false 表示未验证。",
+            "仅显示本机状态；点击「刷新用量」才会重新拉取。",
           ),
           h(
             "dl",

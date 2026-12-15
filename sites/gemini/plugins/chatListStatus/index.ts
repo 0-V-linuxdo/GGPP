@@ -425,7 +425,7 @@ export function placeStatusMark(row: Element, mark: HTMLElement): void {
 export default definePlugin({
   id: "chatListStatus",
   name: "ChatListStatus",
-  description: "Mark chats in the side panel that are replying, finished while you were away, or ended with an error. Complements Gemini\'s native spinner, which is sometimes missing.",
+  description: "Mark chats in the side panel as replying, finished, or errored.",
   tags: ["Chats", "Notifications"],
   icon: I.list,
   enabledByDefault: true,

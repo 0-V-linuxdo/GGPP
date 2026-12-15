@@ -146,6 +146,15 @@ export function findNextImmediateCandidate(items: Item[], now: number): Item | u
   return items.find((it) => !isValidSendAt(it.sendAt) || it.sendAt <= now);
 }
 
+/** Return the next item eligible for auto-send when a reply finishes. */
+export function findNextAutoSendCandidate(
+  items: Item[],
+  now: number,
+  includeCountdown = false,
+): Item | undefined {
+  return includeCountdown ? items[0] : findNextImmediateCandidate(items, now);
+}
+
 /** Return the earliest-due item whose countdown has expired (`typeof it.sendAt === "number" && it.sendAt <= now`). */
 export function findDueCountdownItem(items: Item[], now: number): Item | undefined {
   let best: Item | undefined;

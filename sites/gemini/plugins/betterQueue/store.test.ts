@@ -2,7 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adopt, findDueCountdownItem, findNextImmediateCandidate, formatCountdown, formatQuotedSendText, MAX_AGE, MAX_COUNTDOWN_MS, MAX_ITEMS, move, normalizeQuote, parseCountdownInput, prune, setItemCountdown, stripUnpersistable, updateItemText, type Item } from "./store";
+import { adopt, findDueCountdownItem, findNextAutoSendCandidate,
+  findNextImmediateCandidate, formatCountdown, formatQuotedSendText, MAX_AGE, MAX_COUNTDOWN_MS, MAX_ITEMS, move, normalizeQuote, parseCountdownInput, prune, setItemCountdown, stripUnpersistable, updateItemText, type Item } from "./store";
 import { computeTrayTop, hasQueueSendBeenAccepted, readComposerNativeQuote, resolveQueueMount } from "./index";
 import { isActionableSendButton } from "../gemini";
 
@@ -332,4 +333,16 @@ test("prune preserves valid finite positive sendAt and drops invalid sendAt valu
     { id: "zero", text: "zero", model: "", at: now },
     { id: "neg", text: "neg", model: "", at: now },
   ]);
+});
+
+test("findNextAutoSendCandidate sends countdown item early only when enabled", () => {
+  const now = 1_000_000;
+  const items = [
+    { id: "a", text: "scheduled", at: now - 1000, sendAt: now + 30_000 },
+    { id: "b", text: "normal", at: now - 500 },
+  ];
+  expect(findNextAutoSendCandidate(items, now, false)?.id).toBe("b");
+  expect(findNextAutoSendCandidate(items, now, true)?.id).toBe("a");
+  expect(findNextAutoSendCandidate([items[0]], now, false)).toBeUndefined();
+  expect(findNextAutoSendCandidate([items[0]], now, true)?.id).toBe("a");
 });

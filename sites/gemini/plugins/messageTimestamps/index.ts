@@ -459,7 +459,7 @@ export function computeUserTimestampOffsets(
 export default definePlugin({
   id: "messageTimestamps",
   name: "MessageTimestamps",
-  description: "Show when each message was sent and when each reply started and finished. Gemini doesn't keep times, so only messages while this is on get one.",
+  description: "Show send and reply times for messages recorded while this is enabled.",
   tags: ["Messages"],
   icon: I.clock,
   updated: "2026-12-14",

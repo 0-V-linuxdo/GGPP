@@ -7,10 +7,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const js = readFileSync(resolve(ROOT, "userscript/GGPP.user.js"), "utf8");
 const meta = readFileSync(resolve(ROOT, "userscript/GGPP.meta.js"), "utf8");
 
-test("hand-spliced userscript is 0.2.152 with SettingsMenuCleaner, BetterMentions, UILanguageLock, ResponseModel, PreferTask, BetterComposer, ResponseTimer, ThinkingPanel, AutoConnectConnector, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
-  expect(js).toMatch(/@version\s+0\.2\.152/);
-  expect(js).toMatch(/var VERSION = .*?"0\.2\.152"/);
-  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.152"');
+test("hand-spliced userscript is 0.2.153 with SettingsMenuCleaner, BetterMentions, UILanguageLock, ResponseModel, PreferTask, BetterComposer, ResponseTimer, ThinkingPanel, AutoConnectConnector, break-nudge dismiss, footer disclaimer, nav filter, flag-hide status, and Nightly favicons", () => {
+  expect(js).toMatch(/@version\s+0\.2\.153/);
+  expect(js).toMatch(/var VERSION = .*?"0\.2\.153"/);
+  expect(js).toContain('define_USPP_CHANGELOG_default = [{ version: "0.2.153"');
   expect(js).toContain('id: "settingsMenuCleaner"');
   expect(js).toContain('id: "betterMentions"');
   expect(js).toContain('id: "editMentions"');
@@ -31,7 +31,7 @@ test("hand-spliced userscript is 0.2.152 with SettingsMenuCleaner, BetterMention
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(js).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
-  expect(meta).toMatch(/@version\s+0\.2\.152/);
+  expect(meta).toMatch(/@version\s+0\.2\.153/);
   expect(meta).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).toMatch(/@downloadURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
   expect(meta).not.toMatch(/@(?:update|download)URL\s+\S+GGPP\.meta\.js/);
@@ -82,7 +82,7 @@ test("hand-spliced userscript is 0.2.152 with SettingsMenuCleaner, BetterMention
     expect(start).toBeGreaterThan(0);
     const snippet = js.slice(start, start + 520);
     expect(snippet).toMatch(/enabledByDefault:\s*true/);
-    expect(snippet).toContain("bottom bar does not shift");
+    expect(snippet).toContain("without shifting the composer");
   }
   expect(js).toContain('id: "preferTask"');
   expect(js).not.toContain('id: "defaultTaskMode"');

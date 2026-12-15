@@ -111,7 +111,7 @@ describe("hideFooterDisclaimer plugin", () => {
     expect(out.name).toBe("hideFooterDisclaimer");
     expect(out.enabledByDefault).toBe(true);
     expect(out.ggTags).toEqual(["Composer", "Declutter"]);
-    expect(out.description).toMatch(/can make mistakes/i);
+    expect(out.description).toMatch(/footer disclaimer/i);
     expect(out.description).toMatch(/space|shift/i);
     const kept: { text: string | null; removed: boolean }[] = [];
     const prev = (globalThis as { document?: unknown }).document;

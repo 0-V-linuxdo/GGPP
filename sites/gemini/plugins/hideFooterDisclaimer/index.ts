@@ -30,8 +30,7 @@ export function isFooterDisclaimerElement(el: { tagName?: string | null; classNa
 export default definePlugin({
   id: "hideFooterDisclaimer",
   name: "HideFooterDisclaimer",
-  description:
-    "Hide Gemini's footer disclaimer (\"AI can make mistakes.\" and the same line in other languages) while keeping its space, so the bottom bar does not shift.",
+  description: "Hide Gemini's footer disclaimer without shifting the composer.",
   tags: ["Composer", "Declutter"],
   icon: I.eyeOff,
   enabledByDefault: true,

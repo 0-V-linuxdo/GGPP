@@ -12,6 +12,7 @@ import type { UiApi } from "../ui";
 import {
   adopt,
   findDueCountdownItem,
+  findNextAutoSendCandidate,
   findNextImmediateCandidate,
   formatCountdown,
   formatQuotedSendText,
@@ -106,7 +107,7 @@ function isAnyMentionPopupVisible(root: ParentNode = document): boolean {
 export default definePlugin({
   id: "betterQueue",
   name: "BetterQueue",
-  description: "Press Enter while Gemini is replying to queue your next message. Queued messages are sent in order as each reply finishes.",
+  description: "Press Enter while Gemini is replying to queue messages and send them in order.",
   tags: ["Composer"],
   icon: I.list,
   enabledByDefault: true,
@@ -117,13 +118,19 @@ export default definePlugin({
     showQueueMode: {
       type: "boolean",
       label: "Model per message",
-      description: "Remember the model selected when a message is queued, show it on the message, and send with it. Needs BetterModeSelect.",
+      description: "Remember and restore the selected model for each queued message (requires BetterModeSelect).",
       default: true,
     },
     persistAcrossRefresh: {
       type: "boolean",
       label: "Keep after refresh",
       description: "Restore unsent queued messages in this browser after a reload (for 24 hours).",
+      default: true,
+    },
+    sendCountdownOnReplyEnd: {
+      type: "boolean",
+      label: "Send countdown when reply finishes",
+      description: "Send a countdown-scheduled message immediately if the current reply finishes early.",
       default: true,
     },
   },
@@ -693,14 +700,22 @@ export default definePlugin({
 
     function next(k: string) {
       const ak = resolveKey(k);
-      const first = findNextImmediateCandidate(list(ak), Date.now());
-      if (first && !paused.has(ak) && !replying() && !sending) void sendItem(ak, first);
+      const allowEarlyCountdown = ctx.settings.sendCountdownOnReplyEnd !== false;
+      const first = findNextAutoSendCandidate(list(ak), Date.now(), allowEarlyCountdown);
+      if (!first || paused.has(ak) || replying() || sending) return;
+      if (typeof first.sendAt === "number") {
+        setList(ak, setItemCountdown(list(ak), first.id, undefined));
+        void sendItem(ak, { ...first, sendAt: undefined });
+        return;
+      }
+      void sendItem(ak, first);
     }
 
     const autoSend = createAutoSendScheduler({
       resolveKey,
       getActiveKey: key,
-      hasItems: (k) => !!findNextImmediateCandidate(list(k), Date.now()),
+      hasItems: (k) =>
+        !!findNextAutoSendCandidate(list(k), Date.now(), ctx.settings.sendCountdownOnReplyEnd !== false),
       isPaused: (k) => paused.has(k),
       isSending: () => sending,
       isReplying: replying,
@@ -870,7 +885,9 @@ export default definePlugin({
         h(
           "div",
           { style: { fontSize: "13px", color: "var(--ggpp-fg-2)" } },
-          "Send this queued message immediately when the countdown reaches zero:",
+          ctx.settings.sendCountdownOnReplyEnd !== false
+            ? "Send when the countdown reaches zero (or immediately if the current reply finishes):"
+            : "Send when the countdown reaches zero:",
         ),
         presetsRow,
         input,

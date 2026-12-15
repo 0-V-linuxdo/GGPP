@@ -41,7 +41,7 @@ export default definePlugin({
   id: "uiLanguageLock",
   name: "UILanguageLock",
   description:
-    "Lock Gemini's web UI language (Chinese / English) via ?hl= and automatically switch when the page renders in another language.",
+    "Lock Gemini's UI language (Chinese or English) and switch automatically.",
   tags: ["Appearance", "Navigation"],
   icon: I.globe,
   enabledByDefault: false,

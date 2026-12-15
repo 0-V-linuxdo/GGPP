@@ -80,7 +80,7 @@ export function isSidebarContentReady(root: ParentNode): boolean {
 export default definePlugin({
   id: "betterSidebar",
   name: "BetterSidebar",
-  description: "Side panel tweaks: hover-only header actions, a new-chat plus, default section states, bulk delete of chats, and folding sidebar shortcuts into More.",
+  description: "Side panel tweaks: hover header actions, bulk delete, section states, and folding shortcuts into More.",
   tags: ["Navigation", "Chats"],
   icon: I.sidebar,
   enabledByDefault: true,

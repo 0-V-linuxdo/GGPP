@@ -315,7 +315,7 @@ export default definePlugin({
   id: "autoConnectConnector",
   name: "AutoConnectConnector",
   description:
-    "Automatically reconnect specified MCP connectors / custom apps when Gemini pauses a task and prompts to continue or confirm connection.",
+    "Auto-reconnect selected connectors when Gemini pauses to confirm a connection.",
   tags: ["Chat", "Tools"],
   icon: I.link,
   enabledByDefault: false,

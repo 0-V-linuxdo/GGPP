@@ -844,7 +844,7 @@ export interface BetterMentionsApi {
 export default definePlugin({
   id: "betterMentions",
   name: "BetterMentions",
-  description: "Pin, reorder, hide, and customize icons for options in Gemini's @ mention popup, with smart default icons for connectors without one.",
+  description: "Pin, reorder, hide, and customize icons in Gemini's @ mention popup.",
   tags: ["Composer"],
   icon: AT_ICON,
   enabledByDefault: true,
@@ -871,7 +871,7 @@ export default definePlugin({
     collapseStylesByDefault: {
       type: "boolean",
       label: "Collapse Styles section by default",
-      description: "Start with the Styles section folded in the @ popup; click Styles to expand or collapse (auto-expands when filtering with @query).",
+      description: "Collapse Styles by default in the @ popup (auto-expands when filtering).",
       default: true,
     },
     defaultSelectFirstConnector: {

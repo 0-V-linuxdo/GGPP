@@ -160,7 +160,7 @@ export default definePlugin({
       type: "number",
       label: "Bottom spacing",
       description:
-        "Percentage of Gemini's original bottom spacing. 50% is half of the default, 100% keeps Gemini's default, and 0% sits flush at the bottom.",
+        "Bottom spacing relative to Gemini's default (0% flush, 100% default).",
       default: DEFAULT_BOTTOM_SCALE,
       min: MIN_BOTTOM_SCALE,
       max: MAX_BOTTOM_SCALE,
