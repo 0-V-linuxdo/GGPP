@@ -58,7 +58,6 @@ const EXCLUDED_CONTROL_SEL = [
   ".cdk-overlay-container",
   "a[href*='accounts.google.com']",
   "[class*='gb_']",
-  "[class*='ggpp-']",
   "[data-test-id*='computer' i]",
   "[data-test-id*='virtual-machine' i]",
   "[data-test-id*='sandbox-viewer' i]",
@@ -143,7 +142,51 @@ function hasExcludedComputerIcon(btn: Element): boolean {
   return false;
 }
 
+const GGPP_ANCESTOR_STOP_TAGS = new Set([
+  "TOP-BAR-ACTIONS",
+  "HEADER",
+  "MAIN",
+  "BODY",
+  "HTML",
+  "CHAT-APP",
+  "CHAT-WINDOW",
+  "BARD-SIDENAV-CONTENT",
+  "BARD-SIDENAV-CONTAINER",
+]);
+
+function hasGgppIdentity(el: Element): boolean {
+  const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "";
+  if (/\bggpp-/i.test(cls)) return true;
+  const id = el.getAttribute?.("id") ?? "";
+  if (/^ggpp-/i.test(id)) return true;
+  return false;
+}
+
+/**
+ * True when `btn` belongs to a GG++ UI control (e.g. `.ggpp-star-btn`, a button inside
+ * `.ggpp-stars-wrap`, or anything inside `#ggpp-layer`), without falsely matching
+ * page-level GG++ state classes toggled on `<body>`, `<html>`, or layout containers
+ * (such as `body.ggpp-ms-compact-menu`, `body.ggpp-ms-no-chevron`, `html.ggpp-immersive-open`,
+ * or `.ggpp-wide`).
+ */
+function isOwnGgppControl(btn: Element): boolean {
+  if (hasGgppIdentity(btn)) return true;
+  try {
+    if (btn.closest?.("#ggpp-layer")) return true;
+  } catch {
+    /* ignore minimal test DOMs */
+  }
+  for (let cur = btn.parentElement; cur; cur = cur.parentElement) {
+    const tag = (cur.tagName ?? "").toUpperCase();
+    if (GGPP_ANCESTOR_STOP_TAGS.has(tag)) break;
+    if (hasGgppIdentity(cur)) return true;
+  }
+  return false;
+}
+
 export function isExcludedTopBarControl(btn: Element): boolean {
+  if (isOwnGgppControl(btn)) return true;
+
   try {
     if (btn.matches?.(EXCLUDED_CONTROL_SEL) || btn.closest?.(EXCLUDED_CONTROL_SEL)) {
       return true;

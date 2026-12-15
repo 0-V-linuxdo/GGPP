@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.145
+// @version      0.2.146
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.145", date: null, notes: ["**AutoConnectors**: Remove the redundant `Connectors` item from the sidebar conversation overflow (`⋮`) menu; keep configuration on the composer plug button."] }, { version: "0.2.144", date: null, notes: ["**ResponseNotification & Gemini**: Eliminate phantom alert chimes when switching chats by eagerly unlocking `AudioContext` on user gestures, aborting stale deferred `AudioContext.resume()` callbacks (>2s), deduplicating completion keys across active/away events, and suppressing brief route-mount spinner flickers."] }, { version: "0.2.143", date: null, notes: ["**BetterModeSelect**: Hide the model button's right-side expand/collapse chevron by default (`hideTriggerChevron`) and narrow excessive right-side whitespace in the model picker popup (`compactMenuWidth`).", "**BetterQueue & AutoConnectors**: Fix queued messages sending directly while Gemini is generating (yield to queue in `autoConnectors` and `customInstructions` when generating; intercept both `Enter` and Send button clicks in `betterQueue`), and add per-item custom countdown timers (`Alt+Enter` or clock button) that send immediately when due.", "**AutoConnectors**: Support right-clicking the plug trigger button to pause/resume automatic connector injection with a distinct paused visual state.", "**ConnectorIcons (New Plugin)**: Replace `@Connector` mention text (such as `@Mini Rdc`, `@Webcodex`, `@Google Drive`) with crisp inline icon badges while preserving copy-paste text.", "**Completion Notification**: Eliminate notification lag and chat-switch stalls by removing false-positive sidebar spinner matches, unblocking cross-chat away completion, observing in-place attribute mutations, deferring `wrapFetch` reply-end until stream EOF, and retrying suppressed notifications once a lagging spinner clears."] }, { version: "0.2.142", date: null, notes: ["Overlay & menu isolation audit:", "BetterMentions: filter `scan()` by `isVisible(el)` and reject response overflow (`Export to Docs` / `Draft in Gmail` / `Report legal issue`), tools drawer (`.toolbox-drawer-menu` / `Deep Research` / `Canvas`), upload (`Upload files` / `Import code`), and mode picker menus even when `@` is in the editor.", "Menus: skip `@`-mention popups, `.simplified-input-menu`, and `toolbox-drawer` so stale triggers (e.g. Settings gear) never inject GG++ items into unrelated menus.", "SettingsMenuCleaner: check `isVisible(p)` during `scan()` and exclude upload/tools/mode-picker containers.", "SkillBlocker: skip `#ggpp-layer`, composer (`input-container`/`.ql-editor`), and chat messages (`user-query`/`model-response`) so blocked names never hide GG++ settings or conversation content."] }, { version: "0.2.141", date: null, notes: ["BetterMentions: exclude Gemini's `+` upload menu (`.simplified-input-menu` / `Upload files` / `Add from Drive`) from mention popup detection so the connector loading hint and row enhancements only target the real `@` mention popup."] }, { version: "0.2.140", date: null, notes: ['BetterMentions: show a lightweight loading placeholder ("正在加载连接器…" / "Loading connectors…") while the `@` popup is mounted and waiting for connectors to load when other sections are hidden or collapsed, auto-clearing once items arrive or after 8s.'] }, { version: "0.2.139", date: "2026-12-15", notes: ["**BetterMentions**: Fix `@` popup keyboard navigation when filtering (`@query`), typing `@` mid-text, pressing arrow keys before debounced scan completes, or when pinned proxies rebuild; suppress native Material focus/selected pseudo-element double highlights.", "**ResponseNotification & Gemini**: Fix delayed completion notifications/chimes by avoiding `requestAnimationFrame` stalls in background tabs, checking completion immediately on `visibilitychange` and current-chat `net:stream-end`, resuming suspended `AudioContext`, and notifying on `gemini:response-elsewhere`."] }, { version: "0.2.138", date: "2026-12-15", notes: ["**BetterMentions**: Import missing `isVisible` helper in `betterMentions/index.ts` so `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation skips hidden, collapsed, and moved-to-top items without throwing `ReferenceError`.", "**AutoConnectors & CustomInstructions**: Listen on `window` capture (supporting `Enter`, `Cmd+Enter`, and `Ctrl+Enter`) and wait for Quill/Angular editor sync (`80ms`) after `setEditorText` before clicking Send so injected `@connector` prefixes are never dropped by a 0ms send race.", "**ChatBar**: Keep `.ggpp-chatbar` anchored inside the composer's trailing actions on narrow viewports instead of jumping up into the top page header when Gemini moves the model picker to the header.", "**SettingsMenuCleaner & EditMentions**: Fix `isSettingsMenuPanel` / `isMentionPopup` / `headerEl` call-site mismatches caught by TypeScript checks."] }, { version: "0.2.137", date: "2026-12-14", notes: ["**BetterQueue + AutoConnectors**: Apply per-conversation `autoConnectors` when draining or immediately sending queued messages so follow-up messages sent via the queue always retain selected `@connector` mentions."] }, { version: "0.2.136", date: "2026-12-14", notes: ["**AutoConnectors**: Separate injected `@connector` mentions from the user message with a newline (`\\n`), and keep the composer plug button background transparent unless hovered.", "**Gemini core & SubagentPill**: Further exclude thinking-body prose (`.thoughts-content`, `.thought-content`, `.thinking-content`) and composer/queue containers from active-subagent text scanning so idle chats never falsely trigger generating spinners or BetterQueue queueing."] }, { version: "0.2.135", date: "2026-12-14", notes: ["**Gemini core & SubagentPill**: Ignore `user-query`, `message-content`, `.markdown`, `.model-response-text`, `pre`, `code`, and `blockquote` when scanning for active subagent status text so chat prose mentioning running subagents never leaves `isGenerating()` stuck `true` or causes a permanent sidebar spinner.", "**AutoConnectors**: Simplify the composer button tooltip to a concise label (`Auto connectors` / `自动连接器`) without listing `@...` connector names.", "**BetterMentions & SettingsMenuCleaner**: Intercept `ArrowDown` / `ArrowUp` / `Home` / `End` keyboard navigation in the `@` mention popup and Settings menu to automatically skip hidden, collapsed, and moved-to-top items."] }, { version: "0.2.134", date: "2026-12-15", notes: ["**autoConnectors**: Move connector button into the composer toolbar immediately to the left of the usage ring (`chatBar` order `0` before `usageDisplay` order `1`) and replace the puzzle icon with a plug (`I.plug`) icon.", "**gemini / completion listeners**: Prevent premature completion toasts, sound/browser notifications, sidebar done dots, favicon changes, timer freezes, and auto-retries when only a subset of subagents finish or during the subagent-to-final-reply handoff window (detect partial-completion progress, active subagent spinners, multi-turn running subagents, and sidebar spinners; extend handoff settle grace to 2.5s; harden `completeToast`, `responseNotification`, `chatListStatus`, `chatStateFavicons`, `responseTimer`, and `autoRetry`).", "**compactRightSidebar**: Strictly exclude Gemini top-bar `Computer` / 电脑 buttons from being collapsed into a duplicate right-sidebar icon.", "**subagentPill**: Scan backwards across earlier turns in the same conversation so sending a follow-up message while prior subagents are still running never hides the floating pill."] }, { version: "0.2.133", date: "2026-12-15", notes: ['**autoConnectors**: Move connector toggle button outside the left edge of the rounded input box (instead of inside `.leading-actions-wrapper`) and fix stray `"false"` text rendering when 0 connectors are selected.', "**subagentPill**: Align the floating pill strictly with the left edge of the rounded input box via live container offset syncing.", "**chatListStatus**: Match sidebar completed blue dot color to Gemini native `#3186ff`."] }, { version: "0.2.132", date: "2026-12-15", notes: ["**BetterQueue Multi-Item Reliability & Manual-Stop Pause (`betterQueue`)**:", "Extracted and hardened native quote detection/clearing (`quoteHelper.ts`) and quote persistence (`store.ts`) so multi-item queues preserve native quotes across outer sibling bars, edits, and consecutive sends without losing or leaking quotes.", "Added a deduplicated, bounded-retry auto-send scheduler (`autoSendHelper.ts`) wired to `gemini:response-end`, `gemini:generating`, `sendItem` completion, and `gemini:route` so multi-item queues reliably auto-drain without stalling.", "Added immediate manual-stop pause detection (`stopPauseHelper.ts`) on capture-phase `pointerdown` + `click` so clicking Stop immediately pauses the queue and cancels pending auto-send timers (never suppressed by `internalStopUntil` for trusted user clicks).", "**SubagentPill Left Alignment, Bot Icon & Compact Toggle (`subagentPill`)**: Left-aligned the floating pill with the composer, replaced the icon with a Lucide `bot` subagent icon, and added click-to-toggle between the compact capsule (e.g. `3 subagents`) and full running status."] }, { version: "0.2.131", date: "2026-12-15", notes: ["**Left-Side AutoConnectors Button (`autoConnectors`)**: Moved the per-conversation AutoConnectors button to the left side of the composer inside `.leading-actions-wrapper` (next to the `+` button) instead of the right-side toolbar."] }, { version: "0.2.130", date: "2026-12-15", notes: ['**Hide "Answer now" Button (`hideAnswerNow`)**: Added a default-on plugin that hides Gemini\'s floating "Answer now" / "立即回复" button above the composer while thinking.', "**Per-Conversation Auto Connectors (`autoConnectors`)**: Added a default-on plugin that lets you select one or more `@connectors` for the current conversation (from the composer toolbar button or conversation `⋮` menu, with passive auto-discovery from `@` popups/chips plus manual entry) and automatically includes missing `@connector` mentions whenever you send a message in that conversation."] }, { version: "0.2.129", date: "2026-12-15", notes: ["**Clean In-Progress Message Timestamp (`messageTimestamps`)**: Show only the start time (e.g. `11:16`) while a reply is still generating instead of appending a trailing ` - …` placeholder; switch to the full `start - end` range once the reply finishes."] }, { version: "0.2.128", date: "2026-12-15", notes: ["**Subagent Status Pill (`subagentPill`)**: Added a default-on pill button above the composer showing the live count of running subagents (supporting English/Chinese and partial-completion counts like `1/2 subagents running`), with smooth scroll-to-status on click and automatic hiding when idle.", "**Subagent Partial-Completion Status Detection (`gemini`, `chatListStatus`, `chatStateFavicons`)**: Expanded `SUBAGENT_RUNNING_RE` to recognize English/Chinese partial-completion counters (e.g. `1 of 2 subagents running`, `1/2 个子代理正在运行`, excluding `0`) and scanned all `model-response` / `.conversation-container` scopes from the latest real non-empty `user-query` onward so synthetic continuation responses no longer clear the running indicator.", "**Latest-Only Response Timer (`responseTimer`)**: Prune older timer badges on send, start, attach, finish, and restore so only the reply corresponding to the latest user message retains a timer badge.", "**Sidebar Status Dot Alignment (`chatListStatus`)**: Hide inactive trailing menu buttons with `display: none !important` when not hovered or focused so the `.ggpp-cls` status dot aligns flush with the spinner column."] }, { version: "0.2.127", date: "2026-12-14", notes: ["**Plugin consolidation (`BetterComposer`)**: Merged `ComposerBottomOffset`, `ComposerOpacity`, `HideBlueBackground`, and `HideGlowShadow` into a single live-updating **BetterComposer** plugin (`bottomScale`, `opacity`, `blur`, `hideBlueBackground`, `hideGlowShadow`) with one-time automatic migration of existing user settings."] }, { version: "0.2.126", date: "2026-12-14", notes: ["**MessageTimestamps**: Upgraded model reply timestamps to display a start–end time range (e.g., `20:32 - 20:33`, `20:32 - …` while generating, with smart cross-day date formatting and single-timestamp fallback for historical replies)."] }, { version: "0.2.125", date: "2026-12-14", notes: ["**BetterSidebar (`betterSidebar`)**: Merged `SidebarMore` into `BetterSidebar` with an opt-in `foldShortcuts` master toggle (`default: false`), `hideNewChat` toggle, and one-time automatic migration (`migrateSidebarMoreToBetterSidebar`) preserving existing enabled `SidebarMore` configurations."] }, { version: "0.2.124", date: "2026-12-14", notes: ["**Keep Reply Action Bars Visible Across LR26 `.hide-action-bar` (`messageStars`, `responseModel`, `responseTimer`)**: Override Gemini LR26's `.message-actions-hover-boundary .hide-action-bar { opacity: 0 }` on `model-response message-actions` so reply action toolbars (Good/Bad response, Copy, More `…`, GG++ Star button, and `ResponseModel` inline badge) stay visible on desktop viewports (`> 768px`) instead of vanishing on earlier replies or whenever a newer turn is streaming or interrupted; and tightly scope `ResponseTimer`'s narrow-screen `:has(> .ggpp-response-timer)` rule to thinking/response header hosts."] }, { version: "0.2.123", date: "2026-12-14", notes: ["**Complete Narrow-Viewport Polish (`betterNavigator`, `chatBar`, `compactRightSidebar`, `messageStars`, `editMentions`, `responseTimer`)**: Anchor `BetterNavigator` to `scroller.clientWidth` (sitting cleanly inside non-overlay vertical scrollbars without stealing scrollbar thumb clicks), slim the compact rail to `0.875rem` (`14px`) with loop-free `hiddenByViewport` resize recovery so it clears user bubbles, star buttons, and reply text; collapse `ChatBar` text labels to icon-only below `560px` while shrinking `ChatBar` (`30px`), `MessageStars` (`30px`), and `CompactRightSidebar` (`32px`) top-bar buttons and clamping `.ggpp-stars-list` horizontally; fix `EditMentions`'s JS horizontal clamping (`popup.offsetWidth` + `6px`/`12px` viewport margin, removing the stale `Math.max(260, ...)` floor); and reserve right-rail clearance + thinking-button `max-width` truncation for `ResponseTimer` below `840px` so long thinking summaries never push the timer badge into the navigator rail."] }, { version: "0.2.122", date: "2026-12-14", notes: ["**Fix Modal Close `×` Button Blocked by Duplicate USPP Overlay (`settings`, `ui`, `gemini`)**: Implement real `settingsHost.isOpen()` (backed by `settingsUI.isOpen()` and `#ggpp-layer .ggpp-settings`) so Userscript++ no longer spawns a duplicate `.uspp-ggpp-overlay` inside `<uspp-ggpp-root>` 800ms after `openSettings()` on top of GG++'s modal; exempt `<uspp-ggpp-root>` targets from `ui.modal`'s outside-pointer blocker so any framework overlay remains clickable; and add `type=\"button\"` + `hideTip(true)` on modal close.", "**Narrow-Viewport Layout Fixes (`betterNavigator`, `editMentions`, `chatBar`)**: Switch `BetterNavigator` to a sleek compact `1.125rem` edge rail (`ggpp-nav-compact`) whenever the chat scroller is `<= 840px` or right gutter is `< 52px` (and auto-hide below `360px`) so the timeline no longer overlaps message text or star buttons; replace `EditMentions`'s `clamp(260px, 340px, calc(100vw - 24px))` with `min(340px, calc(100vw - 24px))` so ultra-narrow viewports never overflow; and compact `ChatBar` buttons (`32×32`) below `560px` to preserve top-bar title room."] }, { version: "0.2.121", date: "2026-12-14", notes: ["**New plugin: HideGlowShadow (`hideGlowShadow`)**: Hide Gemini's dark zero-state ambient bloom shadow layer (`chat-window.show-lm-background > div.lm-glow::after`, which paints `var(--bard-color-lm-glow-bloom)` — `rgb(0, 0, 0)` at `opacity: 0.5` in dark mode — through the bottom half of `glow_mask.svg` behind the greeting and composer), stopping its bloom animation without altering host layout, `::before`, composer inputs, or voice controls."] }, { version: "0.2.120", date: "2026-12-14", notes: ["**EditMentions Post-Completion Close & Inline CJK Trigger Polish (`editMentions`)**: Keep the `@` popup closed immediately after completing an `@Connector ` selection (preventing Quill's post-insertion `input`/`selectionchange` events from re-opening the popup on the trailing space while re-enabling if the user backspaces into the mention or types a new `@`); only match trailing-space queries when a multi-word option actually continues after the space (e.g. `@Tabbit ` -> `Tabbit MCP`) and auto-close when typing prose after `@mention `; and allow triggering `@` directly after CJK characters without a space (e.g. `请用@Webcodex`) while still ignoring email addresses (`user@example.com`)."] }, { version: "0.2.119", date: "2026-12-14", notes: ['**EditMentions & Gemini Adapter Main-Composer Isolation Fix (`editMentions`, `gemini`, `autoConnectConnector`)**: Exclude `<rich-textarea class="edit-rich-textarea">` inside `<user-query>` / `<user-query-content>` from `SEL.editor` and `gemini.editor()` so sent-message Quill edit boxes mounted above `<input-container>` in DOM order are never mistaken for the bottom main composer (fixing the self-rejection collision where `EditMentions` ignored the edit box, while preventing other composer plugins from hijacking message edits); support both Gemini\'s `enable-rich-query-formatting` `<rich-textarea class="edit-rich-textarea"> .ql-editor[contenteditable="true"]` (excluding `.ql-clipboard`) and fallback `<textarea matInput>` edit inputs; normalize Quill `\\u00a0` (`&nbsp;`) spaces, anchor the popup to the non-collapsed `@query` `Range` rect in Firefox, preserve keyboard highlight across `selectionchange`, verify Quill `execCommand("insertText")` mutations so Angular\'s `Update` button enables immediately, and seed connectors from `AutoConnectConnector` + rendered chat `@mention` chips + silent main-composer sync.'] }, { version: "0.2.117", date: "2026-12-14", notes: ["**New plugin: EditMentions (`editMentions`)**: Support typing `@` while editing a sent user message to pop up a Gemini-native mention picker with connectors and styles, keyboard navigation (`↑`/`↓`/`Enter`/`Tab`/`Esc`), automatic sync from the main composer's `@` menu, and full inheritance of `BetterMentions` pinned order, custom icons, hidden items, and hidden categories."] }, { version: "0.2.116", date: "2026-12-14", notes: ['**BetterMentions Complete Hide Coverage (`betterMentions`)**: Allow hiding fixed-footer action rows (such as `View all connectors` / `查看所有连接器`) via a hover hide button while keeping them non-pinnable and non-reorderable; add the missing hover hide button to `Pinned` group proxy rows (`pinMode: "top"`); generalize whole-category hiding (`hiddenSections`) to every section header (`Connectors`, `Skills`, `Styles`, etc.) with one-click recovery in `Show` and `Restore all`; and automatically collapse section headers when every row inside them has been hidden.'] }, { version: "0.2.115", date: "2026-12-14", notes: ["**BetterMentions Hide Entire `Styles` Category (`betterMentions`)**: Add a `hideStylesSection` setting (and a hover hide button directly on the `Styles` section header in the `@` mention popup) to hide the entire `Styles` category—header, all style items, empty wrappers, and orphaned dividers—with one-click recovery from the popup's `Show` revealed section and `Restore all` button."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.146", date: null, notes: ["**ConnectorIcons & AutoConnectors**: Resolve connector icons from `BetterMentions` custom icon store first (supporting light/dark URLs, SVG adaptive tinting, emoji/presets, and live updates), hide native mention chip text in compact mode while preserving copy-paste, and display matching custom icons on the left of each option in the `Auto connectors for this chat` modal.", "**BetterModeSelect**: Collapse empty `div.trailing-container` slots and remove extra `gem-menu-item` right padding so the model picker popup genuinely shrinks its right-side whitespace.", '**CompactRightSidebar**: Fix `EXCLUDED_CONTROL_SEL` matching page-level `ggpp-*` classes on `<body>`/`<html>`, restoring compact icon conversion for `"Getting started"` and other right-sidebar toggle pills.', "**ResponseMenuCleaner (New Plugin)**: Hide unwanted options in Gemini's model-response `...` overflow menu (with orphan divider cleanup and custom labels) and move the inline Like and Star buttons into the overflow menu."] }, { version: "0.2.145", date: null, notes: ["**AutoConnectors**: Remove the redundant `Connectors` item from the sidebar conversation overflow (`⋮`) menu; keep configuration on the composer plug button."] }, { version: "0.2.144", date: null, notes: ["**ResponseNotification & Gemini**: Eliminate phantom alert chimes when switching chats by eagerly unlocking `AudioContext` on user gestures, aborting stale deferred `AudioContext.resume()` callbacks (>2s), deduplicating completion keys across active/away events, and suppressing brief route-mount spinner flickers."] }, { version: "0.2.143", date: null, notes: ["**BetterModeSelect**: Hide the model button's right-side expand/collapse chevron by default (`hideTriggerChevron`) and narrow excessive right-side whitespace in the model picker popup (`compactMenuWidth`).", "**BetterQueue & AutoConnectors**: Fix queued messages sending directly while Gemini is generating (yield to queue in `autoConnectors` and `customInstructions` when generating; intercept both `Enter` and Send button clicks in `betterQueue`), and add per-item custom countdown timers (`Alt+Enter` or clock button) that send immediately when due.", "**AutoConnectors**: Support right-clicking the plug trigger button to pause/resume automatic connector injection with a distinct paused visual state.", "**ConnectorIcons (New Plugin)**: Replace `@Connector` mention text (such as `@Mini Rdc`, `@Webcodex`, `@Google Drive`) with crisp inline icon badges while preserving copy-paste text.", "**Completion Notification**: Eliminate notification lag and chat-switch stalls by removing false-positive sidebar spinner matches, unblocking cross-chat away completion, observing in-place attribute mutations, deferring `wrapFetch` reply-end until stream EOF, and retrying suppressed notifications once a lagging spinner clears."] }, { version: "0.2.142", date: null, notes: ["Overlay & menu isolation audit:", "BetterMentions: filter `scan()` by `isVisible(el)` and reject response overflow (`Export to Docs` / `Draft in Gmail` / `Report legal issue`), tools drawer (`.toolbox-drawer-menu` / `Deep Research` / `Canvas`), upload (`Upload files` / `Import code`), and mode picker menus even when `@` is in the editor.", "Menus: skip `@`-mention popups, `.simplified-input-menu`, and `toolbox-drawer` so stale triggers (e.g. Settings gear) never inject GG++ items into unrelated menus.", "SettingsMenuCleaner: check `isVisible(p)` during `scan()` and exclude upload/tools/mode-picker containers.", "SkillBlocker: skip `#ggpp-layer`, composer (`input-container`/`.ql-editor`), and chat messages (`user-query`/`model-response`) so blocked names never hide GG++ settings or conversation content."] }, { version: "0.2.141", date: null, notes: ["BetterMentions: exclude Gemini's `+` upload menu (`.simplified-input-menu` / `Upload files` / `Add from Drive`) from mention popup detection so the connector loading hint and row enhancements only target the real `@` mention popup."] }, { version: "0.2.140", date: null, notes: ['BetterMentions: show a lightweight loading placeholder ("正在加载连接器…" / "Loading connectors…") while the `@` popup is mounted and waiting for connectors to load when other sections are hidden or collapsed, auto-clearing once items arrive or after 8s.'] }, { version: "0.2.139", date: "2026-12-15", notes: ["**BetterMentions**: Fix `@` popup keyboard navigation when filtering (`@query`), typing `@` mid-text, pressing arrow keys before debounced scan completes, or when pinned proxies rebuild; suppress native Material focus/selected pseudo-element double highlights.", "**ResponseNotification & Gemini**: Fix delayed completion notifications/chimes by avoiding `requestAnimationFrame` stalls in background tabs, checking completion immediately on `visibilitychange` and current-chat `net:stream-end`, resuming suspended `AudioContext`, and notifying on `gemini:response-elsewhere`."] }, { version: "0.2.138", date: "2026-12-15", notes: ["**BetterMentions**: Import missing `isVisible` helper in `betterMentions/index.ts` so `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation skips hidden, collapsed, and moved-to-top items without throwing `ReferenceError`.", "**AutoConnectors & CustomInstructions**: Listen on `window` capture (supporting `Enter`, `Cmd+Enter`, and `Ctrl+Enter`) and wait for Quill/Angular editor sync (`80ms`) after `setEditorText` before clicking Send so injected `@connector` prefixes are never dropped by a 0ms send race.", "**ChatBar**: Keep `.ggpp-chatbar` anchored inside the composer's trailing actions on narrow viewports instead of jumping up into the top page header when Gemini moves the model picker to the header.", "**SettingsMenuCleaner & EditMentions**: Fix `isSettingsMenuPanel` / `isMentionPopup` / `headerEl` call-site mismatches caught by TypeScript checks."] }, { version: "0.2.137", date: "2026-12-14", notes: ["**BetterQueue + AutoConnectors**: Apply per-conversation `autoConnectors` when draining or immediately sending queued messages so follow-up messages sent via the queue always retain selected `@connector` mentions."] }, { version: "0.2.136", date: "2026-12-14", notes: ["**AutoConnectors**: Separate injected `@connector` mentions from the user message with a newline (`\\n`), and keep the composer plug button background transparent unless hovered.", "**Gemini core & SubagentPill**: Further exclude thinking-body prose (`.thoughts-content`, `.thought-content`, `.thinking-content`) and composer/queue containers from active-subagent text scanning so idle chats never falsely trigger generating spinners or BetterQueue queueing."] }, { version: "0.2.135", date: "2026-12-14", notes: ["**Gemini core & SubagentPill**: Ignore `user-query`, `message-content`, `.markdown`, `.model-response-text`, `pre`, `code`, and `blockquote` when scanning for active subagent status text so chat prose mentioning running subagents never leaves `isGenerating()` stuck `true` or causes a permanent sidebar spinner.", "**AutoConnectors**: Simplify the composer button tooltip to a concise label (`Auto connectors` / `自动连接器`) without listing `@...` connector names.", "**BetterMentions & SettingsMenuCleaner**: Intercept `ArrowDown` / `ArrowUp` / `Home` / `End` keyboard navigation in the `@` mention popup and Settings menu to automatically skip hidden, collapsed, and moved-to-top items."] }, { version: "0.2.134", date: "2026-12-15", notes: ["**autoConnectors**: Move connector button into the composer toolbar immediately to the left of the usage ring (`chatBar` order `0` before `usageDisplay` order `1`) and replace the puzzle icon with a plug (`I.plug`) icon.", "**gemini / completion listeners**: Prevent premature completion toasts, sound/browser notifications, sidebar done dots, favicon changes, timer freezes, and auto-retries when only a subset of subagents finish or during the subagent-to-final-reply handoff window (detect partial-completion progress, active subagent spinners, multi-turn running subagents, and sidebar spinners; extend handoff settle grace to 2.5s; harden `completeToast`, `responseNotification`, `chatListStatus`, `chatStateFavicons`, `responseTimer`, and `autoRetry`).", "**compactRightSidebar**: Strictly exclude Gemini top-bar `Computer` / 电脑 buttons from being collapsed into a duplicate right-sidebar icon.", "**subagentPill**: Scan backwards across earlier turns in the same conversation so sending a follow-up message while prior subagents are still running never hides the floating pill."] }, { version: "0.2.133", date: "2026-12-15", notes: ['**autoConnectors**: Move connector toggle button outside the left edge of the rounded input box (instead of inside `.leading-actions-wrapper`) and fix stray `"false"` text rendering when 0 connectors are selected.', "**subagentPill**: Align the floating pill strictly with the left edge of the rounded input box via live container offset syncing.", "**chatListStatus**: Match sidebar completed blue dot color to Gemini native `#3186ff`."] }, { version: "0.2.132", date: "2026-12-15", notes: ["**BetterQueue Multi-Item Reliability & Manual-Stop Pause (`betterQueue`)**:", "Extracted and hardened native quote detection/clearing (`quoteHelper.ts`) and quote persistence (`store.ts`) so multi-item queues preserve native quotes across outer sibling bars, edits, and consecutive sends without losing or leaking quotes.", "Added a deduplicated, bounded-retry auto-send scheduler (`autoSendHelper.ts`) wired to `gemini:response-end`, `gemini:generating`, `sendItem` completion, and `gemini:route` so multi-item queues reliably auto-drain without stalling.", "Added immediate manual-stop pause detection (`stopPauseHelper.ts`) on capture-phase `pointerdown` + `click` so clicking Stop immediately pauses the queue and cancels pending auto-send timers (never suppressed by `internalStopUntil` for trusted user clicks).", "**SubagentPill Left Alignment, Bot Icon & Compact Toggle (`subagentPill`)**: Left-aligned the floating pill with the composer, replaced the icon with a Lucide `bot` subagent icon, and added click-to-toggle between the compact capsule (e.g. `3 subagents`) and full running status."] }, { version: "0.2.131", date: "2026-12-15", notes: ["**Left-Side AutoConnectors Button (`autoConnectors`)**: Moved the per-conversation AutoConnectors button to the left side of the composer inside `.leading-actions-wrapper` (next to the `+` button) instead of the right-side toolbar."] }, { version: "0.2.130", date: "2026-12-15", notes: ['**Hide "Answer now" Button (`hideAnswerNow`)**: Added a default-on plugin that hides Gemini\'s floating "Answer now" / "立即回复" button above the composer while thinking.', "**Per-Conversation Auto Connectors (`autoConnectors`)**: Added a default-on plugin that lets you select one or more `@connectors` for the current conversation (from the composer toolbar button or conversation `⋮` menu, with passive auto-discovery from `@` popups/chips plus manual entry) and automatically includes missing `@connector` mentions whenever you send a message in that conversation."] }, { version: "0.2.129", date: "2026-12-15", notes: ["**Clean In-Progress Message Timestamp (`messageTimestamps`)**: Show only the start time (e.g. `11:16`) while a reply is still generating instead of appending a trailing ` - …` placeholder; switch to the full `start - end` range once the reply finishes."] }, { version: "0.2.128", date: "2026-12-15", notes: ["**Subagent Status Pill (`subagentPill`)**: Added a default-on pill button above the composer showing the live count of running subagents (supporting English/Chinese and partial-completion counts like `1/2 subagents running`), with smooth scroll-to-status on click and automatic hiding when idle.", "**Subagent Partial-Completion Status Detection (`gemini`, `chatListStatus`, `chatStateFavicons`)**: Expanded `SUBAGENT_RUNNING_RE` to recognize English/Chinese partial-completion counters (e.g. `1 of 2 subagents running`, `1/2 个子代理正在运行`, excluding `0`) and scanned all `model-response` / `.conversation-container` scopes from the latest real non-empty `user-query` onward so synthetic continuation responses no longer clear the running indicator.", "**Latest-Only Response Timer (`responseTimer`)**: Prune older timer badges on send, start, attach, finish, and restore so only the reply corresponding to the latest user message retains a timer badge.", "**Sidebar Status Dot Alignment (`chatListStatus`)**: Hide inactive trailing menu buttons with `display: none !important` when not hovered or focused so the `.ggpp-cls` status dot aligns flush with the spinner column."] }, { version: "0.2.127", date: "2026-12-14", notes: ["**Plugin consolidation (`BetterComposer`)**: Merged `ComposerBottomOffset`, `ComposerOpacity`, `HideBlueBackground`, and `HideGlowShadow` into a single live-updating **BetterComposer** plugin (`bottomScale`, `opacity`, `blur`, `hideBlueBackground`, `hideGlowShadow`) with one-time automatic migration of existing user settings."] }, { version: "0.2.126", date: "2026-12-14", notes: ["**MessageTimestamps**: Upgraded model reply timestamps to display a start–end time range (e.g., `20:32 - 20:33`, `20:32 - …` while generating, with smart cross-day date formatting and single-timestamp fallback for historical replies)."] }, { version: "0.2.125", date: "2026-12-14", notes: ["**BetterSidebar (`betterSidebar`)**: Merged `SidebarMore` into `BetterSidebar` with an opt-in `foldShortcuts` master toggle (`default: false`), `hideNewChat` toggle, and one-time automatic migration (`migrateSidebarMoreToBetterSidebar`) preserving existing enabled `SidebarMore` configurations."] }, { version: "0.2.124", date: "2026-12-14", notes: ["**Keep Reply Action Bars Visible Across LR26 `.hide-action-bar` (`messageStars`, `responseModel`, `responseTimer`)**: Override Gemini LR26's `.message-actions-hover-boundary .hide-action-bar { opacity: 0 }` on `model-response message-actions` so reply action toolbars (Good/Bad response, Copy, More `…`, GG++ Star button, and `ResponseModel` inline badge) stay visible on desktop viewports (`> 768px`) instead of vanishing on earlier replies or whenever a newer turn is streaming or interrupted; and tightly scope `ResponseTimer`'s narrow-screen `:has(> .ggpp-response-timer)` rule to thinking/response header hosts."] }, { version: "0.2.123", date: "2026-12-14", notes: ["**Complete Narrow-Viewport Polish (`betterNavigator`, `chatBar`, `compactRightSidebar`, `messageStars`, `editMentions`, `responseTimer`)**: Anchor `BetterNavigator` to `scroller.clientWidth` (sitting cleanly inside non-overlay vertical scrollbars without stealing scrollbar thumb clicks), slim the compact rail to `0.875rem` (`14px`) with loop-free `hiddenByViewport` resize recovery so it clears user bubbles, star buttons, and reply text; collapse `ChatBar` text labels to icon-only below `560px` while shrinking `ChatBar` (`30px`), `MessageStars` (`30px`), and `CompactRightSidebar` (`32px`) top-bar buttons and clamping `.ggpp-stars-list` horizontally; fix `EditMentions`'s JS horizontal clamping (`popup.offsetWidth` + `6px`/`12px` viewport margin, removing the stale `Math.max(260, ...)` floor); and reserve right-rail clearance + thinking-button `max-width` truncation for `ResponseTimer` below `840px` so long thinking summaries never push the timer badge into the navigator rail."] }, { version: "0.2.122", date: "2026-12-14", notes: ["**Fix Modal Close `×` Button Blocked by Duplicate USPP Overlay (`settings`, `ui`, `gemini`)**: Implement real `settingsHost.isOpen()` (backed by `settingsUI.isOpen()` and `#ggpp-layer .ggpp-settings`) so Userscript++ no longer spawns a duplicate `.uspp-ggpp-overlay` inside `<uspp-ggpp-root>` 800ms after `openSettings()` on top of GG++'s modal; exempt `<uspp-ggpp-root>` targets from `ui.modal`'s outside-pointer blocker so any framework overlay remains clickable; and add `type=\"button\"` + `hideTip(true)` on modal close.", "**Narrow-Viewport Layout Fixes (`betterNavigator`, `editMentions`, `chatBar`)**: Switch `BetterNavigator` to a sleek compact `1.125rem` edge rail (`ggpp-nav-compact`) whenever the chat scroller is `<= 840px` or right gutter is `< 52px` (and auto-hide below `360px`) so the timeline no longer overlaps message text or star buttons; replace `EditMentions`'s `clamp(260px, 340px, calc(100vw - 24px))` with `min(340px, calc(100vw - 24px))` so ultra-narrow viewports never overflow; and compact `ChatBar` buttons (`32×32`) below `560px` to preserve top-bar title room."] }, { version: "0.2.121", date: "2026-12-14", notes: ["**New plugin: HideGlowShadow (`hideGlowShadow`)**: Hide Gemini's dark zero-state ambient bloom shadow layer (`chat-window.show-lm-background > div.lm-glow::after`, which paints `var(--bard-color-lm-glow-bloom)` — `rgb(0, 0, 0)` at `opacity: 0.5` in dark mode — through the bottom half of `glow_mask.svg` behind the greeting and composer), stopping its bloom animation without altering host layout, `::before`, composer inputs, or voice controls."] }, { version: "0.2.120", date: "2026-12-14", notes: ["**EditMentions Post-Completion Close & Inline CJK Trigger Polish (`editMentions`)**: Keep the `@` popup closed immediately after completing an `@Connector ` selection (preventing Quill's post-insertion `input`/`selectionchange` events from re-opening the popup on the trailing space while re-enabling if the user backspaces into the mention or types a new `@`); only match trailing-space queries when a multi-word option actually continues after the space (e.g. `@Tabbit ` -> `Tabbit MCP`) and auto-close when typing prose after `@mention `; and allow triggering `@` directly after CJK characters without a space (e.g. `请用@Webcodex`) while still ignoring email addresses (`user@example.com`)."] }, { version: "0.2.119", date: "2026-12-14", notes: ['**EditMentions & Gemini Adapter Main-Composer Isolation Fix (`editMentions`, `gemini`, `autoConnectConnector`)**: Exclude `<rich-textarea class="edit-rich-textarea">` inside `<user-query>` / `<user-query-content>` from `SEL.editor` and `gemini.editor()` so sent-message Quill edit boxes mounted above `<input-container>` in DOM order are never mistaken for the bottom main composer (fixing the self-rejection collision where `EditMentions` ignored the edit box, while preventing other composer plugins from hijacking message edits); support both Gemini\'s `enable-rich-query-formatting` `<rich-textarea class="edit-rich-textarea"> .ql-editor[contenteditable="true"]` (excluding `.ql-clipboard`) and fallback `<textarea matInput>` edit inputs; normalize Quill `\\u00a0` (`&nbsp;`) spaces, anchor the popup to the non-collapsed `@query` `Range` rect in Firefox, preserve keyboard highlight across `selectionchange`, verify Quill `execCommand("insertText")` mutations so Angular\'s `Update` button enables immediately, and seed connectors from `AutoConnectConnector` + rendered chat `@mention` chips + silent main-composer sync.'] }, { version: "0.2.117", date: "2026-12-14", notes: ["**New plugin: EditMentions (`editMentions`)**: Support typing `@` while editing a sent user message to pop up a Gemini-native mention picker with connectors and styles, keyboard navigation (`↑`/`↓`/`Enter`/`Tab`/`Esc`), automatic sync from the main composer's `@` menu, and full inheritance of `BetterMentions` pinned order, custom icons, hidden items, and hidden categories."] }, { version: "0.2.116", date: "2026-12-14", notes: ['**BetterMentions Complete Hide Coverage (`betterMentions`)**: Allow hiding fixed-footer action rows (such as `View all connectors` / `查看所有连接器`) via a hover hide button while keeping them non-pinnable and non-reorderable; add the missing hover hide button to `Pinned` group proxy rows (`pinMode: "top"`); generalize whole-category hiding (`hiddenSections`) to every section header (`Connectors`, `Skills`, `Styles`, etc.) with one-click recovery in `Show` and `Restore all`; and automatically collapse section headers when every row inside them has been hidden.'] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1738,7 +1738,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.145" : "0.0.0";
+  var VERSION = true ? "0.2.146" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -6101,6 +6101,542 @@ Public License instead of this License.  But first, please read
     }
   });
 
+  var UNSAFE_ANCESTOR_SELECTOR = [
+    "code",
+    "pre",
+    "a",
+    "textarea",
+    "input",
+    '[contenteditable="true"]',
+    '[contenteditable=""]',
+    ".ql-editor",
+    ".edit-rich-textarea",
+    ".ggpp-ci-badge"
+  ].join(", ");
+  var SVG_OPEN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  function wrapSvg(inner) {
+    return `${SVG_OPEN}${inner}</svg>`;
+  }
+  var SVG_TERMINAL = wrapSvg(
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 10 12 7 15"/><line x1="13" y1="15" x2="17" y2="15"/>'
+  );
+  var SVG_MONITOR = wrapSvg(
+    '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'
+  );
+  var SVG_LAPTOP = wrapSvg(
+    '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10H4V6z"/><path d="M2 18h20"/>'
+  );
+  var SVG_DRIVE = wrapSvg(
+    '<path d="M9 4h6l6 10.5L18 20H6l-3-5.5L9 4z"/><path d="M9 4l6 10.5H3"/><path d="M15 4L9 14.5l3 5.5"/>'
+  );
+  var SVG_MAIL = wrapSvg(
+    '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>'
+  );
+  var SVG_DOC = wrapSvg(
+    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>'
+  );
+  var SVG_CALENDAR = wrapSvg(
+    '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'
+  );
+  var SVG_KEEP = wrapSvg(
+    '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'
+  );
+  var SVG_TASKS = wrapSvg(
+    '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/>'
+  );
+  var SVG_YOUTUBE = wrapSvg(
+    '<rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/>'
+  );
+  var SVG_MUSIC = wrapSvg(
+    '<circle cx="8" cy="17" r="3"/><circle cx="18" cy="15" r="3"/><path d="M11 17V5l10-2v12"/>'
+  );
+  var SVG_MAP_PIN = wrapSvg(
+    '<path d="M12 21s-6-5.7-6-11a6 6 0 1 1 12 0c0 5.3-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>'
+  );
+  var SVG_PLANE = wrapSvg(
+    '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'
+  );
+  var SVG_HOTEL = wrapSvg(
+    '<path d="M3 20v-8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8"/><path d="M3 16h18"/><path d="M7 10V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3"/>'
+  );
+  var SVG_WORKSPACE = wrapSvg(
+    '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'
+  );
+  var SVG_SHEETS = wrapSvg(
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/>'
+  );
+  var SVG_SLIDES = wrapSvg(
+    '<rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/><rect x="6" y="8" width="12" height="6" rx="1"/>'
+  );
+  var SVG_PHOTOS = wrapSvg(
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'
+  );
+  var SVG_GITHUB = wrapSvg(
+    '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6"/><path d="M18 15V9a3 3 0 0 0-3-3h-3"/>'
+  );
+  var SVG_SLACK = wrapSvg(
+    '<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>'
+  );
+  var SVG_LINEAR = wrapSvg(
+    '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>'
+  );
+  var SVG_NOTION = wrapSvg(
+    '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 16V8l6 8V8"/>'
+  );
+  var SVG_FIGMA = wrapSvg(
+    '<path d="M9 3h3v6H9a3 3 0 0 1 0-6z"/><path d="M12 3h3a3 3 0 0 1 0 6h-3V3z"/><path d="M9 9h3v6H9a3 3 0 0 1 0-6z"/><circle cx="15" cy="12" r="3"/><path d="M9 15h3v3a3 3 0 1 1-3-3z"/>'
+  );
+  var SVG_SPOTIFY = wrapSvg(
+    '<circle cx="12" cy="12" r="9"/><path d="M7.5 10.2c2.8-.8 6.2-.6 8.8.8"/><path d="M8.5 13.2c2.2-.6 4.8-.4 6.9.7"/><path d="M9.5 16c1.6-.4 3.5-.3 5 .5"/>'
+  );
+  var SVG_WHATSAPP = wrapSvg(
+    '<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z"/>'
+  );
+  var SVG_FOLDER = wrapSvg(
+    '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>'
+  );
+  var SVG_PLUG = wrapSvg(
+    '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>'
+  );
+  var KNOWN_ENTRIES = [
+    // Google Workspace & Gemini built-in connectors
+    {
+      spec: { id: "google-drive", label: "Google Drive", svg: SVG_DRIVE, color: "#1a73e8" },
+      aliases: ["Drive", "Google 云端硬盘", "云端硬盘"]
+    },
+    {
+      spec: { id: "gmail", label: "Gmail", svg: SVG_MAIL, color: "#ea4335" },
+      aliases: ["Google Mail"]
+    },
+    {
+      spec: { id: "google-docs", label: "Google Docs", svg: SVG_DOC, color: "#4285f4" },
+      aliases: ["Docs", "Google 文档", "文档"]
+    },
+    {
+      spec: { id: "google-sheets", label: "Google Sheets", svg: SVG_SHEETS, color: "#0f9d58" },
+      aliases: ["Sheets", "Google 表格"]
+    },
+    {
+      spec: { id: "google-slides", label: "Google Slides", svg: SVG_SLIDES, color: "#f4b400" },
+      aliases: ["Slides", "Google 幻灯片"]
+    },
+    {
+      spec: { id: "google-calendar", label: "Google Calendar", svg: SVG_CALENDAR, color: "#1a73e8" },
+      aliases: ["Calendar", "Google 日历", "日历"]
+    },
+    {
+      spec: { id: "google-keep", label: "Google Keep", svg: SVG_KEEP, color: "#fbbc04" },
+      aliases: ["Keep"]
+    },
+    {
+      spec: { id: "google-tasks", label: "Google Tasks", svg: SVG_TASKS, color: "#1a73e8" },
+      aliases: ["Tasks"]
+    },
+    {
+      spec: { id: "google-photos", label: "Google Photos", svg: SVG_PHOTOS, color: "#34a853" },
+      aliases: ["Photos", "Google 相册"]
+    },
+    {
+      spec: { id: "youtube-music", label: "YouTube Music", svg: SVG_MUSIC, color: "#ff0033" },
+      aliases: ["YT Music"]
+    },
+    {
+      spec: { id: "youtube", label: "YouTube", svg: SVG_YOUTUBE, color: "#ff0000" }
+    },
+    {
+      spec: { id: "google-maps", label: "Google Maps", svg: SVG_MAP_PIN, color: "#34a853" },
+      aliases: ["Maps", "Google 地图"]
+    },
+    {
+      spec: { id: "google-flights", label: "Google Flights", svg: SVG_PLANE, color: "#1a73e8" },
+      aliases: ["Flights", "Google 机票"]
+    },
+    {
+      spec: { id: "google-hotels", label: "Google Hotels", svg: SVG_HOTEL, color: "#0b8043" },
+      aliases: ["Hotels", "Google 酒店"]
+    },
+    {
+      spec: { id: "google-workspace", label: "Google Workspace", svg: SVG_WORKSPACE, color: "#4285f4" },
+      aliases: ["Workspace"]
+    },
+    // Common & MCP connectors
+    {
+      spec: { id: "webcodex", label: "Webcodex", svg: SVG_TERMINAL, color: "#6366f1" }
+    },
+    {
+      spec: { id: "mini-rdc", label: "Mini Rdc", svg: SVG_MONITOR, color: "#0ea5e9" }
+    },
+    {
+      spec: { id: "macbook-rdc", label: "Macbook RDC", svg: SVG_LAPTOP, color: "#0284c7" }
+    },
+    {
+      spec: { id: "github", label: "GitHub", svg: SVG_GITHUB, color: "#8b949e" }
+    },
+    {
+      spec: { id: "slack", label: "Slack", svg: SVG_SLACK, color: "#e01e5a" }
+    },
+    {
+      spec: { id: "linear", label: "Linear", svg: SVG_LINEAR, color: "#5e6ad2" }
+    },
+    {
+      spec: { id: "notion", label: "Notion", svg: SVG_NOTION, color: "#9ca3af" }
+    },
+    {
+      spec: { id: "figma", label: "Figma", svg: SVG_FIGMA, color: "#a259ff" }
+    },
+    {
+      spec: { id: "spotify", label: "Spotify", svg: SVG_SPOTIFY, color: "#1db954" }
+    },
+    {
+      spec: { id: "whatsapp", label: "WhatsApp", svg: SVG_WHATSAPP, color: "#25d366" }
+    }
+  ];
+  var EXACT_LOOKUP = /* @__PURE__ */ new Map();
+  var BUILTIN_NAME_LIST = [];
+  for (const entry of KNOWN_ENTRIES) {
+    const canonical = entry.spec.label;
+    BUILTIN_NAME_LIST.push(canonical);
+    EXACT_LOOKUP.set(canonical.toLowerCase(), entry.spec);
+    for (const alias of entry.aliases ?? []) {
+      BUILTIN_NAME_LIST.push(alias);
+      EXACT_LOOKUP.set(alias.toLowerCase(), entry.spec);
+    }
+  }
+  var BUILTIN_CONNECTOR_NAMES = Object.freeze(BUILTIN_NAME_LIST);
+  var HEURISTIC_RULES = [
+    { id: "heuristic-laptop", pattern: /\bmacbook\b/i, svg: SVG_LAPTOP, color: "#0284c7" },
+    {
+      id: "heuristic-desktop",
+      pattern: /\b(?:rdc|desktop|mac|remote|vnc|ssh|host|pc|mini)\b/i,
+      svg: SVG_MONITOR,
+      color: "#0ea5e9"
+    },
+    {
+      id: "heuristic-code",
+      pattern: /\b(?:codex|code|dev|terminal|cli|git|repo|cursor|vscode|ide)\b/i,
+      svg: SVG_TERMINAL,
+      color: "#6366f1"
+    },
+    { id: "heuristic-mail", pattern: /\b(?:mail|email|inbox|outlook)\b/i, svg: SVG_MAIL, color: "#ea4335" },
+    { id: "heuristic-drive", pattern: /\b(?:drive|folder|storage|dropbox|box)\b/i, svg: SVG_FOLDER, color: "#1a73e8" },
+    { id: "heuristic-doc", pattern: /\b(?:doc|docs|document|wiki|page|confluence)\b/i, svg: SVG_DOC, color: "#4285f4" },
+    { id: "heuristic-calendar", pattern: /\b(?:calendar|schedule|cal|meeting)\b/i, svg: SVG_CALENDAR, color: "#1a73e8" },
+    { id: "heuristic-map", pattern: /\b(?:map|maps|location|place|nav)\b/i, svg: SVG_MAP_PIN, color: "#34a853" },
+    { id: "heuristic-music", pattern: /\b(?:music|audio|song|podcast|sound)\b/i, svg: SVG_MUSIC, color: "#e11d48" },
+    { id: "heuristic-youtube", pattern: /\b(?:youtube|video|stream|tube)\b/i, svg: SVG_YOUTUBE, color: "#ff0000" },
+    { id: "heuristic-flight", pattern: /\b(?:flight|flights|airline|airport)\b/i, svg: SVG_PLANE, color: "#0284c7" },
+    { id: "heuristic-hotel", pattern: /\b(?:hotel|hotels|lodging|stay|airbnb)\b/i, svg: SVG_HOTEL, color: "#0b8043" },
+    { id: "heuristic-task", pattern: /\b(?:task|tasks|todo|jira|issue)\b/i, svg: SVG_TASKS, color: "#1a73e8" },
+    { id: "heuristic-note", pattern: /\b(?:note|notes|keep|memo|obsidian)\b/i, svg: SVG_KEEP, color: "#f59e0b" },
+    {
+      id: "heuristic-chat",
+      pattern: /\b(?:chat|message|messages|discord|telegram|teams|wechat)\b/i,
+      svg: SVG_WHATSAPP,
+      color: "#10b981"
+    }
+  ];
+  function normalizeConnectorName(raw2) {
+    return String(raw2 ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+  }
+  function getConnectorIcon(rawName) {
+    const clean = normalizeConnectorName(rawName);
+    const key = clean.toLowerCase();
+    const exact = EXACT_LOOKUP.get(key);
+    if (exact) {
+      return {
+        ...exact,
+        label: clean || exact.label
+      };
+    }
+    for (const rule of HEURISTIC_RULES) {
+      if (rule.pattern.test(clean)) {
+        return {
+          id: rule.id,
+          label: clean || "Connector",
+          svg: rule.svg,
+          color: rule.color
+        };
+      }
+    }
+    return {
+      id: "fallback-plug",
+      label: clean || "Connector",
+      svg: SVG_PLUG,
+      color: "#8ab4f8"
+    };
+  }
+  var EMAIL_LOCAL_CHAR_RE = /[A-Za-z0-9._%+-]/;
+  var IDENT_CONTINUE_RE = /[A-Za-z0-9_]/;
+  var DOMAIN_CHAR_RE = /[A-Za-z0-9-]/;
+  function tokenizeConnectorMentions(text, knownNames) {
+    if (!text) return [];
+    if (!text.includes("@") || !knownNames.length) {
+      return [{ type: "text", text }];
+    }
+    const seen = /* @__PURE__ */ new Set();
+    const candidates2 = [];
+    for (const raw2 of knownNames) {
+      const clean = normalizeConnectorName(raw2);
+      if (!clean) continue;
+      const lower = clean.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      candidates2.push({ lower, len: lower.length });
+    }
+    if (!candidates2.length) return [{ type: "text", text }];
+    candidates2.sort((a3, b3) => b3.len - a3.len);
+    const lowerText = text.toLowerCase();
+    const segments = [];
+    let cursor = 0;
+    let searchFrom = 0;
+    while (searchFrom < text.length) {
+      const atIdx = text.indexOf("@", searchFrom);
+      if (atIdx === -1) break;
+      if (atIdx > 0 && EMAIL_LOCAL_CHAR_RE.test(text[atIdx - 1])) {
+        searchFrom = atIdx + 1;
+        continue;
+      }
+      const afterAt = atIdx + 1;
+      let matchedLen = 0;
+      for (const cand of candidates2) {
+        const endIdx = afterAt + cand.len;
+        if (endIdx > text.length) continue;
+        if (lowerText.slice(afterAt, endIdx) !== cand.lower) continue;
+        const nextChar = endIdx < text.length ? text[endIdx] : "";
+        if (nextChar) {
+          if (IDENT_CONTINUE_RE.test(nextChar)) continue;
+          if (nextChar === "." && endIdx + 1 < text.length && DOMAIN_CHAR_RE.test(text[endIdx + 1])) {
+            continue;
+          }
+        }
+        matchedLen = cand.len;
+        break;
+      }
+      if (matchedLen > 0) {
+        if (atIdx > cursor) {
+          segments.push({ type: "text", text: text.slice(cursor, atIdx) });
+        }
+        const raw2 = text.slice(atIdx, afterAt + matchedLen);
+        const name = text.slice(afterAt, afterAt + matchedLen);
+        segments.push({ type: "mention", raw: raw2, name });
+        cursor = afterAt + matchedLen;
+        searchFrom = cursor;
+      } else {
+        searchFrom = atIdx + 1;
+      }
+    }
+    if (cursor < text.length) {
+      segments.push({ type: "text", text: text.slice(cursor) });
+    }
+    return segments;
+  }
+  function isInsideUnsafeAncestor(node) {
+    if (!node) return false;
+    const el = node.nodeType === 1 ? node : node.parentElement ?? null;
+    if (!el || typeof el.closest !== "function") return false;
+    return Boolean(el.closest(UNSAFE_ANCESTOR_SELECTOR));
+  }
+  function lookupNormalizedRecord(map, strippedKey, rawKey) {
+    if (!map) return null;
+    if (strippedKey && Object.prototype.hasOwnProperty.call(map, strippedKey)) {
+      return map[strippedKey] ?? null;
+    }
+    if (rawKey && Object.prototype.hasOwnProperty.call(map, rawKey)) {
+      return map[rawKey] ?? null;
+    }
+    for (const [k4, v3] of Object.entries(map)) {
+      const nk = normalizeMentionKey(k4.replace(/^@+/, ""));
+      if (nk && (nk === strippedKey || nk === rawKey)) return v3 ?? null;
+    }
+    return null;
+  }
+  function resolveConnectorIcon(rawName, lookup = {}) {
+    const clean = normalizeConnectorName(rawName);
+    const strippedKey = normalizeMentionKey(clean);
+    const rawKey = normalizeMentionKey(String(rawName ?? ""));
+    const isDark = Boolean(lookup.isDark);
+    const fallbackSpec = getConnectorIcon(clean || rawName);
+    let custom = null;
+    if (typeof lookup.getCustomIcon === "function") {
+      custom = lookup.getCustomIcon(clean) ?? (rawName !== clean ? lookup.getCustomIcon(rawName) ?? null : null);
+    }
+    if (!custom && lookup.customIcons) {
+      custom = lookupNormalizedRecord(lookup.customIcons, strippedKey, rawKey);
+    }
+    if (custom) {
+      if (custom.kind === "url") {
+        const safeDark = typeof custom.darkValue === "string" ? sanitizeIconUrl(custom.darkValue) : null;
+        const safeLight = typeof custom.value === "string" ? sanitizeIconUrl(custom.value) : null;
+        if (isDark && safeDark) {
+          return {
+            source: "custom",
+            kind: "url",
+            url: safeDark,
+            adaptive: false,
+            color: fallbackSpec.color
+          };
+        }
+        if (safeLight) {
+          return {
+            source: "custom",
+            kind: "url",
+            url: safeLight,
+            adaptive: Boolean(isDark && !safeDark && custom.adaptive),
+            color: fallbackSpec.color
+          };
+        }
+        if (safeDark) {
+          return {
+            source: "custom",
+            kind: "url",
+            url: safeDark,
+            adaptive: false,
+            color: fallbackSpec.color
+          };
+        }
+      } else if (custom.kind === "emoji") {
+        const emoji = String(custom.value ?? "").trim();
+        if (emoji) {
+          return {
+            source: "custom",
+            kind: "emoji",
+            emoji,
+            color: fallbackSpec.color
+          };
+        }
+      } else if (custom.kind === "preset") {
+        const preset = getIconPreset(custom.id);
+        if (preset) {
+          return {
+            source: "custom",
+            kind: "preset",
+            presetId: preset.id,
+            paths: preset.paths,
+            color: custom.color || preset.defaultColor
+          };
+        }
+      }
+    }
+    let rawNative = null;
+    if (typeof lookup.getNativeIconUrl === "function") {
+      rawNative = lookup.getNativeIconUrl(clean) ?? (rawName !== clean ? lookup.getNativeIconUrl(rawName) ?? null : null);
+    }
+    if (!rawNative && lookup.nativeIcons) {
+      rawNative = lookupNormalizedRecord(lookup.nativeIcons, strippedKey, rawKey);
+    }
+    const safeNative = rawNative ? sanitizeIconUrl(rawNative) : null;
+    if (safeNative) {
+      return {
+        source: "native",
+        kind: "url",
+        url: safeNative,
+        adaptive: false,
+        color: fallbackSpec.color
+      };
+    }
+    return {
+      source: "builtin",
+      kind: "svg",
+      spec: fallbackSpec,
+      color: fallbackSpec.color
+    };
+  }
+
+  var SVG_NS2 = "http://www.w3.org/2000/svg";
+  function buildSvgFromMarkup(markup) {
+    const root2 = document.createElementNS(SVG_NS2, "svg");
+    const openTagMatch = markup.match(/^<svg\b([^>]*)>/i);
+    if (openTagMatch) {
+      for (const attr of openTagMatch[1].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
+        if (attr[1] !== "xmlns") root2.setAttribute(attr[1], attr[2]);
+      }
+    }
+    const inner = markup.replace(/^<svg\b[^>]*>/i, "").replace(/<\/svg>\s*$/i, "");
+    for (const tagMatch of inner.matchAll(/<([a-zA-Z]+)\b([^>]*)\/?>/g)) {
+      const child = document.createElementNS(SVG_NS2, tagMatch[1]);
+      for (const attr of tagMatch[2].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
+        child.setAttribute(attr[1], attr[2]);
+      }
+      root2.appendChild(child);
+    }
+    return root2;
+  }
+  function renderResolvedConnectorIcon(resolved, options = {}) {
+    const size = options.size ?? 16;
+    const adaptiveClass = options.adaptiveClass ?? "ggpp-ci-icon-adaptive";
+    if (resolved.kind === "url") {
+      return h4("img", {
+        src: resolved.url,
+        alt: "",
+        referrerpolicy: "no-referrer",
+        class: resolved.adaptive ? adaptiveClass : void 0,
+        style: {
+          width: `${size}px`,
+          height: `${size}px`,
+          objectFit: "contain",
+          display: "block",
+          borderRadius: "3px"
+        }
+      });
+    }
+    if (resolved.kind === "emoji") {
+      return h4(
+        "span",
+        {
+          class: "ggpp-ci-emoji",
+          style: {
+            fontSize: `${Math.max(12, size - 2)}px`,
+            lineHeight: "1",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: `${size}px`,
+            height: `${size}px`
+          }
+        },
+        resolved.emoji
+      );
+    }
+    if (resolved.kind === "preset") {
+      const svg4 = icon([...resolved.paths], size);
+      svg4.style.color = resolved.color;
+      svg4.style.width = `${size}px`;
+      svg4.style.height = `${size}px`;
+      svg4.style.display = "block";
+      return svg4;
+    }
+    const svg3 = buildSvgFromMarkup(resolved.spec.svg);
+    svg3.setAttribute("width", String(size));
+    svg3.setAttribute("height", String(size));
+    svg3.style.width = `${size}px`;
+    svg3.style.height = `${size}px`;
+    svg3.style.display = "block";
+    svg3.style.color = resolved.spec.color;
+    return svg3;
+  }
+  function extractNativeConnectorIconsFromDom(root2 = document) {
+    if (!root2 || typeof root2.querySelectorAll !== "function") return {};
+    const found = {};
+    const popups = Array.from(root2.querySelectorAll(MENTION_POPUP_SEL));
+    for (const popup of popups) {
+      if (!isMentionPopup(popup, false)) continue;
+      const sections = collectPopupSections(popup);
+      for (const sec of sections) {
+        for (const item of sec.items) {
+          if (item.fixedFooter || !item.label) continue;
+          const slot = findItemIconSlot(item.el);
+          const img = slot?.tagName?.toLowerCase() === "img" ? slot : slot?.querySelector("img:not(.ggpp-bm-icon):not([data-ggpp-own])") ?? null;
+          if (!img || img.closest(".ggpp-bm-icon")) continue;
+          if (img.complete && img.naturalWidth === 0) continue;
+          const safe2 = sanitizeIconUrl(img.getAttribute("src") ?? img.src ?? "");
+          const key = normalizeMentionKey(item.label.replace(/^@+/, ""));
+          if (key && safe2) found[key] = safe2;
+        }
+      }
+    }
+    return found;
+  }
+
   function liveNavigatorIndex(itemCount, generating) {
     if (!generating || itemCount < 1) return -1;
     return itemCount - 1;
@@ -7572,10 +8108,55 @@ ${rawText}`;
         color: var(--ggpp-fg-2);
         background: color-mix(in srgb, var(--ggpp-fg) 6%, transparent);
       }
+      .ggpp-ac-option-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .ggpp-ac-option-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        flex: 0 0 18px;
+      }
+      .ggpp-ac-option-icon img,
+      .ggpp-ac-option-icon svg {
+        width: 18px;
+        height: 18px;
+        display: block;
+        object-fit: contain;
+      }
+      .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive {
+        filter: invert(1) hue-rotate(180deg);
+      }
     `);
       let assigned = await ctx.data.get("assigned", {});
       let catalog = normalizeConnectorList(await ctx.data.get("catalog", []));
       let paused = !!await ctx.data.get("paused", false);
+      let fallbackMentionState = emptyMentionState();
+      try {
+        const rawBm = await ctx.data.global?.get("betterMentions:state", null);
+        if (rawBm) fallbackMentionState = normalizeMentionState(rawBm);
+      } catch {
+      }
+      ctx.on("data:changed", ({ key, value }) => {
+        if (key === "betterMentions:state") {
+          fallbackMentionState = normalizeMentionState(value);
+        }
+      });
+      const getIconLookupContext = () => {
+        const bm = ctx.tryUse("betterMentions");
+        const ci = ctx.tryUse("connectorIcons");
+        return {
+          getCustomIcon: bm?.getCustomIcon ? (n2) => bm.getCustomIcon(n2) : void 0,
+          customIcons: bm?.listCustomIcons ? bm.listCustomIcons() : fallbackMentionState.icons,
+          getNativeIconUrl: (n2) => bm?.getNativeIconUrl?.(n2) ?? ci?.getNativeIconUrl?.(n2) ?? null,
+          nativeIcons: ci?.listNativeIcons?.() ?? bm?.listNativeIcons?.() ?? void 0,
+          isDark: gemini.theme() === "dark"
+        };
+      };
       const saveAssigned = () => ctx.data.set("assigned", assigned);
       const saveCatalog = () => ctx.data.set("catalog", catalog);
       const savePaused = () => ctx.data.set("paused", paused);
@@ -7826,13 +8407,20 @@ ${rawText}`;
               )
             );
           } else {
+            const iconLookup = getIconLookupContext();
             list2.replaceChildren(
               ...options.map((name) => {
                 const active2 = selectedKeys.has(name.toLowerCase());
+                const resolvedIcon = resolveConnectorIcon(name, iconLookup);
+                const iconWrap = h4(
+                  "span",
+                  { class: "ggpp-ac-option-icon", "aria-hidden": "true" },
+                  renderResolvedConnectorIcon(resolvedIcon, { size: 18 })
+                );
                 return h4(
                   "button",
                   {
-                    class: "ggpp-menu-item",
+                    class: "ggpp-menu-item ggpp-ac-option-row",
                     type: "button",
                     onclick: () => {
                       const next = active2 ? selected.filter((c3) => c3.toLowerCase() !== name.toLowerCase()) : [...selected, name];
@@ -7840,6 +8428,7 @@ ${rawText}`;
                       draw();
                     }
                   },
+                  iconWrap,
                   h4("span", { style: { flex: "1", textAlign: "left" } }, `@${name}`),
                   active2 && icon(I3.check, 16)
                 );
@@ -9479,6 +10068,19 @@ ${rawText}`;
       const ui = ctx.use("ui");
       ctx.css(CSS2);
       let state3 = normalizeMentionState(await ctx.data.get("state", emptyMentionState()));
+      const nativeIconUrls = {};
+      try {
+        const savedNative = await ctx.data.get("nativeIcons", {});
+        if (savedNative && typeof savedNative === "object") {
+          for (const [k4, v3] of Object.entries(savedNative)) {
+            const nk = normalizeMentionKey(k4.replace(/^@+/, ""));
+            const safe2 = typeof v3 === "string" ? sanitizeIconUrl(v3) : null;
+            if (nk && safe2) nativeIconUrls[nk] = safe2;
+          }
+        }
+      } catch {
+      }
+      const iconSubscribers = /* @__PURE__ */ new Set();
       let revealHidden = false;
       let stylesExpandedOverride = null;
       let mutating = false;
@@ -9627,16 +10229,48 @@ ${rawText}`;
       const persist = debounce(() => {
         void ctx.data.set("state", state3);
       }, 200);
-      ctx.cleanup(() => persist.cancel());
+      const persistNativeIcons = debounce(() => {
+        void ctx.data.set("nativeIcons", { ...nativeIconUrls });
+      }, 400);
+      ctx.cleanup(() => {
+        persist.cancel();
+        persistNativeIcons.cancel();
+      });
+      const notifyIconChange = () => {
+        ctx.emit("betterMentions:icons-changed");
+        for (const fn2 of iconSubscribers) {
+          try {
+            fn2();
+          } catch {
+          }
+        }
+      };
+      const recordNativeIconUrl = (label, rawUrl) => {
+        const key = normalizeMentionKey(String(label ?? "").replace(/^@+/, ""));
+        const safe2 = sanitizeIconUrl(rawUrl);
+        if (!key || !safe2) return;
+        if (nativeIconUrls[key] === safe2) return;
+        nativeIconUrls[key] = safe2;
+        persistNativeIcons();
+        notifyIconChange();
+      };
       const updateState = (next) => {
+        const prevIconsSig = JSON.stringify(state3.icons);
         state3 = next;
         persist();
+        if (JSON.stringify(next.icons) !== prevIconsSig) {
+          notifyIconChange();
+        }
         if (mutating) scheduleScan();
         else scan2();
       };
       ctx.on("data:changed", ({ key, value }) => {
         if (key !== "betterMentions:state") return;
+        const prevIconsSig = JSON.stringify(state3.icons);
         state3 = normalizeMentionState(value);
+        if (JSON.stringify(state3.icons) !== prevIconsSig) {
+          notifyIconChange();
+        }
         scheduleScan();
       });
       const preventFocusLoss = (e3) => {
@@ -10299,9 +10933,16 @@ ${rawText}`;
         const existingInjected = rowEl.querySelector(":scope > .ggpp-bm-icon-injected");
         const existingSibling = slot?.previousElementSibling?.classList.contains("ggpp-bm-icon-sibling") ? slot.previousElementSibling : null;
         const nativeImg = slot?.tagName?.toLowerCase() === "img" ? slot : slot?.querySelector("img:not(.ggpp-bm-icon):not([data-ggpp-own])") ?? null;
-        if (nativeImg && !nativeImg.closest(".ggpp-bm-icon") && nativeImg.dataset.ggppBmImgBound !== "1") {
-          nativeImg.dataset.ggppBmImgBound = "1";
-          nativeImg.addEventListener("error", () => scheduleScan(), { once: true });
+        if (nativeImg && !nativeImg.closest(".ggpp-bm-icon")) {
+          const nativeSrc = (nativeImg.getAttribute("src") ?? nativeImg.src ?? "").trim();
+          const isBroken = nativeImg.complete && nativeImg.naturalWidth === 0;
+          if (nativeSrc && !isBroken) {
+            recordNativeIconUrl(label, nativeSrc);
+          }
+          if (nativeImg.dataset.ggppBmImgBound !== "1") {
+            nativeImg.dataset.ggppBmImgBound = "1";
+            nativeImg.addEventListener("error", () => scheduleScan(), { once: true });
+          }
         }
         const clearReplaced = () => {
           if (slot) {
@@ -11131,10 +11772,37 @@ ${k4}`);
       }
       scheduleScan();
       ctx.on("settings:betterMentions", () => scheduleScan());
+      const lookupCustomIcon = (name) => {
+        const clean = String(name ?? "").replace(/^@+/, "");
+        const strippedKey = normalizeMentionKey(clean);
+        if (strippedKey && state3.icons[strippedKey]) return state3.icons[strippedKey];
+        const rawKey = normalizeMentionKey(String(name ?? ""));
+        if (rawKey && state3.icons[rawKey]) return state3.icons[rawKey];
+        return null;
+      };
+      const lookupNativeIconUrl = (name) => {
+        const strippedKey = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+        if (strippedKey && nativeIconUrls[strippedKey]) return nativeIconUrls[strippedKey];
+        const rawKey = normalizeMentionKey(String(name ?? ""));
+        if (rawKey && nativeIconUrls[rawKey]) return nativeIconUrls[rawKey];
+        return null;
+      };
       ctx.provide("betterMentions", {
-        getState: () => state3
+        getState: () => state3,
+        getCustomIcon: lookupCustomIcon,
+        listCustomIcons: () => ({ ...state3.icons }),
+        getNativeIconUrl: lookupNativeIconUrl,
+        listNativeIcons: () => ({ ...nativeIconUrls }),
+        subscribe: (fn2) => {
+          iconSubscribers.add(fn2);
+          return () => {
+            iconSubscribers.delete(fn2);
+          };
+        }
       });
+      ctx.emit("betterMentions:icons-changed");
       ctx.cleanup(() => {
+        iconSubscribers.clear();
         mo3.disconnect();
         clearLoadingHintTimer();
         document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-loading-hint, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count, .ggpp-bm-sec-hide-btn").forEach((el) => el.remove());
@@ -11214,16 +11882,27 @@ ${k4}`);
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .logo-pill-label-container {
         gap: 0 !important; padding-inline-end: 0 !important;
       }
-      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
-      body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]) {
-        min-width: 0 !important; width: max-content !important;
-      }
       body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) {
         min-width: 0 !important; width: auto !important;
       }
-      body.ggpp-ms-compact-menu gem-menu-item:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) > .container,
+      body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .mat-mdc-menu-panel:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .mat-mdc-menu-content:has([data-test-id^="bard-mode-option-"]) {
+        min-width: 0 !important; width: max-content !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item,
       body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] {
-        min-width: 0 !important; padding-inline-end: 12px !important; margin-inline-end: 0 !important;
+        min-width: 0 !important; padding-inline-end: 0 !important; margin-inline-end: 0 !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item-content,
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] gem-menu-item-content {
+        min-width: 0 !important; padding-inline-end: 10px !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) .trailing-container:not(:has(*)),
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] .trailing-container:not(:has(*)) {
+        display: none !important; width: 0 !important; min-width: 0 !important;
       }
       .ggpp-ms-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
       .ggpp-ms-row > span { flex: 1; min-width: 0; }
@@ -15721,7 +16400,6 @@ ${body}` : quoted;
     ".cdk-overlay-container",
     "a[href*='accounts.google.com']",
     "[class*='gb_']",
-    "[class*='ggpp-']",
     "[data-test-id*='computer' i]",
     "[data-test-id*='virtual-machine' i]",
     "[data-test-id*='sandbox-viewer' i]"
@@ -15789,7 +16467,39 @@ ${body}` : quoted;
     }
     return false;
   }
+  var GGPP_ANCESTOR_STOP_TAGS = /* @__PURE__ */ new Set([
+    "TOP-BAR-ACTIONS",
+    "HEADER",
+    "MAIN",
+    "BODY",
+    "HTML",
+    "CHAT-APP",
+    "CHAT-WINDOW",
+    "BARD-SIDENAV-CONTENT",
+    "BARD-SIDENAV-CONTAINER"
+  ]);
+  function hasGgppIdentity(el) {
+    const cls = typeof el.className === "string" ? el.className : "";
+    if (/\bggpp-/i.test(cls)) return true;
+    const id = el.getAttribute?.("id") ?? "";
+    if (/^ggpp-/i.test(id)) return true;
+    return false;
+  }
+  function isOwnGgppControl(btn) {
+    if (hasGgppIdentity(btn)) return true;
+    try {
+      if (btn.closest?.("#ggpp-layer")) return true;
+    } catch {
+    }
+    for (let cur = btn.parentElement; cur; cur = cur.parentElement) {
+      const tag = (cur.tagName ?? "").toUpperCase();
+      if (GGPP_ANCESTOR_STOP_TAGS.has(tag)) break;
+      if (hasGgppIdentity(cur)) return true;
+    }
+    return false;
+  }
   function isExcludedTopBarControl(btn) {
+    if (isOwnGgppControl(btn)) return true;
     try {
       if (btn.matches?.(EXCLUDED_CONTROL_SEL) || btn.closest?.(EXCLUDED_CONTROL_SEL)) {
         return true;
@@ -16234,378 +16944,43 @@ ${body}` : quoted;
     }
   });
 
-  var UNSAFE_ANCESTOR_SELECTOR = [
-    "code",
-    "pre",
-    "a",
-    "textarea",
-    "input",
-    '[contenteditable="true"]',
-    '[contenteditable=""]',
-    ".ql-editor",
-    ".edit-rich-textarea",
-    ".ggpp-ci-badge"
-  ].join(", ");
-  var SVG_OPEN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
-  function wrapSvg(inner) {
-    return `${SVG_OPEN}${inner}</svg>`;
-  }
-  var SVG_TERMINAL = wrapSvg(
-    '<rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 10 12 7 15"/><line x1="13" y1="15" x2="17" y2="15"/>'
-  );
-  var SVG_MONITOR = wrapSvg(
-    '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'
-  );
-  var SVG_LAPTOP = wrapSvg(
-    '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10H4V6z"/><path d="M2 18h20"/>'
-  );
-  var SVG_DRIVE = wrapSvg(
-    '<path d="M9 4h6l6 10.5L18 20H6l-3-5.5L9 4z"/><path d="M9 4l6 10.5H3"/><path d="M15 4L9 14.5l3 5.5"/>'
-  );
-  var SVG_MAIL = wrapSvg(
-    '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>'
-  );
-  var SVG_DOC = wrapSvg(
-    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>'
-  );
-  var SVG_CALENDAR = wrapSvg(
-    '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'
-  );
-  var SVG_KEEP = wrapSvg(
-    '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'
-  );
-  var SVG_TASKS = wrapSvg(
-    '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/>'
-  );
-  var SVG_YOUTUBE = wrapSvg(
-    '<rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/>'
-  );
-  var SVG_MUSIC = wrapSvg(
-    '<circle cx="8" cy="17" r="3"/><circle cx="18" cy="15" r="3"/><path d="M11 17V5l10-2v12"/>'
-  );
-  var SVG_MAP_PIN = wrapSvg(
-    '<path d="M12 21s-6-5.7-6-11a6 6 0 1 1 12 0c0 5.3-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>'
-  );
-  var SVG_PLANE = wrapSvg(
-    '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'
-  );
-  var SVG_HOTEL = wrapSvg(
-    '<path d="M3 20v-8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8"/><path d="M3 16h18"/><path d="M7 10V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3"/>'
-  );
-  var SVG_WORKSPACE = wrapSvg(
-    '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'
-  );
-  var SVG_SHEETS = wrapSvg(
-    '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/>'
-  );
-  var SVG_SLIDES = wrapSvg(
-    '<rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/><rect x="6" y="8" width="12" height="6" rx="1"/>'
-  );
-  var SVG_PHOTOS = wrapSvg(
-    '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'
-  );
-  var SVG_GITHUB = wrapSvg(
-    '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6"/><path d="M18 15V9a3 3 0 0 0-3-3h-3"/>'
-  );
-  var SVG_SLACK = wrapSvg(
-    '<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>'
-  );
-  var SVG_LINEAR = wrapSvg(
-    '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>'
-  );
-  var SVG_NOTION = wrapSvg(
-    '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 16V8l6 8V8"/>'
-  );
-  var SVG_FIGMA = wrapSvg(
-    '<path d="M9 3h3v6H9a3 3 0 0 1 0-6z"/><path d="M12 3h3a3 3 0 0 1 0 6h-3V3z"/><path d="M9 9h3v6H9a3 3 0 0 1 0-6z"/><circle cx="15" cy="12" r="3"/><path d="M9 15h3v3a3 3 0 1 1-3-3z"/>'
-  );
-  var SVG_SPOTIFY = wrapSvg(
-    '<circle cx="12" cy="12" r="9"/><path d="M7.5 10.2c2.8-.8 6.2-.6 8.8.8"/><path d="M8.5 13.2c2.2-.6 4.8-.4 6.9.7"/><path d="M9.5 16c1.6-.4 3.5-.3 5 .5"/>'
-  );
-  var SVG_WHATSAPP = wrapSvg(
-    '<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z"/>'
-  );
-  var SVG_FOLDER = wrapSvg(
-    '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>'
-  );
-  var SVG_PLUG = wrapSvg(
-    '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>'
-  );
-  var KNOWN_ENTRIES = [
-    // Google Workspace & Gemini built-in connectors
-    {
-      spec: { id: "google-drive", label: "Google Drive", svg: SVG_DRIVE, color: "#1a73e8" },
-      aliases: ["Drive", "Google 云端硬盘", "云端硬盘"]
-    },
-    {
-      spec: { id: "gmail", label: "Gmail", svg: SVG_MAIL, color: "#ea4335" },
-      aliases: ["Google Mail"]
-    },
-    {
-      spec: { id: "google-docs", label: "Google Docs", svg: SVG_DOC, color: "#4285f4" },
-      aliases: ["Docs", "Google 文档", "文档"]
-    },
-    {
-      spec: { id: "google-sheets", label: "Google Sheets", svg: SVG_SHEETS, color: "#0f9d58" },
-      aliases: ["Sheets", "Google 表格"]
-    },
-    {
-      spec: { id: "google-slides", label: "Google Slides", svg: SVG_SLIDES, color: "#f4b400" },
-      aliases: ["Slides", "Google 幻灯片"]
-    },
-    {
-      spec: { id: "google-calendar", label: "Google Calendar", svg: SVG_CALENDAR, color: "#1a73e8" },
-      aliases: ["Calendar", "Google 日历", "日历"]
-    },
-    {
-      spec: { id: "google-keep", label: "Google Keep", svg: SVG_KEEP, color: "#fbbc04" },
-      aliases: ["Keep"]
-    },
-    {
-      spec: { id: "google-tasks", label: "Google Tasks", svg: SVG_TASKS, color: "#1a73e8" },
-      aliases: ["Tasks"]
-    },
-    {
-      spec: { id: "google-photos", label: "Google Photos", svg: SVG_PHOTOS, color: "#34a853" },
-      aliases: ["Photos", "Google 相册"]
-    },
-    {
-      spec: { id: "youtube-music", label: "YouTube Music", svg: SVG_MUSIC, color: "#ff0033" },
-      aliases: ["YT Music"]
-    },
-    {
-      spec: { id: "youtube", label: "YouTube", svg: SVG_YOUTUBE, color: "#ff0000" }
-    },
-    {
-      spec: { id: "google-maps", label: "Google Maps", svg: SVG_MAP_PIN, color: "#34a853" },
-      aliases: ["Maps", "Google 地图"]
-    },
-    {
-      spec: { id: "google-flights", label: "Google Flights", svg: SVG_PLANE, color: "#1a73e8" },
-      aliases: ["Flights", "Google 机票"]
-    },
-    {
-      spec: { id: "google-hotels", label: "Google Hotels", svg: SVG_HOTEL, color: "#0b8043" },
-      aliases: ["Hotels", "Google 酒店"]
-    },
-    {
-      spec: { id: "google-workspace", label: "Google Workspace", svg: SVG_WORKSPACE, color: "#4285f4" },
-      aliases: ["Workspace"]
-    },
-    // Common & MCP connectors
-    {
-      spec: { id: "webcodex", label: "Webcodex", svg: SVG_TERMINAL, color: "#6366f1" }
-    },
-    {
-      spec: { id: "mini-rdc", label: "Mini Rdc", svg: SVG_MONITOR, color: "#0ea5e9" }
-    },
-    {
-      spec: { id: "macbook-rdc", label: "Macbook RDC", svg: SVG_LAPTOP, color: "#0284c7" }
-    },
-    {
-      spec: { id: "github", label: "GitHub", svg: SVG_GITHUB, color: "#8b949e" }
-    },
-    {
-      spec: { id: "slack", label: "Slack", svg: SVG_SLACK, color: "#e01e5a" }
-    },
-    {
-      spec: { id: "linear", label: "Linear", svg: SVG_LINEAR, color: "#5e6ad2" }
-    },
-    {
-      spec: { id: "notion", label: "Notion", svg: SVG_NOTION, color: "#9ca3af" }
-    },
-    {
-      spec: { id: "figma", label: "Figma", svg: SVG_FIGMA, color: "#a259ff" }
-    },
-    {
-      spec: { id: "spotify", label: "Spotify", svg: SVG_SPOTIFY, color: "#1db954" }
-    },
-    {
-      spec: { id: "whatsapp", label: "WhatsApp", svg: SVG_WHATSAPP, color: "#25d366" }
-    }
-  ];
-  var EXACT_LOOKUP = /* @__PURE__ */ new Map();
-  var BUILTIN_NAME_LIST = [];
-  for (const entry of KNOWN_ENTRIES) {
-    const canonical = entry.spec.label;
-    BUILTIN_NAME_LIST.push(canonical);
-    EXACT_LOOKUP.set(canonical.toLowerCase(), entry.spec);
-    for (const alias of entry.aliases ?? []) {
-      BUILTIN_NAME_LIST.push(alias);
-      EXACT_LOOKUP.set(alias.toLowerCase(), entry.spec);
-    }
-  }
-  var BUILTIN_CONNECTOR_NAMES = Object.freeze(BUILTIN_NAME_LIST);
-  var HEURISTIC_RULES = [
-    { id: "heuristic-laptop", pattern: /\bmacbook\b/i, svg: SVG_LAPTOP, color: "#0284c7" },
-    {
-      id: "heuristic-desktop",
-      pattern: /\b(?:rdc|desktop|mac|remote|vnc|ssh|host|pc|mini)\b/i,
-      svg: SVG_MONITOR,
-      color: "#0ea5e9"
-    },
-    {
-      id: "heuristic-code",
-      pattern: /\b(?:codex|code|dev|terminal|cli|git|repo|cursor|vscode|ide)\b/i,
-      svg: SVG_TERMINAL,
-      color: "#6366f1"
-    },
-    { id: "heuristic-mail", pattern: /\b(?:mail|email|inbox|outlook)\b/i, svg: SVG_MAIL, color: "#ea4335" },
-    { id: "heuristic-drive", pattern: /\b(?:drive|folder|storage|dropbox|box)\b/i, svg: SVG_FOLDER, color: "#1a73e8" },
-    { id: "heuristic-doc", pattern: /\b(?:doc|docs|document|wiki|page|confluence)\b/i, svg: SVG_DOC, color: "#4285f4" },
-    { id: "heuristic-calendar", pattern: /\b(?:calendar|schedule|cal|meeting)\b/i, svg: SVG_CALENDAR, color: "#1a73e8" },
-    { id: "heuristic-map", pattern: /\b(?:map|maps|location|place|nav)\b/i, svg: SVG_MAP_PIN, color: "#34a853" },
-    { id: "heuristic-music", pattern: /\b(?:music|audio|song|podcast|sound)\b/i, svg: SVG_MUSIC, color: "#e11d48" },
-    { id: "heuristic-youtube", pattern: /\b(?:youtube|video|stream|tube)\b/i, svg: SVG_YOUTUBE, color: "#ff0000" },
-    { id: "heuristic-flight", pattern: /\b(?:flight|flights|airline|airport)\b/i, svg: SVG_PLANE, color: "#0284c7" },
-    { id: "heuristic-hotel", pattern: /\b(?:hotel|hotels|lodging|stay|airbnb)\b/i, svg: SVG_HOTEL, color: "#0b8043" },
-    { id: "heuristic-task", pattern: /\b(?:task|tasks|todo|jira|issue)\b/i, svg: SVG_TASKS, color: "#1a73e8" },
-    { id: "heuristic-note", pattern: /\b(?:note|notes|keep|memo|obsidian)\b/i, svg: SVG_KEEP, color: "#f59e0b" },
-    {
-      id: "heuristic-chat",
-      pattern: /\b(?:chat|message|messages|discord|telegram|teams|wechat)\b/i,
-      svg: SVG_WHATSAPP,
-      color: "#10b981"
-    }
-  ];
-  function normalizeConnectorName(raw2) {
-    return String(raw2 ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
-  }
-  function getConnectorIcon(rawName) {
-    const clean = normalizeConnectorName(rawName);
-    const key = clean.toLowerCase();
-    const exact = EXACT_LOOKUP.get(key);
-    if (exact) {
-      return {
-        ...exact,
-        label: clean || exact.label
-      };
-    }
-    for (const rule of HEURISTIC_RULES) {
-      if (rule.pattern.test(clean)) {
-        return {
-          id: rule.id,
-          label: clean || "Connector",
-          svg: rule.svg,
-          color: rule.color
-        };
-      }
-    }
-    return {
-      id: "fallback-plug",
-      label: clean || "Connector",
-      svg: SVG_PLUG,
-      color: "#8ab4f8"
-    };
-  }
-  var EMAIL_LOCAL_CHAR_RE = /[A-Za-z0-9._%+-]/;
-  var IDENT_CONTINUE_RE = /[A-Za-z0-9_]/;
-  var DOMAIN_CHAR_RE = /[A-Za-z0-9-]/;
-  function tokenizeConnectorMentions(text, knownNames) {
-    if (!text) return [];
-    if (!text.includes("@") || !knownNames.length) {
-      return [{ type: "text", text }];
-    }
-    const seen = /* @__PURE__ */ new Set();
-    const candidates2 = [];
-    for (const raw2 of knownNames) {
-      const clean = normalizeConnectorName(raw2);
-      if (!clean) continue;
-      const lower = clean.toLowerCase();
-      if (seen.has(lower)) continue;
-      seen.add(lower);
-      candidates2.push({ lower, len: lower.length });
-    }
-    if (!candidates2.length) return [{ type: "text", text }];
-    candidates2.sort((a3, b3) => b3.len - a3.len);
-    const lowerText = text.toLowerCase();
-    const segments = [];
-    let cursor = 0;
-    let searchFrom = 0;
-    while (searchFrom < text.length) {
-      const atIdx = text.indexOf("@", searchFrom);
-      if (atIdx === -1) break;
-      if (atIdx > 0 && EMAIL_LOCAL_CHAR_RE.test(text[atIdx - 1])) {
-        searchFrom = atIdx + 1;
-        continue;
-      }
-      const afterAt = atIdx + 1;
-      let matchedLen = 0;
-      for (const cand of candidates2) {
-        const endIdx = afterAt + cand.len;
-        if (endIdx > text.length) continue;
-        if (lowerText.slice(afterAt, endIdx) !== cand.lower) continue;
-        const nextChar = endIdx < text.length ? text[endIdx] : "";
-        if (nextChar) {
-          if (IDENT_CONTINUE_RE.test(nextChar)) continue;
-          if (nextChar === "." && endIdx + 1 < text.length && DOMAIN_CHAR_RE.test(text[endIdx + 1])) {
-            continue;
-          }
-        }
-        matchedLen = cand.len;
-        break;
-      }
-      if (matchedLen > 0) {
-        if (atIdx > cursor) {
-          segments.push({ type: "text", text: text.slice(cursor, atIdx) });
-        }
-        const raw2 = text.slice(atIdx, afterAt + matchedLen);
-        const name = text.slice(afterAt, afterAt + matchedLen);
-        segments.push({ type: "mention", raw: raw2, name });
-        cursor = afterAt + matchedLen;
-        searchFrom = cursor;
-      } else {
-        searchFrom = atIdx + 1;
-      }
-    }
-    if (cursor < text.length) {
-      segments.push({ type: "text", text: text.slice(cursor) });
-    }
-    return segments;
-  }
-  function isInsideUnsafeAncestor(node) {
-    if (!node) return false;
-    const el = node.nodeType === 1 ? node : node.parentElement ?? null;
-    if (!el || typeof el.closest !== "function") return false;
-    return Boolean(el.closest(UNSAFE_ANCESTOR_SELECTOR));
-  }
-
-  var SVG_NS2 = "http://www.w3.org/2000/svg";
   var BADGE_CLASS = "ggpp-ci-badge";
   var CHIP_ICON_CLASS = "ggpp-ci-chip-icon";
+  var CHIP_NATIVE_CLASS = "ggpp-ci-chip-native";
   var CHIP_ENHANCED_CLASS = "ggpp-ci-chip-enhanced";
   var COMPACT_ROOT_CLASS = "ggpp-ci-compact";
+  var ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
   var NATIVE_CHIP_SEL = "[data-at-mention-chip], .query-mention-chip, [data-mention-name], .mention-chip";
-  function buildSvgFromMarkup(markup) {
-    const root2 = document.createElementNS(SVG_NS2, "svg");
-    const openTagMatch = markup.match(/^<svg\b([^>]*)>/i);
-    if (openTagMatch) {
-      for (const attr of openTagMatch[1].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
-        if (attr[1] !== "xmlns") root2.setAttribute(attr[1], attr[2]);
-      }
+  function iconSignature(isDark, resolved) {
+    if (resolved.kind === "url") {
+      return `${isDark ? 1 : 0}|${resolved.source}|url|${resolved.url}|${resolved.adaptive ? 1 : 0}`;
     }
-    const inner = markup.replace(/^<svg\b[^>]*>/i, "").replace(/<\/svg>\s*$/i, "");
-    for (const tagMatch of inner.matchAll(/<([a-zA-Z]+)\b([^>]*)\/?>/g)) {
-      const child = document.createElementNS(SVG_NS2, tagMatch[1]);
-      for (const attr of tagMatch[2].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
-        child.setAttribute(attr[1], attr[2]);
-      }
-      root2.appendChild(child);
+    if (resolved.kind === "emoji") {
+      return `${isDark ? 1 : 0}|${resolved.source}|emoji|${resolved.emoji}`;
     }
-    return root2;
+    if (resolved.kind === "preset") {
+      return `${isDark ? 1 : 0}|${resolved.source}|preset|${resolved.presetId}|${resolved.color}`;
+    }
+    return `${isDark ? 1 : 0}|builtin|svg|${resolved.spec.id}|${resolved.color}`;
   }
-  function createConnectorBadge(raw2, name, spec) {
-    const iconWrap = h4("span", { class: "ggpp-ci-icon", "aria-hidden": "true" });
-    iconWrap.appendChild(buildSvgFromMarkup(spec.svg));
+  function createConnectorBadge(raw2, name, resolved, sig) {
+    const iconWrap = h4(
+      "span",
+      { class: "ggpp-ci-icon", "aria-hidden": "true" },
+      renderResolvedConnectorIcon(resolved, { size: 16, adaptiveClass: ADAPTIVE_CLASS })
+    );
     const badge = h4(
       "span",
       {
         class: BADGE_CLASS,
         "data-ggpp-connector": raw2,
-        "data-ggpp-connector-id": spec.id,
+        "data-ggpp-ci-name": name,
+        "data-ggpp-ci-source": resolved.source,
+        "data-ggpp-ci-sig": sig,
+        "data-ggpp-connector-id": resolved.kind === "svg" ? resolved.spec.id : resolved.kind === "preset" ? resolved.presetId : resolved.source,
         title: raw2,
         "aria-label": raw2,
-        style: `--ggpp-ci-color: ${spec.color}`
+        style: `--ggpp-ci-color: ${resolved.color}`
       },
       iconWrap,
       // Visually hidden `@Name` text so copy-paste preserves the original `@Connector` mention verbatim.
@@ -16674,14 +17049,20 @@ ${body}` : quoted;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 14px;
-        height: 14px;
+        width: 16px;
+        height: 16px;
         flex: 0 0 auto;
       }
-      .${BADGE_CLASS} .ggpp-ci-icon svg {
-        width: 14px;
-        height: 14px;
+      .${BADGE_CLASS} .ggpp-ci-icon svg,
+      .${BADGE_CLASS} .ggpp-ci-icon img {
+        width: 16px;
+        height: 16px;
         display: block;
+        object-fit: contain;
+      }
+      .${BADGE_CLASS} .ggpp-ci-icon img.${ADAPTIVE_CLASS},
+      .${CHIP_ICON_CLASS} img.${ADAPTIVE_CLASS} {
+        filter: invert(1) hue-rotate(180deg);
       }
       .${BADGE_CLASS} .ggpp-ci-label {
         color: var(--gem-sys-color--on-surface, inherit);
@@ -16697,9 +17078,12 @@ ${body}` : quoted;
         padding: 0;
         margin: -1px;
         overflow: hidden;
+        clip: rect(0, 0, 0, 0);
         clip-path: inset(50%);
         white-space: nowrap;
         border: 0;
+        opacity: 0;
+        pointer-events: none;
         font-size: 1px;
       }
       html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS} {
@@ -16713,21 +17097,56 @@ ${body}` : quoted;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 14px;
-        height: 14px;
+        width: 17px;
+        height: 17px;
         margin-right: 4px;
         color: var(--ggpp-ci-color, #8ab4f8);
         flex: 0 0 auto;
-        vertical-align: -0.15em;
+        vertical-align: -0.18em;
       }
-      .${CHIP_ICON_CLASS} svg {
-        width: 14px;
-        height: 14px;
+      .${CHIP_ICON_CLASS} svg,
+      .${CHIP_ICON_CLASS} img {
+        width: 17px;
+        height: 17px;
         display: block;
+        object-fit: contain;
       }
       .${CHIP_ENHANCED_CLASS} {
+        position: relative;
         display: inline-flex;
         align-items: center;
+        vertical-align: -0.18em;
+      }
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} {
+        display: inline-flex;
+        align-items: center;
+      }
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} > img,
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} > svg {
+        display: none;
+      }
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS} {
+        gap: 0;
+        padding-left: 3px;
+        padding-right: 3px;
+      }
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS} .${CHIP_ICON_CLASS} {
+        margin-right: 0;
+      }
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+        opacity: 0;
+        pointer-events: none;
+        font-size: 1px;
       }
     `);
       let learned = mergeDiscoveredConnectors(
@@ -16735,8 +17154,43 @@ ${body}` : quoted;
         await ctx.data.get("learned", [])
       );
       let knownNames = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
+      const nativeIcons = {};
+      try {
+        const savedNative = await ctx.data.get("nativeIcons", {});
+        if (savedNative && typeof savedNative === "object") {
+          for (const [k4, v3] of Object.entries(savedNative)) {
+            const nk = normalizeMentionKey(k4.replace(/^@+/, ""));
+            const safe2 = typeof v3 === "string" ? sanitizeIconUrl(v3) : null;
+            if (nk && safe2) nativeIcons[nk] = safe2;
+          }
+        }
+      } catch {
+      }
+      let fallbackMentionState = emptyMentionState();
+      try {
+        const rawBm = await ctx.data.global?.get("betterMentions:state", null);
+        if (rawBm) fallbackMentionState = normalizeMentionState(rawBm);
+      } catch {
+      }
       const saveLearned = () => {
         void ctx.data.set("learned", learned);
+      };
+      let saveNativeTimer = null;
+      const scheduleSaveNativeIcons = () => {
+        if (saveNativeTimer !== null) return;
+        saveNativeTimer = window.setTimeout(() => {
+          saveNativeTimer = null;
+          void ctx.data.set("nativeIcons", { ...nativeIcons });
+        }, 400);
+      };
+      const recordNativeIcon = (name, rawUrl) => {
+        const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+        const safe2 = sanitizeIconUrl(rawUrl);
+        if (!key || !safe2) return false;
+        if (nativeIcons[key] === safe2) return false;
+        nativeIcons[key] = safe2;
+        scheduleSaveNativeIcons();
+        return true;
       };
       const mergeKnown = (incoming) => {
         const nextLearned = mergeDiscoveredConnectors(learned, incoming);
@@ -16745,6 +17199,28 @@ ${body}` : quoted;
         knownNames = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
         saveLearned();
         return true;
+      };
+      const isDarkTheme = () => {
+        try {
+          return gemini.theme() === "dark";
+        } catch {
+          return false;
+        }
+      };
+      const getLookupContext = () => {
+        const bm = ctx.tryUse("betterMentions");
+        return {
+          getCustomIcon: bm?.getCustomIcon ? (name) => bm.getCustomIcon(name) : void 0,
+          customIcons: bm?.listCustomIcons ? bm.listCustomIcons() : fallbackMentionState.icons,
+          getNativeIconUrl: (name) => {
+            const fromBm = bm?.getNativeIconUrl?.(name);
+            if (fromBm) return fromBm;
+            const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+            return key ? nativeIcons[key] ?? null : null;
+          },
+          nativeIcons,
+          isDark: isDarkTheme()
+        };
       };
       const discoverConnectors = () => {
         const discovered = [];
@@ -16755,14 +17231,75 @@ ${body}` : quoted;
         } catch {
         }
         try {
+          const bm = ctx.tryUse("betterMentions");
+          const customMap = bm?.listCustomIcons?.() ?? fallbackMentionState.icons;
+          for (const key of Object.keys(customMap)) {
+            if (key) discovered.push(key);
+          }
+        } catch {
+        }
+        try {
           const domFound = extractConnectorsFromDom(document);
           if (domFound.length) discovered.push(...domFound);
+        } catch {
+        }
+        try {
+          const nativeFound = extractNativeConnectorIconsFromDom(document);
+          let nativeChanged = false;
+          for (const [k4, url] of Object.entries(nativeFound)) {
+            if (recordNativeIcon(k4, url)) nativeChanged = true;
+          }
+          if (nativeChanged) refreshIcons();
         } catch {
         }
         return discovered.length ? mergeKnown(discovered) : false;
       };
       const createdBadges = /* @__PURE__ */ new Set();
       const enhancedChips = /* @__PURE__ */ new Set();
+      const refreshIcons = () => {
+        const lookup = getLookupContext();
+        const isDark = Boolean(lookup.isDark);
+        for (const badge of Array.from(createdBadges)) {
+          if (!badge.isConnected) {
+            createdBadges.delete(badge);
+            continue;
+          }
+          const name = badge.getAttribute("data-ggpp-ci-name") ?? badge.getAttribute("data-ggpp-connector") ?? "";
+          if (!name) continue;
+          const resolved = resolveConnectorIcon(name, lookup);
+          const sig = iconSignature(isDark, resolved);
+          if (badge.getAttribute("data-ggpp-ci-sig") === sig) continue;
+          const iconWrap = badge.querySelector(".ggpp-ci-icon");
+          if (iconWrap) {
+            iconWrap.replaceChildren(
+              renderResolvedConnectorIcon(resolved, { size: 16, adaptiveClass: ADAPTIVE_CLASS })
+            );
+          }
+          badge.style.setProperty("--ggpp-ci-color", resolved.color);
+          badge.setAttribute("data-ggpp-ci-source", resolved.source);
+          badge.setAttribute("data-ggpp-ci-sig", sig);
+        }
+        for (const chip of Array.from(enhancedChips)) {
+          if (!chip.isConnected) {
+            enhancedChips.delete(chip);
+            continue;
+          }
+          const name = chip.getAttribute("data-ggpp-ci-name") ?? "";
+          if (!name) continue;
+          const resolved = resolveConnectorIcon(name, lookup);
+          const sig = iconSignature(isDark, resolved);
+          if (chip.getAttribute("data-ggpp-ci-sig") === sig) continue;
+          const iconEl = chip.querySelector(`:scope > .${CHIP_ICON_CLASS}`);
+          if (iconEl) {
+            iconEl.style.setProperty("--ggpp-ci-color", resolved.color);
+            iconEl.replaceChildren(
+              renderResolvedConnectorIcon(resolved, { size: 17, adaptiveClass: ADAPTIVE_CLASS })
+            );
+          }
+          chip.setAttribute("data-ggpp-ci-source", resolved.source);
+          chip.setAttribute("data-ggpp-ci-sig", sig);
+        }
+      };
       const restoreBadges = () => {
         const parents = /* @__PURE__ */ new Set();
         for (const badge of createdBadges) {
@@ -16784,9 +17321,23 @@ ${body}` : quoted;
       const restoreChips = () => {
         for (const chip of enhancedChips) {
           if (!chip.isConnected) continue;
+          chip.querySelectorAll(`:scope > .${CHIP_ICON_CLASS}`).forEach((el) => el.remove());
+          const nativeWrap = chip.querySelector(`:scope > .${CHIP_NATIVE_CLASS}`);
+          if (nativeWrap) {
+            while (nativeWrap.firstChild) {
+              chip.insertBefore(nativeWrap.firstChild, nativeWrap);
+            }
+            nativeWrap.remove();
+          }
           chip.classList.remove(CHIP_ENHANCED_CLASS);
           chip.removeAttribute("data-ggpp-ci-chip");
-          chip.querySelectorAll(`.${CHIP_ICON_CLASS}`).forEach((el) => el.remove());
+          chip.removeAttribute("data-ggpp-ci-name");
+          chip.removeAttribute("data-ggpp-ci-sig");
+          chip.removeAttribute("data-ggpp-ci-source");
+          if (chip.getAttribute("data-ggpp-ci-added-title") === "1") {
+            chip.removeAttribute("title");
+            chip.removeAttribute("data-ggpp-ci-added-title");
+          }
         }
         enhancedChips.clear();
       };
@@ -16794,11 +17345,14 @@ ${body}` : quoted;
         if (ctx.settings.replaceInMessages === false) return;
         const targets = Array.from(queryEl.querySelectorAll(gemini.SEL.userText));
         const roots = targets.length ? targets : [queryEl];
+        const lookup = getLookupContext();
+        const isDark = Boolean(lookup.isDark);
         for (const root2 of roots) {
           if (isInsideUnsafeAncestor(root2)) continue;
           const walker = document.createTreeWalker(root2, NodeFilter.SHOW_TEXT, {
             acceptNode(node) {
               if (isInsideUnsafeAncestor(node)) return NodeFilter.FILTER_REJECT;
+              if (node.parentElement?.closest(`.${CHIP_ENHANCED_CLASS}`)) return NodeFilter.FILTER_REJECT;
               const val = node.textContent ?? "";
               return val.includes("@") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
             }
@@ -16816,8 +17370,9 @@ ${body}` : quoted;
               if (seg.type === "text") {
                 frag.appendChild(document.createTextNode(seg.text));
               } else {
-                const spec = getConnectorIcon(seg.name);
-                const badge = createConnectorBadge(seg.raw, seg.name, spec);
+                const resolved = resolveConnectorIcon(seg.name, lookup);
+                const sig = iconSignature(isDark, resolved);
+                const badge = createConnectorBadge(seg.raw, seg.name, resolved, sig);
                 createdBadges.add(badge);
                 frag.appendChild(badge);
               }
@@ -16829,24 +17384,50 @@ ${body}` : quoted;
       const enhanceChipsIn = (root2 = document) => {
         if (ctx.settings.enhanceConnectorChips === false) return;
         const chips = Array.from(root2.querySelectorAll(NATIVE_CHIP_SEL));
+        if (!chips.length) return;
+        const lookup = getLookupContext();
+        const isDark = Boolean(lookup.isDark);
         for (const chip of chips) {
-          if (chip.getAttribute("data-ggpp-ci-chip") === "1") continue;
-          if (isInsideUnsafeAncestor(chip)) continue;
-          if (chip.querySelector(`.${CHIP_ICON_CLASS}, svg, img`)) continue;
+          if (isInsideUnsafeAncestor(chip.parentElement) || chip.closest(`.${BADGE_CLASS}`)) continue;
+          if (chip.getAttribute("data-ggpp-ci-chip") === "1") {
+            enhancedChips.add(chip);
+            continue;
+          }
           const rawName = chip.getAttribute("data-mention-name") || chip.getAttribute("aria-label") || chip.textContent || "";
           const clean = normalizeConnectorName(rawName);
           if (!clean || clean.length > 60) continue;
-          const spec = getConnectorIcon(clean);
-          const iconEl = h4("span", {
-            class: CHIP_ICON_CLASS,
-            "aria-hidden": "true",
-            style: `--ggpp-ci-color: ${spec.color}`
-          });
-          iconEl.appendChild(buildSvgFromMarkup(spec.svg));
-          chip.prepend(iconEl);
+          const nativeImg = chip.querySelector(
+            `img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`
+          );
+          if (nativeImg && !(nativeImg.complete && nativeImg.naturalWidth === 0)) {
+            const src = (nativeImg.getAttribute("src") ?? nativeImg.src ?? "").trim();
+            if (src) recordNativeIcon(clean, src);
+          }
+          const resolved = resolveConnectorIcon(clean, lookup);
+          const sig = iconSignature(isDark, resolved);
+          const nativeWrap = h4("span", { class: CHIP_NATIVE_CLASS });
+          while (chip.firstChild) {
+            nativeWrap.appendChild(chip.firstChild);
+          }
+          const iconEl = h4(
+            "span",
+            {
+              class: CHIP_ICON_CLASS,
+              "aria-hidden": "true",
+              style: `--ggpp-ci-color: ${resolved.color}`
+            },
+            renderResolvedConnectorIcon(resolved, { size: 17, adaptiveClass: ADAPTIVE_CLASS })
+          );
+          chip.append(iconEl, nativeWrap);
           chip.classList.add(CHIP_ENHANCED_CLASS);
           chip.setAttribute("data-ggpp-ci-chip", "1");
-          if (!chip.getAttribute("title")) chip.setAttribute("title", `@${clean}`);
+          chip.setAttribute("data-ggpp-ci-name", clean);
+          chip.setAttribute("data-ggpp-ci-source", resolved.source);
+          chip.setAttribute("data-ggpp-ci-sig", sig);
+          if (!chip.getAttribute("title")) {
+            chip.setAttribute("title", `@${clean}`);
+            chip.setAttribute("data-ggpp-ci-added-title", "1");
+          }
           enhancedChips.add(chip);
         }
       };
@@ -16858,6 +17439,7 @@ ${body}` : quoted;
         if (ctx.settings.enhanceConnectorChips !== false) {
           enhanceChipsIn(document);
         }
+        refreshIcons();
       };
       const applySettings = () => {
         const compact = ctx.settings.compactMode !== false;
@@ -16878,10 +17460,41 @@ ${body}` : quoted;
           sweep();
         }, 180);
       };
+      let bmUnsub = null;
+      let boundBmApi = null;
+      const bindBetterMentionsSub = () => {
+        const bm = ctx.tryUse("betterMentions") ?? null;
+        if (!bm || bm === boundBmApi) return;
+        bmUnsub?.();
+        boundBmApi = bm;
+        bmUnsub = bm.subscribe?.(() => {
+          discoverConnectors();
+          refreshIcons();
+        }) ?? null;
+      };
+      bindBetterMentionsSub();
       applySettings();
       ctx.on("settings:connectorIcons", applySettings);
       ctx.on("gemini:route", scheduleSweep);
       ctx.on("gemini:response-end", scheduleSweep);
+      ctx.on("betterMentions:icons-changed", () => {
+        bindBetterMentionsSub();
+        discoverConnectors();
+        refreshIcons();
+      });
+      ctx.on("data:changed", ({ key, value }) => {
+        if (key !== "betterMentions:state") return;
+        fallbackMentionState = normalizeMentionState(value);
+        discoverConnectors();
+        refreshIcons();
+      });
+      ctx.provide("connectorIcons", {
+        getNativeIconUrl: (name) => {
+          const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+          return key ? nativeIcons[key] ?? null : null;
+        },
+        listNativeIcons: () => ({ ...nativeIcons })
+      });
       ctx.cleanup(
         gemini.watch(gemini.SEL.userQuery, (el) => {
           discoverConnectors();
@@ -16893,11 +17506,31 @@ ${body}` : quoted;
       if (document.body) {
         mo3.observe(document.body, { childList: true, subtree: true });
       }
+      const themeMo = new MutationObserver(() => refreshIcons());
+      if (document.body) {
+        themeMo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+      }
+      themeMo.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class", "data-ggpp-theme"]
+      });
+      const mql = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+      const onSchemeChange = () => refreshIcons();
+      mql?.addEventListener?.("change", onSchemeChange);
       ctx.cleanup(() => {
+        bmUnsub?.();
+        bmUnsub = null;
+        boundBmApi = null;
         mo3.disconnect();
+        themeMo.disconnect();
+        mql?.removeEventListener?.("change", onSchemeChange);
         if (sweepTimer !== null) {
           clearTimeout(sweepTimer);
           sweepTimer = null;
+        }
+        if (saveNativeTimer !== null) {
+          clearTimeout(saveNativeTimer);
+          saveNativeTimer = null;
         }
         document.documentElement.classList.remove(COMPACT_ROOT_CLASS);
         restoreBadges();
@@ -23390,6 +24023,777 @@ ${depth === 0 ? "\n" : ""}`;
     }
   });
 
+  var RESPONSE_MENU_ITEMS = [
+    {
+      id: "listen",
+      settingKey: "hideListen",
+      label: "Hide Listen",
+      defaultHidden: false,
+      labelPattern: /^(?:listen|read aloud|朗[读讀]|收[听聽]|[语語]音朗[读讀])$/i,
+      testIdPattern: /(?:^|[-_])(?:tts|listen|read[-_]?aloud)(?:[-_]|$)/i,
+      fontIcons: ["volume_up", "brand_awareness", "text_to_speech"]
+    },
+    {
+      id: "exportToDocs",
+      settingKey: "hideExportToDocs",
+      label: "Hide Export to Docs",
+      defaultHidden: false,
+      labelPattern: /^(?:export to (?:google )?docs?|[导導]出到\s*(?:google\s*)?文[档檔]|[汇匯]出至\s*(?:google\s*)?(?:文件|文[档檔]))$/i,
+      testIdPattern: /(?:export[-_]?to[-_]?docs|docs[-_]?export)/i
+    },
+    {
+      id: "exportHistory",
+      settingKey: "hideExportHistory",
+      label: "Hide Export conversation history",
+      defaultHidden: false,
+      labelPattern: /^(?:export (?:conversation|chat) history|[导導]出[对對][话話][历歷]史|[汇匯]出[对對][话話][纪紀历歷][录錄史]|[导導汇匯]出聊天[记記纪紀][录錄])$/i,
+      testIdPattern: /(?:export[-_]?(?:conversation|chat)[-_]?history|export[-_]?history)/i
+    },
+    {
+      id: "draftInGmail",
+      settingKey: "hideDraftInGmail",
+      label: "Hide Draft in Gmail",
+      defaultHidden: false,
+      labelPattern: /^(?:draft in gmail|在\s*gmail\s*中(?:起草|[创創]建草稿|建立草稿|[撰寫]写草稿))$/i,
+      testIdPattern: /(?:draft[-_]?in[-_]?gmail|gmail[-_]?draft)/i
+    },
+    {
+      id: "reportLegal",
+      settingKey: "hideReportLegal",
+      label: "Hide Report legal issue",
+      defaultHidden: true,
+      labelPattern: /^(?:report (?:a )?legal issue|[报報]告法律[问問][题題]|回[报報]法律[问問][题題]|[举舉][报報]法律[问問][题題])$/i,
+      testIdPattern: /(?:report[-_]?legal|legal[-_]?issue|report[-_]?issue)/i,
+      fontIcons: ["flag", "outlined_flag"]
+    },
+    {
+      id: "modifyResponse",
+      settingKey: "hideModifyResponse",
+      label: "Hide Modify response",
+      defaultHidden: false,
+      labelPattern: /^(?:modify response|修改回答|修改回[复覆])$/i,
+      testIdPattern: /modify[-_]?response/i,
+      fontIcons: ["tune"]
+    },
+    {
+      id: "doubleCheck",
+      settingKey: "hideDoubleCheck",
+      label: "Hide Double-check response",
+      defaultHidden: false,
+      labelPattern: /^(?:double[- ]?check response|核查回答|[复複]查回答|再次[确確][认認]回答)$/i,
+      testIdPattern: /(?:double[-_]?check|fact[-_]?check)/i
+    },
+    {
+      id: "exportOther",
+      settingKey: "hideExportOther",
+      label: "Hide Export to Sheets / Colab / Replit",
+      defaultHidden: false,
+      labelPattern: /^(?:export to (?:google )?(?:sheets|colab|replit)|[导導]出到\s*(?:google\s*)?(?:表格|colab|replit)|[汇匯]出至\s*(?:google\s*)?(?:[试試]算表|表格|colab|replit))$/i,
+      testIdPattern: /export[-_]?to[-_]?(?:sheets|colab|replit)/i
+    },
+    {
+      id: "share",
+      settingKey: "hideShare",
+      label: "Hide Share",
+      defaultHidden: false,
+      labelPattern: /^(?:share(?:\s*&\s*export)?|分享(?:和[导導]出|[与與][汇匯]出)?|共用(?:和[汇匯]出|[与與][汇匯]出)?)$/i,
+      testIdPattern: /(?:^share$|share[-_]?and[-_]?export|share[-_]?response)/i,
+      fontIcons: ["share"]
+    },
+    {
+      id: "modelFooter",
+      settingKey: "hideModelFooter",
+      label: "Hide model footer (Used ... model)",
+      defaultHidden: false,
+      labelPattern: /^(?:used\s+.+?\s+model|(?:已)?使用了?\s*.+?\s*模型)$/i,
+      testIdPattern: /(?:model[-_]?footer|used[-_]?model|response[-_]?model)/i,
+      isFooter: true
+    }
+  ];
+  var RESPONSE_PANEL_SEL = "[role='menu'], .mat-mdc-menu-panel, gem-menu, .popover-menu";
+  var RESPONSE_ROW_SEL = "[role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], button.mat-mdc-menu-item, a.mat-mdc-menu-item, gem-menu-item, button";
+  var MODEL_FOOTER_RE = /^(?:used\s+.+?\s+model|(?:已)?使用了?\s*.+?\s*模型)$/i;
+  var LIKE_BUTTON_SEL = [
+    "thumb-up-button",
+    "gem-icon-button.thumb-up-button",
+    ".thumb-up-button",
+    "[data-test-id*='thumb-up' i]",
+    "[data-test-id*='good-response' i]",
+    "button[aria-label*='Good response' i]",
+    "button[aria-label*='喜欢']",
+    "button[aria-label*='喜歡']",
+    "button[aria-label*='赞']",
+    "button[aria-label*='讚']"
+  ].join(", ");
+  var STAR_BUTTON_SEL = "button.ggpp-star-btn, .ggpp-star-btn";
+  var MORE_TRIGGER_SEL = [
+    "[data-test-id='more-menu-button']",
+    "[data-test-id*='more-menu' i]",
+    "button[aria-haspopup='menu']",
+    "button[aria-label*='More' i]",
+    "button[aria-label*='更多']"
+  ].join(", ");
+  var LIKE_ICON_NAMES = /* @__PURE__ */ new Set(["thumb_up", "thumb_up_off_alt", "thumb_up_alt"]);
+  var LIKE_LABEL_RE = /(?:good response|like response|点[赞讚]|喜[欢歡]|好回答|^赞$|^讚$)/i;
+  var MORE_ICON_NAMES = /* @__PURE__ */ new Set(["more_vert", "more_horiz"]);
+  var MORE_LABEL_RE = /(?:^more$|more options|more actions|show more|更多)/i;
+  var EXCLUDED_ANCESTOR_SEL2 = [
+    "#ggpp-layer",
+    ".ggpp-native-flyout",
+    ".ggpp-modal",
+    ".ggpp-menu",
+    "at-mentions-menu",
+    "at-mention-menu",
+    "mention-menu",
+    ".simplified-input-menu",
+    "toolbox-drawer",
+    ".toolbox-drawer-menu",
+    "bard-mode-switcher",
+    ".model-picker-container",
+    ".desktop-settings-menu"
+  ].join(", ");
+  var SETTINGS_REJECT_SIGNALS = [
+    /usage limits?|使用限[额額]|用量限制/i,
+    /manage subscription|管理[订訂][阅閱]/i,
+    /personal intelligence|[个個]人智能/i,
+    /keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]/i,
+    /data\s*&\s*privacy|[数數]据[与與和][隐隱]私/i,
+    /gemini history|活动记录|[历歷]史[记記][录錄]/i
+  ];
+  var CONVERSATION_MENU_REJECT_SIGNALS = [
+    /\b(?:pin|unpin)\b|置[顶頂]|取消置[顶頂]/i,
+    /\brename\b|重命名/i,
+    /\bdelete\b|[删刪]除/i,
+    /\bmark as unread\b|[标標][记記]?[为為]未[读讀]/i
+  ];
+  var POSITIVE_RESPONSE_TEXT_SIGNALS = [
+    /\blisten\b|朗[读讀]|收[听聽]|[语語]音朗[读讀]/i,
+    /export to (?:google )?docs?|[导導]出到\s*(?:google\s*)?文[档檔]|[汇匯]出至\s*(?:google\s*)?(?:文件|文[档檔])/i,
+    /export (?:conversation|chat) history|[导導]出[对對][话話][历歷]史|[汇匯]出[对對][话話][纪紀历歷][录錄史]|[导導汇匯]出聊天[记記纪紀][录錄]/i,
+    /draft in gmail|在\s*gmail\s*中(?:起草|[创創]建草稿|建立草稿|[撰寫]写草稿)/i,
+    /report (?:a )?legal issue|[报報]告法律[问問][题題]|回[报報]法律[问問][题題]|[举舉][报報]法律[问問][题題]/i,
+    /modify response|修改回答|修改回[复覆]/i,
+    /double[- ]?check response|核查回答|[复複]查回答|再次[确確][认認]回答/i,
+    /export to (?:google )?(?:sheets|colab|replit)|[导導]出到\s*(?:google\s*)?(?:表格|colab|replit)|[汇匯]出至\s*(?:google\s*)?(?:[试試]算表|表格|colab|replit)/i,
+    /\bused\s+\S.+?\s+model\b|(?:已)?使用了?\s*\S.+?\s*模型/i
+  ];
+  var POSITIVE_RESPONSE_SELECTOR = [
+    "[data-test-id*='export' i]",
+    "[data-test-id*='report' i]",
+    "[data-test-id*='tts' i]",
+    "[data-test-id*='listen' i]",
+    "[data-test-id*='draft-in-gmail' i]",
+    "[data-test-id*='modify-response' i]",
+    "[data-test-id*='double-check' i]",
+    ".response-menu"
+  ].join(", ");
+  var MODEL_PICKER_SELECTOR = "[data-test-id^='bard-mode-option-']";
+  var CONVERSATION_ACTION_SELECTOR = [
+    "[data-test-id='pin-button']",
+    "[data-test-id='rename-button']",
+    "[data-test-id='delete-button']",
+    "[data-test-id*='conversation-actions' i]"
+  ].join(", ");
+  function normalizeResponseMenuLabel(raw2) {
+    return raw2.replace(/(?:⌘|⌃|⌥|⇧|Ctrl\+|Alt\+|Shift\+)+\S*/gi, "").replace(/\s+/g, " ").trim();
+  }
+  function extractTestId(el) {
+    const direct = el.getAttribute?.("data-test-id");
+    if (direct) return direct;
+    const nested = el.querySelector?.("[data-test-id]");
+    return nested?.getAttribute?.("data-test-id") ?? "";
+  }
+  function extractFontIcon(el) {
+    const direct = el.getAttribute?.("fonticon") || el.getAttribute?.("data-mat-icon-name");
+    if (direct) return direct.trim().toLowerCase();
+    const iconEl = el.querySelector?.("[fonticon], [data-mat-icon-name]");
+    const val = iconEl?.getAttribute?.("fonticon") || iconEl?.getAttribute?.("data-mat-icon-name");
+    return val ? val.trim().toLowerCase() : "";
+  }
+  function isProtectedGgppElement(el, label) {
+    if (el.classList?.contains("ggpp-native-item") || el.classList?.contains("ggpp-rmc-moved-item")) return true;
+    if (el.closest?.(".ggpp-native-item, .ggpp-rmc-moved-item, #ggpp-layer")) return true;
+    return /^gg\+\+$/i.test(label.trim());
+  }
+  function isResponseOverflowMenu(panel) {
+    if (!panel) return false;
+    if (panel.closest?.(EXCLUDED_ANCESTOR_SEL2)) return false;
+    const tag = (panel.tagName ?? "").toLowerCase();
+    if (tag.includes("mention") || tag.includes("toolbox") || tag.includes("mode-switcher")) return false;
+    const cls = typeof panel.className === "string" ? panel.className : "";
+    if (/\b(?:desktop-settings-menu|ggpp-native-flyout|ggpp-modal|ggpp-menu|simplified-input-menu|toolbox-drawer-menu|model-picker-container)\b/i.test(cls)) {
+      return false;
+    }
+    if (panel.querySelector?.(MODEL_PICKER_SELECTOR)) return false;
+    if (panel.querySelector?.(CONVERSATION_ACTION_SELECTOR)) return false;
+    const text = (panel.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (!text) return false;
+    for (const re of SETTINGS_REJECT_SIGNALS) {
+      if (re.test(text)) return false;
+    }
+    let convHits = 0;
+    for (const re of CONVERSATION_MENU_REJECT_SIGNALS) {
+      if (re.test(text)) {
+        convHits++;
+        if (convHits >= 2) return false;
+      }
+    }
+    const hasMenuClass = /\bresponse-menu\b/i.test(cls);
+    const hasPositiveSelector = Boolean(panel.querySelector?.(POSITIVE_RESPONSE_SELECTOR));
+    const hasActionNode = Boolean(panel.querySelector?.(RESPONSE_ROW_SEL));
+    if (hasMenuClass && (hasActionNode || hasPositiveSelector)) return true;
+    if (hasPositiveSelector) return true;
+    if (!hasActionNode) return false;
+    for (const re of POSITIVE_RESPONSE_TEXT_SIGNALS) {
+      if (re.test(text)) return true;
+    }
+    return false;
+  }
+  function matchBuiltInResponseItem(label, meta2) {
+    const clean = normalizeResponseMenuLabel(label);
+    const testId = (meta2?.testId ?? "").trim();
+    const fontIcon = (meta2?.fontIcon ?? "").trim().toLowerCase();
+    const includeFooter = meta2?.includeFooter ?? true;
+    for (const def of RESPONSE_MENU_ITEMS) {
+      if (def.isFooter && !includeFooter) continue;
+      if (clean && def.labelPattern.test(clean)) return def;
+      if (testId && def.testIdPattern?.test(testId)) return def;
+      if (fontIcon && def.fontIcons?.includes(fontIcon)) return def;
+    }
+    return null;
+  }
+  function matchesCustomHidden(label, customHidden) {
+    const clean = normalizeResponseMenuLabel(label).toLowerCase();
+    if (!clean || /^gg\+\+$/i.test(clean)) return false;
+    if (!customHidden || !customHidden.trim()) return false;
+    const tokens = customHidden.split(/[\r\n,，]+/).map((t3) => normalizeResponseMenuLabel(t3).toLowerCase()).filter(Boolean);
+    for (const token of tokens) {
+      if (clean === token || clean.includes(token)) return true;
+    }
+    return false;
+  }
+  function shouldHideResponseItem(label, enabledBuiltInKeys, customHidden, meta2) {
+    const clean = normalizeResponseMenuLabel(label);
+    if (/^gg\+\+$/i.test(clean)) return false;
+    if (matchesCustomHidden(clean, customHidden)) return true;
+    const def = matchBuiltInResponseItem(clean, meta2);
+    if (def && enabledBuiltInKeys.has(def.settingKey)) return true;
+    return false;
+  }
+  function isResponseDividerElement(el) {
+    const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";
+    if (cls.includes("ggpp-")) return false;
+    if (el.matches?.(RESPONSE_ROW_SEL) || el.querySelector?.(RESPONSE_ROW_SEL)) return false;
+    const tag = (el.tagName ?? "").toLowerCase();
+    if (tag === "mat-divider" || tag === "hr") return true;
+    if (el.getAttribute?.("role") === "separator") return true;
+    if (/(?:^|\b)(?:mat-divider|menu-divider|section-divider|divider|separator)(?:\b|$)/.test(cls)) {
+      return (el.textContent ?? "").trim().length === 0;
+    }
+    return false;
+  }
+  function isElementHidden(el, hiddenClass) {
+    if (el.hidden) return true;
+    if (el.classList?.contains(hiddenClass)) return true;
+    if (el.style?.display === "none") return true;
+    return false;
+  }
+  function findOrphanedDividers(panel, hiddenClass = "ggpp-rmc-hidden") {
+    const containers = [];
+    const menuContent = panel.querySelector?.(".mat-mdc-menu-content");
+    if (menuContent) containers.push(menuContent);
+    containers.push(panel);
+    const visited = /* @__PURE__ */ new Set();
+    const orphaned = [];
+    for (const container3 of containers) {
+      if (visited.has(container3)) continue;
+      visited.add(container3);
+      const children = container3.children ? Array.from(container3.children) : [];
+      if (!children.length) continue;
+      const isDiv = children.map((c3) => isResponseDividerElement(c3));
+      if (!isDiv.some(Boolean)) continue;
+      const orphanIdx = /* @__PURE__ */ new Set();
+      let seenVisible = false;
+      let prevVisibleWasDivider = false;
+      for (let i3 = 0; i3 < children.length; i3++) {
+        const c3 = children[i3];
+        if (isDiv[i3]) {
+          if (!seenVisible || prevVisibleWasDivider) {
+            orphanIdx.add(i3);
+          } else {
+            prevVisibleWasDivider = true;
+          }
+          continue;
+        }
+        if (!isElementHidden(c3, hiddenClass)) {
+          seenVisible = true;
+          prevVisibleWasDivider = false;
+        }
+      }
+      let hasVisibleAfter = false;
+      for (let i3 = children.length - 1; i3 >= 0; i3--) {
+        const c3 = children[i3];
+        if (isDiv[i3]) {
+          if (!hasVisibleAfter) orphanIdx.add(i3);
+          continue;
+        }
+        if (!isElementHidden(c3, hiddenClass)) {
+          hasVisibleAfter = true;
+        }
+      }
+      for (const idx of orphanIdx) {
+        orphaned.push(children[idx]);
+      }
+    }
+    return orphaned;
+  }
+  function isLikeButton(el) {
+    if (!el) return false;
+    const tag = (el.tagName ?? "").toLowerCase();
+    if (tag === "thumb-up-button") return true;
+    const cls = typeof el.className === "string" ? el.className : "";
+    if (/\bthumb-up-button\b/i.test(cls)) return true;
+    const testId = extractTestId(el);
+    if (/thumb[-_]?up|good[-_]?response/i.test(testId)) return true;
+    const aria = `${el.getAttribute?.("aria-label") ?? ""} ${el.getAttribute?.("mattooltip") ?? ""}`.trim();
+    if (aria && LIKE_LABEL_RE.test(aria)) return true;
+    const fontIcon = extractFontIcon(el);
+    if (fontIcon && LIKE_ICON_NAMES.has(fontIcon)) return true;
+    return false;
+  }
+  function findLikeButton(container3) {
+    if (!container3) return null;
+    const direct = container3.querySelector?.(LIKE_BUTTON_SEL);
+    if (direct) return direct;
+    const buttons = container3.querySelectorAll ? Array.from(container3.querySelectorAll("button, gem-icon-button")) : [];
+    for (const btn of buttons) {
+      if (isLikeButton(btn)) return btn;
+    }
+    return null;
+  }
+  function isLikeButtonActive(el) {
+    if (!el) return false;
+    const target2 = resolveClickableTarget(el);
+    for (const node of [el, target2]) {
+      if (!node) continue;
+      if (node.getAttribute?.("aria-pressed") === "true") return true;
+      const cls = typeof node.className === "string" ? node.className : "";
+      if (/\b(?:active|selected|liked|pressed|mat-accent)\b/i.test(cls)) return true;
+    }
+    return false;
+  }
+  function findStarButton(container3) {
+    if (!container3) return null;
+    const star = container3.querySelector?.(STAR_BUTTON_SEL);
+    return star ?? null;
+  }
+  function isStarButtonActive(el) {
+    if (!el) return false;
+    const target2 = resolveClickableTarget(el);
+    return el.getAttribute?.("aria-pressed") === "true" || target2?.getAttribute?.("aria-pressed") === "true";
+  }
+  function resolveClickableTarget(el) {
+    if (!el) return null;
+    const tag = (el.tagName ?? "").toLowerCase();
+    if (tag === "button") return el;
+    const inner = el.querySelector?.("button");
+    return inner ?? el;
+  }
+  function isResponseMoreTrigger(el) {
+    if (!el) return false;
+    if (el.classList?.contains("ggpp-star-btn") || isLikeButton(el)) return false;
+    const testId = extractTestId(el);
+    if (/more[-_]?menu|overflow/i.test(testId)) return true;
+    if (el.getAttribute?.("aria-haspopup") === "menu") return true;
+    const fontIcon = extractFontIcon(el);
+    if (fontIcon && MORE_ICON_NAMES.has(fontIcon)) return true;
+    const aria = `${el.getAttribute?.("aria-label") ?? ""} ${el.getAttribute?.("mattooltip") ?? ""}`.trim();
+    if (aria && MORE_LABEL_RE.test(aria)) return true;
+    return false;
+  }
+
+  var THUMBS_UP_ICON = [
+    "M7 10v12",
+    "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"
+  ];
+  var CSS4 = `
+.ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
+.ggpp-rmc-moved-inline {
+  display: none !important;
+}
+.ggpp-rmc-moved-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  background: transparent;
+  color: var(--gem-sys-color--on-surface, inherit);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+.ggpp-rmc-moved-item:hover,
+.ggpp-rmc-moved-item:focus-visible {
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+  outline: none;
+}
+.ggpp-rmc-moved-item .ggpp-rmc-moved-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--gem-sys-color--on-surface-variant, currentColor);
+}
+.ggpp-rmc-moved-item .ggpp-rmc-moved-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active .ggpp-rmc-moved-icon {
+  color: var(--gem-sys-color--primary, #a8c7fa);
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active svg {
+  fill: currentColor;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .ggpp-rmc-moved-icon {
+  color: #ff7a17;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active svg {
+  fill: currentColor;
+}
+`;
+  function buildBuiltInSettingsSchema() {
+    const out = {};
+    for (const item of RESPONSE_MENU_ITEMS) {
+      out[item.settingKey] = {
+        type: "boolean",
+        label: item.label,
+        description: `Hide "${item.label.replace(/^Hide /, "")}" in Gemini's response overflow (...) menu.`,
+        default: item.defaultHidden
+      };
+    }
+    return out;
+  }
+  function extractItemText(el) {
+    const labelEl = el.querySelector?.(
+      ".gem-menu-item-label, .mat-mdc-menu-item-text, .mdc-list-item__primary-text, [class*='label' i]:not([class*='ggpp-'])"
+    );
+    if (labelEl) {
+      const clone4 = labelEl.cloneNode(true);
+      clone4.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n2) => n2.remove());
+      const t3 = normalizeResponseMenuLabel(clone4.textContent ?? "");
+      if (t3) return t3;
+    }
+    const clone3 = el.cloneNode(true);
+    clone3.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n2) => n2.remove());
+    return normalizeResponseMenuLabel(clone3.textContent ?? "");
+  }
+  function isZhMenu(panel) {
+    if (/[\u4e00-\u9fff]/.test(panel.textContent ?? "")) return true;
+    if (typeof document !== "undefined") {
+      const lang = document.documentElement?.lang ?? "";
+      if (lang.toLowerCase().startsWith("zh")) return true;
+    }
+    return false;
+  }
+  function syncMovedMenuItems(panel, specs) {
+    const host2 = panel.querySelector(".mat-mdc-menu-content") ?? panel;
+    const wantedKinds = new Set(specs.map((s3) => s3.kind));
+    host2.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => {
+      const kind = el.getAttribute("data-ggpp-rmc-moved");
+      if (!kind || !wantedKinds.has(kind)) el.remove();
+    });
+    if (!specs.length) return;
+    const children = Array.from(host2.children);
+    let insertAnchor = null;
+    for (let i3 = 0; i3 < children.length; i3++) {
+      const child = children[i3];
+      if (child.classList.contains("ggpp-rmc-moved-item")) continue;
+      if (isResponseDividerElement(child)) {
+        const next = children[i3 + 1];
+        if (next && MODEL_FOOTER_RE.test(normalizeResponseMenuLabel(next.textContent ?? ""))) {
+          insertAnchor = child;
+          break;
+        }
+      }
+      if (MODEL_FOOTER_RE.test(normalizeResponseMenuLabel(child.textContent ?? ""))) {
+        insertAnchor = child;
+        break;
+      }
+    }
+    for (const spec of specs) {
+      const sig = `${spec.kind}|${spec.active ? 1 : 0}|${spec.label}`;
+      let btn = host2.querySelector(`.ggpp-rmc-moved-item[data-ggpp-rmc-moved="${spec.kind}"]`);
+      if (btn && btn.getAttribute("data-ggpp-rmc-sig") === sig) {
+        continue;
+      }
+      if (btn) btn.remove();
+      const svgIcon = spec.kind === "like" ? icon(THUMBS_UP_ICON, 18) : icon(I3.star, 18);
+      btn = h4(
+        "button",
+        {
+          type: "button",
+          role: "menuitem",
+          class: `mat-mdc-menu-item ggpp-rmc-moved-item${spec.active ? " ggpp-rmc-active" : ""}`,
+          "aria-pressed": spec.active ? "true" : "false",
+          dataset: {
+            ggppRmcMoved: spec.kind,
+            ggppRmcSig: sig
+          },
+          onclick: (e3) => {
+            e3.preventDefault();
+            e3.stopPropagation();
+            spec.onTrigger();
+          }
+        },
+        h4("span", { class: "ggpp-rmc-moved-icon", "aria-hidden": "true" }, svgIcon),
+        h4("span", { class: "ggpp-rmc-moved-label" }, spec.label)
+      );
+      if (insertAnchor && insertAnchor.parentElement === host2) {
+        host2.insertBefore(btn, insertAnchor);
+      } else {
+        host2.append(btn);
+      }
+    }
+  }
+  var responseMenuCleaner_default = definePlugin({
+    id: "responseMenuCleaner",
+    name: "ResponseMenuCleaner",
+    description: "Hide unwanted options in Gemini's response overflow (...) menu, and optionally move Like and Star into it.",
+    tags: ["Messages", "Declutter"],
+    icon: I3.eyeOff,
+    enabledByDefault: true,
+    updated: "2026-12-15",
+    dependencies: ["gemini"],
+    liveSettings: true,
+    settings: {
+      moveLikeToMenu: {
+        type: "boolean",
+        label: "Move Like button into menu",
+        description: "Hide the inline thumbs-up (Like) button under replies and add it to the response overflow (...) menu.",
+        default: true
+      },
+      moveStarToMenu: {
+        type: "boolean",
+        label: "Move Star button into menu",
+        description: "Hide the inline Star button under replies and add it to the response overflow (...) menu.",
+        default: true
+      },
+      ...buildBuiltInSettingsSchema(),
+      customHidden: {
+        type: "string",
+        label: "Custom hidden items",
+        description: "Comma- or newline-separated item names to hide (case-insensitive substring match).",
+        placeholder: "e.g. Export to Colab, Listen",
+        default: ""
+      }
+    },
+    start(ctx) {
+      ctx.css(CSS4);
+      let mutating = false;
+      let scheduled2 = false;
+      let rafId = 0;
+      let lastResponseEl = null;
+      const getEnabledBuiltInKeys = () => {
+        const s3 = /* @__PURE__ */ new Set();
+        for (const item of RESPONSE_MENU_ITEMS) {
+          if (ctx.settings[item.settingKey]) s3.add(item.settingKey);
+        }
+        return s3;
+      };
+      const recordTrigger = (e3) => {
+        const target2 = eventElement(e3.target);
+        if (!target2 || target2.closest("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
+        const btn = target2.closest("button, [role='button'], gem-icon-button");
+        if (!btn) return;
+        const owner = btn.closest("model-response") ?? btn.closest("message-actions");
+        if (!owner) return;
+        if (!isResponseMoreTrigger(btn)) return;
+        lastResponseEl = owner;
+      };
+      document.addEventListener("pointerdown", recordTrigger, true);
+      document.addEventListener("click", recordTrigger, true);
+      ctx.cleanup(() => {
+        document.removeEventListener("pointerdown", recordTrigger, true);
+        document.removeEventListener("click", recordTrigger, true);
+      });
+      function syncInlineButtons() {
+        const moveLike = Boolean(ctx.settings.moveLikeToMenu);
+        const moveStar = Boolean(ctx.settings.moveStarToMenu);
+        const actionBars = Array.from(document.querySelectorAll("model-response message-actions, model-response .response-actions"));
+        const activeHidden = /* @__PURE__ */ new Set();
+        for (const bar of actionBars) {
+          if (moveLike) {
+            const likeBtn = findLikeButton(bar);
+            if (likeBtn) {
+              likeBtn.classList.add("ggpp-rmc-moved-inline");
+              activeHidden.add(likeBtn);
+            }
+          }
+          if (moveStar) {
+            const starBtn = findStarButton(bar);
+            if (starBtn) {
+              starBtn.classList.add("ggpp-rmc-moved-inline");
+              activeHidden.add(starBtn);
+            }
+          }
+        }
+        document.querySelectorAll(".ggpp-rmc-moved-inline").forEach((el) => {
+          if (!activeHidden.has(el)) el.classList.remove("ggpp-rmc-moved-inline");
+        });
+      }
+      function processPanel(panel) {
+        if (isNestedOverlayMenu(panel, document)) return;
+        const enabledKeys = getEnabledBuiltInKeys();
+        const customHidden = typeof ctx.settings.customHidden === "string" ? ctx.settings.customHidden : "";
+        const rows = Array.from(panel.querySelectorAll(RESPONSE_ROW_SEL));
+        const rowSet = new Set(rows);
+        for (const row of rows) {
+          if (row.classList.contains("ggpp-rmc-moved-item")) continue;
+          const label = extractItemText(row);
+          if (isProtectedGgppElement(row, label)) {
+            row.classList.remove("ggpp-rmc-hidden");
+            continue;
+          }
+          const hidden = shouldHideResponseItem(label, enabledKeys, customHidden, {
+            testId: extractTestId(row),
+            fontIcon: extractFontIcon(row),
+            includeFooter: true
+          });
+          row.classList.toggle("ggpp-rmc-hidden", hidden);
+        }
+        const contentRoot = panel.querySelector(".mat-mdc-menu-content") ?? panel;
+        const contentChildren = Array.from(contentRoot.children);
+        for (const child of contentChildren) {
+          if (rowSet.has(child) || child.classList.contains("ggpp-rmc-moved-item") || isResponseDividerElement(child)) {
+            continue;
+          }
+          const text = normalizeResponseMenuLabel(child.textContent ?? "");
+          if (!text || !MODEL_FOOTER_RE.test(text)) continue;
+          const hidden = shouldHideResponseItem(text, enabledKeys, customHidden, {
+            testId: extractTestId(child),
+            includeFooter: true
+          });
+          child.classList.toggle("ggpp-rmc-hidden", hidden);
+        }
+        const owner = lastResponseEl && lastResponseEl.isConnected ? lastResponseEl : null;
+        const movedSpecs = [];
+        const zh = isZhMenu(panel);
+        if (owner && ctx.settings.moveLikeToMenu) {
+          const likeBtn = findLikeButton(owner);
+          const clickable = resolveClickableTarget(likeBtn);
+          if (likeBtn && clickable) {
+            const active2 = isLikeButtonActive(likeBtn);
+            movedSpecs.push({
+              kind: "like",
+              label: zh ? active2 ? "已赞" : "赞" : active2 ? "Liked" : "Good response",
+              active: active2,
+              onTrigger: () => {
+                clickable.click();
+                scheduleScan();
+              }
+            });
+          }
+        }
+        if (owner && ctx.settings.moveStarToMenu) {
+          const starBtn = findStarButton(owner);
+          const clickable = resolveClickableTarget(starBtn);
+          if (starBtn && clickable) {
+            const active2 = isStarButtonActive(starBtn);
+            movedSpecs.push({
+              kind: "star",
+              label: zh ? active2 ? "取消收藏" : "收藏" : active2 ? "Unstar" : "Star",
+              active: active2,
+              onTrigger: () => {
+                clickable.click();
+                scheduleScan();
+              }
+            });
+          }
+        }
+        syncMovedMenuItems(panel, movedSpecs);
+        const allDividers = [];
+        for (const container3 of [contentRoot, panel]) {
+          for (const child of Array.from(container3.children)) {
+            if (isResponseDividerElement(child) && !allDividers.includes(child)) {
+              allDividers.push(child);
+            }
+          }
+        }
+        const orphaned = new Set(findOrphanedDividers(panel, "ggpp-rmc-hidden"));
+        for (const div of allDividers) {
+          div.classList.toggle("ggpp-rmc-hidden", orphaned.has(div));
+        }
+      }
+      function scan2() {
+        scheduled2 = false;
+        rafId = 0;
+        if (mutating) return;
+        mutating = true;
+        try {
+          syncInlineButtons();
+          const panels = Array.from(document.querySelectorAll(RESPONSE_PANEL_SEL)).filter(
+            (p3) => isVisible(p3) && isResponseOverflowMenu(p3)
+          );
+          if (!panels.length) return;
+          const panelSet = new Set(panels);
+          const roots = panels.filter((p3) => {
+            let cur = p3.parentElement;
+            while (cur) {
+              if (panelSet.has(cur)) return false;
+              cur = cur.parentElement;
+            }
+            return true;
+          });
+          for (const p3 of roots) processPanel(p3);
+        } finally {
+          mutating = false;
+        }
+      }
+      function scheduleScan() {
+        if (scheduled2) return;
+        scheduled2 = true;
+        rafId = requestAnimationFrame(scan2);
+      }
+      const isNoiseNode = (n2) => n2.nodeType === 1 && (n2.classList?.contains("mat-ripple-element") || n2.classList?.contains("ggpp-rmc-moved-item"));
+      const mo3 = new MutationObserver((records2) => {
+        if (mutating) return;
+        const relevant = records2.some((r3) => {
+          for (const n2 of Array.from(r3.addedNodes)) if (!isNoiseNode(n2)) return true;
+          for (const n2 of Array.from(r3.removedNodes)) if (!isNoiseNode(n2)) return true;
+          return false;
+        });
+        if (relevant) scheduleScan();
+      });
+      if (document.body) {
+        mo3.observe(document.body, { childList: true, subtree: true });
+      }
+      scheduleScan();
+      ctx.on("settings:responseMenuCleaner", () => scheduleScan());
+      ctx.cleanup(() => {
+        mo3.disconnect();
+        if (rafId) cancelAnimationFrame(rafId);
+        document.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => el.remove());
+        document.querySelectorAll(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {
+          el.classList.remove("ggpp-rmc-hidden", "ggpp-rmc-moved-inline");
+        });
+      });
+    }
+  });
+
   var BADGE_CLASS2 = "ggpp-reply-model";
   function responseIdOfElement(message) {
     if (!message) return null;
@@ -25728,7 +27132,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
       return true;
     });
   }
-  var CSS4 = `
+  var CSS5 = `
 .ggpp-smc-hidden:not(.ggpp-native-item) {
   display: none !important;
 }
@@ -25847,7 +27251,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
   height: 14px;
 }
 `;
-  function buildBuiltInSettingsSchema() {
+  function buildBuiltInSettingsSchema2() {
     const out = {};
     for (const item of SETTINGS_MENU_ITEMS) {
       out[item.key] = {
@@ -25902,7 +27306,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
         description: "Show a compact footer bar in the Settings popup when items are hidden so you can temporarily reveal or restore them.",
         default: false
       },
-      ...buildBuiltInSettingsSchema(),
+      ...buildBuiltInSettingsSchema2(),
       customHidden: {
         type: "list",
         label: "Extra items to hide",
@@ -25912,7 +27316,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
       }
     },
     async start(ctx) {
-      ctx.css(CSS4);
+      ctx.css(CSS5);
       let quickHidden = Array.isArray(await ctx.data.get("quickHidden", [])) ? (await ctx.data.get("quickHidden", [])).map((s3) => normalizeSettingsItemLabel(String(s3)).toLowerCase()).filter(Boolean) : [];
       let revealHidden = false;
       let mutating = false;
@@ -30269,6 +31673,10 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
     return d3;
   }), ((U3) => {
     const d3 = typeof recentTopics_default === "function" ? recentTopics_default(U3) : recentTopics_default;
+    d3.site = "gemini";
+    return d3;
+  }), ((U3) => {
+    const d3 = typeof responseMenuCleaner_default === "function" ? responseMenuCleaner_default(U3) : responseMenuCleaner_default;
     d3.site = "gemini";
     return d3;
   }), ((U3) => {

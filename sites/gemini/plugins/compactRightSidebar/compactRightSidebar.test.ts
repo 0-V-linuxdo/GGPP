@@ -64,6 +64,9 @@ function matchSingleSelector(el: MiniEl, raw: string): boolean {
   if (el.nodeType !== 1) return false;
   const s = raw.trim();
   if (!s) return false;
+  if (s.startsWith("#")) {
+    return el.attrs.id === s.slice(1);
+  }
   if (s.startsWith(".")) {
     return el.className.split(/\s+/).includes(s.slice(1));
   }
@@ -389,5 +392,77 @@ describe("compactRightSidebar", () => {
     expect(reusedBtn.querySelector(`.${RSB_ICON_CLASS}`)).toBeNull();
     expect(customWrap.hasAttribute(RSB_WRAP_ATTR)).toBe(false);
     expect(reusedBtn.getAttribute("title")).toBe("Tasks");
+  });
+
+  test("compacts Getting started and other right-sidebar pills even when body/html/layout ancestors carry ggpp-* state classes", () => {
+    const gettingStartedBtn = makeEl("button", {
+      className: "mdc-button",
+      kids: [makeEl("span", { className: "mdc-button__label", kids: ["Getting started"] })],
+    });
+    const openSidePanelBtn = makeEl("button", {
+      className: "mdc-button",
+      kids: [makeEl("span", { className: "mdc-button__label", kids: ["Open side panel"] })],
+    });
+    const starInnerBtn = makeEl("button", {
+      kids: [makeEl("span", { kids: ["Starred"] })],
+    });
+    const starWrap = makeEl("span", {
+      className: "ggpp-stars-wrap",
+      kids: [starInnerBtn],
+    });
+    const computerBtn = makeEl("button", {
+      className: "mdc-button",
+      kids: [makeEl("span", { className: "mdc-button__label", kids: ["Computer"] })],
+    });
+    const moreHost = makeEl("conversation-actions-icon", {
+      kids: [
+        makeEl("button", {
+          attrs: { "aria-label": "More options" },
+          kids: [makeEl("mat-icon", { kids: ["more_vert"] })],
+        }),
+      ],
+    });
+    const rightSection = makeEl("div", {
+      className: "right-section",
+      kids: [gettingStartedBtn, openSidePanelBtn, computerBtn, starWrap, moreHost],
+    });
+    const topBar = makeEl("top-bar-actions", { kids: [rightSection] });
+    const main = makeEl("main", { className: "chat-app ggpp-wide", kids: [topBar] });
+    const body = makeEl("body", {
+      className: "dark-theme ggpp-ms-compact-menu ggpp-ms-no-chevron ggpp-immersive-open",
+      kids: [main],
+    });
+    const html = makeEl("html", {
+      className: "ggpp-immersive-open",
+      kids: [body],
+    });
+
+    const found = findRightSidebarEntryButtons(html as unknown as ParentNode);
+    expect(found).toHaveLength(2);
+    expect(found).toContain(gettingStartedBtn as unknown as HTMLElement);
+    expect(found).toContain(openSidePanelBtn as unknown as HTMLElement);
+    expect(found).not.toContain(starInnerBtn as unknown as HTMLElement);
+    expect(found).not.toContain(computerBtn as unknown as HTMLElement);
+
+    syncRightSidebarButtons(html as unknown as ParentNode);
+    expect(gettingStartedBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(gettingStartedBtn.getAttribute("data-ggpp-tooltip")).toBe("Getting started");
+    expect(gettingStartedBtn.querySelector(`.${RSB_ICON_CLASS}`)).not.toBeNull();
+    expect(openSidePanelBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(openSidePanelBtn.getAttribute("data-ggpp-tooltip")).toBe("Open side panel");
+    expect(starInnerBtn.hasAttribute(RSB_ATTR)).toBe(false);
+    expect(computerBtn.hasAttribute(RSB_ATTR)).toBe(false);
+  });
+
+  test("excludes buttons inside #ggpp-layer even without ggpp-* class on the button itself", () => {
+    const layerBtn = makeEl("button", {
+      kids: [makeEl("span", { kids: ["Getting started"] })],
+    });
+    const layer = makeEl("div", {
+      attrs: { id: "ggpp-layer" },
+      kids: [layerBtn],
+    });
+    expect(isRightSidebarEntryCandidate(layerBtn as unknown as Element)).toBe(false);
+    expect(layer.querySelector("button")).toBe(layerBtn);
   });
 });

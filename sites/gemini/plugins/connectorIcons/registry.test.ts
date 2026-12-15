@@ -1,9 +1,13 @@
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { CustomIconSpec } from "../betterMentions/store";
 import {
   BUILTIN_CONNECTOR_NAMES,
   getConnectorIcon,
   isInsideUnsafeAncestor,
   normalizeConnectorName,
+  resolveConnectorIcon,
   tokenizeConnectorMentions,
   UNSAFE_ANCESTOR_SELECTOR,
 } from "./registry";
@@ -179,5 +183,166 @@ describe("isInsideUnsafeAncestor", () => {
     expect(isInsideUnsafeAncestor(makeNode(true))).toBe(true);
     expect(isInsideUnsafeAncestor(makeNode(false))).toBe(false);
     expect(isInsideUnsafeAncestor(null)).toBe(false);
+  });
+});
+
+
+describe("resolveConnectorIcon", () => {
+  const customIcons: Record<string, CustomIconSpec> = {
+    "mini rdc": {
+      kind: "url",
+      value: "https://example.com/mini-light.svg",
+      darkValue: "https://example.com/mini-dark.svg",
+      adaptive: true,
+    },
+    webcodex: {
+      kind: "url",
+      value: "https://example.com/webcodex.svg",
+      adaptive: true,
+    },
+    "tabbit mcp": {
+      kind: "emoji",
+      value: "🌐",
+    },
+    "helium mcp": {
+      kind: "preset",
+      id: "terminal",
+      color: "#34d399",
+    },
+    "broken custom": {
+      kind: "url",
+      value: "javascript:alert(1)",
+    },
+  };
+
+  const nativeIcons: Record<string, string> = {
+    "mini rdc": "https://gstatic.com/native-mini.png",
+    "google drive": "https://gstatic.com/native-drive.png",
+    "broken custom": "https://gstatic.com/native-fallback.png",
+    "unsafe native": "javascript:alert(2)",
+  };
+
+  test("prefers BetterMentions custom icon over native and built-in, matching case-insensitively and stripping @", () => {
+    const light = resolveConnectorIcon("@Mini   Rdc ", { customIcons, nativeIcons, isDark: false });
+    expect(light).toMatchObject({
+      source: "custom",
+      kind: "url",
+      url: "https://example.com/mini-light.svg",
+      adaptive: false,
+    });
+
+    const dark = resolveConnectorIcon("MINI RDC", { customIcons, nativeIcons, isDark: true });
+    expect(dark).toMatchObject({
+      source: "custom",
+      kind: "url",
+      url: "https://example.com/mini-dark.svg",
+      adaptive: false,
+    });
+  });
+
+  test("applies svgAdaptive only in dark mode when no dedicated darkValue URL is configured", () => {
+    const light = resolveConnectorIcon("@Webcodex", { customIcons, isDark: false });
+    expect(light).toMatchObject({
+      source: "custom",
+      kind: "url",
+      url: "https://example.com/webcodex.svg",
+      adaptive: false,
+    });
+
+    const dark = resolveConnectorIcon("webcodex", { customIcons, isDark: true });
+    expect(dark).toMatchObject({
+      source: "custom",
+      kind: "url",
+      url: "https://example.com/webcodex.svg",
+      adaptive: true,
+    });
+  });
+
+  test("supports BetterMentions emoji and preset custom icons", () => {
+    const emojiRes = resolveConnectorIcon("@Tabbit MCP", { customIcons, isDark: true });
+    expect(emojiRes).toMatchObject({
+      source: "custom",
+      kind: "emoji",
+      emoji: "🌐",
+    });
+
+    const presetRes = resolveConnectorIcon("Helium Mcp", { customIcons, isDark: true });
+    expect(presetRes.source).toBe("custom");
+    expect(presetRes.kind).toBe("preset");
+    if (presetRes.kind === "preset") {
+      expect(presetRes.presetId).toBe("terminal");
+      expect(presetRes.color).toBe("#34d399");
+      expect(presetRes.paths.length).toBeGreaterThan(0);
+    }
+  });
+
+  test("falls back to cached native icon URL (tier 2) before built-in SVG (tier 3)", () => {
+    const nativeRes = resolveConnectorIcon("@Google Drive", { customIcons, nativeIcons, isDark: true });
+    expect(nativeRes).toMatchObject({
+      source: "native",
+      kind: "url",
+      url: "https://gstatic.com/native-drive.png",
+    });
+
+    const builtinRes = resolveConnectorIcon("@Macbook RDC", { customIcons, nativeIcons, isDark: true });
+    expect(builtinRes.source).toBe("builtin");
+    expect(builtinRes.kind).toBe("svg");
+    if (builtinRes.kind === "svg") {
+      expect(builtinRes.spec.id).toBe("macbook-rdc");
+    }
+  });
+
+  test("rejects unsafe custom/native URLs and falls through to the next valid tier", () => {
+    const fellThroughToNative = resolveConnectorIcon("Broken Custom", {
+      customIcons,
+      nativeIcons,
+      isDark: false,
+    });
+    expect(fellThroughToNative).toMatchObject({
+      source: "native",
+      kind: "url",
+      url: "https://gstatic.com/native-fallback.png",
+    });
+
+    const fellThroughToBuiltin = resolveConnectorIcon("Unsafe Native", {
+      customIcons,
+      nativeIcons,
+      isDark: false,
+    });
+    expect(fellThroughToBuiltin.source).toBe("builtin");
+    expect(fellThroughToBuiltin.kind).toBe("svg");
+  });
+
+  test("supports callback-based lookup (e.g. BetterMentionsApi.getCustomIcon / getNativeIconUrl)", () => {
+    const res = resolveConnectorIcon("@Webcodex", {
+      getCustomIcon: (name) => (name.toLowerCase() === "webcodex" ? customIcons.webcodex : null),
+      isDark: true,
+    });
+    expect(res).toMatchObject({
+      source: "custom",
+      kind: "url",
+      url: "https://example.com/webcodex.svg",
+      adaptive: true,
+    });
+  });
+});
+
+describe("connectorIcons & autoConnectors custom-icon wiring", () => {
+  test("connectorIcons hides native chip text in compact mode and listens for betterMentions:icons-changed", () => {
+    const ciSrc = readFileSync(resolve(import.meta.dir, "index.ts"), "utf-8");
+    expect(ciSrc).toContain("CHIP_NATIVE_CLASS");
+    expect(ciSrc).toContain("clip: rect(0, 0, 0, 0)");
+    expect(ciSrc).toContain("opacity: 0;");
+    expect(ciSrc).toContain("pointer-events: none;");
+    expect(ciSrc).toContain('ctx.on("betterMentions:icons-changed"');
+    expect(ciSrc).toContain("filter: invert(1) hue-rotate(180deg)");
+  });
+
+  test("autoConnectors modal renders 18px connector icons on the left using shared resolver", () => {
+    const acSrc = readFileSync(resolve(import.meta.dir, "../autoConnectors/index.ts"), "utf-8");
+    expect(acSrc).toContain("resolveConnectorIcon");
+    expect(acSrc).toContain("renderResolvedConnectorIcon(resolvedIcon, { size: 18 })");
+    expect(acSrc).toContain("ggpp-ac-option-row");
+    expect(acSrc).toContain("ggpp-ac-option-icon");
   });
 });

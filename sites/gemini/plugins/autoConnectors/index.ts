@@ -2,7 +2,12 @@ import { definePlugin } from "../../shims/types";
 import { eventElement, h, icon, isVisible, sleep } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom, mergeDiscoveredConnectors } from "../autoConnectConnector";
+import type { BetterMentionsApi } from "../betterMentions";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
+import { emptyMentionState, normalizeMentionState, type MentionState } from "../betterMentions/store";
+import type { ConnectorIconsApi } from "../connectorIcons";
+import { resolveConnectorIcon, type ConnectorIconLookupContext } from "../connectorIcons/registry";
+import { renderResolvedConnectorIcon } from "../connectorIcons/render";
 import type { ChatBarApi } from "../chatBar";
 import { isActionableSendButton, type GeminiApi } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
@@ -137,11 +142,58 @@ export default definePlugin({
         color: var(--ggpp-fg-2);
         background: color-mix(in srgb, var(--ggpp-fg) 6%, transparent);
       }
+      .ggpp-ac-option-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .ggpp-ac-option-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        flex: 0 0 18px;
+      }
+      .ggpp-ac-option-icon img,
+      .ggpp-ac-option-icon svg {
+        width: 18px;
+        height: 18px;
+        display: block;
+        object-fit: contain;
+      }
+      .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive {
+        filter: invert(1) hue-rotate(180deg);
+      }
     `);
 
     let assigned = await ctx.data.get<Record<string, string[]>>("assigned", {});
     let catalog = normalizeConnectorList(await ctx.data.get<string[]>("catalog", []));
     let paused = !!(await ctx.data.get<boolean>("paused", false));
+    let fallbackMentionState: MentionState = emptyMentionState();
+    try {
+      const rawBm = await ctx.data.global?.get<unknown>("betterMentions:state", null);
+      if (rawBm) fallbackMentionState = normalizeMentionState(rawBm);
+    } catch {
+      /* optional fallback */
+    }
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key === "betterMentions:state") {
+        fallbackMentionState = normalizeMentionState(value);
+      }
+    });
+
+    const getIconLookupContext = (): ConnectorIconLookupContext => {
+      const bm = ctx.tryUse<BetterMentionsApi>("betterMentions");
+      const ci = ctx.tryUse<ConnectorIconsApi>("connectorIcons");
+      return {
+        getCustomIcon: bm?.getCustomIcon ? (n) => bm.getCustomIcon(n) : undefined,
+        customIcons: bm?.listCustomIcons ? bm.listCustomIcons() : fallbackMentionState.icons,
+        getNativeIconUrl: (n) => bm?.getNativeIconUrl?.(n) ?? ci?.getNativeIconUrl?.(n) ?? null,
+        nativeIcons: ci?.listNativeIcons?.() ?? bm?.listNativeIcons?.() ?? undefined,
+        isDark: gemini.theme() === "dark",
+      };
+    };
 
     const saveAssigned = () => ctx.data.set("assigned", assigned);
     const saveCatalog = () => ctx.data.set("catalog", catalog);
@@ -448,13 +500,20 @@ export default definePlugin({
             ),
           );
         } else {
+          const iconLookup = getIconLookupContext();
           list.replaceChildren(
             ...options.map((name) => {
               const active = selectedKeys.has(name.toLowerCase());
+              const resolvedIcon = resolveConnectorIcon(name, iconLookup);
+              const iconWrap = h(
+                "span",
+                { class: "ggpp-ac-option-icon", "aria-hidden": "true" },
+                renderResolvedConnectorIcon(resolvedIcon, { size: 18 }),
+              );
               return h(
                 "button",
                 {
-                  class: "ggpp-menu-item",
+                  class: "ggpp-menu-item ggpp-ac-option-row",
                   type: "button",
                   onclick: () => {
                     const next = active
@@ -464,6 +523,7 @@ export default definePlugin({
                     draw();
                   },
                 },
+                iconWrap,
                 h("span", { style: { flex: "1", textAlign: "left" } }, `@${name}`),
                 active && icon(I.check, 16),
               );

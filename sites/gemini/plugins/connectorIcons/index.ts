@@ -3,60 +3,85 @@ import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom, mergeDiscoveredConnectors } from "../autoConnectConnector";
 import type { AutoConnectorsApi } from "../autoConnectors";
+import type { BetterMentionsApi } from "../betterMentions";
+import {
+  emptyMentionState,
+  normalizeMentionKey,
+  normalizeMentionState,
+  sanitizeIconUrl,
+  type MentionState,
+} from "../betterMentions/store";
 import type { GeminiApi } from "../gemini";
 import {
   BUILTIN_CONNECTOR_NAMES,
-  getConnectorIcon,
   isInsideUnsafeAncestor,
   normalizeConnectorName,
+  resolveConnectorIcon,
   tokenizeConnectorMentions,
-  type ConnectorIconSpec,
+  type ConnectorIconLookupContext,
+  type ResolvedConnectorIcon,
 } from "./registry";
+import {
+  extractNativeConnectorIconsFromDom,
+  renderResolvedConnectorIcon,
+} from "./render";
 
-const SVG_NS = "http://www.w3.org/2000/svg";
+export interface ConnectorIconsApi {
+  getNativeIconUrl(name: string): string | null;
+  listNativeIcons(): Record<string, string>;
+}
+
 const BADGE_CLASS = "ggpp-ci-badge";
 const CHIP_ICON_CLASS = "ggpp-ci-chip-icon";
+const CHIP_NATIVE_CLASS = "ggpp-ci-chip-native";
 const CHIP_ENHANCED_CLASS = "ggpp-ci-chip-enhanced";
 const COMPACT_ROOT_CLASS = "ggpp-ci-compact";
+const ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
 const NATIVE_CHIP_SEL =
   "[data-at-mention-chip], .query-mention-chip, [data-mention-name], .mention-chip";
 
-/**
- * Trusted-Types-safe inline SVG builder: parses simple static `<svg>...</svg>` strings
- * from the connector registry into real SVG DOM elements without `innerHTML` or `DOMParser`.
- */
-function buildSvgFromMarkup(markup: string): SVGElement {
-  const root = document.createElementNS(SVG_NS, "svg");
-  const openTagMatch = markup.match(/^<svg\b([^>]*)>/i);
-  if (openTagMatch) {
-    for (const attr of openTagMatch[1].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
-      if (attr[1] !== "xmlns") root.setAttribute(attr[1], attr[2]);
-    }
+function iconSignature(isDark: boolean, resolved: ResolvedConnectorIcon): string {
+  if (resolved.kind === "url") {
+    return `${isDark ? 1 : 0}|${resolved.source}|url|${resolved.url}|${resolved.adaptive ? 1 : 0}`;
   }
-  const inner = markup.replace(/^<svg\b[^>]*>/i, "").replace(/<\/svg>\s*$/i, "");
-  for (const tagMatch of inner.matchAll(/<([a-zA-Z]+)\b([^>]*)\/?>/g)) {
-    const child = document.createElementNS(SVG_NS, tagMatch[1]);
-    for (const attr of tagMatch[2].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
-      child.setAttribute(attr[1], attr[2]);
-    }
-    root.appendChild(child);
+  if (resolved.kind === "emoji") {
+    return `${isDark ? 1 : 0}|${resolved.source}|emoji|${resolved.emoji}`;
   }
-  return root;
+  if (resolved.kind === "preset") {
+    return `${isDark ? 1 : 0}|${resolved.source}|preset|${resolved.presetId}|${resolved.color}`;
+  }
+  return `${isDark ? 1 : 0}|builtin|svg|${resolved.spec.id}|${resolved.color}`;
 }
 
-function createConnectorBadge(raw: string, name: string, spec: ConnectorIconSpec): HTMLSpanElement {
-  const iconWrap = h("span", { class: "ggpp-ci-icon", "aria-hidden": "true" });
-  iconWrap.appendChild(buildSvgFromMarkup(spec.svg));
+function createConnectorBadge(
+  raw: string,
+  name: string,
+  resolved: ResolvedConnectorIcon,
+  sig: string,
+): HTMLSpanElement {
+  const iconWrap = h(
+    "span",
+    { class: "ggpp-ci-icon", "aria-hidden": "true" },
+    renderResolvedConnectorIcon(resolved, { size: 16, adaptiveClass: ADAPTIVE_CLASS }),
+  );
 
   const badge = h(
     "span",
     {
       class: BADGE_CLASS,
       "data-ggpp-connector": raw,
-      "data-ggpp-connector-id": spec.id,
+      "data-ggpp-ci-name": name,
+      "data-ggpp-ci-source": resolved.source,
+      "data-ggpp-ci-sig": sig,
+      "data-ggpp-connector-id":
+        resolved.kind === "svg"
+          ? resolved.spec.id
+          : resolved.kind === "preset"
+            ? resolved.presetId
+            : resolved.source,
       title: raw,
       "aria-label": raw,
-      style: `--ggpp-ci-color: ${spec.color}`,
+      style: `--ggpp-ci-color: ${resolved.color}`,
     },
     iconWrap,
     // Visually hidden `@Name` text so copy-paste preserves the original `@Connector` mention verbatim.
@@ -132,14 +157,20 @@ export default definePlugin({
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 14px;
-        height: 14px;
+        width: 16px;
+        height: 16px;
         flex: 0 0 auto;
       }
-      .${BADGE_CLASS} .ggpp-ci-icon svg {
-        width: 14px;
-        height: 14px;
+      .${BADGE_CLASS} .ggpp-ci-icon svg,
+      .${BADGE_CLASS} .ggpp-ci-icon img {
+        width: 16px;
+        height: 16px;
         display: block;
+        object-fit: contain;
+      }
+      .${BADGE_CLASS} .ggpp-ci-icon img.${ADAPTIVE_CLASS},
+      .${CHIP_ICON_CLASS} img.${ADAPTIVE_CLASS} {
+        filter: invert(1) hue-rotate(180deg);
       }
       .${BADGE_CLASS} .ggpp-ci-label {
         color: var(--gem-sys-color--on-surface, inherit);
@@ -155,9 +186,12 @@ export default definePlugin({
         padding: 0;
         margin: -1px;
         overflow: hidden;
+        clip: rect(0, 0, 0, 0);
         clip-path: inset(50%);
         white-space: nowrap;
         border: 0;
+        opacity: 0;
+        pointer-events: none;
         font-size: 1px;
       }
       html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS} {
@@ -171,21 +205,56 @@ export default definePlugin({
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 14px;
-        height: 14px;
+        width: 17px;
+        height: 17px;
         margin-right: 4px;
         color: var(--ggpp-ci-color, #8ab4f8);
         flex: 0 0 auto;
-        vertical-align: -0.15em;
+        vertical-align: -0.18em;
       }
-      .${CHIP_ICON_CLASS} svg {
-        width: 14px;
-        height: 14px;
+      .${CHIP_ICON_CLASS} svg,
+      .${CHIP_ICON_CLASS} img {
+        width: 17px;
+        height: 17px;
         display: block;
+        object-fit: contain;
       }
       .${CHIP_ENHANCED_CLASS} {
+        position: relative;
         display: inline-flex;
         align-items: center;
+        vertical-align: -0.18em;
+      }
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} {
+        display: inline-flex;
+        align-items: center;
+      }
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} > img,
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} > svg {
+        display: none;
+      }
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS} {
+        gap: 0;
+        padding-left: 3px;
+        padding-right: 3px;
+      }
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS} .${CHIP_ICON_CLASS} {
+        margin-right: 0;
+      }
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+        opacity: 0;
+        pointer-events: none;
+        font-size: 1px;
       }
     `);
 
@@ -195,8 +264,49 @@ export default definePlugin({
     );
     let knownNames: string[] = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
 
+    const nativeIcons: Record<string, string> = {};
+    try {
+      const savedNative = await ctx.data.get<Record<string, unknown>>("nativeIcons", {});
+      if (savedNative && typeof savedNative === "object") {
+        for (const [k, v] of Object.entries(savedNative)) {
+          const nk = normalizeMentionKey(k.replace(/^@+/, ""));
+          const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
+          if (nk && safe) nativeIcons[nk] = safe;
+        }
+      }
+    } catch {
+      /* ignore corrupted native icon cache */
+    }
+
+    let fallbackMentionState: MentionState = emptyMentionState();
+    try {
+      const rawBm = await ctx.data.global?.get<unknown>("betterMentions:state", null);
+      if (rawBm) fallbackMentionState = normalizeMentionState(rawBm);
+    } catch {
+      /* optional fallback */
+    }
+
     const saveLearned = () => {
       void ctx.data.set("learned", learned);
+    };
+
+    let saveNativeTimer: number | null = null;
+    const scheduleSaveNativeIcons = () => {
+      if (saveNativeTimer !== null) return;
+      saveNativeTimer = window.setTimeout(() => {
+        saveNativeTimer = null;
+        void ctx.data.set("nativeIcons", { ...nativeIcons });
+      }, 400);
+    };
+
+    const recordNativeIcon = (name: string, rawUrl: string): boolean => {
+      const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+      const safe = sanitizeIconUrl(rawUrl);
+      if (!key || !safe) return false;
+      if (nativeIcons[key] === safe) return false;
+      nativeIcons[key] = safe;
+      scheduleSaveNativeIcons();
+      return true;
     };
 
     const mergeKnown = (incoming: readonly string[]): boolean => {
@@ -206,6 +316,30 @@ export default definePlugin({
       knownNames = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
       saveLearned();
       return true;
+    };
+
+    const isDarkTheme = (): boolean => {
+      try {
+        return gemini.theme() === "dark";
+      } catch {
+        return false;
+      }
+    };
+
+    const getLookupContext = (): ConnectorIconLookupContext => {
+      const bm = ctx.tryUse<BetterMentionsApi>("betterMentions");
+      return {
+        getCustomIcon: bm?.getCustomIcon ? (name) => bm.getCustomIcon(name) : undefined,
+        customIcons: bm?.listCustomIcons ? bm.listCustomIcons() : fallbackMentionState.icons,
+        getNativeIconUrl: (name) => {
+          const fromBm = bm?.getNativeIconUrl?.(name);
+          if (fromBm) return fromBm;
+          const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+          return key ? nativeIcons[key] ?? null : null;
+        },
+        nativeIcons,
+        isDark: isDarkTheme(),
+      };
     };
 
     const discoverConnectors = (): boolean => {
@@ -218,8 +352,27 @@ export default definePlugin({
         /* optional dependency */
       }
       try {
+        const bm = ctx.tryUse<BetterMentionsApi>("betterMentions");
+        const customMap = bm?.listCustomIcons?.() ?? fallbackMentionState.icons;
+        for (const key of Object.keys(customMap)) {
+          if (key) discovered.push(key);
+        }
+      } catch {
+        /* optional dependency */
+      }
+      try {
         const domFound = extractConnectorsFromDom(document);
         if (domFound.length) discovered.push(...domFound);
+      } catch {
+        /* ignore */
+      }
+      try {
+        const nativeFound = extractNativeConnectorIconsFromDom(document);
+        let nativeChanged = false;
+        for (const [k, url] of Object.entries(nativeFound)) {
+          if (recordNativeIcon(k, url)) nativeChanged = true;
+        }
+        if (nativeChanged) refreshIcons();
       } catch {
         /* ignore */
       }
@@ -228,6 +381,55 @@ export default definePlugin({
 
     const createdBadges = new Set<HTMLSpanElement>();
     const enhancedChips = new Set<HTMLElement>();
+
+    const refreshIcons = () => {
+      const lookup = getLookupContext();
+      const isDark = Boolean(lookup.isDark);
+
+      for (const badge of Array.from(createdBadges)) {
+        if (!badge.isConnected) {
+          createdBadges.delete(badge);
+          continue;
+        }
+        const name = badge.getAttribute("data-ggpp-ci-name") ?? badge.getAttribute("data-ggpp-connector") ?? "";
+        if (!name) continue;
+        const resolved = resolveConnectorIcon(name, lookup);
+        const sig = iconSignature(isDark, resolved);
+        if (badge.getAttribute("data-ggpp-ci-sig") === sig) continue;
+
+        const iconWrap = badge.querySelector<HTMLElement>(".ggpp-ci-icon");
+        if (iconWrap) {
+          iconWrap.replaceChildren(
+            renderResolvedConnectorIcon(resolved, { size: 16, adaptiveClass: ADAPTIVE_CLASS }),
+          );
+        }
+        badge.style.setProperty("--ggpp-ci-color", resolved.color);
+        badge.setAttribute("data-ggpp-ci-source", resolved.source);
+        badge.setAttribute("data-ggpp-ci-sig", sig);
+      }
+
+      for (const chip of Array.from(enhancedChips)) {
+        if (!chip.isConnected) {
+          enhancedChips.delete(chip);
+          continue;
+        }
+        const name = chip.getAttribute("data-ggpp-ci-name") ?? "";
+        if (!name) continue;
+        const resolved = resolveConnectorIcon(name, lookup);
+        const sig = iconSignature(isDark, resolved);
+        if (chip.getAttribute("data-ggpp-ci-sig") === sig) continue;
+
+        const iconEl = chip.querySelector<HTMLElement>(`:scope > .${CHIP_ICON_CLASS}`);
+        if (iconEl) {
+          iconEl.style.setProperty("--ggpp-ci-color", resolved.color);
+          iconEl.replaceChildren(
+            renderResolvedConnectorIcon(resolved, { size: 17, adaptiveClass: ADAPTIVE_CLASS }),
+          );
+        }
+        chip.setAttribute("data-ggpp-ci-source", resolved.source);
+        chip.setAttribute("data-ggpp-ci-sig", sig);
+      }
+    };
 
     const restoreBadges = () => {
       const parents = new Set<Node>();
@@ -252,9 +454,23 @@ export default definePlugin({
     const restoreChips = () => {
       for (const chip of enhancedChips) {
         if (!chip.isConnected) continue;
+        chip.querySelectorAll(`:scope > .${CHIP_ICON_CLASS}`).forEach((el) => el.remove());
+        const nativeWrap = chip.querySelector<HTMLElement>(`:scope > .${CHIP_NATIVE_CLASS}`);
+        if (nativeWrap) {
+          while (nativeWrap.firstChild) {
+            chip.insertBefore(nativeWrap.firstChild, nativeWrap);
+          }
+          nativeWrap.remove();
+        }
         chip.classList.remove(CHIP_ENHANCED_CLASS);
         chip.removeAttribute("data-ggpp-ci-chip");
-        chip.querySelectorAll(`.${CHIP_ICON_CLASS}`).forEach((el) => el.remove());
+        chip.removeAttribute("data-ggpp-ci-name");
+        chip.removeAttribute("data-ggpp-ci-sig");
+        chip.removeAttribute("data-ggpp-ci-source");
+        if (chip.getAttribute("data-ggpp-ci-added-title") === "1") {
+          chip.removeAttribute("title");
+          chip.removeAttribute("data-ggpp-ci-added-title");
+        }
       }
       enhancedChips.clear();
     };
@@ -263,12 +479,15 @@ export default definePlugin({
       if (ctx.settings.replaceInMessages === false) return;
       const targets = Array.from(queryEl.querySelectorAll<HTMLElement>(gemini.SEL.userText));
       const roots = targets.length ? targets : [queryEl];
+      const lookup = getLookupContext();
+      const isDark = Boolean(lookup.isDark);
 
       for (const root of roots) {
         if (isInsideUnsafeAncestor(root)) continue;
         const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
           acceptNode(node) {
             if (isInsideUnsafeAncestor(node)) return NodeFilter.FILTER_REJECT;
+            if ((node.parentElement)?.closest(`.${CHIP_ENHANCED_CLASS}`)) return NodeFilter.FILTER_REJECT;
             const val = node.textContent ?? "";
             return val.includes("@") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
           },
@@ -287,8 +506,9 @@ export default definePlugin({
             if (seg.type === "text") {
               frag.appendChild(document.createTextNode(seg.text));
             } else {
-              const spec = getConnectorIcon(seg.name);
-              const badge = createConnectorBadge(seg.raw, seg.name, spec);
+              const resolved = resolveConnectorIcon(seg.name, lookup);
+              const sig = iconSignature(isDark, resolved);
+              const badge = createConnectorBadge(seg.raw, seg.name, resolved, sig);
               createdBadges.add(badge);
               frag.appendChild(badge);
             }
@@ -301,10 +521,18 @@ export default definePlugin({
     const enhanceChipsIn = (root: ParentNode = document) => {
       if (ctx.settings.enhanceConnectorChips === false) return;
       const chips = Array.from(root.querySelectorAll<HTMLElement>(NATIVE_CHIP_SEL));
+      if (!chips.length) return;
+      const lookup = getLookupContext();
+      const isDark = Boolean(lookup.isDark);
+
       for (const chip of chips) {
-        if (chip.getAttribute("data-ggpp-ci-chip") === "1") continue;
-        if (isInsideUnsafeAncestor(chip)) continue;
-        if (chip.querySelector(`.${CHIP_ICON_CLASS}, svg, img`)) continue;
+        if (isInsideUnsafeAncestor(chip.parentElement) || chip.closest(`.${BADGE_CLASS}`)) continue;
+
+        if (chip.getAttribute("data-ggpp-ci-chip") === "1") {
+          enhancedChips.add(chip);
+          continue;
+        }
+
         const rawName =
           chip.getAttribute("data-mention-name") ||
           chip.getAttribute("aria-label") ||
@@ -313,17 +541,45 @@ export default definePlugin({
         const clean = normalizeConnectorName(rawName);
         if (!clean || clean.length > 60) continue;
 
-        const spec = getConnectorIcon(clean);
-        const iconEl = h("span", {
-          class: CHIP_ICON_CLASS,
-          "aria-hidden": "true",
-          style: `--ggpp-ci-color: ${spec.color}`,
-        });
-        iconEl.appendChild(buildSvgFromMarkup(spec.svg));
-        chip.prepend(iconEl);
+        // Capture any loaded native <img> icon URL from the chip before wrapping its children.
+        const nativeImg = chip.querySelector<HTMLImageElement>(
+          `img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`,
+        );
+        if (nativeImg && !(nativeImg.complete && nativeImg.naturalWidth === 0)) {
+          const src = (nativeImg.getAttribute("src") ?? nativeImg.src ?? "").trim();
+          if (src) recordNativeIcon(clean, src);
+        }
+
+        const resolved = resolveConnectorIcon(clean, lookup);
+        const sig = iconSignature(isDark, resolved);
+
+        // Wrap original chip contents into `.ggpp-ci-chip-native` so compact mode hides visible
+        // label text while preserving copy-paste and allowing clean restoration on disable.
+        const nativeWrap = h("span", { class: CHIP_NATIVE_CLASS });
+        while (chip.firstChild) {
+          nativeWrap.appendChild(chip.firstChild);
+        }
+
+        const iconEl = h(
+          "span",
+          {
+            class: CHIP_ICON_CLASS,
+            "aria-hidden": "true",
+            style: `--ggpp-ci-color: ${resolved.color}`,
+          },
+          renderResolvedConnectorIcon(resolved, { size: 17, adaptiveClass: ADAPTIVE_CLASS }),
+        );
+
+        chip.append(iconEl, nativeWrap);
         chip.classList.add(CHIP_ENHANCED_CLASS);
         chip.setAttribute("data-ggpp-ci-chip", "1");
-        if (!chip.getAttribute("title")) chip.setAttribute("title", `@${clean}`);
+        chip.setAttribute("data-ggpp-ci-name", clean);
+        chip.setAttribute("data-ggpp-ci-source", resolved.source);
+        chip.setAttribute("data-ggpp-ci-sig", sig);
+        if (!chip.getAttribute("title")) {
+          chip.setAttribute("title", `@${clean}`);
+          chip.setAttribute("data-ggpp-ci-added-title", "1");
+        }
         enhancedChips.add(chip);
       }
     };
@@ -336,6 +592,7 @@ export default definePlugin({
       if (ctx.settings.enhanceConnectorChips !== false) {
         enhanceChipsIn(document);
       }
+      refreshIcons();
     };
 
     const applySettings = () => {
@@ -359,11 +616,44 @@ export default definePlugin({
       }, 180);
     };
 
+    let bmUnsub: (() => void) | null = null;
+    let boundBmApi: BetterMentionsApi | null = null;
+    const bindBetterMentionsSub = () => {
+      const bm = ctx.tryUse<BetterMentionsApi>("betterMentions") ?? null;
+      if (!bm || bm === boundBmApi) return;
+      bmUnsub?.();
+      boundBmApi = bm;
+      bmUnsub = bm.subscribe?.(() => {
+        discoverConnectors();
+        refreshIcons();
+      }) ?? null;
+    };
+
+    bindBetterMentionsSub();
     applySettings();
 
     ctx.on("settings:connectorIcons", applySettings);
     ctx.on("gemini:route", scheduleSweep);
     ctx.on("gemini:response-end", scheduleSweep);
+    ctx.on("betterMentions:icons-changed", () => {
+      bindBetterMentionsSub();
+      discoverConnectors();
+      refreshIcons();
+    });
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key !== "betterMentions:state") return;
+      fallbackMentionState = normalizeMentionState(value);
+      discoverConnectors();
+      refreshIcons();
+    });
+
+    ctx.provide("connectorIcons", {
+      getNativeIconUrl: (name: string) => {
+        const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+        return key ? nativeIcons[key] ?? null : null;
+      },
+      listNativeIcons: () => ({ ...nativeIcons }),
+    } satisfies ConnectorIconsApi);
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.userQuery, (el) => {
@@ -378,11 +668,33 @@ export default definePlugin({
       mo.observe(document.body, { childList: true, subtree: true });
     }
 
+    // Re-render icons automatically when Gemini switches between light and dark theme.
+    const themeMo = new MutationObserver(() => refreshIcons());
+    if (document.body) {
+      themeMo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    }
+    themeMo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-ggpp-theme"],
+    });
+    const mql = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    const onSchemeChange = () => refreshIcons();
+    mql?.addEventListener?.("change", onSchemeChange);
+
     ctx.cleanup(() => {
+      bmUnsub?.();
+      bmUnsub = null;
+      boundBmApi = null;
       mo.disconnect();
+      themeMo.disconnect();
+      mql?.removeEventListener?.("change", onSchemeChange);
       if (sweepTimer !== null) {
         clearTimeout(sweepTimer);
         sweepTimer = null;
+      }
+      if (saveNativeTimer !== null) {
+        clearTimeout(saveNativeTimer);
+        saveNativeTimer = null;
       }
       document.documentElement.classList.remove(COMPACT_ROOT_CLASS);
       restoreBadges();

@@ -69,16 +69,27 @@ export default definePlugin({
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .logo-pill-label-container {
         gap: 0 !important; padding-inline-end: 0 !important;
       }
-      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
-      body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]) {
-        min-width: 0 !important; width: max-content !important;
-      }
       body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) {
         min-width: 0 !important; width: auto !important;
       }
-      body.ggpp-ms-compact-menu gem-menu-item:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) > .container,
+      body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .mat-mdc-menu-panel:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .mat-mdc-menu-content:has([data-test-id^="bard-mode-option-"]) {
+        min-width: 0 !important; width: max-content !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item,
       body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] {
-        min-width: 0 !important; padding-inline-end: 12px !important; margin-inline-end: 0 !important;
+        min-width: 0 !important; padding-inline-end: 0 !important; margin-inline-end: 0 !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item-content,
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] gem-menu-item-content {
+        min-width: 0 !important; padding-inline-end: 10px !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) .trailing-container:not(:has(*)),
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] .trailing-container:not(:has(*)) {
+        display: none !important; width: 0 !important; min-width: 0 !important;
       }
       .ggpp-ms-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
       .ggpp-ms-row > span { flex: 1; min-width: 0; }

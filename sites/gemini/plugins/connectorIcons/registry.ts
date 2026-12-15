@@ -1,3 +1,10 @@
+import {
+  getIconPreset,
+  normalizeMentionKey,
+  sanitizeIconUrl,
+  type CustomIconSpec,
+} from "../betterMentions/store";
+
 /**
  * Pure registry and mention-tokenization helpers for ConnectorIcons.
  * Maps built-in Google Workspace / Gemini connectors and common MCP connectors
@@ -418,4 +425,177 @@ export function isInsideUnsafeAncestor(node: Node | null | undefined): boolean {
       : ((node as { parentElement?: Element | null }).parentElement ?? null);
   if (!el || typeof el.closest !== "function") return false;
   return Boolean(el.closest(UNSAFE_ANCESTOR_SELECTOR));
+}
+
+
+export type ResolvedConnectorIcon =
+  | {
+      source: "custom";
+      kind: "url";
+      url: string;
+      adaptive: boolean;
+      color: string;
+    }
+  | {
+      source: "custom";
+      kind: "emoji";
+      emoji: string;
+      color: string;
+    }
+  | {
+      source: "custom";
+      kind: "preset";
+      presetId: string;
+      paths: readonly string[];
+      color: string;
+    }
+  | {
+      source: "native";
+      kind: "url";
+      url: string;
+      adaptive: false;
+      color: string;
+    }
+  | {
+      source: "builtin";
+      kind: "svg";
+      spec: ConnectorIconSpec;
+      color: string;
+    };
+
+export interface ConnectorIconLookupContext {
+  customIcons?: Readonly<Record<string, CustomIconSpec>> | null;
+  getCustomIcon?: (name: string) => CustomIconSpec | null | undefined;
+  nativeIcons?: Readonly<Record<string, string>> | null;
+  getNativeIconUrl?: (name: string) => string | null | undefined;
+  isDark?: boolean;
+}
+
+function lookupNormalizedRecord<T>(
+  map: Readonly<Record<string, T>> | null | undefined,
+  strippedKey: string,
+  rawKey: string,
+): T | null {
+  if (!map) return null;
+  if (strippedKey && Object.prototype.hasOwnProperty.call(map, strippedKey)) {
+    return map[strippedKey] ?? null;
+  }
+  if (rawKey && Object.prototype.hasOwnProperty.call(map, rawKey)) {
+    return map[rawKey] ?? null;
+  }
+  for (const [k, v] of Object.entries(map)) {
+    const nk = normalizeMentionKey(k.replace(/^@+/, ""));
+    if (nk && (nk === strippedKey || nk === rawKey)) return v ?? null;
+  }
+  return null;
+}
+
+/**
+ * Resolve a connector icon using strict 3-tier priority:
+ * 1) User's custom icon configured in BetterMentions (respecting dark-mode URL and svgAdaptive)
+ * 2) Cached native <img> icon URL captured from Gemini's `@` mention menu / chips
+ * 3) Built-in SVG icon from `registry.ts`
+ */
+export function resolveConnectorIcon(
+  rawName: string,
+  lookup: ConnectorIconLookupContext = {},
+): ResolvedConnectorIcon {
+  const clean = normalizeConnectorName(rawName);
+  const strippedKey = normalizeMentionKey(clean);
+  const rawKey = normalizeMentionKey(String(rawName ?? ""));
+  const isDark = Boolean(lookup.isDark);
+  const fallbackSpec = getConnectorIcon(clean || rawName);
+
+  // Tier 1: User's custom icon from BetterMentions
+  let custom: CustomIconSpec | null = null;
+  if (typeof lookup.getCustomIcon === "function") {
+    custom = lookup.getCustomIcon(clean) ?? (rawName !== clean ? lookup.getCustomIcon(rawName) ?? null : null);
+  }
+  if (!custom && lookup.customIcons) {
+    custom = lookupNormalizedRecord(lookup.customIcons, strippedKey, rawKey);
+  }
+
+  if (custom) {
+    if (custom.kind === "url") {
+      const safeDark = typeof custom.darkValue === "string" ? sanitizeIconUrl(custom.darkValue) : null;
+      const safeLight = typeof custom.value === "string" ? sanitizeIconUrl(custom.value) : null;
+      if (isDark && safeDark) {
+        return {
+          source: "custom",
+          kind: "url",
+          url: safeDark,
+          adaptive: false,
+          color: fallbackSpec.color,
+        };
+      }
+      if (safeLight) {
+        return {
+          source: "custom",
+          kind: "url",
+          url: safeLight,
+          adaptive: Boolean(isDark && !safeDark && custom.adaptive),
+          color: fallbackSpec.color,
+        };
+      }
+      if (safeDark) {
+        return {
+          source: "custom",
+          kind: "url",
+          url: safeDark,
+          adaptive: false,
+          color: fallbackSpec.color,
+        };
+      }
+    } else if (custom.kind === "emoji") {
+      const emoji = String(custom.value ?? "").trim();
+      if (emoji) {
+        return {
+          source: "custom",
+          kind: "emoji",
+          emoji,
+          color: fallbackSpec.color,
+        };
+      }
+    } else if (custom.kind === "preset") {
+      const preset = getIconPreset(custom.id);
+      if (preset) {
+        return {
+          source: "custom",
+          kind: "preset",
+          presetId: preset.id,
+          paths: preset.paths,
+          color: custom.color || preset.defaultColor,
+        };
+      }
+    }
+  }
+
+  // Tier 2: Cached native icon URL from Gemini's `@` mention menu
+  let rawNative: string | null = null;
+  if (typeof lookup.getNativeIconUrl === "function") {
+    rawNative =
+      lookup.getNativeIconUrl(clean) ??
+      (rawName !== clean ? lookup.getNativeIconUrl(rawName) ?? null : null);
+  }
+  if (!rawNative && lookup.nativeIcons) {
+    rawNative = lookupNormalizedRecord(lookup.nativeIcons, strippedKey, rawKey);
+  }
+  const safeNative = rawNative ? sanitizeIconUrl(rawNative) : null;
+  if (safeNative) {
+    return {
+      source: "native",
+      kind: "url",
+      url: safeNative,
+      adaptive: false,
+      color: fallbackSpec.color,
+    };
+  }
+
+  // Tier 3: Built-in SVG from registry.ts
+  return {
+    source: "builtin",
+    kind: "svg",
+    spec: fallbackSpec,
+    color: fallbackSpec.color,
+  };
 }

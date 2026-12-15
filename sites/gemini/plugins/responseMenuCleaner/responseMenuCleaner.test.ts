@@ -1,0 +1,553 @@
+import { describe, expect, test } from "bun:test";
+import {
+  findLikeButton,
+  findOrphanedDividers,
+  findStarButton,
+  isLikeButton,
+  isLikeButtonActive,
+  isProtectedGgppElement,
+  isResponseMoreTrigger,
+  isResponseOverflowMenu,
+  isStarButtonActive,
+  matchBuiltInResponseItem,
+  matchesCustomHidden,
+  resolveClickableTarget,
+  RESPONSE_MENU_ITEMS,
+  shouldHideResponseItem,
+  type ElementLike,
+} from "./rules";
+
+interface FakeNode extends ElementLike {
+  tagName: string;
+  className: string;
+  attrs: Record<string, string>;
+  children: FakeNode[];
+  parentElement: FakeNode | null;
+  hidden: boolean;
+  style: { display: string };
+  dataset: Record<string, string>;
+  listeners: Record<string, ((e: any) => void)[]>;
+  classList: {
+    contains: (c: string) => boolean;
+    add: (...cs: string[]) => void;
+    remove: (...cs: string[]) => void;
+    toggle: (c: string, force?: boolean) => boolean;
+  };
+  setAttribute: (k: string, v: string) => void;
+  getAttribute: (k: string) => string | null;
+  append: (...nodes: FakeNode[]) => void;
+  insertBefore: (node: FakeNode, ref: FakeNode | null) => FakeNode;
+  remove: () => void;
+  addEventListener: (ev: string, fn: (e: any) => void) => void;
+  click: () => void;
+}
+
+function matchesSimple(node: FakeNode, sel: string): boolean {
+  return sel
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .some((part) => {
+      // Split compound selector like button.ggpp-star-btn or .cls[attr="val"]
+      const attrMatches = Array.from(part.matchAll(/\[([^\]=^$*]+)(?:([*^$]?)=['"]?([^'"\]]+)['"]?)?(?:\s+i)?\]/gi));
+      const base = part.replace(/\[[^\]]+\]/g, "");
+      const classes = base.match(/\.[A-Za-z0-9_-]+/g)?.map((c) => c.slice(1)) ?? [];
+      const idMatch = base.match(/#([A-Za-z0-9_-]+)/);
+      const tag = base.replace(/[.#][A-Za-z0-9_-]+/g, "").trim().toLowerCase();
+
+      if (tag && node.tagName.toLowerCase() !== tag) return false;
+      if (idMatch && node.attrs.id !== idMatch[1]) return false;
+      for (const cls of classes) {
+        if (!node.classList.contains(cls)) return false;
+      }
+      for (const m of attrMatches) {
+        const attrName = m[1].trim();
+        const op = m[2] ?? "";
+        const expected = m[3];
+        const actual = node.getAttribute(attrName);
+        if (actual == null) return false;
+        if (expected !== undefined) {
+          const ci = /i\]$/i.test(m[0]);
+          const a = ci ? actual.toLowerCase() : actual;
+          const b = ci ? expected.toLowerCase() : expected;
+          if (op === "" && a !== b) return false;
+          if (op === "*" && !a.includes(b)) return false;
+          if (op === "^" && !a.startsWith(b)) return false;
+          if (op === "$" && !a.endsWith(b)) return false;
+        }
+      }
+      return true;
+    });
+}
+
+function makeNode(
+  tagName: string,
+  opts: {
+    className?: string;
+    text?: string;
+    attrs?: Record<string, string>;
+    children?: FakeNode[];
+    hidden?: boolean;
+  } = {},
+): FakeNode {
+  const classes = new Set((opts.className ?? "").split(/\s+/).filter(Boolean));
+  const attrs: Record<string, string> = { ...(opts.attrs ?? {}) };
+  let ownText = opts.text ?? "";
+  const children: FakeNode[] = [];
+  const listeners: Record<string, ((e: any) => void)[]> = {};
+
+  const node: FakeNode = {
+    tagName: tagName.toUpperCase(),
+    get className() {
+      return Array.from(classes).join(" ");
+    },
+    set className(v: string) {
+      classes.clear();
+      for (const c of v.split(/\s+/).filter(Boolean)) classes.add(c);
+    },
+    attrs,
+    children,
+    parentElement: null,
+    hidden: opts.hidden ?? false,
+    style: { display: "" },
+    dataset: new Proxy(
+      {},
+      {
+        get: (_, prop: string) => {
+          const kebab = "data-" + prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+          return attrs[kebab];
+        },
+        set: (_, prop: string, val: string) => {
+          const kebab = "data-" + prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
+          attrs[kebab] = String(val);
+          return true;
+        },
+      },
+    ),
+    listeners,
+    get textContent() {
+      if (!children.length) return ownText;
+      return [ownText, ...children.map((c) => c.textContent ?? "")].filter(Boolean).join(" ");
+    },
+    set textContent(v: string | null) {
+      ownText = v ?? "";
+      children.length = 0;
+    },
+    classList: {
+      contains: (c: string) => classes.has(c),
+      add: (...cs: string[]) => cs.forEach((c) => classes.add(c)),
+      remove: (...cs: string[]) => cs.forEach((c) => classes.delete(c)),
+      toggle: (c: string, force?: boolean) => {
+        const next = force === undefined ? !classes.has(c) : force;
+        if (next) classes.add(c);
+        else classes.delete(c);
+        return next;
+      },
+    },
+    setAttribute(k: string, v: string) {
+      if (k === "class") {
+        node.className = v;
+      } else {
+        attrs[k] = String(v);
+      }
+    },
+    getAttribute(k: string) {
+      if (k === "class") return node.className;
+      return k in attrs ? attrs[k] : null;
+    },
+    matches(sel: string) {
+      return matchesSimple(node, sel);
+    },
+    closest(sel: string) {
+      let cur: FakeNode | null = node;
+      while (cur) {
+        if (matchesSimple(cur, sel)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    },
+    querySelector(sel: string) {
+      for (const child of children) {
+        if (matchesSimple(child, sel)) return child;
+        const found = child.querySelector?.(sel);
+        if (found) return found;
+      }
+      return null;
+    },
+    querySelectorAll(sel: string) {
+      const out: FakeNode[] = [];
+      const walk = (n: FakeNode) => {
+        for (const child of n.children) {
+          if (matchesSimple(child, sel)) out.push(child);
+          walk(child);
+        }
+      };
+      walk(node);
+      return out;
+    },
+    append(...nodes: (FakeNode | string)[]) {
+      for (const c of nodes) {
+        if (typeof c === "string") {
+          ownText += c;
+          continue;
+        }
+        if (c.parentElement) c.remove();
+        c.parentElement = node;
+        children.push(c);
+      }
+    },
+    insertBefore(newNode: FakeNode, ref: FakeNode | null) {
+      if (newNode.parentElement) newNode.remove();
+      newNode.parentElement = node;
+      const idx = ref ? children.indexOf(ref) : -1;
+      if (idx >= 0) children.splice(idx, 0, newNode);
+      else children.push(newNode);
+      return newNode;
+    },
+    remove() {
+      if (!node.parentElement) return;
+      const idx = node.parentElement.children.indexOf(node);
+      if (idx >= 0) node.parentElement.children.splice(idx, 1);
+      node.parentElement = null;
+    },
+    addEventListener(ev: string, fn: (e: any) => void) {
+      (listeners[ev] ??= []).push(fn);
+    },
+    click() {
+      const ev = { preventDefault() {}, stopPropagation() {} };
+      for (const fn of listeners.click ?? []) fn(ev);
+    },
+  };
+
+  if (opts.children) {
+    node.append(...opts.children);
+  }
+  return node;
+}
+
+describe("responseMenuCleaner rules", () => {
+  test("matches all built-in response overflow menu items in EN and ZH (Simplified & Traditional)", () => {
+    const cases: [string, string][] = [
+      ["Listen", "hideListen"],
+      ["朗读", "hideListen"],
+      ["收听", "hideListen"],
+      ["语音朗读", "hideListen"],
+      ["朗讀", "hideListen"],
+      ["Export to Docs", "hideExportToDocs"],
+      ["导出到 Google 文档", "hideExportToDocs"],
+      ["导出到文档", "hideExportToDocs"],
+      ["匯出至 Google 文件", "hideExportToDocs"],
+      ["Export conversation history", "hideExportHistory"],
+      ["导出对话历史", "hideExportHistory"],
+      ["导出聊天记录", "hideExportHistory"],
+      ["匯出對話紀錄", "hideExportHistory"],
+      ["Draft in Gmail", "hideDraftInGmail"],
+      ["在 Gmail 中起草", "hideDraftInGmail"],
+      ["在 Gmail 中创建草稿", "hideDraftInGmail"],
+      ["在 Gmail 中建立草稿", "hideDraftInGmail"],
+      ["Report legal issue", "hideReportLegal"],
+      ["报告法律问题", "hideReportLegal"],
+      ["举报法律问题", "hideReportLegal"],
+      ["回報法律問題", "hideReportLegal"],
+      ["Modify response", "hideModifyResponse"],
+      ["修改回答", "hideModifyResponse"],
+      ["修改回复", "hideModifyResponse"],
+      ["修改回覆", "hideModifyResponse"],
+      ["Double-check response", "hideDoubleCheck"],
+      ["核查回答", "hideDoubleCheck"],
+      ["复查回答", "hideDoubleCheck"],
+      ["複查回答", "hideDoubleCheck"],
+      ["Export to Sheets", "hideExportOther"],
+      ["Export to Colab", "hideExportOther"],
+      ["Export to Replit", "hideExportOther"],
+      ["导出到表格", "hideExportOther"],
+      ["导出到 Colab", "hideExportOther"],
+      ["Share", "hideShare"],
+      ["分享", "hideShare"],
+      ["分享和导出", "hideShare"],
+      ["Used 4 Neon model", "hideModelFooter"],
+      ["使用了 Gemini 2.5 Pro 模型", "hideModelFooter"],
+    ];
+
+    for (const [label, expectedKey] of cases) {
+      const hit = matchBuiltInResponseItem(label);
+      expect(hit?.settingKey).toBe(expectedKey);
+    }
+    expect(RESPONSE_MENU_ITEMS.length).toBe(10);
+  });
+
+  test("falls back to data-test-id and fonticon when label is localized or unrecognized", () => {
+    expect(matchBuiltInResponseItem("Écouter", { fontIcon: "volume_up" })?.settingKey).toBe("hideListen");
+    expect(matchBuiltInResponseItem("Écouter", { fontIcon: "brand_awareness" })?.settingKey).toBe("hideListen");
+    expect(matchBuiltInResponseItem("Signaler", { fontIcon: "flag" })?.settingKey).toBe("hideReportLegal");
+    expect(matchBuiltInResponseItem("Unknown", { testId: "export-to-docs-button" })?.settingKey).toBe("hideExportToDocs");
+    expect(matchBuiltInResponseItem("Unknown", { testId: "draft-in-gmail-btn" })?.settingKey).toBe("hideDraftInGmail");
+  });
+
+  test("isResponseOverflowMenu identifies Gemini response overflow menu and strictly rejects other popups", () => {
+    // 1. Positive: response overflow menu (English)
+    const responseMenuEn = makeNode("div", {
+      className: "mat-mdc-menu-panel",
+      attrs: { role: "menu" },
+      children: [
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Listen" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Export to Docs" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Export conversation history" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Draft in Gmail" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Report legal issue" }),
+        makeNode("mat-divider"),
+        makeNode("div", { text: "Used 4 Neon model" }),
+      ],
+    });
+    expect(isResponseOverflowMenu(responseMenuEn)).toBe(true);
+
+    // 2. Positive: response overflow menu (Chinese)
+    const responseMenuZh = makeNode("div", {
+      className: "mat-mdc-menu-panel",
+      attrs: { role: "menu" },
+      children: [
+        makeNode("button", { attrs: { role: "menuitem" }, text: "朗读" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "导出到 Google 文档" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "在 Gmail 中起草" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "报告法律问题" }),
+      ],
+    });
+    expect(isResponseOverflowMenu(responseMenuZh)).toBe(true);
+
+    // 3. Reject: Settings popup
+    const settingsPopup = makeNode("div", {
+      className: "mat-mdc-menu-panel desktop-settings-menu",
+      attrs: { role: "menu" },
+      children: [
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Usage limits" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Manage subscription" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Theme" }),
+      ],
+    });
+    expect(isResponseOverflowMenu(settingsPopup)).toBe(false);
+
+    // 4. Reject: Model picker
+    const modelPicker = makeNode("div", {
+      className: "mat-mdc-menu-panel",
+      attrs: { role: "menu" },
+      children: [
+        makeNode("button", { attrs: { role: "menuitem", "data-test-id": "bard-mode-option-fast" }, text: "Fast" }),
+        makeNode("button", { attrs: { role: "menuitem", "data-test-id": "bard-mode-option-pro" }, text: "Pro" }),
+      ],
+    });
+    expect(isResponseOverflowMenu(modelPicker)).toBe(false);
+
+    // 5. Reject: Sidebar conversation menu
+    const conversationMenu = makeNode("div", {
+      className: "mat-mdc-menu-panel",
+      attrs: { role: "menu" },
+      children: [
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Pin" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Rename" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Delete" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Mark as unread" }),
+      ],
+    });
+    expect(isResponseOverflowMenu(conversationMenu)).toBe(false);
+
+    // 6. Reject: @ mention popup
+    const mentionHost = makeNode("at-mentions-menu");
+    const mentionPopup = makeNode("div", {
+      className: "mat-mdc-menu-panel",
+      attrs: { role: "menu" },
+      children: [makeNode("button", { attrs: { role: "menuitem" }, text: "Listen" })],
+    });
+    mentionHost.append(mentionPopup);
+    expect(isResponseOverflowMenu(mentionPopup)).toBe(false);
+
+    // 7. Reject: Tools drawer
+    const toolsDrawer = makeNode("toolbox-drawer");
+    const toolsMenu = makeNode("div", {
+      className: "mat-mdc-menu-panel",
+      attrs: { role: "menu" },
+      children: [makeNode("button", { attrs: { role: "menuitem" }, text: "Deep Research" })],
+    });
+    toolsDrawer.append(toolsMenu);
+    expect(isResponseOverflowMenu(toolsMenu)).toBe(false);
+
+    // 8. Reject: GG++ modal/flyout
+    const ggppLayer = makeNode("div", { attrs: { id: "ggpp-layer" } });
+    const ggppMenu = makeNode("div", {
+      className: "mat-mdc-menu-panel ggpp-native-flyout",
+      attrs: { role: "menu" },
+      children: [makeNode("button", { attrs: { role: "menuitem" }, text: "Listen" })],
+    });
+    ggppLayer.append(ggppMenu);
+    expect(isResponseOverflowMenu(ggppMenu)).toBe(false);
+  });
+
+  test("matchesCustomHidden supports comma/newline-separated case-insensitive matching and protects GG++", () => {
+    const custom = "export to colab, draft in gmail\n导出聊天记录";
+    expect(matchesCustomHidden("Export to Colab", custom)).toBe(true);
+    expect(matchesCustomHidden("Draft in Gmail", custom)).toBe(true);
+    expect(matchesCustomHidden("导出聊天记录", custom)).toBe(true);
+    expect(matchesCustomHidden("Listen", custom)).toBe(false);
+    expect(matchesCustomHidden("GG++", "gg++, listen")).toBe(false);
+
+    const enabled = new Set<string>(["hideReportLegal"]);
+    expect(shouldHideResponseItem("Report legal issue", enabled, "")).toBe(true);
+    expect(shouldHideResponseItem("Listen", enabled, "")).toBe(false);
+    expect(shouldHideResponseItem("Listen", enabled, "listen")).toBe(true);
+    expect(isProtectedGgppElement(makeNode("button", { className: "ggpp-rmc-moved-item" }), "Star")).toBe(true);
+  });
+
+  test("findOrphanedDividers hides leading, trailing (hidden model footer), and consecutive dividers", () => {
+    // Trailing divider when "Used 4 Neon model" footer is hidden
+    const divBeforeFooter = makeNode("mat-divider");
+    const footer = makeNode("div", { className: "ggpp-rmc-hidden", text: "Used 4 Neon model" });
+    const content = makeNode("div", {
+      className: "mat-mdc-menu-content",
+      children: [
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Listen" }),
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Export to Docs" }),
+        divBeforeFooter,
+        footer,
+      ],
+    });
+    const panel = makeNode("div", { className: "mat-mdc-menu-panel", children: [content] });
+
+    expect(findOrphanedDividers(panel)).toEqual([divBeforeFooter]);
+
+    // When footer is visible, divider is NOT orphaned
+    footer.classList.remove("ggpp-rmc-hidden");
+    expect(findOrphanedDividers(panel)).toEqual([]);
+
+    // Leading + consecutive dividers
+    const divLead = makeNode("hr");
+    const divMid1 = makeNode("div", { attrs: { role: "separator" } });
+    const divMid2 = makeNode("div", { attrs: { role: "separator" } });
+    const panel2 = makeNode("div", {
+      className: "mat-mdc-menu-panel",
+      children: [
+        makeNode("button", { className: "ggpp-rmc-hidden", attrs: { role: "menuitem" }, text: "Listen" }),
+        divLead,
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Export to Docs" }),
+        divMid1,
+        makeNode("button", { className: "ggpp-rmc-hidden", attrs: { role: "menuitem" }, text: "Draft in Gmail" }),
+        divMid2,
+        makeNode("button", { attrs: { role: "menuitem" }, text: "Report legal issue" }),
+      ],
+    });
+    const orphans = findOrphanedDividers(panel2);
+    expect(orphans).toContain(divLead);
+    expect(orphans).toContain(divMid2);
+    expect(orphans).not.toContain(divMid1);
+  });
+});
+
+describe("responseMenuCleaner Like & Star move-to-menu helpers", () => {
+  test("findLikeButton, isLikeButtonActive, findStarButton, isStarButtonActive, and isResponseMoreTrigger work accurately", () => {
+    const innerLikeBtn = makeNode("button", {
+      attrs: { "aria-label": "Good response", "aria-pressed": "false" },
+      children: [makeNode("mat-icon", { attrs: { fonticon: "thumb_up" } })],
+    });
+    const likeWrapper = makeNode("thumb-up-button", { children: [innerLikeBtn] });
+    const moreBtn = makeNode("button", {
+      attrs: { "data-test-id": "more-menu-button", "aria-label": "More", "aria-haspopup": "menu" },
+      children: [makeNode("mat-icon", { attrs: { fonticon: "more_vert" } })],
+    });
+    const starBtn = makeNode("button", {
+      className: "ggpp-star-btn",
+      attrs: { "aria-pressed": "true", "aria-label": "Star" },
+    });
+    const actions = makeNode("message-actions", {
+      children: [likeWrapper, moreBtn, starBtn],
+    });
+
+    expect(isLikeButton(likeWrapper)).toBe(true);
+    expect(findLikeButton(actions)).toBe(likeWrapper);
+    expect(resolveClickableTarget(likeWrapper)).toBe(innerLikeBtn);
+    expect(isLikeButtonActive(likeWrapper)).toBe(false);
+
+    innerLikeBtn.setAttribute("aria-pressed", "true");
+    expect(isLikeButtonActive(likeWrapper)).toBe(true);
+
+    expect(findStarButton(actions)).toBe(starBtn);
+    expect(isStarButtonActive(starBtn)).toBe(true);
+
+    expect(isResponseMoreTrigger(moreBtn)).toBe(true);
+    expect(isResponseMoreTrigger(likeWrapper)).toBe(false);
+    expect(isResponseMoreTrigger(starBtn)).toBe(false);
+  });
+
+  test("syncMovedMenuItems injects Like and Star idempotently before footer divider, proxies clicks, and cleans up", async () => {
+    const prevDoc = (globalThis as any).document;
+    const prevNode = (globalThis as any).Node;
+    // Minimal DOM factory so `h()` and `icon()` from src/lib/dom work in Bun unit tests.
+    (globalThis as any).Node = {
+      [Symbol.hasInstance]: (v: unknown) => Boolean(v && typeof v === "object" && "tagName" in v),
+    };
+    (globalThis as any).document = {
+      createElement: (tag: string) => makeNode(tag),
+      createElementNS: (_ns: string, tag: string) => makeNode(tag),
+      createTextNode: (t: string) => makeNode("#text", { text: t }),
+    };
+
+    try {
+      const { syncMovedMenuItems } = await import("./index");
+
+      const footerDiv = makeNode("mat-divider");
+      const footerEl = makeNode("div", { text: "Used 4 Neon model" });
+      const content = makeNode("div", {
+        className: "mat-mdc-menu-content",
+        children: [
+          makeNode("button", { attrs: { role: "menuitem" }, text: "Listen" }),
+          footerDiv,
+          footerEl,
+        ],
+      });
+      const panel = makeNode("div", { className: "mat-mdc-menu-panel", children: [content] });
+
+      let likeClicks = 0;
+      let starClicks = 0;
+      const specs = [
+        { kind: "like" as const, label: "Good response", active: false, onTrigger: () => likeClicks++ },
+        { kind: "star" as const, label: "Star", active: false, onTrigger: () => starClicks++ },
+      ];
+
+      // First injection
+      syncMovedMenuItems(panel as unknown as HTMLElement, specs);
+      const moved1 = Array.from(content.querySelectorAll(".ggpp-rmc-moved-item"));
+      expect(moved1.length).toBe(2);
+      // Positioned right before the footer divider
+      expect(content.children.indexOf(moved1[0])).toBe(1);
+      expect(content.children.indexOf(moved1[1])).toBe(2);
+      expect(content.children.indexOf(footerDiv)).toBe(3);
+
+      // Idempotent re-sync does not duplicate or replace nodes
+      syncMovedMenuItems(panel as unknown as HTMLElement, specs);
+      const moved2 = Array.from(content.querySelectorAll(".ggpp-rmc-moved-item"));
+      expect(moved2.length).toBe(2);
+      expect(moved2[0]).toBe(moved1[0]);
+      expect(moved2[1]).toBe(moved1[1]);
+
+      // Clicking proxies to native button callback
+      moved2[0].click();
+      moved2[1].click();
+      expect(likeClicks).toBe(1);
+      expect(starClicks).toBe(1);
+
+      // Updating active state updates label & active class
+      syncMovedMenuItems(panel as unknown as HTMLElement, [
+        { kind: "like", label: "Liked", active: true, onTrigger: () => likeClicks++ },
+        { kind: "star", label: "Unstar", active: true, onTrigger: () => starClicks++ },
+      ]);
+      const moved3 = Array.from(content.querySelectorAll(".ggpp-rmc-moved-item"));
+      expect(moved3.length).toBe(2);
+      expect(moved3[0].classList.contains("ggpp-rmc-active")).toBe(true);
+      expect(moved3[1].classList.contains("ggpp-rmc-active")).toBe(true);
+
+      // Disabling removes injected items cleanly
+      syncMovedMenuItems(panel as unknown as HTMLElement, []);
+      expect(Array.from(content.querySelectorAll(".ggpp-rmc-moved-item")).length).toBe(0);
+    } finally {
+      (globalThis as any).document = prevDoc;
+      (globalThis as any).Node = prevNode;
+    }
+  });
+});

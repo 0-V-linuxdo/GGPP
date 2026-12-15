@@ -30,6 +30,7 @@ import {
   ICON_PRESETS,
   isSvgIconUrl,
   moveItemInSection,
+  normalizeMentionKey,
   normalizeMentionState,
   QUICK_PICK_EMOJIS,
   removeLibraryIcon,
@@ -831,6 +832,15 @@ function buildCustomIconEl(spec: CustomIconSpec | null, autoLabel: string | null
   return el;
 }
 
+export interface BetterMentionsApi {
+  getState(): MentionState;
+  getCustomIcon(name: string): CustomIconSpec | null;
+  listCustomIcons(): Record<string, CustomIconSpec>;
+  getNativeIconUrl(name: string): string | null;
+  listNativeIcons(): Record<string, string>;
+  subscribe(fn: () => void): () => void;
+}
+
 export default definePlugin({
   id: "betterMentions",
   name: "BetterMentions",
@@ -895,6 +905,20 @@ export default definePlugin({
     ctx.css(CSS);
 
     let state: MentionState = normalizeMentionState(await ctx.data.get("state", emptyMentionState()));
+    const nativeIconUrls: Record<string, string> = {};
+    try {
+      const savedNative = await ctx.data.get<Record<string, unknown>>("nativeIcons", {});
+      if (savedNative && typeof savedNative === "object") {
+        for (const [k, v] of Object.entries(savedNative)) {
+          const nk = normalizeMentionKey(k.replace(/^@+/, ""));
+          const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
+          if (nk && safe) nativeIconUrls[nk] = safe;
+        }
+      }
+    } catch {
+      /* ignore corrupted cache */
+    }
+    const iconSubscribers = new Set<() => void>();
     let revealHidden = false;
     let stylesExpandedOverride: boolean | null = null;
     let mutating = false;
@@ -1053,18 +1077,53 @@ export default definePlugin({
     const persist = debounce(() => {
       void ctx.data.set("state", state);
     }, 200);
-    ctx.cleanup(() => persist.cancel());
+    const persistNativeIcons = debounce(() => {
+      void ctx.data.set("nativeIcons", { ...nativeIconUrls });
+    }, 400);
+    ctx.cleanup(() => {
+      persist.cancel();
+      persistNativeIcons.cancel();
+    });
+
+    const notifyIconChange = () => {
+      ctx.emit("betterMentions:icons-changed");
+      for (const fn of iconSubscribers) {
+        try {
+          fn();
+        } catch {
+          /* isolate subscriber errors */
+        }
+      }
+    };
+
+    const recordNativeIconUrl = (label: string, rawUrl: string) => {
+      const key = normalizeMentionKey(String(label ?? "").replace(/^@+/, ""));
+      const safe = sanitizeIconUrl(rawUrl);
+      if (!key || !safe) return;
+      if (nativeIconUrls[key] === safe) return;
+      nativeIconUrls[key] = safe;
+      persistNativeIcons();
+      notifyIconChange();
+    };
 
     const updateState = (next: MentionState) => {
+      const prevIconsSig = JSON.stringify(state.icons);
       state = next;
       persist();
+      if (JSON.stringify(next.icons) !== prevIconsSig) {
+        notifyIconChange();
+      }
       if (mutating) scheduleScan();
       else scan();
     };
 
     ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
       if (key !== "betterMentions:state") return;
+      const prevIconsSig = JSON.stringify(state.icons);
       state = normalizeMentionState(value);
+      if (JSON.stringify(state.icons) !== prevIconsSig) {
+        notifyIconChange();
+      }
       scheduleScan();
     });
 
@@ -1819,9 +1878,16 @@ export default definePlugin({
         slot?.tagName?.toLowerCase() === "img"
           ? (slot as HTMLImageElement)
           : slot?.querySelector<HTMLImageElement>("img:not(.ggpp-bm-icon):not([data-ggpp-own])") ?? null;
-      if (nativeImg && !nativeImg.closest(".ggpp-bm-icon") && nativeImg.dataset.ggppBmImgBound !== "1") {
-        nativeImg.dataset.ggppBmImgBound = "1";
-        nativeImg.addEventListener("error", () => scheduleScan(), { once: true });
+      if (nativeImg && !nativeImg.closest(".ggpp-bm-icon")) {
+        const nativeSrc = (nativeImg.getAttribute("src") ?? nativeImg.src ?? "").trim();
+        const isBroken = nativeImg.complete && nativeImg.naturalWidth === 0;
+        if (nativeSrc && !isBroken) {
+          recordNativeIconUrl(label, nativeSrc);
+        }
+        if (nativeImg.dataset.ggppBmImgBound !== "1") {
+          nativeImg.dataset.ggppBmImgBound = "1";
+          nativeImg.addEventListener("error", () => scheduleScan(), { once: true });
+        }
       }
 
       const clearReplaced = () => {
@@ -2772,11 +2838,40 @@ export default definePlugin({
     scheduleScan();
 
     ctx.on("settings:betterMentions", () => scheduleScan());
+    const lookupCustomIcon = (name: string): CustomIconSpec | null => {
+      const clean = String(name ?? "").replace(/^@+/, "");
+      const strippedKey = normalizeMentionKey(clean);
+      if (strippedKey && state.icons[strippedKey]) return state.icons[strippedKey];
+      const rawKey = normalizeMentionKey(String(name ?? ""));
+      if (rawKey && state.icons[rawKey]) return state.icons[rawKey];
+      return null;
+    };
+
+    const lookupNativeIconUrl = (name: string): string | null => {
+      const strippedKey = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+      if (strippedKey && nativeIconUrls[strippedKey]) return nativeIconUrls[strippedKey];
+      const rawKey = normalizeMentionKey(String(name ?? ""));
+      if (rawKey && nativeIconUrls[rawKey]) return nativeIconUrls[rawKey];
+      return null;
+    };
+
     ctx.provide("betterMentions", {
       getState: () => state,
-    });
+      getCustomIcon: lookupCustomIcon,
+      listCustomIcons: () => ({ ...state.icons }),
+      getNativeIconUrl: lookupNativeIconUrl,
+      listNativeIcons: () => ({ ...nativeIconUrls }),
+      subscribe: (fn: () => void) => {
+        iconSubscribers.add(fn);
+        return () => {
+          iconSubscribers.delete(fn);
+        };
+      },
+    } satisfies BetterMentionsApi);
+    ctx.emit("betterMentions:icons-changed");
 
     ctx.cleanup(() => {
+      iconSubscribers.clear();
       mo.disconnect();
       clearLoadingHintTimer();
       document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-loading-hint, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count, .ggpp-bm-sec-hide-btn").forEach((el) => el.remove());

@@ -1,0 +1,468 @@
+import { definePlugin } from "../../shims/types";
+import { eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
+import { I } from "../../../../src/lib/icons";
+import { isNestedOverlayMenu } from "../menus/overlayMenu";
+import {
+  extractFontIcon,
+  extractTestId,
+  findLikeButton,
+  findOrphanedDividers,
+  findStarButton,
+  isLikeButtonActive,
+  isProtectedGgppElement,
+  isResponseDividerElement,
+  isResponseMoreTrigger,
+  isResponseOverflowMenu,
+  isStarButtonActive,
+  MODEL_FOOTER_RE,
+  normalizeResponseMenuLabel,
+  resolveClickableTarget,
+  RESPONSE_MENU_ITEMS,
+  RESPONSE_PANEL_SEL,
+  RESPONSE_ROW_SEL,
+  shouldHideResponseItem,
+} from "./rules";
+
+const THUMBS_UP_ICON = [
+  "M7 10v12",
+  "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z",
+];
+
+const CSS = `
+.ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
+.ggpp-rmc-moved-inline {
+  display: none !important;
+}
+.ggpp-rmc-moved-item {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0 16px;
+  background: transparent;
+  color: var(--gem-sys-color--on-surface, inherit);
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+.ggpp-rmc-moved-item:hover,
+.ggpp-rmc-moved-item:focus-visible {
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+  outline: none;
+}
+.ggpp-rmc-moved-item .ggpp-rmc-moved-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--gem-sys-color--on-surface-variant, currentColor);
+}
+.ggpp-rmc-moved-item .ggpp-rmc-moved-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active .ggpp-rmc-moved-icon {
+  color: var(--gem-sys-color--primary, #a8c7fa);
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active svg {
+  fill: currentColor;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .ggpp-rmc-moved-icon {
+  color: #ff7a17;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active svg {
+  fill: currentColor;
+}
+`;
+
+function buildBuiltInSettingsSchema() {
+  const out: Record<string, { type: "boolean"; label: string; description: string; default: boolean }> = {};
+  for (const item of RESPONSE_MENU_ITEMS) {
+    out[item.settingKey] = {
+      type: "boolean",
+      label: item.label,
+      description: `Hide "${item.label.replace(/^Hide /, "")}" in Gemini's response overflow (...) menu.`,
+      default: item.defaultHidden,
+    };
+  }
+  return out;
+}
+
+function extractItemText(el: Element): string {
+  const labelEl = el.querySelector?.(
+    ".gem-menu-item-label, .mat-mdc-menu-item-text, .mdc-list-item__primary-text, [class*='label' i]:not([class*='ggpp-'])",
+  );
+  if (labelEl) {
+    const clone = labelEl.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
+    const t = normalizeResponseMenuLabel(clone.textContent ?? "");
+    if (t) return t;
+  }
+  const clone = el.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
+  return normalizeResponseMenuLabel(clone.textContent ?? "");
+}
+
+function isZhMenu(panel: Element): boolean {
+  if (/[\u4e00-\u9fff]/.test(panel.textContent ?? "")) return true;
+  if (typeof document !== "undefined") {
+    const lang = document.documentElement?.lang ?? "";
+    if (lang.toLowerCase().startsWith("zh")) return true;
+  }
+  return false;
+}
+
+export interface MovedActionSpec {
+  kind: "like" | "star";
+  label: string;
+  active: boolean;
+  onTrigger: () => void;
+}
+
+/**
+ * Idempotently syncs moved action items (Like / Star) inside an open response overflow menu.
+ * Exported for direct unit testing.
+ */
+export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActionSpec[]): void {
+  const host = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
+  const wantedKinds = new Set(specs.map((s) => s.kind));
+
+  // Remove stale moved items that are no longer requested.
+  host.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-item").forEach((el) => {
+    const kind = el.getAttribute("data-ggpp-rmc-moved") as "like" | "star" | null;
+    if (!kind || !wantedKinds.has(kind)) el.remove();
+  });
+
+  if (!specs.length) return;
+
+  // Insert right before the footer divider (or before the model footer) when present.
+  const children = Array.from(host.children) as HTMLElement[];
+  let insertAnchor: HTMLElement | null = null;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.classList.contains("ggpp-rmc-moved-item")) continue;
+    if (isResponseDividerElement(child)) {
+      const next = children[i + 1];
+      if (next && MODEL_FOOTER_RE.test(normalizeResponseMenuLabel(next.textContent ?? ""))) {
+        insertAnchor = child;
+        break;
+      }
+    }
+    if (MODEL_FOOTER_RE.test(normalizeResponseMenuLabel(child.textContent ?? ""))) {
+      insertAnchor = child;
+      break;
+    }
+  }
+
+  for (const spec of specs) {
+    const sig = `${spec.kind}|${spec.active ? 1 : 0}|${spec.label}`;
+    let btn = host.querySelector<HTMLElement>(`.ggpp-rmc-moved-item[data-ggpp-rmc-moved="${spec.kind}"]`);
+    if (btn && btn.getAttribute("data-ggpp-rmc-sig") === sig) {
+      continue;
+    }
+    if (btn) btn.remove();
+
+    const svgIcon = spec.kind === "like" ? icon(THUMBS_UP_ICON, 18) : icon(I.star, 18);
+    btn = h(
+      "button",
+      {
+        type: "button",
+        role: "menuitem",
+        class: `mat-mdc-menu-item ggpp-rmc-moved-item${spec.active ? " ggpp-rmc-active" : ""}`,
+        "aria-pressed": spec.active ? "true" : "false",
+        dataset: {
+          ggppRmcMoved: spec.kind,
+          ggppRmcSig: sig,
+        },
+        onclick: (e: MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          spec.onTrigger();
+        },
+      },
+      h("span", { class: "ggpp-rmc-moved-icon", "aria-hidden": "true" }, svgIcon),
+      h("span", { class: "ggpp-rmc-moved-label" }, spec.label),
+    );
+
+    if (insertAnchor && insertAnchor.parentElement === host) {
+      host.insertBefore(btn, insertAnchor);
+    } else {
+      host.append(btn);
+    }
+  }
+}
+
+export default definePlugin({
+  id: "responseMenuCleaner",
+  name: "ResponseMenuCleaner",
+  description: "Hide unwanted options in Gemini's response overflow (...) menu, and optionally move Like and Star into it.",
+  tags: ["Messages", "Declutter"],
+  icon: I.eyeOff,
+  enabledByDefault: true,
+  updated: "2026-12-15",
+  dependencies: ["gemini"],
+  liveSettings: true,
+  settings: {
+    moveLikeToMenu: {
+      type: "boolean",
+      label: "Move Like button into menu",
+      description: "Hide the inline thumbs-up (Like) button under replies and add it to the response overflow (...) menu.",
+      default: true,
+    },
+    moveStarToMenu: {
+      type: "boolean",
+      label: "Move Star button into menu",
+      description: "Hide the inline Star button under replies and add it to the response overflow (...) menu.",
+      default: true,
+    },
+    ...buildBuiltInSettingsSchema(),
+    customHidden: {
+      type: "string",
+      label: "Custom hidden items",
+      description: "Comma- or newline-separated item names to hide (case-insensitive substring match).",
+      placeholder: "e.g. Export to Colab, Listen",
+      default: "",
+    },
+  },
+  start(ctx) {
+    ctx.css(CSS);
+
+    let mutating = false;
+    let scheduled = false;
+    let rafId = 0;
+    let lastResponseEl: HTMLElement | null = null;
+
+    const getEnabledBuiltInKeys = (): Set<string> => {
+      const s = new Set<string>();
+      for (const item of RESPONSE_MENU_ITEMS) {
+        if (ctx.settings[item.settingKey]) s.add(item.settingKey);
+      }
+      return s;
+    };
+
+    const recordTrigger = (e: Event) => {
+      const target = eventElement(e.target);
+      if (!target || target.closest("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
+      const btn = target.closest<HTMLElement>("button, [role='button'], gem-icon-button");
+      if (!btn) return;
+      const owner = btn.closest<HTMLElement>("model-response") ?? btn.closest<HTMLElement>("message-actions");
+      if (!owner) return;
+      if (!isResponseMoreTrigger(btn)) return;
+      lastResponseEl = owner;
+    };
+
+    document.addEventListener("pointerdown", recordTrigger, true);
+    document.addEventListener("click", recordTrigger, true);
+    ctx.cleanup(() => {
+      document.removeEventListener("pointerdown", recordTrigger, true);
+      document.removeEventListener("click", recordTrigger, true);
+    });
+
+    function syncInlineButtons() {
+      const moveLike = Boolean(ctx.settings.moveLikeToMenu);
+      const moveStar = Boolean(ctx.settings.moveStarToMenu);
+
+      // Only hide inline Like & Star inside model-response / message-actions (never user-query or top bar).
+      const actionBars = Array.from(document.querySelectorAll<HTMLElement>("model-response message-actions, model-response .response-actions"));
+      const activeHidden = new Set<Element>();
+
+      for (const bar of actionBars) {
+        if (moveLike) {
+          const likeBtn = findLikeButton(bar);
+          if (likeBtn) {
+            likeBtn.classList.add("ggpp-rmc-moved-inline");
+            activeHidden.add(likeBtn);
+          }
+        }
+        if (moveStar) {
+          const starBtn = findStarButton(bar);
+          if (starBtn) {
+            starBtn.classList.add("ggpp-rmc-moved-inline");
+            activeHidden.add(starBtn);
+          }
+        }
+      }
+
+      document.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-inline").forEach((el) => {
+        if (!activeHidden.has(el)) el.classList.remove("ggpp-rmc-moved-inline");
+      });
+    }
+
+    function processPanel(panel: HTMLElement) {
+      if (isNestedOverlayMenu(panel, document)) return;
+
+      const enabledKeys = getEnabledBuiltInKeys();
+      const customHidden = typeof ctx.settings.customHidden === "string" ? ctx.settings.customHidden : "";
+
+      // 1. Hide/unhide interactive menu rows.
+      const rows = Array.from(panel.querySelectorAll<HTMLElement>(RESPONSE_ROW_SEL));
+      const rowSet = new Set<Element>(rows);
+
+      for (const row of rows) {
+        if (row.classList.contains("ggpp-rmc-moved-item")) continue;
+        const label = extractItemText(row);
+        if (isProtectedGgppElement(row, label)) {
+          row.classList.remove("ggpp-rmc-hidden");
+          continue;
+        }
+        const hidden = shouldHideResponseItem(label, enabledKeys, customHidden, {
+          testId: extractTestId(row),
+          fontIcon: extractFontIcon(row),
+          includeFooter: true,
+        });
+        row.classList.toggle("ggpp-rmc-hidden", hidden);
+      }
+
+      // 2. Hide/unhide non-button model footer elements (e.g. "Used 4 Neon model").
+      const contentRoot = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
+      const contentChildren = Array.from(contentRoot.children) as HTMLElement[];
+      for (const child of contentChildren) {
+        if (rowSet.has(child) || child.classList.contains("ggpp-rmc-moved-item") || isResponseDividerElement(child)) {
+          continue;
+        }
+        const text = normalizeResponseMenuLabel(child.textContent ?? "");
+        if (!text || !MODEL_FOOTER_RE.test(text)) continue;
+        const hidden = shouldHideResponseItem(text, enabledKeys, customHidden, {
+          testId: extractTestId(child),
+          includeFooter: true,
+        });
+        child.classList.toggle("ggpp-rmc-hidden", hidden);
+      }
+
+      // 3. Inject / sync moved Like & Star buttons when enabled and owning response is known.
+      const owner = lastResponseEl && lastResponseEl.isConnected ? lastResponseEl : null;
+      const movedSpecs: MovedActionSpec[] = [];
+      const zh = isZhMenu(panel);
+
+      if (owner && ctx.settings.moveLikeToMenu) {
+        const likeBtn = findLikeButton(owner);
+        const clickable = resolveClickableTarget(likeBtn);
+        if (likeBtn && clickable) {
+          const active = isLikeButtonActive(likeBtn);
+          movedSpecs.push({
+            kind: "like",
+            label: zh ? (active ? "已赞" : "赞") : (active ? "Liked" : "Good response"),
+            active,
+            onTrigger: () => {
+              clickable.click();
+              scheduleScan();
+            },
+          });
+        }
+      }
+
+      if (owner && ctx.settings.moveStarToMenu) {
+        const starBtn = findStarButton(owner);
+        const clickable = resolveClickableTarget(starBtn);
+        if (starBtn && clickable) {
+          const active = isStarButtonActive(starBtn);
+          movedSpecs.push({
+            kind: "star",
+            label: zh ? (active ? "取消收藏" : "收藏") : (active ? "Unstar" : "Star"),
+            active,
+            onTrigger: () => {
+              clickable.click();
+              scheduleScan();
+            },
+          });
+        }
+      }
+
+      syncMovedMenuItems(panel, movedSpecs);
+
+      // 4. Clean up orphaned dividers (leading, trailing, or consecutive).
+      const allDividers: HTMLElement[] = [];
+      for (const container of [contentRoot, panel]) {
+        for (const child of Array.from(container.children) as HTMLElement[]) {
+          if (isResponseDividerElement(child) && !allDividers.includes(child)) {
+            allDividers.push(child);
+          }
+        }
+      }
+      const orphaned = new Set<Element>(findOrphanedDividers(panel, "ggpp-rmc-hidden"));
+      for (const div of allDividers) {
+        div.classList.toggle("ggpp-rmc-hidden", orphaned.has(div));
+      }
+    }
+
+    function scan() {
+      scheduled = false;
+      rafId = 0;
+      if (mutating) return;
+
+      mutating = true;
+      try {
+        syncInlineButtons();
+
+        const panels = Array.from(document.querySelectorAll<HTMLElement>(RESPONSE_PANEL_SEL)).filter(
+          (p) => isVisible(p) && isResponseOverflowMenu(p),
+        );
+        if (!panels.length) return;
+
+        const panelSet = new Set(panels);
+        const roots = panels.filter((p) => {
+          let cur = p.parentElement;
+          while (cur) {
+            if (panelSet.has(cur)) return false;
+            cur = cur.parentElement;
+          }
+          return true;
+        });
+
+        for (const p of roots) processPanel(p);
+      } finally {
+        mutating = false;
+      }
+    }
+
+    function scheduleScan() {
+      if (scheduled) return;
+      scheduled = true;
+      rafId = requestAnimationFrame(scan);
+    }
+
+    const isNoiseNode = (n: Node) =>
+      n.nodeType === 1 &&
+      ((n as Element).classList?.contains("mat-ripple-element") ||
+        (n as Element).classList?.contains("ggpp-rmc-moved-item"));
+
+    const mo = new MutationObserver((records) => {
+      if (mutating) return;
+      const relevant = records.some((r) => {
+        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) return true;
+        for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) return true;
+        return false;
+      });
+      if (relevant) scheduleScan();
+    });
+
+    if (document.body) {
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+    scheduleScan();
+
+    ctx.on("settings:responseMenuCleaner", () => scheduleScan());
+
+    ctx.cleanup(() => {
+      mo.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+      document.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => el.remove());
+      document.querySelectorAll(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {
+        el.classList.remove("ggpp-rmc-hidden", "ggpp-rmc-moved-inline");
+      });
+    });
+  },
+});
