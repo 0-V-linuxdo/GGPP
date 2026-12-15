@@ -3,6 +3,7 @@ import { h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { preview, truncate } from "../../../../src/lib/text";
 import type { GeminiApi, ResponseEvent } from "../gemini";
+import { rowShowsNativeSpinner } from "../gemini/generationState";
 
 /**
  * A toast when a reply finishes somewhere you are not looking: in a chat you
@@ -138,15 +139,50 @@ export default definePlugin({
       return true;
     };
 
+    const findSidebarRow = (id: string | null | undefined): Element | null => {
+      if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow || !gemini.SEL?.conversationLink) return null;
+      return (
+        gemini.qa(gemini.SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.includes(id)) ??
+        null
+      );
+    };
+
+    const isActiveConversation = (id: string | null | undefined): boolean => {
+      const cur = gemini.route().conversationId;
+      return id == null ? true : id === cur;
+    };
+
     // Replies that finish in a chat you are not viewing (reported from the network by the extension).
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
-      if (e.error || !e.conversationId || !claimReply(e)) return;
+      if (e.error || !e.conversationId) return;
+      const isCurrent = e.conversationId === gemini.route().conversationId;
+      if (isCurrent && (!document.hidden || gemini.isGenerating() || !ctx.settings.whenHidden)) return;
+      if (rowShowsNativeSpinner(findSidebarRow(e.conversationId))) return;
+      if (!claimReply(e)) return;
       show(e.conversationId, e.title, "");
     });
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
-      if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted || !claimReply(e)) return;
+      if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted) return;
+      if (isActiveConversation(e.conversationId) && gemini.isGenerating()) return;
+      if (e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) return;
+      if (!claimReply(e)) return;
       show(e.conversationId, e.title, e.text ?? "");
+    });
+
+    ctx.on("gemini:response-start", (e?: ResponseEvent) => {
+      if (!card) return;
+      const id = e?.conversationId ?? gemini.route().conversationId;
+      if (card.id === id || (card.id === null && id === gemini.route().conversationId)) hide();
+    });
+
+    ctx.on("gemini:generating", (on: boolean) => {
+      if (!on || !card) return;
+      if (card.id === gemini.route().conversationId || card.id === null) hide();
+    });
+
+    ctx.on("gemini:stream-start", (e?: ResponseEvent) => {
+      if (card && e?.conversationId && card.id === e.conversationId) hide();
     });
 
     document.addEventListener(

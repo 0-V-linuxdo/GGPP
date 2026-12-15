@@ -36,16 +36,21 @@ export const SUBAGENT_BOT_ICON = [
 ];
 
 const MAX_STATUS_TEXT_LEN = 80;
-const DOCUMENT_POSITION_FOLLOWING = 4;
 
 const EN_OF_RE = /\b(\d+)\s+of\s+(\d+)\s+subagents?\s+running\b/i;
 const EN_SLASH_RE = /\b(\d+)\s*\/\s*(\d+)\s+subagents?\s+running\b/i;
 const EN_COUNT_RE = /\b(\d+)\s+subagents?\s+running\b/i;
 
+const EN_COMPLETED_OF_RE = /\b(\d+)\s+of\s+(\d+)\s+subagents?\s+(?:completed|finished|done)\b/i;
+const EN_COMPLETED_SLASH_RE = /\b(\d+)\s*\/\s*(\d+)\s+subagents?\s+(?:completed|finished|done)\b/i;
+
 const ZH_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*个?子代理(?:正在运行|运行中)/;
 const ZH_OF_RE = /(\d+)\s*个?子代理中有\s*(\d+)\s*个?(?:正在运行|运行中)/;
 const ZH_COUNT_RE = /(\d+)\s*个?子代理(?:正在运行|运行中)/;
 const ZH_BARE_RE = /子代理(?:正在运行|运行中)/;
+
+const ZH_COMPLETED_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*个?子代理(?:已完成|完成)/;
+const ZH_COMPLETED_OF_RE = /(\d+)\s*个?子代理中有\s*(\d+)\s*个?(?:已完成|完成)/;
 
 const SUBAGENT_CANDIDATE_SEL = [
   "model-thoughts",
@@ -120,18 +125,29 @@ export function parseSubagentRunningText(
     return { running: 1 };
   }
 
-  return null;
-}
-
-function defaultHasPromptContent(el: HTMLElement): boolean {
-  return Boolean((el.textContent ?? "").replace(/\s+/g, " ").trim());
-}
-
-function isAfterNode(ref: Node, target: Node): boolean {
-  if (typeof ref.compareDocumentPosition === "function") {
-    return Boolean(ref.compareDocumentPosition(target) & DOCUMENT_POSITION_FOLLOWING);
+  m = EN_COMPLETED_OF_RE.exec(s) ?? EN_COMPLETED_SLASH_RE.exec(s) ?? ZH_COMPLETED_SLASH_RE.exec(s);
+  if (m) {
+    const completed = Number.parseInt(m[1], 10);
+    const total = Number.parseInt(m[2], 10);
+    const running = total - completed;
+    if (!Number.isFinite(completed) || !Number.isFinite(total) || total <= 0 || running <= 0) {
+      return null;
+    }
+    return { running, total };
   }
-  return true;
+
+  m = ZH_COMPLETED_OF_RE.exec(s);
+  if (m) {
+    const total = Number.parseInt(m[1], 10);
+    const completed = Number.parseInt(m[2], 10);
+    const running = total - completed;
+    if (!Number.isFinite(completed) || !Number.isFinite(total) || total <= 0 || running <= 0) {
+      return null;
+    }
+    return { running, total };
+  }
+
+  return null;
 }
 
 function resolveTurnScope(el: HTMLElement, turnSel: string): ParentNode {
@@ -143,10 +159,11 @@ function resolveTurnScope(el: HTMLElement, turnSel: string): ParentNode {
 }
 
 /**
- * Scan all `model-response` / `.conversation-container` scopes from the latest
- * real non-empty `user-query` onward (ignoring turns preceding it via
- * `compareDocumentPosition`; falling back to the last 3 `model-response` scopes
- * or `root` when no real `user-query` exists).
+ * Scan all `model-response` / `.conversation-container` scopes in the current
+ * conversation from newest to oldest (not stopping at the latest `user-query`),
+ * so subagents still running in an earlier turn remain visible after the user
+ * sends a follow-up message. Once subagents finish, Gemini updates their status
+ * text away from `running`, so completed older turns will not match.
  */
 export function findActiveSubagentStatus(
   root: ParentNode,
@@ -156,40 +173,24 @@ export function findActiveSubagentStatus(
     modelSel = "model-response",
     turnSel = ".conversation-container",
     userSel = "user-query",
-    hasPromptContent = defaultHasPromptContent,
   } = opts;
-
-  let latestRealUser: HTMLElement | null = null;
-  try {
-    const userQueries = [...root.querySelectorAll<HTMLElement>(userSel)];
-    for (let i = userQueries.length - 1; i >= 0; i--) {
-      if (hasPromptContent(userQueries[i])) {
-        latestRealUser = userQueries[i];
-        break;
-      }
-    }
-  } catch {
-    latestRealUser = null;
-  }
 
   const scopeSet = new Set<ParentNode>();
   try {
     const responses = [...root.querySelectorAll<HTMLElement>(modelSel)];
-    if (latestRealUser) {
-      const latestTurn = resolveTurnScope(latestRealUser, turnSel);
-      if (latestTurn !== latestRealUser) {
-        scopeSet.add(latestTurn);
-      }
+    if (responses.length > 0) {
       for (const resp of responses) {
-        if (!isAfterNode(latestRealUser, resp)) continue;
-        scopeSet.add(resolveTurnScope(resp, turnSel));
-      }
-    } else if (responses.length > 0) {
-      for (const resp of responses.slice(-3)) {
         scopeSet.add(resolveTurnScope(resp, turnSel));
       }
     } else {
-      scopeSet.add(root);
+      const turns = [...root.querySelectorAll<HTMLElement>(turnSel)];
+      if (turns.length > 0) {
+        for (const turn of turns) {
+          scopeSet.add(turn);
+        }
+      } else {
+        scopeSet.add(root);
+      }
     }
   } catch {
     scopeSet.add(root);
@@ -208,7 +209,11 @@ export function findActiveSubagentStatus(
     // Walk in reverse pre-order so more specific (innermost) and later nodes match first.
     for (let i = candidates.length - 1; i >= 0; i--) {
       const el = candidates[i];
-      if (typeof el.closest === "function" && el.closest("[data-ggpp-own], .ggpp-subagent-pill-wrap")) {
+      if (
+        typeof el.closest === "function" &&
+        (el.closest("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, #ggpp-layer") ||
+          (userSel && el.closest(userSel)))
+      ) {
         continue;
       }
       if ((el.childElementCount ?? 0) > 4) continue;

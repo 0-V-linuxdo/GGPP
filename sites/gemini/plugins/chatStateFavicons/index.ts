@@ -433,6 +433,10 @@ export default definePlugin({
     });
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       if (e.conversationId !== gemini.route().conversationId) return;
+      if (gemini.isGenerating()) {
+        apply(compute());
+        return;
+      }
       lastError = !!e.error;
       interrupted = !!e.interrupted;
       justFinished = !e.error && !e.interrupted;

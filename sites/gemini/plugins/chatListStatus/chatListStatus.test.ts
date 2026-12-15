@@ -596,3 +596,169 @@ describe("placeStatusMark", () => {
     expect(src).not.toContain("--gem-sys-color--primary");
   });
 });
+
+
+describe("chatListStatus premature-completion guards", () => {
+  test("does not flip live -> done on response-end while generating or response-elsewhere while sidebar row spins", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.CHAT_LIST_STATUS_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+function makeEl(tag, cls = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    dataset: {},
+    attrs: {},
+    textContent: "",
+    title: "",
+    children: [],
+    parentElement: null,
+    classList: { contains: (c) => el.className.split(/\s+/).includes(c) },
+    setAttribute(k, v) { el.attrs[k] = v; if (k === "class") el.className = String(v); },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    get firstChild() { return el.children[0] ?? null; },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n) { n.parentElement = el; el.children.push(n); }
+      }
+    },
+    insertBefore(node) {
+      node.parentElement = el;
+      el.children.push(node);
+    },
+    replaceChildren(...nodes) {
+      el.children = [];
+      el.append(...nodes);
+    },
+    remove() {
+      if (el.parentElement) {
+        el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
+        el.parentElement = null;
+      }
+    },
+    querySelector(sel) {
+      if (sel === ".ggpp-cls-icon") return el.children.find((c) => c.className.includes("ggpp-cls-icon")) ?? null;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  return el;
+}
+
+function makeRow(id, getSpinning) {
+  const markHost = makeEl("div", "hovered-trailing-content");
+  const spinnerEl = {
+    closest: () => null,
+    getAttribute: (k) => (k === "data-mat-icon-name" ? "progress_activity" : ""),
+    getBoundingClientRect: () => ({ width: 16, height: 16 }),
+    classList: { contains: () => false },
+    children: [],
+  };
+  return {
+    id,
+    markHost,
+    querySelector(sel) {
+      if (sel === "a") return { href: "https://gemini.google.com/app/" + id };
+      if (sel === ".ggpp-cls") return markHost.children.find((c) => c.className.includes("ggpp-cls")) ?? null;
+      if (sel === ".hovered-trailing-content") return markHost;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (getSpinning() && (sel.includes("progress_activity") || sel.includes("progressbar"))) return [spinnerEl];
+      return [];
+    },
+  };
+}
+
+let generating = true;
+let rowASpinning = false;
+let rowBSpinning = true;
+const rowA = makeRow("aaaa1111", () => rowASpinning);
+const rowB = makeRow("bbbb2222", () => rowBSpinning);
+
+globalThis.document = {
+  hidden: true,
+  createElement: (tag) => makeEl(tag),
+  createTextNode: (t) => String(t),
+  addEventListener() {},
+  querySelectorAll: () => [],
+};
+
+const listeners = new Map();
+const gemini = {
+  SEL: { conversationRow: ".row", conversationLink: "a" },
+  route: () => ({ conversationId: "aaaa1111" }),
+  isGenerating: () => generating,
+  qa: (sel) => (sel === ".row" ? [rowA, rowB] : []),
+  watch: () => () => {},
+};
+
+const ctx = {
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  setInterval() { return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+// 1) Active chat aaaa1111 gets premature response-end while generating === true -> must stay live.
+listeners.get("gemini:response-start")({ conversationId: "aaaa1111", title: "A", hidden: true });
+listeners.get("gemini:response-end")({ conversationId: "aaaa1111", title: "A", hidden: true });
+const stateAWhileGenerating = rowA.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// 2) Once generating === false, response-end flips aaaa1111 to done (tab hidden).
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: "aaaa1111", title: "A", hidden: true });
+const stateAAfterComplete = rowA.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// 3) Background chat bbbb2222 gets premature response-elsewhere while its sidebar row still spins -> stays live (not done).
+listeners.get("gemini:response-elsewhere")({ conversationId: "bbbb2222", title: "B", hidden: false });
+// Spinner hides our mark while spinning; turn off spinner without another event and check if it stayed live (not done).
+rowBSpinning = false;
+listeners.get("gemini:route")(); // triggers paint via status check or let's trigger response-start/paint
+// Wait: route didn't change aaaa1111; trigger response-elsewhere only after spinner cleared to verify done transition:
+const stateBBeforeFinalElsewhere = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+listeners.get("gemini:response-elsewhere")({ conversationId: "bbbb2222", title: "B", hidden: false });
+const stateBAfterFinalElsewhere = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+console.log(JSON.stringify({
+  stateAWhileGenerating,
+  stateAAfterComplete,
+  stateBBeforeFinalElsewhere,
+  stateBAfterFinalElsewhere,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, CHAT_LIST_STATUS_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.stateAWhileGenerating).toBe("live");
+    expect(out.stateAAfterComplete).toBe("done");
+    expect(out.stateBBeforeFinalElsewhere).toBe("live");
+    expect(out.stateBAfterFinalElsewhere).toBe("done");
+  });
+});

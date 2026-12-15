@@ -3,6 +3,7 @@ import { eventElement, h, icon, isVisible, sleep } from "../../../../src/lib/dom
 import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom, mergeDiscoveredConnectors } from "../autoConnectConnector";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
+import type { ChatBarApi } from "../chatBar";
 import { isActionableSendButton, type GeminiApi } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { MenusApi } from "../menus";
@@ -13,73 +14,10 @@ export interface AutoConnectorsApi {
   apply(rawText: string, conversationKey?: string, existingChips?: readonly string[]): string;
 }
 
-const EDITOR_CHIP_SEL = "[data-at-mention-chip], .query-mention-chip, [data-mention-name], .mention-chip";
+/** ChatBar order placed strictly to the left of `usageDisplay` (order: 1). */
+export const AUTO_CONNECTORS_CHATBAR_ORDER = 0;
 
-const CSS = `
-[data-ggpp-ac-host] {
-  position: relative !important;
-  overflow: visible !important;
-}
-input-container:has([data-ggpp-ac-host]),
-input-container .input-area-container:has([data-ggpp-ac-host]),
-input-area-v2:has([data-ggpp-ac-host]) {
-  overflow: visible !important;
-}
-.ggpp-ac-btn {
-  all: unset;
-  position: absolute;
-  top: var(--ggpp-ac-top, 50%);
-  right: var(--ggpp-ac-right, calc(100% + 8px));
-  transform: translateY(-50%);
-  z-index: 4;
-  pointer-events: auto;
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  height: 36px;
-  min-width: 36px;
-  padding: 0 8px;
-  flex-shrink: 0;
-  border-radius: 9999px;
-  border: 1px solid var(--gem-sys-color--outline-variant, rgba(128, 128, 128, 0.24));
-  background: var(--gem-sys-color--surface-container, rgba(128, 128, 128, 0.14));
-  color: var(--gem-sys-color--on-surface-variant, #c4c7c5);
-  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, system-ui, sans-serif);
-  font-size: 13px;
-  font-weight: 500;
-  line-height: 1;
-  cursor: pointer;
-  user-select: none;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
-}
-.ggpp-ac-btn:hover {
-  background: var(--gem-sys-color--surface-container-highest, rgba(255, 255, 255, 0.1));
-  border-color: var(--gem-sys-color--outline, rgba(128, 128, 128, 0.4));
-  color: var(--gem-sys-color--on-surface, #e3e3e3);
-}
-.ggpp-ac-btn.ggpp-active {
-  padding: 0 11px;
-  background: var(--gem-sys-color--surface-container-highest, rgba(255, 255, 255, 0.12));
-  border-color: var(--gem-sys-color--primary, rgba(138, 180, 248, 0.5));
-  color: var(--gem-sys-color--on-surface, #e3e3e3);
-}
-.ggpp-ac-btn svg {
-  display: block;
-  flex-shrink: 0;
-}
-@media (max-width: 560px) {
-  .ggpp-ac-btn {
-    height: 32px;
-    min-width: 32px;
-    padding: 0 6px;
-  }
-  .ggpp-ac-btn.ggpp-active {
-    padding: 0 9px;
-  }
-}
-`;
+const EDITOR_CHIP_SEL = "[data-at-mention-chip], .query-mention-chip, [data-mention-name], .mention-chip";
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -133,88 +71,13 @@ export function formatMessageWithConnectors(
   connectors: readonly string[],
   existingChips: readonly string[] = [],
 ): string {
-  if (!rawText || !rawText.trim()) return rawText;
   const list = normalizeConnectorList(connectors);
   if (!list.length) return rawText;
   const missing = list.filter((c) => !hasConnectorMention(rawText, c, existingChips));
   if (!missing.length) return rawText;
   const prefix = missing.map((c) => `@${c}`).join(" ");
-  return `${prefix}\n${rawText.trimStart()}`;
-}
-
-const OUTSIDE_GAP_PX = 8;
-
-/** Locate the visible rounded composer input box inside `composer`. */
-export function resolveInputBox(composer: HTMLElement): HTMLElement {
-  return (
-    composer.querySelector<HTMLElement>("input-area-v2 .input-area") ??
-    composer.querySelector<HTMLElement>(".input-area") ??
-    composer.querySelector<HTMLElement>("input-area-v2") ??
-    composer.querySelector<HTMLElement>("fieldset") ??
-    composer.querySelector<HTMLElement>(".text-input-field") ??
-    composer
-  );
-}
-
-/**
- * Render the puzzle icon and optional count badge into `.ggpp-ac-btn`.
- * Uses an explicit Node array instead of passing `false` to `replaceChildren`,
- * because `Element.prototype.replaceChildren` stringifies booleans to `"false"`.
- */
-export function renderConnectorButtonContent(btn: HTMLElement, count: number): void {
-  const nodes: Node[] = [icon(I.puzzle, 18)];
-  if (count > 0) nodes.push(h("span", { class: "ggpp-ac-count" }, String(count)));
-  btn.replaceChildren(...nodes);
-}
-
-/**
- * Mount the AutoConnectors button OUTSIDE the left side of the rounded input box
- * (never inside `.leading-actions-wrapper` or `.input-area`), anchored on the
- * box's parent host with `position: absolute` so the input box's centered layout
- * is never shifted and ancestor `overflow: hidden` never clips the button.
- */
-export function placeLeadingConnectorButton(
-  btn: HTMLElement,
-  composer: HTMLElement,
-): { host: HTMLElement; box: HTMLElement } {
-  const box = resolveInputBox(composer);
-  const host =
-    box !== composer && box.parentElement && composer.contains(box.parentElement)
-      ? box.parentElement
-      : composer;
-
-  const prevHost = btn.parentElement;
-  if (prevHost && prevHost !== host) {
-    prevHost.removeAttribute?.("data-ggpp-ac-host");
-  }
-  host.setAttribute?.("data-ggpp-ac-host", "");
-
-  if (box !== host && box.parentElement === host) {
-    if (box.previousElementSibling !== btn) box.before(btn);
-  } else if (btn.parentElement !== host) {
-    host.prepend(btn);
-  }
-
-  const boxRect = typeof box.getBoundingClientRect === "function" ? box.getBoundingClientRect() : null;
-  const hostRect = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect() : null;
-  if (
-    boxRect &&
-    hostRect &&
-    boxRect.width > 0 &&
-    boxRect.height > 0 &&
-    hostRect.width > 0 &&
-    hostRect.height > 0
-  ) {
-    const rightPx = Math.round(hostRect.right - boxRect.left + OUTSIDE_GAP_PX);
-    const topPx = Math.round(boxRect.top - hostRect.top + boxRect.height / 2);
-    btn.style?.setProperty("--ggpp-ac-right", `${rightPx}px`);
-    btn.style?.setProperty("--ggpp-ac-top", `${topPx}px`);
-  } else {
-    btn.style?.removeProperty("--ggpp-ac-right");
-    btn.style?.removeProperty("--ggpp-ac-top");
-  }
-
-  return { host, box };
+  if (!rawText.trim()) return prefix;
+  return `${prefix} ${rawText}`;
 }
 
 function isAnyMentionPopupVisible(root: ParentNode = document): boolean {
@@ -227,14 +90,14 @@ export default definePlugin({
   name: "AutoConnectors",
   description: "Automatically include selected @connectors when sending messages in the current conversation.",
   tags: ["Composer", "Chats"],
-  icon: I.puzzle,
+  icon: I.plug,
   enabledByDefault: true,
   updated: "2026-12-15",
-  dependencies: ["gemini", "ui", "menus"],
+  dependencies: ["gemini", "chatBar", "ui", "menus"],
 
   async start(ctx) {
-    ctx.css(CSS);
     const gemini = ctx.use<GeminiApi>("gemini");
+    const bar = ctx.use<ChatBarApi>("chatBar");
     const ui = ctx.use<UiApi>("ui");
     const menus = ctx.use<MenusApi>("menus");
 
@@ -247,92 +110,37 @@ export default definePlugin({
     const keyFor = () => gemini.route().conversationId ?? "new";
     const selectedFor = (key: string) => normalizeConnectorList(assigned[key]);
 
-    // ---------- left-side composer button(s) ----------
+    // ---------- composer chatBar button (left of usageDisplay) ----------
 
-    type ButtonEntry = {
-      btn: HTMLButtonElement;
-      ro?: ResizeObserver;
-      observedHost?: HTMLElement;
-      observedBox?: HTMLElement;
-    };
-    const buttons = new Map<HTMLElement, ButtonEntry>();
-
-    const updateButtonVisual = (btn: HTMLButtonElement) => {
-      const selected = selectedFor(keyFor());
-      const n = selected.length;
-      const zh = isZhLocale();
-      btn.classList.toggle("ggpp-active", n > 0);
-      btn.title = n > 0
-        ? (zh
-            ? `当前对话自动连接器：${selected.map((c) => `@${c}`).join(", ")}`
-            : `Auto connectors for this chat: ${selected.map((c) => `@${c}`).join(", ")}`)
-        : (zh ? "当前对话自动包含连接器" : "Auto-include connectors for this chat");
-      btn.setAttribute("aria-label", btn.title);
-      renderConnectorButtonContent(btn, n);
-    };
-
-    const syncEntryPlacement = (composer: HTMLElement, entry: ButtonEntry) => {
-      const { host, box } = placeLeadingConnectorButton(entry.btn, composer);
-      if (typeof ResizeObserver !== "undefined") {
-        if (!entry.ro) {
-          entry.ro = new ResizeObserver(() => {
-            if (composer.isConnected) placeLeadingConnectorButton(entry.btn, composer);
-          });
-        }
-        if (entry.observedHost !== host || entry.observedBox !== box) {
-          entry.ro.disconnect();
-          entry.ro.observe(host);
-          if (box !== host) entry.ro.observe(box);
-          entry.observedHost = host;
-          entry.observedBox = box;
-        }
-      }
-    };
-
-    const detachEntry = (entry: ButtonEntry) => {
-      entry.ro?.disconnect();
-      entry.btn.parentElement?.removeAttribute?.("data-ggpp-ac-host");
-      entry.btn.remove();
-    };
-
-    const refreshButtons = () => {
-      for (const [composer, entry] of buttons) {
-        if (!composer.isConnected) {
-          detachEntry(entry);
-          buttons.delete(composer);
-          continue;
-        }
-        syncEntryPlacement(composer, entry);
-        updateButtonVisual(entry.btn);
-      }
-    };
-
-    const mountOnComposer = (composer: HTMLElement) => {
-      let entry = buttons.get(composer);
-      if (!entry) {
-        const btn = h("button", {
-          type: "button",
-          class: "ggpp-ac-btn",
-          "data-ggpp-button": "autoConnectors",
-          onclick: (e: MouseEvent) => {
-            e.preventDefault();
-            e.stopPropagation();
-            openPicker(keyFor());
-          },
-        }) as HTMLButtonElement;
-        entry = { btn };
-        buttons.set(composer, entry);
-      }
-      syncEntryPlacement(composer, entry);
-      updateButtonVisual(entry.btn);
-    };
+    ctx.cleanup(
+      bar.register({
+        id: "autoConnectors",
+        icon: I.plug,
+        order: AUTO_CONNECTORS_CHATBAR_ORDER,
+        get title() {
+          const selected = selectedFor(keyFor());
+          const zh = isZhLocale();
+          if (selected.length > 0) {
+            const preview = selected.map((c) => `@${c}`).join(", ");
+            return zh ? `当前对话自动连接器：${preview}` : `Auto connectors for this chat: ${preview}`;
+          }
+          return zh ? "当前对话自动包含连接器" : "Auto-include connectors for this chat";
+        },
+        active: () => selectedFor(keyFor()).length > 0,
+        text: () => {
+          const n = selectedFor(keyFor()).length;
+          return n > 0 ? String(n) : "";
+        },
+        onClick: () => openPicker(keyFor()),
+      }),
+    );
 
     const setSelectedFor = (key: string, next: readonly string[]) => {
       const clean = normalizeConnectorList(next);
       if (clean.length) assigned[key] = clean;
       else delete assigned[key];
       void saveAssigned();
-      refreshButtons();
+      bar.refresh();
     };
 
     const mergeCatalog = (incoming: readonly string[]) => {
@@ -355,8 +163,6 @@ export default definePlugin({
     refreshSidebarIds();
     discoverNow();
 
-    ctx.cleanup(gemini.watch(gemini.SEL.composer, (composer) => mountOnComposer(composer)));
-
     ctx.on("gemini:route", ({ route, prev }) => {
       if (
         prev.conversationId === null &&
@@ -371,7 +177,7 @@ export default definePlugin({
       refreshSidebarIds();
       if (route.conversationId) knownSidebarIds.add(route.conversationId);
       discoverNow();
-      refreshButtons();
+      bar.refresh();
     });
 
     let discoverTimer: number | null = null;
@@ -380,30 +186,26 @@ export default definePlugin({
       discoverTimer = window.setTimeout(() => {
         discoverTimer = null;
         discoverNow();
-        refreshButtons();
       }, 300);
     };
     const mo = new MutationObserver(() => scheduleDiscover());
     if (document.body) mo.observe(document.body, { childList: true, subtree: true });
-    if (typeof window !== "undefined") {
-      window.addEventListener("resize", refreshButtons, { signal: ctx.signal });
-    }
     ctx.cleanup(() => {
       mo.disconnect();
       if (discoverTimer !== null) {
         clearTimeout(discoverTimer);
         discoverTimer = null;
       }
-      for (const entry of buttons.values()) detachEntry(entry);
-      buttons.clear();
     });
+
+    // ---------- send-time @connector injection ----------
 
     function applyConnectors(
       rawText: string,
-      k = keyFor(),
+      conversationKey = keyFor(),
       existingChips = readEditorChipNames(gemini.editor()),
     ): string {
-      const list = selectedFor(k);
+      const list = selectedFor(conversationKey);
       if (!list.length) return rawText;
       return formatMessageWithConnectors(rawText, list, existingChips);
     }
@@ -413,12 +215,13 @@ export default definePlugin({
       apply: applyConnectors,
     } satisfies AutoConnectorsApi);
 
-    // ---------- send interception ----------
-
     let bypass = false;
     let inFlight = false;
-    function intercept(e: Event) {
-      if (bypass || inFlight || !e.isTrusted) return false;
+
+    function intercept(e: Event): boolean {
+      if (bypass || inFlight) return false;
+      const list = selectedFor(keyFor());
+      if (!list.length) return false;
       if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
       const raw = gemini.editorText();
       if (!raw.trim()) return false;
@@ -442,7 +245,7 @@ export default definePlugin({
             ui.toast({
               title: isZhLocale() ? "自动附带连接器发送失败" : "Couldn't send with auto connectors",
               body: isZhLocale() ? "发送按钮未在超时前就绪，已恢复原文本。" : "Send button did not become ready in time.",
-              icon: I.puzzle,
+              icon: I.plug,
             });
           }
         } finally {
@@ -593,7 +396,7 @@ export default definePlugin({
 
       ui.modal({
         title: zh ? "当前对话自动连接器" : "Auto connectors for this chat",
-        icon: I.puzzle,
+        icon: I.plug,
         width: 400,
         content: body,
       });
@@ -610,7 +413,7 @@ export default definePlugin({
           const preview = list.map((x) => `@${x}`).join(", ");
           return zh ? `自动连接器：${preview}` : `Connectors: ${preview}`;
         },
-        icon: I.puzzle,
+        icon: I.plug,
         onSelect: (c) => openPicker(c.conversationId ?? keyFor()),
       }),
     );

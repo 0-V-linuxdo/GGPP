@@ -2,7 +2,8 @@ import { definePlugin } from "../../shims/types";
 import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { preview } from "../../../../src/lib/text";
-import type { ResponseEvent } from "../gemini";
+import type { GeminiApi, ResponseEvent } from "../gemini";
+import { hasActiveThinkingOrToolCall, hasRunningSubagents, rowShowsNativeSpinner } from "../gemini/generationState";
 import type { UiApi } from "../ui";
 
 /** A chime and/or a system notification when Gemini finishes a reply. */
@@ -30,6 +31,7 @@ export default definePlugin({
     onlyWhenHidden: { type: "boolean", label: "Only when hidden", description: "Only notify when the tab is in the background.", default: true },
   },
   start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
     const ui = ctx.use<UiApi>("ui");
     const notified = new Set<string>();
     let audio: AudioContext | null = null;
@@ -85,9 +87,26 @@ export default definePlugin({
       };
     }
 
+    const findSidebarRow = (id: string | null | undefined): Element | null => {
+      if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow || !gemini.SEL?.conversationLink) return null;
+      return (
+        gemini.qa(gemini.SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.includes(id)) ??
+        null
+      );
+    };
+
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       if (e.error || e.interrupted) return;
-      const textSample = (e.text ?? "").trim().slice(0, 64);
+      const curId = gemini.route().conversationId;
+      const isActive = e.conversationId == null || e.conversationId === curId;
+      if (isActive && gemini.isGenerating()) return;
+      if (e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) return;
+      const trimmedText = (e.text ?? "").trim();
+      if (isActive && hasRunningSubagents(document, gemini.SEL?.modelResponse)) return;
+      if (!trimmedText && isActive && hasActiveThinkingOrToolCall(document, gemini.SEL?.modelResponse, gemini.SEL?.responseActions, gemini.SEL?.error)) {
+        return;
+      }
+      const textSample = trimmedText.slice(0, 64);
       const key =
         e.responseId ??
         `${e.conversationId ?? "new"}:${textSample || (e.startedAt ? `t:${e.startedAt}` : String(Date.now()))}`;

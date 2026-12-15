@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { rowShowsNativeSpinner } from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 
 export const TIMER_BADGE_CLASS = "ggpp-response-timer";
@@ -245,6 +246,8 @@ export default definePlugin({
     const runningByConv = new Map<string, number>();
     /** Elapsed durations for background chats that finished while viewing another chat. */
     const pendingCompletedByConv = new Map<string, number>();
+    /** Most recent completed turn start time per conversation so continuation legs keep the original startAt. */
+    const lastFinishedByConv = new Map<string, { startAt: number; finishedAt: number }>();
     /** Persisted completed durations keyed by stable response/turn ID (or conversation fallback key). */
     let durations: Record<string, number> = {};
     const knownSidebarIds = new Set<string>();
@@ -623,6 +626,9 @@ export default definePlugin({
         }
       }
 
+      const lastFinished = !hadRecentSend ? lastFinishedByConv.get(currentKey) : undefined;
+      if (hadRecentSend) lastFinishedByConv.delete(currentKey);
+
       let startAt: number;
       const preserved = runningByConv.get(currentKey);
       if (!hadRecentSend && preserved !== undefined) {
@@ -631,6 +637,13 @@ export default definePlugin({
         startAt = ev.startedAt;
       } else if (!hadRecentSend && reactivatedElapsed > 0) {
         startAt = now - reactivatedElapsed;
+      } else if (
+        !hadRecentSend &&
+        lastFinished &&
+        now - lastFinished.finishedAt <= 600_000 &&
+        lastFinished.startAt > 0
+      ) {
+        startAt = lastFinished.startAt;
       } else if (typeof ev?.startedAt === "number" && ev.startedAt > 0 && now - ev.startedAt <= 600_000 && !hadRecentSend) {
         startAt = ev.startedAt;
       } else {
@@ -657,9 +670,29 @@ export default definePlugin({
       startInterval();
     };
 
+    const findSidebarRow = (id: string | null | undefined): Element | null => {
+      if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow || !gemini.SEL?.conversationLink) return null;
+      return (
+        gemini.qa(gemini.SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.includes(id)) ??
+        null
+      );
+    };
+
     const finishTimer = (ev?: ResponseEvent) => {
       const currentKey = bucketOf(gemini.route().conversationId);
       const evKey = ev?.conversationId ? ev.conversationId : currentKey;
+      if (!ev?.error && !ev?.interrupted && evKey === currentKey && gemini.isGenerating()) {
+        if (!active) {
+          startTimer({
+            conversationId: ev?.conversationId ?? gemini.route().conversationId,
+            title: ev?.title ?? "",
+            hidden: document.hidden,
+            startedAt: runningByConv.get(currentKey) ?? ev?.startedAt,
+            resumed: true,
+          });
+        }
+        return;
+      }
       const savedStart = runningByConv.get(evKey) ?? runningByConv.get(currentKey);
       runningByConv.delete(evKey);
       if (evKey === currentKey) runningByConv.delete(currentKey);
@@ -691,6 +724,9 @@ export default definePlugin({
         attachBadge(cur, null, true);
       }
 
+      if (effectiveStart > 0) {
+        lastFinishedByConv.set(cur.convKey, { startAt: effectiveStart, finishedAt: Date.now() });
+      }
       recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs);
 
       if (!keepAfterComplete()) {
@@ -747,6 +783,7 @@ export default definePlugin({
     );
     ctx.on("gemini:send", () => {
       lastSendAt = Date.now();
+      lastFinishedByConv.delete(bucketOf(gemini.route().conversationId));
       if (!active) pruneOlderBadges();
     });
 
@@ -762,6 +799,13 @@ export default definePlugin({
     });
     ctx.on("gemini:response-elsewhere", (ev: ResponseEvent) => {
       if (!ev?.conversationId) return;
+      if (
+        !ev.error &&
+        ((ev.conversationId === gemini.route().conversationId && gemini.isGenerating()) ||
+          rowShowsNativeSpinner(findSidebarRow(ev.conversationId)))
+      ) {
+        return;
+      }
       const savedStart = runningByConv.get(ev.conversationId);
       runningByConv.delete(ev.conversationId);
       const dur =

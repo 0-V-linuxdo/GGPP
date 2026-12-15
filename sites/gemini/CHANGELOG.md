@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.134 — 2026-12-15
+
+- **autoConnectors**: Move connector button into the composer toolbar immediately to the left of the usage ring (`chatBar` order `0` before `usageDisplay` order `1`) and replace the puzzle icon with a plug (`I.plug`) icon.
+- **gemini / completion listeners**: Prevent premature completion toasts, sound/browser notifications, sidebar done dots, favicon changes, timer freezes, and auto-retries when only a subset of subagents finish or during the subagent-to-final-reply handoff window (detect partial-completion progress, active subagent spinners, multi-turn running subagents, and sidebar spinners; extend handoff settle grace to 2.5s; harden `completeToast`, `responseNotification`, `chatListStatus`, `chatStateFavicons`, `responseTimer`, and `autoRetry`).
+- **compactRightSidebar**: Strictly exclude Gemini top-bar `Computer` / 电脑 buttons from being collapsed into a duplicate right-sidebar icon.
+- **subagentPill**: Scan backwards across earlier turns in the same conversation so sending a follow-up message while prior subagents are still running never hides the floating pill.
+
 ## 0.2.133 — 2026-12-15
 
 - **autoConnectors**: Move connector toggle button outside the left edge of the rounded input box (instead of inside `.leading-actions-wrapper`) and fix stray `"false"` text rendering when 0 connectors are selected.

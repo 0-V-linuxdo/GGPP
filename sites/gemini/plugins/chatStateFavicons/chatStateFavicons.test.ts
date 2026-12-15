@@ -169,3 +169,120 @@ describe("live style", () => {
     expect(badge).not.toBe(bg);
   });
 });
+
+
+describe("chatStateFavicons premature-completion guard", () => {
+  test("ignores response-end while gemini.isGenerating() is still true without latching done/error/interrupted", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.FAVICON_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+const headLinks = [];
+globalThis.MutationObserver = class {
+  observe() {}
+  disconnect() {}
+};
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 1; };
+globalThis.document = {
+  head: {
+    append(el) { el.isConnected = true; headLinks.push(el); },
+  },
+  createElement(tag) {
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: "",
+      rel: "",
+      type: "",
+      dataset: {},
+      attrs: {},
+      isConnected: false,
+      setAttribute(k, v) { el.attrs[k] = v; },
+      getAttribute(k) { return el.attrs[k] ?? ""; },
+      remove() {
+        el.isConnected = false;
+        const i = headLinks.indexOf(el);
+        if (i >= 0) headLinks.splice(i, 1);
+      },
+    };
+    return el;
+  },
+  querySelectorAll: () => [...headLinks],
+  addEventListener() {},
+};
+
+let generating = true;
+const listeners = new Map();
+const gemini = {
+  route: () => ({ conversationId: "conv-1" }),
+  isGenerating: () => generating,
+  editorText: () => "",
+  editor: () => null,
+};
+const ctx = {
+  settings: { style: "badge" },
+  signal: new AbortController().signal,
+  cleanup() {},
+  setInterval() { return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const rotateHref = mod.faviconHref("badge", "rotate", 0);
+const doneHref = mod.faviconHref("badge", "done", 0);
+const idleHref = mod.faviconHref("badge", "idle", 0);
+const errorHref = mod.faviconHref("badge", "error", 0);
+
+mod.default.start(ctx);
+listeners.get("gemini:generating")(true);
+const hrefWhileGenerating = headLinks.at(-1)?.getAttribute("href");
+
+// Premature response-end (even with error: true) while generating is still true -> stays rotate and does not latch error/done.
+listeners.get("gemini:response-end")({ conversationId: "conv-1", title: "T", hidden: false, error: true });
+const hrefAfterPrematureEnd = headLinks.at(-1)?.getAttribute("href");
+
+// When generating later toggles false without a new error, favicon must NOT show stale error state!
+generating = false;
+listeners.get("gemini:generating")(false);
+const hrefAfterGenFalse = headLinks.at(-1)?.getAttribute("href");
+
+// Real final response-end switches to done.
+listeners.get("gemini:response-end")({ conversationId: "conv-1", title: "T", hidden: false });
+const hrefAfterFinalEnd = headLinks.at(-1)?.getAttribute("href");
+
+console.log(JSON.stringify({
+  isRotateWhileGen: hrefWhileGenerating === rotateHref,
+  isRotateAfterPremature: hrefAfterPrematureEnd === rotateHref,
+  isIdleNotErrorAfterGenFalse: hrefAfterGenFalse === idleHref && hrefAfterGenFalse !== errorHref,
+  isDoneAfterFinal: hrefAfterFinalEnd === doneHref,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, FAVICON_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.isRotateWhileGen).toBe(true);
+    expect(out.isRotateAfterPremature).toBe(true);
+    expect(out.isIdleNotErrorAfterGenFalse).toBe(true);
+    expect(out.isDoneAfterFinal).toBe(true);
+  });
+});

@@ -29,6 +29,9 @@ export default definePlugin({
     ctx.cleanup(() => clearTimeout(timer));
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
+      const curConvId = gemini.route().conversationId;
+      const sameActiveChat = curConvId === e.conversationId || e.conversationId === null;
+      if (sameActiveChat && gemini.isGenerating()) return;
       const key = e.conversationId ?? "new";
       if (!e.error) {
         counts.delete(key);

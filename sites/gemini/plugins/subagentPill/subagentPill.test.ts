@@ -31,6 +31,9 @@ function matchesSingle(node: MockNode, part: string): boolean {
   if (p.startsWith(".")) {
     return node.classes.includes(p.slice(1));
   }
+  if (p.startsWith("#")) {
+    return node.attrs.id === p.slice(1);
+  }
   const attrContains = /^\[([^=\]]+)\*=['"]([^'"]+)['"](?:\s+i)?\]$/.exec(p);
   if (attrContains) {
     const [, attrName, needle] = attrContains;
@@ -140,6 +143,9 @@ describe("parseSubagentRunningText", () => {
     expect(parseSubagentRunningText("2 个子代理中有 0 个正在运行")).toBeNull();
     expect(parseSubagentRunningText("0 个子代理运行中")).toBeNull();
     expect(parseSubagentRunningText("2 of 2 subagents completed")).toBeNull();
+    expect(parseSubagentRunningText("2/2 subagents completed")).toBeNull();
+    expect(parseSubagentRunningText("3 of 2 subagents completed")).toBeNull();
+    expect(parseSubagentRunningText("2/2 个子代理已完成")).toBeNull();
     expect(parseSubagentRunningText("2 个子代理已完成")).toBeNull();
     expect(parseSubagentRunningText("")).toBeNull();
     expect(parseSubagentRunningText(null)).toBeNull();
@@ -149,6 +155,14 @@ describe("parseSubagentRunningText", () => {
       "This is a very long explanatory paragraph mentioning 2 subagents running in the middle of prose that exceeds eighty characters.";
     expect(longParagraph.length).toBeGreaterThan(80);
     expect(parseSubagentRunningText(longParagraph)).toBeNull();
+  });
+
+  it("parses partial-completion text while remaining subagents are still running", () => {
+    expect(parseSubagentRunningText("1 of 3 subagents completed")).toEqual({ running: 2, total: 3 });
+    expect(parseSubagentRunningText("1/3 subagents completed")).toEqual({ running: 2, total: 3 });
+    expect(parseSubagentRunningText("0 of 3 subagents completed")).toEqual({ running: 3, total: 3 });
+    expect(parseSubagentRunningText("1/3 个子代理已完成")).toEqual({ running: 2, total: 3 });
+    expect(parseSubagentRunningText("3 个子代理中有 1 个已完成")).toEqual({ running: 2, total: 3 });
   });
 });
 
@@ -208,7 +222,49 @@ describe("findActiveSubagentStatus", () => {
     expect(status?.sourceEl).toBe(runningStatusSpan as unknown as HTMLElement);
   });
 
-  it("ignores stale running text from an older turn before the latest real user-query", () => {
+  it("keeps detecting running subagents from an earlier turn after a follow-up user message", () => {
+    const runningStatusSpan = createNode("span", { text: "3 subagents running" });
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "First question launching subagents" }),
+              createNode("model-response", {
+                children: [
+                  createNode("div", {
+                    classes: ["subagent-status"],
+                    children: [runningStatusSpan],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "发现问题: computer 怎么也被放入右边栏了?" }),
+              createNode("model-response", {
+                children: [
+                  createNode("div", { text: "Thinking it through..." }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    const status = findActiveSubagentStatus(root as unknown as ParentNode);
+    expect(status).not.toBeNull();
+    expect(status?.running).toBe(3);
+    expect(status?.total).toBeUndefined();
+    expect(status?.sourceEl).toBe(runningStatusSpan as unknown as HTMLElement);
+    expect(formatSubagentPillLabel(status!, false)).toBe("3 subagents running");
+  });
+
+  it("returns null when an earlier turn's subagents are completed and the follow-up turn has none", () => {
     const root = finalizeTree(
       createNode("div", {
         children: [
@@ -218,7 +274,7 @@ describe("findActiveSubagentStatus", () => {
               createNode("user-query", { text: "First question" }),
               createNode("model-response", {
                 children: [
-                  createNode("span", { text: "2 subagents running" }), // stale older turn
+                  createNode("span", { text: "3 of 3 subagents completed" }),
                 ],
               }),
             ],
@@ -238,8 +294,66 @@ describe("findActiveSubagentStatus", () => {
       }),
     );
 
+    expect(findActiveSubagentStatus(root as unknown as ParentNode)).toBeNull();
+  });
+
+  it("prefers the newest active turn when multiple turns have running subagents", () => {
+    const turn1Span = createNode("span", { text: "3 subagents running" });
+    const turn2Span = createNode("span", { text: "1 of 2 subagents running" });
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Turn 1" }),
+              createNode("model-response", { children: [turn1Span] }),
+            ],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Turn 2" }),
+              createNode("model-response", { children: [turn2Span] }),
+            ],
+          }),
+        ],
+      }),
+    );
+
     const status = findActiveSubagentStatus(root as unknown as ParentNode);
-    expect(status).toBeNull();
+    expect(status).not.toBeNull();
+    expect(status?.running).toBe(1);
+    expect(status?.total).toBe(2);
+    expect(status?.sourceEl).toBe(turn2Span as unknown as HTMLElement);
+  });
+
+  it("ignores running text inside user-query prompts and #ggpp-layer", () => {
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", {
+                children: [createNode("span", { text: "3 subagents running" })],
+              }),
+              createNode("model-response", {
+                children: [
+                  createNode("div", {
+                    attrs: { id: "ggpp-layer" },
+                    children: [createNode("span", { text: "2 subagents running" })],
+                  }),
+                  createNode("div", { text: "Done." }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(findActiveSubagentStatus(root as unknown as ParentNode)).toBeNull();
   });
 
   it("falls back to the last 3 model-response scopes when no user-query exists", () => {

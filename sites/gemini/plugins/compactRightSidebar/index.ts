@@ -59,13 +59,24 @@ const EXCLUDED_CONTROL_SEL = [
   "a[href*='accounts.google.com']",
   "[class*='gb_']",
   "[class*='ggpp-']",
+  "[data-test-id*='computer' i]",
+  "[data-test-id*='virtual-machine' i]",
+  "[data-test-id*='sandbox-viewer' i]",
 ].join(", ");
 
 const EXCLUDED_ARIA_RE =
-  /^(?:open sidebar|close sidebar|main menu|google account|google apps|share|new chat|temporary chat|more options|conversation actions|打开侧边栏|关闭侧边栏|主菜单|Google\s*账号|Google\s*应用|分享|发起新对话|新对话|临时对话|更多选项)\b/i;
+  /^(?:(?:open sidebar|close sidebar|main menu|google account|google apps|share|new chat|temporary chat|more options|conversation actions|computer|open computer|show computer|view computer|hide computer)\b|打开侧边栏|关闭侧边栏|主菜单|Google\s*账号|Google\s*应用|分享|发起新对话|新对话|临时对话|更多选项|电脑|计算机|打开电脑|查看电脑|隐藏电脑)/i;
+
+const EXCLUDED_COMPUTER_LABEL_RE =
+  /^(?:(?:computer|open computer|show computer|view computer|hide computer)\b|电脑|计算机|打开电脑|查看电脑|隐藏电脑)/i;
 
 const EXCLUDED_PROMO_TEXT_RE =
-  /^(?:upgrade|try gemini|get app|subscribe|google one|get gemini|升级|试用|获取应用)\b/i;
+  /^(?:(?:upgrade|try gemini|get app|subscribe|google one|get gemini)\b|升级|试用|获取应用)/i;
+
+const ICON_HOST_SEL = "mat-icon, gem-icon, .google-symbols, .lumi-symbols, .material-icons";
+
+const EXCLUDED_COMPUTER_ICON_RE =
+  /^(?:computer|desktop_windows|desktop_mac|laptop|laptop_mac|laptop_windows|laptop_chromebook)$/i;
 
 const EXPLICIT_RIGHT_PANEL_SEL = [
   "[data-test-id*='side-panel' i]",
@@ -101,6 +112,37 @@ export function extractButtonVisibleText(btn: Element): string {
   return walk(btn).replace(/\s+/g, " ").trim();
 }
 
+function extractRawText(node: Node): string {
+  if (node.nodeType === 3 /* TEXT_NODE */) {
+    return node.nodeValue ?? "";
+  }
+  if (node.nodeType !== 1 /* ELEMENT_NODE */) return "";
+  let acc = "";
+  const children = (node as Element).childNodes ?? [];
+  for (let i = 0; i < children.length; i++) {
+    acc += extractRawText(children[i]);
+  }
+  return acc;
+}
+
+function hasExcludedComputerIcon(btn: Element): boolean {
+  let icons: Element[] = [];
+  try {
+    icons = [...(btn.querySelectorAll?.(ICON_HOST_SEL) ?? [])];
+  } catch {
+    return false;
+  }
+  for (const icon of icons) {
+    for (const attr of ["fonticon", "data-mat-icon-name", "svgicon", "name"]) {
+      const val = icon.getAttribute?.(attr)?.trim();
+      if (val && EXCLUDED_COMPUTER_ICON_RE.test(val)) return true;
+    }
+    const ligature = extractRawText(icon).replace(/\s+/g, " ").trim();
+    if (ligature && EXCLUDED_COMPUTER_ICON_RE.test(ligature)) return true;
+  }
+  return false;
+}
+
 export function isExcludedTopBarControl(btn: Element): boolean {
   try {
     if (btn.matches?.(EXCLUDED_CONTROL_SEL) || btn.closest?.(EXCLUDED_CONTROL_SEL)) {
@@ -113,14 +155,27 @@ export function isExcludedTopBarControl(btn: Element): boolean {
   const cls = typeof (btn as HTMLElement).className === "string" ? (btn as HTMLElement).className : "";
   if (/\b(?:ggpp-|temp-chat|adv-upsell|gb_)\S*/i.test(cls)) return true;
 
-  const origAria =
-    btn.getAttribute?.(RSB_ORIG_ARIA_ATTR) ??
-    btn.getAttribute?.("aria-label") ??
-    "";
-  if (origAria && EXCLUDED_ARIA_RE.test(origAria.trim())) return true;
+  if (hasExcludedComputerIcon(btn)) return true;
+
+  const origAria = btn.getAttribute?.(RSB_ORIG_ARIA_ATTR)?.trim() ?? "";
+  const curAria = btn.getAttribute?.("aria-label")?.trim() ?? "";
+  if ((origAria && EXCLUDED_ARIA_RE.test(origAria)) || (curAria && EXCLUDED_ARIA_RE.test(curAria))) {
+    return true;
+  }
+
+  const origTitle = btn.getAttribute?.(RSB_ORIG_TITLE_ATTR)?.trim() ?? "";
+  const curTitle = btn.getAttribute?.("title")?.trim() ?? "";
+  if (
+    (origTitle && EXCLUDED_COMPUTER_LABEL_RE.test(origTitle)) ||
+    (curTitle && EXCLUDED_COMPUTER_LABEL_RE.test(curTitle))
+  ) {
+    return true;
+  }
 
   const text = extractButtonVisibleText(btn);
-  if (text && EXCLUDED_PROMO_TEXT_RE.test(text)) return true;
+  if (text && (EXCLUDED_PROMO_TEXT_RE.test(text) || EXCLUDED_COMPUTER_LABEL_RE.test(text))) {
+    return true;
+  }
 
   return false;
 }
@@ -226,9 +281,9 @@ export function compactifyRightSidebarButton(btn: HTMLElement): void {
   const label = text || fallbackAria;
 
   if (btn.hasAttribute("title")) btn.removeAttribute("title");
-  btn.setAttribute("data-ggpp-tooltip", label);
-  btn.setAttribute("data-ggpp-tooltip-pos", "below");
-  btn.setAttribute("aria-label", label);
+  if (btn.getAttribute("data-ggpp-tooltip") !== label) btn.setAttribute("data-ggpp-tooltip", label);
+  if (btn.getAttribute("data-ggpp-tooltip-pos") !== "below") btn.setAttribute("data-ggpp-tooltip-pos", "below");
+  if (btn.getAttribute("aria-label") !== label) btn.setAttribute("aria-label", label);
 
   if (!btn.querySelector(`.${RSB_ICON_CLASS}`)) {
     btn.append(createRightSidebarIcon(doc));
@@ -266,6 +321,23 @@ export function restoreRightSidebarButton(btn: HTMLElement): void {
   }
 }
 
+export function syncRightSidebarButtons(root: ParentNode = document): void {
+  const eligible = findRightSidebarEntryButtons(root);
+  const eligibleSet = new Set<HTMLElement>(eligible);
+  try {
+    for (const existing of root.querySelectorAll?.<HTMLElement>(`[${RSB_ATTR}="1"]`) ?? []) {
+      if (!eligibleSet.has(existing)) {
+        restoreRightSidebarButton(existing);
+      }
+    }
+  } catch {
+    /* ignore minimal test DOMs */
+  }
+  for (const btn of eligible) {
+    compactifyRightSidebarButton(btn);
+  }
+}
+
 export default definePlugin({
   id: "compactRightSidebar",
   name: "CompactRightSidebar",
@@ -275,7 +347,7 @@ export default definePlugin({
   icon: I.sidebar,
   enabledByDefault: true,
   liveSettings: true,
-  updated: "2026-12-13",
+  updated: "2026-12-14",
   dependencies: ["gemini", "ui"],
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
@@ -349,9 +421,7 @@ export default definePlugin({
     let syncScheduled = false;
     const sync = () => {
       syncScheduled = false;
-      for (const btn of findRightSidebarEntryButtons(document)) {
-        compactifyRightSidebarButton(btn);
-      }
+      syncRightSidebarButtons(document);
     };
 
     const scheduleSync = () => {
@@ -364,7 +434,13 @@ export default definePlugin({
       gemini.watch(gemini.SEL.topBar, (topBar) => {
         sync();
         const mo = new MutationObserver(scheduleSync);
-        mo.observe(topBar, { childList: true, subtree: true, characterData: true });
+        mo.observe(topBar, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ["aria-label", "title", "data-test-id", "fonticon", "data-mat-icon-name", "svgicon", "name"],
+        });
         return () => mo.disconnect();
       }),
     );

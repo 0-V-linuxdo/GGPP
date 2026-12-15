@@ -2,11 +2,14 @@ import { definePlugin } from "../../shims/types";
 import { eventElement, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGenerating } from "./taskLayout";
 import {
+  computeSettleDelayMs,
+  DEFAULT_SETTLE_MS,
   evaluateAwayCompletion,
   hasActiveThinkingOrToolCall,
   hasLiveSteerOrPendingContinuation,
   hasRunningSubagents,
   rowShowsNativeSpinner,
+  SUBAGENT_SETTLE_MS,
   type AwayEntry,
 } from "./generationState";
 import { readSidebarConversations } from "./sidebarSync";
@@ -368,12 +371,16 @@ export default definePlugin({
             clearTimeout(endTimer);
             endTimer = undefined;
             generating = false;
+            sawSubagentsInTurn = false;
+            subagentLaunchResp = null;
             ctx.emit("gemini:generating", false);
           }
         } else if (generatingIn === null && !isGenerating()) {
           clearTimeout(endTimer);
           endTimer = undefined;
           generating = false;
+          sawSubagentsInTurn = false;
+          subagentLaunchResp = null;
           ctx.emit("gemini:generating", false);
         }
       }
@@ -393,17 +400,18 @@ export default definePlugin({
     const hasUserPromptContent = (el: HTMLElement): boolean =>
       elementHasUserPromptContent(el, messageText(el, "user"));
 
-    function isGenerating() {
+    function isGeneratingState(): { active: boolean; subagentsRunning: boolean } {
       const hasStop = qa(SEL.stop).some((el) =>
         stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
       );
-      return (
+      const subagentsRunning = hasRunningSubagents(document, SEL.modelResponse, {
+        turnSel: SEL.conversationTurn,
+        userSel: SEL.userQuery,
+        hasPromptContent: hasUserPromptContent,
+      });
+      const active =
         hasStop ||
-        hasRunningSubagents(document, SEL.modelResponse, {
-          turnSel: SEL.conversationTurn,
-          userSel: SEL.userQuery,
-          hasPromptContent: hasUserPromptContent,
-        }) ||
+        subagentsRunning ||
         hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error) ||
         hasLiveSteerOrPendingContinuation(document, {
           turnSel: SEL.conversationTurn,
@@ -412,8 +420,12 @@ export default definePlugin({
           actionsSel: SEL.responseActions,
           errorSel: SEL.error,
           hasPromptContent: hasUserPromptContent,
-        })
-      );
+        });
+      return { active, subagentsRunning };
+    }
+
+    function isGenerating() {
+      return isGeneratingState().active;
     }
 
     function title() {
@@ -430,23 +442,54 @@ export default definePlugin({
     /** Pending "reply ended" decision: the stop button can vanish a moment before the URL changes. */
     let endTimer: ReturnType<typeof setTimeout> | undefined;
     ctx.cleanup(() => clearTimeout(endTimer));
-    const SETTLE_MS = 700;
+    const SETTLE_MS = DEFAULT_SETTLE_MS;
+    let sawSubagentsInTurn = false;
+    let subagentLaunchResp: HTMLElement | null = null;
+
+    const recordSubagentState = (subagentsRunning: boolean) => {
+      if (!subagentsRunning) return;
+      sawSubagentsInTurn = true;
+      const responses = qa(SEL.modelResponse);
+      subagentLaunchResp = responses[responses.length - 1] ?? null;
+    };
+
+    const getSettleDelayMs = (): number => {
+      const responses = qa(SEL.modelResponse);
+      const lastResp = responses[responses.length - 1] ?? null;
+      const lastText = lastResp ? messageText(lastResp, "model") : "";
+      const explicitlyStopped =
+        INTERRUPT.test(lastText.slice(-200)) ||
+        (!!lastResp && INTERRUPT.test(lastResp.querySelector(".info-content")?.textContent ?? ""));
+      return computeSettleDelayMs({
+        sawSubagentsInTurn,
+        subagentLaunchResp,
+        lastResp,
+        responseActionsSel: SEL.responseActions,
+        errorSel: SEL.error,
+        explicitlyStopped,
+        settleMs: SETTLE_MS,
+        subagentSettleMs: SUBAGENT_SETTLE_MS,
+      });
+    };
 
     function checkGenerating() {
       checkRoute();
-      const now = isGenerating();
+      const { active: now, subagentsRunning } = isGeneratingState();
+      if (now) recordSubagentState(subagentsRunning);
       if (now === generating) {
         if (now && route.conversationId !== generatingIn && generatingIn !== null) leave();
         return;
       }
       generating = now;
       if (now) {
-        // Same reply resumed (e.g. the button flickered): keep its start time.
+        // Same reply resumed (e.g. the button flickered or subagents handed off): keep its start time.
         if (endTimer) {
           clearTimeout(endTimer);
           endTimer = undefined;
           if (route.conversationId === generatingIn) return;
         }
+        sawSubagentsInTurn = subagentsRunning;
+        subagentLaunchResp = subagentsRunning ? (qa(SEL.modelResponse).pop() ?? null) : null;
         const preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
         const resumed = preservedStart !== undefined;
         generatingSince = preservedStart ?? Date.now();
@@ -468,20 +511,28 @@ export default definePlugin({
         ctx.emit("gemini:generating", false);
         return;
       }
-      // Leaving a chat often removes the stop button before the URL changes. Wait briefly so that is
-      // reported as leaving (still replying elsewhere), not as the reply having finished.
+      // Leaving a chat often removes the stop button before the URL changes, and subagents have a
+      // 1-2s handoff gap before the main agent begins its final synthesis reply. Wait before finishing.
       clearTimeout(endTimer);
+      const delayMs = getSettleDelayMs();
       endTimer = setTimeout(() => {
         endTimer = undefined;
         checkRoute();
-        if (generating) return;
+        const recheck = isGeneratingState();
+        if (generating || recheck.active) {
+          generating = true;
+          recordSubagentState(recheck.subagentsRunning);
+          return;
+        }
         if (route.conversationId !== generatingIn && generatingIn !== null) leave();
         else finish();
         ctx.emit("gemini:generating", false);
-      }, SETTLE_MS);
+      }, delayMs);
     }
 
     function finish() {
+      sawSubagentsInTurn = false;
+      subagentLaunchResp = null;
       if (route.conversationId) startedAtByConv.delete(route.conversationId);
       const last = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
       const lastText = last ? messageText(last, "model") : "";
@@ -507,6 +558,9 @@ export default definePlugin({
       const left = generatingIn;
       const leftTitle = generatingTitle;
       const leftStart = generatingSince;
+      const leftHadSubagents = sawSubagentsInTurn;
+      sawSubagentsInTurn = false;
+      subagentLaunchResp = null;
       if (leftStart > 0) startedAtByConv.set(left, leftStart);
       ctx.emit("gemini:response-left", {
         conversationId: left,
@@ -520,7 +574,15 @@ export default definePlugin({
         startedAtByConv.set(generatingIn, generatingSince);
       }
       generatingTitle = title();
-      away.set(left, { title: leftTitle, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: false, spinnerClearedAt: 0 });
+      away.set(left, {
+        title: leftTitle,
+        leftAt: Date.now(),
+        lastData: 0,
+        endedAt: 0,
+        sawNativeSpinner: false,
+        spinnerClearedAt: 0,
+        hadSubagents: leftHadSubagents,
+      });
     }
 
     let domDirty = true;
@@ -554,7 +616,7 @@ export default definePlugin({
     // rAF is paused in background tabs; keep detecting completion there without idle full-DOM scans.
     ctx.setInterval(() => {
       checkRoute();
-      if (!document.hidden || generating) checkGenerating();
+      if (!document.hidden || generating || endTimer) checkGenerating();
       if (domDirty && !document.hidden) {
         domDirty = false;
         runWatchers();
@@ -725,7 +787,7 @@ export default definePlugin({
           away.delete(id);
           continue;
         }
-        const inFlight = [...requests.values()].includes(id);
+        const inFlight = [...requests.values()].includes(id) || streams.has(id);
         const row = findConversationRow(id);
         const decision = evaluateAwayCompletion({
           entry: a,
@@ -790,17 +852,24 @@ export default definePlugin({
     );
     ctx.on("net:stream-start", (e: { conversationId: string | null; requestId: string }) => {
       checkRoute();
+      const now = Date.now();
       // A reply request you didn't just send (e.g. Gemini retrying a reply in a chat you left) cancels
       // pending "done" calls; one you sent in the chat on screen doesn't.
-      if (Date.now() - sentAt > 1500) {
-        lastAnyStart = Date.now();
+      if (now - sentAt > 1500) {
+        lastAnyStart = now;
         for (const a of away.values()) a.endedAt = 0;
       }
-      if (Date.now() - sentAt > 5000 && !generating) return;
+      const isTrackedAway = !!e.conversationId && away.has(e.conversationId);
+      if (!isTrackedAway && now - sentAt > 5000 && !generating) return;
       // A request is always sent from the chat on screen, so that is the best owner when the body can't be read.
       const id = e.conversationId ?? route.conversationId ?? "new";
       if (e.requestId) requests.set(e.requestId, id);
-      streams.set(id, { title: rowTitle(id) ?? title() });
+      const awayEntry = away.get(id);
+      if (awayEntry) {
+        awayEntry.endedAt = 0;
+        awayEntry.lastData = now;
+      }
+      streams.set(id, { title: rowTitle(id) ?? awayEntry?.title ?? title() });
       ctx.emit("gemini:stream-start", { conversationId: id === "new" ? null : id, title: streams.get(id)!.title, hidden: document.hidden } satisfies ResponseEvent);
     });
     ctx.on("gemini:route", ({ route: r, prev }: { route: Route; prev: Route }) => {
@@ -818,13 +887,21 @@ export default definePlugin({
       const id = requests.get(e.requestId);
       requests.delete(e.requestId);
       if (!id) return;
+      const hasOtherActiveRequests = [...requests.values()].includes(id);
       const info = streams.get(id);
-      streams.delete(id);
+      if (!hasOtherActiveRequests) streams.delete(id);
       if (id === route.conversationId) return;
       // The reply text streams in the longest of these requests. When the last one for a chat you left
       // ends, start the confirmation wait; the interval above reports it once nothing restarts.
       const a = away.get(id);
-      if (!a || [...requests.values()].includes(id)) return;
+      if (!a || hasOtherActiveRequests || streams.has(id)) return;
+      if (rowShowsNativeSpinner(findConversationRow(id))) {
+        a.sawNativeSpinner = true;
+        a.spinnerClearedAt = 0;
+        a.lastData = Date.now();
+        a.endedAt = 0;
+        return;
+      }
       if (e.error) {
         // Leaving a chat can abort its stream; Gemini then replays the reply when you come back. We
         // can't know when it really finishes, so say nothing rather than announce it too early.

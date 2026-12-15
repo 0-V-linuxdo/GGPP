@@ -1,13 +1,22 @@
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
+  computeSettleDelayMs,
+  DEFAULT_SETTLE_MS,
   evaluateAwayCompletion,
   hasActiveThinkingOrToolCall,
+  hasLiveSteerOrPendingContinuation,
   hasRunningSubagents,
   rowShowsNativeSpinner,
+  SUBAGENT_SETTLE_MS,
   textIndicatesActiveThinking,
   textIndicatesSubagentsRunning,
   type AwayEntry,
 } from "./generationState";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
 
 function makeEntry(overrides: Partial<AwayEntry> = {}): AwayEntry {
   return {
@@ -26,6 +35,7 @@ describe("generationState", () => {
     expect(textIndicatesSubagentsRunning("1 of 2 subagents running")).toBe(true);
     expect(textIndicatesSubagentsRunning("1/2 subagents running")).toBe(true);
     expect(textIndicatesSubagentsRunning("2 subagents running")).toBe(true);
+    expect(textIndicatesSubagentsRunning("3 subagents running")).toBe(true);
     expect(textIndicatesSubagentsRunning("1 subagent running")).toBe(true);
     expect(textIndicatesSubagentsRunning("subagents running")).toBe(true);
     expect(textIndicatesSubagentsRunning("10 of 20 subagents running")).toBe(true);
@@ -34,7 +44,21 @@ describe("generationState", () => {
     expect(textIndicatesSubagentsRunning("2 个子代理中有 1 个正在运行")).toBe(true);
     expect(textIndicatesSubagentsRunning("子代理运行中")).toBe(true);
     expect(textIndicatesSubagentsRunning("1 个子代理运行中")).toBe(true);
-    // Negative cases: 0 running or completed
+
+    // Partial-completion status text (completed < total)
+    expect(textIndicatesSubagentsRunning("1 of 3 subagents completed")).toBe(true);
+    expect(textIndicatesSubagentsRunning("1/3 subagents completed")).toBe(true);
+    expect(textIndicatesSubagentsRunning("2 of 3 subagents done")).toBe(true);
+    expect(textIndicatesSubagentsRunning("1 of 3 subagents finished")).toBe(true);
+    expect(textIndicatesSubagentsRunning("1/3 subagents")).toBe(true);
+    expect(textIndicatesSubagentsRunning("0 of 3 subagents completed")).toBe(true);
+    expect(textIndicatesSubagentsRunning("Completed 1 of 3 subagents")).toBe(true);
+    expect(textIndicatesSubagentsRunning("3个子代理中已完成1个")).toBe(true);
+    expect(textIndicatesSubagentsRunning("3 个子代理中已完成 2 个")).toBe(true);
+    expect(textIndicatesSubagentsRunning("1/3 个子代理已完成")).toBe(true);
+    expect(textIndicatesSubagentsRunning("已完成 1/3 个子代理")).toBe(true);
+
+    // Negative cases: 0 running or all completed
     expect(textIndicatesSubagentsRunning("0 of 2 subagents running")).toBe(false);
     expect(textIndicatesSubagentsRunning("0/2 subagents running")).toBe(false);
     expect(textIndicatesSubagentsRunning("0 subagents running")).toBe(false);
@@ -42,42 +66,31 @@ describe("generationState", () => {
     expect(textIndicatesSubagentsRunning("0 个子代理正在运行")).toBe(false);
     expect(textIndicatesSubagentsRunning("2 个子代理中有 0 个正在运行")).toBe(false);
     expect(textIndicatesSubagentsRunning("2 of 2 subagents completed")).toBe(false);
+    expect(textIndicatesSubagentsRunning("3 of 3 subagents completed")).toBe(false);
+    expect(textIndicatesSubagentsRunning("3/3 subagents completed")).toBe(false);
+    expect(textIndicatesSubagentsRunning("3/3 subagents")).toBe(false);
+    expect(textIndicatesSubagentsRunning("3个子代理中已完成3个")).toBe(false);
+    expect(textIndicatesSubagentsRunning("3/3 个子代理已完成")).toBe(false);
+    expect(textIndicatesSubagentsRunning("1 of 3 steps completed")).toBe(false);
     expect(textIndicatesSubagentsRunning("Thinking it through...")).toBe(false);
     expect(textIndicatesSubagentsRunning("")).toBe(false);
   });
 
   it("hasRunningSubagents detects partial subagent running in parent response before synthetic continuation turn", () => {
-    const makeOrderedNode = (order: number, extra: Record<string, unknown> = {}) => {
-      const node: Record<string, unknown> = {
-        __order: order,
-        compareDocumentPosition(other: { __order?: number }) {
-          const otherOrder = other?.__order ?? -1;
-          if (otherOrder > order) return 4; // DOCUMENT_POSITION_FOLLOWING
-          if (otherOrder < order) return 2; // DOCUMENT_POSITION_PRECEDING
-          return 0;
-        },
-        ...extra,
-      };
-      return node;
-    };
-
-    const userReal = makeOrderedNode(10, { textContent: "并行排查网页与App端冗余文件并汇总清单" });
-    const statusEl = { childElementCount: 0, textContent: "1 of 2 subagents running" };
-    const parentResp = makeOrderedNode(20, {
+    const statusEl = { childElementCount: 0, textContent: "1 of 3 subagents completed" };
+    const parentResp = {
       closest: () => null,
       querySelectorAll: () => [statusEl],
-    });
-    const syntheticUser = makeOrderedNode(30, { textContent: "" });
+    };
     const syntheticActions = { childElementCount: 0, textContent: "Gemini initiated the subagent execution process." };
-    const syntheticResp = makeOrderedNode(40, {
+    const syntheticResp = {
       closest: () => null,
       querySelector: (sel: string) => (sel === "message-actions" ? {} : null),
       querySelectorAll: () => [syntheticActions],
-    });
+    };
 
     const root = {
       querySelectorAll: (sel: string) => {
-        if (sel === "user-query") return [userReal, syntheticUser];
         if (sel === "model-response") return [parentResp, syntheticResp];
         return [];
       },
@@ -92,34 +105,26 @@ describe("generationState", () => {
     ).toBe(true);
   });
 
-  it("hasRunningSubagents ignores running subagent text in an older turn before the latest real user query", () => {
-    const makeOrderedNode = (order: number, extra: Record<string, unknown> = {}) => ({
-      __order: order,
-      compareDocumentPosition(other: { __order?: number }) {
-        const otherOrder = other?.__order ?? -1;
-        if (otherOrder > order) return 4; // DOCUMENT_POSITION_FOLLOWING
-        if (otherOrder < order) return 2; // DOCUMENT_POSITION_PRECEDING
-        return 0;
-      },
-      ...extra,
-    });
-
-    const oldUser = makeOrderedNode(10, { textContent: "Earlier prompt" });
-    const oldStatusEl = { childElementCount: 0, textContent: "1 of 2 subagents running" };
-    const oldResp = makeOrderedNode(20, {
+  it("hasRunningSubagents scans backwards across earlier turns when a follow-up user message was sent while subagents still run", () => {
+    const turnNStatusEl = {
+      childElementCount: 0,
+      textContent: "3 subagents running",
       closest: () => null,
-      querySelectorAll: () => [oldStatusEl],
-    });
-    const latestUser = makeOrderedNode(30, { textContent: "New prompt" });
-    const latestResp = makeOrderedNode(40, {
+    };
+    const turnNResp = {
       closest: () => null,
-      querySelectorAll: () => [{ childElementCount: 0, textContent: "All done." }],
-    });
+      querySelector: (sel: string) => (sel === "message-actions" ? {} : null),
+      querySelectorAll: () => [turnNStatusEl],
+    };
+    const turnNPlus1Resp = {
+      closest: () => null,
+      querySelector: (sel: string) => (sel === "message-actions" ? {} : null),
+      querySelectorAll: () => [{ childElementCount: 0, textContent: "Follow-up reply done.", closest: () => null }],
+    };
 
     const root = {
       querySelectorAll: (sel: string) => {
-        if (sel === "user-query") return [oldUser, latestUser];
-        if (sel === "model-response") return [oldResp, latestResp];
+        if (sel === "model-response") return [turnNResp, turnNPlus1Resp];
         return [];
       },
     } as unknown as ParentNode;
@@ -130,7 +135,169 @@ describe("generationState", () => {
         userSel: "user-query",
         hasPromptContent: (el) => Boolean((el.textContent ?? "").trim()),
       }),
+    ).toBe(true);
+  });
+
+  it("hasRunningSubagents ignores .ggpp-subagent-pill, #ggpp-layer, and hidden nodes", () => {
+    const pillEl = {
+      childElementCount: 0,
+      textContent: "3 subagents running",
+      closest: (sel: string) => (sel.includes(".ggpp-subagent-pill") ? {} : null),
+    };
+    const hiddenEl = {
+      childElementCount: 0,
+      textContent: "2 subagents running",
+      closest: () => null,
+      getAttribute: (name: string) => (name === "aria-hidden" ? "true" : null),
+    };
+    const displayNoneEl = {
+      childElementCount: 0,
+      textContent: "1/3 subagents completed",
+      closest: () => null,
+      style: { display: "none" },
+    };
+    const resp = {
+      closest: () => null,
+      querySelectorAll: () => [pillEl, hiddenEl, displayNoneEl],
+    };
+    const root = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [resp] : []),
+    } as unknown as ParentNode;
+
+    expect(hasRunningSubagents(root, "model-response")).toBe(false);
+  });
+
+  it("hasRunningSubagents detects active spinner/progressbar inside subagent cards even when status text briefly changes", () => {
+    const spinnerEl = {
+      tagName: "MAT-PROGRESS-SPINNER",
+      closest: () => null,
+      getAttribute: () => null,
+    };
+    const hiddenSpinner = {
+      tagName: "PROGRESS",
+      closest: () => null,
+      style: { display: "none" },
+      getAttribute: () => null,
+    };
+    const activeResp = {
+      closest: () => null,
+      querySelectorAll: (sel: string) => (sel.includes("progressbar") ? [spinnerEl] : [{ childElementCount: 0, textContent: "Updating..." }]),
+    };
+    const hiddenSpinnerResp = {
+      closest: () => null,
+      querySelectorAll: (sel: string) => (sel.includes("progressbar") ? [hiddenSpinner] : [{ childElementCount: 0, textContent: "All done." }]),
+    };
+
+    expect(
+      hasRunningSubagents(
+        { querySelectorAll: (sel: string) => (sel === "model-response" ? [activeResp] : []) } as unknown as ParentNode,
+        "model-response",
+      ),
+    ).toBe(true);
+    expect(
+      hasRunningSubagents(
+        { querySelectorAll: (sel: string) => (sel === "model-response" ? [hiddenSpinnerResp] : []) } as unknown as ParentNode,
+        "model-response",
+      ),
     ).toBe(false);
+  });
+
+  it("hasLiveSteerOrPendingContinuation stays true for in-progress synthetic continuation even after partial text appears", () => {
+    const emptyUser = { textContent: "" };
+    const streamingTailModel = {
+      querySelector: () => null,
+      textContent: "Synthesizing subagent findings...",
+    };
+    const finishedTailModel = {
+      querySelector: (sel: string) => (sel === "message-actions" ? {} : null),
+      textContent: "Final answer ready.",
+    };
+    const makeRoot = (tailModel: unknown) => {
+      const turn1 = { querySelectorAll: () => [] };
+      const turn2 = {
+        querySelectorAll: (sel: string) => {
+          if (sel === "user-query") return [emptyUser];
+          if (sel === "model-response") return [tailModel];
+          return [];
+        },
+      };
+      return {
+        querySelectorAll: (sel: string) => {
+          if (sel === "model-response") return [tailModel];
+          if (sel === ".conversation-container") return [turn1, turn2];
+          return [];
+        },
+      } as unknown as ParentNode;
+    };
+
+    expect(
+      hasLiveSteerOrPendingContinuation(makeRoot(streamingTailModel), {
+        hasPromptContent: (el) => Boolean((el.textContent ?? "").trim()),
+      }),
+    ).toBe(true);
+    expect(
+      hasLiveSteerOrPendingContinuation(makeRoot(finishedTailModel), {
+        hasPromptContent: (el) => Boolean((el.textContent ?? "").trim()),
+      }),
+    ).toBe(false);
+  });
+
+  it("computeSettleDelayMs extends grace window during subagent-to-final-reply handoff and shortens once final response finishes", () => {
+    const launchResp = {
+      querySelector: (sel: string) => (sel === "message-actions" ? {} : null),
+    } as unknown as Element;
+    const finalStreamingResp = {
+      querySelector: () => null,
+    } as unknown as Element;
+    const finalDoneResp = {
+      querySelector: (sel: string) => (sel === "message-actions" ? {} : null),
+    } as unknown as Element;
+
+    // Normal turn without subagents -> default 700ms
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: false,
+        subagentLaunchResp: null,
+        lastResp: launchResp,
+      }),
+    ).toBe(DEFAULT_SETTLE_MS);
+
+    // Subagents just finished, no brand-new model-response yet -> 2500ms handoff grace
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: true,
+        subagentLaunchResp: launchResp,
+        lastResp: launchResp,
+      }),
+    ).toBe(SUBAGENT_SETTLE_MS);
+
+    // Brand-new model-response mounted but no message-actions yet -> still 2500ms
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: true,
+        subagentLaunchResp: launchResp,
+        lastResp: finalStreamingResp,
+      }),
+    ).toBe(SUBAGENT_SETTLE_MS);
+
+    // Brand-new final model-response finished with message-actions -> back to 700ms
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: true,
+        subagentLaunchResp: launchResp,
+        lastResp: finalDoneResp,
+      }),
+    ).toBe(DEFAULT_SETTLE_MS);
+
+    // Explicitly stopped by user -> back to 700ms
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: true,
+        subagentLaunchResp: launchResp,
+        lastResp: launchResp,
+        explicitlyStopped: true,
+      }),
+    ).toBe(DEFAULT_SETTLE_MS);
   });
 
   it("recognizes active thinking headers during tool calls and rejects finished summaries", () => {
@@ -165,7 +332,7 @@ describe("generationState", () => {
   });
 
   it("never emits completion while the background chat row is still spinning", () => {
-    const entry = makeEntry({ leftAt: 1000 });
+    const entry = makeEntry({ leftAt: 1000, endedAt: 5000 });
     const d1 = evaluateAwayCompletion({
       entry,
       now: 12000,
@@ -176,6 +343,7 @@ describe("generationState", () => {
     });
     expect(d1).toBe("wait");
     expect(entry.sawNativeSpinner).toBe(true);
+    expect(entry.endedAt).toBe(0);
 
     // Spinner stops at t=15000 -> waits for settle before emitting
     const d2 = evaluateAwayCompletion({
@@ -197,6 +365,41 @@ describe("generationState", () => {
       lastAnyStart: 0,
     });
     expect(d3).toBe("emit");
+  });
+
+  it("waits longer after spinner clears when a background chat had subagents", () => {
+    const entry = makeEntry({ leftAt: 1000, sawNativeSpinner: true, hadSubagents: true });
+    expect(
+      evaluateAwayCompletion({
+        entry,
+        now: 10000,
+        inFlight: false,
+        rowHasNativeSpinner: false,
+        lastAnyData: 0,
+        lastAnyStart: 0,
+      }),
+    ).toBe("wait");
+    // 1600ms is enough for normal chats, but not for subagent handoff (2500ms)
+    expect(
+      evaluateAwayCompletion({
+        entry,
+        now: 11600,
+        inFlight: false,
+        rowHasNativeSpinner: false,
+        lastAnyData: 0,
+        lastAnyStart: 0,
+      }),
+    ).toBe("wait");
+    expect(
+      evaluateAwayCompletion({
+        entry,
+        now: 12600,
+        inFlight: false,
+        rowHasNativeSpinner: false,
+        lastAnyData: 0,
+        lastAnyStart: 0,
+      }),
+    ).toBe("emit");
   });
 
   it("does not falsely emit on quiet timeout when no chunks or spinner were ever observed", () => {
@@ -255,5 +458,16 @@ describe("generationState", () => {
     expect(rowShowsNativeSpinner(makeRow([flagSvg]))).toBe(false);
     expect(rowShowsNativeSpinner(makeRow([unreadEl]))).toBe(false);
     expect(rowShowsNativeSpinner(makeRow([spinnerEl]))).toBe(true);
+  });
+
+  it("gemini/index.ts guards endTimer finish() and net:stream-end against premature subagent completion", () => {
+    const indexSrc = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(indexSrc).toContain("const recheck = isGeneratingState();");
+    expect(indexSrc).toContain("if (generating || recheck.active)");
+    expect(indexSrc).toContain("subagentSettleMs: SUBAGENT_SETTLE_MS");
+    expect(indexSrc).toContain("if (!hasOtherActiveRequests) streams.delete(id);");
+    expect(indexSrc).toContain("if (!a || hasOtherActiveRequests || streams.has(id)) return;");
+    expect(indexSrc).toContain("if (rowShowsNativeSpinner(findConversationRow(id)))");
+    expect(indexSrc).toContain("const inFlight = [...requests.values()].includes(id) || streams.has(id);");
   });
 });

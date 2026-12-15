@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { classString, h, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
+import { rowShowsNativeSpinner } from "../gemini/generationState";
 import { shouldHideChatListStatus } from "../gemini/taskLayout";
 
 /** Status marks on side panel chats: replying, finished while you were away, or error. */
@@ -514,13 +515,35 @@ export default definePlugin({
     ctx.on("gemini:response-left", (e: ResponseEvent) => set(e.conversationId, "live"));
     // A left chat whose stream was cut off: we can't tell how it ends, so drop the spinner.
     ctx.on("gemini:response-lost", (e: ResponseEvent) => status.get(e.conversationId ?? "") === "live" && set(e.conversationId, null));
+    const rowStillSpinning = (id: string | null | undefined): boolean => {
+      if (!id) return false;
+      for (const row of gemini.qa(gemini.SEL.conversationRow)) {
+        if (idOf(row) === id) {
+          return rowHasNativeGeneratingSpinner(row) || rowShowsNativeSpinner(row);
+        }
+      }
+      return false;
+    };
+
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
-      const open = e.conversationId === gemini.route().conversationId && !document.hidden;
+      if (!e.conversationId) return;
+      const isCurrent = e.conversationId === gemini.route().conversationId;
+      if (!e.error && ((isCurrent && gemini.isGenerating()) || rowStillSpinning(e.conversationId))) {
+        set(e.conversationId, "live");
+        return;
+      }
+      const open = isCurrent && !document.hidden;
       set(e.conversationId, e.error ? "error" : open ? null : "done");
     });
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
+      const curId = gemini.route().conversationId;
+      const isCurrent = e.conversationId == null || e.conversationId === curId;
+      if (!e.error && !e.interrupted && ((isCurrent && gemini.isGenerating()) || rowStillSpinning(e.conversationId))) {
+        if (e.conversationId) set(e.conversationId, "live");
+        return;
+      }
       pendingNewLive = false;
-      const open = e.conversationId === gemini.route().conversationId && !e.hidden;
+      const open = e.conversationId === curId && !e.hidden;
       set(e.conversationId, e.error ? "error" : open || e.interrupted ? null : "done");
     });
     ctx.on("gemini:route", () => {
