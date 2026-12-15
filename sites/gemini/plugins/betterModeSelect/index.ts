@@ -117,6 +117,10 @@ export default definePlugin({
       body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] .trailing-container:not(:has(*)) {
         display: none !important; width: 0 !important; min-width: 0 !important;
       }
+      .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
+        opacity: 0 !important;
+        visibility: hidden !important;
+      }
       .ggpp-ms-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
       .ggpp-ms-row > span { flex: 1; min-width: 0; }
       .ggpp-ms-row small { display: block; color: var(--ggpp-fg-3); }
@@ -140,14 +144,18 @@ export default definePlugin({
       void ctx.data.set("catalog", catalog);
       render();
     }
-    function alignModelMenu(optionEl?: HTMLElement) {
-      if (silentDepth > 0) return;
+    function alignModelMenu(optionEl?: HTMLElement): boolean {
+      if (silentDepth > 0) return false;
       const pane = (optionEl ?? gemini.q(OPTION))?.closest<HTMLElement>(".cdk-overlay-pane");
+      if (!pane) return false;
       const btn = trigger();
-      if (!pane || !btn) return;
+      if (!btn) {
+        pane.setAttribute("data-ggpp-ms-aligned", "1");
+        return false;
+      }
       const btnRect = btn.getBoundingClientRect();
       const paneRect = pane.getBoundingClientRect();
-      if (btnRect.width <= 0 || paneRect.width <= 0) return;
+      if (btnRect.width <= 0 || paneRect.width <= 0) return false;
       const pos = computeCenteredMenuPosition(
         btnRect,
         { width: paneRect.width, height: paneRect.height },
@@ -163,14 +171,40 @@ export default definePlugin({
         pane.style.setProperty("top", `${pos.top}px`, "important");
         pane.style.setProperty("bottom", "auto", "important");
       }
+      pane.setAttribute("data-ggpp-ms-aligned", "1");
+      return true;
     }
 
-    // Learn the catalog and center-align the popup on the model button whenever the picker opens.
+    // Synchronously align the model picker pane in a microtask before the browser paints frame 0
+    // so the popup never flashes at CDK's initial position and then shifts sideways.
+    const overlayObserver = new MutationObserver(() => {
+      if (silentDepth > 0) return;
+      const opt = gemini.q(OPTION);
+      if (!opt) return;
+      if (!alignModelMenu(opt)) {
+        void nextFrame(() => {
+          const cur = gemini.q(OPTION);
+          if (cur && !alignModelMenu(cur)) {
+            cur.closest<HTMLElement>(".cdk-overlay-pane")?.setAttribute("data-ggpp-ms-aligned", "1");
+          }
+        });
+      }
+    });
+    const overlayRoot = document.querySelector(".cdk-overlay-container") ?? document.body;
+    if (overlayRoot) {
+      overlayObserver.observe(overlayRoot, { childList: true, subtree: true });
+    }
+    ctx.cleanup(() => overlayObserver.disconnect());
+
+    // Learn the catalog and re-verify alignment once options settle.
     ctx.cleanup(
       gemini.watch(OPTION, (el) => {
+        alignModelMenu(el);
         void nextFrame(() => {
           learn(gemini.qa(OPTION));
-          alignModelMenu(el);
+          if (!alignModelMenu(el)) {
+            el.closest<HTMLElement>(".cdk-overlay-pane")?.setAttribute("data-ggpp-ms-aligned", "1");
+          }
         });
         window.setTimeout(() => alignModelMenu(el), 60);
       }),
