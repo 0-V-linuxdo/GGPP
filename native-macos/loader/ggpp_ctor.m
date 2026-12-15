@@ -119,7 +119,9 @@ static void GGPPStart(void) {
     GGPPInstallPatches();
     dispatch_async(dispatch_get_main_queue(), ^{
         GGPPStartHost();
+#ifdef GGPP_ENABLE_QA
         GGPPInstallQA();
+#endif
         GGPPHostTick();
     });
     dispatch_queue_t queue = dispatch_get_global_queue(QOS_CLASS_UTILITY, 0);

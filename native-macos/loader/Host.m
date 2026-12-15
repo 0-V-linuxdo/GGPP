@@ -1002,15 +1002,6 @@ static void GGPPAppHookedSetMainMenu(NSApplication *self, SEL _cmd, NSMenu *menu
         }
         return;
     }
-    if ([type isEqualToString:@"moveWindowBy"]) {
-        if (self.window) {
-            double dx = [msg[@"dx"] doubleValue];
-            double dy = [msg[@"dy"] doubleValue];
-            NSPoint o = self.window.frame.origin;
-            [self.window setFrameOrigin:NSMakePoint(o.x + dx, o.y - dy)];
-        }
-        return;
-    }
     if ([type isEqualToString:@"closeWindow"]) {
         [self.window orderOut:nil];
         return;
@@ -1018,24 +1009,6 @@ static void GGPPAppHookedSetMainMenu(NSApplication *self, SEL _cmd, NSMenu *menu
     if ([type isEqualToString:@"modalState"]) {
         self.modalOpen = [msg[@"open"] boolValue];
         return;
-    }
-    if ([type isEqualToString:@"action"]) {
-        NSString *ident = [msg[@"id"] description] ?: @"";
-        if ([ident isEqualToString:@"exportChat"]) {
-            [self exportChat];
-        } else if ([ident isEqualToString:@"showStarred"]) {
-            [self showStarred];
-        } else if ([ident isEqualToString:@"showHistory"]) {
-            [self showHistory];
-        } else if ([ident isEqualToString:@"quoteSelection"]) {
-            [self quoteSelection];
-        } else if ([ident isEqualToString:@"toggleSidebar"]) {
-            [self toggleSidebar];
-        } else if ([ident isEqualToString:@"copyTree"]) {
-            [self copyTree];
-        } else if ([ident isEqualToString:@"openLog"]) {
-            [self openLog];
-        }
     }
 }
 

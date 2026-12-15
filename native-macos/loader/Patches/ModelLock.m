@@ -33,7 +33,6 @@ static NSInteger GGPPModelLockPopoverRowTries;
 static NSInteger GGPPModelLockShortReclicks;
 static BOOL GGPPModelLockDumpedOpen;
 static BOOL GGPPModelLockDismissedLoading;
-static NSInteger GGPPModelLockWindowDumps;
 static id GGPPModelLockMouseMonitor;
 static id GGPPModelLockKeyMonitor;
 static dispatch_source_t GGPPModelLockTimer;
@@ -780,11 +779,6 @@ static id GGPPModelLockPressableElement(id element) {
         }
     }
     return fallback;
-}
-
-static NSView *GGPPModelLockPressable(NSView *view) {
-    id pressable = GGPPModelLockPressableElement(view);
-    return [pressable isKindOfClass:[NSView class]] ? pressable : view;
 }
 
 static NSView *GGPPModelLockWindowRoot(NSWindow *window) {

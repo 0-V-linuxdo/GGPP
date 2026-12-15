@@ -10,7 +10,8 @@ static NSTimeInterval GGPPRecentLastRecord;
 static NSArray<NSString *> *GGPPRecentRowLabels(NSView *row) {
     NSMutableArray<NSString *> *labels = [NSMutableArray array];
     NSMutableSet<NSValue *> *seen = [NSMutableSet set];
-    void (^__block walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
+    __block void (^__weak weakWalk)(NSView *, NSInteger) = nil;
+    void (^walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
         if (!view || depth > 6) {
             return;
         }
@@ -28,7 +29,7 @@ static NSArray<NSString *> *GGPPRecentRowLabels(NSView *row) {
             NSArray *children = [view accessibilityChildren];
             for (id child in children) {
                 if ([child isKindOfClass:[NSView class]]) {
-                    walk(child, depth + 1);
+                    weakWalk(child, depth + 1);
                 } else {
                     for (NSString *label in GGPPElementLabels(child)) {
                         if (label.length && ![labels containsObject:label]) {
@@ -40,9 +41,10 @@ static NSArray<NSString *> *GGPPRecentRowLabels(NSView *row) {
         } @catch (__unused NSException *ex) {
         }
         for (NSView *sub in view.subviews) {
-            walk(sub, depth + 1);
+            weakWalk(sub, depth + 1);
         }
     };
+    weakWalk = walk;
     walk(row, 0);
     return labels;
 }
@@ -87,7 +89,8 @@ static BOOL GGPPRecentChromeName(NSString *label) {
 
 static NSString *GGPPRecentIdent(NSView *row) {
     NSMutableArray<NSString *> *idents = [NSMutableArray array];
-    void (^__block walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
+    __block void (^__weak weakWalk)(NSView *, NSInteger) = nil;
+    void (^walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
         if (!view || depth > 6) {
             return;
         }
@@ -105,7 +108,7 @@ static NSString *GGPPRecentIdent(NSView *row) {
             NSArray *children = [view accessibilityChildren];
             for (id child in children) {
                 if ([child isKindOfClass:[NSView class]]) {
-                    walk(child, depth + 1);
+                    weakWalk(child, depth + 1);
                 } else {
                     NSString *ax = @"";
                     if ([child respondsToSelector:@selector(accessibilityIdentifier)]) {
@@ -119,9 +122,10 @@ static NSString *GGPPRecentIdent(NSView *row) {
         } @catch (__unused NSException *ex) {
         }
         for (NSView *sub in view.subviews) {
-            walk(sub, depth + 1);
+            weakWalk(sub, depth + 1);
         }
     };
+    weakWalk = walk;
     walk(row, 0);
     for (NSString *ident in idents) {
         if ([ident hasPrefix:@"sidebar.conversation.c_"] ||
@@ -212,7 +216,8 @@ static BOOL GGPPRecentRowSelected(NSView *row) {
 
 static NSView *GGPPRecentPressTarget(NSView *row) {
     __block NSView *detector = nil;
-    void (^__block walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
+    __block void (^__weak weakWalk)(NSView *, NSInteger) = nil;
+    void (^walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
         if (!view || depth > 8 || detector) {
             return;
         }
@@ -222,9 +227,10 @@ static NSView *GGPPRecentPressTarget(NSView *row) {
             return;
         }
         for (NSView *sub in view.subviews) {
-            walk(sub, depth + 1);
+            weakWalk(sub, depth + 1);
         }
     };
+    weakWalk = walk;
     walk(row, 0);
     return detector ?: row;
 }

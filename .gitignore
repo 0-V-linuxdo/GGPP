@@ -18,3 +18,4 @@ native-macos/loader/libggpp.dylib
 native-macos/scripts/add_weak_dylib
 native-macos/loader/include/phoenix_transcript_js.h
 native-macos/loader/include/settings_host_html.h
+native-macos/loader/tests/smoke_test

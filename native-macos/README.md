@@ -91,8 +91,9 @@ Overwriting a mapped dylib in place can SIGKILL with `Code Signature Invalid`.
 | `diagnostics` | Host Built-in | `Copy View Tree` & `Open log` (`~/Library/Logs/GGPP/loader.log`) |
 | `exportChat` | Native Patch | `ExportChat.m` (`exportChat`, Markdown / JSON / Text / HTML save dialog) |
 | `gemini` | Native Core | `StdPatch.m` & `ChromeScan.m` |
-| `hideBlueBackground` | Web-Only N/A | Web `modular-zero-state .blur-bg` / `.lm-glow` layer does not exist in native AppKit |
+| `hideBlueBackground` | Native Patch | `HideBlueBackground.m` (`hideBlueBackground`, hides native CALayer blue glow) |
 | `incognito` | Native Patch | `Incognito.m` (`incognito`) |
+| `layoutReflow` | Native Patch | `LayoutReflow.m` (`layoutReflow`, reflows transcript layout on stream end / overlap) |
 | `inputHistory` | Native Patch | `InputHistory.m` (`inputHistory`, multiline-safe `↑`/`↓` + history window) |
 | `menus` | Host Menu | `Host.m` (`GG++` menu bar + `Gemini → Patches…`) |
 | `messageStars` | Native Patch | `Phoenix.m` (`messageStars` + **Starred Messages…** window) |
@@ -108,12 +109,12 @@ Overwriting a mapped dylib in place can SIGKILL with `Code Signature Invalid`.
 | `recentTopics` | Native Patch | `RecentTopics.m` (`recentTopics`, `` ⌃` ``) |
 | `responseNotification` | Native Patch | `ResponseNotification.m` (`responseNotification`, sound + macOS notification) |
 | `settings` | Host Window | `Host.m` (`Patches…` with search filter & inline per-patch settings) |
-| `settingsFlyout` | Host Menu | `GG++` top-level menu bar |
+| `settingsFlyout` | Native Patch | `SettingsFlyout.m` (`settingsFlyout`, native settings flyout integration) |
 | `skillBlocker` | Native Patch | `SkillBlocker.m` (`skillBlocker`) |
 | `starry` | Native Patch | `Starry.m` (`starry`, transparent click-through star field) |
 | `streamerMode` | Native Patch | `StreamerMode.m` (`streamerMode`, layer-hide only) |
 | `themes` | Web-Only N/A | Native Gemini.app uses macOS system Light/Dark appearance |
-| `ui` | Host Core | `StdPatch.m` floating toast & `Host.m` native AppKit controls |
+| `ui` | Host Core | `StdPatch.m` floating toast & `Host.m` WKWebView panel (`js/settings-host.html`) |
 | `usageDisplay` | Native Patch | `UsageDisplay.m` (`usageDisplay`, `GetUsageInfo` RPC + on-screen fallback) |
 | `userQuotes` | Native Patch | `UserQuotes.m` (`userQuotes`) + `phoenix-transcript.js` |
 | `widerChat` | Web-Only N/A | Native macOS window/column sizing is controlled natively by resizing the window |

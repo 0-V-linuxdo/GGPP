@@ -2,10 +2,14 @@ CC ?= clang
 MIN_OS ?= 15.0
 CFLAGS ?= -fobjc-arc -fPIC -arch arm64 -mmacosx-version-min=$(MIN_OS) -Wall -Wextra -Iinclude
 LIBS ?= -framework Foundation -framework AppKit -framework ApplicationServices -framework QuartzCore -framework WebKit
-SRCS := StdPatch.m Host.m ChromeScan.m QAAcceptance.m ggpp_ctor.m $(wildcard Patches/*.m)
+SRCS := StdPatch.m Host.m ChromeScan.m ggpp_ctor.m $(wildcard Patches/*.m)
+ifeq ($(QA),1)
+SRCS += QAAcceptance.m
+CFLAGS += -DGGPP_ENABLE_QA=1
+endif
 GEN_HEADERS := include/phoenix_transcript_js.h include/settings_host_html.h
 
-.PHONY: all clean
+.PHONY: all test clean
 
 all: libggpp.dylib
 
@@ -21,5 +25,9 @@ libggpp.dylib: $(SRCS) include/StdPatch.h $(GEN_HEADERS)
 	file $@
 	otool -hv $@ | head -20
 
+test: libggpp.dylib tests/smoke_test.m
+	$(CC) $(CFLAGS) -Wl,-rpath,@loader_path/.. tests/smoke_test.m libggpp.dylib -o tests/smoke_test $(LIBS)
+	./tests/smoke_test
+
 clean:
-	rm -f libggpp.dylib $(GEN_HEADERS)
+	rm -f libggpp.dylib tests/smoke_test $(GEN_HEADERS)

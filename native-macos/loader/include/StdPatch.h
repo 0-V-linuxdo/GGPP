@@ -31,13 +31,11 @@ struct GGPPPatch {
     __unsafe_unretained NSString *section;
     __unsafe_unretained NSString *symbol;
     const char *const *classes;
-    __unsafe_unretained NSString *coveredBy;
     const GGPPSetting *settings;
     BOOL (*hides)(NSView *view);
     BOOL (*hidesLabel)(NSString *label, NSString *role, NSString *ident);
     void (*install)(void);
     void (*apply)(GGPPPatch *patch);
-    void (*relayout)(void);
     NSString *(*verify)(GGPPPatch *patch);
     BOOL on;
     BOOL unavailable;

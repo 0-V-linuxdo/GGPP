@@ -293,9 +293,6 @@ void GGPPLoadPatches(void) {
         GGPPPatch *patch = list[i];
         patch->unavailable = !GGPPClassesPresent(patch);
         patch->on = GGPPSavedOn(patch);
-        if (patch->coveredBy && [patch->coveredBy isEqualToString:@"native"]) {
-            patch->unavailable = YES;
-        }
         GGPPLog(@"load %@ on=%d unavailable=%d", patch->key, patch->on, patch->unavailable);
     }
 }
@@ -348,9 +345,6 @@ void GGPPApplyPatches(void) {
             }
             if (patch->apply) {
                 patch->apply(patch);
-            }
-            if (patch->relayout) {
-                patch->relayout();
             }
         }
         if (!GGPPBusyInput()) {
@@ -890,84 +884,6 @@ static NSRect GGPPShareShieldPlacedFrame;
 }
 @end
 
-static void GGPPPlaceShareShield(NSWindow *parent, NSView *fromView, NSRect localSlot, NSColor *fill) {
-    if (!parent || !fromView || !fill) {
-        return;
-    }
-    NSRect winRect = [fromView convertRect:localSlot toView:nil];
-    if (NSIsEmptyRect(winRect) || winRect.size.width < 8.0 || winRect.size.height < 8.0) {
-        return;
-    }
-    NSRect screen = NSIntegralRect([parent convertRectToScreen:winRect]);
-    if (!GGPPShareShield) {
-        GGPPShareShield = [[GGPPShareShieldWindow alloc] initWithContentRect:screen
-                                                                   styleMask:(NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel)
-                                                                     backing:NSBackingStoreBuffered
-                                                                       defer:NO];
-        NSPanel *panel = (NSPanel *)GGPPShareShield;
-        panel.floatingPanel = YES;
-        panel.becomesKeyOnlyIfNeeded = YES;
-        panel.worksWhenModal = YES;
-        GGPPShareShield.opaque = YES;
-        GGPPShareShield.hasShadow = NO;
-        GGPPShareShield.releasedWhenClosed = NO;
-        GGPPShareShield.hidesOnDeactivate = NO;
-        GGPPShareShield.animationBehavior = NSWindowAnimationBehaviorNone;
-        GGPPShareShield.excludedFromWindowsMenu = YES;
-        GGPPShareShield.ignoresMouseEvents = YES;
-        GGPPShareShield.level = NSFloatingWindowLevel;
-        GGPPShareShield.collectionBehavior = NSWindowCollectionBehaviorCanJoinAllSpaces |
-                                             NSWindowCollectionBehaviorTransient |
-                                             NSWindowCollectionBehaviorFullScreenAuxiliary |
-                                             NSWindowCollectionBehaviorIgnoresCycle;
-        if ([GGPPShareShield respondsToSelector:@selector(setAccessibilityElement:)]) {
-            [(id)GGPPShareShield setAccessibilityElement:NO];
-        }
-    }
-    if (GGPPShareShield.parentWindow) {
-        [GGPPShareShield.parentWindow removeChildWindow:GGPPShareShield];
-    }
-    GGPPShareShield.backgroundColor = fill;
-    GGPPShareShield.alphaValue = 1.0;
-    GGPPShareShield.level = NSFloatingWindowLevel;
-    GGPPShareShield.appearance = parent.effectiveAppearance ?: GGPPShareShield.appearance;
-    BOOL frameChanged = (fabs(NSMinX(GGPPShareShield.frame) - NSMinX(screen)) >= 1.0 ||
-                         fabs(NSMinY(GGPPShareShield.frame) - NSMinY(screen)) >= 1.0 ||
-                         fabs(NSWidth(GGPPShareShield.frame) - NSWidth(screen)) >= 1.0 ||
-                         fabs(NSHeight(GGPPShareShield.frame) - NSHeight(screen)) >= 1.0);
-    if (frameChanged) {
-        [GGPPShareShield setFrame:screen display:NO];
-    }
-    if (parent.isVisible) {
-        BOOL placedChanged = (fabs(NSMinX(GGPPShareShieldPlacedFrame) - NSMinX(screen)) >= 1.0 ||
-                              fabs(NSMinY(GGPPShareShieldPlacedFrame) - NSMinY(screen)) >= 1.0 ||
-                              fabs(NSWidth(GGPPShareShieldPlacedFrame) - NSWidth(screen)) >= 1.0 ||
-                              fabs(NSHeight(GGPPShareShieldPlacedFrame) - NSHeight(screen)) >= 1.0);
-        BOOL needOrder = !GGPPShareShield.isVisible ||
-                         frameChanged ||
-                         GGPPShareShieldParentNumber != parent.windowNumber ||
-                         placedChanged;
-        if (needOrder) {
-            [GGPPShareShield orderWindow:NSWindowAbove relativeTo:parent.windowNumber];
-            GGPPShareShieldParentNumber = parent.windowNumber;
-            GGPPShareShieldPlacedFrame = screen;
-        }
-    } else if (GGPPShareShield.isVisible) {
-        [GGPPShareShield orderOut:nil];
-        GGPPShareShieldParentNumber = 0;
-        GGPPShareShieldPlacedFrame = NSZeroRect;
-    }
-    static NSInteger shieldLogs;
-    if (shieldLogs < 8) {
-        shieldLogs += 1;
-        GGPPLog(@"cover share shield %@ fill=%@ key=%d ordered=%d",
-                NSStringFromRect(screen),
-                fill,
-                GGPPShareShield.isKeyWindow,
-                GGPPShareShield.isVisible);
-    }
-}
-
 static void GGPPPlaceChromeCover(NSView *paintHost, NSRect slot, NSString *reason, BOOL sidebar, NSView *above) {
     if (!paintHost) {
         return;
@@ -1467,24 +1383,6 @@ static void GGPPLogStreamerCandidate(NSView *view) {
             GGPPShouldMaskSidebarIdentityFooter(view) ? 1 : 0);
 }
 
-static NSView *GGPPSidebarIdentityPaintHost(NSView *footer) {
-    NSView *current = footer;
-    NSView *best = nil;
-    for (NSInteger hops = 0; hops < 16 && current; hops++, current = current.superview) {
-        NSString *name = NSStringFromClass(current.class);
-        if ([name containsString:@"NSSplitViewItemViewWrapper"]) {
-            break;
-        }
-        if (GGPPLooksSidebarPaintHost(current)) {
-            best = current;
-            if ([name containsString:@"NSGlassEffectView"]) {
-                break;
-            }
-        }
-    }
-    return best;
-}
-
 static BOOL GGPPLooksSidebarGlass(NSView *view) {
     if (!view) {
         return NO;
@@ -1708,61 +1606,6 @@ void GGPPClearMicLayerHidden(CALayer *layer) {
     objc_setAssociatedObject(layer, GGPPMicKeepHiddenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!GGPPLayerKeepIdentityHidden(layer) && !GGPPLayerKeepIdentityMasked(layer)) {
         GGPPRemoveMarkedLayer(layer);
-    }
-}
-
-static CGFloat GGPPIdentityPlanKeepHeight(CGFloat hostH) {
-    if (hostH <= 16.5) {
-        return 0.0;
-    }
-    return (hostH >= 20.0) ? 11.0 : 0.0;
-}
-
-static void GGPPApplyIdentityNameMask(CALayer *layer, NSView *host) {
-    if (!layer || !host || !host.layer || !GGPPLayerIsDescendant(layer, host.layer)) {
-        return;
-    }
-    NSRect win = GGPPLayerWindowRect(host, layer);
-    CGRect hostFrame = [layer convertRect:layer.bounds toLayer:host.layer];
-    NSNumber *stored = objc_getAssociatedObject(layer, GGPPIdentityMaskKeepKey);
-    CGFloat keep = stored ? stored.doubleValue : GGPPIdentityPlanKeepHeight(MAX(NSHeight(win), CGRectGetHeight(hostFrame)));
-    if (keep < 8.0) {
-        return;
-    }
-    /* CALayer y=0 is the visual bottom unless geometryFlipped.
-     * convertRect through a flipped NSHostingView inverts that band. */
-    CGFloat w = CGRectGetWidth(layer.bounds);
-    CGFloat h = CGRectGetHeight(layer.bounds);
-    CGFloat keepH = MIN(keep, h);
-    /* SwiftUI CGDrawingLayer keeps y=0 at the visual top even when
-     * geometryFlipped is NO. Name is the top band; Pro is the bottom. */
-    CGRect layerKeep = CGRectMake(0.0, h - keepH, w, keepH);
-    CALayer *mask = layer.mask;
-    if (![mask.name isEqualToString:@"GGPP.IdentityGlyphMask"]) {
-        mask = [CALayer layer];
-        mask.name = @"GGPP.IdentityGlyphMask";
-        layer.mask = mask;
-    }
-    mask.backgroundColor = CGColorGetConstantColor(kCGColorWhite);
-    mask.frame = layerKeep;
-    if (!objc_getAssociatedObject(layer, GGPPIdentityContentsRectKey)) {
-        objc_setAssociatedObject(layer, GGPPIdentityContentsRectKey,
-                                 [NSValue valueWithRect:NSRectFromCGRect(layer.contentsRect)],
-                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    /* contentsRect origin is bottom-left. Pro is the visual bottom band. */
-    CGFloat frac = keepH / MAX(h, 1.0);
-    layer.contentsRect = CGRectMake(0.0, 0.0, 1.0, frac);
-    objc_setAssociatedObject(layer, GGPPIdentityMaskKeepKey, @(keep), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    static NSInteger keepLogs;
-    if (keepLogs < 8) {
-        keepLogs += 1;
-        GGPPLog(@"identity mask geom win=%@ keepWin y=%.1f layerKeep=%@ flipped=%d/%d",
-                NSStringFromRect(win),
-                NSMinY(win),
-                NSStringFromRect(NSRectFromCGRect(layerKeep)),
-                host.isFlipped ? 1 : 0,
-                layer.geometryFlipped ? 1 : 0);
     }
 }
 
@@ -2055,10 +1898,6 @@ static void GGPPFadeIdentityLayerInHost(CALayer *layer, NSView *host) {
     layer.opacity = 0;
     layer.hidden = YES;
     [CATransaction commit];
-}
-
-static void GGPPFadeIdentityLayer(CALayer *layer) {
-    GGPPFadeIdentityLayerInHost(layer, GGPPViewForLayer(layer));
 }
 
 static void GGPPLogIdentityLayers(NSView *host, NSRect slot) {
@@ -3121,7 +2960,8 @@ void GGPPPunchSidebarFooters(void) {
     __block NSInteger rails = 0;
     __block NSInteger footers = 0;
     NSTimeInterval deadline = GGPPWorkDeadline();
-    void (^__block walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
+    __block void (^__weak weakWalk)(NSView *, NSInteger) = nil;
+    void (^walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
         if (!view || depth > 28 || seen.count > 2500 || CACurrentMediaTime() >= deadline) {
             return;
         }
@@ -3169,13 +3009,13 @@ void GGPPPunchSidebarFooters(void) {
             }
         }
         for (NSView *sub in narrow) {
-            walk(sub, depth + 1);
+            weakWalk(sub, depth + 1);
             if (rails > 0 && footers > 0) {
                 return;
             }
         }
         for (NSView *sub in leftWide) {
-            walk(sub, depth + 1);
+            weakWalk(sub, depth + 1);
             if (rails > 0 && footers > 0) {
                 return;
             }
@@ -3184,12 +3024,13 @@ void GGPPPunchSidebarFooters(void) {
             return;
         }
         for (NSView *sub in rest) {
-            walk(sub, depth + 1);
+            weakWalk(sub, depth + 1);
             if (rails > 0 && footers > 0) {
                 return;
             }
         }
     };
+    weakWalk = walk;
     NSArray<NSWindow *> *windows = GGPPGeminiWindows();
     for (NSWindow *window in windows) {
         NSView *root = window.contentView;
@@ -3571,7 +3412,8 @@ NSArray<NSView *> *GGPPFindViews(BOOL (^match)(NSView *view)) {
     NSTimeInterval deadline = (!GGPPApplyRunning && GGPPWorkExpired())
         ? (CACurrentMediaTime() + 0.04)
         : GGPPWorkDeadline();
-    void (^__block walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
+    __block void (^__weak weakWalk)(NSView *, NSInteger) = nil;
+    void (^walk)(NSView *, NSInteger) = ^(NSView *view, NSInteger depth) {
         if (!view || depth > 32 || seen.count > 5000 || CACurrentMediaTime() >= deadline) {
             return;
         }
@@ -3584,9 +3426,10 @@ NSArray<NSView *> *GGPPFindViews(BOOL (^match)(NSView *view)) {
             [found addObject:view];
         }
         for (NSView *sub in [view.subviews copy]) {
-            walk(sub, depth + 1);
+            weakWalk(sub, depth + 1);
         }
     };
+    weakWalk = walk;
     for (NSWindow *window in GGPPGeminiWindows()) {
         /* Stay on contentView. Climbing to NSThemeFrame burns the 16ms/5000
          * budget in titlebar/sidebar before Counting's transcript scroller. */

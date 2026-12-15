@@ -795,6 +795,7 @@ static NSInteger GGPPPhoenixRailTickIndexForEvent(GGPPPhoenixRailView *rail, NSE
     return best;
 }
 
+#ifdef GGPP_ENABLE_QA
 void GGPPPhoenixQAPreviewOutline(NSView *rail, BOOL show) {
     GGPPPhoenixOutlineController *ctrl = [GGPPPhoenixOutlineController shared];
     if (show && [rail isKindOfClass:[GGPPPhoenixRailView class]]) {
@@ -807,6 +808,7 @@ void GGPPPhoenixQAPreviewOutline(NSView *rail, BOOL show) {
         [ctrl hideNow];
     }
 }
+#endif
 
 @implementation GGPPPhoenixRailView (TrackingHandlers)
 - (void)mouseEntered:(NSEvent *)event {
@@ -1229,7 +1231,6 @@ static BOOL GGPPPhoenixCellIsMessage(NSView *cell) {
         return NO;
     }
     __block BOOL body = NO;
-    __block BOOL disclaimer = NO;
     __block BOOL skipKind = NO;
     GGPPPhoenixWalk(cell, 0, 14, ^(NSView *view, NSString *name) {
         if (skipKind || view.hidden) {
@@ -1280,7 +1281,6 @@ static BOOL GGPPPhoenixCellIsMessage(NSView *cell) {
         }
         NSString *label = GGPPPhoenixJoinedLabels(view);
         if (GGPPPhoenixIsDisclaimerText(label)) {
-            disclaimer = YES;
             return;
         }
         if (label.length || textBody) {
@@ -2690,21 +2690,6 @@ static void GGPPPhoenixRemoveAllOverlays(void) {
     }
 }
 
-static BOOL GGPPPhoenixSkipSidebarBranch(NSView *view) {
-    if (!view) {
-        return YES;
-    }
-    NSSize size = view.bounds.size;
-    if (size.width >= 160.0 && size.width <= 320.0 && size.height >= 400.0) {
-        NSRect win = [view convertRect:view.bounds toView:nil];
-        if (win.origin.x <= 40.0) {
-            return YES;
-        }
-    }
-    NSString *ident = view.identifier ?: @"";
-    return [ident hasPrefix:@"sidebar.conversation"];
-}
-
 static NSView * __attribute__((unused)) GGPPPhoenixEnclosingScroller(NSView *view) {
     for (NSView *current = view; current; current = current.superview) {
         NSString *name = NSStringFromClass(current.class);
@@ -3016,37 +3001,6 @@ static void GGPPPhoenixEnsureScrollObservers(NSView *scroller) {
         }]];
     }
     objc_setAssociatedObject(scroller, GGPPPhoenixScrollObsKey, tokens, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-}
-
-static BOOL GGPPPhoenixSkipGhostBranch(NSView *view) {
-    if (!view) {
-        return YES;
-    }
-    NSString *name = NSStringFromClass(view.class);
-    if ([name containsString:@"NSHostingView"] ||
-        [name containsString:@"ScrollView"] ||
-        [name containsString:@"ClipView"] ||
-        [name containsString:@"PlatformViewHost"] ||
-        [name containsString:@"LumiKeyNSView"] ||
-        [name containsString:@"StaticTooltip"] ||
-        [name containsString:@"FocusRingView"] ||
-        [name containsString:@"RemoteView"]) {
-        return NO;
-    }
-    CGFloat height = view.bounds.size.height;
-    if (height > 80.0 &&
-        ([name containsString:@"BottomAnchoredListCell"] ||
-         [name containsString:@"CellContentWrapper"] ||
-         [name containsString:@"ChatUserBubble"] ||
-         [name containsString:@"ChatFooter"])) {
-        return YES;
-    }
-    return [name containsString:@"AccessibleMarkdown"] ||
-           [name containsString:@"AttachmentTextView"] ||
-           [name containsString:@"UnifiedMessageTextView"] ||
-           [name containsString:@"AppKitTextInteractionView"] ||
-           [name containsString:@"_NSText"] ||
-           [name containsString:@"Titlebar"];
 }
 
 static NSRect GGPPPhoenixWindowRect(NSView *view) {

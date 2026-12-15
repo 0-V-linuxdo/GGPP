@@ -118,18 +118,6 @@ static BOOL GGPPWindowIsNewChat(NSWindow *window) {
     return GGPPTitleLooksNewChat(window.title ?: @"");
 }
 
-static NSWindow *GGPPNewChatWindow(void) {
-    for (NSWindow *window in [NSApp windows]) {
-        if ([window.title isEqualToString:@"GG++"]) {
-            continue;
-        }
-        if (GGPPWindowIsNewChat(window)) {
-            return window;
-        }
-    }
-    return nil;
-}
-
 static void GGPPLogWindowsOnce(void) {
     static BOOL logged;
     if (logged) {
@@ -673,15 +661,6 @@ static NSMenuItem *GGPPPreferTaskFindTaskMenuItem(void) {
 static BOOL GGPPPreferTaskMenuReady(void) {
     NSMenuItem *item = GGPPPreferTaskFindTaskMenuItem();
     return item && item.enabled && !item.hidden;
-}
-
-static BOOL GGPPPreferTaskAnyTaskChrome(void) {
-    for (NSWindow *window in GGPPGeminiWindows()) {
-        if (GGPPWindowIsTaskMode(window) || GGPPWindowHasTaskComposer(window)) {
-            return YES;
-        }
-    }
-    return NO;
 }
 
 static BOOL GGPPPreferTaskTryMenu(NSString *reason, BOOL force) {
@@ -1506,56 +1485,6 @@ static void GGPPClickTaskIfNeeded(id element, NSWindow *window) {
                 NSStringFromClass([element class]),
                 window.title ?: @"");
     }
-}
-
-static id GGPPFindAccessibilityIdent(id root, NSString *ident, NSInteger depth, NSMutableSet<NSValue *> *seen) {
-    if (!root || ident.length == 0 || depth > 28 || seen.count > 800 || GGPPWorkExpired()) {
-        return nil;
-    }
-    NSValue *key = [NSValue valueWithNonretainedObject:root];
-    if ([seen containsObject:key]) {
-        return nil;
-    }
-    [seen addObject:key];
-    NSString *got = nil;
-    @try {
-        if ([root respondsToSelector:@selector(accessibilityIdentifier)]) {
-            got = [root accessibilityIdentifier];
-        }
-    } @catch (__unused NSException *ex) {
-        got = nil;
-    }
-    if ([got isEqualToString:ident]) {
-        return root;
-    }
-    NSMutableArray *children = [NSMutableArray array];
-    NSArray *subs = nil;
-    if ([root isKindOfClass:[NSView class]]) {
-        subs = [((NSView *)root).subviews copy];
-        if (subs.count) {
-            [children addObjectsFromArray:subs];
-        }
-    }
-    if (subs.count == 0 && !GGPPBusyInput() && !GGPPWorkExpired() &&
-        [root respondsToSelector:@selector(accessibilityChildren)]) {
-        @try {
-            NSArray *ax = [root accessibilityChildren];
-            if ([ax isKindOfClass:[NSArray class]]) {
-                [children addObjectsFromArray:ax];
-            }
-        } @catch (__unused NSException *ex) {
-        }
-    }
-    for (id child in children) {
-        if (GGPPWorkExpired()) {
-            break;
-        }
-        id found = GGPPFindAccessibilityIdent(child, ident, depth + 1, seen);
-        if (found) {
-            return found;
-        }
-    }
-    return nil;
 }
 
 static BOOL GGPPAxIsSelected(AXUIElementRef el) {
@@ -2560,27 +2489,6 @@ static void GGPPFadeDictationView(NSView *view) {
         GGPPMarkMicLayerHidden(view.layer);
         [GGPPHiddenMicLayers addObject:view.layer];
     }
-}
-
-static void GGPPHideSmallMicHost(NSView *view) {
-    if (!view) {
-        return;
-    }
-    NSSize size = view.bounds.size;
-    if (size.width < 8 || size.height < 8 || size.width > 44 || size.height > 44) {
-        return;
-    }
-    if (GGPPIsModelSelectorView(view)) {
-        return;
-    }
-    NSString *ident = GGPPViewAxIdent(view);
-    if (GGPPIdentIsSendButton(ident) ||
-        [ident isEqualToString:@"stc_button"] ||
-        [ident isEqualToString:@"tab_stop_stc_button"] ||
-        [ident isEqualToString:@"tab_stop_model_selector"]) {
-        return;
-    }
-    GGPPFadeDictationView(view);
 }
 
 static void GGPPHideAppKitView(NSView *view, NSString *label) {
