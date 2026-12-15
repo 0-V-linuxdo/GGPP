@@ -110,11 +110,11 @@ export default definePlugin({
       }
       .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"].is-paused,
       .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"][data-paused="true"] {
-        opacity: 0.48;
+        opacity: 0.56;
       }
       .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"].is-paused .ggpp-chatbar-label,
       .ggpp-chatbar-btn[data-ggpp-button="autoConnectors"][data-paused="true"] .ggpp-chatbar-label {
-        text-decoration: line-through;
+        text-decoration: none;
       }
       .ggpp-ac-plug-wrap {
         position: relative;
@@ -125,8 +125,8 @@ export default definePlugin({
       .ggpp-ac-plug-wrap.is-paused::after {
         content: "";
         position: absolute;
-        width: 20px;
-        height: 1.75px;
+        width: 18px;
+        height: 1.6px;
         background: currentColor;
         border-radius: 1px;
         transform: rotate(-45deg);
