@@ -1,13 +1,5 @@
 export type SidebarFoldKey = "dailyBrief" | "library" | "images" | "scheduled" | "customize";
 
-export const SIDEBAR_FOLD_KEYS: readonly SidebarFoldKey[] = [
-  "dailyBrief",
-  "library",
-  "images",
-  "scheduled",
-  "customize",
-] as const;
-
 export interface SidebarItemProbe {
   testId?: string | null;
   href?: string | null;

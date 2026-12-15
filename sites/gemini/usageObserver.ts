@@ -264,19 +264,6 @@ export function bumpUsageGeneration(): number {
   return sessionGeneration;
 }
 
-export function getUsageBridgeStatus(): {
-  mode: typeof bridgeMode;
-  pageReady: boolean;
-  generation: number;
-} {
-  // No accountKey in public status — path slot is not a secret but keep diagnostics minimal.
-  return {
-    mode: bridgeMode,
-    pageReady: pageObserverReady,
-    generation: sessionGeneration,
-  };
-}
-
 let usageDiag: UsageDiagnostics = emptyUsageDiagnostics();
 
 function syncBridgeIntoDiag() {
@@ -1041,10 +1028,6 @@ export function installUsageObserver() {
 export function onUsageEvent(fn: UsageListener): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
-}
-
-export function getUsageRecipe(account = accountKeyFromPath()): UsageRecipe {
-  return loadRecipe(account);
 }
 
 /** Ask MAIN world to replay the usage batchexecute with page WIZ tokens. Auth fields never leave the page compartment in inject mode. */

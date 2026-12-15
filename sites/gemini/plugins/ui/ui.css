@@ -197,7 +197,6 @@
 .ggpp-btn-ghost { border-color: transparent; }
 .ggpp-btn-primary { background: var(--ggpp-accent); color: var(--ggpp-accent-fg); border-color: transparent; }
 .ggpp-btn-primary:hover { background: var(--ggpp-accent); filter: brightness(1.08); }
-.ggpp-btn-danger { background: var(--ggpp-danger); color: var(--ggpp-bg); border-color: transparent; }
 
 .ggpp-icon-btn {
   all: unset;

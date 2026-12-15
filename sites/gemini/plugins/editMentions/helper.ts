@@ -346,8 +346,3 @@ export function resolveEditMessageInput(el: Element | null | undefined): EditMes
   if (candidate.closest?.(EDIT_HOST_ANCESTOR_SEL)) return candidate;
   return null;
 }
-
-export function isEditMessageTextarea(el: Element | null | undefined): el is HTMLTextAreaElement {
-  const resolved = resolveEditMessageInput(el);
-  return !!resolved && resolved.tagName === "TEXTAREA";
-}

@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { debounce, eventElement, h, icon, uid } from "../../../../src/lib/dom";
+import {debounce, eventElement, h, icon, uid, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { ModelsApi } from "../betterModeSelect";
 import type { CustomInstructionsApi } from "../customInstructions";
@@ -14,7 +14,6 @@ import { adopt, formatQuotedSendText, MAX_ITEMS, MAX_TEXT, move, prune, stripUnp
  * with the model that was selected when it was queued.
  */
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface QueueMountTarget {
   /** Element to insert the tray before (inside `input-container`), or null to prepend to `composer`. */

@@ -3,6 +3,9 @@
  * HTML strings: every node is built with createElement / createElementNS.
  */
 
+/** Marks nodes GG++ created (matched by [data-ggpp-own] self-exclusion selectors). */
+const OWN = "data-ggpp-own";
+
 type Child = Node | string | number | false | null | undefined | Child[];
 type Props = Record<string, any> & {
   class?: string;
@@ -164,3 +167,5 @@ export function nextFrame(fn: () => void) {
   requestAnimationFrame(run);
   setTimeout(run, 100);
 }
+
+export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

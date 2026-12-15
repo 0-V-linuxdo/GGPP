@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { eventElement, h, icon, uid } from "../../../../src/lib/dom";
+import {eventElement, h, icon, uid, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { ChatBarApi } from "../chatBar";
 import { isActionableSendButton, type GeminiApi } from "../gemini";
@@ -11,7 +11,6 @@ export interface CustomInstructionsApi {
   apply(text: string, conversationKey?: string): string;
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Named instruction presets you assign to conversations. When you send a

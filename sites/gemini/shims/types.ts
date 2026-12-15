@@ -17,8 +17,6 @@ export type {
   SettingDef,
   Tag,
   Logger,
-  StorageBackend,
-  PluginState,
   PluginDef,
 } from "../../../src/kernel/types";
 

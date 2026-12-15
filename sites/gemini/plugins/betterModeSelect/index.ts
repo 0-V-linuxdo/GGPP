@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { h, isEditable, nextFrame } from "../../../../src/lib/dom";
+import {h, isEditable, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { readableText, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
@@ -21,7 +21,6 @@ export interface ModelsApi {
 }
 
 const OPTION = "[data-test-id^='bard-mode-option-']";
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export default definePlugin({
   id: "betterModeSelect",

@@ -2654,6 +2654,7 @@ Public License instead of this License.  But first, please read
     requestAnimationFrame(run);
     setTimeout(run, 100);
   }
+  var sleep = (ms) => new Promise((r3) => setTimeout(r3, ms));
 
   var I3 = {
     x: ["M18 6 6 18", "M6 6l12 12"],
@@ -2672,7 +2673,6 @@ Public License instead of this License.  But first, please read
     info: ["M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z", "M12 16v-4", "M12 8h.01"],
     history: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5", "M12 7v5l4 2"],
     download: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
-    upload: ["M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4", "M17 8l-5-5-5 5", "M12 3v12"],
     reset: ["M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8", "M3 3v5h5"],
     trash: ["M3 6h18", "M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6", "M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"],
     copy: ["M8 8h12v12H8z", "M4 16V4h12"],
@@ -2699,7 +2699,6 @@ Public License instead of this License.  But first, please read
     user: ["M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"],
     userX: ["M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2", "M9 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M17 8l5 5", "M22 8l-5 5"],
     sparkles: ["M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"],
-    sun: ["M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", "M12 2v2", "M12 20v2", "M4.93 4.93l1.41 1.41", "M17.66 17.66l1.41 1.41", "M2 12h2", "M20 12h2"],
     cat: ["M12 5c.67 0 1.35.09 2 .26 1.78-2 5.03-2.84 6.42-2.26 1.4.58-.42 7-.42 7 .57 1.07 1 2.24 1 3.44C21 17.9 16.97 21 12 21s-9-3-9-7.56c0-1.25.5-2.4 1-3.44 0 0-1.89-6.42-.5-7 1.39-.58 4.72.23 6.5 2.23A9.04 9.04 0 0 1 12 5z", "M8 14v.5", "M16 14v.5", "M11.25 16.25h1.5L12 17z"],
     bug: ["M8 2l1.88 1.88", "M14.12 3.88L16 2", "M9 7.13v-1a3 3 0 1 1 6 0v1", "M12 20c-3.3 0-6-2.7-6-6v-3a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v3c0 3.3-2.7 6-6 6", "M12 20v-9", "M6.53 9C4.6 8.8 3 7.1 3 5", "M6 13H2", "M3 21c0-2.1 1.7-3.9 3.8-4", "M20.97 5c0 2.1-1.6 3.8-3.5 4", "M22 13h-4", "M17.2 17c2.1.1 3.8 1.9 3.8 4"],
     keyboard: ["M2 6h20v12H2z", "M6 10h.01", "M10 10h.01", "M14 10h.01", "M18 10h.01", "M8 14h8"],
@@ -2857,10 +2856,6 @@ Public License instead of this License.  But first, please read
     } catch {
     }
     let raw2 = null;
-    try {
-      const gm = globalThis.GM;
-    } catch {
-    }
     try {
       const s3 = localStorage.getItem(LEGACY_LS);
       if (s3) raw2 = JSON.parse(s3);
@@ -10221,7 +10216,6 @@ ${k4}`);
   });
 
   var OPTION = "[data-test-id^='bard-mode-option-']";
-  var sleep = (ms) => new Promise((r3) => setTimeout(r3, ms));
   var betterModeSelect_default = definePlugin({
     id: "betterModeSelect",
     name: "BetterModeSelect",
@@ -11122,7 +11116,6 @@ ${body}` : quoted;
     return { ...rest, [id]: [...rest[id] ?? [], ...fresh] };
   }
 
-  var sleep2 = (ms) => new Promise((r3) => setTimeout(r3, ms));
   function resolveQueueMount(composer) {
     const areaContainer = composer.querySelector(".input-area-container");
     const inputAreaV2 = composer.querySelector("input-area-v2");
@@ -11503,7 +11496,7 @@ ${body}` : quoted;
         { capture: true, signal: ctx.signal }
       );
       async function until(test2, ms) {
-        for (const end = Date.now() + ms; Date.now() < end; await sleep2(80)) if (test2()) return true;
+        for (const end = Date.now() + ms; Date.now() < end; await sleep(80)) if (test2()) return true;
         return test2();
       }
       let internalStopUntil = 0;
@@ -11549,7 +11542,7 @@ ${body}` : quoted;
         try {
           if (!replying() && m3 && it.model && it.model !== before) {
             switchedModel = await m3.pickByName(it.model);
-            if (switchedModel) await sleep2(250);
+            if (switchedModel) await sleep(250);
           }
           if (key() !== resolveKey(k4)) return;
           const curItem = list2(resolveKey(k4)).find((x4) => x4.id === it.id) ?? it;
@@ -11577,7 +11570,7 @@ ${body}` : quoted;
                 internalStopUntil = Date.now() + 8e3;
                 stopBtn.click();
                 await until(() => !visibleStopButton() && !replying(), 5e3);
-                await sleep2(120);
+                await sleep(120);
                 if (key() !== resolveKey(k4)) return;
               } else if (!canClickSend()) {
                 const ak2 = resolveKey(k4);
@@ -11589,7 +11582,7 @@ ${body}` : quoted;
               }
               if (!switchedModel && m3 && curItem.model && curItem.model !== (m3.current() ?? "")) {
                 switchedModel = await m3.pickByName(curItem.model);
-                if (switchedModel) await sleep2(250);
+                if (switchedModel) await sleep(250);
               }
               if (key() !== resolveKey(k4)) return;
               gemini.setEditorText(sendText);
@@ -11661,7 +11654,7 @@ ${body}` : quoted;
           if (draft && draft !== sendText.trim() && draft !== curItem.text.trim()) {
             void (async () => {
               await until(() => key() !== ak || !gemini.editorText().trim(), 3e3);
-              await sleep2(120);
+              await sleep(120);
               if (key() === ak && !gemini.editorText().trim()) {
                 gemini.setEditorText(draft);
               }
@@ -12214,14 +12207,13 @@ ${body}` : quoted;
   }
 
   var SECTION = (key) => `expandable-section[storagekey='${key}']`;
-  var sleep3 = (ms) => new Promise((r3) => setTimeout(r3, ms));
   async function waitFor(find2, ms = 3e3) {
     const end = Date.now() + ms;
     for (; ; ) {
       const el = find2();
       if (el) return el;
       if (Date.now() > end) return null;
-      await sleep3(80);
+      await sleep(80);
     }
   }
   var FOLD_ATTR = "data-ggpp-sidebar-folded";
@@ -12791,7 +12783,7 @@ ${body}` : quoted;
               failed2++;
               ctx.log.warn(`could not delete ${id}`, e3);
               document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-              await sleep3(300);
+              await sleep(300);
             }
           }
           ui.toast({ title: failed2 ? `Deleted ${n2 - failed2} of ${n2}` : `Deleted ${n2} conversation${n2 === 1 ? "" : "s"}`, icon: failed2 ? I3.x : I3.trash });
@@ -13921,20 +13913,6 @@ ${body}` : quoted;
     }
   });
 
-  var FOOTER_DISCLAIMER_CSS = "hallucination-disclaimer, .hallucination-disclaimer { visibility: hidden !important; }";
-  var hideFooterDisclaimer_default = definePlugin({
-    id: "hideFooterDisclaimer",
-    name: "HideFooterDisclaimer",
-    description: `Hide Gemini's footer disclaimer ("AI can make mistakes." and the same line in other languages) while keeping its space, so the bottom bar does not shift.`,
-    tags: ["Composer", "Declutter"],
-    icon: I3.eyeOff,
-    enabledByDefault: true,
-    updated: "2026-12-03",
-    start(ctx) {
-      ctx.css(FOOTER_DISCLAIMER_CSS);
-    }
-  });
-
   var RULES = {
     hideUpgrade: [
       "[data-test-id='desktop-upgrade-tier2-button']",
@@ -13952,10 +13930,8 @@ ${body}` : quoted;
   };
   function cleanerCss(settings2) {
     const hide = Object.keys(RULES).filter((k4) => settings2[k4]);
-    const css = [];
-    if (hide.length) css.push(`${hide.flatMap((k4) => RULES[k4]).join(",\n")} { display: none !important; }`);
-    if (settings2.hideDisclaimer) css.push(FOOTER_DISCLAIMER_CSS);
-    return css;
+    if (!hide.length) return [];
+    return [`${hide.flatMap((k4) => RULES[k4]).join(",\n")} { display: none !important; }`];
   }
   var cleaner_default = definePlugin({
     id: "cleaner",
@@ -13970,8 +13946,7 @@ ${body}` : quoted;
       hidePromoGreeting: { type: "boolean", label: "Home promo", description: `The new-model promo headline and "Let's go" button on the home screen.`, default: true },
       hideGetApp: { type: "boolean", label: "Get app button", description: 'The "Get app" promo in the top bar.', default: true },
       hideBanners: { type: "boolean", label: "Promo banners", description: "Promotional banners and cards.", default: true },
-      hideLockedModels: { type: "boolean", label: "Locked models", description: "Models you cannot use (upgrade gated) in the model picker.", default: true },
-      hideDisclaimer: { type: "boolean", label: "Disclaimer line", description: 'Hide the footer "AI can make mistakes" line in every language, and keep its space so the bottom bar does not shift.', default: false }
+      hideLockedModels: { type: "boolean", label: "Locked models", description: "Models you cannot use (upgrade gated) in the model picker.", default: true }
     },
     start(ctx) {
       for (const css of cleanerCss(ctx.settings)) ctx.css(css);
@@ -14445,7 +14420,6 @@ ${body}` : quoted;
     }
   });
 
-  var sleep4 = (ms) => new Promise((r3) => setTimeout(r3, ms));
   var LIMIT = 4e3;
   var customInstructions_default = definePlugin({
     id: "customInstructions",
@@ -14519,7 +14493,7 @@ ${trimmed}`;
           try {
             const end = Date.now() + 2e3;
             while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
-              await sleep4(40);
+              await sleep(40);
             }
             bypass = true;
             const sent = gemini.send();
@@ -14839,24 +14813,13 @@ ${trimmed}`;
         title: gemini.title(),
         messages: gemini.messages().length,
         anchors: Object.fromEntries(ANCHORS.map((k4) => [k4, gemini.qa(gemini.SEL[k4]).length])),
-        network: netLog,
         pageNetwork: pageNet,
         plugins: kernel.plugins().map((p3) => `${p3.def.id}:${p3.state}${p3.error ? ` (${p3.error})` : ""}`)
       });
-      let netLog = [];
       let pageNet = [];
       ctx.on("net:log", (entries2) => pageNet = entries2);
-      const pullNet = async () => {
-        if (true) return;
-        try {
-          netLog = await globalThis.browser.runtime.sendMessage({ type: "ggpp:net-log" });
-        } catch (e3) {
-          netLog = [`unavailable: ${e3}`];
-        }
-      };
       ctx.provide("panel:diagnostics", async (el) => {
         window.dispatchEvent(new CustomEvent("ggpp:net-log-request"));
-        await pullNet();
         await new Promise((r3) => setTimeout(r3, 150));
         const pre = h4("pre", { style: { whiteSpace: "pre-wrap", fontSize: "12px", maxHeight: "40vh", overflow: "auto", margin: "0" } }, JSON.stringify(report(), null, 2));
         el.append(
@@ -16372,6 +16335,20 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
           onSelect: dialog
         })
       );
+    }
+  });
+
+  var FOOTER_DISCLAIMER_CSS = "hallucination-disclaimer, .hallucination-disclaimer { visibility: hidden !important; }";
+  var hideFooterDisclaimer_default = definePlugin({
+    id: "hideFooterDisclaimer",
+    name: "HideFooterDisclaimer",
+    description: `Hide Gemini's footer disclaimer ("AI can make mistakes." and the same line in other languages) while keeping its space, so the bottom bar does not shift.`,
+    tags: ["Composer", "Declutter"],
+    icon: I3.eyeOff,
+    enabledByDefault: true,
+    updated: "2026-12-03",
+    start(ctx) {
+      ctx.css(FOOTER_DISCLAIMER_CSS);
     }
   });
 
@@ -20095,20 +20072,18 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
   var noShareLink_default = definePlugin({
     id: "noShareLink",
     name: "NoShareLink",
-    description: "Hide the buttons that create public share links.",
+    description: "Hide the button that creates public conversation share links.",
     tags: ["Declutter", "Privacy"],
     icon: I3.share,
     enabledByDefault: false,
     updated: "2026-10-14",
     settings: {
-      hideChatShare: { type: "boolean", label: "Share conversation", description: '"Share conversation" in the conversation menu.', default: true },
-      hidePublicLinks: { type: "boolean", label: "Your public links", description: '"Your public links" in the settings menu.', default: false }
+      hideChatShare: { type: "boolean", label: "Share conversation", description: '"Share conversation" in the conversation menu.', default: true }
     },
     start(ctx) {
-      const rules = [];
-      if (ctx.settings.hideChatShare) rules.push("[role='menuitem'][data-test-id='share-button'], gem-menu-item[data-test-id='share-button']");
-      if (ctx.settings.hidePublicLinks) rules.push("[role='menuitem'][data-test-id='toggle-shared-links-button']");
-      if (rules.length) ctx.css(`${rules.join(",\n")} { display: none !important; }`);
+      if (ctx.settings.hideChatShare) {
+        ctx.css("[role='menuitem'][data-test-id='share-button'], gem-menu-item[data-test-id='share-button'] { display: none !important; }");
+      }
     }
   });
 
@@ -23718,25 +23693,20 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
     }
   });
 
-  async function fetchText(url, withSession = false, timeoutMs = 3e4) {
-    if (false) {
-      const r4 = await browser.runtime.sendMessage({ type: "ggpp:fetch", url, withSession, timeoutMs });
-      if (!r4?.ok) throw new Error(r4?.error ?? `Failed to fetch (${r4?.status ?? "?"}).`);
-      return r4.text;
-    }
+  async function fetchText(url, _withSession = false, timeoutMs = 3e4) {
     if (typeof GM !== "undefined" && GM.xmlHttpRequest) {
       return new Promise(
         (resolve, reject) => GM.xmlHttpRequest({
           method: "GET",
           url,
-          timeout: 3e4,
+          timeout: timeoutMs,
           onload: (r4) => r4.status >= 200 && r4.status < 300 ? resolve(r4.responseText) : reject(new Error(`Failed to fetch (${r4.status}).`)),
           onerror: () => reject(new Error("Network error.")),
           ontimeout: () => reject(new Error("Timed out."))
         })
       );
     }
-    const r3 = await fetch(url, { signal: AbortSignal.timeout(3e4) });
+    const r3 = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
     if (!r3.ok) throw new Error(`Failed to fetch (${r3.status}).`);
     return r3.text();
   }
@@ -24232,7 +24202,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
     };
   }
 
-  var ui_default = ':root {\n  --ggpp-font: "Google Sans Text", "Google Sans", Roboto, system-ui, sans-serif;\n  --ggpp-mono: "Google Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  --ggpp-bg: #fff;\n  --ggpp-surface: #f0f4f9;\n  --ggpp-surface-2: #e9eef6;\n  --ggpp-hover: rgb(68 71 70 / 8%);\n  --ggpp-fg: #1f1f1f;\n  --ggpp-fg-2: #444746;\n  --ggpp-fg-3: #747775;\n  --ggpp-border: #c4c7c5;\n  --ggpp-border-soft: #e1e3e1;\n  --ggpp-accent: #0b57d0;\n  --ggpp-accent-fg: #fff;\n  --ggpp-accent-soft: #d3e3fd;\n  --ggpp-danger: #b3261e;\n  --ggpp-warn: #b06000;\n  --ggpp-ok: #146c2e;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 15%), 0 1px 3px rgb(0 0 0 / 30%);\n  --ggpp-radius: 16px;\n  --ggpp-tooltip-bg: #303030;\n  --ggpp-tooltip-fg: #f2f2f2;\n}\n\n:root[data-ggpp-theme="dark"] {\n  --ggpp-bg: #1e1f20;\n  --ggpp-surface: #282a2c;\n  --ggpp-surface-2: #333537;\n  --ggpp-hover: rgb(227 227 227 / 8%);\n  --ggpp-fg: #e3e3e3;\n  --ggpp-fg-2: #c4c7c5;\n  --ggpp-fg-3: #8e918f;\n  --ggpp-border: #444746;\n  --ggpp-border-soft: #333537;\n  --ggpp-accent: #a8c7fa;\n  --ggpp-accent-fg: #062e6f;\n  --ggpp-accent-soft: #0842a0;\n  --ggpp-danger: #f2b8b5;\n  --ggpp-warn: #fdd663;\n  --ggpp-ok: #6dd58c;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);\n  --ggpp-tooltip-bg: #e3e3e3;\n  --ggpp-tooltip-fg: #1f1f1f;\n}\n\n#ggpp-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  pointer-events: none;\n  font-family: var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n#ggpp-layer > * { pointer-events: auto; }\n#ggpp-layer *, #ggpp-layer *::before, #ggpp-layer *::after { box-sizing: border-box; }\n.ggpp-icon { flex: none; display: block; }\n.ggpp-muted { color: var(--ggpp-fg-2); margin: 0; line-height: 1.5; }\n\n/* toasts */\n#ggpp-layer .ggpp-toasts {\n  position: fixed;\n  z-index: 20;\n  right: 16px;\n  bottom: 16px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  pointer-events: none;\n  max-width: min(380px, calc(100vw - 32px));\n}\n\n.ggpp-toast {\n  pointer-events: auto;\n  display: flex;\n  gap: 12px;\n  align-items: flex-start;\n  padding: 12px 12px 12px 16px;\n  border-radius: 12px;\n  background: var(--ggpp-fg);\n  color: var(--ggpp-bg);\n  box-shadow: var(--ggpp-shadow);\n  font-size: 14px;\n  line-height: 20px;\n  animation: ggpp-in 0.18s ease-out;\n}\n\n.ggpp-toast.ggpp-clickable { cursor: pointer; }\n.ggpp-toast.ggpp-out { opacity: 0; transform: translateY(6px); transition: 0.18s; }\n.ggpp-toast-icon { margin-top: 1px; }\n.ggpp-toast-text { flex: 1; min-width: 0; }\n.ggpp-toast-title { font-weight: 500; }\n.ggpp-toast-body { opacity: 0.8; overflow-wrap: anywhere; white-space: pre-line; }\n.ggpp-toast-actions { margin-top: 6px; display: flex; gap: 12px; }\n.ggpp-toast .ggpp-link { all: unset; cursor: pointer; color: inherit; font-weight: 500; text-decoration: underline; }\n\n.ggpp-toast-x {\n  all: unset;\n  cursor: pointer;\n  opacity: 0.7;\n  padding: 2px;\n  border-radius: 50%;\n}\n\n.ggpp-toast-x:hover { opacity: 1; }\n\n@keyframes ggpp-in {\n  from { opacity: 0; transform: translateY(8px); }\n}\n\n/* modal */\n.ggpp-backdrop {\n  position: fixed;\n  z-index: 30;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  background: rgb(0 0 0 / 40%);\n  animation: ggpp-fade 0.15s;\n}\n\n.ggpp-backdrop + .ggpp-backdrop { background: transparent; }\n\n@keyframes ggpp-fade {\n  from { opacity: 0; }\n}\n\n.ggpp-modal {\n  display: flex;\n  flex-direction: column;\n  max-height: calc(100vh - 48px);\n  background: var(--ggpp-bg);\n  color: var(--ggpp-fg);\n  border-radius: 28px;\n  box-shadow: var(--ggpp-shadow);\n  overflow: hidden;\n  animation: ggpp-pop 0.18s cubic-bezier(0.2, 0, 0, 1);\n}\n.ggpp-modal:focus { outline: none; }\n\n@keyframes ggpp-pop {\n  from { opacity: 0; transform: scale(0.96); }\n}\n\n.ggpp-modal-head {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 20px 16px 12px 24px;\n}\n\n.ggpp-modal-head h2 {\n  flex: 1;\n  margin: 0;\n  font: 400 22px/28px var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-modal-body {\n  padding: 4px 24px 20px;\n  overflow-y: auto;\n  overflow-x: hidden;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  font-size: 14px;\n}\n\n.ggpp-modal-foot {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  padding: 12px 24px 20px;\n}\n\n/* controls */\n.ggpp-btn {\n  all: unset;\n  pointer-events: auto;\n  box-sizing: border-box;\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  height: 36px;\n  padding: 0 16px;\n  border-radius: 18px;\n  font: 500 14px/20px var(--ggpp-font);\n  cursor: pointer;\n  color: var(--ggpp-accent);\n  border: 1px solid var(--ggpp-border);\n  white-space: nowrap;\n}\n\n.ggpp-btn:hover { background: var(--ggpp-hover); }\n.ggpp-btn:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-btn[disabled] { opacity: 0.4; pointer-events: none; }\n.ggpp-btn-ghost { border-color: transparent; }\n.ggpp-btn-primary { background: var(--ggpp-accent); color: var(--ggpp-accent-fg); border-color: transparent; }\n.ggpp-btn-primary:hover { background: var(--ggpp-accent); filter: brightness(1.08); }\n.ggpp-btn-danger { background: var(--ggpp-danger); color: var(--ggpp-bg); border-color: transparent; }\n\n.ggpp-icon-btn {\n  all: unset;\n  pointer-events: auto;\n  box-sizing: border-box;\n  display: inline-grid;\n  place-items: center;\n  width: 32px;\n  height: 32px;\n  border-radius: 50%;\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n  flex: none;\n}\n\n.ggpp-icon-btn > * { pointer-events: none; }\n.ggpp-icon-btn:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }\n.ggpp-icon-btn:focus-visible { outline: 2px solid var(--ggpp-accent); }\n.ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n\n.ggpp-switch {\n  all: unset;\n  pointer-events: auto;\n  box-sizing: border-box;\n  position: relative;\n  flex: none;\n  width: 52px;\n  height: 32px;\n  border-radius: 16px;\n  border: 2px solid var(--ggpp-fg-3);\n  background: var(--ggpp-surface-2);\n  cursor: pointer;\n  transition: background 0.15s, border-color 0.15s;\n}\n\n.ggpp-switch::after {\n  content: "";\n  position: absolute;\n  top: 6px;\n  left: 6px;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  background: var(--ggpp-fg-3);\n  transition: 0.15s cubic-bezier(0.2, 0, 0, 1);\n}\n\n.ggpp-switch[aria-checked="true"] { background: var(--ggpp-accent); border-color: var(--ggpp-accent); }\n.ggpp-switch[aria-checked="true"]::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--ggpp-accent-fg); }\n.ggpp-switch:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-switch[disabled] { opacity: 0.38; cursor: default; }\n\n.ggpp-input {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  min-height: 40px;\n  padding: 8px 12px;\n  border-radius: 8px;\n  border: 1px solid var(--ggpp-border);\n  background: transparent;\n  color: var(--ggpp-fg);\n  font: 400 14px/20px var(--ggpp-font);\n  white-space: pre-wrap;\n}\n\ntextarea.ggpp-input { resize: vertical; font-family: var(--ggpp-mono); font-size: 13px; }\n.ggpp-input:focus { border-color: var(--ggpp-accent); outline: 1px solid var(--ggpp-accent); }\n.ggpp-input::placeholder { color: var(--ggpp-fg-3); }\nselect.ggpp-input { appearance: auto; cursor: pointer; }\nselect.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }\n.ggpp-label { font-weight: 500; color: var(--ggpp-fg); }\n\n/* menu */\n.ggpp-menu {\n  position: fixed;\n  z-index: 40;\n  min-width: 180px;\n  max-height: 60vh;\n  overflow-y: auto;\n  overflow-x: hidden;\n  padding: 8px 0;\n  border-radius: 8px;\n  background: var(--ggpp-surface);\n  box-shadow: var(--ggpp-shadow);\n  animation: ggpp-fade 0.12s;\n}\n\n.ggpp-menu-item {\n  all: unset;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  width: 100%;\n  height: 40px;\n  padding: 0 16px;\n  font: 400 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg);\n  cursor: pointer;\n}\n\n#ggpp-layer .ggpp-menu-item::before,\n#ggpp-layer .ggpp-menu-item::after {\n  content: none !important;\n  display: none !important;\n}\n\n.ggpp-menu-item:hover, .ggpp-menu-item:focus-visible { background: var(--ggpp-hover); }\n.ggpp-menu-item.ggpp-danger { color: var(--ggpp-danger); }\n.ggpp-menu-gap { width: 16px; }\n.ggpp-menu-check { margin-left: auto; color: var(--ggpp-accent); }\n.ggpp-menu-more { color: var(--ggpp-fg-2); }\n.ggpp-menu-sep { height: 1px; margin: 8px 0; background: var(--ggpp-border-soft); }\n.ggpp-menu-heading { padding: 8px 16px 4px; font: 500 12px/16px var(--ggpp-font); color: var(--ggpp-fg-2); }\n\n/* native Gemini Lumi tooltip pill */\n#ggpp-layer .ggpp-mat-tooltip {\n  position: fixed;\n  z-index: 2147483200;\n  pointer-events: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  max-width: min(20rem, calc(100vw - 16px));\n  padding: 6px 14px;\n  border-radius: 9999px;\n  background: var(--gem-sys-color--inverse-surface, var(--ggpp-tooltip-bg)) !important;\n  color: var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg)) !important;\n  font: 400 13px/20px var(--ggpp-font);\n  letter-spacing: 0.01em;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);\n  opacity: 0;\n  transform: scale(0.94);\n  transition: opacity 0.12s cubic-bezier(0, 0, 0.2, 1), transform 0.12s cubic-bezier(0, 0, 0.2, 1);\n}\n#ggpp-layer .ggpp-mat-tooltip.ggpp-in {\n  opacity: 1;\n  transform: scale(1);\n}\n#ggpp-layer .ggpp-mat-tooltip[hidden] {\n  display: none !important;\n}\n';
+  var ui_default = ':root {\n  --ggpp-font: "Google Sans Text", "Google Sans", Roboto, system-ui, sans-serif;\n  --ggpp-mono: "Google Sans Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;\n  --ggpp-bg: #fff;\n  --ggpp-surface: #f0f4f9;\n  --ggpp-surface-2: #e9eef6;\n  --ggpp-hover: rgb(68 71 70 / 8%);\n  --ggpp-fg: #1f1f1f;\n  --ggpp-fg-2: #444746;\n  --ggpp-fg-3: #747775;\n  --ggpp-border: #c4c7c5;\n  --ggpp-border-soft: #e1e3e1;\n  --ggpp-accent: #0b57d0;\n  --ggpp-accent-fg: #fff;\n  --ggpp-accent-soft: #d3e3fd;\n  --ggpp-danger: #b3261e;\n  --ggpp-warn: #b06000;\n  --ggpp-ok: #146c2e;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 15%), 0 1px 3px rgb(0 0 0 / 30%);\n  --ggpp-radius: 16px;\n  --ggpp-tooltip-bg: #303030;\n  --ggpp-tooltip-fg: #f2f2f2;\n}\n\n:root[data-ggpp-theme="dark"] {\n  --ggpp-bg: #1e1f20;\n  --ggpp-surface: #282a2c;\n  --ggpp-surface-2: #333537;\n  --ggpp-hover: rgb(227 227 227 / 8%);\n  --ggpp-fg: #e3e3e3;\n  --ggpp-fg-2: #c4c7c5;\n  --ggpp-fg-3: #8e918f;\n  --ggpp-border: #444746;\n  --ggpp-border-soft: #333537;\n  --ggpp-accent: #a8c7fa;\n  --ggpp-accent-fg: #062e6f;\n  --ggpp-accent-soft: #0842a0;\n  --ggpp-danger: #f2b8b5;\n  --ggpp-warn: #fdd663;\n  --ggpp-ok: #6dd58c;\n  --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);\n  --ggpp-tooltip-bg: #e3e3e3;\n  --ggpp-tooltip-fg: #1f1f1f;\n}\n\n#ggpp-layer {\n  position: fixed;\n  inset: 0;\n  z-index: 2147483000;\n  pointer-events: none;\n  font-family: var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n#ggpp-layer > * { pointer-events: auto; }\n#ggpp-layer *, #ggpp-layer *::before, #ggpp-layer *::after { box-sizing: border-box; }\n.ggpp-icon { flex: none; display: block; }\n.ggpp-muted { color: var(--ggpp-fg-2); margin: 0; line-height: 1.5; }\n\n/* toasts */\n#ggpp-layer .ggpp-toasts {\n  position: fixed;\n  z-index: 20;\n  right: 16px;\n  bottom: 16px;\n  display: flex;\n  flex-direction: column;\n  gap: 8px;\n  pointer-events: none;\n  max-width: min(380px, calc(100vw - 32px));\n}\n\n.ggpp-toast {\n  pointer-events: auto;\n  display: flex;\n  gap: 12px;\n  align-items: flex-start;\n  padding: 12px 12px 12px 16px;\n  border-radius: 12px;\n  background: var(--ggpp-fg);\n  color: var(--ggpp-bg);\n  box-shadow: var(--ggpp-shadow);\n  font-size: 14px;\n  line-height: 20px;\n  animation: ggpp-in 0.18s ease-out;\n}\n\n.ggpp-toast.ggpp-clickable { cursor: pointer; }\n.ggpp-toast.ggpp-out { opacity: 0; transform: translateY(6px); transition: 0.18s; }\n.ggpp-toast-icon { margin-top: 1px; }\n.ggpp-toast-text { flex: 1; min-width: 0; }\n.ggpp-toast-title { font-weight: 500; }\n.ggpp-toast-body { opacity: 0.8; overflow-wrap: anywhere; white-space: pre-line; }\n.ggpp-toast-actions { margin-top: 6px; display: flex; gap: 12px; }\n.ggpp-toast .ggpp-link { all: unset; cursor: pointer; color: inherit; font-weight: 500; text-decoration: underline; }\n\n.ggpp-toast-x {\n  all: unset;\n  cursor: pointer;\n  opacity: 0.7;\n  padding: 2px;\n  border-radius: 50%;\n}\n\n.ggpp-toast-x:hover { opacity: 1; }\n\n@keyframes ggpp-in {\n  from { opacity: 0; transform: translateY(8px); }\n}\n\n/* modal */\n.ggpp-backdrop {\n  position: fixed;\n  z-index: 30;\n  inset: 0;\n  display: grid;\n  place-items: center;\n  background: rgb(0 0 0 / 40%);\n  animation: ggpp-fade 0.15s;\n}\n\n.ggpp-backdrop + .ggpp-backdrop { background: transparent; }\n\n@keyframes ggpp-fade {\n  from { opacity: 0; }\n}\n\n.ggpp-modal {\n  display: flex;\n  flex-direction: column;\n  max-height: calc(100vh - 48px);\n  background: var(--ggpp-bg);\n  color: var(--ggpp-fg);\n  border-radius: 28px;\n  box-shadow: var(--ggpp-shadow);\n  overflow: hidden;\n  animation: ggpp-pop 0.18s cubic-bezier(0.2, 0, 0, 1);\n}\n.ggpp-modal:focus { outline: none; }\n\n@keyframes ggpp-pop {\n  from { opacity: 0; transform: scale(0.96); }\n}\n\n.ggpp-modal-head {\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  padding: 20px 16px 12px 24px;\n}\n\n.ggpp-modal-head h2 {\n  flex: 1;\n  margin: 0;\n  font: 400 22px/28px var(--ggpp-font);\n  color: var(--ggpp-fg);\n}\n\n.ggpp-modal-body {\n  padding: 4px 24px 20px;\n  overflow-y: auto;\n  overflow-x: hidden;\n  display: flex;\n  flex-direction: column;\n  gap: 12px;\n  font-size: 14px;\n}\n\n.ggpp-modal-foot {\n  display: flex;\n  justify-content: flex-end;\n  gap: 8px;\n  padding: 12px 24px 20px;\n}\n\n/* controls */\n.ggpp-btn {\n  all: unset;\n  pointer-events: auto;\n  box-sizing: border-box;\n  display: inline-flex;\n  align-items: center;\n  gap: 8px;\n  height: 36px;\n  padding: 0 16px;\n  border-radius: 18px;\n  font: 500 14px/20px var(--ggpp-font);\n  cursor: pointer;\n  color: var(--ggpp-accent);\n  border: 1px solid var(--ggpp-border);\n  white-space: nowrap;\n}\n\n.ggpp-btn:hover { background: var(--ggpp-hover); }\n.ggpp-btn:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-btn[disabled] { opacity: 0.4; pointer-events: none; }\n.ggpp-btn-ghost { border-color: transparent; }\n.ggpp-btn-primary { background: var(--ggpp-accent); color: var(--ggpp-accent-fg); border-color: transparent; }\n.ggpp-btn-primary:hover { background: var(--ggpp-accent); filter: brightness(1.08); }\n\n.ggpp-icon-btn {\n  all: unset;\n  pointer-events: auto;\n  box-sizing: border-box;\n  display: inline-grid;\n  place-items: center;\n  width: 32px;\n  height: 32px;\n  border-radius: 50%;\n  color: var(--ggpp-fg-2);\n  cursor: pointer;\n  flex: none;\n}\n\n.ggpp-icon-btn > * { pointer-events: none; }\n.ggpp-icon-btn:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }\n.ggpp-icon-btn:focus-visible { outline: 2px solid var(--ggpp-accent); }\n.ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }\n\n.ggpp-switch {\n  all: unset;\n  pointer-events: auto;\n  box-sizing: border-box;\n  position: relative;\n  flex: none;\n  width: 52px;\n  height: 32px;\n  border-radius: 16px;\n  border: 2px solid var(--ggpp-fg-3);\n  background: var(--ggpp-surface-2);\n  cursor: pointer;\n  transition: background 0.15s, border-color 0.15s;\n}\n\n.ggpp-switch::after {\n  content: "";\n  position: absolute;\n  top: 6px;\n  left: 6px;\n  width: 16px;\n  height: 16px;\n  border-radius: 50%;\n  background: var(--ggpp-fg-3);\n  transition: 0.15s cubic-bezier(0.2, 0, 0, 1);\n}\n\n.ggpp-switch[aria-checked="true"] { background: var(--ggpp-accent); border-color: var(--ggpp-accent); }\n.ggpp-switch[aria-checked="true"]::after { left: 22px; top: 2px; width: 24px; height: 24px; background: var(--ggpp-accent-fg); }\n.ggpp-switch:focus-visible { outline: 2px solid var(--ggpp-accent); outline-offset: 2px; }\n.ggpp-switch[disabled] { opacity: 0.38; cursor: default; }\n\n.ggpp-input {\n  all: unset;\n  box-sizing: border-box;\n  width: 100%;\n  min-height: 40px;\n  padding: 8px 12px;\n  border-radius: 8px;\n  border: 1px solid var(--ggpp-border);\n  background: transparent;\n  color: var(--ggpp-fg);\n  font: 400 14px/20px var(--ggpp-font);\n  white-space: pre-wrap;\n}\n\ntextarea.ggpp-input { resize: vertical; font-family: var(--ggpp-mono); font-size: 13px; }\n.ggpp-input:focus { border-color: var(--ggpp-accent); outline: 1px solid var(--ggpp-accent); }\n.ggpp-input::placeholder { color: var(--ggpp-fg-3); }\nselect.ggpp-input { appearance: auto; cursor: pointer; }\nselect.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }\n.ggpp-label { font-weight: 500; color: var(--ggpp-fg); }\n\n/* menu */\n.ggpp-menu {\n  position: fixed;\n  z-index: 40;\n  min-width: 180px;\n  max-height: 60vh;\n  overflow-y: auto;\n  overflow-x: hidden;\n  padding: 8px 0;\n  border-radius: 8px;\n  background: var(--ggpp-surface);\n  box-shadow: var(--ggpp-shadow);\n  animation: ggpp-fade 0.12s;\n}\n\n.ggpp-menu-item {\n  all: unset;\n  box-sizing: border-box;\n  display: flex;\n  align-items: center;\n  gap: 12px;\n  width: 100%;\n  height: 40px;\n  padding: 0 16px;\n  font: 400 14px/20px var(--ggpp-font);\n  color: var(--ggpp-fg);\n  cursor: pointer;\n}\n\n#ggpp-layer .ggpp-menu-item::before,\n#ggpp-layer .ggpp-menu-item::after {\n  content: none !important;\n  display: none !important;\n}\n\n.ggpp-menu-item:hover, .ggpp-menu-item:focus-visible { background: var(--ggpp-hover); }\n.ggpp-menu-item.ggpp-danger { color: var(--ggpp-danger); }\n.ggpp-menu-gap { width: 16px; }\n.ggpp-menu-check { margin-left: auto; color: var(--ggpp-accent); }\n.ggpp-menu-more { color: var(--ggpp-fg-2); }\n.ggpp-menu-sep { height: 1px; margin: 8px 0; background: var(--ggpp-border-soft); }\n.ggpp-menu-heading { padding: 8px 16px 4px; font: 500 12px/16px var(--ggpp-font); color: var(--ggpp-fg-2); }\n\n/* native Gemini Lumi tooltip pill */\n#ggpp-layer .ggpp-mat-tooltip {\n  position: fixed;\n  z-index: 2147483200;\n  pointer-events: none;\n  display: inline-flex;\n  align-items: center;\n  justify-content: center;\n  max-width: min(20rem, calc(100vw - 16px));\n  padding: 6px 14px;\n  border-radius: 9999px;\n  background: var(--gem-sys-color--inverse-surface, var(--ggpp-tooltip-bg)) !important;\n  color: var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg)) !important;\n  font: 400 13px/20px var(--ggpp-font);\n  letter-spacing: 0.01em;\n  white-space: nowrap;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);\n  opacity: 0;\n  transform: scale(0.94);\n  transition: opacity 0.12s cubic-bezier(0, 0, 0.2, 1), transform 0.12s cubic-bezier(0, 0, 0.2, 1);\n}\n#ggpp-layer .ggpp-mat-tooltip.ggpp-in {\n  opacity: 1;\n  transform: scale(1);\n}\n#ggpp-layer .ggpp-mat-tooltip[hidden] {\n  display: none !important;\n}\n';
 
   var ui_default2 = definePlugin({
     id: "ui",
@@ -27072,7 +27042,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
   // uspp:plugins
   var plugins_default = [];
 
-  var sleep5 = (ms) => new Promise((r3) => setTimeout(r3, ms));
+  var sleep2 = (ms) => new Promise((r3) => setTimeout(r3, ms));
   function debounce2(fn2, ms = 100) {
     let t3;
     const d3 = function(...args) {
@@ -28028,14 +27998,14 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
       applyRemotePart(x4.part, content, { rev: Number(x4.ver.rev) || 0, writer: String(x4.ver.writer || "") }, { parts: x4.parts, deleted: !!x4.deleted });
     }
   }
-  var sleep6 = (ms) => new Promise((r3) => setTimeout(r3, ms));
+  var sleep3 = (ms) => new Promise((r3) => setTimeout(r3, ms));
   async function waitOpenWriters() {
     const t0 = Date.now();
     for (; ; ) {
       const now2 = Date.now();
       for (const [w4, at] of openWriters) if (now2 - at > 1500) openWriters.delete(w4);
       if (!openWriters.size || now2 - t0 > 300) return;
-      await sleep6(10);
+      await sleep3(10);
     }
   }
   var LOCK = `uspp-ggpp-settings:${SCRIPT_ID}`;
@@ -30191,14 +30161,14 @@ ${orphaned.join("\n")}`);
     loadingChunks.set(p3, promise);
     return promise;
   }
-  var sleep7 = (ms) => new Promise((r3) => setTimeout(r3, ms));
+  var sleep4 = (ms) => new Promise((r3) => setTimeout(r3, ms));
   async function waitRegistered(id, ms = 5e3) {
     const inObject = () => {
       const r3 = runtime.registry;
       return !!r3 && !(r3 instanceof Map) && typeof r3.has !== "function" && Object.prototype.hasOwnProperty.call(r3, id);
     };
     const has = () => !!(inObject() || runtime.registry?.has?.(id) || runtime.registry?.has?.(String(id)) || moduleCache.has(id) || findInRegistry((_3, x4) => x4 == id).length);
-    for (let t3 = 0; !has() && t3 < ms; t3 += 50) await sleep7(50);
+    for (let t3 = 0; !has() && t3 < ms; t3 += 50) await sleep4(50);
     return has();
   }
   async function extractAndLoadChunks(code, matcher) {
@@ -37274,7 +37244,7 @@ uspp-ggpp-root > *, .uspp-ggpp-shadow-mount > * { pointer-events: auto; }
       fetchExternal,
       copyToClipboard,
       debounce: debounce2,
-      sleep: sleep5,
+      sleep: sleep2,
       onlyOnce,
       escapeRegExp,
       humanizeKey,

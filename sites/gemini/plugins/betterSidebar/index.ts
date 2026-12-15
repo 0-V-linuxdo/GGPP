@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { eventElement, h, icon, nextFrame } from "../../../../src/lib/dom";
+import {eventElement, h, icon, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
@@ -13,7 +13,6 @@ import { classifySidebarNavItem, isNewChatSidebarItem, isOverflowMoreMenu, type 
  */
 
 const SECTION = (key: string) => `expandable-section[storagekey='${key}']`;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function waitFor<T extends Element>(find: () => T | null | undefined, ms = 3000): Promise<T | null> {
   const end = Date.now() + ms;

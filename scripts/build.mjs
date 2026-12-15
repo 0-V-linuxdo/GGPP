@@ -27,7 +27,7 @@ function patchUsppBuild(srcText) {
   const pluginFile = join(root, "scripts/ggpp-esbuild-plugins.mjs");
   let text = srcText;
   if (!text.includes("plugins: [scopeNames(")) {
-    throw new Error("USPP build.mjs does not contain plugins: [scopeNames( — cannot inject aliases");
+    throw new Error("USPP build.mjs does not contain plugins: [scopeNames( — cannot inject ggpp-css-text");
   }
   if (!text.includes("ggppPlugins")) {
     const nl = text.indexOf("\n");
@@ -35,15 +35,14 @@ function patchUsppBuild(srcText) {
   }
   text = text.replace(
     "plugins: [scopeNames(",
-    `plugins: [...ggppPlugins(${JSON.stringify(root)}), scopeNames(`,
+    "plugins: [...ggppPlugins(), scopeNames(",
   );
   // Define legacy compile-time constants referenced by settings UI.
   if (text.includes("__USPP_VERSION__: JSON.stringify(cfg.version || VERSION)")) {
     text = text.replace(
       "__USPP_VERSION__: JSON.stringify(cfg.version || VERSION),",
       `__USPP_VERSION__: JSON.stringify(cfg.version || VERSION),
-            __GGPP_TARGET__: JSON.stringify("userscript"),
-            __GGPP_VERSION__: JSON.stringify(cfg.version || VERSION),`,
+            __GGPP_TARGET__: JSON.stringify("userscript"),`,
     );
   }
   return text;
