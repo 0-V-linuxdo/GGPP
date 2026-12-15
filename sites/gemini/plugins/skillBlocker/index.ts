@@ -37,9 +37,11 @@ export default definePlugin({
 
     const scan = () => {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const SKIP_SCOPE = "#ggpp-layer, [data-ggpp-own], .ggpp-modal, .ggpp-menu, input-container, input-area-v2, rich-textarea, .ql-editor, user-query, model-response";
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const text = n.textContent?.trim().toLowerCase();
         if (!text || !names.has(text)) continue;
+        if (n.parentElement?.closest?.(SKIP_SCOPE)) continue;
         // Hide the smallest row-like container, never a whole list or page section.
         const row = container(n.parentElement);
         if (!row || hidden.has(row)) continue;

@@ -654,3 +654,31 @@ test("isMentionPopup rejects Gemini simplified-input-menu (Upload files / Add fr
   };
   expect(isMentionPopup(uploadMenu, true)).toBe(false);
 });
+
+test("isMentionPopup rejects response overflow, tools drawer, and mode picker menus even when editorHasAt is true", async () => {
+  const { isMentionPopup } = await import("./dom");
+  const makeMenu = (tagName: string, className: string, textContent: string) => ({
+    tagName,
+    className,
+    textContent,
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [{}, {}],
+  });
+  expect(isMentionPopup(makeMenu("DIV", "mat-mdc-menu-panel", "Export to Docs Draft in Gmail"), true)).toBe(false);
+  expect(isMentionPopup(makeMenu("DIV", "toolbox-drawer-menu", "Deep Research Canvas Create image"), true)).toBe(false);
+  expect(isMentionPopup(makeMenu("DIV", "bard-mode-list-container", "Fast Thinking Pro"), true)).toBe(false);
+  expect(isMentionPopup(makeMenu("DIV", "mat-mdc-menu-panel", "Upload files"), true)).toBe(false);
+});
+
+test("betterMentions scan(), menus watch(), settingsMenuCleaner scan(), and skillBlocker guard against hidden/unrelated overlays", () => {
+  const fs = require("node:fs");
+  const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  const menusSrc = fs.readFileSync(new URL("../menus/index.ts", import.meta.url), "utf8");
+  const smcSrc = fs.readFileSync(new URL("../settingsMenuCleaner/index.ts", import.meta.url), "utf8");
+  const sbSrc = fs.readFileSync(new URL("../skillBlocker/index.ts", import.meta.url), "utf8");
+  expect(bmSrc).toContain("candidates.filter((el) => isVisible(el) && isMentionPopup(el, editorHasAt))");
+  expect(menusSrc).toContain("at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu");
+  expect(smcSrc).toContain("(p) => isVisible(p) && isSettingsMenuPanel(p)");
+  expect(sbSrc).toContain("const SKIP_SCOPE =");
+});

@@ -62,8 +62,20 @@ const NON_MENTION_MENU_SIGNALS = [
   /\btask settings?\b|任[务務][设設]置/i,
   /\bmedia watermark\b|媒体水印/i,
   /\bcart and orders?\b|[购購]物[车車][与與和][订訂][单單]/i,
+  /\bdeep research\b|深度研究/i,
+  /\bcreate image\b|生成图片|製作圖片/i,
+  /\bcanvas\b/i,
+];
+
+const SINGLE_HIT_NON_MENTION_SIGNALS = [
   /\bupload files?\b|上传文件|上傳檔案/i,
   /\badd from drive\b|从\s*(?:google\s*)?(?:云端硬盘|drive)\s*添加|從\s*(?:google\s*)?(?:雲端硬碟|drive)\s*新增/i,
+  /\bimport code\b|导入代码|匯入程式碼/i,
+  /\bexport to docs\b|导出到\s*google\s*文档|匯出至\s*google\s*文件/i,
+  /\bdraft in gmail\b|在\s*gmail\s*中起草|在\s*gmail\s*中撰寫草稿/i,
+  /\bmodify response\b|修改回答|修改回覆/i,
+  /\bdouble-check response\b|核查回答|再次檢查回覆/i,
+  /\breport legal issue\b|举报法律问题|檢舉法律問題/i,
 ];
 
 const PLACEHOLDER_ICON_GLYPH_RE = /^(?:crop_square|check_box_outline_blank|square|stop|rectangle)$/i;
@@ -86,18 +98,22 @@ export function isMentionPopup(
   if (!el) return false;
   if (
     el.closest?.(
-      "#ggpp-layer, [data-ggpp-own], .ggpp-menu, .ggpp-modal, .ggpp-native-flyout, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .desktop-settings-menu, bard-mode-switcher, .model-picker-container, .simplified-input-menu",
+      "#ggpp-layer, [data-ggpp-own], .ggpp-menu, .ggpp-modal, .ggpp-native-flyout, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .desktop-settings-menu, bard-mode-switcher, .model-picker-container, .bard-mode-list-container, bard-mode-list, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu, uploader-file-preview, file-uploader-menu",
     )
   ) {
     return false;
   }
   const tag = (el.tagName ?? "").toLowerCase();
   const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";
-  if (/\bdesktop-settings-menu\b|\bggpp-native-flyout\b|\bsimplified-input-menu\b/.test(cls)) return false;
+  if (/\bdesktop-settings-menu\b|\bggpp-native-flyout\b|\bsimplified-input-menu\b|\btoolbox-drawer-menu\b|\bbard-mode-list-container\b/.test(cls)) return false;
   if (el.querySelector?.(NON_MENTION_CHILD_SEL)) return false;
 
+  const isExplicitMentionHost = tag.includes("mention") || cls.includes("mention");
   const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
-  if (text) {
+  if (text && !isExplicitMentionHost) {
+    for (const re of SINGLE_HIT_NON_MENTION_SIGNALS) {
+      if (re.test(text)) return false;
+    }
     let nonMentionHits = 0;
     for (const re of NON_MENTION_MENU_SIGNALS) {
       if (re.test(text)) {
@@ -107,7 +123,7 @@ export function isMentionPopup(
     }
   }
 
-  if (tag.includes("mention") || cls.includes("mention")) return true;
+  if (isExplicitMentionHost) return true;
 
   if (!text) return false;
   if (MENTION_SIGNAL_RE.test(text)) return true;

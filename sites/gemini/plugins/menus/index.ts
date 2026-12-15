@@ -757,8 +757,13 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(PANEL, (panel) => {
-        // GG++'s own pop-up menus also have role=menu.
-        if (panel.closest("#ggpp-layer") || panel.classList.contains(NATIVE_FLYOUT_CLASS)) return;
+        // GG++'s own pop-up menus, @-mention popups, composer upload menus, and toolbox drawers also use role=menu.
+        if (
+          panel.closest("#ggpp-layer, at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu") ||
+          panel.classList.contains(NATIVE_FLYOUT_CLASS) ||
+          panel.classList.contains("simplified-input-menu") ||
+          panel.tagName.toLowerCase().includes("mention")
+        ) return;
         const run = () => {
           if (nested(panel)) {
             panel.querySelectorAll(".ggpp-native-item").forEach((n) => n.remove());

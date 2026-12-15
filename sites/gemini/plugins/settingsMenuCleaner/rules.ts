@@ -85,7 +85,7 @@ export function isSettingsMenuPanel(panel: {
   closest?: (sel: string) => unknown;
 } | null | undefined): boolean {
   if (!panel) return false;
-  if (panel.closest?.("#ggpp-layer, .ggpp-native-flyout, at-mentions-menu, at-mention-menu, mention-menu")) return false;
+  if (panel.closest?.("#ggpp-layer, .ggpp-native-flyout, at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu, bard-mode-switcher, .model-picker-container")) return false;
   const tag = (panel.tagName ?? "").toLowerCase();
   if (tag.includes("mention")) return false;
   const cls = typeof panel.className === "string" ? panel.className : "";

@@ -2710,7 +2710,7 @@ export default definePlugin({
       const editorHasAt = /(?:^|\s)@[^\s]*$/.test(caretText) || /@[^\s]*$/.test(caretText);
       const isFiltering = /(?:^|\s)@[^\s]+$/.test(caretText);
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
-      const popups = candidates.filter((el) => isMentionPopup(el, editorHasAt));
+      const popups = candidates.filter((el) => isVisible(el) && isMentionPopup(el, editorHasAt));
       if (!popups.length) {
         activePopup = null;
         revealHidden = false;

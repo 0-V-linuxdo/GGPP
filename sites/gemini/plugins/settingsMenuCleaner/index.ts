@@ -625,8 +625,8 @@ export default definePlugin({
     function scan() {
       scheduled = false;
       if (mutating) return;
-      const panels = Array.from(document.querySelectorAll<HTMLElement>(SETTINGS_PANEL_SEL)).filter((p) =>
-        isSettingsMenuPanel(p),
+      const panels = Array.from(document.querySelectorAll<HTMLElement>(SETTINGS_PANEL_SEL)).filter(
+        (p) => isVisible(p) && isSettingsMenuPanel(p),
       );
       if (!panels.length) {
         revealHidden = false;
