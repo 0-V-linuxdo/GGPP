@@ -24,7 +24,13 @@ interface FakeNode extends ElementLike {
   children: FakeNode[];
   parentElement: FakeNode | null;
   hidden: boolean;
-  style: { display: string };
+  style: { display: string; removeProperty?: (k: string) => void };
+  tabIndex?: number;
+  hasAttribute?: (k: string) => boolean;
+  removeAttribute?: (k: string) => void;
+  cloneNode?: (deep?: boolean) => FakeNode;
+  replaceWith?: (other: FakeNode) => void;
+  prepend?: (...nodes: FakeNode[]) => void;
   dataset: Record<string, string>;
   listeners: Record<string, ((e: any) => void)[]>;
   classList: {
@@ -55,7 +61,7 @@ function matchesSimple(node: FakeNode, sel: string): boolean {
       const idMatch = base.match(/#([A-Za-z0-9_-]+)/);
       const tag = base.replace(/[.#][A-Za-z0-9_-]+/g, "").trim().toLowerCase();
 
-      if (tag && node.tagName.toLowerCase() !== tag) return false;
+      if (tag && tag !== "*" && node.tagName.toLowerCase() !== tag) return false;
       if (idMatch && node.attrs.id !== idMatch[1]) return false;
       for (const cls of classes) {
         if (!node.classList.contains(cls)) return false;
@@ -109,7 +115,37 @@ function makeNode(
     children,
     parentElement: null,
     hidden: opts.hidden ?? false,
-    style: { display: "" },
+    style: { display: "", removeProperty: () => {} },
+    hasAttribute(k: string) {
+      return k in attrs;
+    },
+    removeAttribute(k: string) {
+      delete attrs[k];
+    },
+    cloneNode(deep = false) {
+      return makeNode(tagName, {
+        className: Array.from(classes).join(" "),
+        text: ownText,
+        attrs: { ...attrs },
+        children: deep ? children.map((c) => c.cloneNode!(true)) : [],
+        hidden: node.hidden,
+      });
+    },
+    replaceWith(other: FakeNode) {
+      if (!node.parentElement) return;
+      const idx = node.parentElement.children.indexOf(node);
+      if (idx >= 0) {
+        other.parentElement = node.parentElement;
+        node.parentElement.children.splice(idx, 1, other);
+        node.parentElement = null;
+      }
+    },
+    prepend(...nodes: FakeNode[]) {
+      for (const n of nodes.reverse()) {
+        n.parentElement = node;
+        children.unshift(n);
+      }
+    },
     dataset: new Proxy(
       {},
       {
@@ -545,6 +581,52 @@ describe("responseMenuCleaner Like & Star move-to-menu helpers", () => {
       // Disabling removes injected items cleanly
       syncMovedMenuItems(panel as unknown as HTMLElement, []);
       expect(Array.from(content.querySelectorAll(".ggpp-rmc-moved-item")).length).toBe(0);
+    } finally {
+      (globalThis as any).document = prevDoc;
+      (globalThis as any).Node = prevNode;
+    }
+  });
+
+  test("syncMovedMenuItems clones native sibling menu item template for pixel-aligned styling", async () => {
+    const prevDoc = (globalThis as any).document;
+    const prevNode = (globalThis as any).Node;
+    (globalThis as any).Node = {
+      [Symbol.hasInstance]: (v: unknown) => Boolean(v && typeof v === "object" && "tagName" in v),
+    };
+    (globalThis as any).document = {
+      createElement: (tag: string) => makeNode(tag),
+      createElementNS: (_ns: string, tag: string) => makeNode(tag),
+      createTextNode: (t: string) => makeNode("#text", { text: t }),
+    };
+
+    try {
+      const { syncMovedMenuItems } = await import("./index");
+      const nativeIcon = makeNode("gem-icon", { className: "gem-menu-item-icon" });
+      const nativeLabel = makeNode("span", { className: "gds-body-s gem-menu-item-label", text: "Listen" });
+      const nativeRow = makeNode("button", {
+        className: "mat-mdc-menu-item mat-focus-indicator lm-menu-item-theme",
+        attrs: { role: "menuitem", id: "native-listen", "data-test-id": "listen-btn" },
+        children: [nativeIcon, nativeLabel],
+      });
+      const content = makeNode("div", {
+        className: "mat-mdc-menu-content",
+        children: [nativeRow],
+      });
+      const panel = makeNode("div", { className: "mat-mdc-menu-panel", children: [content] });
+
+      syncMovedMenuItems(panel as unknown as HTMLElement, [
+        { kind: "like", label: "Good response", active: false, onTrigger: () => {} },
+      ]);
+
+      const moved = content.querySelector(".ggpp-rmc-moved-item");
+      expect(moved).toBeTruthy();
+      expect(moved!.classList.contains("lm-menu-item-theme")).toBe(true);
+      expect(moved!.classList.contains("ggpp-native-item")).toBe(true);
+      expect(moved!.classList.contains("ggpp-rmc-fallback")).toBe(false);
+      expect(moved!.getAttribute("id")).toBeNull();
+      expect(moved!.getAttribute("data-test-id")).toBeNull();
+      expect(moved!.querySelector(".gem-menu-item-label")?.textContent).toBe("Good response");
+      expect(moved!.querySelector(".ggpp-native-icon.gem-menu-item-icon.ggpp-rmc-moved-icon")).toBeTruthy();
     } finally {
       (globalThis as any).document = prevDoc;
       (globalThis as any).Node = prevNode;

@@ -307,7 +307,7 @@ export function hasLiveSteerOrPendingContinuation(
 
     if (lastResp && !lastRespDone) {
       for (const steer of root.querySelectorAll<HTMLElement>(
-        "[data-test-id='send-button-container'] :is(button[aria-label*='Steer' i], [data-test-id*='steer' i] button, [data-test-id*='steer' i])",
+        ":is([data-test-id='send-button-container'], .send-button-container) :is(button[aria-label*='Steer' i], [data-test-id*='steer' i] button, [data-test-id*='steer' i], gem-icon-button.send-button.has-input, gem-icon-button.send-button.submit, button[aria-label*='Send' i], button[aria-label*='发送'])",
       )) {
         if (typeof getComputedStyle === "function" && !isVisible(steer)) continue;
         return true;

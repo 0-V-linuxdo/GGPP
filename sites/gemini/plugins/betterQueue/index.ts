@@ -6,6 +6,7 @@ import type { AutoConnectorsApi } from "../autoConnectors";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { CustomInstructionsApi } from "../customInstructions";
 import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { hasLiveSteerOrPendingContinuation } from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
 import {
@@ -196,7 +197,16 @@ export default definePlugin({
       }
       return null;
     };
-    const isReplyingNow = () => replying() || !!visibleStopButton();
+    const isReplyingNow = () =>
+      replying() ||
+      !!visibleStopButton() ||
+      hasLiveSteerOrPendingContinuation(document, {
+        turnSel: gemini.SEL.conversationTurn,
+        userSel: gemini.SEL.userQuery,
+        modelSel: gemini.SEL.modelResponse,
+        actionsSel: gemini.SEL.responseActions,
+        errorSel: gemini.SEL.error,
+      });
     let bypassSendClick = false;
     const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
     const ATTACHMENT_PREVIEW_SEL =

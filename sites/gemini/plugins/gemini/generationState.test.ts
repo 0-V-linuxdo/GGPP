@@ -555,4 +555,31 @@ describe("hasRunningSubagents ignores chat prose and user queries", () => {
     expect(netSrc).toContain("if (requestId && res.ok) deferredReplyEnd = true;");
     expect(netSrc).toContain("if (rid) onReplyEnd(rid, readError);");
   });
+
+  it("hasLiveSteerOrPendingContinuation stays true when typing swaps .stop to .send-button.has-input.submit mid-reply", () => {
+    const submitBtn = {
+      isConnected: true,
+      getBoundingClientRect: () => ({ width: 36, height: 36 }),
+    };
+    const streamingResp = { querySelector: () => null };
+    const finishedResp = { querySelector: (sel: string) => (sel === "message-actions" ? {} : null) };
+
+    const streamingRoot = {
+      querySelectorAll: (sel: string) => {
+        if (sel === "model-response") return [streamingResp];
+        if (sel.includes("has-input")) return [submitBtn];
+        return [];
+      },
+    } as unknown as ParentNode;
+    const finishedRoot = {
+      querySelectorAll: (sel: string) => {
+        if (sel === "model-response") return [finishedResp];
+        if (sel.includes("has-input")) return [submitBtn];
+        return [];
+      },
+    } as unknown as ParentNode;
+
+    expect(hasLiveSteerOrPendingContinuation(streamingRoot)).toBe(true);
+    expect(hasLiveSteerOrPendingContinuation(finishedRoot)).toBe(false);
+  });
 });

@@ -33,15 +33,15 @@ const CSS = `
 .ggpp-rmc-moved-inline {
   display: none !important;
 }
-.ggpp-rmc-moved-item {
+.ggpp-rmc-moved-item.ggpp-rmc-fallback {
   all: unset;
   box-sizing: border-box;
   display: flex;
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 44px;
-  padding: 0 16px;
+  min-height: 40px;
+  padding: 0 12px;
   background: transparent;
   color: var(--gem-sys-color--on-surface, inherit);
   font: inherit;
@@ -51,8 +51,8 @@ const CSS = `
   cursor: pointer;
   user-select: none;
 }
-.ggpp-rmc-moved-item:hover,
-.ggpp-rmc-moved-item:focus-visible {
+.ggpp-rmc-moved-item.ggpp-rmc-fallback:hover,
+.ggpp-rmc-moved-item.ggpp-rmc-fallback:focus-visible {
   background: var(--ggpp-hover, rgb(227 227 227 / 8%));
   outline: none;
 }
@@ -60,27 +60,20 @@ const CSS = `
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
   flex: none;
-  color: var(--gem-sys-color--on-surface-variant, currentColor);
-}
-.ggpp-rmc-moved-item .ggpp-rmc-moved-label {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: currentColor;
 }
 .ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active,
-.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active .ggpp-rmc-moved-icon {
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active .ggpp-rmc-moved-icon,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active .gem-menu-item-label {
   color: var(--gem-sys-color--primary, #a8c7fa);
 }
 .ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active svg {
   fill: currentColor;
 }
 .ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active,
-.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .ggpp-rmc-moved-icon {
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .ggpp-rmc-moved-icon,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .gem-menu-item-label {
   color: #ff7a17;
 }
 .ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active svg {
@@ -132,8 +125,157 @@ export interface MovedActionSpec {
   onTrigger: () => void;
 }
 
+const CLONE_STRIP_ATTRS = [
+  "id",
+  "jslog",
+  "data-test-id",
+  "aria-describedby",
+  "aria-controls",
+  "aria-expanded",
+  "aria-owns",
+  "aria-haspopup",
+  "aria-activedescendant",
+  "cdk-describedby-host",
+  "data-ggpp-item",
+];
+
+function findNativeMenuTemplate(host: HTMLElement): HTMLElement | null {
+  const candidates = Array.from(
+    host.querySelectorAll<HTMLElement>("gem-menu-item, button.mat-mdc-menu-item, [role^='menuitem']"),
+  ).filter((el) => !el.classList.contains("ggpp-rmc-moved-item"));
+  if (!candidates.length) return null;
+  // Prefer a genuine native Gemini item (not GG++'s own injected item) that has a native icon or label slot.
+  const hasNativeStructure = (el: HTMLElement) =>
+    Boolean(
+      el.querySelector?.("gem-icon, mat-icon, .gem-menu-item-label, .mat-mdc-menu-item-text, .ggpp-native-icon") ||
+        el.classList.contains("lm-menu-item-theme") ||
+        el.tagName.toLowerCase() === "gem-menu-item",
+    );
+  return (
+    candidates.find((el) => !el.classList.contains("ggpp-native-item") && hasNativeStructure(el)) ??
+    candidates.find((el) => hasNativeStructure(el)) ??
+    null
+  );
+}
+
+function buildMovedMenuItem(template: HTMLElement | null, spec: MovedActionSpec, sig: string): HTMLElement {
+  const svgIcon = spec.kind === "like" ? icon(THUMBS_UP_ICON, 20) : icon(I.star, 20);
+  let el: HTMLElement;
+
+  if (template) {
+    el = template.cloneNode(true) as HTMLElement;
+    const allNodes = [el, ...Array.from(el.querySelectorAll<HTMLElement>("*"))];
+    for (const n of allNodes) {
+      for (const attr of CLONE_STRIP_ATTRS) n.removeAttribute?.(attr);
+    }
+    el.classList.remove(
+      "mat-mdc-menu-item-highlighted",
+      "cdk-focused",
+      "cdk-mouse-focused",
+      "cdk-keyboard-focused",
+      "active",
+      "selected",
+      "mat-mdc-menu-trigger",
+      "mat-mdc-menu-item-submenu-trigger",
+      "ggpp-rmc-hidden",
+      "ggpp-smc-hidden",
+      "ggpp-smc-row",
+      "ggpp-smc-has-trail",
+      "ggpp-native-item",
+    );
+    if (el.hasAttribute?.("data-active")) el.setAttribute("data-active", "false");
+    el.hidden = false;
+    el.style?.removeProperty?.("display");
+    el.style?.removeProperty?.("width");
+    el.style?.removeProperty?.("height");
+    el.style?.removeProperty?.("min-height");
+    el.style?.removeProperty?.("max-height");
+    el.style?.removeProperty?.("padding");
+    el.querySelectorAll?.(
+      ".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon, .ggpp-smc-hide-btn, .trailing-container > *, .gem-menu-item-trailing-icon",
+    ).forEach((n) => n.remove());
+
+    const leading =
+      Array.from(el.querySelectorAll<HTMLElement>("gem-icon, mat-icon, .ggpp-native-icon")).find(
+        (n) => !n.closest?.(".trailing-container") && !n.classList.contains("gem-menu-item-trailing-icon"),
+      ) ?? null;
+    const iconWrap = h(
+      "span",
+      { class: "ggpp-native-icon gem-menu-item-icon ggpp-rmc-moved-icon", "aria-hidden": "true" },
+      svgIcon,
+    );
+    if (leading) {
+      leading.replaceWith(iconWrap);
+    } else {
+      iconWrap.classList.add("ggpp-native-icon-pad");
+      el.prepend(iconWrap);
+    }
+
+    const textEl = [".gem-menu-item-label", ".label span", ".label"]
+      .map((sel) => el.querySelector<HTMLElement>(sel))
+      .find(Boolean);
+    if (textEl) {
+      textEl.textContent = spec.label;
+    } else {
+      const fallbackText = el.querySelector<HTMLElement>(".mat-mdc-menu-item-text");
+      if (fallbackText && !fallbackText.querySelector?.("gem-icon, mat-icon, .ggpp-rmc-moved-icon")) {
+        fallbackText.textContent = spec.label;
+      } else {
+        el.append(h("span", { class: "gds-body-s gem-menu-item-label" }, spec.label));
+      }
+    }
+
+    el.classList.add("ggpp-native-item", "ggpp-rmc-moved-item");
+    if (spec.active) el.classList.add("ggpp-rmc-active");
+    el.setAttribute("role", "menuitem");
+    el.tabIndex = 0;
+    el.setAttribute("aria-pressed", spec.active ? "true" : "false");
+    el.setAttribute("data-ggpp-rmc-moved", spec.kind);
+    el.setAttribute("data-ggpp-rmc-sig", sig);
+
+    const setHover = (on: boolean) => {
+      el.classList.toggle("cdk-focused", on);
+      el.classList.toggle("cdk-mouse-focused", on);
+      el.classList.toggle("active", on);
+      if (el.hasAttribute?.("data-active")) el.setAttribute("data-active", on ? "true" : "false");
+    };
+    el.addEventListener?.("pointerenter", () => setHover(true));
+    el.addEventListener?.("pointerleave", () => setHover(false));
+    el.addEventListener?.("click", (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      spec.onTrigger();
+    });
+  } else {
+    el = h(
+      "button",
+      {
+        type: "button",
+        role: "menuitem",
+        class: `mat-mdc-menu-item ggpp-rmc-moved-item ggpp-rmc-fallback${spec.active ? " ggpp-rmc-active" : ""}`,
+        "aria-pressed": spec.active ? "true" : "false",
+        dataset: {
+          ggppRmcMoved: spec.kind,
+          ggppRmcSig: sig,
+        },
+        onclick: (e: MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          spec.onTrigger();
+        },
+      },
+      h("span", { class: "ggpp-native-icon gem-menu-item-icon ggpp-rmc-moved-icon", "aria-hidden": "true" }, svgIcon),
+      h("span", { class: "gds-body-s gem-menu-item-label ggpp-rmc-moved-label" }, spec.label),
+    );
+  }
+
+  return el;
+}
+
 /**
  * Idempotently syncs moved action items (Like / Star) inside an open response overflow menu.
+ * Clones a native sibling menu item template when present so alignment, row height, icon slot,
+ * typography, and hover state match native Gemini rows pixel-for-pixel.
  * Exported for direct unit testing.
  */
 export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActionSpec[]): void {
@@ -147,6 +289,8 @@ export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActi
   });
 
   if (!specs.length) return;
+
+  const template = findNativeMenuTemplate(host);
 
   // Insert right before the footer divider (or before the model footer) when present.
   const children = Array.from(host.children) as HTMLElement[];
@@ -168,34 +312,14 @@ export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActi
   }
 
   for (const spec of specs) {
-    const sig = `${spec.kind}|${spec.active ? 1 : 0}|${spec.label}`;
+    const sig = `${spec.kind}|${spec.active ? 1 : 0}|${spec.label}|${template ? "tpl" : "fb"}`;
     let btn = host.querySelector<HTMLElement>(`.ggpp-rmc-moved-item[data-ggpp-rmc-moved="${spec.kind}"]`);
     if (btn && btn.getAttribute("data-ggpp-rmc-sig") === sig) {
       continue;
     }
     if (btn) btn.remove();
 
-    const svgIcon = spec.kind === "like" ? icon(THUMBS_UP_ICON, 18) : icon(I.star, 18);
-    btn = h(
-      "button",
-      {
-        type: "button",
-        role: "menuitem",
-        class: `mat-mdc-menu-item ggpp-rmc-moved-item${spec.active ? " ggpp-rmc-active" : ""}`,
-        "aria-pressed": spec.active ? "true" : "false",
-        dataset: {
-          ggppRmcMoved: spec.kind,
-          ggppRmcSig: sig,
-        },
-        onclick: (e: MouseEvent) => {
-          e.preventDefault();
-          e.stopPropagation();
-          spec.onTrigger();
-        },
-      },
-      h("span", { class: "ggpp-rmc-moved-icon", "aria-hidden": "true" }, svgIcon),
-      h("span", { class: "ggpp-rmc-moved-label" }, spec.label),
-    );
+    btn = buildMovedMenuItem(template, spec, sig);
 
     if (insertAnchor && insertAnchor.parentElement === host) {
       host.insertBefore(btn, insertAnchor);
