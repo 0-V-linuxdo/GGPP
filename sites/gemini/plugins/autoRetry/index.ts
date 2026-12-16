@@ -6,8 +6,33 @@ import type { UiApi } from "../ui";
 
 /** Retry a reply that ended in an error, using Gemini's own retry control. */
 
-const RETRY = "[data-test-id='regenerate-button'] button, button[data-test-id='regenerate-button'], button[aria-label='Redo'], button[aria-label*='Retry' i], button[aria-label*='Try again' i], button[aria-label*='重试']";
+export const RETRY = [
+  "[data-test-id='regenerate-button'] button",
+  "button[data-test-id='regenerate-button']",
+  "[data-test-id='response-regenerate-button'] button",
+  "button[data-test-id='response-regenerate-button']",
+  "[data-test-id='retry-button'] button",
+  "button[data-test-id='retry-button']",
+  "[data-testid='regenerate-button'] button",
+  "button[data-testid='regenerate-button']",
+  "[data-testid='response-regenerate-button'] button",
+  "button[data-testid='response-regenerate-button']",
+  "[data-testid='retry-button'] button",
+  "button[data-testid='retry-button']",
+  "[data-testid*='regenerate' i] button",
+  "button[data-testid*='regenerate' i]",
+  "button[aria-label='Redo']",
+  "button[aria-label*='Regenerate' i]",
+  "button[aria-label*='Retry' i]",
+  "button[aria-label*='Try again' i]",
+  "button[aria-label*='重试']",
+  "button[aria-label*='重新生成']",
+  "button[aria-label*='重試']",
+  "button[aria-label*='再試一次']",
+  "button[aria-label*='重做']",
+].join(", ");
 const MENU_ITEM = "gem-menu-item, [role='menuitem']";
+export const MENU_RETRY_RE = /try again|retry|redo|regenerate|重试|重試|再试一次|再試一次|重新生成|重做/i;
 
 export default definePlugin({
   id: "autoRetry",
@@ -71,7 +96,7 @@ export default definePlugin({
           const opened = [...document.querySelectorAll<HTMLElement>(MENU_ITEM)].filter((el) => !before.has(el) && isVisible(el));
           if (!opened.length) return;
           const choice =
-            opened.find((el) => /try again|retry|redo|regenerate|重试|重新生成/i.test(readableText(el))) ??
+            opened.find((el) => MENU_RETRY_RE.test(readableText(el))) ??
             opened.find((el) => !el.querySelector("input, textarea") && el.getAttribute("aria-disabled") !== "true");
           choice?.click();
         }, 350);

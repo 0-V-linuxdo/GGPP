@@ -89,3 +89,38 @@ console.log(JSON.stringify({
     expect(out.finalTimerCount).toBe(1);
   });
 });
+
+import { MENU_RETRY_RE, RETRY } from "./index";
+
+describe("autoRetry Island UI & zh-TW selectors", () => {
+  test("RETRY covers Island UI data-testid variants and zh-TW retry labels", () => {
+    expect(RETRY).toContain("button[data-testid='response-regenerate-button']");
+    expect(RETRY).toContain("[data-testid='response-regenerate-button'] button");
+    expect(RETRY).toContain("button[data-testid='retry-button']");
+    expect(RETRY).toContain("[data-testid='retry-button'] button");
+    expect(RETRY).toContain("button[data-testid*='regenerate' i]");
+    expect(RETRY).toContain("button[aria-label*='重試']");
+    expect(RETRY).toContain("button[aria-label*='再試一次']");
+    expect(RETRY).toContain("button[aria-label*='重新生成']");
+    expect(RETRY).toContain("button[aria-label*='重做']");
+  });
+
+  test("MENU_RETRY_RE matches EN, zh-CN, and zh-TW regenerate/retry menu items", () => {
+    for (const label of [
+      "Try again",
+      "Retry",
+      "Redo",
+      "Regenerate response",
+      "重试",
+      "重試",
+      "再试一次",
+      "再試一次",
+      "重新生成",
+      "重做",
+    ]) {
+      expect(MENU_RETRY_RE.test(label)).toBe(true);
+    }
+    expect(MENU_RETRY_RE.test("Copy response")).toBe(false);
+    expect(MENU_RETRY_RE.test("分享")).toBe(false);
+  });
+});

@@ -7,8 +7,19 @@ import { findTaskToggle, isTaskToggleSelected } from "./findTaskToggle";
 /** Select Task mode on the new-chat/home screen. */
 
 const TASK_LABEL = /task|assign a task|^assign$/i;
-const TEMP_ON =
-  "temp-chat-button button[aria-pressed='true'], gem-icon-button.temp-chat-button[aria-pressed='true'] button, gem-icon-button.temp-chat-button button[aria-pressed='true']";
+const TEMP_ON = [
+  "temp-chat-button button[aria-pressed='true']",
+  "gem-icon-button.temp-chat-button[aria-pressed='true'] button",
+  "gem-icon-button.temp-chat-button button[aria-pressed='true']",
+  "[data-test-id='temp-chat-button'][aria-pressed='true']",
+  "[data-testid='temp-chat-button'][aria-pressed='true']",
+  "[data-test-id='temporary-chat-button'][aria-pressed='true']",
+  "[data-testid='temporary-chat-button'][aria-pressed='true']",
+  "[data-test-id*='temp-chat' i][aria-pressed='true']",
+  "[data-testid*='temp-chat' i][aria-pressed='true']",
+  "[data-test-id*='temporary-chat' i][aria-pressed='true']",
+  "[data-testid*='temporary-chat' i][aria-pressed='true']",
+].join(", ");
 
 export default definePlugin({
   id: "preferTask",

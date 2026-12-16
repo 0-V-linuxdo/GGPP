@@ -7,7 +7,7 @@ const HIDE_ATTR = "data-ggpp-no-starters";
 const ZERO_STATE_ROOT =
   ":is(modular-zero-state, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-test-id='model-response'])))";
 
-const STARTER_ITEM_SEL = [
+const EXPLICIT_STARTER_ITEMS = [
   "suggestion-block",
   "suggestion",
   ".zero-state-suggestions",
@@ -27,7 +27,34 @@ const STARTER_ITEM_SEL = [
   "[data-testid*='recommended' i]",
   "intent-card",
   "card-zero-state",
-  `[${HIDE_ATTR}="1"]`,
+];
+
+const EXPLICIT_STARTER_SEL = EXPLICIT_STARTER_ITEMS.join(", ");
+const STARTER_ITEM_SEL = [...EXPLICIT_STARTER_ITEMS, `[${HIDE_ATTR}="1"]`].join(", ");
+
+const ISLAND_CONVERSATION_SEL =
+  "user-query, [data-test-id='user-query'], model-response, [data-test-id='model-response'], [data-model-response-turn-id]";
+
+const LEGACY_KEEP_SEL =
+  "input-container, input-area-v2, [data-chat-composer-dock], .blur-bg, assistant-messages-primary, h1, chat-spark-toggle";
+
+const ISLAND_KEEP_SEL = [
+  LEGACY_KEEP_SEL,
+  ".greeting-headline",
+  ".ggpp-greeting",
+  "side-navigation-content",
+  "[data-sidenav-island-root]",
+  "[data-test-id='side-nav']",
+  "nav",
+  "header",
+  "footer",
+  "[role='navigation']",
+  "[role='banner']",
+  "[role='contentinfo']",
+  "top-bar-actions",
+  "[data-testid='chat-mobile-header']",
+  "[data-test-id='prompt-input']",
+  "[data-lexical-editor='true']",
 ].join(", ");
 
 export const NO_STARTERS_CSS = `
@@ -68,6 +95,18 @@ export const NO_STARTERS_CSS = `
  * up to `modular-zero-state` and hide following sibling recommendation lists
  * without ever touching the greeting, composer, or toggle itself.
  */
+function setHidden(el: HTMLElement, hide: boolean): void {
+  if (hide) {
+    if (el.getAttribute(HIDE_ATTR) !== "1") el.setAttribute(HIDE_ATTR, "1");
+  } else if (el.getAttribute(HIDE_ATTR) !== null) {
+    el.removeAttribute(HIDE_ATTR);
+  }
+}
+
+function isProtected(el: HTMLElement, keepSel: string): boolean {
+  return el.matches(keepSel) || !!el.querySelector(keepSel);
+}
+
 export function markZeroStateRecommendations(root: ParentNode, hide: boolean): void {
   const zeroStates = root.querySelectorAll<HTMLElement>("modular-zero-state");
   for (const zs of zeroStates) {
@@ -77,19 +116,50 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
     while (cur && cur !== zs) {
       let sib = cur.nextElementSibling as HTMLElement | null;
       while (sib) {
-        const keep =
-          sib.matches("input-container, input-area-v2, [data-chat-composer-dock], .blur-bg, assistant-messages-primary, h1, chat-spark-toggle") ||
-          !!sib.querySelector("input-container, input-area-v2, [data-chat-composer-dock], assistant-messages-primary, h1, chat-spark-toggle");
-        if (!keep) {
-          if (hide) {
-            if (sib.getAttribute(HIDE_ATTR) !== "1") sib.setAttribute(HIDE_ATTR, "1");
-          } else if (sib.getAttribute(HIDE_ATTR) !== null) {
-            sib.removeAttribute(HIDE_ATTR);
-          }
+        if (!isProtected(sib, LEGACY_KEEP_SEL)) {
+          setHidden(sib, hide);
         }
         sib = sib.nextElementSibling as HTMLElement | null;
       }
       cur = cur.parentElement;
+    }
+  }
+
+  const islandRoots = root.querySelectorAll<HTMLElement>("[data-chat-island-root]");
+  for (const islandRoot of islandRoots) {
+    const hasConversation = !!islandRoot.querySelector(ISLAND_CONVERSATION_SEL);
+    if (!hide || hasConversation) {
+      for (const marked of islandRoot.querySelectorAll<HTMLElement>(`[${HIDE_ATTR}]`)) {
+        marked.removeAttribute(HIDE_ATTR);
+      }
+      continue;
+    }
+
+    for (const item of islandRoot.querySelectorAll<HTMLElement>(EXPLICIT_STARTER_SEL)) {
+      if (!isProtected(item, ISLAND_KEEP_SEL)) {
+        setHidden(item, true);
+      }
+    }
+
+    const anchors = islandRoot.querySelectorAll<HTMLElement>("[data-chat-composer-dock], chat-spark-toggle");
+    for (const anchor of anchors) {
+      let cur: HTMLElement | null = anchor;
+      while (cur && cur !== islandRoot) {
+        let sib = cur.nextElementSibling as HTMLElement | null;
+        while (sib) {
+          if (!isProtected(sib, ISLAND_KEEP_SEL)) {
+            const looksLikeStarter =
+              sib.matches(EXPLICIT_STARTER_SEL) ||
+              !!sib.querySelector(EXPLICIT_STARTER_SEL) ||
+              !!sib.querySelector("button, [role='button']");
+            if (looksLikeStarter) {
+              setHidden(sib, true);
+            }
+          }
+          sib = sib.nextElementSibling as HTMLElement | null;
+        }
+        cur = cur.parentElement;
+      }
     }
   }
 }

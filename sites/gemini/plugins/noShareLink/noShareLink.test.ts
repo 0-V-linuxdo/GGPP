@@ -1,0 +1,165 @@
+import { describe, expect, test } from "bun:test";
+import {
+  NO_SHARE_ATTR,
+  NO_SHARE_LINK_CSS,
+  clearHiddenShareMenuItems,
+  isShareMenuItem,
+  markShareMenuItems,
+} from "./index";
+
+class FakeEl {
+  tagName: string;
+  attrs: Record<string, string>;
+  children: FakeEl[] = [];
+  parentElement: FakeEl | null = null;
+  _text = "";
+
+  constructor(tag: string, attrs: Record<string, string> = {}, children: FakeEl[] = [], text = "") {
+    this.tagName = tag.toUpperCase();
+    this.attrs = { ...attrs };
+    this._text = text;
+    for (const ch of children) this.append(ch);
+  }
+
+  get className(): string {
+    return this.attrs.class ?? "";
+  }
+
+  get textContent(): string {
+    if (this._text) return this._text;
+    return this.children.map((c) => c.textContent).join(" ").trim();
+  }
+
+  append(ch: FakeEl) {
+    ch.parentElement = this;
+    this.children.push(ch);
+  }
+
+  getAttribute(k: string): string | null {
+    return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+  }
+
+  setAttribute(k: string, v: string): void {
+    this.attrs[k] = v;
+  }
+
+  removeAttribute(k: string): void {
+    delete this.attrs[k];
+  }
+
+  matchesSingle(raw: string): boolean {
+    const s = raw.trim();
+    if (!s) return false;
+    if (s.startsWith("#")) return this.attrs.id === s.slice(1);
+    if (s.startsWith(".")) return this.className.split(/\s+/).includes(s.slice(1));
+
+    const attrParts = [...s.matchAll(/\[([^\]=~*^$|]+)(?:(\*|\^|\$)?=['"]([^'"]*)['"](\s+i)?)?\]/g)];
+    const stripped = s.replace(/\[[^\]]+\]/g, "").trim();
+    const [tagPart, ...classes] = stripped.split(".").filter(Boolean);
+    if (tagPart && !stripped.startsWith(".") && this.tagName !== tagPart.toUpperCase()) return false;
+    for (const cls of classes) {
+      if (!this.className.split(/\s+/).includes(cls)) return false;
+    }
+    if (stripped.startsWith(".") && tagPart && !this.className.split(/\s+/).includes(tagPart)) return false;
+
+    for (const [, name, op, val, ci] of attrParts) {
+      const actual = this.getAttribute(name);
+      if (actual === null) return false;
+      if (val !== undefined) {
+        const a = ci ? actual.toLowerCase() : actual;
+        const v = ci ? val.toLowerCase() : val;
+        if (op === "*") {
+          if (!a.includes(v)) return false;
+        } else if (a !== v) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  matches(sel: string): boolean {
+    return sel
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .some((part) => this.matchesSingle(part));
+  }
+
+  closest(sel: string): FakeEl | null {
+    for (let cur: FakeEl | null = this; cur; cur = cur.parentElement) {
+      if (cur.matches(sel)) return cur;
+    }
+    return null;
+  }
+
+  querySelectorAll(sel: string): FakeEl[] {
+    const out: FakeEl[] = [];
+    const walk = (node: FakeEl) => {
+      for (const ch of node.children) {
+        if (ch.matches(sel)) out.push(ch);
+        walk(ch);
+      }
+    };
+    walk(this);
+    return out;
+  }
+}
+
+describe("noShareLink Island UI menu detection and CSS rules", () => {
+  test("CSS covers legacy, data-testid variants, marked items, and single-child outer wrappers", () => {
+    expect(NO_SHARE_LINK_CSS).toContain("[role='menuitem'][data-test-id='share-button']");
+    expect(NO_SHARE_LINK_CSS).toContain("gem-menu-item[data-test-id='share-button']");
+    expect(NO_SHARE_LINK_CSS).toContain("[data-testid*='share' i]");
+    expect(NO_SHARE_LINK_CSS).toContain(`[${NO_SHARE_ATTR}='1']`);
+    expect(NO_SHARE_LINK_CSS).toContain(":is(div, span, li):not([role='menu'])");
+    expect(NO_SHARE_LINK_CSS).toContain(":only-child)");
+  });
+
+  test("marks Island [role='menu'] share items by data-testid, multilingual labels, and Material Symbols icon", () => {
+    const byTestId = new FakeEl("div", { role: "menuitem", "data-testid": "share-conversation-button" }, [], "Export");
+    const byEn = new FakeEl("div", { role: "menuitem" }, [
+      new FakeEl("span", { class: "material-symbols-outlined" }, [], "link"),
+      new FakeEl("span", {}, [], "Share & export"),
+    ]);
+    const byZhTw = new FakeEl("div", { role: "menuitem" }, [], "建立公開連結");
+    const byZhCn = new FakeEl("div", { role: "menuitem" }, [], "创建公开链接");
+    const byShared = new FakeEl("div", { role: "menuitem" }, [], "共用");
+    const byIcon = new FakeEl("div", { role: "menuitem" }, [
+      new FakeEl("span", { class: "material-symbols-outlined", "aria-hidden": "true" }, [], "share"),
+      new FakeEl("span", {}, [], "Send link"),
+    ]);
+    const keepDelete = new FakeEl("div", { role: "menuitem", "data-testid": "delete-button" }, [], "Delete");
+    const keepPin = new FakeEl("div", { role: "menuitem" }, [], "Pin");
+    const keepScreenShare = new FakeEl("div", { role: "menuitem" }, [], "Screen share");
+    const keepGgpp = new FakeEl("div", { role: "menuitem", class: "ggpp-native-item" }, [], "Share");
+
+    const menu = new FakeEl("div", { role: "menu" }, [
+      new FakeEl("div", {}, [byTestId]),
+      byEn,
+      byZhTw,
+      byZhCn,
+      byShared,
+      byIcon,
+      keepDelete,
+      keepPin,
+      keepScreenShare,
+      keepGgpp,
+    ]);
+    const outsideShareBtn = new FakeEl("button", { "data-testid": "share-button" }, [], "Share");
+    const root = new FakeEl("div", {}, [menu, outsideShareBtn]);
+
+    const count = markShareMenuItems(root as unknown as ParentNode);
+    expect(count).toBe(6);
+    for (const el of [byTestId, byEn, byZhTw, byZhCn, byShared, byIcon]) {
+      expect(el.getAttribute(NO_SHARE_ATTR)).toBe("1");
+    }
+    for (const el of [keepDelete, keepPin, keepScreenShare, keepGgpp, outsideShareBtn]) {
+      expect(el.getAttribute(NO_SHARE_ATTR)).toBeNull();
+    }
+    expect(isShareMenuItem(outsideShareBtn as unknown as Element)).toBe(false);
+
+    clearHiddenShareMenuItems(root as unknown as ParentNode);
+    expect(byTestId.getAttribute(NO_SHARE_ATTR)).toBeNull();
+  });
+});

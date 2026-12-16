@@ -26,9 +26,20 @@ function makeNode(tag: string, cls = "") {
     },
     matches(sel: string) {
       return sel.split(",").some((part) => {
-        const s = part.trim().toLowerCase();
+        const s = part.trim();
+        if (!s) return false;
         if (s.startsWith(".")) return cls.split(/\s+/).includes(s.slice(1));
-        return tag.toLowerCase() === s;
+        const attrMatch = s.match(/^\[([a-z0-9_-]+)(?:(\*)?=['"]([^'"]*)['"](?:\s+(i))?)?\]$/i);
+        if (attrMatch) {
+          const [, name, op, val, ci] = attrMatch;
+          const actual = attrs.get(name);
+          if (actual === undefined) return false;
+          if (val === undefined) return true;
+          const a = ci ? actual.toLowerCase() : actual;
+          const b = ci ? val.toLowerCase() : val;
+          return op === "*" ? a.includes(b) : a === b;
+        }
+        return tag.toLowerCase() === s.toLowerCase();
       });
     },
     querySelector(sel: string) {
@@ -96,5 +107,56 @@ describe("noStarters", () => {
       "div:not(:has([data-chat-composer-dock], input-container, h1, .ggpp-greeting)):has(> :is(",
     );
     expect(NO_STARTERS_CSS).toContain(")):not(:has(> :not(:is(");
+  });
+
+  test("marks Island UI zero-state starter blocks and chip rows while protecting composer, greeting, sidebar, and disclaimer", () => {
+    const root = makeNode("div");
+    const sidebar = makeNode("aside");
+    sidebar.setAttribute("data-sidenav-island-root", "");
+    const sidebarBtn = makeNode("button");
+    sidebar.append(sidebarBtn);
+
+    const island = makeNode("main");
+    island.setAttribute("data-chat-island-root", "");
+    const column = makeNode("div", "home-column");
+    const greetingWrap = makeNode("div", "greeting-wrap");
+    const greeting = makeNode("h1", "greeting-headline");
+    greetingWrap.append(greeting);
+
+    const composer = makeNode("div");
+    composer.setAttribute("data-chat-composer-dock", "");
+    const promptInput = makeNode("div");
+    promptInput.setAttribute("data-test-id", "prompt-input");
+    composer.append(promptInput);
+
+    const explicitStarter = makeNode("div");
+    explicitStarter.setAttribute("data-testid", "starter-prompt-card");
+
+    const chipRow = makeNode("div", "starter-chips");
+    chipRow.append(makeNode("button"), makeNode("button"));
+
+    const disclaimer = makeNode("div", "legal-disclaimer");
+
+    column.append(greetingWrap, explicitStarter, composer, chipRow, disclaimer);
+    island.append(sidebar, column);
+    root.append(island);
+
+    markZeroStateRecommendations(root as unknown as ParentNode, true);
+    expect(explicitStarter.getAttribute("data-ggpp-no-starters")).toBe("1");
+    expect(chipRow.getAttribute("data-ggpp-no-starters")).toBe("1");
+    expect(composer.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(greetingWrap.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(greeting.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(sidebar.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(disclaimer.getAttribute("data-ggpp-no-starters")).toBeNull();
+
+    // Once conversation messages appear, Island UI root is no longer zero-state and marks are cleared.
+    const msg = makeNode("div");
+    msg.setAttribute("data-test-id", "user-query");
+    island.append(msg);
+
+    markZeroStateRecommendations(root as unknown as ParentNode, true);
+    expect(explicitStarter.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(chipRow.getAttribute("data-ggpp-no-starters")).toBeNull();
   });
 });

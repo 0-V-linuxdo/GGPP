@@ -53,7 +53,7 @@ const CSS = `
   to { opacity: 1; }
 }
 .cdk-overlay-popover .desktop-settings-menu:not([data-ggpp-smc-ready="1"]),
-.cdk-overlay-popover :is(.mat-mdc-menu-panel, [role="menu"], gem-menu):has([data-test-id="settings-and-help-button"], [data-test-id="theme-toggle"], [data-test-id="activity-link"], [data-test-id="extensions-link"]):not([data-ggpp-smc-ready="1"]) {
+:is(.cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal]) :is(.mat-mdc-menu-panel, [role="menu"], gem-menu):has([data-test-id="settings-and-help-button"], [data-test-id="theme-toggle"], [data-test-id="activity-link"], [data-test-id="extensions-link"]):not([data-ggpp-smc-ready="1"]) {
   opacity: 0;
   animation: ggpp-smc-reveal-fallback 0s 120ms forwards;
 }
@@ -677,9 +677,13 @@ export default definePlugin({
 
     const isOverlayMutation = (r: MutationRecord): boolean => {
       const t = r.target as Element | null;
-      if (t?.closest?.(".cdk-overlay-container")) return true;
+      if (t?.closest?.(".cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
       for (const n of Array.from(r.addedNodes)) {
-        if (n.nodeType === 1 && (n as Element).matches?.(".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu']")) {
+        if (
+          n.nodeType === 1 &&
+          ((n as Element).matches?.(".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu'], [data-base-ui-portal], [data-floating-ui-portal]") ||
+            !!(n as Element).querySelector?.("[role='menu']"))
+        ) {
           return true;
         }
       }

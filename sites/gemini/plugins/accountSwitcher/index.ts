@@ -20,6 +20,43 @@ interface Account {
 
 const slotOf = () => Number(location.pathname.match(/^\/u\/(\d+)/)?.[1] ?? 0);
 
+const ACCOUNT_LINK_VARIANTS = [
+  "a[aria-label^='Google Account']",
+  "a[aria-label^='Google 账号']",
+  "a[aria-label^='Google 帳戶']",
+  "a[gem-open-account-menu]",
+];
+
+export function buildAccountLinkSelector(accountFooter: string): string {
+  return [
+    ...ACCOUNT_LINK_VARIANTS.map((sel) => `${accountFooter} ${sel}`),
+    ...ACCOUNT_LINK_VARIANTS.map((sel) => `[data-sidenav-island-root] ${sel}`),
+    "[data-sidenav-island-root] a[href*='SignOutOptions']",
+  ].join(", ");
+}
+
+export function parseAccountLabel(label: string): { name: string; email: string } | null {
+  const normalized = label.replace(/\s+/g, " ").trim();
+  if (!normalized) return null;
+  const m = normalized.match(/^(?:[^:：(（]*Google[^:：(（]*[:：]\s*)?(.*?)\s*[（(]([^()（）\s]+@[^()（）\s]+)[）)]/i);
+  if (!m) return null;
+  const email = m[2].trim();
+  const name = m[1].trim() || email;
+  return { name, email };
+}
+
+export function extractAccountFromLink(
+  link: HTMLAnchorElement | null | undefined,
+): { name: string; email: string; avatar: string } | null {
+  if (!link) return null;
+  const label = link.dataset?.ggppLabel ?? link.getAttribute("aria-label") ?? "";
+  const parsed = parseAccountLabel(label);
+  if (!parsed) return null;
+  const img = link.querySelector("img");
+  const avatar = img?.src || img?.getAttribute("src") || "";
+  return { ...parsed, avatar };
+}
+
 export default definePlugin({
   id: "accountSwitcher",
   name: "AccountSwitcher",
@@ -34,20 +71,24 @@ export default definePlugin({
     let accounts = await ctx.data.get<Account[]>("accounts", []);
 
     // Learn the account shown at this slot from the side panel's account link.
+    const accountLinkSelector = buildAccountLinkSelector(gemini.SEL.accountFooter);
     const learn = () => {
-      const link = gemini.q<HTMLAnchorElement>(`${gemini.SEL.accountFooter} a[aria-label^='Google Account']`);
-      const label = link?.dataset.ggppLabel ?? link?.getAttribute("aria-label") ?? "";
-      const m = label.match(/^Google Account:\s*(.*?)\s*\(([^)]+@[^)]+)\)/);
-      if (!m) return;
+      const link = gemini.q<HTMLAnchorElement>(accountLinkSelector);
+      const info = extractAccountFromLink(link);
+      if (!info) return;
       const slot = slotOf();
-      const avatar = link?.querySelector("img")?.src ?? "";
-      const next: Account = { slot, name: m[1], email: m[2], avatar, seen: Date.now() };
+      const next: Account = { slot, name: info.name, email: info.email, avatar: info.avatar, seen: Date.now() };
       const prev = accounts.find((a) => a.slot === slot);
-      if (prev && prev.email === next.email && prev.avatar === next.avatar) return;
+      if (prev && prev.name === next.name && prev.email === next.email && prev.avatar === next.avatar) return;
       accounts = [...accounts.filter((a) => a.slot !== slot && a.email !== next.email), next].sort((a, b) => a.slot - b.slot);
       void ctx.data.set("accounts", accounts);
     };
-    ctx.cleanup(gemini.watch(gemini.SEL.accountFooter, () => void setTimeout(learn, 500)));
+    ctx.cleanup(
+      gemini.watch(
+        `${gemini.SEL.accountFooter}, [data-sidenav-island-root] a[href*='SignOutOptions'], [data-sidenav-island-root] a[gem-open-account-menu]`,
+        () => void setTimeout(learn, 500),
+      ),
+    );
 
     const go = (slot: number) => {
       const rest = location.pathname.replace(/^\/u\/\d+/, "").replace(/^\/app\/.*/, "/app");

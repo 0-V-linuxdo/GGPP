@@ -12,13 +12,93 @@ const DOMAIN = new RegExp(`(?<![\\w@/:.#-])((?:www\\.)?(?:[a-z0-9](?:[a-z0-9-]{0
 const HAS_DOMAIN = new RegExp(DOMAIN.source, "i");
 const HEX = /^#[0-9a-f]{6}$/i;
 
+const LINK_SCOPE =
+  ':is(message-content, [data-model-response-turn-id], [data-test-id="model-response"], user-query, [data-test-id="user-query"])';
+
+const ISLAND_REACT_CONTAINER_SEL = "[data-chat-island-root], [data-model-response-turn-id]";
+const ISLAND_MESSAGE_SEL = "[data-test-id='model-response'], [data-test-id='user-query'], [data-testid='user-prompt-content']";
+const LEGACY_ANGULAR_MESSAGE_SEL = "model-response, user-query";
+
+export function betterLinksCss(settings: {
+  linkColor?: unknown;
+  enableVisitedColor?: unknown;
+  visitedColor?: unknown;
+}): string {
+  const link = typeof settings.linkColor === "string" && HEX.test(settings.linkColor) ? settings.linkColor : "#4a9eff";
+  const visited = typeof settings.visitedColor === "string" && HEX.test(settings.visitedColor) ? settings.visitedColor : "#9b59b6";
+  return `
+      ${LINK_SCOPE} a[href] { color: ${link} !important; text-decoration-color: ${link} !important; }
+      ${settings.enableVisitedColor ? `${LINK_SCOPE} a[href]:visited { color: ${visited} !important; text-decoration-color: ${visited} !important; }` : ""}
+    `;
+}
+
+/**
+ * Detect whether a message container is owned by Island UI's React tree.
+ * Mutating React-managed Text nodes via `Text.replaceWith()` breaks React DOM reconciliation
+ * and causes `NotFoundError: removeChild` crashes during re-renders or virtual-list recycling.
+ */
+export function isReactManagedContainer(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  if (el.matches?.(ISLAND_REACT_CONTAINER_SEL) || el.closest?.(ISLAND_REACT_CONTAINER_SEL)) {
+    return true;
+  }
+  const hasIslandMessageMarker =
+    el.matches?.(ISLAND_MESSAGE_SEL) || !!el.closest?.(ISLAND_MESSAGE_SEL);
+  if (hasIslandMessageMarker && !el.closest?.(LEGACY_ANGULAR_MESSAGE_SEL)) {
+    return true;
+  }
+  for (const key of Object.keys(el)) {
+    if (key.startsWith("__reactFiber$") || key.startsWith("__reactProps$")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Turn bare domains inside `root` into clickable links when `root` is NOT React-managed.
+ * Returns the number of links created (always 0 on Island UI React containers).
+ */
+export function linkifyElement(root: HTMLElement, made?: HTMLAnchorElement[]): number {
+  if (isReactManagedContainer(root)) return 0;
+
+  const doc = root.ownerDocument ?? document;
+  const walker = doc.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) =>
+      (n.parentElement?.closest("a, code, pre, button, .ggpp-bl")
+        ? NodeFilter.FILTER_REJECT
+        : HAS_DOMAIN.test(n.textContent ?? "")
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_SKIP),
+  });
+  const nodes: Text[] = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
+  let created = 0;
+  for (const node of nodes) {
+    const text = node.textContent ?? "";
+    const frag = doc.createDocumentFragment();
+    let last = 0;
+    for (const m of text.matchAll(DOMAIN)) {
+      frag.append(text.slice(last, m.index));
+      const a = h("a", { href: `https://${m[1]}`, target: "_blank", rel: "noopener noreferrer", class: "ggpp-bl" }, m[1]);
+      made?.push(a);
+      frag.append(a);
+      created++;
+      last = m.index + m[1].length;
+    }
+    frag.append(text.slice(last));
+    node.replaceWith(frag);
+  }
+  return created;
+}
+
 export default definePlugin({
   id: "betterLinks",
   name: "BetterLinks",
   description: "Colour links in replies and make bare domains like example.com clickable.",
   tags: ["Messages"],
   icon: I.link,
-  updated: "2026-10-14",
+  updated: "2026-12-16",
   dependencies: ["gemini"],
   settings: {
     linkifyDomains: { type: "boolean", label: "Linkify domains", description: "Detect bare domains in messages and make them clickable.", default: true },
@@ -28,49 +108,24 @@ export default definePlugin({
   },
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    const link = HEX.test(ctx.settings.linkColor) ? ctx.settings.linkColor : "#4a9eff";
-    const visited = HEX.test(ctx.settings.visitedColor) ? ctx.settings.visitedColor : "#9b59b6";
-    ctx.css(`
-      :is(message-content, [data-model-response-turn-id], user-query, [data-test-id="user-query"]) a[href] { color: ${link} !important; text-decoration-color: ${link} !important; }
-      ${ctx.settings.enableVisitedColor ? `:is(message-content, [data-model-response-turn-id], user-query, [data-test-id="user-query"]) a[href]:visited { color: ${visited} !important; text-decoration-color: ${visited} !important; }` : ""}
-    `);
+    ctx.css(betterLinksCss(ctx.settings));
     if (!ctx.settings.linkifyDomains) return;
 
     const made: HTMLAnchorElement[] = [];
-    function linkify(root: HTMLElement) {
-      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-        acceptNode: (n) =>
-          (n.parentElement?.closest("a, code, pre, button, .ggpp-bl") ? NodeFilter.FILTER_REJECT : HAS_DOMAIN.test(n.textContent ?? "") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP),
-      });
-      const nodes: Text[] = [];
-      for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n as Text);
-      for (const node of nodes) {
-        const text = node.textContent ?? "";
-        const frag = document.createDocumentFragment();
-        let last = 0;
-        for (const m of text.matchAll(DOMAIN)) {
-          frag.append(text.slice(last, m.index));
-          const a = h("a", { href: `https://${m[1]}`, target: "_blank", rel: "noopener noreferrer", class: "ggpp-bl" }, m[1]);
-          made.push(a);
-          frag.append(a);
-          last = m.index + m[1].length;
-        }
-        frag.append(text.slice(last));
-        node.replaceWith(frag);
-      }
-    }
 
     // Only finished replies: touching a streaming reply would fight Gemini's renderer.
     const pass = () => {
       if (gemini.isGenerating()) return;
-      for (const el of gemini.qa(`${gemini.SEL.modelResponse} ${gemini.SEL.modelText}, ${gemini.SEL.userQuery} ${gemini.SEL.userText}`)) linkify(el);
+      for (const el of gemini.qa(`${gemini.SEL.modelResponse} ${gemini.SEL.modelText}, ${gemini.SEL.userQuery} ${gemini.SEL.userText}`)) {
+        linkifyElement(el, made);
+      }
     };
     // Gemini re-renders a reply once it finishes, which can drop links added too early; run again a
     // few times after the end, and keep the latest reply covered while nothing is generating.
     ctx.on("gemini:response-end", () => [300, 1500, 4000].forEach((ms) => ctx.setTimeout(pass, ms)));
     ctx.on("gemini:generating", (on: boolean) => !on && ctx.setTimeout(pass, 1200));
     ctx.setInterval(pass, 5000);
-    ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, () => void setTimeout(pass, 500)));
+    ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, () => void ctx.setTimeout(pass, 500)));
     ctx.cleanup(() => {
       for (const a of made) if (a.isConnected) a.replaceWith(a.textContent ?? "");
     });

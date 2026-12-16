@@ -3,7 +3,16 @@ import {eventElement, h, icon, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
-import { classifySidebarNavItem, isNewChatSidebarItem, isOverflowMoreMenu, type SidebarFoldKey } from "./classifySidebarItem";
+import {
+  classifySidebarNavItem,
+  isIslandMoreButtonProbe,
+  isIslandOverflowPath,
+  isIslandSectionToggleProbe,
+  isNewChatSidebarItem,
+  isOverflowMoreMenu,
+  normalizeSidebarPath,
+  type SidebarFoldKey,
+} from "./classifySidebarItem";
 
 /**
  * Side panel improvements: section header actions on hover, a new-chat plus on
@@ -24,7 +33,7 @@ async function waitFor<T extends Element>(find: () => T | null | undefined, ms =
   }
 }
 
-interface FoldedSidebarEntry {
+export interface FoldedSidebarEntry {
   key: SidebarFoldKey;
   label: string;
   icon: string;
@@ -39,16 +48,69 @@ const PROMOTE_ATTR = "data-ggpp-sidebar-promoted";
 const HIDE_MORE_ATTR = "data-ggpp-sidebar-more-hidden";
 const OVERFLOW_ITEM_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button']";
 const OVERFLOW_BTN_SEL = `${OVERFLOW_ITEM_SEL} button`;
+const ISLAND_SIDENAV_SEL = "[data-sidenav-island-root]";
+const MENU_SEL = "gem-menu, [role='menu']";
+const ICON_SEL = "mat-icon, .lumi-symbols, .google-symbols, .material-symbols-outlined, .material-symbols-rounded";
+const LIGATURE_RE = /^[a-z][a-z0-9_]+$/;
+const KNOWN_LEADING_LIGATURE_RE = /^(?:spark_outline|features|schedule|settings_alt|more_horiz|imagesmode|photo_library|event_available|calendar_today)$/;
+
+function findIconElement(el: Element | null | undefined): HTMLElement | SVGElement | null {
+  if (!el) return null;
+  const direct = el.querySelector<HTMLElement>(ICON_SEL);
+  if (direct) return direct;
+  for (const hidden of Array.from(el.querySelectorAll<HTMLElement>("[aria-hidden='true']"))) {
+    if (hidden.tagName.toLowerCase() === "svg") return hidden;
+    const txt = hidden.textContent?.trim() || "";
+    if (LIGATURE_RE.test(txt)) return hidden;
+  }
+  const svg = el.querySelector<SVGElement>("svg");
+  if (svg) return svg;
+  return null;
+}
 
 function readIconName(el: Element | null | undefined): string {
-  const ic = el?.querySelector("mat-icon, .lumi-symbols, .google-symbols");
-  if (!ic) return "";
-  return (
-    ic.getAttribute("fonticon") ||
-    ic.getAttribute("data-mat-icon-name") ||
-    ic.textContent?.trim() ||
-    ""
-  );
+  const ic = el?.querySelector(ICON_SEL);
+  if (ic) {
+    return (
+      ic.getAttribute("fonticon") ||
+      ic.getAttribute("data-mat-icon-name") ||
+      ic.textContent?.trim() ||
+      ""
+    );
+  }
+  if (el) {
+    for (const hidden of Array.from(el.querySelectorAll("[aria-hidden='true']"))) {
+      if (hidden.tagName.toLowerCase() === "svg") continue;
+      const txt = hidden.textContent?.trim() || "";
+      if (LIGATURE_RE.test(txt)) return txt;
+    }
+  }
+  return "";
+}
+
+function extractCleanLabel(root: HTMLElement): string {
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      const t = (node.nodeValue || "").replace(/\s+/g, " ").trim();
+      if (t) parts.push(t);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const el = node as Element;
+    const tag = el.tagName.toLowerCase();
+    if (tag === "svg" || el.matches?.(ICON_SEL)) return;
+    if (el.getAttribute("aria-hidden") === "true") return;
+    for (const child of Array.from(el.childNodes)) walk(child);
+  };
+  walk(root);
+  if (parts.length > 1 && KNOWN_LEADING_LIGATURE_RE.test(parts[0])) {
+    parts.shift();
+  }
+  if (parts.length > 1 && /^(?:new|全新|新)$/i.test(parts[parts.length - 1])) {
+    parts.pop();
+  }
+  return parts.join(" ").trim();
 }
 
 function readLabel(item: HTMLElement, trigger: HTMLElement): string {
@@ -57,19 +119,239 @@ function readLabel(item: HTMLElement, trigger: HTMLElement): string {
   if (fromTitle) return fromTitle;
   const fromAria = trigger.getAttribute("aria-label")?.trim() || item.getAttribute("title")?.trim();
   if (fromAria) return fromAria;
+  const fromClean = extractCleanLabel(trigger);
+  if (fromClean) return fromClean;
   return (item.textContent || "").replace(/\s+/g, " ").trim();
 }
 
 function normalizePath(href: string | null | undefined): string {
-  if (!href) return "";
-  try {
-    return new URL(href, location.origin).pathname.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/\/+$/, "").toLowerCase();
-  } catch {
-    return href.replace(/^\/u\/\d+(?=\/|$)/, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+  return normalizeSidebarPath(href);
+}
+
+/**
+ * Walk upward from an Island UI shortcut `<a>` to its exclusive per-item `<div>`/`<li>` wrapper
+ * inside `nav` so hiding it leaves no blank gap, while never hiding a shared parent container
+ * that holds other shortcut links or the More button.
+ */
+export function resolveIslandHideTarget(link: HTMLElement, nav: HTMLElement): HTMLElement {
+  let target: HTMLElement = link;
+  let parent = target.parentElement;
+  while (parent && parent !== nav && nav.contains(parent)) {
+    const tag = parent.tagName.toLowerCase();
+    if (tag !== "div" && tag !== "li") break;
+    const hasOtherLink = Array.from(parent.querySelectorAll("a[href]")).some((a) => a !== link);
+    const hasOtherButton = Array.from(parent.querySelectorAll("button")).some((b) => !link.contains(b));
+    if (hasOtherLink || hasOtherButton) break;
+    target = parent;
+    parent = target.parentElement;
+  }
+  return target;
+}
+
+export function findIslandMoreButton(root: ParentNode): HTMLElement | null {
+  for (const btn of Array.from(root.querySelectorAll<HTMLElement>("button[aria-haspopup='menu']"))) {
+    if (btn.closest?.("[data-test-id='conversation']")) continue;
+    if (
+      isIslandMoreButtonProbe({
+        testId: btn.getAttribute("data-test-id") || btn.getAttribute("data-testid"),
+        ariaHasPopup: btn.getAttribute("aria-haspopup"),
+        ariaLabel: btn.getAttribute("aria-label"),
+        icon: readIconName(btn),
+        text: btn.textContent,
+      })
+    ) {
+      return btn;
+    }
+  }
+  return null;
+}
+
+export function findIslandShortcutNav(islandRoot: ParentNode): HTMLElement | null {
+  let fallback: HTMLElement | null = null;
+  for (const nav of Array.from(islandRoot.querySelectorAll<HTMLElement>("nav"))) {
+    const navAria = (nav.getAttribute("aria-label") || "").trim().toLowerCase();
+    if (navAria === "recent chats") continue;
+    const hasMore = !!findIslandMoreButton(nav);
+    let hasShortcutLink = false;
+    for (const a of Array.from(nav.querySelectorAll<HTMLElement>("a[href]"))) {
+      const key = classifySidebarNavItem({
+        testId: a.getAttribute("data-test-id") || a.getAttribute("data-testid"),
+        href: a.getAttribute("href"),
+        icon: readIconName(a),
+        label: readLabel(a, a),
+      });
+      if (key) {
+        hasShortcutLink = true;
+        break;
+      }
+    }
+    if (hasShortcutLink && hasMore) return nav;
+    if (!fallback && (hasShortcutLink || hasMore || /其他動作選單|其他操作菜单/.test(navAria))) {
+      fallback = nav;
+    }
+  }
+  return fallback;
+}
+
+export function findIslandSectionToggle(root: ParentNode, key: string): HTMLElement | null {
+  const island =
+    (root as Element).matches?.(ISLAND_SIDENAV_SEL)
+      ? (root as ParentNode)
+      : root.querySelector(ISLAND_SIDENAV_SEL);
+  if (!island) return null;
+  for (const btn of Array.from(island.querySelectorAll<HTMLElement>("button[aria-expanded]"))) {
+    if (btn.closest?.("[data-test-id='conversation']")) continue;
+    const iconName = readIconName(btn);
+    const hasArrowIcon =
+      !!btn.querySelector("svg") ||
+      !!btn.nextElementSibling?.matches?.(`${ICON_SEL}, svg`) ||
+      /keyboard_arrow_down|keyboard_arrow_right|chevron_right|expand_more|expand_less/i.test(iconName);
+    if (
+      isIslandSectionToggleProbe(key, {
+        testId: btn.getAttribute("data-test-id") || btn.getAttribute("data-testid"),
+        ariaExpanded: btn.getAttribute("aria-expanded"),
+        ariaLabel: btn.getAttribute("aria-label"),
+        icon: iconName,
+        text: btn.textContent,
+        hasArrowIcon,
+      })
+    ) {
+      return btn;
+    }
+  }
+  return null;
+}
+
+function replaceMenuItemLabel(clone: HTMLElement, iconEl: Element | null, label: string) {
+  const labelEl = clone.querySelector<HTMLElement>(".label, .title-text");
+  if (labelEl) {
+    labelEl.textContent = label;
+    return;
+  }
+  let replaced = false;
+  const walk = (node: Node) => {
+    if (iconEl && (node === iconEl || iconEl.contains(node))) return;
+    if (node.nodeType === 3) {
+      if ((node.nodeValue || "").trim()) {
+        if (!replaced) {
+          node.nodeValue = label;
+          replaced = true;
+        } else {
+          node.nodeValue = "";
+        }
+      }
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const el = node as Element;
+    if (el.tagName.toLowerCase() === "svg" || el.matches?.(ICON_SEL)) return;
+    for (const child of Array.from(el.childNodes)) walk(child);
+  };
+  walk(clone);
+  if (!replaced) {
+    const span = clone.ownerDocument.createElement("span");
+    span.textContent = label;
+    clone.append(span);
   }
 }
 
+export function buildIslandMenuItem(
+  template: HTMLElement,
+  entry: FoldedSidebarEntry,
+  onNavigate?: (href: string) => void,
+): HTMLElement {
+  const clone = template.cloneNode(true) as HTMLElement;
+  clone.removeAttribute(HIDE_MORE_ATTR);
+  clone.removeAttribute(FOLD_ATTR);
+  clone.removeAttribute("jslog");
+  clone.removeAttribute("id");
+  clone.removeAttribute("data-active");
+  clone.removeAttribute("data-highlighted");
+  clone.removeAttribute("aria-current");
+  clone.removeAttribute("aria-selected");
+  clone.removeAttribute("data-selected");
+  clone.setAttribute("tabindex", "-1");
+  clone.setAttribute(INJECT_ATTR, entry.key);
+  const staleClasses = [
+    "active",
+    "selected",
+    "is-active",
+    "router-link-active",
+    "mdc-list-item--selected",
+    "mdc-list-item--activated",
+    "mat-mdc-list-item-active",
+  ];
+  clone.classList.remove(...staleClasses);
+  clone.style.removeProperty("background");
+  clone.style.removeProperty("background-color");
+
+  const link = clone.tagName.toLowerCase() === "a" ? (clone as HTMLAnchorElement) : clone.querySelector<HTMLAnchorElement>("a");
+  if (link) {
+    if (entry.href) link.setAttribute("href", entry.href);
+    else link.removeAttribute("href");
+  }
+
+  let tplIcon = findIconElement(clone);
+  const srcIcon = findIconElement(entry.triggerEl);
+  if (tplIcon) {
+    const tplTag = tplIcon.tagName.toLowerCase();
+    if (tplTag === "mat-icon" && entry.icon) {
+      tplIcon.setAttribute("fonticon", entry.icon);
+      tplIcon.setAttribute("data-mat-icon-name", entry.icon);
+      tplIcon.setAttribute("data-mat-icon-type", "font");
+      tplIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+      tplIcon.classList.add("lumi-symbols", "mat-ligature-font");
+      tplIcon.textContent = "";
+    } else if (tplTag !== "svg" && entry.icon) {
+      if (tplIcon.hasAttribute("fonticon")) tplIcon.setAttribute("fonticon", entry.icon);
+      if (tplIcon.hasAttribute("data-mat-icon-name")) tplIcon.setAttribute("data-mat-icon-name", entry.icon);
+      tplIcon.textContent = entry.icon;
+    } else if (srcIcon) {
+      const clonedSrc = srcIcon.cloneNode(true) as HTMLElement | SVGElement;
+      const tplClass = tplIcon.getAttribute("class");
+      if (tplClass && !clonedSrc.getAttribute("class")) clonedSrc.setAttribute("class", tplClass);
+      tplIcon.replaceWith(clonedSrc);
+      tplIcon = clonedSrc;
+    }
+  }
+
+  replaceMenuItemLabel(clone, tplIcon, entry.label);
+  if (clone.hasAttribute("aria-label")) clone.setAttribute("aria-label", entry.label);
+
+  const activate = (e: Event) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const doc = clone.ownerDocument;
+    doc.querySelector<HTMLElement>(".cdk-overlay-backdrop")?.click();
+    const menuEl = clone.closest?.("[role='menu']");
+    const esc = () => new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true });
+    if (menuEl) menuEl.dispatchEvent(esc());
+    doc.dispatchEvent(esc());
+    if (entry.triggerEl.isConnected) {
+      entry.triggerEl.click();
+    } else if (entry.href && onNavigate) {
+      onNavigate(entry.href);
+    }
+  };
+  clone.addEventListener("pointerenter", () => {
+    clone.classList.add("active");
+    clone.setAttribute("data-active", "true");
+    clone.setAttribute("data-highlighted", "");
+  });
+  clone.addEventListener("pointerleave", () => {
+    clone.classList.remove("active");
+    clone.removeAttribute("data-active");
+    clone.removeAttribute("data-highlighted");
+  });
+  clone.addEventListener("click", activate);
+  return clone;
+}
+
 export function isSidebarContentReady(root: ParentNode): boolean {
+  const island = root.querySelector(ISLAND_SIDENAV_SEL);
+  if (island) {
+    return !!island.querySelector("nav, a[href], button[aria-haspopup='menu'], button[aria-expanded], [data-test-id='conversation']");
+  }
   if (root.querySelector("side-navigation-content .loading-content-spinner-container.is-loading")) return false;
   const container = root.querySelector("side-navigation-content .sidenav-with-history-container");
   if (!container) return true;
@@ -94,7 +376,8 @@ export default definePlugin({
     clickToToggle: { type: "boolean", label: "Click to toggle", description: "Click empty space in the side panel to collapse or expand it.", default: false },
     batchSelect: { type: "boolean", label: "Bulk delete", description: "Checkboxes on chats for selecting several and deleting them together. Ctrl/⌘-click a chat to select it.", default: true },
     hideNewChat: { type: "boolean", label: "Hide New chat", description: "Hide the New chat button from the sidebar.", default: false },
-    foldShortcuts: { type: "boolean", label: "Fold shortcuts into More", description: "Move selected sidebar shortcuts (Daily brief, Library, Images, Scheduled, Customize) into the More popup menu.", default: false },
+    foldShortcuts: { type: "boolean", label: "Fold shortcuts into More", description: "Move selected sidebar shortcuts (Agent, Daily brief, Library, Images, Scheduled, Customize) into the More popup menu.", default: false },
+    agent: { type: "boolean", label: "Move Agent into More", description: "Hide Agent from the sidebar and show it in the More popup when folding is enabled.", default: true },
     dailyBrief: { type: "boolean", label: "Move Daily brief into More", description: "Hide Daily brief from the sidebar and show it in the More popup when folding is enabled.", default: true },
     library: { type: "boolean", label: "Move Library into More", description: "Hide Library from the sidebar and show it in the More popup when folding is enabled.", default: true },
     images: { type: "boolean", label: "Move Images into More", description: "Hide Images from the sidebar and show it in the More popup when folding is enabled.", default: true },
@@ -141,7 +424,7 @@ export default definePlugin({
         opacity: 0;
         animation: ggpp-bs-reveal-fallback 0s 120ms forwards;
       }
-      gem-menu-item[${HIDE_MORE_ATTR}="1"] { display: none !important; }
+      :is(gem-menu-item, [role="menuitem"])[${HIDE_MORE_ATTR}="1"] { display: none !important; }
       gem-menu-item[${INJECT_ATTR}],
       gem-menu-item[${INJECT_ATTR}] > a,
       gem-menu-item[${INJECT_ATTR}] > button,
@@ -151,7 +434,8 @@ export default definePlugin({
         box-shadow: none !important;
       }
       gem-menu-item[${INJECT_ATTR}]:is(:hover, .active, [data-active="true"]),
-      gem-menu-item[${INJECT_ATTR}]:is(:hover, .active, [data-active="true"]) gem-menu-item-content {
+      gem-menu-item[${INJECT_ATTR}]:is(:hover, .active, [data-active="true"]) gem-menu-item-content,
+      [role="menu"] [${INJECT_ATTR}]:is(:hover, .active, [data-active="true"], [data-highlighted]) {
         background-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 8%, transparent) !important;
       }
     `);
@@ -160,7 +444,9 @@ export default definePlugin({
     const once = (key: string, want: boolean) => {
       const end = Date.now() + 10_000;
       const tick = () => {
-        const btn = gemini.q(`${SECTION(key)} [data-test-id='expandable-section-toggle']`);
+        const btn =
+          gemini.q(`${SECTION(key)} [data-test-id='expandable-section-toggle']`) ??
+          findIslandSectionToggle(document, key);
         if (btn) {
           if ((btn.getAttribute("aria-expanded") === "true") !== want) btn.click();
           return;
@@ -310,6 +596,55 @@ export default definePlugin({
           }
         }
 
+        const islandRoot = document.querySelector<HTMLElement>(ISLAND_SIDENAV_SEL);
+        if (islandRoot) {
+          const shortcutNav = findIslandShortcutNav(islandRoot);
+          if (shortcutNav) {
+            for (const link of Array.from(shortcutNav.querySelectorAll<HTMLElement>("a[href]"))) {
+              const href = link.getAttribute("href");
+              const iconName = readIconName(link);
+              const label = readLabel(link, link);
+              const testId = link.getAttribute("data-test-id") || link.getAttribute("data-testid");
+              const hideTarget = resolveIslandHideTarget(link, shortcutNav);
+              if (isNewChatSidebarItem({ testId, href, icon: iconName, label })) {
+                newChatTargets.add(hideTarget);
+                continue;
+              }
+              const key = classifySidebarNavItem({
+                testId,
+                href,
+                icon: iconName,
+                label,
+              });
+              if (!key) continue;
+              if (key === "customize") {
+                hasNativeCustomize = true;
+                if (href) customizeHref = href;
+                if (iconName) customizeIcon = iconName;
+                if (label) customizeLabel = label;
+              }
+              if (isKeyEnabled(key)) {
+                if (hideTarget.getAttribute(FOLD_ATTR) !== "1") hideTarget.setAttribute(FOLD_ATTR, "1");
+                if (hideTarget !== link && link.hasAttribute(FOLD_ATTR)) link.removeAttribute(FOLD_ATTR);
+                const prev = folded.get(key);
+                if (!prev || (!prev.label && label)) {
+                  folded.set(key, {
+                    key,
+                    label: label || prev?.label || key,
+                    icon: iconName || prev?.icon || "",
+                    href: href || prev?.href || null,
+                    itemEl: hideTarget,
+                    triggerEl: link,
+                  });
+                }
+              } else {
+                if (hideTarget.hasAttribute(FOLD_ATTR)) hideTarget.removeAttribute(FOLD_ATTR);
+                if (link.hasAttribute(FOLD_ATTR)) link.removeAttribute(FOLD_ATTR);
+              }
+            }
+          }
+        }
+
         for (const target of newChatTargets) {
           if (ctx.settings.hideNewChat) {
             if (target.getAttribute(FOLD_ATTR) !== "1") target.setAttribute(FOLD_ATTR, "1");
@@ -420,8 +755,111 @@ export default definePlugin({
         return clone;
       }
 
+      function syncIslandMenu(menu: HTMLElement) {
+        const nativeItems = [...menu.querySelectorAll<HTMLElement>(`[role="menuitem"]:not([${INJECT_ATTR}])`)];
+        if (!nativeItems.length) return;
+
+        const islandRoot = document.querySelector<HTMLElement>(ISLAND_SIDENAV_SEL);
+        const moreBtn = islandRoot ? findIslandMoreButton(islandRoot) : null;
+        const moreButtonExpanded =
+          !!moreBtn && (moreBtn.getAttribute("aria-expanded") === "true" || moreBtn.hasAttribute("data-popup-open"));
+        const hasOverflowNavLink = nativeItems.some((el) => {
+          const href = el.getAttribute("href") || el.querySelector("a")?.getAttribute("href");
+          return isIslandOverflowPath(href);
+        });
+        const hasAnchorMenuItem = nativeItems.some((el) => el.tagName.toLowerCase() === "a" || !!el.querySelector("a[href]"));
+        const isMore = isOverflowMoreMenu({
+          hasOverflowMenuItem: false,
+          moreButtonExpanded: moreButtonExpanded && hasAnchorMenuItem,
+          hasOverflowNavLink,
+        });
+        if (!isMore) return;
+
+        if (!ctx.settings.foldShortcuts) {
+          mutatingMenu = true;
+          try {
+            for (const old of menu.querySelectorAll<HTMLElement>(`[${INJECT_ATTR}]`)) old.remove();
+            for (const el of menu.querySelectorAll<HTMLElement>(`[${HIDE_MORE_ATTR}]`)) el.removeAttribute(HIDE_MORE_ATTR);
+          } finally {
+            mutatingMenu = false;
+          }
+          return;
+        }
+
+        for (const nativeItem of nativeItems) {
+          const linkHref = nativeItem.getAttribute("href") || nativeItem.querySelector("a")?.getAttribute("href");
+          const nativeKey = classifySidebarNavItem({
+            testId: nativeItem.getAttribute("data-test-id") || nativeItem.getAttribute("data-testid"),
+            href: linkHref,
+            icon: readIconName(nativeItem),
+            label: readLabel(nativeItem, nativeItem),
+          });
+          if (nativeKey === "customize") {
+            if (linkHref) customizeHref = linkHref;
+            const ic = readIconName(nativeItem);
+            if (ic) customizeIcon = ic;
+            const lbl = readLabel(nativeItem, nativeItem);
+            if (lbl) customizeLabel = lbl;
+            if (!isKeyEnabled("customize")) nativeItem.setAttribute(HIDE_MORE_ATTR, "1");
+            else nativeItem.removeAttribute(HIDE_MORE_ATTR);
+          }
+        }
+
+        const template =
+          nativeItems.find((el) => el.tagName.toLowerCase() === "a" && !el.hasAttribute(HIDE_MORE_ATTR)) ??
+          nativeItems.find((el) => !el.hasAttribute(HIDE_MORE_ATTR)) ??
+          nativeItems[0];
+        if (!template) return;
+
+        const visibleNativeItems = nativeItems.filter((el) => !el.hasAttribute(HIDE_MORE_ATTR));
+        const existingKeys = new Set(
+          visibleNativeItems
+            .map((el) =>
+              classifySidebarNavItem({
+                testId: el.getAttribute("data-test-id") || el.getAttribute("data-testid"),
+                href: el.getAttribute("href") || el.querySelector("a")?.getAttribute("href"),
+                icon: readIconName(el),
+                label: readLabel(el, el),
+              }),
+            )
+            .filter(Boolean),
+        );
+        const existingPaths = new Set(
+          visibleNativeItems
+            .map((el) => normalizePath(el.getAttribute("href") || el.querySelector("a")?.getAttribute("href")))
+            .filter(Boolean),
+        );
+        const desired = [...folded.values()].filter((entry) => {
+          if (existingKeys.has(entry.key)) return false;
+          const entryPath = normalizePath(entry.href);
+          if (entryPath && existingPaths.has(entryPath)) return false;
+          return true;
+        });
+
+        const currentInjected = [...menu.querySelectorAll<HTMLElement>(`[${INJECT_ATTR}]`)];
+        const currentKeys = currentInjected.map((el) => el.getAttribute(INJECT_ATTR) ?? "").join(",");
+        const desiredKeys = desired.map((e) => e.key).join(",");
+        if (currentKeys === desiredKeys) return;
+
+        mutatingMenu = true;
+        try {
+          for (const old of currentInjected) old.remove();
+          const firstNative = nativeItems[0];
+          for (const entry of desired) {
+            firstNative.before(buildIslandMenuItem(template, entry, (href) => gemini.navigate(href)));
+          }
+        } finally {
+          mutatingMenu = false;
+          menu.setAttribute("data-ggpp-bs-ready", "1");
+        }
+      }
+
       function syncMenu(menu: HTMLElement) {
         if (mutatingMenu) return;
+        if (menu.tagName.toLowerCase() !== "gem-menu") {
+          syncIslandMenu(menu);
+          return;
+        }
         const moreBtn = document.querySelector<HTMLElement>(OVERFLOW_BTN_SEL);
         const isMore = isOverflowMoreMenu({
           hasOverflowMenuItem: !!menu.querySelector("gem-menu-item.overflow-menu-item"),
@@ -500,7 +938,7 @@ export default definePlugin({
       }
 
       function syncAllOpenMenus() {
-        for (const menu of document.querySelectorAll<HTMLElement>("gem-menu")) {
+        for (const menu of document.querySelectorAll<HTMLElement>(MENU_SEL)) {
           syncMenu(menu);
         }
       }
@@ -541,10 +979,13 @@ export default definePlugin({
             const el = n as HTMLElement;
             const handleMenu = (m: HTMLElement) => {
               if (m.closest?.(".cdk-overlay-popover")) nextFrame(() => m.isConnected && syncMenu(m));
-              else syncMenu(m);
+              else {
+                syncSidebar();
+                syncMenu(m);
+              }
             };
-            if (el.matches?.("gem-menu")) handleMenu(el);
-            el.querySelectorAll?.<HTMLElement>("gem-menu").forEach(handleMenu);
+            if (el.matches?.(MENU_SEL)) handleMenu(el);
+            el.querySelectorAll?.<HTMLElement>(MENU_SEL).forEach(handleMenu);
           }
         }
       });
@@ -554,7 +995,7 @@ export default definePlugin({
       ctx.cleanup(() => overlayMenuMo.disconnect());
 
       ctx.cleanup(
-        gemini.watch("gem-menu", (menu) => {
+        gemini.watch(MENU_SEL, (menu) => {
           const mo = new MutationObserver((records) => {
             if (mutatingMenu) return;
             const onlyOurs = records.every((r) => {
@@ -567,7 +1008,12 @@ export default definePlugin({
           });
           const run = () => {
             if (!menu.isConnected) return;
-            if (menu.getAttribute("data-visible") === "false") {
+            if (
+              menu.getAttribute("data-visible") === "false" ||
+              menu.getAttribute("aria-hidden") === "true" ||
+              menu.hasAttribute("hidden") ||
+              menu.hasAttribute("data-closed")
+            ) {
               menu.removeAttribute("data-ggpp-bs-ready");
               return;
             }
@@ -577,7 +1023,12 @@ export default definePlugin({
           };
           run();
           nextFrame(run);
-          mo.observe(menu, { childList: true, attributes: true, attributeFilter: ["data-visible"] });
+          mo.observe(menu, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["data-visible", "data-open", "data-closed", "aria-hidden", "hidden"],
+          });
           return () => mo.disconnect();
         }),
       );
