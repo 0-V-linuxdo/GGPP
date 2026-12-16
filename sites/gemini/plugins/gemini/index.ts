@@ -22,47 +22,47 @@ import { readSidebarConversations } from "./sidebarSync";
 
 /** Every entry is a single selector (lists are wrapped in :is()), so entries compose with combinators. */
 export const SEL = {
-  main: ":is(bard-sidenav-content, main.chat-app, [role='main'])",
-  chatWindow: "chat-window",
-  scroller: ":is(infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container)",
-  conversationTurn: ".conversation-container",
-  userQuery: "user-query",
-  userText: ".query-text",
+  main: ":is(bard-sidenav-content, main.chat-app, [role='main'], [data-chat-container])",
+  chatWindow: ":is(chat-window, [data-chat-island-root], [data-chat-container])",
+  scroller: ":is(infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, [data-chat-scrollport])",
+  conversationTurn: ":is(.conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id])",
+  userQuery: ":is(user-query, [data-test-id='user-query'])",
+  userText: ":is(.query-text, [data-testid='user-prompt-content'])",
   userLine: ":is(.query-text-line, .query-bullet-item)",
-  userBubble: ".user-query-bubble-with-background",
-  modelResponse: "model-response",
+  userBubble: ":is(.user-query-bubble-with-background, [data-testid='user-prompt-bubble'])",
+  modelResponse: ":is(model-response, [data-test-id='model-response'])",
   sparkToggle: "chat-spark-toggle",
   sparkTask: "chat-spark-toggle gem-segmented-button[data-value='40']",
   sparkTaskButton: "chat-spark-toggle gem-segmented-button[data-value='40'] button",
   sparkChat: "chat-spark-toggle gem-segmented-button[data-value='0']",
-  modelText: ":is(message-content .markdown-main-panel, message-content .markdown)",
-  messageContent: "message-content",
-  thoughts: ":is(thinking-overlay, model-thoughts)",
+  modelText: ":is(message-content .markdown-main-panel, message-content .markdown, [data-model-response-turn-id])",
+  messageContent: ":is(message-content, [data-model-response-turn-id])",
+  thoughts: ":is(thinking-overlay, model-thoughts, [data-testid='spark-thinking-steps'])",
   responseActions: "message-actions",
-  composer: "input-container",
-  inputArea: ":is(input-area-v2 .input-area, input-area-v2)",
-  editor: "rich-textarea:not(.edit-rich-textarea) .ql-editor[contenteditable='true']",
+  composer: ":is(input-container, [data-chat-composer-dock])",
+  inputArea: ":is(input-area-v2 .input-area, input-area-v2, [data-chat-composer-dock] form)",
+  editor: ":is(rich-textarea:not(.edit-rich-textarea) .ql-editor[contenteditable='true'], [data-chat-composer-dock] [data-test-id='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-lexical-editor='true'][contenteditable='true'])",
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: "[data-test-id='bard-mode-menu-button']",
-  sendButton: ":is([data-test-id='send-button-container'], .send-button-container) :is(gem-icon-button.send-button button, button:not([class*='ggpp-']))",
-  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[aria-label='Stop response'], button[aria-label*='停止'])",
-  mic: "speech-dictation-mic-button",
-  sidenav: "side-navigation-content",
+  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']))",
+  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[data-test-id='stop-button'], button[aria-label='Stop response'], button[aria-label*='停止'])",
+  mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'])",
+  sidenav: ":is(side-navigation-content, [data-sidenav-island-root])",
   sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
   conversationRow: "gem-nav-list-item[data-test-id='conversation']",
   conversationTitle: ".title-text",
   conversationLink: ":is(a[href*='/app/'], a[href*='/gem/'])",
   rowMenuButton: "[data-test-id='actions-menu-button']",
   accountFooter: "sidenav-mavatar-footer",
-  topBar: "top-bar-actions",
+  topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'], [data-header-mode])",
   conversationMenuButton: "conversation-actions-icon",
   tempChatButton: "gem-icon-button.temp-chat-button",
   zeroState: ":is(modular-zero-state, zero-state-block-picker)",
   greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline, modular-zero-state assistant-messages-primary h1, modular-zero-state h1:not(.ggpp-greeting))",
   overlay: ".cdk-overlay-container",
   error: ":is(response-container .error-message, .response-error, [data-test-id='error-message'])",
-  codeBlock: "code-block",
+  codeBlock: ":is(code-block, [data-testid='code-block'])",
   immersiveChip: "immersive-entry-chip",
   immersiveHost: IMMERSIVE_HOST_SELECTOR,
   inlinePreview: "inline-preview",
@@ -263,7 +263,7 @@ export function isActionableSendButton(
 ): boolean {
   if (!btn) return false;
   if (btn.disabled === true || btn.hasAttribute?.("disabled") || btn.getAttribute?.("aria-disabled") === "true") return false;
-  if (btn.matches?.(".stop, [disabled], [aria-disabled='true']")) return false;
+  if (btn.matches?.(".stop, [data-test-id='stop-button'], [disabled], [aria-disabled='true']")) return false;
   if (btn.closest?.(".stop, [disabled], [aria-disabled='true']")) return false;
   if (btn.querySelector?.("[fonticon='stop'], [data-mat-icon-name='stop']")) return false;
   const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
@@ -393,9 +393,9 @@ export default definePlugin({
 
     function editor() {
       const isMainComposerEditor = (el: HTMLElement) =>
-        !el.closest("user-query, user-query-content, .edit-rich-textarea, .edit-container, .edit-form");
+        !el.closest("user-query, user-query-content, [data-test-id='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
       const all = qa(SEL.editor).filter(isMainComposerEditor);
-      const inComposer = all.filter((el) => !!el.closest("input-container, input-area-v2"));
+      const inComposer = all.filter((el) => !!el.closest("input-container, input-area-v2, [data-chat-composer-dock]"));
       if (inComposer.length) return inComposer.find(isVisible) ?? inComposer[0] ?? null;
       return all.find(isVisible) ?? all[0] ?? null;
     }
@@ -751,9 +751,12 @@ export default definePlugin({
 
     const responseId = (el: HTMLElement) => {
       const raw =
+        q("[data-model-response-turn-id]", el)?.getAttribute("data-model-response-turn-id") ||
+        el.getAttribute("data-model-response-turn-id") ||
         q(SEL.messageContent, el)?.id ||
         q("[id*='r_']", el)?.id ||
         el.closest<HTMLElement>(".conversation-container[id]")?.id ||
+        el.closest<HTMLElement>("[data-testid='latest-turn-exchange'][id], article[aria-label='Conversation'] > div > div[id]")?.id ||
         "";
       const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "").trim();
       return cleaned || null;

@@ -37,6 +37,8 @@ const QUOTE_ICON_SEL = [
 const IGNORED_ANCESTOR_SEL = [
   "rich-textarea",
   ".ql-editor",
+  "[data-lexical-editor='true']",
+  "[data-test-id='prompt-input']",
   "[class*='ggpp-']",
   ".ggpp-q",
   ".ggpp-q-slot",
@@ -44,8 +46,12 @@ const IGNORED_ANCESTOR_SEL = [
   ".leading-actions-wrapper",
   ".trailing-actions-wrapper",
   "user-query",
+  "[data-test-id='user-query']",
   "model-response",
+  "[data-test-id='model-response']",
   "message-content",
+  "[data-model-response-turn-id]",
+  "[data-chat-scrollport]",
   "chat-history",
   "infinite-scroller",
 ].join(", ");
@@ -65,7 +71,7 @@ const CHROME_REMOVE_SEL = [
   "[data-mat-icon-name]",
 ].join(", ");
 
-const EDITOR_WRAPPER_SEL = "rich-textarea, .ql-editor, input-area-v2";
+const EDITOR_WRAPPER_SEL = "rich-textarea, .ql-editor, input-area-v2, [data-lexical-editor='true'], [data-test-id='prompt-input']";
 const TOP_LEVEL_TAGS = new Set(["BODY", "HTML", "MAIN", "APP-ROOT"]);
 const QUOTE_ICON_RE = /^(?:subdirectory_arrow_right|format_quote)$/i;
 const DISMISS_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|×|✕|✖|移除|删除|取消|关闭/i;
@@ -176,7 +182,7 @@ function collectSearchRoots(composer: Element): Element[] {
 
   add(composer);
 
-  const inputContainer = composer.closest?.("input-container");
+  const inputContainer = composer.closest?.("input-container, [data-chat-composer-dock]");
   if (inputContainer) add(inputContainer);
 
   const anchor = inputContainer ?? composer;

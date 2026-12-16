@@ -2,7 +2,8 @@ import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
 
 // Drop the width reserve only for a wrapper containing one mic child.
-export const NO_DICTATION_CSS = `input-container :is(speech-dictation-mic-button, .mic-button-container) { display: none !important; }
+export const NO_DICTATION_CSS = `input-container :is(speech-dictation-mic-button, .mic-button-container),
+[data-chat-composer-dock] button[aria-label="Dictate"] { display: none !important; }
 input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-child) { min-width: 0 !important; }`;
 
 export default definePlugin({

@@ -50,6 +50,16 @@ export default definePlugin({
       .ggpp-chatbar-btn:hover, .ggpp-chatbar-btn.ggpp-active { background: rgb(127 127 127 / 14%); }
       .ggpp-chatbar-btn:focus-visible { outline: 2px solid #0b57d0; }
       .ggpp-chatbar-btn span:empty { display: none; }
+      /* React + StyleX Island composer dock: expand the trailing grid track to fit .ggpp-chatbar + action button cleanly. */
+      [data-chat-composer-dock] form > div:has(.ggpp-chatbar) {
+        grid-template-columns: auto minmax(0, 1fr) auto !important;
+      }
+      [data-chat-composer-dock] form > div:has(.ggpp-chatbar) > :last-child {
+        width: auto !important;
+        min-width: 44px;
+        align-items: center;
+        gap: 2px;
+      }
       @media (max-width: 560px) {
         .ggpp-chatbar { margin-inline: 1px; gap: 0; }
         .ggpp-chatbar-btn { min-width: 30px; height: 30px; padding: 0 5px; }
@@ -108,6 +118,7 @@ export default definePlugin({
         const headerWatch =
           doc.querySelector("top-bar-actions")?.parentElement ??
           doc.querySelector("bard-mode-switcher")?.parentElement ??
+          doc.querySelector("[data-testid='chat-mobile-header']")?.parentElement ??
           doc.body;
         if (headerWatch && headerWatch !== composer && !composer.contains(headerWatch)) {
           try {

@@ -272,7 +272,7 @@ export default definePlugin({
     // Your prompts: the hover actions next to the bubble (skip empty synthetic subagent shells).
     // Re-home if Gemini stamps the inner copy/edit bar after the outer wrap.
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions`, (row) => {
+      gemini.watch(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions, ${gemini.SEL.userQuery} [data-testid="user-turn-actions"]`, (row) => {
         const msg = row.closest<HTMLElement>(gemini.SEL.userQuery)!;
         if (!gemini.hasUserPromptContent(msg)) return;
         const host = pickUserStarHost(row) as HTMLElement;
@@ -438,7 +438,7 @@ export default definePlugin({
         const host = pickModelStarHost(actions) as HTMLElement;
         mountStar(msg, host, row);
       }
-      for (const row of gemini.qa(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions`)) {
+      for (const row of gemini.qa(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions, ${gemini.SEL.userQuery} [data-testid="user-turn-actions"]`)) {
         const msg = row.closest<HTMLElement>(gemini.SEL.userQuery);
         if (!msg || !gemini.hasUserPromptContent(msg)) continue;
         const host = pickUserStarHost(row) as HTMLElement;

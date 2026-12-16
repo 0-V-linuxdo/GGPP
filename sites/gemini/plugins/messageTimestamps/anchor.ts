@@ -180,7 +180,9 @@ export function resolveModelTimestampStart(
     `${selectors.thoughts} button`,
     `${selectors.thoughts} .thoughts-header`,
     `button[aria-expanded], [data-test-id*="thought" i] button, [class*="thought" i] button, [class*="thinking" i] button`,
+    "[data-testid='spark-thinking-steps-header']",
     "message-content",
+    "[data-model-response-turn-id]",
     selectors.thoughts,
   ];
 

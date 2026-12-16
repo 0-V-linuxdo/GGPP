@@ -81,7 +81,8 @@ describe("noDictation definition contract (isolated adapter)", () => {
 
   test("CSS contains exactly the unchanged mic rule and one guarded min-width rule", () => {
     expect(result.css).toBe(
-      "input-container :is(speech-dictation-mic-button, .mic-button-container) { display: none !important; }\n" +
+      'input-container :is(speech-dictation-mic-button, .mic-button-container),\n' +
+      '[data-chat-composer-dock] button[aria-label="Dictate"] { display: none !important; }\n' +
       "input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-child) { min-width: 0 !important; }",
     );
   });

@@ -43,13 +43,31 @@ export function placeComposerChatBar(
   const sendBox = composer.querySelector<HTMLElement>("[data-test-id='send-button-container']");
   const sendIcon = composer.querySelector<HTMLElement>("gem-icon-button.send-button");
   const sendBtn = sendBox?.querySelector<HTMLElement>("button") ?? sendIcon?.querySelector<HTMLElement>("button");
-  const trailing =
+  let trailing =
     composer.querySelector<HTMLElement>(".trailing-actions-wrapper") ??
     composer.querySelector<HTMLElement>("[class*='trailing-actions']") ??
     sendBtn?.parentElement ??
     sendBox ??
     sendIcon ??
     null;
+
+  // React + StyleX Island composer (`[data-chat-composer-dock] > ... > form > div` 3-col grid: [+, editor, trailing])
+  if (!trailing) {
+    const form = composer.matches?.("form") ? composer : composer.querySelector<HTMLElement>("form");
+    const grid = form?.querySelector<HTMLElement>(":scope > div") ?? null;
+    const islandActionBtn = form?.querySelector<HTMLElement>(
+      "button[data-test-id='stop-button'], button[type='submit'], button[aria-label='Dictate'], button[aria-label*='Send' i], button[aria-label*='发送']",
+    );
+    if (islandActionBtn && grid && grid.contains(islandActionBtn)) {
+      let cur: HTMLElement | null = islandActionBtn;
+      while (cur && cur.parentElement && cur.parentElement !== grid) cur = cur.parentElement;
+      if (cur && cur.parentElement === grid) trailing = cur;
+    } else if (grid && grid.children.length >= 3) {
+      trailing = grid.children[grid.children.length - 1] as HTMLElement;
+    } else if (islandActionBtn?.parentElement) {
+      trailing = islandActionBtn.parentElement;
+    }
+  }
 
   if (trailing && trailing !== bar && composer.contains(trailing)) {
     if (trailing.firstElementChild !== bar) trailing.prepend(bar);
@@ -58,7 +76,7 @@ export function placeComposerChatBar(
 
   const headerHost = modeHost(searchRootOf(composer, searchRoot));
   if (headerHost && !composer.contains(headerHost)) {
-    const otherComposer = headerHost.closest("input-container");
+    const otherComposer = headerHost.closest("input-container, [data-chat-composer-dock]");
     if (!otherComposer && !alreadyHasBar(headerHost, bar)) {
       if (headerHost.previousElementSibling !== bar) headerHost.before(bar);
       return;

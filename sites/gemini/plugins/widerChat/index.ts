@@ -22,10 +22,11 @@ export default definePlugin({
       .ggpp-wide { max-width: ${w} !important; }
       /* Gemini also caps each block inside a reply (paragraphs, lists, code) and centers it. */
       model-response message-content .markdown > *,
-      model-response message-content .markdown :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table, pre, code-block, hr, response-element, .table-block-component) {
+      model-response message-content .markdown :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table, pre, code-block, hr, response-element, .table-block-component),
+      [data-test-id="model-response"] [data-model-response-turn-id] > * {
         max-width: 100% !important;
       }
-      ${ctx.settings.fullUserBubble ? "user-query :is(.user-query-container, .query-content, .user-query-bubble-with-background) { max-width: 100% !important; }" : ""}
+      ${ctx.settings.fullUserBubble ? ":is(user-query, [data-test-id='user-query']) :is(.user-query-container, .query-content, .user-query-bubble-with-background, [data-testid='user-prompt-bubble']) { max-width: 100% !important; }" : ""}
     `);
     // Gemini caps the column on different wrappers across layouts, so find the ones that actually limit width.
     const marked = new Set<HTMLElement>();
@@ -48,15 +49,15 @@ export default definePlugin({
       for (let i = 0; i < turns.length; i++) {
         const turn = turns[i];
         if (seenTurns.has(turn) && i < turns.length - 2) continue;
-        const mc = turn.querySelector(`${gemini.SEL.modelResponse} message-content`);
+        const mc = turn.querySelector(`${gemini.SEL.modelResponse} ${gemini.SEL.messageContent}`);
         const uq = turn.querySelector(gemini.SEL.userQuery);
-        widen(mc, "chat-window");
-        widen(uq, "chat-window");
+        widen(mc, gemini.SEL.chatWindow);
+        widen(uq, gemini.SEL.chatWindow);
         if (mc && uq) seenTurns.add(turn);
       }
-      widen(gemini.q("input-area-v2"), "input-container");
+      widen(gemini.q(gemini.SEL.inputArea), gemini.SEL.composer);
     };
-    ctx.cleanup(gemini.watch(`${gemini.SEL.conversationTurn}, input-area-v2`, () => void nextFrame(scan)));
+    ctx.cleanup(gemini.watch(`${gemini.SEL.conversationTurn}, ${gemini.SEL.inputArea}`, () => void nextFrame(scan)));
     ctx.cleanup(() => marked.forEach((el) => el.classList.remove("ggpp-wide")));
   },
 });

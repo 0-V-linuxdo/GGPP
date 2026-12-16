@@ -55,11 +55,13 @@ export interface QueueMountTarget {
 export function resolveQueueMount(composer: HTMLElement): QueueMountTarget {
   const areaContainer = composer.querySelector<HTMLElement>(".input-area-container");
   const inputAreaV2 = composer.querySelector<HTMLElement>("input-area-v2");
-  const beforeEl = areaContainer ?? inputAreaV2 ?? null;
+  const islandForm = composer.querySelector<HTMLElement>("form");
+  const beforeEl = areaContainer ?? inputAreaV2 ?? islandForm ?? null;
   const widthRef =
     composer.querySelector<HTMLElement>("input-area-v2 .input-area") ??
     inputAreaV2 ??
     areaContainer ??
+    islandForm ??
     composer;
   return { beforeEl, widthRef };
 }

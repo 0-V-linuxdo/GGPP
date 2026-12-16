@@ -18,7 +18,7 @@ export default (U: any) => {
     name: "Gemini",
     matches: ["*://gemini.google.com/*"],
     ready: {
-      element: ":is(bard-sidenav-content, main.chat-app, [role='main'], chat-window, side-navigation-content)",
+      element: ":is(bard-sidenav-content, main.chat-app, [role='main'], chat-window, side-navigation-content, [data-chat-island-root], [data-chat-container], declared-route-island-page)",
       timeout: 20000,
     },
     styleHost: "adopted",

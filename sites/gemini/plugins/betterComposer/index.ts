@@ -70,7 +70,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
         padding-bottom: 0 !important;
         overflow: hidden !important;
       }
-      input-container, input-container .input-area-container, input-area-v2 {
+      input-container, input-container .input-area-container, input-area-v2, [data-chat-composer-dock] {
         padding-bottom: 0 !important;
         margin-bottom: 0 !important;
       }

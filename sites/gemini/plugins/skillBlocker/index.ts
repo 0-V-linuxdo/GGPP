@@ -37,7 +37,7 @@ export default definePlugin({
 
     const scan = () => {
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-      const SKIP_SCOPE = "#ggpp-layer, [data-ggpp-own], .ggpp-modal, .ggpp-menu, input-container, input-area-v2, rich-textarea, .ql-editor, user-query, model-response";
+      const SKIP_SCOPE = "#ggpp-layer, [data-ggpp-own], .ggpp-modal, .ggpp-menu, input-container, input-area-v2, [data-chat-composer-dock], rich-textarea, .ql-editor, [data-lexical-editor='true'], user-query, [data-test-id='user-query'], model-response, [data-test-id='model-response']";
       for (let n = walker.nextNode(); n; n = walker.nextNode()) {
         const text = n.textContent?.trim().toLowerCase();
         if (!text || !names.has(text)) continue;

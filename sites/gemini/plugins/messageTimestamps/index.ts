@@ -622,16 +622,16 @@ export default definePlugin({
 
     // Drawn from an attribute on the message host, so Gemini re-rendering the message content can't wipe it.
     ctx.css(`
-      :is(user-query, model-response)[data-ggpp-ts]::before {
+      :is(user-query, [data-test-id="user-query"], model-response, [data-test-id="model-response"])[data-ggpp-ts]::before {
         content: attr(data-ggpp-ts); display: block; font: 400 11px/16px var(--ggpp-font);
         font-variant-numeric: tabular-nums;
         color: var(--gem-sys-color--on-surface-variant, #888); opacity: .8; margin-bottom: .125rem;
       }
       /* Prompts: reserve 18px top headroom inside the host so ::before never protrudes into a clipping ancestor. */
-      user-query[data-ggpp-ts] { position: relative; padding-top: 18px !important; overflow: visible !important; }
-      user-query[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, 0px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
-      model-response[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); white-space: nowrap; }
-      @media print { :is(user-query, model-response)[data-ggpp-ts]::before { display: none; } }
+      :is(user-query, [data-test-id="user-query"])[data-ggpp-ts] { position: relative; padding-top: 18px !important; overflow: visible !important; }
+      :is(user-query, [data-test-id="user-query"])[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, 0px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
+      :is(model-response, [data-test-id="model-response"])[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); white-space: nowrap; }
+      @media print { :is(user-query, [data-test-id="user-query"], model-response, [data-test-id="model-response"])[data-ggpp-ts]::before { display: none; } }
       ${immersiveTimestampHideCss()} { display: none !important; }
     `);
 
@@ -657,9 +657,11 @@ export default definePlugin({
       if (attrHex) return `r_${attrHex}`;
       if (isStableDomId(attrId)) return attrId.trim();
       const idEl = respEl.querySelector<HTMLElement>(
-        "message-content[id], [id^='message-content-id-'], [id^='model-response-message-content'], [id*='r_'], [data-response-id], [data-message-id]",
+        "[data-model-response-turn-id], message-content[id], [id^='message-content-id-'], [id^='model-response-message-content'], [id*='r_'], [data-response-id], [data-message-id]",
       );
       const raw =
+        idEl?.getAttribute("data-model-response-turn-id") ||
+        respEl.getAttribute("data-model-response-turn-id") ||
         idEl?.getAttribute("data-response-id") ||
         idEl?.getAttribute("data-message-id") ||
         idEl?.id ||

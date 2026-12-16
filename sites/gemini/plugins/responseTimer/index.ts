@@ -18,6 +18,8 @@ export interface ThinkingAnchor {
 export const THINKING_BUTTON_SELECTORS = [
   "model-thoughts .thoughts-header-button",
   '[data-test-id="thoughts-header-button"]',
+  "[data-testid='spark-thinking-steps-header']",
+  "[data-testid='chat-turn-thinking'] button",
   "thinking-overlay .thoughts-header-button",
   "model-thoughts button",
   "thinking-overlay button",
@@ -32,6 +34,8 @@ export const THINKING_BUTTON_SELECTORS = [
 export const THINKING_HEADER_SELECTORS = [
   "thought-header",
   "model-thoughts .thoughts-header",
+  "[data-testid='chat-turn-thinking']",
+  "[data-testid='spark-thinking-steps']",
   "thinking-overlay .thoughts-header",
   '[class*="thoughts-header" i]',
   '[class*="thought-header" i]',
@@ -89,7 +93,7 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
   if (typeof root.querySelectorAll === "function") {
     try {
       for (const el of root.querySelectorAll<HTMLElement>("button, [role='button']")) {
-        if (el.closest?.("user-query, message-actions, .ggpp-response-timer")) continue;
+        if (el.closest?.("user-query, [data-test-id='user-query'], message-actions, .ggpp-response-timer")) continue;
         const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
         if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
           return { el, mode: "after", isThinking: true };
@@ -97,7 +101,7 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
       }
       for (const el of root.querySelectorAll<HTMLElement>("span, div, p")) {
         if ((el.childElementCount ?? 0) > 2) continue;
-        if (el.closest?.("user-query, message-actions, .ggpp-response-timer")) continue;
+        if (el.closest?.("user-query, [data-test-id='user-query'], message-actions, .ggpp-response-timer")) continue;
         const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
         if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
           return { el, mode: "after", isThinking: true };
@@ -220,11 +224,11 @@ export default definePlugin({
       }
       body.ggpp-immersive-open .${TIMER_BADGE_CLASS} { display: none !important; }
       @media (max-width: 840px) {
-        model-response :is(model-thoughts, thinking-overlay, thought-header, .thoughts-header, .response-header, .model-response-header):has(> .${TIMER_BADGE_CLASS}) {
+        :is(model-response, [data-test-id="model-response"]) :is(model-thoughts, thinking-overlay, thought-header, .thoughts-header, .response-header, .model-response-header, [data-testid="chat-turn-thinking"], [data-testid="spark-thinking-steps"]):has(> .${TIMER_BADGE_CLASS}) {
           max-width: calc(100% - 18px);
           box-sizing: border-box;
         }
-        model-response :is(button, [role="button"]):has(+ .${TIMER_BADGE_CLASS}) {
+        :is(model-response, [data-test-id="model-response"]) :is(button, [role="button"]):has(+ .${TIMER_BADGE_CLASS}) {
           min-width: 0;
           max-width: calc(100% - 68px);
         }
@@ -361,9 +365,11 @@ export default definePlugin({
       }
       try {
         const idEl = respEl.querySelector?.<HTMLElement>(
-          "[id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]",
+          "[data-model-response-turn-id], [id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]",
         );
         const raw =
+          idEl?.getAttribute?.("data-model-response-turn-id") ||
+          respEl.getAttribute?.("data-model-response-turn-id") ||
           idEl?.getAttribute?.("data-response-id") ||
           idEl?.getAttribute?.("data-message-id") ||
           idEl?.id ||
@@ -411,7 +417,7 @@ export default definePlugin({
       let respEl: HTMLElement | null = null;
       const asEl = hostEl as HTMLElement | null;
       if (asEl) {
-        if (asEl.tagName?.toLowerCase() === "model-response") respEl = asEl;
+        if (asEl.tagName?.toLowerCase() === "model-response" || asEl.matches?.(gemini.SEL.modelResponse)) respEl = asEl;
         else respEl = asEl.closest?.<HTMLElement>(gemini.SEL.modelResponse) ?? asEl.querySelector?.<HTMLElement>(gemini.SEL.modelResponse) ?? null;
       }
       if (!respEl) {
