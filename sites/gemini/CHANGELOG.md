@@ -1,3 +1,7 @@
+## 0.2.163
+
+- **Menus, BetterSidebar & SettingsMenuCleaner**: Apply the same Frame-0 pre-paint `opacity: 0` cloak (with 120ms safety reveal and close-time reset) to all `.cdk-overlay-popover` menus (conversation `...` menus, sidebar overflow menus, and Settings popover menus) so every customized popover reveals in one clean frame without flashing the original menu first.
+
 ## 0.2.162
 
 - **ResponseMenuCleaner & Menus**: Add a pre-paint `opacity: 0` cloak (with 120ms safety reveal) on newly opened `.cdk-overlay-popover` response `...` menus and align `menus` popover attachment to `nextFrame`, eliminating the 1-frame flash of the uncleaned native menu while preserving clean first-click open and outside-click dismiss.

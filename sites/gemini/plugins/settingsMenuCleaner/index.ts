@@ -49,6 +49,14 @@ export function collectVisibleSettingsRows(panel: ParentNode): HTMLElement[] {
 }
 
 const CSS = `
+@keyframes ggpp-smc-reveal-fallback {
+  to { opacity: 1; }
+}
+.cdk-overlay-popover .desktop-settings-menu:not([data-ggpp-smc-ready="1"]),
+.cdk-overlay-popover :is(.mat-mdc-menu-panel, [role="menu"], gem-menu):has([data-test-id="settings-and-help-button"], [data-test-id="theme-toggle"], [data-test-id="activity-link"], [data-test-id="extensions-link"]):not([data-ggpp-smc-ready="1"]) {
+  opacity: 0;
+  animation: ggpp-smc-reveal-fallback 0s 120ms forwards;
+}
 .ggpp-smc-hidden:not(.ggpp-native-item) {
   display: none !important;
 }
@@ -620,11 +628,15 @@ export default definePlugin({
       } else {
         existingFooter?.remove();
       }
+      panel.setAttribute("data-ggpp-smc-ready", "1");
     }
 
     function scan() {
       scheduled = false;
       if (mutating) return;
+      document.querySelectorAll<HTMLElement>("[data-ggpp-smc-ready='1']").forEach((p) => {
+        if (!isMenuPanelOpen(p)) p.removeAttribute("data-ggpp-smc-ready");
+      });
       const panels = Array.from(document.querySelectorAll<HTMLElement>(SETTINGS_PANEL_SEL)).filter(
         (p) => isMenuPanelOpen(p) && getComputedStyle(p).display !== "none" && isSettingsMenuPanel(p),
       );

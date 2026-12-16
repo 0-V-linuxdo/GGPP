@@ -743,6 +743,11 @@ export default definePlugin({
     }
 
     ctx.css(`
+      @keyframes ggpp-menus-reveal-fallback { to { opacity: 1; } }
+      .cdk-overlay-popover gem-menu[role="menu"]:not(.simplified-input-menu):not(.ggpp-native-flyout):not([data-ggpp-menus-ready="1"]) {
+        opacity: 0;
+        animation: ggpp-menus-reveal-fallback 0s 120ms forwards;
+      }
       .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
@@ -770,9 +775,11 @@ export default definePlugin({
       const run = () => {
         if (nested(panel)) {
           panel.querySelectorAll(".ggpp-native-item:not(.ggpp-rmc-moved-item)").forEach((n) => n.remove());
+          panel.setAttribute("data-ggpp-menus-ready", "1");
           return;
         }
         if (!panel.querySelector(".ggpp-native-item:not(.ggpp-rmc-moved-item)")) fill(panel, lastTrigger);
+        panel.setAttribute("data-ggpp-menus-ready", "1");
       };
       if (panel.querySelector(ITEM)) run();
       nextFrame(run);
@@ -794,7 +801,10 @@ export default definePlugin({
         if (records.some((r) => r.type === "attributes" && panel.getAttribute("data-visible") === "true")) {
           panel.querySelectorAll(".ggpp-native-item:not(.ggpp-rmc-moved-item)").forEach((n) => n.remove());
         }
-        if (panel.getAttribute("data-visible") === "false") dropSub();
+        if (panel.getAttribute("data-visible") === "false") {
+          panel.removeAttribute("data-ggpp-menus-ready");
+          dropSub();
+        }
         run();
       });
       mo.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-visible"] });
@@ -839,7 +849,10 @@ export default definePlugin({
         return () => attachedPanels.get(panel)?.();
       }),
     );
-    ctx.cleanup(() => document.querySelectorAll(".ggpp-native-item, .ggpp-native-flyout").forEach((n) => n.remove()));
+    ctx.cleanup(() => {
+      document.querySelectorAll("[data-ggpp-menus-ready]").forEach((n) => n.removeAttribute("data-ggpp-menus-ready"));
+      document.querySelectorAll(".ggpp-native-item, .ggpp-native-flyout").forEach((n) => n.remove());
+    });
 
     ctx.provide("menus", {
       register(item) {

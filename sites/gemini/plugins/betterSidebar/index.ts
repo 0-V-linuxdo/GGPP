@@ -135,6 +135,11 @@ export default definePlugin({
       .ggpp-sb-bar .ggpp-btn { height: 28px; padding: 0 12px; font-size: 12px; }
       side-navigation-content [${FOLD_ATTR}="1"],
       gem-nav-list-item[${FOLD_ATTR}="1"],
+      @keyframes ggpp-bs-reveal-fallback { to { opacity: 1; } }
+      .cdk-overlay-popover gem-menu:has(> gem-menu-item.overflow-menu-item):not([data-ggpp-bs-ready="1"]) {
+        opacity: 0;
+        animation: ggpp-bs-reveal-fallback 0s 120ms forwards;
+      }
       gem-menu-item[${HIDE_MORE_ATTR}="1"] { display: none !important; }
       gem-menu-item[${INJECT_ATTR}],
       gem-menu-item[${INJECT_ATTR}] > a,
@@ -489,6 +494,7 @@ export default definePlugin({
           }
         } finally {
           mutatingMenu = false;
+          menu.setAttribute("data-ggpp-bs-ready", "1");
         }
       }
 
@@ -560,6 +566,10 @@ export default definePlugin({
           });
           const run = () => {
             if (!menu.isConnected) return;
+            if (menu.getAttribute("data-visible") === "false") {
+              menu.removeAttribute("data-ggpp-bs-ready");
+              return;
+            }
             syncSidebar();
             syncMenu(menu);
             mo.takeRecords();
