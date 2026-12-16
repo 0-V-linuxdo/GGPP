@@ -257,9 +257,9 @@ export default definePlugin({
 
     // Model replies: the action row under each reply. Re-home when the inner button row appears later.
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2`, (row) => {
+      gemini.watch(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2, ${gemini.SEL.modelResponse} [data-testid="chat-response-action-bar"]`, (row) => {
         const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse)!;
-        const actions = row.closest("message-actions") ?? row;
+        const actions = row.closest("message-actions, [data-testid='chat-response-action-bar']") ?? row;
         const host = pickModelStarHost(actions) as HTMLElement;
         const btn = mountStar(msg, host, row);
         syncNavMarks();
@@ -431,10 +431,10 @@ export default definePlugin({
       for (const [msg, btn] of [...buttons]) {
         if (!msg.isConnected) releaseStarButton(buttons, msg, btn);
       }
-      for (const row of gemini.qa(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2`)) {
+      for (const row of gemini.qa(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2, ${gemini.SEL.modelResponse} [data-testid="chat-response-action-bar"]`)) {
         const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse);
         if (!msg) continue;
-        const actions = row.closest("message-actions") ?? row;
+        const actions = row.closest("message-actions, [data-testid='chat-response-action-bar']") ?? row;
         const host = pickModelStarHost(actions) as HTMLElement;
         mountStar(msg, host, row);
       }

@@ -478,7 +478,7 @@ export default definePlugin({
       if (!target || target.closest("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
       const btn = target.closest<HTMLElement>("button, [role='button'], gem-icon-button");
       if (!btn) return;
-      const owner = btn.closest<HTMLElement>("model-response") ?? btn.closest<HTMLElement>("message-actions");
+      const owner = btn.closest<HTMLElement>("model-response, [data-test-id='model-response']") ?? btn.closest<HTMLElement>("message-actions, [data-testid='chat-response-action-bar']");
       if (!owner) return;
       if (!isResponseMoreTrigger(btn)) return;
       lastResponseEl = owner;
@@ -498,7 +498,7 @@ export default definePlugin({
       const hideStarInline = starAction === "menu" || starAction === "hide";
 
       // Only hide inline Like & Star inside model-response / message-actions (never user-query or top bar).
-      const actionBars = Array.from(document.querySelectorAll<HTMLElement>("model-response message-actions, model-response .response-actions"));
+      const actionBars = Array.from(document.querySelectorAll<HTMLElement>("model-response message-actions, model-response .response-actions, [data-test-id='model-response'] [data-testid='chat-response-action-bar']"));
       const activeHidden = new Set<Element>();
 
       for (const bar of actionBars) {

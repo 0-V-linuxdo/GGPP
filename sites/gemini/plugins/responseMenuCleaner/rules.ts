@@ -124,6 +124,7 @@ export const LIKE_BUTTON_SEL = [
   "gem-icon-button.thumb-up-button",
   ".thumb-up-button",
   "[data-test-id*='thumb-up' i]",
+  "[data-testid='response-thumbs-up-button']",
   "[data-test-id*='good-response' i]",
   "button[aria-label*='Good response' i]",
   "button[aria-label*='喜欢']",

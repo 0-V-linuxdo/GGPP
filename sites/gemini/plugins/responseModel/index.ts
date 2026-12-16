@@ -119,6 +119,7 @@ export default definePlugin({
       const actions = response.querySelector<HTMLElement>(gemini.SEL.responseActions);
       const host =
         actions?.querySelector<HTMLElement>(".buttons-container-v2, .actions-container-v2") ??
+        (actions?.matches("[data-testid='chat-response-action-bar']") ? (actions.firstElementChild as HTMLElement | null) : null) ??
         actions;
       if (!host) return;
       const usedTitle = labelFor(response, "used") ?? text;

@@ -2,7 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
 
 /** Account block at the bottom of Gemini's side navigation (avatar, name, plan). */
-export const ACCOUNT = "sidenav-mavatar-footer";
+export const ACCOUNT = ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button']))";
 
 export default definePlugin({
   id: "noSidebarIdentity",
