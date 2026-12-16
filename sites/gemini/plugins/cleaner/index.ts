@@ -1,13 +1,16 @@
 import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
 
+const SAFE_CONTAINER_GUARD =
+  ":not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button']))";
+
 const RULES = {
   hideUpgrade: [
     "[data-test-id='desktop-upgrade-tier2-button']",
-    "[data-test-id*='upgrade' i]",
-    "[data-test-id*='upsell' i]",
-    "[data-testid*='upgrade' i]",
-    "[data-testid*='upsell' i]",
+    `[data-test-id*='upgrade' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-test-id*='upsell' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='upgrade' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='upsell' i]${SAFE_CONTAINER_GUARD}`,
     "top-bar-actions .buttons-container.adv-upsell",
   ],
   hidePromoGreeting: ["new-model-promo-greeting .greeting-container > :not(.ggpp-greeting)"],
@@ -15,8 +18,8 @@ const RULES = {
   hideBanners: [
     "remy-access-restricted-banner",
     "condensed-tos-disclaimer",
-    "[data-test-id*='promo' i]",
-    "[data-testid*='promo' i]",
+    `[data-test-id*='promo' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='promo' i]${SAFE_CONTAINER_GUARD}`,
     ".promo-banner",
   ],
   hideLockedModels: [

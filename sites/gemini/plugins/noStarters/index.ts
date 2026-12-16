@@ -5,7 +5,7 @@ import type { GeminiApi } from "../gemini";
 const HIDE_ATTR = "data-ggpp-no-starters";
 
 export const NO_STARTERS_CSS = `
-  modular-zero-state :is(
+  :is(modular-zero-state, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-test-id='model-response']))) :is(
     zero-state-block-picker:has(suggestion-block, suggestion),
     zero-state-block-picker ~ :not(assistant-messages-primary):not(h1):not(:has(assistant-messages-primary, h1)),
     suggestion-block,
@@ -24,6 +24,10 @@ export const NO_STARTERS_CSS = `
     [data-test-id*='starter' i],
     [data-test-id*='prompt-card' i],
     [data-test-id*='recommended' i],
+    [data-testid*='suggestion' i],
+    [data-testid*='starter' i],
+    [data-testid*='prompt-card' i],
+    [data-testid*='recommended' i],
     intent-card,
     card-zero-state,
     .greeting-container button
@@ -47,8 +51,8 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
       let sib = cur.nextElementSibling as HTMLElement | null;
       while (sib) {
         const keep =
-          sib.matches("input-container, input-area-v2, .blur-bg, assistant-messages-primary, h1, chat-spark-toggle") ||
-          !!sib.querySelector("input-container, input-area-v2, assistant-messages-primary, h1, chat-spark-toggle");
+          sib.matches("input-container, input-area-v2, [data-chat-composer-dock], .blur-bg, assistant-messages-primary, h1, chat-spark-toggle") ||
+          !!sib.querySelector("input-container, input-area-v2, [data-chat-composer-dock], assistant-messages-primary, h1, chat-spark-toggle");
         if (!keep) {
           if (hide) {
             if (sib.getAttribute(HIDE_ATTR) !== "1") sib.setAttribute(HIDE_ATTR, "1");
@@ -78,7 +82,7 @@ export default definePlugin({
 
     const sync = () => markZeroStateRecommendations(document, true);
     ctx.cleanup(
-      gemini.watch("modular-zero-state, chat-spark-toggle", (host) => {
+      gemini.watch("modular-zero-state, chat-spark-toggle, [data-chat-island-root]", (host) => {
         sync();
         const mo = new MutationObserver(sync);
         mo.observe(host, { childList: true, subtree: true });

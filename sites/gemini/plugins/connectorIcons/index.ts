@@ -40,6 +40,8 @@ const COMPACT_ROOT_CLASS = "ggpp-ci-compact";
 const ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
 const NATIVE_CHIP_SEL =
   "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
+const EXCLUDED_CHIP_ANCESTOR_SEL =
+  "input-container, input-area-v2, [data-chat-composer-dock], top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
 
 function iconSignature(isDark: boolean, resolved: ResolvedConnectorIcon): string {
   if (resolved.kind === "url") {
@@ -527,7 +529,7 @@ export default definePlugin({
       const isDark = Boolean(lookup.isDark);
 
       for (const chip of chips) {
-        if (isInsideUnsafeAncestor(chip.parentElement) || chip.closest(`.${BADGE_CLASS}`)) continue;
+        if (isInsideUnsafeAncestor(chip) || chip.closest(`.${BADGE_CLASS}`) || chip.closest(EXCLUDED_CHIP_ANCESTOR_SEL)) continue;
 
         if (chip.getAttribute("data-ggpp-ci-chip") === "1") {
           enhancedChips.add(chip);

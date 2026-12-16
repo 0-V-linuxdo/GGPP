@@ -92,16 +92,55 @@ export default definePlugin({
     };
 
     const views = new Set<HTMLElement>();
+    const lexicalPlaceholders = new Set<HTMLElement>();
+
+    function findLexicalPlaceholder(ed: HTMLElement): HTMLElement | null {
+      const parent = ed.parentElement;
+      if (!parent) return null;
+      const explicit = parent.querySelector<HTMLElement>(":scope > [data-ggpp-lexical-placeholder], :scope > [data-lexical-placeholder]");
+      if (explicit && explicit !== ed) return explicit;
+      const ariaPh = (ed.dataset.ggppAriaPlaceholder ?? ed.getAttribute("aria-placeholder") ?? "").trim();
+      for (const child of Array.from(parent.children)) {
+        if (child === ed || !(child instanceof HTMLElement)) continue;
+        if (child.matches("button, input, textarea, [contenteditable]")) continue;
+        const txt = (child.textContent ?? "").trim();
+        if (!txt) continue;
+        if (ariaPh && txt === ariaPh) return child;
+        if (child.getAttribute("aria-hidden") === "true" || getComputedStyle(child).pointerEvents === "none") return child;
+      }
+      return null;
+    }
+
+    function applyPlaceholder(text: string) {
+      const ed = gemini.editor();
+      if (!ed) return;
+      if (ed.getAttribute("data-lexical-editor") === "true") {
+        if (ed.dataset.ggppAriaPlaceholder === undefined) {
+          ed.dataset.ggppAriaPlaceholder = ed.getAttribute("aria-placeholder") ?? "";
+        }
+        if (ed.getAttribute("aria-placeholder") !== text) {
+          ed.setAttribute("aria-placeholder", text);
+        }
+        const phEl = findLexicalPlaceholder(ed);
+        if (phEl) {
+          if (phEl.dataset.ggppLexicalPlaceholder === undefined) {
+            phEl.dataset.ggppLexicalPlaceholder = phEl.textContent ?? "";
+          }
+          if (phEl.textContent !== text) phEl.textContent = text;
+          lexicalPlaceholders.add(phEl);
+        }
+        return;
+      }
+      if (ed.dataset.placeholder !== text) {
+        ed.dataset.ggppPlaceholder ??= ed.dataset.placeholder ?? "";
+        ed.dataset.placeholder = text;
+      }
+    }
+
     function paint() {
       const text = phrases[Math.max(0, index) % phrases.length];
       views.forEach((v) => (v.textContent = text));
-      if (ctx.settings.placeholder) {
-        const ed = gemini.editor();
-        if (ed && ed.dataset.placeholder !== text) {
-          ed.dataset.ggppPlaceholder ??= ed.dataset.placeholder ?? "";
-          ed.dataset.placeholder = text;
-        }
-      }
+      if (ctx.settings.placeholder) applyPlaceholder(text);
     }
 
     ctx.cleanup(
@@ -130,12 +169,32 @@ export default definePlugin({
         };
       }),
     );
+    if (ctx.settings.placeholder) {
+      ctx.cleanup(
+        gemini.watch(gemini.SEL.editor, () => {
+          paint();
+        }),
+      );
+    }
     ctx.cleanup(() => {
       const ed = gemini.editor();
       if (ed?.dataset.ggppPlaceholder !== undefined) {
         ed.dataset.placeholder = ed.dataset.ggppPlaceholder;
         delete ed.dataset.ggppPlaceholder;
       }
+      if (ed?.dataset.ggppAriaPlaceholder !== undefined) {
+        const origAria = ed.dataset.ggppAriaPlaceholder;
+        if (origAria) ed.setAttribute("aria-placeholder", origAria);
+        else ed.removeAttribute("aria-placeholder");
+        delete ed.dataset.ggppAriaPlaceholder;
+      }
+      for (const phEl of lexicalPlaceholders) {
+        if (phEl.dataset.ggppLexicalPlaceholder !== undefined) {
+          phEl.textContent = phEl.dataset.ggppLexicalPlaceholder;
+          delete phEl.dataset.ggppLexicalPlaceholder;
+        }
+      }
+      lexicalPlaceholders.clear();
     });
 
     if (index < 0 || ctx.settings.mode === "refresh") next();

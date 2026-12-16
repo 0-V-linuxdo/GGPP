@@ -86,8 +86,10 @@ export default definePlugin({
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="chevron"],
-      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .mat-icon:last-of-type,
-      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] svg:last-of-type {
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] > .mat-icon:last-of-type:not(:first-of-type),
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] > svg:last-of-type:not(:first-of-type),
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="chevron" i],
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="arrow" i] {
         display: none !important; width: 0 !important; margin: 0 !important;
       }
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] {

@@ -59,7 +59,7 @@ export const SEL = {
   conversationMenuButton: ":is(conversation-actions-icon, [data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'])",
   tempChatButton: "gem-icon-button.temp-chat-button",
   zeroState: ":is(modular-zero-state, zero-state-block-picker)",
-  greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline, modular-zero-state assistant-messages-primary h1, modular-zero-state h1:not(.ggpp-greeting))",
+  greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline, modular-zero-state assistant-messages-primary h1, modular-zero-state h1:not(.ggpp-greeting), :is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-test-id='model-response'])) h1:not(.ggpp-greeting))",
   overlay: ".cdk-overlay-container",
   error: ":is(response-container .error-message, .response-error, [data-test-id='error-message'])",
   codeBlock: ":is(code-block, [data-testid='code-block'])",
