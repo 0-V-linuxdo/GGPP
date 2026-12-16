@@ -274,7 +274,7 @@ export default definePlugin({
     /** Elapsed durations for background chats that finished while viewing another chat. */
     const pendingCompletedByConv = new Map<string, number>();
     /** Most recent completed turn start time per conversation so continuation legs keep the original startAt. */
-    const lastFinishedByConv = new Map<string, { startAt: number; finishedAt: number }>();
+    const lastFinishedByConv = new Map<string, { startAt: number; finishedAt: number; respEl: HTMLElement | null; modelCount: number }>();
     /** Persisted completed durations keyed by stable response/turn ID (or conversation fallback key). */
     let durations: Record<string, number> = {};
     const knownSidebarIds = new Set<string>();
@@ -359,6 +359,35 @@ export default definePlugin({
       return null;
     };
 
+    const extractOwnResponseIds = (el: HTMLElement): string[] => {
+      const ids: string[] = [];
+      const pushId = (raw: string | null | undefined) => {
+        if (!isStableTimerId(raw)) return;
+        const v = raw!.trim();
+        if (v && !ids.includes(v)) ids.push(v);
+      };
+      pushId(gemini.responseId?.(el) ?? null);
+      pushId(el.getAttribute?.("data-response-id"));
+      try {
+        const idEl = el.querySelector?.<HTMLElement>(
+          "[data-model-response-turn-id], [id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]",
+        );
+        const raw =
+          idEl?.getAttribute?.("data-model-response-turn-id") ||
+          el.getAttribute?.("data-model-response-turn-id") ||
+          idEl?.getAttribute?.("data-response-id") ||
+          idEl?.getAttribute?.("data-message-id") ||
+          idEl?.id ||
+          el.id ||
+          "";
+        const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
+        pushId(cleaned);
+      } catch {
+        /* ignore mock without selector support */
+      }
+      return ids;
+    };
+
     const extractRespStableKeys = (respEl: HTMLElement | null | undefined): string[] => {
       if (!respEl) return [];
       const keys: string[] = [];
@@ -366,46 +395,41 @@ export default definePlugin({
         if (k && !keys.includes(k)) keys.push(k);
       };
       const turnEl = respEl.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
+      const inTurnModels =
+        turnEl && typeof turnEl.querySelectorAll === "function"
+          ? Array.from(turnEl.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse))
+          : [];
+      const inTurnIdx = Math.max(0, inTurnModels.indexOf(respEl));
+      const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
+      const multiInTurn = inTurnModels.length > 1;
+
       const rawTurn =
         turnEl?.id ||
         turnEl?.getAttribute?.("data-turn-id") ||
         respEl.getAttribute?.("data-turn-id") ||
-        respEl.getAttribute?.("data-response-id") ||
         "";
-      if (isStableTimerId(rawTurn)) {
-        const t = rawTurn.trim();
-        const hex = normalizeTimerHex(t);
-        if (hex) add(`hex:${hex}`);
-        add(`t:${t}`);
+      const turnTrim = isStableTimerId(rawTurn) ? rawTurn.trim() : "";
+      const turnHex = turnTrim ? normalizeTimerHex(turnTrim) : null;
+
+      // Prioritize respEl's own response IDs before turnEl-derived keys.
+      const ownIds = extractOwnResponseIds(respEl);
+      const siblingIds = multiInTurn
+        ? inTurnModels.filter((other) => other !== respEl).flatMap((other) => extractOwnResponseIds(other))
+        : [];
+      for (const id of ownIds) {
+        const hex = normalizeTimerHex(id);
+        const isShared =
+          multiInTurn &&
+          (siblingIds.includes(id) ||
+            (!!turnTrim && (id === turnTrim || (!!hex && !!turnHex && hex === turnHex))));
+        const idSuffix = isShared ? suffix : "";
+        if (hex) add(`hex:${hex}${idSuffix}`);
+        add(`r:${id}${idSuffix}`);
       }
-      const direct = gemini.responseId?.(respEl) ?? null;
-      if (isStableTimerId(direct)) {
-        const d = direct!.trim();
-        const hex = normalizeTimerHex(d);
-        if (hex) add(`hex:${hex}`);
-        add(`r:${d}`);
-      }
-      try {
-        const idEl = respEl.querySelector?.<HTMLElement>(
-          "[data-model-response-turn-id], [id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]",
-        );
-        const raw =
-          idEl?.getAttribute?.("data-model-response-turn-id") ||
-          respEl.getAttribute?.("data-model-response-turn-id") ||
-          idEl?.getAttribute?.("data-response-id") ||
-          idEl?.getAttribute?.("data-message-id") ||
-          idEl?.id ||
-          respEl.id ||
-          "";
-        const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
-        if (isStableTimerId(cleaned)) {
-          const c = cleaned.trim();
-          const hex = normalizeTimerHex(c);
-          if (hex) add(`hex:${hex}`);
-          add(`r:${c}`);
-        }
-      } catch {
-        /* ignore mock without selector support */
+
+      if (turnTrim) {
+        if (turnHex) add(`hex:${turnHex}${suffix}`);
+        add(`t:${turnTrim}${suffix}`);
       }
       return keys;
     };
@@ -568,15 +592,22 @@ export default definePlugin({
       for (let i = 0; i < responses.length; i++) {
         const resp = responses[i];
         const turn = resp.closest?.<HTMLElement>(gemini.SEL.conversationTurn) ?? resp;
+        const turnModelCount =
+          turn !== resp && typeof turn.querySelectorAll === "function"
+            ? turn.querySelectorAll(gemini.SEL.modelResponse).length
+            : 1;
+        const multiInTurn = turnModelCount > 1;
+        const badgeScope = multiInTurn ? resp : turn;
         const isLast = i === responses.length - 1;
 
-        // Leave the actively generating turn's live running badge untouched.
+        // Leave the actively generating response's live running badge untouched.
         if (
           active &&
-          (turn === active.badge.parentNode ||
-            resp === active.badge.parentNode ||
-            (typeof turn.contains === "function" && turn.contains(active.badge)) ||
-            (typeof resp.contains === "function" && resp.contains(active.badge)))
+          (resp === active.badge.parentNode ||
+            (typeof resp.contains === "function" && resp.contains(active.badge)) ||
+            (!multiInTurn &&
+              (turn === active.badge.parentNode ||
+                (typeof turn.contains === "function" && turn.contains(active.badge)))))
         ) {
           continue;
         }
@@ -588,7 +619,7 @@ export default definePlugin({
         const fallbacks = extractRespFallbackKeys(resp, cKey, responses);
         const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
         const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 ? tsDurRaw : undefined;
-        const existing = findDoneBadge(turn) ?? findDoneBadge(resp);
+        const existing = multiInTurn ? findDoneBadge(resp) : (findDoneBadge(turn) ?? findDoneBadge(resp));
         if (existing) {
           kept.add(existing);
           let savedMs = Number(existing.dataset.elapsedMs);
@@ -608,10 +639,10 @@ export default definePlugin({
               }
             }
           }
-          const anchor = findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
+          const anchor = multiInTurn ? findThinkingAnchor(resp) : (findThinkingAnchor(turn) ?? findThinkingAnchor(resp));
           if (anchor) {
             placeTimerBadge(anchor, existing);
-            pruneDuplicateBadgesInRoot(turn, existing);
+            pruneDuplicateBadgesInRoot(badgeScope, existing);
           }
           continue;
         }
@@ -639,11 +670,11 @@ export default definePlugin({
           }
         }
 
-        const anchor = findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
+        const anchor = multiInTurn ? findThinkingAnchor(resp) : (findThinkingAnchor(turn) ?? findThinkingAnchor(resp));
         if (!anchor) continue;
         const badge = createBadgeEl("done", elapsedMs);
         placeTimerBadge(anchor, badge);
-        pruneDuplicateBadgesInRoot(turn, badge);
+        pruneDuplicateBadgesInRoot(badgeScope, badge);
         kept.add(badge);
       }
 
@@ -712,6 +743,12 @@ export default definePlugin({
 
       const lastFinished = !hadRecentSend ? lastFinishedByConv.get(currentKey) : undefined;
       if (hadRecentSend) lastFinishedByConv.delete(currentKey);
+      const currentResponses = gemini.qa(gemini.SEL.modelResponse);
+      const latestResp = currentResponses[currentResponses.length - 1] ?? null;
+      const mountedNewResponse =
+        !!lastFinished &&
+        (currentResponses.length > lastFinished.modelCount ||
+          (latestResp !== null && lastFinished.respEl !== null && latestResp !== lastFinished.respEl));
 
       let startAt: number;
       const preserved = runningByConv.get(currentKey);
@@ -721,6 +758,7 @@ export default definePlugin({
         startAt = ev.startedAt;
       } else if (
         !hadRecentSend &&
+        !mountedNewResponse &&
         lastFinished &&
         now - lastFinished.finishedAt <= 600_000 &&
         lastFinished.startAt > 0
@@ -809,7 +847,17 @@ export default definePlugin({
       }
 
       if (effectiveStart > 0) {
-        lastFinishedByConv.set(cur.convKey, { startAt: effectiveStart, finishedAt: Date.now() });
+        const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
+        const finishedRespEl =
+          cur.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ??
+          responsesAtFinish[responsesAtFinish.length - 1] ??
+          null;
+        lastFinishedByConv.set(cur.convKey, {
+          startAt: effectiveStart,
+          finishedAt: Date.now(),
+          respEl: finishedRespEl,
+          modelCount: responsesAtFinish.length,
+        });
       }
       recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs);
 

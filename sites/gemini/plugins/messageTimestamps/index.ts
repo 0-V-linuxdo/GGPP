@@ -807,8 +807,10 @@ export default definePlugin({
               for (const uk of uBundle.all) {
                 const mk = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: uk, subModelIndex });
                 if (mk && !all.includes(mk)) all.push(mk);
-                const m0 = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: uk, subModelIndex: 0 });
-                if (m0 && !bases.includes(m0)) bases.push(m0);
+                if (subModelIndex === 0) {
+                  const m0 = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: uk, subModelIndex: 0 });
+                  if (m0 && !bases.includes(m0)) bases.push(m0);
+                }
               }
               for (const ub of uBundle.bases) {
                 const mb = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: ub, subModelIndex });
@@ -817,10 +819,6 @@ export default definePlugin({
               for (const unk of uBundle.newChatAlts) {
                 const mnk = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex });
                 if (mnk && !newChatAlts.includes(mnk)) newChatAlts.push(mnk);
-                if (subModelIndex > 0) {
-                  const mnk0 = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex: 0 });
-                  if (mnk0 && !newChatAlts.includes(mnk0)) newChatAlts.push(mnk0);
-                }
               }
               return { primary: all[0] ?? null, all, bases, newChatAlts };
             }
@@ -875,11 +873,17 @@ export default definePlugin({
 
         const respId = extractResponseId(el);
         const respHex = normalizeTurnOrResponseHex(respId);
+        const sharedRespId =
+          !!respId &&
+          inTurnModels.length > 1 &&
+          (inTurnModels.some((other) => other !== el && extractResponseId(other) === respId) ||
+            (!!turn && (respId === turn || (!!respHex && !!turnHex && respHex === turnHex))));
+        const respSuffix = sharedRespId ? suffix : "";
         if (respId) {
-          pushUnique(stableKeys, respId);
+          pushUnique(stableKeys, `${respId}${respSuffix}`);
           if (respHex) {
-            pushUnique(stableKeys, `r_${respHex}`);
-            pushUnique(stableKeys, `${respHex}:m`);
+            pushUnique(stableKeys, `r_${respHex}${respSuffix}`);
+            pushUnique(stableKeys, `${respHex}:m${respSuffix}`);
           }
         }
         if (turn) {
@@ -1003,6 +1007,17 @@ export default definePlugin({
 
     const hasValidStamp = (el: HTMLElement, msgs = rawMessages()): boolean =>
       pendingStamps.has(el) || verifiedStampOf(el, msgs) !== undefined;
+
+    const hasExistingEndStamp = (el: HTMLElement, msgs = rawMessages()): boolean => {
+      if (pendingEndStamps.has(el)) return true;
+      const info = resolveKey(el, msgs);
+      if (!info) return false;
+      if (!info.isFallback && lookupStableEnd(info) !== undefined) return true;
+      for (const k of info.fallbackKeys) {
+        if (endStamps[k] !== undefined) return true;
+      }
+      return false;
+    };
 
     const stableStampOf = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): number | undefined => {
       const pending = pendingStamps.get(el);
@@ -1184,7 +1199,18 @@ export default definePlugin({
             t = stored;
           } else {
             const ownerUser = pairedUserQuery(el, msgs);
-            const ownerUserT = ownerUser ? verifiedStampOf(ownerUser, msgs) : undefined;
+            const ownerIdx = ownerUser ? msgs.findIndex((m) => m.el === ownerUser) : -1;
+            let isFirstModelAfterOwner = false;
+            if (ownerIdx >= 0 && idx > ownerIdx) {
+              isFirstModelAfterOwner = true;
+              for (let i = ownerIdx + 1; i < idx; i++) {
+                if (msgs[i].role === "model") {
+                  isFirstModelAfterOwner = false;
+                  break;
+                }
+              }
+            }
+            const ownerUserT = ownerUser && isFirstModelAfterOwner ? verifiedStampOf(ownerUser, msgs) : undefined;
             if (ownerUserT !== undefined) {
               let candidateT = prevT !== undefined ? Math.max(ownerUserT + 1000, prevT) : ownerUserT + 1000;
               if (nextT !== undefined && candidateT > nextT) {
@@ -1490,10 +1516,15 @@ export default definePlugin({
 
       if (validInME !== undefined && !gemini.isGenerating()) {
         const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
+        let lastModelIdx = -1;
+        for (let i = modelStartIdx; i < msgs.length; i++) {
+          if (msgs[i].role === "model") lastModelIdx = i;
+        }
         let stampedAnyEnd = false;
         for (let i = modelStartIdx; i < msgs.length; i++) {
           if (msgs[i].role !== "model") continue;
           const mEl = msgs[i].el;
+          if (i < lastModelIdx && hasExistingEndStamp(mEl, msgs)) continue;
           const mStart = pendingStamps.get(mEl) ?? verifiedStampOf(mEl, msgs) ?? validInM;
           if (mStart !== undefined && validInME >= mStart - 5_000) {
             stampEnd(mEl, Math.max(mStart, validInME));
@@ -1819,15 +1850,31 @@ export default definePlugin({
         const msgs = rawMessages();
         const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
         const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m) => m.role === "model"));
+        let firstModelIdx = -1;
+        let lastModelIdx = -1;
+        for (let i = modelStartIdx; i < msgs.length; i++) {
+          if (msgs[i]?.role !== "model") continue;
+          if (firstModelIdx < 0) firstModelIdx = i;
+          lastModelIdx = i;
+        }
         let stepOffset = 0;
         for (let i = modelStartIdx; i < msgs.length; i++) {
           if (msgs[i]?.role !== "model") continue;
           const modelEl = msgs[i].el;
           seenGeneratingModels.delete(modelEl);
-          if (!hasValidStamp(modelEl, msgs)) {
-            stamp(modelEl, start + stepOffset);
+          if (i < lastModelIdx && hasExistingEndStamp(modelEl, msgs)) {
+            continue;
           }
-          const modelStart = pendingStamps.get(modelEl) ?? verifiedStampOf(modelEl, msgs) ?? start + stepOffset;
+          const subStartFallback =
+            i > firstModelIdx
+              ? typeof e.duration === "number" && e.duration > 0
+                ? Math.max(0, endAt - e.duration)
+                : endAt
+              : start + stepOffset;
+          if (!hasValidStamp(modelEl, msgs)) {
+            stamp(modelEl, subStartFallback);
+          }
+          const modelStart = pendingStamps.get(modelEl) ?? verifiedStampOf(modelEl, msgs) ?? subStartFallback;
           stampEnd(modelEl, Math.max(modelStart, endAt));
           stepOffset += 500;
         }

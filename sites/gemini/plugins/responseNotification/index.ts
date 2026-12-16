@@ -3,7 +3,7 @@ import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { preview } from "../../../../src/lib/text";
 import type { GeminiApi, ResponseEvent } from "../gemini";
-import { hasActiveThinkingOrToolCall, hasRunningSubagents, rowShowsNativeSpinner } from "../gemini/generationState";
+import { hasActiveThinkingOrToolCall, hasCompletedSubagentsAwaitingReply, hasRunningSubagents, rowShowsNativeSpinner } from "../gemini/generationState";
 import type { UiApi } from "../ui";
 
 /** A chime and/or a system notification when Gemini finishes a reply. */
@@ -205,8 +205,20 @@ export default definePlugin({
 
     // When the active chat's final <model-response> already mounted .response-actions / .error / .info-content
     // and generation is inactive, the on-screen DOM is authoritative — do not block on a lagging sidebar spinner.
-    const hasFinalizedActiveResponse = (): boolean => {
+    const hasFinalizedActiveResponse = (rowSpinning = false): boolean => {
       if (typeof gemini.qa !== "function" || !gemini.SEL?.modelResponse) return false;
+      if (hasRunningSubagents(document, gemini.SEL.modelResponse, { turnSel: gemini.SEL.conversationTurn, userSel: gemini.SEL.userQuery, hasPromptContent: gemini.hasUserPromptContent })) {
+        return false;
+      }
+      if (hasCompletedSubagentsAwaitingReply(document, {
+        modelSel: gemini.SEL.modelResponse,
+        turnSel: gemini.SEL.conversationTurn,
+        actionsSel: gemini.SEL.responseActions,
+        errorSel: gemini.SEL.error,
+        rowHasNativeSpinner: rowSpinning,
+      })) {
+        return false;
+      }
       const responses = gemini.qa(gemini.SEL.modelResponse);
       const last = responses[responses.length - 1];
       if (!last || typeof last.querySelector !== "function") return false;
@@ -225,12 +237,20 @@ export default definePlugin({
       const isActive = e.conversationId == null || e.conversationId === curId;
       if (isActive && gemini.isGenerating()) return true;
       const trimmedText = (e.text ?? "").trim();
-      if (isActive && hasRunningSubagents(document, gemini.SEL?.modelResponse)) return true;
+      const rowSpinning = !!e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId));
+      if (isActive && hasRunningSubagents(document, gemini.SEL?.modelResponse, { turnSel: gemini.SEL?.conversationTurn, userSel: gemini.SEL?.userQuery, hasPromptContent: gemini.hasUserPromptContent })) return true;
+      if (isActive && hasCompletedSubagentsAwaitingReply(document, {
+        modelSel: gemini.SEL?.modelResponse,
+        turnSel: gemini.SEL?.conversationTurn,
+        actionsSel: gemini.SEL?.responseActions,
+        errorSel: gemini.SEL?.error,
+        rowHasNativeSpinner: rowSpinning,
+      })) return true;
       if (!trimmedText && isActive && hasActiveThinkingOrToolCall(document, gemini.SEL?.modelResponse, gemini.SEL?.responseActions, gemini.SEL?.error)) {
         return true;
       }
-      const finalizedOnScreen = isActive && hasFinalizedActiveResponse();
-      if (!finalizedOnScreen && e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) {
+      const finalizedOnScreen = isActive && hasFinalizedActiveResponse(rowSpinning);
+      if (!finalizedOnScreen && rowSpinning) {
         if (allowRetry) {
           scheduleSpinnerRetry(e.conversationId, () => tryNotifyResponseEnd(e, false));
         }

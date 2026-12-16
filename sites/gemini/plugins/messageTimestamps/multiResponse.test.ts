@@ -1,0 +1,225 @@
+import { describe, expect, test } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+describe("messageTimestamps multi-response same-turn isolation", () => {
+  test("does not overwrite earlier model-response endAt or bleed earlier start into second subagent reply", () => {
+    const target = resolve(here, "./index.ts");
+    const driver = `
+// 2026-12-16 22:17:00 local time
+const baseDate = new Date(2026, 11, 16, 22, 17, 0, 0);
+let now = baseDate.getTime();
+Date.now = () => now;
+const listeners = new Map();
+const dataStore = new Map();
+
+function mkNode(tag, attrs = {}) {
+  const node = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.class || "",
+    attributes: { ...attrs },
+    dataset: {},
+    style: {
+      props: new Map(),
+      setProperty(k, v) { this.props.set(k, v); },
+      removeProperty(k) { this.props.delete(k); },
+    },
+    textContent: attrs.text || "",
+    children: [],
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    get isConnected() { return true; },
+    get classList() {
+      return {
+        contains: (c) => node.className.split(/\\s+/).includes(c),
+        add: (c) => { if (!node.className.split(/\\s+/).includes(c)) node.className = (node.className + " " + c).trim(); },
+        remove: (c) => { node.className = node.className.split(/\\s+/).filter((x) => x !== c).join(" "); },
+        toggle: (c, f) => { if (f) node.classList.add(c); else node.classList.remove(c); },
+      };
+    },
+    getAttribute(k) {
+      if (k === "id") return this.id || null;
+      if (k === "data-ggpp-ts") return this.dataset.ggppTs ?? null;
+      if (k === "data-ggpp-duration-ms") return this.dataset.ggppDurationMs ?? null;
+      return this.attributes[k] ?? null;
+    },
+    setAttribute(k, v) {
+      if (k === "id") this.id = String(v);
+      else if (k === "data-ggpp-ts") this.dataset.ggppTs = String(v);
+      else if (k === "data-ggpp-duration-ms") this.dataset.ggppDurationMs = String(v);
+      else this.attributes[k] = String(v);
+    },
+    removeAttribute(k) {
+      if (k === "data-ggpp-ts") delete this.dataset.ggppTs;
+      else if (k === "data-ggpp-duration-ms") delete this.dataset.ggppDurationMs;
+      else delete this.attributes[k];
+    },
+    matches(sel) {
+      for (const raw of sel.split(",")) {
+        const p = raw.trim();
+        if (p === "section[data-test-id='user-query']" && this.attributes["data-test-id"] === "user-query") return true;
+        if (p === "section[data-test-id='model-response']" && this.attributes["data-test-id"] === "model-response") return true;
+        if (p === "div.conversation-container" && this.classList.contains("conversation-container")) return true;
+      }
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (c.matches(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    append(child) {
+      child.parentNode = this;
+      this.children.push(child);
+    },
+    getBoundingClientRect: () => ({ left: 0, right: 400, top: 0, bottom: 40, width: 400, height: 40 }),
+  };
+  return node;
+}
+
+const turn = mkNode("div", { class: "conversation-container", id: "turn_aabbccddeeff" });
+const userEl = mkNode("section", { "data-test-id": "user-query", text: "Run Helium verification" });
+const model1 = mkNode("section", { "data-test-id": "model-response", "data-response-id": "r_aabbccddeeff", text: "First reply" });
+turn.append(userEl);
+turn.append(model1);
+
+const msgList = [
+  { role: "user", el: userEl },
+  { role: "model", el: model1 },
+];
+let generating = false;
+
+globalThis.document = {
+  hidden: false,
+  documentElement: { lang: "en-US" },
+  body: mkNode("body"),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  querySelectorAll: () => [],
+};
+globalThis.window = {
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+};
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 0; };
+
+const gemini = {
+  SEL: {
+    conversationTurn: "div.conversation-container",
+    userQuery: "section[data-test-id='user-query']",
+    modelResponse: "section[data-test-id='model-response']",
+    conversationLink: "",
+  },
+  route: () => ({ conversationId: "conv-multi-ts" }),
+  isGenerating: () => generating,
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: (sel) => {
+    if (sel.includes("user-query")) return msgList.filter((m) => m.role === "user").map((m) => m.el);
+    if (sel.includes("model-response")) return msgList.filter((m) => m.role === "model").map((m) => m.el);
+    return [];
+  },
+  q: () => null,
+  scroller: () => null,
+  watch: () => () => {},
+  responseId: (el) => el.getAttribute("data-response-id"),
+};
+
+const ctx = {
+  settings: { showDate: false },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+  setInterval: () => 0,
+  emit: () => {},
+  use: () => gemini,
+  on: (ev, fn) => listeners.set(ev, fn),
+  data: {
+    get: async (k, def) => (dataStore.has(k) ? dataStore.get(k) : def),
+    set: async (k, v) => { dataStore.set(k, v); },
+  },
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+await mod.default.start(ctx);
+
+// 1. User sends at 22:17:00, reply 1 starts at 22:17:01 and finishes at 22:17:20
+listeners.get("gemini:send")?.();
+now += 1_000;
+generating = true;
+listeners.get("gemini:response-start")?.({ conversationId: "conv-multi-ts", startedAt: now });
+now += 19_000;
+generating = false;
+listeners.get("gemini:response-end")?.({ conversationId: "conv-multi-ts", startedAt: now - 19_000, duration: 19_000 });
+
+const m1TsAfter1 = model1.dataset.ggppTs ?? null;
+const m1DurAfter1 = Number(model1.dataset.ggppDurationMs ?? 0);
+
+// 2. 15 minutes later (22:32:00), a second model-response mounts in the SAME turn with shared responseId
+now = new Date(2026, 11, 16, 22, 32, 0, 0).getTime();
+const model2 = mkNode("section", { "data-test-id": "model-response", "data-response-id": "r_aabbccddeeff", text: "Second reply" });
+turn.append(model2);
+msgList.push({ role: "model", el: model2 });
+
+now += 15_000; // 22:32:15
+listeners.get("gemini:response-end")?.({ conversationId: "conv-multi-ts", duration: 15_000 });
+
+const m1TsFinal = model1.dataset.ggppTs ?? null;
+const m1DurFinal = Number(model1.dataset.ggppDurationMs ?? 0);
+const m2TsFinal = model2.dataset.ggppTs ?? null;
+const m2DurFinal = Number(model2.dataset.ggppDurationMs ?? 0);
+
+console.log(JSON.stringify({ m1TsAfter1, m1DurAfter1, m1TsFinal, m1DurFinal, m2TsFinal, m2DurFinal }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.m1TsAfter1).toContain("22:17");
+    expect(out.m1TsAfter1).not.toContain("22:32");
+    expect(out.m1TsFinal).toBe(out.m1TsAfter1);
+    expect(out.m1DurFinal).toBe(19_000);
+    expect(out.m2TsFinal).toContain("22:32");
+    expect(out.m2TsFinal).not.toContain("22:17");
+    expect(out.m2DurFinal).toBe(15_000);
+  });
+});

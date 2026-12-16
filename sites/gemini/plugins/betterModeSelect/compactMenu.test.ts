@@ -97,7 +97,7 @@ describe("betterModeSelect Island UI BaseUI Popper & chevron fixes", () => {
     };
   }
 
-  test("targets outer BaseUI Popper wrapper instead of inner [role=menu], resets transform, and lifts 27px --available-height", async () => {
+  test("skips Island UI BaseUI/FloatingUI Popper positioning so transform/inset/--available-height are never mutated", async () => {
     const { resolveModelMenuTarget, alignModelMenuTarget } = await import("./index");
     const body: any = { tagName: "BODY", parentElement: null, style: makeMockStyle() };
     const popper: any = {
@@ -106,24 +106,24 @@ describe("betterModeSelect Island UI BaseUI Popper & chevron fixes", () => {
       style: makeMockStyle({
         transform: "translate(1175.5px, 972px)",
         "will-change": "transform",
-        "--available-height": "27px",
+        "--available-height": "320px",
       }),
       attrs: new Map<string, string>(),
       hasAttribute(k: string) { return this.attrs.has(k); },
       getAttribute(k: string) { return this.attrs.get(k) ?? null; },
       setAttribute(k: string, v: string) { this.attrs.set(k, v); },
-      getBoundingClientRect: () => ({ width: 280, height: 27, left: 1175.5, top: 972, bottom: 999, right: 1455.5 }),
+      getBoundingClientRect: () => ({ width: 280, height: 240, left: 1175.5, top: 732, bottom: 972, right: 1455.5 }),
     };
     const menu: any = {
       tagName: "DIV",
       parentElement: popper,
-      style: makeMockStyle({ position: "fixed", inset: "auto auto 80px 1048px" }),
+      style: makeMockStyle({ position: "relative", "max-height": "320px" }),
       scrollHeight: 240,
       attrs: new Map<string, string>([["role", "menu"]]),
       hasAttribute(k: string) { return this.attrs.has(k); },
       getAttribute(k: string) { return this.attrs.get(k) ?? null; },
       setAttribute(k: string, v: string) { this.attrs.set(k, v); },
-      getBoundingClientRect: () => ({ width: 280, height: 27, left: 2224, top: 892, bottom: 919, right: 2504 }),
+      getBoundingClientRect: () => ({ width: 280, height: 240, left: 1175.5, top: 732, bottom: 972, right: 1455.5 }),
     };
     const option: any = {
       closest(sel: string) {
@@ -133,33 +133,59 @@ describe("betterModeSelect Island UI BaseUI Popper & chevron fixes", () => {
       },
     };
 
-    const target = resolveModelMenuTarget(option);
-    expect(target).not.toBeNull();
-    expect(target!.pane).toBe(popper);
-    expect(target!.menu).toBe(menu);
-    expect(target!.isPopper).toBe(true);
+    // Island UI Popper has no CDK ancestor -> resolveModelMenuTarget returns null.
+    expect(resolveModelMenuTarget(option)).toBeNull();
 
+    // Even if alignModelMenuTarget is invoked directly with isPopper: true, it is a no-op.
     const ok = alignModelMenuTarget(
-      target!,
+      { pane: popper, menu, isPopper: true },
       { left: 1140, width: 96, top: 936, bottom: 972 },
       { width: 1440, height: 1000 },
     );
+    expect(ok).toBe(false);
+    expect(popper.style.getPropertyValue("transform")).toBe("translate(1175.5px, 972px)");
+    expect(popper.style.getPropertyValue("will-change")).toBe("transform");
+    expect(popper.style.getPropertyValue("--available-height")).toBe("320px");
+    expect(popper.style.getPropertyValue("position")).toBe("");
+    expect(popper.getAttribute("data-ggpp-ms-aligned")).toBeNull();
+    expect(menu.style.getPropertyValue("position")).toBe("relative");
+    expect(menu.style.getPropertyValue("max-height")).toBe("320px");
+  });
+
+  test("continues to resolve and center legacy Angular CDK .cdk-overlay-pane menus", async () => {
+    const { resolveModelMenuTarget, alignModelMenuTarget } = await import("./index");
+    const cdkPane: any = {
+      tagName: "DIV",
+      style: makeMockStyle(),
+      attrs: new Map<string, string>(),
+      hasAttribute(k: string) { return this.attrs.has(k); },
+      getAttribute(k: string) { return this.attrs.get(k) ?? null; },
+      setAttribute(k: string, v: string) { this.attrs.set(k, v); },
+      getBoundingClientRect: () => ({ width: 240, height: 180, left: 0, top: 0, bottom: 180, right: 240 }),
+    };
+    const option: any = {
+      closest(sel: string) {
+        if (sel.includes(".cdk-overlay-pane")) return cdkPane;
+        return null;
+      },
+    };
+
+    const target = resolveModelMenuTarget(option);
+    expect(target).not.toBeNull();
+    expect(target!.pane).toBe(cdkPane);
+    expect(target!.isPopper).toBe(false);
+
+    const ok = alignModelMenuTarget(
+      target!,
+      { left: 900, width: 72, top: 920, bottom: 956 },
+      { width: 1440, height: 1000 },
+    );
     expect(ok).toBe(true);
-
-    // Popper wrapper is fixed in viewport coordinates with transform cleared and --available-height lifted.
-    expect(popper.style.getPropertyValue("position")).toBe("fixed");
-    expect(popper.style.getPropertyValue("transform")).toBe("none");
-    expect(popper.style.getPropertyValue("will-change")).toBe("auto");
-    expect(popper.style.getPropertyValue("left")).toBe("1048px");
-    expect(popper.style.getPropertyValue("bottom")).toBe("72px");
-    expect(popper.style.getPropertyValue("top")).toBe("auto");
-    expect(Number.parseInt(popper.style.getPropertyValue("--available-height"), 10)).toBeGreaterThanOrEqual(900);
-    expect(popper.getAttribute("data-ggpp-ms-aligned")).toBe("1");
-
-    // Inner [role="menu"] has stale fixed/inset stripped and max-height unlocked.
-    expect(menu.style.getPropertyValue("position")).toBe("");
-    expect(menu.style.getPropertyValue("inset")).toBe("");
-    expect(Number.parseInt(menu.style.getPropertyValue("max-height"), 10)).toBeGreaterThanOrEqual(900);
+    expect(cdkPane.style.getPropertyValue("position")).toBe("fixed");
+    expect(cdkPane.style.getPropertyValue("left")).toBe("816px");
+    expect(cdkPane.style.getPropertyValue("bottom")).toBe("88px");
+    expect(cdkPane.style.getPropertyValue("top")).toBe("auto");
+    expect(cdkPane.getAttribute("data-ggpp-ms-aligned")).toBe("1");
   });
 
   test("markTriggerChevrons stamps Island UI <span>keyboard_arrow_down</span> and CSS hides it under ggpp-ms-no-chevron", async () => {

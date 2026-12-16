@@ -3,16 +3,20 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  COMPLETED_SUBAGENT_MAX_WAIT_MS,
   computeSettleDelayMs,
   DEFAULT_SETTLE_MS,
   evaluateAwayCompletion,
   hasActiveThinkingOrToolCall,
+  hasCompletedSubagentsAwaitingReply,
   hasLiveSteerOrPendingContinuation,
   hasRunningSubagents,
   rowShowsNativeSpinner,
   SUBAGENT_SETTLE_MS,
   textIndicatesActiveThinking,
+  textIndicatesSubagentsCompleted,
   textIndicatesSubagentsRunning,
+  THINKING_GAP_SETTLE_MS,
   type AwayEntry,
 } from "./generationState";
 
@@ -379,7 +383,7 @@ describe("generationState", () => {
         lastAnyStart: 0,
       }),
     ).toBe("wait");
-    // 1600ms is enough for normal chats, but not for subagent handoff (2500ms)
+    // 1600ms and 2600ms are not enough for subagent handoff (6000ms)
     expect(
       evaluateAwayCompletion({
         entry,
@@ -394,6 +398,16 @@ describe("generationState", () => {
       evaluateAwayCompletion({
         entry,
         now: 12600,
+        inFlight: false,
+        rowHasNativeSpinner: false,
+        lastAnyData: 0,
+        lastAnyStart: 0,
+      }),
+    ).toBe("wait");
+    expect(
+      evaluateAwayCompletion({
+        entry,
+        now: 16100,
         inFlight: false,
         rowHasNativeSpinner: false,
         lastAnyData: 0,
@@ -581,5 +595,169 @@ describe("hasRunningSubagents ignores chat prose and user queries", () => {
 
     expect(hasLiveSteerOrPendingContinuation(streamingRoot)).toBe(true);
     expect(hasLiveSteerOrPendingContinuation(finishedRoot)).toBe(false);
+  });
+});
+
+
+describe("v0.2.174 intermediate-state completion guards", () => {
+  const makeFakeBanner = (text: string) => ({
+    tagName: "SPAN",
+    childElementCount: 0,
+    textContent: text,
+    closest: () => null,
+    getAttribute: () => null,
+    hasAttribute: () => false,
+  });
+
+  const makeFakeResp = (opts: {
+    banners?: string[];
+    hasActions?: boolean;
+    bodyText?: string;
+    turnBanners?: string[];
+  }) => {
+    const bannerEls = (opts.banners ?? []).map(makeFakeBanner);
+    const turnBannerEls = (opts.turnBanners ?? []).map(makeFakeBanner);
+    const turnEl =
+      turnBannerEls.length > 0
+        ? {
+            querySelectorAll: () => turnBannerEls,
+          }
+        : null;
+    const bodyEl = opts.bodyText
+      ? {
+          textContent: opts.bodyText,
+          closest: () => null,
+        }
+      : null;
+    return {
+      textContent: opts.bodyText ?? (opts.banners ?? []).join(" "),
+      closest: (sel: string) => (sel.includes("conversation-container") ? turnEl : null),
+      querySelector: (sel: string) => {
+        if (sel.includes("message-actions") && opts.hasActions) return {};
+        return null;
+      },
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("message-content") || sel.includes(".markdown")) {
+          return bodyEl ? [bodyEl] : [];
+        }
+        return bannerEls;
+      },
+    } as unknown as Element;
+  };
+
+  it("matches expanded background/parallel task labels in textIndicatesSubagentsRunning", () => {
+    expect(textIndicatesSubagentsRunning("Running tasks in parallel")).toBe(true);
+    expect(textIndicatesSubagentsRunning("Working in the background")).toBe(true);
+    expect(textIndicatesSubagentsRunning("Background tasks running")).toBe(true);
+    expect(textIndicatesSubagentsRunning("正在并行运行任务")).toBe(true);
+    expect(textIndicatesSubagentsRunning("并行执行中")).toBe(true);
+    expect(textIndicatesSubagentsRunning("后台任务运行中")).toBe(true);
+    expect(textIndicatesSubagentsRunning("正在后台处理")).toBe(true);
+  });
+
+  it("matches All subagents completed variants in textIndicatesSubagentsCompleted", () => {
+    expect(textIndicatesSubagentsCompleted("All subagents completed")).toBe(true);
+    expect(textIndicatesSubagentsCompleted("Subagents completed")).toBe(true);
+    expect(textIndicatesSubagentsCompleted("3 of 3 subagents completed")).toBe(true);
+    expect(textIndicatesSubagentsCompleted("所有子代理已完成")).toBe(true);
+    expect(textIndicatesSubagentsCompleted("全部子任务完成")).toBe(true);
+    expect(textIndicatesSubagentsCompleted("所有子代理程式已完成")).toBe(true);
+    expect(textIndicatesSubagentsCompleted("1 of 3 subagents completed")).toBe(false);
+  });
+
+  it("treats All subagents completed as awaiting reply while avoiding historical hangs", () => {
+    expect(COMPLETED_SUBAGENT_MAX_WAIT_MS).toBe(20_000);
+
+    // (a) Latest model-response has All subagents completed and no final reply body / actions
+    const pendingResp = makeFakeResp({ banners: ["All subagents completed"], hasActions: false, bodyText: "" });
+    const rootPending = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [pendingResp] : []),
+    } as unknown as ParentNode;
+    expect(hasCompletedSubagentsAwaitingReply(rootPending)).toBe(true);
+
+    // (b) Launch response with actions + brief intro still awaits follow-up synthesis
+    const launchResp = makeFakeResp({
+      banners: ["All subagents completed"],
+      hasActions: true,
+      bodyText: "Launching background agents to check.",
+    });
+    const rootLaunch = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [launchResp] : []),
+    } as unknown as ParentNode;
+    expect(hasCompletedSubagentsAwaitingReply(rootLaunch, { subagentLaunchResp: launchResp })).toBe(true);
+
+    // (c) Historical completed turn (older response had All subagents completed, latest response finalized) -> false
+    const finalResp = makeFakeResp({
+      banners: [],
+      hasActions: true,
+      bodyText: "Here is the final synthesized answer.",
+    });
+    const rootFinal = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [launchResp, finalResp] : []),
+    } as unknown as ParentNode;
+    expect(hasCompletedSubagentsAwaitingReply(rootFinal, { subagentLaunchResp: launchResp })).toBe(false);
+
+    // (d) Explicitly stopped by user -> false
+    expect(hasCompletedSubagentsAwaitingReply(rootPending, { explicitlyStopped: true })).toBe(false);
+  });
+
+  it("extends settle delay during Finished thinking gap (no body/chrome) and uses 6000ms for subagents", () => {
+    expect(THINKING_GAP_SETTLE_MS).toBe(2000);
+    expect(SUBAGENT_SETTLE_MS).toBe(6000);
+
+    const thinkingOnlyResp = makeFakeResp({ hasActions: false, bodyText: "" });
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: false,
+        subagentLaunchResp: null,
+        lastResp: thinkingOnlyResp,
+      }),
+    ).toBe(THINKING_GAP_SETTLE_MS);
+
+    const finalizedResp = makeFakeResp({ hasActions: true, bodyText: "Done." });
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: false,
+        subagentLaunchResp: null,
+        lastResp: finalizedResp,
+      }),
+    ).toBe(DEFAULT_SETTLE_MS);
+
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: true,
+        subagentLaunchResp: thinkingOnlyResp,
+        lastResp: thinkingOnlyResp,
+      }),
+    ).toBe(SUBAGENT_SETTLE_MS);
+
+    expect(
+      computeSettleDelayMs({
+        sawSubagentsInTurn: false,
+        subagentLaunchResp: null,
+        lastResp: thinkingOnlyResp,
+        explicitlyStopped: true,
+      }),
+    ).toBe(DEFAULT_SETTLE_MS);
+  });
+
+  it("wires settle-safe isGenerating, background-tab guards, betterQueue continuation, and notification guards", () => {
+    const readPlugin = (rel: string) => readFileSync(resolve(HERE, "..", rel), "utf-8");
+
+    const geminiSrc = readPlugin("gemini/index.ts");
+    expect(geminiSrc).toContain("isGenerating: () => generating || endTimer !== undefined");
+    expect(geminiSrc).toContain("hasCompletedSubagentsAwaitingReply");
+    expect(geminiSrc).toContain("!armedCompletedAwaiting");
+
+    const queueSrc = readPlugin("betterQueue/index.ts");
+    expect(queueSrc).toContain("hasPromptContent: gemini.hasUserPromptContent");
+
+    const notifSrc = readPlugin("responseNotification/index.ts");
+    expect(notifSrc).toContain("hasRunningSubagents");
+    expect(notifSrc).toContain("hasCompletedSubagentsAwaitingReply");
+
+    const toastSrc = readPlugin("completeToast/index.ts");
+    expect(toastSrc).toContain("hasRunningSubagents");
+    expect(toastSrc).toContain("hasCompletedSubagentsAwaitingReply");
   });
 });

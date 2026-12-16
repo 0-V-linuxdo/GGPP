@@ -4,7 +4,10 @@ const SUBAGENT_ZERO_RUNNING_RE =
   /\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b|(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中)|\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)/i;
 
 export const SUBAGENT_RUNNING_RE =
-  /^(?!.*\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b)(?!.*(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中))(?!.*\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)).*(?:\b(?:[1-9]\d*(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+)?subagents?\s+(?:running|in\s+progress)\b|\brunning\s+[1-9]\d*\s+subagents?\b|(?:[1-9]\d*(?:\s*\/\s*\d+)?\s*个\s*)?子代理(?:正在运行|运行中)|正在运行\s*[1-9]\d*\s*个?\s*子代理|\d+\s*个子代理中有\s*[1-9]\d*\s*个\s*(?:正在运行|运行中))/i;
+  /^(?!.*\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b)(?!.*(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中))(?!.*\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)).*(?:\b(?:[1-9]\d*(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+)?subagents?\s+(?:running|in\s+progress)\b|\brunning\s+[1-9]\d*\s+subagents?\b|\brunning\s+tasks?\s+in\s+parallel\b|\bworking\s+in\s+the\s+background\b|\bbackground\s+tasks?\s+(?:running|in\s+progress)\b|(?:[1-9]\d*(?:\s*\/\s*\d+)?\s*[个個]\s*)?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|正在[运運]行\s*[1-9]\d*\s*[个個]?\s*子代理|\d+\s*[个個]子代理中有\s*[1-9]\d*\s*[个個]\s*(?:正在[运運]行|[运運]行中)|正在并行运行任务|正在並行執行任務|并行执行中|並行執行中|后台任务(?:正在运行|运行中)|背景任務(?:正在執行|執行中)|正在后台处理|正在背景處理)/i;
+
+export const SUBAGENT_COMPLETED_RE =
+  /(?:\b(?:all\s+subagents?|subagents?)\s+(?:completed|complete|done|finished)\b|\b([1-9]\d*)\s*(?:of|\/)\s*\1\s+subagents?\s+(?:completed|complete|done|finished)\b|(?:所有|全部)?子(?:代理|任务|任務)(?:程式|人)?(?:已|全部)?完成)/i;
 
 const SUBAGENT_PARTIAL_EN_RE =
   /\b(\d+)\s*(?:of|\/)\s*(\d+)\s+subagents?(?:\s+(?:completed|complete|done|finished))?\b/i;
@@ -22,7 +25,9 @@ export const ACTIVE_THINKING_TEXT_RE =
   /^(?:thinking(?:\s+it\s+through|\s+about\b.*)?(?:\.\.\.|…)|正在思考.*|思考中.*)$/i;
 
 export const DEFAULT_SETTLE_MS = 200;
-export const SUBAGENT_SETTLE_MS = 2500;
+export const THINKING_GAP_SETTLE_MS = 2000;
+export const SUBAGENT_SETTLE_MS = 6000;
+export const COMPLETED_SUBAGENT_MAX_WAIT_MS = 20_000;
 
 export function textIndicatesSubagentsRunning(text: string | null | undefined): boolean {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -50,6 +55,32 @@ export function textIndicatesSubagentsRunning(text: string | null | undefined): 
     }
   }
 
+  return false;
+}
+
+export function textIndicatesSubagentsCompleted(text: string | null | undefined): boolean {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!s || s.length > 80) return false;
+  if (textIndicatesSubagentsRunning(s)) return false;
+  if (SUBAGENT_COMPLETED_RE.test(s)) return true;
+  for (const re of [SUBAGENT_PARTIAL_EN_RE, SUBAGENT_PARTIAL_EN_PREFIX_RE, SUBAGENT_PARTIAL_ZH_FRAC_RE]) {
+    const m = s.match(re);
+    if (m) {
+      const completed = Number(m[1]);
+      const total = Number(m[2]);
+      if (Number.isFinite(completed) && Number.isFinite(total) && total > 0 && completed >= total) {
+        return true;
+      }
+    }
+  }
+  const zhTotalFirst = s.match(SUBAGENT_PARTIAL_ZH_TOTAL_FIRST_RE);
+  if (zhTotalFirst) {
+    const total = Number(zhTotalFirst[1]);
+    const completed = Number(zhTotalFirst[2]);
+    if (Number.isFinite(completed) && Number.isFinite(total) && total > 0 && completed >= total) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -267,6 +298,145 @@ export function hasRunningSubagents(
   return false;
 }
 
+const NON_BODY_EXCLUDED_SEL =
+  "model-thoughts, thinking-overlay, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='subagent' i], message-actions, .info-content, .ggpp-response-timer, .ggpp-subagent-pill";
+
+export function responseHasSubstantiveBody(respEl: Element | null | undefined): boolean {
+  if (!respEl || typeof respEl.querySelectorAll !== "function") return false;
+  try {
+    const bodyNodes = [...respEl.querySelectorAll("message-content, .markdown, .model-response-text, [data-model-response-turn-id]")];
+    if (bodyNodes.length > 0) {
+      for (const node of bodyNodes) {
+        if (typeof node.closest === "function" && node.closest(NON_BODY_EXCLUDED_SEL)) continue;
+        const txt = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (txt && !textIndicatesSubagentsCompleted(txt) && !textIndicatesSubagentsRunning(txt)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    const children = (respEl as HTMLElement).children;
+    if (children && children.length > 0) {
+      for (const child of Array.from(children)) {
+        if (typeof child.matches === "function" && child.matches(NON_BODY_EXCLUDED_SEL)) continue;
+        if (typeof child.closest === "function" && child.closest(NON_BODY_EXCLUDED_SEL)) continue;
+        const txt = (child.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (txt && !textIndicatesSubagentsCompleted(txt) && !textIndicatesSubagentsRunning(txt)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    const ownText = (respEl.textContent ?? "").replace(/\s+/g, " ").trim();
+    return !!ownText && !textIndicatesSubagentsCompleted(ownText) && !textIndicatesSubagentsRunning(ownText);
+  } catch {
+    return false;
+  }
+}
+
+export interface CompletedSubagentsAwaitingOpts {
+  modelSel?: string;
+  turnSel?: string;
+  actionsSel?: string;
+  errorSel?: string;
+  subagentLaunchResp?: Element | null;
+  recentTransition?: boolean;
+  explicitlyStopped?: boolean;
+  rowHasNativeSpinner?: boolean;
+  completedSeenAt?: number;
+  now?: number;
+  maxWaitMs?: number;
+}
+
+/**
+ * True when the latest response displays "All subagents completed" (or equivalent)
+ * while the main agent is still transitioning into its final synthesis reply.
+ * Guarded against historical conversations and capped at `maxWaitMs` (20s) to prevent hangs.
+ */
+export function hasCompletedSubagentsAwaitingReply(
+  root: ParentNode,
+  opts: CompletedSubagentsAwaitingOpts = {},
+): boolean {
+  const {
+    modelSel = "model-response",
+    turnSel = ".conversation-container",
+    actionsSel = "message-actions",
+    errorSel = ".error-message",
+    subagentLaunchResp = null,
+    recentTransition = false,
+    explicitlyStopped = false,
+    rowHasNativeSpinner = false,
+    completedSeenAt,
+    now = Date.now(),
+    maxWaitMs = COMPLETED_SUBAGENT_MAX_WAIT_MS,
+  } = opts;
+
+  if (explicitlyStopped) return false;
+  if (typeof completedSeenAt === "number" && completedSeenAt > 0 && now - completedSeenAt > maxWaitMs) {
+    return false;
+  }
+
+  let responses: Element[] = [];
+  try {
+    responses = [...root.querySelectorAll(modelSel)];
+  } catch {
+    return false;
+  }
+  const lastResp = responses[responses.length - 1];
+  if (!lastResp) return false;
+
+  const scopes: ParentNode[] = [lastResp];
+  try {
+    const turnContainer = typeof lastResp.closest === "function" ? lastResp.closest(turnSel) : null;
+    if (turnContainer && turnContainer !== lastResp) scopes.push(turnContainer);
+  } catch {
+    /* ignore stub */
+  }
+
+  let foundCompletedBanner = false;
+  for (const scope of scopes) {
+    let candidates: Element[] = [];
+    try {
+      candidates = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
+    } catch {
+      continue;
+    }
+    for (const el of candidates) {
+      if (el.childElementCount > 4) continue;
+      if (!textIndicatesSubagentsCompleted(el.textContent)) continue;
+      if (isIgnoredOrHiddenNode(el)) continue;
+      foundCompletedBanner = true;
+      break;
+    }
+    if (foundCompletedBanner) break;
+  }
+  if (!foundCompletedBanner) return false;
+
+  let hasFinalChrome = false;
+  try {
+    hasFinalChrome = Boolean(
+      lastResp.querySelector(actionsSel) ||
+      lastResp.querySelector(errorSel) ||
+      lastResp.querySelector(".info-content"),
+    );
+  } catch {
+    hasFinalChrome = false;
+  }
+
+  const hasBody = responseHasSubstantiveBody(lastResp);
+  // (a) No final chrome or no substantive reply text outside thoughts/subagent cards
+  if (!hasFinalChrome || !hasBody) return true;
+  // (b) Same subagent-launching response (or recent transition) without a new finalized response
+  if ((subagentLaunchResp && lastResp === subagentLaunchResp) || recentTransition) {
+    if (!(subagentLaunchResp && lastResp !== subagentLaunchResp && hasFinalChrome)) {
+      return true;
+    }
+  }
+  // (c) Sidebar row for this conversation still displays a native spinner
+  if (rowHasNativeSpinner) return true;
+  return false;
+}
+
 /**
  * True when Gemini is mid-turn even without a visible `.stop` button:
  * 1) Task/Agent mode swapped `.stop` to a live `Steer` button while the latest
@@ -364,6 +534,7 @@ export function computeSettleDelayMs(opts: {
   errorSel?: string;
   explicitlyStopped?: boolean;
   settleMs?: number;
+  thinkingGapSettleMs?: number;
   subagentSettleMs?: number;
 }): number {
   const {
@@ -374,23 +545,38 @@ export function computeSettleDelayMs(opts: {
     errorSel = ".error-message",
     explicitlyStopped = false,
     settleMs = DEFAULT_SETTLE_MS,
+    thinkingGapSettleMs = THINKING_GAP_SETTLE_MS,
     subagentSettleMs = SUBAGENT_SETTLE_MS,
   } = opts;
-  if (!sawSubagentsInTurn || explicitlyStopped) return settleMs;
-  if (lastResp && lastResp !== subagentLaunchResp) {
+  if (explicitlyStopped) return settleMs;
+
+  let lastHasFinalChrome = false;
+  if (lastResp) {
     try {
-      if (
+      lastHasFinalChrome = Boolean(
         lastResp.querySelector(responseActionsSel) ||
         lastResp.querySelector(errorSel) ||
-        lastResp.querySelector(".info-content")
-      ) {
-        return settleMs;
-      }
+        lastResp.querySelector(".info-content"),
+      );
     } catch {
-      /* ignore selector fallback */
+      lastHasFinalChrome = false;
     }
   }
-  return subagentSettleMs;
+
+  if (sawSubagentsInTurn) {
+    if (lastResp && lastResp !== subagentLaunchResp && lastHasFinalChrome) {
+      return settleMs;
+    }
+    return subagentSettleMs;
+  }
+
+  // Thinking/tool collapsed gap ("Finished thinking" with no final chrome and no reply body yet):
+  // extend settle window so 200ms isn't pierced before final text streams in.
+  if (lastResp && !lastHasFinalChrome && !responseHasSubstantiveBody(lastResp)) {
+    return Math.max(settleMs, thinkingGapSettleMs);
+  }
+
+  return settleMs;
 }
 
 export const SIDEBAR_NATIVE_SPINNER_SEL = [

@@ -550,3 +550,16 @@ describe("parseSubagentRunningText Traditional Chinese support", () => {
     expect(parseSubagentRunningText("3/3 個子代理程式已完成")).toBeNull();
   });
 });
+
+
+describe("parseSubagentRunningText background/parallel task labels", () => {
+  it("recognizes Running tasks in parallel and Working in the background", () => {
+    expect(parseSubagentRunningText("Running tasks in parallel")).toEqual({ running: 1 });
+    expect(parseSubagentRunningText("Working in the background")).toEqual({ running: 1 });
+    expect(parseSubagentRunningText("Background tasks running")).toEqual({ running: 1 });
+    expect(parseSubagentRunningText("正在并行运行任务")).toEqual({ running: 1 });
+    expect(parseSubagentRunningText("并行执行中")).toEqual({ running: 1 });
+    expect(parseSubagentRunningText("后台任务运行中")).toEqual({ running: 1 });
+    expect(parseSubagentRunningText("正在后台处理")).toEqual({ running: 1 });
+  });
+});

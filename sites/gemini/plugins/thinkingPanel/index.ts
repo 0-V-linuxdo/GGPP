@@ -115,6 +115,7 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         [data-testid="spark-thinking-steps"] > :not(:first-child),
         [data-testid="chat-turn-thinking"] > :not(:first-child)
       ),
+      [data-testid="spark-thinking-steps"] > :not(:first-child),
       [data-testid="chat-turn-thinking"] > :not(:first-child) {
         overflow-y: auto !important;
         overscroll-behavior: contain;
@@ -134,13 +135,24 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .mat-expanded .mat-expansion-panel-body,
         [data-expanded="true"] .thoughts-content,
         .thoughts-content:not(.collapsed),
-        [data-testid="spark-thinking-steps"]:has([data-testid="spark-thinking-steps-header"][aria-expanded="true"]) > :not(:first-child),
+        [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child),
         [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child)
       ),
+      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child),
       [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) {
         max-height: ${maxHeight}px !important;
         overflow-y: auto !important;
         overscroll-behavior: contain;
+      }
+      /* Unlock Island UI CSS-grid / flex accordion inner wrapper (overflow: hidden; min-height: 0)
+         so capping the outer body height makes it scroll cleanly instead of clipping the bottom line. */
+      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child,
+      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child,
+      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child,
+      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child {
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        max-height: none !important;
       }
     `);
   }

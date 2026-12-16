@@ -222,6 +222,7 @@ export default definePlugin({
         modelSel: gemini.SEL.modelResponse,
         actionsSel: gemini.SEL.responseActions,
         errorSel: gemini.SEL.error,
+        hasPromptContent: gemini.hasUserPromptContent,
       });
     let bypassSendClick = false;
     let bypassEnterKey = false;

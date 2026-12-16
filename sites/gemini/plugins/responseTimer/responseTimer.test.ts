@@ -1404,3 +1404,239 @@ console.log(JSON.stringify({ initialParent, afterMountOrder, misplacedOrder, reh
     expect(out.rehomedOrder).toEqual(["BUTTON", "SPAN"]);
   });
 });
+
+describe("responseTimer multi-response same-turn isolation", () => {
+  test("isolates two consecutive model-responses in the same turn without sharing keys, badges, or lastFinished.startAt", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts");
+    const driver = `
+let now = 1_770_000_000_000;
+Date.now = () => now;
+const listeners = new Map();
+const stored = {};
+
+function mkNode(tag, attrs = {}) {
+  const node = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.class || "",
+    attributes: { ...attrs },
+    dataset: {},
+    style: {},
+    textContent: attrs.text || "",
+    children: [],
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    get isConnected() { return this.parentNode !== null; },
+    get nextSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i >= 0 ? this.parentNode.children[i + 1] ?? null : null;
+    },
+    get previousSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i > 0 ? this.parentNode.children[i - 1] ?? null : null;
+    },
+    get classList() {
+      return {
+        contains: (c) => node.className.split(/\\s+/).includes(c),
+        add: (c) => { if (!node.className.split(/\\s+/).includes(c)) node.className = (node.className + " " + c).trim(); },
+      };
+    },
+    getAttribute(k) { return k === "id" ? (this.id || null) : (this.attributes[k] ?? null); },
+    setAttribute(k, v) { if (k === "id") this.id = String(v); else this.attributes[k] = String(v); },
+    matches(sel) {
+      for (const raw of sel.split(",")) {
+        const p = raw.trim().replace(/"/g, "'");
+        if (p === ".ggpp-response-timer" && this.classList.contains("ggpp-response-timer")) return true;
+        if (p.includes(".ggpp-response-timer") && p.includes("done") && this.classList.contains("ggpp-response-timer") && this.dataset.state === "done") return true;
+        if (p === "section[data-test-id='model-response']" && this.attributes["data-test-id"] === "model-response") return true;
+        if (p === "div.conversation-container" && this.classList.contains("conversation-container")) return true;
+        if (p === "[data-testid='spark-thinking-steps-header']" && this.attributes["data-testid"] === "spark-thinking-steps-header") return true;
+        if (p === "[data-testid='spark-thinking-steps']" && this.attributes["data-testid"] === "spark-thinking-steps") return true;
+        if (p === "button" && this.tagName === "BUTTON") return true;
+      }
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (c.matches(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    append(child) {
+      child.remove();
+      child.parentNode = this;
+      this.children.push(child);
+    },
+    prepend(child) {
+      child.remove();
+      child.parentNode = this;
+      this.children.unshift(child);
+    },
+    insertBefore(child, ref) {
+      child.remove();
+      child.parentNode = this;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx < 0) this.children.push(child);
+      else this.children.splice(idx, 0, child);
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos === "afterend") this.after(child);
+      else if (pos === "beforeend") this.append(child);
+      else if (pos === "afterbegin") this.prepend(child);
+      return child;
+    },
+    after(child) {
+      if (!this.parentNode) return;
+      child.remove();
+      child.parentNode = this.parentNode;
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, child);
+    },
+    remove() {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      this.parentNode = null;
+    },
+    compareDocumentPosition() { return 0; },
+  };
+  return node;
+}
+
+const root = mkNode("div");
+const turn = mkNode("div", { class: "conversation-container", id: "turn_abcdef123456" });
+root.append(turn);
+
+function makeModelResp(text) {
+  const resp = mkNode("section", { "data-test-id": "model-response", "data-turn-id": "turn_abcdef123456", text });
+  const steps = mkNode("div", { "data-testid": "spark-thinking-steps" });
+  const row = mkNode("div");
+  const hdr = mkNode("button", { "data-testid": "spark-thinking-steps-header", text: "Finished thinking" });
+  row.append(hdr);
+  steps.append(row);
+  resp.append(steps);
+  return resp;
+}
+
+const resp1 = makeModelResp("First reply");
+turn.append(resp1);
+
+let generating = true;
+const responses = [resp1];
+
+globalThis.document = {
+  hidden: false,
+  createElement: (tag) => mkNode(tag),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  querySelectorAll: (sel) => root.querySelectorAll(sel),
+};
+globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+
+const gemini = {
+  SEL: {
+    conversationTurn: "div.conversation-container",
+    modelResponse: "section[data-test-id='model-response']",
+    thoughts: "[data-testid='spark-thinking-steps']",
+    userQuery: "section[data-test-id='user-query']",
+    conversationRow: "",
+    conversationLink: "",
+  },
+  route: () => ({ conversationId: "conv-multi" }),
+  isGenerating: () => generating,
+  qa: (sel) => (sel.includes("model-response") ? [...responses] : []),
+  watch: () => () => {},
+  responseId: () => "r_abcdef123456",
+  messageText: (el) => el.textContent,
+};
+
+const ctx = {
+  settings: { keepAfterComplete: true, showTenths: false },
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+  use: () => gemini,
+  on: (ev, fn) => listeners.set(ev, fn),
+  data: {
+    get: () => Promise.resolve(stored),
+    set: (_k, v) => Object.assign(stored, v),
+  },
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.RESPONSE_TIMER_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.RESPONSE_TIMER_INDEX);
+mod.default.start(ctx);
+
+// Reply 1 runs for 20s and finishes
+now += 20_000;
+generating = false;
+listeners.get("gemini:response-end")?.({ conversationId: "conv-multi", duration: 20_000 });
+const badge1After1 = resp1.querySelector(".ggpp-response-timer")?.textContent ?? null;
+
+// 14 minutes later, a second model-response mounts in the SAME turn (background subagent wakeup)
+now += 840_000;
+const resp2 = makeModelResp("Second subagent reply");
+turn.append(resp2);
+responses.push(resp2);
+generating = true;
+listeners.get("gemini:response-start")?.({ conversationId: "conv-multi", startedAt: now });
+
+now += 15_000;
+generating = false;
+listeners.get("gemini:response-end")?.({ conversationId: "conv-multi", duration: 15_000 });
+
+// Trigger restoreCompletedBadges via ggpp:response-duration
+listeners.get("ggpp:response-duration")?.();
+
+const badge1Final = resp1.querySelector(".ggpp-response-timer")?.textContent ?? null;
+const badge2Final = resp2.querySelector(".ggpp-response-timer")?.textContent ?? null;
+const hasSuffixedKey = Object.keys(stored).some((k) => k.endsWith("#1"));
+
+await new Promise((r) => setTimeout(r, 450));
+const hasSuffixedKeyAfterSave = Object.keys(stored).some((k) => k.endsWith("#1"));
+console.log(JSON.stringify({ badge1After1, badge1Final, badge2Final, hasSuffixedKey: hasSuffixedKey || hasSuffixedKeyAfterSave }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.badge1After1).toBe("20s");
+    expect(out.badge1Final).toBe("20s");
+    expect(out.badge2Final).toBe("15s");
+    expect(out.hasSuffixedKey).toBe(true);
+  });
+});

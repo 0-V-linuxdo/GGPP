@@ -79,59 +79,18 @@ export interface ModelMenuTarget {
   isPopper: boolean;
 }
 
-function isPopperPositioner(el: HTMLElement): boolean {
-  const st = el.style;
-  if (st) {
-    if (st.getPropertyValue?.("--available-height")?.trim()) return true;
-    if (st.transform && st.transform !== "none") return true;
-    if (st.willChange && /\btransform\b/i.test(st.willChange)) return true;
-  }
-  if (
-    el.hasAttribute?.("data-side") ||
-    el.hasAttribute?.("data-align") ||
-    el.hasAttribute?.("data-base-ui-positioner")
-  ) {
-    return true;
-  }
-  if (typeof getComputedStyle === "function") {
-    try {
-      const cs = getComputedStyle(el);
-      if ((cs.transform && cs.transform !== "none") || /\btransform\b/i.test(cs.willChange || "")) {
-        return true;
-      }
-    } catch {
-      /* non-DOM test mock */
-    }
-  }
-  return false;
-}
-
 /**
- * Resolve the outer overlay/popper element that should receive fixed positioning.
- * On Legacy Angular UI this is `.cdk-overlay-pane` / `.cdk-overlay-popover`.
- * On Island UI (BaseUI Popper), writing `position: fixed` onto inner `[role="menu"]`
- * inside a `transform: translate(...)` wrapper compounds coordinates off-screen and
- * keeps BaseUI's `--available-height` clamp; instead target the outer popper wrapper.
+ * Resolve the legacy Angular CDK overlay pane that should receive centered fixed positioning.
+ * On Island UI (BaseUI / FloatingUI Popper), `[role="menu"]` has no `.cdk-overlay-pane` /
+ * `.cdk-overlay-popover` ancestor — we return `null` so BaseUI's native `autoUpdate`
+ * positioning loop is never fought or deadlocked by style overrides.
  */
 export function resolveModelMenuTarget(optionEl: HTMLElement | null | undefined): ModelMenuTarget | null {
   if (!optionEl || typeof optionEl.closest !== "function") return null;
-  const menu = optionEl.closest<HTMLElement>("[role='menu']");
   const cdkPane = optionEl.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover");
-  if (cdkPane) return { pane: cdkPane, menu, isPopper: false };
-  if (!menu) return null;
-
-  let popper: HTMLElement | null = null;
-  let cur: HTMLElement | null = menu.parentElement;
-  for (let depth = 0; depth < 6 && cur; depth++, cur = cur.parentElement) {
-    const tag = cur.tagName?.toLowerCase();
-    if (tag === "body" || tag === "html" || tag === "main") break;
-    if (cur.getAttribute?.("role") === "main") break;
-    if (isPopperPositioner(cur)) {
-      popper = cur;
-    }
-  }
-  if (popper) return { pane: popper, menu, isPopper: true };
-  return { pane: menu, menu, isPopper: false };
+  if (!cdkPane) return null;
+  const menu = optionEl.closest<HTMLElement>("[role='menu']");
+  return { pane: cdkPane, menu, isPopper: false };
 }
 
 export function alignModelMenuTarget(
@@ -141,38 +100,16 @@ export function alignModelMenuTarget(
   gap = 8,
   margin = 8,
 ): boolean {
-  if (btnRect.width <= 0) return false;
-  const { pane, menu, isPopper } = target;
-  let availableHeight = viewport.height - margin * 2;
-
-  if (isPopper) {
-    const spaceAbove = Math.max(0, btnRect.top - gap - margin);
-    const spaceBelow = Math.max(0, viewport.height - btnRect.bottom - gap - margin);
-    availableHeight = Math.max(160, Math.round(Math.max(spaceAbove, spaceBelow)));
-    pane.style.setProperty("--available-height", `${availableHeight}px`, "important");
-    if (menu) {
-      menu.style.setProperty("--available-height", `${availableHeight}px`, "important");
-      menu.style.setProperty("max-height", `${availableHeight}px`, "important");
-      menu.style.removeProperty("position");
-      menu.style.removeProperty("inset");
-      menu.style.removeProperty("left");
-      menu.style.removeProperty("right");
-      menu.style.removeProperty("top");
-      menu.style.removeProperty("bottom");
-    }
-  }
-
+  if (target.isPopper || btnRect.width <= 0) return false;
+  const { pane, menu } = target;
   const paneRect = pane.getBoundingClientRect();
   const menuRect = menu && menu !== pane ? menu.getBoundingClientRect() : null;
   const width = Math.max(paneRect.width, menuRect?.width ?? 0);
-  const rawHeight = Math.max(paneRect.height, menuRect?.height ?? 0, menu?.scrollHeight ?? 0);
-  const height = isPopper ? Math.min(rawHeight, availableHeight) : rawHeight;
+  const height = Math.max(paneRect.height, menuRect?.height ?? 0, menu?.scrollHeight ?? 0);
   if (width <= 0) return false;
 
   const pos = computeCenteredMenuPosition(btnRect, { width, height }, viewport, gap, margin);
   pane.style.setProperty("position", "fixed", "important");
-  pane.style.setProperty("transform", "none", "important");
-  pane.style.setProperty("will-change", "auto", "important");
   pane.style.setProperty("margin", "0", "important");
   pane.style.setProperty("inset", "auto", "important");
   pane.style.setProperty("left", `${pos.left}px`, "important");
@@ -297,55 +234,65 @@ export default definePlugin({
       void ctx.data.set("catalog", catalog);
       render();
     }
+    const overlayRoot = document.body;
+    const overlayObserverOpts: MutationObserverInit = {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style"],
+    };
+    let isAligning = false;
+    let overlayObserver: MutationObserver | null = null;
+    const observeOverlay = () => {
+      if (overlayRoot && overlayObserver && !ctx.signal.aborted) {
+        overlayObserver.observe(overlayRoot, overlayObserverOpts);
+      }
+    };
+
     function alignModelMenu(optionEl?: HTMLElement): boolean {
-      if (silentDepth > 0) return false;
+      if (silentDepth > 0 || isAligning) return false;
       const target = resolveModelMenuTarget(optionEl ?? gemini.q(OPTION));
       if (!target) return false;
-      const btn = trigger();
-      if (!btn) {
-        target.pane.setAttribute("data-ggpp-ms-aligned", "1");
-        return false;
+      isAligning = true;
+      overlayObserver?.disconnect();
+      try {
+        const btn = trigger();
+        if (!btn) {
+          target.pane.setAttribute("data-ggpp-ms-aligned", "1");
+          return false;
+        }
+        return alignModelMenuTarget(
+          target,
+          btn.getBoundingClientRect(),
+          { width: window.innerWidth, height: window.innerHeight },
+        );
+      } finally {
+        isAligning = false;
+        observeOverlay();
       }
-      return alignModelMenuTarget(
-        target,
-        btn.getBoundingClientRect(),
-        { width: window.innerWidth, height: window.innerHeight },
-      );
     }
 
-    // Synchronously align the model picker pane in a microtask before the browser paints frame 0
-    // so the popup never flashes at CDK's initial position and then shifts sideways.
-    let aligningPane = false;
-    const overlayObserver = new MutationObserver(() => {
-      if (silentDepth > 0 || aligningPane) return;
+    // Synchronously align legacy CDK model picker panes before frame 0 paints,
+    // with re-entrancy lock + disconnect() guard so style writes never self-trigger.
+    overlayObserver = new MutationObserver(() => {
+      if (silentDepth > 0 || isAligning) return;
       const opt = gemini.q(OPTION);
-      if (!opt) return;
-      aligningPane = true;
-      let aligned = false;
-      try {
-        aligned = alignModelMenu(opt);
-      } finally {
-        aligningPane = false;
-      }
+      if (!opt || !resolveModelMenuTarget(opt)) return;
+      const aligned = alignModelMenu(opt);
       if (!aligned) {
         void nextFrame(() => {
           const cur = gemini.q(OPTION);
-          if (cur && !alignModelMenu(cur)) {
+          if (cur && resolveModelMenuTarget(cur) && !alignModelMenu(cur)) {
             resolveModelMenuTarget(cur)?.pane.setAttribute("data-ggpp-ms-aligned", "1");
           }
         });
       }
     });
-    const overlayRoot = document.body;
-    if (overlayRoot) {
-      overlayObserver.observe(overlayRoot, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["style"],
-      });
-    }
-    ctx.cleanup(() => overlayObserver.disconnect());
+    observeOverlay();
+    ctx.cleanup(() => {
+      overlayObserver?.disconnect();
+      overlayObserver = null;
+    });
 
     // Learn the catalog and re-verify alignment once options settle.
     ctx.cleanup(

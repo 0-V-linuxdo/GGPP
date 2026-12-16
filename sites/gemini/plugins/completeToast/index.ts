@@ -3,7 +3,7 @@ import { h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { preview, truncate } from "../../../../src/lib/text";
 import type { GeminiApi, ResponseEvent } from "../gemini";
-import { rowShowsNativeSpinner } from "../gemini/generationState";
+import { hasCompletedSubagentsAwaitingReply, hasRunningSubagents, rowShowsNativeSpinner } from "../gemini/generationState";
 
 /**
  * A toast when a reply finishes somewhere you are not looking: in a chat you
@@ -162,8 +162,20 @@ export default definePlugin({
       show(e.conversationId, e.title, "");
     });
 
-    const hasFinalizedActiveResponse = (): boolean => {
+    const hasFinalizedActiveResponse = (rowSpinning = false): boolean => {
       if (typeof gemini.qa !== "function" || !gemini.SEL?.modelResponse) return false;
+      if (hasRunningSubagents(document, gemini.SEL.modelResponse, { turnSel: gemini.SEL.conversationTurn, userSel: gemini.SEL.userQuery, hasPromptContent: gemini.hasUserPromptContent })) {
+        return false;
+      }
+      if (hasCompletedSubagentsAwaitingReply(document, {
+        modelSel: gemini.SEL.modelResponse,
+        turnSel: gemini.SEL.conversationTurn,
+        actionsSel: gemini.SEL.responseActions,
+        errorSel: gemini.SEL.error,
+        rowHasNativeSpinner: rowSpinning,
+      })) {
+        return false;
+      }
       const responses = gemini.qa(gemini.SEL.modelResponse);
       const last = responses[responses.length - 1];
       if (!last || typeof last.querySelector !== "function") return false;
@@ -180,8 +192,17 @@ export default definePlugin({
       if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted) return;
       const active = isActiveConversation(e.conversationId);
       if (active && gemini.isGenerating()) return;
-      const finalizedOnScreen = active && hasFinalizedActiveResponse();
-      if (!finalizedOnScreen && e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) return;
+      const rowSpinning = !!e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId));
+      if (active && hasRunningSubagents(document, gemini.SEL?.modelResponse, { turnSel: gemini.SEL?.conversationTurn, userSel: gemini.SEL?.userQuery, hasPromptContent: gemini.hasUserPromptContent })) return;
+      if (active && hasCompletedSubagentsAwaitingReply(document, {
+        modelSel: gemini.SEL?.modelResponse,
+        turnSel: gemini.SEL?.conversationTurn,
+        actionsSel: gemini.SEL?.responseActions,
+        errorSel: gemini.SEL?.error,
+        rowHasNativeSpinner: rowSpinning,
+      })) return;
+      const finalizedOnScreen = active && hasFinalizedActiveResponse(rowSpinning);
+      if (!finalizedOnScreen && rowSpinning) return;
       if (!claimReply(e)) return;
       show(e.conversationId, e.title, e.text ?? "");
     });

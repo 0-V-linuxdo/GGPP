@@ -47,7 +47,8 @@ const EN_COMPLETED_SLASH_RE = /\b(\d+)\s*\/\s*(\d+)\s+subagents?\s+(?:completed|
 const ZH_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
 const ZH_OF_RE = /(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
 const ZH_COUNT_RE = /(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
-const ZH_BARE_RE = /子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
+const EN_PARALLEL_BG_RE = /\b(?:running\s+tasks?\s+in\s+parallel|working\s+in\s+the\s+background|background\s+tasks?\s+(?:running|in\s+progress))\b/i;
+const ZH_BARE_RE = /(?:子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|正在并行运行任务|正在並行執行任務|并行执行中|並行執行中|后台任务(?:正在运行|运行中)|背景任務(?:正在執行|執行中)|正在后台处理|正在背景處理)/;
 
 const ZH_COMPLETED_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:已完成|完成)/;
 const ZH_COMPLETED_OF_RE = /(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:已完成|完成)/;
@@ -124,7 +125,7 @@ export function parseSubagentRunningText(
     return { running };
   }
 
-  if (ZH_BARE_RE.test(s)) {
+  if (EN_PARALLEL_BG_RE.test(s) || ZH_BARE_RE.test(s)) {
     return { running: 1 };
   }
 

@@ -87,4 +87,21 @@ describe("thinkingPanel", () => {
     expect(topBand.getAttribute(CLEAN_BG_ATTR)).toBe("1");
     expect(stepList.getAttribute(CLEAN_PSEUDO_ATTR)).toBe("1");
   });
+
+  it("caps Island UI expanded thinking steps with overflow-y: auto and unlocks inner single-child accordion wrappers", () => {
+    const css = buildThinkingPanelCss({
+      cleanBackground: false,
+      scrollableHistory: true,
+      expandedMaxHeight: 420,
+    });
+    expect(css).toContain('[data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child)');
+    expect(css).toContain('[data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child)');
+    expect(css).toContain("max-height: 420px !important;");
+    expect(css).toContain("overflow-y: auto !important;");
+    expect(css).toContain("overscroll-behavior: contain;");
+    expect(css).toContain('[data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child');
+    expect(css).toContain('[data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child');
+    expect(css).toContain("overflow-y: visible !important;");
+    expect(css).toContain("max-height: none !important;");
+  });
 });

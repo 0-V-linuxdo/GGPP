@@ -7,6 +7,7 @@ import {
   evaluateAwayCompletion,
   hasActiveThinkingOrToolCall,
   hasLiveSteerOrPendingContinuation,
+  hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
   rowShowsNativeSpinner,
   SUBAGENT_SETTLE_MS,
@@ -811,6 +812,8 @@ export default definePlugin({
             generating = false;
             sawSubagentsInTurn = false;
             subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
             ctx.emit("gemini:generating", false);
           }
         } else if (generatingIn === null && !isGenerating()) {
@@ -819,6 +822,8 @@ export default definePlugin({
           generating = false;
           sawSubagentsInTurn = false;
           subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
           ctx.emit("gemini:generating", false);
         }
       }
@@ -839,7 +844,11 @@ export default definePlugin({
     const hasUserPromptContent = (el: HTMLElement): boolean =>
       elementHasUserPromptContent(el, messageText(el, "user"));
 
+    let subagentCompletedSeenAt = 0;
+    let lastSubagentsRunningAt = 0;
+
     function isGeneratingState(): { active: boolean; subagentsRunning: boolean } {
+      const nowMs = Date.now();
       const hasStop = qa(SEL.stop).some((el) =>
         stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
       );
@@ -848,9 +857,36 @@ export default definePlugin({
         userSel: SEL.userQuery,
         hasPromptContent: hasUserPromptContent,
       });
+      if (subagentsRunning) {
+        lastSubagentsRunningAt = nowMs;
+        subagentCompletedSeenAt = 0;
+      }
+      const activeRowSpinner =
+        !!route.conversationId && rowShowsNativeSpinner(findConversationRow(route.conversationId));
+      const recentSubagentTransition =
+        sawSubagentsInTurn || (lastSubagentsRunningAt > 0 && nowMs - lastSubagentsRunningAt <= 20_000);
+      const completedAwaiting =
+        !subagentsRunning &&
+        hasCompletedSubagentsAwaitingReply(document, {
+          modelSel: SEL.modelResponse,
+          turnSel: SEL.conversationTurn,
+          actionsSel: SEL.responseActions,
+          errorSel: SEL.error,
+          subagentLaunchResp,
+          recentTransition: recentSubagentTransition,
+          rowHasNativeSpinner: activeRowSpinner,
+          completedSeenAt: subagentCompletedSeenAt || undefined,
+          now: nowMs,
+        });
+      if (completedAwaiting) {
+        if (!subagentCompletedSeenAt) subagentCompletedSeenAt = nowMs;
+      } else if (!subagentsRunning) {
+        subagentCompletedSeenAt = 0;
+      }
       const active =
         hasStop ||
         subagentsRunning ||
+        completedAwaiting ||
         hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error) ||
         hasLiveSteerOrPendingContinuation(document, {
           turnSel: SEL.conversationTurn,
@@ -860,7 +896,7 @@ export default definePlugin({
           errorSel: SEL.error,
           hasPromptContent: hasUserPromptContent,
         });
-      return { active, subagentsRunning };
+      return { active, subagentsRunning: subagentsRunning || completedAwaiting };
     }
 
     function isGenerating() {
@@ -956,6 +992,18 @@ export default definePlugin({
       const delayMs = getSettleDelayMs();
       const armedConvId = generatingIn;
       const armedLast = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
+      const armedRowSpinner =
+        !!armedConvId && rowShowsNativeSpinner(findConversationRow(armedConvId));
+      const armedCompletedAwaiting = hasCompletedSubagentsAwaitingReply(document, {
+        modelSel: SEL.modelResponse,
+        turnSel: SEL.conversationTurn,
+        actionsSel: SEL.responseActions,
+        errorSel: SEL.error,
+        subagentLaunchResp,
+        recentTransition: sawSubagentsInTurn || (lastSubagentsRunningAt > 0 && Date.now() - lastSubagentsRunningAt <= 20_000),
+        rowHasNativeSpinner: armedRowSpinner,
+        completedSeenAt: subagentCompletedSeenAt || undefined,
+      });
       const armedAlreadyFinalized =
         !!armedLast &&
         !!(
@@ -963,7 +1011,9 @@ export default definePlugin({
           armedLast.querySelector(SEL.error) ||
           armedLast.querySelector(".info-content")
         ) &&
-        (!sawSubagentsInTurn || armedLast !== subagentLaunchResp);
+        (!sawSubagentsInTurn || armedLast !== subagentLaunchResp) &&
+        !armedCompletedAwaiting &&
+        !armedRowSpinner;
       const armedSnapshot = armedAlreadyFinalized
         ? (() => {
             const lastText = messageText(armedLast, "model");
@@ -997,6 +1047,8 @@ export default definePlugin({
           if (armedSnapshot) {
             sawSubagentsInTurn = false;
             subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
             if (armedSnapshot.conversationId) startedAtByConv.delete(armedSnapshot.conversationId);
             ctx.emit("gemini:response-end", {
               conversationId: armedSnapshot.conversationId,
@@ -1043,6 +1095,8 @@ export default definePlugin({
         lastStreamStartAt < lastRouteChangeAt;
       sawSubagentsInTurn = false;
       subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
       if (route.conversationId) startedAtByConv.delete(route.conversationId);
       if (isRouteFlicker) return;
       const last = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
@@ -1072,6 +1126,8 @@ export default definePlugin({
       const leftHadSubagents = sawSubagentsInTurn;
       sawSubagentsInTurn = false;
       subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
       if (leftStart > 0) startedAtByConv.set(left, leftStart);
       ctx.emit("gemini:response-left", {
         conversationId: left,
@@ -1493,7 +1549,7 @@ export default definePlugin({
         btn.click();
         return true;
       },
-      isGenerating: () => generating,
+      isGenerating: () => generating || endTimer !== undefined,
       hasUserPromptContent,
       messages,
       messageText,
