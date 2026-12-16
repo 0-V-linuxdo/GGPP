@@ -43,6 +43,7 @@ function isIgnoredTextParent(el: Element, host: Element): boolean {
     try {
       const s = getComputedStyle(el);
       if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") return true;
+      if (/(?:symbols|material icons)/i.test(s.fontFamily || "")) return true;
     } catch {
       /* detached */
     }
@@ -79,6 +80,21 @@ function snapToLeadingHeaderControl(
         left = br.left;
         snapped = true;
       }
+      // Island UI: when GG++'s own running .ggpp-response-timer pill sits immediately
+      // before the thinking header button in the same flex row, snap back to the row
+      // start so the timestamp stays aligned with the response column.
+      const prevSib = (btn as Element & { previousElementSibling?: Element | null }).previousElementSibling;
+      if (prevSib?.classList?.contains("ggpp-response-timer")) {
+        const row = btn.parentElement;
+        if (row && row !== hostEl && typeof row.getBoundingClientRect === "function") {
+          const rr = row.getBoundingClientRect();
+          const rowGap = textRect.left - rr.left;
+          if (rr.width > 0 && rr.height > 0 && rowGap > 0 && rowGap <= 160 && rr.left < left) {
+            left = rr.left;
+            snapped = true;
+          }
+        }
+      }
     }
     const thoughtsHost = parent.closest?.(
       "model-thoughts, thinking-overlay, .thoughts-header, .thinking-header, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [class*='thought' i], [class*='thinking' i]",
@@ -108,23 +124,44 @@ function snapToLeadingHeaderControl(
  * or the first paragraph of a reply), immune to full-width wrapper elements and
  * obfuscated class names.
  */
+function getHostPaddingLeft(host: ModelAnchorHost): number {
+  const hostEl = host as unknown as Element;
+  if (typeof getComputedStyle === "function") {
+    try {
+      return parseFloat(getComputedStyle(hostEl).paddingLeft) || 0;
+    } catch {
+      return 0;
+    }
+  }
+  return 0;
+}
+
+/**
+ * Distinguish a tiny stray 0px icon ligature (e.g. a 16x16 "spark" glyph without
+ * standard icon classes) from genuine visible prose or thinking-header text that
+ * starts flush with the host's content edge (rawOffset === 0 on Island UI).
+ */
+function isLikelyStrayZeroText(parent: Element, rawText: string): boolean {
+  const trimmed = rawText.trim();
+  if (!trimmed) return true;
+  if (typeof parent.getBoundingClientRect === "function") {
+    const pr = parent.getBoundingClientRect();
+    if (pr.width > 0 && pr.width <= 24 && pr.height > 0 && pr.height <= 28 && /^[a-z0-9_]+$/i.test(trimmed)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function resolveFirstVisibleTextStart(
   host: ModelAnchorHost,
   boxLeft: number,
+  hostPaddingLeft: number,
 ): { offset: number; authoritative: boolean } | null {
   const hostEl = host as unknown as Element & { ownerDocument?: Document | null };
   const doc = hostEl.ownerDocument;
   if (!doc || typeof doc.createTreeWalker !== "function" || typeof doc.createRange !== "function") {
     return null;
-  }
-
-  let hostPaddingLeft = 0;
-  if (typeof getComputedStyle === "function") {
-    try {
-      hostPaddingLeft = parseFloat(getComputedStyle(hostEl).paddingLeft) || 0;
-    } catch {
-      hostPaddingLeft = 0;
-    }
   }
 
   const SHOW_TEXT = 4;
@@ -151,6 +188,9 @@ function resolveFirstVisibleTextStart(
         const offset = Math.max(0, Math.round(left - boxLeft - hostPaddingLeft));
         return { offset, authoritative: snapped || offset > 0 };
       }
+      if (!isLikelyStrayZeroText(parent, raw)) {
+        return { offset: 0, authoritative: true };
+      }
       if (fallbackZero === null) fallbackZero = { offset: 0, authoritative: false };
     } catch {
       /* ignore invalid range */
@@ -171,7 +211,8 @@ export function resolveModelTimestampStart(
   boxLeft: number,
   selectors: { modelText: string; thoughts: string },
 ): number | null {
-  const textStart = resolveFirstVisibleTextStart(host, boxLeft);
+  const hostPaddingLeft = getHostPaddingLeft(host);
+  const textStart = resolveFirstVisibleTextStart(host, boxLeft, hostPaddingLeft);
   if (textStart !== null && (textStart.offset > 0 || textStart.authoritative)) return textStart.offset;
 
   const prioritySelectors = [
@@ -193,7 +234,7 @@ export function resolveModelTimestampStart(
     for (let i = 0; i < nodes.length; i++) {
       const rect = nodes[i].getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
-      const offset = Math.max(0, rect.left - boxLeft);
+      const offset = Math.max(0, Math.round(rect.left - boxLeft - hostPaddingLeft));
       if (offset > 0) return offset;
       if (fallbackZero === null) fallbackZero = 0;
     }

@@ -234,6 +234,116 @@ describe("resolveModelTimestampStart", () => {
     idx = 0;
     expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 0, SEL)).toBe(100);
   });
+
+  test("returns 0 on Island UI model-response when thinking header text is flush with host padding-left instead of drifting to trailing chevron icon or nested steps", () => {
+    const headerSpan = {
+      closest: () => null,
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 344, width: 351, height: 24 }),
+    };
+    const chevronSpan = {
+      closest: () => null,
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 711, width: 24, height: 24 }),
+    };
+    const nestedStepSpan = {
+      closest: () => null,
+      parentElement: null,
+      getBoundingClientRect: () => ({ left: 372, width: 240, height: 20 }),
+    };
+    const nodes = [
+      { nodeValue: "Fixed UI layout issues and released GG++ v0.2.169.", parentElement: headerSpan },
+      { nodeValue: "keyboard_arrow_down", parentElement: chevronSpan },
+      { nodeValue: "正在审查岛屿界面的布局文件", parentElement: nestedStepSpan },
+    ];
+    let idx = 0;
+    let activeNode: (typeof nodes)[number] | null = null;
+    const host = {
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({
+          nextNode: () => (idx < nodes.length ? nodes[idx++] : null),
+        }),
+        createRange: () => ({
+          setStart(n: (typeof nodes)[number]) {
+            activeNode = n;
+          },
+          setEnd() {},
+          getBoundingClientRect: () => {
+            if (activeNode === nodes[0]) return { left: 344, width: 10, height: 20 };
+            if (activeNode === nodes[1]) return { left: 711, width: 24, height: 24 };
+            return { left: 372, width: 12, height: 20 };
+          },
+        }),
+      },
+    };
+    const origGetComputedStyle = globalThis.getComputedStyle;
+    (globalThis as unknown as { getComputedStyle: (el: unknown) => { paddingLeft?: string; display?: string; visibility?: string; opacity?: string; fontFamily?: string } }).getComputedStyle = (el: unknown) => {
+      if (el === host) return { paddingLeft: "16px" };
+      if (el === chevronSpan) return { fontFamily: "Luminous Symbols, Google Symbols, sans-serif" };
+      return { fontFamily: "Google Sans, sans-serif" };
+    };
+    try {
+      expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 328, SEL)).toBe(0);
+    } finally {
+      (globalThis as unknown as { getComputedStyle: typeof origGetComputedStyle }).getComputedStyle = origGetComputedStyle;
+    }
+  });
+
+  test("snaps Island UI thinking-in-progress timestamp back to row start when running .ggpp-response-timer precedes spark-thinking-steps-header", () => {
+    const timerSpan = {
+      classList: { contains: (c: string) => c === "ggpp-response-timer" },
+      closest: (s: string) => (s.includes(".ggpp-response-timer") ? {} : null),
+      getBoundingClientRect: () => ({ left: 352, right: 408, top: 237, bottom: 257, width: 56, height: 20 }),
+    };
+    const headerRow = {
+      getBoundingClientRect: () => ({ left: 344, right: 748, top: 235, bottom: 259, width: 404, height: 24 }),
+    };
+    const headerBtn = {
+      previousElementSibling: timerSpan,
+      parentElement: headerRow,
+      getBoundingClientRect: () => ({ left: 416, right: 748, top: 235, bottom: 259, width: 332, height: 24 }),
+    };
+    const labelSpan = {
+      closest: (s: string) => (s.includes("button") ? headerBtn : null),
+      parentElement: headerBtn,
+      getBoundingClientRect: () => ({ left: 416, right: 700, top: 235, bottom: 259, width: 284, height: 24 }),
+    };
+    const nodes = [
+      { nodeValue: "2m 57s", parentElement: timerSpan },
+      { nodeValue: "执行了三个并行任务并审计UI布局问题。", parentElement: labelSpan },
+    ];
+    let idx = 0;
+    let activeNode: (typeof nodes)[number] | null = null;
+    const host = {
+      querySelectorAll: () => [],
+      ownerDocument: {
+        createTreeWalker: () => ({
+          nextNode: () => (idx < nodes.length ? nodes[idx++] : null),
+        }),
+        createRange: () => ({
+          setStart(n: (typeof nodes)[number]) {
+            activeNode = n;
+          },
+          setEnd() {},
+          getBoundingClientRect: () =>
+            activeNode === nodes[1]
+              ? { left: 416, right: 428, top: 235, bottom: 259, width: 12, height: 24 }
+              : { left: 352, right: 362, top: 237, bottom: 257, width: 10, height: 20 },
+        }),
+      },
+    };
+    const origGetComputedStyle = globalThis.getComputedStyle;
+    (globalThis as unknown as { getComputedStyle: (el: unknown) => { paddingLeft?: string; fontFamily?: string } }).getComputedStyle = (el: unknown) => {
+      if (el === host) return { paddingLeft: "16px" };
+      return { fontFamily: "Google Sans, sans-serif" };
+    };
+    try {
+      expect(resolveModelTimestampStart(host as unknown as Parameters<typeof resolveModelTimestampStart>[0], 328, SEL)).toBe(0);
+    } finally {
+      (globalThis as unknown as { getComputedStyle: typeof origGetComputedStyle }).getComputedStyle = origGetComputedStyle;
+    }
+  });
 });
 
 describe("buildUserFallbackKey & chronological guard", () => {
