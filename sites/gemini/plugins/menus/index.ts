@@ -810,14 +810,21 @@ export default definePlugin({
     // Attach newly mounted overlay panels synchronously only for classic CDK panes; defer HTML
     // .cdk-overlay-popover menus to gemini.watch / nextFrame so Angular finishes its first-open lifecycle.
     const syncOverlayMo = new MutationObserver((records) => {
+      const handlePanel = (panel: HTMLElement) => {
+        if (panel.closest?.(".cdk-overlay-popover")) {
+          nextFrame(() => {
+            if (panel.isConnected && isMenuPanelOpen(panel)) attachPanel(panel);
+          });
+        } else if (isMenuPanelOpen(panel)) {
+          attachPanel(panel);
+        }
+      };
       for (const r of records) {
         for (const n of Array.from(r.addedNodes)) {
           if (n.nodeType !== 1) continue;
           const el = n as HTMLElement;
-          if (el.matches?.(PANEL) && !el.closest?.(".cdk-overlay-popover") && isMenuPanelOpen(el)) attachPanel(el);
-          el.querySelectorAll?.<HTMLElement>(PANEL).forEach((p) => {
-            if (!p.closest?.(".cdk-overlay-popover") && isMenuPanelOpen(p)) attachPanel(p);
-          });
+          if (el.matches?.(PANEL)) handlePanel(el);
+          el.querySelectorAll?.<HTMLElement>(PANEL).forEach(handlePanel);
         }
       }
     });

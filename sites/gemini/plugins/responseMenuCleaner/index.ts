@@ -29,6 +29,16 @@ const THUMBS_UP_ICON = [
 ];
 
 const CSS = `
+@keyframes ggpp-rmc-reveal-fallback {
+  to { opacity: 1; }
+}
+/* Pre-paint cloak on Frame 0 so Angular finishes showPopover()/FocusTrap invisibly without
+   flashing the uncleaned native menu before Frame 1 rAF cleaning completes. */
+.cdk-overlay-popover gem-menu[data-test-id="more-menu-button"]:not([data-ggpp-rmc-ready="1"]),
+.cdk-overlay-popover gem-menu:has(> gem-menu-item[data-test-id="listen-button"], > gem-menu-item[data-test-id="export-to-docs-button"], > gem-menu-item[data-test-id="copy-button"]):not([data-ggpp-rmc-ready="1"]) {
+  opacity: 0;
+  animation: ggpp-rmc-reveal-fallback 0s 120ms forwards;
+}
 .ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
 .ggpp-rmc-moved-inline {
   display: none !important;
@@ -663,6 +673,8 @@ export default definePlugin({
       for (const div of allDividers) {
         div.classList.toggle("ggpp-rmc-hidden", orphaned.has(div));
       }
+
+      panel.setAttribute("data-ggpp-rmc-ready", "1");
     }
 
     function scan() {
@@ -673,6 +685,10 @@ export default definePlugin({
       mutating = true;
       try {
         syncInlineButtons();
+
+        document.querySelectorAll<HTMLElement>("[data-ggpp-rmc-ready='1']").forEach((p) => {
+          if (!isMenuPanelOpen(p)) p.removeAttribute("data-ggpp-rmc-ready");
+        });
 
         const panels = Array.from(document.querySelectorAll<HTMLElement>(RESPONSE_PANEL_SEL)).filter(
           (p) => isMenuPanelOpen(p) && isVisible(p) && isResponseOverflowMenu(p),
@@ -759,6 +775,7 @@ export default definePlugin({
     ctx.cleanup(() => {
       mo.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
+      document.querySelectorAll("[data-ggpp-rmc-ready]").forEach((el) => el.removeAttribute("data-ggpp-rmc-ready"));
       document.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => el.remove());
       document.querySelectorAll<HTMLElement>(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {
         el.classList.remove("ggpp-rmc-hidden", "ggpp-rmc-moved-inline");
