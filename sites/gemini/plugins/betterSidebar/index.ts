@@ -110,11 +110,11 @@ export default definePlugin({
       ${
         s.titleRowHover
           ? `@media (min-width: 48rem) {
-        side-navigation-content .expandable-section-header-actions { opacity: 0; transition: opacity .15s; }
-        side-navigation-content expandable-section:is(:hover, :focus-within) .expandable-section-header-actions,
-        side-navigation-content .expandable-section-header-actions:has([aria-expanded='true']) { opacity: 1; }
+        ${gemini.SEL.sidenav} .expandable-section-header-actions { opacity: 0; transition: opacity .15s; }
+        ${gemini.SEL.sidenav} expandable-section:is(:hover, :focus-within) .expandable-section-header-actions,
+        ${gemini.SEL.sidenav} .expandable-section-header-actions:has([aria-expanded='true']) { opacity: 1; }
       }
-      @media (prefers-reduced-motion: reduce) { side-navigation-content .expandable-section-header-actions { transition: none; } }`
+      @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions { transition: none; } }`
           : ""
       }
       .ggpp-sb-plus { all: unset; pointer-events: auto; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: inherit; }

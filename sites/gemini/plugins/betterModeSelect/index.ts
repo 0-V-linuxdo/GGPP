@@ -77,7 +77,7 @@ export default definePlugin({
       .ggpp-ms:empty { display: none; }
       .ggpp-ms-chip {
         all: unset; pointer-events: auto; box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: 16px; cursor: pointer; white-space: nowrap;
-        font: 500 13px/32px "Google Sans", var(--ggpp-font); color: var(--gem-sys-color--on-surface-variant, currentColor);
+        font: 500 13px/32px "Google Sans", var(--ggpp-font); color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6));
       }
       .ggpp-ms-chip:hover { background: rgb(127 127 127 / 14%); }
       .ggpp-ms-chip[aria-pressed='true'] { color: #ff7a17; }
@@ -124,11 +124,13 @@ export default definePlugin({
       body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] .trailing-container:not(:has(*)) {
         display: none !important; width: 0 !important; min-width: 0 !important;
       }
+      @keyframes ggpp-ms-reveal-fallback {
+        to { opacity: 1; }
+      }
       .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]),
-      .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]),
-      [role="menu"]:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
-        opacity: 0 !important;
-        visibility: hidden !important;
+      .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
+        opacity: 0;
+        animation: ggpp-ms-reveal-fallback 0s 120ms forwards;
       }
       .ggpp-ms-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
       .ggpp-ms-row > span { flex: 1; min-width: 0; }
@@ -171,6 +173,8 @@ export default definePlugin({
         { width: window.innerWidth, height: window.innerHeight },
       );
       pane.style.setProperty("position", "fixed", "important");
+      pane.style.setProperty("transform", "none", "important");
+      pane.style.setProperty("margin", "0", "important");
       pane.style.setProperty("left", `${pos.left}px`, "important");
       pane.style.setProperty("right", "auto", "important");
       if (pos.bottom !== undefined) {
@@ -207,7 +211,7 @@ export default definePlugin({
         });
       }
     });
-    const overlayRoot = document.querySelector(".cdk-overlay-container") ?? document.body;
+    const overlayRoot = document.body;
     if (overlayRoot) {
       overlayObserver.observe(overlayRoot, {
         childList: true,
@@ -316,7 +320,8 @@ export default definePlugin({
     }
 
     ctx.cleanup(
-      gemini.watch("bard-mode-switcher", (sw) => {
+      gemini.watch(`bard-mode-switcher, ${gemini.SEL.modeButton}`, (sw) => {
+        if (!sw.matches("bard-mode-switcher") && sw.closest("bard-mode-switcher")) return;
         const host = sw.closest(".model-picker-container") ?? sw;
         const bar = h("span", { class: "ggpp-ms" });
         host.before(bar);

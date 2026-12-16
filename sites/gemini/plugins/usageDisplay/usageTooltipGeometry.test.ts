@@ -43,4 +43,18 @@ describe("positionUsageTooltip clamp/flip", () => {
     expect(r.top).toBe(8);
     expect(r.left).toBe(8);
   });
+
+  test("clamps horizontal cross-axis before flipping away from preferred above on right-edge dock", () => {
+    const r = positionUsageTooltip({
+      anchor: { top: 740, left: 950, width: 32, height: 32 },
+      tip: { width: 200, height: 60 },
+      viewport: { width: 1000, height: 800 },
+      gapPx: 8,
+      viewportMarginPx: 8,
+      preferred: "above",
+    });
+    expect(r.placement).toBe("above");
+    expect(r.top).toBe(672);
+    expect(r.left).toBe(792);
+  });
 });

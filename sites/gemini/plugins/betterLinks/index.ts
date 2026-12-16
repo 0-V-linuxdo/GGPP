@@ -31,8 +31,8 @@ export default definePlugin({
     const link = HEX.test(ctx.settings.linkColor) ? ctx.settings.linkColor : "#4a9eff";
     const visited = HEX.test(ctx.settings.visitedColor) ? ctx.settings.visitedColor : "#9b59b6";
     ctx.css(`
-      :is(message-content, user-query) a[href] { color: ${link} !important; text-decoration-color: ${link} !important; }
-      ${ctx.settings.enableVisitedColor ? `:is(message-content, user-query) a[href]:visited { color: ${visited} !important; text-decoration-color: ${visited} !important; }` : ""}
+      :is(message-content, [data-model-response-turn-id], user-query, [data-test-id="user-query"]) a[href] { color: ${link} !important; text-decoration-color: ${link} !important; }
+      ${ctx.settings.enableVisitedColor ? `:is(message-content, [data-model-response-turn-id], user-query, [data-test-id="user-query"]) a[href]:visited { color: ${visited} !important; text-decoration-color: ${visited} !important; }` : ""}
     `);
     if (!ctx.settings.linkifyDomains) return;
 

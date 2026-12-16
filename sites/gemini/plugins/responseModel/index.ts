@@ -138,7 +138,8 @@ export default definePlugin({
       body.ggpp-immersive-open .${BADGE_CLASS} { display: none !important; }
       model-response message-actions.hide-action-bar,
       .message-actions-hover-boundary message-actions.hide-action-bar,
-      .message-actions-hover-boundary .hide-action-bar {
+      .message-actions-hover-boundary .hide-action-bar,
+      [data-test-id="model-response"] [data-testid="chat-response-action-bar"] {
         opacity: 1 !important;
         visibility: visible !important;
       }
@@ -163,9 +164,18 @@ export default definePlugin({
         return;
       }
       const actions = response.querySelector<HTMLElement>(gemini.SEL.responseActions);
+      const firstChild = actions?.matches("[data-testid='chat-response-action-bar']")
+        ? (actions.firstElementChild as HTMLElement | null)
+        : null;
+      const islandHost =
+        firstChild &&
+        !firstChild.matches("button, [role='button'], svg") &&
+        firstChild.querySelectorAll("button, [role='button']").length >= 2
+          ? firstChild
+          : null;
       const host =
         actions?.querySelector<HTMLElement>(".buttons-container-v2, .actions-container-v2") ??
-        (actions?.matches("[data-testid='chat-response-action-bar']") ? (actions.firstElementChild as HTMLElement | null) : null) ??
+        islandHost ??
         actions;
       if (!host) return;
       const usedTitle = labelFor(response, "used") ?? text;

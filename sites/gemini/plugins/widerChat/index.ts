@@ -23,7 +23,8 @@ export default definePlugin({
       /* Gemini also caps each block inside a reply (paragraphs, lists, code) and centers it. */
       model-response message-content .markdown > *,
       model-response message-content .markdown :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table, pre, code-block, hr, response-element, .table-block-component),
-      [data-test-id="model-response"] [data-model-response-turn-id] > * {
+      [data-test-id="model-response"] [data-model-response-turn-id] > *,
+      [data-test-id="model-response"] [data-model-response-turn-id] :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table, pre, [data-testid="code-block"], hr, .table-block-component) {
         max-width: 100% !important;
       }
       ${ctx.settings.fullUserBubble ? ":is(user-query, [data-test-id='user-query']) :is(.user-query-container, .query-content, .user-query-bubble-with-background, [data-testid='user-prompt-bubble']) { max-width: 100% !important; }" : ""}

@@ -12,16 +12,21 @@ describe("nativeTooltip positioning & placement", () => {
       getBoundingClientRect: () => ({ width: 72 }),
     };
     const collapsedRailBtn = {
-      closest: (sel: string) => (sel === "side-navigation-content" ? collapsedNavByAttr : null),
+      closest: (sel: string) => (sel.includes("side-navigation-content") ? collapsedNavByAttr : null),
     } as unknown as Element;
     expect(resolvePreferredPlacement(collapsedRailBtn, "above")).toBe("right");
+
+    const islandCollapsedRailBtn = {
+      closest: (sel: string) => (sel.includes("[data-sidenav-island-root]") ? collapsedNavByAttr : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(islandCollapsedRailBtn, "above")).toBe("right");
 
     const collapsedNavByWidth = {
       getAttribute: () => null,
       getBoundingClientRect: () => ({ width: 68 }),
     };
     const narrowRailBtn = {
-      closest: (sel: string) => (sel === "side-navigation-content" ? collapsedNavByWidth : null),
+      closest: (sel: string) => (sel.includes("side-navigation-content") ? collapsedNavByWidth : null),
     } as unknown as Element;
     expect(resolvePreferredPlacement(narrowRailBtn, "above")).toBe("right");
 
@@ -31,14 +36,19 @@ describe("nativeTooltip positioning & placement", () => {
       getBoundingClientRect: () => ({ width: 280 }),
     };
     const expandedFooterBtn = {
-      closest: (sel: string) => (sel === "side-navigation-content" ? expandedRailNav : null),
+      closest: (sel: string) => (sel.includes("side-navigation-content") ? expandedRailNav : null),
     } as unknown as Element;
     expect(resolvePreferredPlacement(expandedFooterBtn, "above")).toBe("above");
 
     const topBarBtn = {
-      closest: (sel: string) => (sel === "top-bar-actions" ? {} : null),
+      closest: (sel: string) => (sel.includes("top-bar-actions") ? {} : null),
     } as unknown as Element;
     expect(resolvePreferredPlacement(topBarBtn, null)).toBe("below");
+
+    const islandHeaderBtn = {
+      closest: (sel: string) => (sel.includes("[data-testid='chat-mobile-header']") ? {} : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(islandHeaderBtn, null)).toBe("below");
 
     const footerBtn = {
       closest: () => null,

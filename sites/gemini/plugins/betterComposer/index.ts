@@ -60,7 +60,8 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
 
   if (pct === 0) {
     return `
-      hallucination-disclaimer, .hallucination-disclaimer {
+      hallucination-disclaimer, .hallucination-disclaimer,
+      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p {
         height: 0 !important;
         min-height: 0 !important;
         max-height: 0 !important;
@@ -83,7 +84,8 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
     const disclaimerPadY = Math.round(BASE_DISCLAIMER_PAD_Y_PX * factor);
     const containerPadBottom = Math.round(BASE_CONTAINER_PAD_BOTTOM_PX * factor);
     return `
-      hallucination-disclaimer, .hallucination-disclaimer {
+      hallucination-disclaimer, .hallucination-disclaimer,
+      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p {
         min-height: 0 !important;
         max-height: ${disclaimerMaxH}px !important;
         margin-top: 0 !important;

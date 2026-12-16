@@ -24,16 +24,27 @@ const ORANGE = "#ff7a17";
 export type StarHostLike = {
   querySelector(selectors: string): StarHostLike | null;
   readonly firstElementChild: StarHostLike | null;
+  matches?(selectors: string): boolean;
+  querySelectorAll?(selectors: string): ArrayLike<unknown>;
 };
 
 /** Prefer native button row; else legacy hosts in document order. */
 export function pickModelStarHost<T extends StarHostLike>(row: T): StarHostLike {
-  return (
+  const legacy =
     row.querySelector(".buttons-container-v2") ??
-    row.querySelector(".actions-container-v2, .response-actions") ??
-    row.firstElementChild ??
-    row
-  );
+    row.querySelector(".actions-container-v2, .response-actions");
+  if (legacy) return legacy;
+  const first = row.firstElementChild;
+  if (first) {
+    const hasDomChecks = typeof first.matches === "function" && typeof first.querySelectorAll === "function";
+    if (
+      !hasDomChecks ||
+      (!first.matches!("button, [role='button'], svg") && first.querySelectorAll!("button, [role='button']").length >= 2)
+    ) {
+      return first;
+    }
+  }
+  return row;
 }
 
 /** Remove btn; delete map entry only if it still references this btn. */
@@ -120,19 +131,20 @@ export default definePlugin({
     }
 
     ctx.css(`
-      .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
+      .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; flex-shrink: 0; align-self: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #8e918f)); }
       .ggpp-star-btn > * { pointer-events: none; }
       .ggpp-star-btn[hidden] { display: none; }
       model-response message-actions.hide-action-bar,
       .message-actions-hover-boundary message-actions.hide-action-bar,
-      .message-actions-hover-boundary .hide-action-bar {
+      .message-actions-hover-boundary .hide-action-bar,
+      [data-test-id="model-response"] [data-testid="chat-response-action-bar"] {
         opacity: 1 !important;
         visibility: visible !important;
       }
       user-query .ggpp-star-btn, [data-test-id="user-query"] .ggpp-star-btn { opacity: 0; pointer-events: none; }
       user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, [data-test-id="user-query"]:hover [data-testid="user-turn-actions"] .ggpp-star-btn, [data-test-id="user-query"]:focus-within [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; }
       @media (hover: none) { user-query .luminous-actions-container .ggpp-star-btn, user-query .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, [data-test-id="user-query"] [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; } }
-      .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { background: rgb(127 127 127 / 14%); }
+      .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { color: var(--gem-sys-color--on-surface, var(--ggpp-fg, currentColor)); background: var(--ggpp-hover, rgb(127 127 127 / 14%)); }
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }
       .ggpp-star-btn[aria-pressed="true"] svg { fill: currentColor; }
       .ggpp-stars-wrap { position: relative; display: inline-flex; align-items: center; pointer-events: auto; }

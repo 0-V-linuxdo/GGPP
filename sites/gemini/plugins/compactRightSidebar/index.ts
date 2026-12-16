@@ -469,7 +469,7 @@ export default definePlugin({
         font-size: 0 !important;
         line-height: 0 !important;
         letter-spacing: 0 !important;
-        color: var(--gem-sys-color--on-surface-variant, currentColor) !important;
+        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6)) !important;
         overflow: hidden !important;
         flex: 0 0 40px !important;
       }

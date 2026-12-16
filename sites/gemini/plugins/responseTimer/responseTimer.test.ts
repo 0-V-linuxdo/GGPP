@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
   findThinkingAnchor,
   formatElapsed,
+  isTimerBadgeCorrectlyPlaced,
   placeTimerBadge,
   TIMER_BADGE_CLASS,
 } from "./index";
@@ -1186,5 +1187,220 @@ console.log(JSON.stringify({
     expect(out.convBResumedText).toBe("2.0s");
     expect(out.badgesAfterHiddenComplete).toBe(0);
     expect(out.resumedNoBadgeText).toBe("7.0s");
+  });
+});
+
+describe("Island UI spark-thinking-steps-header timer placement & re-homing", () => {
+  test("isTimerBadgeCorrectlyPlaced detects preceding-sibling badge left by React reconciliation and placeTimerBadge moves it back after the header button", () => {
+    const row = makeNode("div");
+    const btn = makeNode("button");
+    btn.attributes["data-testid"] = "spark-thinking-steps-header";
+    const badge = makeNode("span");
+    badge.className = TIMER_BADGE_CLASS;
+
+    // Simulate React re-appending header button AFTER an unmanaged .ggpp-response-timer sibling
+    row.append(badge, btn);
+    const anchor = { el: btn as unknown as HTMLElement, mode: "after" as const, isThinking: true };
+    expect(isTimerBadgeCorrectlyPlaced(badge as unknown as HTMLElement, anchor)).toBe(false);
+
+    placeTimerBadge(anchor, badge as unknown as HTMLElement);
+    expect(row.children).toEqual([btn, badge]);
+    expect(isTimerBadgeCorrectlyPlaced(badge as unknown as HTMLElement, anchor)).toBe(true);
+
+    // Simulate React replacing the header button with a new button instance appended after badge
+    btn.remove();
+    const btn2 = makeNode("button");
+    btn2.attributes["data-testid"] = "spark-thinking-steps-header";
+    row.append(btn2);
+    expect(row.children).toEqual([badge, btn2]);
+    expect(isTimerBadgeCorrectlyPlaced(badge as unknown as HTMLElement, anchor)).toBe(false);
+
+    const anchor2 = { el: btn2 as unknown as HTMLElement, mode: "after" as const, isThinking: true };
+    placeTimerBadge(anchor2, badge as unknown as HTMLElement);
+    expect(row.children).toEqual([btn2, badge]);
+    expect(isTimerBadgeCorrectlyPlaced(badge as unknown as HTMLElement, anchor2)).toBe(true);
+  });
+
+  test("live tick upgrades container-attached badge and re-homes running badge to the right of spark-thinking-steps-header after React remount", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+const listeners = new Map();
+const intervals = new Map();
+let nextIv = 1;
+let now = 500_000;
+Date.now = () => now;
+globalThis.setInterval = (fn) => { const id = nextIv++; intervals.set(id, fn); return id; };
+globalThis.clearInterval = (id) => { intervals.delete(id); };
+
+function mkNode(tag, attrs = {}) {
+  const n = {
+    tagName: tag.toUpperCase(),
+    className: "",
+    dataset: {},
+    attributes: { ...attrs },
+    textContent: "",
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i > 0 ? this.parentNode.children[i - 1] : null;
+    },
+    get lastElementChild() { return this.children[this.children.length - 1] ?? null; },
+    setAttribute(k, v) { this.attributes[k] = v; },
+    getAttribute(k) { return this.attributes[k] ?? null; },
+    closest() { return null; },
+    contains(target) {
+      if (target === this) return true;
+      return this.children.some((c) => c.contains?.(target));
+    },
+    querySelector(sel) {
+      const mAttr = /^\\[([\\w-]+)=['"]([^'"]+)['"]\\]$/.exec(sel.trim());
+      if (mAttr) {
+        for (const c of this.children) {
+          if (c.attributes[mAttr[1]] === mAttr[2]) return c;
+          const hit = c.querySelector(sel);
+          if (hit) return hit;
+        }
+        return null;
+      }
+      if (sel.includes(".ggpp-response-timer")) {
+        const wantDone = sel.includes('data-state="done"');
+        for (const c of this.children) {
+          if (c.className.includes("ggpp-response-timer") && (!wantDone || c.dataset.state === "done")) return c;
+          const hit = c.querySelector(sel);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const c of node.children) {
+          if (sel.includes(".ggpp-response-timer") && c.className.includes("ggpp-response-timer")) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !this.parentNode) return null;
+      child.remove();
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, child);
+      child.parentNode = this.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    append(...nodes) {
+      for (const child of nodes) {
+        child.remove();
+        this.children.push(child);
+        child.parentNode = this;
+        child.isConnected = true;
+      }
+    },
+    remove() {
+      if (this.parentNode) {
+        const i = this.parentNode.children.indexOf(this);
+        if (i >= 0) this.parentNode.children.splice(i, 1);
+        this.parentNode = null;
+      }
+      this.isConnected = false;
+    },
+  };
+  return n;
+}
+
+const modelResp = mkNode("section", { "data-test-id": "model-response" });
+const thinkingSteps = mkNode("div", { "data-testid": "spark-thinking-steps" });
+const headerRow = mkNode("div");
+thinkingSteps.append(headerRow);
+modelResp.append(thinkingSteps);
+
+globalThis.document = {
+  hidden: false,
+  createElement: (tag) => mkNode(tag),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  querySelectorAll: () => [],
+};
+globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+
+const gemini = {
+  SEL: {
+    conversationTurn: "section[data-test-id='model-response']",
+    modelResponse: "section[data-test-id='model-response']",
+    thoughts: "[data-testid='spark-thinking-steps']",
+    userQuery: "section[data-test-id='user-query']",
+    conversationRow: "",
+    conversationLink: "",
+  },
+  route: () => ({ conversationId: "conv-island" }),
+  isGenerating: () => true,
+  qa: (sel) => (sel.includes("model-response") ? [modelResp] : []),
+  watch: () => () => {},
+  responseId: () => "r_abcdef123456",
+};
+
+const ctx = {
+  settings: { keepAfterComplete: true, showTenths: true },
+  css: () => {},
+  cleanup: () => {},
+  use: () => gemini,
+  on: (ev, fn) => listeners.set(ev, fn),
+  data: { get: () => Promise.resolve({}), set: () => {} },
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.RESPONSE_TIMER_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.RESPONSE_TIMER_INDEX);
+mod.default.start(ctx);
+
+// 1. Initially only [data-testid="spark-thinking-steps"] exists (mode="inside")
+const badge = modelResp.querySelector(".ggpp-response-timer");
+const initialParent = badge?.parentNode === thinkingSteps;
+
+// 2. Island UI mounts [data-testid="spark-thinking-steps-header"] inside headerRow
+const headerBtn1 = mkNode("button", { "data-testid": "spark-thinking-steps-header" });
+headerRow.append(headerBtn1);
+now += 1000;
+for (const fn of intervals.values()) fn();
+const afterMountOrder = headerRow.children.map((c) => c.tagName);
+
+// 3. React reconciles headerRow: removes headerBtn1 and appends headerBtn2 AFTER the unmanaged badge
+headerBtn1.remove();
+const headerBtn2 = mkNode("button", { "data-testid": "spark-thinking-steps-header" });
+headerRow.append(headerBtn2);
+const misplacedOrder = headerRow.children.map((c) => c.tagName);
+
+// 4. Next tick immediately re-homes badge back to the RIGHT of headerBtn2
+now += 1000;
+for (const fn of intervals.values()) fn();
+const rehomedOrder = headerRow.children.map((c) => c.tagName);
+
+console.log(JSON.stringify({ initialParent, afterMountOrder, misplacedOrder, rehomedOrder }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.initialParent).toBe(true);
+    expect(out.afterMountOrder).toEqual(["BUTTON", "SPAN"]);
+    expect(out.misplacedOrder).toEqual(["SPAN", "BUTTON"]);
+    expect(out.rehomedOrder).toEqual(["BUTTON", "SPAN"]);
   });
 });

@@ -44,7 +44,7 @@ export default definePlugin({
       .ggpp-chatbar-btn {
         all: unset; pointer-events: auto; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
         min-width: 36px; height: 36px; padding: 0 8px; border-radius: 18px; cursor: pointer;
-        color: var(--gem-sys-color--on-surface-variant, currentColor); font: 500 13px/1 "Google Sans", sans-serif;
+        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6)); font: 500 13px/1 "Google Sans", sans-serif;
       }
       .ggpp-chatbar-btn > * { pointer-events: none; }
       .ggpp-chatbar-btn:hover, .ggpp-chatbar-btn.ggpp-active { background: rgb(127 127 127 / 14%); }
@@ -55,6 +55,8 @@ export default definePlugin({
         grid-template-columns: auto minmax(0, 1fr) auto !important;
       }
       [data-chat-composer-dock] form > div:has(.ggpp-chatbar) > :last-child {
+        display: flex !important;
+        flex-direction: row !important;
         width: auto !important;
         min-width: 44px;
         align-items: center;

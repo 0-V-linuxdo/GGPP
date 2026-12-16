@@ -73,14 +73,33 @@ const FLIP: Record<UsageTipPlacement, UsageTipPlacement[]> = {
   after: ["after", "before", "above", "below"],
 };
 
+function clampCrossAxis(
+  pos: { top: number; left: number },
+  tip: { width: number; height: number },
+  vp: UsageTipViewport,
+  margin: number,
+  p: UsageTipPlacement,
+): { top: number; left: number } {
+  if (p === "above" || p === "below") {
+    return {
+      top: pos.top,
+      left: Math.max(margin, Math.min(pos.left, vp.width - margin - tip.width)),
+    };
+  }
+  return {
+    top: Math.max(margin, Math.min(pos.top, vp.height - margin - tip.height)),
+    left: pos.left,
+  };
+}
+
 /** Prefer preferred placement; flip through alternatives; finally clamp into viewport. */
 export function positionUsageTooltip(input: UsageTipPositionInput): UsageTipPositionResult {
   const { anchor, tip, viewport, gapPx, viewportMarginPx, preferred } = input;
   const order = FLIP[preferred];
   for (const p of order) {
-    const raw = place(anchor, tip, gapPx, p);
-    if (fits(raw, tip, viewport, viewportMarginPx)) {
-      return { ...raw, placement: p };
+    const candidate = clampCrossAxis(place(anchor, tip, gapPx, p), tip, viewport, viewportMarginPx, p);
+    if (fits(candidate, tip, viewport, viewportMarginPx)) {
+      return { ...candidate, placement: p };
     }
   }
   const fallback = place(anchor, tip, gapPx, preferred);

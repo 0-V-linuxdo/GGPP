@@ -107,13 +107,28 @@ export default definePlugin({
     ui.ensureLayer().append(hud);
     ctx.cleanup(() => hud.remove());
 
+    let hudBoxRo: ResizeObserver | null = null;
+    let hudObservedBox: HTMLElement | null = null;
+    const stopHudResizeObserver = () => {
+      hudBoxRo?.disconnect();
+      hudObservedBox = null;
+    };
+    ctx.cleanup(stopHudResizeObserver);
+
     function placeHud() {
       if (cursor < 0 || modalOpen) {
         hud.hidden = true;
+        stopHudResizeObserver();
         return;
       }
       const box = gemini.q(gemini.SEL.inputArea) ?? gemini.composer();
       if (!box) return;
+      if (typeof ResizeObserver !== "undefined" && hudObservedBox !== box) {
+        if (!hudBoxRo) hudBoxRo = new ResizeObserver(placeHud);
+        hudBoxRo.disconnect();
+        hudBoxRo.observe(box);
+        hudObservedBox = box;
+      }
       const r = box.getBoundingClientRect();
       counter.textContent = `${cursor + 1} / ${list.length}`;
       counter.setAttribute("aria-label", `Show input history (${cursor + 1} / ${list.length})`);
@@ -168,6 +183,7 @@ export default definePlugin({
         sel?.addRange(range);
       }, 0);
       placeHud();
+      requestAnimationFrame(placeHud);
     }
 
     function endBrowsing() {

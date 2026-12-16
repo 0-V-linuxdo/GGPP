@@ -22,11 +22,11 @@ export function resolvePreferredPlacement(
   anchor: Element,
   explicit?: string | null,
 ): TooltipPlacement {
-  if (isCollapsedSidenav(anchor.closest?.("side-navigation-content"))) return "right";
+  if (isCollapsedSidenav(anchor.closest?.("side-navigation-content, [data-sidenav-island-root]"))) return "right";
   if (explicit === "above" || explicit === "below" || explicit === "right" || explicit === "left") {
     return explicit;
   }
-  if (anchor.closest?.("top-bar-actions")) return "below";
+  if (anchor.closest?.("top-bar-actions, [data-testid='chat-mobile-header']")) return "below";
   return "above";
 }
 

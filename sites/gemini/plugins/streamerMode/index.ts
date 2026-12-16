@@ -3,11 +3,20 @@ import { I } from "../../../../src/lib/icons";
 import { ACCOUNT } from "../noSidebarIdentity";
 
 const AREAS = {
-  avatar: [`${ACCOUNT} .mavatar-container`, ".ggpp-custom-avatar"],
-  name: [`${ACCOUNT} .mavatar-user-info`, ".ggpp-custom-name"],
-  conversations: ["conversations-list .title-text", "top-bar-actions .conversation-title"],
-  gems: ["side-navigation-content :is(.gem-title, .bot-name, project-item-button-gem .title-text)"],
-  greeting: [".greeting-container", "h1.greeting-headline"],
+  avatar: [`${ACCOUNT} .mavatar-container`, `${ACCOUNT} a[gem-open-account-menu] > div:first-child`, ".ggpp-custom-avatar"],
+  name: [`${ACCOUNT} .mavatar-user-info`, `${ACCOUNT} a[gem-open-account-menu] > div:nth-child(2)`, ".ggpp-custom-name"],
+  conversations: [
+    "conversations-list .title-text",
+    "[data-test-id='conversation'] [data-test-id='conversation-title']",
+    "top-bar-actions .conversation-title",
+    "[data-testid='chat-mobile-header'] [data-test-id='conversation-title']",
+  ],
+  gems: [":is(side-navigation-content, [data-sidenav-island-root]) :is(.gem-title, .bot-name, project-item-button-gem .title-text)"],
+  greeting: [
+    ".greeting-container",
+    "h1.greeting-headline",
+    ":is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-test-id='model-response'])) h1:not(.ggpp-greeting)",
+  ],
 };
 
 export default definePlugin({

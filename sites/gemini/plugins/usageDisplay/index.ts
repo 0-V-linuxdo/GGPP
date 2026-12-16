@@ -388,7 +388,7 @@ export default definePlugin({
       viewportMarginPx: 8,
       showDelayMs: 400,
       hideDelayMs: 100,
-      preferredPlacement: "below",
+      preferredPlacement: "above",
       interactive: false,
     });
     usageTip.attach();

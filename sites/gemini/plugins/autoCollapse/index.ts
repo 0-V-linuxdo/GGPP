@@ -22,14 +22,14 @@ export default definePlugin({
     const gemini = ctx.use<GeminiApi>("gemini");
     const { minLines, previewLines } = ctx.settings;
     ctx.css(`
-      code-block.ggpp-collapsed pre { max-height: calc(${previewLines} * 1.5em + 24px); overflow: hidden !important; mask-image: linear-gradient(#000 60%, transparent); }
+      ${gemini.SEL.codeBlock}.ggpp-collapsed pre { max-height: calc(${previewLines} * 1.5em + 24px); overflow: hidden !important; mask-image: linear-gradient(#000 60%, transparent); }
       .ggpp-cb-toggle {
         all: unset; pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 6px 0;
-        font: 500 12px/16px var(--ggpp-font); color: var(--gem-sys-color--on-surface-variant, currentColor); cursor: pointer;
+        font: 500 12px/16px var(--ggpp-font); color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6)); cursor: pointer;
       }
       .ggpp-cb-toggle > * { pointer-events: none; }
       .ggpp-cb-toggle:hover { text-decoration: underline; }
-      code-block:not(.ggpp-collapsed) .ggpp-cb-toggle svg { transform: rotate(180deg); }
+      ${gemini.SEL.codeBlock}:not(.ggpp-collapsed) .ggpp-cb-toggle svg { transform: rotate(180deg); }
     `);
 
     const done = new WeakSet<HTMLElement>();

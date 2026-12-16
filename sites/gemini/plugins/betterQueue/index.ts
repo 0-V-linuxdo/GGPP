@@ -221,6 +221,21 @@ export default definePlugin({
     const ATTACHMENT_PREVIEW_SEL =
       "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]";
 
+    const findIslandPreviewImages = (comp: Element): HTMLImageElement[] => {
+      const dock = comp.matches("[data-chat-composer-dock]")
+        ? comp
+        : comp.querySelector("[data-chat-composer-dock]");
+      if (!dock) return [];
+      const out: HTMLImageElement[] = [];
+      for (const img of dock.querySelectorAll<HTMLImageElement>("img[src^='blob:'], img[src^='data:image/']")) {
+        if (img.closest(".ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], button[aria-label*='Avatar' i]")) {
+          continue;
+        }
+        out.push(img);
+      }
+      return out;
+    };
+
     const composerHasAttachments = (): boolean => {
       const comp = gemini.composer();
       if (!comp) return false;
@@ -228,6 +243,7 @@ export default definePlugin({
       for (const c of comp.querySelectorAll(".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]")) {
         if (c.children.length > 0) return true;
       }
+      if (findIslandPreviewImages(comp).length > 0) return true;
       return false;
     };
 
@@ -323,9 +339,12 @@ export default definePlugin({
       const comp = gemini.composer();
       if (!comp) return [];
       const recovered: File[] = [];
-      const imgs = comp.querySelectorAll<HTMLImageElement>(
-        "uploader-file-preview img, .file-preview-container img, .uploaded-file-preview img, [data-test-id*='file-preview' i] img, [data-testid*='file-preview' i] img",
+      const imgs = new Set<HTMLImageElement>(
+        comp.querySelectorAll<HTMLImageElement>(
+          "uploader-file-preview img, .file-preview-container img, .uploaded-file-preview img, [data-test-id*='file-preview' i] img, [data-testid*='file-preview' i] img",
+        ),
       );
+      for (const img of findIslandPreviewImages(comp)) imgs.add(img);
       let idx = 1;
       for (const img of imgs) {
         const src = img.currentSrc || img.src || "";
@@ -345,13 +364,40 @@ export default definePlugin({
     function clearComposerAttachments() {
       const comp = gemini.composer();
       if (!comp) return;
+      const clicked = new Set<HTMLButtonElement>();
       const btns = comp.querySelectorAll<HTMLButtonElement>(
         "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
       );
       for (const b of btns) {
         const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""}`.toLowerCase();
         if (!label.trim() || /remove|delete|cancel|close|clear|移除|删除|取消|关闭/.test(label)) {
+          clicked.add(b);
           b.click();
+        }
+      }
+      const REMOVE_RE = /remove|delete|cancel|close|clear|移除|删除|取消|关闭/i;
+      const EXCLUDE_ACTION_RE = /send|submit|dictate|microphone|mic|add|upload|attach|发送|提交|语音|添加|上传/i;
+      for (const img of findIslandPreviewImages(comp)) {
+        let cur: HTMLElement | null = img.parentElement;
+        let depth = 0;
+        while (cur && cur !== comp && depth < 5) {
+          if (cur.matches("[data-chat-composer-dock], form") || cur.querySelector("[data-lexical-editor='true'], rich-textarea")) {
+            break;
+          }
+          let foundInContainer = false;
+          for (const b of cur.querySelectorAll<HTMLButtonElement>("button")) {
+            if (clicked.has(b)) continue;
+            if (b.closest("[data-ggpp-own], .ggpp-chatbar")) continue;
+            if (b.type === "submit") continue;
+            const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""}`.trim();
+            if (!REMOVE_RE.test(label) || EXCLUDE_ACTION_RE.test(label)) continue;
+            clicked.add(b);
+            b.click();
+            foundInContainer = true;
+          }
+          if (foundInContainer) break;
+          cur = cur.parentElement;
+          depth++;
         }
       }
       for (const inp of comp.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
@@ -1175,6 +1221,8 @@ export default definePlugin({
         let lastTop = -1;
         let lastLeft = -1;
         let lastWidth = -1;
+        let ro: ResizeObserver | null = null;
+        let observedWidthRef: HTMLElement | null = null;
         const syncPos = () => {
           const liveLayer = document.getElementById("ggpp-layer");
           if (liveLayer && tray.parentElement !== liveLayer) {
@@ -1185,13 +1233,19 @@ export default definePlugin({
             lastH = lastTop = lastLeft = lastWidth = -1;
             return;
           }
-          if (!widthRef.isConnected || !slot.isConnected) {
-            const nextMount = resolveQueueMount(composer);
+          const nextMount = resolveQueueMount(composer);
+          const widthRefChanged = nextMount.widthRef !== widthRef;
+          if (!widthRef.isConnected || !slot.isConnected || widthRef === composer || widthRefChanged) {
             beforeEl = nextMount.beforeEl;
             widthRef = nextMount.widthRef;
-            if (!slot.isConnected) {
+            if (widthRefChanged && ro) {
+              if (observedWidthRef && observedWidthRef !== composer) ro.unobserve(observedWidthRef);
+              if (widthRef !== composer) ro.observe(widthRef);
+              observedWidthRef = widthRef !== composer ? widthRef : null;
+            }
+            if (!slot.isConnected || (beforeEl && beforeEl.isConnected && slot.nextElementSibling !== beforeEl)) {
               if (beforeEl && beforeEl.isConnected) beforeEl.before(slot);
-              else composer.prepend(slot);
+              else if (!slot.isConnected) composer.prepend(slot);
             }
           }
           if (tray.hidden) {
@@ -1233,11 +1287,14 @@ export default definePlugin({
         const mount: TrayMount = { tray, slot, syncPos };
         trays.add(mount);
         render();
-        const ro = new ResizeObserver(syncPos);
+        ro = new ResizeObserver(syncPos);
         ro.observe(composer);
         ro.observe(slot);
         ro.observe(tray);
-        if (widthRef !== composer) ro.observe(widthRef);
+        if (widthRef !== composer) {
+          ro.observe(widthRef);
+          observedWidthRef = widthRef;
+        }
         const composerMo = new MutationObserver(() => {
           if (!tray.hidden) requestAnimationFrame(syncPos);
         });

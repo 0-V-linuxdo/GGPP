@@ -260,11 +260,14 @@
 .ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }
 .ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
 .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }
+[data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings),
 side-navigation-content[data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { flex-direction: column; gap: 2px; }
 side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings,
 [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings { width: 32px; height: 32px; }
 side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark,
 [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }
 /* Prevent 1px unmasked text bleed past Gemini's sticky sidebar fade gradients at fractional DPR (e.g. Firefox). */
+[data-sidenav-island-root] .bottom-gradient,
 side-navigation-content .bottom-gradient { bottom: -2px !important; height: 18px !important; }
+[data-sidenav-island-root] .top-gradient,
 side-navigation-content .top-gradient { top: -2px !important; height: 18px !important; }

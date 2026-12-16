@@ -146,11 +146,31 @@ export function placeTimerBadge(anchor: ThinkingAnchor, badge: HTMLElement): boo
   return true;
 }
 
+/**
+ * True only when `badge` is still connected and sitting in the exact DOM position
+ * required by `anchor` (immediately AFTER `anchor.el` for `mode: "after"`, or as
+ * the last child inside `anchor.el` for `mode: "inside"`). Detects Island UI React
+ * reconciliations that replace or re-append `[data-testid="spark-thinking-steps-header"]`
+ * after an unmanaged `.ggpp-response-timer` sibling, leaving the pill on the left.
+ */
+export function isTimerBadgeCorrectlyPlaced(
+  badge: HTMLElement | null | undefined,
+  anchor: ThinkingAnchor | null | undefined,
+): boolean {
+  if (!badge || !anchor?.el) return false;
+  if (badge.isConnected === false || anchor.el.isConnected === false) return false;
+  if (anchor.mode === "after") {
+    return badge.parentNode === anchor.el.parentNode && badge.previousElementSibling === anchor.el;
+  }
+  return badge.parentNode === anchor.el && anchor.el.lastElementChild === badge;
+}
+
 interface ActiveTimer {
   startAt: number;
   convKey: string;
   badge: HTMLElement;
   anchoredToThinking: boolean;
+  anchor: ThinkingAnchor | null;
   intervalId: ReturnType<typeof setInterval> | null;
 }
 
@@ -476,6 +496,7 @@ export default definePlugin({
         if (!anchor) continue;
         if (placeTimerBadge(anchor, timer.badge)) {
           timer.anchoredToThinking = anchor.isThinking;
+          timer.anchor = anchor;
           pruneDuplicateBadgesInRoot(root, timer.badge);
           return true;
         }
@@ -490,6 +511,7 @@ export default definePlugin({
           }
           if (placeTimerBadge(anchor, timer.badge)) {
             timer.anchoredToThinking = anchor.isThinking;
+            timer.anchor = anchor;
             pruneDuplicateBadgesInRoot(root, timer.badge);
             return true;
           }
@@ -637,6 +659,14 @@ export default definePlugin({
       active = null;
     };
 
+    const needsBadgeRehome = (timer: ActiveTimer): boolean => {
+      if (!timer.badge.isConnected || !timer.anchoredToThinking || !timer.anchor) return true;
+      // Upgrade container-attached badges (e.g. [data-testid="spark-thinking-steps"] before
+      // spark-thinking-steps-header mounts) as soon as the header button appears.
+      if (timer.anchor.mode !== "after") return true;
+      return !isTimerBadgeCorrectlyPlaced(timer.badge, timer.anchor);
+    };
+
     const tick = () => {
       if (!active) return;
       const currentKey = bucketOf(gemini.route().conversationId);
@@ -644,7 +674,7 @@ export default definePlugin({
         detachActiveView();
         return;
       }
-      if (!active.badge.isConnected || !active.anchoredToThinking) {
+      if (needsBadgeRehome(active)) {
         attachBadge(active, null, true);
       }
       const text = formatElapsed(Date.now() - active.startAt, showTenths());
@@ -716,6 +746,7 @@ export default definePlugin({
         convKey: currentKey,
         badge,
         anchoredToThinking: false,
+        anchor: null,
         intervalId: null,
       };
 
@@ -773,7 +804,7 @@ export default definePlugin({
           : Date.now() - effectiveStart,
       );
 
-      if (!cur.badge.isConnected || !cur.anchoredToThinking) {
+      if (needsBadgeRehome(cur)) {
         attachBadge(cur, null, true);
       }
 
