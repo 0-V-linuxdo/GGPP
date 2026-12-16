@@ -328,7 +328,7 @@ export function collectComposerAppearanceDiagnostics(
 
     let box: Element | null = null;
     try {
-      box = doc.querySelector("input-container");
+      box = doc.querySelector("input-container") ?? doc.querySelector("[data-chat-composer-dock]");
     } catch {
       out.errorCode = "unknown";
       return out;
@@ -339,7 +339,9 @@ export function collectComposerAppearanceDiagnostics(
     }
 
     try {
-      out.hasInputGradient = !!box.classList?.contains?.("input-gradient");
+      out.hasInputGradient =
+        !!box.classList?.contains?.("input-gradient") ||
+        box.getAttribute?.("data-composer-backing") === "gradient";
     } catch {
       out.hasInputGradient = false;
     }
@@ -361,6 +363,7 @@ export function collectComposerAppearanceDiagnostics(
             el:
               box.querySelector?.("input-area-v2 .input-area") ??
               box.querySelector?.(".input-area") ??
+              box.querySelector?.("form") ??
               null,
             pseudo: null,
           };
@@ -387,21 +390,32 @@ export function collectComposerAppearanceDiagnostics(
       try {
         switch (role) {
           case "voice":
-            return box.querySelector?.(SEL_VOICE_CONTAINER) ?? box.querySelector?.(SEL_VOICE_CONTROL) ?? null;
+            return (
+              box.querySelector?.(SEL_VOICE_CONTAINER) ??
+              box.querySelector?.(SEL_VOICE_CONTROL) ??
+              box.querySelector?.("button[aria-label='Dictate']") ??
+              null
+            );
           case "buttonsWrapper":
-            return box.querySelector?.(SEL_BUTTONS_WRAPPER) ?? null;
+            return (
+              box.querySelector?.(SEL_BUTTONS_WRAPPER) ??
+              box.querySelector?.("form > div > :last-child") ??
+              null
+            );
           case "stop": {
             const mark = box.querySelector?.(SEL_SEND_CONTAINER + " " + SEL_STOP_MARK) ?? null;
             if (mark) return mark;
             const wrap = box.querySelector?.(SEL_SEND_CONTAINER) ?? null;
             if (wrap?.querySelector?.(SEL_STOP_MARK)) return wrap;
-            return null;
+            return box.querySelector?.("button[data-test-id='stop-button']") ?? null;
           }
           case "submit": {
             const wrap = box.querySelector?.(SEL_SEND_CONTAINER) ?? null;
-            if (!wrap) return null;
-            if (wrap.querySelector?.(SEL_STOP_MARK)) return null;
-            return wrap;
+            if (wrap) {
+              if (wrap.querySelector?.(SEL_STOP_MARK)) return null;
+              return wrap;
+            }
+            return box.querySelector?.("button[type='submit']:not([class*='ggpp-'])") ?? null;
           }
         }
       } catch {

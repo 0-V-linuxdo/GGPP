@@ -114,6 +114,7 @@ function isPinIconHost(el: Element): boolean {
   if (/\bconversation-pin-icon\b/.test(classNameOf(el))) return true;
   const name = `${el.getAttribute?.("data-mat-icon-name") || ""} ${el.getAttribute?.("fonticon") || ""}`;
   if (/\bpush_pin\b|\bkeep\b|\bpin_off\b/i.test(name)) return true;
+  if (/^(?:push_pin|keep|pin_off)$/i.test((el.textContent || "").trim())) return true;
   const own = `${el.getAttribute?.("aria-label") || ""} ${el.getAttribute?.("title") || ""}`;
   return PIN_LABEL.test(own);
 }
@@ -436,7 +437,7 @@ export default definePlugin({
     const status = new Map<string, Status>();
 
     ctx.css(`
-      gem-nav-list-item[data-test-id='conversation'] { position: relative; }
+      ${gemini.SEL.conversationRow} { position: relative; }
       .ggpp-cls { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 0; padding: 0; line-height: 1; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; color: var(--gem-sys-color--on-surface, currentColor); }
       .ggpp-cls[data-s="live"] { background: transparent; border: none; }
       .ggpp-cls[data-s="live"] .ggpp-cls-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "lumi-symbols" !important; font-size: 16px; width: 16px; height: 16px; line-height: 16px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; animation: ggpp-cls-spin 1s linear infinite; }
@@ -447,13 +448,14 @@ export default definePlugin({
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-icon { animation: none; } }
       remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; align-self: center !important; flex: none !important; min-width: 16px; height: 16px; min-height: 0 !important; line-height: 1 !important; opacity: 1 !important; visibility: visible !important; }
-      gem-nav-list-item[data-test-id='conversation'] :is(.hovered-trailing-content, .conversation-actions-container, .trailing-content):has(.ggpp-cls) { display: inline-flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-end !important; align-self: center !important; width: auto !important; min-height: 0 !important; gap: 4px; opacity: 1 !important; visibility: visible !important; }
-      gem-nav-list-item[data-test-id='conversation']:has(.ggpp-cls) .conversation-pin-icon { display: inline-flex !important; align-items: center !important; align-self: center !important; flex: none !important; margin: 0 !important; }
+      ${gemini.SEL.conversationRow} :is(.hovered-trailing-content, .conversation-actions-container, .trailing-content):has(.ggpp-cls) { display: inline-flex !important; flex-direction: row !important; flex-wrap: nowrap !important; align-items: center !important; justify-content: flex-end !important; align-self: center !important; width: auto !important; min-height: 0 !important; gap: 4px; opacity: 1 !important; visibility: visible !important; }
+      ${gemini.SEL.conversationRow}:has(.ggpp-cls) .conversation-pin-icon { display: inline-flex !important; align-items: center !important; align-self: center !important; flex: none !important; margin: 0 !important; }
       gem-nav-list-item[data-test-id='conversation']:not(:hover):not(:focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { display: none !important; }
       gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }
+      [data-test-id='conversation'] > .ggpp-cls,
       gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }
-      gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }
-      gem-nav-list-item[data-test-id='conversation']:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon), [data-mat-icon-name='flag'], [fonticon='flag'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls { display: none !important; }
+      ${gemini.SEL.conversationRow}:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }
+      ${gemini.SEL.conversationRow}:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon), [data-mat-icon-name='flag'], [fonticon='flag'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls { display: none !important; }
     `);
 
     const createNativeProgressIcon = () => {

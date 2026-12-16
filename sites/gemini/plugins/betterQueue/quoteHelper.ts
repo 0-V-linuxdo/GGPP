@@ -188,7 +188,7 @@ function collectSearchRoots(composer: Element): Element[] {
   const anchor = inputContainer ?? composer;
   let prev = anchor.previousElementSibling;
   for (let i = 0; prev && i < 2; i++, prev = prev.previousElementSibling) {
-    if (!isIgnored(prev) && !prev.querySelector?.("user-query, model-response, chat-history, infinite-scroller")) {
+    if (!isIgnored(prev) && !prev.querySelector?.("user-query, model-response, [data-test-id='user-query'], [data-test-id='model-response'], chat-history, infinite-scroller, [data-chat-scrollport]")) {
       add(prev);
     }
   }

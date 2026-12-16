@@ -72,7 +72,7 @@ export default definePlugin({
     const bars = new Set<HTMLElement>();
 
     ctx.css(`
-      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover, gem-menu) { opacity: 0 !important; pointer-events: none !important; }
+      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover, gem-menu, [role="menu"]:has([data-test-id^="bard-mode-option-"])) { opacity: 0 !important; pointer-events: none !important; }
       .ggpp-ms { display: inline-flex; align-items: center; gap: 2px; margin-inline: 2px; pointer-events: auto; position: relative; z-index: 2; }
       .ggpp-ms:empty { display: none; }
       .ggpp-ms-chip {
@@ -82,11 +82,12 @@ export default definePlugin({
       .ggpp-ms-chip:hover { background: rgb(127 127 127 / 14%); }
       .ggpp-ms-chip[aria-pressed='true'] { color: #ff7a17; }
       .ggpp-ms-chip:focus-visible { outline: 2px solid var(--ggpp-accent); }
-      body.ggpp-ms-hide bard-mode-switcher { display: none !important; }
+      body.ggpp-ms-hide :is(bard-mode-switcher, [data-test-id="bard-mode-menu-button"]) { display: none !important; }
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="chevron"],
-      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .mat-icon:last-of-type {
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .mat-icon:last-of-type,
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] svg:last-of-type {
         display: none !important; width: 0 !important; margin: 0 !important;
       }
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] {
@@ -96,13 +97,15 @@ export default definePlugin({
         gap: 0 !important; padding-inline-end: 0 !important;
       }
       body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]),
-      body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]) {
+      body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [role="menu"]:has([data-test-id^="bard-mode-option-"]) {
         min-width: 0 !important; width: auto !important;
       }
       body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) > .container,
       body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]) > .container,
       body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [role="menu"]:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu .mat-mdc-menu-panel:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu .mat-mdc-menu-content:has([data-test-id^="bard-mode-option-"]) {
         min-width: 0 !important; width: max-content !important;
@@ -120,7 +123,8 @@ export default definePlugin({
         display: none !important; width: 0 !important; min-width: 0 !important;
       }
       .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]),
-      .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
+      .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]),
+      [role="menu"]:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
         opacity: 0 !important;
         visibility: hidden !important;
       }
@@ -149,7 +153,7 @@ export default definePlugin({
     }
     function alignModelMenu(optionEl?: HTMLElement): boolean {
       if (silentDepth > 0) return false;
-      const pane = (optionEl ?? gemini.q(OPTION))?.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover");
+      const pane = (optionEl ?? gemini.q(OPTION))?.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover, [role='menu']");
       if (!pane) return false;
       const btn = trigger();
       if (!btn) {
@@ -196,7 +200,7 @@ export default definePlugin({
         void nextFrame(() => {
           const cur = gemini.q(OPTION);
           if (cur && !alignModelMenu(cur)) {
-            cur.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover")?.setAttribute("data-ggpp-ms-aligned", "1");
+            cur.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover, [role='menu']")?.setAttribute("data-ggpp-ms-aligned", "1");
           }
         });
       }
@@ -219,7 +223,7 @@ export default definePlugin({
         void nextFrame(() => {
           learn(gemini.qa(OPTION));
           if (!alignModelMenu(el)) {
-            el.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover")?.setAttribute("data-ggpp-ms-aligned", "1");
+            el.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover, [role='menu']")?.setAttribute("data-ggpp-ms-aligned", "1");
           }
         });
         window.setTimeout(() => alignModelMenu(el), 60);

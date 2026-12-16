@@ -200,7 +200,7 @@ export function isTopLevelMessageEl(el: NavEl | null | undefined): boolean {
   const parent = (el.parentElement ?? el.parentNode) as NavEl | null | undefined;
   if (parent && typeof parent.closest === "function") {
     try {
-      return !parent.closest("user-query, model-response");
+      return !parent.closest("user-query, model-response, [data-test-id='user-query'], [data-test-id='model-response']");
     } catch {
       /* parent walk */
     }
@@ -211,6 +211,10 @@ export function isTopLevelMessageEl(el: NavEl | null | undefined): boolean {
     seen.add(node);
     const tag = String(node.tagName || node.localName || "").toLowerCase();
     if (tag === "user-query" || tag === "model-response") return false;
+    const testId = typeof (node as { getAttribute?: (k: string) => string | null }).getAttribute === "function"
+      ? (node as { getAttribute: (k: string) => string | null }).getAttribute("data-test-id")
+      : null;
+    if (testId === "user-query" || testId === "model-response") return false;
     node = (node.parentElement ?? node.parentNode) as NavEl | null | undefined;
   }
   return true;
@@ -219,7 +223,7 @@ export function isTopLevelMessageEl(el: NavEl | null | undefined): boolean {
 function hasNavMedia(el: NavEl | null | undefined): boolean {
   if (!el || typeof el.querySelector !== "function") return false;
   try {
-    return !!(el.querySelector("img") || el.querySelector("uploader-file-preview, .file-preview-container *"));
+    return !!(el.querySelector("img") || el.querySelector("uploader-file-preview, .file-preview-container *, [data-testid*='file-preview' i], [data-testid*='attachment' i]"));
   } catch {
     return false;
   }

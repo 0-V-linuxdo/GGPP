@@ -56,7 +56,7 @@ export interface MenusApi {
 }
 
 function classify(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
-  const label = `${trigger.getAttribute("aria-label") ?? ""} ${trigger.getAttribute("mattooltip") ?? ""} ${trigger.dataset.testId ?? ""}`;
+  const label = `${trigger.getAttribute("aria-label") ?? ""} ${trigger.getAttribute("mattooltip") ?? ""} ${trigger.dataset.testId ?? ""} ${trigger.getAttribute("data-testid") ?? ""}`;
   const iconName = trigger.querySelector("mat-icon")?.getAttribute("fonticon") ?? trigger.querySelector("mat-icon")?.textContent?.trim() ?? "";
   if (trigger.closest(sel.modelResponse)) {
     return { location: "message", trigger, message: trigger.closest<HTMLElement>(sel.modelResponse)! };
@@ -383,12 +383,23 @@ export default definePlugin({
         el.querySelectorAll(".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon, .ggpp-smc-hide-btn").forEach((n) => n.remove());
         el.querySelectorAll(".trailing-container > *, .gem-menu-item-trailing-icon").forEach((n) => n.remove());
         const leading = [...el.querySelectorAll<HTMLElement>("gem-icon")].find((n) => !n.closest(".trailing-container") && !n.classList.contains("gem-menu-item-trailing-icon")) ?? null;
-        paintNativeLeading(leading, el, iconPaths);
         const text = [".gem-menu-item-label", ".label span", ".label"].map((sel) => el.querySelector(sel)).find(Boolean);
-        if (text) text.textContent = label;
-        else {
-          const fallback = el.querySelector(".mat-mdc-menu-item-text");
-          if (fallback && !fallback.querySelector("gem-icon")) fallback.textContent = label;
+        const fallback = !text ? el.querySelector(".mat-mdc-menu-item-text") : null;
+        if (text) {
+          paintNativeLeading(leading, el, iconPaths);
+          text.textContent = label;
+        } else if (fallback) {
+          paintNativeLeading(leading, el, iconPaths);
+          if (!fallback.querySelector("gem-icon")) fallback.textContent = label;
+        } else {
+          // Island UI / StyleX [role="menuitem"] template without Angular class names.
+          el.querySelectorAll("svg, [aria-hidden='true']").forEach((n) => n.remove());
+          const textLeaf = [...el.querySelectorAll<HTMLElement>("span, div")].find(
+            (n) => !n.children.length && (n.textContent ?? "").trim().length > 0,
+          );
+          if (textLeaf) textLeaf.textContent = label;
+          else el.replaceChildren(h("span", { class: "gem-menu-item-label" }, label));
+          paintNativeLeading(leading, el, iconPaths);
         }
       } else {
         el = h("button", { class: "mat-mdc-menu-item mat-focus-indicator lm-menu-item-theme", type: "button" }, h("span", { class: "gds-body-s gem-menu-item-label" }, label));

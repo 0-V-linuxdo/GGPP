@@ -37,7 +37,7 @@ export const SETTINGS_MENU_ITEMS: readonly SettingsMenuItemDef[] = [
 ];
 
 export const SETTINGS_PANEL_SEL =
-  ".cdk-overlay-container .mat-mdc-menu-panel, .cdk-overlay-container [role='menu'], .desktop-settings-menu";
+  ".cdk-overlay-container .mat-mdc-menu-panel, .cdk-overlay-container [role='menu'], .desktop-settings-menu, [role='menu']:not(.ggpp-native-flyout)";
 
 export const SETTINGS_ROW_SEL =
   "[role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], button.mat-mdc-menu-item, a.mat-mdc-menu-item, gem-menu-item";

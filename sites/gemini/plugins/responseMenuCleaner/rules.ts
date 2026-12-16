@@ -138,6 +138,8 @@ export const STAR_BUTTON_SEL = "button.ggpp-star-btn, .ggpp-star-btn";
 export const MORE_TRIGGER_SEL = [
   "[data-test-id='more-menu-button']",
   "[data-test-id*='more-menu' i]",
+  "[data-testid='response-more-button']",
+  "[data-testid*='more-button' i]",
   "button[aria-haspopup='menu']",
   "button[aria-label*='More' i]",
   "button[aria-label*='更多']",
@@ -194,12 +196,19 @@ const POSITIVE_RESPONSE_TEXT_SIGNALS = [
 
 const POSITIVE_RESPONSE_SELECTOR = [
   "[data-test-id*='export' i]",
+  "[data-testid*='export' i]",
   "[data-test-id*='report' i]",
+  "[data-testid*='report' i]",
   "[data-test-id*='tts' i]",
+  "[data-testid*='tts' i]",
   "[data-test-id*='listen' i]",
+  "[data-testid*='listen' i]",
   "[data-test-id*='draft-in-gmail' i]",
+  "[data-testid*='draft-in-gmail' i]",
   "[data-test-id*='modify-response' i]",
+  "[data-testid*='modify-response' i]",
   "[data-test-id*='double-check' i]",
+  "[data-testid*='double-check' i]",
   ".response-menu",
 ].join(", ");
 
@@ -238,10 +247,10 @@ export function normalizeResponseMenuLabel(raw: string): string {
 
 /** Extract `data-test-id` from an element or its first tagged descendant. */
 export function extractTestId(el: ElementLike): string {
-  const direct = el.getAttribute?.("data-test-id");
+  const direct = el.getAttribute?.("data-test-id") || el.getAttribute?.("data-testid");
   if (direct) return direct;
-  const nested = el.querySelector?.("[data-test-id]");
-  return nested?.getAttribute?.("data-test-id") ?? "";
+  const nested = el.querySelector?.("[data-test-id], [data-testid]");
+  return nested?.getAttribute?.("data-test-id") || nested?.getAttribute?.("data-testid") || "";
 }
 
 /** Extract Material icon name (`fonticon` or `data-mat-icon-name`) from an element or descendant. */

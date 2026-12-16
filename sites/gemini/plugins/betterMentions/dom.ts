@@ -11,6 +11,7 @@ export const MENTION_POPUP_SEL = [
   "at-mention-menu",
   "mention-menu",
   "[data-test-id*='mention' i]",
+  "[data-testid*='mention' i]",
   ".cdk-overlay-pane [role='listbox']",
   ".cdk-overlay-pane [role='menu']",
   ".cdk-overlay-pane .mat-mdc-menu-panel",
@@ -21,6 +22,10 @@ export const MENTION_POPUP_SEL = [
   ".cdk-overlay-popover .mat-mdc-autocomplete-panel",
   "input-container [role='listbox']",
   "input-container [role='menu']",
+  "[data-chat-composer-dock] [role='listbox']",
+  "[data-chat-composer-dock] [role='menu']",
+  "[role='listbox']",
+  "[role='menu']",
 ].join(", ");
 
 export const MENTION_ITEM_SEL = [

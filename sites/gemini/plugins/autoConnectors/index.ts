@@ -21,7 +21,7 @@ export interface AutoConnectorsApi {
 /** ChatBar order placed strictly to the left of `usageDisplay` (order: 1). */
 export const AUTO_CONNECTORS_CHATBAR_ORDER = 0;
 
-const EDITOR_CHIP_SEL = "[data-at-mention-chip], .query-mention-chip, [data-mention-name], .mention-chip";
+const EDITOR_CHIP_SEL = "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -47,7 +47,7 @@ export function readEditorChipNames(editor: Element | null | undefined): string[
   const chips = Array.from(editor.querySelectorAll<HTMLElement>(EDITOR_CHIP_SEL));
   const names: string[] = [];
   for (const chip of chips) {
-    const label = (chip.getAttribute("data-mention-name") ?? chip.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    const label = (chip.getAttribute("data-mention-tool-name") ?? chip.getAttribute("data-mention-name") ?? chip.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
     if (label && label.length <= 80) names.push(label);
   }
   return normalizeConnectorList(names);

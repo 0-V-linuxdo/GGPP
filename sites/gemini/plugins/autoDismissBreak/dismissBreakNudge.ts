@@ -7,7 +7,7 @@
 
 const HOST_TAG = "DIGITAL-WELLBEING-NUDGE";
 const GGPP_UI = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
-const MESSAGE_CONTENT_SEL = "model-response, user-query";
+const MESSAGE_CONTENT_SEL = "model-response, user-query, [data-test-id='model-response'], [data-test-id='user-query']";
 const HOURGLASS_RE = /^(?:hourglass_empty|hourglass)/i;
 const DIALOG_HOST_SEL = '[role="dialog"], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover';
 const BREAK_COPY_RE =

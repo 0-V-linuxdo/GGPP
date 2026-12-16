@@ -17,6 +17,13 @@ const BADGE_CLASS = "ggpp-reply-model";
 
 export function responseIdOfElement(message: Element | null | undefined): string | null {
   if (!message) return null;
+  const directTurnId =
+    message.getAttribute?.("data-model-response-turn-id") ||
+    message.querySelector<HTMLElement>("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id");
+  if (directTurnId) {
+    const rid = normalizeResponseId(directTurnId);
+    if (rid) return rid;
+  }
   const mc = message.querySelector<HTMLElement>("message-content[id]");
   if (mc?.id) {
     const rid = normalizeResponseId(mc.id);
@@ -27,7 +34,9 @@ export function responseIdOfElement(message: Element | null | undefined): string
     const rid = normalizeResponseId(inner.id);
     if (rid) return rid;
   }
-  const conv = message.closest<HTMLElement>(".conversation-container[id]");
+  const conv = message.closest<HTMLElement>(
+    ".conversation-container[id], [data-testid='latest-turn-exchange'][id], article[aria-label='Conversation'] > div > div[id]",
+  );
   if (conv?.id) {
     const rid = normalizeResponseId(conv.id);
     if (rid) return rid;

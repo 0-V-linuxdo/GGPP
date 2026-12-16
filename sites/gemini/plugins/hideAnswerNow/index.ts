@@ -10,8 +10,12 @@ export const HIDE_ANSWER_NOW_CSS = `
 [${ANSWER_NOW_ATTR}="1"],
 button[data-test-id="answer-now-button"],
 [data-test-id="answer-now-button"],
+button[data-testid="answer-now-button"],
+[data-testid="answer-now-button"],
 button[data-test-id="skip-thinking-button"],
 [data-test-id="skip-thinking-button"],
+button[data-testid="skip-thinking-button"],
+[data-testid="skip-thinking-button"],
 .answer-now-button,
 .skip-thinking-button {
   display: none !important;
@@ -19,7 +23,7 @@ button[data-test-id="skip-thinking-button"],
 `;
 
 const BUTTON_SEL = 'button, [role="button"]';
-const EXCLUDED_ANCESTOR_SEL = "#ggpp-layer, .markdown, .response-content, user-query";
+const EXCLUDED_ANCESTOR_SEL = '#ggpp-layer, .markdown, .response-content, user-query, [data-test-id="user-query"], [data-model-response-turn-id]';
 
 function normalizeLabel(text: string | null | undefined): string {
   return String(text ?? "").replace(/\s+/g, " ").trim();
@@ -33,7 +37,7 @@ export function isAnswerNowButton(el: Element | null | undefined): boolean {
   const cls = typeof el.className === "string" ? el.className : "";
   if (/\bggpp-/.test(cls)) return false;
 
-  const testId = (el.getAttribute("data-test-id") ?? "").trim().toLowerCase();
+  const testId = (el.getAttribute("data-test-id") ?? el.getAttribute("data-testid") ?? "").trim().toLowerCase();
   if (testId === "answer-now-button" || testId === "skip-thinking-button") return true;
 
   const text = normalizeLabel(el.textContent);

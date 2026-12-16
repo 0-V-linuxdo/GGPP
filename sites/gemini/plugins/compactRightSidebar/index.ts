@@ -52,9 +52,16 @@ const EXCLUDED_CONTROL_SEL = [
   ".conversation-title",
   "[data-test-id*='conversation-title' i]",
   "side-navigation-content",
+  "[data-sidenav-island-root]",
+  "[data-test-id='side-nav']",
+  "[data-test-id='side-nav-open-button']",
+  "[data-test-id='side-nav-close-button']",
   "input-container",
+  "[data-chat-composer-dock]",
   "user-query",
+  "[data-test-id='user-query']",
   "model-response",
+  "[data-test-id='model-response']",
   ".cdk-overlay-container",
   "a[href*='accounts.google.com']",
   "[class*='gb_']",
@@ -72,7 +79,7 @@ const EXCLUDED_COMPUTER_LABEL_RE =
 const EXCLUDED_PROMO_TEXT_RE =
   /^(?:(?:upgrade|try gemini|get app|subscribe|google one|get gemini)\b|升级|试用|获取应用)/i;
 
-const ICON_HOST_SEL = "mat-icon, gem-icon, .google-symbols, .lumi-symbols, .material-icons";
+const ICON_HOST_SEL = "mat-icon, gem-icon, .google-symbols, .lumi-symbols, .material-icons, span[aria-hidden='true']";
 
 const EXCLUDED_COMPUTER_ICON_RE =
   /^(?:computer|desktop_windows|desktop_mac|laptop|laptop_mac|laptop_windows|laptop_chromebook)$/i;
@@ -249,7 +256,7 @@ export function isRightSidebarEntryCandidate(btn: Element): boolean {
 export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLElement[] {
   const scopes = new Set<ParentNode>();
   try {
-    for (const tb of root.querySelectorAll?.("top-bar-actions") ?? []) {
+    for (const tb of root.querySelectorAll?.("top-bar-actions, [data-testid='chat-mobile-header'], [data-header-mode]") ?? []) {
       scopes.add(tb);
     }
     for (const more of root.querySelectorAll?.("conversation-actions-icon") ?? []) {

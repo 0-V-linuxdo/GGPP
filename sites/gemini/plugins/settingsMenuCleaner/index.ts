@@ -198,12 +198,12 @@ function extractRowText(row: Element): string {
   );
   if (labelEl) {
     const clone = labelEl.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
+    clone.querySelectorAll?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
     const t = normalizeSettingsItemLabel(clone.textContent ?? "");
     if (t) return t;
   }
   const clone = row.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
+  clone.querySelectorAll?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
   return normalizeSettingsItemLabel(clone.textContent ?? "");
 }
 

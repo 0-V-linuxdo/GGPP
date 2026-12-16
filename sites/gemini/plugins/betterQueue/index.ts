@@ -219,13 +219,13 @@ export default definePlugin({
     let bypassSendClick = false;
     const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
     const ATTACHMENT_PREVIEW_SEL =
-      "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]";
+      "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]";
 
     const composerHasAttachments = (): boolean => {
       const comp = gemini.composer();
       if (!comp) return false;
       if (comp.querySelector("uploader-file-preview, user-query-file-preview, .uploaded-file-preview")) return true;
-      for (const c of comp.querySelectorAll(".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]")) {
+      for (const c of comp.querySelectorAll(".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]")) {
         if (c.children.length > 0) return true;
       }
       return false;
@@ -324,7 +324,7 @@ export default definePlugin({
       if (!comp) return [];
       const recovered: File[] = [];
       const imgs = comp.querySelectorAll<HTMLImageElement>(
-        "uploader-file-preview img, .file-preview-container img, .uploaded-file-preview img, [data-test-id*='file-preview' i] img",
+        "uploader-file-preview img, .file-preview-container img, .uploaded-file-preview img, [data-test-id*='file-preview' i] img, [data-testid*='file-preview' i] img",
       );
       let idx = 1;
       for (const img of imgs) {
@@ -346,7 +346,7 @@ export default definePlugin({
       const comp = gemini.composer();
       if (!comp) return;
       const btns = comp.querySelectorAll<HTMLButtonElement>(
-        "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button",
+        "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
       );
       for (const b of btns) {
         const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""}`.toLowerCase();

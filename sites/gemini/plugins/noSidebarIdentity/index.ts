@@ -20,12 +20,14 @@ export default definePlugin({
   start(ctx) {
     const r: string[] = [];
     const { hideName, hidePlan } = ctx.settings;
-    if (hideName) r.push(`${ACCOUNT} .mavatar-user-name`, ".ggpp-custom-name");
-    if (hidePlan) r.push(`${ACCOUNT} .mavatar-tier-enterprise-labels`);
-    if (hideName && hidePlan) r.push(`${ACCOUNT} .mavatar-user-info`);
+    const ISLAND_TEXT = `${ACCOUNT} a[gem-open-account-menu] > div:nth-child(2)`;
+    if (hideName) r.push(`${ACCOUNT} .mavatar-user-name`, `${ISLAND_TEXT} > span:first-child`, ".ggpp-custom-name");
+    if (hidePlan) r.push(`${ACCOUNT} .mavatar-tier-enterprise-labels`, `${ISLAND_TEXT} > div`);
+    if (hideName && hidePlan) r.push(`${ACCOUNT} .mavatar-user-info`, ISLAND_TEXT);
     if (ctx.settings.hideEmail) {
       // The email only lives in the avatar link's label (read by tooltips and screen readers).
-      const link = () => document.querySelector<HTMLAnchorElement>(`${ACCOUNT} a[aria-label^='Google Account']`);
+      const link = () =>
+        document.querySelector<HTMLAnchorElement>(`${ACCOUNT} :is(a[aria-label^='Google Account'], a[gem-open-account-menu][aria-label])`);
       const scrub = () => {
         const a = link();
         const label = a?.getAttribute("aria-label");

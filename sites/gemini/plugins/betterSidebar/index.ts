@@ -124,17 +124,17 @@ export default definePlugin({
         position: absolute; left: 4px; top: 50%; transform: translateY(-50%); z-index: 2; width: 16px; height: 16px; margin: 0;
         accent-color: var(--ggpp-accent); cursor: pointer; opacity: 0; pointer-events: none;
       }
-      gem-nav-list-item[data-test-id='conversation'] { position: relative; }
-      gem-nav-list-item[data-test-id='conversation']:hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check { opacity: 1; pointer-events: auto; }
-      gem-nav-list-item.ggpp-sb-selected > a { background: color-mix(in srgb, var(--ggpp-accent) 14%, transparent) !important; }
+      ${gemini.SEL.conversationRow} { position: relative; }
+      ${gemini.SEL.conversationRow}:hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check { opacity: 1; pointer-events: auto; }
+      ${gemini.SEL.conversationRow}.ggpp-sb-selected > a { background: color-mix(in srgb, var(--ggpp-accent) 14%, transparent) !important; }
       .ggpp-sb-bar {
         display: flex; align-items: center; gap: 6px; margin: 4px 8px; padding: 6px 6px 6px 12px; border-radius: 18px;
         background: var(--ggpp-surface-2); color: var(--ggpp-fg); font: 500 12px/16px var(--ggpp-font);
       }
       .ggpp-sb-bar span { flex: 1; }
       .ggpp-sb-bar .ggpp-btn { height: 28px; padding: 0 12px; font-size: 12px; }
-      side-navigation-content [${FOLD_ATTR}="1"],
-      gem-nav-list-item[${FOLD_ATTR}="1"],
+      ${gemini.SEL.sidenav} [${FOLD_ATTR}="1"],
+      gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
       @keyframes ggpp-bs-reveal-fallback { to { opacity: 1; } }
       .cdk-overlay-popover gem-menu:has(> gem-menu-item.overflow-menu-item):not([data-ggpp-bs-ready="1"]) {
         opacity: 0;
@@ -202,7 +202,7 @@ export default definePlugin({
         (e) => {
           const t = eventElement(e.target);
           const nav = t?.closest?.(gemini.SEL.sidenav);
-          if (!nav || t?.closest("a, button, input, textarea, [role='button'], [role='menuitem'], sidenav-mavatar-footer, .ggpp-sb-bar")) return;
+          if (!nav || t?.closest(`a, button, input, textarea, [role='button'], [role='menuitem'], ${gemini.SEL.accountFooter}, .ggpp-sb-bar`)) return;
           if (getSelection()?.toString()) return;
           gemini.toggleSidenav();
         },
@@ -265,7 +265,7 @@ export default definePlugin({
         folded.clear();
         const newChatTargets = new Set<HTMLElement>();
         let newChatListItem: HTMLElement | null = null;
-        for (const el of document.querySelectorAll<HTMLElement>("side-navigation-content [data-test-id='new-chat-button'], bard-sidenav [data-test-id='new-chat-button']")) {
+        for (const el of document.querySelectorAll<HTMLElement>(`${gemini.SEL.sidenav} [data-test-id='new-chat-button'], bard-sidenav [data-test-id='new-chat-button']`)) {
           const host = el.closest<HTMLElement>("gem-nav-list-item, side-nav-action-button") ?? el;
           newChatTargets.add(host);
           if (!newChatListItem && host.tagName.toLowerCase() === "gem-nav-list-item") newChatListItem = host;
@@ -515,7 +515,7 @@ export default definePlugin({
       };
 
       ctx.cleanup(
-        gemini.watch("side-navigation-content", (nav) => {
+        gemini.watch(gemini.SEL.sidenav, (nav) => {
           syncSidebar();
           const mo = new MutationObserver((records) => {
             if (mutatingSidebar) return;
@@ -655,7 +655,10 @@ export default definePlugin({
           );
         }
         bar.querySelector("span")!.textContent = `Selected · ${selected.size}`;
-        const header = gemini.q(`${SECTION("chats")} .expandable-section-header-row`);
+        const header =
+          gemini.q(`${SECTION("chats")} .expandable-section-header-row`) ??
+          gemini.q("[data-test-id='side-nav'] nav[aria-label='Recent chats']") ??
+          rows[0]?.parentElement;
         if (header && bar.nextElementSibling !== header) header.before(bar);
       }
 

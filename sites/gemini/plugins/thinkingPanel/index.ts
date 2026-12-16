@@ -9,9 +9,9 @@ export interface ThinkingPanelOptions {
 }
 
 const THINKING_HOST_SEL =
-  ':is(model-thoughts, thinking-overlay, thought-process, thinking-process, [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="trajectory" i], [data-test-id*="thought" i], [data-test-id*="thinking" i])';
+  ':is(model-thoughts, thinking-overlay, thought-process, thinking-process, [data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="trajectory" i], [data-test-id*="thought" i], [data-test-id*="thinking" i], [data-testid*="thought" i], [data-testid*="thinking" i])';
 
-const THINKING_SCOPED_HOST_SEL = `:is(model-thoughts, thinking-overlay, :is(model-response, .conversation-container) ${THINKING_HOST_SEL})`;
+const THINKING_SCOPED_HOST_SEL = `:is(model-thoughts, thinking-overlay, [data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], :is(model-response, [data-test-id="model-response"], .conversation-container, [data-testid="latest-turn-exchange"]) ${THINKING_HOST_SEL})`;
 
 export const CLEAN_BG_ATTR = "data-ggpp-tp-clean";
 export const CLEAN_PSEUDO_ATTR = "data-ggpp-tp-clean-pseudo";
@@ -111,7 +111,8 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .thinking-content,
         .thoughts-preview,
         .thoughts-content-expanded,
-        .mat-expansion-panel-body
+        .mat-expansion-panel-body,
+        [data-testid="spark-thinking-steps"] > :not(:first-child)
       ) {
         overflow-y: auto !important;
         overscroll-behavior: contain;
@@ -130,7 +131,8 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .thoughts-container[aria-expanded="true"],
         .mat-expanded .mat-expansion-panel-body,
         [data-expanded="true"] .thoughts-content,
-        .thoughts-content:not(.collapsed)
+        .thoughts-content:not(.collapsed),
+        [data-testid="spark-thinking-steps"]:has([data-testid="spark-thinking-steps-header"][aria-expanded="true"]) > :not(:first-child)
       ) {
         max-height: ${maxHeight}px !important;
         overflow-y: auto !important;

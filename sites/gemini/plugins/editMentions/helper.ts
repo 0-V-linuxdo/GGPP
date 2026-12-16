@@ -49,13 +49,17 @@ const EXCLUDED_INPUT_ANCESTOR_SEL = [
   "input-container",
   "input-area-v2",
   "[data-test-id='input-area']",
+  "[data-chat-composer-dock]",
+  "[data-test-id='prompt-input']",
   "side-navigation-content",
   "bard-sidenav",
+  "[data-sidenav-island-root]",
   ".ql-clipboard",
 ].join(", ");
 
 const EDIT_HOST_ANCESTOR_SEL = [
   "user-query",
+  "[data-test-id='user-query']",
   "user-query-content",
   ".edit-rich-textarea",
   ".edit-container",

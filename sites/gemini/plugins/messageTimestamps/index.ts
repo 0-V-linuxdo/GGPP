@@ -681,7 +681,7 @@ export default definePlugin({
         const clone = userEl.cloneNode(true) as HTMLElement;
         clone
           .querySelectorAll?.(
-            ".cdk-visually-hidden, .sr-only, .visually-hidden, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, script, style, [class*='ggpp-'], [id^='ggpp-']",
+            ".cdk-visually-hidden, .sr-only, .visually-hidden, message-actions, .luminous-actions-container, .query-content-actions, [data-testid='user-turn-actions'], [data-testid='user-submitted-quotes'], button, svg, mat-icon, gem-icon, script, style, [class*='ggpp-'], [id^='ggpp-']",
           )
           .forEach((n) => n.remove());
         const fallback = normalizePromptTextForHash(clone.textContent ?? "");
@@ -1344,7 +1344,7 @@ export default definePlugin({
           }
         }
         for (const media of el.querySelectorAll<HTMLElement>(
-          "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *",
+          "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *, [data-testid='user-submitted-quotes']",
         )) {
           const r = media.getBoundingClientRect();
           if (r.width <= 0 || r.height <= 0) continue;

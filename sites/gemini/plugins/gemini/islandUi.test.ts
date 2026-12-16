@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { SEL, isActionableSendButton } from "./index";
 import { placeComposerChatBar } from "../chatBar/placeComposerChatBar";
 import { resolveQueueMount } from "../betterQueue/index";
-import { findThinkingTimerHost } from "../responseTimer/index";
+import { findThinkingAnchor } from "../responseTimer/index";
 
 class FakeEl {
   tagName: string;
@@ -149,14 +149,14 @@ describe("Gemini Neon React + StyleX Island UI adaptation", () => {
     expect(isActionableSendButton(sendBtn)).toBe(true);
   });
 
-  test("findThinkingTimerHost locates spark-thinking-steps-header in Island model-response", () => {
+  test("findThinkingAnchor locates spark-thinking-steps-header in Island model-response", () => {
     const headerBtn = new FakeEl("button", { "data-testid": "spark-thinking-steps-header" });
     const resp = new FakeEl("section", { "data-test-id": "model-response" }, [
       new FakeEl("div", { "data-testid": "spark-thinking-steps" }, [
         new FakeEl("div", { "data-testid": "chat-turn-thinking" }, [headerBtn]),
       ]),
     ]);
-    const host = findThinkingTimerHost(resp as unknown as HTMLElement);
+    const host = findThinkingAnchor(resp as unknown as HTMLElement);
     expect(host?.el).toBe(headerBtn as unknown as HTMLElement);
   });
 

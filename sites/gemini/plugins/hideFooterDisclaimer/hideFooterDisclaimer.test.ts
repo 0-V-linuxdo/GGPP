@@ -15,6 +15,8 @@ describe("hideFooterDisclaimer CSS", () => {
     expect(FOOTER_DISCLAIMER_SELECTORS).toEqual([
       "hallucination-disclaimer",
       ".hallucination-disclaimer",
+      "[data-chat-composer-dock] [data-test-id*='disclaimer' i]",
+      "[data-chat-composer-dock] [data-testid*='disclaimer' i]",
     ]);
     expect(FOOTER_DISCLAIMER_CSS).toBe(
       `${FOOTER_DISCLAIMER_SELECTORS.join(", ")} { visibility: hidden !important; }`,

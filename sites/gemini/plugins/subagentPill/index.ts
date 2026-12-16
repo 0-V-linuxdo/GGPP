@@ -55,6 +55,9 @@ const ZH_COMPLETED_OF_RE = /(\d+)\s*个?子代理中有\s*(\d+)\s*个?(?:已完�
 const SUBAGENT_CANDIDATE_SEL = [
   "model-thoughts",
   "[data-test-id*='subagent' i]",
+  "[data-testid*='subagent' i]",
+  "[data-testid='spark-thinking-steps']",
+  "[data-testid='chat-turn-thinking']",
   "[class*='subagent' i]",
   "[class*='thought' i]",
   "[class*='thinking' i]",
@@ -211,7 +214,7 @@ export function findActiveSubagentStatus(
       const el = candidates[i];
       if (
         typeof el.closest === "function" &&
-        (el.closest("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, #ggpp-layer, .ggpp-queue, .ggpp-queue-tray, message-content, .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, pre, code, blockquote, input-container, input-area-v2, rich-textarea") ||
+        (el.closest("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, #ggpp-layer, .ggpp-queue, .ggpp-queue-tray, message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], rich-textarea") ||
           (userSel && el.closest(userSel)))
       ) {
         continue;
@@ -278,6 +281,7 @@ const ALIGN_REF_SELECTORS = [
   "input-area-v2",
   ".text-input-field",
   ".input-area-container",
+  "form",
 ] as const;
 
 /**
@@ -287,7 +291,8 @@ const ALIGN_REF_SELECTORS = [
 export function resolvePillMount(composer: HTMLElement): PillMountTarget {
   const areaContainer = composer.querySelector<HTMLElement>(".input-area-container");
   const inputAreaV2 = composer.querySelector<HTMLElement>("input-area-v2");
-  const beforeEl = areaContainer ?? inputAreaV2 ?? null;
+  const islandForm = composer.querySelector<HTMLElement>("form");
+  const beforeEl = areaContainer ?? inputAreaV2 ?? islandForm ?? null;
 
   let firstMatch: HTMLElement | null = null;
   for (const sel of ALIGN_REF_SELECTORS) {

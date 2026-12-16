@@ -113,7 +113,7 @@ export default definePlugin({
       if (cached && cached.raw === m.text && !(m.role === "model" && gemini.isGenerating())) return cached.out;
       let text = navLabelText(m.text);
       const isFallback = !text;
-      if (!text) text = m.el.querySelector("img") ? "Image" : m.el.querySelector("uploader-file-preview, .file-preview-container *") ? "Attachment" : m.role === "model" && gemini.isGenerating() ? "Writing…" : "…";
+      if (!text) text = m.el.querySelector("img") ? "Image" : m.el.querySelector("uploader-file-preview, .file-preview-container *, [data-testid*='file-preview' i], [data-testid*='attachment' i]") ? "Attachment" : m.role === "model" && gemini.isGenerating() ? "Writing…" : "…";
       const out = truncate(text, 61);
       if (!isFallback || out === "Image" || out === "Attachment") {
         labels.set(m.el, { raw: m.text, out });
@@ -331,7 +331,7 @@ export default definePlugin({
 
     function flash(el: HTMLElement) {
       if (jumpEffect === "none") return;
-      const target = el.querySelector<HTMLElement>(".user-query-bubble-with-background, .markdown-main-panel") ?? el;
+      const target = el.querySelector<HTMLElement>(".user-query-bubble-with-background, [data-testid='user-prompt-bubble'], .markdown-main-panel, [data-model-response-turn-id]") ?? el;
       target.classList.add("ggpp-nav-flash");
       const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1000 : 2000;
       setTimeout(() => target.classList.remove("ggpp-nav-flash"), ms);

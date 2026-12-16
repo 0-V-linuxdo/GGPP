@@ -593,7 +593,7 @@ export default definePlugin({
       (e) => {
         if (!ctx.settings.shortcut) return;
         if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || (e.key !== "," && e.code !== "Comma")) return;
-        if (isEditable(e.target) && !eventElement(e.target)?.closest?.("rich-textarea")) return;
+        if (isEditable(e.target) && !eventElement(e.target)?.closest?.("rich-textarea, [data-chat-composer-dock]")) return;
         e.preventDefault();
         e.stopPropagation();
         if (open) open.close();

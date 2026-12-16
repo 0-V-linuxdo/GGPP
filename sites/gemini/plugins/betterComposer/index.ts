@@ -93,7 +93,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
         line-height: 1.15 !important;
         overflow: hidden !important;
       }
-      input-container, input-container .input-area-container {
+      input-container, input-container .input-area-container, [data-chat-composer-dock] {
         padding-bottom: ${containerPadBottom}px !important;
         margin-bottom: 0 !important;
       }
@@ -102,7 +102,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
 
   const extraPx = Math.round(((pct - 100) / 100) * BASE_TOTAL_BOTTOM_PX);
   return `
-      input-container {
+      input-container, [data-chat-composer-dock] {
         padding-bottom: ${extraPx}px !important;
       }
     `;
@@ -113,9 +113,9 @@ export function buildComposerOpacityCss(opacity: unknown, blur: unknown): string
   if (op >= 100) return "";
   const bl = normalizeBlur(blur);
   return `
-      input-container.input-gradient, input-container, input-container .input-area-container, input-area-v2 { background: transparent !important; box-shadow: none !important; }
-      input-container::before, input-container::after { background: none !important; }
-      input-area-v2 .input-area {
+      input-container.input-gradient, input-container, input-container .input-area-container, input-area-v2, [data-chat-composer-dock] { background: transparent !important; box-shadow: none !important; }
+      input-container::before, input-container::after, [data-chat-composer-dock]::before, [data-chat-composer-dock]::after { background: none !important; }
+      input-area-v2 .input-area, [data-chat-composer-dock] form {
         border-radius: var(--ggpp-composer-radius, 32px) !important;
         border: 1px solid var(--gem-sys-color--outline-variant, color-mix(in srgb, currentColor 18%, transparent)) !important;
         box-sizing: border-box;
@@ -218,7 +218,7 @@ export default definePlugin({
       if (op < 100) {
         if (!stopWatch) {
           // Gemini rounds the outer box; give the inner surface the same radius once it is see-through.
-          stopWatch = gemini.watch("input-area-v2", (box) => {
+          stopWatch = gemini.watch("input-area-v2, [data-chat-composer-dock] form", (box) => {
             const r = getComputedStyle(box).borderTopLeftRadius;
             if (r && r !== "0px") box.style.setProperty("--ggpp-composer-radius", r);
             return () => box.style.removeProperty("--ggpp-composer-radius");

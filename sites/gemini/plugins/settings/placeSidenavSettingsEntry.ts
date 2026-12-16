@@ -13,7 +13,8 @@ const SETTINGS_LABELS = ["Settings", "设置", "設定"] as const;
 export function findSidenavSettingsGear(footer: HTMLElement): HTMLElement | null {
   const byClass =
     (footer.querySelector(GEAR) as HTMLElement | null) ??
-    (footer.querySelector(GEAR_CLASS) as HTMLElement | null);
+    (footer.querySelector(GEAR_CLASS) as HTMLElement | null) ??
+    (footer.querySelector("[data-test-id='settings-and-help-button']") as HTMLElement | null);
   if (byClass) return byClass;
   for (const label of SETTINGS_LABELS) {
     const labeled = footer.querySelector(`button[aria-label='${label}']`) as HTMLElement | null;

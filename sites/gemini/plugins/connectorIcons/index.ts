@@ -39,7 +39,7 @@ const CHIP_ENHANCED_CLASS = "ggpp-ci-chip-enhanced";
 const COMPACT_ROOT_CLASS = "ggpp-ci-compact";
 const ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
 const NATIVE_CHIP_SEL =
-  "[data-at-mention-chip], .query-mention-chip, [data-mention-name], .mention-chip";
+  "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
 
 function iconSignature(isDark: boolean, resolved: ResolvedConnectorIcon): string {
   if (resolved.kind === "url") {
@@ -535,6 +535,7 @@ export default definePlugin({
         }
 
         const rawName =
+          chip.getAttribute("data-mention-tool-name") ||
           chip.getAttribute("data-mention-name") ||
           chip.getAttribute("aria-label") ||
           chip.textContent ||

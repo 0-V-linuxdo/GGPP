@@ -25,7 +25,7 @@ export default definePlugin({
     const searchRoot = (): ParentNode => {
       const composer = gemini.composer();
       if (composer) {
-        const host = composer.closest("chat-window, modular-zero-state, prompt-flow-bar, main, [role='main']");
+        const host = composer.closest("chat-window, modular-zero-state, prompt-flow-bar, [data-chat-island-root], [data-chat-container], main, [role='main']");
         if (host) return host;
         return composer.parentElement?.parentElement ?? composer.parentElement ?? composer;
       }
@@ -62,7 +62,7 @@ export default definePlugin({
       btn.click();
     };
     ctx.cleanup(gemini.watch(gemini.SEL.sparkToggle, () => void setTimeout(tryEnable, 150)));
-    ctx.cleanup(gemini.watch("input-container, modular-zero-state", () => void setTimeout(tryEnable, 150)));
+    ctx.cleanup(gemini.watch("input-container, modular-zero-state, [data-chat-composer-dock]", () => void setTimeout(tryEnable, 150)));
     ctx.on("gemini:route", ({ route }) => {
       if (!route.isHome) doneFor = "";
       setTimeout(tryEnable, 300);

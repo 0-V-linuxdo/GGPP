@@ -31,7 +31,7 @@ export default definePlugin({
       ::highlight(ggpp-quote) { background-color: color-mix(in srgb, #f59e0b 45%, transparent); }
       .ggpp-quote-box { outline: 2px solid #f59e0b; outline-offset: 3px; border-radius: 6px; }
       @media (prefers-reduced-motion: reduce) { .ggpp-quote-box { outline: none; background: rgb(127 127 127 / 14%); } }
-      ${ctx.settings.jumpToPassage ? "user-query :is(.ggpp-uq, .ggpp-quote-line) { cursor: pointer; }" : ""}
+      ${ctx.settings.jumpToPassage ? ':is(user-query, [data-test-id="user-query"]) :is(.ggpp-uq, .ggpp-quote-line, [data-testid="user-submitted-quote"]) { cursor: pointer; }' : ""}
     `);
 
     // ---------- jump to passage ----------
@@ -39,7 +39,9 @@ export default definePlugin({
 
     // Mark lines in your messages that start with ">" (when UserQuotes is off they keep the marker).
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.userQuery} ${gemini.SEL.userLine}`, (line) => {
+      gemini.watch(
+        `${gemini.SEL.userQuery} :is(${gemini.SEL.userLine}, [data-testid="user-prompt-content"] > p, [data-testid="user-prompt-content"] > div, [data-testid="user-prompt-content"]:not(:has(> p, > div)))`,
+        (line) => {
         if (/^\s*>/.test(line.textContent ?? "")) line.classList.add("ggpp-quote-line");
         return () => line.classList.remove("ggpp-quote-line");
       }),
@@ -110,7 +112,9 @@ export default definePlugin({
       "click",
       (e) => {
         if (e.button !== 0 || getSelection()?.toString()) return;
-        const line = eventElement(e.target)?.closest?.<HTMLElement>("user-query :is(.ggpp-uq, .ggpp-quote-line, blockquote)");
+        const line = eventElement(e.target)?.closest?.<HTMLElement>(
+          ':is(user-query, [data-test-id="user-query"]) :is(.ggpp-uq, .ggpp-quote-line, blockquote, [data-testid="user-submitted-quote"])',
+        );
         const user = line?.closest<HTMLElement>(gemini.SEL.userQuery);
         if (!line || !user) return;
         if (jump(user, line.textContent ?? "")) {

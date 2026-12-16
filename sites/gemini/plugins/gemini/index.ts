@@ -28,7 +28,7 @@ export const SEL = {
   conversationTurn: ":is(.conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id])",
   userQuery: ":is(user-query, [data-test-id='user-query'])",
   userText: ":is(.query-text, [data-testid='user-prompt-content'])",
-  userLine: ":is(.query-text-line, .query-bullet-item)",
+  userLine: ":is(.query-text-line, .query-bullet-item, [data-testid='user-prompt-content'] > :is(p, div))",
   userBubble: ":is(.user-query-bubble-with-background, [data-testid='user-prompt-bubble'])",
   modelResponse: ":is(model-response, [data-test-id='model-response'])",
   sparkToggle: "chat-spark-toggle",
@@ -49,7 +49,7 @@ export const SEL = {
   stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[data-test-id='stop-button'], button[aria-label='Stop response'], button[aria-label*='停止'])",
   mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'])",
   sidenav: ":is(side-navigation-content, [data-sidenav-island-root])",
-  sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
+  sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
   conversationRow: ":is(gem-nav-list-item[data-test-id='conversation'], [data-test-id='conversation'])",
   conversationTitle: ":is(.title-text, [data-test-id='conversation-title'])",
   conversationLink: ":is(a[href*='/app/'], a[href*='/gem/'])",
@@ -433,7 +433,7 @@ export default definePlugin({
 
     function title() {
       const active = q<HTMLAnchorElement>(`${SEL.conversationRow} a[aria-current='page'], ${SEL.conversationRow} a.is-active`);
-      const fromRow = textOf(active?.querySelector(".title-text") ?? active);
+      const fromRow = textOf(active?.querySelector(SEL.conversationTitle) ?? active);
       if (fromRow) return fromRow;
       const t = document.title.replace(/\s*[-–|]\s*(Google\s+)?Gemini\s*$/i, "").trim();
       if (t && !/^(Google )?Gemini$/i.test(t)) return t;

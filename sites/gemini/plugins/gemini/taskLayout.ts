@@ -51,7 +51,8 @@ export const IMMERSIVE_HOST_SELECTOR = "immersive-entry-chip, immersive-panel, c
 /** Gemini applies this class while a canvas is expanded; it can remain after Close. */
 export const CANVAS_WINDOW_SELECTOR = "chat-window.lm-canvas-styling";
 
-export const STAR_ACTION_ROW_SELECTOR = "message-actions, .luminous-actions-container, .query-content-actions";
+export const STAR_ACTION_ROW_SELECTOR =
+  'message-actions, .luminous-actions-container, .query-content-actions, [data-testid="chat-response-action-bar"], [data-testid="user-turn-actions"]';
 
 /** `uspp-` page names. Split so USPP scopeNames cannot rewrite them to uspp-ggpp-*. */
 function pageUsSel(name: string): string {
@@ -80,7 +81,7 @@ export function immersiveChromeHideCss(prefix = "body.ggpp-immersive-open"): str
 }
 
 export function immersiveTimestampHideCss(prefix = "body.ggpp-immersive-open"): string {
-  return `${prefix} :is(user-query, model-response)[data-ggpp-ts]::before`;
+  return `${prefix} :is(user-query, [data-test-id="user-query"], model-response, [data-test-id="model-response"])[data-ggpp-ts]::before`;
 }
 
 export function isImmersiveHostTag(tagName: string): boolean {
@@ -143,7 +144,11 @@ export function actionBarIsDetachedFromMessage(opts: {
   viewportTop?: number;
 }): boolean {
   const top = opts.viewportTop ?? 0;
+  const hasBottom = opts.actionBottom !== undefined;
   const actionBottom = opts.actionBottom ?? opts.actionTop;
+  // Ignore offscreen or zero-height rects (e.g. Island UI content-visibility: auto skipped turns).
+  if (hasBottom && (actionBottom <= opts.actionTop || actionBottom <= top)) return false;
+  if (!hasBottom && opts.actionTop < top - 20) return false;
   return opts.actionTop < top + 80 && opts.messageBottom <= top && actionBottom > opts.messageBottom + 4;
 }
 

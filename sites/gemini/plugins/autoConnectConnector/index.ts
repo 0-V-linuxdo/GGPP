@@ -70,9 +70,9 @@ export function extractConnectorsFromDom(root: ParentNode = document): string[] 
       }
     }
   }
-  const chips = Array.from(root.querySelectorAll<HTMLElement>("[data-at-mention-chip], .query-mention-chip"));
+  const chips = Array.from(root.querySelectorAll<HTMLElement>("[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip"));
   for (const chip of chips) {
-    const text = (chip.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    const text = (chip.getAttribute("data-mention-tool-name") ?? chip.getAttribute("data-mention-name") ?? chip.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
     if (text && text.length <= 60) found.push(text);
   }
   return mergeDiscoveredConnectors([], found);

@@ -148,6 +148,7 @@ const CLONE_STRIP_ATTRS = [
   "id",
   "jslog",
   "data-test-id",
+  "data-testid",
   "aria-describedby",
   "aria-controls",
   "aria-expanded",

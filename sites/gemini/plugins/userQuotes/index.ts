@@ -31,7 +31,9 @@ export default definePlugin({
     `);
     const QUOTE = /^\s*>\s?/;
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.userQuery} :is(.query-text-line, p)`, (line) => {
+      gemini.watch(
+        `${gemini.SEL.userQuery} :is(.query-text-line, p, [data-testid="user-prompt-content"] > div, [data-testid="user-prompt-content"]:not(:has(> p, > div)))`,
+        (line) => {
         if (!QUOTE.test(line.textContent ?? "")) return;
         line.classList.add("ggpp-uq");
         const first = [...line.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) as Text | undefined;

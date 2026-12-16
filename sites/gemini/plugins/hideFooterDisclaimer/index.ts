@@ -13,18 +13,29 @@ import { I } from "../../../../src/lib/icons";
 export const FOOTER_DISCLAIMER_SELECTORS = [
   "hallucination-disclaimer",
   ".hallucination-disclaimer",
+  "[data-chat-composer-dock] [data-test-id*='disclaimer' i]",
+  "[data-chat-composer-dock] [data-testid*='disclaimer' i]",
 ] as const;
 
 export const FOOTER_DISCLAIMER_CSS =
-  "hallucination-disclaimer, .hallucination-disclaimer { visibility: hidden !important; }";
+  "hallucination-disclaimer, .hallucination-disclaimer, [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i] { visibility: hidden !important; }";
 
-/** Same match as FOOTER_DISCLAIMER_SELECTORS: tag, or the class as a whole token. */
-export function isFooterDisclaimerElement(el: { tagName?: string | null; className?: unknown }): boolean {
+/** Same match as FOOTER_DISCLAIMER_SELECTORS: tag, class token, or disclaimer test id. */
+export function isFooterDisclaimerElement(el: {
+  tagName?: string | null;
+  className?: unknown;
+  getAttribute?: (name: string) => string | null;
+}): boolean {
   const tag = String(el.tagName || "").toLowerCase();
   if (tag === "hallucination-disclaimer") return true;
   const raw = el.className;
   const cls = typeof raw === "string" ? raw : "";
-  return cls.split(/\s+/).filter(Boolean).includes("hallucination-disclaimer");
+  if (cls.split(/\s+/).filter(Boolean).includes("hallucination-disclaimer")) return true;
+  if (typeof el.getAttribute === "function") {
+    const tid = `${el.getAttribute("data-test-id") ?? ""} ${el.getAttribute("data-testid") ?? ""}`;
+    if (/disclaimer/i.test(tid)) return true;
+  }
+  return false;
 }
 
 export default definePlugin({

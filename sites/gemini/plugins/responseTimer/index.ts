@@ -49,6 +49,8 @@ export const FALLBACK_HEADER_SELECTORS = [
   ".response-header",
   ".model-response-header",
   ".response-container-header",
+  "[data-testid='chat-turn-header']",
+  "[data-testid='model-response-header']",
 ] as const;
 
 /** Format an elapsed duration in milliseconds as a compact human-readable string. */
@@ -93,7 +95,7 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
   if (typeof root.querySelectorAll === "function") {
     try {
       for (const el of root.querySelectorAll<HTMLElement>("button, [role='button']")) {
-        if (el.closest?.("user-query, [data-test-id='user-query'], message-actions, .ggpp-response-timer")) continue;
+        if (el.closest?.("user-query, [data-test-id='user-query'], message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer")) continue;
         const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
         if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
           return { el, mode: "after", isThinking: true };
@@ -101,7 +103,7 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
       }
       for (const el of root.querySelectorAll<HTMLElement>("span, div, p")) {
         if ((el.childElementCount ?? 0) > 2) continue;
-        if (el.closest?.("user-query, [data-test-id='user-query'], message-actions, .ggpp-response-timer")) continue;
+        if (el.closest?.("user-query, [data-test-id='user-query'], message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer")) continue;
         const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
         if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
           return { el, mode: "after", isThinking: true };
@@ -825,7 +827,7 @@ export default definePlugin({
       (e: MouseEvent) => {
         const t = eventElement(e.target);
         const btn = t?.closest?.<HTMLElement>(
-          "[data-test-id='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送']",
+          `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送']`,
         );
         if (btn && !btn.className?.toString().includes("ggpp-") && isActionableSendButton(btn)) lastSendAt = Date.now();
       },

@@ -523,15 +523,25 @@ function harvestNativeMentionPopups(): MentionCatalogEntry[] {
 function harvestRenderedChatMentions(): MentionCatalogEntry[] {
   const titles = Array.from(
     document.querySelectorAll<HTMLElement>(
-      '[data-at-mention-chip="true"] .query-mention-chip-title, .query-mention-chip .query-mention-chip-title',
+      '[data-at-mention-chip="true"] .query-mention-chip-title, .query-mention-chip .query-mention-chip-title, [data-at-mention-chip], [data-mention-tool-name]',
     ),
   );
   const entries: MentionCatalogEntry[] = [];
+  const seen = new Set<string>();
   for (const el of titles) {
-    const label = (el.textContent ?? "").replace(/^@+/, "").trim();
+    const raw =
+      el.getAttribute("data-mention-tool-name") ||
+      el.getAttribute("data-mention-name") ||
+      el.querySelector?.(".query-mention-chip-title")?.textContent ||
+      el.textContent ||
+      "";
+    const label = raw.replace(/^@+/, "").trim();
     if (!label) continue;
+    const key = normalizeMentionKey(label);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
     entries.push({
-      key: normalizeMentionKey(label),
+      key,
       label,
       sectionKey: "connectors",
       sectionLabel: "Connectors",
@@ -722,7 +732,7 @@ export default definePlugin({
       try {
         editor.focus();
         document.execCommand?.("insertText", false, "@");
-        if (!(editor.textContent ?? "").includes("@")) {
+        if (!(editor.textContent ?? "").includes("@") && editor.getAttribute("data-lexical-editor") !== "true") {
           editor.textContent = "@";
           editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
         }
@@ -732,7 +742,7 @@ export default definePlugin({
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         document.execCommand?.("selectAll", false);
         document.execCommand?.("delete", false);
-        if ((editor.textContent ?? "").trim() === "@") {
+        if ((editor.textContent ?? "").trim() === "@" && editor.getAttribute("data-lexical-editor") !== "true") {
           editor.textContent = "";
           editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
         }
