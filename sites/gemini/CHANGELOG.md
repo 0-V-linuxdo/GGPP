@@ -1,3 +1,8 @@
+## 0.2.161
+
+- **ResponseMenuCleaner**: Restrict `focusout` capture guard strictly to synchronous `mutating` hides (removing the 260ms post-hide window) and only apply focus/inert transitions on newly hidden rows so clicking outside the response `...` menu always closes it on the first click.
+- **BetterSidebar & SettingsMenuCleaner**: Apply the same `.cdk-overlay-popover` `requestAnimationFrame` deferral so sidebar overflow and settings popover menus never race Angular's first-open `showPopover()` lifecycle.
+
 ## 0.2.160
 
 - **ResponseMenuCleaner & Menus**: Defer DOM mutations on `.cdk-overlay-popover` menus to `requestAnimationFrame` (and require `isVisible(p)`) while keeping `inert` / `focusout` protection so Angular completes its first-click `showPopover()` lifecycle without self-closing.

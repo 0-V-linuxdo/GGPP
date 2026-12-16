@@ -532,8 +532,12 @@ export default definePlugin({
           for (const n of Array.from(r.addedNodes)) {
             if (n.nodeType !== 1) continue;
             const el = n as HTMLElement;
-            if (el.matches?.("gem-menu")) syncMenu(el);
-            el.querySelectorAll?.<HTMLElement>("gem-menu").forEach(syncMenu);
+            const handleMenu = (m: HTMLElement) => {
+              if (m.closest?.(".cdk-overlay-popover")) nextFrame(() => m.isConnected && syncMenu(m));
+              else syncMenu(m);
+            };
+            if (el.matches?.("gem-menu")) handleMenu(el);
+            el.querySelectorAll?.<HTMLElement>("gem-menu").forEach(handleMenu);
           }
         }
       });

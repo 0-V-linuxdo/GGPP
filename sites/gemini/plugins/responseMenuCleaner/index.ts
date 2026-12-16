@@ -427,21 +427,18 @@ export default definePlugin({
     let scheduled = false;
     let rafId = 0;
     let lastResponseEl: HTMLElement | null = null;
-    const panelFocusGuardUntil = new WeakMap<HTMLElement, number>();
     const panelFirstVisible = new WeakMap<HTMLElement, HTMLElement>();
 
-    // Swallow spurious focusout events triggered when hiding a focused/first native menu item
-    // so Angular's <gem-menu> never self-closes on first click.
+    // Swallow spurious focusout events ONLY while we are synchronously hiding a focused row
+    // inside processPanel (mutating === true). Never intercept real user outside-clicks.
     const onFocusOutCapture = (e: FocusEvent) => {
+      if (!mutating) return;
       const target = eventElement(e.target);
       if (!target) return;
       const panel = target.closest<HTMLElement>(RESPONSE_PANEL_SEL);
       if (!panel) return;
-      const guardUntil = panelFocusGuardUntil.get(panel) ?? 0;
-      if (!mutating && Date.now() > guardUntil) return;
       const related = eventElement(e.relatedTarget);
       if (related && panel.contains(related) && !related.closest(".ggpp-rmc-hidden")) return;
-      if (related && !panel.contains(related) && related !== document.body && related !== document.documentElement) return;
       const fallback = panelFirstVisible.get(panel);
       if (!fallback || !fallback.isConnected || fallback.classList.contains("ggpp-rmc-hidden")) return;
       e.stopImmediatePropagation();
@@ -551,10 +548,10 @@ export default definePlugin({
       // so Angular's FocusTrap/ListKeyManager never focuses a display:none row or drops focus to
       // document.body (which fires focusout outside <gem-menu> and immediately closes the menu).
       const activeEl = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
-      let hidAnyRow = false;
+      if (firstVisibleRow) panelFirstVisible.set(panel, firstVisibleRow);
       for (const [row, hidden] of hideDecisions) {
         if (hidden) {
-          hidAnyRow = true;
+          if (row.classList.contains("ggpp-rmc-hidden")) continue;
           const holdsFocus = activeEl && (activeEl === row || row.contains(activeEl));
           const isActiveRow = row.classList.contains("active") || row.tabIndex === 0;
           if (firstVisibleRow && (holdsFocus || isActiveRow)) {
@@ -587,11 +584,6 @@ export default definePlugin({
             (row as HTMLElement & { inert?: boolean }).inert = false;
           } catch {}
         }
-      }
-
-      if (hidAnyRow && firstVisibleRow) {
-        panelFirstVisible.set(panel, firstVisibleRow);
-        panelFocusGuardUntil.set(panel, Date.now() + 260);
       }
 
       for (const [row, hidden] of hideDecisions) {

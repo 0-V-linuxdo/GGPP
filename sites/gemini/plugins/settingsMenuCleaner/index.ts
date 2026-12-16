@@ -687,7 +687,8 @@ export default definePlugin({
         }
       }
       if (urgentOverlay) {
-        scan();
+        const hasPopover = !!document.querySelector(".cdk-overlay-popover gem-menu, .cdk-overlay-popover [role='menu']");
+        if (!hasPopover) scan();
         scheduleScan();
       } else if (relevant) {
         scheduleScan();
