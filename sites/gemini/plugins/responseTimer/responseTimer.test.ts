@@ -663,7 +663,7 @@ console.log(JSON.stringify({
     expect(out.restoredState).toBe("done");
   });
 
-  test("only keeps or restores timer badge on the latest response and prunes older or stale turns", () => {
+  test("keeps and restores timer badges for all responses and backfills from messageTimestamps duration", () => {
     const target = fileURLToPath(new URL("./index.ts", import.meta.url));
     const driver = String.raw`
 import { mock } from "bun:test";
@@ -880,58 +880,46 @@ generating = false;
 listeners.get("gemini:response-end")({ conversationId: convId });
 const reactivatedDoneText = turns[1].header.children[1]?.textContent ?? null;
 
-// 5. Switch away and back with fresh DOM for both turns (both have stored durations) -> only latest turn restored
+// 5. Switch away and back with fresh DOM for both turns + a historical turn with messageTimestamps duration -> all 3 restored
 convId = "chat-other";
 turns = [buildTurn("r_999999999999", "Other")];
 listeners.get("gemini:route")({ route: { conversationId: "chat-other" }, prev: { conversationId: "chat-multi" } });
 
 convId = "chat-multi";
-turns = [buildTurn("r_111111111111", "Prompt 1"), buildTurn("r_222222222222", "Prompt 2")];
-// Also inject a stray older badge on Turn 1 to verify restoreCompletedBadges prunes it
-const strayOld = globalThis.document.createElement("span");
-strayOld.className = "ggpp-response-timer";
-strayOld.dataset.state = "done";
-strayOld.dataset.elapsedMs = "3000";
-strayOld.textContent = "3.0s";
-turns[0].header.append(strayOld);
+const histTurn = buildTurn("r_000000000000", "Historical");
+histTurn.resp.dataset.ggppDurationMs = "125000";
+turns = [histTurn, buildTurn("r_111111111111", "Prompt 1"), buildTurn("r_222222222222", "Prompt 2")];
 
 listeners.get("gemini:route")({ route: { conversationId: "chat-multi" }, prev: { conversationId: "chat-other" } });
-const turn1AfterRestore = turns[0].header.children[1] ?? null;
-const turn2AfterRestore = turns[1].header.children[1]?.textContent ?? null;
+const histAfterRestore = turns[0].header.children[1]?.textContent ?? null;
+const turn1AfterRestore = turns[1].header.children[1]?.textContent ?? null;
+const turn2AfterRestore = turns[2].header.children[1]?.textContent ?? null;
 const totalBadgesAfterRestore = connectedBadges().length;
 
-// 6. A newer real user-query appears after responses[responses.length - 1] -> stale latest response badge is pruned and not restored
+// 6. A newer real user-query appears after responses[responses.length - 1] -> completed turns keep their done badges
 const pendingUser = makeEl("user-query");
 pendingUser.textContent = "Prompt 3 (pending reply)";
 extraUsers = [pendingUser];
 listeners.get("gemini:route")({ route: { conversationId: "chat-multi" }, prev: { conversationId: "chat-multi" } });
 const badgesWhenStaleExisting = connectedBadges().length;
-const turn2WhenStaleExisting = turns[1].header.children[1] ?? null;
-
-// Also verify fresh DOM with newer real user-query does not restore a badge on the stale older response
-turns = [buildTurn("r_111111111111", "Prompt 1"), buildTurn("r_222222222222", "Prompt 2")];
-const pendingUser2 = makeEl("user-query");
-pendingUser2.textContent = "Prompt 3 fresh";
-extraUsers = [pendingUser2];
-listeners.get("gemini:route")({ route: { conversationId: "chat-multi" }, prev: { conversationId: "chat-other" } });
-const badgesWhenStaleFresh = connectedBadges().length;
+const turn2WhenStaleExisting = turns[2].header.children[1]?.textContent ?? null;
 
 console.log(JSON.stringify({
   turn1DoneText,
   badgesAfterSend,
-  turn1BadgeAfterSend,
-  turn1BadgeAfterTurn2,
+  turn1BadgeAfterSend: turn1BadgeAfterSend?.textContent ?? null,
+  turn1BadgeAfterTurn2: turn1BadgeAfterTurn2?.textContent ?? null,
   turn2DoneText,
   totalBadgesAfterTurn2,
   reactivatedText,
   totalBadgesDuringReactivate,
   reactivatedDoneText,
+  histAfterRestore,
   turn1AfterRestore,
   turn2AfterRestore,
   totalBadgesAfterRestore,
   badgesWhenStaleExisting,
   turn2WhenStaleExisting,
-  badgesWhenStaleFresh,
 }));
 `;
 
@@ -947,20 +935,20 @@ console.log(JSON.stringify({
     }
     const out = JSON.parse(new TextDecoder().decode(proc.stdout));
     expect(out.turn1DoneText).toBe("3.0s");
-    expect(out.badgesAfterSend).toBe(0);
-    expect(out.turn1BadgeAfterSend).toBeNull();
-    expect(out.turn1BadgeAfterTurn2).toBeNull();
+    expect(out.badgesAfterSend).toBe(1);
+    expect(out.turn1BadgeAfterSend).toBe("3.0s");
+    expect(out.turn1BadgeAfterTurn2).toBe("3.0s");
     expect(out.turn2DoneText).toBe("4.5s");
-    expect(out.totalBadgesAfterTurn2).toBe(1);
+    expect(out.totalBadgesAfterTurn2).toBe(2);
     expect(out.reactivatedText).toBe("6.5s");
-    expect(out.totalBadgesDuringReactivate).toBe(1);
+    expect(out.totalBadgesDuringReactivate).toBe(2);
     expect(out.reactivatedDoneText).toBe("6.5s");
-    expect(out.turn1AfterRestore).toBeNull();
+    expect(out.histAfterRestore).toBe("2m 5s");
+    expect(out.turn1AfterRestore).toBe("3.0s");
     expect(out.turn2AfterRestore).toBe("6.5s");
-    expect(out.totalBadgesAfterRestore).toBe(1);
-    expect(out.badgesWhenStaleExisting).toBe(0);
-    expect(out.turn2WhenStaleExisting).toBeNull();
-    expect(out.badgesWhenStaleFresh).toBe(0);
+    expect(out.totalBadgesAfterRestore).toBe(3);
+    expect(out.badgesWhenStaleExisting).toBe(3);
+    expect(out.turn2WhenStaleExisting).toBe("6.5s");
   });
 });
 

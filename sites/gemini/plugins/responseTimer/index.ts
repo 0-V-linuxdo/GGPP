@@ -44,6 +44,7 @@ export const THINKING_LABEL_RE =
 export const FALLBACK_HEADER_SELECTORS = [
   ".response-header",
   ".model-response-header",
+  ".response-container-header",
 ] as const;
 
 /** Format an elapsed duration in milliseconds as a compact human-readable string. */
@@ -302,10 +303,21 @@ export default definePlugin({
       }
     };
 
-    const pruneOlderBadges = (keepBadge?: HTMLElement | null) => {
+    const pruneDuplicateBadgesInRoot = (root: ParentNode | null | undefined, keepBadge?: HTMLElement | null) => {
+      if (!root) return;
       try {
-        document.querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
+        root.querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
           if (el !== keepBadge) el.remove();
+        });
+      } catch {
+        /* ignore in minimal DOM stubs */
+      }
+    };
+
+    const removeAllDoneBadges = () => {
+      try {
+        document.querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((el) => {
+          el.remove();
         });
       } catch {
         /* ignore in minimal DOM stubs */
@@ -456,7 +468,7 @@ export default definePlugin({
         if (!anchor) continue;
         if (placeTimerBadge(anchor, timer.badge)) {
           timer.anchoredToThinking = anchor.isThinking;
-          pruneOlderBadges(timer.badge);
+          pruneDuplicateBadgesInRoot(root, timer.badge);
           return true;
         }
       }
@@ -470,7 +482,7 @@ export default definePlugin({
           }
           if (placeTimerBadge(anchor, timer.badge)) {
             timer.anchoredToThinking = anchor.isThinking;
-            pruneOlderBadges(timer.badge);
+            pruneDuplicateBadgesInRoot(root, timer.badge);
             return true;
           }
         }
@@ -489,87 +501,113 @@ export default definePlugin({
     };
 
     const restoreCompletedBadges = () => {
-      if (!keepAfterComplete()) return;
+      if (!keepAfterComplete()) {
+        removeAllDoneBadges();
+        return;
+      }
       const cid = gemini.route().conversationId;
       const cKey = bucketOf(cid);
+      const kept = new Set<HTMLElement>();
+      if (active?.badge) kept.add(active.badge);
+      const pruneUnkept = () => {
+        try {
+          document.querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
+            if (!kept.has(el)) el.remove();
+          });
+        } catch {
+          /* ignore in minimal DOM stubs */
+        }
+      };
+
       const responses = gemini.qa(gemini.SEL.modelResponse);
       if (responses.length === 0) {
-        pruneOlderBadges(active?.badge ?? null);
+        pruneUnkept();
         return;
       }
 
       const lastResp = responses[responses.length - 1];
-      const lastTurn = lastResp.closest?.<HTMLElement>(gemini.SEL.conversationTurn) ?? lastResp;
-
-      // If a newer real user-query exists after the latest response, that response belongs to a previous turn.
-      if (isStaleBeforeLatestUser(lastResp)) {
-        pruneOlderBadges(active?.badge ?? null);
-        return;
-      }
 
       // Apply any background completion recorded while viewing another chat to the latest response.
-      if (cid && pendingCompletedByConv.has(cid) && !gemini.isGenerating()) {
+      if (cid && pendingCompletedByConv.has(cid) && !gemini.isGenerating() && !isStaleBeforeLatestUser(lastResp)) {
         const pendingMs = pendingCompletedByConv.get(cid)!;
         pendingCompletedByConv.delete(cid);
         recordDurationForElement(lastResp, cKey, pendingMs);
       }
 
-      if (
-        active &&
-        (active.convKey === cKey ||
-          lastTurn === active.badge.parentNode ||
-          (typeof lastTurn.contains === "function" && lastTurn.contains(active.badge)))
-      ) {
-        pruneOlderBadges(active.badge);
-        return;
-      }
-      if (gemini.isGenerating() && runningByConv.has(cKey)) {
-        pruneOlderBadges(active?.badge ?? null);
-        return;
-      }
+      let backfilledAny = false;
+      for (let i = 0; i < responses.length; i++) {
+        const resp = responses[i];
+        const turn = resp.closest?.<HTMLElement>(gemini.SEL.conversationTurn) ?? resp;
+        const isLast = i === responses.length - 1;
 
-      const stables = extractRespStableKeys(lastResp);
-      const fallbacks = extractRespFallbackKeys(lastResp, cKey, responses);
-      const existing = findDoneBadge(lastTurn) ?? findDoneBadge(lastResp);
-      if (existing) {
-        pruneOlderBadges(existing);
-        const savedMs = Number(existing.dataset.elapsedMs);
-        if (Number.isFinite(savedMs)) {
-          let backfilled = false;
-          for (const k of stables) {
-            if (durations[k] === undefined) {
-              durations[k] = savedMs;
-              backfilled = true;
+        // Leave the actively generating turn's live running badge untouched.
+        if (
+          active &&
+          (turn === active.badge.parentNode ||
+            resp === active.badge.parentNode ||
+            (typeof turn.contains === "function" && turn.contains(active.badge)) ||
+            (typeof resp.contains === "function" && resp.contains(active.badge)))
+        ) {
+          continue;
+        }
+        if (isLast && !isStaleBeforeLatestUser(resp) && gemini.isGenerating() && runningByConv.has(cKey)) {
+          continue;
+        }
+
+        const stables = extractRespStableKeys(resp);
+        const fallbacks = extractRespFallbackKeys(resp, cKey, responses);
+        const existing = findDoneBadge(turn) ?? findDoneBadge(resp);
+        if (existing) {
+          kept.add(existing);
+          const savedMs = Number(existing.dataset.elapsedMs);
+          if (Number.isFinite(savedMs)) {
+            for (const k of stables) {
+              if (durations[k] === undefined) {
+                durations[k] = savedMs;
+                backfilledAny = true;
+              }
             }
           }
-          if (backfilled) scheduleSaveDurations();
+          const anchor = findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
+          if (anchor) {
+            placeTimerBadge(anchor, existing);
+            pruneDuplicateBadgesInRoot(turn, existing);
+          }
+          continue;
         }
-        return;
+
+        let elapsedMs: number | undefined;
+        for (const k of [...stables, ...fallbacks]) {
+          if (durations[k] !== undefined) {
+            elapsedMs = durations[k];
+            break;
+          }
+        }
+        if (elapsedMs === undefined) {
+          const tsDur = Number(resp.dataset?.ggppDurationMs);
+          if (Number.isFinite(tsDur) && tsDur > 0) {
+            elapsedMs = tsDur;
+          }
+        }
+        if (elapsedMs === undefined) continue;
+
+        for (const k of stables) {
+          if (durations[k] === undefined) {
+            durations[k] = elapsedMs;
+            backfilledAny = true;
+          }
+        }
+
+        const anchor = findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
+        if (!anchor) continue;
+        const badge = createBadgeEl("done", elapsedMs);
+        placeTimerBadge(anchor, badge);
+        pruneDuplicateBadgesInRoot(turn, badge);
+        kept.add(badge);
       }
 
-      pruneOlderBadges(active?.badge ?? null);
-
-      let elapsedMs: number | undefined;
-      for (const k of [...stables, ...fallbacks]) {
-        if (durations[k] !== undefined) {
-          elapsedMs = durations[k];
-          break;
-        }
-      }
-      if (elapsedMs === undefined) return;
-      let backfilled = false;
-      for (const k of stables) {
-        if (durations[k] === undefined) {
-          durations[k] = elapsedMs;
-          backfilled = true;
-        }
-      }
-      if (backfilled) scheduleSaveDurations();
-      const anchor = findThinkingAnchor(lastTurn) ?? findThinkingAnchor(lastResp);
-      if (!anchor) return;
-      const badge = createBadgeEl("done", elapsedMs);
-      placeTimerBadge(anchor, badge);
-      pruneOlderBadges(badge);
+      pruneUnkept();
+      if (backfilledAny) scheduleSaveDurations();
     };
 
     /** Pause the DOM interval when switching away without losing the conversation's running `startAt`. */
@@ -606,9 +644,6 @@ export default definePlugin({
       const now = Date.now();
       const currentKey = bucketOf(gemini.route().conversationId);
       const hadRecentSend = lastSendAt > 0 && now - lastSendAt <= 4000;
-      if (hadRecentSend) {
-        pruneOlderBadges();
-      }
 
       // Determine whether an existing done badge in the current turn should be reactivated
       // (e.g. a multi-step MCP/connector tool call resumed after a brief Stop-button gap).
@@ -665,7 +700,6 @@ export default definePlugin({
         intervalId: null,
       };
 
-      pruneOlderBadges(active.badge);
       attachBadge(active, null, reactivatedElapsed > 0 || preserved !== undefined || !!ev?.resumed);
       startInterval();
     };
@@ -731,14 +765,13 @@ export default definePlugin({
 
       if (!keepAfterComplete()) {
         cur.badge.remove();
-        pruneOlderBadges();
+        removeAllDoneBadges();
         return;
       }
 
       cur.badge.dataset.state = "done";
       cur.badge.dataset.elapsedMs = String(elapsedMs);
       cur.badge.textContent = formatElapsed(elapsedMs, showTenths());
-      pruneOlderBadges(cur.badge);
     };
 
     const onVisibilityChange = () => {
@@ -784,9 +817,9 @@ export default definePlugin({
     ctx.on("gemini:send", () => {
       lastSendAt = Date.now();
       lastFinishedByConv.delete(bucketOf(gemini.route().conversationId));
-      if (!active) pruneOlderBadges();
     });
 
+    ctx.on("ggpp:response-duration", () => restoreCompletedBadges());
     ctx.on("gemini:response-start", (ev?: ResponseEvent) => startTimer(ev));
     ctx.on("gemini:generating", (on: boolean) => {
       if (on && !active) startTimer();

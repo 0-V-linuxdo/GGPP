@@ -1301,6 +1301,15 @@ export default definePlugin({
           persistEndToInfo(endT);
         }
         text = fmtRange(t, endT, inProgress);
+        if (endT !== undefined && endT > t) {
+          const durStr = String(endT - t);
+          if (el.dataset.ggppDurationMs !== durStr) {
+            el.dataset.ggppDurationMs = durStr;
+            ctx.emit?.("ggpp:response-duration", { el, durationMs: endT - t });
+          }
+        } else if (el.dataset.ggppDurationMs) {
+          delete el.dataset.ggppDurationMs;
+        }
       }
       if (el.dataset.ggppTs !== text) el.dataset.ggppTs = text;
       // Line the label up with the visible text column (Gemini centres reply blocks and right-aligns prompts).

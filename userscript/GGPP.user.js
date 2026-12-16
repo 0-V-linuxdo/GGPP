@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.155
+// @version      0.2.156
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.155", date: "2026-12-15", notes: ["**Menus & ResponseMenuCleaner**: Fixed divider placement in the response overflow (`...`) menu so the separator always sits directly above the bottom `Used <model> model` footer (and below moved `Good response` / `Star` items) regardless of plugin execution order."] }, { version: "0.2.154", date: "2026-12-15", notes: ["**Menus & ResponseMenuCleaner**: Fixed missing bottom model footer (`Used <model> model`) in the response overflow (`...`) menu when moved Like/Star items were injected first; `menus` now ignores `.ggpp-rmc-moved-item` when checking whether it already populated the menu.", "**ResponseMenuCleaner**: Replaced boolean Like/Star move toggles with 3-way options (`Move to More (…) menu`, `Hide completely`, `Keep inline`) so inline Like and Star buttons can also be hidden directly without adding them to the `...` menu.", "**AutoConnectors & BetterQueue**: Moved AutoConnectors capture listeners to `document` (running strictly after BetterQueue's `window` capture), gated on `e.defaultPrevented` instead of unconditionally bailing while `gemini.isGenerating()`, so live-steer / generating sends still prepend auto-connectors; also passed empty `existingChips` when BetterQueue drains queued messages."] }, { version: "0.2.153", date: "2026-12-15", notes: ["**BetterQueue**: Added `Send countdown when reply finishes` toggle (enabled by default) so countdown-scheduled queued messages send immediately if the current chat's reply finishes before the timer expires.", "**UI Microcopy Cleanup**: Streamlined remaining verbose plugin/setting descriptions and removed internal `RPC` / whitelist jargon from UsageDisplay diagnostics."] }, { version: "0.2.152", date: "2026-12-15", notes: ["**UsageDisplay**: Streamlined verbose, developer-jargon microcopy in the Gemini usage modal and tooltip (`todayBaselineExplain`, `modalNoLive`, `hoverWaiting`, `statsEmptyHint`) to concise single-sentence user-facing descriptions without internal RPC or hardcoded-timezone implementation details."] }, { version: "0.2.151", date: "2026-12-15", notes: ["**ResponseMenuCleaner**: Preserve cloned native Luminous Symbols `<gem-icon>` / `<mat-icon>` glyphs (`thumb_up` / `star`, with native filled active state) instead of oversized Lucide SVGs so `Good response` and `Star` match native response menu icons pixel-for-pixel.", "**Native Overlay Pre-Paint Alignment & Sync**: Eliminate first-frame menu flicker and height/position jumps across `BetterModeSelect` (also guard CDK style attribute mutations), `ResponseMenuCleaner`, `SettingsMenuCleaner`, and `Menus` by syncing overlay menus synchronously in the `MutationObserver` microtask before Frame 0 paint, and optically sizing fallback menu SVGs to `18px` (`stroke-width: 1.7`)."] }, { version: "0.2.150", date: "2026-12-15", notes: ['**BetterModeSelect Zero-Jump Popup Positioning (`betterModeSelect`)**: Cloak the model picker `.cdk-overlay-pane` before alignment (`data-ggpp-ms-aligned="1"`) and run centered positioning synchronously in a `MutationObserver` microtask before first paint, eliminating the initial left-position flash and rightward jump.'] }, { version: "0.2.149", date: "2026-12-15", notes: ["**AutoConnectors Paused Badge Polish (`autoConnectors`)**: Remove strikethrough from the connector count number when AutoConnectors is paused, keeping only the clean diagonal slash on the plug icon and subtle muted opacity."] }, { version: "0.2.148", date: "2026-12-15", notes: ["**BetterModeSelect Centered Popup Alignment (`betterModeSelect`)**: Center the model picker popup horizontally on the model trigger button (with viewport edge clamping and an 8px vertical gap above/below the button) so the compact menu no longer shifts far to the left or overlaps the composer pill."] }, { version: "0.2.147", date: "2026-12-15", notes: ["**BetterQueue & Gemini Generating Detection (`gemini`, `betterQueue`)**: Keep `gemini.isGenerating()` and `betterQueue`'s enqueue guard active when typing mid-reply causes Gemini's composer to swap `.send-button.stop` to `.send-button.has-input.submit` while the latest `model-response` is still streaming without `message-actions`, preventing queued messages from sending immediately.", "**ResponseMenuCleaner Native Alignment (`responseMenuCleaner`)**: Clone a native sibling menu item template (matching `menus`'s `paintNativeItem` structure, icon slot, padding, row height, typography, and hover state) for moved `Good response` and `Star` rows in the response `...` overflow menu."] }, { version: "0.2.146", date: null, notes: ["**ConnectorIcons & AutoConnectors**: Resolve connector icons from `BetterMentions` custom icon store first (supporting light/dark URLs, SVG adaptive tinting, emoji/presets, and live updates), hide native mention chip text in compact mode while preserving copy-paste, and display matching custom icons on the left of each option in the `Auto connectors for this chat` modal.", "**BetterModeSelect**: Collapse empty `div.trailing-container` slots and remove extra `gem-menu-item` right padding so the model picker popup genuinely shrinks its right-side whitespace.", '**CompactRightSidebar**: Fix `EXCLUDED_CONTROL_SEL` matching page-level `ggpp-*` classes on `<body>`/`<html>`, restoring compact icon conversion for `"Getting started"` and other right-sidebar toggle pills.', "**ResponseMenuCleaner (New Plugin)**: Hide unwanted options in Gemini's model-response `...` overflow menu (with orphan divider cleanup and custom labels) and move the inline Like and Star buttons into the overflow menu."] }, { version: "0.2.145", date: null, notes: ["**AutoConnectors**: Remove the redundant `Connectors` item from the sidebar conversation overflow (`⋮`) menu; keep configuration on the composer plug button."] }, { version: "0.2.144", date: null, notes: ["**ResponseNotification & Gemini**: Eliminate phantom alert chimes when switching chats by eagerly unlocking `AudioContext` on user gestures, aborting stale deferred `AudioContext.resume()` callbacks (>2s), deduplicating completion keys across active/away events, and suppressing brief route-mount spinner flickers."] }, { version: "0.2.143", date: null, notes: ["**BetterModeSelect**: Hide the model button's right-side expand/collapse chevron by default (`hideTriggerChevron`) and narrow excessive right-side whitespace in the model picker popup (`compactMenuWidth`).", "**BetterQueue & AutoConnectors**: Fix queued messages sending directly while Gemini is generating (yield to queue in `autoConnectors` and `customInstructions` when generating; intercept both `Enter` and Send button clicks in `betterQueue`), and add per-item custom countdown timers (`Alt+Enter` or clock button) that send immediately when due.", "**AutoConnectors**: Support right-clicking the plug trigger button to pause/resume automatic connector injection with a distinct paused visual state.", "**ConnectorIcons (New Plugin)**: Replace `@Connector` mention text (such as `@Mini Rdc`, `@Webcodex`, `@Google Drive`) with crisp inline icon badges while preserving copy-paste text.", "**Completion Notification**: Eliminate notification lag and chat-switch stalls by removing false-positive sidebar spinner matches, unblocking cross-chat away completion, observing in-place attribute mutations, deferring `wrapFetch` reply-end until stream EOF, and retrying suppressed notifications once a lagging spinner clears."] }, { version: "0.2.142", date: null, notes: ["Overlay & menu isolation audit:", "BetterMentions: filter `scan()` by `isVisible(el)` and reject response overflow (`Export to Docs` / `Draft in Gmail` / `Report legal issue`), tools drawer (`.toolbox-drawer-menu` / `Deep Research` / `Canvas`), upload (`Upload files` / `Import code`), and mode picker menus even when `@` is in the editor.", "Menus: skip `@`-mention popups, `.simplified-input-menu`, and `toolbox-drawer` so stale triggers (e.g. Settings gear) never inject GG++ items into unrelated menus.", "SettingsMenuCleaner: check `isVisible(p)` during `scan()` and exclude upload/tools/mode-picker containers.", "SkillBlocker: skip `#ggpp-layer`, composer (`input-container`/`.ql-editor`), and chat messages (`user-query`/`model-response`) so blocked names never hide GG++ settings or conversation content."] }, { version: "0.2.141", date: null, notes: ["BetterMentions: exclude Gemini's `+` upload menu (`.simplified-input-menu` / `Upload files` / `Add from Drive`) from mention popup detection so the connector loading hint and row enhancements only target the real `@` mention popup."] }, { version: "0.2.140", date: null, notes: ['BetterMentions: show a lightweight loading placeholder ("正在加载连接器…" / "Loading connectors…") while the `@` popup is mounted and waiting for connectors to load when other sections are hidden or collapsed, auto-clearing once items arrive or after 8s.'] }, { version: "0.2.139", date: "2026-12-15", notes: ["**BetterMentions**: Fix `@` popup keyboard navigation when filtering (`@query`), typing `@` mid-text, pressing arrow keys before debounced scan completes, or when pinned proxies rebuild; suppress native Material focus/selected pseudo-element double highlights.", "**ResponseNotification & Gemini**: Fix delayed completion notifications/chimes by avoiding `requestAnimationFrame` stalls in background tabs, checking completion immediately on `visibilitychange` and current-chat `net:stream-end`, resuming suspended `AudioContext`, and notifying on `gemini:response-elsewhere`."] }, { version: "0.2.138", date: "2026-12-15", notes: ["**BetterMentions**: Import missing `isVisible` helper in `betterMentions/index.ts` so `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation skips hidden, collapsed, and moved-to-top items without throwing `ReferenceError`.", "**AutoConnectors & CustomInstructions**: Listen on `window` capture (supporting `Enter`, `Cmd+Enter`, and `Ctrl+Enter`) and wait for Quill/Angular editor sync (`80ms`) after `setEditorText` before clicking Send so injected `@connector` prefixes are never dropped by a 0ms send race.", "**ChatBar**: Keep `.ggpp-chatbar` anchored inside the composer's trailing actions on narrow viewports instead of jumping up into the top page header when Gemini moves the model picker to the header.", "**SettingsMenuCleaner & EditMentions**: Fix `isSettingsMenuPanel` / `isMentionPopup` / `headerEl` call-site mismatches caught by TypeScript checks."] }, { version: "0.2.137", date: "2026-12-14", notes: ["**BetterQueue + AutoConnectors**: Apply per-conversation `autoConnectors` when draining or immediately sending queued messages so follow-up messages sent via the queue always retain selected `@connector` mentions."] }, { version: "0.2.136", date: "2026-12-14", notes: ["**AutoConnectors**: Separate injected `@connector` mentions from the user message with a newline (`\\n`), and keep the composer plug button background transparent unless hovered.", "**Gemini core & SubagentPill**: Further exclude thinking-body prose (`.thoughts-content`, `.thought-content`, `.thinking-content`) and composer/queue containers from active-subagent text scanning so idle chats never falsely trigger generating spinners or BetterQueue queueing."] }, { version: "0.2.135", date: "2026-12-14", notes: ["**Gemini core & SubagentPill**: Ignore `user-query`, `message-content`, `.markdown`, `.model-response-text`, `pre`, `code`, and `blockquote` when scanning for active subagent status text so chat prose mentioning running subagents never leaves `isGenerating()` stuck `true` or causes a permanent sidebar spinner.", "**AutoConnectors**: Simplify the composer button tooltip to a concise label (`Auto connectors` / `自动连接器`) without listing `@...` connector names.", "**BetterMentions & SettingsMenuCleaner**: Intercept `ArrowDown` / `ArrowUp` / `Home` / `End` keyboard navigation in the `@` mention popup and Settings menu to automatically skip hidden, collapsed, and moved-to-top items."] }, { version: "0.2.134", date: "2026-12-15", notes: ["**autoConnectors**: Move connector button into the composer toolbar immediately to the left of the usage ring (`chatBar` order `0` before `usageDisplay` order `1`) and replace the puzzle icon with a plug (`I.plug`) icon.", "**gemini / completion listeners**: Prevent premature completion toasts, sound/browser notifications, sidebar done dots, favicon changes, timer freezes, and auto-retries when only a subset of subagents finish or during the subagent-to-final-reply handoff window (detect partial-completion progress, active subagent spinners, multi-turn running subagents, and sidebar spinners; extend handoff settle grace to 2.5s; harden `completeToast`, `responseNotification`, `chatListStatus`, `chatStateFavicons`, `responseTimer`, and `autoRetry`).", "**compactRightSidebar**: Strictly exclude Gemini top-bar `Computer` / 电脑 buttons from being collapsed into a duplicate right-sidebar icon.", "**subagentPill**: Scan backwards across earlier turns in the same conversation so sending a follow-up message while prior subagents are still running never hides the floating pill."] }, { version: "0.2.133", date: "2026-12-15", notes: ['**autoConnectors**: Move connector toggle button outside the left edge of the rounded input box (instead of inside `.leading-actions-wrapper`) and fix stray `"false"` text rendering when 0 connectors are selected.', "**subagentPill**: Align the floating pill strictly with the left edge of the rounded input box via live container offset syncing.", "**chatListStatus**: Match sidebar completed blue dot color to Gemini native `#3186ff`."] }, { version: "0.2.132", date: "2026-12-15", notes: ["**BetterQueue Multi-Item Reliability & Manual-Stop Pause (`betterQueue`)**:", "Extracted and hardened native quote detection/clearing (`quoteHelper.ts`) and quote persistence (`store.ts`) so multi-item queues preserve native quotes across outer sibling bars, edits, and consecutive sends without losing or leaking quotes.", "Added a deduplicated, bounded-retry auto-send scheduler (`autoSendHelper.ts`) wired to `gemini:response-end`, `gemini:generating`, `sendItem` completion, and `gemini:route` so multi-item queues reliably auto-drain without stalling.", "Added immediate manual-stop pause detection (`stopPauseHelper.ts`) on capture-phase `pointerdown` + `click` so clicking Stop immediately pauses the queue and cancels pending auto-send timers (never suppressed by `internalStopUntil` for trusted user clicks).", "**SubagentPill Left Alignment, Bot Icon & Compact Toggle (`subagentPill`)**: Left-aligned the floating pill with the composer, replaced the icon with a Lucide `bot` subagent icon, and added click-to-toggle between the compact capsule (e.g. `3 subagents`) and full running status."] }, { version: "0.2.131", date: "2026-12-15", notes: ["**Left-Side AutoConnectors Button (`autoConnectors`)**: Moved the per-conversation AutoConnectors button to the left side of the composer inside `.leading-actions-wrapper` (next to the `+` button) instead of the right-side toolbar."] }, { version: "0.2.130", date: "2026-12-15", notes: ['**Hide "Answer now" Button (`hideAnswerNow`)**: Added a default-on plugin that hides Gemini\'s floating "Answer now" / "立即回复" button above the composer while thinking.', "**Per-Conversation Auto Connectors (`autoConnectors`)**: Added a default-on plugin that lets you select one or more `@connectors` for the current conversation (from the composer toolbar button or conversation `⋮` menu, with passive auto-discovery from `@` popups/chips plus manual entry) and automatically includes missing `@connector` mentions whenever you send a message in that conversation."] }, { version: "0.2.129", date: "2026-12-15", notes: ["**Clean In-Progress Message Timestamp (`messageTimestamps`)**: Show only the start time (e.g. `11:16`) while a reply is still generating instead of appending a trailing ` - …` placeholder; switch to the full `start - end` range once the reply finishes."] }, { version: "0.2.128", date: "2026-12-15", notes: ["**Subagent Status Pill (`subagentPill`)**: Added a default-on pill button above the composer showing the live count of running subagents (supporting English/Chinese and partial-completion counts like `1/2 subagents running`), with smooth scroll-to-status on click and automatic hiding when idle.", "**Subagent Partial-Completion Status Detection (`gemini`, `chatListStatus`, `chatStateFavicons`)**: Expanded `SUBAGENT_RUNNING_RE` to recognize English/Chinese partial-completion counters (e.g. `1 of 2 subagents running`, `1/2 个子代理正在运行`, excluding `0`) and scanned all `model-response` / `.conversation-container` scopes from the latest real non-empty `user-query` onward so synthetic continuation responses no longer clear the running indicator.", "**Latest-Only Response Timer (`responseTimer`)**: Prune older timer badges on send, start, attach, finish, and restore so only the reply corresponding to the latest user message retains a timer badge.", "**Sidebar Status Dot Alignment (`chatListStatus`)**: Hide inactive trailing menu buttons with `display: none !important` when not hovered or focused so the `.ggpp-cls` status dot aligns flush with the spinner column."] }, { version: "0.2.127", date: "2026-12-14", notes: ["**Plugin consolidation (`BetterComposer`)**: Merged `ComposerBottomOffset`, `ComposerOpacity`, `HideBlueBackground`, and `HideGlowShadow` into a single live-updating **BetterComposer** plugin (`bottomScale`, `opacity`, `blur`, `hideBlueBackground`, `hideGlowShadow`) with one-time automatic migration of existing user settings."] }, { version: "0.2.126", date: "2026-12-14", notes: ["**MessageTimestamps**: Upgraded model reply timestamps to display a start–end time range (e.g., `20:32 - 20:33`, `20:32 - …` while generating, with smart cross-day date formatting and single-timestamp fallback for historical replies)."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.156", date: "2026-12-15", notes: ["**ResponseTimer & MessageTimestamps**: Show elapsed duration badges on **all** replies in a conversation instead of only the latest turn; stops pruning earlier turns' completed badges, restores saved durations across every response, and backfills historical replies from MessageTimestamps start/end ranges (`data-ggpp-duration-ms`), plus adds `.response-container-header` as a fallback anchor for non-thinking replies."] }, { version: "0.2.155", date: "2026-12-15", notes: ["**Menus & ResponseMenuCleaner**: Fixed divider placement in the response overflow (`...`) menu so the separator always sits directly above the bottom `Used <model> model` footer (and below moved `Good response` / `Star` items) regardless of plugin execution order."] }, { version: "0.2.154", date: "2026-12-15", notes: ["**Menus & ResponseMenuCleaner**: Fixed missing bottom model footer (`Used <model> model`) in the response overflow (`...`) menu when moved Like/Star items were injected first; `menus` now ignores `.ggpp-rmc-moved-item` when checking whether it already populated the menu.", "**ResponseMenuCleaner**: Replaced boolean Like/Star move toggles with 3-way options (`Move to More (…) menu`, `Hide completely`, `Keep inline`) so inline Like and Star buttons can also be hidden directly without adding them to the `...` menu.", "**AutoConnectors & BetterQueue**: Moved AutoConnectors capture listeners to `document` (running strictly after BetterQueue's `window` capture), gated on `e.defaultPrevented` instead of unconditionally bailing while `gemini.isGenerating()`, so live-steer / generating sends still prepend auto-connectors; also passed empty `existingChips` when BetterQueue drains queued messages."] }, { version: "0.2.153", date: "2026-12-15", notes: ["**BetterQueue**: Added `Send countdown when reply finishes` toggle (enabled by default) so countdown-scheduled queued messages send immediately if the current chat's reply finishes before the timer expires.", "**UI Microcopy Cleanup**: Streamlined remaining verbose plugin/setting descriptions and removed internal `RPC` / whitelist jargon from UsageDisplay diagnostics."] }, { version: "0.2.152", date: "2026-12-15", notes: ["**UsageDisplay**: Streamlined verbose, developer-jargon microcopy in the Gemini usage modal and tooltip (`todayBaselineExplain`, `modalNoLive`, `hoverWaiting`, `statsEmptyHint`) to concise single-sentence user-facing descriptions without internal RPC or hardcoded-timezone implementation details."] }, { version: "0.2.151", date: "2026-12-15", notes: ["**ResponseMenuCleaner**: Preserve cloned native Luminous Symbols `<gem-icon>` / `<mat-icon>` glyphs (`thumb_up` / `star`, with native filled active state) instead of oversized Lucide SVGs so `Good response` and `Star` match native response menu icons pixel-for-pixel.", "**Native Overlay Pre-Paint Alignment & Sync**: Eliminate first-frame menu flicker and height/position jumps across `BetterModeSelect` (also guard CDK style attribute mutations), `ResponseMenuCleaner`, `SettingsMenuCleaner`, and `Menus` by syncing overlay menus synchronously in the `MutationObserver` microtask before Frame 0 paint, and optically sizing fallback menu SVGs to `18px` (`stroke-width: 1.7`)."] }, { version: "0.2.150", date: "2026-12-15", notes: ['**BetterModeSelect Zero-Jump Popup Positioning (`betterModeSelect`)**: Cloak the model picker `.cdk-overlay-pane` before alignment (`data-ggpp-ms-aligned="1"`) and run centered positioning synchronously in a `MutationObserver` microtask before first paint, eliminating the initial left-position flash and rightward jump.'] }, { version: "0.2.149", date: "2026-12-15", notes: ["**AutoConnectors Paused Badge Polish (`autoConnectors`)**: Remove strikethrough from the connector count number when AutoConnectors is paused, keeping only the clean diagonal slash on the plug icon and subtle muted opacity."] }, { version: "0.2.148", date: "2026-12-15", notes: ["**BetterModeSelect Centered Popup Alignment (`betterModeSelect`)**: Center the model picker popup horizontally on the model trigger button (with viewport edge clamping and an 8px vertical gap above/below the button) so the compact menu no longer shifts far to the left or overlaps the composer pill."] }, { version: "0.2.147", date: "2026-12-15", notes: ["**BetterQueue & Gemini Generating Detection (`gemini`, `betterQueue`)**: Keep `gemini.isGenerating()` and `betterQueue`'s enqueue guard active when typing mid-reply causes Gemini's composer to swap `.send-button.stop` to `.send-button.has-input.submit` while the latest `model-response` is still streaming without `message-actions`, preventing queued messages from sending immediately.", "**ResponseMenuCleaner Native Alignment (`responseMenuCleaner`)**: Clone a native sibling menu item template (matching `menus`'s `paintNativeItem` structure, icon slot, padding, row height, typography, and hover state) for moved `Good response` and `Star` rows in the response `...` overflow menu."] }, { version: "0.2.146", date: null, notes: ["**ConnectorIcons & AutoConnectors**: Resolve connector icons from `BetterMentions` custom icon store first (supporting light/dark URLs, SVG adaptive tinting, emoji/presets, and live updates), hide native mention chip text in compact mode while preserving copy-paste, and display matching custom icons on the left of each option in the `Auto connectors for this chat` modal.", "**BetterModeSelect**: Collapse empty `div.trailing-container` slots and remove extra `gem-menu-item` right padding so the model picker popup genuinely shrinks its right-side whitespace.", '**CompactRightSidebar**: Fix `EXCLUDED_CONTROL_SEL` matching page-level `ggpp-*` classes on `<body>`/`<html>`, restoring compact icon conversion for `"Getting started"` and other right-sidebar toggle pills.', "**ResponseMenuCleaner (New Plugin)**: Hide unwanted options in Gemini's model-response `...` overflow menu (with orphan divider cleanup and custom labels) and move the inline Like and Star buttons into the overflow menu."] }, { version: "0.2.145", date: null, notes: ["**AutoConnectors**: Remove the redundant `Connectors` item from the sidebar conversation overflow (`⋮`) menu; keep configuration on the composer plug button."] }, { version: "0.2.144", date: null, notes: ["**ResponseNotification & Gemini**: Eliminate phantom alert chimes when switching chats by eagerly unlocking `AudioContext` on user gestures, aborting stale deferred `AudioContext.resume()` callbacks (>2s), deduplicating completion keys across active/away events, and suppressing brief route-mount spinner flickers."] }, { version: "0.2.143", date: null, notes: ["**BetterModeSelect**: Hide the model button's right-side expand/collapse chevron by default (`hideTriggerChevron`) and narrow excessive right-side whitespace in the model picker popup (`compactMenuWidth`).", "**BetterQueue & AutoConnectors**: Fix queued messages sending directly while Gemini is generating (yield to queue in `autoConnectors` and `customInstructions` when generating; intercept both `Enter` and Send button clicks in `betterQueue`), and add per-item custom countdown timers (`Alt+Enter` or clock button) that send immediately when due.", "**AutoConnectors**: Support right-clicking the plug trigger button to pause/resume automatic connector injection with a distinct paused visual state.", "**ConnectorIcons (New Plugin)**: Replace `@Connector` mention text (such as `@Mini Rdc`, `@Webcodex`, `@Google Drive`) with crisp inline icon badges while preserving copy-paste text.", "**Completion Notification**: Eliminate notification lag and chat-switch stalls by removing false-positive sidebar spinner matches, unblocking cross-chat away completion, observing in-place attribute mutations, deferring `wrapFetch` reply-end until stream EOF, and retrying suppressed notifications once a lagging spinner clears."] }, { version: "0.2.142", date: null, notes: ["Overlay & menu isolation audit:", "BetterMentions: filter `scan()` by `isVisible(el)` and reject response overflow (`Export to Docs` / `Draft in Gmail` / `Report legal issue`), tools drawer (`.toolbox-drawer-menu` / `Deep Research` / `Canvas`), upload (`Upload files` / `Import code`), and mode picker menus even when `@` is in the editor.", "Menus: skip `@`-mention popups, `.simplified-input-menu`, and `toolbox-drawer` so stale triggers (e.g. Settings gear) never inject GG++ items into unrelated menus.", "SettingsMenuCleaner: check `isVisible(p)` during `scan()` and exclude upload/tools/mode-picker containers.", "SkillBlocker: skip `#ggpp-layer`, composer (`input-container`/`.ql-editor`), and chat messages (`user-query`/`model-response`) so blocked names never hide GG++ settings or conversation content."] }, { version: "0.2.141", date: null, notes: ["BetterMentions: exclude Gemini's `+` upload menu (`.simplified-input-menu` / `Upload files` / `Add from Drive`) from mention popup detection so the connector loading hint and row enhancements only target the real `@` mention popup."] }, { version: "0.2.140", date: null, notes: ['BetterMentions: show a lightweight loading placeholder ("正在加载连接器…" / "Loading connectors…") while the `@` popup is mounted and waiting for connectors to load when other sections are hidden or collapsed, auto-clearing once items arrive or after 8s.'] }, { version: "0.2.139", date: "2026-12-15", notes: ["**BetterMentions**: Fix `@` popup keyboard navigation when filtering (`@query`), typing `@` mid-text, pressing arrow keys before debounced scan completes, or when pinned proxies rebuild; suppress native Material focus/selected pseudo-element double highlights.", "**ResponseNotification & Gemini**: Fix delayed completion notifications/chimes by avoiding `requestAnimationFrame` stalls in background tabs, checking completion immediately on `visibilitychange` and current-chat `net:stream-end`, resuming suspended `AudioContext`, and notifying on `gemini:response-elsewhere`."] }, { version: "0.2.138", date: "2026-12-15", notes: ["**BetterMentions**: Import missing `isVisible` helper in `betterMentions/index.ts` so `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation skips hidden, collapsed, and moved-to-top items without throwing `ReferenceError`.", "**AutoConnectors & CustomInstructions**: Listen on `window` capture (supporting `Enter`, `Cmd+Enter`, and `Ctrl+Enter`) and wait for Quill/Angular editor sync (`80ms`) after `setEditorText` before clicking Send so injected `@connector` prefixes are never dropped by a 0ms send race.", "**ChatBar**: Keep `.ggpp-chatbar` anchored inside the composer's trailing actions on narrow viewports instead of jumping up into the top page header when Gemini moves the model picker to the header.", "**SettingsMenuCleaner & EditMentions**: Fix `isSettingsMenuPanel` / `isMentionPopup` / `headerEl` call-site mismatches caught by TypeScript checks."] }, { version: "0.2.137", date: "2026-12-14", notes: ["**BetterQueue + AutoConnectors**: Apply per-conversation `autoConnectors` when draining or immediately sending queued messages so follow-up messages sent via the queue always retain selected `@connector` mentions."] }, { version: "0.2.136", date: "2026-12-14", notes: ["**AutoConnectors**: Separate injected `@connector` mentions from the user message with a newline (`\\n`), and keep the composer plug button background transparent unless hovered.", "**Gemini core & SubagentPill**: Further exclude thinking-body prose (`.thoughts-content`, `.thought-content`, `.thinking-content`) and composer/queue containers from active-subagent text scanning so idle chats never falsely trigger generating spinners or BetterQueue queueing."] }, { version: "0.2.135", date: "2026-12-14", notes: ["**Gemini core & SubagentPill**: Ignore `user-query`, `message-content`, `.markdown`, `.model-response-text`, `pre`, `code`, and `blockquote` when scanning for active subagent status text so chat prose mentioning running subagents never leaves `isGenerating()` stuck `true` or causes a permanent sidebar spinner.", "**AutoConnectors**: Simplify the composer button tooltip to a concise label (`Auto connectors` / `自动连接器`) without listing `@...` connector names.", "**BetterMentions & SettingsMenuCleaner**: Intercept `ArrowDown` / `ArrowUp` / `Home` / `End` keyboard navigation in the `@` mention popup and Settings menu to automatically skip hidden, collapsed, and moved-to-top items."] }, { version: "0.2.134", date: "2026-12-15", notes: ["**autoConnectors**: Move connector button into the composer toolbar immediately to the left of the usage ring (`chatBar` order `0` before `usageDisplay` order `1`) and replace the puzzle icon with a plug (`I.plug`) icon.", "**gemini / completion listeners**: Prevent premature completion toasts, sound/browser notifications, sidebar done dots, favicon changes, timer freezes, and auto-retries when only a subset of subagents finish or during the subagent-to-final-reply handoff window (detect partial-completion progress, active subagent spinners, multi-turn running subagents, and sidebar spinners; extend handoff settle grace to 2.5s; harden `completeToast`, `responseNotification`, `chatListStatus`, `chatStateFavicons`, `responseTimer`, and `autoRetry`).", "**compactRightSidebar**: Strictly exclude Gemini top-bar `Computer` / 电脑 buttons from being collapsed into a duplicate right-sidebar icon.", "**subagentPill**: Scan backwards across earlier turns in the same conversation so sending a follow-up message while prior subagents are still running never hides the floating pill."] }, { version: "0.2.133", date: "2026-12-15", notes: ['**autoConnectors**: Move connector toggle button outside the left edge of the rounded input box (instead of inside `.leading-actions-wrapper`) and fix stray `"false"` text rendering when 0 connectors are selected.', "**subagentPill**: Align the floating pill strictly with the left edge of the rounded input box via live container offset syncing.", "**chatListStatus**: Match sidebar completed blue dot color to Gemini native `#3186ff`."] }, { version: "0.2.132", date: "2026-12-15", notes: ["**BetterQueue Multi-Item Reliability & Manual-Stop Pause (`betterQueue`)**:", "Extracted and hardened native quote detection/clearing (`quoteHelper.ts`) and quote persistence (`store.ts`) so multi-item queues preserve native quotes across outer sibling bars, edits, and consecutive sends without losing or leaking quotes.", "Added a deduplicated, bounded-retry auto-send scheduler (`autoSendHelper.ts`) wired to `gemini:response-end`, `gemini:generating`, `sendItem` completion, and `gemini:route` so multi-item queues reliably auto-drain without stalling.", "Added immediate manual-stop pause detection (`stopPauseHelper.ts`) on capture-phase `pointerdown` + `click` so clicking Stop immediately pauses the queue and cancels pending auto-send timers (never suppressed by `internalStopUntil` for trusted user clicks).", "**SubagentPill Left Alignment, Bot Icon & Compact Toggle (`subagentPill`)**: Left-aligned the floating pill with the composer, replaced the icon with a Lucide `bot` subagent icon, and added click-to-toggle between the compact capsule (e.g. `3 subagents`) and full running status."] }, { version: "0.2.131", date: "2026-12-15", notes: ["**Left-Side AutoConnectors Button (`autoConnectors`)**: Moved the per-conversation AutoConnectors button to the left side of the composer inside `.leading-actions-wrapper` (next to the `+` button) instead of the right-side toolbar."] }, { version: "0.2.130", date: "2026-12-15", notes: ['**Hide "Answer now" Button (`hideAnswerNow`)**: Added a default-on plugin that hides Gemini\'s floating "Answer now" / "立即回复" button above the composer while thinking.', "**Per-Conversation Auto Connectors (`autoConnectors`)**: Added a default-on plugin that lets you select one or more `@connectors` for the current conversation (from the composer toolbar button or conversation `⋮` menu, with passive auto-discovery from `@` popups/chips plus manual entry) and automatically includes missing `@connector` mentions whenever you send a message in that conversation."] }, { version: "0.2.129", date: "2026-12-15", notes: ["**Clean In-Progress Message Timestamp (`messageTimestamps`)**: Show only the start time (e.g. `11:16`) while a reply is still generating instead of appending a trailing ` - …` placeholder; switch to the full `start - end` range once the reply finishes."] }, { version: "0.2.128", date: "2026-12-15", notes: ["**Subagent Status Pill (`subagentPill`)**: Added a default-on pill button above the composer showing the live count of running subagents (supporting English/Chinese and partial-completion counts like `1/2 subagents running`), with smooth scroll-to-status on click and automatic hiding when idle.", "**Subagent Partial-Completion Status Detection (`gemini`, `chatListStatus`, `chatStateFavicons`)**: Expanded `SUBAGENT_RUNNING_RE` to recognize English/Chinese partial-completion counters (e.g. `1 of 2 subagents running`, `1/2 个子代理正在运行`, excluding `0`) and scanned all `model-response` / `.conversation-container` scopes from the latest real non-empty `user-query` onward so synthetic continuation responses no longer clear the running indicator.", "**Latest-Only Response Timer (`responseTimer`)**: Prune older timer badges on send, start, attach, finish, and restore so only the reply corresponding to the latest user message retains a timer badge.", "**Sidebar Status Dot Alignment (`chatListStatus`)**: Hide inactive trailing menu buttons with `display: none !important` when not hovered or focused so the `.ggpp-cls` status dot aligns flush with the spinner column."] }, { version: "0.2.127", date: "2026-12-14", notes: ["**Plugin consolidation (`BetterComposer`)**: Merged `ComposerBottomOffset`, `ComposerOpacity`, `HideBlueBackground`, and `HideGlowShadow` into a single live-updating **BetterComposer** plugin (`bottomScale`, `opacity`, `blur`, `hideBlueBackground`, `hideGlowShadow`) with one-time automatic migration of existing user settings."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1738,7 +1738,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.155" : "0.0.0";
+  var VERSION = true ? "0.2.156" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -22826,6 +22826,15 @@ button[data-test-id="skip-thinking-button"],
             persistEndToInfo(endT);
           }
           text = fmtRange(t3, endT, inProgress);
+          if (endT !== void 0 && endT > t3) {
+            const durStr = String(endT - t3);
+            if (el.dataset.ggppDurationMs !== durStr) {
+              el.dataset.ggppDurationMs = durStr;
+              ctx.emit?.("ggpp:response-duration", { el, durationMs: endT - t3 });
+            }
+          } else if (el.dataset.ggppDurationMs) {
+            delete el.dataset.ggppDurationMs;
+          }
         }
         if (el.dataset.ggppTs !== text) el.dataset.ggppTs = text;
         const box = el.getBoundingClientRect();
@@ -25522,7 +25531,8 @@ ${depth === 0 ? "\n" : ""}`;
   var THINKING_LABEL_RE = /^(?:thinking|thought|show thinking|hide thinking|finished thinking|思考|正在思考|思考过程|思考中|推理)/i;
   var FALLBACK_HEADER_SELECTORS = [
     ".response-header",
-    ".model-response-header"
+    ".model-response-header",
+    ".response-container-header"
   ];
   function formatElapsed(ms, showTenths = true) {
     const clamped = Number.isFinite(ms) && ms > 0 ? ms : 0;
@@ -25737,10 +25747,19 @@ ${depth === 0 ? "\n" : ""}`;
           return null;
         }
       };
-      const pruneOlderBadges = (keepBadge) => {
+      const pruneDuplicateBadgesInRoot = (root2, keepBadge) => {
+        if (!root2) return;
         try {
-          document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
+          root2.querySelectorAll?.(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
             if (el !== keepBadge) el.remove();
+          });
+        } catch {
+        }
+      };
+      const removeAllDoneBadges = () => {
+        try {
+          document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((el) => {
+            el.remove();
           });
         } catch {
         }
@@ -25853,7 +25872,7 @@ ${depth === 0 ? "\n" : ""}`;
           if (!anchor) continue;
           if (placeTimerBadge(anchor, timer2.badge)) {
             timer2.anchoredToThinking = anchor.isThinking;
-            pruneOlderBadges(timer2.badge);
+            pruneDuplicateBadgesInRoot(root2, timer2.badge);
             return true;
           }
         }
@@ -25867,7 +25886,7 @@ ${depth === 0 ? "\n" : ""}`;
             }
             if (placeTimerBadge(anchor, timer2.badge)) {
               timer2.anchoredToThinking = anchor.isThinking;
-              pruneOlderBadges(timer2.badge);
+              pruneDuplicateBadgesInRoot(root2, timer2.badge);
               return true;
             }
           }
@@ -25884,73 +25903,94 @@ ${depth === 0 ? "\n" : ""}`;
         return badge;
       };
       const restoreCompletedBadges = () => {
-        if (!keepAfterComplete()) return;
+        if (!keepAfterComplete()) {
+          removeAllDoneBadges();
+          return;
+        }
         const cid = gemini.route().conversationId;
         const cKey = bucketOf(cid);
+        const kept = /* @__PURE__ */ new Set();
+        if (active2?.badge) kept.add(active2.badge);
+        const pruneUnkept = () => {
+          try {
+            document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
+              if (!kept.has(el)) el.remove();
+            });
+          } catch {
+          }
+        };
         const responses = gemini.qa(gemini.SEL.modelResponse);
         if (responses.length === 0) {
-          pruneOlderBadges(active2?.badge ?? null);
+          pruneUnkept();
           return;
         }
         const lastResp = responses[responses.length - 1];
-        const lastTurn = lastResp.closest?.(gemini.SEL.conversationTurn) ?? lastResp;
-        if (isStaleBeforeLatestUser(lastResp)) {
-          pruneOlderBadges(active2?.badge ?? null);
-          return;
-        }
-        if (cid && pendingCompletedByConv.has(cid) && !gemini.isGenerating()) {
+        if (cid && pendingCompletedByConv.has(cid) && !gemini.isGenerating() && !isStaleBeforeLatestUser(lastResp)) {
           const pendingMs = pendingCompletedByConv.get(cid);
           pendingCompletedByConv.delete(cid);
           recordDurationForElement(lastResp, cKey, pendingMs);
         }
-        if (active2 && (active2.convKey === cKey || lastTurn === active2.badge.parentNode || typeof lastTurn.contains === "function" && lastTurn.contains(active2.badge))) {
-          pruneOlderBadges(active2.badge);
-          return;
-        }
-        if (gemini.isGenerating() && runningByConv.has(cKey)) {
-          pruneOlderBadges(active2?.badge ?? null);
-          return;
-        }
-        const stables = extractRespStableKeys(lastResp);
-        const fallbacks = extractRespFallbackKeys(lastResp, cKey, responses);
-        const existing = findDoneBadge(lastTurn) ?? findDoneBadge(lastResp);
-        if (existing) {
-          pruneOlderBadges(existing);
-          const savedMs = Number(existing.dataset.elapsedMs);
-          if (Number.isFinite(savedMs)) {
-            let backfilled2 = false;
-            for (const k4 of stables) {
-              if (durations[k4] === void 0) {
-                durations[k4] = savedMs;
-                backfilled2 = true;
+        let backfilledAny = false;
+        for (let i3 = 0; i3 < responses.length; i3++) {
+          const resp = responses[i3];
+          const turn = resp.closest?.(gemini.SEL.conversationTurn) ?? resp;
+          const isLast = i3 === responses.length - 1;
+          if (active2 && (turn === active2.badge.parentNode || resp === active2.badge.parentNode || typeof turn.contains === "function" && turn.contains(active2.badge) || typeof resp.contains === "function" && resp.contains(active2.badge))) {
+            continue;
+          }
+          if (isLast && !isStaleBeforeLatestUser(resp) && gemini.isGenerating() && runningByConv.has(cKey)) {
+            continue;
+          }
+          const stables = extractRespStableKeys(resp);
+          const fallbacks = extractRespFallbackKeys(resp, cKey, responses);
+          const existing = findDoneBadge(turn) ?? findDoneBadge(resp);
+          if (existing) {
+            kept.add(existing);
+            const savedMs = Number(existing.dataset.elapsedMs);
+            if (Number.isFinite(savedMs)) {
+              for (const k4 of stables) {
+                if (durations[k4] === void 0) {
+                  durations[k4] = savedMs;
+                  backfilledAny = true;
+                }
               }
             }
-            if (backfilled2) scheduleSaveDurations();
+            const anchor2 = findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
+            if (anchor2) {
+              placeTimerBadge(anchor2, existing);
+              pruneDuplicateBadgesInRoot(turn, existing);
+            }
+            continue;
           }
-          return;
-        }
-        pruneOlderBadges(active2?.badge ?? null);
-        let elapsedMs;
-        for (const k4 of [...stables, ...fallbacks]) {
-          if (durations[k4] !== void 0) {
-            elapsedMs = durations[k4];
-            break;
+          let elapsedMs;
+          for (const k4 of [...stables, ...fallbacks]) {
+            if (durations[k4] !== void 0) {
+              elapsedMs = durations[k4];
+              break;
+            }
           }
-        }
-        if (elapsedMs === void 0) return;
-        let backfilled = false;
-        for (const k4 of stables) {
-          if (durations[k4] === void 0) {
-            durations[k4] = elapsedMs;
-            backfilled = true;
+          if (elapsedMs === void 0) {
+            const tsDur = Number(resp.dataset?.ggppDurationMs);
+            if (Number.isFinite(tsDur) && tsDur > 0) {
+              elapsedMs = tsDur;
+            }
           }
+          if (elapsedMs === void 0) continue;
+          for (const k4 of stables) {
+            if (durations[k4] === void 0) {
+              durations[k4] = elapsedMs;
+              backfilledAny = true;
+            }
+          }
+          const anchor = findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
+          if (!anchor) continue;
+          const badge = createBadgeEl("done", elapsedMs);
+          placeTimerBadge(anchor, badge);
+          pruneDuplicateBadgesInRoot(turn, badge);
+          kept.add(badge);
         }
-        if (backfilled) scheduleSaveDurations();
-        const anchor = findThinkingAnchor(lastTurn) ?? findThinkingAnchor(lastResp);
-        if (!anchor) return;
-        const badge = createBadgeEl("done", elapsedMs);
-        placeTimerBadge(anchor, badge);
-        pruneOlderBadges(badge);
+        pruneUnkept();
+        if (backfilledAny) scheduleSaveDurations();
       };
       const detachActiveView = () => {
         if (!active2) return;
@@ -25982,9 +26022,6 @@ ${depth === 0 ? "\n" : ""}`;
         const now2 = Date.now();
         const currentKey = bucketOf(gemini.route().conversationId);
         const hadRecentSend = lastSendAt > 0 && now2 - lastSendAt <= 4e3;
-        if (hadRecentSend) {
-          pruneOlderBadges();
-        }
         let reactivatedElapsed = 0;
         if (!hadRecentSend) {
           for (const root2 of candidateRoots(null, true)) {
@@ -26026,7 +26063,6 @@ ${depth === 0 ? "\n" : ""}`;
           anchoredToThinking: false,
           intervalId: null
         };
-        pruneOlderBadges(active2.badge);
         attachBadge(active2, null, reactivatedElapsed > 0 || preserved !== void 0 || !!ev?.resumed);
         startInterval();
       };
@@ -26079,13 +26115,12 @@ ${depth === 0 ? "\n" : ""}`;
         recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs);
         if (!keepAfterComplete()) {
           cur.badge.remove();
-          pruneOlderBadges();
+          removeAllDoneBadges();
           return;
         }
         cur.badge.dataset.state = "done";
         cur.badge.dataset.elapsedMs = String(elapsedMs);
         cur.badge.textContent = formatElapsed(elapsedMs, showTenths());
-        pruneOlderBadges(cur.badge);
       };
       const onVisibilityChange = () => {
         if (!active2) return;
@@ -26121,8 +26156,8 @@ ${depth === 0 ? "\n" : ""}`;
       ctx.on("gemini:send", () => {
         lastSendAt = Date.now();
         lastFinishedByConv.delete(bucketOf(gemini.route().conversationId));
-        if (!active2) pruneOlderBadges();
       });
+      ctx.on("ggpp:response-duration", () => restoreCompletedBadges());
       ctx.on("gemini:response-start", (ev) => startTimer(ev));
       ctx.on("gemini:generating", (on3) => {
         if (on3 && !active2) startTimer();
