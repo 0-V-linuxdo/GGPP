@@ -28,6 +28,7 @@ import {
   getIconPreset,
   ICON_COLORS,
   ICON_PRESETS,
+  isSearchHintFooterLabel,
   isSvgIconUrl,
   moveItemInSection,
   normalizeMentionKey,
@@ -119,6 +120,7 @@ const CSS = `
   transform: rotate(-90deg);
 }
 .ggpp-bm-sec-count {
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 11px;
   padding: 0 6px;
   border-radius: 999px;
@@ -343,8 +345,13 @@ const CSS = `
   height: 14px;
   color: var(--ggpp-fg-2, #c4c7c5);
 }
+.ggpp-bm-pinned-group,
+.ggpp-bm-revealed-group {
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+}
 .ggpp-bm-proxy-row {
   position: relative;
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -374,6 +381,7 @@ const CSS = `
   padding: 6px 14px;
   margin-top: 0;
   border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 12px;
   color: var(--ggpp-fg-3, #8e918f);
 }
@@ -381,6 +389,7 @@ const CSS = `
   border: none;
   background: transparent;
   color: var(--ggpp-accent, #a8c7fa);
+  font-family: inherit;
   font-size: 12px;
   cursor: pointer;
   padding: 2px 6px;
@@ -395,6 +404,7 @@ const CSS = `
 }
 .ggpp-bm-loading-hint {
   display: flex;
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
@@ -1009,13 +1019,25 @@ export default definePlugin({
       }
     };
 
+    const isMentionPopupOpen = (el: HTMLElement): boolean => {
+      const popover = el.closest?.(".cdk-overlay-popover") as HTMLElement | null;
+      if (popover) {
+        try {
+          if (!popover.matches(":popover-open")) return false;
+        } catch {
+          /* ignore browsers without :popover-open */
+        }
+      }
+      return isVisible(el);
+    };
+
     const resolveLivePopup = (): HTMLElement | null => {
       if (activePopup && activePopup.isConnected && isVisible(activePopup)) return activePopup;
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
-      const found = candidates.find((el) => isVisible(el) && isMentionPopup(el, true)) ?? null;
+      const found = candidates.find((el) => isMentionPopupOpen(el) && isMentionPopup(el, true)) ?? null;
       if (found) {
         scan();
-        if (activePopup && activePopup.isConnected && isVisible(activePopup)) return activePopup;
+        if (activePopup && activePopup.isConnected && isMentionPopupOpen(activePopup)) return activePopup;
         return found;
       }
       return null;
@@ -1029,7 +1051,7 @@ export default definePlugin({
       if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
 
       const isNavKey = !e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End");
-      const popup = isNavKey ? resolveLivePopup() : (activePopup && activePopup.isConnected && isVisible(activePopup) ? activePopup : null);
+      const popup = isNavKey ? resolveLivePopup() : (activePopup && activePopup.isConnected && isMentionPopupOpen(activePopup) ? activePopup : null);
       if (popup && isNavKey) {
         let rows = collectVisibleMentionNavRows(popup);
         if (!rows.length) {
@@ -2283,6 +2305,7 @@ export default definePlugin({
 
         for (const row of sorted) {
           row.el.classList.add("ggpp-bm-row");
+          row.el.classList.toggle("ggpp-bm-search-hint", isSearchHintFooterLabel(row.label));
           row.el.dataset.ggppBmSectionKeys = reorderableKeys.join("\n");
           const isHidden = hiddenSet.has(row.key);
           if (isHidden && !sectionHidden) {
@@ -2776,7 +2799,7 @@ export default definePlugin({
       const editorHasAt = /(?:^|\s)@[^\s]*$/.test(caretText) || /@[^\s]*$/.test(caretText);
       const isFiltering = /(?:^|\s)@[^\s]+$/.test(caretText);
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
-      const popups = candidates.filter((el) => isVisible(el) && isMentionPopup(el, editorHasAt));
+      const popups = candidates.filter((el) => isMentionPopupOpen(el) && isMentionPopup(el, editorHasAt));
       if (!popups.length) {
         activePopup = null;
         revealHidden = false;
@@ -2825,10 +2848,15 @@ export default definePlugin({
 
     const isMentionOverlayMutation = (r: MutationRecord): boolean => {
       const t = r.target as Element | null;
+      if (t?.closest?.(".cdk-overlay-popover")) return false;
       if (t?.closest?.(".cdk-overlay-container, at-mentions-menu, at-mention-menu, mention-menu")) return true;
       for (const n of Array.from(r.addedNodes)) {
-        if (n.nodeType === 1 && (n as Element).matches?.(".cdk-overlay-pane, at-mentions-menu, at-mention-menu, mention-menu")) {
-          return true;
+        if (n.nodeType === 1) {
+          const el = n as Element;
+          if (el.matches?.(".cdk-overlay-popover") || el.closest?.(".cdk-overlay-popover")) return false;
+          if (el.matches?.(".cdk-overlay-pane, at-mentions-menu, at-mention-menu, mention-menu")) {
+            return true;
+          }
         }
       }
       return false;
@@ -2920,7 +2948,7 @@ export default definePlugin({
         el.classList.remove("ggpp-bm-has-footer", "ggpp-bm-default-active");
       });
       document.querySelectorAll(".ggpp-bm-row").forEach((el) => {
-        el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag");
+        el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag", "ggpp-bm-search-hint");
         (el as HTMLElement).style.removeProperty("display");
         (el as HTMLElement).hidden = false;
       });

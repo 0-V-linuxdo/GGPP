@@ -15,6 +15,10 @@ export const MENTION_POPUP_SEL = [
   ".cdk-overlay-pane [role='menu']",
   ".cdk-overlay-pane .mat-mdc-menu-panel",
   ".cdk-overlay-pane .mat-mdc-autocomplete-panel",
+  ".cdk-overlay-popover [role='listbox']",
+  ".cdk-overlay-popover [role='menu']",
+  ".cdk-overlay-popover .mat-mdc-menu-panel",
+  ".cdk-overlay-popover .mat-mdc-autocomplete-panel",
   "input-container [role='listbox']",
   "input-container [role='menu']",
 ].join(", ");
@@ -35,7 +39,7 @@ const SECTION_HEADING_RE =
   /^(?:connectors?|extensions?|skills?|styles?|gems?|apps?|tools?|files?|people|pinned|连接器|扩展|技能|样式|工具|应用|文件)$/i;
 
 const MENTION_SIGNAL_RE =
-  /\b(?:connectors?|view all connectors?|view all styles?|reusable instructions)\b|连接器|查看所有连接器|查看所有样式/i;
+  /\b(?:connectors?|view all connectors?|view all styles?|type to search(?: for more)?|reusable instructions)\b|连接器|查看所有连接器|查看所有样式|输入(?:内容)?以?搜索更多|键入(?:内容)?以?搜索更多|輸入(?:內容)?以?搜尋更多|鍵入(?:內容)?以?搜尋更多/i;
 
 const NON_MENTION_CHILD_SEL = [
   ".ggpp-native-item",
@@ -604,8 +608,12 @@ export function collectVisibleMentionNavRows(popup: ParentNode): HTMLElement[] {
         cl.contains("ggpp-bm-moved-to-top") ||
         cl.contains("ggpp-bm-section-collapsed") ||
         cl.contains("ggpp-bm-section-hidden") ||
-        cl.contains("ggpp-bm-empty-wrap"))
+        cl.contains("ggpp-bm-empty-wrap") ||
+        cl.contains("ggpp-bm-search-hint"))
     ) {
+      continue;
+    }
+    if (el.getAttribute?.("aria-disabled") === "true" || (el as HTMLButtonElement).disabled === true) {
       continue;
     }
     if (

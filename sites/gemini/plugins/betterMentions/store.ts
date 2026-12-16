@@ -219,9 +219,18 @@ export function normalizeMentionKey(label: string): string {
 const FIXED_FOOTER_RE =
   /^(?:view all connectors?|manage connectors?|all connectors?|browse connectors?|explore gems?|create (?:a )?style|view all styles?|查看所有连接器|管理连接器|所有连接器|浏览连接器|查看全部)$/i;
 
-/** System footer rows like "View all connectors" stay pinned at the bottom of their section. */
+const SEARCH_HINT_FOOTER_RE =
+  /^(?:type to search(?: for more(?: connectors?| styles?| items?| tools?| extensions?)?)?|search(?: for)? more(?: connectors?| styles?)?|search connectors?|输入(?:内容)?以?搜索更多(?:连接器|样式)?|键入(?:内容)?以?搜索更多(?:连接器|样式)?|搜索更多(?:连接器|样式)?|輸入(?:內容)?以?搜尋更多(?:連接器|樣式)?|鍵入(?:內容)?以?搜尋更多(?:連接器|樣式)?|搜尋更多(?:連接器|樣式)?)(?:\.{3}|…)?$/i;
+
+/** Non-selectable search-hint footer rows like "Type to search for more" at the bottom of Connectors. */
+export function isSearchHintFooterLabel(label: string): boolean {
+  return SEARCH_HINT_FOOTER_RE.test(label.replace(/\s+/g, " ").trim());
+}
+
+/** System footer rows like "View all connectors" or "Type to search for more" stay pinned at the bottom of their section. */
 export function isFixedFooterLabel(label: string): boolean {
-  return FIXED_FOOTER_RE.test(label.replace(/\s+/g, " ").trim());
+  const clean = label.replace(/\s+/g, " ").trim();
+  return FIXED_FOOTER_RE.test(clean) || SEARCH_HINT_FOOTER_RE.test(clean);
 }
 
 /** Validate a custom image URL (allow https/http/data:image only; reject javascript: etc.). */

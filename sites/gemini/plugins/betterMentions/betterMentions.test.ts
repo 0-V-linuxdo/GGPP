@@ -677,8 +677,83 @@ test("betterMentions scan(), menus watch(), settingsMenuCleaner scan(), and skil
   const menusSrc = fs.readFileSync(new URL("../menus/index.ts", import.meta.url), "utf8");
   const smcSrc = fs.readFileSync(new URL("../settingsMenuCleaner/index.ts", import.meta.url), "utf8");
   const sbSrc = fs.readFileSync(new URL("../skillBlocker/index.ts", import.meta.url), "utf8");
-  expect(bmSrc).toContain("candidates.filter((el) => isVisible(el) && isMentionPopup(el, editorHasAt))");
+  expect(bmSrc).toContain("candidates.filter((el) => isMentionPopupOpen(el) && isMentionPopup(el, editorHasAt))");
   expect(menusSrc).toContain("at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu");
   expect(smcSrc).toContain("(p) => isVisible(p) && isSettingsMenuPanel(p)");
   expect(sbSrc).toContain("const SKIP_SCOPE =");
+});
+
+test("updated @ popup search-hint footer ('Type to search for more') is treated as fixedFooter, recognized as mention signal, and skipped in keyboard nav", async () => {
+  const { isFixedFooterLabel, isSearchHintFooterLabel, sortSectionItems, emptyMentionState } = await import("./store");
+  const { isMentionPopup, collectVisibleMentionNavRows, MENTION_POPUP_SEL } = await import("./dom");
+
+  for (const label of [
+    "Type to search for more",
+    "Type to search for more connectors",
+    "Search for more",
+    "输入以搜索更多",
+    "键入以搜索更多",
+    "輸入以搜尋更多",
+  ]) {
+    expect(isSearchHintFooterLabel(label)).toBe(true);
+    expect(isFixedFooterLabel(label)).toBe(true);
+  }
+  expect(isSearchHintFooterLabel("View all connectors")).toBe(false);
+  expect(isFixedFooterLabel("View all connectors")).toBe(true);
+  expect(isSearchHintFooterLabel("Webcodex")).toBe(false);
+
+  // Sorting keeps "Type to search for more" pinned at the bottom after pinned & custom-ordered connectors.
+  const state = { ...emptyMentionState(), pinned: ["tabbit mcp"] };
+  const sorted = sortSectionItems(
+    [
+      { key: "webcodex", label: "Webcodex", fixedFooter: false },
+      { key: "type to search for more", label: "Type to search for more", fixedFooter: true },
+      { key: "tabbit mcp", label: "Tabbit MCP", fixedFooter: false },
+    ],
+    state,
+    "connectors",
+  );
+  expect(sorted.map((x) => x.label)).toEqual(["Tabbit MCP", "Webcodex", "Type to search for more"]);
+
+  // isMentionPopup recognizes updated @ popup via "Type to search for more" even without "View all connectors".
+  const updatedPopup = {
+    tagName: "DIV",
+    className: "mat-mdc-menu-panel",
+    textContent: "Webcodex Tabbit MCP Type to search for more",
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [{}, {}, {}],
+  };
+  expect(isMentionPopup(updatedPopup, false)).toBe(true);
+
+  // MENTION_POPUP_SEL supports .cdk-overlay-popover containers.
+  expect(MENTION_POPUP_SEL).toContain(".cdk-overlay-popover [role='listbox']");
+  expect(MENTION_POPUP_SEL).toContain(".cdk-overlay-popover [role='menu']");
+
+  // Keyboard navigation skips .ggpp-bm-search-hint and aria-disabled="true" rows.
+  const mkRow = (id: string, classes: string[], ariaDisabled?: string) => ({
+    id,
+    hidden: false,
+    classList: { contains: (c: string) => classes.includes(c) },
+    getAttribute: (k: string) => (k === "aria-disabled" ? ariaDisabled ?? null : null),
+    closest: () => null,
+    style: {},
+  });
+  const rows = [
+    mkRow("r1", ["ggpp-bm-row"]),
+    mkRow("r2", ["ggpp-bm-row", "ggpp-bm-search-hint"]),
+    mkRow("r3", ["ggpp-bm-row"], "true"),
+    mkRow("r4", ["ggpp-bm-row"]),
+  ];
+  const fakePopup = {
+    querySelectorAll: () => rows,
+  } as unknown as ParentNode;
+  const navRows = collectVisibleMentionNavRows(fakePopup);
+  expect(navRows.map((r: any) => r.id)).toEqual(["r1", "r4"]);
+
+  // Hidden bar and injected UI explicitly set sans-serif font-family (no serif fallback on updated @ popup).
+  const fs = require("node:fs");
+  const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  expect(bmSrc).toContain('.ggpp-bm-hidden-bar {');
+  expect(bmSrc).toMatch(/\.ggpp-bm-hidden-bar\s*\{[^}]*font-family:\s*var\(--ggpp-font/);
 });

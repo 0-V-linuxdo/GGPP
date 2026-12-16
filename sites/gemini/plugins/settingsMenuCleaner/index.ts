@@ -109,6 +109,7 @@ const CSS = `
   padding: 6px 14px;
   margin-top: 2px;
   border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 12px;
   color: var(--ggpp-fg-3, #8e918f);
 }
@@ -116,6 +117,7 @@ const CSS = `
   border: none;
   background: transparent;
   color: var(--ggpp-accent, #a8c7fa);
+  font-family: inherit;
   font-size: 12px;
   cursor: pointer;
   padding: 2px 6px;
@@ -128,6 +130,7 @@ const CSS = `
   margin-top: 2px;
   padding: 4px 0 2px;
   border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 .ggpp-smc-revealed-row {
   display: flex;

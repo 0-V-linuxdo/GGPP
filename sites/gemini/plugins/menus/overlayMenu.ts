@@ -12,7 +12,7 @@ function asEl(n: EventTarget | null | undefined): HTMLElement | null {
 }
 
 export function overlayHost(panel: HTMLElement): HTMLElement | null {
-  return asEl(panel.closest(".cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box"));
+  return asEl(panel.closest(".cdk-overlay-pane, .cdk-overlay-popover, .cdk-overlay-connected-position-bounding-box"));
 }
 
 export function isMenuPanelOpen(panel: HTMLElement): boolean {

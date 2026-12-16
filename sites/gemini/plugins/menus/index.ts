@@ -771,7 +771,10 @@ export default definePlugin({
         panel.classList.contains(NATIVE_FLYOUT_CLASS) ||
         panel.classList.contains("simplified-input-menu") ||
         panel.tagName.toLowerCase().includes("mention")
-      ) return;
+      ) {
+        panel.setAttribute("data-ggpp-menus-ready", "1");
+        return;
+      }
       const run = () => {
         if (nested(panel)) {
           panel.querySelectorAll(".ggpp-native-item:not(.ggpp-rmc-moved-item)").forEach((n) => n.remove());

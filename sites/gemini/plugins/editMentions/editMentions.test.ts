@@ -69,6 +69,7 @@ describe("EditMentions catalog merging, filtering & BetterMentions sync", () => 
       [
         { key: "webcodex", label: "Webcodex", sectionKey: "connectors", sectionLabel: "Connectors" },
         { key: "view all connectors", label: "View all connectors", sectionKey: "connectors", sectionLabel: "Connectors" },
+        { key: "type to search for more", label: "Type to search for more", sectionKey: "connectors", sectionLabel: "Connectors" },
       ],
     );
     expect(merged).toHaveLength(1);

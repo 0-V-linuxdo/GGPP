@@ -55,6 +55,7 @@ const CSS = `
   background: transparent;
   color: var(--gem-sys-color--on-surface, inherit);
   font: inherit;
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 14px;
   line-height: 20px;
   text-align: left;

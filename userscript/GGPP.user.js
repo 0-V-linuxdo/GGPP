@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.163
+// @version      0.2.164
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.163", date: null, notes: ["**Menus, BetterSidebar & SettingsMenuCleaner**: Apply the same Frame-0 pre-paint `opacity: 0` cloak (with 120ms safety reveal and close-time reset) to all `.cdk-overlay-popover` menus (conversation `...` menus, sidebar overflow menus, and Settings popover menus) so every customized popover reveals in one clean frame without flashing the original menu first."] }, { version: "0.2.162", date: null, notes: ["**ResponseMenuCleaner & Menus**: Add a pre-paint `opacity: 0` cloak (with 120ms safety reveal) on newly opened `.cdk-overlay-popover` response `...` menus and align `menus` popover attachment to `nextFrame`, eliminating the 1-frame flash of the uncleaned native menu while preserving clean first-click open and outside-click dismiss."] }, { version: "0.2.161", date: null, notes: ["**ResponseMenuCleaner**: Restrict `focusout` capture guard strictly to synchronous `mutating` hides (removing the 260ms post-hide window) and only apply focus/inert transitions on newly hidden rows so clicking outside the response `...` menu always closes it on the first click.", "**BetterSidebar & SettingsMenuCleaner**: Apply the same `.cdk-overlay-popover` `requestAnimationFrame` deferral so sidebar overflow and settings popover menus never race Angular's first-open `showPopover()` lifecycle."] }, { version: "0.2.160", date: null, notes: ["**ResponseMenuCleaner & Menus**: Defer DOM mutations on `.cdk-overlay-popover` menus to `requestAnimationFrame` (and require `isVisible(p)`) while keeping `inert` / `focusout` protection so Angular completes its first-click `showPopover()` lifecycle without self-closing.", "**MessageTimestamps**: Wrap individual `data-ggpp-ts` writes (including `gemini.watch` mount passes) in `preserveBottomPin` so chat-switch timestamp hydration never pushes a bottom-pinned chat upward."] }, { version: "0.2.159", date: null, notes: ["**ResponseMenuCleaner & Menus**: Check HTML `:popover-open` state before mutating `.cdk-overlay-popover` menus, mark hidden native rows `inert` + `tabIndex=-1`, and guard against transient `focusout` during row hiding so the first click on a response `...` menu always opens reliably.", "**ResponseNotification & CompleteToast**: Bypass Chromium background-tab timer throttling via unthrottled `MutationObserver` microtasks and fast-path finalized replies in hidden tabs; stop lagging sidebar spinners from blocking already-finalized on-screen replies; add `MutationObserver`-driven instant retries for background-chat spinners and tighten settle delays.", "**Chat Switch Scroll Pinning**: Preserve bottom scroll pinning across post-route height changes in `MessageTimestamps`, `AutoCollapse`, and `ConnectorIcons` so switching back to a chat scrolled to the bottom no longer jumps upward."] }, { version: "0.2.158", date: null, notes: ["**ResponseMenuCleaner**: Prevented `<gem-menu>` from self-closing on first click when the initially focused/active native row (such as `Listen`) is hidden by transferring focus to the first remaining visible menu row before applying `display: none`; also matched `.cdk-overlay-popover` wrappers in synchronous overlay detection.", "**ConnectorIcons**: Transformed `@connector` mentions and native connector chips synchronously when `<user-query>` bubbles mount or expand (`luminous-expanded`) with a re-entrancy guard, preventing a delayed 180ms height shrink from triggering Gemini's `ResizeObserver` and immediately re-collapsing expanded user messages.", "**MessageTimestamps**: Suppressed end timestamps while `isModelInProgress()` is true, removed un-debounced instant end-stamping on transient `!isGenerating()` flickers during thinking/tool calls, and allowed later real completion timestamps to supersede any earlier end stamp."] }, { version: "0.2.157", date: "2026-12-15", notes: ["**Menus, ResponseMenuCleaner, SettingsMenuCleaner, BetterMentions & BetterSidebar**: Eliminated first-frame popup jitter across all overlay menus by processing newly mounted overlay panels synchronously before first paint (replacing 0x0-failing `isVisible` gates with `isMenuPanelOpen`, adding synchronous mount observers in `menus`/`betterMentions`/`betterSidebar`, and preserving `.ggpp-rmc-moved-item` across `data-visible` toggles).", "**MessageTimestamps**: Persisted and reconciled background chat completion end timestamps on `gemini:response-elsewhere` so chats finished in the background retain their `start - end` range and duration badge.", "**ResponseTimer**: Prioritized original wall-clock `lastFinished.startAt` over gap-subtracting `reactivatedElapsed` on multi-step reactivations, and automatically reconciled >65s duration drift against `MessageTimestamps`'s `data-ggpp-duration-ms` so the duration pill always matches the `HH:MM - HH:MM` range above it."] }, { version: "0.2.156", date: "2026-12-15", notes: ["**ResponseTimer & MessageTimestamps**: Show elapsed duration badges on **all** replies in a conversation instead of only the latest turn; stops pruning earlier turns' completed badges, restores saved durations across every response, and backfills historical replies from MessageTimestamps start/end ranges (`data-ggpp-duration-ms`), plus adds `.response-container-header` as a fallback anchor for non-thinking replies."] }, { version: "0.2.155", date: "2026-12-15", notes: ["**Menus & ResponseMenuCleaner**: Fixed divider placement in the response overflow (`...`) menu so the separator always sits directly above the bottom `Used <model> model` footer (and below moved `Good response` / `Star` items) regardless of plugin execution order."] }, { version: "0.2.154", date: "2026-12-15", notes: ["**Menus & ResponseMenuCleaner**: Fixed missing bottom model footer (`Used <model> model`) in the response overflow (`...`) menu when moved Like/Star items were injected first; `menus` now ignores `.ggpp-rmc-moved-item` when checking whether it already populated the menu.", "**ResponseMenuCleaner**: Replaced boolean Like/Star move toggles with 3-way options (`Move to More (…) menu`, `Hide completely`, `Keep inline`) so inline Like and Star buttons can also be hidden directly without adding them to the `...` menu.", "**AutoConnectors & BetterQueue**: Moved AutoConnectors capture listeners to `document` (running strictly after BetterQueue's `window` capture), gated on `e.defaultPrevented` instead of unconditionally bailing while `gemini.isGenerating()`, so live-steer / generating sends still prepend auto-connectors; also passed empty `existingChips` when BetterQueue drains queued messages."] }, { version: "0.2.153", date: "2026-12-15", notes: ["**BetterQueue**: Added `Send countdown when reply finishes` toggle (enabled by default) so countdown-scheduled queued messages send immediately if the current chat's reply finishes before the timer expires.", "**UI Microcopy Cleanup**: Streamlined remaining verbose plugin/setting descriptions and removed internal `RPC` / whitelist jargon from UsageDisplay diagnostics."] }, { version: "0.2.152", date: "2026-12-15", notes: ["**UsageDisplay**: Streamlined verbose, developer-jargon microcopy in the Gemini usage modal and tooltip (`todayBaselineExplain`, `modalNoLive`, `hoverWaiting`, `statsEmptyHint`) to concise single-sentence user-facing descriptions without internal RPC or hardcoded-timezone implementation details."] }, { version: "0.2.151", date: "2026-12-15", notes: ["**ResponseMenuCleaner**: Preserve cloned native Luminous Symbols `<gem-icon>` / `<mat-icon>` glyphs (`thumb_up` / `star`, with native filled active state) instead of oversized Lucide SVGs so `Good response` and `Star` match native response menu icons pixel-for-pixel.", "**Native Overlay Pre-Paint Alignment & Sync**: Eliminate first-frame menu flicker and height/position jumps across `BetterModeSelect` (also guard CDK style attribute mutations), `ResponseMenuCleaner`, `SettingsMenuCleaner`, and `Menus` by syncing overlay menus synchronously in the `MutationObserver` microtask before Frame 0 paint, and optically sizing fallback menu SVGs to `18px` (`stroke-width: 1.7`)."] }, { version: "0.2.150", date: "2026-12-15", notes: ['**BetterModeSelect Zero-Jump Popup Positioning (`betterModeSelect`)**: Cloak the model picker `.cdk-overlay-pane` before alignment (`data-ggpp-ms-aligned="1"`) and run centered positioning synchronously in a `MutationObserver` microtask before first paint, eliminating the initial left-position flash and rightward jump.'] }, { version: "0.2.149", date: "2026-12-15", notes: ["**AutoConnectors Paused Badge Polish (`autoConnectors`)**: Remove strikethrough from the connector count number when AutoConnectors is paused, keeping only the clean diagonal slash on the plug icon and subtle muted opacity."] }, { version: "0.2.148", date: "2026-12-15", notes: ["**BetterModeSelect Centered Popup Alignment (`betterModeSelect`)**: Center the model picker popup horizontally on the model trigger button (with viewport edge clamping and an 8px vertical gap above/below the button) so the compact menu no longer shifts far to the left or overlaps the composer pill."] }, { version: "0.2.147", date: "2026-12-15", notes: ["**BetterQueue & Gemini Generating Detection (`gemini`, `betterQueue`)**: Keep `gemini.isGenerating()` and `betterQueue`'s enqueue guard active when typing mid-reply causes Gemini's composer to swap `.send-button.stop` to `.send-button.has-input.submit` while the latest `model-response` is still streaming without `message-actions`, preventing queued messages from sending immediately.", "**ResponseMenuCleaner Native Alignment (`responseMenuCleaner`)**: Clone a native sibling menu item template (matching `menus`'s `paintNativeItem` structure, icon slot, padding, row height, typography, and hover state) for moved `Good response` and `Star` rows in the response `...` overflow menu."] }, { version: "0.2.146", date: null, notes: ["**ConnectorIcons & AutoConnectors**: Resolve connector icons from `BetterMentions` custom icon store first (supporting light/dark URLs, SVG adaptive tinting, emoji/presets, and live updates), hide native mention chip text in compact mode while preserving copy-paste, and display matching custom icons on the left of each option in the `Auto connectors for this chat` modal.", "**BetterModeSelect**: Collapse empty `div.trailing-container` slots and remove extra `gem-menu-item` right padding so the model picker popup genuinely shrinks its right-side whitespace.", '**CompactRightSidebar**: Fix `EXCLUDED_CONTROL_SEL` matching page-level `ggpp-*` classes on `<body>`/`<html>`, restoring compact icon conversion for `"Getting started"` and other right-sidebar toggle pills.', "**ResponseMenuCleaner (New Plugin)**: Hide unwanted options in Gemini's model-response `...` overflow menu (with orphan divider cleanup and custom labels) and move the inline Like and Star buttons into the overflow menu."] }, { version: "0.2.145", date: null, notes: ["**AutoConnectors**: Remove the redundant `Connectors` item from the sidebar conversation overflow (`⋮`) menu; keep configuration on the composer plug button."] }, { version: "0.2.144", date: null, notes: ["**ResponseNotification & Gemini**: Eliminate phantom alert chimes when switching chats by eagerly unlocking `AudioContext` on user gestures, aborting stale deferred `AudioContext.resume()` callbacks (>2s), deduplicating completion keys across active/away events, and suppressing brief route-mount spinner flickers."] }, { version: "0.2.143", date: null, notes: ["**BetterModeSelect**: Hide the model button's right-side expand/collapse chevron by default (`hideTriggerChevron`) and narrow excessive right-side whitespace in the model picker popup (`compactMenuWidth`).", "**BetterQueue & AutoConnectors**: Fix queued messages sending directly while Gemini is generating (yield to queue in `autoConnectors` and `customInstructions` when generating; intercept both `Enter` and Send button clicks in `betterQueue`), and add per-item custom countdown timers (`Alt+Enter` or clock button) that send immediately when due.", "**AutoConnectors**: Support right-clicking the plug trigger button to pause/resume automatic connector injection with a distinct paused visual state.", "**ConnectorIcons (New Plugin)**: Replace `@Connector` mention text (such as `@Mini Rdc`, `@Webcodex`, `@Google Drive`) with crisp inline icon badges while preserving copy-paste text.", "**Completion Notification**: Eliminate notification lag and chat-switch stalls by removing false-positive sidebar spinner matches, unblocking cross-chat away completion, observing in-place attribute mutations, deferring `wrapFetch` reply-end until stream EOF, and retrying suppressed notifications once a lagging spinner clears."] }, { version: "0.2.142", date: null, notes: ["Overlay & menu isolation audit:", "BetterMentions: filter `scan()` by `isVisible(el)` and reject response overflow (`Export to Docs` / `Draft in Gmail` / `Report legal issue`), tools drawer (`.toolbox-drawer-menu` / `Deep Research` / `Canvas`), upload (`Upload files` / `Import code`), and mode picker menus even when `@` is in the editor.", "Menus: skip `@`-mention popups, `.simplified-input-menu`, and `toolbox-drawer` so stale triggers (e.g. Settings gear) never inject GG++ items into unrelated menus.", "SettingsMenuCleaner: check `isVisible(p)` during `scan()` and exclude upload/tools/mode-picker containers.", "SkillBlocker: skip `#ggpp-layer`, composer (`input-container`/`.ql-editor`), and chat messages (`user-query`/`model-response`) so blocked names never hide GG++ settings or conversation content."] }, { version: "0.2.141", date: null, notes: ["BetterMentions: exclude Gemini's `+` upload menu (`.simplified-input-menu` / `Upload files` / `Add from Drive`) from mention popup detection so the connector loading hint and row enhancements only target the real `@` mention popup."] }, { version: "0.2.140", date: null, notes: ['BetterMentions: show a lightweight loading placeholder ("正在加载连接器…" / "Loading connectors…") while the `@` popup is mounted and waiting for connectors to load when other sections are hidden or collapsed, auto-clearing once items arrive or after 8s.'] }, { version: "0.2.139", date: "2026-12-15", notes: ["**BetterMentions**: Fix `@` popup keyboard navigation when filtering (`@query`), typing `@` mid-text, pressing arrow keys before debounced scan completes, or when pinned proxies rebuild; suppress native Material focus/selected pseudo-element double highlights.", "**ResponseNotification & Gemini**: Fix delayed completion notifications/chimes by avoiding `requestAnimationFrame` stalls in background tabs, checking completion immediately on `visibilitychange` and current-chat `net:stream-end`, resuming suspended `AudioContext`, and notifying on `gemini:response-elsewhere`."] }, { version: "0.2.138", date: "2026-12-15", notes: ["**BetterMentions**: Import missing `isVisible` helper in `betterMentions/index.ts` so `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation skips hidden, collapsed, and moved-to-top items without throwing `ReferenceError`.", "**AutoConnectors & CustomInstructions**: Listen on `window` capture (supporting `Enter`, `Cmd+Enter`, and `Ctrl+Enter`) and wait for Quill/Angular editor sync (`80ms`) after `setEditorText` before clicking Send so injected `@connector` prefixes are never dropped by a 0ms send race.", "**ChatBar**: Keep `.ggpp-chatbar` anchored inside the composer's trailing actions on narrow viewports instead of jumping up into the top page header when Gemini moves the model picker to the header.", "**SettingsMenuCleaner & EditMentions**: Fix `isSettingsMenuPanel` / `isMentionPopup` / `headerEl` call-site mismatches caught by TypeScript checks."] }, { version: "0.2.137", date: "2026-12-14", notes: ["**BetterQueue + AutoConnectors**: Apply per-conversation `autoConnectors` when draining or immediately sending queued messages so follow-up messages sent via the queue always retain selected `@connector` mentions."] }, { version: "0.2.136", date: "2026-12-14", notes: ["**AutoConnectors**: Separate injected `@connector` mentions from the user message with a newline (`\\n`), and keep the composer plug button background transparent unless hovered.", "**Gemini core & SubagentPill**: Further exclude thinking-body prose (`.thoughts-content`, `.thought-content`, `.thinking-content`) and composer/queue containers from active-subagent text scanning so idle chats never falsely trigger generating spinners or BetterQueue queueing."] }, { version: "0.2.135", date: "2026-12-14", notes: ["**Gemini core & SubagentPill**: Ignore `user-query`, `message-content`, `.markdown`, `.model-response-text`, `pre`, `code`, and `blockquote` when scanning for active subagent status text so chat prose mentioning running subagents never leaves `isGenerating()` stuck `true` or causes a permanent sidebar spinner.", "**AutoConnectors**: Simplify the composer button tooltip to a concise label (`Auto connectors` / `自动连接器`) without listing `@...` connector names.", "**BetterMentions & SettingsMenuCleaner**: Intercept `ArrowDown` / `ArrowUp` / `Home` / `End` keyboard navigation in the `@` mention popup and Settings menu to automatically skip hidden, collapsed, and moved-to-top items."] }, { version: "0.2.134", date: "2026-12-15", notes: ["**autoConnectors**: Move connector button into the composer toolbar immediately to the left of the usage ring (`chatBar` order `0` before `usageDisplay` order `1`) and replace the puzzle icon with a plug (`I.plug`) icon.", "**gemini / completion listeners**: Prevent premature completion toasts, sound/browser notifications, sidebar done dots, favicon changes, timer freezes, and auto-retries when only a subset of subagents finish or during the subagent-to-final-reply handoff window (detect partial-completion progress, active subagent spinners, multi-turn running subagents, and sidebar spinners; extend handoff settle grace to 2.5s; harden `completeToast`, `responseNotification`, `chatListStatus`, `chatStateFavicons`, `responseTimer`, and `autoRetry`).", "**compactRightSidebar**: Strictly exclude Gemini top-bar `Computer` / 电脑 buttons from being collapsed into a duplicate right-sidebar icon.", "**subagentPill**: Scan backwards across earlier turns in the same conversation so sending a follow-up message while prior subagents are still running never hides the floating pill."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.164", date: null, notes: ["**BetterMentions, EditMentions & AutoConnectConnector**: Adapt to Gemini's updated `@` mention popup where the bottom `View all connectors` row is replaced by `Type to search for more`—recognize search-hint footer rows (EN/ZH) as non-reorderable `fixedFooter` items, exclude them from keyboard navigation (`ArrowDown`/`ArrowUp`/`Enter`) and mention/connector catalog harvesting, add `.cdk-overlay-popover`/`:popover-open` detection with deferred `rAF` scanning, and set explicit sans-serif `--ggpp-font` on `.ggpp-bm-hidden-bar` and injected popup UI to prevent serif font fallback.", '**Menus, SettingsMenuCleaner, ResponseMenuCleaner & BetterModeSelect**: Mark skipped `.cdk-overlay-popover` panels with `data-ggpp-menus-ready="1"`, extend `overlayHost`, model-picker alignment/compaction, and dialog host selectors (`AutoConnectConnector`, `AutoDismissBreak`) to `.cdk-overlay-popover`, and set explicit sans-serif `--ggpp-font` on `.ggpp-smc-footer`, `.ggpp-smc-revealed-group`, and `.ggpp-rmc-moved-item.ggpp-rmc-fallback`.'] }, { version: "0.2.163", date: null, notes: ["**Menus, BetterSidebar & SettingsMenuCleaner**: Apply the same Frame-0 pre-paint `opacity: 0` cloak (with 120ms safety reveal and close-time reset) to all `.cdk-overlay-popover` menus (conversation `...` menus, sidebar overflow menus, and Settings popover menus) so every customized popover reveals in one clean frame without flashing the original menu first."] }, { version: "0.2.162", date: null, notes: ["**ResponseMenuCleaner & Menus**: Add a pre-paint `opacity: 0` cloak (with 120ms safety reveal) on newly opened `.cdk-overlay-popover` response `...` menus and align `menus` popover attachment to `nextFrame`, eliminating the 1-frame flash of the uncleaned native menu while preserving clean first-click open and outside-click dismiss."] }, { version: "0.2.161", date: null, notes: ["**ResponseMenuCleaner**: Restrict `focusout` capture guard strictly to synchronous `mutating` hides (removing the 260ms post-hide window) and only apply focus/inert transitions on newly hidden rows so clicking outside the response `...` menu always closes it on the first click.", "**BetterSidebar & SettingsMenuCleaner**: Apply the same `.cdk-overlay-popover` `requestAnimationFrame` deferral so sidebar overflow and settings popover menus never race Angular's first-open `showPopover()` lifecycle."] }, { version: "0.2.160", date: null, notes: ["**ResponseMenuCleaner & Menus**: Defer DOM mutations on `.cdk-overlay-popover` menus to `requestAnimationFrame` (and require `isVisible(p)`) while keeping `inert` / `focusout` protection so Angular completes its first-click `showPopover()` lifecycle without self-closing.", "**MessageTimestamps**: Wrap individual `data-ggpp-ts` writes (including `gemini.watch` mount passes) in `preserveBottomPin` so chat-switch timestamp hydration never pushes a bottom-pinned chat upward."] }, { version: "0.2.159", date: null, notes: ["**ResponseMenuCleaner & Menus**: Check HTML `:popover-open` state before mutating `.cdk-overlay-popover` menus, mark hidden native rows `inert` + `tabIndex=-1`, and guard against transient `focusout` during row hiding so the first click on a response `...` menu always opens reliably.", "**ResponseNotification & CompleteToast**: Bypass Chromium background-tab timer throttling via unthrottled `MutationObserver` microtasks and fast-path finalized replies in hidden tabs; stop lagging sidebar spinners from blocking already-finalized on-screen replies; add `MutationObserver`-driven instant retries for background-chat spinners and tighten settle delays.", "**Chat Switch Scroll Pinning**: Preserve bottom scroll pinning across post-route height changes in `MessageTimestamps`, `AutoCollapse`, and `ConnectorIcons` so switching back to a chat scrolled to the bottom no longer jumps upward."] }, { version: "0.2.158", date: null, notes: ["**ResponseMenuCleaner**: Prevented `<gem-menu>` from self-closing on first click when the initially focused/active native row (such as `Listen`) is hidden by transferring focus to the first remaining visible menu row before applying `display: none`; also matched `.cdk-overlay-popover` wrappers in synchronous overlay detection.", "**ConnectorIcons**: Transformed `@connector` mentions and native connector chips synchronously when `<user-query>` bubbles mount or expand (`luminous-expanded`) with a re-entrancy guard, preventing a delayed 180ms height shrink from triggering Gemini's `ResizeObserver` and immediately re-collapsing expanded user messages.", "**MessageTimestamps**: Suppressed end timestamps while `isModelInProgress()` is true, removed un-debounced instant end-stamping on transient `!isGenerating()` flickers during thinking/tool calls, and allowed later real completion timestamps to supersede any earlier end stamp."] }, { version: "0.2.157", date: "2026-12-15", notes: ["**Menus, ResponseMenuCleaner, SettingsMenuCleaner, BetterMentions & BetterSidebar**: Eliminated first-frame popup jitter across all overlay menus by processing newly mounted overlay panels synchronously before first paint (replacing 0x0-failing `isVisible` gates with `isMenuPanelOpen`, adding synchronous mount observers in `menus`/`betterMentions`/`betterSidebar`, and preserving `.ggpp-rmc-moved-item` across `data-visible` toggles).", "**MessageTimestamps**: Persisted and reconciled background chat completion end timestamps on `gemini:response-elsewhere` so chats finished in the background retain their `start - end` range and duration badge.", "**ResponseTimer**: Prioritized original wall-clock `lastFinished.startAt` over gap-subtracting `reactivatedElapsed` on multi-step reactivations, and automatically reconciled >65s duration drift against `MessageTimestamps`'s `data-ggpp-duration-ms` so the duration pill always matches the `HH:MM - HH:MM` range above it."] }, { version: "0.2.156", date: "2026-12-15", notes: ["**ResponseTimer & MessageTimestamps**: Show elapsed duration badges on **all** replies in a conversation instead of only the latest turn; stops pruning earlier turns' completed badges, restores saved durations across every response, and backfills historical replies from MessageTimestamps start/end ranges (`data-ggpp-duration-ms`), plus adds `.response-container-header` as a fallback anchor for non-thinking replies."] }, { version: "0.2.155", date: "2026-12-15", notes: ["**Menus & ResponseMenuCleaner**: Fixed divider placement in the response overflow (`...`) menu so the separator always sits directly above the bottom `Used <model> model` footer (and below moved `Good response` / `Star` items) regardless of plugin execution order."] }, { version: "0.2.154", date: "2026-12-15", notes: ["**Menus & ResponseMenuCleaner**: Fixed missing bottom model footer (`Used <model> model`) in the response overflow (`...`) menu when moved Like/Star items were injected first; `menus` now ignores `.ggpp-rmc-moved-item` when checking whether it already populated the menu.", "**ResponseMenuCleaner**: Replaced boolean Like/Star move toggles with 3-way options (`Move to More (…) menu`, `Hide completely`, `Keep inline`) so inline Like and Star buttons can also be hidden directly without adding them to the `...` menu.", "**AutoConnectors & BetterQueue**: Moved AutoConnectors capture listeners to `document` (running strictly after BetterQueue's `window` capture), gated on `e.defaultPrevented` instead of unconditionally bailing while `gemini.isGenerating()`, so live-steer / generating sends still prepend auto-connectors; also passed empty `existingChips` when BetterQueue drains queued messages."] }, { version: "0.2.153", date: "2026-12-15", notes: ["**BetterQueue**: Added `Send countdown when reply finishes` toggle (enabled by default) so countdown-scheduled queued messages send immediately if the current chat's reply finishes before the timer expires.", "**UI Microcopy Cleanup**: Streamlined remaining verbose plugin/setting descriptions and removed internal `RPC` / whitelist jargon from UsageDisplay diagnostics."] }, { version: "0.2.152", date: "2026-12-15", notes: ["**UsageDisplay**: Streamlined verbose, developer-jargon microcopy in the Gemini usage modal and tooltip (`todayBaselineExplain`, `modalNoLive`, `hoverWaiting`, `statsEmptyHint`) to concise single-sentence user-facing descriptions without internal RPC or hardcoded-timezone implementation details."] }, { version: "0.2.151", date: "2026-12-15", notes: ["**ResponseMenuCleaner**: Preserve cloned native Luminous Symbols `<gem-icon>` / `<mat-icon>` glyphs (`thumb_up` / `star`, with native filled active state) instead of oversized Lucide SVGs so `Good response` and `Star` match native response menu icons pixel-for-pixel.", "**Native Overlay Pre-Paint Alignment & Sync**: Eliminate first-frame menu flicker and height/position jumps across `BetterModeSelect` (also guard CDK style attribute mutations), `ResponseMenuCleaner`, `SettingsMenuCleaner`, and `Menus` by syncing overlay menus synchronously in the `MutationObserver` microtask before Frame 0 paint, and optically sizing fallback menu SVGs to `18px` (`stroke-width: 1.7`)."] }, { version: "0.2.150", date: "2026-12-15", notes: ['**BetterModeSelect Zero-Jump Popup Positioning (`betterModeSelect`)**: Cloak the model picker `.cdk-overlay-pane` before alignment (`data-ggpp-ms-aligned="1"`) and run centered positioning synchronously in a `MutationObserver` microtask before first paint, eliminating the initial left-position flash and rightward jump.'] }, { version: "0.2.149", date: "2026-12-15", notes: ["**AutoConnectors Paused Badge Polish (`autoConnectors`)**: Remove strikethrough from the connector count number when AutoConnectors is paused, keeping only the clean diagonal slash on the plug icon and subtle muted opacity."] }, { version: "0.2.148", date: "2026-12-15", notes: ["**BetterModeSelect Centered Popup Alignment (`betterModeSelect`)**: Center the model picker popup horizontally on the model trigger button (with viewport edge clamping and an 8px vertical gap above/below the button) so the compact menu no longer shifts far to the left or overlaps the composer pill."] }, { version: "0.2.147", date: "2026-12-15", notes: ["**BetterQueue & Gemini Generating Detection (`gemini`, `betterQueue`)**: Keep `gemini.isGenerating()` and `betterQueue`'s enqueue guard active when typing mid-reply causes Gemini's composer to swap `.send-button.stop` to `.send-button.has-input.submit` while the latest `model-response` is still streaming without `message-actions`, preventing queued messages from sending immediately.", "**ResponseMenuCleaner Native Alignment (`responseMenuCleaner`)**: Clone a native sibling menu item template (matching `menus`'s `paintNativeItem` structure, icon slot, padding, row height, typography, and hover state) for moved `Good response` and `Star` rows in the response `...` overflow menu."] }, { version: "0.2.146", date: null, notes: ["**ConnectorIcons & AutoConnectors**: Resolve connector icons from `BetterMentions` custom icon store first (supporting light/dark URLs, SVG adaptive tinting, emoji/presets, and live updates), hide native mention chip text in compact mode while preserving copy-paste, and display matching custom icons on the left of each option in the `Auto connectors for this chat` modal.", "**BetterModeSelect**: Collapse empty `div.trailing-container` slots and remove extra `gem-menu-item` right padding so the model picker popup genuinely shrinks its right-side whitespace.", '**CompactRightSidebar**: Fix `EXCLUDED_CONTROL_SEL` matching page-level `ggpp-*` classes on `<body>`/`<html>`, restoring compact icon conversion for `"Getting started"` and other right-sidebar toggle pills.', "**ResponseMenuCleaner (New Plugin)**: Hide unwanted options in Gemini's model-response `...` overflow menu (with orphan divider cleanup and custom labels) and move the inline Like and Star buttons into the overflow menu."] }, { version: "0.2.145", date: null, notes: ["**AutoConnectors**: Remove the redundant `Connectors` item from the sidebar conversation overflow (`⋮`) menu; keep configuration on the composer plug button."] }, { version: "0.2.144", date: null, notes: ["**ResponseNotification & Gemini**: Eliminate phantom alert chimes when switching chats by eagerly unlocking `AudioContext` on user gestures, aborting stale deferred `AudioContext.resume()` callbacks (>2s), deduplicating completion keys across active/away events, and suppressing brief route-mount spinner flickers."] }, { version: "0.2.143", date: null, notes: ["**BetterModeSelect**: Hide the model button's right-side expand/collapse chevron by default (`hideTriggerChevron`) and narrow excessive right-side whitespace in the model picker popup (`compactMenuWidth`).", "**BetterQueue & AutoConnectors**: Fix queued messages sending directly while Gemini is generating (yield to queue in `autoConnectors` and `customInstructions` when generating; intercept both `Enter` and Send button clicks in `betterQueue`), and add per-item custom countdown timers (`Alt+Enter` or clock button) that send immediately when due.", "**AutoConnectors**: Support right-clicking the plug trigger button to pause/resume automatic connector injection with a distinct paused visual state.", "**ConnectorIcons (New Plugin)**: Replace `@Connector` mention text (such as `@Mini Rdc`, `@Webcodex`, `@Google Drive`) with crisp inline icon badges while preserving copy-paste text.", "**Completion Notification**: Eliminate notification lag and chat-switch stalls by removing false-positive sidebar spinner matches, unblocking cross-chat away completion, observing in-place attribute mutations, deferring `wrapFetch` reply-end until stream EOF, and retrying suppressed notifications once a lagging spinner clears."] }, { version: "0.2.142", date: null, notes: ["Overlay & menu isolation audit:", "BetterMentions: filter `scan()` by `isVisible(el)` and reject response overflow (`Export to Docs` / `Draft in Gmail` / `Report legal issue`), tools drawer (`.toolbox-drawer-menu` / `Deep Research` / `Canvas`), upload (`Upload files` / `Import code`), and mode picker menus even when `@` is in the editor.", "Menus: skip `@`-mention popups, `.simplified-input-menu`, and `toolbox-drawer` so stale triggers (e.g. Settings gear) never inject GG++ items into unrelated menus.", "SettingsMenuCleaner: check `isVisible(p)` during `scan()` and exclude upload/tools/mode-picker containers.", "SkillBlocker: skip `#ggpp-layer`, composer (`input-container`/`.ql-editor`), and chat messages (`user-query`/`model-response`) so blocked names never hide GG++ settings or conversation content."] }, { version: "0.2.141", date: null, notes: ["BetterMentions: exclude Gemini's `+` upload menu (`.simplified-input-menu` / `Upload files` / `Add from Drive`) from mention popup detection so the connector loading hint and row enhancements only target the real `@` mention popup."] }, { version: "0.2.140", date: null, notes: ['BetterMentions: show a lightweight loading placeholder ("正在加载连接器…" / "Loading connectors…") while the `@` popup is mounted and waiting for connectors to load when other sections are hidden or collapsed, auto-clearing once items arrive or after 8s.'] }, { version: "0.2.139", date: "2026-12-15", notes: ["**BetterMentions**: Fix `@` popup keyboard navigation when filtering (`@query`), typing `@` mid-text, pressing arrow keys before debounced scan completes, or when pinned proxies rebuild; suppress native Material focus/selected pseudo-element double highlights.", "**ResponseNotification & Gemini**: Fix delayed completion notifications/chimes by avoiding `requestAnimationFrame` stalls in background tabs, checking completion immediately on `visibilitychange` and current-chat `net:stream-end`, resuming suspended `AudioContext`, and notifying on `gemini:response-elsewhere`."] }, { version: "0.2.138", date: "2026-12-15", notes: ["**BetterMentions**: Import missing `isVisible` helper in `betterMentions/index.ts` so `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation skips hidden, collapsed, and moved-to-top items without throwing `ReferenceError`.", "**AutoConnectors & CustomInstructions**: Listen on `window` capture (supporting `Enter`, `Cmd+Enter`, and `Ctrl+Enter`) and wait for Quill/Angular editor sync (`80ms`) after `setEditorText` before clicking Send so injected `@connector` prefixes are never dropped by a 0ms send race.", "**ChatBar**: Keep `.ggpp-chatbar` anchored inside the composer's trailing actions on narrow viewports instead of jumping up into the top page header when Gemini moves the model picker to the header.", "**SettingsMenuCleaner & EditMentions**: Fix `isSettingsMenuPanel` / `isMentionPopup` / `headerEl` call-site mismatches caught by TypeScript checks."] }, { version: "0.2.137", date: "2026-12-14", notes: ["**BetterQueue + AutoConnectors**: Apply per-conversation `autoConnectors` when draining or immediately sending queued messages so follow-up messages sent via the queue always retain selected `@connector` mentions."] }, { version: "0.2.136", date: "2026-12-14", notes: ["**AutoConnectors**: Separate injected `@connector` mentions from the user message with a newline (`\\n`), and keep the composer plug button background transparent unless hovered.", "**Gemini core & SubagentPill**: Further exclude thinking-body prose (`.thoughts-content`, `.thought-content`, `.thinking-content`) and composer/queue containers from active-subagent text scanning so idle chats never falsely trigger generating spinners or BetterQueue queueing."] }, { version: "0.2.135", date: "2026-12-14", notes: ["**Gemini core & SubagentPill**: Ignore `user-query`, `message-content`, `.markdown`, `.model-response-text`, `pre`, `code`, and `blockquote` when scanning for active subagent status text so chat prose mentioning running subagents never leaves `isGenerating()` stuck `true` or causes a permanent sidebar spinner.", "**AutoConnectors**: Simplify the composer button tooltip to a concise label (`Auto connectors` / `自动连接器`) without listing `@...` connector names.", "**BetterMentions & SettingsMenuCleaner**: Intercept `ArrowDown` / `ArrowUp` / `Home` / `End` keyboard navigation in the `@` mention popup and Settings menu to automatically skip hidden, collapsed, and moved-to-top items."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1738,7 +1738,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.163" : "0.0.0";
+  var VERSION = true ? "0.2.164" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -4972,8 +4972,13 @@ Public License instead of this License.  But first, please read
     return label.replace(/\s+/g, " ").trim().toLowerCase();
   }
   var FIXED_FOOTER_RE = /^(?:view all connectors?|manage connectors?|all connectors?|browse connectors?|explore gems?|create (?:a )?style|view all styles?|查看所有连接器|管理连接器|所有连接器|浏览连接器|查看全部)$/i;
+  var SEARCH_HINT_FOOTER_RE = /^(?:type to search(?: for more(?: connectors?| styles?| items?| tools?| extensions?)?)?|search(?: for)? more(?: connectors?| styles?)?|search connectors?|输入(?:内容)?以?搜索更多(?:连接器|样式)?|键入(?:内容)?以?搜索更多(?:连接器|样式)?|搜索更多(?:连接器|样式)?|輸入(?:內容)?以?搜尋更多(?:連接器|樣式)?|鍵入(?:內容)?以?搜尋更多(?:連接器|樣式)?|搜尋更多(?:連接器|樣式)?)(?:\.{3}|…)?$/i;
+  function isSearchHintFooterLabel(label) {
+    return SEARCH_HINT_FOOTER_RE.test(label.replace(/\s+/g, " ").trim());
+  }
   function isFixedFooterLabel(label) {
-    return FIXED_FOOTER_RE.test(label.replace(/\s+/g, " ").trim());
+    const clean = label.replace(/\s+/g, " ").trim();
+    return FIXED_FOOTER_RE.test(clean) || SEARCH_HINT_FOOTER_RE.test(clean);
   }
   function sanitizeIconUrl(raw2) {
     const s3 = raw2.trim();
@@ -5244,6 +5249,10 @@ Public License instead of this License.  But first, please read
     ".cdk-overlay-pane [role='menu']",
     ".cdk-overlay-pane .mat-mdc-menu-panel",
     ".cdk-overlay-pane .mat-mdc-autocomplete-panel",
+    ".cdk-overlay-popover [role='listbox']",
+    ".cdk-overlay-popover [role='menu']",
+    ".cdk-overlay-popover .mat-mdc-menu-panel",
+    ".cdk-overlay-popover .mat-mdc-autocomplete-panel",
     "input-container [role='listbox']",
     "input-container [role='menu']"
   ].join(", ");
@@ -5259,7 +5268,7 @@ Public License instead of this License.  But first, please read
     ".mention-item"
   ].join(", ");
   var SECTION_HEADING_RE = /^(?:connectors?|extensions?|skills?|styles?|gems?|apps?|tools?|files?|people|pinned|连接器|扩展|技能|样式|工具|应用|文件)$/i;
-  var MENTION_SIGNAL_RE = /\b(?:connectors?|view all connectors?|view all styles?|reusable instructions)\b|连接器|查看所有连接器|查看所有样式/i;
+  var MENTION_SIGNAL_RE = /\b(?:connectors?|view all connectors?|view all styles?|type to search(?: for more)?|reusable instructions)\b|连接器|查看所有连接器|查看所有样式|输入(?:内容)?以?搜索更多|键入(?:内容)?以?搜索更多|輸入(?:內容)?以?搜尋更多|鍵入(?:內容)?以?搜尋更多/i;
   var NON_MENTION_CHILD_SEL = [
     ".ggpp-native-item",
     ".ggpp-native-flyout",
@@ -5649,7 +5658,10 @@ Public License instead of this License.  But first, please read
     for (const el of candidates2) {
       if (el.hidden) continue;
       const cl = el.classList;
-      if (cl && (cl.contains("ggpp-bm-hidden") || cl.contains("ggpp-bm-moved-to-top") || cl.contains("ggpp-bm-section-collapsed") || cl.contains("ggpp-bm-section-hidden") || cl.contains("ggpp-bm-empty-wrap"))) {
+      if (cl && (cl.contains("ggpp-bm-hidden") || cl.contains("ggpp-bm-moved-to-top") || cl.contains("ggpp-bm-section-collapsed") || cl.contains("ggpp-bm-section-hidden") || cl.contains("ggpp-bm-empty-wrap") || cl.contains("ggpp-bm-search-hint"))) {
+        continue;
+      }
+      if (el.getAttribute?.("aria-disabled") === "true" || el.disabled === true) {
         continue;
       }
       if (typeof el.closest === "function" && el.closest(".ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-section-hidden, .ggpp-bm-empty-wrap")) {
@@ -5813,7 +5825,7 @@ Public License instead of this License.  But first, please read
   function findMcpDialogAction(root2, allowlist, pendingConnector, now2 = Date.now(), checkVisible = isVisible) {
     if (!allowlist.length || !root2 || typeof root2.querySelectorAll !== "function") return null;
     const dialogs = root2.querySelectorAll(
-      '[role="dialog"], mat-dialog-container, .cdk-overlay-pane'
+      '[role="dialog"], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover'
     );
     const handoffActive = pendingConnector && now2 - pendingConnector.at <= PENDING_HANDOFF_MS ? pendingConnector.matched : null;
     for (const dialog of dialogs) {
@@ -8528,7 +8540,7 @@ ${rawText}`;
   var GGPP_UI = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
   var MESSAGE_CONTENT_SEL = "model-response, user-query";
   var HOURGLASS_RE = /^(?:hourglass_empty|hourglass)/i;
-  var DIALOG_HOST_SEL = '[role="dialog"], mat-dialog-container, .cdk-overlay-pane';
+  var DIALOG_HOST_SEL = '[role="dialog"], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover';
   var BREAK_COPY_RE = /try a short break|you['’]?ve been chatting with gemini for a while|take breaks when you['’]?re talking to an ai|试试休息一下|稍作休息|已经和\s*gemini\s*聊了一段时间|已經和\s*gemini\s*聊了一陣子/i;
   var DISMISS_BTN_LABEL_RE = /^(?:got it|知道了|我知道了|好的|ok)$/i;
   function classTokens(el) {
@@ -9354,6 +9366,7 @@ ${rawText}`;
   transform: rotate(-90deg);
 }
 .ggpp-bm-sec-count {
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 11px;
   padding: 0 6px;
   border-radius: 999px;
@@ -9578,8 +9591,13 @@ ${rawText}`;
   height: 14px;
   color: var(--ggpp-fg-2, #c4c7c5);
 }
+.ggpp-bm-pinned-group,
+.ggpp-bm-revealed-group {
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+}
 .ggpp-bm-proxy-row {
   position: relative;
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -9609,6 +9627,7 @@ ${rawText}`;
   padding: 6px 14px;
   margin-top: 0;
   border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 12px;
   color: var(--ggpp-fg-3, #8e918f);
 }
@@ -9616,6 +9635,7 @@ ${rawText}`;
   border: none;
   background: transparent;
   color: var(--ggpp-accent, #a8c7fa);
+  font-family: inherit;
   font-size: 12px;
   cursor: pointer;
   padding: 2px 6px;
@@ -9630,6 +9650,7 @@ ${rawText}`;
 }
 .ggpp-bm-loading-hint {
   display: flex;
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
@@ -10221,13 +10242,23 @@ ${rawText}`;
         } catch {
         }
       };
+      const isMentionPopupOpen = (el) => {
+        const popover = el.closest?.(".cdk-overlay-popover");
+        if (popover) {
+          try {
+            if (!popover.matches(":popover-open")) return false;
+          } catch {
+          }
+        }
+        return isVisible(el);
+      };
       const resolveLivePopup = () => {
         if (activePopup && activePopup.isConnected && isVisible(activePopup)) return activePopup;
         const candidates2 = Array.from(document.querySelectorAll(MENTION_POPUP_SEL));
-        const found = candidates2.find((el) => isVisible(el) && isMentionPopup(el, true)) ?? null;
+        const found = candidates2.find((el) => isMentionPopupOpen(el) && isMentionPopup(el, true)) ?? null;
         if (found) {
           scan2();
-          if (activePopup && activePopup.isConnected && isVisible(activePopup)) return activePopup;
+          if (activePopup && activePopup.isConnected && isMentionPopupOpen(activePopup)) return activePopup;
           return found;
         }
         return null;
@@ -10239,7 +10270,7 @@ ${rawText}`;
         }
         if (e3.isComposing || e3.keyCode === 229 || e3.ctrlKey || e3.metaKey || e3.altKey) return;
         const isNavKey = !e3.shiftKey && (e3.key === "ArrowDown" || e3.key === "ArrowUp" || e3.key === "Home" || e3.key === "End");
-        const popup = isNavKey ? resolveLivePopup() : activePopup && activePopup.isConnected && isVisible(activePopup) ? activePopup : null;
+        const popup = isNavKey ? resolveLivePopup() : activePopup && activePopup.isConnected && isMentionPopupOpen(activePopup) ? activePopup : null;
         if (popup && isNavKey) {
           let rows = collectVisibleMentionNavRows(popup);
           if (!rows.length) {
@@ -11352,6 +11383,7 @@ ${k4}`);
           const reorderableKeys = reorderable.map((r3) => r3.key);
           for (const row of sorted) {
             row.el.classList.add("ggpp-bm-row");
+            row.el.classList.toggle("ggpp-bm-search-hint", isSearchHintFooterLabel(row.label));
             row.el.dataset.ggppBmSectionKeys = reorderableKeys.join("\n");
             const isHidden = hiddenSet.has(row.key);
             if (isHidden && !sectionHidden) {
@@ -11779,7 +11811,7 @@ ${k4}`);
         const editorHasAt = /(?:^|\s)@[^\s]*$/.test(caretText) || /@[^\s]*$/.test(caretText);
         const isFiltering = /(?:^|\s)@[^\s]+$/.test(caretText);
         const candidates2 = Array.from(document.querySelectorAll(MENTION_POPUP_SEL));
-        const popups = candidates2.filter((el) => isVisible(el) && isMentionPopup(el, editorHasAt));
+        const popups = candidates2.filter((el) => isMentionPopupOpen(el) && isMentionPopup(el, editorHasAt));
         if (!popups.length) {
           activePopup = null;
           revealHidden = false;
@@ -11816,10 +11848,15 @@ ${k4}`);
       const isNoiseNode = (n2) => n2.nodeType === 1 && (n2.classList?.contains("mat-ripple-element") || n2.classList?.contains("ggpp-bm-actions") || n2.classList?.contains("ggpp-bm-icon") || n2.classList?.contains("ggpp-bm-sec-caret") || n2.classList?.contains("ggpp-bm-sec-count") || n2.classList?.contains("ggpp-bm-loading-hint") || n2.classList?.contains("ggpp-bm-loading-dot"));
       const isMentionOverlayMutation = (r3) => {
         const t3 = r3.target;
+        if (t3?.closest?.(".cdk-overlay-popover")) return false;
         if (t3?.closest?.(".cdk-overlay-container, at-mentions-menu, at-mention-menu, mention-menu")) return true;
         for (const n2 of Array.from(r3.addedNodes)) {
-          if (n2.nodeType === 1 && n2.matches?.(".cdk-overlay-pane, at-mentions-menu, at-mention-menu, mention-menu")) {
-            return true;
+          if (n2.nodeType === 1) {
+            const el = n2;
+            if (el.matches?.(".cdk-overlay-popover") || el.closest?.(".cdk-overlay-popover")) return false;
+            if (el.matches?.(".cdk-overlay-pane, at-mentions-menu, at-mention-menu, mention-menu")) {
+              return true;
+            }
           }
         }
         return false;
@@ -11912,7 +11949,7 @@ ${k4}`);
           el.classList.remove("ggpp-bm-has-footer", "ggpp-bm-default-active");
         });
         document.querySelectorAll(".ggpp-bm-row").forEach((el) => {
-          el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag");
+          el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag", "ggpp-bm-search-hint");
           el.style.removeProperty("display");
           el.hidden = false;
         });
@@ -11958,7 +11995,7 @@ ${k4}`);
       let pins = await ctx.data.get("pins", []);
       const bars = /* @__PURE__ */ new Set();
       ctx.css(`
-      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, gem-menu) { opacity: 0 !important; pointer-events: none !important; }
+      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover, gem-menu) { opacity: 0 !important; pointer-events: none !important; }
       .ggpp-ms { display: inline-flex; align-items: center; gap: 2px; margin-inline: 2px; pointer-events: auto; position: relative; z-index: 2; }
       .ggpp-ms:empty { display: none; }
       .ggpp-ms-chip {
@@ -11981,10 +12018,12 @@ ${k4}`);
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .logo-pill-label-container {
         gap: 0 !important; padding-inline-end: 0 !important;
       }
-      body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) {
+      body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]) {
         min-width: 0 !important; width: auto !important;
       }
       body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) > .container,
+      body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]) > .container,
       body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu .mat-mdc-menu-panel:has([data-test-id^="bard-mode-option-"]),
@@ -12003,7 +12042,8 @@ ${k4}`);
       body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] .trailing-container:not(:has(*)) {
         display: none !important; width: 0 !important; min-width: 0 !important;
       }
-      .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
+      .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]),
+      .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
         opacity: 0 !important;
         visibility: hidden !important;
       }
@@ -12030,7 +12070,7 @@ ${k4}`);
       }
       function alignModelMenu(optionEl) {
         if (silentDepth > 0) return false;
-        const pane = (optionEl ?? gemini.q(OPTION))?.closest(".cdk-overlay-pane");
+        const pane = (optionEl ?? gemini.q(OPTION))?.closest(".cdk-overlay-pane, .cdk-overlay-popover");
         if (!pane) return false;
         const btn = trigger();
         if (!btn) {
@@ -12074,7 +12114,7 @@ ${k4}`);
           void nextFrame(() => {
             const cur = gemini.q(OPTION);
             if (cur && !alignModelMenu(cur)) {
-              cur.closest(".cdk-overlay-pane")?.setAttribute("data-ggpp-ms-aligned", "1");
+              cur.closest(".cdk-overlay-pane, .cdk-overlay-popover")?.setAttribute("data-ggpp-ms-aligned", "1");
             }
           });
         }
@@ -12095,7 +12135,7 @@ ${k4}`);
           void nextFrame(() => {
             learn(gemini.qa(OPTION));
             if (!alignModelMenu(el)) {
-              el.closest(".cdk-overlay-pane")?.setAttribute("data-ggpp-ms-aligned", "1");
+              el.closest(".cdk-overlay-pane, .cdk-overlay-popover")?.setAttribute("data-ggpp-ms-aligned", "1");
             }
           });
           window.setTimeout(() => alignModelMenu(el), 60);
@@ -20736,7 +20776,7 @@ button[data-test-id="skip-thinking-button"],
     return n2;
   }
   function overlayHost(panel) {
-    return asEl(panel.closest(".cdk-overlay-pane, .cdk-overlay-connected-position-bounding-box"));
+    return asEl(panel.closest(".cdk-overlay-pane, .cdk-overlay-popover, .cdk-overlay-connected-position-bounding-box"));
   }
   function isMenuPanelOpen(panel) {
     if (panel.getAttribute("data-visible") === "false") return false;
@@ -21477,7 +21517,10 @@ button[data-test-id="skip-thinking-button"],
       const attachedPanels = /* @__PURE__ */ new WeakMap();
       const attachPanel = (panel) => {
         if (attachedPanels.has(panel)) return;
-        if (panel.closest("#ggpp-layer, at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu") || panel.classList.contains(NATIVE_FLYOUT_CLASS) || panel.classList.contains("simplified-input-menu") || panel.tagName.toLowerCase().includes("mention")) return;
+        if (panel.closest("#ggpp-layer, at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu") || panel.classList.contains(NATIVE_FLYOUT_CLASS) || panel.classList.contains("simplified-input-menu") || panel.tagName.toLowerCase().includes("mention")) {
+          panel.setAttribute("data-ggpp-menus-ready", "1");
+          return;
+        }
         const run = () => {
           if (nested(panel)) {
             panel.querySelectorAll(".ggpp-native-item:not(.ggpp-rmc-moved-item)").forEach((n2) => n2.remove());
@@ -24874,6 +24917,7 @@ ${depth === 0 ? "\n" : ""}`;
   background: transparent;
   color: var(--gem-sys-color--on-surface, inherit);
   font: inherit;
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 14px;
   line-height: 20px;
   text-align: left;
@@ -27996,6 +28040,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
   padding: 6px 14px;
   margin-top: 2px;
   border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
   font-size: 12px;
   color: var(--ggpp-fg-3, #8e918f);
 }
@@ -28003,6 +28048,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
   border: none;
   background: transparent;
   color: var(--ggpp-accent, #a8c7fa);
+  font-family: inherit;
   font-size: 12px;
   cursor: pointer;
   padding: 2px 6px;
@@ -28015,6 +28061,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
   margin-top: 2px;
   padding: 4px 0 2px;
   border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
 }
 .ggpp-smc-revealed-row {
   display: flex;

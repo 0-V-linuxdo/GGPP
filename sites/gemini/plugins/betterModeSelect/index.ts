@@ -72,7 +72,7 @@ export default definePlugin({
     const bars = new Set<HTMLElement>();
 
     ctx.css(`
-      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, gem-menu) { opacity: 0 !important; pointer-events: none !important; }
+      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover, gem-menu) { opacity: 0 !important; pointer-events: none !important; }
       .ggpp-ms { display: inline-flex; align-items: center; gap: 2px; margin-inline: 2px; pointer-events: auto; position: relative; z-index: 2; }
       .ggpp-ms:empty { display: none; }
       .ggpp-ms-chip {
@@ -95,10 +95,12 @@ export default definePlugin({
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .logo-pill-label-container {
         gap: 0 !important; padding-inline-end: 0 !important;
       }
-      body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) {
+      body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]) {
         min-width: 0 !important; width: auto !important;
       }
       body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) > .container,
+      body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]) > .container,
       body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu .mat-mdc-menu-panel:has([data-test-id^="bard-mode-option-"]),
@@ -117,7 +119,8 @@ export default definePlugin({
       body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] .trailing-container:not(:has(*)) {
         display: none !important; width: 0 !important; min-width: 0 !important;
       }
-      .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
+      .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]),
+      .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
         opacity: 0 !important;
         visibility: hidden !important;
       }
@@ -146,7 +149,7 @@ export default definePlugin({
     }
     function alignModelMenu(optionEl?: HTMLElement): boolean {
       if (silentDepth > 0) return false;
-      const pane = (optionEl ?? gemini.q(OPTION))?.closest<HTMLElement>(".cdk-overlay-pane");
+      const pane = (optionEl ?? gemini.q(OPTION))?.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover");
       if (!pane) return false;
       const btn = trigger();
       if (!btn) {
@@ -193,7 +196,7 @@ export default definePlugin({
         void nextFrame(() => {
           const cur = gemini.q(OPTION);
           if (cur && !alignModelMenu(cur)) {
-            cur.closest<HTMLElement>(".cdk-overlay-pane")?.setAttribute("data-ggpp-ms-aligned", "1");
+            cur.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover")?.setAttribute("data-ggpp-ms-aligned", "1");
           }
         });
       }
@@ -216,7 +219,7 @@ export default definePlugin({
         void nextFrame(() => {
           learn(gemini.qa(OPTION));
           if (!alignModelMenu(el)) {
-            el.closest<HTMLElement>(".cdk-overlay-pane")?.setAttribute("data-ggpp-ms-aligned", "1");
+            el.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover")?.setAttribute("data-ggpp-ms-aligned", "1");
           }
         });
         window.setTimeout(() => alignModelMenu(el), 60);

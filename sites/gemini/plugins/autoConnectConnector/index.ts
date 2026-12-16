@@ -223,7 +223,7 @@ export function findMcpDialogAction(
   if (!allowlist.length || !root || typeof root.querySelectorAll !== "function") return null;
 
   const dialogs = root.querySelectorAll<HTMLElement>(
-    '[role="dialog"], mat-dialog-container, .cdk-overlay-pane',
+    '[role="dialog"], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover',
   );
   const handoffActive =
     pendingConnector && now - pendingConnector.at <= PENDING_HANDOFF_MS ? pendingConnector.matched : null;

@@ -9,7 +9,7 @@ const HOST_TAG = "DIGITAL-WELLBEING-NUDGE";
 const GGPP_UI = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
 const MESSAGE_CONTENT_SEL = "model-response, user-query";
 const HOURGLASS_RE = /^(?:hourglass_empty|hourglass)/i;
-const DIALOG_HOST_SEL = '[role="dialog"], mat-dialog-container, .cdk-overlay-pane';
+const DIALOG_HOST_SEL = '[role="dialog"], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover';
 const BREAK_COPY_RE =
   /try a short break|you['’]?ve been chatting with gemini for a while|take breaks when you['’]?re talking to an ai|试试休息一下|稍作休息|已经和\s*gemini\s*聊了一段时间|已經和\s*gemini\s*聊了一陣子/i;
 const DISMISS_BTN_LABEL_RE = /^(?:got it|知道了|我知道了|好的|ok)$/i;
