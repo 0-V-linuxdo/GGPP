@@ -584,15 +584,35 @@ export default definePlugin({
       }
     };
 
+    let mutating = false;
+    const withMutating = (fn: () => void) => {
+      if (mutating) return;
+      mutating = true;
+      try {
+        fn();
+      } finally {
+        mutating = false;
+      }
+    };
+
+    const transformSingleQuerySync = (q: HTMLElement) => {
+      withMutating(() => {
+        if (ctx.settings.replaceInMessages !== false) transformUserQuery(q);
+        if (ctx.settings.enhanceConnectorChips !== false) enhanceChipsIn(q);
+      });
+    };
+
     const sweep = () => {
-      discoverConnectors();
-      if (ctx.settings.replaceInMessages !== false) {
-        for (const q of gemini.qa(gemini.SEL.userQuery)) transformUserQuery(q);
-      }
-      if (ctx.settings.enhanceConnectorChips !== false) {
-        enhanceChipsIn(document);
-      }
-      refreshIcons();
+      withMutating(() => {
+        discoverConnectors();
+        if (ctx.settings.replaceInMessages !== false) {
+          for (const q of gemini.qa(gemini.SEL.userQuery)) transformUserQuery(q);
+        }
+        if (ctx.settings.enhanceConnectorChips !== false) {
+          enhanceChipsIn(document);
+        }
+        refreshIcons();
+      });
     };
 
     const applySettings = () => {
@@ -658,12 +678,48 @@ export default definePlugin({
     ctx.cleanup(
       gemini.watch(gemini.SEL.userQuery, (el) => {
         discoverConnectors();
-        transformUserQuery(el);
-        if (ctx.settings.enhanceConnectorChips !== false) enhanceChipsIn(el);
+        transformSingleQuerySync(el);
       }),
     );
 
-    const mo = new MutationObserver(() => scheduleSweep());
+    // Synchronously compact @mentions & connector chips when a user-query bubble expands/mounts
+    // so Gemini's ResizeObserver never sees a delayed 180ms height shrink and immediately re-collapse it.
+    const mo = new MutationObserver((records) => {
+      if (mutating) return;
+      const syncQueries = new Set<HTMLElement>();
+      let needsScheduled = false;
+      for (const r of records) {
+        const t = r.target as Element | null;
+        const hostQuery = t?.closest?.<HTMLElement>(gemini.SEL.userQuery) ?? null;
+        if (hostQuery) {
+          syncQueries.add(hostQuery);
+          continue;
+        }
+        for (const n of Array.from(r.addedNodes)) {
+          if (n.nodeType !== 1) continue;
+          const el = n as HTMLElement;
+          if (el.classList?.contains(BADGE_CLASS) || el.classList?.contains(CHIP_ICON_CLASS) || el.classList?.contains(CHIP_NATIVE_CLASS)) {
+            continue;
+          }
+          if (el.matches?.(gemini.SEL.userQuery)) {
+            syncQueries.add(el);
+          } else {
+            const innerQueries = el.querySelectorAll?.<HTMLElement>(gemini.SEL.userQuery);
+            if (innerQueries && innerQueries.length) {
+              innerQueries.forEach((q) => syncQueries.add(q));
+            } else {
+              const parentQ = el.closest?.<HTMLElement>(gemini.SEL.userQuery);
+              if (parentQ) syncQueries.add(parentQ);
+              else needsScheduled = true;
+            }
+          }
+        }
+      }
+      if (syncQueries.size) {
+        syncQueries.forEach((q) => transformSingleQuerySync(q));
+      }
+      if (needsScheduled) scheduleSweep();
+    });
     if (document.body) {
       mo.observe(document.body, { childList: true, subtree: true });
     }

@@ -495,12 +495,18 @@ export default definePlugin({
       // 1. Hide/unhide interactive menu rows.
       const rows = Array.from(panel.querySelectorAll<HTMLElement>(RESPONSE_ROW_SEL));
       const rowSet = new Set<Element>(rows);
+      const hideDecisions = new Map<HTMLElement, boolean>();
+      let firstVisibleRow: HTMLElement | null = null;
 
       for (const row of rows) {
-        if (row.classList.contains("ggpp-rmc-moved-item")) continue;
+        if (row.classList.contains("ggpp-rmc-moved-item")) {
+          if (!firstVisibleRow) firstVisibleRow = row;
+          continue;
+        }
         const label = extractItemText(row);
         if (isProtectedGgppElement(row, label)) {
-          row.classList.remove("ggpp-rmc-hidden");
+          hideDecisions.set(row, false);
+          if (!firstVisibleRow) firstVisibleRow = row;
           continue;
         }
         const hidden = shouldHideResponseItem(label, enabledKeys, customHidden, {
@@ -508,6 +514,32 @@ export default definePlugin({
           fontIcon: extractFontIcon(row),
           includeFooter: true,
         });
+        hideDecisions.set(row, hidden);
+        if (!hidden && !firstVisibleRow) firstVisibleRow = row;
+      }
+
+      // Transfer focus off any row about to be hidden so display:none never drops focus to
+      // document.body (which fires focusout outside <gem-menu> and immediately closes the menu).
+      const activeEl = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+      if (firstVisibleRow) {
+        for (const [row, hidden] of hideDecisions) {
+          if (!hidden) continue;
+          const holdsFocus = activeEl && (activeEl === row || row.contains(activeEl));
+          const isActiveRow = row.classList.contains("active") || row.tabIndex === 0;
+          if (holdsFocus || isActiveRow) {
+            firstVisibleRow.tabIndex = 0;
+            if (holdsFocus && typeof firstVisibleRow.focus === "function") {
+              try {
+                firstVisibleRow.focus({ preventScroll: true });
+              } catch {
+                firstVisibleRow.focus();
+              }
+            }
+          }
+        }
+      }
+
+      for (const [row, hidden] of hideDecisions) {
         row.classList.toggle("ggpp-rmc-hidden", hidden);
       }
 
@@ -629,9 +661,14 @@ export default definePlugin({
 
     const isOverlayMutation = (r: MutationRecord): boolean => {
       const t = r.target as Element | null;
-      if (t?.closest?.(".cdk-overlay-container")) return true;
+      if (t?.closest?.(".cdk-overlay-container, .cdk-overlay-popover, .cdk-overlay-pane, gem-menu, [role='menu']")) return true;
       for (const n of Array.from(r.addedNodes)) {
-        if (n.nodeType === 1 && (n as Element).matches?.(".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu']")) {
+        if (n.nodeType !== 1) continue;
+        const el = n as Element;
+        if (
+          el.matches?.(".cdk-overlay-popover, .cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu']") ||
+          el.querySelector?.("gem-menu, .mat-mdc-menu-panel, [role='menu']")
+        ) {
           return true;
         }
       }

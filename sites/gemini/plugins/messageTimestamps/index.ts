@@ -1291,15 +1291,14 @@ export default definePlugin({
           }
         }
 
-        const inProgress = endT === undefined && isModelInProgress(el, msgs);
-        if (inProgress) {
+        const activelyGenerating = isModelInProgress(el, msgs);
+        if (activelyGenerating) {
           seenGeneratingModels.add(el);
-        } else if (endT === undefined && !gemini.isGenerating() && seenGeneratingModels.has(el)) {
-          seenGeneratingModels.delete(el);
-          endT = Math.max(t, Date.now());
-          pendingEndStamps.set(el, endT);
-          persistEndToInfo(endT);
+          // Never display a premature end timestamp while the response is still actively generating.
+          endT = undefined;
+          if (pendingEndStamps.has(el)) pendingEndStamps.delete(el);
         }
+        const inProgress = activelyGenerating;
         text = fmtRange(t, endT, inProgress);
         if (endT !== undefined && endT > t) {
           const durStr = String(endT - t);
@@ -1627,7 +1626,8 @@ export default definePlugin({
     const stampEnd = (el: HTMLElement | undefined, t: number) => {
       if (!el || !Number.isFinite(t) || t <= 0) return;
       if (el.matches(gemini.SEL.userQuery)) return;
-      if (!pendingEndStamps.has(el)) {
+      const prevPending = pendingEndStamps.get(el);
+      if (prevPending === undefined || t > prevPending) {
         pendingEndStamps.set(el, t);
       }
       const msgs = rawMessages();
@@ -1638,12 +1638,12 @@ export default definePlugin({
       }
       let dirty = false;
       for (const k of info.stableKeys) {
-        if (endStamps[k] === undefined) {
+        if (endStamps[k] === undefined || t > endStamps[k]) {
           endStamps[k] = t;
           dirty = true;
         }
       }
-      if (!info.stableKeys.length && endStamps[info.key] === undefined) {
+      if (!info.stableKeys.length && (endStamps[info.key] === undefined || t > endStamps[info.key])) {
         endStamps[info.key] = t;
         dirty = true;
       }
