@@ -15,19 +15,22 @@ export const FOOTER_DISCLAIMER_SELECTORS = [
   ".hallucination-disclaimer",
   "[data-chat-composer-dock] [data-test-id*='disclaimer' i]",
   "[data-chat-composer-dock] [data-testid*='disclaimer' i]",
+  "[data-chat-composer-dock] > p",
 ] as const;
 
 export const FOOTER_DISCLAIMER_CSS =
-  "hallucination-disclaimer, .hallucination-disclaimer, [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i] { visibility: hidden !important; }";
+  "hallucination-disclaimer, .hallucination-disclaimer, [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p { visibility: hidden !important; }";
 
-/** Same match as FOOTER_DISCLAIMER_SELECTORS: tag, class token, or disclaimer test id. */
+/** Same match as FOOTER_DISCLAIMER_SELECTORS: tag, class token, disclaimer test id, or direct <p> in composer dock. */
 export function isFooterDisclaimerElement(el: {
   tagName?: string | null;
   className?: unknown;
   getAttribute?: (name: string) => string | null;
+  parentElement?: { hasAttribute?: (name: string) => boolean } | null;
 }): boolean {
   const tag = String(el.tagName || "").toLowerCase();
   if (tag === "hallucination-disclaimer") return true;
+  if (tag === "p" && el.parentElement?.hasAttribute?.("data-chat-composer-dock")) return true;
   const raw = el.className;
   const cls = typeof raw === "string" ? raw : "";
   if (cls.split(/\s+/).filter(Boolean).includes("hallucination-disclaimer")) return true;

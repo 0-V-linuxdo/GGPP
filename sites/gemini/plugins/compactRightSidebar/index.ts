@@ -68,6 +68,14 @@ const EXCLUDED_CONTROL_SEL = [
   "[data-test-id*='computer' i]",
   "[data-test-id*='virtual-machine' i]",
   "[data-test-id*='sandbox-viewer' i]",
+  "[data-test-id='conversation-actions-menu-icon-button']",
+  "[data-testid='conversation-actions-menu-icon-button']",
+  "[data-test-id='spark-thinking-steps-header']",
+  "[data-testid='spark-thinking-steps-header']",
+  "modular-zero-state",
+  "zero-state-block-picker",
+  "[data-testid='chat-split-transcript-column']",
+  "article[aria-label='Conversation']",
 ].join(", ");
 
 const EXCLUDED_ARIA_RE =
@@ -253,23 +261,57 @@ export function isRightSidebarEntryCandidate(btn: Element): boolean {
   return true;
 }
 
+const SCOPE_DISQUALIFIER_SEL = [
+  "user-query",
+  "[data-test-id='user-query']",
+  "model-response",
+  "[data-test-id='model-response']",
+  "input-container",
+  "[data-chat-composer-dock]",
+  "side-navigation-content",
+  "[data-sidenav-island-root]",
+  "[data-test-id='side-nav']",
+  "[data-testid='chat-split-layout']",
+  "[data-testid='chat-split-transcript-column']",
+  "modular-zero-state",
+  "zero-state-block-picker",
+  "article[aria-label='Conversation']",
+].join(", ");
+
+function isSafeTopBarScope(el: Element | null | undefined, extraSel?: string): el is Element {
+  if (!el) return false;
+  try {
+    if (el.matches?.("[data-header-mode], [data-testid='chat-container'], [data-test-id='chat-container']")) {
+      return false;
+    }
+    if (el.querySelector?.(extraSel ? `${SCOPE_DISQUALIFIER_SEL}, ${extraSel}` : SCOPE_DISQUALIFIER_SEL)) {
+      return false;
+    }
+  } catch {
+    /* ignore minimal test DOMs */
+  }
+  return true;
+}
+
+const CONVERSATION_MENU_BTN_SEL =
+  "conversation-actions-icon, [data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button']";
+
 export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLElement[] {
   const scopes = new Set<ParentNode>();
   try {
-    for (const tb of root.querySelectorAll?.("top-bar-actions, [data-testid='chat-mobile-header'], [data-header-mode]") ?? []) {
-      scopes.add(tb);
+    for (const tb of root.querySelectorAll?.("top-bar-actions, [data-testid='chat-mobile-header']") ?? []) {
+      if (isSafeTopBarScope(tb)) scopes.add(tb);
     }
-    for (const more of root.querySelectorAll?.("conversation-actions-icon") ?? []) {
-      if (more.closest?.("user-query, model-response, side-navigation-content")) continue;
+    for (const more of root.querySelectorAll?.(CONVERSATION_MENU_BTN_SEL) ?? []) {
+      if (more.closest?.("user-query, [data-test-id='user-query'], model-response, [data-test-id='model-response'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav']")) continue;
       const p = more.parentElement;
-      if (p && !p.querySelector?.("user-query, model-response, input-container, side-navigation-content")) {
+      if (isSafeTopBarScope(p)) {
         scopes.add(p);
-        const gp = p.parentElement;
-        if (
-          gp &&
-          !gp.querySelector?.("user-query, model-response, input-container, side-navigation-content, bard-mode-switcher")
-        ) {
-          scopes.add(gp);
+        if ((more.tagName ?? "").toLowerCase() === "conversation-actions-icon") {
+          const gp = p.parentElement;
+          if (isSafeTopBarScope(gp, "bard-mode-switcher")) {
+            scopes.add(gp);
+          }
         }
       }
     }
@@ -495,8 +537,19 @@ export default definePlugin({
       }),
     );
     ctx.cleanup(
-      gemini.watch(gemini.SEL.conversationMenuButton, () => {
+      gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
         scheduleSync();
+        const host = more.parentElement;
+        if (!isSafeTopBarScope(host)) return;
+        const mo = new MutationObserver(scheduleSync);
+        mo.observe(host, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ["aria-label", "title", "data-test-id", "data-testid", "fonticon", "data-mat-icon-name", "svgicon", "name"],
+        });
+        return () => mo.disconnect();
       }),
     );
     ctx.on("gemini:route", () => {

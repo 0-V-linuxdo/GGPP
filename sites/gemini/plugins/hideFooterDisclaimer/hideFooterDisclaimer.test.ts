@@ -17,6 +17,7 @@ describe("hideFooterDisclaimer CSS", () => {
       ".hallucination-disclaimer",
       "[data-chat-composer-dock] [data-test-id*='disclaimer' i]",
       "[data-chat-composer-dock] [data-testid*='disclaimer' i]",
+      "[data-chat-composer-dock] > p",
     ]);
     expect(FOOTER_DISCLAIMER_CSS).toBe(
       `${FOOTER_DISCLAIMER_SELECTORS.join(", ")} { visibility: hidden !important; }`,
@@ -69,6 +70,20 @@ describe("hideFooterDisclaimer element match", () => {
     expect(isFooterDisclaimerElement({ tagName: "div", className: "ggpp-modal" })).toBe(false);
     expect(isFooterDisclaimerElement({ tagName: "div", className: "hallucination-disclaimer-extra" })).toBe(false);
     expect(isFooterDisclaimerElement({ tagName: "div", className: { baseVal: "hallucination-disclaimer" } })).toBe(false);
+    expect(
+      isFooterDisclaimerElement({
+        tagName: "P",
+        className: "x1ghz6dp",
+        parentElement: { hasAttribute: (n) => n === "data-chat-composer-dock" },
+      }),
+    ).toBe(true);
+    expect(
+      isFooterDisclaimerElement({
+        tagName: "P",
+        className: "",
+        parentElement: { hasAttribute: () => false },
+      }),
+    ).toBe(false);
   });
 
   test("a centered footer keeps Default in place when the disclaimer box stays", () => {

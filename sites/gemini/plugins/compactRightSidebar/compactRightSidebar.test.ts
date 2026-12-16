@@ -454,6 +454,47 @@ describe("compactRightSidebar", () => {
     expect(computerBtn.hasAttribute(RSB_ATTR)).toBe(false);
   });
 
+  test("does NOT scan [data-header-mode] chat-container on New Chat, while still finding Island UI remy-plan-pill next to conversation-actions-menu-icon-button", () => {
+    const starterBtn1 = makeEl("button", { kids: [makeEl("span", { kids: ["Create image"] })] });
+    const starterBtn2 = makeEl("button", { kids: [makeEl("span", { kids: ["Write anything"] })] });
+    const composerDock = makeEl("div", {
+      attrs: { "data-chat-composer-dock": "" },
+      kids: [makeEl("button", { kids: ["Send"] })],
+    });
+    const newChatContainer = makeEl("div", {
+      attrs: { "data-testid": "chat-container", "data-header-mode": "desktop-overlay" },
+      kids: [starterBtn1, starterBtn2, composerDock],
+    });
+
+    // On New Chat, ZERO buttons inside [data-header-mode] should be transformed
+    expect(findRightSidebarEntryButtons(newChatContainer as unknown as ParentNode)).toEqual([]);
+
+    // On an Island UI conversation, the compact top-right overlay bar holds remy-plan-pill + conversation-actions-menu-icon-button
+    const remyPill = makeEl("button", {
+      attrs: { "data-test-id": "remy-plan-pill" },
+      kids: [makeEl("span", { kids: ["Complete"] })],
+    });
+    const moreBtn = makeEl("button", {
+      attrs: {
+        "data-test-id": "conversation-actions-menu-icon-button",
+        "aria-label": "Open menu for conversation actions.",
+      },
+      kids: [makeEl("span", { attrs: { "aria-hidden": "true" }, kids: ["more_vert"] })],
+    });
+    const topRightBar = makeEl("div", { kids: [remyPill, moreBtn] });
+    const convInner = makeEl("div", { kids: [topRightBar, starterBtn1, composerDock] });
+    const convContainer = makeEl("div", {
+      attrs: { "data-testid": "chat-container", "data-header-mode": "desktop-overlay" },
+      kids: [convInner],
+    });
+
+    const found = findRightSidebarEntryButtons(convContainer as unknown as ParentNode);
+    expect(found).toHaveLength(1);
+    expect(found).toContain(remyPill as unknown as HTMLElement);
+    expect(found).not.toContain(moreBtn as unknown as HTMLElement);
+    expect(found).not.toContain(starterBtn1 as unknown as HTMLElement);
+  });
+
   test("excludes buttons inside #ggpp-layer even without ggpp-* class on the button itself", () => {
     const layerBtn = makeEl("button", {
       kids: [makeEl("span", { kids: ["Getting started"] })],

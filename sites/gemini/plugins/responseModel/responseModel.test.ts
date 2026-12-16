@@ -8,6 +8,7 @@ import {
   recordModelCapture,
   resolveModelLabel,
 } from "./parseModelInfo";
+import { extractPickerModelName } from "./index";
 
 beforeEach(() => {
   clearModelStoreForTest();
@@ -114,5 +115,28 @@ describe("parseModelsFromResponse", () => {
       replies: [{ responseId: "r_aaaaaaaaaaaaaaaa", modelName: "Wrong Picker", inferred: true }],
     });
     expect(getReplyModel("r_aaaaaaaaaaaaaaaa")?.modelName).toBe("4 Neon");
+  });
+
+  test("extractPickerModelName strips Material Symbols ligatures and aria-hidden icon spans", () => {
+    const mkBtn = (textWithIcon: string, withAriaHidden = false) => {
+      const btn = {
+        textContent: textWithIcon,
+        innerText: textWithIcon,
+        cloneNode() {
+          if (!withAriaHidden) return { textContent: textWithIcon, querySelectorAll: () => [] };
+          return {
+            textContent: "Neon",
+            querySelectorAll: () => [{ remove() {} }],
+          };
+        },
+      };
+      return btn as unknown as Element;
+    };
+    expect(extractPickerModelName(mkBtn("Neon keyboard_arrow_down"))).toBe("Neon");
+    expect(extractPickerModelName(mkBtn("4 Neon expand_more"))).toBe("4 Neon");
+    expect(extractPickerModelName(mkBtn("Pro arrow_drop_down"))).toBe("Pro");
+    expect(extractPickerModelName(mkBtn("Neon keyboard_arrow_down", true))).toBe("Neon");
+    expect(extractPickerModelName(mkBtn("keyboard_arrow_down"))).toBeNull();
+    expect(extractPickerModelName(null)).toBeNull();
   });
 });

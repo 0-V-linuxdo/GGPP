@@ -44,6 +44,43 @@ export function responseIdOfElement(message: Element | null | undefined): string
   return null;
 }
 
+const PICKER_ICON_NOISE_SEL = [
+  "mat-icon",
+  "gem-icon",
+  "svg",
+  ".google-symbols",
+  ".lumi-symbols",
+  ".material-icons",
+  "[aria-hidden='true']",
+  ".cdk-visually-hidden",
+  ".sr-only",
+  "script",
+  "style",
+  "[class*='ggpp-']",
+  "[id^='ggpp-']",
+].join(", ");
+
+/** Extract clean model name from the model picker trigger, stripping Material Symbols ligatures. */
+export function extractPickerModelName(btn: Element | null | undefined): string | null {
+  if (!btn) return null;
+  let raw = "";
+  if (typeof btn.cloneNode === "function") {
+    const clone = btn.cloneNode(true) as Element;
+    try {
+      clone.querySelectorAll?.(PICKER_ICON_NOISE_SEL).forEach((n) => n.remove());
+    } catch {
+      /* ignore minimal test DOMs */
+    }
+    raw = (clone.textContent ?? "").trim();
+  }
+  if (!raw) raw = readableText(btn);
+  const cleaned = raw
+    .replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return cleaned && cleaned.length <= 40 ? cleaned : null;
+}
+
 export default definePlugin({
   id: "responseModel",
   name: "ResponseModel",
@@ -149,11 +186,7 @@ export default definePlugin({
     // Soft fallback for brand-new replies generated in this tab before hNvQHb reloads.
     let activePickerModel: string | null = null;
     let activePickerConvId: string | null = null;
-    const readPickerModel = () => {
-      const btn = gemini.q(gemini.SEL.modeButton);
-      const t = readableText(btn).replace(/\s+/g, " ").trim();
-      return t && t.length <= 40 ? t : null;
-    };
+    const readPickerModel = () => extractPickerModelName(gemini.q(gemini.SEL.modeButton));
 
     ctx.on("gemini:generating", (on: boolean) => {
       if (on) {
