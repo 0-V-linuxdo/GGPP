@@ -807,14 +807,16 @@ export default definePlugin({
       attachedPanels.set(panel, detach);
     };
 
-    // Synchronously attach newly mounted overlay panels before the browser paints Frame 1 (eliminates menu height jump).
+    // Synchronously attach newly mounted overlay panels once open so we never mutate half-mounted closed popovers.
     const syncOverlayMo = new MutationObserver((records) => {
       for (const r of records) {
         for (const n of Array.from(r.addedNodes)) {
           if (n.nodeType !== 1) continue;
           const el = n as HTMLElement;
-          if (el.matches?.(PANEL)) attachPanel(el);
-          el.querySelectorAll?.<HTMLElement>(PANEL).forEach(attachPanel);
+          if (el.matches?.(PANEL) && isMenuPanelOpen(el)) attachPanel(el);
+          el.querySelectorAll?.<HTMLElement>(PANEL).forEach((p) => {
+            if (isMenuPanelOpen(p)) attachPanel(p);
+          });
         }
       }
     });

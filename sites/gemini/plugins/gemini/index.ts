@@ -548,7 +548,7 @@ export default definePlugin({
             };
           })()
         : null;
-      endTimer = setTimeout(() => {
+      const finalizeEnd = () => {
         endTimer = undefined;
         checkRoute();
         const recheck = isGeneratingState();
@@ -580,7 +580,21 @@ export default definePlugin({
           finish();
         }
         ctx.emit("gemini:generating", false);
-      }, delayMs);
+      };
+      // In background tabs, Chromium throttles setTimeout to 1s-60s. When the final reply already
+      // mounted its response-actions/error/info bar (and isn't a subagent handoff), finalize via
+      // an unthrottled microtask so completion notifications fire without background timer lag.
+      if (document.hidden && armedAlreadyFinalized) {
+        let cancelled = false;
+        const microSentinel = { _cancel: () => { cancelled = true; } } as unknown as ReturnType<typeof setTimeout>;
+        endTimer = microSentinel;
+        queueMicrotask(() => {
+          if (cancelled || endTimer !== microSentinel || ctx.signal.aborted) return;
+          finalizeEnd();
+        });
+      } else {
+        endTimer = setTimeout(finalizeEnd, delayMs);
+      }
     }
 
     function finish() {
@@ -666,8 +680,27 @@ export default definePlugin({
     // Never schedule via requestAnimationFrame while document.hidden is true: rAF is suspended in
     // background tabs, which would latch `scheduled = true` and stall completion detection until return.
     let lastTick = 0;
+    let lastHiddenMicroCheck = 0;
+    let hiddenMicroQueued = false;
     const schedule = () => {
       domDirty = true;
+      // MutationObserver is NOT throttled in hidden tabs, whereas setTimeout is throttled to 1s-60s.
+      // When a reply is active or tracked in `away`, run a lightweight unthrottled microtask check so
+      // mounting .response-actions or clearing a sidebar spinner is detected immediately.
+      if (document.hidden && (generating || endTimer || away.size > 0)) {
+        const now = Date.now();
+        if (!hiddenMicroQueued && now - lastHiddenMicroCheck >= 120) {
+          hiddenMicroQueued = true;
+          queueMicrotask(() => {
+            hiddenMicroQueued = false;
+            if (ctx.signal.aborted) return;
+            lastHiddenMicroCheck = Date.now();
+            checkRoute();
+            checkGenerating();
+            checkAwayFn?.();
+          });
+        }
+      }
       if (scheduled) return;
       scheduled = true;
       const wait = Math.max(0, 180 - (Date.now() - lastTick));
@@ -851,10 +884,10 @@ export default definePlugin({
      * chat (or, if ids can't be seen, no data at all) for QUIET_MS.
      */
     const away = new Map<string, AwayEntry>();
-    const QUIET_MS = 2500;
+    const QUIET_MS = 2000;
     /** After the reply request ends, wait this long for Gemini to retry before calling the reply done. */
-    const CONFIRM_MS = 1200;
-    const SPINNER_SETTLE_MS = 600;
+    const CONFIRM_MS = 700;
+    const SPINNER_SETTLE_MS = 350;
     let lastAnyStart = 0;
     const GIVE_UP_MS = 15 * 60_000;
     let lastAnyData = 0;

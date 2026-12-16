@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { elementHasUserPromptContent, isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { preserveBottomPin } from "../gemini/scrollPin";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import { immersiveTimestampHideCss } from "../gemini/taskLayout";
 import { resolveModelTimestampStart } from "./anchor";
@@ -1573,19 +1574,36 @@ export default definePlugin({
       }
     };
 
+    let userScrolledSinceRoute = false;
+    const markUserScroll = (e: Event) => {
+      const scroller = gemini.scroller?.();
+      if (!scroller) return;
+      const t = e.target as Node | null;
+      if (t && (t === scroller || scroller.contains(t))) userScrolledSinceRoute = true;
+    };
+    for (const ev of ["wheel", "touchstart", "pointerdown"]) {
+      document.addEventListener(ev, markUserScroll, { capture: true, passive: true, signal: ctx.signal });
+    }
+
     let relabelScheduled = false;
     const relabel = () => {
       relabelScheduled = false;
-      refreshKnownSidebarIds();
-      const msgs = rawMessages();
-      reconcileInflight(msgs);
-      reconcileLiveTail(msgs);
-      msgs.forEach((m) => label(m.el, msgs));
-      for (const m of msgs) {
-        if (!m.el.dataset.ggppTs && (m.role === "model" || hasUserPromptContent(m.el))) {
-          label(m.el, msgs);
-        }
-      }
+      preserveBottomPin(
+        gemini.scroller?.(),
+        () => {
+          refreshKnownSidebarIds();
+          const msgs = rawMessages();
+          reconcileInflight(msgs);
+          reconcileLiveTail(msgs);
+          msgs.forEach((m) => label(m.el, msgs));
+          for (const m of msgs) {
+            if (!m.el.dataset.ggppTs && (m.role === "model" || hasUserPromptContent(m.el))) {
+              label(m.el, msgs);
+            }
+          }
+        },
+        { thresholdPx: 140, userScrolled: userScrolledSinceRoute },
+      );
     };
     const scheduleRelabel = () => {
       if (relabelScheduled) return;
@@ -1964,6 +1982,8 @@ export default definePlugin({
           lastUserElAtSend = null;
         }
       }
+      userScrolledSinceRoute = false;
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(relabel);
       ctx.setTimeout(relabel, 120);
       ctx.setTimeout(relabel, 600);
       ctx.setTimeout(relabel, 1500);

@@ -22,6 +22,14 @@ export function isMenuPanelOpen(panel: HTMLElement): boolean {
   const host = overlayHost(panel);
   if (host?.getAttribute("aria-hidden") === "true") return false;
   if (host?.getAttribute("data-visible") === "false") return false;
+  const popover = asEl(panel.closest?.(".cdk-overlay-popover[popover], [popover]"));
+  if (popover && typeof popover.matches === "function") {
+    try {
+      if (!popover.matches(":popover-open")) return false;
+    } catch {
+      /* ignore test DOMs without :popover-open support */
+    }
+  }
   return true;
 }
 

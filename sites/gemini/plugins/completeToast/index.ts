@@ -162,10 +162,26 @@ export default definePlugin({
       show(e.conversationId, e.title, "");
     });
 
+    const hasFinalizedActiveResponse = (): boolean => {
+      if (typeof gemini.qa !== "function" || !gemini.SEL?.modelResponse) return false;
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      const last = responses[responses.length - 1];
+      if (!last || typeof last.querySelector !== "function") return false;
+      const actionsSel = gemini.SEL.responseActions;
+      const errorSel = gemini.SEL.error;
+      return Boolean(
+        (actionsSel && last.querySelector(actionsSel)) ||
+        (errorSel && last.querySelector(errorSel)) ||
+        last.querySelector(".info-content"),
+      );
+    };
+
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted) return;
-      if (isActiveConversation(e.conversationId) && gemini.isGenerating()) return;
-      if (e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) return;
+      const active = isActiveConversation(e.conversationId);
+      if (active && gemini.isGenerating()) return;
+      const finalizedOnScreen = active && hasFinalizedActiveResponse();
+      if (!finalizedOnScreen && e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) return;
       if (!claimReply(e)) return;
       show(e.conversationId, e.title, e.text ?? "");
     });

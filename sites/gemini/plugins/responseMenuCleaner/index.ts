@@ -427,6 +427,35 @@ export default definePlugin({
     let scheduled = false;
     let rafId = 0;
     let lastResponseEl: HTMLElement | null = null;
+    const panelFocusGuardUntil = new WeakMap<HTMLElement, number>();
+    const panelFirstVisible = new WeakMap<HTMLElement, HTMLElement>();
+
+    // Swallow spurious focusout events triggered when hiding a focused/first native menu item
+    // so Angular's <gem-menu> never self-closes on first click.
+    const onFocusOutCapture = (e: FocusEvent) => {
+      const target = eventElement(e.target);
+      if (!target) return;
+      const panel = target.closest<HTMLElement>(RESPONSE_PANEL_SEL);
+      if (!panel) return;
+      const guardUntil = panelFocusGuardUntil.get(panel) ?? 0;
+      if (!mutating && Date.now() > guardUntil) return;
+      const related = eventElement(e.relatedTarget);
+      if (related && panel.contains(related) && !related.closest(".ggpp-rmc-hidden")) return;
+      if (related && !panel.contains(related) && related !== document.body && related !== document.documentElement) return;
+      const fallback = panelFirstVisible.get(panel);
+      if (!fallback || !fallback.isConnected || fallback.classList.contains("ggpp-rmc-hidden")) return;
+      e.stopImmediatePropagation();
+      fallback.tabIndex = 0;
+      if (typeof fallback.focus === "function") {
+        try {
+          fallback.focus({ preventScroll: true });
+        } catch {
+          fallback.focus();
+        }
+      }
+    };
+    document.addEventListener("focusout", onFocusOutCapture, true);
+    ctx.cleanup(() => document.removeEventListener("focusout", onFocusOutCapture, true));
 
     const getEnabledBuiltInKeys = (): Set<string> => {
       const s = new Set<string>();
@@ -518,15 +547,17 @@ export default definePlugin({
         if (!hidden && !firstVisibleRow) firstVisibleRow = row;
       }
 
-      // Transfer focus off any row about to be hidden so display:none never drops focus to
+      // Transfer focus off any row about to be hidden and mark hidden rows inert/unfocusable
+      // so Angular's FocusTrap/ListKeyManager never focuses a display:none row or drops focus to
       // document.body (which fires focusout outside <gem-menu> and immediately closes the menu).
       const activeEl = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
-      if (firstVisibleRow) {
-        for (const [row, hidden] of hideDecisions) {
-          if (!hidden) continue;
+      let hidAnyRow = false;
+      for (const [row, hidden] of hideDecisions) {
+        if (hidden) {
+          hidAnyRow = true;
           const holdsFocus = activeEl && (activeEl === row || row.contains(activeEl));
           const isActiveRow = row.classList.contains("active") || row.tabIndex === 0;
-          if (holdsFocus || isActiveRow) {
+          if (firstVisibleRow && (holdsFocus || isActiveRow)) {
             firstVisibleRow.tabIndex = 0;
             if (holdsFocus && typeof firstVisibleRow.focus === "function") {
               try {
@@ -536,7 +567,31 @@ export default definePlugin({
               }
             }
           }
+          if (row.getAttribute("data-ggpp-rmc-prev-tab") === null && row.hasAttribute("tabindex")) {
+            row.setAttribute("data-ggpp-rmc-prev-tab", row.getAttribute("tabindex") ?? "");
+          }
+          row.tabIndex = -1;
+          row.setAttribute("aria-hidden", "true");
+          try {
+            (row as HTMLElement & { inert?: boolean }).inert = true;
+          } catch {}
+        } else if (row.classList.contains("ggpp-rmc-hidden")) {
+          const prevTab = row.getAttribute("data-ggpp-rmc-prev-tab");
+          if (prevTab !== null) {
+            if (prevTab === "") row.removeAttribute("tabindex");
+            else row.setAttribute("tabindex", prevTab);
+            row.removeAttribute("data-ggpp-rmc-prev-tab");
+          }
+          row.removeAttribute("aria-hidden");
+          try {
+            (row as HTMLElement & { inert?: boolean }).inert = false;
+          } catch {}
         }
+      }
+
+      if (hidAnyRow && firstVisibleRow) {
+        panelFirstVisible.set(panel, firstVisibleRow);
+        panelFocusGuardUntil.set(panel, Date.now() + 260);
       }
 
       for (const [row, hidden] of hideDecisions) {
@@ -691,7 +746,8 @@ export default definePlugin({
         }
       }
       if (urgentOverlay) {
-        scan();
+        const hasMountedRows = !!document.querySelector(`${RESPONSE_PANEL_SEL} ${RESPONSE_ROW_SEL}`);
+        if (hasMountedRows) scan();
         scheduleScan();
       } else if (relevant) {
         scheduleScan();
@@ -709,8 +765,18 @@ export default definePlugin({
       mo.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
       document.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => el.remove());
-      document.querySelectorAll(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {
+      document.querySelectorAll<HTMLElement>(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {
         el.classList.remove("ggpp-rmc-hidden", "ggpp-rmc-moved-inline");
+        el.removeAttribute("aria-hidden");
+        const prevTab = el.getAttribute("data-ggpp-rmc-prev-tab");
+        if (prevTab !== null) {
+          if (prevTab === "") el.removeAttribute("tabindex");
+          else el.setAttribute("tabindex", prevTab);
+          el.removeAttribute("data-ggpp-rmc-prev-tab");
+        }
+        try {
+          (el as HTMLElement & { inert?: boolean }).inert = false;
+        } catch {}
       });
     });
   },

@@ -1,5 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { h } from "../../../../src/lib/dom";
+import { preserveBottomPin } from "../gemini/scrollPin";
 import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom, mergeDiscoveredConnectors } from "../autoConnectConnector";
 import type { AutoConnectorsApi } from "../autoConnectors";
@@ -603,16 +604,22 @@ export default definePlugin({
     };
 
     const sweep = () => {
-      withMutating(() => {
-        discoverConnectors();
-        if (ctx.settings.replaceInMessages !== false) {
-          for (const q of gemini.qa(gemini.SEL.userQuery)) transformUserQuery(q);
-        }
-        if (ctx.settings.enhanceConnectorChips !== false) {
-          enhanceChipsIn(document);
-        }
-        refreshIcons();
-      });
+      preserveBottomPin(
+        gemini.scroller?.(),
+        () => {
+          withMutating(() => {
+            discoverConnectors();
+            if (ctx.settings.replaceInMessages !== false) {
+              for (const q of gemini.qa(gemini.SEL.userQuery)) transformUserQuery(q);
+            }
+            if (ctx.settings.enhanceConnectorChips !== false) {
+              enhanceChipsIn(document);
+            }
+            refreshIcons();
+          });
+        },
+        { thresholdPx: 120 },
+      );
     };
 
     const applySettings = () => {

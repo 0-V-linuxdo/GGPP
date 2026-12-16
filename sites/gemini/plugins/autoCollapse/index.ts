@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
+import { preserveBottomPin } from "../gemini/scrollPin";
 
 /** Code blocks in replies start collapsed to a few lines, with a toggle to expand. */
 
@@ -52,16 +53,22 @@ export default definePlugin({
     // Wait for streaming blocks to finish so the line count is final, while still folding remounted historical blocks.
     const undos = new Map<HTMLElement, () => void>();
     const scan = () => {
-      for (const [el] of [...undos]) {
-        if (!el.isConnected) undos.delete(el);
-      }
-      const responses = gemini.qa(gemini.SEL.modelResponse);
-      const streamingResp = gemini.isGenerating() ? (responses[responses.length - 1] ?? null) : null;
-      for (const b of gemini.qa(`${gemini.SEL.modelResponse} ${gemini.SEL.codeBlock}`)) {
-        if (streamingResp && streamingResp.contains(b)) continue;
-        const undo = setup(b);
-        if (undo) undos.set(b, undo);
-      }
+      preserveBottomPin(
+        gemini.scroller?.(),
+        () => {
+          for (const [el] of [...undos]) {
+            if (!el.isConnected) undos.delete(el);
+          }
+          const responses = gemini.qa(gemini.SEL.modelResponse);
+          const streamingResp = gemini.isGenerating() ? (responses[responses.length - 1] ?? null) : null;
+          for (const b of gemini.qa(`${gemini.SEL.modelResponse} ${gemini.SEL.codeBlock}`)) {
+            if (streamingResp && streamingResp.contains(b)) continue;
+            const undo = setup(b);
+            if (undo) undos.set(b, undo);
+          }
+        },
+        { thresholdPx: 120 },
+      );
     };
     ctx.cleanup(() => undos.forEach((u) => u()));
     ctx.cleanup(gemini.watch(`${gemini.SEL.modelResponse} ${gemini.SEL.codeBlock}`, () => void setTimeout(scan, 200)));

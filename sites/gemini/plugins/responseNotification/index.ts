@@ -145,18 +145,78 @@ export default definePlugin({
       clearPendingRetry(e?.conversationId);
     });
 
+    const pendingDeliverers = new Map<string, () => boolean>();
+    let retryMo: MutationObserver | null = null;
+    const stopRetryObserverIfIdle = () => {
+      if (pendingDeliverers.size === 0 && retryMo) {
+        retryMo.disconnect();
+        retryMo = null;
+      }
+    };
+    const ensureRetryObserver = () => {
+      if (retryMo || typeof MutationObserver === "undefined" || !document.body) return;
+      retryMo = new MutationObserver(() => {
+        if (ctx.signal.aborted || pendingDeliverers.size === 0) {
+          stopRetryObserverIfIdle();
+          return;
+        }
+        for (const [convId, deliver] of [...pendingDeliverers]) {
+          if (deliver()) {
+            pendingDeliverers.delete(convId);
+            clearPendingRetry(convId);
+          }
+        }
+        stopRetryObserverIfIdle();
+      });
+      try {
+        retryMo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "aria-hidden", "hidden"] });
+      } catch {
+        retryMo = null;
+      }
+    };
+    ctx.cleanup(() => {
+      pendingDeliverers.clear();
+      retryMo?.disconnect();
+      retryMo = null;
+    });
+
     const scheduleSpinnerRetry = (convId: string, deliver: () => boolean, attempt = 0) => {
       clearPendingRetry(convId);
-      if (attempt >= 50) return;
+      if (attempt >= 50) {
+        pendingDeliverers.delete(convId);
+        stopRetryObserverIfIdle();
+        return;
+      }
+      pendingDeliverers.set(convId, deliver);
+      ensureRetryObserver();
       const timer = setTimeout(() => {
         pendingRetries.delete(convId);
         if (ctx.signal.aborted) return;
-        if (!deliver()) {
+        if (deliver()) {
+          pendingDeliverers.delete(convId);
+          stopRetryObserverIfIdle();
+        } else {
           scheduleSpinnerRetry(convId, deliver, attempt + 1);
         }
       }, 300);
       (timer as { unref?: () => void }).unref?.();
       pendingRetries.set(convId, timer);
+    };
+
+    // When the active chat's final <model-response> already mounted .response-actions / .error / .info-content
+    // and generation is inactive, the on-screen DOM is authoritative — do not block on a lagging sidebar spinner.
+    const hasFinalizedActiveResponse = (): boolean => {
+      if (typeof gemini.qa !== "function" || !gemini.SEL?.modelResponse) return false;
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      const last = responses[responses.length - 1];
+      if (!last || typeof last.querySelector !== "function") return false;
+      const actionsSel = gemini.SEL.responseActions;
+      const errorSel = gemini.SEL.error;
+      return Boolean(
+        (actionsSel && last.querySelector(actionsSel)) ||
+        (errorSel && last.querySelector(errorSel)) ||
+        last.querySelector(".info-content"),
+      );
     };
 
     const tryNotifyResponseEnd = (e: ResponseEvent, allowRetry: boolean): boolean => {
@@ -169,7 +229,8 @@ export default definePlugin({
       if (!trimmedText && isActive && hasActiveThinkingOrToolCall(document, gemini.SEL?.modelResponse, gemini.SEL?.responseActions, gemini.SEL?.error)) {
         return true;
       }
-      if (e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) {
+      const finalizedOnScreen = isActive && hasFinalizedActiveResponse();
+      if (!finalizedOnScreen && e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId))) {
         if (allowRetry) {
           scheduleSpinnerRetry(e.conversationId, () => tryNotifyResponseEnd(e, false));
         }

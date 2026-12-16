@@ -21,7 +21,7 @@ const SUBAGENT_PARTIAL_ZH_FRAC_RE =
 export const ACTIVE_THINKING_TEXT_RE =
   /^(?:thinking(?:\s+it\s+through|\s+about\b.*)?(?:\.\.\.|…)|正在思考.*|思考中.*)$/i;
 
-export const DEFAULT_SETTLE_MS = 350;
+export const DEFAULT_SETTLE_MS = 200;
 export const SUBAGENT_SETTLE_MS = 2500;
 
 export function textIndicatesSubagentsRunning(text: string | null | undefined): boolean {
