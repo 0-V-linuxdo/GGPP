@@ -507,3 +507,23 @@ describe("compactRightSidebar", () => {
     expect(layer.querySelector("button")).toBe(layerBtn);
   });
 });
+
+describe("compactRightSidebar Traditional Chinese exclusions", () => {
+  test("excludes zh-TW 電腦 top-bar pill while keeping genuine right-sidebar pills", () => {
+    const computerBtn = makeEl("button", {
+      attrs: { "aria-label": "電腦" },
+      kids: [makeEl("span", { kids: ["電腦"] })],
+    });
+    const rsbBtn = makeEl("button", {
+      attrs: { "aria-label": "快速入門" },
+      kids: [makeEl("span", { kids: ["快速入門"] })],
+    });
+    const topBar = makeEl("top-bar-actions", {
+      kids: [computerBtn, rsbBtn],
+    });
+    const root = makeEl("div", { kids: [topBar] });
+    const found = findRightSidebarEntryButtons(root as unknown as ParentNode);
+    expect(found).toContain(rsbBtn as unknown as HTMLElement);
+    expect(found).not.toContain(computerBtn as unknown as HTMLElement);
+  });
+});

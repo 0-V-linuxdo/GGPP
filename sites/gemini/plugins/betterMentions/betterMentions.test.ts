@@ -757,3 +757,61 @@ test("updated @ popup search-hint footer ('Type to search for more') is treated 
   expect(bmSrc).toContain('.ggpp-bm-hidden-bar {');
   expect(bmSrc).toMatch(/\.ggpp-bm-hidden-bar\s*\{[^}]*font-family:\s*var\(--ggpp-font/);
 });
+
+test("Island UI zh-TW @ mention popup (aria-label='提及', at-mentions-v2-group-title/item, portal selectors) is recognized cleanly", async () => {
+  const {
+    isMentionPopup,
+    isSectionHeaderElement,
+    isConnectorsSection,
+    MENTION_POPUP_SEL,
+    MENTION_ITEM_SEL,
+  } = await import("./dom");
+  const { isFixedFooterLabel } = await import("./store");
+
+  expect(MENTION_POPUP_SEL).toContain("[data-base-ui-portal] [role='menu']");
+  expect(MENTION_POPUP_SEL).toContain("[data-floating-ui-portal] [role='listbox']");
+  expect(MENTION_ITEM_SEL).toContain("button[id^='at-mentions-v2-item-']");
+
+  const fakeIslandPopup = {
+    tagName: "DIV",
+    className: "",
+    textContent: "連接器 Helium Mcp Gemini Notebook 查看所有連接器",
+    getAttribute: (name: string) => (name === "aria-label" ? "提及" : name === "role" ? "menu" : null),
+    closest: () => null,
+    querySelector: (sel: string) =>
+      sel === "[id^='at-mentions-v2-']" ? { id: "at-mentions-v2-item-0" } : null,
+    querySelectorAll: () => [{ id: "at-mentions-v2-item-0" }],
+  };
+  expect(isMentionPopup(fakeIslandPopup, false)).toBe(true);
+
+  const fakeZhTwPopupNoAria = {
+    tagName: "DIV",
+    className: "",
+    textContent: "連接器 Helium Mcp 查看所有連接器",
+    getAttribute: () => null,
+    closest: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => [],
+  };
+  expect(isMentionPopup(fakeZhTwPopupNoAria, false)).toBe(true);
+
+  for (const heading of ["連接器", "擴充功能", "擴展", "技能", "樣式", "工具", "應用", "檔案"]) {
+    const el = {
+      tagName: "SPAN",
+      className: "",
+      textContent: heading,
+      childNodes: [],
+      matches: () => false,
+      querySelector: () => null,
+    } as unknown as Element;
+    expect(isSectionHeaderElement(el)).toBe(true);
+  }
+
+  expect(isConnectorsSection("連接器")).toBe(true);
+  expect(isConnectorsSection("擴充功能")).toBe(true);
+  expect(isConnectorsSection("應用")).toBe(true);
+
+  for (const footer of ["查看所有連接器", "檢視所有連接器", "查看所有樣式", "檢視所有樣式", "建立樣式"]) {
+    expect(isFixedFooterLabel(footer)).toBe(true);
+  }
+});

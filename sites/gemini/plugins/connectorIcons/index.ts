@@ -43,6 +43,61 @@ const NATIVE_CHIP_SEL =
 const EXCLUDED_CHIP_ANCESTOR_SEL =
   "input-container, input-area-v2, [data-chat-composer-dock], top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
 
+
+const MACHINE_TOOL_ID_RE = /^(?:custom_mcp__[a-z0-9_-]+|[a-z0-9]+(?:_[a-z0-9]+)+)$/i;
+
+/**
+ * Extract the human-readable connector display name from a Gemini mention chip.
+ * On Gemini Neon Island UI, `data-mention-tool-name` holds an internal machine ID
+ * (e.g. `notebooklm_mcp` or `custom_mcp__1fed37b5...`), while the visible text holds
+ * the actual connector label (`Gemini Notebook`, `Helium Mcp`). Prefer visible text
+ * and `data-mention-name` over opaque machine IDs so custom/native icons resolve properly.
+ */
+export function extractChipDisplayName(chip: Element): string {
+  const titleText = normalizeConnectorName(
+    chip.querySelector?.(".query-mention-chip-title")?.textContent ?? "",
+  );
+  if (titleText && titleText.length <= 60) return titleText;
+
+  const nativeWrap = chip.querySelector?.(`:scope > .${CHIP_NATIVE_CLASS}`);
+  const textSource = nativeWrap ?? chip;
+  let visibleText = "";
+  if (textSource && typeof textSource.textContent === "string") {
+    visibleText = normalizeConnectorName(textSource.textContent);
+  }
+  if (visibleText && visibleText.length <= 60) return visibleText;
+
+  const mentionName = normalizeConnectorName(chip.getAttribute?.("data-mention-name") ?? "");
+  if (mentionName && mentionName.length <= 60) return mentionName;
+
+  const ariaLabel = normalizeConnectorName(chip.getAttribute?.("aria-label") ?? "");
+  if (ariaLabel && ariaLabel.length <= 60) return ariaLabel;
+
+  const toolName = normalizeConnectorName(chip.getAttribute?.("data-mention-tool-name") ?? "");
+  if (toolName && toolName.length <= 60 && !MACHINE_TOOL_ID_RE.test(toolName)) return toolName;
+  return toolName;
+}
+
+function extractCssVarIconUrl(el: HTMLElement, isDark: boolean): string | null {
+  const style = el.style;
+  if (!style || typeof style.getPropertyValue !== "function") return null;
+  const primary = isDark ? "--composer-mention-chip-icon-dark" : "--composer-mention-chip-icon-light";
+  const secondary = isDark ? "--composer-mention-chip-icon-light" : "--composer-mention-chip-icon-dark";
+  for (const prop of [primary, secondary]) {
+    const raw = style.getPropertyValue(prop).trim();
+    const m = raw.match(/^url\((["']?)(.*?)\1\)$/i);
+    if (m?.[2]) {
+      const safe = sanitizeIconUrl(m[2].trim());
+      if (safe) return safe;
+    }
+  }
+  return null;
+}
+
+function isFallbackPlugIcon(resolved: ResolvedConnectorIcon): boolean {
+  return resolved.kind === "svg" && resolved.spec.id === "fallback-plug";
+}
+
 function iconSignature(isDark: boolean, resolved: ResolvedConnectorIcon): string {
   if (resolved.kind === "url") {
     return `${isDark ? 1 : 0}|${resolved.source}|url|${resolved.url}|${resolved.adaptive ? 1 : 0}`;
@@ -76,6 +131,7 @@ function createConnectorBadge(
       "data-ggpp-ci-name": name,
       "data-ggpp-ci-source": resolved.source,
       "data-ggpp-ci-sig": sig,
+      "data-ggpp-ci-fallback": isFallbackPlugIcon(resolved) ? "1" : undefined,
       "data-ggpp-connector-id":
         resolved.kind === "svg"
           ? resolved.spec.id
@@ -197,11 +253,11 @@ export default definePlugin({
         pointer-events: none;
         font-size: 1px;
       }
-      html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS} {
+      html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS}:not([data-ggpp-ci-fallback="1"]) {
         padding: 2px 4px;
         gap: 0;
       }
-      html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS} .ggpp-ci-label {
+      html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS}:not([data-ggpp-ci-fallback="1"]) .ggpp-ci-label {
         display: none;
       }
       .${CHIP_ICON_CLASS} {
@@ -232,19 +288,20 @@ export default definePlugin({
         display: inline-flex;
         align-items: center;
       }
-      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} > img,
-      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} > svg {
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} img,
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} svg,
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} > span[aria-hidden="true"]:has(> img, > svg) {
         display: none;
       }
-      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS} {
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS}:not([data-ggpp-ci-fallback="1"]) {
         gap: 0;
         padding-left: 3px;
         padding-right: 3px;
       }
-      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS} .${CHIP_ICON_CLASS} {
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS}:not([data-ggpp-ci-fallback="1"]) .${CHIP_ICON_CLASS} {
         margin-right: 0;
       }
-      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} {
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS}:not([data-ggpp-ci-fallback="1"]) .${CHIP_NATIVE_CLASS} {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -409,6 +466,8 @@ export default definePlugin({
         badge.style.setProperty("--ggpp-ci-color", resolved.color);
         badge.setAttribute("data-ggpp-ci-source", resolved.source);
         badge.setAttribute("data-ggpp-ci-sig", sig);
+        if (isFallbackPlugIcon(resolved)) badge.setAttribute("data-ggpp-ci-fallback", "1");
+        else badge.removeAttribute("data-ggpp-ci-fallback");
       }
 
       for (const chip of Array.from(enhancedChips)) {
@@ -431,6 +490,8 @@ export default definePlugin({
         }
         chip.setAttribute("data-ggpp-ci-source", resolved.source);
         chip.setAttribute("data-ggpp-ci-sig", sig);
+        if (isFallbackPlugIcon(resolved)) chip.setAttribute("data-ggpp-ci-fallback", "1");
+        else chip.removeAttribute("data-ggpp-ci-fallback");
       }
     };
 
@@ -470,6 +531,7 @@ export default definePlugin({
         chip.removeAttribute("data-ggpp-ci-name");
         chip.removeAttribute("data-ggpp-ci-sig");
         chip.removeAttribute("data-ggpp-ci-source");
+        chip.removeAttribute("data-ggpp-ci-fallback");
         if (chip.getAttribute("data-ggpp-ci-added-title") === "1") {
           chip.removeAttribute("title");
           chip.removeAttribute("data-ggpp-ci-added-title");
@@ -536,22 +598,19 @@ export default definePlugin({
           continue;
         }
 
-        const rawName =
-          chip.getAttribute("data-mention-tool-name") ||
-          chip.getAttribute("data-mention-name") ||
-          chip.getAttribute("aria-label") ||
-          chip.textContent ||
-          "";
-        const clean = normalizeConnectorName(rawName);
+        const clean = extractChipDisplayName(chip);
         if (!clean || clean.length > 60) continue;
 
-        // Capture any loaded native <img> icon URL from the chip before wrapping its children.
+        // Capture any loaded native <img> icon URL (or Island CSS var icon) before wrapping its children.
         const nativeImg = chip.querySelector<HTMLImageElement>(
           `img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`,
         );
         if (nativeImg && !(nativeImg.complete && nativeImg.naturalWidth === 0)) {
-          const src = (nativeImg.getAttribute("src") ?? nativeImg.src ?? "").trim();
-          if (src) recordNativeIcon(clean, src);
+          const imgSrc = (nativeImg.getAttribute("src") ?? nativeImg.src ?? "").trim();
+          if (imgSrc) recordNativeIcon(clean, imgSrc);
+        } else {
+          const cssIconUrl = extractCssVarIconUrl(chip, isDark);
+          if (cssIconUrl) recordNativeIcon(clean, cssIconUrl);
         }
 
         const resolved = resolveConnectorIcon(clean, lookup);
@@ -580,6 +639,8 @@ export default definePlugin({
         chip.setAttribute("data-ggpp-ci-name", clean);
         chip.setAttribute("data-ggpp-ci-source", resolved.source);
         chip.setAttribute("data-ggpp-ci-sig", sig);
+        if (isFallbackPlugIcon(resolved)) chip.setAttribute("data-ggpp-ci-fallback", "1");
+        else chip.removeAttribute("data-ggpp-ci-fallback");
         if (!chip.getAttribute("title")) {
           chip.setAttribute("title", `@${clean}`);
           chip.setAttribute("data-ggpp-ci-added-title", "1");

@@ -346,3 +346,44 @@ describe("connectorIcons & autoConnectors custom-icon wiring", () => {
     expect(acSrc).toContain("ggpp-ac-option-icon");
   });
 });
+
+describe("connectorIcons Island UI chip name & fallback-plug label guard", () => {
+  test("extractChipDisplayName prefers visible text over opaque Island data-mention-tool-name", async () => {
+    const { extractChipDisplayName } = await import("./index");
+    const chip = {
+      textContent: "Helium Mcp",
+      querySelector: () => null,
+      getAttribute: (name: string) =>
+        name === "data-mention-tool-name"
+          ? "custom_mcp__1fed37b5b56680c40006626c67a8941c04515a34a316c649"
+          : null,
+    } as unknown as Element;
+    expect(extractChipDisplayName(chip)).toBe("Helium Mcp");
+
+    const notebookChip = {
+      textContent: "Gemini Notebook",
+      querySelector: () => null,
+      getAttribute: (name: string) =>
+        name === "data-mention-tool-name" ? "notebooklm_mcp" : null,
+    } as unknown as Element;
+    expect(extractChipDisplayName(notebookChip)).toBe("Gemini Notebook");
+
+    // Still falls back to human-readable data-mention-tool-name when text is empty
+    const legacyChip = {
+      textContent: "",
+      querySelector: () => null,
+      getAttribute: (name: string) =>
+        name === "data-mention-tool-name" ? "GitHub" : null,
+    } as unknown as Element;
+    expect(extractChipDisplayName(legacyChip)).toBe("GitHub");
+  });
+
+  test("compact mode keeps labels visible for fallback-plug chips/badges and hides nested Island native icons", () => {
+    const fs = require("node:fs");
+    const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(src).toContain(':not([data-ggpp-ci-fallback="1"]) .ggpp-ci-label');
+    expect(src).toContain(':not([data-ggpp-ci-fallback="1"]) .${CHIP_NATIVE_CLASS}');
+    expect(src).toContain('> span[aria-hidden="true"]:has(> img, > svg)');
+    expect(src).toContain("--composer-mention-chip-icon-dark");
+  });
+});

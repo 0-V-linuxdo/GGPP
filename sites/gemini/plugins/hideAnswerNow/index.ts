@@ -6,6 +6,16 @@ export const ANSWER_NOW_ATTR = "data-ggpp-hide-answer-now";
 export const ANSWER_NOW_RE =
   /^(?:answer\s+now|skip\s+thinking|立即回复|立即回答|马上回复|马上回答|跳过思考)$/i;
 
+const ANSWER_NOW_WRAPPER_TARGETS = [
+  `[${ANSWER_NOW_ATTR}="1"]`,
+  '[data-test-id="answer-now-button"]',
+  '[data-testid="answer-now-button"]',
+  '[data-test-id="skip-thinking-button"]',
+  '[data-testid="skip-thinking-button"]',
+  ".answer-now-button",
+  ".skip-thinking-button",
+].join(", ");
+
 export const HIDE_ANSWER_NOW_CSS = `
 [${ANSWER_NOW_ATTR}="1"],
 button[data-test-id="answer-now-button"],
@@ -17,7 +27,8 @@ button[data-test-id="skip-thinking-button"],
 button[data-testid="skip-thinking-button"],
 [data-testid="skip-thinking-button"],
 .answer-now-button,
-.skip-thinking-button {
+.skip-thinking-button,
+:is(div, span):not([data-chat-composer-dock]):not([data-chat-island-root]):not([data-test-id="model-response"]):has(> :is(${ANSWER_NOW_WRAPPER_TARGETS}):only-child) {
   display: none !important;
 }
 `;

@@ -90,4 +90,11 @@ describe("noStarters", () => {
     expect(NO_STARTERS_CSS).toContain("chat-spark-toggle ~");
     expect(NO_STARTERS_CSS).toContain('data-ggpp-no-starters="1"');
   });
+
+  test("CSS collapses starter-only rows while guarding composer, greeting, and mixed containers", () => {
+    expect(NO_STARTERS_CSS).toContain(
+      "div:not(:has([data-chat-composer-dock], input-container, h1, .ggpp-greeting)):has(> :is(",
+    );
+    expect(NO_STARTERS_CSS).toContain(")):not(:has(> :not(:is(");
+  });
 });

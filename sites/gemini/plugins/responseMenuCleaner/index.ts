@@ -40,7 +40,8 @@ const CSS = `
   animation: ggpp-rmc-reveal-fallback 0s 120ms forwards;
 }
 .ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
-.ggpp-rmc-moved-inline {
+.ggpp-rmc-moved-inline,
+:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-moved-inline:only-child) {
   display: none !important;
 }
 .ggpp-rmc-moved-item.ggpp-rmc-fallback {

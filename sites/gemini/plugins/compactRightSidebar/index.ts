@@ -79,13 +79,13 @@ const EXCLUDED_CONTROL_SEL = [
 ].join(", ");
 
 const EXCLUDED_ARIA_RE =
-  /^(?:(?:open sidebar|close sidebar|main menu|google account|google apps|share|new chat|temporary chat|more options|conversation actions|computer|open computer|show computer|view computer|hide computer)\b|打开侧边栏|关闭侧边栏|主菜单|Google\s*账号|Google\s*应用|分享|发起新对话|新对话|临时对话|更多选项|电脑|计算机|打开电脑|查看电脑|隐藏电脑)/i;
+  /^(?:(?:open sidebar|close sidebar|main menu|google account|google apps|share|new chat|temporary chat|more options|conversation actions|computer|open computer|show computer|view computer|hide computer)\b|打开侧边栏|開啟側邊欄|打開側邊欄|关闭侧边栏|關閉側邊欄|主菜单|主選單|Google\s*账号|Google\s*帳戶|Google\s*应用|Google\s*應用程式|分享|发起新对话|發起新對話|新对话|新對話|临时对话|臨時對話|暫時對話|更多选项|更多選項|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦)/i;
 
 const EXCLUDED_COMPUTER_LABEL_RE =
-  /^(?:(?:computer|open computer|show computer|view computer|hide computer)\b|电脑|计算机|打开电脑|查看电脑|隐藏电脑)/i;
+  /^(?:(?:computer|open computer|show computer|view computer|hide computer)\b|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦)/i;
 
 const EXCLUDED_PROMO_TEXT_RE =
-  /^(?:(?:upgrade|try gemini|get app|subscribe|google one|get gemini)\b|升级|试用|获取应用)/i;
+  /^(?:(?:upgrade|try gemini|get app|subscribe|google one|get gemini)\b|升级|升級|试用|試用|获取应用|取得應用程式|訂閱)/i;
 
 const ICON_HOST_SEL = "mat-icon, gem-icon, .google-symbols, .lumi-symbols, .material-icons, span[aria-hidden='true']";
 

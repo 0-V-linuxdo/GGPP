@@ -122,3 +122,29 @@ test("autoConnectors yields when betterQueue prevented default, still handles li
   expect(src).toContain('"contextmenu"');
   expect(src).toContain("if (paused) return rawText;");
 });
+
+describe("autoConnectors Island UI mention chip extraction", () => {
+  test("prefers visible textContent and .query-mention-chip-title over opaque data-mention-tool-name", () => {
+    const fakeEditor = {
+      querySelectorAll: () => [
+        {
+          textContent: "Gemini Notebook",
+          getAttribute: (name: string) => (name === "data-mention-tool-name" ? "notebooklm_mcp" : null),
+          querySelector: () => null,
+        },
+        {
+          textContent: "@Helium Mcp",
+          getAttribute: (name: string) => (name === "data-mention-tool-name" ? "custom_mcp__197c42b6" : null),
+          querySelector: () => null,
+        },
+        {
+          textContent: "",
+          getAttribute: (name: string) => (name === "data-mention-tool-name" ? "fallback_tool" : null),
+          querySelector: () => null,
+        },
+      ],
+    } as unknown as Element;
+
+    expect(readEditorChipNames(fakeEditor)).toEqual(["Gemini Notebook", "Helium Mcp", "fallback_tool"]);
+  });
+});

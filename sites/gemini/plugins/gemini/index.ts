@@ -45,8 +45,8 @@ export const SEL = {
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: "[data-test-id='bard-mode-menu-button']",
-  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']))",
-  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[data-test-id='stop-button'], button[aria-label='Stop response'], button[aria-label*='停止'])",
+  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
+  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], button[aria-label*='停止'])",
   mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'])",
   sidenav: ":is(side-navigation-content, [data-sidenav-island-root])",
   sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
@@ -263,11 +263,300 @@ export function isActionableSendButton(
 ): boolean {
   if (!btn) return false;
   if (btn.disabled === true || btn.hasAttribute?.("disabled") || btn.getAttribute?.("aria-disabled") === "true") return false;
-  if (btn.matches?.(".stop, [data-test-id='stop-button'], [disabled], [aria-disabled='true']")) return false;
-  if (btn.closest?.(".stop, [disabled], [aria-disabled='true']")) return false;
+  if (btn.matches?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']")) return false;
+  if (btn.closest?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']")) return false;
   if (btn.querySelector?.("[fonticon='stop'], [data-mat-icon-name='stop']")) return false;
   const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
   if (/^(?:stop\b|停止)/i.test(aria)) return false;
+  return true;
+}
+
+/**
+ * Set or append text in Gemini's composer editor, supporting both Island UI's
+ * Lexical editor (`[data-lexical-editor]`) and classic Angular Quill (`.ql-editor`).
+ *
+ * On Lexical, direct DOM mutations (`replaceChildren` / `textContent`) corrupt
+ * Lexical's internal `_keyToDOMMap` without updating React/Lexical `EditorState`.
+ * Instead we drive selection, deletion, and `ClipboardEvent("paste")` (falling
+ * back to `execCommand("insertText")` / `beforeinput` only if unhandled).
+ */
+export function setEditorElementText(
+  ed: HTMLElement | null | undefined,
+  text: string,
+  append = false,
+): boolean {
+  if (!ed) return false;
+  const doc = ed.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+  const win = doc?.defaultView ?? (typeof window !== "undefined" ? window : null);
+  const beforeText = extractEditorText(ed);
+  const targetText = append && beforeText ? `${beforeText}${text}` : text;
+  const norm = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+  const isLexical =
+    ed.getAttribute?.("data-lexical-editor") === "true" ||
+    ed.hasAttribute?.("data-lexical-editor");
+
+  ed.focus?.();
+  const sel =
+    typeof win?.getSelection === "function"
+      ? win.getSelection()
+      : typeof getSelection === "function"
+        ? getSelection()
+        : null;
+
+  const selectRange = (collapseToEnd: boolean, useSelectAllCmd: boolean) => {
+    if (sel && doc && typeof doc.createRange === "function") {
+      try {
+        const range = doc.createRange();
+        range.selectNodeContents(ed);
+        if (collapseToEnd) range.collapse(false);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch {
+        /* ignore in minimal test DOM */
+      }
+    }
+    if (useSelectAllCmd && !collapseToEnd && doc && typeof doc.execCommand === "function") {
+      try {
+        doc.execCommand("selectAll");
+      } catch {
+        /* ignore */
+      }
+    }
+    if (useSelectAllCmd && doc && typeof doc.dispatchEvent === "function") {
+      try {
+        const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+        if (EventCtor) doc.dispatchEvent(new EventCtor("selectionchange"));
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+
+  if (isLexical) {
+    const isEmpty = () => !extractEditorText(ed) && !(ed.textContent ?? "").trim();
+
+    if (!targetText) {
+      if (isEmpty()) return true;
+      selectRange(false, true);
+      try {
+        doc?.execCommand?.("delete");
+      } catch {
+        /* ignore */
+      }
+      if (!isEmpty()) {
+        const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
+        const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+        try {
+          const evt = InputEventCtor
+            ? new InputEventCtor("beforeinput", {
+                bubbles: true,
+                cancelable: true,
+                inputType: "deleteContentBackward",
+              })
+            : EventCtor
+              ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
+              : null;
+          if (evt) ed.dispatchEvent(evt);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (!isEmpty()) {
+        const KeyboardEventCtor =
+          win?.KeyboardEvent ?? (typeof KeyboardEvent !== "undefined" ? KeyboardEvent : null);
+        try {
+          if (KeyboardEventCtor) {
+            ed.dispatchEvent(
+              new KeyboardEventCtor("keydown", {
+                bubbles: true,
+                cancelable: true,
+                key: "Backspace",
+                code: "Backspace",
+              }),
+            );
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+      return true;
+    }
+
+    if (append) {
+      selectRange(true, true);
+    } else if (!isEmpty()) {
+      selectRange(false, true);
+      try {
+        doc?.execCommand?.("delete");
+      } catch {
+        /* ignore */
+      }
+      if (!isEmpty()) {
+        const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
+        const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+        try {
+          const evt = InputEventCtor
+            ? new InputEventCtor("beforeinput", {
+                bubbles: true,
+                cancelable: true,
+                inputType: "deleteContentBackward",
+              })
+            : EventCtor
+              ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
+              : null;
+          if (evt) ed.dispatchEvent(evt);
+        } catch {
+          /* ignore */
+        }
+      }
+      if (!isEmpty()) {
+        const KeyboardEventCtor =
+          win?.KeyboardEvent ?? (typeof KeyboardEvent !== "undefined" ? KeyboardEvent : null);
+        try {
+          if (KeyboardEventCtor) {
+            ed.dispatchEvent(
+              new KeyboardEventCtor("keydown", {
+                bubbles: true,
+                cancelable: true,
+                key: "Backspace",
+                code: "Backspace",
+              }),
+            );
+          }
+        } catch {
+          /* ignore */
+        }
+      }
+    } else {
+      selectRange(false, true);
+    }
+
+    const pasteText = text.replace(/\r\n?/g, "\n");
+    let handled = false;
+    const ClipboardEventCtor =
+      win?.ClipboardEvent ?? (typeof ClipboardEvent !== "undefined" ? ClipboardEvent : null);
+    const DataTransferCtor =
+      win?.DataTransfer ?? (typeof DataTransfer !== "undefined" ? DataTransfer : null);
+
+    if (ClipboardEventCtor) {
+      try {
+        let dt: DataTransfer | undefined;
+        if (DataTransferCtor) {
+          dt = new DataTransferCtor();
+          dt.setData("text/plain", pasteText);
+        }
+        const pasteEvt = new ClipboardEventCtor("paste", {
+          bubbles: true,
+          cancelable: true,
+          ...(dt ? { clipboardData: dt } : {}),
+        });
+        if (dt && !pasteEvt.clipboardData) {
+          try {
+            Object.defineProperty(pasteEvt, "clipboardData", { value: dt, configurable: true });
+          } catch {
+            /* ignore */
+          }
+        }
+        ed.dispatchEvent(pasteEvt);
+        if (pasteEvt.defaultPrevented) {
+          handled = true;
+        }
+      } catch {
+        /* fall through */
+      }
+    }
+
+    if (!handled) {
+      let ok = false;
+      try {
+        ok = !!doc?.execCommand?.("insertText", false, pasteText);
+      } catch {
+        ok = false;
+      }
+      const after = norm(extractEditorText(ed));
+      const expected = norm(targetText);
+      if (ok && (append ? after.endsWith(norm(pasteText)) : after === expected)) {
+        handled = true;
+      }
+    }
+
+    if (!handled) {
+      const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
+      const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+      try {
+        const evt = InputEventCtor
+          ? new InputEventCtor("beforeinput", {
+              bubbles: true,
+              cancelable: true,
+              inputType: "insertText",
+              data: pasteText,
+            })
+          : EventCtor
+            ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
+            : null;
+        if (evt) ed.dispatchEvent(evt);
+      } catch {
+        /* ignore */
+      }
+    }
+    return true;
+  }
+
+  // Classic Quill (.ql-editor) path
+  selectRange(append, false);
+  const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
+  const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+  const dispatchInput = (inputType: string, data?: string) => {
+    try {
+      const evt = InputEventCtor
+        ? new InputEventCtor("input", { bubbles: true, inputType, ...(data !== undefined ? { data } : {}) })
+        : EventCtor
+          ? new EventCtor("input", { bubbles: true })
+          : null;
+      if (evt) ed.dispatchEvent(evt);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  if (!targetText) {
+    const ok = !!doc?.execCommand?.("delete");
+    if (!ok || extractEditorText(ed) || (ed.textContent ?? "").trim()) {
+      if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {
+        const p = doc.createElement("p");
+        p.append(doc.createElement("br"));
+        ed.replaceChildren(p);
+      } else {
+        ed.textContent = "";
+      }
+      dispatchInput("deleteContentBackward");
+    }
+  } else {
+    const ok = !!doc?.execCommand?.("insertText", false, text);
+    const after = norm(extractEditorText(ed));
+    const expected = norm(targetText);
+    if (!ok || (append ? !after.endsWith(norm(text)) : after !== expected)) {
+      if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {
+        const paragraphs = targetText.replace(/\r\n?/g, "\n").split("\n").map((line) => {
+          const p = doc.createElement("p");
+          if (line) p.textContent = line;
+          else p.append(doc.createElement("br"));
+          return p;
+        });
+        ed.replaceChildren(...paragraphs);
+        if (sel && typeof doc.createRange === "function") {
+          const endRange = doc.createRange();
+          endRange.selectNodeContents(ed);
+          endRange.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(endRange);
+        }
+      } else {
+        ed.textContent = targetText;
+      }
+      dispatchInput("insertText", text);
+    }
+  }
   return true;
 }
 
@@ -809,59 +1098,7 @@ export default definePlugin({
     }
 
     function setEditorText(text: string, append = false) {
-      const ed = editor();
-      if (!ed) return false;
-      const beforeText = extractEditorText(ed);
-      const targetText = append && beforeText ? `${beforeText}${text}` : text;
-      ed.focus();
-      const sel = getSelection();
-      if (sel) {
-        const range = document.createRange();
-        range.selectNodeContents(ed);
-        if (append) range.collapse(false);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
-      const norm = (s: string) => s.replace(/\r\n?/g, "\n").trim();
-      if (!targetText) {
-        const ok = document.execCommand("delete");
-        if (!ok || extractEditorText(ed) || (ed.textContent ?? "").trim()) {
-          if (typeof ed.replaceChildren === "function" && typeof document.createElement === "function") {
-            const p = document.createElement("p");
-            p.append(document.createElement("br"));
-            ed.replaceChildren(p);
-          } else {
-            ed.textContent = "";
-          }
-          ed.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
-        }
-      } else {
-        const ok = document.execCommand("insertText", false, text);
-        const after = norm(extractEditorText(ed));
-        const expected = norm(targetText);
-        if (!ok || (append ? !after.endsWith(norm(text)) : after !== expected)) {
-          if (typeof ed.replaceChildren === "function" && typeof document.createElement === "function") {
-            const paragraphs = targetText.replace(/\r\n?/g, "\n").split("\n").map((line) => {
-              const p = document.createElement("p");
-              if (line) p.textContent = line;
-              else p.append(document.createElement("br"));
-              return p;
-            });
-            ed.replaceChildren(...paragraphs);
-            if (sel) {
-              const endRange = document.createRange();
-              endRange.selectNodeContents(ed);
-              endRange.collapse(false);
-              sel.removeAllRanges();
-              sel.addRange(endRange);
-            }
-          } else {
-            ed.textContent = targetText;
-          }
-          ed.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
-        }
-      }
-      return true;
+      return setEditorElementText(editor(), text, append);
     }
 
     function theme(): "dark" | "light" {

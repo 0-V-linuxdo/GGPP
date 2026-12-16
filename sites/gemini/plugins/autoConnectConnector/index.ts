@@ -35,7 +35,7 @@ export function parseConnectorAllowlist(raw: unknown): string[] {
     .filter(Boolean);
 }
 
-const CONNECTOR_SECTION_RE = /^(?:connectors?|extensions?|apps?|tools?|连接器|扩展|应用|工具)$/i;
+const CONNECTOR_SECTION_RE = /^(?:connectors?|extensions?|apps?|tools?|连接器|連接器|扩展|擴展|擴充功能|应用|應用|工具)$/i;
 
 /** Merge newly discovered connector labels into an existing list, deduplicating case-insensitively. */
 export function mergeDiscoveredConnectors(existing: readonly string[], incoming: readonly string[]): string[] {
@@ -72,7 +72,11 @@ export function extractConnectorsFromDom(root: ParentNode = document): string[] 
   }
   const chips = Array.from(root.querySelectorAll<HTMLElement>("[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip"));
   for (const chip of chips) {
-    const text = (chip.getAttribute("data-mention-tool-name") ?? chip.getAttribute("data-mention-name") ?? chip.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    const titleText = (chip.querySelector?.(".query-mention-chip-title")?.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    const visibleText = (chip.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    const mentionName = (chip.getAttribute("data-mention-name") ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    const toolName = (chip.getAttribute("data-mention-tool-name") ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    const text = titleText || visibleText || mentionName || toolName;
     if (text && text.length <= 60) found.push(text);
   }
   return mergeDiscoveredConnectors([], found);

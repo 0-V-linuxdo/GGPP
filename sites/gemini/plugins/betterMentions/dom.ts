@@ -24,6 +24,12 @@ export const MENTION_POPUP_SEL = [
   "input-container [role='menu']",
   "[data-chat-composer-dock] [role='listbox']",
   "[data-chat-composer-dock] [role='menu']",
+  "[data-base-ui-portal] [role='listbox']",
+  "[data-base-ui-portal] [role='menu']",
+  "[data-floating-ui-portal] [role='listbox']",
+  "[data-floating-ui-portal] [role='menu']",
+  "[role='menu'][aria-label='提及']",
+  "[role='menu'][aria-label='Mentions' i]",
   "[role='listbox']",
   "[role='menu']",
 ].join(", ");
@@ -35,16 +41,17 @@ export const MENTION_ITEM_SEL = [
   "mat-list-item",
   "gem-menu-item",
   "button.mat-mdc-menu-item",
+  "button[id^='at-mentions-v2-item-']",
   "button.at-mention-item",
   ".at-mention-item",
   ".mention-item",
 ].join(", ");
 
 const SECTION_HEADING_RE =
-  /^(?:connectors?|extensions?|skills?|styles?|gems?|apps?|tools?|files?|people|pinned|连接器|扩展|技能|样式|工具|应用|文件)$/i;
+  /^(?:connectors?|extensions?|skills?|styles?|gems?|apps?|tools?|files?|people|pinned|连接器|連接器|扩展|擴充功能|擴展|技能|样式|樣式|工具|应用|應用|應用程式|文件|檔案|已釘選|釘選|聯絡人|人物)$/i;
 
 const MENTION_SIGNAL_RE =
-  /\b(?:connectors?|view all connectors?|view all styles?|type to search(?: for more)?|reusable instructions)\b|连接器|查看所有连接器|查看所有样式|输入(?:内容)?以?搜索更多|键入(?:内容)?以?搜索更多|輸入(?:內容)?以?搜尋更多|鍵入(?:內容)?以?搜尋更多/i;
+  /\b(?:connectors?|view all connectors?|view all styles?|type to search(?: for more)?|reusable instructions)\b|连接器|連接器|查看所有连接器|查看所有連接器|檢視所有連接器|查看所有样式|查看所有樣式|檢視所有樣式|输入(?:内容)?以?搜索更多|键入(?:内容)?以?搜索更多|輸入(?:內容)?以?搜尋更多|鍵入(?:內容)?以?搜尋更多/i;
 
 const NON_MENTION_CHILD_SEL = [
   ".ggpp-native-item",
@@ -98,6 +105,7 @@ export function isMentionPopup(
     className?: unknown;
     id?: string;
     textContent?: string | null;
+    getAttribute?: (name: string) => string | null;
     closest?: (sel: string) => unknown;
     querySelector?: (sel: string) => unknown;
     querySelectorAll?: (sel: string) => Iterable<unknown>;
@@ -117,7 +125,12 @@ export function isMentionPopup(
   if (/\bdesktop-settings-menu\b|\bggpp-native-flyout\b|\bsimplified-input-menu\b|\btoolbox-drawer-menu\b|\bbard-mode-list-container\b/.test(cls)) return false;
   if (el.querySelector?.(NON_MENTION_CHILD_SEL)) return false;
 
-  const isExplicitMentionHost = tag.includes("mention") || cls.includes("mention");
+  const ariaLabel = el.getAttribute?.("aria-label")?.trim() ?? "";
+  const isExplicitMentionHost =
+    tag.includes("mention") ||
+    cls.includes("mention") ||
+    /^(?:mentions?|提及)$/i.test(ariaLabel) ||
+    Boolean(el.querySelector?.("[id^='at-mentions-v2-']"));
   const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
   if (text && !isExplicitMentionHost) {
     for (const re of SINGLE_HIT_NON_MENTION_SIGNALS) {
@@ -256,7 +269,7 @@ export function isStylesSection(sectionKey: string): boolean {
 }
 
 export function isConnectorsSection(sectionKey: string): boolean {
-  return /^(?:connectors?|extensions?|apps?|tools?|连接器|扩展|应用|工具)$/i.test(sectionKey.trim());
+  return /^(?:connectors?|extensions?|apps?|tools?|连接器|連接器|扩展|擴充功能|擴展|应用|應用|應用程式|工具)$/i.test(sectionKey.trim());
 }
 
 /** True when a DOM element is a native visual divider/separator inside a mention popup (never a GG++ element). */
@@ -415,6 +428,20 @@ export function collectPopupSections(popup: HTMLElement): MentionSectionGroup[] 
         break;
       }
       prev = prev.previousElementSibling;
+    }
+    if (!currentLabel) {
+      const groupEl =
+        parent.getAttribute?.("aria-labelledby")
+          ? parent
+          : (parent.closest?.("[role='group'][aria-labelledby]") as HTMLElement | null);
+      const labelledBy = groupEl?.getAttribute?.("aria-labelledby")?.trim();
+      if (labelledBy && /^[A-Za-z0-9_:-]+$/.test(labelledBy)) {
+        const labelEl = popup.querySelector<HTMLElement>(`[id="${labelledBy}"]`);
+        if (labelEl && isSectionHeaderElement(labelEl)) {
+          currentLabel = extractSectionHeaderText(labelEl);
+          currentHeaderEl = labelEl;
+        }
+      }
     }
 
     let currentItems: MentionRowInfo[] = [];

@@ -51,10 +51,10 @@ export default definePlugin({
       .ggpp-chatbar-btn:focus-visible { outline: 2px solid #0b57d0; }
       .ggpp-chatbar-btn span:empty { display: none; }
       /* React + StyleX Island composer dock: expand the trailing grid track to fit .ggpp-chatbar + action button cleanly. */
-      [data-chat-composer-dock] form > div:has(.ggpp-chatbar) {
+      [data-chat-composer-dock] form > div:has(.ggpp-chatbar:not(:empty)) {
         grid-template-columns: auto minmax(0, 1fr) auto !important;
       }
-      [data-chat-composer-dock] form > div:has(.ggpp-chatbar) > :last-child {
+      [data-chat-composer-dock] form > div:has(.ggpp-chatbar:not(:empty)) > :last-child {
         display: flex !important;
         flex-direction: row !important;
         width: auto !important;

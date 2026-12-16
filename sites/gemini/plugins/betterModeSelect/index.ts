@@ -82,7 +82,8 @@ export default definePlugin({
       .ggpp-ms-chip:hover { background: rgb(127 127 127 / 14%); }
       .ggpp-ms-chip[aria-pressed='true'] { color: #ff7a17; }
       .ggpp-ms-chip:focus-visible { outline: 2px solid var(--ggpp-accent); }
-      body.ggpp-ms-hide :is(bard-mode-switcher, [data-test-id="bard-mode-menu-button"]) { display: none !important; }
+      body.ggpp-ms-hide :is(bard-mode-switcher, [data-test-id="bard-mode-menu-button"]),
+      body.ggpp-ms-hide [data-chat-composer-dock] :is(div, span):has(> [data-test-id="bard-mode-menu-button"]:only-child):not(:has(.ggpp-ms, [data-chat-composer-dock])) { display: none !important; }
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="chevron"],

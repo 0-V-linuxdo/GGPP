@@ -539,3 +539,14 @@ describe("findActiveSubagentStatus ignores reply markdown prose", () => {
     expect(findActiveSubagentStatus(fakeRoot)).toBeNull();
   });
 });
+
+describe("parseSubagentRunningText Traditional Chinese support", () => {
+  it("parses zh-TW running and partial-completion subagent labels", () => {
+    expect(parseSubagentRunningText("2/3 個子代理程式執行中")).toEqual({ running: 2, total: 3 });
+    expect(parseSubagentRunningText("3 個子代理中有 1 個正在執行")).toEqual({ running: 1, total: 3 });
+    expect(parseSubagentRunningText("2 個子代理運行中")).toEqual({ running: 2 });
+    expect(parseSubagentRunningText("子代理程式正在執行")).toEqual({ running: 1 });
+    expect(parseSubagentRunningText("1/3 個子代理程式已完成")).toEqual({ running: 2, total: 3 });
+    expect(parseSubagentRunningText("3/3 個子代理程式已完成")).toBeNull();
+  });
+});

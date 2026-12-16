@@ -640,7 +640,11 @@ export default definePlugin({
           }
         }
 
-        const ready = () => (immediate ? canClickSend() : canClickSend() && !replying());
+        const normEditorText = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+        const expectedSendText = normEditorText(sendText);
+        const editorHasExpectedText = () => !expectedSendText || normEditorText(gemini.editorText()) === expectedSendText;
+        const ready = () =>
+          editorHasExpectedText() && (immediate ? canClickSend() : canClickSend() && !replying());
         let clicked = false;
         let hadEditorText = false;
         let hadAttachments = false;
@@ -655,7 +659,7 @@ export default definePlugin({
             if (files.length) clearComposerAttachments();
             return;
           }
-          if (sendText.trim() && gemini.editorText().trim() !== sendText.trim()) {
+          if (!editorHasExpectedText()) {
             gemini.setEditorText(sendText);
             if (!(await until(ready, 1200))) {
               gemini.setEditorText(draft);
@@ -665,7 +669,7 @@ export default definePlugin({
               return;
             }
           }
-          if (key() !== resolveKey(k) || (sendText.trim() && gemini.editorText().trim() !== sendText.trim())) {
+          if (key() !== resolveKey(k) || !editorHasExpectedText()) {
             return;
           }
           const prevUsers = contentUsers();

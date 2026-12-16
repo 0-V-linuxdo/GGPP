@@ -134,6 +134,7 @@ export default definePlugin({
       .ggpp-sb-bar span { flex: 1; }
       .ggpp-sb-bar .ggpp-btn { height: 28px; padding: 0 12px; font-size: 12px; }
       ${gemini.SEL.sidenav} [${FOLD_ATTR}="1"],
+      ${gemini.SEL.sidenav} :is(div, li):has(> [${FOLD_ATTR}="1"]:only-child),
       gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
       @keyframes ggpp-bs-reveal-fallback { to { opacity: 1; } }
       .cdk-overlay-popover gem-menu:has(> gem-menu-item.overflow-menu-item):not([data-ggpp-bs-ready="1"]) {

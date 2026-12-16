@@ -4,8 +4,34 @@ import type { GeminiApi } from "../gemini";
 
 const HIDE_ATTR = "data-ggpp-no-starters";
 
+const ZERO_STATE_ROOT =
+  ":is(modular-zero-state, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-test-id='model-response'])))";
+
+const STARTER_ITEM_SEL = [
+  "suggestion-block",
+  "suggestion",
+  ".zero-state-suggestions",
+  "zero-state-suggestions",
+  "suggested-prompts",
+  "prompt-suggestions",
+  "starter-prompts",
+  "spark-suggestions",
+  "task-suggestions",
+  "[data-test-id*='suggestion' i]",
+  "[data-test-id*='starter' i]",
+  "[data-test-id*='prompt-card' i]",
+  "[data-test-id*='recommended' i]",
+  "[data-testid*='suggestion' i]",
+  "[data-testid*='starter' i]",
+  "[data-testid*='prompt-card' i]",
+  "[data-testid*='recommended' i]",
+  "intent-card",
+  "card-zero-state",
+  `[${HIDE_ATTR}="1"]`,
+].join(", ");
+
 export const NO_STARTERS_CSS = `
-  :is(modular-zero-state, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-test-id='model-response']))) :is(
+  ${ZERO_STATE_ROOT} :is(
     zero-state-block-picker:has(suggestion-block, suggestion),
     zero-state-block-picker ~ :not(assistant-messages-primary):not(h1):not(:has(assistant-messages-primary, h1)),
     suggestion-block,
@@ -32,6 +58,7 @@ export const NO_STARTERS_CSS = `
     card-zero-state,
     .greeting-container button
   ),
+  ${ZERO_STATE_ROOT} div:not(:has([data-chat-composer-dock], input-container, h1, .ggpp-greeting)):has(> :is(${STARTER_ITEM_SEL})):not(:has(> :not(:is(${STARTER_ITEM_SEL})))),
   [${HIDE_ATTR}="1"],
   prompt-flow-bar:not(.in-conversation) { display: none !important; }
 `;

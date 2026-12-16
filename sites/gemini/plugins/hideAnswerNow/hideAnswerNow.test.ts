@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ANSWER_NOW_ATTR,
+  HIDE_ANSWER_NOW_CSS,
   clearHiddenAnswerNowButtons,
   hideAnswerNowButtons,
   isAnswerNowButton,
@@ -95,5 +96,13 @@ describe("hideAnswerNow", () => {
     expect(isAnswerNowButton(md as unknown as Element)).toBe(false);
     expect(isAnswerNowButton(pill as unknown as Element)).toBe(false);
     expect(hideAnswerNowButtons(root)).toBe(0);
+  });
+
+  test("CSS collapses guarded single-child wrappers around hidden Answer now buttons", () => {
+    expect(HIDE_ANSWER_NOW_CSS).toContain(
+      ':is(div, span):not([data-chat-composer-dock]):not([data-chat-island-root]):not([data-test-id="model-response"]):has(> :is(',
+    );
+    expect(HIDE_ANSWER_NOW_CSS).toContain(`[${ANSWER_NOW_ATTR}="1"]`);
+    expect(HIDE_ANSWER_NOW_CSS).toContain(":only-child)");
   });
 });

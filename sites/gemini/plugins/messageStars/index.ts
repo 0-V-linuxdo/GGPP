@@ -132,6 +132,11 @@ export default definePlugin({
 
     ctx.css(`
       .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; flex-shrink: 0; align-self: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #8e918f)); }
+      :where(declared-route-island-page, [data-chat-island-root], [data-testid="chat-response-action-bar"], [data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(0, 0, 0, 0.55); }
+      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where(declared-route-island-page, [data-chat-island-root], [data-testid="chat-response-action-bar"], [data-testid="user-turn-actions"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) .ggpp-star-btn { color: rgba(255, 255, 255, 0.55); }
+      :where(body.light-theme, html.light-theme, [data-root-style="light"]) :where(declared-route-island-page, [data-chat-island-root], [data-testid="chat-response-action-bar"], [data-testid="user-turn-actions"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) .ggpp-star-btn { color: rgba(0, 0, 0, 0.55); }
       .ggpp-star-btn > * { pointer-events: none; }
       .ggpp-star-btn[hidden] { display: none; }
       model-response message-actions.hide-action-bar,

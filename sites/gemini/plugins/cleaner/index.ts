@@ -12,9 +12,18 @@ const RULES = {
     `[data-testid*='upgrade' i]${SAFE_CONTAINER_GUARD}`,
     `[data-testid*='upsell' i]${SAFE_CONTAINER_GUARD}`,
     "top-bar-actions .buttons-container.adv-upsell",
+    `:is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is([data-test-id='desktop-upgrade-tier2-button'], [data-test-id*='upgrade' i], [data-test-id*='upsell' i], [data-testid*='upgrade' i], [data-testid*='upsell' i]):only-child)`,
   ],
-  hidePromoGreeting: ["new-model-promo-greeting .greeting-container > :not(.ggpp-greeting)"],
-  hideGetApp: ["desktop-get-app-button", "[data-test-id='desktop-get-app-button']", "[data-testid='desktop-get-app-button']"],
+  hidePromoGreeting: [
+    "new-model-promo-greeting:not(:has(.ggpp-greeting))",
+    "new-model-promo-greeting .greeting-container > :not(.ggpp-greeting)",
+  ],
+  hideGetApp: [
+    "desktop-get-app-button",
+    "[data-test-id='desktop-get-app-button']",
+    "[data-testid='desktop-get-app-button']",
+    `:is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is(desktop-get-app-button, [data-test-id='desktop-get-app-button'], [data-testid='desktop-get-app-button']):only-child)`,
+  ],
   hideBanners: [
     "remy-access-restricted-banner",
     "condensed-tos-disclaimer",

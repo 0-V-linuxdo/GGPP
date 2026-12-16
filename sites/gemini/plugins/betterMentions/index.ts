@@ -2849,13 +2849,13 @@ export default definePlugin({
     const isMentionOverlayMutation = (r: MutationRecord): boolean => {
       const t = r.target as Element | null;
       if (t?.closest?.(".cdk-overlay-popover")) return false;
-      if (t?.closest?.(".cdk-overlay-container, at-mentions-menu, at-mention-menu, mention-menu, [data-chat-composer-dock], [role='listbox'], [role='menu']")) return true;
+      if (t?.closest?.(".cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [data-chat-composer-dock], [role='listbox'], [role='menu']")) return true;
       for (const n of Array.from(r.addedNodes)) {
         if (n.nodeType === 1) {
           const el = n as Element;
           if (el.matches?.(".cdk-overlay-popover") || el.closest?.(".cdk-overlay-popover")) return false;
           if (
-            el.matches?.(".cdk-overlay-pane, at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']") ||
+            el.matches?.(".cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']") ||
             el.querySelector?.("[role='listbox'], [role='menu']")
           ) {
             return true;

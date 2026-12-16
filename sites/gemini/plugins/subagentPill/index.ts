@@ -44,13 +44,13 @@ const EN_COUNT_RE = /\b(\d+)\s+subagents?\s+running\b/i;
 const EN_COMPLETED_OF_RE = /\b(\d+)\s+of\s+(\d+)\s+subagents?\s+(?:completed|finished|done)\b/i;
 const EN_COMPLETED_SLASH_RE = /\b(\d+)\s*\/\s*(\d+)\s+subagents?\s+(?:completed|finished|done)\b/i;
 
-const ZH_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*个?子代理(?:正在运行|运行中)/;
-const ZH_OF_RE = /(\d+)\s*个?子代理中有\s*(\d+)\s*个?(?:正在运行|运行中)/;
-const ZH_COUNT_RE = /(\d+)\s*个?子代理(?:正在运行|运行中)/;
-const ZH_BARE_RE = /子代理(?:正在运行|运行中)/;
+const ZH_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
+const ZH_OF_RE = /(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
+const ZH_COUNT_RE = /(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
+const ZH_BARE_RE = /子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
 
-const ZH_COMPLETED_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*个?子代理(?:已完成|完成)/;
-const ZH_COMPLETED_OF_RE = /(\d+)\s*个?子代理中有\s*(\d+)\s*个?(?:已完成|完成)/;
+const ZH_COMPLETED_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:已完成|完成)/;
+const ZH_COMPLETED_OF_RE = /(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:已完成|完成)/;
 
 const SUBAGENT_CANDIDATE_SEL = [
   "model-thoughts",
@@ -361,8 +361,8 @@ export default definePlugin({
         padding: 6px 14px;
         border-radius: 9999px;
         border: 1px solid var(--gem-sys-color--outline-variant, rgba(128, 128, 128, 0.28));
-        background: var(--gem-sys-color--surface-container, #f0f4f9);
-        color: var(--gem-sys-color--on-surface, #1f1f1f);
+        background: var(--gem-sys-color--surface-container, var(--ggpp-surface, #f0f4f9));
+        color: var(--gem-sys-color--on-surface, var(--ggpp-fg, #1f1f1f));
         font: 500 13px/1.2 var(--ggpp-font, "Google Sans", system-ui, -apple-system, sans-serif);
         cursor: pointer;
         box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);

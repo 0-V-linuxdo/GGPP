@@ -207,3 +207,37 @@ describe("EditMentions live Gemini DOM input resolution & SEL.editor isolation",
     expect(resolveEditMessageInput(mainQl)).toBeNull();
   });
 });
+
+describe("EditMentions Island UI mention chip label extraction", () => {
+  test("prefers .query-mention-chip-title and visible textContent over opaque data-mention-tool-name", async () => {
+    const { extractRenderedMentionChipLabel } = await import("./index");
+
+    const islandNotebook = {
+      textContent: "Gemini Notebook",
+      getAttribute: (name: string) => (name === "data-mention-tool-name" ? "notebooklm_mcp" : null),
+      querySelector: () => null,
+    };
+    expect(extractRenderedMentionChipLabel(islandNotebook)).toBe("Gemini Notebook");
+
+    const customMcp = {
+      textContent: "@Helium Mcp",
+      getAttribute: (name: string) => (name === "data-mention-tool-name" ? "custom_mcp__deadbeef1234" : null),
+      querySelector: () => null,
+    };
+    expect(extractRenderedMentionChipLabel(customMcp)).toBe("Helium Mcp");
+
+    const legacyChip = {
+      textContent: "ignored wrapper",
+      getAttribute: (name: string) => (name === "data-mention-tool-name" ? "opaque_id" : null),
+      querySelector: (sel: string) => (sel === ".query-mention-chip-title" ? { textContent: "Webcodex" } : null),
+    };
+    expect(extractRenderedMentionChipLabel(legacyChip)).toBe("Webcodex");
+
+    const emptyTextFallback = {
+      textContent: "   ",
+      getAttribute: (name: string) => (name === "data-mention-tool-name" ? "notebooklm_mcp" : null),
+      querySelector: () => null,
+    };
+    expect(extractRenderedMentionChipLabel(emptyTextFallback)).toBe("notebooklm_mcp");
+  });
+});

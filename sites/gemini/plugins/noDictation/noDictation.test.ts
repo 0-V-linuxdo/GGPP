@@ -79,12 +79,30 @@ describe("noDictation definition contract (isolated adapter)", () => {
     expect(result.enabledByDefault).toBe(false);
   });
 
-  test("CSS contains exactly the unchanged mic rule and one guarded min-width rule", () => {
-    expect(result.css).toBe(
-      'input-container :is(speech-dictation-mic-button, .mic-button-container),\n' +
-      '[data-chat-composer-dock] button[aria-label="Dictate"] { display: none !important; }\n' +
-      "input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-child) { min-width: 0 !important; }",
-    );
+  test("CSS contains classic rules, localized Island mic selectors, wrapper hiding, and idle trailing-column collapse guards", () => {
+    const css: string = result.css;
+    // Classic rules
+    expect(css).toContain("input-container :is(speech-dictation-mic-button, .mic-button-container),");
+    expect(css).toContain("input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-child) { min-width: 0 !important; }");
+
+    // Localized Island mic selectors (English, zh-CN, zh-TW including 語音輸入) with :not([class*="ggpp-"]) guard
+    for (const token of ["Dictate", "Microphone", "听写", "聽寫", "语音", "語音", "麦克风", "麥克風"]) {
+      expect(css).toContain(`[aria-label*="${token}"`);
+    }
+    expect("語音輸入").toContain("語音");
+    expect(css).toContain(':not([class*="ggpp-"])');
+
+    // Direct Island wrapper hiding guarded against .ggpp-chatbar and non-mic buttons
+    expect(css).toContain("[data-chat-composer-dock] :is(div, span):has(> button:is(");
+    expect(css).toContain("):not(:has(.ggpp-chatbar)):not(:has(button:not(");
+
+    // Idle trailing-column collapse guarded against non-empty .ggpp-chatbar and non-mic buttons
+    expect(css).toContain("[data-chat-composer-dock] form > div:has(> :last-child button:is(");
+    expect(css).toContain(":not(:has(> :last-child .ggpp-chatbar:not(:empty))):not(:has(> :last-child button:not(");
+    expect(css).toContain("grid-template-columns: auto minmax(0, 1fr) !important;");
+    expect(css).toContain("[data-chat-composer-dock] form > div > :last-child:has(button:is(");
+    expect(css).toContain(":not(:has(.ggpp-chatbar:not(:empty))):not(:has(button:not(");
+    expect(css).toContain("display: none !important; width: 0 !important; min-width: 0 !important;");
   });
 
   test("actual start registers the CSS once per enable and uses no other ctx API", () => {

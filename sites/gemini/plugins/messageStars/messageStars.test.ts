@@ -471,3 +471,31 @@ describe("placeStarOnHost late spacer and remount", () => {
     expect(buttons.get(msg)?.isConnected).toBe(true);
   });
 });
+
+describe("Island UI star button color alignment", () => {
+  test("aligns idle Island UI star color to muted dark/light grays while preserving hover and starred states", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { dirname, join } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
+
+    expect(src).toContain('declared-route-island-page');
+    expect(src).toContain('[data-chat-island-root]');
+    expect(src).toContain('[data-testid="chat-response-action-bar"]');
+    expect(src).toContain('[data-testid="user-turn-actions"]');
+    expect(src).toContain("rgba(255, 255, 255, 0.55)");
+    expect(src).toContain("rgba(0, 0, 0, 0.55)");
+    expect(src).toContain('body.dark-theme, html.dark-theme, [data-root-style="dark"]');
+    expect(src).toContain('body.light-theme, html.light-theme, [data-root-style="light"]');
+
+    const darkRuleIdx = src.indexOf("rgba(255, 255, 255, 0.55)");
+    const hoverRuleIdx = src.indexOf(".ggpp-star-btn:hover, .ggpp-star-btn:focus-visible");
+    const pressedRuleIdx = src.indexOf('.ggpp-star-btn[aria-pressed="true"]');
+    const hasStarsRuleIdx = src.indexOf(".ggpp-stars-wrap.ggpp-has .ggpp-star-btn");
+
+    expect(darkRuleIdx).toBeGreaterThan(-1);
+    expect(hoverRuleIdx).toBeGreaterThan(darkRuleIdx);
+    expect(pressedRuleIdx).toBeGreaterThan(darkRuleIdx);
+    expect(hasStarsRuleIdx).toBeGreaterThan(darkRuleIdx);
+  });
+});

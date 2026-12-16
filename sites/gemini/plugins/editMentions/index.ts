@@ -520,6 +520,19 @@ function harvestNativeMentionPopups(): MentionCatalogEntry[] {
   return harvested;
 }
 
+export function extractRenderedMentionChipLabel(
+  el: Pick<Element, "getAttribute" | "textContent"> & { querySelector?: (sel: string) => { textContent?: string | null } | null },
+): string {
+  const clean = (value: string | null | undefined) =>
+    (value ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+  return (
+    clean(el.querySelector?.(".query-mention-chip-title")?.textContent) ||
+    clean(el.textContent) ||
+    clean(el.getAttribute("data-mention-name")) ||
+    clean(el.getAttribute("data-mention-tool-name"))
+  );
+}
+
 function harvestRenderedChatMentions(): MentionCatalogEntry[] {
   const titles = Array.from(
     document.querySelectorAll<HTMLElement>(
@@ -529,13 +542,7 @@ function harvestRenderedChatMentions(): MentionCatalogEntry[] {
   const entries: MentionCatalogEntry[] = [];
   const seen = new Set<string>();
   for (const el of titles) {
-    const raw =
-      el.getAttribute("data-mention-tool-name") ||
-      el.getAttribute("data-mention-name") ||
-      el.querySelector?.(".query-mention-chip-title")?.textContent ||
-      el.textContent ||
-      "";
-    const label = raw.replace(/^@+/, "").trim();
+    const label = extractRenderedMentionChipLabel(el);
     if (!label) continue;
     const key = normalizeMentionKey(label);
     if (!key || seen.has(key)) continue;

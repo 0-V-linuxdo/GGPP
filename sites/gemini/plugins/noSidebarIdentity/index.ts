@@ -21,7 +21,15 @@ export default definePlugin({
     const r: string[] = [];
     const { hideName, hidePlan } = ctx.settings;
     const ISLAND_TEXT = `${ACCOUNT} a[gem-open-account-menu] > div:nth-child(2)`;
-    if (hideName) r.push(`${ACCOUNT} .mavatar-user-name`, `${ISLAND_TEXT} > span:first-child`, ".ggpp-custom-name");
+    if (hideName) {
+      r.push(
+        `${ACCOUNT} .mavatar-user-name`,
+        `${ACCOUNT} .mavatar-user-info:has(> .mavatar-user-name:only-child)`,
+        `${ISLAND_TEXT} > span:first-child`,
+        `${ISLAND_TEXT}:has(> span:only-child)`,
+        ".ggpp-custom-name",
+      );
+    }
     if (hidePlan) r.push(`${ACCOUNT} .mavatar-tier-enterprise-labels`, `${ISLAND_TEXT} > div`);
     if (hideName && hidePlan) r.push(`${ACCOUNT} .mavatar-user-info`, ISLAND_TEXT);
     if (ctx.settings.hideEmail) {

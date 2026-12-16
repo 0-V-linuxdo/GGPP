@@ -46,8 +46,14 @@ export function readEditorChipNames(editor: Element | null | undefined): string[
   if (!editor || typeof editor.querySelectorAll !== "function") return [];
   const chips = Array.from(editor.querySelectorAll<HTMLElement>(EDITOR_CHIP_SEL));
   const names: string[] = [];
+  const clean = (value: string | null | undefined) =>
+    (value ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
   for (const chip of chips) {
-    const label = (chip.getAttribute("data-mention-tool-name") ?? chip.getAttribute("data-mention-name") ?? chip.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    const label =
+      clean(chip.querySelector?.(".query-mention-chip-title")?.textContent) ||
+      clean(chip.textContent) ||
+      clean(chip.getAttribute("data-mention-name")) ||
+      clean(chip.getAttribute("data-mention-tool-name"));
     if (label && label.length <= 80) names.push(label);
   }
   return normalizeConnectorList(names);
