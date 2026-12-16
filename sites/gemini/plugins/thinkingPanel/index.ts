@@ -112,8 +112,10 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .thoughts-preview,
         .thoughts-content-expanded,
         .mat-expansion-panel-body,
-        [data-testid="spark-thinking-steps"] > :not(:first-child)
-      ) {
+        [data-testid="spark-thinking-steps"] > :not(:first-child),
+        [data-testid="chat-turn-thinking"] > :not(:first-child)
+      ),
+      [data-testid="chat-turn-thinking"] > :not(:first-child) {
         overflow-y: auto !important;
         overscroll-behavior: contain;
         scrollbar-width: thin;
@@ -132,8 +134,10 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .mat-expanded .mat-expansion-panel-body,
         [data-expanded="true"] .thoughts-content,
         .thoughts-content:not(.collapsed),
-        [data-testid="spark-thinking-steps"]:has([data-testid="spark-thinking-steps-header"][aria-expanded="true"]) > :not(:first-child)
-      ) {
+        [data-testid="spark-thinking-steps"]:has([data-testid="spark-thinking-steps-header"][aria-expanded="true"]) > :not(:first-child),
+        [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child)
+      ),
+      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) {
         max-height: ${maxHeight}px !important;
         overflow-y: auto !important;
         overscroll-behavior: contain;

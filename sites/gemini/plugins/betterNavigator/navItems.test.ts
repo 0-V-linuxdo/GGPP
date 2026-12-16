@@ -241,3 +241,94 @@ describe("computeNavRailLayout", () => {
     expect(wide.left).toBe(1348);
   });
 });
+
+describe("Island UI mention chip deduplication in outline previews", () => {
+  test("navLabelText collapses duplicated @MentionMention strings", () => {
+    expect(navLabelText("@Gemini NotebookGemini Notebook")).toBe("@Gemini Notebook");
+    expect(navLabelText("@Gemini NotebookGemini Notebook 帮我总结这份文档")).toBe("@Gemini Notebook 帮我总结这份文档");
+    expect(navLabelText("请用 @Gemini Notebook 查一下")).toBe("请用 @Gemini Notebook 查一下");
+  });
+
+  test("dedupeMentionChipText and extractCleanUserNodeText prevent doubled Island UI [data-at-mention-chip=true] text", async () => {
+    const { dedupeMentionChipText, extractCleanUserNodeText } = await import("../gemini");
+    expect(dedupeMentionChipText("@Gemini NotebookGemini Notebook")).toBe("@Gemini Notebook");
+    expect(dedupeMentionChipText("@Gemini Notebook @Gemini Notebook")).toBe("@Gemini Notebook");
+    expect(dedupeMentionChipText("Gemini NotebookGemini Notebook")).toBe("Gemini Notebook");
+
+    // Simulate an Island UI user line containing [data-at-mention-chip="true"] with duplicated text
+    // and a connectorIcons .ggpp-ci-badge (.ggpp-ci-sr + .ggpp-ci-label).
+    const makeFakeNode = (text: string, opts?: { attrs?: Record<string, string>; classes?: string[]; children?: any[] }) => {
+      const attrs = new Map(Object.entries(opts?.attrs ?? {}));
+      const classes = new Set(opts?.classes ?? []);
+      const node: any = {
+        _text: text,
+        children: opts?.children ?? [],
+        removed: false,
+        get textContent(): string {
+          if (this.removed) return "";
+          if (this.children.length > 0) return this.children.map((c: any) => c.textContent).join("");
+          return this._text;
+        },
+        set textContent(v: string) {
+          this._text = v;
+          this.children = [];
+        },
+        hasAttribute: (k: string) => attrs.has(k),
+        getAttribute: (k: string) => attrs.get(k) ?? null,
+        remove() {
+          this.removed = true;
+        },
+        matches(sel: string) {
+          if (sel.includes("[data-at-mention-chip]") && attrs.has("data-at-mention-chip")) return true;
+          if (sel.includes(".ggpp-ci-label") && classes.has("ggpp-ci-label")) return true;
+          if (sel.includes(".sr-only") && classes.has("sr-only")) return true;
+          return false;
+        },
+        querySelector(sel: string): any {
+          return this.querySelectorAll(sel)[0] ?? null;
+        },
+        querySelectorAll(sel: string): any[] {
+          const out: any[] = [];
+          const walk = (n: any) => {
+            if (n.removed) return;
+            for (const c of n.children) {
+              if (!c.removed && c.matches(sel)) out.push(c);
+              walk(c);
+            }
+          };
+          walk(this);
+          return out;
+        },
+        cloneNode(): any {
+          return makeFakeNode(this._text, {
+            attrs: Object.fromEntries(attrs),
+            classes: [...classes],
+            children: this.children.map((c: any) => c.cloneNode()),
+          });
+        },
+      };
+      return node;
+    };
+
+    const islandChip = makeFakeNode("", {
+      attrs: { "data-at-mention-chip": "true" },
+      children: [makeFakeNode("@Gemini Notebook"), makeFakeNode("Gemini Notebook")],
+    });
+    const line = makeFakeNode("", {
+      children: [islandChip, makeFakeNode(" 列出要点")],
+    });
+    expect(extractCleanUserNodeText(line)).toBe("@Gemini Notebook 列出要点");
+
+    const ciBadge = makeFakeNode("", {
+      classes: ["ggpp-ci-badge"],
+      children: [
+        makeFakeNode("@Gemini Notebook", { classes: ["ggpp-ci-sr"] }),
+        makeFakeNode("Gemini Notebook", { classes: ["ggpp-ci-label"] }),
+      ],
+    });
+    const badgeLine = makeFakeNode("", {
+      children: [ciBadge, makeFakeNode(" 总结")],
+    });
+    expect(extractCleanUserNodeText(badgeLine)).toBe("@Gemini Notebook 总结");
+  });
+});

@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import {h, isEditable, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { readableText, type GeminiApi } from "../gemini";
+import { cleanModelName, extractModelTriggerName, readableText, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
 /** Pin models from Gemini's model picker as one-click chips next to it; Ctrl+M cycles the pinned ones. */
@@ -48,6 +48,146 @@ export function computeCenteredMenuPosition(
   return { left, top };
 }
 
+const CHEVRON_LIGATURE_RE =
+  /^(?:keyboard_arrow_down|keyboard_arrow_up|expand_more|expand_less|arrow_drop_down|arrow_drop_up|stat_minus_1|stat_1)$/i;
+
+/**
+ * Mark leaf icon spans inside Gemini's model picker trigger (e.g. Island UI's
+ * `<span>keyboard_arrow_down</span>`) so `body.ggpp-ms-no-chevron` can hide them reliably.
+ */
+export function markTriggerChevrons(root: ParentNode | null | undefined): number {
+  if (!root || typeof root.querySelectorAll !== "function") return 0;
+  let marked = 0;
+  for (const el of Array.from(root.querySelectorAll("span, i, mat-icon, gem-icon"))) {
+    const isLeaf = !el.children || el.children.length === 0;
+    const text = (el.textContent ?? "").trim();
+    if (isLeaf && CHEVRON_LIGATURE_RE.test(text)) {
+      if (el.getAttribute("data-ggpp-ms-chevron") !== "1") {
+        el.setAttribute("data-ggpp-ms-chevron", "1");
+      }
+      marked++;
+    } else if (el.getAttribute("data-ggpp-ms-chevron") === "1") {
+      el.removeAttribute("data-ggpp-ms-chevron");
+    }
+  }
+  return marked;
+}
+
+export interface ModelMenuTarget {
+  pane: HTMLElement;
+  menu: HTMLElement | null;
+  isPopper: boolean;
+}
+
+function isPopperPositioner(el: HTMLElement): boolean {
+  const st = el.style;
+  if (st) {
+    if (st.getPropertyValue?.("--available-height")?.trim()) return true;
+    if (st.transform && st.transform !== "none") return true;
+    if (st.willChange && /\btransform\b/i.test(st.willChange)) return true;
+  }
+  if (
+    el.hasAttribute?.("data-side") ||
+    el.hasAttribute?.("data-align") ||
+    el.hasAttribute?.("data-base-ui-positioner")
+  ) {
+    return true;
+  }
+  if (typeof getComputedStyle === "function") {
+    try {
+      const cs = getComputedStyle(el);
+      if ((cs.transform && cs.transform !== "none") || /\btransform\b/i.test(cs.willChange || "")) {
+        return true;
+      }
+    } catch {
+      /* non-DOM test mock */
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolve the outer overlay/popper element that should receive fixed positioning.
+ * On Legacy Angular UI this is `.cdk-overlay-pane` / `.cdk-overlay-popover`.
+ * On Island UI (BaseUI Popper), writing `position: fixed` onto inner `[role="menu"]`
+ * inside a `transform: translate(...)` wrapper compounds coordinates off-screen and
+ * keeps BaseUI's `--available-height` clamp; instead target the outer popper wrapper.
+ */
+export function resolveModelMenuTarget(optionEl: HTMLElement | null | undefined): ModelMenuTarget | null {
+  if (!optionEl || typeof optionEl.closest !== "function") return null;
+  const menu = optionEl.closest<HTMLElement>("[role='menu']");
+  const cdkPane = optionEl.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover");
+  if (cdkPane) return { pane: cdkPane, menu, isPopper: false };
+  if (!menu) return null;
+
+  let popper: HTMLElement | null = null;
+  let cur: HTMLElement | null = menu.parentElement;
+  for (let depth = 0; depth < 6 && cur; depth++, cur = cur.parentElement) {
+    const tag = cur.tagName?.toLowerCase();
+    if (tag === "body" || tag === "html" || tag === "main") break;
+    if (cur.getAttribute?.("role") === "main") break;
+    if (isPopperPositioner(cur)) {
+      popper = cur;
+    }
+  }
+  if (popper) return { pane: popper, menu, isPopper: true };
+  return { pane: menu, menu, isPopper: false };
+}
+
+export function alignModelMenuTarget(
+  target: ModelMenuTarget,
+  btnRect: { left: number; width: number; top: number; bottom: number },
+  viewport: { width: number; height: number },
+  gap = 8,
+  margin = 8,
+): boolean {
+  if (btnRect.width <= 0) return false;
+  const { pane, menu, isPopper } = target;
+  let availableHeight = viewport.height - margin * 2;
+
+  if (isPopper) {
+    const spaceAbove = Math.max(0, btnRect.top - gap - margin);
+    const spaceBelow = Math.max(0, viewport.height - btnRect.bottom - gap - margin);
+    availableHeight = Math.max(160, Math.round(Math.max(spaceAbove, spaceBelow)));
+    pane.style.setProperty("--available-height", `${availableHeight}px`, "important");
+    if (menu) {
+      menu.style.setProperty("--available-height", `${availableHeight}px`, "important");
+      menu.style.setProperty("max-height", `${availableHeight}px`, "important");
+      menu.style.removeProperty("position");
+      menu.style.removeProperty("inset");
+      menu.style.removeProperty("left");
+      menu.style.removeProperty("right");
+      menu.style.removeProperty("top");
+      menu.style.removeProperty("bottom");
+    }
+  }
+
+  const paneRect = pane.getBoundingClientRect();
+  const menuRect = menu && menu !== pane ? menu.getBoundingClientRect() : null;
+  const width = Math.max(paneRect.width, menuRect?.width ?? 0);
+  const rawHeight = Math.max(paneRect.height, menuRect?.height ?? 0, menu?.scrollHeight ?? 0);
+  const height = isPopper ? Math.min(rawHeight, availableHeight) : rawHeight;
+  if (width <= 0) return false;
+
+  const pos = computeCenteredMenuPosition(btnRect, { width, height }, viewport, gap, margin);
+  pane.style.setProperty("position", "fixed", "important");
+  pane.style.setProperty("transform", "none", "important");
+  pane.style.setProperty("will-change", "auto", "important");
+  pane.style.setProperty("margin", "0", "important");
+  pane.style.setProperty("inset", "auto", "important");
+  pane.style.setProperty("left", `${pos.left}px`, "important");
+  pane.style.setProperty("right", "auto", "important");
+  if (pos.bottom !== undefined) {
+    pane.style.setProperty("bottom", `${pos.bottom}px`, "important");
+    pane.style.setProperty("top", "auto", "important");
+  } else if (pos.top !== undefined) {
+    pane.style.setProperty("top", `${pos.top}px`, "important");
+    pane.style.setProperty("bottom", "auto", "important");
+  }
+  pane.setAttribute("data-ggpp-ms-aligned", "1");
+  return true;
+}
+
 export default definePlugin({
   id: "betterModeSelect",
   name: "BetterModeSelect",
@@ -84,6 +224,7 @@ export default definePlugin({
       .ggpp-ms-chip:focus-visible { outline: 2px solid var(--ggpp-accent); }
       body.ggpp-ms-hide :is(bard-mode-switcher, [data-test-id="bard-mode-menu-button"]),
       body.ggpp-ms-hide [data-chat-composer-dock] :is(div, span):has(> [data-test-id="bard-mode-menu-button"]:only-child):not(:has(.ggpp-ms, [data-chat-composer-dock])) { display: none !important; }
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="chevron"],
@@ -139,7 +280,7 @@ export default definePlugin({
     `);
 
     const trigger = () => gemini.q(gemini.SEL.modeButton);
-    const currentName = () => trigger()?.getAttribute("aria-label")?.match(/currently\s+(.+)$/i)?.[1]?.trim() ?? readableText(trigger()) ?? "";
+    const currentName = () => extractModelTriggerName(trigger());
     const isCurrent = (m: Mode) => {
       const cur = currentName().toLowerCase();
       return !!cur && (m.name.toLowerCase() === cur || m.name.toLowerCase().endsWith(` ${cur}`));
@@ -147,7 +288,7 @@ export default definePlugin({
 
     function learn(items: HTMLElement[]) {
       const found = items.map((el) => {
-        const lines = readableText(el).split("\n").map((l) => l.trim()).filter(Boolean);
+        const lines = readableText(el).split("\n").map((l) => cleanModelName(l)).filter(Boolean);
         return { id: el.dataset.testId!.replace("bard-mode-option-", ""), name: lines[0] ?? "", hint: lines.slice(1).join(" ") };
       });
       if (!found.length || JSON.stringify(found) === JSON.stringify(catalog)) return;
@@ -158,35 +299,18 @@ export default definePlugin({
     }
     function alignModelMenu(optionEl?: HTMLElement): boolean {
       if (silentDepth > 0) return false;
-      const pane = (optionEl ?? gemini.q(OPTION))?.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover, [role='menu']");
-      if (!pane) return false;
+      const target = resolveModelMenuTarget(optionEl ?? gemini.q(OPTION));
+      if (!target) return false;
       const btn = trigger();
       if (!btn) {
-        pane.setAttribute("data-ggpp-ms-aligned", "1");
+        target.pane.setAttribute("data-ggpp-ms-aligned", "1");
         return false;
       }
-      const btnRect = btn.getBoundingClientRect();
-      const paneRect = pane.getBoundingClientRect();
-      if (btnRect.width <= 0 || paneRect.width <= 0) return false;
-      const pos = computeCenteredMenuPosition(
-        btnRect,
-        { width: paneRect.width, height: paneRect.height },
+      return alignModelMenuTarget(
+        target,
+        btn.getBoundingClientRect(),
         { width: window.innerWidth, height: window.innerHeight },
       );
-      pane.style.setProperty("position", "fixed", "important");
-      pane.style.setProperty("transform", "none", "important");
-      pane.style.setProperty("margin", "0", "important");
-      pane.style.setProperty("left", `${pos.left}px`, "important");
-      pane.style.setProperty("right", "auto", "important");
-      if (pos.bottom !== undefined) {
-        pane.style.setProperty("bottom", `${pos.bottom}px`, "important");
-        pane.style.setProperty("top", "auto", "important");
-      } else if (pos.top !== undefined) {
-        pane.style.setProperty("top", `${pos.top}px`, "important");
-        pane.style.setProperty("bottom", "auto", "important");
-      }
-      pane.setAttribute("data-ggpp-ms-aligned", "1");
-      return true;
     }
 
     // Synchronously align the model picker pane in a microtask before the browser paints frame 0
@@ -207,7 +331,7 @@ export default definePlugin({
         void nextFrame(() => {
           const cur = gemini.q(OPTION);
           if (cur && !alignModelMenu(cur)) {
-            cur.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover, [role='menu']")?.setAttribute("data-ggpp-ms-aligned", "1");
+            resolveModelMenuTarget(cur)?.pane.setAttribute("data-ggpp-ms-aligned", "1");
           }
         });
       }
@@ -230,7 +354,7 @@ export default definePlugin({
         void nextFrame(() => {
           learn(gemini.qa(OPTION));
           if (!alignModelMenu(el)) {
-            el.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover, [role='menu']")?.setAttribute("data-ggpp-ms-aligned", "1");
+            resolveModelMenuTarget(el)?.pane.setAttribute("data-ggpp-ms-aligned", "1");
           }
         });
         window.setTimeout(() => alignModelMenu(el), 60);
@@ -296,6 +420,7 @@ export default definePlugin({
       const list = pins.map((p) => catalog.find((m) => m.id === p)).filter((m): m is Mode => !!m);
       document.body.classList.toggle("ggpp-ms-hide", ctx.settings.hideNativeTrigger && list.length > 0);
       document.body.classList.toggle("ggpp-ms-no-chevron", ctx.settings.hideTriggerChevron);
+      markTriggerChevrons(trigger());
       document.body.classList.toggle("ggpp-ms-compact-menu", ctx.settings.compactMenuWidth);
       bars.forEach((bar) =>
         bar.replaceChildren(
@@ -327,10 +452,14 @@ export default definePlugin({
         const bar = h("span", { class: "ggpp-ms" });
         host.before(bar);
         bars.add(bar);
+        markTriggerChevrons(sw);
         render();
         // Keep the active chip in sync with the picker label.
         // Gemini may swap the whole button when the model changes, so watch the switcher subtree.
-        const mo = new MutationObserver(() => nextFrame(syncActive));
+        const mo = new MutationObserver(() => {
+          markTriggerChevrons(sw);
+          void nextFrame(syncActive);
+        });
         mo.observe(sw, { attributes: true, attributeFilter: ["aria-label"], childList: true, subtree: true, characterData: true });
         return () => {
           mo.disconnect();
@@ -348,7 +477,11 @@ export default definePlugin({
       current: () => catalog.find(isCurrent)?.name ?? currentName(),
       list: () => catalog,
       async pickByName(name: string) {
-        const m = catalog.find((x) => x.name === name);
+        const target = cleanModelName(name);
+        if (!target) return false;
+        const m =
+          catalog.find((x) => cleanModelName(x.name) === target) ??
+          catalog.find((x) => cleanModelName(x.name).toLowerCase() === target.toLowerCase());
         if (!m || isCurrent(m)) return !!m;
         await pick(m.id);
         return true;

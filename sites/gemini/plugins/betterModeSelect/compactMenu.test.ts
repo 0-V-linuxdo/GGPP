@@ -70,3 +70,119 @@ test("computeCenteredMenuPosition centers popup horizontally on model trigger bu
   );
   expect(topHeader).toEqual({ left: 86, top: 56 });
 });
+
+describe("betterModeSelect Island UI BaseUI Popper & chevron fixes", () => {
+  function makeMockStyle(initial: Record<string, string> = {}) {
+    const map = new Map<string, { val: string; prio: string }>();
+    for (const [k, v] of Object.entries(initial)) map.set(k, { val: v, prio: "" });
+    return {
+      get transform() {
+        return map.get("transform")?.val ?? "";
+      },
+      get willChange() {
+        return map.get("will-change")?.val ?? "";
+      },
+      getPropertyValue(k: string) {
+        return map.get(k)?.val ?? "";
+      },
+      getPropertyPriority(k: string) {
+        return map.get(k)?.prio ?? "";
+      },
+      setProperty(k: string, v: string, prio = "") {
+        map.set(k, { val: v, prio });
+      },
+      removeProperty(k: string) {
+        map.delete(k);
+      },
+    };
+  }
+
+  test("targets outer BaseUI Popper wrapper instead of inner [role=menu], resets transform, and lifts 27px --available-height", async () => {
+    const { resolveModelMenuTarget, alignModelMenuTarget } = await import("./index");
+    const body: any = { tagName: "BODY", parentElement: null, style: makeMockStyle() };
+    const popper: any = {
+      tagName: "DIV",
+      parentElement: body,
+      style: makeMockStyle({
+        transform: "translate(1175.5px, 972px)",
+        "will-change": "transform",
+        "--available-height": "27px",
+      }),
+      attrs: new Map<string, string>(),
+      hasAttribute(k: string) { return this.attrs.has(k); },
+      getAttribute(k: string) { return this.attrs.get(k) ?? null; },
+      setAttribute(k: string, v: string) { this.attrs.set(k, v); },
+      getBoundingClientRect: () => ({ width: 280, height: 27, left: 1175.5, top: 972, bottom: 999, right: 1455.5 }),
+    };
+    const menu: any = {
+      tagName: "DIV",
+      parentElement: popper,
+      style: makeMockStyle({ position: "fixed", inset: "auto auto 80px 1048px" }),
+      scrollHeight: 240,
+      attrs: new Map<string, string>([["role", "menu"]]),
+      hasAttribute(k: string) { return this.attrs.has(k); },
+      getAttribute(k: string) { return this.attrs.get(k) ?? null; },
+      setAttribute(k: string, v: string) { this.attrs.set(k, v); },
+      getBoundingClientRect: () => ({ width: 280, height: 27, left: 2224, top: 892, bottom: 919, right: 2504 }),
+    };
+    const option: any = {
+      closest(sel: string) {
+        if (sel === "[role='menu']") return menu;
+        if (sel.includes(".cdk-overlay-pane")) return null;
+        return null;
+      },
+    };
+
+    const target = resolveModelMenuTarget(option);
+    expect(target).not.toBeNull();
+    expect(target!.pane).toBe(popper);
+    expect(target!.menu).toBe(menu);
+    expect(target!.isPopper).toBe(true);
+
+    const ok = alignModelMenuTarget(
+      target!,
+      { left: 1140, width: 96, top: 936, bottom: 972 },
+      { width: 1440, height: 1000 },
+    );
+    expect(ok).toBe(true);
+
+    // Popper wrapper is fixed in viewport coordinates with transform cleared and --available-height lifted.
+    expect(popper.style.getPropertyValue("position")).toBe("fixed");
+    expect(popper.style.getPropertyValue("transform")).toBe("none");
+    expect(popper.style.getPropertyValue("will-change")).toBe("auto");
+    expect(popper.style.getPropertyValue("left")).toBe("1048px");
+    expect(popper.style.getPropertyValue("bottom")).toBe("72px");
+    expect(popper.style.getPropertyValue("top")).toBe("auto");
+    expect(Number.parseInt(popper.style.getPropertyValue("--available-height"), 10)).toBeGreaterThanOrEqual(900);
+    expect(popper.getAttribute("data-ggpp-ms-aligned")).toBe("1");
+
+    // Inner [role="menu"] has stale fixed/inset stripped and max-height unlocked.
+    expect(menu.style.getPropertyValue("position")).toBe("");
+    expect(menu.style.getPropertyValue("inset")).toBe("");
+    expect(Number.parseInt(menu.style.getPropertyValue("max-height"), 10)).toBeGreaterThanOrEqual(900);
+  });
+
+  test("markTriggerChevrons stamps Island UI <span>keyboard_arrow_down</span> and CSS hides it under ggpp-ms-no-chevron", async () => {
+    const { markTriggerChevrons } = await import("./index");
+    const makeSpan = (text: string) => {
+      const attrs = new Map<string, string>();
+      return {
+        textContent: text,
+        children: [],
+        getAttribute: (k: string) => attrs.get(k) ?? null,
+        setAttribute: (k: string, v: string) => attrs.set(k, v),
+        removeAttribute: (k: string) => attrs.delete(k),
+      };
+    };
+    const labelSpan = makeSpan("Auto");
+    const chevronSpan = makeSpan("keyboard_arrow_down");
+    const btn: any = {
+      querySelectorAll: () => [labelSpan, chevronSpan],
+    };
+
+    expect(markTriggerChevrons(btn)).toBe(1);
+    expect(chevronSpan.getAttribute("data-ggpp-ms-chevron")).toBe("1");
+    expect(labelSpan.getAttribute("data-ggpp-ms-chevron")).toBeNull();
+    expect(css).toContain('body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"]');
+  });
+});

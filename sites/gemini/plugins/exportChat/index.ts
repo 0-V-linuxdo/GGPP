@@ -2,7 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { download, h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { toMarkdown } from "../../../../src/lib/markdown";
-import { readableText, type GeminiApi } from "../gemini";
+import { extractModelTriggerName, readableText, type GeminiApi } from "../gemini";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
 
@@ -61,7 +61,7 @@ export default definePlugin({
 
     function render(format: Format, title: string, turns: Turn[]): string {
       const who = (t: Turn) => (t.role === "user" ? "You" : "Gemini");
-      const model = readableText(gemini.q(gemini.SEL.modeButton)) || undefined;
+      const model = extractModelTriggerName(gemini.q(gemini.SEL.modeButton)) || undefined;
       switch (format) {
         case "json":
           return JSON.stringify(

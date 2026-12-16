@@ -4,7 +4,7 @@ import { I } from "../../../../src/lib/icons";
 export const ANSWER_NOW_ATTR = "data-ggpp-hide-answer-now";
 
 export const ANSWER_NOW_RE =
-  /^(?:answer\s+now|skip\s+thinking|立即回复|立即回答|马上回复|马上回答|跳过思考)$/i;
+  /^(?:answer\s+now|skip\s+thinking|立即回复|立即回覆|立即回答|马上回复|馬上回覆|马上回答|跳过思考|跳過思考)$/i;
 
 const ANSWER_NOW_WRAPPER_TARGETS = [
   `[${ANSWER_NOW_ATTR}="1"]`,

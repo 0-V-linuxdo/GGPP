@@ -62,6 +62,14 @@ export default definePlugin({
         align-items: center;
         gap: 2px;
       }
+      /* Align Island UI composer button colors with native controls (dark rgb(230, 230, 230), light on-surface). */
+      [data-chat-composer-dock] .ggpp-chatbar-btn {
+        color: var(--ggpp-fg, #1f1f1f);
+      }
+      :root[data-ggpp-theme="dark"] [data-chat-composer-dock] .ggpp-chatbar-btn,
+      body.dark-theme [data-chat-composer-dock] .ggpp-chatbar-btn {
+        color: rgb(230, 230, 230);
+      }
       @media (max-width: 560px) {
         .ggpp-chatbar { margin-inline: 1px; gap: 0; }
         .ggpp-chatbar-btn { min-width: 30px; height: 30px; padding: 0 5px; }

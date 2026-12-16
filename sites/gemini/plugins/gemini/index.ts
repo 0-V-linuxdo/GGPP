@@ -45,7 +45,7 @@ export const SEL = {
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: "[data-test-id='bard-mode-menu-button']",
-  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
+  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
   stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], button[aria-label*='停止'])",
   mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'])",
   sidenav: ":is(side-navigation-content, [data-sidenav-island-root])",
@@ -201,6 +201,74 @@ export function extractEditorText(ed: Element | null | undefined): string {
 }
 
 /** innerText is empty for content-visibility-skipped / off-screen turns; textContent still has the card. */
+/**
+ * Collapse duplicated mention chip text such as `@Gemini NotebookGemini Notebook`
+ * or `@Gemini Notebook @Gemini Notebook` into a single clean label (`@Gemini Notebook`).
+ */
+export function dedupeMentionChipText(raw: string): string {
+  const cleaned = String(raw ?? "")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+
+  const repeatedAt = cleaned.match(/^(@.+?)\s*\1$/i);
+  if (repeatedAt?.[1]) return repeatedAt[1].trim();
+
+  const hasAt = cleaned.startsWith("@");
+  const body = hasAt ? cleaned.slice(1).trim() : cleaned;
+  if (body.length >= 2) {
+    const spacedDup = body.match(/^(.+?)\s+\1$/i);
+    if (spacedDup?.[1]) return `${hasAt ? "@" : ""}${spacedDup[1].trim()}`;
+    if (body.length % 2 === 0) {
+      const half = body.length / 2;
+      const left = body.slice(0, half);
+      const right = body.slice(half);
+      if (left.toLowerCase() === right.toLowerCase()) {
+        return `${hasAt ? "@" : ""}${left.trim()}`;
+      }
+    }
+  }
+  return cleaned;
+}
+
+const USER_NOISE_SEL =
+  ".cdk-visually-hidden, .sr-only, .visually-hidden, .ggpp-ci-badge .ggpp-ci-label, .ggpp-ci-badge .ggpp-ci-icon, .ggpp-ci-chip-icon";
+
+/**
+ * Extract clean user prompt text from a line or prompt container, removing
+ * visually-hidden duplicate spans and normalizing Island UI `[data-at-mention-chip="true"]`
+ * chips so mention labels never repeat (e.g. `@Gemini NotebookGemini Notebook` -> `@Gemini Notebook`).
+ */
+export function extractCleanUserNodeText(el: Element | null | undefined, extraRemoveSel?: string): string {
+  if (!el) return "";
+  if (typeof el.cloneNode !== "function") return (el.textContent ?? "").trim();
+  const clone = el.cloneNode(true) as HTMLElement;
+  const removeSel = extraRemoveSel ? `${USER_NOISE_SEL}, ${extraRemoveSel}` : USER_NOISE_SEL;
+  clone.querySelectorAll?.(removeSel).forEach((n) => n.remove());
+
+  const chips = clone.querySelectorAll?.("[data-at-mention-chip], .query-mention-chip");
+  if (chips && chips.length > 0) {
+    chips.forEach((chip) => {
+      const rawText = (chip.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+      const titleText = chip.querySelector?.(".query-mention-chip-title")?.textContent?.trim() ?? "";
+      let label = "";
+      if (titleText) {
+        const cleanTitle = titleText.replace(/^@+/, "").replace(/\s+/g, " ").trim();
+        label = rawText.startsWith("@") || chip.hasAttribute?.("data-at-mention-chip") ? `@${cleanTitle}` : cleanTitle;
+      } else {
+        label = dedupeMentionChipText(rawText);
+      }
+      if (!label) {
+        const attrName = (chip.getAttribute?.("data-mention-name") || chip.getAttribute?.("aria-label") || "").trim();
+        label = dedupeMentionChipText(attrName);
+      }
+      if (label) chip.textContent = label;
+    });
+  }
+  return (clone.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+}
+
 export function readableText(el: Element | null | undefined): string {
   const inner = (el as HTMLElement | null)?.innerText?.trim();
   if (inner) return inner;
@@ -223,6 +291,65 @@ export function readableText(el: Element | null | undefined): string {
  * empty `<div class="file-preview-container"><!----></div>` wrapper and feature-flag
  * classes like `enable-inline-at-mention-chips` on synthetic subagent wakeup turns.
  */
+const MODEL_ICON_NOISE_SEL = [
+  "mat-icon",
+  "gem-icon",
+  "svg",
+  ".google-symbols",
+  ".lumi-symbols",
+  ".material-icons",
+  ".material-symbols-outlined",
+  ".material-symbols-rounded",
+  "[aria-hidden='true']",
+  "[data-ggpp-ms-chevron]",
+  ".cdk-visually-hidden",
+  ".sr-only",
+  "script",
+  "style",
+  "[class*='ggpp-']",
+  "[id^='ggpp-']",
+].join(", ");
+
+const MODEL_ARIA_PATTERNS = [
+  /currently\s+(.+)$/i,
+  /^(?:selected\s+model|model|mode)\s*[:：]\s*(.+)$/i,
+  /^(?:所選模型|当前模型|目前模型|已选模型|模型)\s*[:：]\s*(.+)$/i,
+];
+
+/** Strip Material Symbols ligature tokens (e.g. `keyboard_arrow_down`, `expand_more`) from a model name. */
+export function cleanModelName(raw: string | null | undefined): string {
+  return String(raw ?? "")
+    .replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/gi, " ")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Extract clean model name from Gemini's model picker trigger across Classic and Island UI. */
+export function extractModelTriggerName(btn: Element | null | undefined): string {
+  if (!btn) return "";
+  const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
+  for (const re of MODEL_ARIA_PATTERNS) {
+    const m = aria.match(re);
+    if (m?.[1]) {
+      const cleaned = cleanModelName(m[1]);
+      if (cleaned) return cleaned;
+    }
+  }
+  let raw = "";
+  if (typeof btn.cloneNode === "function") {
+    const clone = btn.cloneNode(true) as Element;
+    try {
+      clone.querySelectorAll?.(MODEL_ICON_NOISE_SEL).forEach((n) => n.remove());
+    } catch {
+      /* ignore minimal test DOMs */
+    }
+    raw = (clone.textContent ?? "").trim();
+  }
+  if (!raw) raw = readableText(btn);
+  return cleanModelName(raw);
+}
+
 export function elementHasUserPromptContent(
   userEl: {
     querySelector: (selector: string) => unknown;
@@ -284,6 +411,7 @@ export function setEditorElementText(
   ed: HTMLElement | null | undefined,
   text: string,
   append = false,
+  opts?: { skipPaste?: boolean },
 ): boolean {
   if (!ed) return false;
   const doc = ed.ownerDocument ?? (typeof document !== "undefined" ? document : null);
@@ -303,12 +431,18 @@ export function setEditorElementText(
         ? getSelection()
         : null;
 
-  const selectRange = (collapseToEnd: boolean, useSelectAllCmd: boolean) => {
+  const selectRange = (collapseToEnd: boolean, useSelectAllCmd: boolean, collapseInsideEmptyPara = false) => {
     if (sel && doc && typeof doc.createRange === "function") {
       try {
         const range = doc.createRange();
-        range.selectNodeContents(ed);
-        if (collapseToEnd) range.collapse(false);
+        const firstP = collapseInsideEmptyPara ? ed.querySelector?.("p") : null;
+        if (firstP) {
+          range.selectNodeContents(firstP);
+          range.collapse(true);
+        } else {
+          range.selectNodeContents(ed);
+          if (collapseToEnd) range.collapse(false);
+        }
         sel.removeAllRanges();
         sel.addRange(range);
       } catch {
@@ -428,7 +562,7 @@ export function setEditorElementText(
         }
       }
     } else {
-      selectRange(false, true);
+      selectRange(false, false, true);
     }
 
     const pasteText = text.replace(/\r\n?/g, "\n");
@@ -438,7 +572,7 @@ export function setEditorElementText(
     const DataTransferCtor =
       win?.DataTransfer ?? (typeof DataTransfer !== "undefined" ? DataTransfer : null);
 
-    if (ClipboardEventCtor) {
+    if (!opts?.skipPaste && ClipboardEventCtor) {
       try {
         let dt: DataTransfer | undefined;
         if (DataTransferCtor) {
@@ -495,6 +629,19 @@ export function setEditorElementText(
             ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
             : null;
         if (evt) ed.dispatchEvent(evt);
+        const afterBefore = norm(extractEditorText(ed));
+        if (afterBefore !== norm(targetText)) {
+          const inp = InputEventCtor
+            ? new InputEventCtor("input", {
+                bubbles: true,
+                inputType: "insertText",
+                data: pasteText,
+              })
+            : EventCtor
+              ? new EventCtor("input", { bubbles: true })
+              : null;
+          if (inp) ed.dispatchEvent(inp);
+        }
       } catch {
         /* ignore */
       }
@@ -1072,24 +1219,19 @@ export default definePlugin({
       if (role === "user") {
         const lines = qa(SEL.userLine, el);
         if (lines.length) {
-          const fromLines = lines.map((l) => (l.textContent ?? "").trim()).join("\n").trim();
+          const fromLines = lines.map((l) => extractCleanUserNodeText(l)).join("\n").trim();
           if (fromLines) return fromLines;
         }
         const box = q(SEL.userText, el);
-        if (box && typeof box.cloneNode === "function") {
-          const clone = box.cloneNode(true) as HTMLElement;
-          clone.querySelectorAll?.(".cdk-visually-hidden, .sr-only, .visually-hidden").forEach((n) => n.remove());
-          const fromBox = clone.textContent?.trim() ?? "";
+        if (box) {
+          const fromBox = extractCleanUserNodeText(box);
           if (fromBox) return fromBox;
         }
         if (typeof el.cloneNode === "function") {
-          const clone = el.cloneNode(true) as HTMLElement;
-          clone
-            .querySelectorAll?.(
-              ".cdk-visually-hidden, .sr-only, .visually-hidden, script, style, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, [class*='ggpp-'], [id^='ggpp-']",
-            )
-            .forEach((n) => n.remove());
-          return clone.textContent?.trim() ?? "";
+          return extractCleanUserNodeText(
+            el,
+            "script, style, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, [class*='ggpp-']:not(.ggpp-ci-badge):not(.ggpp-ci-sr), [id^='ggpp-']",
+          );
         }
         return textOf(el);
       }
@@ -1097,8 +1239,8 @@ export default definePlugin({
       return fromMd || readableText(el);
     }
 
-    function setEditorText(text: string, append = false) {
-      return setEditorElementText(editor(), text, append);
+    function setEditorText(text: string, append = false, opts?: { skipPaste?: boolean }) {
+      return setEditorElementText(editor(), text, append, opts);
     }
 
     function theme(): "dark" | "light" {
@@ -1401,7 +1543,7 @@ export type GeminiApi = {
   title(): string;
   editor(): HTMLElement | null;
   editorText(): string;
-  setEditorText(text: string, append?: boolean): boolean;
+  setEditorText(text: string, append?: boolean, opts?: { skipPaste?: boolean }): boolean;
   composer(): HTMLElement | null;
   responseId(modelResponse: HTMLElement): string | null;
   sendButton(): HTMLElement | null;

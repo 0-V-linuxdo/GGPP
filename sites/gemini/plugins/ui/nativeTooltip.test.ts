@@ -113,6 +113,8 @@ describe("RecentTopics Google four-color tonal palette", () => {
     expect(cssSrc).toContain("--ggpp-tooltip-bg: #e3e3e3;");
     expect(cssSrc).toContain("--ggpp-tooltip-fg: #1f1f1f;");
     expect(cssSrc).toContain("color: var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg)) !important;");
-    expect(cssSrc).toContain("border-radius: 9999px;");
+    expect(cssSrc).toContain("border-radius: 8px;");
+    expect(cssSrc).toContain("white-space: normal;");
+    expect(cssSrc).toContain("overflow-wrap: break-word;");
   });
 });

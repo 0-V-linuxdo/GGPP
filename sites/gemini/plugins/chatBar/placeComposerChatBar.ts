@@ -56,7 +56,7 @@ export function placeComposerChatBar(
     const form = composer.matches?.("form") ? composer : composer.querySelector<HTMLElement>("form");
     const grid = form?.querySelector<HTMLElement>(":scope > div") ?? null;
     const islandActionBtn = form?.querySelector<HTMLElement>(
-      "button[data-test-id='stop-button'], button[type='submit'], button[aria-label='Dictate'], button[aria-label*='Send' i], button[aria-label*='发送']",
+      "button[data-test-id='stop-button'], button[type='submit'], button[aria-label='Dictate'], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送']",
     );
     if (islandActionBtn && grid && grid.contains(islandActionBtn)) {
       let cur: HTMLElement | null = islandActionBtn;

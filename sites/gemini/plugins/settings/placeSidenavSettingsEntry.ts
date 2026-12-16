@@ -8,7 +8,7 @@ const GEAR_CLASS = ".mavatar-settings-button";
 const WRAPPER = ".mavatar-settings-button-wrapper";
 const RIGHT = ".mavatar-footer-right";
 
-const SETTINGS_LABELS = ["Settings", "设置", "設定"] as const;
+const SETTINGS_LABELS = ["Settings", "设置", "設定", "設定與說明"] as const;
 
 export function findSidenavSettingsGear(footer: HTMLElement): HTMLElement | null {
   const byClass =

@@ -245,3 +245,14 @@ describe("placeComposerChatBar", () => {
     expect(barB.parent).toBe(trailingB);
   });
 });
+
+describe("chatBar Island UI button color alignment", () => {
+  test("aligns Island UI [data-chat-composer-dock] .ggpp-chatbar-btn color to rgb(230, 230, 230) in dark mode and on-surface in light mode", async () => {
+    const { readFileSync } = await import("node:fs");
+    const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(src).toContain("[data-chat-composer-dock] .ggpp-chatbar-btn {");
+    expect(src).toContain("color: var(--ggpp-fg, #1f1f1f);");
+    expect(src).toContain(':root[data-ggpp-theme="dark"] [data-chat-composer-dock] .ggpp-chatbar-btn');
+    expect(src).toContain("color: rgb(230, 230, 230);");
+  });
+});

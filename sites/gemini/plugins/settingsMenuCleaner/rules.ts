@@ -17,20 +17,20 @@ export interface SettingsMenuItemDef {
 export const SETTINGS_MENU_ITEMS: readonly SettingsMenuItemDef[] = [
   { key: "hideUsageLimits", label: "Hide Usage limits", section: "Account", pattern: /^(?:usage limits?|使用限[额額]|用量限制)$/i },
   { key: "hideManageSubscription", label: "Hide Manage subscription", section: "Account", pattern: /^(?:manage subscription|subscription|管理[订訂][阅閱])$/i },
-  { key: "hidePersonalIntelligence", label: "Hide Personal Intelligence", section: "Preferences", pattern: /^(?:personal intelligence|[个個]人智能|个性化智能)$/i },
+  { key: "hidePersonalIntelligence", label: "Hide Personal Intelligence", section: "Preferences", pattern: /^(?:personal intelligence|[个個]人智能|个性化智能|個人智慧)$/i },
   { key: "hideAvatar", label: "Hide Avatar", section: "Preferences", pattern: /^(?:avatar|[头頭]像)$/i },
   { key: "hideGems", label: "Hide Gems", section: "Preferences", pattern: /^(?:gems?|gem\s*管理器)$/i },
   { key: "hideTheme", label: "Hide Theme", section: "Preferences", pattern: /^(?:theme|appearance|主[题題]|外[观觀])$/i },
-  { key: "hideTaskSettings", label: "Hide Task settings", section: "Preferences", pattern: /^(?:task settings?|任[务務][设設]置)$/i },
+  { key: "hideTaskSettings", label: "Hide Task settings", section: "Preferences", pattern: /^(?:task settings?|任[务務][设設][置定])$/i },
   { key: "hideBrowser", label: "Hide Browser", section: "Preferences", pattern: /^(?:browser|[浏瀏][览覽]器)$/i },
   { key: "hideChannels", label: "Hide Channels", section: "Preferences", pattern: /^(?:channels?|[频頻]道)$/i },
   { key: "hideCartAndOrders", label: "Hide Cart and orders", section: "Preferences", pattern: /^(?:cart and orders?|[购購]物[车車][与與和][订訂][单單])$/i },
   { key: "hideMediaWatermark", label: "Hide Media watermark", section: "Preferences", pattern: /^(?:media watermark|媒体水印|媒體浮水印)$/i },
   { key: "hideDeveloperMode", label: "Hide Developer Mode", section: "Preferences", pattern: /^(?:developer mode|[开開][发發]者模式)$/i },
-  { key: "hideKeyboardShortcuts", label: "Hide Keyboard shortcuts", section: "Preferences", pattern: /^(?:keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵])$/i },
+  { key: "hideKeyboardShortcuts", label: "Hide Keyboard shortcuts", section: "Preferences", pattern: /^(?:keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]|鍵盤快速鍵)$/i },
   { key: "hideImportMemory", label: "Hide Import memory to Gemini", section: "Data & privacy", pattern: /^(?:import memory(?: to gemini)?|[导導]入[记記][忆憶](?:到\s*gemini)?)$/i },
   { key: "hidePublicLinks", label: "Hide Your public links", section: "Data & privacy", pattern: /^(?:your public links?|public links?|你的公[开開][链鏈]接|公[开開][链鏈]接)$/i },
-  { key: "hideSendFeedback", label: "Hide Send feedback", section: "Data & privacy", pattern: /^(?:send feedback|feedback|[发發]送反[馈饋]|意[见見]反[馈饋])$/i },
+  { key: "hideSendFeedback", label: "Hide Send feedback", section: "Data & privacy", pattern: /^(?:send feedback|feedback|[发發]送反[馈饋]|意[见見]反[馈饋]|傳送意見回饋)$/i },
   { key: "hideHelp", label: "Hide Help", section: "Data & privacy", pattern: /^(?:help|[帮幫]助|[说說]明)$/i },
   { key: "hideLocation", label: "Hide Location", section: "Data & privacy", pattern: /^(?:location|位置|地点|地點)$/i },
   { key: "hideGeminiHistory", label: "Hide Gemini History", section: "Data & privacy", pattern: /^(?:gemini history|activity|gemini\s*活动记录|gemini\s*[历歷]史[记記][录錄]|活[动動][记記][录錄])$/i },
@@ -42,18 +42,19 @@ export const SETTINGS_PANEL_SEL =
 export const SETTINGS_ROW_SEL =
   "[role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], button.mat-mdc-menu-item, a.mat-mdc-menu-item, gem-menu-item";
 
-const SECTION_HEADER_RE = /^(?:preferences|data\s*&\s*privacy|account|偏好[设設]置|[数數]据[与與和][隐隱]私|[账帳][户戶])$/i;
+const SECTION_HEADER_RE = /^(?:preferences|data\s*&\s*privacy|account|偏好[设設][置定]|[数數]据[与與和][隐隱]私|資料[与與和]隱私權?|[账帳][户戶])$/i;
 
 const SETTINGS_MENU_SIGNALS = [
-  /usage limits?|使用限[额額]/i,
+  /usage limits?|使用限[额額]|用量限制/i,
   /manage subscription|管理[订訂][阅閱]/i,
-  /personal intelligence|[个個]人智能/i,
-  /keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]/i,
+  /personal intelligence|[个個]人智能|個人智慧/i,
+  /keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]|鍵盤快速鍵/i,
   /your public links?|公[开開][链鏈]接/i,
-  /send feedback|[发發]送反[馈饋]/i,
+  /send feedback|[发發]送反[馈饋]|傳送意見回饋/i,
   /gemini history|活动记录|[历歷]史[记記][录錄]/i,
-  /data\s*&\s*privacy|[数數]据[与與和][隐隱]私/i,
-  /preferences|偏好[设設]置/i,
+  /data\s*&\s*privacy|[数數]据[与與和][隐隱]私|資料[与與和]隱私權?/i,
+  /preferences|偏好[设設][置定]/i,
+  /task settings?|任[务務][设設][置定]/i,
 ];
 
 /** Strip shortcut hints (e.g. "⌘/", "Ctrl+/") and extra whitespace from a menu item label. */

@@ -187,12 +187,24 @@ export function isChromeNavText(_role: NavRole, text: string): boolean {
   return isPermissionPayload(stripped);
 }
 
+/**
+ * Collapse duplicated inline `@MentionMention` text that can arise from mention chips
+ * rendering both a visible label and a hidden/auxiliary copy (e.g. `@Gemini NotebookGemini Notebook`).
+ */
+export function dedupeInlineMentionText(text: string): string {
+  return String(text ?? "").replace(
+    /(^|[\s(\[（【])@([A-Za-z0-9\u4e00-\u9fff][A-Za-z0-9\u4e00-\u9fff ._+-]{1,40}?)\2(?=$|[\s,.;:!?，。；：！？)\]）】])/gi,
+    "$1@$2",
+  );
+}
+
 /** Outline label: real prose, or a short tool name for computer-use cards. */
 export function navLabelText(text: string): string {
-  const leftover = consumeChromeFromStart(text, false);
+  const normalized = dedupeInlineMentionText(text);
+  const leftover = consumeChromeFromStart(normalized, false);
   const stripped = leftover ? consumeTrailingButtons(leftover) : "";
   if (stripped && !isPermissionPayload(stripped) && consumeChromeFromStart(stripped, true) !== "") return stripped;
-  return inferToolLabel(text) || inferToolLabel(stripped);
+  return inferToolLabel(normalized) || inferToolLabel(stripped);
 }
 
 export function isTopLevelMessageEl(el: NavEl | null | undefined): boolean {

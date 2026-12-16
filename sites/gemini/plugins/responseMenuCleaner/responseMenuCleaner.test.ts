@@ -660,3 +660,102 @@ describe("responseMenuCleaner inline action & menus coexistence", () => {
     expect(rmcSrc).toContain('el.classList.contains("ggpp-native-sep")');
   });
 });
+
+describe("responseMenuCleaner Island UI fallback item alignment", () => {
+  test("CSS aligns Island UI [role=menu] .ggpp-rmc-fallback to 36px height, 8px padding, and rgb(230, 230, 230) dark color without overriding active states", async () => {
+    const { readFileSync } = await import("node:fs");
+    const rmcSrc = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(rmcSrc).toContain(':where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content)) .ggpp-rmc-moved-item.ggpp-rmc-fallback');
+    expect(rmcSrc).toContain(".ggpp-rmc-moved-item.ggpp-rmc-fallback.ggpp-rmc-island");
+    expect(rmcSrc).toContain("height: 36px;");
+    expect(rmcSrc).toContain("min-height: 36px;");
+    expect(rmcSrc).toContain("padding: 8px;");
+    expect(rmcSrc).toContain("color: rgb(230, 230, 230);");
+    expect(rmcSrc).toContain(":not(.ggpp-rmc-active)");
+  });
+
+  test("syncMovedMenuItems stamps ggpp-rmc-island on fallback buttons inside Island UI [role=menu]", async () => {
+    const { syncMovedMenuItems } = await import("./index");
+    const prevDoc = (globalThis as any).document;
+    const prevNode = (globalThis as any).Node;
+    class FakeEl {
+      tagName: string;
+      children: FakeEl[] = [];
+      parentElement: FakeEl | null = null;
+      attrs = new Map<string, string>();
+      classes = new Set<string>();
+      textContent = "";
+      dataset: Record<string, string> = {};
+      classList = {
+        add: (...cs: string[]) => cs.forEach((c) => this.classes.add(c)),
+        remove: (...cs: string[]) => cs.forEach((c) => this.classes.delete(c)),
+        contains: (c: string) => this.classes.has(c),
+        toggle: (c: string, force?: boolean) => (force === false ? this.classes.delete(c) : this.classes.add(c)),
+      };
+      constructor(tag: string, attrs?: Record<string, string>) {
+        this.tagName = tag.toUpperCase();
+        for (const [k, v] of Object.entries(attrs ?? {})) this.attrs.set(k, v);
+      }
+      set className(v: string) {
+        this.classes = new Set(v.split(/\s+/).filter(Boolean));
+      }
+      get className() {
+        return [...this.classes].join(" ");
+      }
+      getAttribute(k: string) { return this.attrs.get(k) ?? null; }
+      setAttribute(k: string, v: string) {
+        if (k === "class") this.className = v;
+        else this.attrs.set(k, v);
+      }
+      hasAttribute(k: string) { return this.attrs.has(k); }
+      closest() { return null; }
+      append(...nodes: FakeEl[]) {
+        for (const n of nodes) {
+          if (typeof n === "string") { this.textContent += n; continue; }
+          n.parentElement = this;
+          this.children.push(n);
+        }
+      }
+      remove() {
+        if (!this.parentElement) return;
+        this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
+        this.parentElement = null;
+      }
+      addEventListener() {}
+      querySelector(sel: string): FakeEl | null { return this.querySelectorAll(sel)[0] ?? null; }
+      querySelectorAll(sel: string): FakeEl[] {
+        const out: FakeEl[] = [];
+        for (const c of this.children) {
+          if (sel === ".ggpp-rmc-moved-item" && c.classes.has("ggpp-rmc-moved-item")) out.push(c);
+          if (sel.includes("ggpp-rmc-moved-item") && c.classes.has("ggpp-rmc-moved-item")) {
+            const m = sel.match(/data-ggpp-rmc-moved="([^"]+)"/);
+            if (!m || c.attrs.get("data-ggpp-rmc-moved") === m[1]) out.push(c);
+          }
+          out.push(...c.querySelectorAll(sel));
+        }
+        return out;
+      }
+    }
+    (globalThis as any).Node = FakeEl;
+    (globalThis as any).document = {
+      createElement: (tag: string) => new FakeEl(tag),
+      createElementNS: (_ns: string, tag: string) => new FakeEl(tag),
+      createTextNode: (t: string) => t,
+    };
+    try {
+      const islandMenu = new FakeEl("div", { role: "menu" });
+      syncMovedMenuItems(islandMenu as unknown as HTMLElement, [
+        { kind: "like", label: "赞", active: false, onTrigger: () => {} },
+        { kind: "star", label: "收藏", active: false, onTrigger: () => {} },
+      ]);
+      expect(islandMenu.children.length).toBe(2);
+      for (const item of islandMenu.children) {
+        expect(item.classList.contains("ggpp-rmc-fallback")).toBe(true);
+        expect(item.classList.contains("ggpp-rmc-island")).toBe(true);
+      }
+    } finally {
+      (globalThis as any).document = prevDoc;
+      (globalThis as any).Node = prevNode;
+    }
+  });
+});

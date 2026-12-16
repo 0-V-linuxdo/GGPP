@@ -5,7 +5,7 @@ import type { ModelsApi } from "../betterModeSelect";
 import type { AutoConnectorsApi } from "../autoConnectors";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { CustomInstructionsApi } from "../customInstructions";
-import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { cleanModelName, isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
 import { hasLiveSteerOrPendingContinuation } from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
@@ -141,7 +141,14 @@ export default definePlugin({
     const ui = ctx.use<UiApi>("ui");
     const models = () => (ctx.settings.showQueueMode ? ctx.tryUse<ModelsApi>("models") : undefined);
 
-    let queues: Queues = ctx.settings.persistAcrossRefresh ? prune(await ctx.data.get<Queues>("queues", {}), Date.now()) : {};
+    const sanitizeQueues = (raw: Queues): Queues => {
+      const out: Queues = {};
+      for (const [k, items] of Object.entries(raw)) {
+        out[k] = items.map((it) => (it.model ? { ...it, model: cleanModelName(it.model) } : it));
+      }
+      return out;
+    };
+    let queues: Queues = ctx.settings.persistAcrossRefresh ? sanitizeQueues(prune(await ctx.data.get<Queues>("queues", {}), Date.now())) : {};
     /** Chats whose queue stopped because a reply was stopped or failed. */
     const paused = new Set<string>();
     const knownSidebarIds = new Set<string>();
@@ -192,7 +199,7 @@ export default definePlugin({
     // Queued in another tab, or sent from it.
     ctx.on("data:changed", ({ key: k, value }: { key: string; value: Queues }) => {
       if (k !== "betterQueue:queues" || sending || !value || typeof value !== "object") return;
-      queues = { ...value, ...(queues.new ? { new: queues.new } : {}) };
+      queues = sanitizeQueues({ ...value, ...(queues.new ? { new: queues.new } : {}) });
       render();
     });
 
@@ -217,6 +224,7 @@ export default definePlugin({
         errorSel: gemini.SEL.error,
       });
     let bypassSendClick = false;
+    let bypassEnterKey = false;
     const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
     const ATTACHMENT_PREVIEW_SEL =
       "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]";
@@ -476,7 +484,7 @@ export default definePlugin({
             id,
             text: text.slice(0, MAX_TEXT),
             ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
-            model: models()?.current() ?? "",
+            model: cleanModelName(models()?.current()),
             at: Date.now(),
           },
         ]);
@@ -499,7 +507,7 @@ export default definePlugin({
             id,
             text: text.slice(0, MAX_TEXT),
             ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
-            model: models()?.current() ?? "",
+            model: cleanModelName(models()?.current()),
             at: Date.now(),
             attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
           },
@@ -515,7 +523,7 @@ export default definePlugin({
     window.addEventListener(
       "keydown",
       (e) => {
-        if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing || e.keyCode === 229) return;
+        if (bypassEnterKey || e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing || e.keyCode === 229) return;
         if (!gemini.editor()?.contains(e.target as Node) || isAnyMentionPopupVisible(document)) return;
         if (e.altKey) {
           enqueueComposerDraft(e, { openCountdown: true });
@@ -576,11 +584,12 @@ export default definePlugin({
       render();
       const draft = gemini.editorText().trim();
       const m = models();
-      const before = m?.current() ?? "";
+      const before = cleanModelName(m?.current());
+      const wantedModel = cleanModelName(it.model);
       let switchedModel = false;
       try {
-        if (!replying() && m && it.model && it.model !== before) {
-          switchedModel = await m.pickByName(it.model);
+        if (!replying() && m && wantedModel && wantedModel !== before) {
+          switchedModel = await m.pickByName(wantedModel);
           if (switchedModel) await sleep(250);
         }
         if (key() !== resolveKey(k)) return;
@@ -600,7 +609,17 @@ export default definePlugin({
           ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey, []) ?? withInstructions)
           : "";
 
-        gemini.setEditorText(sendText);
+        const normEditorText = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+        const expectedSendText = normEditorText(sendText);
+        const editorHasExpectedText = () => !expectedSendText || normEditorText(gemini.editorText()) === expectedSendText;
+        const fillComposerText = async () => {
+          gemini.setEditorText(sendText);
+          if (expectedSendText && !(await until(editorHasExpectedText, 360))) {
+            gemini.setEditorText(sendText, false, { skipPaste: true });
+          }
+        };
+
+        await fillComposerText();
         if (files.length && !(await attachFilesToComposer(files))) {
           gemini.setEditorText(draft);
           paused.add(resolveKey(k));
@@ -630,19 +649,17 @@ export default definePlugin({
               ui.toast({ title: "Moved to top of queue", body: "Sends automatically as soon as this tool step finishes.", icon: I.list });
               return;
             }
-            if (!switchedModel && m && curItem.model && curItem.model !== (m.current() ?? "")) {
-              switchedModel = await m.pickByName(curItem.model);
+            const curWantedModel = cleanModelName(curItem.model);
+            if (!switchedModel && m && curWantedModel && curWantedModel !== cleanModelName(m.current())) {
+              switchedModel = await m.pickByName(curWantedModel);
               if (switchedModel) await sleep(250);
             }
             if (key() !== resolveKey(k)) return;
-            gemini.setEditorText(sendText);
+            await fillComposerText();
             if (files.length && !composerHasAttachments()) await attachFilesToComposer(files);
           }
         }
 
-        const normEditorText = (s: string) => s.replace(/\r\n?/g, "\n").trim();
-        const expectedSendText = normEditorText(sendText);
-        const editorHasExpectedText = () => !expectedSendText || normEditorText(gemini.editorText()) === expectedSendText;
         const ready = () =>
           editorHasExpectedText() && (immediate ? canClickSend() : canClickSend() && !replying());
         let clicked = false;
@@ -652,7 +669,14 @@ export default definePlugin({
         let prevLastUser: HTMLElement | null = null;
         let wasReplying = replying();
 
-        if (await until(ready, files.length ? 15000 : 3500)) {
+        const isReady = await until(ready, files.length ? 15000 : 3500);
+        const canEnterFallback =
+          !isReady &&
+          editorHasExpectedText() &&
+          (immediate || !replying()) &&
+          !!gemini.editor()?.matches?.("[data-lexical-editor='true'], [enterkeyhint='send']");
+
+        if (isReady || canEnterFallback) {
           if (key() !== resolveKey(k)) return;
           if (!list(resolveKey(k)).some((x) => x.id === curItem.id)) {
             gemini.setEditorText(draft);
@@ -660,7 +684,7 @@ export default definePlugin({
             return;
           }
           if (!editorHasExpectedText()) {
-            gemini.setEditorText(sendText);
+            await fillComposerText();
             if (!(await until(ready, 1200))) {
               gemini.setEditorText(draft);
               if (files.length) clearComposerAttachments();
@@ -683,6 +707,21 @@ export default definePlugin({
             clicked = gemini.send();
           } finally {
             bypassSendClick = false;
+          }
+          if (!clicked && canEnterFallback) {
+            const ed = gemini.editor();
+            if (ed) {
+              bypassEnterKey = true;
+              try {
+                ed.focus();
+                ed.dispatchEvent(
+                  new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }),
+                );
+                clicked = true;
+              } finally {
+                bypassEnterKey = false;
+              }
+            }
           }
         }
 
@@ -726,7 +765,7 @@ export default definePlugin({
             }
           })();
         }
-        if (switchedModel && m && curItem.model && before && before !== curItem.model && key() === ak) await m.pickByName(before);
+        if (switchedModel && m && cleanModelName(curItem.model) && before && before !== cleanModelName(curItem.model) && key() === ak) await m.pickByName(before);
       } catch (e) {
         ctx.log.error("sending a queued message failed", e);
         paused.add(resolveKey(k));
@@ -997,33 +1036,38 @@ export default definePlugin({
             },
             `📎 ${it.attachments.length}`,
           ),
-        m &&
-          it.model &&
-          h(
-            "button",
-            {
-              class: "ggpp-q-chip",
-              type: "button",
-              "data-ggpp-tooltip": `Sent with ${it.model}. Click to change.`,
-              "data-ggpp-tooltip-pos": "above",
-              "aria-label": `Sent with ${it.model}. Click to change.`,
-              onclick: (e: MouseEvent) => {
-                e.preventDefault();
-                e.stopPropagation();
-                const choices = m.list();
-                if (!choices.length) return;
-                ui.menu(
-                  e.currentTarget as HTMLElement,
-                  choices.map((c) => ({
-                    label: c.name,
-                    checked: c.name === it.model,
-                    onClick: () => setList(k, list(k).map((x) => (x.id === it.id ? { ...x, model: c.name } : x))),
-                  })),
-                );
+        (() => {
+          const itemModel = cleanModelName(it.model);
+          return (
+            m &&
+            itemModel &&
+            h(
+              "button",
+              {
+                class: "ggpp-q-chip",
+                type: "button",
+                "data-ggpp-tooltip": `Sent with ${itemModel}. Click to change.`,
+                "data-ggpp-tooltip-pos": "above",
+                "aria-label": `Sent with ${itemModel}. Click to change.`,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const choices = m.list();
+                  if (!choices.length) return;
+                  ui.menu(
+                    e.currentTarget as HTMLElement,
+                    choices.map((c) => ({
+                      label: cleanModelName(c.name),
+                      checked: cleanModelName(c.name) === itemModel,
+                      onClick: () => setList(k, list(k).map((x) => (x.id === it.id ? { ...x, model: cleanModelName(c.name) } : x))),
+                    })),
+                  );
+                },
               },
-            },
-            h("span", null, it.model),
-          ),
+              h("span", null, itemModel),
+            )
+          );
+        })(),
         typeof it.sendAt === "number" &&
           Number.isFinite(it.sendAt) &&
           h(

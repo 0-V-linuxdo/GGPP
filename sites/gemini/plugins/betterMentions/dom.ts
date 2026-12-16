@@ -91,7 +91,7 @@ const SINGLE_HIT_NON_MENTION_SIGNALS = [
   /\bdraft in gmail\b|在\s*gmail\s*中起草|在\s*gmail\s*中撰寫草稿/i,
   /\bmodify response\b|修改回答|修改回覆/i,
   /\bdouble-check response\b|核查回答|再次檢查回覆/i,
-  /\breport legal issue\b|举报法律问题|檢舉法律問題/i,
+  /\breport legal issue\b|举报法律问题|檢舉法律問題|回報法律問題/i,
 ];
 
 const PLACEHOLDER_ICON_GLYPH_RE = /^(?:crop_square|check_box_outline_blank|square|stop|rectangle)$/i;

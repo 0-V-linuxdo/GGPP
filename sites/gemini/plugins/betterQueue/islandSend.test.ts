@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { SEL, extractEditorText, isActionableSendButton, setEditorElementText } from "../gemini/index";
+import { SEL, cleanModelName, extractEditorText, extractModelTriggerName, isActionableSendButton, setEditorElementText } from "../gemini/index";
 import { hasActiveThinkingOrToolCall, hasLiveSteerOrPendingContinuation } from "../gemini/generationState";
 import { hasQueueSendBeenAccepted } from "./index";
 
@@ -710,5 +710,78 @@ describe("End-to-end async Lexical paste -> submit -> hasQueueSendBeenAccepted f
     expect(queue.length).toBe(0);
     expect(editor.replaceChildrenCalls).toBe(0);
     expect(editor.textContentWrites).toBe(0);
+  });
+});
+
+
+describe("Island UI model name sanitization and Lexical skipPaste fallback (v0.2.173)", () => {
+  test("cleanModelName strips Material Symbols ligatures like keyboard_arrow_down", () => {
+    expect(cleanModelName("Neon keyboard_arrow_down")).toBe("Neon");
+    expect(cleanModelName("自動\nkeyboard_arrow_down")).toBe("自動");
+    expect(cleanModelName("2.5 Pro expand_more arrow_drop_down chevron_right")).toBe("2.5 Pro");
+    expect(cleanModelName("")).toBe("");
+  });
+
+  test("extractModelTriggerName reads clean model from Island UI aria-label and icon-bearing spans", () => {
+    const enBtn = {
+      getAttribute: (name: string) => (name === "aria-label" ? "Selected model: Neon" : null),
+      textContent: "Neonkeyboard_arrow_down",
+    } as unknown as Element;
+    expect(extractModelTriggerName(enBtn)).toBe("Neon");
+
+    const zhTwBtn = {
+      getAttribute: (name: string) => (name === "aria-label" ? "所選模型：自動" : null),
+      textContent: "自動keyboard_arrow_down",
+    } as unknown as Element;
+    expect(extractModelTriggerName(zhTwBtn)).toBe("自動");
+
+    const noAriaBtn = {
+      getAttribute: () => null,
+      cloneNode: () => ({
+        querySelectorAll: () => [{ remove() {} }],
+        textContent: "Neon keyboard_arrow_down",
+      }),
+      textContent: "Neon keyboard_arrow_down",
+    } as unknown as Element;
+    expect(extractModelTriggerName(noAriaBtn)).toBe("Neon");
+  });
+
+  test("setEditorElementText with skipPaste bypasses ClipboardEvent and falls back to execCommand/beforeinput/input", () => {
+    const doc = new MockDocument();
+    const ed = new MockNode("div", {
+      "data-lexical-editor": "true",
+      contenteditable: "true",
+    });
+    ed.setOwnerDocument(doc);
+    ed.setLexicalLines([""]);
+
+    let pasteCalled = false;
+    ed.addEventListener("paste", (evt) => {
+      pasteCalled = true;
+      evt.preventDefault();
+    });
+    doc.execHandler = (cmd, val) => {
+      if (cmd === "insertText") {
+        ed.setLexicalLines([val ?? ""]);
+        return true;
+      }
+      return false;
+    };
+
+    const ok = setEditorElementText(ed as unknown as HTMLElement, "当前进度?", false, { skipPaste: true });
+    expect(ok).toBe(true);
+    expect(pasteCalled).toBe(false);
+    expect(extractEditorText(ed as unknown as HTMLElement)).toBe("当前进度?");
+    expect(ed.replaceChildrenCalls).toBe(0);
+  });
+
+  test("betterQueue source sanitizes persisted/queued models and retries Lexical insertion with skipPaste", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { dirname, resolve } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
+    expect(src).toContain("cleanModelName");
+    expect(src).toContain("skipPaste: true");
+    expect(src).toContain("bypassEnterKey");
   });
 });

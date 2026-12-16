@@ -93,8 +93,8 @@ function parse(text: string): Usage {
     const reset = near.find((l) => /reset|重置/i.test(l));
     return { pct: pct ? Number(pct[1]) : undefined, reset };
   };
-  const cur = pick(/current usage|5[- ]?hour|当前用量/i);
-  const week = pick(/weekly|每周/i);
+  const cur = pick(/current usage|5[- ]?hour|当前用量|目前用量/i);
+  const week = pick(/weekly|每周|每週/i);
   const now = Date.now();
   return {
     window: cur.pct,

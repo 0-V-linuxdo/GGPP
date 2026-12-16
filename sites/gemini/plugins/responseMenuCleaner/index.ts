@@ -63,6 +63,19 @@ const CSS = `
   cursor: pointer;
   user-select: none;
 }
+/* Island UI [role="menu"] fallback items: align height/padding/color with native 36px menu rows. */
+:where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content)) .ggpp-rmc-moved-item.ggpp-rmc-fallback,
+.ggpp-rmc-moved-item.ggpp-rmc-fallback.ggpp-rmc-island {
+  height: 36px;
+  min-height: 36px;
+  padding: 8px;
+  border-radius: 8px;
+  color: var(--ggpp-fg, #1f1f1f);
+}
+:where(:root[data-ggpp-theme="dark"], body.dark-theme) :where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content)) .ggpp-rmc-moved-item.ggpp-rmc-fallback:not(.ggpp-rmc-active),
+:where(:root[data-ggpp-theme="dark"], body.dark-theme) .ggpp-rmc-moved-item.ggpp-rmc-fallback.ggpp-rmc-island:not(.ggpp-rmc-active) {
+  color: rgb(230, 230, 230);
+}
 .ggpp-rmc-moved-item.ggpp-rmc-fallback:hover,
 .ggpp-rmc-moved-item.ggpp-rmc-fallback:focus-visible {
   background: var(--ggpp-hover, rgb(227 227 227 / 8%));
@@ -179,7 +192,7 @@ function findNativeMenuTemplate(host: HTMLElement): HTMLElement | null {
   );
 }
 
-function buildMovedMenuItem(template: HTMLElement | null, spec: MovedActionSpec, sig: string): HTMLElement {
+function buildMovedMenuItem(template: HTMLElement | null, spec: MovedActionSpec, sig: string, isIslandMenu = false): HTMLElement {
   const fontIconName = spec.kind === "like" ? "thumb_up" : "star";
   const svgIcon =
     spec.kind === "like"
@@ -294,7 +307,7 @@ function buildMovedMenuItem(template: HTMLElement | null, spec: MovedActionSpec,
       {
         type: "button",
         role: "menuitem",
-        class: `mat-mdc-menu-item ggpp-rmc-moved-item ggpp-rmc-fallback${spec.active ? " ggpp-rmc-active" : ""}`,
+        class: `mat-mdc-menu-item ggpp-rmc-moved-item ggpp-rmc-fallback${isIslandMenu ? " ggpp-rmc-island" : ""}${spec.active ? " ggpp-rmc-active" : ""}`,
         "aria-pressed": spec.active ? "true" : "false",
         dataset: {
           ggppRmcMoved: spec.kind,
@@ -333,6 +346,12 @@ export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActi
   if (!specs.length) return;
 
   const template = findNativeMenuTemplate(host);
+  const isIslandMenu =
+    panel.getAttribute?.("role") === "menu" &&
+    panel.tagName?.toLowerCase() !== "gem-menu" &&
+    !panel.classList?.contains("mat-mdc-menu-panel") &&
+    !panel.classList?.contains("mat-mdc-menu-content") &&
+    !panel.closest?.(".cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover");
 
   // Insert right before the footer divider (native or GG++ .ggpp-native-sep) or before the model footer when present.
   const children = Array.from(host.children) as HTMLElement[];
@@ -358,7 +377,7 @@ export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActi
   }
 
   for (const spec of specs) {
-    const sig = `${spec.kind}|${spec.active ? 1 : 0}|${spec.label}|${template ? "tpl" : "fb"}`;
+    const sig = `${spec.kind}|${spec.active ? 1 : 0}|${spec.label}|${template ? "tpl" : isIslandMenu ? "fb-island" : "fb"}`;
     let btn = host.querySelector<HTMLElement>(`.ggpp-rmc-moved-item[data-ggpp-rmc-moved="${spec.kind}"]`);
     if (btn && btn.getAttribute("data-ggpp-rmc-sig") === sig) {
       if (
@@ -373,7 +392,7 @@ export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActi
     }
     if (btn) btn.remove();
 
-    btn = buildMovedMenuItem(template, spec, sig);
+    btn = buildMovedMenuItem(template, spec, sig, isIslandMenu);
 
     if (insertAnchor && insertAnchor.parentElement === host) {
       host.insertBefore(btn, insertAnchor);

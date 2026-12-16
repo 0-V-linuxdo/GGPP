@@ -281,6 +281,7 @@ const ALIGN_REF_SELECTORS = [
   "input-area-v2",
   ".text-input-field",
   ".input-area-container",
+  "[data-chat-composer-dock] form",
   "form",
 ] as const;
 

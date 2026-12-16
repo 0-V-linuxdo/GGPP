@@ -2,8 +2,8 @@ import { classString } from "../../../../src/lib/dom";
 
 /** Find Gemini's new-chat Chat|Task segmented control. Not the Neon model picker. */
 
-export const TASK_TOGGLE_NAME = /^(chat|task|tasks|聊天|任务)$/i;
-export const TASK_TOGGLE_TASK = /^(task|tasks|任务)$/i;
+export const TASK_TOGGLE_NAME = /^(chat|task|tasks|聊天|任务|任務)$/i;
+export const TASK_TOGGLE_TASK = /^(task|tasks|任务|任務)$/i;
 export const TASK_TOGGLE_CHAT = /^(chat|聊天)$/i;
 export const TASK_TOGGLE_EXCLUDE =
   "bard-mode-switcher, .model-picker-container, [data-test-id='bard-mode-menu-button'], temp-chat-button, side-navigation-content, [data-sidenav-island-root], .cdk-overlay-container, gem-menu, [role='menu']";

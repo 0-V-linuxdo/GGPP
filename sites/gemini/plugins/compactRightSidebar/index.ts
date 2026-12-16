@@ -94,12 +94,19 @@ const EXCLUDED_COMPUTER_ICON_RE =
 
 const EXPLICIT_RIGHT_PANEL_SEL = [
   "[data-test-id*='side-panel' i]",
+  "[data-testid*='side-panel' i]",
   "[data-test-id*='right-panel' i]",
+  "[data-testid*='right-panel' i]",
   "[data-test-id*='right-sidebar' i]",
+  "[data-testid*='right-sidebar' i]",
   "[data-test-id*='task-panel' i]",
+  "[data-testid*='task-panel' i]",
   "[data-test-id*='workspace' i]",
+  "[data-testid*='workspace' i]",
   "[data-test-id*='artifact' i]",
+  "[data-testid*='artifact' i]",
   "[data-test-id*='studio' i]",
+  "[data-testid*='studio' i]",
 ].join(", ");
 
 /** Extract visible human-readable button label text, ignoring icon ligatures and SR-only spans. */
