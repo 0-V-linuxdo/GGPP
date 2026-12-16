@@ -1311,7 +1311,15 @@ export default definePlugin({
           delete el.dataset.ggppDurationMs;
         }
       }
-      if (el.dataset.ggppTs !== text) el.dataset.ggppTs = text;
+      if (el.dataset.ggppTs !== text) {
+        preserveBottomPin(
+          gemini.scroller?.(),
+          () => {
+            el.dataset.ggppTs = text;
+          },
+          { thresholdPx: 160, userScrolled: userScrolledSinceRoute },
+        );
+      }
       // Line the label up with the visible text column (Gemini centres reply blocks and right-aligns prompts).
       const box = el.getBoundingClientRect();
       if (el.matches(gemini.SEL.modelResponse)) {
@@ -1578,10 +1586,15 @@ export default definePlugin({
     const markUserScroll = (e: Event) => {
       const scroller = gemini.scroller?.();
       if (!scroller) return;
+      if (e.type === "keydown") {
+        const key = (e as KeyboardEvent).key;
+        if (key === "ArrowUp" || key === "PageUp" || key === "Home") userScrolledSinceRoute = true;
+        return;
+      }
       const t = e.target as Node | null;
       if (t && (t === scroller || scroller.contains(t))) userScrolledSinceRoute = true;
     };
-    for (const ev of ["wheel", "touchstart", "pointerdown"]) {
+    for (const ev of ["wheel", "touchstart", "pointerdown", "keydown"]) {
       document.addEventListener(ev, markUserScroll, { capture: true, passive: true, signal: ctx.signal });
     }
 

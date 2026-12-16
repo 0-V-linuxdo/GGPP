@@ -683,7 +683,7 @@ export default definePlugin({
         syncInlineButtons();
 
         const panels = Array.from(document.querySelectorAll<HTMLElement>(RESPONSE_PANEL_SEL)).filter(
-          (p) => isMenuPanelOpen(p) && getComputedStyle(p).display !== "none" && isResponseOverflowMenu(p),
+          (p) => isMenuPanelOpen(p) && isVisible(p) && isResponseOverflowMenu(p),
         );
         if (!panels.length) return;
 
@@ -746,8 +746,11 @@ export default definePlugin({
         }
       }
       if (urgentOverlay) {
+        // Defer HTML .cdk-overlay-popover menus to rAF so Angular finishes showPopover() + focus init
+        // before rows are hidden; classic .cdk-overlay-container menus can still clean synchronously.
+        const hasPopover = !!document.querySelector(".cdk-overlay-popover gem-menu, .cdk-overlay-popover [role='menu']");
         const hasMountedRows = !!document.querySelector(`${RESPONSE_PANEL_SEL} ${RESPONSE_ROW_SEL}`);
-        if (hasMountedRows) scan();
+        if (!hasPopover && hasMountedRows) scan();
         scheduleScan();
       } else if (relevant) {
         scheduleScan();
