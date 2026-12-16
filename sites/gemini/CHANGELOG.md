@@ -1,3 +1,8 @@
+## 0.2.157 (2026-12-15)
+- **Menus, ResponseMenuCleaner, SettingsMenuCleaner, BetterMentions & BetterSidebar**: Eliminated first-frame popup jitter across all overlay menus by processing newly mounted overlay panels synchronously before first paint (replacing 0x0-failing `isVisible` gates with `isMenuPanelOpen`, adding synchronous mount observers in `menus`/`betterMentions`/`betterSidebar`, and preserving `.ggpp-rmc-moved-item` across `data-visible` toggles).
+- **MessageTimestamps**: Persisted and reconciled background chat completion end timestamps on `gemini:response-elsewhere` so chats finished in the background retain their `start - end` range and duration badge.
+- **ResponseTimer**: Prioritized original wall-clock `lastFinished.startAt` over gap-subtracting `reactivatedElapsed` on multi-step reactivations, and automatically reconciled >65s duration drift against `MessageTimestamps`'s `data-ggpp-duration-ms` so the duration pill always matches the `HH:MM - HH:MM` range above it.
+
 ## 0.2.156 (2026-12-15)
 - **ResponseTimer & MessageTimestamps**: Show elapsed duration badges on **all** replies in a conversation instead of only the latest turn; stops pruning earlier turns' completed badges, restores saved durations across every response, and backfills historical replies from MessageTimestamps start/end ranges (`data-ggpp-duration-ms`), plus adds `.response-container-header` as a fallback anchor for non-thinking replies.
 

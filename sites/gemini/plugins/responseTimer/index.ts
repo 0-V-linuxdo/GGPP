@@ -556,11 +556,21 @@ export default definePlugin({
 
         const stables = extractRespStableKeys(resp);
         const fallbacks = extractRespFallbackKeys(resp, cKey, responses);
+        const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
+        const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 ? tsDurRaw : undefined;
         const existing = findDoneBadge(turn) ?? findDoneBadge(resp);
         if (existing) {
           kept.add(existing);
-          const savedMs = Number(existing.dataset.elapsedMs);
-          if (Number.isFinite(savedMs)) {
+          let savedMs = Number(existing.dataset.elapsedMs);
+          if (tsDur !== undefined && (!Number.isFinite(savedMs) || Math.abs(savedMs - tsDur) > 65_000)) {
+            savedMs = tsDur;
+            existing.dataset.elapsedMs = String(tsDur);
+            existing.textContent = formatElapsed(tsDur, showTenths());
+            for (const k of [...stables, ...fallbacks]) {
+              durations[k] = tsDur;
+              backfilledAny = true;
+            }
+          } else if (Number.isFinite(savedMs)) {
             for (const k of stables) {
               if (durations[k] === undefined) {
                 durations[k] = savedMs;
@@ -583,10 +593,11 @@ export default definePlugin({
             break;
           }
         }
-        if (elapsedMs === undefined) {
-          const tsDur = Number(resp.dataset?.ggppDurationMs);
-          if (Number.isFinite(tsDur) && tsDur > 0) {
-            elapsedMs = tsDur;
+        if (tsDur !== undefined && (elapsedMs === undefined || Math.abs(elapsedMs - tsDur) > 65_000)) {
+          elapsedMs = tsDur;
+          for (const k of [...stables, ...fallbacks]) {
+            durations[k] = tsDur;
+            backfilledAny = true;
           }
         }
         if (elapsedMs === undefined) continue;
@@ -670,8 +681,6 @@ export default definePlugin({
         startAt = preserved;
       } else if (ev?.resumed && typeof ev.startedAt === "number" && ev.startedAt > 0) {
         startAt = ev.startedAt;
-      } else if (!hadRecentSend && reactivatedElapsed > 0) {
-        startAt = now - reactivatedElapsed;
       } else if (
         !hadRecentSend &&
         lastFinished &&
@@ -679,6 +688,8 @@ export default definePlugin({
         lastFinished.startAt > 0
       ) {
         startAt = lastFinished.startAt;
+      } else if (!hadRecentSend && reactivatedElapsed > 0) {
+        startAt = now - reactivatedElapsed;
       } else if (typeof ev?.startedAt === "number" && ev.startedAt > 0 && now - ev.startedAt <= 600_000 && !hadRecentSend) {
         startAt = ev.startedAt;
       } else {

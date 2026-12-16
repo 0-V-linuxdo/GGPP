@@ -1362,6 +1362,24 @@ export default definePlugin({
     const convBucket = (cid: string | null | undefined) => cid || NEW_CONV_BUCKET;
     const inflightUserKey = (bKey: string) => `${bKey}:__inflight_u__`;
     const inflightModelKey = (bKey: string) => `${bKey}:__inflight_m__`;
+    const inflightModelEndKey = (bKey: string) => `${bKey}:__inflight_me__`;
+    const unstampedEndByConv = new Map<string, number>();
+
+    const setInflightEnd = (bKey: string, endAt: number) => {
+      if (!endAt || endAt <= 0) return;
+      unstampedEndByConv.set(bKey, endAt);
+      endStamps[inflightModelEndKey(bKey)] = endAt;
+      saveEnd();
+    };
+
+    const clearInflightModelEnd = (bKey: string) => {
+      unstampedEndByConv.delete(bKey);
+      const k = inflightModelEndKey(bKey);
+      if (endStamps[k] !== undefined) {
+        delete endStamps[k];
+        saveEnd();
+      }
+    };
 
     const setInflight = (bKey: string, userAt?: number, modelAt?: number) => {
       let dirty = false;
@@ -1399,13 +1417,16 @@ export default definePlugin({
       const bKey = convBucket(gemini.route().conversationId);
       const inU = stamps[inflightUserKey(bKey)];
       const inM = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
+      const inME = unstampedEndByConv.get(bKey) ?? endStamps[inflightModelEndKey(bKey)];
 
       if (inU !== undefined && now - inU > INFLIGHT_MAX_AGE_MS) clearInflightUser(bKey);
       if (inM !== undefined && now - inM > INFLIGHT_MAX_AGE_MS) clearInflightModel(bKey);
+      if (inME !== undefined && now - inME > INFLIGHT_MAX_AGE_MS) clearInflightModelEnd(bKey);
 
       const validInU = inU !== undefined && now - inU <= INFLIGHT_MAX_AGE_MS ? inU : undefined;
       const validInM = inM !== undefined && now - inM <= INFLIGHT_MAX_AGE_MS ? inM : undefined;
-      if (validInU === undefined && validInM === undefined) return;
+      const validInME = inME !== undefined && now - inME <= INFLIGHT_MAX_AGE_MS ? inME : undefined;
+      if (validInU === undefined && validInM === undefined && validInME === undefined) return;
       if (!msgs.length) return;
 
       const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
@@ -1453,6 +1474,24 @@ export default definePlugin({
         }
         if (hasModelInTurn && stampedAnyModel && !gemini.isGenerating()) {
           clearInflightModel(bKey);
+        clearInflightModelEnd(bKey);
+        }
+      }
+
+      if (validInME !== undefined && !gemini.isGenerating()) {
+        const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
+        let stampedAnyEnd = false;
+        for (let i = modelStartIdx; i < msgs.length; i++) {
+          if (msgs[i].role !== "model") continue;
+          const mEl = msgs[i].el;
+          const mStart = pendingStamps.get(mEl) ?? verifiedStampOf(mEl, msgs) ?? validInM;
+          if (mStart !== undefined && validInME >= mStart - 5_000) {
+            stampEnd(mEl, Math.max(mStart, validInME));
+            stampedAnyEnd = true;
+          }
+        }
+        if (stampedAnyEnd) {
+          clearInflightModelEnd(bKey);
         }
       }
     };
@@ -1698,6 +1737,7 @@ export default definePlugin({
       replyStart = start;
       setInflight(bKey, undefined, start);
       if (!e?.resumed) {
+        clearInflightModelEnd(bKey);
         lastSendActivityAt = start;
         lastSendActivityIn = cid;
         if (!validSentAt(start)) {
@@ -1718,9 +1758,15 @@ export default definePlugin({
       replyStart = 0;
     });
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
-      if (e?.conversationId && typeof e.startedAt === "number" && e.startedAt > 0) {
+      if (!e?.conversationId) return;
+      if (typeof e.startedAt === "number" && e.startedAt > 0) {
         setInflight(e.conversationId, undefined, e.startedAt);
       }
+      const endAt =
+        typeof e.startedAt === "number" && e.startedAt > 0 && typeof e.duration === "number" && e.duration > 0
+          ? e.startedAt + e.duration
+          : Date.now();
+      setInflightEnd(e.conversationId, endAt);
     });
     // Ids settle while the reply streams, so stamp at the end using the real start and end times.
     ctx.on("gemini:response-end", (e: ResponseEvent) => {

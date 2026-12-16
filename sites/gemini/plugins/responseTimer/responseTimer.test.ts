@@ -940,15 +940,15 @@ console.log(JSON.stringify({
     expect(out.turn1BadgeAfterTurn2).toBe("3.0s");
     expect(out.turn2DoneText).toBe("4.5s");
     expect(out.totalBadgesAfterTurn2).toBe(2);
-    expect(out.reactivatedText).toBe("6.5s");
+    expect(out.reactivatedText).toBe("11.5s");
     expect(out.totalBadgesDuringReactivate).toBe(2);
-    expect(out.reactivatedDoneText).toBe("6.5s");
+    expect(out.reactivatedDoneText).toBe("11.5s");
     expect(out.histAfterRestore).toBe("2m 5s");
     expect(out.turn1AfterRestore).toBe("3.0s");
-    expect(out.turn2AfterRestore).toBe("6.5s");
+    expect(out.turn2AfterRestore).toBe("11.5s");
     expect(out.totalBadgesAfterRestore).toBe(3);
     expect(out.badgesWhenStaleExisting).toBe(3);
-    expect(out.turn2WhenStaleExisting).toBe("6.5s");
+    expect(out.turn2WhenStaleExisting).toBe("11.5s");
   });
 });
 

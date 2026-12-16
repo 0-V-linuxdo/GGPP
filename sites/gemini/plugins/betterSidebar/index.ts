@@ -526,6 +526,22 @@ export default definePlugin({
         }),
       );
 
+      const overlayMenuMo = new MutationObserver((records) => {
+        if (mutatingMenu) return;
+        for (const r of records) {
+          for (const n of Array.from(r.addedNodes)) {
+            if (n.nodeType !== 1) continue;
+            const el = n as HTMLElement;
+            if (el.matches?.("gem-menu")) syncMenu(el);
+            el.querySelectorAll?.<HTMLElement>("gem-menu").forEach(syncMenu);
+          }
+        }
+      });
+      if (document.body) {
+        overlayMenuMo.observe(document.body, { childList: true, subtree: true });
+      }
+      ctx.cleanup(() => overlayMenuMo.disconnect());
+
       ctx.cleanup(
         gemini.watch("gem-menu", (menu) => {
           const mo = new MutationObserver((records) => {

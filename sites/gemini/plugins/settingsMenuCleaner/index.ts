@@ -2,7 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { coerceListSetting } from "../../runtime";
 import { debounce, eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { isNestedOverlayMenu } from "../menus/overlayMenu";
+import { isMenuPanelOpen, isNestedOverlayMenu } from "../menus/overlayMenu";
 import {
   findEmptySectionHeaderIndices,
   isProtectedGgppRow,
@@ -626,7 +626,7 @@ export default definePlugin({
       scheduled = false;
       if (mutating) return;
       const panels = Array.from(document.querySelectorAll<HTMLElement>(SETTINGS_PANEL_SEL)).filter(
-        (p) => isVisible(p) && isSettingsMenuPanel(p),
+        (p) => isMenuPanelOpen(p) && getComputedStyle(p).display !== "none" && isSettingsMenuPanel(p),
       );
       if (!panels.length) {
         revealHidden = false;

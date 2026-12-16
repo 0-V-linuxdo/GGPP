@@ -2823,14 +2823,38 @@ export default definePlugin({
         (n as Element).classList?.contains("ggpp-bm-loading-hint") ||
         (n as Element).classList?.contains("ggpp-bm-loading-dot"));
 
+    const isMentionOverlayMutation = (r: MutationRecord): boolean => {
+      const t = r.target as Element | null;
+      if (t?.closest?.(".cdk-overlay-container, at-mentions-menu, at-mention-menu, mention-menu")) return true;
+      for (const n of Array.from(r.addedNodes)) {
+        if (n.nodeType === 1 && (n as Element).matches?.(".cdk-overlay-pane, at-mentions-menu, at-mention-menu, mention-menu")) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const mo = new MutationObserver((records) => {
       if (mutating) return;
-      const relevant = records.some((r) => {
-        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) return true;
-        for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) return true;
-        return false;
-      });
-      if (relevant) scheduleScan();
+      let relevant = false;
+      let urgentOverlay = false;
+      for (const r of records) {
+        let hit = false;
+        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        if (!hit) {
+          for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        }
+        if (hit) {
+          relevant = true;
+          if (isMentionOverlayMutation(r)) urgentOverlay = true;
+        }
+      }
+      if (urgentOverlay) {
+        scan();
+        scheduleScan();
+      } else if (relevant) {
+        scheduleScan();
+      }
     });
     if (document.body) {
       mo.observe(document.body, { childList: true, subtree: true });

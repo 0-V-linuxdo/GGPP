@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { isNestedOverlayMenu } from "../menus/overlayMenu";
+import { isMenuPanelOpen, isNestedOverlayMenu } from "../menus/overlayMenu";
 import {
   extractFontIcon,
   extractTestId,
@@ -596,7 +596,7 @@ export default definePlugin({
         syncInlineButtons();
 
         const panels = Array.from(document.querySelectorAll<HTMLElement>(RESPONSE_PANEL_SEL)).filter(
-          (p) => isVisible(p) && isResponseOverflowMenu(p),
+          (p) => isMenuPanelOpen(p) && getComputedStyle(p).display !== "none" && isResponseOverflowMenu(p),
         );
         if (!panels.length) return;
 

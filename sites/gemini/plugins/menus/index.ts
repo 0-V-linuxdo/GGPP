@@ -757,51 +757,76 @@ export default definePlugin({
       ${NATIVE_FLYOUT_CSS}
     `);
 
+    const attachedPanels = new WeakMap<HTMLElement, () => void>();
+    const attachPanel = (panel: HTMLElement) => {
+      if (attachedPanels.has(panel)) return;
+      // GG++'s own pop-up menus, @-mention popups, composer upload menus, and toolbox drawers also use role=menu.
+      if (
+        panel.closest("#ggpp-layer, at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu") ||
+        panel.classList.contains(NATIVE_FLYOUT_CLASS) ||
+        panel.classList.contains("simplified-input-menu") ||
+        panel.tagName.toLowerCase().includes("mention")
+      ) return;
+      const run = () => {
+        if (nested(panel)) {
+          panel.querySelectorAll(".ggpp-native-item:not(.ggpp-rmc-moved-item)").forEach((n) => n.remove());
+          return;
+        }
+        if (!panel.querySelector(".ggpp-native-item:not(.ggpp-rmc-moved-item)")) fill(panel, lastTrigger);
+      };
+      if (panel.querySelector(ITEM)) run();
+      nextFrame(run);
+      // Hovering one of Gemini's own items closes a flyout opened from ours (respecting safe triangle).
+      const offHover = (e: Event) => {
+        const t = eventElement(e.target)?.closest?.(ITEM);
+        if (t && !t.closest(".ggpp-native-item")) {
+          const pe = e as PointerEvent;
+          safeAim.deferOrRun(
+            () => nativeSubs[0]?.el,
+            dropSub,
+            typeof pe.clientX === "number" ? { x: pe.clientX, y: pe.clientY } : undefined,
+          );
+        }
+      };
+      panel.addEventListener("pointerover", offHover);
+      // Menus may be rebuilt while open, or reused for the next opening (data-visible flips).
+      const mo = new MutationObserver((records) => {
+        if (records.some((r) => r.type === "attributes" && panel.getAttribute("data-visible") === "true")) {
+          panel.querySelectorAll(".ggpp-native-item:not(.ggpp-rmc-moved-item)").forEach((n) => n.remove());
+        }
+        if (panel.getAttribute("data-visible") === "false") dropSub();
+        run();
+      });
+      mo.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-visible"] });
+      const detach = () => {
+        mo.disconnect();
+        panel.removeEventListener("pointerover", offHover);
+        dropSub();
+        attachedPanels.delete(panel);
+      };
+      attachedPanels.set(panel, detach);
+    };
+
+    // Synchronously attach newly mounted overlay panels before the browser paints Frame 1 (eliminates menu height jump).
+    const syncOverlayMo = new MutationObserver((records) => {
+      for (const r of records) {
+        for (const n of Array.from(r.addedNodes)) {
+          if (n.nodeType !== 1) continue;
+          const el = n as HTMLElement;
+          if (el.matches?.(PANEL)) attachPanel(el);
+          el.querySelectorAll?.<HTMLElement>(PANEL).forEach(attachPanel);
+        }
+      }
+    });
+    if (document.body) {
+      syncOverlayMo.observe(document.body, { childList: true, subtree: true });
+    }
+    ctx.cleanup(() => syncOverlayMo.disconnect());
+
     ctx.cleanup(
       gemini.watch(PANEL, (panel) => {
-        // GG++'s own pop-up menus, @-mention popups, composer upload menus, and toolbox drawers also use role=menu.
-        if (
-          panel.closest("#ggpp-layer, at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu") ||
-          panel.classList.contains(NATIVE_FLYOUT_CLASS) ||
-          panel.classList.contains("simplified-input-menu") ||
-          panel.tagName.toLowerCase().includes("mention")
-        ) return;
-        const run = () => {
-          if (nested(panel)) {
-            panel.querySelectorAll(".ggpp-native-item:not(.ggpp-rmc-moved-item)").forEach((n) => n.remove());
-            return;
-          }
-          if (!panel.querySelector(".ggpp-native-item:not(.ggpp-rmc-moved-item)")) fill(panel, lastTrigger);
-        };
-        if (panel.querySelector(ITEM)) run();
-        nextFrame(run);
-        // Hovering one of Gemini's own items closes a flyout opened from ours (respecting safe triangle).
-        const offHover = (e: Event) => {
-          const t = eventElement(e.target)?.closest?.(ITEM);
-          if (t && !t.closest(".ggpp-native-item")) {
-            const pe = e as PointerEvent;
-            safeAim.deferOrRun(
-              () => nativeSubs[0]?.el,
-              dropSub,
-              typeof pe.clientX === "number" ? { x: pe.clientX, y: pe.clientY } : undefined,
-            );
-          }
-        };
-        panel.addEventListener("pointerover", offHover);
-        // Menus may be rebuilt while open, or reused for the next opening (data-visible flips).
-        const mo = new MutationObserver((records) => {
-          if (records.some((r) => r.type === "attributes" && panel.getAttribute("data-visible") === "true")) {
-            panel.querySelectorAll(".ggpp-native-item").forEach((n) => n.remove());
-          }
-          if (panel.getAttribute("data-visible") === "false") dropSub();
-          run();
-        });
-        mo.observe(panel, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-visible"] });
-        return () => {
-          mo.disconnect();
-          panel.removeEventListener("pointerover", offHover);
-          dropSub();
-        };
+        attachPanel(panel);
+        return () => attachedPanels.get(panel)?.();
       }),
     );
     ctx.cleanup(() => document.querySelectorAll(".ggpp-native-item, .ggpp-native-flyout").forEach((n) => n.remove()));
