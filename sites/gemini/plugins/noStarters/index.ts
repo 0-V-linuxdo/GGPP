@@ -85,7 +85,7 @@ export const NO_STARTERS_CSS = `
     card-zero-state,
     .greeting-container button
   ),
-  ${ZERO_STATE_ROOT} div:not(:has([data-chat-composer-dock], input-container, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, h1, .ggpp-greeting)):has(> :is(${STARTER_ITEM_SEL})):not(:has(> :not(:is(${STARTER_ITEM_SEL})))),
+  ${ZERO_STATE_ROOT} div:not([data-chat-composer-dock] ~ div):not([data-ggpp-no-starters-keep="1"]):not(:has([data-chat-composer-dock], input-container, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, h1, .ggpp-greeting)):has(> :is(${STARTER_ITEM_SEL})):not(:has(> :not(:is(${STARTER_ITEM_SEL})))),
   [${HIDE_ATTR}="1"],
   prompt-flow-bar:not(.in-conversation) { display: none !important; }
 `;
@@ -132,6 +132,9 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
       for (const marked of islandRoot.querySelectorAll<HTMLElement>(`[${HIDE_ATTR}]`)) {
         marked.removeAttribute(HIDE_ATTR);
       }
+      for (const kept of islandRoot.querySelectorAll<HTMLElement>("[data-ggpp-no-starters-keep]")) {
+        kept.removeAttribute("data-ggpp-no-starters-keep");
+      }
       continue;
     }
 
@@ -141,19 +144,96 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
       }
     }
 
+    const MODE_TOGGLE_CHAT_RE = /^(?:chat|聊天|對話|对话)$/i;
+    const MODE_TOGGLE_TASK_RE = /^(?:task|tasks|assign|任务|任務)$/i;
+    const findIslandModeToggle = (container: Element): HTMLElement | null => {
+      const explicit = container.querySelector<HTMLElement>("chat-spark-toggle");
+      if (explicit) return explicit;
+      const buttons = Array.from(container.querySelectorAll<HTMLElement>("button, [role='button']"));
+      let chatBtn: HTMLElement | null = null;
+      let taskBtn: HTMLElement | null = null;
+      for (const b of buttons) {
+        const txt = (b.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (!chatBtn && MODE_TOGGLE_CHAT_RE.test(txt)) chatBtn = b;
+        else if (!taskBtn && MODE_TOGGLE_TASK_RE.test(txt)) taskBtn = b;
+      }
+      if (!chatBtn || !taskBtn) return null;
+      // Find lowest common ancestor of Chat and Task buttons inside container.
+      const ancestors = new Set<Element>();
+      for (let p: Element | null = chatBtn; p && p !== container; p = p.parentElement) ancestors.add(p);
+      for (let p: Element | null = taskBtn; p && p !== container; p = p.parentElement) {
+        if (ancestors.has(p)) return p as HTMLElement;
+      }
+      return chatBtn.parentElement;
+    };
+
+    const isFlexSpacer = (el: HTMLElement): boolean => {
+      if (typeof getComputedStyle === "function") {
+        try {
+          const grow = parseFloat(getComputedStyle(el).flexGrow || "0");
+          if (Number.isFinite(grow) && grow > 0) return true;
+        } catch {
+          /* ignore */
+        }
+      }
+      return false;
+    };
+
+    const hideStartersInside = (container: HTMLElement) => {
+      container.setAttribute("data-ggpp-no-starters-keep", "1");
+      setHidden(container, false);
+      const toggle = findIslandModeToggle(container);
+      if (toggle) {
+        // Walk up from the Chat | Task toggle to container and hide following sibling starter blocks only.
+        let cur: HTMLElement | null = toggle;
+        while (cur && cur !== container) {
+          cur.setAttribute("data-ggpp-no-starters-keep", "1");
+          setHidden(cur, false);
+          let next = cur.nextElementSibling as HTMLElement | null;
+          while (next) {
+            if (!isProtected(next, ISLAND_KEEP_SEL) && !next.contains(toggle)) {
+              const looksLikeStarter =
+                next.matches(EXPLICIT_STARTER_SEL) ||
+                !!next.querySelector(EXPLICIT_STARTER_SEL) ||
+                !!next.querySelector("button, [role='button']");
+              if (looksLikeStarter) setHidden(next, true);
+            }
+            next = next.nextElementSibling as HTMLElement | null;
+          }
+          cur = cur.parentElement;
+        }
+        return;
+      }
+      // No Chat | Task toggle inside this flex spacer: hide its starter child rows while keeping the spacer itself visible.
+      for (const child of Array.from(container.children) as HTMLElement[]) {
+        if (isProtected(child, ISLAND_KEEP_SEL)) continue;
+        const looksLikeStarter =
+          child.matches(EXPLICIT_STARTER_SEL) ||
+          !!child.querySelector(EXPLICIT_STARTER_SEL) ||
+          !!child.querySelector("button, [role='button']");
+        if (looksLikeStarter) setHidden(child, true);
+      }
+    };
+
     const anchors = islandRoot.querySelectorAll<HTMLElement>("[data-chat-composer-dock], chat-spark-toggle");
     for (const anchor of anchors) {
+      const isDockAnchor = anchor.matches?.("[data-chat-composer-dock]");
       let cur: HTMLElement | null = anchor;
       while (cur && cur !== islandRoot) {
         let sib = cur.nextElementSibling as HTMLElement | null;
         while (sib) {
           if (!isProtected(sib, ISLAND_KEEP_SEL)) {
-            const looksLikeStarter =
-              sib.matches(EXPLICIT_STARTER_SEL) ||
-              !!sib.querySelector(EXPLICIT_STARTER_SEL) ||
-              !!sib.querySelector("button, [role='button']");
-            if (looksLikeStarter) {
-              setHidden(sib, true);
+            const hasToggle = !!findIslandModeToggle(sib);
+            if (hasToggle || isFlexSpacer(sib)) {
+              hideStartersInside(sib);
+            } else {
+              const looksLikeStarter =
+                sib.matches(EXPLICIT_STARTER_SEL) ||
+                !!sib.querySelector(EXPLICIT_STARTER_SEL) ||
+                !!sib.querySelector("button, [role='button']");
+              if (looksLikeStarter) {
+                setHidden(sib, true);
+              }
             }
           }
           sib = sib.nextElementSibling as HTMLElement | null;

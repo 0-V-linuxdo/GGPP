@@ -1,3 +1,7 @@
+## 0.2.184
+
+- **NoStarters**: On Island UI New Chat, stop hiding the `flex: 1` bottom-half spacer sibling of `[data-chat-composer-dock]` and the `Chat | Task` toggle inside it; descend into the spacer and hide only the starter recommendation list so the New Chat composer stays vertically centered and the `Chat | Task` toggle remains visible.
+
 ## 0.2.183
 
 - **ThinkingPanel**: Fix `Thinking it through` display and collapse regression from `v0.2.182` — scope `overflow-y: auto` and `data-ggpp-tp-unclip="1"` strictly to non-collapsed panels (`:not(:has([aria-expanded="false"]))`), strip `data-ggpp-tp-unclip` immediately on `[aria-expanded="false"]`, and remove the blanket `height: auto` override on nested thinking step divs so Island UI accordions expand and collapse cleanly.

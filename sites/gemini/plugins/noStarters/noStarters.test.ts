@@ -21,6 +21,11 @@ function makeNode(tag: string, cls = "") {
     removeAttribute(k: string) {
       attrs.delete(k);
     },
+    contains(other: any) {
+      let cur = other;
+      while (cur) { if (cur === node) return true; cur = cur.parentElement; }
+      return false;
+    },
     getAttribute(k: string) {
       return attrs.get(k) ?? null;
     },
@@ -104,7 +109,7 @@ describe("noStarters", () => {
 
   test("CSS collapses starter-only rows while guarding composer, greeting, and mixed containers", () => {
     expect(NO_STARTERS_CSS).toContain(
-      "div:not(:has([data-chat-composer-dock], input-container, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, h1, .ggpp-greeting)):has(> :is(",
+      "div:not([data-chat-composer-dock] ~ div):not([data-ggpp-no-starters-keep=\"1\"]):not(:has([data-chat-composer-dock], input-container, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, h1, .ggpp-greeting)):has(> :is(",
     );
     expect(NO_STARTERS_CSS).toContain(")):not(:has(> :not(:is(");
   });
@@ -158,5 +163,45 @@ describe("noStarters", () => {
     markZeroStateRecommendations(root as unknown as ParentNode, true);
     expect(explicitStarter.getAttribute("data-ggpp-no-starters")).toBeNull();
     expect(chipRow.getAttribute("data-ggpp-no-starters")).toBeNull();
+  });
+
+  test("preserves Island UI bottom flex spacer and Chat/Task toggle while hiding only starter suggestions", () => {
+    const root = makeNode("div");
+    const islandRoot = makeNode("div");
+    islandRoot.setAttribute("data-chat-island-root", "");
+    const chatContainer = makeNode("div");
+    chatContainer.setAttribute("data-chat-container", "");
+    const topSpacer = makeNode("div", "top-spacer");
+    const dock = makeNode("div");
+    dock.setAttribute("data-chat-composer-dock", "");
+    const bottomSpacer = makeNode("div", "bottom-spacer");
+    const innerWrap = makeNode("div", "inner-wrap");
+    const toggleWrap = makeNode("div", "mode-toggle-wrap");
+    const chatBtn = makeNode("button");
+    chatBtn.textContent = "Chat";
+    const taskBtn = makeNode("button");
+    taskBtn.textContent = "Task";
+    toggleWrap.append(chatBtn);
+    toggleWrap.append(taskBtn);
+    const starterList = makeNode("div", "starter-list");
+    const starterBtn = makeNode("button");
+    starterBtn.textContent = "Stack coupons and cashback for me";
+    starterList.append(starterBtn);
+    innerWrap.append(toggleWrap);
+    innerWrap.append(starterList);
+    bottomSpacer.append(innerWrap);
+    chatContainer.append(topSpacer);
+    chatContainer.append(dock);
+    chatContainer.append(bottomSpacer);
+    islandRoot.append(chatContainer);
+    root.append(islandRoot);
+
+    markZeroStateRecommendations(root, true);
+
+    expect(bottomSpacer.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(bottomSpacer.getAttribute("data-ggpp-no-starters-keep")).toBe("1");
+    expect(innerWrap.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(toggleWrap.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(starterList.getAttribute("data-ggpp-no-starters")).toBe("1");
   });
 });
