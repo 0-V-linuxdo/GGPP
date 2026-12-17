@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isMenuPanelOpen, isNestedOverlayMenu, menuOwnedByTrigger, MENU_PANEL_SEL } from "./overlayMenu";
+import { isExcludedMenuPanel, isMenuPanelOpen, isNestedOverlayMenu, menuOwnedByTrigger, MENU_PANEL_SEL } from "./overlayMenu";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, "../../../..");
@@ -153,7 +153,7 @@ test("source and userscript skip nested CDK overlay menus", () => {
   expect(js).toContain("pointerover");
   expect(js).not.toContain('if (other.querySelector(".ggpp-native-item")) return true;');
   expect(js).not.toContain("if (controls) continue");
-  expect(js).toMatch(/@version\s+0\.2\.175/);
+  expect(js).toMatch(/@version\s+0\.2\.176/);
   expect(js).not.toMatch(/@version\s+0\.2\.43/);
   expect(js).not.toMatch(/@version\s+0\.2\.42/);
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);
@@ -274,4 +274,45 @@ test("a later conversation root owned by its trigger is not nested while Help is
   pane(root, "root-settings", { visible: "true", ggpp: true, expandedItem: true });
   const conversation = pane(root, "conversation-menu", { visible: "true" });
   expect(isNestedOverlayMenu(conversation, root as unknown as ParentNode, null, convBtn as unknown as HTMLElement)).toBe(false);
+});
+
+
+test("isExcludedMenuPanel excludes Island UI #at-mentions-v2-panel and Mentions/提及 menus without touching Settings", () => {
+  const mk = (tag: string, attrs: Record<string, string>, parent: any = null, kids: any[] = []) => {
+    const el: any = {
+      tagName: tag.toUpperCase(),
+      id: attrs.id ?? "",
+      classList: { contains: (c: string) => (attrs.class ?? "").split(/\s+/).includes(c) },
+      getAttribute: (k: string) => (k in attrs ? attrs[k] : null),
+      closest: (sel: string) => {
+        const parts = sel.split(",").map((s) => s.trim());
+        let cur: any = el;
+        while (cur) {
+          for (const p of parts) {
+            if (p === "#at-mentions-v2-panel" && cur.id === "at-mentions-v2-panel") return cur;
+            if (p === "[id^='at-mentions-']" && cur.id.startsWith("at-mentions-")) return cur;
+            if (p === "#ggpp-layer" && cur.id === "ggpp-layer") return cur;
+          }
+          cur = cur.parent;
+        }
+        return null;
+      },
+      querySelector: (sel: string) =>
+        sel === "[id^='at-mentions-v2-']" ? (kids.find((k) => k.id.startsWith("at-mentions-v2-")) ?? null) : null,
+      parent,
+    };
+    return el;
+  };
+
+  const islandPanel = mk("div", { id: "at-mentions-v2-panel" });
+  const islandMenu = mk("div", { role: "menu", "aria-label": "提及" }, islandPanel);
+  const enMentionsMenu = mk("div", { role: "menu", "aria-label": "Mentions" });
+  const idItemMenu = mk("div", { role: "menu" }, null, [mk("button", { id: "at-mentions-v2-item-0" })]);
+  const settingsMenu = mk("div", { role: "menu", "aria-label": "Settings" });
+
+  expect(isExcludedMenuPanel(islandMenu)).toBe(true);
+  expect(isExcludedMenuPanel(enMentionsMenu)).toBe(true);
+  expect(isExcludedMenuPanel(idItemMenu)).toBe(true);
+  expect(isExcludedMenuPanel(settingsMenu)).toBe(false);
+  expect(index).toContain("isExcludedMenuPanel(panel)");
 });

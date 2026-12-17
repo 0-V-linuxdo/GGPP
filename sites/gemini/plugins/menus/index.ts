@@ -16,7 +16,7 @@ import {
   positionNativeFlyout,
   stampNativeFlyoutPanel,
 } from "./nativeFlyout";
-import { isMenuPanelOpen, isNestedOverlayMenu, MENU_PANEL_SEL, overlayHost } from "./overlayMenu";
+import { isExcludedMenuPanel, isMenuPanelOpen, isNestedOverlayMenu, MENU_PANEL_SEL, overlayHost } from "./overlayMenu";
 
 /**
  * Adds plugin items to Gemini's own pop-up menus (Angular Material overlays).
@@ -776,14 +776,12 @@ export default definePlugin({
     const attachedPanels = new WeakMap<HTMLElement, () => void>();
     const attachPanel = (panel: HTMLElement) => {
       if (attachedPanels.has(panel)) return;
-      // GG++'s own pop-up menus, @-mention popups, composer upload menus, and toolbox drawers also use role=menu.
-      if (
-        panel.closest("#ggpp-layer, at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu") ||
-        panel.classList.contains(NATIVE_FLYOUT_CLASS) ||
-        panel.classList.contains("simplified-input-menu") ||
-        panel.tagName.toLowerCase().includes("mention")
-      ) {
-        panel.setAttribute("data-ggpp-menus-ready", "1");
+      // GG++'s own pop-up menus, @-mention popups (classic & Island UI #at-mentions-v2-panel),
+      // composer upload menus, and toolbox drawers also use role=menu.
+      if (isExcludedMenuPanel(panel) || panel.classList.contains(NATIVE_FLYOUT_CLASS)) {
+        if (panel.tagName.toLowerCase() === "gem-menu") {
+          panel.setAttribute("data-ggpp-menus-ready", "1");
+        }
         return;
       }
       const run = () => {

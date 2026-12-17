@@ -678,7 +678,9 @@ test("betterMentions scan(), menus watch(), settingsMenuCleaner scan(), and skil
   const smcSrc = fs.readFileSync(new URL("../settingsMenuCleaner/index.ts", import.meta.url), "utf8");
   const sbSrc = fs.readFileSync(new URL("../skillBlocker/index.ts", import.meta.url), "utf8");
   expect(bmSrc).toContain("candidates.filter((el) => isMentionPopupOpen(el) && isMentionPopup(el, editorHasAt))");
-  expect(menusSrc).toContain("at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu");
+  const overlayMenuSrc = fs.readFileSync(new URL("../menus/overlayMenu.ts", import.meta.url), "utf8");
+  expect(menusSrc).toContain("isExcludedMenuPanel(panel)");
+  expect(overlayMenuSrc).toContain("#at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu");
   expect(smcSrc).toContain("(p) => isVisible(p) && isSettingsMenuPanel(p)");
   expect(sbSrc).toContain("const SKIP_SCOPE =");
 });
@@ -814,4 +816,222 @@ test("Island UI zh-TW @ mention popup (aria-label='提及', at-mentions-v2-group
   for (const footer of ["查看所有連接器", "檢視所有連接器", "查看所有樣式", "檢視所有樣式", "建立樣式"]) {
     expect(isFixedFooterLabel(footer)).toBe(true);
   }
+});
+
+
+test("live Island UI #at-mentions-v2-panel DOM with aria-hidden children is parsed, labeled, and enhanced cleanly", async () => {
+  const {
+    collectPopupSections,
+    extractItemLabel,
+    extractSectionHeaderText,
+    findItemIconSlot,
+    isLeafIconSlot,
+    isMentionPopup,
+    isMissingIconSlot,
+    isSectionHeaderElement,
+    MENTION_POPUP_SEL,
+    pickDefaultMentionRow,
+  } = await import("./dom");
+  const { isFixedFooterLabel, isSearchHintFooterLabel } = await import("./store");
+
+  expect(MENTION_POPUP_SEL).toContain("#at-mentions-v2-panel [role='menu']");
+
+  type StubNode = {
+    nodeType: number;
+    textContent: string;
+    tagName?: string;
+    id?: string;
+    className?: string;
+    attrs?: Record<string, string>;
+    childNodes?: StubNode[];
+    children?: StubNode[];
+    parentElement?: StubNode | null;
+    previousElementSibling?: StubNode | null;
+    firstElementChild?: StubNode | null;
+    classList?: { contains: (c: string) => boolean };
+    dataset?: Record<string, string>;
+    getAttribute?: (k: string) => string | null;
+    matches?: (sel: string) => boolean;
+    closest?: (sel: string) => StubNode | null;
+    querySelector?: (sel: string) => StubNode | null;
+    querySelectorAll?: (sel: string) => StubNode[];
+  };
+
+  const txt = (s: string): StubNode => ({ nodeType: 3, textContent: s });
+
+  const matchSimple = (el: StubNode, sel: string): boolean => {
+    for (const part of sel.split(",").map((p) => p.trim()).filter(Boolean)) {
+      if (part === "#at-mentions-v2-panel" && el.id === "at-mentions-v2-panel") return true;
+      if (part === "[id^='at-mentions-']" && (el.id ?? "").startsWith("at-mentions-")) return true;
+      if (part === "[id^='at-mentions-v2-']" && (el.id ?? "").startsWith("at-mentions-v2-")) return true;
+      if (part === "[id^='at-mentions-v2-group-title-']" && (el.id ?? "").startsWith("at-mentions-v2-group-title-")) return true;
+      if (part === "button[id^='at-mentions-v2-item-']" && el.tagName === "BUTTON" && (el.id ?? "").startsWith("at-mentions-v2-item-")) return true;
+      if (part === "[role='menuitem']" && el.attrs?.role === "menuitem") return true;
+      if (part === "[role='menu']" && el.attrs?.role === "menu") return true;
+      if (part === "[role='group'][aria-labelledby]" && el.attrs?.role === "group" && Boolean(el.attrs?.["aria-labelledby"])) return true;
+      if (part.startsWith("img") && el.tagName === "IMG") return true;
+    }
+    return false;
+  };
+
+  const makeEl = (tag: string, attrs: Record<string, string> = {}, kids: StubNode[] = []): StubNode => {
+    const el: StubNode = {
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      id: attrs.id ?? "",
+      className: attrs.class ?? "",
+      attrs,
+      childNodes: kids,
+      children: kids.filter((k) => k.nodeType === 1),
+      parentElement: null,
+      previousElementSibling: null,
+      firstElementChild: null,
+      dataset: {},
+      classList: { contains: (c: string) => (attrs.class ?? "").split(/\s+/).includes(c) },
+      get textContent() {
+        return (el.childNodes ?? []).map((c) => c.textContent).join("");
+      },
+      getAttribute(k: string) {
+        return k in attrs ? attrs[k] : null;
+      },
+      matches(sel: string) {
+        return matchSimple(el, sel);
+      },
+      closest(sel: string) {
+        let cur: StubNode | null | undefined = el;
+        while (cur) {
+          if (matchSimple(cur, sel)) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      },
+      querySelectorAll(sel: string) {
+        const out: StubNode[] = [];
+        const walk = (n: StubNode) => {
+          for (const c of n.children ?? []) {
+            if (matchSimple(c, sel)) out.push(c);
+            walk(c);
+          }
+        };
+        walk(el);
+        return out;
+      },
+      querySelector(sel: string) {
+        return el.querySelectorAll!(sel)[0] ?? null;
+      },
+    };
+    let prev: StubNode | null = null;
+    for (const c of el.children!) {
+      c.parentElement = el;
+      c.previousElementSibling = prev;
+      prev = c;
+    }
+    el.firstElementChild = el.children![0] ?? null;
+    return el;
+  };
+
+  const img0 = makeEl("img", {
+    alt: "",
+    "aria-hidden": "true",
+    src: "https://www.gstatic.com/images/branding/productlogos/gemini_notebook/v2/192px.svg",
+  });
+  const item0 = makeEl(
+    "button",
+    {
+      "aria-label": "Gemini Notebook, 筆記本是 Gemini 系列應用程式中的專屬空間...",
+      id: "at-mentions-v2-item-0",
+      role: "menuitem",
+      tabindex: "-1",
+      type: "button",
+      style: "--x-minHeight: 36px;",
+    },
+    [
+      makeEl("div", { "aria-hidden": "true", style: "--x-width: 20px; --x-height: 20px;" }, [img0]),
+      makeEl("div", { "aria-hidden": "true", style: "--x-minWidth: 0px;" }, [
+        makeEl("span", {}, [txt("Gemini Notebook")]),
+        makeEl("span", {}, [txt("筆記本是 Gemini 系列應用程式中的專屬空間...")]),
+      ]),
+    ],
+  );
+  const item1 = makeEl(
+    "button",
+    {
+      "aria-label": "Verify AI, Tool to verify provenance...",
+      id: "at-mentions-v2-item-1",
+      role: "menuitem",
+      tabindex: "-1",
+      type: "button",
+    },
+    [
+      makeEl("div", { "aria-hidden": "true", style: "--x-width: 20px; --x-height: 20px;" }, [
+        makeEl("span", { "aria-hidden": "true" }, [txt("extension")]),
+      ]),
+      makeEl("div", { "aria-hidden": "true", style: "--x-minWidth: 0px;" }, [
+        makeEl("span", {}, [txt("Verify AI")]),
+        makeEl("span", {}, [txt("Tool to verify provenance...")]),
+      ]),
+    ],
+  );
+  const itemAriaOnly = makeEl(
+    "button",
+    {
+      "aria-label": "Google Workspace, Access Docs and Gmail",
+      id: "at-mentions-v2-item-2",
+      role: "menuitem",
+      type: "button",
+    },
+    [makeEl("div", { "aria-hidden": "true", style: "--x-width: 20px; --x-height: 20px;" }, [])],
+  );
+
+  const groupTitleSpan = makeEl("span", { id: "at-mentions-v2-group-title-0" }, [txt("連接器")]);
+  const headerWrapper = makeEl("div", { "aria-hidden": "true" }, [groupTitleSpan]);
+  const itemsWrap = makeEl("div", { role: "none" }, [item0, item1, itemAriaOnly]);
+  const groupEl = makeEl("div", { "aria-labelledby": "at-mentions-v2-group-title-0", role: "group" }, [
+    headerWrapper,
+    itemsWrap,
+  ]);
+  const menuEl = makeEl("div", { "aria-label": "提及", role: "menu" }, [groupEl]);
+  const searchHint = makeEl("div", { "aria-hidden": "true" }, [
+    makeEl("div", {}, [makeEl("span", { "aria-hidden": "true" }, [txt("search")])]),
+    makeEl("span", {}, [txt("輸入文字即可搜尋更多內容")]),
+  ]);
+  const panel = makeEl("div", { id: "at-mentions-v2-panel" }, [
+    makeEl("div", { role: "presentation" }, [
+      makeEl("div", { role: "group", "data-id": "base-ui-_r_3c_-viewport", tabindex: "-1", "aria-label": "提及" }, [
+        makeEl("div", { role: "presentation" }, [menuEl, searchHint]),
+      ]),
+    ]),
+  ]);
+
+  expect(panel.id).toBe("at-mentions-v2-panel");
+  expect(isMentionPopup(menuEl as any, false)).toBe(true);
+  expect(extractSectionHeaderText(headerWrapper as unknown as Element)).toBe("連接器");
+  expect(isSectionHeaderElement(headerWrapper as unknown as Element)).toBe(true);
+  expect(extractItemLabel(item0 as unknown as Element)).toBe("Gemini Notebook");
+  expect(extractItemLabel(item1 as unknown as Element)).toBe("Verify AI");
+  expect(extractItemLabel(itemAriaOnly as unknown as Element)).toBe("Google Workspace");
+
+  const sections = collectPopupSections(menuEl as unknown as HTMLElement);
+  expect(sections.length).toBe(1);
+  expect(sections[0].sectionLabel).toBe("連接器");
+  expect(sections[0].headerEl).toBe(headerWrapper as unknown as HTMLElement);
+  expect(sections[0].items.map((x) => x.label)).toEqual(["Gemini Notebook", "Verify AI", "Google Workspace"]);
+
+  const defaultRow = pickDefaultMentionRow(sections, new Set(), new Set());
+  expect(defaultRow?.label).toBe("Gemini Notebook");
+
+  const slot0 = findItemIconSlot(item0 as unknown as Element);
+  expect(slot0).toBe(img0 as unknown as HTMLElement);
+  expect(isLeafIconSlot(slot0)).toBe(true);
+  expect(isMissingIconSlot(slot0)).toBe(false);
+
+  expect(isSearchHintFooterLabel("輸入文字即可搜尋更多內容")).toBe(true);
+  expect(isSearchHintFooterLabel("输入文字即可搜索更多内容")).toBe(true);
+  expect(isFixedFooterLabel("輸入文字即可搜尋更多內容")).toBe(true);
+
+  // Verify betterMentions/index.ts observes #at-mentions-v2-panel mutations and constrains cloned proxy <img> icons.
+  const fs = require("node:fs");
+  const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+  expect(bmSrc).toContain("#at-mentions-v2-panel, [id^='at-mentions-']");
+  expect(bmSrc).toContain(".ggpp-bm-proxy-row > img");
 });

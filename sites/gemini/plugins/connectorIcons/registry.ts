@@ -31,6 +31,7 @@ export const UNSAFE_ANCESTOR_SELECTOR = [
   "input",
   '[contenteditable="true"]',
   '[contenteditable=""]',
+  '[data-lexical-editor="true"]',
   ".ql-editor",
   ".edit-rich-textarea",
   ".ggpp-ci-badge",

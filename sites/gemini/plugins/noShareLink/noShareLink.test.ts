@@ -162,4 +162,23 @@ describe("noShareLink Island UI menu detection and CSS rules", () => {
     clearHiddenShareMenuItems(root as unknown as ParentNode);
     expect(byTestId.getAttribute(NO_SHARE_ATTR)).toBeNull();
   });
+
+  test("ignores Share-like items inside Island #at-mentions-v2-panel", () => {
+    const mentionItem = new FakeEl("button", { role: "menuitem", "aria-label": "Share" }, [], "Share");
+    const mentionMenu = new FakeEl("div", { role: "menu" }, [mentionItem]);
+    const mentionPanel = new FakeEl("div", { id: "at-mentions-v2-panel" }, [mentionMenu]);
+    // Patch closest on mentionPanel/menu/item to recognize #at-mentions-v2-panel
+    const origMatches = FakeEl.prototype.matches;
+    FakeEl.prototype.matches = function (sel: string): boolean {
+      if (sel.includes("#at-mentions-v2-panel") && this.attrs.id === "at-mentions-v2-panel") return true;
+      return origMatches.call(this, sel);
+    };
+    try {
+      expect(isShareMenuItem(mentionItem as unknown as Element)).toBe(false);
+      expect(markShareMenuItems(mentionPanel as unknown as ParentNode)).toBe(0);
+      expect(mentionItem.getAttribute(NO_SHARE_ATTR)).toBeNull();
+    } finally {
+      FakeEl.prototype.matches = origMatches;
+    }
+  });
 });

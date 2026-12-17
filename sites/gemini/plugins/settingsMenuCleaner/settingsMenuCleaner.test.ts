@@ -130,4 +130,43 @@ describe("settingsMenuCleaner keyboard navigation skips hidden items", () => {
     expect(stepVisibleSettingsIndex(1, 2, "ArrowDown")).toBe(0);
     expect(stepVisibleSettingsIndex(0, 2, "ArrowUp")).toBe(1);
   });
+
+  test("isSettingsMenuPanel rejects [role='menu'] inside Island #at-mentions-v2-panel", () => {
+    const panel = {
+      tagName: "DIV",
+      className: "",
+      textContent: "Preferences Personal intelligence Keyboard shortcuts",
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+    };
+    expect(isSettingsMenuPanel(panel)).toBe(false);
+  });
+
+  test("extractRowText recovers Island UI aria-hidden visual wrappers via aria-label and non-icon fallback", async () => {
+    const { extractRowText } = await import("./index");
+    const makeIslandRow = (ariaLabel: string | null, innerText: string) => {
+      let strippedHidden = false;
+      const makeClone = () => ({
+        querySelectorAll: (sel: string) => {
+          if (sel.includes("[aria-hidden='true']")) {
+            return [{ remove: () => { strippedHidden = true; } }];
+          }
+          return [];
+        },
+        get textContent() {
+          return strippedHidden ? "" : innerText;
+        },
+      });
+      return {
+        querySelector: () => null,
+        getAttribute: (k: string) => (k === "aria-label" ? ariaLabel : null),
+        cloneNode: () => {
+          strippedHidden = false;
+          return makeClone();
+        },
+      } as unknown as Element;
+    };
+
+    expect(extractRowText(makeIslandRow("Usage limits", "Usage limits"))).toBe("Usage limits");
+    expect(extractRowText(makeIslandRow(null, "Personal intelligence"))).toBe("Personal intelligence");
+  });
 });

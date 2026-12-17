@@ -38,6 +38,93 @@ export function parseConnectorAllowlist(raw: unknown): string[] {
 const CONNECTOR_SECTION_RE = /^(?:connectors?|extensions?|apps?|tools?|连接器|連接器|扩展|擴展|擴充功能|应用|應用|工具)$/i;
 
 /** Merge newly discovered connector labels into an existing list, deduplicating case-insensitively. */
+function isLexicalEditor(editor: Element): boolean {
+  return editor.getAttribute?.("data-lexical-editor") === "true" || editor.hasAttribute?.("data-lexical-editor");
+}
+
+/**
+ * Insert `"@"` into Gemini's composer to open the mention popup without corrupting
+ * Island UI's Lexical editor DOM (`_keyToDOMMap`).
+ */
+export function insertMentionProbe(
+  editor: HTMLElement,
+  gemini?: Pick<GeminiApi, "setEditorText"> | null,
+): void {
+  if (typeof gemini?.setEditorText === "function") {
+    gemini.setEditorText("@", false, { skipPaste: true });
+    return;
+  }
+  editor.focus();
+  if (isLexicalEditor(editor)) {
+    try {
+      const evt =
+        typeof InputEvent !== "undefined"
+          ? new InputEvent("beforeinput", {
+              bubbles: true,
+              cancelable: true,
+              data: "@",
+              inputType: "insertText",
+            })
+          : typeof Event !== "undefined"
+            ? new Event("beforeinput", { bubbles: true, cancelable: true })
+            : null;
+      if (evt) editor.dispatchEvent(evt);
+    } catch {
+      /* ignore in minimal test DOM */
+    }
+    return;
+  }
+  document.execCommand?.("insertText", false, "@");
+  if (!(editor.textContent ?? "").includes("@")) {
+    editor.textContent = "@";
+    editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
+  }
+}
+
+/**
+ * Clear the temporary `"@"` probe from Gemini's composer without calling `execCommand("delete")`
+ * or mutating `editor.textContent` directly on Island UI's Lexical editor.
+ */
+export function clearMentionProbe(
+  editor: HTMLElement,
+  gemini?: Pick<GeminiApi, "setEditorText"> | null,
+): void {
+  if (typeof gemini?.setEditorText === "function") {
+    gemini.setEditorText("");
+    return;
+  }
+  if (isLexicalEditor(editor)) {
+    try {
+      const range = document.createRange();
+      range.selectNodeContents(editor);
+      const sel = getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(range);
+      document.dispatchEvent(new Event("selectionchange"));
+      const evt =
+        typeof InputEvent !== "undefined"
+          ? new InputEvent("beforeinput", {
+              bubbles: true,
+              cancelable: true,
+              inputType: "deleteContentBackward",
+            })
+          : typeof Event !== "undefined"
+            ? new Event("beforeinput", { bubbles: true, cancelable: true })
+            : null;
+      if (evt) editor.dispatchEvent(evt);
+    } catch {
+      /* ignore in minimal test DOM */
+    }
+    return;
+  }
+  document.execCommand?.("selectAll", false);
+  document.execCommand?.("delete", false);
+  if ((editor.textContent ?? "").trim() === "@") {
+    editor.textContent = "";
+    editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+  }
+}
+
 export function mergeDiscoveredConnectors(existing: readonly string[], incoming: readonly string[]): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -386,22 +473,12 @@ export default definePlugin({
       if (beforeText.length > 0) return immediate.length;
 
       try {
-        editor.focus();
-        document.execCommand?.("insertText", false, "@");
-        if (!(editor.textContent ?? "").includes("@")) {
-          editor.textContent = "@";
-          editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
-        }
+        insertMentionProbe(editor, gemini);
         await new Promise<void>((r) => ctx.setTimeout(r, 360));
         const after = extractConnectorsFromDom(document);
         recordDiscovered(after);
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        document.execCommand?.("selectAll", false);
-        document.execCommand?.("delete", false);
-        if ((editor.textContent ?? "").trim() === "@") {
-          editor.textContent = "";
-          editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
-        }
+        clearMentionProbe(editor, gemini);
         return after.length;
       } catch {
         return immediate.length;

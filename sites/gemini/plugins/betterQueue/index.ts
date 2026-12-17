@@ -209,7 +209,7 @@ export default definePlugin({
         if (el.closest(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) continue;
         const btn = el.matches("button") ? el : el.querySelector<HTMLElement>("button") ?? el;
         const r = btn.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) return btn;
+        if (r.width > 0 && r.height > 0 && isVisible(btn)) return btn;
       }
       return null;
     };
@@ -589,7 +589,7 @@ export default definePlugin({
       const wantedModel = cleanModelName(it.model);
       let switchedModel = false;
       try {
-        if (!replying() && m && wantedModel && wantedModel !== before) {
+        if (!replying() && m && wantedModel && wantedModel.toLowerCase() !== before.toLowerCase()) {
           switchedModel = await m.pickByName(wantedModel);
           if (switchedModel) await sleep(250);
         }
@@ -610,13 +610,39 @@ export default definePlugin({
           ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey, []) ?? withInstructions)
           : "";
 
-        const normEditorText = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+        const normEditorText = (s: string) =>
+          s
+            .replace(/\r\n?/g, "\n")
+            .replace(/\u00a0/g, " ")
+            .replace(/[\u200b-\u200d\ufeff]/g, "")
+            .replace(/^[ \t]+$/gm, "")
+            .trim();
         const expectedSendText = normEditorText(sendText);
         const editorHasExpectedText = () => !expectedSendText || normEditorText(gemini.editorText()) === expectedSendText;
+        const isLexicalEditor = () => !!gemini.editor()?.hasAttribute?.("data-lexical-editor");
         const fillComposerText = async () => {
+          if (expectedSendText && editorHasExpectedText()) return;
+          if (!expectedSendText && !normEditorText(gemini.editorText())) return;
+          // Clear any existing draft in its own step so Lexical finishes reconciling the
+          // deletion before we dispatch paste (preventing old+new text concatenation).
+          if (normEditorText(gemini.editorText())) {
+            gemini.setEditorText("");
+            await until(() => !normEditorText(gemini.editorText()), 500);
+          }
+          if (!expectedSendText) return;
           gemini.setEditorText(sendText);
-          if (expectedSendText && !(await until(editorHasExpectedText, 360))) {
-            gemini.setEditorText(sendText, false, { skipPaste: true });
+          if (await until(editorHasExpectedText, 600)) {
+            if (isLexicalEditor()) await sleep(60);
+            return;
+          }
+          // Clear any residual/mismatched text before skipPaste fallback so Lexical never double-inserts.
+          if (normEditorText(gemini.editorText())) {
+            gemini.setEditorText("");
+            await until(() => !normEditorText(gemini.editorText()), 400);
+          }
+          gemini.setEditorText(sendText, false, { skipPaste: true });
+          if ((await until(editorHasExpectedText, 400)) && isLexicalEditor()) {
+            await sleep(60);
           }
         };
 
@@ -628,7 +654,7 @@ export default definePlugin({
           return;
         }
 
-        if (immediate && replying()) {
+        if (immediate && isReplyingNow()) {
           // 1) In Task/Agent mode, Gemini exposes an active Steer/Send button once text/files enter the editor.
           const canSteerLive = await until(canClickSend, files.length ? 3000 : 550);
           if (key() !== resolveKey(k)) return;
@@ -651,7 +677,7 @@ export default definePlugin({
               return;
             }
             const curWantedModel = cleanModelName(curItem.model);
-            if (!switchedModel && m && curWantedModel && curWantedModel !== cleanModelName(m.current())) {
+            if (!switchedModel && m && curWantedModel && curWantedModel.toLowerCase() !== cleanModelName(m.current()).toLowerCase()) {
               switchedModel = await m.pickByName(curWantedModel);
               if (switchedModel) await sleep(250);
             }
@@ -726,20 +752,38 @@ export default definePlugin({
           }
         }
 
-        const started =
-          clicked &&
-          (await until(() => {
-            const curUsers = contentUsers();
-            return hasQueueSendBeenAccepted({
-              prevUserCount: prevCount,
-              prevLastUser,
-              curUsers,
-              editorCleared: hadEditorText && !gemini.editorText().trim(),
-              attachmentsCleared: hadAttachments && !composerHasAttachments(),
-              wasReplying,
-              isReplying: replying(),
-            });
-          }, 6000));
+        const checkAccepted = () => {
+          const curUsers = contentUsers();
+          return hasQueueSendBeenAccepted({
+            prevUserCount: prevCount,
+            prevLastUser,
+            curUsers,
+            editorCleared: hadEditorText && !normEditorText(gemini.editorText()),
+            attachmentsCleared: hadAttachments && !composerHasAttachments(),
+            wasReplying,
+            isReplying: replying(),
+          });
+        };
+
+        let started = clicked && (await until(checkAccepted, 1500));
+        if (!started && clicked && isLexicalEditor() && editorHasExpectedText() && (immediate || !replying())) {
+          // One-shot Lexical Enter fallback if initial send-button click fired before React synced prompt state.
+          const ed = gemini.editor();
+          if (ed) {
+            bypassEnterKey = true;
+            try {
+              ed.focus();
+              ed.dispatchEvent(
+                new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true }),
+              );
+            } finally {
+              bypassEnterKey = false;
+            }
+          }
+        }
+        if (!started && clicked) {
+          started = await until(checkAccepted, 4500);
+        }
 
         const ak = resolveKey(k);
         if (!started) {
@@ -766,7 +810,7 @@ export default definePlugin({
             }
           })();
         }
-        if (switchedModel && m && cleanModelName(curItem.model) && before && before !== cleanModelName(curItem.model) && key() === ak) await m.pickByName(before);
+        if (switchedModel && m && cleanModelName(curItem.model) && before && before.toLowerCase() !== cleanModelName(curItem.model).toLowerCase() && key() === ak) await m.pickByName(before);
       } catch (e) {
         ctx.log.error("sending a queued message failed", e);
         paused.add(resolveKey(k));

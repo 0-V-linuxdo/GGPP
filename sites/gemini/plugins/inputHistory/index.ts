@@ -12,7 +12,36 @@ import type { UiApi } from "../ui";
 const DEDUPE_MS = 2000;
 const SETTLE_MS = 120;
 
-const normalize = (t: string) => t.replace(/​/g, "").replace(/\r\n?/g, "\n").trim();
+const MENTION_POPUP_OPEN_SEL = "#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu";
+
+/** Normalize composer text across Quill and Island UI Lexical (`\u00a0` blank lines / NBSP runs). */
+export const normalizeHistoryText = (t: string) =>
+  t
+    .replace(/\u200b/g, "")
+    .replace(/\u00a0/g, " ")
+    .replace(/\r\n?/g, "\n")
+    .replace(/^[ \t]+$/gm, "")
+    .trim();
+
+const normalize = normalizeHistoryText;
+
+/** True while Gemini's `@` mention popup is visibly open so ArrowUp/ArrowDown navigate the popup. */
+export function isMentionPopupOpen(root: ParentNode = document): boolean {
+  if (!root || typeof root.querySelectorAll !== "function") return false;
+  const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_OPEN_SEL));
+  for (const el of popups) {
+    if (el.hidden || el.getAttribute("aria-hidden") === "true") continue;
+    if (el.style?.display === "none" || el.style?.visibility === "hidden") continue;
+    try {
+      const cs = typeof getComputedStyle === "function" ? getComputedStyle(el) : null;
+      if (cs && (cs.display === "none" || cs.visibility === "hidden")) continue;
+    } catch {
+      /* ignore in minimal test DOM */
+    }
+    return true;
+  }
+  return false;
+}
 
 export default definePlugin({
   id: "inputHistory",
@@ -242,6 +271,7 @@ export default definePlugin({
         return;
       }
       if ((e.key !== "ArrowUp" && e.key !== "ArrowDown") || e.shiftKey || e.ctrlKey || e.metaKey || modalOpen) return;
+      if (isMentionPopupOpen(document)) return;
       const up = e.key === "ArrowUp";
       if (!e.altKey && !caretAtEdge(ed, up)) return;
 

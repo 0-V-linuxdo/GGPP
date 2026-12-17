@@ -5,19 +5,36 @@ import { I } from "../../../../src/lib/icons";
 
 /** Hide the Gemini skills (or Gems) you name from lists and menus. Hiding only; nothing is deleted. */
 
-const ROW = "gem-menu-item, [role='menuitem'], [role='option'], [role='listitem'], mat-list-item, gem-nav-list-item, mat-card, li, tr, a";
+const ROW = "button[id^='at-mentions-v2-item-'], gem-menu-item, [role='menuitem'], [role='option'], [role='listitem'], mat-list-item, gem-nav-list-item, mat-card, li, tr, a";
 const CARDISH = /card|item|tile|row|chip|skill|gem/i;
+/** Tailwind utility classes that contain "item"/"row" but are layout helpers, not row containers. */
+const TAILWIND_LAYOUT_TOKEN_RE = /^(?:(?:[a-z0-9_-]+:)*)(?:items|flex-row|row-span|row-start|row-end|auto-rows|grid-rows)(?:-|$)/i;
+const ARIA_LABEL_ROW_SEL = "button[id^='at-mentions-v2-item-'][aria-label], [role='menuitem'][aria-label], [role='option'][aria-label], gem-menu-item[aria-label]";
 
-/** The smallest card or row around a title: a known row element, or a card-like block that isn't a whole section. */
-function container(el: HTMLElement | null): HTMLElement | null {
+function hasCardishClass(el: Element): boolean {
+  const tokens = classString(el).split(/\s+/).filter(Boolean);
+  return tokens.some((tok) => !TAILWIND_LAYOUT_TOKEN_RE.test(tok) && CARDISH.test(tok));
+}
+
+/** The smallest card or row around a title: prefer an explicit row element over a card-like layout wrapper. */
+export function findSkillRowContainer(el: HTMLElement | null): HTMLElement | null {
+  const vw =
+    (typeof document !== "undefined" ? document.documentElement?.clientWidth : 0) ||
+    (typeof innerWidth === "number" ? innerWidth : 0) ||
+    Number.POSITIVE_INFINITY;
+  let cardFallback: HTMLElement | null = null;
   for (let cur = el, depth = 0; cur && cur !== document.body && depth < 10; cur = cur.parentElement, depth++) {
     const r = cur.getBoundingClientRect();
-    const vw = document.documentElement.clientWidth || innerWidth || Number.POSITIVE_INFINITY;
-    if (r.height > 420 || r.width > vw * 0.8) return null;
-    if (cur.matches(ROW) || CARDISH.test(cur.tagName) || CARDISH.test(classString(cur))) return cur;
+    if (r.height > 420 || r.width > vw * 0.8) break;
+    if (cur.matches(ROW)) return cur;
+    if (!cardFallback && (CARDISH.test(cur.tagName) || hasCardishClass(cur))) {
+      cardFallback = cur;
+    }
   }
-  return null;
+  return cardFallback;
 }
+
+const container = findSkillRowContainer;
 
 export default definePlugin({
   id: "skillBlocker",
@@ -48,6 +65,16 @@ export default definePlugin({
         row.style.setProperty("display", "none", "important");
         row.dataset.ggppBlocked = "1";
         hidden.add(row);
+      }
+      // Also match Island UI mention/menu buttons whose accessible name lives on aria-label
+      // while visual text is split or wrapped inside aria-hidden="true" descendants.
+      for (const el of Array.from(document.querySelectorAll<HTMLElement>(ARIA_LABEL_ROW_SEL))) {
+        if (hidden.has(el) || el.closest?.(SKIP_SCOPE)) continue;
+        const label = el.getAttribute("aria-label")?.trim().toLowerCase();
+        if (!label || !names.has(label)) continue;
+        el.style.setProperty("display", "none", "important");
+        el.dataset.ggppBlocked = "1";
+        hidden.add(el);
       }
     };
     let timer: ReturnType<typeof setTimeout> | undefined;

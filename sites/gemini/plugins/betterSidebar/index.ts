@@ -856,6 +856,7 @@ export default definePlugin({
 
       function syncMenu(menu: HTMLElement) {
         if (mutatingMenu) return;
+        if (menu.closest?.("#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu")) return;
         if (menu.tagName.toLowerCase() !== "gem-menu") {
           syncIslandMenu(menu);
           return;

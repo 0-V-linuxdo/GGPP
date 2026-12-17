@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  clearMentionProbe,
   findConnectorContinueCard,
   findMcpDialogAction,
+  insertMentionProbe,
   matchesAllowlist,
   mergeDiscoveredConnectors,
   parseConnectorAllowlist,
@@ -210,5 +212,62 @@ describe("autoConnectConnector helpers", () => {
     expect(
       mergeDiscoveredConnectors(["Webcodex", "Tabbit MCP"], ["@webcodex", "  Helium DevTools  ", "Macbook RDC", ""]),
     ).toEqual(["Webcodex", "Tabbit MCP", "Helium DevTools", "Macbook RDC"]);
+  });
+
+  test("insertMentionProbe and clearMentionProbe delegate to gemini.setEditorText without mutating Lexical DOM", () => {
+    const calls: Array<{ text: string; append?: boolean; opts?: { skipPaste?: boolean } }> = [];
+    let mutatedTextContent = false;
+    const lexicalEditor = {
+      getAttribute: (name: string) => (name === "data-lexical-editor" ? "true" : null),
+      hasAttribute: (name: string) => name === "data-lexical-editor",
+      focus: () => {},
+      dispatchEvent: () => true,
+      get textContent() {
+        return "";
+      },
+      set textContent(_v: string) {
+        mutatedTextContent = true;
+      },
+    } as unknown as HTMLElement;
+
+    const gemini = {
+      setEditorText(text: string, append?: boolean, opts?: { skipPaste?: boolean }) {
+        calls.push({ text, append, opts });
+        return true;
+      },
+    };
+
+    insertMentionProbe(lexicalEditor, gemini);
+    clearMentionProbe(lexicalEditor, gemini);
+
+    expect(calls).toEqual([
+      { text: "@", append: false, opts: { skipPaste: true } },
+      { text: "", append: undefined, opts: undefined },
+    ]);
+    expect(mutatedTextContent).toBe(false);
+  });
+
+  test("insertMentionProbe on Lexical without gemini API never mutates textContent directly", () => {
+    let mutatedTextContent = false;
+    const dispatched: string[] = [];
+    const lexicalEditor = {
+      getAttribute: (name: string) => (name === "data-lexical-editor" ? "true" : null),
+      hasAttribute: (name: string) => name === "data-lexical-editor",
+      focus: () => {},
+      dispatchEvent: (e: Event) => {
+        dispatched.push(`${e.type}:${(e as InputEvent).inputType ?? ""}`);
+        return true;
+      },
+      get textContent() {
+        return "";
+      },
+      set textContent(_v: string) {
+        mutatedTextContent = true;
+      },
+    } as unknown as HTMLElement;
+
+    insertMentionProbe(lexicalEditor, null);
+    expect(mutatedTextContent).toBe(false);
+    expect(dispatched.some((d) => d.startsWith("beforeinput:"))).toBe(true);
   });
 });

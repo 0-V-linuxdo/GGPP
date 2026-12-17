@@ -155,6 +155,7 @@ const EXCLUDED_ANCESTOR_SEL = [
   ".ggpp-native-flyout",
   ".ggpp-modal",
   ".ggpp-menu",
+  "#at-mentions-v2-panel",
   "at-mentions-menu",
   "at-mention-menu",
   "mention-menu",

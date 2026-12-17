@@ -477,10 +477,13 @@ function applyContentEditableCompletion(root: HTMLElement, token: ActiveAtMentio
   root.dispatchEvent(new Event("change", { bubbles: true }));
 }
 
-function extractNativeIconUrl(row: HTMLElement): string | undefined {
+export function extractNativeIconUrl(row: HTMLElement): string | undefined {
   const slot = findItemIconSlot(row);
   const scope = slot ?? row;
-  const imgs = Array.from(scope.querySelectorAll("img"));
+  const imgs =
+    scope.tagName?.toLowerCase() === "img"
+      ? [scope as HTMLImageElement]
+      : Array.from(scope.querySelectorAll("img"));
   for (const img of imgs) {
     if (img.closest(".ggpp-bm-icon")) continue;
     const src = (img.getAttribute("src") || img.src || "").trim();
@@ -502,7 +505,7 @@ function harvestNativeMentionPopups(): MentionCatalogEntry[] {
   for (const popup of popups) {
     const sections = collectPopupSections(popup);
     for (const sec of sections) {
-      const sectionLabel = (sec.headerEl?.textContent ?? "").trim() || "Connectors";
+      const sectionLabel = sec.sectionLabel || (sec.headerEl?.textContent ?? "").trim() || "Connectors";
       const sectionKey = sec.sectionKey || normalizeMentionKey(sectionLabel) || "connectors";
       for (const item of sec.items) {
         if (item.fixedFooter || isFixedFooterLabel(item.label)) continue;

@@ -220,7 +220,7 @@ const FIXED_FOOTER_RE =
   /^(?:view all connectors?|manage connectors?|all connectors?|browse connectors?|explore gems?|create (?:a )?style|view all styles?|查看所有连接器|查看所有連接器|檢視所有連接器|管理连接器|管理連接器|所有连接器|所有連接器|浏览连接器|瀏覽連接器|查看所有样式|查看所有樣式|檢視所有樣式|创建样式|建立樣式|查看全部|檢視全部)$/i;
 
 const SEARCH_HINT_FOOTER_RE =
-  /^(?:type to search(?: for more(?: connectors?| styles?| items?| tools?| extensions?)?)?|search(?: for)? more(?: connectors?| styles?)?|search connectors?|输入(?:内容)?以?搜索更多(?:连接器|样式)?|键入(?:内容)?以?搜索更多(?:连接器|样式)?|搜索更多(?:连接器|样式)?|輸入(?:內容)?以?搜尋更多(?:連接器|樣式)?|鍵入(?:內容)?以?搜尋更多(?:連接器|樣式)?|搜尋更多(?:連接器|樣式)?)(?:\.{3}|…)?$/i;
+  /^(?:type to search(?: for more(?: connectors?| styles?| items?| tools?| extensions?)?)?|search(?: for)? more(?: connectors?| styles?)?|search connectors?|输入(?:文字|内容)?(?:即可|以)?搜索更多(?:内容|连接器|样式)?|键入(?:文字|内容)?(?:即可|以)?搜索更多(?:内容|连接器|样式)?|搜索更多(?:内容|连接器|样式)?|輸入(?:文字|內容)?(?:即可|以)?搜尋更多(?:內容|連接器|樣式)?|鍵入(?:文字|內容)?(?:即可|以)?搜尋更多(?:內容|連接器|樣式)?|搜尋更多(?:內容|連接器|樣式)?)(?:\.{3}|…)?$/i;
 
 /** Non-selectable search-hint footer rows like "Type to search for more" at the bottom of Connectors. */
 export function isSearchHintFooterLabel(label: string): boolean {

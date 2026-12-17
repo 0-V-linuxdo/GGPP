@@ -15,9 +15,17 @@ export const RSB_ORIG_TITLE_ATTR = "data-ggpp-rsb-orig-title";
 export const RSB_ICON_CLASS = "ggpp-rsb-icon";
 
 /** Right-panel / right-sidebar 24x24 icon paths (outer rounded frame + right panel divider). */
+export const RSB_KIND_ATTR = "data-ggpp-rsb-kind";
+
 export const RIGHT_SIDEBAR_ICON_PATHS = [
   "M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z",
   "M15 4v16",
+] as const;
+
+/** Laptop / Computer 24x24 icon paths for collapsing the top-bar Computer pill into an icon button. */
+export const COMPUTER_ICON_PATHS = [
+  "M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10H4V6z",
+  "M2 19h20",
 ] as const;
 
 const IGNORED_TEXT_HOST_SEL = [
@@ -65,9 +73,6 @@ const EXCLUDED_CONTROL_SEL = [
   ".cdk-overlay-container",
   "a[href*='accounts.google.com']",
   "[class*='gb_']",
-  "[data-test-id*='computer' i]",
-  "[data-test-id*='virtual-machine' i]",
-  "[data-test-id*='sandbox-viewer' i]",
   "[data-test-id='conversation-actions-menu-icon-button']",
   "[data-testid='conversation-actions-menu-icon-button']",
   "[data-test-id='spark-thinking-steps-header']",
@@ -79,17 +84,26 @@ const EXCLUDED_CONTROL_SEL = [
 ].join(", ");
 
 const EXCLUDED_ARIA_RE =
-  /^(?:(?:open sidebar|close sidebar|main menu|google account|google apps|share|new chat|temporary chat|more options|conversation actions|computer|open computer|show computer|view computer|hide computer)\b|打开侧边栏|開啟側邊欄|打開側邊欄|关闭侧边栏|關閉側邊欄|主菜单|主選單|Google\s*账号|Google\s*帳戶|Google\s*应用|Google\s*應用程式|分享|发起新对话|發起新對話|新对话|新對話|临时对话|臨時對話|暫時對話|更多选项|更多選項|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦)/i;
+  /^(?:(?:open sidebar|close sidebar|main menu|google account|google apps|share|new chat|temporary chat|more options|conversation actions)\b|打开侧边栏|開啟側邊欄|打開側邊欄|关闭侧边栏|關閉側邊欄|主菜单|主選單|Google\s*账号|Google\s*帳戶|Google\s*应用|Google\s*應用程式|分享|发起新对话|發起新對話|新对话|新對話|临时对话|臨時對話|暫時對話|更多选项|更多選項)/i;
 
-const EXCLUDED_COMPUTER_LABEL_RE =
-  /^(?:(?:computer|open computer|show computer|view computer|hide computer)\b|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦)/i;
+const COMPUTER_CONTROL_SEL = [
+  "[data-test-id*='computer' i]",
+  "[data-testid*='computer' i]",
+  "[data-test-id*='virtual-machine' i]",
+  "[data-testid*='virtual-machine' i]",
+  "[data-test-id*='sandbox-viewer' i]",
+  "[data-testid*='sandbox-viewer' i]",
+].join(", ");
+
+const COMPUTER_LABEL_RE =
+  /^(?:(?:computer|open computer|show computer|view computer|hide computer|sandbox|virtual machine)\b|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦)/i;
 
 const EXCLUDED_PROMO_TEXT_RE =
   /^(?:(?:upgrade|try gemini|get app|subscribe|google one|get gemini)\b|升级|升級|试用|試用|获取应用|取得應用程式|訂閱)/i;
 
 const ICON_HOST_SEL = "mat-icon, gem-icon, .google-symbols, .lumi-symbols, .material-icons, span[aria-hidden='true']";
 
-const EXCLUDED_COMPUTER_ICON_RE =
+const COMPUTER_ICON_RE =
   /^(?:computer|desktop_windows|desktop_mac|laptop|laptop_mac|laptop_windows|laptop_chromebook)$/i;
 
 const EXPLICIT_RIGHT_PANEL_SEL = [
@@ -146,7 +160,7 @@ function extractRawText(node: Node): string {
   return acc;
 }
 
-function hasExcludedComputerIcon(btn: Element): boolean {
+function hasComputerIcon(btn: Element): boolean {
   let icons: Element[] = [];
   try {
     icons = [...(btn.querySelectorAll?.(ICON_HOST_SEL) ?? [])];
@@ -156,11 +170,29 @@ function hasExcludedComputerIcon(btn: Element): boolean {
   for (const icon of icons) {
     for (const attr of ["fonticon", "data-mat-icon-name", "svgicon", "name"]) {
       const val = icon.getAttribute?.(attr)?.trim();
-      if (val && EXCLUDED_COMPUTER_ICON_RE.test(val)) return true;
+      if (val && COMPUTER_ICON_RE.test(val)) return true;
     }
     const ligature = extractRawText(icon).replace(/\s+/g, " ").trim();
-    if (ligature && EXCLUDED_COMPUTER_ICON_RE.test(ligature)) return true;
+    if (ligature && COMPUTER_ICON_RE.test(ligature)) return true;
   }
+  return false;
+}
+
+export function isComputerEntryButton(btn: Element): boolean {
+  try {
+    if (btn.matches?.(COMPUTER_CONTROL_SEL) || btn.closest?.(COMPUTER_CONTROL_SEL)) return true;
+  } catch {
+    /* ignore minimal test DOMs */
+  }
+  if (hasComputerIcon(btn)) return true;
+  const origAria = btn.getAttribute?.(RSB_ORIG_ARIA_ATTR)?.trim() ?? "";
+  const curAria = btn.getAttribute?.("aria-label")?.trim() ?? "";
+  if ((origAria && COMPUTER_LABEL_RE.test(origAria)) || (curAria && COMPUTER_LABEL_RE.test(curAria))) return true;
+  const origTitle = btn.getAttribute?.(RSB_ORIG_TITLE_ATTR)?.trim() ?? "";
+  const curTitle = btn.getAttribute?.("title")?.trim() ?? "";
+  if ((origTitle && COMPUTER_LABEL_RE.test(origTitle)) || (curTitle && COMPUTER_LABEL_RE.test(curTitle))) return true;
+  const text = extractButtonVisibleText(btn);
+  if (text && COMPUTER_LABEL_RE.test(text)) return true;
   return false;
 }
 
@@ -220,25 +252,14 @@ export function isExcludedTopBarControl(btn: Element): boolean {
   const cls = typeof (btn as HTMLElement).className === "string" ? (btn as HTMLElement).className : "";
   if (/\b(?:ggpp-|temp-chat|adv-upsell|gb_)\S*/i.test(cls)) return true;
 
-  if (hasExcludedComputerIcon(btn)) return true;
-
   const origAria = btn.getAttribute?.(RSB_ORIG_ARIA_ATTR)?.trim() ?? "";
   const curAria = btn.getAttribute?.("aria-label")?.trim() ?? "";
   if ((origAria && EXCLUDED_ARIA_RE.test(origAria)) || (curAria && EXCLUDED_ARIA_RE.test(curAria))) {
     return true;
   }
 
-  const origTitle = btn.getAttribute?.(RSB_ORIG_TITLE_ATTR)?.trim() ?? "";
-  const curTitle = btn.getAttribute?.("title")?.trim() ?? "";
-  if (
-    (origTitle && EXCLUDED_COMPUTER_LABEL_RE.test(origTitle)) ||
-    (curTitle && EXCLUDED_COMPUTER_LABEL_RE.test(curTitle))
-  ) {
-    return true;
-  }
-
   const text = extractButtonVisibleText(btn);
-  if (text && (EXCLUDED_PROMO_TEXT_RE.test(text) || EXCLUDED_COMPUTER_LABEL_RE.test(text))) {
+  if (text && EXCLUDED_PROMO_TEXT_RE.test(text)) {
     return true;
   }
 
@@ -253,9 +274,11 @@ export function isRightSidebarEntryCandidate(btn: Element): boolean {
 
   let explicitMatch = false;
   try {
-    explicitMatch = !!(btn.matches?.(EXPLICIT_RIGHT_PANEL_SEL) || btn.closest?.(EXPLICIT_RIGHT_PANEL_SEL));
+    explicitMatch =
+      !!(btn.matches?.(EXPLICIT_RIGHT_PANEL_SEL) || btn.closest?.(EXPLICIT_RIGHT_PANEL_SEL)) ||
+      isComputerEntryButton(btn);
   } catch {
-    explicitMatch = false;
+    explicitMatch = isComputerEntryButton(btn);
   }
 
   const text = extractButtonVisibleText(btn);
@@ -342,10 +365,11 @@ export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLE
   return out;
 }
 
-function createRightSidebarIcon(doc: Document): HTMLElement {
+function createCompactTopBarIcon(doc: Document, kind: "sidebar" | "computer"): HTMLElement {
   const wrap = doc.createElement("span");
   wrap.className = RSB_ICON_CLASS;
   wrap.setAttribute("aria-hidden", "true");
+  wrap.setAttribute(RSB_KIND_ATTR, kind);
   const ns = "http://www.w3.org/2000/svg";
   const svg = doc.createElementNS(ns, "svg");
   svg.setAttribute("viewBox", "0 0 24 24");
@@ -356,7 +380,8 @@ function createRightSidebarIcon(doc: Document): HTMLElement {
   svg.setAttribute("stroke-width", "1.8");
   svg.setAttribute("stroke-linecap", "round");
   svg.setAttribute("stroke-linejoin", "round");
-  for (const d of RIGHT_SIDEBAR_ICON_PATHS) {
+  const paths = kind === "computer" ? COMPUTER_ICON_PATHS : RIGHT_SIDEBAR_ICON_PATHS;
+  for (const d of paths) {
     const p = doc.createElementNS(ns, "path");
     p.setAttribute("d", d);
     svg.append(p);
@@ -384,8 +409,12 @@ export function compactifyRightSidebarButton(btn: HTMLElement): void {
   if (btn.getAttribute("data-ggpp-tooltip-pos") !== "below") btn.setAttribute("data-ggpp-tooltip-pos", "below");
   if (btn.getAttribute("aria-label") !== label) btn.setAttribute("aria-label", label);
 
-  if (!btn.querySelector(`.${RSB_ICON_CLASS}`)) {
-    btn.append(createRightSidebarIcon(doc));
+  const kind: "sidebar" | "computer" = isComputerEntryButton(btn) ? "computer" : "sidebar";
+  if (btn.getAttribute(RSB_KIND_ATTR) !== kind) btn.setAttribute(RSB_KIND_ATTR, kind);
+  const existingIcon = btn.querySelector(`.${RSB_ICON_CLASS}`);
+  if (!existingIcon || existingIcon.getAttribute(RSB_KIND_ATTR) !== kind) {
+    existingIcon?.remove();
+    btn.append(createCompactTopBarIcon(doc, kind));
   }
 
   const parent = btn.parentElement;
@@ -397,6 +426,7 @@ export function compactifyRightSidebarButton(btn: HTMLElement): void {
 export function restoreRightSidebarButton(btn: HTMLElement): void {
   btn.querySelectorAll(`.${RSB_ICON_CLASS}`).forEach((n) => n.remove());
   btn.removeAttribute(RSB_ATTR);
+  btn.removeAttribute(RSB_KIND_ATTR);
   btn.removeAttribute("data-ggpp-tooltip");
   btn.removeAttribute("data-ggpp-tooltip-pos");
 

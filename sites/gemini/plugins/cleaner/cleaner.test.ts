@@ -248,4 +248,16 @@ describe("cleaner Island UI hideLockedModels & hidePromoGreeting", () => {
     clearCleanerMarks(root as unknown as ParentNode);
     expect(promoByTestId.getAttribute(CLEANER_PROMO_ATTR)).toBeNull();
   });
+
+  test("isLockedModelMenuItem ignores locked rows inside Island #at-mentions-v2-panel", () => {
+    const lockedMentionItem = {
+      matches: (sel: string) => sel.includes("[role='menuitem']"),
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+      querySelector: () => null,
+      querySelectorAll: () => [{ childElementCount: 0, textContent: "lock" }],
+      textContent: "lock Private Connector",
+    } as unknown as Element;
+    expect(isLockedModelMenuItem(lockedMentionItem)).toBe(false);
+  });
 });

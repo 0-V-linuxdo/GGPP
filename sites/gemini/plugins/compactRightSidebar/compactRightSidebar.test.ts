@@ -6,6 +6,7 @@ import {
   isRightSidebarEntryCandidate,
   restoreRightSidebarButton,
   RSB_ATTR,
+  RSB_KIND_ATTR,
   RSB_ICON_CLASS,
   RSB_WRAP_ATTR,
   syncRightSidebarButtons,
@@ -258,7 +259,7 @@ describe("compactRightSidebar", () => {
     expect(customWrap.hasAttribute(RSB_WRAP_ATTR)).toBe(false);
   });
 
-  test("excludes Computer and Chinese Computer top-bar pills while keeping genuine right-sidebar pills", () => {
+  test("collapses Computer and Chinese Computer top-bar pills with dedicated computer icon alongside right-sidebar pills", () => {
     const computerBtn = makeEl("button", {
       className: "mdc-button",
       attrs: { title: "Computer" },
@@ -283,36 +284,16 @@ describe("compactRightSidebar", () => {
       attrs: { "data-test-id": "sandbox-viewer-toggle" },
       kids: [makeEl("span", { className: "mdc-button__label", kids: ["Sandbox"] })],
     });
-    const testIdComputerWrap = makeEl("div", {
-      attrs: { "data-test-id": "agent-virtual-machine-entry" },
-      kids: [
-        makeEl("button", {
-          className: "mdc-button",
-          kids: [makeEl("span", { className: "mdc-button__label", kids: ["Session"] })],
-        }),
-      ],
-    });
     const iconLigatureBtn = makeEl("button", {
       className: "mdc-button",
       kids: [
-        makeEl("mat-icon", { kids: ["desktop_windows"] }),
-        makeEl("span", { className: "mdc-button__label", kids: ["Environment"] }),
+        makeEl("mat-icon", { kids: ["laptop_mac"] }),
+        makeEl("span", { className: "mdc-button__label", kids: ["Workspace"] }),
       ],
     });
-    const gemIconAttrBtn = makeEl("button", {
-      className: "mdc-button",
-      kids: [
-        makeEl("gem-icon", { attrs: { fonticon: "laptop" } }),
-        makeEl("span", { className: "mdc-button__label", kids: ["Host"] }),
-      ],
-    });
-
     const gettingStartedBtn = makeEl("button", {
       className: "mdc-button",
-      kids: [
-        makeEl("mat-icon", { kids: ["dock_to_left"] }),
-        makeEl("span", { className: "mdc-button__label", kids: ["Getting started"] }),
-      ],
+      kids: [makeEl("span", { className: "mdc-button__label", kids: ["Getting started"] })],
     });
     const tasksBtn = makeEl("button", {
       className: "mdc-button",
@@ -322,14 +303,6 @@ describe("compactRightSidebar", () => {
       className: "mdc-button",
       kids: [makeEl("span", { className: "mdc-button__label", kids: ["Files"] })],
     });
-    const moreHost = makeEl("conversation-actions-icon", {
-      kids: [
-        makeEl("button", {
-          attrs: { "aria-label": "More options" },
-          kids: [makeEl("mat-icon", { kids: ["more_vert"] })],
-        }),
-      ],
-    });
     const topBar = makeEl("top-bar-actions", {
       kids: [
         computerBtn,
@@ -337,61 +310,53 @@ describe("compactRightSidebar", () => {
         zhOpenComputerBtn,
         ariaComputerBtn,
         testIdVmBtn,
-        testIdComputerWrap,
         iconLigatureBtn,
-        gemIconAttrBtn,
         gettingStartedBtn,
         tasksBtn,
         filesBtn,
-        moreHost,
       ],
     });
     const root = makeEl("div", { kids: [topBar] });
 
-    const found = findRightSidebarEntryButtons(root as unknown as ParentNode);
-    expect(found).toHaveLength(3);
-    expect(found).toContain(gettingStartedBtn as unknown as HTMLElement);
-    expect(found).toContain(tasksBtn as unknown as HTMLElement);
-    expect(found).toContain(filesBtn as unknown as HTMLElement);
-
     syncRightSidebarButtons(root as unknown as ParentNode);
-    expect(computerBtn.hasAttribute(RSB_ATTR)).toBe(false);
-    expect(zhComputerBtn.hasAttribute(RSB_ATTR)).toBe(false);
-    expect(iconLigatureBtn.hasAttribute(RSB_ATTR)).toBe(false);
-    expect(gemIconAttrBtn.hasAttribute(RSB_ATTR)).toBe(false);
-    expect(gettingStartedBtn.getAttribute(RSB_ATTR)).toBe("1");
-    expect(tasksBtn.getAttribute(RSB_ATTR)).toBe("1");
-    expect(filesBtn.getAttribute(RSB_ATTR)).toBe("1");
+    for (const c of [computerBtn, zhComputerBtn, zhOpenComputerBtn, ariaComputerBtn, testIdVmBtn, iconLigatureBtn]) {
+      expect(c.getAttribute(RSB_ATTR)).toBe("1");
+      expect(c.getAttribute(RSB_KIND_ATTR)).toBe("computer");
+      expect(c.querySelector(`.${RSB_ICON_CLASS}`)?.getAttribute(RSB_KIND_ATTR)).toBe("computer");
+    }
+    expect(computerBtn.getAttribute("data-ggpp-tooltip")).toBe("Computer");
+    expect(zhComputerBtn.getAttribute("data-ggpp-tooltip")).toBe("电脑");
+    for (const s of [gettingStartedBtn, tasksBtn, filesBtn]) {
+      expect(s.getAttribute(RSB_ATTR)).toBe("1");
+      expect(s.getAttribute(RSB_KIND_ATTR)).toBe("sidebar");
+      expect(s.querySelector(`.${RSB_ICON_CLASS}`)?.getAttribute(RSB_KIND_ATTR)).toBe("sidebar");
+    }
   });
 
-  test("syncRightSidebarButtons restores a previously compactified button if it changes to Computer", () => {
+  test("syncRightSidebarButtons switches icon kind when a reused button changes from Tasks to Computer", () => {
     const labelSpan = makeEl("span", { className: "mdc-button__label", kids: ["Tasks"] });
     const reusedBtn = makeEl("button", {
       attrs: { title: "Tasks" },
       kids: [labelSpan],
     });
-    const customWrap = makeEl("remy-panel-entry", { kids: [reusedBtn] });
-    const moreHost = makeEl("conversation-actions-icon", {
-      kids: [makeEl("button", { attrs: { "aria-label": "More options" } })],
-    });
-    const topBar = makeEl("top-bar-actions", { kids: [customWrap, moreHost] });
+    const customWrap = makeEl("task-panel-entry", { kids: [reusedBtn] });
+    const topBar = makeEl("top-bar-actions", { kids: [customWrap] });
     const root = makeEl("div", { kids: [topBar] });
 
     syncRightSidebarButtons(root as unknown as ParentNode);
     expect(reusedBtn.getAttribute(RSB_ATTR)).toBe("1");
-    expect(reusedBtn.querySelector(`.${RSB_ICON_CLASS}`)).not.toBeNull();
-    expect(customWrap.getAttribute(RSB_WRAP_ATTR)).toBe("1");
+    expect(reusedBtn.getAttribute(RSB_KIND_ATTR)).toBe("sidebar");
+    expect(reusedBtn.querySelector(`.${RSB_ICON_CLASS}`)?.getAttribute(RSB_KIND_ATTR)).toBe("sidebar");
 
-    // Simulate Angular reusing the button node for "Computer"
+    // Simulate Angular/React reusing the button node for "Computer"
     labelSpan.childNodes = [makeText("Computer")];
     labelSpan.childNodes[0].parentElement = labelSpan;
 
     syncRightSidebarButtons(root as unknown as ParentNode);
-    expect(reusedBtn.hasAttribute(RSB_ATTR)).toBe(false);
-    expect(reusedBtn.hasAttribute("data-ggpp-tooltip")).toBe(false);
-    expect(reusedBtn.querySelector(`.${RSB_ICON_CLASS}`)).toBeNull();
-    expect(customWrap.hasAttribute(RSB_WRAP_ATTR)).toBe(false);
-    expect(reusedBtn.getAttribute("title")).toBe("Tasks");
+    expect(reusedBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(reusedBtn.getAttribute(RSB_KIND_ATTR)).toBe("computer");
+    expect(reusedBtn.getAttribute("data-ggpp-tooltip")).toBe("Computer");
+    expect(reusedBtn.querySelector(`.${RSB_ICON_CLASS}`)?.getAttribute(RSB_KIND_ATTR)).toBe("computer");
   });
 
   test("compacts Getting started and other right-sidebar pills even when body/html/layout ancestors carry ggpp-* state classes", () => {
@@ -438,20 +403,23 @@ describe("compactRightSidebar", () => {
     });
 
     const found = findRightSidebarEntryButtons(html as unknown as ParentNode);
-    expect(found).toHaveLength(2);
+    expect(found).toHaveLength(3);
     expect(found).toContain(gettingStartedBtn as unknown as HTMLElement);
     expect(found).toContain(openSidePanelBtn as unknown as HTMLElement);
+    expect(found).toContain(computerBtn as unknown as HTMLElement);
     expect(found).not.toContain(starInnerBtn as unknown as HTMLElement);
-    expect(found).not.toContain(computerBtn as unknown as HTMLElement);
 
     syncRightSidebarButtons(html as unknown as ParentNode);
     expect(gettingStartedBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(gettingStartedBtn.getAttribute(RSB_KIND_ATTR)).toBe("sidebar");
     expect(gettingStartedBtn.getAttribute("data-ggpp-tooltip")).toBe("Getting started");
-    expect(gettingStartedBtn.querySelector(`.${RSB_ICON_CLASS}`)).not.toBeNull();
     expect(openSidePanelBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(openSidePanelBtn.getAttribute(RSB_KIND_ATTR)).toBe("sidebar");
     expect(openSidePanelBtn.getAttribute("data-ggpp-tooltip")).toBe("Open side panel");
+    expect(computerBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(computerBtn.getAttribute(RSB_KIND_ATTR)).toBe("computer");
+    expect(computerBtn.getAttribute("data-ggpp-tooltip")).toBe("Computer");
     expect(starInnerBtn.hasAttribute(RSB_ATTR)).toBe(false);
-    expect(computerBtn.hasAttribute(RSB_ATTR)).toBe(false);
   });
 
   test("does NOT scan [data-header-mode] chat-container on New Chat, while still finding Island UI remy-plan-pill next to conversation-actions-menu-icon-button", () => {
@@ -509,7 +477,7 @@ describe("compactRightSidebar", () => {
 });
 
 describe("compactRightSidebar Traditional Chinese exclusions", () => {
-  test("excludes zh-TW 電腦 top-bar pill while keeping genuine right-sidebar pills", () => {
+  test("collapses zh-TW 電腦 top-bar pill with computer icon alongside right-sidebar pills", () => {
     const computerBtn = makeEl("button", {
       attrs: { "aria-label": "電腦" },
       kids: [makeEl("span", { kids: ["電腦"] })],
@@ -522,8 +490,11 @@ describe("compactRightSidebar Traditional Chinese exclusions", () => {
       kids: [computerBtn, rsbBtn],
     });
     const root = makeEl("div", { kids: [topBar] });
-    const found = findRightSidebarEntryButtons(root as unknown as ParentNode);
-    expect(found).toContain(rsbBtn as unknown as HTMLElement);
-    expect(found).not.toContain(computerBtn as unknown as HTMLElement);
+    syncRightSidebarButtons(root as unknown as ParentNode);
+    expect(rsbBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(rsbBtn.getAttribute(RSB_KIND_ATTR)).toBe("sidebar");
+    expect(computerBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(computerBtn.getAttribute(RSB_KIND_ATTR)).toBe("computer");
+    expect(computerBtn.getAttribute("data-ggpp-tooltip")).toBe("電腦");
   });
 });

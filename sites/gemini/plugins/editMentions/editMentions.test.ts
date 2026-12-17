@@ -241,3 +241,28 @@ describe("EditMentions Island UI mention chip label extraction", () => {
     expect(extractRenderedMentionChipLabel(emptyTextFallback)).toBe("notebooklm_mcp");
   });
 });
+
+
+describe("EditMentions Island UI native popup icon extraction", () => {
+  test("extractNativeIconUrl handles Island UI leaf <img> returned directly by findItemIconSlot", async () => {
+    const { extractNativeIconUrl } = await import("./index");
+    const imgEl = {
+      tagName: "IMG",
+      src: "https://www.gstatic.com/images/branding/productlogos/gemini_notebook/v2/192px.svg",
+      getAttribute: (k: string) =>
+        k === "src" ? "https://www.gstatic.com/images/branding/productlogos/gemini_notebook/v2/192px.svg" : null,
+      closest: () => null,
+      querySelectorAll: () => [],
+    };
+    const rowEl = {
+      tagName: "BUTTON",
+      querySelector: (sel: string) => (sel.includes("img:not") && !sel.startsWith(":scope >") ? imgEl : null),
+      querySelectorAll: () => [imgEl],
+      firstElementChild: null,
+    } as unknown as HTMLElement;
+
+    expect(extractNativeIconUrl(rowEl)).toBe(
+      "https://www.gstatic.com/images/branding/productlogos/gemini_notebook/v2/192px.svg",
+    );
+  });
+});

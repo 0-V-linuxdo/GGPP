@@ -41,7 +41,7 @@ const ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
 const NATIVE_CHIP_SEL =
   "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
 const EXCLUDED_CHIP_ANCESTOR_SEL =
-  "input-container, input-area-v2, [data-chat-composer-dock], top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
+  "input-container, input-area-v2, [data-chat-composer-dock], #at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
 
 
 const MACHINE_TOOL_ID_RE = /^(?:custom_mcp__[a-z0-9_-]+|[a-z0-9]+(?:_[a-z0-9]+)+)$/i;

@@ -27,11 +27,11 @@ export const SEL = {
   chatWindow: ":is(chat-window, [data-chat-island-root], [data-chat-container])",
   scroller: ":is(infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, [data-chat-scrollport])",
   conversationTurn: ":is(.conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id])",
-  userQuery: ":is(user-query, [data-test-id='user-query'])",
+  userQuery: ":is(user-query, [data-test-id='user-query'], [data-testid='user-query'], [role='region']:not(user-query *, [data-test-id='user-query'] *, [data-testid='user-query'] *):not(:has([data-test-id='user-query'], [data-testid='user-query'])):has([data-testid='user-prompt-content'], [data-testid='user-prompt-bubble']))",
   userText: ":is(.query-text, [data-testid='user-prompt-content'])",
   userLine: ":is(.query-text-line, .query-bullet-item, [data-testid='user-prompt-content'] > :is(p, div))",
   userBubble: ":is(.user-query-bubble-with-background, [data-testid='user-prompt-bubble'])",
-  modelResponse: ":is(model-response, [data-test-id='model-response'])",
+  modelResponse: ":is(model-response, [data-test-id='model-response'], [data-testid='model-response'])",
   sparkToggle: "chat-spark-toggle",
   sparkTask: "chat-spark-toggle gem-segmented-button[data-value='40']",
   sparkTaskButton: "chat-spark-toggle gem-segmented-button[data-value='40'] button",
@@ -129,6 +129,15 @@ const EDITOR_LIST_TAGS = new Set(["UL", "OL"]);
  * Read plain text from Quill's `.ql-editor` without Chromium's `innerText`
  * inflating `<p>` / `<p><br></p>` paragraph boundaries into extra blank lines.
  */
+function normalizeEditorExtractedText(raw: string): string {
+  return raw
+    .replace(/\r\n?/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/^[ \t]+$/gm, "")
+    .trim();
+}
+
 export function extractEditorText(ed: Element | null | undefined): string {
   if (!ed) return "";
   const children = Array.from(ed.childNodes ?? []);
@@ -138,7 +147,7 @@ export function extractEditorText(ed: Element | null | undefined): string {
       (EDITOR_BLOCK_TAGS.has((n as Element).tagName) || EDITOR_LIST_TAGS.has((n as Element).tagName)),
   );
   if (!hasBlockChild) {
-    return textOf(ed).replace(/\r\n?/g, "\n");
+    return normalizeEditorExtractedText(textOf(ed));
   }
 
   const readBlock = (block: Element): string => {
@@ -198,7 +207,7 @@ export function extractEditorText(ed: Element | null | undefined): string {
       lines.push(readBlock(el));
     }
   }
-  return lines.join("\n").replace(/\r\n?/g, "\n").trim();
+  return normalizeEditorExtractedText(lines.join("\n"));
 }
 
 /** innerText is empty for content-visibility-skipped / off-screen turns; textContent still has the card. */
@@ -419,7 +428,7 @@ export function setEditorElementText(
   const win = doc?.defaultView ?? (typeof window !== "undefined" ? window : null);
   const beforeText = extractEditorText(ed);
   const targetText = append && beforeText ? `${beforeText}${text}` : text;
-  const norm = (s: string) => s.replace(/\r\n?/g, "\n").trim();
+  const norm = (s: string) => normalizeEditorExtractedText(s);
   const isLexical =
     ed.getAttribute?.("data-lexical-editor") === "true" ||
     ed.hasAttribute?.("data-lexical-editor");
@@ -468,100 +477,71 @@ export function setEditorElementText(
   };
 
   if (isLexical) {
-    const isEmpty = () => !extractEditorText(ed) && !(ed.textContent ?? "").trim();
+    const isEmpty = () =>
+      !extractEditorText(ed) && !(ed.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
 
-    if (!targetText) {
-      if (isEmpty()) return true;
+    const clearLexical = () => {
+      if (isEmpty()) return;
+      // On live Gemini Island UI (Lexical), document.execCommand("delete") is a no-op and can
+      // disturb selection, whereas beforeinput("deleteContentBackward") right after selectAll +
+      // selectionchange cleanly clears Lexical's EditorState.
+      selectRange(false, true);
+      const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
+      const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+      let beforeInputHandled = false;
+      try {
+        const evt = InputEventCtor
+          ? new InputEventCtor("beforeinput", {
+              bubbles: true,
+              cancelable: true,
+              inputType: "deleteContentBackward",
+            })
+          : EventCtor
+            ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
+            : null;
+        if (evt) {
+          ed.dispatchEvent(evt);
+          beforeInputHandled = !!evt.defaultPrevented;
+        }
+      } catch {
+        /* ignore */
+      }
+      if (isEmpty() || beforeInputHandled) return;
       selectRange(false, true);
       try {
         doc?.execCommand?.("delete");
       } catch {
         /* ignore */
       }
-      if (!isEmpty()) {
-        const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
-        const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
-        try {
-          const evt = InputEventCtor
-            ? new InputEventCtor("beforeinput", {
-                bubbles: true,
-                cancelable: true,
-                inputType: "deleteContentBackward",
-              })
-            : EventCtor
-              ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
-              : null;
-          if (evt) ed.dispatchEvent(evt);
-        } catch {
-          /* ignore */
+      if (isEmpty()) return;
+      selectRange(false, true);
+      const KeyboardEventCtor =
+        win?.KeyboardEvent ?? (typeof KeyboardEvent !== "undefined" ? KeyboardEvent : null);
+      try {
+        if (KeyboardEventCtor) {
+          ed.dispatchEvent(
+            new KeyboardEventCtor("keydown", {
+              bubbles: true,
+              cancelable: true,
+              key: "Backspace",
+              code: "Backspace",
+            }),
+          );
         }
+      } catch {
+        /* ignore */
       }
-      if (!isEmpty()) {
-        const KeyboardEventCtor =
-          win?.KeyboardEvent ?? (typeof KeyboardEvent !== "undefined" ? KeyboardEvent : null);
-        try {
-          if (KeyboardEventCtor) {
-            ed.dispatchEvent(
-              new KeyboardEventCtor("keydown", {
-                bubbles: true,
-                cancelable: true,
-                key: "Backspace",
-                code: "Backspace",
-              }),
-            );
-          }
-        } catch {
-          /* ignore */
-        }
-      }
+    };
+
+    if (!targetText) {
+      clearLexical();
       return true;
     }
 
     if (append) {
       selectRange(true, true);
     } else if (!isEmpty()) {
-      selectRange(false, true);
-      try {
-        doc?.execCommand?.("delete");
-      } catch {
-        /* ignore */
-      }
-      if (!isEmpty()) {
-        const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
-        const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
-        try {
-          const evt = InputEventCtor
-            ? new InputEventCtor("beforeinput", {
-                bubbles: true,
-                cancelable: true,
-                inputType: "deleteContentBackward",
-              })
-            : EventCtor
-              ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
-              : null;
-          if (evt) ed.dispatchEvent(evt);
-        } catch {
-          /* ignore */
-        }
-      }
-      if (!isEmpty()) {
-        const KeyboardEventCtor =
-          win?.KeyboardEvent ?? (typeof KeyboardEvent !== "undefined" ? KeyboardEvent : null);
-        try {
-          if (KeyboardEventCtor) {
-            ed.dispatchEvent(
-              new KeyboardEventCtor("keydown", {
-                bubbles: true,
-                cancelable: true,
-                key: "Backspace",
-                code: "Backspace",
-              }),
-            );
-          }
-        } catch {
-          /* ignore */
-        }
-      }
+      clearLexical();
     } else {
       selectRange(false, false, true);
     }
@@ -834,7 +814,7 @@ export default definePlugin({
 
     function editor() {
       const isMainComposerEditor = (el: HTMLElement) =>
-        !el.closest("user-query, user-query-content, [data-test-id='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+        !el.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
       const all = qa(SEL.editor).filter(isMainComposerEditor);
       const inComposer = all.filter((el) => !!el.closest("input-container, input-area-v2, [data-chat-composer-dock]"));
       if (inComposer.length) return inComposer.find(isVisible) ?? inComposer[0] ?? null;
@@ -1538,11 +1518,21 @@ export default definePlugin({
       setEditorText,
       composer: () => editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer),
       responseId,
-      sendButton: () =>
-        qa(SEL.sendButton).find((b) => isVisible(b) && isActionableSendButton(b)) ??
-        null,
+      sendButton: () => {
+        const isMainSend = (b: HTMLElement) =>
+          isVisible(b) &&
+          isActionableSendButton(b) &&
+          !b.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+        const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+        return (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend) ?? null;
+      },
       send() {
-        const btn = qa(SEL.sendButton).find((b) => isVisible(b) && isActionableSendButton(b));
+        const isMainSend = (b: HTMLElement) =>
+          isVisible(b) &&
+          isActionableSendButton(b) &&
+          !b.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+        const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+        const btn = (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend);
         if (!btn) return false;
         onSend();
         ctx.emit("gemini:send");

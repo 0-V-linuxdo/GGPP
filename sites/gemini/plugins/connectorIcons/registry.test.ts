@@ -385,5 +385,7 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     expect(src).toContain(':not([data-ggpp-ci-fallback="1"]) .${CHIP_NATIVE_CLASS}');
     expect(src).toContain('> span[aria-hidden="true"]:has(> img, > svg)');
     expect(src).toContain("--composer-mention-chip-icon-dark");
+    expect(src).toContain("#at-mentions-v2-panel");
+    expect(UNSAFE_ANCESTOR_SELECTOR).toContain('[data-lexical-editor="true"]');
   });
 });

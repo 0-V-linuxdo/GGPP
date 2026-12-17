@@ -758,4 +758,23 @@ describe("responseMenuCleaner Island UI fallback item alignment", () => {
       (globalThis as any).Node = prevNode;
     }
   });
+
+  test("isResponseOverflowMenu rejects Island #at-mentions-v2-panel and extractItemText falls back to aria-label", async () => {
+    const mentionMenu = {
+      tagName: "DIV",
+      className: "",
+      textContent: "Listen Export to Docs Report legal issue",
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+      querySelector: () => null,
+    };
+    expect(isResponseOverflowMenu(mentionMenu)).toBe(false);
+
+    const { extractItemText } = await import("./index");
+    const ariaOnlyRow = {
+      querySelector: () => null,
+      getAttribute: (k: string) => (k === "aria-label" ? "Export to Docs" : null),
+      cloneNode: () => ({ querySelectorAll: () => [], textContent: "" }),
+    } as unknown as Element;
+    expect(extractItemText(ariaOnlyRow)).toBe("Export to Docs");
+  });
 });

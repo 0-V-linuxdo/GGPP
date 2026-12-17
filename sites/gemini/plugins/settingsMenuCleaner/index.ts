@@ -192,19 +192,31 @@ function buildBuiltInSettingsSchema() {
   return out;
 }
 
-function extractRowText(row: Element): string {
+const SETTINGS_ICON_NOISE_SEL =
+  "mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [class*='ggpp-'], [class*='shortcut' i]";
+
+export function extractRowText(row: Element): string {
   const labelEl = row.querySelector?.(
     ".gem-menu-item-label, .mat-mdc-menu-item-text, .mdc-list-item__primary-text, [class*='label' i]:not([class*='ggpp-'])",
   );
   if (labelEl) {
     const clone = labelEl.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
+    clone.querySelectorAll?.(`${SETTINGS_ICON_NOISE_SEL}, [aria-hidden='true']`).forEach((n) => n.remove());
     const t = normalizeSettingsItemLabel(clone.textContent ?? "");
     if (t) return t;
   }
   const clone = row.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
-  return normalizeSettingsItemLabel(clone.textContent ?? "");
+  clone.querySelectorAll?.(`${SETTINGS_ICON_NOISE_SEL}, [aria-hidden='true']`).forEach((n) => n.remove());
+  const stripped = normalizeSettingsItemLabel(clone.textContent ?? "");
+  if (stripped) return stripped;
+
+  // Island UI menuitems may wrap visual labels in aria-hidden="true" and expose the label on aria-label.
+  const ariaLabel = normalizeSettingsItemLabel(row.getAttribute?.("aria-label") ?? "");
+  if (ariaLabel) return ariaLabel;
+
+  const fallbackClone = row.cloneNode(true) as HTMLElement;
+  fallbackClone.querySelectorAll?.(SETTINGS_ICON_NOISE_SEL).forEach((n) => n.remove());
+  return normalizeSettingsItemLabel(fallbackClone.textContent ?? "");
 }
 
 function rowHasTrailingIndicator(row: Element): boolean {

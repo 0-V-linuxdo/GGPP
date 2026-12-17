@@ -127,7 +127,7 @@ function buildBuiltInSettingsSchema() {
   return out;
 }
 
-function extractItemText(el: Element): string {
+export function extractItemText(el: Element): string {
   const labelEl = el.querySelector?.(
     ".gem-menu-item-label, .mat-mdc-menu-item-text, .mdc-list-item__primary-text, [class*='label' i]:not([class*='ggpp-'])",
   );
@@ -139,7 +139,9 @@ function extractItemText(el: Element): string {
   }
   const clone = el.cloneNode(true) as HTMLElement;
   clone.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
-  return normalizeResponseMenuLabel(clone.textContent ?? "");
+  const text = normalizeResponseMenuLabel(clone.textContent ?? "");
+  if (text) return text;
+  return normalizeResponseMenuLabel(el.getAttribute?.("aria-label") ?? "");
 }
 
 function isZhMenu(panel: Element): boolean {

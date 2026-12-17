@@ -785,3 +785,78 @@ describe("Island UI model name sanitization and Lexical skipPaste fallback (v0.2
     expect(src).toContain("bypassEnterKey");
   });
 });
+
+describe("Island UI Lexical clearing, NBSP/multiline extraction, and userQuery parity", () => {
+  test("extractEditorText normalizes Island Lexical multiline <p><span>, blank NBSP paragraphs, inline NBSP, and ZWSP", () => {
+    const doc = new MockDocument();
+    const makeSpanP = (txt: string) => {
+      const span = new MockNode("span");
+      span.textContent = txt;
+      return new MockNode("p", {}, [span]);
+    };
+    const ed = new MockNode("div", { "data-lexical-editor": "true", contenteditable: "true" }, [
+      makeSpanP("Line 1"),
+      makeSpanP("Line\u00a0 2\u200b"),
+      makeSpanP("\u00a0"),
+      new MockNode("p", {}, [new MockNode("br")]),
+      makeSpanP("Line 3"),
+    ]);
+    ed.setOwnerDocument(doc);
+    expect(extractEditorText(ed as unknown as Element)).toBe("Line 1\nLine  2\n\n\nLine 3");
+
+    const emptyNbspEd = new MockNode("div", { "data-lexical-editor": "true", contenteditable: "true" }, [
+      makeSpanP("\u00a0\u200b"),
+    ]);
+    emptyNbspEd.setOwnerDocument(doc);
+    expect(extractEditorText(emptyNbspEd as unknown as Element)).toBe("");
+  });
+
+  test("Lexical clearing dispatches beforeinput(deleteContentBackward) before execCommand(delete) and skips execCommand when handled", () => {
+    const doc = new MockDocument();
+    const ed = new MockNode("div", {
+      "data-lexical-editor": "true",
+      "data-test-id": "prompt-input",
+      contenteditable: "true",
+    });
+    ed.setOwnerDocument(doc);
+    ed.setLexicalLines(["@stale draft"]);
+
+    ed.addEventListener("beforeinput", (evt) => {
+      if (evt.inputType === "deleteContentBackward") {
+        evt.preventDefault();
+        ed.setLexicalLines([]);
+      }
+    });
+    ed.addEventListener("paste", (evt) => {
+      const text = evt.clipboardData?.getData("text/plain") ?? "";
+      evt.preventDefault();
+      ed.setLexicalLines(text.split("\n"));
+    });
+
+    expect(setEditorElementText(ed as unknown as HTMLElement, "queue-insert-456")).toBe(true);
+    expect(extractEditorText(ed as unknown as Element)).toBe("queue-insert-456");
+    expect(doc.execCalls.some((c) => c.cmd === "delete")).toBe(false);
+    expect(
+      ed.dispatchedEvents.some((e) => e.type === "beforeinput" && e.inputType === "deleteContentBackward"),
+    ).toBe(true);
+  });
+
+  test("SEL.userQuery and SEL.modelResponse cover data-testid and Island region user turns", () => {
+    expect(SEL.userQuery).toContain("[data-testid='user-query']");
+    expect(SEL.userQuery).toContain("[role='region']");
+    expect(SEL.userQuery).toContain("[data-testid='user-prompt-content']");
+    expect(SEL.modelResponse).toContain("[data-testid='model-response']");
+  });
+
+  test("betterQueue fillComposerText clears asynchronously before paste/skipPaste and retries Lexical Enter fallback", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { dirname, resolve } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
+    expect(src).toContain("isLexicalEditor()");
+    expect(src).toContain("await until(() => !normEditorText(gemini.editorText()), 500)");
+    expect(src).toContain("await until(() => !normEditorText(gemini.editorText()), 400)");
+    expect(src).toContain("if (immediate && isReplyingNow())");
+    expect(src).toContain("await until(checkAccepted, 1500)");
+  });
+});

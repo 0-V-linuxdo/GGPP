@@ -366,6 +366,15 @@ const CSS = `
 .ggpp-bm-proxy-row:hover {
   background: var(--ggpp-hover, rgb(227 227 227 / 8%));
 }
+.ggpp-bm-proxy-row > img,
+.ggpp-bm-proxy-row > svg:not(.ggpp-bm-btn svg) {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  flex-shrink: 0;
+  object-fit: contain;
+  display: block;
+}
 .ggpp-bm-proxy-label {
   flex: 1;
   min-width: 0;
@@ -2849,14 +2858,14 @@ export default definePlugin({
     const isMentionOverlayMutation = (r: MutationRecord): boolean => {
       const t = r.target as Element | null;
       if (t?.closest?.(".cdk-overlay-popover")) return false;
-      if (t?.closest?.(".cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [data-chat-composer-dock], [role='listbox'], [role='menu']")) return true;
+      if (t?.closest?.("#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [data-chat-composer-dock], [role='listbox'], [role='menu']")) return true;
       for (const n of Array.from(r.addedNodes)) {
         if (n.nodeType === 1) {
           const el = n as Element;
           if (el.matches?.(".cdk-overlay-popover") || el.closest?.(".cdk-overlay-popover")) return false;
           if (
-            el.matches?.(".cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']") ||
-            el.querySelector?.("[role='listbox'], [role='menu']")
+            el.matches?.("#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']") ||
+            el.querySelector?.("#at-mentions-v2-panel, [id^='at-mentions-'], [role='listbox'], [role='menu']")
           ) {
             return true;
           }

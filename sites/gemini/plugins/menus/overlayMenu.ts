@@ -1,6 +1,34 @@
 /** Gemini / Angular Material overlay menus. Nested CDK submenus are sibling panes, not DOM children. */
 export const MENU_PANEL_SEL = "gem-menu, .mat-mdc-menu-panel, [role='menu']";
 
+/**
+ * True when a `role="menu"` panel belongs to GG++ itself, Gemini's `@` mentions popup
+ * (classic or Island UI `#at-mentions-v2-panel`), composer upload menu, or toolbox drawer,
+ * and therefore must NOT be intercepted or populated by the `menus` plugin.
+ */
+export function isExcludedMenuPanel(
+  panel: Pick<Element, "tagName" | "classList" | "getAttribute" | "closest" | "querySelector">,
+): boolean {
+  if (
+    panel.closest?.(
+      "#ggpp-layer, #at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu, .simplified-input-menu, toolbox-drawer, .toolbox-drawer-menu",
+    )
+  ) {
+    return true;
+  }
+  if (
+    panel.classList?.contains("ggpp-native-flyout") ||
+    panel.classList?.contains("simplified-input-menu") ||
+    (panel.tagName ?? "").toLowerCase().includes("mention")
+  ) {
+    return true;
+  }
+  const ariaLabel = panel.getAttribute?.("aria-label")?.trim() ?? "";
+  if (/^(?:mentions?|提及)$/i.test(ariaLabel)) return true;
+  if (panel.querySelector?.("[id^='at-mentions-v2-']")) return true;
+  return false;
+}
+
 function cssIdent(id: string): string {
   if (typeof CSS !== "undefined" && typeof CSS.escape === "function") return CSS.escape(id);
   return id.replace(/\\/g, "\\\\").replace(/"/g, '\\"');

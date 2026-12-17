@@ -7,6 +7,8 @@
 import { isFixedFooterLabel, normalizeMentionKey } from "./store";
 
 export const MENTION_POPUP_SEL = [
+  "#at-mentions-v2-panel [role='menu']",
+  "#at-mentions-v2-panel [role='listbox']",
   "at-mentions-menu",
   "at-mention-menu",
   "mention-menu",
@@ -51,7 +53,7 @@ const SECTION_HEADING_RE =
   /^(?:connectors?|extensions?|skills?|styles?|gems?|apps?|tools?|files?|people|pinned|连接器|連接器|扩展|擴充功能|擴展|技能|样式|樣式|工具|应用|應用|應用程式|文件|檔案|已釘選|釘選|聯絡人|人物)$/i;
 
 const MENTION_SIGNAL_RE =
-  /\b(?:connectors?|view all connectors?|view all styles?|type to search(?: for more)?|reusable instructions)\b|连接器|連接器|查看所有连接器|查看所有連接器|檢視所有連接器|查看所有样式|查看所有樣式|檢視所有樣式|输入(?:内容)?以?搜索更多|键入(?:内容)?以?搜索更多|輸入(?:內容)?以?搜尋更多|鍵入(?:內容)?以?搜尋更多/i;
+  /\b(?:connectors?|view all connectors?|view all styles?|type to search(?: for more)?|reusable instructions)\b|连接器|連接器|查看所有连接器|查看所有連接器|檢視所有連接器|查看所有样式|查看所有樣式|檢視所有樣式|输入(?:文字|内容)?(?:即可|以)?搜索更多|键入(?:文字|内容)?(?:即可|以)?搜索更多|輸入(?:文字|內容)?(?:即可|以)?搜尋更多|鍵入(?:文字|內容)?(?:即可|以)?搜尋更多/i;
 
 const NON_MENTION_CHILD_SEL = [
   ".ggpp-native-item",
@@ -126,10 +128,13 @@ export function isMentionPopup(
   if (el.querySelector?.(NON_MENTION_CHILD_SEL)) return false;
 
   const ariaLabel = el.getAttribute?.("aria-label")?.trim() ?? "";
+  const id = (el.id ?? "").toLowerCase();
   const isExplicitMentionHost =
     tag.includes("mention") ||
     cls.includes("mention") ||
+    id.includes("mention") ||
     /^(?:mentions?|提及)$/i.test(ariaLabel) ||
+    Boolean(el.closest?.("#at-mentions-v2-panel, [id^='at-mentions-']")) ||
     Boolean(el.querySelector?.("[id^='at-mentions-v2-']"));
   const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
   if (text && !isExplicitMentionHost) {
@@ -157,8 +162,33 @@ export function isMentionPopup(
   return false;
 }
 
+const ICON_FONT_CLASS_RE = /\b(?:google-symbols|lumi-symbols|material-symbols|material-icons|mat-icon|gem-icon)\b/i;
+
+/**
+ * True when `el` is an icon element or compact fixed-size icon wrapper (e.g. Island UI's
+ * `<div aria-hidden="true" style="--x-width: 20px; --x-height: 20px;">`) whose text content
+ * (if any) is an icon ligature rather than a human-readable label.
+ */
+function isIconLikeElement(el: Element): boolean {
+  const tag = (el.tagName ?? "").toLowerCase();
+  if (tag === "mat-icon" || tag === "gem-icon" || tag === "svg" || tag === "img") return true;
+  const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "";
+  if (ICON_FONT_CLASS_RE.test(cls)) return true;
+  const styleAttr = el.getAttribute?.("style") ?? "";
+  if (/font-variation-settings/i.test(styleAttr)) return true;
+  if (
+    /--x-width\s*:\s*(?:1[0-9]|2[0-8])px/i.test(styleAttr) &&
+    /--x-height\s*:\s*(?:1[0-9]|2[0-8])px/i.test(styleAttr)
+  ) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Extract the primary title label of a mention row, ignoring description subtitles and GG++ controls.
+ * Supports Island UI rows where visual text containers have `aria-hidden="true"` because the outer
+ * `<button id="at-mentions-v2-item-*">` carries the combined `aria-label="Title, Description"`.
  */
 export function extractItemLabel(row: Element): string {
   // Prefer explicit title/name element if present.
@@ -168,7 +198,8 @@ export function extractItemLabel(row: Element): string {
   const titleText = titleEl?.textContent?.replace(/\s+/g, " ").trim();
   if (titleText) return titleText;
 
-  // Fallback: collect non-GG++, non-icon text chunks and take the first meaningful line/segment.
+  // Fallback: collect non-GG++, non-icon text chunks (including inside aria-hidden="true" visual containers)
+  // and take the first meaningful line/segment.
   const chunks: string[] = [];
   const walk = (node: Node) => {
     if (node.nodeType === 3) {
@@ -179,28 +210,30 @@ export function extractItemLabel(row: Element): string {
     if (node.nodeType !== 1) return;
     const el = node as Element;
     const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "";
-    const tag = el.tagName.toLowerCase();
-    if (
-      cls.includes("ggpp-") ||
-      tag === "mat-icon" ||
-      tag === "gem-icon" ||
-      tag === "svg" ||
-      tag === "style" ||
-      tag === "script" ||
-      el.getAttribute("aria-hidden") === "true"
-    ) {
+    const tag = (el.tagName ?? "").toLowerCase();
+    if (cls.includes("ggpp-") || tag === "style" || tag === "script" || isIconLikeElement(el)) {
       return;
     }
     for (const child of Array.from(el.childNodes ?? [])) walk(child);
   };
   walk(row);
-  return chunks[0] ?? "";
+  if (chunks[0]) return chunks[0];
+
+  // Final fallback: parse title before ", " from aria-label (e.g. "Gemini Notebook, 筆記本是...").
+  const ariaLabel = row.getAttribute?.("aria-label")?.replace(/\s+/g, " ").trim() ?? "";
+  if (ariaLabel) {
+    const firstPart = ariaLabel.split(/,\s+|，|\n/)[0]?.trim() ?? "";
+    if (firstPart) return firstPart;
+  }
+  return "";
 }
 
 /**
  * Extract the native section heading label while ignoring any GG++-injected
  * caret or count badge (e.g. `<span class="ggpp-bm-sec-count">8</span>`), so
  * repeated scans never turn `"Styles"` into `"Styles 8"` and unfold the section.
+ * Allows reading inside `aria-hidden="true"` wrappers (such as Island UI's
+ * `<div aria-hidden="true"><span id="at-mentions-v2-group-title-0">連接器</span></div>`).
  */
 export function extractSectionHeaderText(el: Element): string {
   const cached = (el as HTMLElement).dataset?.ggppBmSectionLabel;
@@ -218,13 +251,7 @@ export function extractSectionHeaderText(el: Element): string {
       const nEl = node as Element;
       const cls = typeof (nEl as HTMLElement).className === "string" ? (nEl as HTMLElement).className : "";
       const tag = (nEl.tagName ?? "").toLowerCase();
-      if (
-        cls.includes("ggpp-") ||
-        tag === "svg" ||
-        tag === "mat-icon" ||
-        tag === "gem-icon" ||
-        nEl.getAttribute?.("aria-hidden") === "true"
-      ) {
+      if (cls.includes("ggpp-") || tag === "style" || tag === "script" || isIconLikeElement(nEl)) {
         return;
       }
       for (const c of Array.from(nEl.childNodes ?? [])) walk(c);
@@ -240,10 +267,12 @@ export function isSectionHeaderElement(el: Element): boolean {
   if (el.matches?.(MENTION_ITEM_SEL)) return false;
   if (el.querySelector?.(MENTION_ITEM_SEL)) return false;
   const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className.toLowerCase() : "";
+  const id = (el.id ?? "").toLowerCase();
   const text = extractSectionHeaderText(el);
   if (!text || text.length > 48) return false;
   if (SECTION_HEADING_RE.test(text)) return true;
   if (/(?:header|heading|section-title|group-title|category|subheader)/.test(cls)) return true;
+  if (id.includes("group-title") || Boolean(el.querySelector?.("[id^='at-mentions-v2-group-title-']"))) return true;
   return false;
 }
 
