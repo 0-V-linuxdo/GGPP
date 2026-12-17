@@ -5,11 +5,13 @@ import {
   computeSettleDelayMs,
   DEFAULT_SETTLE_MS,
   evaluateAwayCompletion,
+  findSidebarRowForConversation,
   hasActiveThinkingOrToolCall,
   hasLiveSteerOrPendingContinuation,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
   rowShowsNativeSpinner,
+  sameConversationId,
   SUBAGENT_SETTLE_MS,
   type AwayEntry,
 } from "./generationState";
@@ -47,7 +49,7 @@ export const SEL = {
   trailingActions: ".trailing-actions-wrapper",
   modeButton: ":is([data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'])",
   sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
-  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], button[aria-label*='停止'])",
+  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, [data-test-id='stop-button'], [data-testid='stop-button'], button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], [data-chat-composer-dock] button[aria-label^='Stop' i], [data-chat-composer-dock] [role='button'][aria-label^='Stop' i], [data-chat-composer-dock] button:has([fonticon='stop'], [data-mat-icon-name='stop']), button[aria-label*='停止'])",
   mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'])",
   sidenav: ":is(side-navigation-content, [data-sidenav-island-root])",
   sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
@@ -965,6 +967,7 @@ export default definePlugin({
         subagentsRunning ||
         completedAwaiting ||
         hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error) ||
+        activeRowSpinner ||
         hasLiveSteerOrPendingContinuation(document, {
           turnSel: SEL.conversationTurn,
           userSel: SEL.userQuery,
@@ -1467,18 +1470,21 @@ export default definePlugin({
         if (a) a.lastData = now;
       }
     });
+    const hasInFlightFor = (id: string) =>
+      [...requests.values()].some((rid) => sameConversationId(rid, id)) ||
+      [...streams.keys()].some((sid) => sameConversationId(sid, id));
     const findConversationRow = (id: string) =>
-      qa(SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(SEL.conversationLink)?.href.includes(id)) ?? null;
+      (findSidebarRowForConversation(qa(SEL.conversationRow), id, SEL.conversationLink) as HTMLElement | null) ?? null;
     const checkAway = () => {
       if (away.size === 0) return;
       checkRoute();
       const now = Date.now();
       for (const [id, a] of away) {
-        if (id === route.conversationId) {
+        if (sameConversationId(id, route.conversationId)) {
           away.delete(id);
           continue;
         }
-        const inFlight = [...requests.values()].includes(id) || streams.has(id);
+        const inFlight = hasInFlightFor(id);
         const row = findConversationRow(id);
         const decision = evaluateAwayCompletion({
           entry: a,
@@ -1510,10 +1516,7 @@ export default definePlugin({
     checkAwayFn = checkAway;
     ctx.setInterval(checkAway, 500);
     const rowTitle = (id: string) =>
-      qa(SEL.conversationRow)
-        .find((r) => r.querySelector<HTMLAnchorElement>(SEL.conversationLink)?.href.includes(id))
-        ?.querySelector(SEL.conversationTitle)
-        ?.textContent?.trim();
+      findConversationRow(id)?.querySelector(SEL.conversationTitle)?.textContent?.trim();
     // Gemini also opens short processSession requests that are not replies (e.g. on page load). Only a
     // request that starts right after you send, or while a reply is on screen, is treated as a reply.
     let sentAt = 0;
@@ -1555,12 +1558,22 @@ export default definePlugin({
           for (const a of away.values()) a.endedAt = 0;
         }
       }
-      const isTrackedAway = !!e.conversationId && away.has(e.conversationId);
+      const matchedAwayEntry = findAwayEntry(e.conversationId);
+      const isTrackedAway = !!matchedAwayEntry;
       if (!isTrackedAway && now - sentAt > 5000 && !generating) return;
       // A request is always sent from the chat on screen, so that is the best owner when the body can't be read.
-      const id = e.conversationId ?? route.conversationId ?? "new";
+      const rawId = e.conversationId ?? route.conversationId ?? "new";
+      const canonicalActive =
+        rawId !== "new" && route.conversationId && sameConversationId(rawId, route.conversationId)
+          ? route.conversationId
+          : rawId;
+      const awayKey =
+        canonicalActive !== "new"
+          ? ([...away.keys()].find((k) => sameConversationId(k, canonicalActive)) ?? canonicalActive)
+          : "new";
+      const id = awayKey;
       if (e.requestId) requests.set(e.requestId, id);
-      const awayEntry = away.get(id);
+      const awayEntry = findAwayEntry(id);
       if (awayEntry) {
         awayEntry.endedAt = 0;
         awayEntry.lastData = now;
@@ -1584,19 +1597,32 @@ export default definePlugin({
       const id = requests.get(e.requestId);
       requests.delete(e.requestId);
       if (!id) return;
-      const hasOtherActiveRequests = [...requests.values()].includes(id);
-      const info = streams.get(id);
-      if (!hasOtherActiveRequests) streams.delete(id);
-      if (id === route.conversationId) {
+      const hasOtherActiveRequests = [...requests.values()].some((rid) => sameConversationId(rid, id));
+      let info = streams.get(id);
+      if (!info) {
+        for (const [sid, sInfo] of streams) {
+          if (sameConversationId(sid, id)) {
+            info = sInfo;
+            break;
+          }
+        }
+      }
+      if (!hasOtherActiveRequests) {
+        for (const sid of [...streams.keys()]) {
+          if (sameConversationId(sid, id)) streams.delete(sid);
+        }
+      }
+      if (sameConversationId(id, route.conversationId)) {
         if (!hasOtherActiveRequests) checkGenerating();
         if (!hasOtherActiveRequests) schedule();
         return;
       }
       // The reply text streams in the longest of these requests. When the last one for a chat you left
       // ends, start the confirmation wait; the interval above reports it once nothing restarts.
-      const a = away.get(id);
-      if (!a || hasOtherActiveRequests || streams.has(id)) return;
-      if (rowShowsNativeSpinner(findConversationRow(id))) {
+      const awayKey = [...away.keys()].find((k) => sameConversationId(k, id));
+      const a = awayKey ? away.get(awayKey) : undefined;
+      if (!a || hasOtherActiveRequests || hasInFlightFor(id)) return;
+      if (rowShowsNativeSpinner(findConversationRow(awayKey!))) {
         a.sawNativeSpinner = true;
         a.spinnerClearedAt = 0;
         a.lastData = Date.now();
@@ -1606,9 +1632,9 @@ export default definePlugin({
       if (e.error) {
         // Leaving a chat can abort its stream; Gemini then replays the reply when you come back. We
         // can't know when it really finishes, so say nothing rather than announce it too early.
-        away.delete(id);
-        startedAtByConv.delete(id);
-        ctx.emit("gemini:response-lost", { conversationId: id, title: a.title, hidden: document.hidden } satisfies ResponseEvent);
+        away.delete(awayKey!);
+        startedAtByConv.delete(awayKey!);
+        ctx.emit("gemini:response-lost", { conversationId: awayKey!, title: a.title, hidden: document.hidden } satisfies ResponseEvent);
         return;
       }
       a.endedAt = Date.now();

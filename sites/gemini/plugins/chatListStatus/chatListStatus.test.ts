@@ -807,4 +807,122 @@ describe("chatListStatus native progress_activity glyph", () => {
     expect(rowHasNativeFlag(fakeRow([lumiFlag]))).toBe(true);
     expect(rowHasNativeStatusChrome(fakeRow([lumiFlag]))).toBe(true);
   });
+
+  test("normalizes c_ vs bare hex conversation IDs and upgrades premature blue done dot to live while active chat is generating", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.CHAT_LIST_STATUS_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+function makeEl(tag, cls = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    dataset: {},
+    attrs: {},
+    textContent: "",
+    children: [],
+    parentElement: null,
+    classList: { contains: (c) => el.className.split(/\s+/).includes(c) },
+    setAttribute(k, v) { el.attrs[k] = v; if (k === "class") el.className = String(v); },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    hasAttribute(k) { return el.attrs[k] !== undefined; },
+    removeAttribute(k) { delete el.attrs[k]; },
+    get firstChild() { return el.children[0] ?? null; },
+    append(...nodes) { for (const n of nodes) if (n) { n.parentElement = el; el.children.push(n); } },
+    insertBefore(node) { node.parentElement = el; el.children.push(node); },
+    replaceChildren(...nodes) { el.children = []; el.append(...nodes); },
+    remove() {
+      if (el.parentElement) {
+        el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
+        el.parentElement = null;
+      }
+    },
+    querySelector(sel) {
+      if (sel === ".ggpp-cls-icon") return el.children.find((c) => c.className.includes("ggpp-cls-icon")) ?? null;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  return el;
+}
+
+const markHost = makeEl("div", "hovered-trailing-content");
+const row = {
+  getAttribute: (k) => (k === "data-conversation-id" ? "c_deadbeef1234" : null),
+  querySelector(sel) {
+    if (sel === "a") return { getAttribute: () => "/app/deadbeef1234", href: "https://gemini.google.com/app/deadbeef1234" };
+    if (sel === ".ggpp-cls") return markHost.children.find((c) => c.className.includes("ggpp-cls")) ?? null;
+    if (sel === ".hovered-trailing-content") return markHost;
+    return null;
+  },
+  querySelectorAll: () => [],
+};
+
+let generating = false;
+globalThis.document = {
+  hidden: true,
+  createElement: (tag) => makeEl(tag),
+  createTextNode: (t) => String(t),
+  addEventListener() {},
+  querySelectorAll: () => [],
+};
+
+const listeners = new Map();
+const gemini = {
+  SEL: { conversationRow: ".row", conversationLink: "a" },
+  route: () => ({ conversationId: "deadbeef1234" }),
+  isGenerating: () => generating,
+  qa: (sel) => (sel === ".row" ? [row] : []),
+  watch: () => () => {},
+};
+const ctx = {
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  setInterval() { return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+// Background event arrives with "c_" prefix while route has bare hex -> must normalize to same key and NOT stick as "done" once foregrounded & generating!
+listeners.get("gemini:response-elsewhere")({ conversationId: "c_deadbeef1234", title: "T", hidden: true });
+const whileHiddenDone = row.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// User foregrounds chat while thinking/replying is active -> paint immediately flips blue dot to live spinner!
+globalThis.document.hidden = false;
+generating = true;
+listeners.get("gemini:stream-start")({ conversationId: "c_deadbeef1234", title: "T", hidden: false });
+const whileForegroundGenerating = row.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+console.log(JSON.stringify({ whileHiddenDone, whileForegroundGenerating }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, CHAT_LIST_STATUS_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.whileHiddenDone).toBe("done");
+    expect(out.whileForegroundGenerating).toBe("live");
+  });
 });

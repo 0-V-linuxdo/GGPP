@@ -16,6 +16,37 @@ import {
 
 const BADGE_CLASS = "ggpp-reply-model";
 
+/** Place the model badge consistently at the trailing end of the action host (after any inline Star button, before `.spacer` when present). */
+export function placeModelBadge(host: HTMLElement, badge: HTMLElement): void {
+  const spacer = host.querySelector<HTMLElement>(".spacer");
+  if (spacer && spacer.parentElement === host) {
+    if (badge.parentElement !== host || badge.nextElementSibling !== spacer) {
+      spacer.before(badge);
+    }
+    return;
+  }
+  const star = host.querySelector<HTMLElement>(".ggpp-star-btn");
+  if (star && star.parentElement === host) {
+    if (badge.parentElement === host) {
+      let cur = star.nextElementSibling;
+      let isAfterStar = false;
+      while (cur) {
+        if (cur === badge) {
+          isAfterStar = true;
+          break;
+        }
+        cur = cur.nextElementSibling;
+      }
+      if (isAfterStar) return;
+    }
+    host.append(badge);
+    return;
+  }
+  if (badge.parentElement !== host) {
+    host.append(badge);
+  }
+}
+
 export function responseIdOfElement(message: Element | null | undefined): string | null {
   if (!message) return null;
   const directCandidates = [
@@ -343,7 +374,8 @@ export const responseModelDef = {
           ? firstChild
           : null;
       const host =
-        actions.querySelector<HTMLElement>(".buttons-container-v2, .actions-container-v2") ??
+        actions.querySelector<HTMLElement>(".buttons-container-v2") ??
+        actions.querySelector<HTMLElement>(".actions-container-v2, .response-actions") ??
         islandHost ??
         actions;
       if (!host) return;
@@ -355,7 +387,7 @@ export const responseModelDef = {
           existing.setAttribute("data-ggpp-tooltip", usedTitle);
           existing.setAttribute("data-ggpp-tooltip-pos", "above");
         }
-        if (existing.parentElement !== host) host.append(existing);
+        placeModelBadge(host, existing);
         return;
       }
       const badge = h(
@@ -363,7 +395,7 @@ export const responseModelDef = {
         { class: BADGE_CLASS, "data-ggpp-tooltip": usedTitle, "data-ggpp-tooltip-pos": "above" },
         text,
       );
-      host.append(badge);
+      placeModelBadge(host, badge);
     };
 
     const syncAll = () => {

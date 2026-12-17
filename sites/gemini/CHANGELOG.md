@@ -1,3 +1,11 @@
+## 0.2.196
+
+- **ChatListStatus & Gemini Generation State (Fix Blue Done Dot While Actively Replying)**:
+  - Normalize `c_` conversation ID prefixes everywhere in `ChatListStatus` (`normalizeConversationId` / `sameConversationId`, including `data-conversation-id` row fallback) and `gemini/index.ts` (`net:stream-start`, `net:stream-end`, `away`, `requests`, `streams`, `findConversationRow`) so `c_`-prefixed network stream IDs and bare-hex route/link IDs never diverge onto separate keys or trigger premature `gemini:response-elsewhere` completion dots on the active chat.
+  - Reconcile the active conversation row directly inside `ChatListStatus.paint()` (forcing `"live"` whenever `gemini.isGenerating()` is true and clearing stale `"done"` dots on visible active chats), broaden Island UI Stop button and active `Thinking it through...` detection (tolerating trailing chevron glyphs/ligatures and elapsed timer tokens like `1m 20s` plus `article > div > div[id]` turn wrappers), and treat a visible native sidebar spinner on the active row as actively generating.
+- **ResponseModel & MessageStars (Consistent `[Actions…] → Star → Model Pill` Ordering)**:
+  - Enforce deterministic inline ordering between `.ggpp-star-btn` and `.ggpp-reply-model` across both plugins (`placeModelBadge` in `ResponseModel` and `insertModelStarButton` / `placeStarOnHost` in `MessageStars`), and prefer `.buttons-container-v2` before `.actions-container-v2` in `ResponseModel` so the model pill always renders consistently after the inline Star button (and before `.spacer` when present) regardless of async mount or network arrival order.
+
 ## 0.2.195
 
 - **Full-Repo Hover Tooltip Consistency & Pending-Timer Hardening (`UI`, `Settings`, `ChatBar`, `BetterMentions`, `EditMentions`, `AutoConnectors`, `AutoConnectConnector`, `ConnectorIcons`, `BetterQueue`, `BetterModeSelect`, `SettingsMenuCleaner`, `ResponseModel`, `MessageStars`, `Themes`)**:

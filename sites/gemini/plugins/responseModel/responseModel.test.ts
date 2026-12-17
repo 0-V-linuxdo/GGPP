@@ -8,7 +8,7 @@ import {
   recordModelCapture,
   resolveModelLabel,
 } from "./parseModelInfo";
-import { extractDomModelInfo, extractPickerModelName, responseIdOfElement, responseModelDef } from "./index";
+import { extractDomModelInfo, extractPickerModelName, placeModelBadge, responseIdOfElement, responseModelDef } from "./index";
 
 beforeEach(() => {
   clearModelStoreForTest();
@@ -562,5 +562,54 @@ describe("ResponseModel plugin with running subagents", () => {
     attrResp.setAttribute("data-model-name", "4 Carbon");
     expect(extractDomModelInfo(attrResp as unknown as Element)?.modelName).toBe("4 Carbon");
     expect(menuItem.label({ message: attrResp })).toBe("Used 4 Carbon model");
+  });
+
+  test("placeModelBadge always keeps the model pill after any inline .ggpp-star-btn (and before .spacer) regardless of mount order", () => {
+    const host = new FakeElement("div", { class: "buttons-container-v2" });
+    const moreBtn = new FakeElement("button", { "aria-label": "More" });
+    const badge = new FakeElement("span", { class: "ggpp-reply-model" }, "Carbon");
+    const starBtn = new FakeElement("button", { class: "ggpp-star-btn" });
+    Object.defineProperty(FakeElement.prototype, "nextElementSibling", {
+      configurable: true,
+      get(this: FakeElement) {
+        if (!this.parentElement) return null;
+        const idx = this.parentElement.children.indexOf(this);
+        return idx >= 0 ? (this.parentElement.children[idx + 1] ?? null) : null;
+      },
+    });
+    FakeElement.prototype.before = function (this: FakeElement, node: FakeElement) {
+      if (!this.parentElement) return;
+      if (node.parentElement) {
+        node.parentElement.children = node.parentElement.children.filter((c) => c !== node);
+      }
+      node.parentElement = this.parentElement;
+      const idx = this.parentElement.children.indexOf(this);
+      this.parentElement.children.splice(idx, 0, node);
+    };
+
+    // Case 1: Model badge mounted FIRST, then Star appended AFTER it -> re-syncing placeModelBadge moves badge AFTER Star!
+    host.append(moreBtn, badge, starBtn);
+    expect(host.children.map((c) => c.getAttribute("class") || c.tagName)).toEqual([
+      "BUTTON",
+      "ggpp-reply-model",
+      "ggpp-star-btn",
+    ]);
+    placeModelBadge(host as unknown as HTMLElement, badge as unknown as HTMLElement);
+    expect(host.children.map((c) => c.getAttribute("class") || c.tagName)).toEqual([
+      "BUTTON",
+      "ggpp-star-btn",
+      "ggpp-reply-model",
+    ]);
+
+    // Case 2: Host has a trailing .spacer -> badge stays after Star and before .spacer
+    const spacer = new FakeElement("div", { class: "spacer" });
+    host.append(spacer);
+    placeModelBadge(host as unknown as HTMLElement, badge as unknown as HTMLElement);
+    expect(host.children.map((c) => c.getAttribute("class") || c.tagName)).toEqual([
+      "BUTTON",
+      "ggpp-star-btn",
+      "ggpp-reply-model",
+      "spacer",
+    ]);
   });
 });

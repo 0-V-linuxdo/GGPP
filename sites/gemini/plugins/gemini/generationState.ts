@@ -27,6 +27,9 @@ const SUBAGENT_PARTIAL_ZH_FRAC_RE =
 export const ACTIVE_THINKING_TEXT_RE =
   /^(?:thinking(?:\s+it\s+through|\s+about\b.*)?(?:\.\.\.|…)|正在思考.*|思考中.*)$/i;
 
+const ACTIVE_THINKING_PREFIX_RE =
+  /^(?:thinking(?:\s+it\s+through|\s+about\b[^\n]{0,40})?\s*(?:\.\.\.|…)|正在思考|思考中)/i;
+
 export const DEFAULT_SETTLE_MS = 200;
 export const THINKING_GAP_SETTLE_MS = 2000;
 export const SUBAGENT_SETTLE_MS = 6000;
@@ -90,8 +93,17 @@ export function textIndicatesSubagentsCompleted(text: string | null | undefined)
 
 export function textIndicatesActiveThinking(text: string | null | undefined): boolean {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
-  if (!s || s.length > 80) return false;
-  return ACTIVE_THINKING_TEXT_RE.test(s);
+  if (!s || s.length > 120) return false;
+  if (ACTIVE_THINKING_TEXT_RE.test(s)) return true;
+  if (ACTIVE_THINKING_PREFIX_RE.test(s)) {
+    const rest = s.replace(ACTIVE_THINKING_PREFIX_RE, "").trim();
+    if (!rest) return true;
+    // Allow trailing chevron glyphs / ligatures or GG++ / native elapsed duration tokens (e.g. "1m 20s", "4.2s", "chevron_right", ">").
+    if (/^(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s)(?:\s+(?:[>›»]|chevron_right|keyboard_arrow_(?:right|down|up)|expand_(?:more|less)|(?:\d+h\s*)?(?:\d+m\s*)?\d+(?:\.\d+)?s))*$/i.test(rest)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function isIgnoredOrHiddenNode(el: Element): boolean {
@@ -175,20 +187,22 @@ export function hasActiveThinkingOrToolCall(
 
   const turnScope: ParentNode =
     (typeof (lastResp as HTMLElement).closest === "function"
-      ? (lastResp as HTMLElement).closest(".conversation-container, [data-testid='latest-turn-exchange']")
+      ? (lastResp as HTMLElement).closest(
+          ".conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id], article > div > div[id]",
+        )
       : null) ?? lastResp;
 
   try {
     for (const sp of turnScope.querySelectorAll(
-      "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner",
+      "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner, [data-testid='spark-thinking-steps'] progress, [data-testid='spark-thinking-steps'] [role='progressbar'], [data-testid='spark-thinking-steps'] circular-progress, [data-testid='chat-turn-thinking'] progress, [data-testid='chat-turn-thinking'] [role='progressbar'], [data-testid='chat-turn-thinking'] circular-progress",
     )) {
       if (isIgnoredOrHiddenNode(sp)) continue;
       return true;
     }
     for (const el of turnScope.querySelectorAll(
-      "model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, span, div",
+      "[data-testid='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'] button, model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, [role='button'], span, div",
     )) {
-      if (el.childElementCount > 4) continue;
+      if (el.childElementCount > 6) continue;
       if (!textIndicatesActiveThinking(el.textContent)) continue;
       if (isIgnoredOrHiddenNode(el)) continue;
       return true;

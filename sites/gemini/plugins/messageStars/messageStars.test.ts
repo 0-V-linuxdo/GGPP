@@ -466,6 +466,20 @@ describe("placeStarOnHost late spacer and remount", () => {
     expect(inner.inserted).toEqual([{ id: "s1", via: "before" }]);
   });
 
+  test("inserts and re-homes Star before an existing .ggpp-reply-model pill so order is always Star -> ModelPill", () => {
+    const inner = node("div", ["buttons-container-v2"], [
+      node("button", ["more-btn"]),
+      node("span", ["ggpp-reply-model"]),
+    ]);
+    const host = asHost(inner);
+    const btn = makeBtn("star1");
+    placeStarOnHost(host, btn);
+    expect(inner.inserted).toEqual([{ id: "star1", via: "before" }]);
+    // Idempotent when already immediately before .ggpp-reply-model
+    placeStarOnHost(host, btn);
+    expect(inner.inserted).toEqual([{ id: "star1", via: "before" }]);
+  });
+
   test("disconnected remount creates a new button", () => {
     const row = asHost(nestButtonsInsideActions());
     const msg = {};

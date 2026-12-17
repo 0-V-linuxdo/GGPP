@@ -67,24 +67,34 @@ export function pickUserStarHost<T extends StarHostLike>(row: T): StarHostLike {
   );
 }
 
-/** Place the star before Gemini's trailing flex spacer so it stays in the button cluster. */
+/** Place the star before any inline model badge (`.ggpp-reply-model`) or Gemini's trailing flex `.spacer` so `[actions...] → Star → ModelPill` order never flips. */
 export function insertModelStarButton<
   B,
   S extends { before(node: B): void },
   H extends { querySelector(selectors: string): S | null; append(node: B): void },
 >(host: H, btn: B): void {
+  const modelBadge = host.querySelector(".ggpp-reply-model");
+  if (modelBadge) {
+    modelBadge.before(btn);
+    return;
+  }
   const spacer = host.querySelector(".spacer");
   if (spacer) spacer.before(btn);
   else host.append(btn);
 }
 
-/** Re-home an existing star when a better inner toolbar appears later. */
+/** Re-home an existing star when a better inner toolbar, model badge, or trailing spacer appears later. */
 export function placeStarOnHost<
   B extends { parentElement?: H | null; nextElementSibling?: unknown },
   S extends { before(node: B): void },
   H extends { querySelector(selectors: string): S | null; append(node: B): void },
 >(host: H, btn: B): void {
   if (btn.parentElement === host) {
+    const modelBadge = host.querySelector(".ggpp-reply-model");
+    if (modelBadge) {
+      if (btn.nextElementSibling !== modelBadge) modelBadge.before(btn);
+      return;
+    }
     const spacer = host.querySelector(".spacer");
     if (spacer && btn.nextElementSibling !== spacer) spacer.before(btn);
     return;

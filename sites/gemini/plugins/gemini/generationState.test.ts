@@ -481,10 +481,10 @@ describe("generationState", () => {
     expect(indexSrc).toContain("const recheck = isGeneratingState();");
     expect(indexSrc).toContain("if (generating || recheck.active)");
     expect(indexSrc).toContain("subagentSettleMs: SUBAGENT_SETTLE_MS");
-    expect(indexSrc).toContain("if (!hasOtherActiveRequests) streams.delete(id);");
-    expect(indexSrc).toContain("if (!a || hasOtherActiveRequests || streams.has(id)) return;");
-    expect(indexSrc).toContain("if (rowShowsNativeSpinner(findConversationRow(id)))");
-    expect(indexSrc).toContain("const inFlight = [...requests.values()].includes(id) || streams.has(id);");
+    expect(indexSrc).toContain("if (sameConversationId(sid, id)) streams.delete(sid);");
+    expect(indexSrc).toContain("if (!a || hasOtherActiveRequests || hasInFlightFor(id)) return;");
+    expect(indexSrc).toContain("if (rowShowsNativeSpinner(findConversationRow(awayKey!)))");
+    expect(indexSrc).toContain("const inFlight = hasInFlightFor(id);");
   });
 });
 
@@ -1030,5 +1030,15 @@ describe("v0.2.178 sweep: false-match and stale-state regression guards", () => 
     expect(findSidebarRowForConversation([nestedRow, directAnchorRow], "99887766aabb")).toBe(directAnchorRow);
     expect(sameConversationId("c_abcdef123456", "abcdef123456")).toBe(true);
     expect(sameConversationId("abcdef123456", "99887766aabb")).toBe(false);
+  });
+
+  it("textIndicatesActiveThinking accepts trailing chevron glyphs, ligatures, and elapsed timer tokens without matching finished thinking", () => {
+    expect(textIndicatesActiveThinking("Thinking it through...")).toBe(true);
+    expect(textIndicatesActiveThinking("Thinking it through... >")).toBe(true);
+    expect(textIndicatesActiveThinking("Thinking it through... chevron_right")).toBe(true);
+    expect(textIndicatesActiveThinking("Thinking it through... > 1m 20s")).toBe(true);
+    expect(textIndicatesActiveThinking("正在思考 > 12.4s")).toBe(true);
+    expect(textIndicatesActiveThinking("Finished thinking")).toBe(false);
+    expect(textIndicatesActiveThinking("Thought for 1m 20s")).toBe(false);
   });
 });

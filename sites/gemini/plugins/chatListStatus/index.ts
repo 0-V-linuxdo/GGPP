@@ -2,7 +2,12 @@ import { definePlugin } from "../../shims/types";
 import { classString, h, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
-import { rowShowsNativeSpinner } from "../gemini/generationState";
+import {
+  findSidebarRowForConversation,
+  normalizeConversationId,
+  rowShowsNativeSpinner,
+  sameConversationId,
+} from "../gemini/generationState";
 import { shouldHideChatListStatus } from "../gemini/taskLayout";
 
 /** Status marks on side panel chats: replying, finished while you were away, or error. */
@@ -520,7 +525,15 @@ export default definePlugin({
       return el;
     };
 
-    const idOf = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
+    const rawIdOf = (row: Element) =>
+      row.getAttribute?.("data-conversation-id") ||
+      row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ||
+      null;
+    const idOf = (row: Element) => normalizeConversationId(rawIdOf(row));
+    const statusOf = (id: string | null | undefined): Status | undefined => {
+      const k = normalizeConversationId(id);
+      return k ? status.get(k) : undefined;
+    };
     const staticChromeCache = new WeakMap<Element, { status: Status; sig: string; hide: boolean }>();
 
     const chromeSignature = (row: Element): string => {
@@ -531,11 +544,20 @@ export default definePlugin({
 
     function paint() {
       const rows = gemini.qa(gemini.SEL.conversationRow);
+      const activeConvKey = normalizeConversationId(gemini.route().conversationId);
+      const activeIsGenerating = Boolean(activeConvKey && gemini.isGenerating());
       // Read phase: compute desired state for every row before mutating the DOM to avoid layout thrashing.
       const plans: Array<{ row: HTMLElement; s: Status | undefined; mark: HTMLElement | null; hide: boolean }> = [];
       for (const row of rows) {
         const id = idOf(row);
-        const s = id ? status.get(id) : undefined;
+        let s = id ? status.get(id) : undefined;
+        if (id && id === activeConvKey && activeIsGenerating && s !== "live") {
+          status.set(id, "live");
+          s = "live";
+        } else if (id && id === activeConvKey && !activeIsGenerating && !document.hidden && s === "done") {
+          status.delete(id);
+          s = undefined;
+        }
         const mark = row.querySelector<HTMLElement>(".ggpp-cls");
         let hide = !s;
         if (!hide && s) {
@@ -595,10 +617,11 @@ export default definePlugin({
         paint();
       });
     };
-    const set = (id: string | null, s: Status | null) => {
-      if (!id) return;
-      if (s) status.set(id, s);
-      else status.delete(id);
+    const set = (id: string | null | undefined, s: Status | null) => {
+      const k = normalizeConversationId(id);
+      if (!k) return;
+      if (s) status.set(k, s);
+      else status.delete(k);
       paint();
     };
 
@@ -608,26 +631,37 @@ export default definePlugin({
         pendingNewLive = false;
         set(e.conversationId, "live");
       } else {
-        pendingNewLive = true;
-      }
-    });
-    ctx.on("gemini:stream-start", (e: ResponseEvent) => e.conversationId !== gemini.route().conversationId && set(e.conversationId, "live"));
-    ctx.on("gemini:response-left", (e: ResponseEvent) => set(e.conversationId, "live"));
-    // A left chat whose stream was cut off: we can't tell how it ends, so drop the spinner.
-    ctx.on("gemini:response-lost", (e: ResponseEvent) => status.get(e.conversationId ?? "") === "live" && set(e.conversationId, null));
-    const rowStillSpinning = (id: string | null | undefined): boolean => {
-      if (!id) return false;
-      for (const row of gemini.qa(gemini.SEL.conversationRow)) {
-        if (idOf(row) === id) {
-          return rowHasNativeGeneratingSpinner(row) || rowShowsNativeSpinner(row);
+        const curId = gemini.route().conversationId;
+        if (curId) {
+          pendingNewLive = false;
+          set(curId, "live");
+        } else {
+          pendingNewLive = true;
         }
       }
-      return false;
+    });
+    ctx.on("gemini:stream-start", (e: ResponseEvent) => {
+      const curId = gemini.route().conversationId;
+      if (!sameConversationId(e.conversationId, curId)) {
+        set(e.conversationId, "live");
+      } else if (curId && gemini.isGenerating()) {
+        set(curId, "live");
+      }
+    });
+    ctx.on("gemini:response-left", (e: ResponseEvent) => set(e.conversationId, "live"));
+    // A left chat whose stream was cut off: we can't tell how it ends, so drop the spinner.
+    ctx.on("gemini:response-lost", (e: ResponseEvent) => statusOf(e.conversationId) === "live" && set(e.conversationId, null));
+    const rowStillSpinning = (id: string | null | undefined): boolean => {
+      if (!id) return false;
+      const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), id, gemini.SEL.conversationLink);
+      if (!row) return false;
+      return rowHasNativeGeneratingSpinner(row) || rowShowsNativeSpinner(row);
     };
 
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
       if (!e.conversationId) return;
-      const isCurrent = e.conversationId === gemini.route().conversationId;
+      const curId = gemini.route().conversationId;
+      const isCurrent = sameConversationId(e.conversationId, curId);
       if (!e.error && ((isCurrent && gemini.isGenerating()) || rowStillSpinning(e.conversationId))) {
         set(e.conversationId, "live");
         return;
@@ -637,21 +671,22 @@ export default definePlugin({
     });
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       const curId = gemini.route().conversationId;
-      const isCurrent = e.conversationId == null || e.conversationId === curId;
-      if (!e.error && !e.interrupted && ((isCurrent && gemini.isGenerating()) || rowStillSpinning(e.conversationId))) {
-        if (e.conversationId) set(e.conversationId, "live");
+      const targetId = e.conversationId ?? curId;
+      const isCurrent = e.conversationId == null || sameConversationId(e.conversationId, curId);
+      if (!e.error && !e.interrupted && ((isCurrent && gemini.isGenerating()) || rowStillSpinning(targetId))) {
+        if (targetId) set(targetId, "live");
         return;
       }
       pendingNewLive = false;
-      const open = e.conversationId === curId && !e.hidden;
-      set(e.conversationId, e.error ? "error" : open || e.interrupted ? null : "done");
+      const open = isCurrent && !e.hidden && !document.hidden;
+      set(targetId, e.error ? "error" : open || e.interrupted ? null : "done");
     });
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
       if (id && (gemini.isGenerating() || pendingNewLive)) {
         pendingNewLive = false;
         set(id, "live");
-      } else if (id && status.get(id) !== "live") {
+      } else if (id && statusOf(id) !== "live") {
         set(id, null);
       }
     });
@@ -660,11 +695,12 @@ export default definePlugin({
       const id = gemini.route().conversationId;
       if (!id) return false;
       const active = gemini.isGenerating();
-      if (active && status.get(id) !== "live") {
+      const cur = statusOf(id);
+      if (active && cur !== "live") {
         set(id, "live");
         return true;
       }
-      if (!active && (status.get(id) === "live" || (!document.hidden && status.get(id) === "done"))) {
+      if (!active && (cur === "live" || (!document.hidden && cur === "done"))) {
         set(id, null);
         return true;
       }
@@ -679,7 +715,10 @@ export default definePlugin({
       "visibilitychange",
       () => {
         const id = gemini.route().conversationId;
-        if (!document.hidden && id && status.get(id) === "done") set(id, null);
+        if (!document.hidden && id) {
+          if (gemini.isGenerating()) set(id, "live");
+          else if (statusOf(id) === "done") set(id, null);
+        }
       },
       { signal: ctx.signal },
     );
