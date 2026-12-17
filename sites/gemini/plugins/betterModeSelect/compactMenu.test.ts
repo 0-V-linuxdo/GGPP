@@ -17,14 +17,18 @@ describe("betterModeSelect compactMenuWidth CSS", () => {
     expect(opens).toBe(closes);
   });
 
-  test("scopes every ggpp-ms-compact-menu selector to bard-mode-option-*", () => {
+  test("scopes every ggpp-ms-compact-menu selector to bard-mode-option-* or Island model menuitemradio", () => {
     const compactRules = [...css.matchAll(/([^{}]+)\{([^{}]+)\}/g)]
       .map(([_, sel, body]) => ({ sel: sel.trim(), body: body.trim() }))
       .filter((r) => r.sel.includes("ggpp-ms-compact-menu"));
     expect(compactRules.length).toBeGreaterThanOrEqual(4);
     for (const rule of compactRules) {
       for (const part of rule.sel.split(",").map((s: string) => s.trim())) {
-        expect(part).toContain('data-test-id^="bard-mode-option-"');
+        const isScoped =
+          part.includes('data-test-id^="bard-mode-option-"') ||
+          part.includes('data-testid^="bard-mode-option-"') ||
+          part.includes('role="menuitemradio"');
+        expect(isScoped).toBe(true);
       }
     }
   });
@@ -221,5 +225,61 @@ describe("shouldHideNativeTrigger", () => {
     expect(shouldHideNativeTrigger({ hideNativeTrigger: true, chipCount: 2, barConnected: false, barDirectlyBeforeHost: true })).toBe(false);
     expect(shouldHideNativeTrigger({ hideNativeTrigger: true, chipCount: 2, barConnected: true, barDirectlyBeforeHost: false })).toBe(false);
     expect(shouldHideNativeTrigger({ hideNativeTrigger: false, chipCount: 2, barConnected: true, barDirectlyBeforeHost: true })).toBe(false);
+  });
+});
+
+describe("betterModeSelect Island UI menuitemradio & safe ID", () => {
+  test("findModelMenuOptions discovers unlocked Island UI [role='menuitemradio'] via expanded trigger and aria-controls", async () => {
+    const { findModelMenuOptions, getModelOptionId } = await import("./index");
+    const makeOption = (text: string, locked = false, testId?: string): any => ({
+      textContent: text,
+      innerText: text,
+      dataset: testId ? { testId } : {},
+      disabled: locked,
+      getAttribute: (k: string) => {
+        if (k === "aria-disabled") return locked ? "true" : null;
+        if (k === "data-test-id") return testId ?? null;
+        return null;
+      },
+      hasAttribute: (k: string) => (k === "disabled" ? locked : false),
+      closest: () => null,
+    });
+
+    const optFast = makeOption("Fast\nQuick everyday help");
+    const optPro = makeOption("Pro\nComplex math and code");
+    const optLocked = makeOption("Ultra\nUpgrade required", true);
+
+    const menu: any = {
+      hidden: false,
+      matches: (s: string) => s.includes("[role='menu']"),
+      closest: () => null,
+      querySelectorAll: (sel: string) => (sel.includes("menuitemradio") ? [optFast, optPro, optLocked] : []),
+    };
+    const triggerBtn: any = {
+      getAttribute: (k: string) => {
+        if (k === "aria-expanded") return "true";
+        if (k === "aria-controls") return "model-menu-1";
+        return null;
+      },
+      hasAttribute: (k: string) => k === "data-popup-open",
+    };
+    const fakeRoot: any = {
+      querySelectorAll: () => [],
+      querySelector: () => triggerBtn,
+      getElementById: (id: string) => (id === "model-menu-1" ? menu : null),
+    };
+
+    const options = findModelMenuOptions(fakeRoot, triggerBtn);
+    expect(options).toEqual([optFast, optPro]);
+    expect(getModelOptionId(optFast, "Fast")).toBe("fast");
+    expect(getModelOptionId(optPro, "2.5 Pro")).toBe("2-5-pro");
+    expect(getModelOptionId(makeOption("Thinking", false, "bard-mode-option-thinking"), "Thinking")).toBe("thinking");
+  });
+
+  test("CSS covers Island UI silent portals, data-testid chevron hiding, and compact menu rules", () => {
+    expect(css).toContain("[data-base-ui-portal]");
+    expect(css).toContain("[data-floating-ui-portal]");
+    expect(css).toContain('body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"]');
+    expect(css).toContain('body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"])');
   });
 });

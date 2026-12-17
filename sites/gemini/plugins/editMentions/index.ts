@@ -426,7 +426,7 @@ function readContentEditableToken(root: HTMLElement): { token: ActiveAtMentionTo
   }
 }
 
-function applyContentEditableCompletion(root: HTMLElement, token: ActiveAtMentionToken, label: string): void {
+export function applyContentEditableCompletion(root: HTMLElement, token: ActiveAtMentionToken, label: string): void {
   const charsBack = token.end - token.start;
   const found = findContentEditableReplaceRange(root, charsBack);
   if (!found) return;
@@ -441,8 +441,55 @@ function applyContentEditableCompletion(root: HTMLElement, token: ActiveAtMentio
     sel.addRange(range);
   }
 
+  const isLexical = root.hasAttribute?.("data-lexical-editor") ?? false;
   const beforeFull = root.textContent ?? "";
   let applied = false;
+
+  if (isLexical) {
+    try {
+      const beforeEvt = new InputEvent("beforeinput", {
+        bubbles: true,
+        cancelable: true,
+        inputType: "insertReplacementText",
+        data: inserted,
+      });
+      root.dispatchEvent(beforeEvt);
+      applied = (root.textContent ?? "") !== beforeFull;
+    } catch {
+      applied = false;
+    }
+
+    if (!applied && typeof ClipboardEvent === "function") {
+      try {
+        const dt = typeof DataTransfer === "function" ? new DataTransfer() : null;
+        dt?.setData("text/plain", inserted);
+        const pasteEvt = new ClipboardEvent("paste", {
+          bubbles: true,
+          cancelable: true,
+          ...(dt ? { clipboardData: dt } : {}),
+        });
+        root.dispatchEvent(pasteEvt);
+        applied = (root.textContent ?? "") !== beforeFull;
+      } catch {
+        applied = false;
+      }
+    }
+
+    if (!applied) {
+      try {
+        const ok = document.execCommand?.("insertText", false, inserted) ?? false;
+        applied = ok && (root.textContent ?? "") !== beforeFull;
+      } catch {
+        applied = false;
+      }
+    }
+    // Never fall back to raw range.insertNode() on a Lexical editor so _keyToDOMMap stays intact.
+    if (applied) {
+      root.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    return;
+  }
+
   try {
     const ok = document.execCommand?.("insertText", false, inserted) ?? false;
     applied = ok && (root.textContent ?? "") !== beforeFull;
@@ -634,6 +681,8 @@ export default definePlugin({
     let autoProbedOnce = false;
     let harvestScheduled = false;
     let microUpdatePending = false;
+    let pendingMicroInput: EditMessageInput | null = null;
+    let seededForCurrentOpen = false;
 
     const popup = h("div", {
       class: "ggpp-em-popup",
@@ -740,21 +789,84 @@ export default definePlugin({
 
       probing = true;
       try {
+        const isLexicalEditor = editor.hasAttribute?.("data-lexical-editor") ?? false;
         editor.focus();
         document.execCommand?.("insertText", false, "@");
-        if (!(editor.textContent ?? "").includes("@") && editor.getAttribute("data-lexical-editor") !== "true") {
-          editor.textContent = "@";
-          editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
+        if (!(editor.textContent ?? "").includes("@")) {
+          if (isLexicalEditor) {
+            try {
+              editor.dispatchEvent(
+                new InputEvent("beforeinput", {
+                  bubbles: true,
+                  cancelable: true,
+                  inputType: "insertText",
+                  data: "@",
+                }),
+              );
+            } catch {
+              /* ignore */
+            }
+          } else {
+            editor.textContent = "@";
+            editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
+          }
         }
         await new Promise<void>((r) => ctx.setTimeout(r, 380));
         const after = harvestNativeMentionPopups();
         if (after.length > 0) persistCatalog(after, true);
-        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        document.execCommand?.("selectAll", false);
-        document.execCommand?.("delete", false);
-        if ((editor.textContent ?? "").trim() === "@" && editor.getAttribute("data-lexical-editor") !== "true") {
-          editor.textContent = "";
-          editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+        if (isLexicalEditor) {
+          const selectEditorAll = () => {
+            document.execCommand?.("selectAll", false);
+            const sel = window.getSelection?.();
+            if (sel && document.createRange) {
+              const r = document.createRange();
+              r.selectNodeContents(editor);
+              sel.removeAllRanges();
+              sel.addRange(r);
+            }
+          };
+          selectEditorAll();
+          try {
+            editor.dispatchEvent(
+              new InputEvent("beforeinput", {
+                bubbles: true,
+                cancelable: true,
+                inputType: "deleteContentBackward",
+              }),
+            );
+          } catch {
+            /* ignore */
+          }
+          if ((editor.textContent ?? "").trim() === "@") {
+            selectEditorAll();
+            document.execCommand?.("delete", false);
+          }
+          if ((editor.textContent ?? "").trim() === "@") {
+            selectEditorAll();
+            editor.dispatchEvent(
+              new KeyboardEvent("keydown", { key: "Backspace", code: "Backspace", bubbles: true, cancelable: true }),
+            );
+            try {
+              editor.dispatchEvent(
+                new InputEvent("beforeinput", {
+                  bubbles: true,
+                  cancelable: true,
+                  inputType: "insertReplacementText",
+                  data: "",
+                }),
+              );
+            } catch {
+              /* ignore */
+            }
+          }
+        } else {
+          document.execCommand?.("selectAll", false);
+          document.execCommand?.("delete", false);
+          if ((editor.textContent ?? "").trim() === "@") {
+            editor.textContent = "";
+            editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+          }
         }
         return after.length;
       } catch {
@@ -793,6 +905,28 @@ export default definePlugin({
       flatEntries = [];
       rowButtons = [];
       activeIndex = 0;
+      seededForCurrentOpen = false;
+    };
+
+    const hasVisibleNativeMentionPanel = (): boolean => {
+      const panel = document.querySelector<HTMLElement>("#at-mentions-v2-panel");
+      if (!panel || !panel.isConnected || panel.hidden) return false;
+      if (panel.closest?.("[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']")) {
+        return false;
+      }
+      if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+        try {
+          const cs = window.getComputedStyle(panel);
+          if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) {
+            return false;
+          }
+        } catch {
+          /* ignore in test stubs */
+        }
+      }
+      const rect = panel.getBoundingClientRect?.();
+      if (rect && rect.width === 0 && rect.height === 0) return false;
+      return true;
     };
 
     const positionPopup = (input: EditMessageInput) => {
@@ -857,7 +991,10 @@ export default definePlugin({
 
     const renderPopup = (input: EditMessageInput, token: ActiveAtMentionToken) => {
       ensurePopupMounted();
-      seedFromAmbientSources();
+      if (popup.hidden && !seededForCurrentOpen) {
+        seededForCurrentOpen = true;
+        seedFromAmbientSources();
+      }
       const bmState = getBmState();
       const bmSettings = getBmSettings();
       const isDark = ui.theme() === "dark";
@@ -971,6 +1108,10 @@ export default definePlugin({
         closePopup();
         return;
       }
+      if (hasVisibleNativeMentionPanel()) {
+        closePopup();
+        return;
+      }
       let token: ActiveAtMentionToken | null = null;
       let tokenRect: DOMRect | null = null;
 
@@ -1024,13 +1165,15 @@ export default definePlugin({
     };
 
     const scheduleMicroUpdate = (input: EditMessageInput) => {
-      updateForInput(input);
+      pendingMicroInput = input;
       if (microUpdatePending) return;
       microUpdatePending = true;
       queueMicrotask(() => {
         microUpdatePending = false;
-        if (!probing && input.isConnected) {
-          updateForInput(input);
+        const target = pendingMicroInput;
+        pendingMicroInput = null;
+        if (!probing && target && target.isConnected) {
+          updateForInput(target);
         }
       });
     };
@@ -1063,7 +1206,7 @@ export default definePlugin({
         }
         return;
       }
-      updateForInput(input);
+      scheduleMicroUpdate(input);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1145,9 +1288,29 @@ export default definePlugin({
     window.addEventListener("resize", onViewportMove);
     window.addEventListener("scroll", onViewportMove, true);
 
+    const MENTION_OVERLAY_HINT_SEL =
+      "#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-container, .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+    const MENTION_OVERLAY_DESC_SEL =
+      "#at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+
+    const isMentionOverlayMutation = (r: MutationRecord): boolean => {
+      const target = r.target as Element | null;
+      if (target?.closest?.("#ggpp-layer")) return false;
+      if (target?.closest?.(MENTION_OVERLAY_HINT_SEL)) return true;
+      for (const n of Array.from(r.addedNodes)) {
+        if (n.nodeType !== 1) continue;
+        const el = n as Element;
+        if (el.id === "ggpp-layer" || el.closest?.("#ggpp-layer")) continue;
+        if (el.matches?.(MENTION_OVERLAY_HINT_SEL) || el.querySelector?.(MENTION_OVERLAY_DESC_SEL)) {
+          return true;
+        }
+      }
+      return false;
+    };
+
     const mo = new MutationObserver((records) => {
       for (const r of records) {
-        if (r.addedNodes.length > 0) {
+        if (r.addedNodes.length > 0 && isMentionOverlayMutation(r)) {
           scheduleHarvest();
           break;
         }

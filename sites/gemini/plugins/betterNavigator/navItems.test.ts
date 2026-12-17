@@ -196,7 +196,8 @@ describe("filterNavMessages", () => {
 describe("BetterNavigator wiring", () => {
   test("collect filters messages and live tick is only the last item", () => {
     const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
-    expect(src).toContain('filterNavMessages(gemini.messages(), { showAssistant, generating: gemini.isGenerating() })');
+    expect(src).toContain('filterNavMessages(all, { showAssistant, generating: gemini.isGenerating() })');
+    expect(src).toContain("allMessages.some((m) => isPermissionWaitText(m.text))");
     expect(src).toContain("isPermissionWaitText");
     expect(src).toContain("liveNavigatorIndex(items.length, gemini.isGenerating() && !waiting)");
     expect(src).toContain("navLabelText(");

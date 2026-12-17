@@ -264,8 +264,8 @@ export function findConnectorContinueCard(
 
   const buttons = root.querySelectorAll<HTMLElement>("button, [role='button']");
   for (const btn of buttons) {
-    if (isDisabled(btn) || !checkVisible(btn)) continue;
-    if (!CONTINUE_BTN_RE.test(buttonText(btn))) continue;
+    if (isDisabled(btn) || !CONTINUE_BTN_RE.test(buttonText(btn))) continue;
+    if (!checkVisible(btn)) continue;
 
     // Walk up a few levels to find the enclosing connector card (never the whole page).
     let cur: HTMLElement | null = btn.parentElement;
@@ -629,8 +629,17 @@ export default definePlugin({
       scanTimer = setTimeout(runScan, delayMs);
     };
 
-    const mo = new MutationObserver(() => {
-      schedule(150);
+    const MO_SKIP_SEL =
+      "input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
+    const mo = new MutationObserver((records) => {
+      let relevant = false;
+      for (const r of records) {
+        const t = r.target as Element | null;
+        if (t?.closest?.(MO_SKIP_SEL)) continue;
+        relevant = true;
+        break;
+      }
+      if (relevant) schedule(150);
     });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "aria-checked", "class"] });
 

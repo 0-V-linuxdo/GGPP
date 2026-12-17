@@ -162,20 +162,8 @@ export default definePlugin({
       show(e.conversationId, e.title, "");
     });
 
-    const hasFinalizedActiveResponse = (rowSpinning = false): boolean => {
+    const hasFinalizedActiveResponseDom = (): boolean => {
       if (typeof gemini.qa !== "function" || !gemini.SEL?.modelResponse) return false;
-      if (hasRunningSubagents(document, gemini.SEL.modelResponse, { turnSel: gemini.SEL.conversationTurn, userSel: gemini.SEL.userQuery, hasPromptContent: gemini.hasUserPromptContent })) {
-        return false;
-      }
-      if (hasCompletedSubagentsAwaitingReply(document, {
-        modelSel: gemini.SEL.modelResponse,
-        turnSel: gemini.SEL.conversationTurn,
-        actionsSel: gemini.SEL.responseActions,
-        errorSel: gemini.SEL.error,
-        rowHasNativeSpinner: rowSpinning,
-      })) {
-        return false;
-      }
       const responses = gemini.qa(gemini.SEL.modelResponse);
       const last = responses[responses.length - 1];
       if (!last || typeof last.querySelector !== "function") return false;
@@ -193,15 +181,23 @@ export default definePlugin({
       const active = isActiveConversation(e.conversationId);
       if (active && gemini.isGenerating()) return;
       const rowSpinning = !!e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId));
-      if (active && hasRunningSubagents(document, gemini.SEL?.modelResponse, { turnSel: gemini.SEL?.conversationTurn, userSel: gemini.SEL?.userQuery, hasPromptContent: gemini.hasUserPromptContent })) return;
-      if (active && hasCompletedSubagentsAwaitingReply(document, {
-        modelSel: gemini.SEL?.modelResponse,
-        turnSel: gemini.SEL?.conversationTurn,
-        actionsSel: gemini.SEL?.responseActions,
-        errorSel: gemini.SEL?.error,
-        rowHasNativeSpinner: rowSpinning,
-      })) return;
-      const finalizedOnScreen = active && hasFinalizedActiveResponse(rowSpinning);
+      if (active) {
+        const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
+          turnSel: gemini.SEL?.conversationTurn,
+          userSel: gemini.SEL?.userQuery,
+          hasPromptContent: gemini.hasUserPromptContent,
+        });
+        if (subagentsRunning) return;
+        const subagentsAwaiting = hasCompletedSubagentsAwaitingReply(document, {
+          modelSel: gemini.SEL?.modelResponse,
+          turnSel: gemini.SEL?.conversationTurn,
+          actionsSel: gemini.SEL?.responseActions,
+          errorSel: gemini.SEL?.error,
+          rowHasNativeSpinner: rowSpinning,
+        });
+        if (subagentsAwaiting) return;
+      }
+      const finalizedOnScreen = active && hasFinalizedActiveResponseDom();
       if (!finalizedOnScreen && rowSpinning) return;
       if (!claimReply(e)) return;
       show(e.conversationId, e.title, e.text ?? "");

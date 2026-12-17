@@ -416,7 +416,8 @@ describe("product source markers", () => {
     expect(src).toContain(".message-actions-hover-boundary .hide-action-bar");
     expect(src).toContain("enabledByDefault: true");
     expect(src).toContain("function relocateStars");
-    expect(src).toContain("ctx.setInterval(relocateStars, 700)");
+    expect(src).toContain("scheduleSyncNavMarks");
+    expect(src).not.toContain("ctx.setInterval(relocateStars, 700)");
     expect(src).toMatch(/if \(!btn \|\| !btn\.isConnected\)/);
     expect(src).not.toMatch(/if \(buttons\.has\(msg\)\) return/);
     expect(src).not.toMatch(/row\.append\(btn\)/);

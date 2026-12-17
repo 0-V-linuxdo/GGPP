@@ -3,11 +3,15 @@ import { eventElement } from "../../../../src/lib/dom";
 const GGPP_LAYER_SEL = "#ggpp-layer";
 
 /** Icon selectors used inside Gemini's Stop button across locales. */
-export const STOP_ICON_SEL = 'mat-icon[fonticon="stop"], [data-mat-icon-name="stop"], .stop-icon';
+export const STOP_ICON_SEL =
+  'mat-icon[fonticon="stop"], [data-mat-icon-name="stop"], .stop-icon, .lumi-symbols[fonticon="stop"], .lumi-symbols[data-icon="stop"]';
+
+const STOP_LUMI_TEXT_RE = /^stop(?:_circle|_rounded)?$/i;
 
 const STOP_BASE_FALLBACK_SEL = [
   "button.stop",
   '[data-test-id="stop-button"]',
+  '[data-testid="stop-button"]',
   'button[aria-label*="Stop" i]',
   'button[aria-label*="停止"]',
 ].join(", ");
@@ -74,6 +78,12 @@ export function isManualStopTarget(
   const btn = safeClosest(el, "button");
   if (btn) {
     if (safeClosest(el, STOP_ICON_SEL) || safeQuerySelector(btn, STOP_ICON_SEL)) return true;
+    const lumiIcons = btn.querySelectorAll?.<HTMLElement>(".lumi-symbols");
+    if (lumiIcons) {
+      for (const ic of Array.from(lumiIcons)) {
+        if (STOP_LUMI_TEXT_RE.test((ic.textContent ?? "").trim())) return true;
+      }
+    }
     const aria = btn.getAttribute?.("aria-label") ?? "";
     if (/\bstop\b/i.test(aria) || aria.includes("停止")) return true;
   }

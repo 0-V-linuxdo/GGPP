@@ -51,10 +51,10 @@ export const SEL = {
   mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'])",
   sidenav: ":is(side-navigation-content, [data-sidenav-island-root])",
   sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
-  conversationRow: ":is(gem-nav-list-item[data-test-id='conversation'], [data-test-id='conversation'])",
-  conversationTitle: ":is(.title-text, [data-test-id='conversation-title'])",
+  conversationRow: ":is(gem-nav-list-item[data-test-id='conversation'], [data-test-id='conversation'], [data-testid='conversation'])",
+  conversationTitle: ":is(.title-text, [data-test-id='conversation-title'], [data-testid='conversation-title'])",
   conversationLink: ":is(a[href*='/app/'], a[href*='/gem/'])",
-  rowMenuButton: "[data-test-id='actions-menu-button']",
+  rowMenuButton: ":is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'])",
   accountFooter: ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button']))",
   topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'])",
   conversationMenuButton: ":is(conversation-actions-icon, [data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'])",
@@ -138,18 +138,64 @@ function normalizeEditorExtractedText(raw: string): string {
     .trim();
 }
 
+const EDITOR_SR_ONLY_SEL = ".sr-only, .cdk-visually-hidden, .visually-hidden";
+const EDITOR_MENTION_CHIP_SEL = "[data-at-mention-chip], .query-mention-chip";
+
+function isEditorSrOnly(el: Element): boolean {
+  if (
+    el.classList?.contains("sr-only") ||
+    el.classList?.contains("cdk-visually-hidden") ||
+    el.classList?.contains("visually-hidden")
+  ) {
+    return true;
+  }
+  try {
+    return typeof el.matches === "function" && el.matches(EDITOR_SR_ONLY_SEL);
+  } catch {
+    return false;
+  }
+}
+
+function isEditorMentionChip(el: Element): boolean {
+  if (el.hasAttribute?.("data-at-mention-chip") || el.classList?.contains("query-mention-chip")) {
+    return true;
+  }
+  try {
+    return typeof el.matches === "function" && el.matches(EDITOR_MENTION_CHIP_SEL);
+  } catch {
+    return false;
+  }
+}
+
+function extractEditorMentionChipText(chip: Element): string {
+  const collect = (node: Node): string => {
+    if (node.nodeType === 3) return node.textContent ?? "";
+    if (node.nodeType !== 1) return "";
+    const el = node as Element;
+    if (isEditorSrOnly(el)) return "";
+    let acc = "";
+    for (const child of Array.from(el.childNodes ?? [])) acc += collect(child);
+    return acc;
+  };
+  const rawText = (collect(chip) || chip.textContent || "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+  const titleText = chip.querySelector?.(".query-mention-chip-title")?.textContent?.trim() ?? "";
+  let label = "";
+  if (titleText) {
+    const cleanTitle = titleText.replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    label = rawText.startsWith("@") || chip.hasAttribute?.("data-at-mention-chip") ? `@${cleanTitle}` : cleanTitle;
+  } else {
+    label = dedupeMentionChipText(rawText);
+  }
+  if (!label) {
+    const attrName = (chip.getAttribute?.("data-mention-name") || chip.getAttribute?.("aria-label") || "").trim();
+    label = dedupeMentionChipText(attrName);
+  }
+  return label;
+}
+
 export function extractEditorText(ed: Element | null | undefined): string {
   if (!ed) return "";
   const children = Array.from(ed.childNodes ?? []);
-  const hasBlockChild = children.some(
-    (n) =>
-      n.nodeType === 1 &&
-      (EDITOR_BLOCK_TAGS.has((n as Element).tagName) || EDITOR_LIST_TAGS.has((n as Element).tagName)),
-  );
-  if (!hasBlockChild) {
-    return normalizeEditorExtractedText(textOf(ed));
-  }
-
   const readBlock = (block: Element): string => {
     let out = "";
     let endedWithBr = false;
@@ -164,6 +210,15 @@ export function extractEditorText(ed: Element | null | undefined): string {
       }
       if (node.nodeType !== 1) return;
       const el = node as Element;
+      if (isEditorSrOnly(el)) return;
+      if (isEditorMentionChip(el)) {
+        const chipText = extractEditorMentionChipText(el);
+        if (chipText) {
+          out += chipText;
+          endedWithBr = false;
+        }
+        return;
+      }
       if (el.tagName === "BR") {
         out += "\n";
         endedWithBr = true;
@@ -176,6 +231,16 @@ export function extractEditorText(ed: Element | null | undefined): string {
     return out;
   };
 
+  const hasBlockChild = children.some(
+    (n) =>
+      n.nodeType === 1 &&
+      (EDITOR_BLOCK_TAGS.has((n as Element).tagName) || EDITOR_LIST_TAGS.has((n as Element).tagName)),
+  );
+  if (!hasBlockChild) {
+    if (children.length === 0) return normalizeEditorExtractedText(textOf(ed));
+    return normalizeEditorExtractedText(readBlock(ed));
+  }
+
   const lines: string[] = [];
   for (const node of children) {
     if (node.nodeType === 3) {
@@ -185,6 +250,12 @@ export function extractEditorText(ed: Element | null | undefined): string {
     }
     if (node.nodeType !== 1) continue;
     const el = node as Element;
+    if (isEditorSrOnly(el)) continue;
+    if (isEditorMentionChip(el)) {
+      const chipText = extractEditorMentionChipText(el);
+      if (chipText) lines.push(chipText);
+      continue;
+    }
     if (EDITOR_LIST_TAGS.has(el.tagName)) {
       for (const item of Array.from(el.childNodes ?? [])) {
         if (item.nodeType === 1) lines.push(readBlock(item as Element));
@@ -1338,6 +1409,19 @@ export default definePlugin({
     }
 
     function theme(): "dark" | "light" {
+      const root = document.documentElement;
+      const scheme = root?.getAttribute("data-color-scheme")?.trim().toLowerCase();
+      if (scheme === "dark" || scheme === "light") return scheme;
+      if (root?.classList.contains("dark-theme")) return "dark";
+      if (root?.classList.contains("light-theme")) return "light";
+      const rootStyle = (
+        root?.getAttribute("data-root-style") ??
+        document.querySelector("[data-root-style]")?.getAttribute("data-root-style") ??
+        ""
+      )
+        .trim()
+        .toLowerCase();
+      if (rootStyle === "dark" || rootStyle === "light") return rootStyle;
       const body = document.body;
       if (body?.classList.contains("dark-theme")) return "dark";
       if (body?.classList.contains("light-theme")) return "light";

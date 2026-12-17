@@ -77,12 +77,21 @@ export default definePlugin({
         hidden.add(el);
       }
     };
+    const MO_SKIP_SEL = "[data-chat-composer-dock], input-container, #ggpp-layer";
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const mo = new MutationObserver(() => {
+    const mo = new MutationObserver((records) => {
+      let relevant = false;
+      for (const r of records) {
+        const t = r.target as Element | null;
+        if (t?.closest?.(MO_SKIP_SEL)) continue;
+        relevant = true;
+        break;
+      }
+      if (!relevant) return;
       clearTimeout(timer);
       timer = setTimeout(scan, 150);
     });
-    mo.observe(document.body, { childList: true, subtree: true, characterData: true });
+    mo.observe(document.body, { childList: true, subtree: true });
     scan();
     ctx.cleanup(() => {
       mo.disconnect();

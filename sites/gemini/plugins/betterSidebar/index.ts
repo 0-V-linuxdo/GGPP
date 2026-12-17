@@ -148,9 +148,12 @@ export function resolveIslandHideTarget(link: HTMLElement, nav: HTMLElement): HT
   return target;
 }
 
+const RECENT_CHATS_NAV_RE = /^(?:recent\s+chats?|最近对话|最近對話)$/i;
+const CONVERSATION_ROW_SEL = "[data-test-id='conversation'], [data-testid='conversation']";
+
 export function findIslandMoreButton(root: ParentNode): HTMLElement | null {
   for (const btn of Array.from(root.querySelectorAll<HTMLElement>("button[aria-haspopup='menu']"))) {
-    if (btn.closest?.("[data-test-id='conversation']")) continue;
+    if (btn.closest?.(CONVERSATION_ROW_SEL)) continue;
     if (
       isIslandMoreButtonProbe({
         testId: btn.getAttribute("data-test-id") || btn.getAttribute("data-testid"),
@@ -169,8 +172,9 @@ export function findIslandMoreButton(root: ParentNode): HTMLElement | null {
 export function findIslandShortcutNav(islandRoot: ParentNode): HTMLElement | null {
   let fallback: HTMLElement | null = null;
   for (const nav of Array.from(islandRoot.querySelectorAll<HTMLElement>("nav"))) {
-    const navAria = (nav.getAttribute("aria-label") || "").trim().toLowerCase();
-    if (navAria === "recent chats") continue;
+    const navAria = (nav.getAttribute("aria-label") || "").trim();
+    if (RECENT_CHATS_NAV_RE.test(navAria)) continue;
+    if (nav.querySelector(CONVERSATION_ROW_SEL)) continue;
     const hasMore = !!findIslandMoreButton(nav);
     let hasShortcutLink = false;
     for (const a of Array.from(nav.querySelectorAll<HTMLElement>("a[href]"))) {
@@ -200,7 +204,7 @@ export function findIslandSectionToggle(root: ParentNode, key: string): HTMLElem
       : root.querySelector(ISLAND_SIDENAV_SEL);
   if (!island) return null;
   for (const btn of Array.from(island.querySelectorAll<HTMLElement>("button[aria-expanded]"))) {
-    if (btn.closest?.("[data-test-id='conversation']")) continue;
+    if (btn.closest?.(CONVERSATION_ROW_SEL)) continue;
     const iconName = readIconName(btn);
     const hasArrowIcon =
       !!btn.querySelector("svg") ||
@@ -419,6 +423,9 @@ export default definePlugin({
       }
       .ggpp-sb-bar span { flex: 1; }
       .ggpp-sb-bar .ggpp-btn { height: 28px; padding: 0 12px; font-size: 12px; }
+      [data-ggpp-sidenav-collapsed="1"] .ggpp-sb-check,
+      [data-ggpp-sidenav-collapsed="1"] .ggpp-sb-bar,
+      [data-ggpp-sidenav-collapsed="1"] .ggpp-sb-plus { display: none !important; }
       ${gemini.SEL.sidenav} [${FOLD_ATTR}="1"],
       ${gemini.SEL.sidenav} :is(div, li):has(> [${FOLD_ATTR}="1"]:only-child),
       gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
@@ -997,7 +1004,7 @@ export default definePlugin({
             if (onlyOurs) return;
             scheduleSync();
           });
-          mo.observe(nav, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
+          mo.observe(nav, { childList: true, subtree: true });
           return () => mo.disconnect();
         }),
       );
@@ -1099,6 +1106,7 @@ export default definePlugin({
     if (s.batchSelect) {
       const selected = new Set<string>();
       let bar: HTMLElement | null = null;
+      let batchSyncRaf = 0;
 
       const rowId = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
       const rowFor = (id: string) => gemini.qa(gemini.SEL.conversationRow).find((r) => rowId(r) === id) ?? null;
@@ -1140,9 +1148,20 @@ export default definePlugin({
         bar.querySelector("span")!.textContent = `Selected · ${selected.size}`;
         const header =
           gemini.q(`${SECTION("chats")} .expandable-section-header-row`) ??
-          gemini.q("[data-test-id='side-nav'] nav[aria-label='Recent chats']") ??
+          gemini.q(
+            "[data-sidenav-island-root] nav[aria-label='Recent chats' i], [data-sidenav-island-root] nav[aria-label='最近对话'], [data-sidenav-island-root] nav[aria-label='最近對話'], [data-test-id='side-nav'] nav[aria-label='Recent chats' i], [data-test-id='side-nav'] nav[aria-label='最近对话'], [data-test-id='side-nav'] nav[aria-label='最近對話']",
+          ) ??
+          rows[0]?.closest<HTMLElement>("[data-sidenav-island-root] nav") ??
           rows[0]?.parentElement;
         if (header && bar.nextElementSibling !== header) header.before(bar);
+      }
+
+      function scheduleBatchSync() {
+        if (batchSyncRaf) return;
+        batchSyncRaf = requestAnimationFrame(() => {
+          batchSyncRaf = 0;
+          sync();
+        });
       }
 
       function toggle(id: string) {
@@ -1150,6 +1169,48 @@ export default definePlugin({
         else selected.add(id);
         sync();
       }
+
+      const DELETE_MENU_RE = /^(?:delete|remove|删除|刪除|削除|삭제|eliminar|supprimer|löschen)\b/i;
+      const CONFIRM_DELETE_RE = /^(?:delete|confirm|yes,?\s*delete|删除|刪除|确认|確認|确定|確定|削除|삭제|eliminar|supprimer|löschen)\b/i;
+
+      const findDeleteMenuItem = (): HTMLElement | null => {
+        const direct = document.querySelector<HTMLElement>(
+          "gem-menu-item[data-test-id='delete-button'], [role='menuitem'][data-test-id='delete-button'], gem-menu-item[data-testid='delete-button'], [role='menuitem'][data-testid='delete-button'], [data-testid='delete-button']",
+        );
+        if (direct) return direct;
+        for (const menu of Array.from(document.querySelectorAll<HTMLElement>("[role='menu'], gem-menu"))) {
+          if (
+            menu.getAttribute("aria-hidden") === "true" ||
+            menu.getAttribute("data-visible") === "false" ||
+            menu.hasAttribute("hidden") ||
+            menu.hasAttribute("data-closed")
+          ) {
+            continue;
+          }
+          for (const item of Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitem'], gem-menu-item, button"))) {
+            const iconName = readIconName(item).toLowerCase();
+            if (iconName === "delete" || iconName === "delete_outline") return item;
+            const txt = extractCleanLabel(item) || (item.textContent ?? "").trim();
+            const aria = (item.getAttribute("aria-label") ?? "").trim();
+            if (DELETE_MENU_RE.test(txt) || DELETE_MENU_RE.test(aria)) return item;
+          }
+        }
+        return null;
+      };
+
+      const findConfirmButton = (): HTMLElement | null => {
+        const direct = document.querySelector<HTMLElement>("[data-test-id='confirm-button'], [data-testid='confirm-button']");
+        if (direct) return direct;
+        for (const dlg of Array.from(document.querySelectorAll<HTMLElement>("[role='alertdialog'], [role='dialog']"))) {
+          if (dlg.getAttribute("aria-hidden") === "true" || dlg.hasAttribute("hidden")) continue;
+          for (const btn of Array.from(dlg.querySelectorAll<HTMLElement>("button, [role='button']"))) {
+            const txt = extractCleanLabel(btn) || (btn.textContent ?? "").trim();
+            const aria = (btn.getAttribute("aria-label") ?? "").trim();
+            if (CONFIRM_DELETE_RE.test(txt) || CONFIRM_DELETE_RE.test(aria)) return btn;
+          }
+        }
+        return null;
+      };
 
       async function remove() {
         const ids = [...selected];
@@ -1171,13 +1232,17 @@ export default definePlugin({
         for (const id of ids) {
           try {
             const row = await waitFor(() => rowFor(id));
-            const menuBtn = row?.querySelector<HTMLElement>(`${gemini.SEL.rowMenuButton} button, ${gemini.SEL.rowMenuButton}`);
+            const menuBtn =
+              row?.querySelector<HTMLElement>(`${gemini.SEL.rowMenuButton} button, ${gemini.SEL.rowMenuButton}`) ??
+              row?.querySelector<HTMLElement>(
+                "[data-testid='actions-menu-button'] button, [data-testid='actions-menu-button'], button[aria-haspopup='menu']",
+              );
             if (!menuBtn) throw new Error("row menu not found");
             menuBtn.click();
-            const del = await waitFor(() => document.querySelector<HTMLElement>("gem-menu-item[data-test-id='delete-button'], [role='menuitem'][data-test-id='delete-button']"));
+            const del = await waitFor(findDeleteMenuItem);
             if (!del) throw new Error("delete item not found");
             del.click();
-            const confirm = await waitFor(() => document.querySelector<HTMLElement>("[data-test-id='confirm-button']"));
+            const confirm = await waitFor(findConfirmButton);
             if (!confirm) throw new Error("confirm button not found");
             confirm.click();
             await waitFor(() => (rowFor(id) ? null : document.body), 4000);
@@ -1204,7 +1269,7 @@ export default definePlugin({
             },
           });
           row.append(box);
-          sync();
+          scheduleBatchSync();
           return () => box.remove();
         }),
       );
@@ -1222,6 +1287,7 @@ export default definePlugin({
         { capture: true, signal: ctx.signal },
       );
       ctx.cleanup(() => {
+        if (batchSyncRaf) cancelAnimationFrame(batchSyncRaf);
         selected.clear();
         bar?.remove();
         gemini.qa(".ggpp-sb-selected").forEach((r) => r.classList.remove("ggpp-sb-selected"));

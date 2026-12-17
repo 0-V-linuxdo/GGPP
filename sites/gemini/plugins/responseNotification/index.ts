@@ -145,39 +145,117 @@ export default definePlugin({
       clearPendingRetry(e?.conversationId);
     });
 
+    const RETRY_MO_THROTTLE_MS = 180;
     const pendingDeliverers = new Map<string, () => boolean>();
     let retryMo: MutationObserver | null = null;
+    let retryMoTimer: ReturnType<typeof setTimeout> | undefined;
+    let retryMoObservingBody = false;
+    let observedRetryRows = new WeakSet<Node>();
+
     const stopRetryObserverIfIdle = () => {
-      if (pendingDeliverers.size === 0 && retryMo) {
-        retryMo.disconnect();
-        retryMo = null;
+      if (pendingDeliverers.size === 0) {
+        if (retryMoTimer !== undefined) {
+          clearTimeout(retryMoTimer);
+          retryMoTimer = undefined;
+        }
+        if (retryMo) {
+          retryMo.disconnect();
+          retryMo = null;
+          retryMoObservingBody = false;
+          observedRetryRows = new WeakSet<Node>();
+        }
       }
     };
-    const ensureRetryObserver = () => {
-      if (retryMo || typeof MutationObserver === "undefined" || !document.body) return;
-      retryMo = new MutationObserver(() => {
-        if (ctx.signal.aborted || pendingDeliverers.size === 0) {
-          stopRetryObserverIfIdle();
-          return;
+
+    const flushPendingDeliverers = () => {
+      retryMoTimer = undefined;
+      if (ctx.signal.aborted || pendingDeliverers.size === 0) {
+        stopRetryObserverIfIdle();
+        return;
+      }
+      for (const [convId, deliver] of [...pendingDeliverers]) {
+        if (deliver()) {
+          pendingDeliverers.delete(convId);
+          clearPendingRetry(convId);
         }
-        for (const [convId, deliver] of [...pendingDeliverers]) {
-          if (deliver()) {
-            pendingDeliverers.delete(convId);
-            clearPendingRetry(convId);
+      }
+      stopRetryObserverIfIdle();
+    };
+
+    const isSidebarMutation = (mutations: MutationRecord[]): boolean => {
+      const rowSel = gemini.SEL?.conversationRow;
+      if (!rowSel) return true;
+      for (const m of mutations) {
+        const t = m.target;
+        if (t instanceof Element && (t.matches(rowSel) || t.closest(rowSel) || t.querySelector?.(rowSel))) {
+          return true;
+        }
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && (n.matches(rowSel) || n.closest(rowSel) || n.querySelector?.(rowSel))) {
+            return true;
           }
         }
-        stopRetryObserverIfIdle();
-      });
+        for (const n of m.removedNodes) {
+          if (n instanceof Element && (n.matches(rowSel) || n.querySelector?.(rowSel))) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+
+    const ensureRetryObserver = (convId?: string) => {
+      if (typeof MutationObserver === "undefined") return;
+      const targetRow = convId ? findSidebarRow(convId) : null;
+      const canObserveRow = !!targetRow && typeof Node !== "undefined" && targetRow instanceof Node;
+      if (!canObserveRow && !document.body) return;
+
+      if (!retryMo) {
+        retryMo = new MutationObserver((mutations) => {
+          if (ctx.signal.aborted || pendingDeliverers.size === 0) {
+            stopRetryObserverIfIdle();
+            return;
+          }
+          if (retryMoObservingBody && !isSidebarMutation(mutations)) return;
+          if (retryMoTimer !== undefined) return;
+          retryMoTimer = setTimeout(flushPendingDeliverers, RETRY_MO_THROTTLE_MS);
+          (retryMoTimer as { unref?: () => void }).unref?.();
+        });
+      }
+
+      const opts: MutationObserverInit = {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "aria-hidden", "hidden"],
+      };
       try {
-        retryMo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "aria-hidden", "hidden"] });
+        if (canObserveRow) {
+          if (!retryMoObservingBody && !observedRetryRows.has(targetRow)) {
+            retryMo.observe(targetRow, opts);
+            observedRetryRows.add(targetRow);
+          }
+        } else if (!retryMoObservingBody && document.body) {
+          retryMo.observe(document.body, opts);
+          retryMoObservingBody = true;
+        }
       } catch {
+        retryMo?.disconnect();
         retryMo = null;
+        retryMoObservingBody = false;
+        observedRetryRows = new WeakSet<Node>();
       }
     };
     ctx.cleanup(() => {
       pendingDeliverers.clear();
+      if (retryMoTimer !== undefined) {
+        clearTimeout(retryMoTimer);
+        retryMoTimer = undefined;
+      }
       retryMo?.disconnect();
       retryMo = null;
+      retryMoObservingBody = false;
+      observedRetryRows = new WeakSet<Node>();
     });
 
     const scheduleSpinnerRetry = (convId: string, deliver: () => boolean, attempt = 0) => {
@@ -188,7 +266,7 @@ export default definePlugin({
         return;
       }
       pendingDeliverers.set(convId, deliver);
-      ensureRetryObserver();
+      ensureRetryObserver(convId);
       const timer = setTimeout(() => {
         pendingRetries.delete(convId);
         if (ctx.signal.aborted) return;
@@ -204,21 +282,9 @@ export default definePlugin({
     };
 
     // When the active chat's final <model-response> already mounted .response-actions / .error / .info-content
-    // and generation is inactive, the on-screen DOM is authoritative — do not block on a lagging sidebar spinner.
-    const hasFinalizedActiveResponse = (rowSpinning = false): boolean => {
+    // and generation/subagent checks are clear, the on-screen DOM is authoritative — do not block on a lagging sidebar spinner.
+    const hasFinalizedActiveResponseDom = (): boolean => {
       if (typeof gemini.qa !== "function" || !gemini.SEL?.modelResponse) return false;
-      if (hasRunningSubagents(document, gemini.SEL.modelResponse, { turnSel: gemini.SEL.conversationTurn, userSel: gemini.SEL.userQuery, hasPromptContent: gemini.hasUserPromptContent })) {
-        return false;
-      }
-      if (hasCompletedSubagentsAwaitingReply(document, {
-        modelSel: gemini.SEL.modelResponse,
-        turnSel: gemini.SEL.conversationTurn,
-        actionsSel: gemini.SEL.responseActions,
-        errorSel: gemini.SEL.error,
-        rowHasNativeSpinner: rowSpinning,
-      })) {
-        return false;
-      }
       const responses = gemini.qa(gemini.SEL.modelResponse);
       const last = responses[responses.length - 1];
       if (!last || typeof last.querySelector !== "function") return false;
@@ -238,18 +304,26 @@ export default definePlugin({
       if (isActive && gemini.isGenerating()) return true;
       const trimmedText = (e.text ?? "").trim();
       const rowSpinning = !!e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId));
-      if (isActive && hasRunningSubagents(document, gemini.SEL?.modelResponse, { turnSel: gemini.SEL?.conversationTurn, userSel: gemini.SEL?.userQuery, hasPromptContent: gemini.hasUserPromptContent })) return true;
-      if (isActive && hasCompletedSubagentsAwaitingReply(document, {
-        modelSel: gemini.SEL?.modelResponse,
-        turnSel: gemini.SEL?.conversationTurn,
-        actionsSel: gemini.SEL?.responseActions,
-        errorSel: gemini.SEL?.error,
-        rowHasNativeSpinner: rowSpinning,
-      })) return true;
+      if (isActive) {
+        const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
+          turnSel: gemini.SEL?.conversationTurn,
+          userSel: gemini.SEL?.userQuery,
+          hasPromptContent: gemini.hasUserPromptContent,
+        });
+        if (subagentsRunning) return true;
+        const subagentsAwaiting = hasCompletedSubagentsAwaitingReply(document, {
+          modelSel: gemini.SEL?.modelResponse,
+          turnSel: gemini.SEL?.conversationTurn,
+          actionsSel: gemini.SEL?.responseActions,
+          errorSel: gemini.SEL?.error,
+          rowHasNativeSpinner: rowSpinning,
+        });
+        if (subagentsAwaiting) return true;
+      }
       if (!trimmedText && isActive && hasActiveThinkingOrToolCall(document, gemini.SEL?.modelResponse, gemini.SEL?.responseActions, gemini.SEL?.error)) {
         return true;
       }
-      const finalizedOnScreen = isActive && hasFinalizedActiveResponse(rowSpinning);
+      const finalizedOnScreen = isActive && hasFinalizedActiveResponseDom();
       if (!finalizedOnScreen && rowSpinning) {
         if (allowRetry) {
           scheduleSpinnerRetry(e.conversationId, () => tryNotifyResponseEnd(e, false));

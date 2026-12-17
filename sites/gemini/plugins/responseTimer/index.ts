@@ -103,14 +103,6 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
           return { el, mode: "after", isThinking: true };
         }
       }
-      for (const el of root.querySelectorAll<HTMLElement>("span, div, p")) {
-        if ((el.childElementCount ?? 0) > 2) continue;
-        if (el.closest?.(anchorExcludeSel)) continue;
-        const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
-        if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
-          return { el, mode: "after", isThinking: true };
-        }
-      }
     } catch {
       /* ignore test mocks without selector support */
     }
@@ -173,8 +165,11 @@ interface ActiveTimer {
   badge: HTMLElement;
   anchoredToThinking: boolean;
   anchor: ThinkingAnchor | null;
+  lastRehomeAt: number;
   intervalId: ReturnType<typeof setInterval> | null;
 }
+
+const REHOME_THROTTLE_MS = 650;
 
 export function isStableTimerId(id: string | null | undefined): boolean {
   if (!id) return false;
@@ -618,7 +613,8 @@ export default definePlugin({
         }
 
         const stables = extractRespStableKeys(resp);
-        const fallbacks = extractRespFallbackKeys(resp, cKey, responses);
+        let fallbacksCache: string[] | null = null;
+        const getFallbacks = () => (fallbacksCache ??= extractRespFallbackKeys(resp, cKey, responses));
         const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
         const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 ? tsDurRaw : undefined;
         const existing = multiInTurn ? findDoneBadge(resp) : (findDoneBadge(turn) ?? findDoneBadge(resp));
@@ -629,7 +625,7 @@ export default definePlugin({
             savedMs = tsDur;
             existing.dataset.elapsedMs = String(tsDur);
             existing.textContent = formatElapsed(tsDur, showTenths());
-            for (const k of [...stables, ...fallbacks]) {
+            for (const k of [...stables, ...getFallbacks()]) {
               durations[k] = tsDur;
               backfilledAny = true;
             }
@@ -650,15 +646,23 @@ export default definePlugin({
         }
 
         let elapsedMs: number | undefined;
-        for (const k of [...stables, ...fallbacks]) {
+        for (const k of stables) {
           if (durations[k] !== undefined) {
             elapsedMs = durations[k];
             break;
           }
         }
+        if (elapsedMs === undefined) {
+          for (const k of getFallbacks()) {
+            if (durations[k] !== undefined) {
+              elapsedMs = durations[k];
+              break;
+            }
+          }
+        }
         if (tsDur !== undefined && (elapsedMs === undefined || Math.abs(elapsedMs - tsDur) > 65_000)) {
           elapsedMs = tsDur;
-          for (const k of [...stables, ...fallbacks]) {
+          for (const k of [...stables, ...getFallbacks()]) {
             durations[k] = tsDur;
             backfilledAny = true;
           }
@@ -700,6 +704,14 @@ export default definePlugin({
       return !isTimerBadgeCorrectlyPlaced(timer.badge, timer.anchor);
     };
 
+    const maybeRehomeActive = (now: number) => {
+      if (!active || now - active.lastRehomeAt < REHOME_THROTTLE_MS) return;
+      active.lastRehomeAt = now;
+      if (needsBadgeRehome(active)) {
+        attachBadge(active, null, true);
+      }
+    };
+
     const tick = () => {
       if (!active) return;
       const currentKey = bucketOf(gemini.route().conversationId);
@@ -707,13 +719,12 @@ export default definePlugin({
         detachActiveView();
         return;
       }
-      if (needsBadgeRehome(active)) {
-        attachBadge(active, null, true);
-      }
-      const text = formatElapsed(Date.now() - active.startAt, showTenths());
+      const now = Date.now();
+      const text = formatElapsed(now - active.startAt, showTenths());
       if (active.badge.textContent !== text) {
         active.badge.textContent = text;
       }
+      maybeRehomeActive(now);
     };
 
     const startInterval = () => {
@@ -787,6 +798,7 @@ export default definePlugin({
         badge,
         anchoredToThinking: false,
         anchor: null,
+        lastRehomeAt: now,
         intervalId: null,
       };
 
@@ -1014,6 +1026,7 @@ export default definePlugin({
           detachActiveView();
         } else {
           const root = el.closest?.(gemini.SEL.conversationTurn) ?? el.closest?.(gemini.SEL.modelResponse) ?? el;
+          active.lastRehomeAt = Date.now();
           attachBadge(active, root, runningByConv.has(currentKey));
         }
       }

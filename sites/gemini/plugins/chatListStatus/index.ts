@@ -72,10 +72,10 @@ const MENU_SEL = "[data-test-id='actions-menu-button'], [aria-label*='More optio
 const FLAG_PATH = /M14\.4\s*6|M14\s+6l-1-2H5v17|M5 21V4h9|M14\.05\s*4\.5/i;
 const SPINNER_NAME = /progress_activity|autorenew|(?:^|\s)sync(?:\s|$)|spinner|loading/i;
 const TRAILING_RING_SEL = [
-  "span",
+  "span:not(.title-text):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(.ggpp-cls):not(.ggpp-cls-icon)",
   "i",
   "em",
-  "div",
+  "div:not(.title-text):not([data-test-id='conversation-title']):not([data-testid='conversation-title'])",
   "button",
   "gem-icon",
   "gem-icon-button",
@@ -455,7 +455,9 @@ export default definePlugin({
       ${gemini.SEL.conversationRow}:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls),
       gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }
       [data-test-id='conversation'] > .ggpp-cls,
+      [data-testid='conversation'] > .ggpp-cls,
       gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }
+      :is([data-test-id='conversation'], [data-testid='conversation']):has(> .ggpp-cls) a { padding-inline-end: 28px; }
       ${gemini.SEL.conversationRow}:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }
       ${gemini.SEL.conversationRow}:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon), [data-mat-icon-name='flag'], [fonticon='flag'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls { display: none !important; }
     `);
@@ -473,22 +475,49 @@ export default definePlugin({
     };
 
     const idOf = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
+    const staticChromeCache = new WeakMap<Element, { status: Status; childCount: number; hide: boolean }>();
 
     function paint() {
-      for (const row of gemini.qa(gemini.SEL.conversationRow)) {
+      const rows = gemini.qa(gemini.SEL.conversationRow);
+      // Read phase: compute desired state for every row before mutating the DOM to avoid layout thrashing.
+      const plans: Array<{ row: HTMLElement; s: Status | undefined; mark: HTMLElement | null; hide: boolean }> = [];
+      for (const row of rows) {
         const id = idOf(row);
         const s = id ? status.get(id) : undefined;
-        let mark = row.querySelector<HTMLElement>(".ggpp-cls");
-        // Hide GG++ status only when a native spinner/flag or populated goal badge is actually visible.
-        if (!s || shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || rowHasNativeStatusChrome(row)) {
-          mark?.remove();
+        const mark = row.querySelector<HTMLElement>(".ggpp-cls");
+        let hide = !s;
+        if (!hide && s) {
+          if (s === "done" || s === "error") {
+            const childCount = (row as Element).childElementCount ?? 0;
+            const cached = staticChromeCache.get(row);
+            if (cached && cached.status === s && cached.childCount === childCount) {
+              hide = cached.hide;
+            } else {
+              hide = shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || rowHasNativeStatusChrome(row);
+              staticChromeCache.set(row, { status: s, childCount, hide });
+            }
+          } else {
+            staticChromeCache.delete(row);
+            hide = shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || rowHasNativeStatusChrome(row);
+          }
+        } else {
+          staticChromeCache.delete(row);
+        }
+        plans.push({ row, s, mark, hide });
+      }
+      // Write phase: apply all DOM mutations in a single batch.
+      for (const plan of plans) {
+        const { row, s, hide } = plan;
+        if (hide || !s) {
+          plan.mark?.remove();
           continue;
         }
+        let mark = plan.mark;
         if (!mark) {
           mark = h("span", { class: "ggpp-cls", "aria-hidden": "true" });
         }
         placeStatusMark(row, mark);
-        mark.dataset.s = s;
+        if (mark.dataset.s !== s) mark.dataset.s = s;
         if (s === "live") {
           if (!mark.querySelector(".ggpp-cls-icon")) {
             mark.replaceChildren(createNativeProgressIcon());
@@ -496,9 +525,20 @@ export default definePlugin({
         } else if (mark.firstChild) {
           mark.textContent = "";
         }
-        mark.title = s === "live" ? "Replying…" : s === "done" ? "New reply" : "Ended with an error";
+        const nextTitle = s === "live" ? "Replying…" : s === "done" ? "New reply" : "Ended with an error";
+        if (mark.title !== nextTitle) mark.title = nextTitle;
       }
     }
+
+    let paintScheduled = false;
+    const schedulePaint = () => {
+      if (paintScheduled) return;
+      paintScheduled = true;
+      nextFrame(() => {
+        paintScheduled = false;
+        paint();
+      });
+    };
     const set = (id: string | null, s: Status | null) => {
       if (!id) return;
       if (s) status.set(id, s);
@@ -587,7 +627,7 @@ export default definePlugin({
       },
       { signal: ctx.signal },
     );
-    ctx.cleanup(gemini.watch(gemini.SEL.conversationRow, () => void nextFrame(paint)));
+    ctx.cleanup(gemini.watch(gemini.SEL.conversationRow, () => schedulePaint()));
     ctx.cleanup(() => document.querySelectorAll(".ggpp-cls").forEach((n) => n.remove()));
   },
 });

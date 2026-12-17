@@ -73,11 +73,16 @@ const CSS = `
   border-radius: 12px;
 }
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active),
-.ggpp-bm-kbd-nav .ggpp-bm-proxy-row:not(.ggpp-bm-default-active) {
+.ggpp-bm-kbd-nav .ggpp-bm-proxy-row:not(.ggpp-bm-default-active),
+.ggpp-bm-kbd-nav [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active),
+:has(.ggpp-bm-default-active) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active) {
   background: transparent !important;
   box-shadow: none !important;
+  outline: none !important;
 }
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active)::before,
+.ggpp-bm-kbd-nav [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active)::before,
+:has(.ggpp-bm-default-active) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active)::before,
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mat-mdc-focus-indicator::before,
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mdc-list-item__ripple::before {
   opacity: 0 !important;
@@ -1029,6 +1034,9 @@ export default definePlugin({
     };
 
     const isMentionPopupOpen = (el: HTMLElement): boolean => {
+      if (el.closest?.("[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']")) {
+        return false;
+      }
       const popover = el.closest?.(".cdk-overlay-popover") as HTMLElement | null;
       if (popover) {
         try {
@@ -1037,11 +1045,21 @@ export default definePlugin({
           /* ignore browsers without :popover-open */
         }
       }
+      if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+        try {
+          const cs = window.getComputedStyle(el);
+          if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) {
+            return false;
+          }
+        } catch {
+          /* ignore in stubs without full style engine */
+        }
+      }
       return isVisible(el);
     };
 
     const resolveLivePopup = (): HTMLElement | null => {
-      if (activePopup && activePopup.isConnected && isVisible(activePopup)) return activePopup;
+      if (activePopup && activePopup.isConnected && isMentionPopupOpen(activePopup)) return activePopup;
       const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
       const found = candidates.find((el) => isMentionPopupOpen(el) && isMentionPopup(el, true)) ?? null;
       if (found) {
@@ -1075,8 +1093,14 @@ export default definePlugin({
         e.stopImmediatePropagation();
         let curIdx = activeDefaultEl ? rows.indexOf(activeDefaultEl) : -1;
         if (curIdx < 0) {
-          curIdx = rows.findIndex((r) =>
-            r.matches?.(".mdc-list-item--selected, .mat-mdc-option-active, .cdk-option-active, .active, .selected, [aria-selected='true']"),
+          const activeEl = typeof document !== "undefined" ? document.activeElement : null;
+          curIdx = rows.findIndex(
+            (r) =>
+              r.hasAttribute?.("data-highlighted") ||
+              (activeEl !== null && (r === activeEl || (typeof r.contains === "function" && r.contains(activeEl)))) ||
+              r.matches?.(
+                ".mdc-list-item--selected, .mat-mdc-option-active, .cdk-option-active, .active, .selected, [aria-selected='true'], [data-highlighted]",
+              ),
           );
         }
         const nextIdx = stepVisibleMenuIndex(curIdx, rows.length, e.key);
@@ -2461,8 +2485,28 @@ export default definePlugin({
       }
 
       // Render revealed hidden items at the bottom (right above the hidden footer bar) so showing them never shifts the active list.
-      const existingRevealed = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-revealed-group");
-      const existingBar = popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
+      // When inside Island UI `#at-mentions-v2-panel` with a native search-hint sibling below the menu, mount the footer bar
+      // on the panel host after the native hint so it is never wedged between menu rows and the native hint.
+      const panelHost = popup.closest?.<HTMLElement>("#at-mentions-v2-panel") ?? null;
+      const panelHasNativeHintSibling = Boolean(
+        panelHost &&
+          panelHost !== popup &&
+          Array.from(panelHost.children).some(
+            (child) =>
+              child !== popup &&
+              !child.contains(popup) &&
+              !child.classList?.contains("ggpp-bm-hidden-bar") &&
+              !child.classList?.contains("ggpp-bm-revealed-group") &&
+              isSearchHintFooterLabel((child.textContent ?? "").trim()),
+          ),
+      );
+      const footerHost = panelHasNativeHintSibling && panelHost ? panelHost : popup;
+      const existingRevealed =
+        footerHost.querySelector<HTMLElement>(":scope > .ggpp-bm-revealed-group") ??
+        popup.querySelector<HTMLElement>(":scope > .ggpp-bm-revealed-group");
+      const existingBar =
+        footerHost.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar") ??
+        popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
       const hasAnyHidden = hiddenCountInPopup > 0 || hiddenSectionsInPopup.length > 0;
       if (revealHidden && hasAnyHidden) {
         const isDark = ui.theme() === "dark";
@@ -2558,8 +2602,11 @@ export default definePlugin({
             });
             revGroup.append(secProxy);
           }
-          if (existingBar) existingBar.before(revGroup);
-          else popup.append(revGroup);
+          if (existingBar && existingBar.parentElement === footerHost) existingBar.before(revGroup);
+          else footerHost.append(revGroup);
+        } else if (existingRevealed.parentElement !== footerHost) {
+          if (existingBar && existingBar.parentElement === footerHost) existingBar.before(existingRevealed);
+          else footerHost.append(existingRevealed);
         }
       } else {
         existingRevealed?.remove();
@@ -2627,8 +2674,11 @@ export default definePlugin({
             countSpan,
             h("div", null, toggleBtn, restoreBtn),
           );
-          popup.append(bar);
+          footerHost.append(bar);
         } else {
+          if (existingBar.parentElement !== footerHost || footerHost.lastElementChild !== existingBar) {
+            footerHost.append(existingBar);
+          }
           const countSpan = existingBar.querySelector<HTMLElement>(".ggpp-bm-hidden-count");
           if (countSpan && countSpan.textContent !== hiddenSummaryText) countSpan.textContent = hiddenSummaryText;
           const toggleBtn = existingBar.querySelector<HTMLElement>(".ggpp-bm-hidden-toggle");

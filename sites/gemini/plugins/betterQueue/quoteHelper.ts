@@ -28,6 +28,7 @@ const QUOTE_ICON_SEL = [
   "[data-mat-icon-name='format_quote']",
   "mat-icon",
   "gem-icon",
+  ".lumi-symbols",
   ".google-symbols",
   ".material-icons",
   ".material-symbols-outlined",
@@ -63,6 +64,7 @@ const CHROME_REMOVE_SEL = [
   "button",
   "[role='button']",
   "[aria-hidden='true']",
+  ".lumi-symbols",
   ".google-symbols",
   ".material-icons",
   ".material-symbols-outlined",
@@ -74,7 +76,7 @@ const CHROME_REMOVE_SEL = [
 const EDITOR_WRAPPER_SEL = "rich-textarea, .ql-editor, input-area-v2, [data-lexical-editor='true'], [data-test-id='prompt-input']";
 const TOP_LEVEL_TAGS = new Set(["BODY", "HTML", "MAIN", "APP-ROOT"]);
 const QUOTE_ICON_RE = /^(?:subdirectory_arrow_right|format_quote)$/i;
-const DISMISS_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|×|✕|✖|移除|删除|取消|关闭/i;
+const DISMISS_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|×|✕|✖|移除|删除|刪除|取消|关闭|關閉/i;
 
 /** Strip icon ligature names, UI arrows, NBSP/zero-width noise, and extra whitespace from native quote text. */
 export function cleanNativeQuoteText(raw: string): string {

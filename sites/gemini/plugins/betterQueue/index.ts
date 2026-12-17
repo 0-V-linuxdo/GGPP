@@ -56,7 +56,12 @@ export function resolveQueueMount(composer: HTMLElement): QueueMountTarget {
   const areaContainer = composer.querySelector<HTMLElement>(".input-area-container");
   const inputAreaV2 = composer.querySelector<HTMLElement>("input-area-v2");
   const islandForm = composer.querySelector<HTMLElement>("form");
-  const beforeEl = areaContainer ?? inputAreaV2 ?? islandForm ?? null;
+  let beforeEl = areaContainer ?? inputAreaV2 ?? islandForm ?? null;
+  if (composer.matches?.("[data-chat-composer-dock]")) {
+    while (beforeEl && beforeEl.parentElement && beforeEl.parentElement !== composer) {
+      beforeEl = beforeEl.parentElement;
+    }
+  }
   const widthRef =
     composer.querySelector<HTMLElement>("input-area-v2 .input-area") ??
     inputAreaV2 ??
@@ -377,14 +382,14 @@ export default definePlugin({
       const btns = comp.querySelectorAll<HTMLButtonElement>(
         "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
       );
+      const REMOVE_RE = /remove|delete|cancel|close|clear|移除|删除|刪除|取消|关闭|關閉/i;
       for (const b of btns) {
         const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""}`.toLowerCase();
-        if (!label.trim() || /remove|delete|cancel|close|clear|移除|删除|取消|关闭/.test(label)) {
+        if (!label.trim() || REMOVE_RE.test(label)) {
           clicked.add(b);
           b.click();
         }
       }
-      const REMOVE_RE = /remove|delete|cancel|close|clear|移除|删除|取消|关闭/i;
       const EXCLUDE_ACTION_RE = /send|submit|dictate|microphone|mic|add|upload|attach|发送|提交|语音|添加|上传/i;
       for (const img of findIslandPreviewImages(comp)) {
         let cur: HTMLElement | null = img.parentElement;
@@ -1235,6 +1240,7 @@ export default definePlugin({
         slot.hidden = empty;
         if (empty) {
           tray.replaceChildren();
+          syncPos();
           continue;
         }
         const hasImmediate = !!findNextImmediateCandidate(items, Date.now());
@@ -1316,7 +1322,35 @@ export default definePlugin({
         let lastWidth = -1;
         let ro: ResizeObserver | null = null;
         let observedWidthRef: HTMLElement | null = null;
+        let posRaf = 0;
+        let syncTimer: number | null = null;
+
+        const scheduleSyncPos = () => {
+          if (tray.hidden || posRaf) return;
+          posRaf = requestAnimationFrame(() => {
+            posRaf = 0;
+            if (!tray.hidden) syncPos();
+          });
+        };
+
+        const syncTimerState = () => {
+          if (tray.hidden || !composer.isConnected) {
+            if (syncTimer !== null) {
+              clearInterval(syncTimer);
+              syncTimer = null;
+            }
+          } else if (syncTimer === null) {
+            syncTimer = window.setInterval(onViewport, 250);
+          }
+        };
+
         const syncPos = () => {
+          if (tray.hidden) {
+            if (!slot.hidden) slot.hidden = true;
+            lastH = lastTop = lastLeft = lastWidth = -1;
+            syncTimerState();
+            return;
+          }
           const liveLayer = document.getElementById("ggpp-layer");
           if (liveLayer && tray.parentElement !== liveLayer) {
             liveLayer.prepend(tray);
@@ -1324,8 +1358,10 @@ export default definePlugin({
           if (!composer.isConnected) {
             if (!slot.hidden) slot.hidden = true;
             lastH = lastTop = lastLeft = lastWidth = -1;
+            syncTimerState();
             return;
           }
+          syncTimerState();
           const nextMount = resolveQueueMount(composer);
           const widthRefChanged = nextMount.widthRef !== widthRef;
           if (!widthRef.isConnected || !slot.isConnected || widthRef === composer || widthRefChanged) {
@@ -1341,21 +1377,24 @@ export default definePlugin({
               else if (!slot.isConnected) composer.prepend(slot);
             }
           }
-          if (tray.hidden) {
-            if (!slot.hidden) slot.hidden = true;
-            lastH = lastTop = lastLeft = lastWidth = -1;
-            return;
-          }
           if (slot.hidden) slot.hidden = false;
+
+          // Pure read phase: collect all layout metrics before any style writes to avoid double reflow.
           const refRect = widthRef.getBoundingClientRect();
           const compRect = composer.getBoundingClientRect();
+          const trayRect = tray.getBoundingClientRect();
+          const slotRect = slot.getBoundingClientRect();
           const w = Math.round(refRect.width || compRect.width || composer.offsetWidth || 760);
           const left = Math.round(refRect.width > 0 ? refRect.left : compRect.left);
+          const hPx = Math.round(trayRect.height || tray.offsetHeight);
+          const top = computeTrayTop(slotRect.top, refRect.top || compRect.top, hPx);
+
+          // Batch write phase: skip unchanged style values.
           if (w <= 0 || compRect.height <= 0) {
-            tray.style.visibility = "hidden";
+            if (tray.style.visibility !== "hidden") tray.style.visibility = "hidden";
             return;
           }
-          tray.style.visibility = "";
+          if (tray.style.visibility !== "") tray.style.visibility = "";
           if (w !== lastWidth) {
             lastWidth = w;
             tray.style.width = `${w}px`;
@@ -1364,23 +1403,28 @@ export default definePlugin({
             lastLeft = left;
             tray.style.left = `${left}px`;
           }
-          const hPx = Math.round(tray.getBoundingClientRect().height || tray.offsetHeight);
           if (hPx > 0 && hPx !== lastH) {
             lastH = hPx;
             slot.style.height = `${hPx}px`;
           }
-          const slotRect = slot.getBoundingClientRect();
-          const top = computeTrayTop(slotRect.top, refRect.top || compRect.top, hPx);
           if (top !== lastTop) {
             lastTop = top;
             tray.style.top = `${top}px`;
           }
         };
 
+        const onViewport = () => {
+          if (tray.hidden) {
+            syncTimerState();
+            return;
+          }
+          scheduleSyncPos();
+        };
+
         const mount: TrayMount = { tray, slot, syncPos };
         trays.add(mount);
         render();
-        ro = new ResizeObserver(syncPos);
+        ro = new ResizeObserver(scheduleSyncPos);
         ro.observe(composer);
         ro.observe(slot);
         ro.observe(tray);
@@ -1388,18 +1432,28 @@ export default definePlugin({
           ro.observe(widthRef);
           observedWidthRef = widthRef;
         }
-        const composerMo = new MutationObserver(() => {
-          if (!tray.hidden) requestAnimationFrame(syncPos);
+        const composerMo = new MutationObserver((records) => {
+          if (tray.hidden) return;
+          for (const r of records) {
+            const target = r.target as Element | null;
+            if (target?.closest?.("[data-lexical-editor='true']")) continue;
+            scheduleSyncPos();
+            return;
+          }
         });
         composerMo.observe(composer, { childList: true, subtree: true });
-        const onViewport = () => {
-          if (!tray.hidden) syncPos();
-        };
         window.addEventListener("resize", onViewport);
         window.addEventListener("scroll", onViewport, true);
-        const syncTimer = window.setInterval(onViewport, 250);
+        syncTimerState();
         return () => {
-          clearInterval(syncTimer);
+          if (syncTimer !== null) {
+            clearInterval(syncTimer);
+            syncTimer = null;
+          }
+          if (posRaf) {
+            cancelAnimationFrame(posRaf);
+            posRaf = 0;
+          }
           composerMo.disconnect();
           window.removeEventListener("resize", onViewport);
           window.removeEventListener("scroll", onViewport, true);

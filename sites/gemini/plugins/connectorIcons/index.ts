@@ -5,6 +5,7 @@ import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom, mergeDiscoveredConnectors } from "../autoConnectConnector";
 import type { AutoConnectorsApi } from "../autoConnectors";
 import type { BetterMentionsApi } from "../betterMentions";
+import { MENTION_POPUP_SEL } from "../betterMentions/dom";
 import {
   emptyMentionState,
   normalizeMentionKey,
@@ -42,6 +43,8 @@ const NATIVE_CHIP_SEL =
   "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
 const EXCLUDED_CHIP_ANCESTOR_SEL =
   "input-container, input-area-v2, [data-chat-composer-dock], #at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
+const MO_SKIP_ANCESTOR_SEL =
+  "input-container, [data-chat-composer-dock], [data-lexical-editor], #ggpp-layer";
 
 
 const MACHINE_TOOL_ID_RE = /^(?:custom_mcp__[a-z0-9_-]+|[a-z0-9]+(?:_[a-z0-9]+)+)$/i;
@@ -374,6 +377,7 @@ export default definePlugin({
       if (nextLearned.length === learned.length) return false;
       learned = nextLearned;
       knownNames = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
+      processedQueryText = new WeakMap<HTMLElement, string>();
       saveLearned();
       return true;
     };
@@ -441,6 +445,7 @@ export default definePlugin({
 
     const createdBadges = new Set<HTMLSpanElement>();
     const enhancedChips = new Set<HTMLElement>();
+    let processedQueryText = new WeakMap<HTMLElement, string>();
 
     const refreshIcons = () => {
       const lookup = getLookupContext();
@@ -506,6 +511,7 @@ export default definePlugin({
         }
       }
       createdBadges.clear();
+      processedQueryText = new WeakMap<HTMLElement, string>();
       for (const parent of parents) {
         try {
           parent.normalize();
@@ -542,6 +548,8 @@ export default definePlugin({
 
     const transformUserQuery = (queryEl: HTMLElement) => {
       if (ctx.settings.replaceInMessages === false) return;
+      const curText = queryEl.textContent ?? "";
+      if (processedQueryText.get(queryEl) === curText) return;
       const targets = Array.from(queryEl.querySelectorAll<HTMLElement>(gemini.SEL.userText));
       const roots = targets.length ? targets : [queryEl];
       const lookup = getLookupContext();
@@ -581,6 +589,7 @@ export default definePlugin({
           node.replaceWith(frag);
         }
       }
+      processedQueryText.set(queryEl, queryEl.textContent ?? "");
     };
 
     const enhanceChipsIn = (root: ParentNode = document) => {
@@ -761,14 +770,20 @@ export default definePlugin({
       let needsScheduled = false;
       for (const r of records) {
         const t = r.target as Element | null;
+        if (t?.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
         const hostQuery = t?.closest?.<HTMLElement>(gemini.SEL.userQuery) ?? null;
         if (hostQuery) {
           syncQueries.add(hostQuery);
           continue;
         }
+        if (t?.closest?.(MENTION_POPUP_SEL) || t?.closest?.(NATIVE_CHIP_SEL)) {
+          needsScheduled = true;
+          continue;
+        }
         for (const n of Array.from(r.addedNodes)) {
           if (n.nodeType !== 1) continue;
           const el = n as HTMLElement;
+          if (el.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
           if (el.classList?.contains(BADGE_CLASS) || el.classList?.contains(CHIP_ICON_CLASS) || el.classList?.contains(CHIP_NATIVE_CLASS)) {
             continue;
           }
@@ -780,8 +795,16 @@ export default definePlugin({
               innerQueries.forEach((q) => syncQueries.add(q));
             } else {
               const parentQ = el.closest?.<HTMLElement>(gemini.SEL.userQuery);
-              if (parentQ) syncQueries.add(parentQ);
-              else needsScheduled = true;
+              if (parentQ) {
+                syncQueries.add(parentQ);
+              } else if (
+                el.matches?.(NATIVE_CHIP_SEL) ||
+                el.matches?.(MENTION_POPUP_SEL) ||
+                el.querySelector?.(NATIVE_CHIP_SEL) ||
+                el.querySelector?.(MENTION_POPUP_SEL)
+              ) {
+                needsScheduled = true;
+              }
             }
           }
         }

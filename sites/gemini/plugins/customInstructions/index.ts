@@ -94,10 +94,29 @@ export default definePlugin({
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
-      gemini.setEditorText(expanded);
+      const ed = gemini.editor();
+      const isLexical = !!ed?.hasAttribute?.("data-lexical-editor");
+      const hasEditorText = () =>
+        gemini
+          .editorText()
+          .replace(/[\u00a0\u200b-\u200d\ufeff]/g, " ")
+          .trim().length > 0;
+      if (!isLexical) {
+        gemini.setEditorText(expanded);
+      }
       // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send.
       void (async () => {
         try {
+          if (isLexical) {
+            if (hasEditorText()) {
+              gemini.setEditorText("");
+              const clearEnd = Date.now() + 500;
+              while (Date.now() < clearEnd && hasEditorText()) {
+                await sleep(30);
+              }
+            }
+            gemini.setEditorText(expanded);
+          }
           await sleep(80);
           const end = Date.now() + 2000;
           while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
@@ -107,6 +126,13 @@ export default definePlugin({
           const sent = gemini.send();
           bypass = false;
           if (!sent) {
+            if (isLexical && hasEditorText()) {
+              gemini.setEditorText("");
+              const clearEnd = Date.now() + 500;
+              while (Date.now() < clearEnd && hasEditorText()) {
+                await sleep(30);
+              }
+            }
             gemini.setEditorText(raw);
             ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I.scroll });
           }

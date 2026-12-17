@@ -1035,3 +1035,27 @@ test("live Island UI #at-mentions-v2-panel DOM with aria-hidden children is pars
   expect(bmSrc).toContain("#at-mentions-v2-panel, [id^='at-mentions-']");
   expect(bmSrc).toContain(".ggpp-bm-proxy-row > img");
 });
+
+test("betterMentions Base UI closing guard, [data-highlighted] dual-highlight fix, and #at-mentions-v2-panel hidden-bar placement", () => {
+  const fs = require("node:fs");
+  const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+
+  // Base UI closing / exit-animation guard in isMentionPopupOpen
+  const openFn = bmSrc.slice(bmSrc.indexOf("const isMentionPopupOpen ="), bmSrc.indexOf("const resolveLivePopup ="));
+  expect(openFn).toContain("[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']");
+  expect(openFn).toContain("getComputedStyle");
+  expect(openFn).toContain('cs.visibility === "hidden"');
+  expect(openFn).toContain('cs.opacity === "0"');
+
+  // CSS suppresses native Base UI [role="menuitem"][data-highlighted] double highlight
+  expect(bmSrc).toContain('[role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active)');
+
+  // Keyboard navigation recognizes [data-highlighted] and document.activeElement
+  const keyFn = bmSrc.slice(bmSrc.indexOf("const onDefaultKeyDown ="), bmSrc.indexOf('window.addEventListener("keydown", onDefaultKeyDown'));
+  expect(keyFn).toContain('hasAttribute?.("data-highlighted")');
+  expect(keyFn).toContain("document.activeElement");
+
+  // Hidden bar avoids wedging between menu items and native search hint inside #at-mentions-v2-panel
+  expect(bmSrc).toContain("panelHasNativeHintSibling");
+  expect(bmSrc).toContain('popup.closest?.<HTMLElement>("#at-mentions-v2-panel")');
+});

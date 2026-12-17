@@ -329,19 +329,21 @@ const CONVERSATION_MENU_BTN_SEL =
 export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLElement[] {
   const scopes = new Set<ParentNode>();
   try {
+    const rootEl = root && (root as Element).nodeType === 1 ? (root as Element) : null;
+    if (rootEl && rootEl.matches?.("top-bar-actions, [data-testid='chat-mobile-header']") && isSafeTopBarScope(rootEl)) {
+      scopes.add(rootEl);
+    }
     for (const tb of root.querySelectorAll?.("top-bar-actions, [data-testid='chat-mobile-header']") ?? []) {
       if (isSafeTopBarScope(tb)) scopes.add(tb);
     }
     for (const more of root.querySelectorAll?.(CONVERSATION_MENU_BTN_SEL) ?? []) {
-      if (more.closest?.("user-query, [data-test-id='user-query'], model-response, [data-test-id='model-response'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav']")) continue;
+      if (more.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav']")) continue;
       const p = more.parentElement;
       if (isSafeTopBarScope(p)) {
         scopes.add(p);
-        if ((more.tagName ?? "").toLowerCase() === "conversation-actions-icon") {
-          const gp = p.parentElement;
-          if (isSafeTopBarScope(gp, "bard-mode-switcher")) {
-            scopes.add(gp);
-          }
+        const gp = p.parentElement;
+        if (isSafeTopBarScope(gp, "bard-mode-switcher")) {
+          scopes.add(gp);
         }
       }
     }
@@ -518,7 +520,7 @@ export default definePlugin({
         flex: 0 0 36px !important;
         color: rgb(31, 31, 31) !important;
       }
-      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where(declared-route-island-page, [data-chat-island-root]) :is(button, [role="button"])[${RSB_ATTR}="1"],
+      :where(body.dark-theme, html.dark-theme, :root[data-ggpp-theme="dark"], html[data-color-scheme="dark"], [data-root-style="dark"]) :where(declared-route-island-page, [data-chat-island-root]) :is(button, [role="button"])[${RSB_ATTR}="1"],
       :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :is(button, [role="button"])[${RSB_ATTR}="1"] {
         color: rgb(227, 227, 227) !important;
       }
@@ -559,9 +561,19 @@ export default definePlugin({
       }
     `);
 
+    const trackedHosts = new Set<HTMLElement>();
     let syncScheduled = false;
     const sync = () => {
       syncScheduled = false;
+      for (const host of Array.from(trackedHosts)) {
+        if (!host.isConnected) trackedHosts.delete(host);
+      }
+      if (trackedHosts.size > 0) {
+        for (const host of trackedHosts) {
+          syncRightSidebarButtons(host);
+        }
+        return;
+      }
       syncRightSidebarButtons(document);
     };
 
@@ -573,6 +585,7 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.topBar, (topBar) => {
+        trackedHosts.add(topBar);
         sync();
         const mo = new MutationObserver(scheduleSync);
         mo.observe(topBar, {
@@ -580,16 +593,25 @@ export default definePlugin({
           subtree: true,
           characterData: true,
           attributes: true,
-          attributeFilter: ["aria-label", "title", "data-test-id", "fonticon", "data-mat-icon-name", "svgicon", "name"],
+          attributeFilter: ["aria-label", "title", "data-test-id", "data-testid", "fonticon", "data-mat-icon-name", "svgicon", "name"],
         });
-        return () => mo.disconnect();
+        return () => {
+          mo.disconnect();
+          trackedHosts.delete(topBar);
+        };
       }),
     );
     ctx.cleanup(
       gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
+        const p = more.parentElement;
+        if (!isSafeTopBarScope(p)) {
+          scheduleSync();
+          return;
+        }
+        const gp = p.parentElement;
+        const host = isSafeTopBarScope(gp, "bard-mode-switcher") ? (gp as HTMLElement) : (p as HTMLElement);
+        trackedHosts.add(host);
         scheduleSync();
-        const host = more.parentElement;
-        if (!isSafeTopBarScope(host)) return;
         const mo = new MutationObserver(scheduleSync);
         mo.observe(host, {
           childList: true,
@@ -598,20 +620,21 @@ export default definePlugin({
           attributes: true,
           attributeFilter: ["aria-label", "title", "data-test-id", "data-testid", "fonticon", "data-mat-icon-name", "svgicon", "name"],
         });
-        return () => mo.disconnect();
+        return () => {
+          mo.disconnect();
+          trackedHosts.delete(host);
+        };
       }),
     );
     ctx.on("gemini:route", () => {
       scheduleSync();
       ctx.setTimeout(sync, 350);
     });
-    ctx.setInterval(() => {
-      if (!document.hidden) sync();
-    }, 1500);
 
     sync();
 
     ctx.cleanup(() => {
+      trackedHosts.clear();
       document.querySelectorAll<HTMLElement>(`[${RSB_ATTR}="1"]`).forEach(restoreRightSidebarButton);
       document.querySelectorAll<HTMLElement>(`[${RSB_WRAP_ATTR}="1"]`).forEach((el) => el.removeAttribute(RSB_WRAP_ATTR));
     });

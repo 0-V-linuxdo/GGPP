@@ -83,13 +83,18 @@ function matchSingleSelector(el: MiniEl, raw: string): boolean {
   if (containsClass) {
     return el.className.toLowerCase().includes(containsClass[1].toLowerCase());
   }
-  const testIdContains = s.match(/^\[data-test-id\*='([^']+)'(?:\s+i)?\]$/);
+  const testIdContains = s.match(/^\[data-test-?id\*='([^']+)'(?:\s+i)?\]$/);
   if (testIdContains) {
-    return (el.attrs["data-test-id"] ?? "").toLowerCase().includes(testIdContains[1].toLowerCase());
+    const val = (el.attrs["data-test-id"] ?? el.attrs["data-testid"] ?? "").toLowerCase();
+    return val.includes(testIdContains[1].toLowerCase());
   }
-  const testIdExact = s.match(/^\[data-test-id='([^']+)'\]$/);
+  const testIdExact = s.match(/^\[data-test-?id='([^']+)'\]$/);
   if (testIdExact) {
-    return el.attrs["data-test-id"] === testIdExact[1];
+    return el.attrs["data-test-id"] === testIdExact[1] || el.attrs["data-testid"] === testIdExact[1];
+  }
+  const attrPresence = s.match(/^\[([a-z0-9_-]+)\]$/i);
+  if (attrPresence) {
+    return Object.prototype.hasOwnProperty.call(el.attrs, attrPresence[1]);
   }
   return el.tagName.toLowerCase() === s.toLowerCase();
 }

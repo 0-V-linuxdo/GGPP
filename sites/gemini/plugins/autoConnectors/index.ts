@@ -330,9 +330,25 @@ export default definePlugin({
         discoverNow();
       }, 300);
     };
-    const mo = new MutationObserver(() => {
-      syncPausedButtonState();
-      scheduleDiscover();
+    const MO_SKIP_EDITOR_SEL = "[data-lexical-editor], rich-textarea, .ql-editor";
+    const MO_SKIP_COMPOSER_SEL = "[data-chat-composer-dock], input-container";
+    const mo = new MutationObserver((records) => {
+      let hasNonEditorMutation = false;
+      let hasRelevantDiscovery = false;
+      for (const r of records) {
+        const t = r.target as Element | null;
+        if (t?.closest?.(MO_SKIP_EDITOR_SEL)) continue;
+        hasNonEditorMutation = true;
+        if (t?.closest?.(MENTION_POPUP_SEL)) {
+          hasRelevantDiscovery = true;
+          break;
+        }
+        if (t?.closest?.(MO_SKIP_COMPOSER_SEL)) continue;
+        hasRelevantDiscovery = true;
+        break;
+      }
+      if (hasNonEditorMutation) syncPausedButtonState();
+      if (hasRelevantDiscovery) scheduleDiscover();
     });
     if (document.body) mo.observe(document.body, { childList: true, subtree: true });
     ctx.cleanup(() => {
@@ -376,9 +392,28 @@ export default definePlugin({
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
-      gemini.setEditorText(expanded);
+      const ed = gemini.editor();
+      const isLexical = !!ed?.hasAttribute?.("data-lexical-editor");
+      const hasEditorText = () =>
+        gemini
+          .editorText()
+          .replace(/[\u00a0\u200b-\u200d\ufeff]/g, " ")
+          .trim().length > 0;
+      if (!isLexical) {
+        gemini.setEditorText(expanded);
+      }
       void (async () => {
         try {
+          if (isLexical) {
+            if (hasEditorText()) {
+              gemini.setEditorText("");
+              const clearEnd = Date.now() + 500;
+              while (Date.now() < clearEnd && hasEditorText()) {
+                await sleep(30);
+              }
+            }
+            gemini.setEditorText(expanded);
+          }
           // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send.
           await sleep(80);
           const end = Date.now() + 2000;
@@ -391,6 +426,13 @@ export default definePlugin({
           delete document.documentElement.dataset.ggppAcSending;
           bypass = false;
           if (!sent) {
+            if (isLexical && hasEditorText()) {
+              gemini.setEditorText("");
+              const clearEnd = Date.now() + 500;
+              while (Date.now() < clearEnd && hasEditorText()) {
+                await sleep(30);
+              }
+            }
             gemini.setEditorText(raw);
             ui.toast({
               title: isZhLocale() ? "自动附带连接器发送失败" : "Couldn't send with auto connectors",

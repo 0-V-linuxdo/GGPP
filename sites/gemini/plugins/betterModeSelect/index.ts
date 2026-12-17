@@ -20,7 +20,132 @@ export interface ModelsApi {
   pickByName(name: string): Promise<boolean>;
 }
 
-const OPTION = "[data-test-id^='bard-mode-option-']";
+const OPTION = "[data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']";
+const CLOSED_OVERLAY_SEL = "[hidden], [aria-hidden='true'], [data-closed], [data-ending-style], [data-state='closed']";
+const NON_MODEL_MENU_SEL = "#ggpp-layer, #at-mentions-v2-panel, [id^='at-mentions-'], .simplified-input-menu, .toolbox-drawer-menu";
+
+function isOptionLocked(el: HTMLElement): boolean {
+  if ((el as HTMLButtonElement).disabled) return true;
+  if (el.getAttribute?.("aria-disabled") === "true") return true;
+  if (el.hasAttribute?.("disabled") || el.hasAttribute?.("data-disabled") || el.hasAttribute?.("data-locked")) return true;
+  return false;
+}
+
+function isMenuContainerClosed(menu: HTMLElement): boolean {
+  if (menu.hidden) return true;
+  if (menu.closest?.(CLOSED_OVERLAY_SEL)) return true;
+  if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+    try {
+      const cs = window.getComputedStyle(menu);
+      if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) return true;
+    } catch {
+      /* ignore in test stubs */
+    }
+  }
+  return false;
+}
+
+/**
+ * Derive a stable model option ID from `data-test-id` / `data-testid` when present,
+ * or safely fall back to a normalized slug from the cleaned model name (for Island UI
+ * `[role="menuitemradio"]` options that omit `data-test-id`).
+ */
+export function getModelOptionId(el: HTMLElement, cleanedName = ""): string {
+  const rawTestId =
+    el.dataset?.testId ??
+    el.getAttribute?.("data-test-id") ??
+    el.getAttribute?.("data-testid") ??
+    "";
+  if (rawTestId) {
+    const stripped = rawTestId.replace(/^bard-mode-option-/, "").trim();
+    if (stripped) return stripped;
+  }
+  const fallbackName = cleanedName || cleanModelName(readableText(el).split("\n")[0] ?? "");
+  const slug = fallbackName
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "model";
+}
+
+/**
+ * Find model picker option elements across both legacy Angular (`bard-mode-option-*`)
+ * and Island UI BaseUI/FloatingUI menus (`[role="menu"]` with `[role="menuitemradio"]` /
+ * `[role="menuitem"]` opened by the model trigger button).
+ */
+export function findModelMenuOptions(
+  root: ParentNode = document,
+  triggerEl?: HTMLElement | null,
+): HTMLElement[] {
+  if (!root || typeof root.querySelectorAll !== "function") return [];
+
+  const legacy = Array.from(root.querySelectorAll<HTMLElement>(OPTION)).filter(
+    (el) => !isOptionLocked(el) && !el.closest?.(CLOSED_OVERLAY_SEL),
+  );
+  if (legacy.length > 0) return legacy;
+
+  const btn =
+    triggerEl ??
+    (typeof root.querySelector === "function"
+      ? root.querySelector<HTMLElement>(
+          "[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], bard-mode-switcher button",
+        )
+      : null);
+  const triggerExpanded = Boolean(
+    btn &&
+      (btn.getAttribute?.("aria-expanded") === "true" ||
+        btn.hasAttribute?.("data-popup-open") ||
+        btn.getAttribute?.("data-state") === "open"),
+  );
+
+  const candidateMenus: HTMLElement[] = [];
+  const seenMenus = new Set<HTMLElement>();
+  const addMenu = (menu: HTMLElement | null | undefined) => {
+    if (!menu || seenMenus.has(menu)) return;
+    if (menu.closest?.(NON_MODEL_MENU_SEL) || isMenuContainerClosed(menu)) return;
+    seenMenus.add(menu);
+    candidateMenus.push(menu);
+  };
+
+  if (btn) {
+    const controlledIds = `${btn.getAttribute?.("aria-controls") ?? ""} ${btn.getAttribute?.("aria-owns") ?? ""}`
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    for (const id of controlledIds) {
+      const target =
+        typeof (root as Document).getElementById === "function"
+          ? (root as Document).getElementById(id)
+          : root.querySelector<HTMLElement>(`#${id}`);
+      if (!target) continue;
+      if (target.matches?.("[role='menu']")) addMenu(target);
+      else addMenu(target.querySelector?.<HTMLElement>("[role='menu']") ?? target);
+    }
+  }
+
+  if (triggerExpanded && candidateMenus.length === 0) {
+    for (const menu of Array.from(
+      root.querySelectorAll<HTMLElement>(
+        "[data-base-ui-portal] [role='menu'], [data-floating-ui-portal] [role='menu'], [role='menu']",
+      ),
+    )) {
+      addMenu(menu);
+    }
+  }
+
+  for (const menu of candidateMenus) {
+    const radios = Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitemradio']")).filter(
+      (el) => !isOptionLocked(el),
+    );
+    if (radios.length > 0) return radios;
+    const items = Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitem']")).filter(
+      (el) => !isOptionLocked(el),
+    );
+    if (items.length > 0) return items;
+  }
+
+  return [];
+}
 
 /**
  * Center the model picker popup horizontally on the model trigger button,
@@ -163,7 +288,7 @@ export default definePlugin({
     const mounts = new Map<HTMLElement, ModeMount>();
 
     ctx.css(`
-      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover, gem-menu, [role="menu"]:has([data-test-id^="bard-mode-option-"])) { opacity: 0 !important; pointer-events: none !important; }
+      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover, gem-menu, [data-base-ui-portal], [data-floating-ui-portal], [role="menu"]) { opacity: 0 !important; pointer-events: none !important; }
       .ggpp-ms { display: inline-flex; align-items: center; gap: 2px; margin-inline: 2px; pointer-events: auto; position: relative; z-index: 2; }
       .ggpp-ms:empty { display: none; }
       .ggpp-ms-chip {
@@ -176,24 +301,37 @@ export default definePlugin({
       body.ggpp-ms-hide :is(bard-mode-switcher, .model-picker-container, [data-test-id="bard-mode-menu-button"], [data-testid="bard-mode-menu-button"])[data-ggpp-ms-hidden="1"],
       body.ggpp-ms-hide [data-chat-composer-dock] :is(div, span):has(> :is([data-test-id="bard-mode-menu-button"], [data-testid="bard-mode-menu-button"])[data-ggpp-ms-hidden="1"]:only-child):not(:has(.ggpp-ms, [data-chat-composer-dock])) { display: none !important; }
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"],
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="chevron"],
+      body.ggpp-ms-no-chevron button[data-testid="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
+      body.ggpp-ms-no-chevron button[data-testid="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
+      body.ggpp-ms-no-chevron button[data-testid="bard-mode-menu-button"] mat-icon[fonticon*="chevron"],
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] > .mat-icon:last-of-type:not(:first-of-type),
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] > svg:last-of-type:not(:first-of-type),
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] > .mat-icon:last-of-type:not(:first-of-type),
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] > svg:last-of-type:not(:first-of-type),
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="chevron" i],
-      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="arrow" i] {
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="arrow" i],
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="chevron" i],
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="arrow" i] {
         display: none !important; width: 0 !important; margin: 0 !important;
       }
-      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] {
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"],
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] {
         padding-inline: 10px !important; gap: 0 !important; min-width: 0 !important;
       }
-      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .logo-pill-label-container {
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .logo-pill-label-container,
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] .logo-pill-label-container {
         gap: 0 !important; padding-inline-end: 0 !important;
       }
       body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]),
-      body.ggpp-ms-compact-menu [role="menu"]:has([data-test-id^="bard-mode-option-"]) {
+      body.ggpp-ms-compact-menu [role="menu"]:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [role="menu"]:has([data-testid^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]),
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]) {
         min-width: 0 !important; width: auto !important;
       }
       body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) > .container,
@@ -201,20 +339,28 @@ export default definePlugin({
       body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu [role="menu"]:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [role="menu"]:has([data-testid^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]),
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]),
       body.ggpp-ms-compact-menu .mat-mdc-menu-panel:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu .mat-mdc-menu-content:has([data-test-id^="bard-mode-option-"]) {
         min-width: 0 !important; width: max-content !important;
       }
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item,
-      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] {
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"],
+      body.ggpp-ms-compact-menu [data-testid^="bard-mode-option-"],
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]) [role="menuitemradio"],
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]) [role="menuitemradio"] {
         min-width: 0 !important; padding-inline-end: 0 !important; margin-inline-end: 0 !important;
       }
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item-content,
-      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] gem-menu-item-content {
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] gem-menu-item-content,
+      body.ggpp-ms-compact-menu [data-testid^="bard-mode-option-"] gem-menu-item-content {
         min-width: 0 !important; padding-inline-end: 10px !important;
       }
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) .trailing-container:not(:has(*)),
-      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] .trailing-container:not(:has(*)) {
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] .trailing-container:not(:has(*)),
+      body.ggpp-ms-compact-menu [data-testid^="bard-mode-option-"] .trailing-container:not(:has(*)) {
         display: none !important; width: 0 !important; min-width: 0 !important;
       }
       @keyframes ggpp-ms-reveal-fallback {
@@ -238,10 +384,17 @@ export default definePlugin({
     };
 
     function learn(items: HTMLElement[]) {
-      const found = items.map((el) => {
+      const seen = new Set<string>();
+      const found: Mode[] = [];
+      for (const el of items) {
         const lines = readableText(el).split("\n").map((l) => cleanModelName(l)).filter(Boolean);
-        return { id: el.dataset.testId!.replace("bard-mode-option-", ""), name: lines[0] ?? "", hint: lines.slice(1).join(" ") };
-      });
+        const name = lines[0] ?? "";
+        if (!name) continue;
+        const id = getModelOptionId(el, name);
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        found.push({ id, name, hint: lines.slice(1).join(" ") });
+      }
       if (!found.length || JSON.stringify(found) === JSON.stringify(catalog)) return;
       catalog = found;
       pins = pins.filter((p) => catalog.some((m) => m.id === p));
@@ -314,11 +467,12 @@ export default definePlugin({
 
     // Learn the catalog and re-verify alignment once options settle.
     ctx.cleanup(
-      gemini.watch(OPTION, (el) => {
+      gemini.watch(`${OPTION}, [role="menu"] [role="menuitemradio"]`, (el) => {
         if (el.closest(".cdk-overlay-container")) observeOverlay();
         alignModelMenu(el);
         void nextFrame(() => {
-          learn(gemini.qa(OPTION));
+          const opts = findModelMenuOptions(document, trigger());
+          if (opts.length) learn(opts);
           if (!alignModelMenu(el)) {
             resolveModelMenuTarget(el)?.pane.setAttribute("data-ggpp-ms-aligned", "1");
           }
@@ -341,9 +495,18 @@ export default definePlugin({
           return await fn();
         } finally {
           await sleep(30);
-          if (document.querySelector(OPTION)) {
+          const btnExpanded =
+            btn.getAttribute("aria-expanded") === "true" ||
+            btn.hasAttribute("data-popup-open") ||
+            btn.getAttribute("data-state") === "open";
+          const hasOpenMenu = btnExpanded || findModelMenuOptions(document, btn).length > 0 || !!document.querySelector(OPTION);
+          if (hasOpenMenu) {
             document.querySelector<HTMLElement>(".cdk-overlay-backdrop")?.click();
-            document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+            const esc = new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true });
+            document.dispatchEvent(esc);
+            if (btn.isConnected) {
+              btn.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+            }
           }
           await sleep(200);
           silentDepth = Math.max(0, silentDepth - 1);
@@ -357,7 +520,7 @@ export default definePlugin({
 
     async function waitOptions() {
       for (let i = 0; i < 30; i++) {
-        const items = gemini.qa(OPTION);
+        const items = findModelMenuOptions(document, trigger());
         if (items.length) return items;
         await sleep(50);
       }
@@ -368,7 +531,12 @@ export default definePlugin({
       await silently(async () => {
         const items = await waitOptions();
         learn(items);
-        items.find((el) => el.dataset.testId === `bard-mode-option-${id}`)?.click();
+        items
+          .find((el) => {
+            const name = cleanModelName(readableText(el).split("\n")[0] ?? "");
+            return getModelOptionId(el, name) === id;
+          })
+          ?.click();
       });
       setTimeout(render, 300);
     }

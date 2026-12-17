@@ -183,6 +183,8 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
   return parts.join("\n").trim();
 }
 
+const cleanCheckedEls = new WeakSet<HTMLElement>();
+
 /**
  * Mark obfuscated gradient fade overlays (and ::before/::after gradient scrims)
  * inside thinking / tool-call containers so CSS removes mismatched dark bands.
@@ -195,11 +197,13 @@ export function cleanThinkingGradients(
   let marked = 0;
   const hosts = root.querySelectorAll<HTMLElement>(THINKING_SCOPED_HOST_SEL);
   const visited = new Set<HTMLElement>();
-  const inspect = (el: HTMLElement) => {
+  const inspect = (el: HTMLElement, isChild: boolean) => {
     if (visited.has(el)) return;
     visited.add(el);
+    if (isChild && cleanCheckedEls.has(el)) return;
     try {
       const s = getStyle(el);
+      let hasGradient = false;
       if (
         s.backgroundImage &&
         s.backgroundImage.includes("gradient(") &&
@@ -208,6 +212,7 @@ export function cleanThinkingGradients(
           s.position === "sticky" ||
           !(el.textContent ?? "").trim())
       ) {
+        hasGradient = true;
         if (el.getAttribute(CLEAN_BG_ATTR) !== "1") {
           el.setAttribute(CLEAN_BG_ATTR, "1");
           marked++;
@@ -216,19 +221,23 @@ export function cleanThinkingGradients(
       const beforeBg = getStyle(el, "::before").backgroundImage || "";
       const afterBg = getStyle(el, "::after").backgroundImage || "";
       if (beforeBg.includes("gradient(") || afterBg.includes("gradient(")) {
+        hasGradient = true;
         if (el.getAttribute(CLEAN_PSEUDO_ATTR) !== "1") {
           el.setAttribute(CLEAN_PSEUDO_ATTR, "1");
           marked++;
         }
+      }
+      if (isChild && !hasGradient) {
+        cleanCheckedEls.add(el);
       }
     } catch {
       /* detached / test stub */
     }
   };
   for (const host of hosts) {
-    inspect(host);
+    inspect(host, false);
     for (const child of host.querySelectorAll<HTMLElement>("*")) {
-      inspect(child);
+      inspect(child, true);
     }
   }
   return marked;
@@ -368,7 +377,10 @@ export default definePlugin({
     );
     ctx.setInterval(() => {
       if (!document.hidden && (ctx.settings.cleanBackground !== false || ctx.settings.scrollableHistory !== false) && gemini.isGenerating()) {
-        sweep();
+        const turns = gemini.qa(gemini.SEL.conversationTurn);
+        const responses = turns.length ? [] : gemini.qa(gemini.SEL.modelResponse);
+        const target = turns[turns.length - 1] ?? responses[responses.length - 1];
+        if (target) sweep(target);
       }
     }, 1000);
     ctx.cleanup(clearMarks);

@@ -60,6 +60,10 @@ const EXCLUDED_INPUT_ANCESTOR_SEL = [
 const EDIT_HOST_ANCESTOR_SEL = [
   "user-query",
   "[data-test-id='user-query']",
+  "[data-testid='user-query']",
+  "[data-testid='user-prompt-bubble']",
+  "[data-testid='latest-turn-exchange']",
+  "article[aria-label='Conversation'] [role='region']",
   "user-query-content",
   ".edit-rich-textarea",
   ".edit-container",

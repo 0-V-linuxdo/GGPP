@@ -57,7 +57,24 @@ export interface MenusApi {
 
 function classify(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
   const label = `${trigger.getAttribute("aria-label") ?? ""} ${trigger.getAttribute("mattooltip") ?? ""} ${trigger.dataset.testId ?? ""} ${trigger.getAttribute("data-testid") ?? ""}`;
-  const iconName = trigger.querySelector("mat-icon")?.getAttribute("fonticon") ?? trigger.querySelector("mat-icon")?.textContent?.trim() ?? "";
+  const iconEl = trigger.querySelector(
+    "mat-icon, span.google-symbols, .google-symbols, .lumi-symbols, .material-symbols-outlined, .material-symbols-rounded",
+  );
+  let iconName = (
+    iconEl?.getAttribute("fonticon") ??
+    iconEl?.getAttribute("data-mat-icon-name") ??
+    iconEl?.textContent ??
+    ""
+  ).trim();
+  if (!iconName) {
+    for (const hidden of Array.from(trigger.querySelectorAll("[aria-hidden='true']"))) {
+      const txt = (hidden.textContent ?? "").trim();
+      if (txt === "settings") {
+        iconName = "settings";
+        break;
+      }
+    }
+  }
   if (trigger.closest(sel.modelResponse)) {
     return { location: "message", trigger, message: trigger.closest<HTMLElement>(sel.modelResponse)! };
   }
@@ -69,10 +86,20 @@ function classify(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
   if (trigger.closest(sel.conversationMenuButton) || /conversation actions/i.test(label)) {
     return { location: "conversation", trigger, conversationId: location.pathname.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null };
   }
-  if (trigger.matches("[data-test-id='bard-mode-menu-button']") || trigger.closest("bard-mode-switcher")) {
+  if (
+    trigger.matches("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']") ||
+    trigger.closest("bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']")
+  ) {
     return { location: "model", trigger };
   }
-  if (iconName === "settings" || /settings|设置|設定/i.test(label)) return { location: "settings", trigger };
+  if (
+    trigger.matches("[data-test-id='settings-and-help-button'], [data-testid='settings-and-help-button']") ||
+    trigger.closest("[data-test-id='settings-and-help-button'], [data-testid='settings-and-help-button']") ||
+    iconName === "settings" ||
+    /settings|设置|設定/i.test(label)
+  ) {
+    return { location: "settings", trigger };
+  }
   return { location: "other", trigger };
 }
 

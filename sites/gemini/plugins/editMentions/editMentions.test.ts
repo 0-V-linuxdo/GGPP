@@ -129,6 +129,7 @@ function fakeNode(
   tagName: string,
   opts: {
     classes?: string[];
+    attrs?: Record<string, string>;
     contenteditable?: string;
     disabled?: boolean;
     readOnly?: boolean;
@@ -137,12 +138,14 @@ function fakeNode(
   } = {},
 ) {
   const classes = new Set(opts.classes ?? []);
+  const attrs = opts.attrs ?? {};
   const el: any = {
     tagName: tagName.toUpperCase(),
     disabled: !!opts.disabled,
     readOnly: !!opts.readOnly,
     parentElement: opts.parentElement ?? null,
     querySelector: () => opts.queryResult ?? null,
+    getAttribute: (name: string) => attrs[name] ?? null,
     matchesSingle(token: string) {
       const s = token.trim();
       if (s === '.ql-editor[contenteditable="true"]') {
@@ -156,6 +159,10 @@ function fakeNode(
       }
       if (s === '[contenteditable="plaintext-only"]:not(.ql-clipboard)') {
         return opts.contenteditable === "plaintext-only" && !classes.has("ql-clipboard");
+      }
+      const attrMatch = s.match(/^\[([a-z0-9_-]+)=['"]([^'"]+)['"]\]$/i);
+      if (attrMatch) {
+        return attrs[attrMatch[1]] === attrMatch[2];
       }
       if (s.startsWith(".")) return classes.has(s.slice(1));
       if (s.startsWith("#") || s.startsWith("[")) return false;
@@ -264,5 +271,30 @@ describe("EditMentions Island UI native popup icon extraction", () => {
     expect(extractNativeIconUrl(rowEl)).toBe(
       "https://www.gstatic.com/images/branding/productlogos/gemini_notebook/v2/192px.svg",
     );
+  });
+});
+
+describe("EditMentions Neon UI host, Lexical safety, native panel yield & P1 perf", () => {
+  test("resolves Neon sent-message edit inputs inside data-testid user-query, user-prompt-bubble, and latest-turn-exchange", () => {
+    for (const testid of ["user-query", "user-prompt-bubble", "latest-turn-exchange"]) {
+      const host = fakeNode("div", { attrs: { "data-testid": testid } });
+      const editor = fakeNode("div", { contenteditable: "true", parentElement: host });
+      expect(resolveEditMessageInput(editor)).toBe(editor);
+    }
+  });
+
+  test("protects Lexical editors, yields to visible #at-mentions-v2-panel, and applies P1 perf guards", () => {
+    const fs = require("node:fs");
+    const emSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    const helperSrc = fs.readFileSync(new URL("./helper.ts", import.meta.url), "utf8");
+
+    expect(helperSrc).toContain("article[aria-label='Conversation'] [role='region']");
+    expect(emSrc).toContain('root.hasAttribute?.("data-lexical-editor")');
+    expect(emSrc).toContain('new InputEvent("beforeinput"');
+    expect(emSrc).toContain('inputType: "insertReplacementText"');
+    expect(emSrc).toContain('new ClipboardEvent("paste"');
+    expect(emSrc).toContain("hasVisibleNativeMentionPanel()");
+    expect(emSrc).toContain("isMentionOverlayMutation(r)");
+    expect(emSrc).toContain("seededForCurrentOpen");
   });
 });

@@ -284,13 +284,31 @@ export default definePlugin({
       }
     }
 
-    function mountStar(msg: HTMLElement, host: HTMLElement, hideAgainst: HTMLElement) {
+    function mountStar(
+      msg: HTMLElement,
+      host: HTMLElement,
+      hideAgainst: HTMLElement,
+      chips?: ReturnType<typeof readChipRects>,
+    ) {
       let btn = buttons.get(msg);
       if (!btn || !btn.isConnected) btn = starButton(msg);
       placeStarOnHost(host, btn);
-      btn.hidden = starShouldHide(msg, hideAgainst);
+      const hide = starShouldHide(msg, hideAgainst, chips);
+      if (btn.hidden !== hide) btn.hidden = hide;
       return btn;
     }
+
+    let navMarksRaf = 0;
+    const scheduleSyncNavMarks = () => {
+      if (navMarksRaf) return;
+      navMarksRaf = requestAnimationFrame(() => {
+        navMarksRaf = 0;
+        syncNavMarks();
+      });
+    };
+    ctx.cleanup(() => {
+      if (navMarksRaf) cancelAnimationFrame(navMarksRaf);
+    });
 
     // Model replies: the action row under each reply. Re-home when the inner button row appears later.
     ctx.cleanup(
@@ -299,10 +317,10 @@ export default definePlugin({
         const actions = row.closest("message-actions, [data-testid='chat-response-action-bar']") ?? row;
         const host = pickModelStarHost(actions) as HTMLElement;
         const btn = mountStar(msg, host, row);
-        syncNavMarks();
+        scheduleSyncNavMarks();
         return () => {
           if (btn.parentElement === host) releaseStarButton(buttons, msg, btn);
-          syncNavMarks();
+          scheduleSyncNavMarks();
         };
       }),
     );
@@ -314,10 +332,10 @@ export default definePlugin({
         if (!gemini.hasUserPromptContent(msg)) return;
         const host = pickUserStarHost(row) as HTMLElement;
         const btn = mountStar(msg, host, row);
-        syncNavMarks();
+        scheduleSyncNavMarks();
         return () => {
           if (btn.parentElement === host) releaseStarButton(buttons, msg, btn);
-          syncNavMarks();
+          scheduleSyncNavMarks();
         };
       }),
     );
@@ -468,18 +486,19 @@ export default definePlugin({
       for (const [msg, btn] of [...buttons]) {
         if (!msg.isConnected) releaseStarButton(buttons, msg, btn);
       }
+      const chips = readChipRects();
       for (const row of gemini.qa(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2, ${gemini.SEL.modelResponse} [data-testid="chat-response-action-bar"]`)) {
         const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse);
         if (!msg) continue;
         const actions = row.closest("message-actions, [data-testid='chat-response-action-bar']") ?? row;
         const host = pickModelStarHost(actions) as HTMLElement;
-        mountStar(msg, host, row);
+        mountStar(msg, host, row, chips);
       }
       for (const row of gemini.qa(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions, ${gemini.SEL.userQuery} [data-testid="user-turn-actions"]`)) {
         const msg = row.closest<HTMLElement>(gemini.SEL.userQuery);
         if (!msg || !gemini.hasUserPromptContent(msg)) continue;
         const host = pickUserStarHost(row) as HTMLElement;
-        mountStar(msg, host, row);
+        mountStar(msg, host, row, chips);
       }
     }
 
@@ -508,10 +527,28 @@ export default definePlugin({
     ctx.cleanup(() => {
       if (starVisRaf) cancelAnimationFrame(starVisRaf);
     });
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip, () => {
+        scheduleSyncStarVisibility();
+        return () => scheduleSyncStarVisibility();
+      }),
+    );
+    ctx.on("gemini:response-end", () => {
+      relocateStars();
+      scheduleSyncStarVisibility();
+    });
     document.addEventListener("scroll", scheduleSyncStarVisibility, { capture: true, passive: true, signal: ctx.signal });
     window.addEventListener("resize", scheduleSyncStarVisibility, { signal: ctx.signal });
-    ctx.setInterval(syncStarVisibility, 1000);
-    ctx.setInterval(relocateStars, 700);
+    // Low-frequency fallback: skip when idle and all mounted buttons remain connected.
+    ctx.setInterval(() => {
+      if (document.hidden || !buttons.size) return;
+      for (const [msg, btn] of buttons) {
+        if (!msg.isConnected || !btn.isConnected) {
+          relocateStars();
+          return;
+        }
+      }
+    }, 5000);
     setTimeout(refresh, 500);
     ctx.cleanup(() => nav()?.setMarks(new Set()));
   },
