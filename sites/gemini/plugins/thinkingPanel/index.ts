@@ -115,20 +115,24 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         .thoughts-preview,
         .thoughts-content-expanded,
         .mat-expansion-panel-body,
-        [data-testid="spark-thinking-steps"] > :not(:first-child),
-        [data-testid="chat-turn-thinking"] > :not(:first-child)
+        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
+        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child)
       ),
-      [data-testid="spark-thinking-steps"] > :not(:first-child),
-      [data-testid="chat-turn-thinking"] > :not(:first-child) {
+      [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
+      [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child) {
         overflow-y: auto !important;
         overscroll-behavior: contain;
         scrollbar-width: thin;
         scrollbar-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 24%, transparent) transparent;
       }
-      [${UNCLIP_ATTR}="1"] {
+      :is(
+        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])),
+        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])),
+        model-thoughts:not(:has([aria-expanded="false"])),
+        thinking-overlay:not(:has([aria-expanded="false"]))
+      ) [${UNCLIP_ATTR}="1"] {
         overflow-y: visible !important;
         overflow-x: visible !important;
-        height: auto !important;
         clip-path: none !important;
         mask-image: none !important;
         -webkit-mask-image: none !important;
@@ -155,22 +159,20 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         overflow-y: auto !important;
         overscroll-behavior: contain;
       }
-      /* Unlock Island UI CSS-grid / flex accordion inner wrappers (overflow: hidden / fixed height / mask)
-         so capping the outer body height makes it scroll cleanly without clipping top/bottom lines. */
-      [${UNCLIP_ATTR}="1"],
+      /* Unlock Island UI CSS-grid / flex accordion inner wrappers ONLY while expanded (never when aria-expanded="false")
+         so capping the outer body height makes it scroll cleanly without breaking collapse. */
+      :is(
+        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])),
+        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])),
+        model-thoughts:not(:has([aria-expanded="false"])),
+        thinking-overlay:not(:has([aria-expanded="false"]))
+      ) [${UNCLIP_ATTR}="1"],
       [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child,
       [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child,
       [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child,
-      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child,
-      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > div,
-      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > div,
-      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > div > div,
-      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > div > div,
-      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > div > div > div,
-      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > div > div > div {
+      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child {
         overflow-y: visible !important;
         overflow-x: visible !important;
-        height: auto !important;
         max-height: none !important;
         mask-image: none !important;
         -webkit-mask-image: none !important;
@@ -247,6 +249,17 @@ export function unclipThinkingContainers(
     '[data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], model-thoughts, thinking-overlay',
   );
   for (const host of hosts) {
+    const isCollapsed =
+      host.getAttribute?.("aria-expanded") === "false" ||
+      (typeof host.querySelector === "function" && !!host.querySelector('[aria-expanded="false"]'));
+    if (isCollapsed) {
+      if (typeof host.querySelectorAll === "function") {
+        for (const prev of host.querySelectorAll<HTMLElement>(`[${UNCLIP_ATTR}]`)) {
+          prev.removeAttribute(UNCLIP_ATTR);
+        }
+      }
+      continue;
+    }
     const children = Array.from(host.children ?? []) as HTMLElement[];
     const bodies = children.length > 1 ? children.slice(1) : children;
     for (const body of bodies) {
@@ -347,7 +360,7 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
-        if (ctx.settings.cleanBackground === false) return;
+        if (ctx.settings.cleanBackground === false && ctx.settings.scrollableHistory === false) return;
         const turn = (e.target instanceof Element ? e.target : null)?.closest(gemini.SEL.conversationTurn);
         if (turn) setTimeout(() => sweep(turn), 80);
       },

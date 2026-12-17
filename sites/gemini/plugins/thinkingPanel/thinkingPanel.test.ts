@@ -145,4 +145,26 @@ describe("thinkingPanel", () => {
     expect(maskedInner.getAttribute(UNCLIP_ATTR)).toBe("1");
     expect(collapsedInner.getAttribute(UNCLIP_ATTR)).toBeNull();
   });
+
+  it("strips UNCLIP_ATTR and disables unclip/scroll overrides when aria-expanded=false so panels collapse cleanly", () => {
+    const css = buildThinkingPanelCss({ cleanBackground: true, scrollableHistory: true, expandedMaxHeight: 420 });
+    expect(css).toContain('[data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"]))');
+    expect(css).toContain('[data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"]))');
+
+    const attrs = new Map<string, string>([[UNCLIP_ATTR, "1"]]);
+    const inner = {
+      getAttribute: (k: string) => attrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => attrs.set(k, v),
+      removeAttribute: (k: string) => attrs.delete(k),
+    };
+    const collapsedHost = {
+      getAttribute: () => null,
+      querySelector: (sel: string) => (sel.includes('aria-expanded="false"') ? {} : null),
+      querySelectorAll: () => [inner],
+      children: [],
+    };
+    const root = { querySelectorAll: () => [collapsedHost] } as unknown as ParentNode;
+    expect(unclipThinkingContainers(root, (() => ({})) as unknown as typeof getComputedStyle)).toBe(0);
+    expect(inner.getAttribute(UNCLIP_ATTR)).toBeNull();
+  });
 });
