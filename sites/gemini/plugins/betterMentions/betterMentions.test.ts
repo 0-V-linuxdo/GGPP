@@ -1117,3 +1117,88 @@ test("isUnconnectedMentionRow & isUnconnectedSectionHeader filter uninstalled/di
   expect(isUnconnectedMentionRow(mkRow({ label: "Any.do", attrs: { "aria-label": "Any.do, Not connected" } }))).toBe(true);
   expect(isUnconnectedMentionRow(mkRow({ label: "Gemini Notebook", attrs: { "aria-disabled": "true" } }))).toBe(true);
 });
+
+test("Island UI React className reset preserves hover controls, hidden rows, nav rows, and pointerup/mouseup suppression", async () => {
+  const { collectVisibleMentionNavRows, isUnconnectedMentionRow, pickDefaultMentionRow } = await import("./dom");
+  const fs = require("node:fs");
+  const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+
+  // CSS rules must survive React overwriting element.className on hover/highlight (wiping .ggpp-bm-row / .ggpp-bm-hidden).
+  expect(bmSrc).toContain('[data-ggpp-bm-row="1"],');
+  expect(bmSrc).toContain(":has(> .ggpp-bm-actions) {");
+  expect(bmSrc).toContain('[data-ggpp-bm-hidden="1"],');
+  expect(bmSrc).toContain('[data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions,');
+  expect(bmSrc).toContain(":has(> .ggpp-bm-actions):hover > .ggpp-bm-actions,");
+  expect(bmSrc).toContain('[data-ggpp-bm-sec-hdr="1"]:hover .ggpp-bm-sec-hide-btn,');
+
+  // Row enhancement mirrors class state onto React-untouched data-ggpp-bm-* attributes.
+  expect(bmSrc).toContain('row.el.dataset.ggppBmRow = "1";');
+  expect(bmSrc).toContain('row.el.dataset.ggppBmHidden = shouldHideRow ? "1" : "0";');
+
+  // Window capture guard suppresses pointerup/mouseup as well as click so hiding on pointerdown never selects the next row in Base UI.
+  expect(bmSrc).toContain('window.addEventListener("pointerup", onWindowClickCapture, true);');
+  expect(bmSrc).toContain('window.addEventListener("mouseup", onWindowClickCapture, true);');
+  expect(bmSrc).toContain('if (e.type === "click") suppressRowClickUntil = 0;');
+
+  // Simulate Island UI rows after React wipes .ggpp-bm-row / .ggpp-bm-hidden from classList while data-ggpp-bm-* persists.
+  const mkWipedRow = (id: string, dataset: Record<string, string>) => ({
+    id,
+    hidden: false,
+    dataset,
+    classList: { contains: () => false },
+    getAttribute: (k: string) => {
+      if (k === "data-ggpp-bm-hidden") return dataset.ggppBmHidden ?? null;
+      if (k === "data-ggpp-bm-unconnected") return dataset.ggppBmUnconnected ?? null;
+      if (k === "data-ggpp-bm-search-hint") return dataset.ggppBmSearchHint ?? null;
+      return null;
+    },
+    closest: () => null,
+    style: {},
+  });
+
+  const keepRow = mkWipedRow("keep", { ggppBmRow: "1", ggppBmHidden: "1" });
+  const tasksRow = mkWipedRow("tasks", { ggppBmRow: "1", ggppBmHidden: "0" });
+  const gmailRow = mkWipedRow("gmail", { ggppBmRow: "1", ggppBmHidden: "0" });
+  const calRow = mkWipedRow("cal", { ggppBmRow: "1", ggppBmUnconnected: "1" });
+
+  const popupStub = {
+    querySelectorAll: (sel: string) => (sel.includes("[data-ggpp-bm-row='1']") ? [keepRow, tasksRow, gmailRow, calRow] : []),
+  } as unknown as ParentNode;
+
+  const navRows = collectVisibleMentionNavRows(popupStub);
+  expect(navRows.map((r) => r.id)).toEqual(["tasks", "gmail"]);
+
+  const picked = pickDefaultMentionRow(
+    [
+      {
+        sectionKey: "connectors",
+        items: [
+          { el: calRow as unknown as HTMLElement, key: "google calendar", label: "Google Calendar", sectionKey: "connectors", sectionLabel: "Connectors", fixedFooter: false },
+          { el: tasksRow as unknown as HTMLElement, key: "google tasks", label: "Google Tasks", sectionKey: "connectors", sectionLabel: "Connectors", fixedFooter: false },
+        ],
+      },
+    ],
+    new Set(),
+    new Set(),
+  );
+  expect(picked?.key).toBe("google tasks");
+
+  // Connected Google Workspace connectors (Google Keep, Google Tasks, Gmail, Google Calendar) are never misclassified as unconnected.
+  for (const [name, desc] of [
+    ["Google Keep", "Create and edit notes and lists in Google Keep. Gemini may use this app automatically."],
+    ["Google Tasks", "Create and manage tasks in Google Tasks. Gemini may use this app automatically."],
+    ["Gmail", "Find, summarize, and draft emails in Gmail. Gemini may use this app automatically."],
+    ["Google Calendar", "Create and manage events in Google Calendar. Gemini may use this app automatically."],
+  ]) {
+    const row = {
+      tagName: "BUTTON",
+      disabled: false,
+      textContent: `${name} ${desc}`,
+      getAttribute: (k: string) => (k === "aria-label" ? `${name}, ${desc}` : null),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      closest: () => null,
+    } as unknown as Element;
+    expect(isUnconnectedMentionRow(row)).toBe(false);
+  }
+});

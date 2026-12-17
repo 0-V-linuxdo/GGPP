@@ -469,4 +469,236 @@ console.log(JSON.stringify({
     expect(out.wheelAfterScrollDelta).toBe(0);
     expect(out.modelStartStyle).toBe("48px");
   });
+
+  test("Issue 4: rejects Base UI React useId collision, repeated-prompt occ-0 collision, and stale inflight start", () => {
+    const target = resolve(here, "./index.ts");
+    const driver = `
+// Yesterday 2026-12-16 20:39:00 vs Today 2026-12-17 22:06:00 local time
+const dec16 = new Date(2026, 11, 16, 20, 39, 0, 0).getTime();
+let now = new Date(2026, 11, 17, 22, 6, 0, 0).getTime();
+Date.now = () => now;
+const listeners = new Map();
+const dataStore = new Map();
+
+function mkNode(tag, attrs = {}) {
+  const node = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.class || "",
+    attributes: { ...attrs },
+    dataset: {},
+    style: {
+      props: new Map(),
+      getPropertyValue(k) { return this.props.get(k) ?? ""; },
+      setProperty(k, v) { this.props.set(k, v); },
+      removeProperty(k) { this.props.delete(k); },
+    },
+    textContent: attrs.text || "",
+    children: [],
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    get isConnected() { return true; },
+    get classList() {
+      return {
+        contains: (c) => node.className.split(/\\s+/).includes(c),
+        add: () => {},
+        remove: () => {},
+        toggle: () => {},
+      };
+    },
+    getAttribute(k) {
+      if (k === "id") return this.id || null;
+      if (k === "data-ggpp-ts") return this.dataset.ggppTs ?? null;
+      if (k === "data-ggpp-duration-ms") return this.dataset.ggppDurationMs ?? null;
+      return this.attributes[k] ?? null;
+    },
+    setAttribute(k, v) {
+      if (k === "id") this.id = String(v);
+      else if (k === "data-ggpp-ts") this.dataset.ggppTs = String(v);
+      else if (k === "data-ggpp-duration-ms") this.dataset.ggppDurationMs = String(v);
+      else this.attributes[k] = String(v);
+    },
+    removeAttribute(k) {
+      if (k === "data-ggpp-ts") delete this.dataset.ggppTs;
+      else if (k === "data-ggpp-duration-ms") delete this.dataset.ggppDurationMs;
+      else delete this.attributes[k];
+    },
+    matches(sel) {
+      if (!sel) return false;
+      for (const raw of sel.split(",")) {
+        const p = raw.trim();
+        if (p === "section[data-test-id='user-query']" && this.attributes["data-test-id"] === "user-query") return true;
+        if (p === "section[data-test-id='model-response']" && this.attributes["data-test-id"] === "model-response") return true;
+        if (p === "div.conversation-container" && this.classList.contains("conversation-container")) return true;
+        if (p === "[data-model-response-turn-id]" && this.attributes["data-model-response-turn-id"] !== undefined) return true;
+        if (p === "[id*='r_']" && this.id.includes("r_")) return true;
+      }
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (c.matches(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    append(child) { child.parentNode = this; this.children.push(child); },
+    getBoundingClientRect: () => ({ left: 0, right: 400, top: 0, bottom: 40, width: 400, height: 40 }),
+  };
+  return node;
+}
+
+// Earlier Dec 16 turn with prompt "继续"
+const turn1 = mkNode("div", { class: "conversation-container" });
+const user1 = mkNode("section", { "data-test-id": "user-query", text: "继续" });
+const model1 = mkNode("section", { "data-test-id": "model-response", text: "Old reply" });
+turn1.append(user1);
+turn1.append(model1);
+
+// New Dec 17 turn with repeated prompt "继续", Base UI id="base-ui-_r_1a_" BEFORE real turn ID
+const turn2 = mkNode("div", { class: "conversation-container" });
+const user2 = mkNode("section", { "data-test-id": "user-query", text: "继续" });
+const model2 = mkNode("section", { "data-test-id": "model-response", text: "Fresh reply" });
+const baseUiThought = mkNode("button", { id: "base-ui-_r_1a_", text: "Thought for 11s" });
+const realBody = mkNode("div", { "data-model-response-turn-id": "r_2233445566778899", text: "Fresh reply" });
+model2.append(baseUiThought);
+model2.append(realBody);
+turn2.append(user2);
+turn2.append(model2);
+
+const msgList = [
+  { role: "user", el: user1 },
+  { role: "model", el: model1 },
+  { role: "user", el: user2 },
+  { role: "model", el: model2 },
+];
+let generating = false;
+
+globalThis.document = {
+  hidden: false,
+  documentElement: { lang: "en-US" },
+  body: mkNode("body"),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  querySelectorAll: () => [],
+};
+globalThis.window = {
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+};
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 0; };
+
+const gemini = {
+  SEL: {
+    conversationTurn: "div.conversation-container",
+    userQuery: "section[data-test-id='user-query']",
+    modelResponse: "section[data-test-id='model-response']",
+    conversationLink: "",
+  },
+  route: () => ({ conversationId: "conv-island-ts" }),
+  isGenerating: () => generating,
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: (sel) => {
+    if (sel.includes("user-query")) return msgList.filter((m) => m.role === "user").map((m) => m.el);
+    if (sel.includes("model-response")) return msgList.filter((m) => m.role === "model").map((m) => m.el);
+    return [];
+  },
+  q: () => null,
+  scroller: () => null,
+  watch: () => () => {},
+  // Simulate gemini.responseId returning a Base UI useId when [data-model-response-turn-id] hadn't mounted yet
+  responseId: (el) => (el === model2 ? "base-ui-_r_1a_" : null),
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+
+// Pre-seed Dec 16 timestamps under Base UI ID, occurrence-0 repeated prompt fallback, AND stale inflight key
+const u0Key = mod.buildUserFallbackKey("conv-island-ts", "继续", 0);
+const m0Key = mod.buildModelFallbackKey({ conversationId: "conv-island-ts", pairedUserFallbackKey: u0Key, subModelIndex: 0 });
+dataStore.set("stamps", {
+  "base-ui-_r_1a_": dec16,
+  [u0Key]: dec16 - 1000,
+  [m0Key]: dec16,
+  "conv-island-ts:__inflight_m__": dec16,
+  "conv-island-ts:__inflight_u__": dec16 - 1000,
+});
+dataStore.set("endStamps", {
+  "base-ui-_r_1a_": dec16 + 20_000,
+  [m0Key]: dec16 + 20_000,
+});
+
+const ctx = {
+  settings: { showDate: true },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+  setInterval: () => 0,
+  emit: () => {},
+  use: () => gemini,
+  on: (ev, fn) => listeners.set(ev, fn),
+  data: {
+    get: async (k, def) => (dataStore.has(k) ? dataStore.get(k) : def),
+    set: async (k, v) => { dataStore.set(k, v); },
+  },
+};
+
+await mod.default.start(ctx);
+await new Promise((r) => setTimeout(r, 20));
+
+// Now finish reply 2 at 22:06:20 WITHOUT response-start (testing stale inflight_m guard!)
+now += 20_000;
+listeners.get("gemini:response-end")?.({ conversationId: "conv-island-ts", duration: 20_000 });
+await new Promise((r) => setTimeout(r, 20));
+
+console.log(JSON.stringify({
+  m1Ts: model1.dataset.ggppTs ?? null,
+  m2Ts: model2.dataset.ggppTs ?? null,
+  m2Dur: Number(model2.dataset.ggppDurationMs ?? 0),
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.m1Ts).toContain("20:39");
+    expect(out.m2Ts).toContain("22:06");
+    expect(out.m2Ts).not.toContain("20:39");
+    expect(out.m2Ts).not.toContain("Dec 16");
+    expect(out.m2Dur).toBe(20_000);
+  });
 });

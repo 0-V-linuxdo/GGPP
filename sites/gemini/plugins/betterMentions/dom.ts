@@ -508,13 +508,27 @@ export function pickDefaultMentionRow(
   for (const sec of sections) {
     if (!isConnectorsSection(sec.sectionKey) || collapsedSectionKeys.has(sec.sectionKey)) continue;
     for (const row of sec.items) {
-      if (!row.fixedFooter && !hiddenSet.has(row.key) && !row.el?.classList?.contains?.("ggpp-bm-unconnected")) return row;
+      if (
+        !row.fixedFooter &&
+        !hiddenSet.has(row.key) &&
+        !row.el?.classList?.contains?.("ggpp-bm-unconnected") &&
+        row.el?.dataset?.ggppBmUnconnected !== "1"
+      ) {
+        return row;
+      }
     }
   }
   for (const sec of sections) {
     if (collapsedSectionKeys.has(sec.sectionKey)) continue;
     for (const row of sec.items) {
-      if (!row.fixedFooter && !hiddenSet.has(row.key) && !row.el?.classList?.contains?.("ggpp-bm-unconnected")) return row;
+      if (
+        !row.fixedFooter &&
+        !hiddenSet.has(row.key) &&
+        !row.el?.classList?.contains?.("ggpp-bm-unconnected") &&
+        row.el?.dataset?.ggppBmUnconnected !== "1"
+      ) {
+        return row;
+      }
     }
   }
   return null;
@@ -765,7 +779,9 @@ export function collectVisibleMentionNavRows(popup: ParentNode): HTMLElement[] {
   let candidates: HTMLElement[] = [];
   try {
     candidates = Array.from(
-      popup.querySelectorAll<HTMLElement>(".ggpp-bm-pinned-group > .ggpp-bm-proxy-row, .ggpp-bm-row"),
+      popup.querySelectorAll<HTMLElement>(
+        ".ggpp-bm-pinned-group > .ggpp-bm-proxy-row, .ggpp-bm-row, [data-ggpp-bm-row='1']",
+      ),
     );
   } catch {
     return [];
@@ -773,6 +789,16 @@ export function collectVisibleMentionNavRows(popup: ParentNode): HTMLElement[] {
   const visible: HTMLElement[] = [];
   for (const el of candidates) {
     if (el.hidden) continue;
+    if (
+      el.dataset?.ggppBmHidden === "1" ||
+      el.dataset?.ggppBmUnconnected === "1" ||
+      el.dataset?.ggppBmSearchHint === "1" ||
+      el.getAttribute?.("data-ggpp-bm-hidden") === "1" ||
+      el.getAttribute?.("data-ggpp-bm-unconnected") === "1" ||
+      el.getAttribute?.("data-ggpp-bm-search-hint") === "1"
+    ) {
+      continue;
+    }
     const cl = el.classList;
     if (
       cl &&

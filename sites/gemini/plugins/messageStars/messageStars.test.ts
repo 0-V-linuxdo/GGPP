@@ -4,7 +4,15 @@ import { readFileSync } from "node:fs";
  * Box lacks shims/dom — run on Mac after gated copy (see PATCH.md).
  */
 import { describe, expect, test } from "bun:test";
-import { insertModelStarButton, pickModelStarHost, pickUserStarHost, placeStarOnHost, releaseStarButton, type StarHostLike } from "./index";
+import {
+  findHeaderStarAnchor,
+  insertModelStarButton,
+  pickModelStarHost,
+  pickUserStarHost,
+  placeStarOnHost,
+  releaseStarButton,
+  type StarHostLike,
+} from "./index";
 
 /** Test-only: baseline comma list (not a product export). */
 const LEGACY_MODEL_HOST_SELECTOR_LIST =
@@ -509,5 +517,170 @@ describe("messageStars Island UI native button parity", () => {
     expect(src).toContain('font-family: "Luminous Symbols", "Google Symbols"');
     expect(src).toContain('[data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(230, 230, 230); }');
     expect(src).toContain('.ggpp-stars-wrap .ggpp-star-btn { width: 36px; height: 36px;');
+  });
+});
+
+describe("findHeaderStarAnchor Neon Island fallback", () => {
+  interface AnchorMockEl {
+    nodeType: number;
+    tagName: string;
+    className: string;
+    nodeValue?: string;
+    attrs: Record<string, string>;
+    parentElement: AnchorMockEl | null;
+    childNodes: AnchorMockEl[];
+    getAttribute(k: string): string | null;
+    matches(sel: string): boolean;
+    closest(sel: string): AnchorMockEl | null;
+    querySelector(sel: string): AnchorMockEl | null;
+    querySelectorAll(sel: string): AnchorMockEl[];
+    getBoundingClientRect?: () => { top: number; left: number; right: number; bottom: number; width: number; height: number };
+  }
+
+  function matchSel(el: AnchorMockEl, selList: string): boolean {
+    if (el.nodeType !== 1) return false;
+    return selList.split(",").some((raw) => {
+      const s = raw.trim();
+      if (!s) return false;
+      if (s === "button") return el.tagName === "BUTTON";
+      const attrEq = s.match(/^\[([a-z0-9_-]+)='([^']+)'\]$/i);
+      if (attrEq) return el.attrs[attrEq[1]] === attrEq[2];
+      const attrPres = s.match(/^\[([a-z0-9_-]+)\]$/i);
+      if (attrPres) return Object.prototype.hasOwnProperty.call(el.attrs, attrPres[1]);
+      return el.tagName.toLowerCase() === s.toLowerCase();
+    });
+  }
+
+  function mkText(text: string): AnchorMockEl {
+    return {
+      nodeType: 3,
+      tagName: "#text",
+      className: "",
+      nodeValue: text,
+      attrs: {},
+      parentElement: null,
+      childNodes: [],
+      getAttribute: () => null,
+      matches: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+  }
+
+  function mkEl(
+    tag: string,
+    opts: {
+      attrs?: Record<string, string>;
+      kids?: Array<AnchorMockEl | string>;
+      rect?: { top: number; left: number; width: number; height: number };
+    } = {},
+  ): AnchorMockEl {
+    const el: AnchorMockEl = {
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      className: "",
+      attrs: { ...(opts.attrs ?? {}) },
+      parentElement: null,
+      childNodes: [],
+      getAttribute: (k) => (Object.prototype.hasOwnProperty.call(el.attrs, k) ? el.attrs[k] : null),
+      matches: (sel) => matchSel(el, sel),
+      closest: (sel) => {
+        for (let cur: AnchorMockEl | null = el; cur; cur = cur.parentElement) {
+          if (matchSel(cur, sel)) return cur;
+        }
+        return null;
+      },
+      querySelector: (sel) => el.querySelectorAll(sel)[0] ?? null,
+      querySelectorAll: (sel) => {
+        const out: AnchorMockEl[] = [];
+        const walkTree = (n: AnchorMockEl) => {
+          for (const c of n.childNodes) {
+            if (c.nodeType === 1) {
+              if (matchSel(c, sel)) out.push(c);
+              walkTree(c);
+            }
+          }
+        };
+        walkTree(el);
+        return out;
+      },
+      ...(opts.rect
+        ? {
+            getBoundingClientRect: () => ({
+              top: opts.rect!.top,
+              left: opts.rect!.left,
+              right: opts.rect!.left + opts.rect!.width,
+              bottom: opts.rect!.top + opts.rect!.height,
+              width: opts.rect!.width,
+              height: opts.rect!.height,
+            }),
+          }
+        : {}),
+    };
+    for (const k of opts.kids ?? []) {
+      const child = typeof k === "string" ? mkText(k) : k;
+      child.parentElement = el;
+      el.childNodes.push(child);
+    }
+    return el;
+  }
+
+  const sel = {
+    conversationMenuButton: "[data-testid='conversation-actions-menu-icon-button']",
+    userQuery: "user-query",
+    modelResponse: "model-response",
+    sidenav: "side-navigation-content",
+    composer: "input-container",
+  };
+
+  test("anchors to the leftmost plain-div Island UI pill (Computer) even before CompactRightSidebar marks it, and ignores hidden mobile menu buttons", () => {
+    const prevWindow = (globalThis as Record<string, unknown>).window;
+    (globalThis as Record<string, unknown>).window = { innerWidth: 1440 };
+    try {
+      const hiddenMobileMenu = mkEl("button", {
+        attrs: { "data-testid": "conversation-actions-menu-icon-button" },
+        rect: { top: 0, left: 0, width: 0, height: 0 },
+      });
+      const computerBtn = mkEl("button", {
+        rect: { top: 14, left: 1120, width: 110, height: 36 },
+        kids: [mkEl("span", { kids: ["Computer"] })],
+      });
+      const gettingStartedBtn = mkEl("button", {
+        rect: { top: 14, left: 1242, width: 140, height: 36 },
+        kids: [mkEl("span", { kids: ["Getting started"] })],
+      });
+      const body = mkEl("body", {
+        kids: [
+          mkEl("div", { attrs: { "data-testid": "chat-mobile-header" }, kids: [hiddenMobileMenu] }),
+          mkEl("div", { kids: [gettingStartedBtn, computerBtn] }),
+        ],
+      });
+
+      const anchor = findHeaderStarAnchor(body as unknown as ParentNode, sel, { hasConversation: true });
+      expect(anchor).toBe(computerBtn as unknown as Element);
+
+      // On New Chat (no active conversation), fallback does not mount
+      const homeAnchor = findHeaderStarAnchor(body as unknown as ParentNode, sel, { hasConversation: false });
+      expect(homeAnchor).toBeNull();
+    } finally {
+      if (prevWindow === undefined) delete (globalThis as Record<string, unknown>).window;
+      else (globalThis as Record<string, unknown>).window = prevWindow;
+    }
+  });
+
+  test("prefers [data-ggpp-rsb-wrap='1'] wrapper when present around the leftmost top-right pill", () => {
+    const pillBtn = mkEl("button", {
+      attrs: { "data-ggpp-rsb": "1" },
+      kids: [mkEl("span", { kids: ["Getting started"] })],
+    });
+    const pillWrap = mkEl("remy-workspace-pill", {
+      attrs: { "data-ggpp-rsb-wrap": "1" },
+      kids: [pillBtn],
+    });
+    const body = mkEl("body", { kids: [mkEl("div", { kids: [pillWrap] })] });
+
+    const anchor = findHeaderStarAnchor(body as unknown as ParentNode, sel, { hasConversation: true });
+    expect(anchor).toBe(pillWrap as unknown as Element);
   });
 });

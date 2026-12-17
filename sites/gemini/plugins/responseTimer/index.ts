@@ -8,6 +8,7 @@ import { readSidebarConversations } from "../gemini/sidebarSync";
 export const TIMER_BADGE_CLASS = "ggpp-response-timer";
 const MAX_STORED_DURATIONS = 5000;
 const NEW_CONV_BUCKET = "__new__";
+const MAX_RUNNING_AGE_MS = 60 * 60_000;
 
 export interface ThinkingAnchor {
   el: HTMLElement;
@@ -178,10 +179,18 @@ export function isStableTimerId(id: string | null | undefined): boolean {
   if (/(?:^|[-_])(?:r|c|rc)_[0-9a-f]{8,}(?:$|[-_])/i.test(s)) return true;
   if (/^[0-9a-f]{12,}$/i.test(s)) return true;
   if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(s)) return true;
-  if (/^(?:user-query|model-response|message-content|conversation-container|turn|cdk|mat|ng|mdc)(?:[-_]|$)/i.test(s)) {
+  if (/(?:^|[-_])_r_[0-9a-z]+_(?:$|[-_])/i.test(s) || /:r[0-9a-z]+:/i.test(s)) {
     return false;
   }
-  return s.length >= 12 && /[a-z]/i.test(s) && /\d/.test(s);
+  if (
+    /^(?:user-query|model-response|message-content|conversation-container|turn|cdk|mat|ng|mdc|base-ui|radix|floating-ui|react-aria|headlessui|mui|aria|spark|collapsible|accordion|popover|tooltip|dialog|menu|listbox|tab|panel|chat-turn|latest-turn)(?:[-_]|$)/i.test(
+      s,
+    )
+  ) {
+    return false;
+  }
+  if (/[-_]\d{1,4}$/.test(s)) return false;
+  return s.length >= 16 && /^[a-z0-9_-]+$/i.test(s) && /[a-z0-9]{12,}/i.test(s) && /[a-z]/i.test(s) && /\d/.test(s);
 }
 
 function quickHash(text: string): number {
@@ -359,26 +368,25 @@ export default definePlugin({
     const extractOwnResponseIds = (el: HTMLElement): string[] => {
       const ids: string[] = [];
       const pushId = (raw: string | null | undefined) => {
-        if (!isStableTimerId(raw)) return;
-        const v = raw!.trim();
-        if (v && !ids.includes(v)) ids.push(v);
+        if (!raw) return;
+        const cleaned = raw.trim().replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
+        if (!isStableTimerId(cleaned)) return;
+        if (cleaned && !ids.includes(cleaned)) ids.push(cleaned);
       };
       pushId(gemini.responseId?.(el) ?? null);
+      pushId(el.getAttribute?.("data-model-response-turn-id"));
       pushId(el.getAttribute?.("data-response-id"));
+      pushId(el.getAttribute?.("data-message-id"));
       try {
-        const idEl = el.querySelector?.<HTMLElement>(
-          "[data-model-response-turn-id], [id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]",
-        );
-        const raw =
-          idEl?.getAttribute?.("data-model-response-turn-id") ||
-          el.getAttribute?.("data-model-response-turn-id") ||
-          idEl?.getAttribute?.("data-response-id") ||
-          idEl?.getAttribute?.("data-message-id") ||
-          idEl?.id ||
-          el.id ||
-          "";
-        const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
-        pushId(cleaned);
+        const turnEl = el.querySelector?.<HTMLElement>("[data-model-response-turn-id]");
+        pushId(turnEl?.getAttribute?.("data-model-response-turn-id"));
+        const respAttrEl = el.querySelector?.<HTMLElement>("[data-response-id]");
+        pushId(respAttrEl?.getAttribute?.("data-response-id"));
+        const msgAttrEl = el.querySelector?.<HTMLElement>("[data-message-id]");
+        pushId(msgAttrEl?.getAttribute?.("data-message-id"));
+        const mcEl = el.querySelector?.<HTMLElement>("[id^='message-content-id-'], [id^='model-response-message-content']");
+        pushId(mcEl?.id);
+        pushId(el.id);
       } catch {
         /* ignore mock without selector support */
       }
@@ -446,8 +454,9 @@ export default definePlugin({
       if (!rawText && idx < 0) return [];
       if (rawText) {
         const h = quickHash(rawText);
-        return [`${convKeyStr}:mh:${h}`, `${convKeyStr}:m:${h}#${Math.max(0, idx)}`];
+        return [`${convKeyStr}:m:${h}#${Math.max(0, idx)}`, `${convKeyStr}:mh:${h}`];
       }
+      if (convKeyStr === NEW_CONV_BUCKET) return [];
       return [`${convKeyStr}:idx:${idx}`];
     };
 
@@ -616,7 +625,7 @@ export default definePlugin({
         let fallbacksCache: string[] | null = null;
         const getFallbacks = () => (fallbacksCache ??= extractRespFallbackKeys(resp, cKey, responses));
         const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
-        const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 ? tsDurRaw : undefined;
+        const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 && tsDurRaw <= MAX_RUNNING_AGE_MS ? tsDurRaw : undefined;
         const existing = multiInTurn ? findDoneBadge(resp) : (findDoneBadge(turn) ?? findDoneBadge(resp));
         if (existing) {
           kept.add(existing);
@@ -746,7 +755,7 @@ export default definePlugin({
           const done = findDoneBadge(root);
           if (done) {
             const ms = Number(done.dataset.elapsedMs);
-            if (Number.isFinite(ms) && ms > 0) {
+            if (Number.isFinite(ms) && ms > 0 && ms <= MAX_RUNNING_AGE_MS) {
               reactivatedElapsed = ms;
               break;
             }
@@ -764,11 +773,29 @@ export default definePlugin({
           (latestResp !== null && lastFinished.respEl !== null && latestResp !== lastFinished.respEl));
 
       let startAt: number;
-      const preserved = runningByConv.get(currentKey);
+      const rawPreserved = runningByConv.get(currentKey);
+      const preserved =
+        rawPreserved !== undefined &&
+        now >= rawPreserved - 5_000 &&
+        now - rawPreserved <= MAX_RUNNING_AGE_MS &&
+        !(mountedNewResponse && lastFinished && rawPreserved <= lastFinished.finishedAt)
+          ? rawPreserved
+          : undefined;
+      if (rawPreserved !== undefined && preserved === undefined) {
+        runningByConv.delete(currentKey);
+      }
+      const validResumedStart =
+        ev?.resumed &&
+        typeof ev.startedAt === "number" &&
+        ev.startedAt > 0 &&
+        now >= ev.startedAt - 5_000 &&
+        now - ev.startedAt <= MAX_RUNNING_AGE_MS
+          ? ev.startedAt
+          : undefined;
       if (!hadRecentSend && preserved !== undefined) {
         startAt = preserved;
-      } else if (ev?.resumed && typeof ev.startedAt === "number" && ev.startedAt > 0) {
-        startAt = ev.startedAt;
+      } else if (!hadRecentSend && validResumedStart !== undefined) {
+        startAt = validResumedStart;
       } else if (
         !hadRecentSend &&
         !mountedNewResponse &&
@@ -779,7 +806,13 @@ export default definePlugin({
         startAt = lastFinished.startAt;
       } else if (!hadRecentSend && reactivatedElapsed > 0) {
         startAt = now - reactivatedElapsed;
-      } else if (typeof ev?.startedAt === "number" && ev.startedAt > 0 && now - ev.startedAt <= 600_000 && !hadRecentSend) {
+      } else if (
+        typeof ev?.startedAt === "number" &&
+        ev.startedAt > 0 &&
+        now >= ev.startedAt - 5_000 &&
+        now - ev.startedAt <= 600_000 &&
+        !hadRecentSend
+      ) {
         startAt = ev.startedAt;
       } else {
         startAt = now;
@@ -896,6 +929,13 @@ export default definePlugin({
       }
     };
 
+    const markSendStart = () => {
+      lastSendAt = Date.now();
+      const bKey = bucketOf(gemini.route().conversationId);
+      runningByConv.delete(bKey);
+      lastFinishedByConv.delete(bKey);
+    };
+
     document.addEventListener("visibilitychange", onVisibilityChange, { signal: ctx.signal });
     document.addEventListener(
       "keydown",
@@ -910,7 +950,7 @@ export default definePlugin({
           e.keyCode !== 229
         ) {
           const ed = typeof gemini.editor === "function" ? gemini.editor() : null;
-          if (!ed || !e.target || ed.contains(e.target as Node)) lastSendAt = Date.now();
+          if (!ed || !e.target || ed.contains(e.target as Node)) markSendStart();
         }
       },
       { capture: true, signal: ctx.signal },
@@ -922,14 +962,11 @@ export default definePlugin({
         const btn = t?.closest?.<HTMLElement>(
           `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送']`,
         );
-        if (btn && !btn.className?.toString().includes("ggpp-") && isActionableSendButton(btn)) lastSendAt = Date.now();
+        if (btn && !btn.className?.toString().includes("ggpp-") && isActionableSendButton(btn)) markSendStart();
       },
       { capture: true, signal: ctx.signal },
     );
-    ctx.on("gemini:send", () => {
-      lastSendAt = Date.now();
-      lastFinishedByConv.delete(bucketOf(gemini.route().conversationId));
-    });
+    ctx.on("gemini:send", markSendStart);
 
     ctx.on("ggpp:response-duration", () => restoreCompletedBadges());
     ctx.on("gemini:response-start", (ev?: ResponseEvent) => startTimer(ev));
@@ -997,6 +1034,12 @@ export default definePlugin({
       refreshSidebarIds();
       if (nextId) knownSidebarIds.add(nextId);
 
+      const nowRoute = Date.now();
+      for (const [k, ts] of runningByConv) {
+        if (nowRoute < ts - 5_000 || nowRoute - ts > MAX_RUNNING_AGE_MS) {
+          runningByConv.delete(k);
+        }
+      }
       const currentKey = bucketOf(nextId);
       if (active && currentKey !== active.convKey) {
         detachActiveView();

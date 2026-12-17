@@ -11,6 +11,7 @@ import {
   resolveModelLabel,
   type ModelCaptureResult,
   type ModelLabelFormat,
+  type ReplyModelInfo,
 } from "./parseModelInfo";
 
 const BADGE_CLASS = "ggpp-reply-model";
@@ -21,11 +22,14 @@ export function responseIdOfElement(message: Element | null | undefined): string
     message.getAttribute?.("data-model-response-turn-id"),
     message.getAttribute?.("data-response-id"),
     message.getAttribute?.("data-message-id"),
+    message.getAttribute?.("data-turn-id"),
     (message as HTMLElement).id,
     message.querySelector<HTMLElement>("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id"),
     message.closest<HTMLElement>("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id"),
     message.querySelector<HTMLElement>("[data-response-id]")?.getAttribute?.("data-response-id"),
     message.querySelector<HTMLElement>("[data-message-id]")?.getAttribute?.("data-message-id"),
+    message.querySelector<HTMLElement>("[data-turn-id]")?.getAttribute?.("data-turn-id"),
+    message.closest<HTMLElement>("[data-turn-id]")?.getAttribute?.("data-turn-id"),
   ];
   for (const raw of directCandidates) {
     if (!raw) continue;
@@ -108,7 +112,7 @@ export function extractPickerModelName(btn: Element | null | undefined): string 
   return cleaned && cleaned.length <= 40 ? cleaned : null;
 }
 
-export default definePlugin({
+export const responseModelDef = {
   id: "responseModel",
   name: "ResponseModel",
   description: "Show which Gemini model generated each reply in the reply actions bar and its More (…) menu.",
@@ -173,10 +177,79 @@ export default definePlugin({
       }
     `);
 
-    const labelFor = (message: Element | null | undefined, fmt: ModelLabelFormat): string | null => {
+    // Soft fallback for brand-new or still-running replies (e.g. subagents running)
+    // before StreamGenerate / hNvQHb delivers server-confirmed model metadata.
+    let activePickerModel: string | null = null;
+    let activePickerConvId: string | null = null;
+    const inferredByElement = new WeakMap<Element, ReplyModelInfo>();
+    const readPickerModel = () => extractPickerModelName(gemini.q(gemini.SEL.modeButton));
+
+    const latestTurnModelResponses = (): HTMLElement[] => {
+      const msgs = gemini.messages();
+      const lastUserIdx = msgs.findLastIndex((m) => m.role === "user");
+      return lastUserIdx >= 0
+        ? msgs.slice(lastUserIdx + 1).filter((m) => m.role === "model").map((m) => m.el)
+        : gemini.qa(gemini.SEL.modelResponse).slice(-1);
+    };
+
+    const currentInferredPickerModel = (): string | null => {
+      const curConvId = gemini.route().conversationId;
+      const sameConv =
+        activePickerConvId === curConvId || (activePickerConvId === null && !!curConvId);
+      if (activePickerModel && sameConv) return activePickerModel;
+      if (gemini.isGenerating?.()) return readPickerModel();
+      return null;
+    };
+
+    const recordInferredForResponse = (el: Element, modelName: string): ReplyModelInfo => {
+      const rid = responseIdOfElement(el);
+      if (rid) {
+        inferredByElement.delete(el);
+        if (!getReplyModel(rid)) {
+          recordModelCapture({ replies: [{ responseId: rid, modelName, inferred: true }], catalog: [] });
+        }
+        return getReplyModel(rid) ?? { responseId: rid, modelName, inferred: true };
+      }
+      const existing = inferredByElement.get(el);
+      if (existing) return existing;
+      const info: ReplyModelInfo = { responseId: "", modelName, inferred: true };
+      inferredByElement.set(el, info);
+      return info;
+    };
+
+    const labelFor = (
+      message: Element | null | undefined,
+      fmt: ModelLabelFormat,
+      allowInfer = false,
+    ): string | null => {
+      if (!message) return null;
+      const catalog = getModelCatalog();
       const rid = responseIdOfElement(message);
-      if (!rid) return null;
-      return resolveModelLabel(getReplyModel(rid), getModelCatalog(), fmt);
+      if (rid) {
+        const cached = getReplyModel(rid);
+        if (cached) {
+          inferredByElement.delete(message);
+          return resolveModelLabel(cached, catalog, fmt);
+        }
+        const elFallback = inferredByElement.get(message);
+        if (elFallback?.modelName) {
+          inferredByElement.delete(message);
+          recordModelCapture({
+            replies: [{ responseId: rid, modelName: elFallback.modelName, inferred: true }],
+            catalog: [],
+          });
+          return resolveModelLabel(getReplyModel(rid), catalog, fmt);
+        }
+      } else {
+        const elFallback = inferredByElement.get(message);
+        if (elFallback) return resolveModelLabel(elFallback, catalog, fmt);
+      }
+      if (!allowInfer) return null;
+      const pickerModel = currentInferredPickerModel();
+      if (!pickerModel) return null;
+      if (!latestTurnModelResponses().includes(message as HTMLElement)) return null;
+      const info = recordInferredForResponse(message, pickerModel);
+      return resolveModelLabel(info, catalog, fmt);
     };
 
     const syncOne = (response: HTMLElement) => {
@@ -185,14 +258,18 @@ export default definePlugin({
         existing?.remove();
         return;
       }
+      const actions = response.querySelector<HTMLElement>(gemini.SEL.responseActions);
+      if (!actions) {
+        existing?.remove();
+        return;
+      }
       const fmt = (ctx.settings.format as ModelLabelFormat) || "name";
-      const text = labelFor(response, fmt);
+      const text = labelFor(response, fmt, true);
       if (!text) {
         existing?.remove();
         return;
       }
-      const actions = response.querySelector<HTMLElement>(gemini.SEL.responseActions);
-      const firstChild = actions?.matches("[data-testid='chat-response-action-bar']")
+      const firstChild = actions.matches("[data-testid='chat-response-action-bar']")
         ? (actions.firstElementChild as HTMLElement | null)
         : null;
       const islandHost =
@@ -202,11 +279,11 @@ export default definePlugin({
           ? firstChild
           : null;
       const host =
-        actions?.querySelector<HTMLElement>(".buttons-container-v2, .actions-container-v2") ??
+        actions.querySelector<HTMLElement>(".buttons-container-v2, .actions-container-v2") ??
         islandHost ??
         actions;
       if (!host) return;
-      const usedTitle = labelFor(response, "used") ?? text;
+      const usedTitle = labelFor(response, "used", true) ?? text;
       if (existing) {
         if (existing.textContent !== text) existing.textContent = text;
         if (existing.title !== usedTitle) existing.title = usedTitle;
@@ -221,11 +298,6 @@ export default definePlugin({
       for (const el of gemini.qa(gemini.SEL.modelResponse)) syncOne(el);
     };
 
-    // Soft fallback for brand-new replies generated in this tab before hNvQHb reloads.
-    let activePickerModel: string | null = null;
-    let activePickerConvId: string | null = null;
-    const readPickerModel = () => extractPickerModelName(gemini.q(gemini.SEL.modeButton));
-
     ctx.on("gemini:send", () => {
       activePickerModel = readPickerModel();
       activePickerConvId = gemini.route().conversationId;
@@ -235,27 +307,15 @@ export default definePlugin({
       if (on) {
         activePickerModel = readPickerModel() ?? activePickerModel;
         activePickerConvId = gemini.route().conversationId;
+        syncAll();
         return;
       }
       const curConvId = gemini.route().conversationId;
       const sameConv =
         activePickerConvId === curConvId || (activePickerConvId === null && !!curConvId);
       if (activePickerModel && sameConv) {
-        const msgs = gemini.messages();
-        const lastUserIdx = msgs.findLastIndex((m) => m.role === "user");
-        const candidates =
-          lastUserIdx >= 0
-            ? msgs.slice(lastUserIdx + 1).filter((m) => m.role === "model").map((m) => m.el)
-            : gemini.qa(gemini.SEL.modelResponse).slice(-1);
-        const replies: { responseId: string; modelName: string; inferred: true }[] = [];
-        for (const el of candidates) {
-          const rid = responseIdOfElement(el);
-          if (rid && !getReplyModel(rid)) {
-            replies.push({ responseId: rid, modelName: activePickerModel, inferred: true });
-          }
-        }
-        if (replies.length) {
-          recordModelCapture({ replies, catalog: [] });
+        for (const el of latestTurnModelResponses()) {
+          recordInferredForResponse(el, activePickerModel);
         }
       }
       activePickerModel = null;
@@ -286,11 +346,12 @@ export default definePlugin({
           childList: true,
           subtree: true,
           attributes: true,
-          attributeFilter: ["id", "data-model-response-turn-id", "data-response-id", "data-message-id"],
+          attributeFilter: ["id", "data-model-response-turn-id", "data-response-id", "data-message-id", "data-turn-id"],
         });
         return () => {
           clearTimeout(timer);
           mo.disconnect();
+          inferredByElement.delete(response);
           response.querySelector(`.${BADGE_CLASS}`)?.remove();
         };
       }),
@@ -302,11 +363,13 @@ export default definePlugin({
         location: "message",
         order: 999,
         disabled: true,
-        when: (c) => !!ctx.settings.showInMenu && !!labelFor(c.message, "used"),
-        label: (c) => labelFor(c.message, "used") ?? "",
+        when: (c) => !!ctx.settings.showInMenu && !!labelFor(c.message, "used", true),
+        label: (c) => labelFor(c.message, "used", true) ?? "",
       }),
     );
 
     syncAll();
   },
-});
+} satisfies Parameters<typeof definePlugin>[0];
+
+export default definePlugin(responseModelDef);

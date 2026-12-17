@@ -6,6 +6,7 @@ import type { NavigatorApi } from "../betterNavigator";
 import type { GeminiApi } from "../gemini";
 import { readSidebarConversations, reconcileCachedConversations } from "../gemini/sidebarSync";
 import { STAR_ACTION_ROW_SELECTOR, shouldHideModelStar } from "../gemini/taskLayout";
+import { findRightSidebarEntryButtons } from "../compactRightSidebar";
 
 /** Star any message, see this chat's starred list from the top bar, and jump back to it. */
 
@@ -89,6 +90,97 @@ export function placeStarOnHost<
     return;
   }
   insertModelStarButton(host, btn);
+}
+
+export interface HeaderStarAnchorSelectors {
+  conversationMenuButton: string;
+  userQuery: string;
+  modelResponse: string;
+  sidenav: string;
+  composer: string;
+}
+
+function isVisibleHeaderAnchor(el: Element): boolean {
+  if (typeof el.getBoundingClientRect !== "function" || typeof window === "undefined" || !(window.innerWidth > 0)) {
+    return true;
+  }
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0;
+}
+
+/**
+ * Find the best top-right header element to anchor the Starred-messages button before:
+ * 1) Visible conversation menu button (outside message turns), or
+ * 2) On active Neon Island UI conversations, the leftmost visible top-right panel pill
+ *    (`[data-ggpp-rsb='1']`, `[data-ggpp-rsb-wrap='1']`, `remy-plan-pill`, or plain-div
+ *    `Computer` / `Getting started` pills discovered by `findRightSidebarEntryButtons`).
+ */
+export function findHeaderStarAnchor(
+  root: ParentNode,
+  sel: HeaderStarAnchorSelectors,
+  opts: { hasConversation?: boolean } = {},
+): Element | null {
+  try {
+    const turnSel = `${sel.userQuery}, ${sel.modelResponse}`;
+    for (const more of root.querySelectorAll?.(sel.conversationMenuButton) ?? []) {
+      if (more.closest?.(turnSel)) continue;
+      if (!isVisibleHeaderAnchor(more)) continue;
+      return more;
+    }
+  } catch {
+    /* ignore minimal test DOMs */
+  }
+
+  if (!opts.hasConversation) return null;
+
+  const excludedSel = `${sel.userQuery}, ${sel.modelResponse}, ${sel.sidenav}, ${sel.composer}`;
+  const candidates: Element[] = [];
+  const addCandidate = (el: Element | null | undefined) => {
+    if (!el) return;
+    try {
+      if (el.closest?.(excludedSel)) return;
+    } catch {
+      /* ignore minimal test DOMs */
+    }
+    let anchor: Element = el;
+    try {
+      anchor = el.closest?.("[data-ggpp-rsb-wrap='1'], remy-plan-pill") ?? el;
+    } catch {
+      anchor = el;
+    }
+    if (!isVisibleHeaderAnchor(anchor)) return;
+    if (!candidates.includes(anchor)) candidates.push(anchor);
+  };
+
+  try {
+    for (const pill of root.querySelectorAll?.("[data-ggpp-rsb='1'], [data-ggpp-rsb-wrap='1'], remy-plan-pill") ?? []) {
+      addCandidate(pill);
+    }
+  } catch {
+    /* ignore minimal test DOMs */
+  }
+  for (const pill of findRightSidebarEntryButtons(root)) {
+    addCandidate(pill);
+  }
+
+  if (!candidates.length) return null;
+  if (candidates.length === 1) return candidates[0]!;
+
+  if (typeof window !== "undefined" && window.innerWidth > 0) {
+    let best = candidates[0]!;
+    let bestLeft = typeof best.getBoundingClientRect === "function" ? best.getBoundingClientRect().left : Number.POSITIVE_INFINITY;
+    for (let i = 1; i < candidates.length; i++) {
+      const c = candidates[i]!;
+      const left = typeof c.getBoundingClientRect === "function" ? c.getBoundingClientRect().left : Number.POSITIVE_INFINITY;
+      if (left < bestLeft) {
+        best = c;
+        bestLeft = left;
+      }
+    }
+    return best;
+  }
+
+  return candidates[0]!;
 }
 
 export default definePlugin({
@@ -417,6 +509,8 @@ export default definePlugin({
       pinned = false;
     }
 
+    let syncHeaderMount = () => {};
+
     if (ctx.settings.showInHeader) {
       const ensureHeaderWrap = (): HTMLElement => {
         if (wrap) return wrap;
@@ -456,27 +550,39 @@ export default definePlugin({
         syncHeader();
       };
 
+      syncHeaderMount = () => {
+        const hasConv = !!conv();
+        if (!hasConv) {
+          if (wrap?.isConnected) wrap.remove();
+          return;
+        }
+        const anchor = findHeaderStarAnchor(document, gemini.SEL, { hasConversation: true });
+        if (anchor) {
+          mountHeaderStarBefore(anchor);
+        } else if (wrap?.isConnected) {
+          wrap.remove();
+        }
+      };
+
       ctx.cleanup(
         gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
           if (more.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`)) return;
-          mountHeaderStarBefore(more);
+          syncHeaderMount();
           return () => {
-            if (wrap && !document.querySelector(gemini.SEL.conversationMenuButton)) {
-              wrap.remove();
-            }
+            syncHeaderMount();
           };
         }),
       );
 
-      // Neon Island UI fallback: when conversation-actions-menu-icon-button is not rendered in the
-      // top-right header, anchor the Star button beside the top-right panel pill (e.g. "Getting started" / CompactRightSidebar).
+      // Neon Island UI fallback: when conversation-actions-menu-icon-button is absent or hidden in the
+      // top-right header, anchor the Star button to the left of the top-right panel pill container
+      // (e.g. "Computer" / "Getting started" / CompactRightSidebar) and re-mount on React re-renders.
       ctx.cleanup(
-        gemini.watch("[data-ggpp-rsb='1'], [data-ggpp-rsb-wrap='1'], remy-plan-pill", (pill) => {
-          if (!gemini.route().conversationId) return;
-          if (pill.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.sidenav}, ${gemini.SEL.composer}`)) return;
-          if (document.querySelector(gemini.SEL.conversationMenuButton)) return;
-          const anchor = pill.closest("[data-ggpp-rsb-wrap='1'], remy-plan-pill") ?? pill;
-          mountHeaderStarBefore(anchor);
+        gemini.watch("[data-ggpp-rsb='1'], [data-ggpp-rsb-wrap='1'], remy-plan-pill, [data-chat-island-root], declared-route-island-page", () => {
+          syncHeaderMount();
+          return () => {
+            syncHeaderMount();
+          };
         }),
       );
 
@@ -538,13 +644,16 @@ export default definePlugin({
       buttons.forEach((btn, msg) => syncButton(msg, btn));
       relocateStars();
       syncStarVisibility();
+      syncHeaderMount();
       syncHeader();
       if (!list.hidden) renderList();
       syncNavMarks();
     }
     ctx.on("gemini:route", () => {
       closeList();
+      syncHeaderMount();
       setTimeout(refresh, 300);
+      setTimeout(syncHeaderMount, 900);
     });
     ctx.on("plugin:started", (id: string) => id === "betterNavigator" && refresh());
     let starVisRaf = 0;
@@ -564,15 +673,23 @@ export default definePlugin({
         return () => scheduleSyncStarVisibility();
       }),
     );
+    ctx.on("gemini:response-start", () => {
+      syncHeaderMount();
+    });
     ctx.on("gemini:response-end", () => {
+      syncHeaderMount();
       relocateStars();
       scheduleSyncStarVisibility();
     });
     document.addEventListener("scroll", scheduleSyncStarVisibility, { capture: true, passive: true, signal: ctx.signal });
     window.addEventListener("resize", scheduleSyncStarVisibility, { signal: ctx.signal });
-    // Low-frequency fallback: skip when idle and all mounted buttons remain connected.
+    // Low-frequency fallback: re-mount header star if React replaced the top bar, and skip message scan when connected.
     ctx.setInterval(() => {
-      if (document.hidden || !buttons.size) return;
+      if (document.hidden) return;
+      if (ctx.settings.showInHeader && conv() && (!wrap || !wrap.isConnected)) {
+        syncHeaderMount();
+      }
+      if (!buttons.size) return;
       for (const [msg, btn] of buttons) {
         if (!msg.isConnected || !btn.isConnected) {
           relocateStars();

@@ -40,7 +40,7 @@ export const SUBAGENT_BOT_ICON = [
 
 const MAX_STATUS_TEXT_LEN = 80;
 const MAX_RAW_CANDIDATE_TEXT_LEN = 256;
-const MAX_RECENT_SCOPES = 3;
+export const MAX_RECENT_SCOPES = 12;
 
 /**
  * Lightweight pre-filter covering every legitimate English and Chinese
@@ -433,12 +433,14 @@ function resolveTurnScope(el: HTMLElement, turnSel: string): ParentNode {
 }
 
 /**
- * Scan all `model-response` / `.conversation-container` scopes in the current
- * conversation from newest to oldest (not stopping at the latest `user-query`),
- * so subagents still running in an earlier turn remain visible after the user
- * sends a follow-up message. Once subagents finish, Gemini updates their status
- * text away from `running` (or displays a completion banner), so completed turns
- * will not match.
+ * Scan recent `model-response` / `.conversation-container` scopes in the current
+ * conversation from newest to oldest (not stopping at the latest `user-query` or
+ * the first active turn) and aggregate running subagent counts across all active
+ * turns. Completed turns (whose status text moved away from `running` or shows a
+ * completion banner) are skipped, while concurrent subagents launched across
+ * multiple turns are summed into a single total. `total` is included only when
+ * every active turn reports an explicit total; `sourceEl` points to the newest
+ * active turn's status element.
  */
 export function findActiveSubagentStatus(
   root: ParentNode,
@@ -480,6 +482,11 @@ export function findActiveSubagentStatus(
 
   const scopes = [...scopeSet];
   const minScopeIdx = Math.max(0, scopes.length - MAX_RECENT_SCOPES);
+  let totalRunning = 0;
+  let totalAll = 0;
+  let allHaveTotal = true;
+  let newestSourceEl: HTMLElement | null = null;
+
   for (let sIdx = scopes.length - 1; sIdx >= minScopeIdx; sIdx--) {
     const scope = scopes[sIdx];
     let candidates: HTMLElement[] = [];
@@ -546,11 +553,23 @@ export function findActiveSubagentStatus(
         }
       }
 
-      return { ...parsed, sourceEl: el };
+      totalRunning += parsed.running;
+      if (parsed.total !== undefined) {
+        totalAll += parsed.total;
+      } else {
+        allHaveTotal = false;
+      }
+      if (!newestSourceEl) {
+        newestSourceEl = el;
+      }
+      break;
     }
   }
 
-  return null;
+  if (!newestSourceEl || totalRunning <= 0) return null;
+  return allHaveTotal
+    ? { running: totalRunning, total: totalAll, sourceEl: newestSourceEl }
+    : { running: totalRunning, sourceEl: newestSourceEl };
 }
 
 /** Format the pill label in English or Simplified Chinese. */

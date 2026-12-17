@@ -559,7 +559,13 @@ function harvestNativeMentionPopups(): MentionCatalogEntry[] {
       const sectionKey = sec.sectionKey || normalizeMentionKey(sectionLabel) || "connectors";
       for (const item of sec.items) {
         if (item.fixedFooter || isFixedFooterLabel(item.label)) continue;
-        if (item.el?.classList?.contains?.("ggpp-bm-unconnected") || isUnconnectedMentionRow(item.el)) continue;
+        if (
+          item.el?.classList?.contains?.("ggpp-bm-unconnected") ||
+          item.el?.dataset?.ggppBmUnconnected === "1" ||
+          isUnconnectedMentionRow(item.el)
+        ) {
+          continue;
+        }
         const iconUrl = extractNativeIconUrl(item.el);
         harvested.push({
           key: item.key,

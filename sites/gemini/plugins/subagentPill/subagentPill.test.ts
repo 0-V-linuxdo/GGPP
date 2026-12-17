@@ -6,6 +6,7 @@ import {
   formatSubagentPillLabel,
   isGenericBackgroundLabel,
   isSubagentCompletedText,
+  MAX_RECENT_SCOPES,
   resolvePillMount,
   SUBAGENT_BOT_ICON,
   parseSubagentRunningText,
@@ -331,7 +332,7 @@ describe("findActiveSubagentStatus", () => {
     expect(findActiveSubagentStatus(root as unknown as ParentNode)).toBeNull();
   });
 
-  it("prefers the newest active turn when multiple turns have running subagents", () => {
+  it("aggregates running subagents across multiple turns and omits total when mixed", () => {
     const turn1Span = createNode("span", { text: "3 subagents running" });
     const turn2Span = createNode("span", { text: "1 of 2 subagents running" });
     const root = finalizeTree(
@@ -357,9 +358,156 @@ describe("findActiveSubagentStatus", () => {
 
     const status = findActiveSubagentStatus(root as unknown as ParentNode);
     expect(status).not.toBeNull();
-    expect(status?.running).toBe(1);
-    expect(status?.total).toBe(2);
+    expect(status?.running).toBe(4);
+    expect(status?.total).toBeUndefined();
     expect(status?.sourceEl).toBe(turn2Span as unknown as HTMLElement);
+    expect(formatSubagentPillLabel(status!, false)).toBe("4 subagents running");
+  });
+
+  it("aggregates concurrent running subagents across 3+ consecutive turns including after follow-up turns", () => {
+    const turn1Span = createNode("span", { text: "4 subagents running" });
+    const turn2Span = createNode("span", { text: "1 subagent running" });
+    const turn3Span = createNode("span", { text: "1 subagent running" });
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Launch 4 parallel tasks" }),
+              createNode("model-response", {
+                children: [
+                  createNode("div", {
+                    classes: ["subagent-status"],
+                    children: [turn1Span],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Launch another task" }),
+              createNode("model-response", {
+                children: [
+                  createNode("div", {
+                    classes: ["subagent-status"],
+                    children: [turn2Span],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Launch one more task" }),
+              createNode("model-response", {
+                children: [
+                  createNode("div", {
+                    classes: ["subagent-status"],
+                    children: [turn3Span],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Quick follow-up question" }),
+              createNode("model-response", {
+                children: [createNode("div", { text: "Sure, here is a quick reply." })],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    const status = findActiveSubagentStatus(root as unknown as ParentNode);
+    expect(status).not.toBeNull();
+    expect(status?.running).toBe(6);
+    expect(status?.total).toBeUndefined();
+    expect(status?.sourceEl).toBe(turn3Span as unknown as HTMLElement);
+    expect(formatSubagentPillLabel(status!, false)).toBe("6 subagents running");
+    expect(formatSubagentPillCompactLabel(status!, false)).toBe("6 subagents");
+  });
+
+  it("sums both running and total when all active turns report explicit totals", () => {
+    const turn1Span = createNode("span", { text: "2 of 4 subagents running" });
+    const turn2Span = createNode("span", { text: "1 of 2 subagents running" });
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Batch 1" }),
+              createNode("model-response", { children: [turn1Span] }),
+            ],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Batch 2" }),
+              createNode("model-response", { children: [turn2Span] }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    const status = findActiveSubagentStatus(root as unknown as ParentNode);
+    expect(status).not.toBeNull();
+    expect(status?.running).toBe(3);
+    expect(status?.total).toBe(6);
+    expect(status?.sourceEl).toBe(turn2Span as unknown as HTMLElement);
+    expect(formatSubagentPillLabel(status!, false)).toBe("3/6 subagents running");
+  });
+
+  it("filters out completed turns while still aggregating remaining running turns", () => {
+    const turn1Span = createNode("span", { text: "4 subagents running" });
+    const turn3Span = createNode("span", { text: "1 subagent running" });
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Turn 1 still running" }),
+              createNode("model-response", { children: [turn1Span] }),
+            ],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Turn 2 finished" }),
+              createNode("model-response", {
+                children: [
+                  createNode("span", { text: "All subagents completed" }),
+                  createNode("span", { text: "2 subagents running" }),
+                ],
+              }),
+            ],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Turn 3 still running" }),
+              createNode("model-response", { children: [turn3Span] }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    const status = findActiveSubagentStatus(root as unknown as ParentNode);
+    expect(status).not.toBeNull();
+    expect(status?.running).toBe(5);
+    expect(status?.total).toBeUndefined();
+    expect(status?.sourceEl).toBe(turn3Span as unknown as HTMLElement);
   });
 
   it("ignores running text inside user-query prompts and #ggpp-layer", () => {
@@ -390,7 +538,7 @@ describe("findActiveSubagentStatus", () => {
     expect(findActiveSubagentStatus(root as unknown as ParentNode)).toBeNull();
   });
 
-  it("falls back to the last 3 model-response scopes when no user-query exists", () => {
+  it("aggregates across recent model-response scopes when no user-query exists", () => {
     const activeSpan = createNode("span", { text: "2 个子代理正在运行" });
     const root = finalizeTree(
       createNode("div", {
@@ -413,7 +561,7 @@ describe("findActiveSubagentStatus", () => {
 
     const status = findActiveSubagentStatus(root as unknown as ParentNode);
     expect(status).not.toBeNull();
-    expect(status?.running).toBe(2);
+    expect(status?.running).toBe(5);
     expect(status?.total).toBeUndefined();
     expect(status?.sourceEl).toBe(activeSpan as unknown as HTMLElement);
   });
@@ -911,7 +1059,13 @@ describe("subagentPill false-positive regressions", () => {
     expect(closestCalls).toBe(0);
   });
 
-  it("caps scanning to at most the 3 most recent conversation turns", () => {
+  it("caps scanning to at most the MAX_RECENT_SCOPES most recent conversation turns", () => {
+    const fillerTurns = Array.from({ length: MAX_RECENT_SCOPES }, (_, idx) =>
+      createNode("div", {
+        classes: ["conversation-container"],
+        children: [createNode("model-response", { children: [createNode("div", { text: `Turn ${idx + 2}` })] })],
+      }),
+    );
     const root = finalizeTree(
       createNode("div", {
         children: [
@@ -923,18 +1077,7 @@ describe("subagentPill false-positive regressions", () => {
               }),
             ],
           }),
-          createNode("div", {
-            classes: ["conversation-container"],
-            children: [createNode("model-response", { children: [createNode("div", { text: "Turn 2" })] })],
-          }),
-          createNode("div", {
-            classes: ["conversation-container"],
-            children: [createNode("model-response", { children: [createNode("div", { text: "Turn 3" })] })],
-          }),
-          createNode("div", {
-            classes: ["conversation-container"],
-            children: [createNode("model-response", { children: [createNode("div", { text: "Turn 4" })] })],
-          }),
+          ...fillerTurns,
         ],
       }),
     );

@@ -399,11 +399,18 @@ describe("createGgContext list proxy", () => {
   });
 
   test("KernelFacade.plugin preserves updated date from ggUpdated or numeric updatedAt for Recent tab", () => {
+    const preciseTs = Date.parse("2026-12-17T14:03:18.000Z");
     const U: any = {
       OptionType: { BOOLEAN: 3, NUMBER: 1, SELECT: 4, SLIDER: 5, STRING: 0 },
       plugins: {
         withString: { name: "withString", ggUpdated: "2026-12-08" },
         withEpoch: { name: "withEpoch", updatedAt: Date.parse("2026-12-07T00:00:00Z") },
+        withPreciseEpoch: { name: "withPreciseEpoch", updatedAt: preciseTs },
+        withStaleStringAndNewerEpoch: {
+          name: "withStaleStringAndNewerEpoch",
+          ggUpdated: "2026-12-14",
+          updatedAt: preciseTs,
+        },
         withoutDate: { name: "withoutDate" },
       },
       version: "0.2.54",
@@ -414,6 +421,8 @@ describe("createGgContext list proxy", () => {
     const facade = getKernelFacade()!;
     expect(facade.plugin("withString")?.def.updated).toBe("2026-12-08");
     expect(facade.plugin("withEpoch")?.def.updated).toBe("2026-12-07");
+    expect(facade.plugin("withPreciseEpoch")?.def.updated).toBe("2026-12-17T14:03:18.000Z");
+    expect(facade.plugin("withStaleStringAndNewerEpoch")?.def.updated).toBe("2026-12-17T14:03:18.000Z");
     expect(facade.plugin("withoutDate")?.def.updated).toBeUndefined();
   });
 });

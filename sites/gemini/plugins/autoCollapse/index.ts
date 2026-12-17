@@ -22,31 +22,38 @@ export default definePlugin({
     const gemini = ctx.use<GeminiApi>("gemini");
     const { minLines, previewLines } = ctx.settings;
     ctx.css(`
-      ${gemini.SEL.codeBlock}.ggpp-collapsed pre { max-height: calc(${previewLines} * 1.5em + 24px); overflow: hidden !important; mask-image: linear-gradient(#000 60%, transparent); }
+      ${gemini.SEL.codeBlock}:is(.ggpp-collapsed, [data-ggpp-collapsed="1"]) pre { max-height: calc(${previewLines} * 1.5em + 24px); overflow: hidden !important; mask-image: linear-gradient(#000 60%, transparent); }
       .ggpp-cb-toggle {
         all: unset; pointer-events: auto; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; padding: 6px 0;
         font: 500 12px/16px var(--ggpp-font); color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6)); cursor: pointer;
       }
       .ggpp-cb-toggle > * { pointer-events: none; }
       .ggpp-cb-toggle:hover { text-decoration: underline; }
-      ${gemini.SEL.codeBlock}:not(.ggpp-collapsed) .ggpp-cb-toggle svg { transform: rotate(180deg); }
+      ${gemini.SEL.codeBlock}:not(.ggpp-collapsed):not([data-ggpp-collapsed="1"]) .ggpp-cb-toggle svg { transform: rotate(180deg); }
     `);
 
     const done = new WeakSet<HTMLElement>();
+    const setCollapsed = (block: HTMLElement, collapsed: boolean) => {
+      block.classList.toggle("ggpp-collapsed", collapsed);
+      if (collapsed) block.setAttribute("data-ggpp-collapsed", "1");
+      else block.removeAttribute("data-ggpp-collapsed");
+    };
+    const isCollapsed = (block: HTMLElement) =>
+      block.getAttribute("data-ggpp-collapsed") === "1" || block.classList.contains("ggpp-collapsed");
     function setup(block: HTMLElement) {
       if (done.has(block)) return;
       const lines = (block.querySelector("pre")?.textContent ?? "").split("\n").length;
       if (lines <= minLines) return;
       done.add(block);
-      block.classList.add("ggpp-collapsed");
+      setCollapsed(block, true);
       const label = h("span");
-      const sync = () => (label.textContent = block.classList.contains("ggpp-collapsed") ? `Show all ${lines} lines` : "Collapse");
-      const btn = h("button", { class: "ggpp-cb-toggle", type: "button", onclick: () => (block.classList.toggle("ggpp-collapsed"), sync()) }, icon(I.chevronDown, 14), label);
+      const sync = () => (label.textContent = isCollapsed(block) ? `Show all ${lines} lines` : "Collapse");
+      const btn = h("button", { class: "ggpp-cb-toggle", type: "button", onclick: () => (setCollapsed(block, !isCollapsed(block)), sync()) }, icon(I.chevronDown, 14), label);
       sync();
       block.append(btn);
       return () => {
         btn.remove();
-        block.classList.remove("ggpp-collapsed");
+        setCollapsed(block, false);
       };
     }
 

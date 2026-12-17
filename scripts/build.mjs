@@ -6,6 +6,7 @@
 import { spawnSync } from "node:child_process";
 import { prepareRelease } from "./release-output.mjs";
 import { applyUpdateUiPatches } from "./patch-update-ui.mjs";
+import { collectPluginUpdatedMap } from "./plugin-updated.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -23,7 +24,7 @@ const SITE = join(root, "sites/gemini");
 const OUT = join(root, "userscript");
 mkdirSync(OUT, { recursive: true });
 
-function patchUsppBuild(srcText) {
+function patchUsppBuild(srcText, pluginUpdated = {}) {
   const pluginFile = join(root, "scripts/ggpp-esbuild-plugins.mjs");
   let text = srcText;
   if (!text.includes("plugins: [scopeNames(")) {
@@ -42,7 +43,8 @@ function patchUsppBuild(srcText) {
     text = text.replace(
       "__USPP_VERSION__: JSON.stringify(cfg.version || VERSION),",
       `__USPP_VERSION__: JSON.stringify(cfg.version || VERSION),
-            __GGPP_TARGET__: JSON.stringify("userscript"),`,
+            __GGPP_TARGET__: JSON.stringify("userscript"),
+            __GGPP_PLUGIN_UPDATED__: JSON.stringify(${JSON.stringify(pluginUpdated)}),`,
     );
   }
   return text;
@@ -63,7 +65,8 @@ function main() {
     if (existsSync(nm)) symlinkSync(nm, join(tmp, "node_modules"));
 
     const buildSrc = readFileSync(join(tmp, "scripts/build.mjs"), "utf8");
-    writeFileSync(join(tmp, "scripts/build.mjs"), patchUsppBuild(buildSrc));
+    const pluginUpdated = collectPluginUpdatedMap(root);
+    writeFileSync(join(tmp, "scripts/build.mjs"), patchUsppBuild(buildSrc, pluginUpdated));
     applyUpdateUiPatches(tmp);
 
     const node = process.execPath;

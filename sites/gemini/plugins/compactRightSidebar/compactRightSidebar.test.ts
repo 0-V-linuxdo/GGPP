@@ -31,6 +31,7 @@ interface MiniEl {
   closest(sel: string): MiniEl | null;
   querySelector(sel: string): MiniEl | null;
   querySelectorAll(sel: string): MiniEl[];
+  getBoundingClientRect?: () => { top: number; left: number; right: number; bottom: number; width: number; height: number };
 }
 
 function makeText(text: string): MiniEl {
@@ -92,6 +93,10 @@ function matchSingleSelector(el: MiniEl, raw: string): boolean {
   if (testIdExact) {
     return el.attrs["data-test-id"] === testIdExact[1] || el.attrs["data-testid"] === testIdExact[1];
   }
+  const attrExact = s.match(/^\[([a-z0-9_-]+)='([^']+)'\]$/i);
+  if (attrExact) {
+    return el.attrs[attrExact[1]] === attrExact[2];
+  }
   const attrPresence = s.match(/^\[([a-z0-9_-]+)\]$/i);
   if (attrPresence) {
     return Object.prototype.hasOwnProperty.call(el.attrs, attrPresence[1]);
@@ -110,7 +115,12 @@ const fakeDoc = {
 
 function makeEl(
   tag: string,
-  opts: { className?: string; attrs?: Record<string, string>; kids?: Array<MiniEl | string> } = {},
+  opts: {
+    className?: string;
+    attrs?: Record<string, string>;
+    kids?: Array<MiniEl | string>;
+    rect?: { top: number; left: number; width: number; height: number };
+  } = {},
 ): MiniEl {
   const el: MiniEl = {
     nodeType: 1,
@@ -120,6 +130,18 @@ function makeEl(
     parentElement: null,
     childNodes: [],
     ownerDocument: fakeDoc,
+    ...(opts.rect
+      ? {
+          getBoundingClientRect: () => ({
+            top: opts.rect!.top,
+            left: opts.rect!.left,
+            right: opts.rect!.left + opts.rect!.width,
+            bottom: opts.rect!.top + opts.rect!.height,
+            width: opts.rect!.width,
+            height: opts.rect!.height,
+          }),
+        }
+      : {}),
     getAttribute(k) {
       return Object.prototype.hasOwnProperty.call(el.attrs, k) ? el.attrs[k] : null;
     },
@@ -501,5 +523,104 @@ describe("compactRightSidebar Traditional Chinese exclusions", () => {
     expect(computerBtn.getAttribute(RSB_ATTR)).toBe("1");
     expect(computerBtn.getAttribute(RSB_KIND_ATTR)).toBe("computer");
     expect(computerBtn.getAttribute("data-ggpp-tooltip")).toBe("電腦");
+  });
+});
+
+describe("compactRightSidebar Neon Island plain-div top-right pills", () => {
+  test("collapses plain-div Computer + Getting started pills outside <header> and <top-bar-actions>", () => {
+    const computerBtn = makeEl("button", {
+      kids: [
+        makeEl("svg", {}),
+        makeEl("span", { kids: ["Computer"] }),
+      ],
+    });
+    const gettingStartedBtn = makeEl("button", {
+      kids: [makeEl("span", { kids: ["Getting started"] })],
+    });
+    const dynamicSiblingBtn = makeEl("button", {
+      kids: [makeEl("span", { kids: ["GG++ Refactor Plan"] })],
+    });
+    const plainTopRightBar = makeEl("div", {
+      kids: [computerBtn, gettingStartedBtn, dynamicSiblingBtn],
+    });
+    const islandRoot = makeEl("div", {
+      attrs: { "data-chat-island-root": "" },
+      kids: [
+        makeEl("div", { attrs: { "data-testid": "latest-turn-exchange" } }),
+      ],
+    });
+    const page = makeEl("declared-route-island-page", {
+      kids: [plainTopRightBar, islandRoot],
+    });
+
+    const found = findRightSidebarEntryButtons(page as unknown as ParentNode);
+    expect(found).toHaveLength(3);
+    expect(found).toContain(computerBtn as unknown as HTMLElement);
+    expect(found).toContain(gettingStartedBtn as unknown as HTMLElement);
+    expect(found).toContain(dynamicSiblingBtn as unknown as HTMLElement);
+
+    syncRightSidebarButtons(page as unknown as ParentNode);
+    expect(computerBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(computerBtn.getAttribute(RSB_KIND_ATTR)).toBe("computer");
+    expect(computerBtn.getAttribute("data-ggpp-tooltip")).toBe("Computer");
+    expect(gettingStartedBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(gettingStartedBtn.getAttribute(RSB_KIND_ATTR)).toBe("sidebar");
+    expect(gettingStartedBtn.getAttribute("data-ggpp-tooltip")).toBe("Getting started");
+    expect(dynamicSiblingBtn.getAttribute(RSB_ATTR)).toBe("1");
+    expect(dynamicSiblingBtn.getAttribute(RSB_KIND_ATTR)).toBe("sidebar");
+  });
+
+  test("respects top-right header strip geometry and excludes hidden, mid-page, left-side, and dialog buttons", () => {
+    const prevWindow = (globalThis as Record<string, unknown>).window;
+    (globalThis as Record<string, unknown>).window = { innerWidth: 1440 };
+    try {
+      const topRightComputer = makeEl("button", {
+        rect: { top: 14, left: 1120, width: 110, height: 36 },
+        kids: [makeEl("span", { kids: ["Computer"] })],
+      });
+      const topRightGettingStarted = makeEl("button", {
+        rect: { top: 14, left: 1242, width: 140, height: 36 },
+        kids: [makeEl("span", { kids: ["Getting started"] })],
+      });
+      const hiddenPill = makeEl("button", {
+        rect: { top: 0, left: 0, width: 0, height: 0 },
+        kids: [makeEl("span", { kids: ["Computer"] })],
+      });
+      const midPageBtn = makeEl("button", {
+        rect: { top: 320, left: 960, width: 120, height: 36 },
+        kids: [makeEl("span", { kids: ["Getting started"] })],
+      });
+      const leftHeaderBtn = makeEl("button", {
+        rect: { top: 14, left: 80, width: 120, height: 36 },
+        kids: [makeEl("span", { kids: ["Plan"] })],
+      });
+      const dialogBtn = makeEl("button", {
+        rect: { top: 14, left: 1200, width: 110, height: 36 },
+        kids: [makeEl("span", { kids: ["Computer"] })],
+      });
+      const dialog = makeEl("div", {
+        attrs: { role: "dialog" },
+        kids: [dialogBtn],
+      });
+      const body = makeEl("body", {
+        kids: [
+          makeEl("div", { kids: [topRightComputer, topRightGettingStarted] }),
+          makeEl("div", { kids: [hiddenPill, midPageBtn, leftHeaderBtn] }),
+          dialog,
+        ],
+      });
+
+      const found = findRightSidebarEntryButtons(body as unknown as ParentNode);
+      expect(found).toHaveLength(2);
+      expect(found).toContain(topRightComputer as unknown as HTMLElement);
+      expect(found).toContain(topRightGettingStarted as unknown as HTMLElement);
+      expect(found).not.toContain(hiddenPill as unknown as HTMLElement);
+      expect(found).not.toContain(midPageBtn as unknown as HTMLElement);
+      expect(found).not.toContain(leftHeaderBtn as unknown as HTMLElement);
+      expect(found).not.toContain(dialogBtn as unknown as HTMLElement);
+    } finally {
+      if (prevWindow === undefined) delete (globalThis as Record<string, unknown>).window;
+      else (globalThis as Record<string, unknown>).window = prevWindow;
+    }
   });
 });

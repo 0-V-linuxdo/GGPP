@@ -143,7 +143,7 @@ export interface PluginDef<S extends SettingsSchema = SettingsSchema> {
   settings?: S;
   /** When true the plugin reacts to setting changes itself; otherwise it is restarted. */
   liveSettings?: boolean;
-  /** Date (YYYY-MM-DD) of the last behavioral change; drives the "Recent" filter. */
+  /** Date (YYYY-MM-DD) or ISO-8601 timestamp of the last behavioral change; drives the "Recent" filter. */
   updated?: string;
   start(ctx: PluginContext<S>): void | Promise<void>;
   stop?(ctx: PluginContext<S>): void;

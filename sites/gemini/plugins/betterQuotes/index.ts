@@ -31,7 +31,7 @@ export default definePlugin({
       ::highlight(ggpp-quote) { background-color: color-mix(in srgb, #f59e0b 45%, transparent); }
       .ggpp-quote-box { outline: 2px solid #f59e0b; outline-offset: 3px; border-radius: 6px; }
       @media (prefers-reduced-motion: reduce) { .ggpp-quote-box { outline: none; background: rgb(127 127 127 / 14%); } }
-      ${ctx.settings.jumpToPassage ? ':is(user-query, [data-test-id="user-query"]) :is(.ggpp-uq, .ggpp-quote-line, [data-testid="user-submitted-quote"]) { cursor: pointer; }' : ""}
+      ${ctx.settings.jumpToPassage ? ':is(user-query, [data-test-id="user-query"]) :is(.ggpp-uq, [data-ggpp-uq="1"], .ggpp-quote-line, [data-ggpp-quote-line="1"], [data-testid="user-submitted-quote"]) { cursor: pointer; }' : ""}
     `);
 
     // ---------- jump to passage ----------
@@ -42,8 +42,14 @@ export default definePlugin({
       gemini.watch(
         `${gemini.SEL.userQuery} :is(${gemini.SEL.userLine}, [data-testid="user-prompt-content"] > p, [data-testid="user-prompt-content"] > div, [data-testid="user-prompt-content"]:not(:has(> p, > div)))`,
         (line) => {
-        if (/^\s*>/.test(line.textContent ?? "")) line.classList.add("ggpp-quote-line");
-        return () => line.classList.remove("ggpp-quote-line");
+        if (/^\s*>/.test(line.textContent ?? "")) {
+          line.classList.add("ggpp-quote-line");
+          line.setAttribute("data-ggpp-quote-line", "1");
+        }
+        return () => {
+          line.classList.remove("ggpp-quote-line");
+          line.removeAttribute("data-ggpp-quote-line");
+        };
       }),
     );
 
@@ -113,7 +119,7 @@ export default definePlugin({
       (e) => {
         if (e.button !== 0 || getSelection()?.toString()) return;
         const line = eventElement(e.target)?.closest?.<HTMLElement>(
-          ':is(user-query, [data-test-id="user-query"]) :is(.ggpp-uq, .ggpp-quote-line, blockquote, [data-testid="user-submitted-quote"])',
+          ':is(user-query, [data-test-id="user-query"]) :is(.ggpp-uq, [data-ggpp-uq="1"], .ggpp-quote-line, [data-ggpp-quote-line="1"], blockquote, [data-testid="user-submitted-quote"])',
         );
         const user = line?.closest<HTMLElement>(gemini.SEL.userQuery);
         if (!line || !user) return;

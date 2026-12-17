@@ -168,7 +168,17 @@ export function resolveConsistentFallbackFromStamps(opts: {
 
   let best: { timestamp: number; matchedKey: string } | null = null;
   for (const base of baseKeys) {
-    for (let occ = 0; occ <= 15; occ++) {
+    // Never scan occurrences strictly below the DOM occurrence already in `primaryKeys`
+    // (virtualization only scrolls earlier items out, shifting DOM occurrence down, never up;
+    // scanning `occ = 0` for `base#1` would steal occurrence 0's older timestamp).
+    let minOcc = 0;
+    for (const pk of primaryKeys) {
+      if (pk.startsWith(`${base}#`)) {
+        const parsed = Number(pk.slice(base.length + 1));
+        if (Number.isInteger(parsed) && parsed > minOcc) minOcc = parsed;
+      }
+    }
+    for (let occ = minOcc; occ <= 15; occ++) {
       const candidateKey = occ === 0 ? base : `${base}#${occ}`;
       if (primaryKeys.includes(candidateKey)) continue;
       const v = stamps[candidateKey];
@@ -288,7 +298,8 @@ export function buildModelFallbackKey(opts: {
 /**
  * True only for server-generated unique turn/response IDs (e.g. `r_eb13b992a05c9c6f`,
  * 12+ hex chars, UUIDs). Rejects positional or framework DOM IDs like
- * `user-query-content-0`, `model-response-0`, `cdk-overlay-0`, or `mat-...`
+ * `user-query-content-0`, `model-response-0`, `cdk-overlay-0`, `mat-...`,
+ * or React 19 / Base UI generated IDs like `base-ui-_r_1a_` and `:r1:`
  * that collide across turns and conversations.
  */
 export function isStableDomId(id: string | null | undefined): boolean {
@@ -298,10 +309,18 @@ export function isStableDomId(id: string | null | undefined): boolean {
   if (/(?:^|[-_])(?:r|c|rc)_[0-9a-f]{8,}(?:$|[-_])/i.test(s)) return true;
   if (/^[0-9a-f]{12,}$/i.test(s)) return true;
   if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(s)) return true;
-  if (/^(?:user-query|model-response|message-content|conversation-container|turn|cdk|mat|ng|mdc)(?:[-_]|$)/i.test(s)) {
+  if (/(?:^|[-_])_r_[0-9a-z]+_(?:$|[-_])/i.test(s) || /:r[0-9a-z]+:/i.test(s)) {
     return false;
   }
-  return s.length >= 12 && /[a-z]/i.test(s) && /\d/.test(s);
+  if (
+    /^(?:user-query|model-response|message-content|conversation-container|turn|cdk|mat|ng|mdc|base-ui|radix|floating-ui|react-aria|headlessui|mui|aria|spark|collapsible|accordion|popover|tooltip|dialog|menu|listbox|tab|panel|chat-turn|latest-turn)(?:[-_]|$)/i.test(
+      s,
+    )
+  ) {
+    return false;
+  }
+  if (/[-_]\d{1,4}$/.test(s)) return false;
+  return s.length >= 16 && /^[a-z0-9_-]+$/i.test(s) && /[a-z0-9]{12,}/i.test(s) && /[a-z]/i.test(s) && /\d/.test(s);
 }
 
 /**
@@ -364,6 +383,69 @@ export function resolveUserStoredTimestamp(opts: {
 
   if (violatesPrev || violatesNext || violatesPairedReply || staleAgainstPairedReply) {
     return { timestamp: fallbackFromReply, corrupted: true };
+  }
+
+  return { timestamp: stored, corrupted: false };
+}
+
+/**
+ * Validate a stored model-response timestamp against neighboring stable timestamps
+ * and its paired user query. Detects stale fallback collisions or previously poisoned
+ * stable keys (e.g. from React/Base UI framework IDs or occurrence-0 collisions), and
+ * optionally self-heals from the paired user prompt timestamp for the first reply in a turn.
+ */
+export function resolveModelStoredTimestamp(opts: {
+  stored: number | undefined;
+  isFallback: boolean;
+  inMessageList: boolean;
+  prevTimestamp: number | undefined;
+  nextTimestamp: number | undefined;
+  ownerUserTimestamp: number | undefined;
+  allowHealFromOwner?: boolean;
+}): { timestamp: number | undefined; corrupted: boolean } {
+  const {
+    stored,
+    isFallback,
+    inMessageList,
+    prevTimestamp,
+    nextTimestamp,
+    ownerUserTimestamp,
+    allowHealFromOwner = true,
+  } = opts;
+
+  if (stored === undefined || !Number.isFinite(stored) || stored <= 0) {
+    return { timestamp: undefined, corrupted: false };
+  }
+
+  let healedFromOwner: number | undefined;
+  if (allowHealFromOwner && ownerUserTimestamp !== undefined && Number.isFinite(ownerUserTimestamp) && ownerUserTimestamp > 0) {
+    let candidate =
+      prevTimestamp !== undefined ? Math.max(ownerUserTimestamp + 1000, prevTimestamp) : ownerUserTimestamp + 1000;
+    if (nextTimestamp !== undefined && candidate > nextTimestamp) {
+      candidate = nextTimestamp >= ownerUserTimestamp ? nextTimestamp : ownerUserTimestamp;
+    }
+    if (nextTimestamp === undefined || candidate <= nextTimestamp + 60_000) {
+      healedFromOwner = candidate;
+    }
+  }
+
+  if (isFallback) {
+    if (
+      !inMessageList ||
+      !isFallbackTimestampConsistent(stored, prevTimestamp, nextTimestamp) ||
+      (ownerUserTimestamp !== undefined && stored < ownerUserTimestamp - 5_000)
+    ) {
+      return { timestamp: healedFromOwner, corrupted: true };
+    }
+    return { timestamp: stored, corrupted: false };
+  }
+
+  const violatesPrev = prevTimestamp !== undefined && stored < prevTimestamp - 60_000;
+  const violatesNext = nextTimestamp !== undefined && stored > nextTimestamp + 2 * 60_000;
+  const violatesOwnerUser = ownerUserTimestamp !== undefined && stored < ownerUserTimestamp - 5_000;
+
+  if (violatesPrev || violatesNext || violatesOwnerUser) {
+    return { timestamp: healedFromOwner, corrupted: true };
   }
 
   return { timestamp: stored, corrupted: false };
@@ -668,33 +750,54 @@ export default definePlugin({
 
     const extractResponseId = (respEl: HTMLElement | null | undefined): string | null => {
       if (!respEl) return null;
-      const direct = gemini.responseId(respEl);
-      const directHex = normalizeTurnOrResponseHex(direct);
-      if (directHex) return `r_${directHex}`;
-      if (isStableDomId(direct)) return direct;
-      const attrId =
-        respEl.getAttribute("data-response-id") ||
-        respEl.getAttribute("data-message-id") ||
-        respEl.getAttribute("data-turn-id") ||
-        "";
-      const attrHex = normalizeTurnOrResponseHex(attrId);
-      if (attrHex) return `r_${attrHex}`;
-      if (isStableDomId(attrId)) return attrId.trim();
-      const idEl = respEl.querySelector<HTMLElement>(
-        "[data-model-response-turn-id], message-content[id], [id^='message-content-id-'], [id^='model-response-message-content'], [id*='r_'], [data-response-id], [data-message-id]",
+      const normalizeCandidate = (raw: string | null | undefined): string | null => {
+        if (!raw) return null;
+        const hex = normalizeTurnOrResponseHex(raw);
+        if (hex) return `r_${hex}`;
+        const cleaned = String(raw)
+          .trim()
+          .replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
+        return isStableDomId(cleaned) ? cleaned : null;
+      };
+
+      const direct = normalizeCandidate(gemini.responseId(respEl));
+      if (direct) return direct;
+
+      for (const attr of ["data-model-response-turn-id", "data-response-id", "data-message-id", "data-turn-id"]) {
+        const hit = normalizeCandidate(respEl.getAttribute(attr));
+        if (hit) return hit;
+      }
+
+      // Query explicit server-ID attributes in strict priority order so an earlier React/Base UI
+      // element (e.g. thinking accordion with id="base-ui-_r_...") never shadows a real turn ID.
+      const turnAttrEl = respEl.querySelector<HTMLElement>("[data-model-response-turn-id]");
+      const turnAttrHit = normalizeCandidate(turnAttrEl?.getAttribute("data-model-response-turn-id"));
+      if (turnAttrHit) return turnAttrHit;
+
+      const dataIdEl = respEl.querySelector<HTMLElement>("[data-response-id], [data-message-id]");
+      const dataIdHit = normalizeCandidate(
+        dataIdEl?.getAttribute("data-response-id") || dataIdEl?.getAttribute("data-message-id"),
       );
-      const raw =
-        idEl?.getAttribute("data-model-response-turn-id") ||
-        respEl.getAttribute("data-model-response-turn-id") ||
-        idEl?.getAttribute("data-response-id") ||
-        idEl?.getAttribute("data-message-id") ||
-        idEl?.id ||
-        respEl.id ||
-        "";
-      const rawHex = normalizeTurnOrResponseHex(raw);
-      if (rawHex) return `r_${rawHex}`;
-      const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
-      return isStableDomId(cleaned) ? cleaned : null;
+      if (dataIdHit) return dataIdHit;
+
+      const mcEl = respEl.querySelector<HTMLElement>(
+        "message-content[id], [id^='message-content-id-'], [id^='model-response-message-content']",
+      );
+      const mcHit = normalizeCandidate(mcEl?.id);
+      if (mcHit) return mcHit;
+
+      if (typeof respEl.querySelectorAll === "function") {
+        for (const rEl of respEl.querySelectorAll<HTMLElement>("[id*='r_']")) {
+          const rHex = normalizeTurnOrResponseHex(rEl.id);
+          if (rHex) return `r_${rHex}`;
+        }
+      } else {
+        const rEl = respEl.querySelector<HTMLElement>("[id*='r_']");
+        const rHex = normalizeTurnOrResponseHex(rEl?.id);
+        if (rHex) return `r_${rHex}`;
+      }
+
+      return normalizeCandidate(respEl.id);
     };
 
     type FallbackBundle = {
@@ -950,10 +1053,6 @@ export default definePlugin({
                   if (m0 && !bases.includes(m0)) bases.push(m0);
                 }
               }
-              for (const ub of uBundle.bases) {
-                const mb = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: ub, subModelIndex });
-                if (mb && !all.includes(mb)) all.push(mb);
-              }
               for (const unk of uBundle.newChatAlts) {
                 const mnk = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex });
                 if (mnk && !newChatAlts.includes(mnk)) newChatAlts.push(mnk);
@@ -1178,9 +1277,12 @@ export default definePlugin({
       if (pendingEndStamps.has(el)) return true;
       const info = resolveKey(el, msgs);
       if (!info) return false;
-      if (!info.isFallback && lookupStableEnd(info) !== undefined) return true;
+      const modelStart = pendingStamps.get(el) ?? verifiedStampOf(el, msgs);
+      const isConsistentEnd = (val: number | undefined): boolean =>
+        val !== undefined && (modelStart === undefined || val >= modelStart - 5_000);
+      if (!info.isFallback && isConsistentEnd(lookupStableEnd(info))) return true;
       for (const k of info.fallbackKeys) {
-        if (endStamps[k] !== undefined) return true;
+        if (isConsistentEnd(endStamps[k])) return true;
       }
       return false;
     };
@@ -1197,12 +1299,21 @@ export default definePlugin({
       el: HTMLElement,
       msgs: ReturnType<GeminiApi["messages"]>,
     ): number | undefined => {
-      const stable = stableStampOf(el, msgs);
-      if (stable !== undefined) return stable;
+      const pending = pendingStamps.get(el);
+      if (pending) return pending;
       const info = resolveKey(el, msgs);
       if (!info) return undefined;
       const idx = indexOfMsg(el, msgs);
       const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
+      if (!info.isFallback) {
+        const stable = lookupStable(info);
+        if (stable !== undefined) {
+          const violatesPrev = prevT !== undefined && stable < prevT - 60_000;
+          const violatesNext = nextT !== undefined && stable > nextT + 2 * 60_000;
+          if (!violatesPrev && !violatesNext) return stable;
+          return undefined;
+        }
+      }
       const fb = resolveConsistentFallbackFromStamps({
         stamps,
         primaryKeys: info.fallbackKeys,
@@ -1363,32 +1474,63 @@ export default definePlugin({
         }
 
         if (!isUser) {
-          if (stored !== undefined) {
-            t = stored;
-          } else {
-            const { prevT, nextT } = getNeighbors();
-            const ownerUser = pairedUserQuery(el, msgs);
-            const ownerIdx = ownerUser ? indexOfMsg(ownerUser, msgs) : -1;
-            let isFirstModelAfterOwner = false;
-            if (ownerIdx >= 0 && idx > ownerIdx) {
-              isFirstModelAfterOwner = true;
-              for (let i = ownerIdx + 1; i < idx; i++) {
-                if (msgs[i].role === "model") {
-                  isFirstModelAfterOwner = false;
-                  break;
-                }
+          const { prevT, nextT } = getNeighbors();
+          const ownerUser = pairedUserQuery(el, msgs);
+          const ownerIdx = ownerUser ? indexOfMsg(ownerUser, msgs) : -1;
+          let isFirstModelAfterOwner = false;
+          if (ownerIdx >= 0 && idx > ownerIdx) {
+            isFirstModelAfterOwner = true;
+            for (let i = ownerIdx + 1; i < idx; i++) {
+              if (msgs[i].role === "model") {
+                isFirstModelAfterOwner = false;
+                break;
               }
             }
-            const ownerUserT = ownerUser && isFirstModelAfterOwner ? verifiedStampOf(ownerUser, msgs) : undefined;
-            if (ownerUserT !== undefined) {
-              let candidateT = prevT !== undefined ? Math.max(ownerUserT + 1000, prevT) : ownerUserT + 1000;
-              if (nextT !== undefined && candidateT > nextT) {
-                candidateT = nextT >= ownerUserT ? nextT : ownerUserT;
+          }
+          const ownerUserT = ownerUser ? verifiedStampOf(ownerUser, msgs) : undefined;
+          if (stored !== undefined) {
+            const resolved = resolveModelStoredTimestamp({
+              stored,
+              isFallback: info.isFallback,
+              inMessageList: idx >= 0,
+              prevTimestamp: prevT,
+              nextTimestamp: nextT,
+              ownerUserTimestamp: ownerUserT,
+              allowHealFromOwner: isFirstModelAfterOwner,
+            });
+            t = resolved.timestamp;
+            if (resolved.corrupted && !info.isFallback) {
+              let dirtyStart = false;
+              let dirtyEnd = false;
+              for (const k of info.stableKeys) {
+                if (resolved.timestamp !== undefined) {
+                  if (stamps[k] !== resolved.timestamp) {
+                    stamps[k] = resolved.timestamp;
+                    dirtyStart = true;
+                  }
+                } else if (stamps[k] !== undefined) {
+                  delete stamps[k];
+                  dirtyStart = true;
+                }
+                if (
+                  endStamps[k] !== undefined &&
+                  (resolved.timestamp === undefined || endStamps[k] < resolved.timestamp - 5_000)
+                ) {
+                  delete endStamps[k];
+                  dirtyEnd = true;
+                }
               }
-              if (nextT === undefined || candidateT <= nextT + 60_000) {
-                t = candidateT;
-                persistToInfo(t);
-              }
+              if (dirtyStart) save();
+              if (dirtyEnd) saveEnd();
+            }
+          } else if (isFirstModelAfterOwner && ownerUserT !== undefined) {
+            let candidateT = prevT !== undefined ? Math.max(ownerUserT + 1000, prevT) : ownerUserT + 1000;
+            if (nextT !== undefined && candidateT > nextT) {
+              candidateT = nextT >= ownerUserT ? nextT : ownerUserT;
+            }
+            if (nextT === undefined || candidateT <= nextT + 60_000) {
+              t = candidateT;
+              persistToInfo(t);
             }
           }
         } else {
@@ -2081,9 +2223,18 @@ export default definePlugin({
       const endAt = Date.now();
       const targetCid = e.conversationId ?? gemini.route().conversationId;
       const bKey = convBucket(targetCid);
-      const savedStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
+      const rawSavedStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
+      const savedStart =
+        rawSavedStart !== undefined && endAt >= rawSavedStart - 5_000 && endAt - rawSavedStart <= INFLIGHT_MAX_AGE_MS
+          ? rawSavedStart
+          : undefined;
       const start = replyStart || savedStart || (typeof e.startedAt === "number" && e.startedAt > 0 ? e.startedAt : endAt - (e.duration ?? 0));
-      const sent = validSentAt(start) || stamps[inflightUserKey(bKey)] || start - 1000;
+      const rawInflightUser = stamps[inflightUserKey(bKey)];
+      const validInflightUser =
+        rawInflightUser !== undefined && start >= rawInflightUser - 5_000 && start - rawInflightUser <= INFLIGHT_MAX_AGE_MS
+          ? rawInflightUser
+          : undefined;
+      const sent = validSentAt(start) || validInflightUser || start - 1000;
       sentAt = 0;
       sentIn = null;
       replyStart = 0;

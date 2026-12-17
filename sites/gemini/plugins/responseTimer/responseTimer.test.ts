@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import {
   findThinkingAnchor,
   formatElapsed,
+  isStableTimerId,
   isTimerBadgeCorrectlyPlaced,
   placeTimerBadge,
   TIMER_BADGE_CLASS,
@@ -1743,5 +1744,213 @@ console.log(JSON.stringify({ removed }));
     }
     const out = JSON.parse(new TextDecoder().decode(proc.stdout));
     expect(out.removed).toBe(true);
+  });
+
+  test("isStableTimerId rejects React 19 useId and Base UI / Radix / Spark framework DOM IDs", () => {
+    expect(isStableTimerId("base-ui-_r_1a_")).toBe(false);
+    expect(isStableTimerId("base-ui-_r_123_")).toBe(false);
+    expect(isStableTimerId("_r_12a_")).toBe(false);
+    expect(isStableTimerId(":r1a:")).toBe(false);
+    expect(isStableTimerId("radix-_r_123_")).toBe(false);
+    expect(isStableTimerId("floating-ui-123")).toBe(false);
+    expect(isStableTimerId("spark-thinking-0")).toBe(false);
+    expect(isStableTimerId("collapsible-panel-1")).toBe(false);
+    expect(isStableTimerId("r_eb13b992a05c9c6f")).toBe(true);
+    expect(isStableTimerId("eb13b992a05c9c6f")).toBe(true);
+    expect(isStableTimerId("550e8400-e29b-41d4-a716-446655440000")).toBe(true);
+  });
+
+  test("Issue 4: expires stale multi-hour runningByConv/startedAt and clears runningByConv on send (no 7h 34m 55s pill)", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+const t0 = new Date(2026, 11, 17, 14, 40, 5, 0).getTime();
+let now = t0;
+Date.now = () => now;
+const listeners = new Map();
+const intervals = new Map();
+let nextId = 1;
+globalThis.setInterval = (fn) => { const id = nextId++; intervals.set(id, fn); return id; };
+globalThis.clearInterval = (id) => { intervals.delete(id); };
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.class || "",
+    attributes: { ...attrs },
+    dataset: {},
+    textContent: attrs.text || "",
+    children: [],
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    isConnected: true,
+    get previousElementSibling() {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode.children.indexOf(this);
+      return idx > 0 ? this.parentNode.children[idx - 1] : null;
+    },
+    get lastElementChild() { return this.children[this.children.length - 1] ?? null; },
+    getAttribute(k) { return k === "id" ? (this.id || null) : (this.attributes[k] ?? null); },
+    setAttribute(k, v) { this.attributes[k] = String(v); },
+    matches(sel) {
+      return sel.split(",").map((s) => s.trim()).some((p) => {
+        if (p === "section[data-test-id='model-response']" && this.attributes["data-test-id"] === "model-response") return true;
+        if (p === "[data-testid='spark-thinking-steps-header']" && this.attributes["data-testid"] === "spark-thinking-steps-header") return true;
+        if (p === ".ggpp-response-timer[data-state=\\"done\\"]" && this.className.includes("ggpp-response-timer") && this.dataset.state === "done") return true;
+        if (p === ".ggpp-response-timer" && this.className.includes("ggpp-response-timer")) return true;
+        return false;
+      });
+    },
+    closest(sel) {
+      for (let cur = this; cur; cur = cur.parentNode) if (cur.matches(sel)) return cur;
+      return null;
+    },
+    contains(other) {
+      for (let cur = other; cur; cur = cur.parentNode) if (cur === this) return true;
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (c.matches(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    append(child) { child.parentNode = this; this.children.push(child); },
+    insertAdjacentElement(pos, child) {
+      if (pos === "afterend" && this.parentNode) {
+        if (child.parentNode) child.remove();
+        const idx = this.parentNode.children.indexOf(this);
+        child.parentNode = this.parentNode;
+        child.isConnected = true;
+        this.parentNode.children.splice(idx + 1, 0, child);
+      }
+      return child;
+    },
+    remove() {
+      if (this.parentNode) {
+        const idx = this.parentNode.children.indexOf(this);
+        if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      }
+      this.parentNode = null;
+      this.isConnected = false;
+    },
+  };
+  return el;
+}
+
+const headerBtn = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Finished thinking" });
+const thinkingWrap = makeEl("div", { "data-testid": "chat-turn-thinking" });
+thinkingWrap.append(headerBtn);
+const respEl = makeEl("section", { "data-test-id": "model-response" });
+respEl.append(thinkingWrap);
+const responses = [respEl];
+
+const badges = new Set();
+let generating = false;
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; badges.add(el); return el; },
+  addEventListener() {},
+  querySelectorAll(sel) {
+    return [...badges].filter((b) => b.isConnected && (!sel.includes('data-state="done"') || b.dataset.state === "done"));
+  },
+};
+
+const plugin = (await import(pathToFileURL(target).href)).default;
+plugin.start({
+  settings: { keepAfterComplete: true, showTenths: true },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  data: { get: async () => ({}), set: async () => {} },
+  use() {
+    return {
+      SEL: {
+        conversationTurn: ".conversation-container",
+        modelResponse: "section[data-test-id='model-response']",
+        userQuery: "user-query",
+        thoughts: "[data-testid='spark-thinking-steps']",
+      },
+      route: () => ({ conversationId: "conv-stale-timer", href: "", path: "", isHome: false }),
+      isGenerating: () => generating,
+      qa: (sel) => (sel.includes("model-response") ? [...responses] : []),
+      responseId: (el) => (el === respEl ? "r_abcdef1234567890" : "r_1122334455667788"),
+      messageText: () => "Reply",
+      watch: () => () => {},
+    };
+  },
+});
+
+// 1. User leaves chat at 14:40:05 while generating -> runningByConv stores t0
+listeners.get("gemini:response-left")({ conversationId: "conv-stale-timer", startedAt: t0 });
+
+// 2. 7 hours 34 minutes 55 seconds later (22:15:00), a new reply starts (even with stale resumed startedAt!)
+now = t0 + (7 * 3600 + 34 * 60 + 55) * 1000;
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: "conv-stale-timer", startedAt: t0, resumed: true });
+
+// 3. Reply runs for 12.3s and finishes
+now += 12_300;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: "conv-stale-timer", duration: 12_300 });
+const afterStaleStart = thinkingWrap.children[1]?.textContent ?? null;
+
+// 4. Corrupted 7h 34m 55s ggppDurationMs from messageTimestamps must NOT overwrite the 12.3s badge
+respEl.dataset.ggppDurationMs = String((7 * 3600 + 34 * 60 + 55) * 1000);
+listeners.get("ggpp:response-duration")?.();
+const afterCorruptTsDur = thinkingWrap.children[1]?.textContent ?? null;
+
+// 5. Even within MAX_RUNNING_AGE_MS (e.g. 5 min ago), gemini:send must clear runningByConv so >4s delay starts fresh
+listeners.get("gemini:response-left")({ conversationId: "conv-stale-timer", startedAt: now - 300_000 });
+listeners.get("gemini:send")();
+const headerBtn2 = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Finished thinking" });
+const thinkingWrap2 = makeEl("div", { "data-testid": "chat-turn-thinking" });
+thinkingWrap2.append(headerBtn2);
+const respEl2 = makeEl("section", { "data-test-id": "model-response" });
+respEl2.append(thinkingWrap2);
+responses.push(respEl2);
+now += 6_000; // > 4000ms hadRecentSend window
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: "conv-stale-timer" });
+now += 3_200;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: "conv-stale-timer", duration: 3_200 });
+const afterSendReset = thinkingWrap2.children[1]?.textContent ?? null;
+
+console.log(JSON.stringify({ afterStaleStart, afterCorruptTsDur, afterSendReset }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.afterStaleStart).toBe("12.3s");
+    expect(out.afterCorruptTsDur).toBe("12.3s");
+    expect(out.afterSendReset).toBe("3.2s");
   });
 });

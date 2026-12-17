@@ -283,6 +283,28 @@ export function mergeDiscoveredConnectors(existing: readonly string[], incoming:
   return out;
 }
 
+/** Check whether BetterMentions marked a mention row as hidden or unconnected via data-* attributes or legacy classes. */
+export function isBetterMentionsExcludedRow(
+  el:
+    | {
+        dataset?: { ggppBmHidden?: string; ggppBmUnconnected?: string };
+        getAttribute?: (name: string) => string | null;
+        classList?: { contains?: (cls: string) => boolean };
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!el) return false;
+  return (
+    el.dataset?.ggppBmUnconnected === "1" ||
+    el.dataset?.ggppBmHidden === "1" ||
+    el.getAttribute?.("data-ggpp-bm-unconnected") === "1" ||
+    el.getAttribute?.("data-ggpp-bm-hidden") === "1" ||
+    !!el.classList?.contains?.("ggpp-bm-unconnected") ||
+    !!el.classList?.contains?.("ggpp-bm-hidden")
+  );
+}
+
 /**
  * Inspect currently open `@` mention popups and return only installed/enabled connector names,
  * filtering out unconnected/uninstalled/disabled rows and sections.
@@ -306,7 +328,7 @@ export function extractInstalledConnectorsFromMentionPopups(
       hasOpenConnectorsPopup = true;
       for (const item of sec.items) {
         if (item.fixedFooter || !item.label) continue;
-        if (item.el?.classList?.contains?.("ggpp-bm-unconnected") || item.el?.classList?.contains?.("ggpp-bm-hidden")) continue;
+        if (isBetterMentionsExcludedRow(item.el)) continue;
         if (isUnconnectedMentionRow(item.el)) continue;
         found.push(item.label);
       }
@@ -331,7 +353,7 @@ export function extractConnectorsFromDom(root: ParentNode = document): string[] 
       if (!CONNECTOR_SECTION_RE.test(sec.sectionKey) && !CONNECTOR_SECTION_RE.test(sec.sectionLabel)) continue;
       for (const item of sec.items) {
         if (item.fixedFooter || !item.label) continue;
-        if (item.el?.classList?.contains?.("ggpp-bm-unconnected") || item.el?.classList?.contains?.("ggpp-bm-hidden")) continue;
+        if (isBetterMentionsExcludedRow(item.el)) continue;
         if (isUnconnectedMentionRow(item.el)) continue;
         found.push(item.label);
       }

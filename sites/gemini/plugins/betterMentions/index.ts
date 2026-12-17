@@ -58,7 +58,9 @@ const UP_ICON = ["M18 15l-6-6-6 6"];
 const DOWN_ICON = ["M6 9l6 6 6-6"];
 
 const CSS = `
-.ggpp-bm-row {
+.ggpp-bm-row,
+[data-ggpp-bm-row="1"],
+:has(> .ggpp-bm-actions) {
   position: relative !important;
 }
 .ggpp-bm-row.ggpp-bm-hidden,
@@ -67,18 +69,22 @@ const CSS = `
 .ggpp-bm-row.ggpp-bm-section-collapsed,
 .ggpp-bm-section-hidden,
 .ggpp-bm-divider-hidden,
-.ggpp-bm-empty-wrap {
+.ggpp-bm-empty-wrap,
+[data-ggpp-bm-hidden="1"],
+[data-ggpp-bm-section-hidden="1"] {
   display: none !important;
 }
 .ggpp-bm-row.ggpp-bm-default-active,
+[data-ggpp-bm-row="1"][data-ggpp-bm-default-active="1"],
 .ggpp-bm-proxy-row.ggpp-bm-default-active {
   background: var(--ggpp-hover, rgb(227 227 227 / 10%)) !important;
   border-radius: 12px;
 }
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active),
+.ggpp-bm-kbd-nav [data-ggpp-bm-row="1"]:not([data-ggpp-bm-default-active="1"]),
 .ggpp-bm-kbd-nav .ggpp-bm-proxy-row:not(.ggpp-bm-default-active),
-.ggpp-bm-kbd-nav [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active),
-:has(.ggpp-bm-default-active) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active) {
+.ggpp-bm-kbd-nav [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]),
+:has(.ggpp-bm-default-active, [data-ggpp-bm-default-active="1"]) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]) {
   background: transparent !important;
   box-shadow: none !important;
   outline: none !important;
@@ -96,7 +102,8 @@ const CSS = `
   padding-bottom: 4px !important;
   margin-bottom: 0 !important;
 }
-.ggpp-bm-sec-hdr {
+.ggpp-bm-sec-hdr,
+[data-ggpp-bm-sec-hdr="1"] {
   display: flex !important;
   align-items: center !important;
   gap: 6px !important;
@@ -151,10 +158,11 @@ const CSS = `
   transition: opacity 0.12s ease, background 0.1s ease, color 0.1s ease;
 }
 .ggpp-bm-sec-hdr:hover .ggpp-bm-sec-hide-btn,
+[data-ggpp-bm-sec-hdr="1"]:hover .ggpp-bm-sec-hide-btn,
 .ggpp-bm-sec-toggle:hover .ggpp-bm-sec-hide-btn,
 .ggpp-bm-sec-hide-btn:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }
 .ggpp-bm-sec-hide-btn:hover {
   background: var(--ggpp-hover, rgb(227 227 227 / 12%));
@@ -253,11 +261,13 @@ const CSS = `
   z-index: 5;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions,
+[data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions,
+:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions,
 .ggpp-bm-actions:focus-within,
 .ggpp-bm-actions.ggpp-bm-has-pin {
-  opacity: 1;
-  pointer-events: auto;
+  opacity: 1 !important;
+  pointer-events: auto !important;
 }
 /* Resting pinned indicator: align with Gemini's native unboxed 16px muted pushpin */
 .ggpp-bm-actions.ggpp-bm-has-pin {
@@ -281,6 +291,8 @@ const CSS = `
 }
 /* Expand into full hover toolbar on row hover / action focus */
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
+[data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
+:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
 .ggpp-bm-actions.ggpp-bm-has-pin:focus-within {
   right: 8px !important;
@@ -290,11 +302,15 @@ const CSS = `
   box-shadow: 0 2px 6px rgb(0 0 0 / 22%) !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
+[data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
+:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
 .ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-btn {
   display: inline-flex !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
+[data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
+:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
 .ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-pin-btn {
   width: 22px;
@@ -302,6 +318,8 @@ const CSS = `
   color: var(--ggpp-accent, #a8c7fa) !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
+[data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
+:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
 .ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-pin-btn svg {
   width: 14px;
@@ -1015,8 +1033,12 @@ export default definePlugin({
     const clearDefaultSelection = () => {
       if (activeDefaultEl) {
         activeDefaultEl.classList.remove("ggpp-bm-default-active");
+        delete activeDefaultEl.dataset.ggppBmDefaultActive;
       }
-      document.querySelectorAll(".ggpp-bm-default-active").forEach((el) => el.classList.remove("ggpp-bm-default-active"));
+      document.querySelectorAll<HTMLElement>(".ggpp-bm-default-active, [data-ggpp-bm-default-active='1']").forEach((el) => {
+        el.classList.remove("ggpp-bm-default-active");
+        delete el.dataset.ggppBmDefaultActive;
+      });
       document.querySelectorAll(".ggpp-bm-kbd-nav").forEach((el) => el.classList.remove("ggpp-bm-kbd-nav"));
       activeDefaultEl = null;
       activeDefaultClickTarget = null;
@@ -1028,9 +1050,11 @@ export default definePlugin({
       const clickTarget = proxyClickTargets.get(visualEl) ?? visualEl;
       if (activeDefaultEl && activeDefaultEl !== visualEl) {
         activeDefaultEl.classList.remove("ggpp-bm-default-active");
+        delete activeDefaultEl.dataset.ggppBmDefaultActive;
       }
       popup.classList.add("ggpp-bm-kbd-nav");
       visualEl.classList.add("ggpp-bm-default-active");
+      visualEl.dataset.ggppBmDefaultActive = "1";
       activeDefaultEl = visualEl;
       activeDefaultClickTarget = clickTarget;
       keyboardNavActive = true;
@@ -1203,13 +1227,19 @@ export default definePlugin({
       if (Date.now() >= suppressRowClickUntil) return;
       const target = eventElement(e.target);
       if (target?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal, .ggpp-bm-modal")) return;
-      suppressRowClickUntil = 0;
+      if (e.type === "click") suppressRowClickUntil = 0;
       e.preventDefault();
       e.stopPropagation();
       e.stopImmediatePropagation();
     };
+    window.addEventListener("pointerup", onWindowClickCapture, true);
+    window.addEventListener("mouseup", onWindowClickCapture, true);
     window.addEventListener("click", onWindowClickCapture, true);
-    ctx.cleanup(() => window.removeEventListener("click", onWindowClickCapture, true));
+    ctx.cleanup(() => {
+      window.removeEventListener("pointerup", onWindowClickCapture, true);
+      window.removeEventListener("mouseup", onWindowClickCapture, true);
+      window.removeEventListener("click", onWindowClickCapture, true);
+    });
 
     function makeActionBtn(
       paths: string[],
@@ -1243,6 +1273,16 @@ export default definePlugin({
         onClick();
       });
       btn.addEventListener("mousedown", (e: MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      });
+      btn.addEventListener("pointerup", (e: PointerEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      });
+      btn.addEventListener("mouseup", (e: MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
         e.stopImmediatePropagation();
@@ -2037,6 +2077,8 @@ export default definePlugin({
         const actions = h("div", { class: "ggpp-bm-actions", dataset: { ggppBmSig: sig } });
         actions.addEventListener("pointerdown", preventFocusLoss);
         actions.addEventListener("mousedown", preventFocusLoss);
+        actions.addEventListener("pointerup", preventFocusLoss);
+        actions.addEventListener("mouseup", preventFocusLoss);
         actions.addEventListener("click", preventFocusLoss);
         actions.append(
           makeActionBtn(I.eyeOff, isHidden ? "Unhide" : "Hide option", isHidden, () => {
@@ -2057,6 +2099,8 @@ export default definePlugin({
       const actions = h("div", { class: `ggpp-bm-actions${isPinned ? " ggpp-bm-has-pin" : ""}`, dataset: { ggppBmSig: sig } });
       actions.addEventListener("pointerdown", preventFocusLoss);
       actions.addEventListener("mousedown", preventFocusLoss);
+      actions.addEventListener("pointerup", preventFocusLoss);
+      actions.addEventListener("mouseup", preventFocusLoss);
       actions.addEventListener("click", preventFocusLoss);
 
       actions.append(
@@ -2199,7 +2243,9 @@ export default definePlugin({
             return;
           }
           if (Math.hypot(e.clientX - defaultHoverOrigin.x, e.clientY - defaultHoverOrigin.y) < 4) return;
-          const row = eventElement(e.target)?.closest?.(".ggpp-bm-row, .ggpp-bm-proxy-row") as HTMLElement | null;
+          const row = eventElement(e.target)?.closest?.(
+            ".ggpp-bm-row, [data-ggpp-bm-row='1'], .ggpp-bm-proxy-row",
+          ) as HTMLElement | null;
           if (row && row !== activeDefaultEl) clearDefaultSelection();
         });
       }
@@ -2223,6 +2269,8 @@ export default definePlugin({
         if (sec.headerEl) {
           const hdr = sec.headerEl;
           if (!hdr.dataset.ggppBmSectionLabel) hdr.dataset.ggppBmSectionLabel = sec.sectionLabel;
+          hdr.dataset.ggppBmSecHdr = "1";
+          hdr.dataset.ggppBmSectionHidden = sectionHidden ? "1" : "0";
           hdr.classList.add("ggpp-bm-sec-hdr");
           hdr.classList.remove("ggpp-bm-empty-wrap");
           hdr.classList.toggle("ggpp-bm-section-hidden", sectionHidden);
@@ -2351,7 +2399,10 @@ export default definePlugin({
 
         for (const row of sorted) {
           row.el.classList.add("ggpp-bm-row");
-          row.el.classList.toggle("ggpp-bm-search-hint", isSearchHintFooterLabel(row.label));
+          row.el.dataset.ggppBmRow = "1";
+          const isSearchHint = isSearchHintFooterLabel(row.label);
+          row.el.classList.toggle("ggpp-bm-search-hint", isSearchHint);
+          row.el.dataset.ggppBmSearchHint = isSearchHint ? "1" : "0";
           row.el.dataset.ggppBmSectionKeys = reorderableKeys.join("\n");
           const isUnconnected = hideUnconnected && !row.fixedFooter && (unconnectedSection || isUnconnectedMentionRow(row.el));
           const isHidden = hiddenSet.has(row.key);
@@ -2361,6 +2412,7 @@ export default definePlugin({
           }
           row.el.classList.toggle("ggpp-bm-hidden", isHidden);
           row.el.classList.toggle("ggpp-bm-unconnected", isUnconnected);
+          row.el.dataset.ggppBmUnconnected = isUnconnected ? "1" : "0";
           row.el.classList.toggle("ggpp-bm-section-collapsed", sectionFolded);
           row.el.classList.toggle("ggpp-bm-section-hidden", sectionHidden);
 
@@ -2369,8 +2421,10 @@ export default definePlugin({
           row.el.classList.toggle("ggpp-bm-moved-to-top", movedToTop);
           if (movedToTop) topPinnedRows.push(row);
 
-          // Enforce inline display:none !important + hidden so Angular Material's display:flex !important cannot override collapsed/hidden rows.
+          // Enforce data-ggpp-bm-hidden + inline display:none !important + hidden so neither Angular Material's
+          // display:flex !important nor React className reconciliation can restore hidden/collapsed rows.
           const shouldHideRow = isHidden || isUnconnected || sectionFolded || sectionHidden || movedToTop;
+          row.el.dataset.ggppBmHidden = shouldHideRow ? "1" : "0";
           if (shouldHideRow) {
             row.el.style.setProperty("display", "none", "important");
             row.el.hidden = true;
@@ -2734,12 +2788,14 @@ export default definePlugin({
         ) {
           continue;
         }
-        const rowsInWrap = Array.from(wrap.querySelectorAll<HTMLElement>(".ggpp-bm-row"));
+        const rowsInWrap = Array.from(wrap.querySelectorAll<HTMLElement>(".ggpp-bm-row, [data-ggpp-bm-row='1']"));
         if (!rowsInWrap.length) continue;
         const anyVisibleRow = rowsInWrap.some(
           (r) =>
             !r.hidden &&
+            r.dataset.ggppBmHidden !== "1" &&
             !r.classList.contains("ggpp-bm-hidden") &&
+            !r.classList.contains("ggpp-bm-unconnected") &&
             !r.classList.contains("ggpp-bm-moved-to-top") &&
             !r.classList.contains("ggpp-bm-section-collapsed") &&
             !r.classList.contains("ggpp-bm-section-hidden"),
@@ -2774,7 +2830,10 @@ export default definePlugin({
           }
           const isHiddenEl =
             child.hidden ||
+            child.dataset.ggppBmHidden === "1" ||
+            child.dataset.ggppBmSectionHidden === "1" ||
             child.classList.contains("ggpp-bm-hidden") ||
+            child.classList.contains("ggpp-bm-unconnected") ||
             child.classList.contains("ggpp-bm-moved-to-top") ||
             child.classList.contains("ggpp-bm-section-collapsed") ||
             child.classList.contains("ggpp-bm-section-hidden") ||
@@ -2830,6 +2889,7 @@ export default definePlugin({
           }
           clearDefaultSelection();
           visualEl.classList.add("ggpp-bm-default-active");
+          visualEl.dataset.ggppBmDefaultActive = "1";
           activeDefaultEl = visualEl;
           activeDefaultClickTarget = defaultRow.el;
           synthesizingHover = true;
@@ -3021,13 +3081,15 @@ export default definePlugin({
       mo.disconnect();
       clearLoadingHintTimer();
       document.querySelectorAll(".ggpp-bm-actions, .ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-hidden-bar, .ggpp-bm-loading-hint, .ggpp-bm-icon, .ggpp-bm-sec-caret, .ggpp-bm-sec-count, .ggpp-bm-sec-hide-btn").forEach((el) => el.remove());
-      document.querySelectorAll(".ggpp-bm-sec-hdr, .ggpp-bm-sec-toggle, .ggpp-bm-section-hidden").forEach((el) => {
+      document.querySelectorAll(".ggpp-bm-sec-hdr, [data-ggpp-bm-sec-hdr='1'], .ggpp-bm-sec-toggle, .ggpp-bm-section-hidden").forEach((el) => {
         el.classList.remove("ggpp-bm-sec-hdr", "ggpp-bm-sec-toggle", "ggpp-bm-section-hidden");
         el.removeAttribute("aria-expanded");
         (el as HTMLElement).style.removeProperty("display");
         (el as HTMLElement).hidden = false;
         delete (el as HTMLElement).dataset.ggppBmCollapsed;
         delete (el as HTMLElement).dataset.ggppBmSectionLabel;
+        delete (el as HTMLElement).dataset.ggppBmSecHdr;
+        delete (el as HTMLElement).dataset.ggppBmSectionHidden;
       });
       document.querySelectorAll(".ggpp-bm-slot-replaced, .ggpp-bm-native-hidden").forEach((el) => {
         el.classList.remove("ggpp-bm-slot-replaced", "ggpp-bm-native-hidden");
@@ -3038,13 +3100,18 @@ export default definePlugin({
         (el as HTMLElement).style.removeProperty("display");
         (el as HTMLElement).hidden = false;
       });
-      document.querySelectorAll(".ggpp-bm-has-footer, .ggpp-bm-default-active").forEach((el) => {
+      document.querySelectorAll(".ggpp-bm-has-footer, .ggpp-bm-default-active, [data-ggpp-bm-default-active='1']").forEach((el) => {
         el.classList.remove("ggpp-bm-has-footer", "ggpp-bm-default-active");
+        delete (el as HTMLElement).dataset.ggppBmDefaultActive;
       });
-      document.querySelectorAll(".ggpp-bm-row").forEach((el) => {
-        el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag", "ggpp-bm-search-hint");
+      document.querySelectorAll(".ggpp-bm-row, [data-ggpp-bm-row='1']").forEach((el) => {
+        el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-unconnected", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag", "ggpp-bm-search-hint");
         (el as HTMLElement).style.removeProperty("display");
         (el as HTMLElement).hidden = false;
+        delete (el as HTMLElement).dataset.ggppBmRow;
+        delete (el as HTMLElement).dataset.ggppBmHidden;
+        delete (el as HTMLElement).dataset.ggppBmUnconnected;
+        delete (el as HTMLElement).dataset.ggppBmSearchHint;
       });
     });
   },

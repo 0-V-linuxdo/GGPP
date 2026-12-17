@@ -21,7 +21,7 @@ export default definePlugin({
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     ctx.css(`
-      .ggpp-uq {
+      .ggpp-uq, [data-ggpp-uq="1"] {
         display: block;
         border-inline-start: 0.25rem solid var(--gem-sys-color--on-surface-variant, currentColor);
         padding-inline-start: 0.75rem;
@@ -36,11 +36,13 @@ export default definePlugin({
         (line) => {
         if (!QUOTE.test(line.textContent ?? "")) return;
         line.classList.add("ggpp-uq");
+        line.setAttribute("data-ggpp-uq", "1");
         const first = [...line.childNodes].find((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) as Text | undefined;
         const original = first?.textContent ?? null;
         if (first && original) first.textContent = original.replace(QUOTE, "");
         return () => {
           line.classList.remove("ggpp-uq");
+          line.removeAttribute("data-ggpp-uq");
           if (first && original !== null) first.textContent = original;
         };
       }),

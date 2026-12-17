@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import { isMenuPanelOpen, isNestedOverlayMenu } from "../menus/overlayMenu";
 import {
+  countVisibleResponseMenuItems,
   extractFontIcon,
   extractTestId,
   findLikeButton,
@@ -42,9 +43,14 @@ const CSS = `
 }
 .ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
 .ggpp-rmc-moved-inline,
-:is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):has(> .ggpp-rmc-hidden:only-child),
+:is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden))),
 :is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-moved-inline:only-child) {
   display: none !important;
+}
+.ggpp-rmc-empty-panel {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
 }
 .ggpp-rmc-moved-item.ggpp-rmc-fallback {
   all: unset;
@@ -544,7 +550,9 @@ export default definePlugin({
       if (!target || target.closest("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
       const btn = target.closest<HTMLElement>("button, [role='button'], gem-icon-button");
       if (!btn) return;
-      const owner = btn.closest<HTMLElement>("model-response, [data-test-id='model-response']") ?? btn.closest<HTMLElement>("message-actions, [data-testid='chat-response-action-bar']");
+      const owner =
+        btn.closest<HTMLElement>("model-response, [data-test-id='model-response'], [data-testid='model-response']") ??
+        btn.closest<HTMLElement>("message-actions, [data-testid='chat-response-action-bar']");
       if (!owner) return;
       if (!isResponseMoreTrigger(btn)) return;
       lastResponseEl = owner;
@@ -679,9 +687,16 @@ export default definePlugin({
         }
       }
 
+      let hiddenByUs = 0;
       for (const [row, hidden] of hideDecisions) {
+        const wasHidden = row.classList.contains("ggpp-rmc-hidden");
         row.classList.toggle("ggpp-rmc-hidden", hidden);
-        row.hidden = hidden;
+        if (hidden) {
+          hiddenByUs++;
+          row.hidden = true;
+        } else if (wasHidden) {
+          row.hidden = false;
+        }
       }
 
       // 2. Hide/unhide non-button model footer elements (e.g. "Used 4 Neon model").
@@ -697,6 +712,7 @@ export default definePlugin({
           testId: extractTestId(child),
           includeFooter: true,
         });
+        if (hidden) hiddenByUs++;
         child.classList.toggle("ggpp-rmc-hidden", hidden);
       }
 
@@ -758,6 +774,11 @@ export default definePlugin({
         div.classList.toggle("ggpp-rmc-hidden", orphaned.has(div));
       }
 
+      // 5. Collapse the menu shell when we hid at least one item and zero visible items remain
+      // so Gemini doesn't render an empty dark rounded pill.
+      const visibleRemaining = countVisibleResponseMenuItems(panel, "ggpp-rmc-hidden");
+      panel.classList.toggle("ggpp-rmc-empty-panel", hiddenByUs > 0 && visibleRemaining === 0);
+
       panel.setAttribute("data-ggpp-rmc-ready", "1");
     }
 
@@ -768,12 +789,18 @@ export default definePlugin({
 
       mutating = true;
       try {
-        document.querySelectorAll<HTMLElement>("[data-ggpp-rmc-ready='1']").forEach((p) => {
-          if (!isMenuPanelOpen(p)) p.removeAttribute("data-ggpp-rmc-ready");
+        document.querySelectorAll<HTMLElement>("[data-ggpp-rmc-ready='1'], .ggpp-rmc-empty-panel").forEach((p) => {
+          if (!isMenuPanelOpen(p)) {
+            p.removeAttribute("data-ggpp-rmc-ready");
+            p.classList.remove("ggpp-rmc-empty-panel");
+          }
         });
 
         const panels = Array.from(document.querySelectorAll<HTMLElement>(RESPONSE_PANEL_SEL)).filter(
-          (p) => isMenuPanelOpen(p) && isVisible(p) && isResponseOverflowMenu(p),
+          (p) =>
+            isMenuPanelOpen(p) &&
+            (isVisible(p) || p.classList.contains("ggpp-rmc-empty-panel")) &&
+            isResponseOverflowMenu(p),
         );
         if (!panels.length) return;
 
@@ -886,6 +913,7 @@ export default definePlugin({
       mo.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
       document.querySelectorAll("[data-ggpp-rmc-ready]").forEach((el) => el.removeAttribute("data-ggpp-rmc-ready"));
+      document.querySelectorAll(".ggpp-rmc-empty-panel").forEach((el) => el.classList.remove("ggpp-rmc-empty-panel"));
       document.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => el.remove());
       document.querySelectorAll<HTMLElement>(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {
         el.classList.remove("ggpp-rmc-hidden", "ggpp-rmc-moved-inline");

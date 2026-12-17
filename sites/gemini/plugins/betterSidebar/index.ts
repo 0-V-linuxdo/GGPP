@@ -415,8 +415,8 @@ export default definePlugin({
         accent-color: var(--ggpp-accent); cursor: pointer; opacity: 0; pointer-events: none;
       }
       ${gemini.SEL.conversationRow} { position: relative; }
-      ${gemini.SEL.conversationRow}:hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check { opacity: 1; pointer-events: auto; }
-      ${gemini.SEL.conversationRow}.ggpp-sb-selected > a { background: color-mix(in srgb, var(--ggpp-accent) 14%, transparent) !important; }
+      ${gemini.SEL.conversationRow}:hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check, [data-ggpp-sb-selecting="1"] .ggpp-sb-check { opacity: 1; pointer-events: auto; }
+      ${gemini.SEL.conversationRow}:is(.ggpp-sb-selected, [data-ggpp-sb-selected="1"]) > a { background: color-mix(in srgb, var(--ggpp-accent) 14%, transparent) !important; }
       .ggpp-sb-bar {
         display: flex; align-items: center; gap: 6px; margin: 4px 8px; padding: 6px 6px 6px 12px; border-radius: 18px;
         background: var(--ggpp-surface-2); color: var(--ggpp-fg); font: 500 12px/16px var(--ggpp-font);
@@ -1128,10 +1128,15 @@ export default definePlugin({
           const id = rowId(row);
           const on = !!id && selected.has(id);
           row.classList.toggle("ggpp-sb-selected", on);
+          if (on) row.setAttribute("data-ggpp-sb-selected", "1");
+          else row.removeAttribute("data-ggpp-sb-selected");
           const box = row.querySelector<HTMLInputElement>(".ggpp-sb-check");
           if (box) box.checked = on;
         }
-        gemini.sidenav()?.classList.toggle("ggpp-sb-selecting", selected.size > 0);
+        const sidenav = gemini.sidenav();
+        sidenav?.classList.toggle("ggpp-sb-selecting", selected.size > 0);
+        if (selected.size > 0) sidenav?.setAttribute("data-ggpp-sb-selecting", "1");
+        else sidenav?.removeAttribute("data-ggpp-sb-selecting");
         if (!selected.size) {
           bar?.remove();
           bar = null;
@@ -1291,8 +1296,12 @@ export default definePlugin({
         if (batchSyncRaf) cancelAnimationFrame(batchSyncRaf);
         selected.clear();
         bar?.remove();
-        gemini.qa(".ggpp-sb-selected").forEach((r) => r.classList.remove("ggpp-sb-selected"));
+        gemini.qa(".ggpp-sb-selected, [data-ggpp-sb-selected]").forEach((r) => {
+          r.classList.remove("ggpp-sb-selected");
+          r.removeAttribute("data-ggpp-sb-selected");
+        });
         gemini.sidenav()?.classList.remove("ggpp-sb-selecting");
+        gemini.sidenav()?.removeAttribute("data-ggpp-sb-selecting");
       });
     }
   },

@@ -40,7 +40,7 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
     defaultHidden: false,
     labelPattern: /^(?:export to (?:google )?docs?|[导導]出到\s*(?:google\s*)?文[档檔]|[汇匯]出至\s*(?:google\s*)?(?:文件|文[档檔]))$/i,
     testIdPattern: /(?:export[-_]?to[-_]?docs|docs[-_]?export)/i,
-    fontIcons: ["docs", "description", "article"],
+    fontIcons: ["docs", "docs_add_on"],
   },
   {
     id: "exportHistory",
@@ -337,11 +337,23 @@ export function matchBuiltInResponseItem(
   const fontIcon = (meta?.fontIcon ?? "").trim().toLowerCase();
   const includeFooter = meta?.includeFooter ?? true;
 
-  for (const def of RESPONSE_MENU_ITEMS) {
-    if (def.isFooter && !includeFooter) continue;
-    if (clean && def.labelPattern.test(clean)) return def;
-    if (testId && def.testIdPattern?.test(testId)) return def;
-    if (fontIcon && def.fontIcons?.includes(fontIcon)) return def;
+  if (clean) {
+    for (const def of RESPONSE_MENU_ITEMS) {
+      if (def.isFooter && !includeFooter) continue;
+      if (def.labelPattern.test(clean)) return def;
+    }
+  }
+  if (testId) {
+    for (const def of RESPONSE_MENU_ITEMS) {
+      if (def.isFooter && !includeFooter) continue;
+      if (def.testIdPattern?.test(testId)) return def;
+    }
+  }
+  if (fontIcon) {
+    for (const def of RESPONSE_MENU_ITEMS) {
+      if (def.isFooter && !includeFooter) continue;
+      if (def.fontIcons?.includes(fontIcon)) return def;
+    }
   }
   return null;
 }
@@ -401,6 +413,38 @@ function isElementHidden(el: ElementLike, hiddenClass: string): boolean {
   if (el.classList?.contains(hiddenClass)) return true;
   if (el.style?.display === "none") return true;
   return false;
+}
+
+/**
+ * Counts remaining visible items in a cleaned response overflow menu panel
+ * (visible interactive rows, moved Like/Star items, protected GG++ items, or
+ * visible non-divider model footer nodes). Used to avoid leaving an empty dark
+ * rounded pill on screen when every item in the menu has been hidden.
+ */
+export function countVisibleResponseMenuItems(
+  panel: ElementLike,
+  hiddenClass = "ggpp-rmc-hidden",
+): number {
+  const rows = panel.querySelectorAll ? Array.from(panel.querySelectorAll(RESPONSE_ROW_SEL)) : [];
+  let visible = 0;
+  for (const row of rows) {
+    if (isElementHidden(row, hiddenClass)) continue;
+    if (typeof row.closest === "function") {
+      const hiddenAnc = row.closest(`.${hiddenClass}, [hidden]`);
+      if (hiddenAnc && hiddenAnc !== panel) continue;
+    }
+    visible++;
+  }
+  if (visible > 0) return visible;
+
+  const contentRoot = panel.querySelector?.(".mat-mdc-menu-content") ?? panel;
+  const children = contentRoot.children ? Array.from(contentRoot.children) : [];
+  for (const child of children) {
+    if (isElementHidden(child, hiddenClass) || isResponseDividerElement(child)) continue;
+    const text = normalizeResponseMenuLabel(child.textContent ?? "");
+    if (text && MODEL_FOOTER_RE.test(text)) visible++;
+  }
+  return visible;
 }
 
 /**

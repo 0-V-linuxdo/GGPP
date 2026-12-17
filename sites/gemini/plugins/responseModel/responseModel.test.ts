@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   clearModelStoreForTest,
   getModelCatalog,
@@ -8,7 +8,7 @@ import {
   recordModelCapture,
   resolveModelLabel,
 } from "./parseModelInfo";
-import { extractPickerModelName, responseIdOfElement } from "./index";
+import { extractPickerModelName, responseIdOfElement, responseModelDef } from "./index";
 
 beforeEach(() => {
   clearModelStoreForTest();
@@ -192,5 +192,339 @@ describe("parseModelsFromResponse", () => {
         }),
       ),
     ).toBe("r_fedcba0987654321");
+  });
+});
+
+class FakeElement {
+  tagName: string;
+  attrs = new Map<string, string>();
+  children: FakeElement[] = [];
+  parentElement: FakeElement | null = null;
+  isConnected = true;
+  textContent = "";
+  title = "";
+  id = "";
+
+  constructor(tag: string, attrs: Record<string, string> = {}, text = "") {
+    this.tagName = tag.toUpperCase();
+    for (const [k, v] of Object.entries(attrs)) this.setAttribute(k, v);
+    if (text) this.textContent = text;
+  }
+
+  setAttribute(name: string, value: string) {
+    this.attrs.set(name, value);
+    if (name === "id") this.id = value;
+    if (name === "title") this.title = value;
+  }
+
+  getAttribute(name: string): string | null {
+    if (name === "id" && this.id) return this.id;
+    return this.attrs.get(name) ?? null;
+  }
+
+  append(...nodes: Array<FakeElement | string>) {
+    for (const n of nodes) {
+      if (typeof n === "string") {
+        this.textContent += n;
+      } else {
+        if (n.parentElement) {
+          n.parentElement.children = n.parentElement.children.filter((c) => c !== n);
+        }
+        n.parentElement = this;
+        this.children.push(n);
+      }
+    }
+  }
+
+  remove() {
+    if (!this.parentElement) return;
+    this.parentElement.children = this.parentElement.children.filter((c) => c !== this);
+    this.parentElement = null;
+  }
+
+  get firstElementChild(): FakeElement | null {
+    return this.children[0] ?? null;
+  }
+
+  matches(selector: string): boolean {
+    const trimmed = selector.trim();
+    if (trimmed.startsWith(":is(") && trimmed.endsWith(")")) {
+      return this.matches(trimmed.slice(4, -1));
+    }
+    return trimmed
+      .split(",")
+      .map((s) => s.trim())
+      .some((part) => {
+        if (part.startsWith(".")) {
+          const cls = (this.attrs.get("class") ?? "").split(/\s+/);
+          return cls.includes(part.slice(1));
+        }
+        const attrEq = part.match(/^\[([a-z0-9-]+)=['"]([^'"]+)['"]\]$/i);
+        if (attrEq) return this.getAttribute(attrEq[1]) === attrEq[2];
+        const attrHas = part.match(/^\[([a-z0-9-]+)\]$/i);
+        if (attrHas) return this.getAttribute(attrHas[1]) !== null;
+        return this.tagName.toLowerCase() === part.toLowerCase();
+      });
+  }
+
+  querySelector(selector: string): FakeElement | null {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+
+  querySelectorAll(selector: string): FakeElement[] {
+    const out: FakeElement[] = [];
+    const walk = (node: FakeElement) => {
+      for (const child of node.children) {
+        if (child.matches(selector)) out.push(child);
+        walk(child);
+      }
+    };
+    walk(this);
+    return out;
+  }
+
+  closest(selector: string): FakeElement | null {
+    let cur: FakeElement | null = this;
+    while (cur) {
+      if (cur.matches(selector)) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+}
+
+describe("ResponseModel plugin with running subagents", () => {
+  const origDocument = (globalThis as any).document;
+  const origNode = (globalThis as any).Node;
+  const origSvgElement = (globalThis as any).SVGElement;
+  const origMutationObserver = (globalThis as any).MutationObserver;
+
+  beforeEach(() => {
+    (globalThis as any).Node = FakeElement;
+    (globalThis as any).SVGElement = class {};
+    (globalThis as any).document = {
+      createElement: (tag: string) => new FakeElement(tag),
+    };
+    (globalThis as any).MutationObserver = class {
+      observe() {}
+      disconnect() {}
+    };
+  });
+
+  afterEach(() => {
+    (globalThis as any).document = origDocument;
+    (globalThis as any).Node = origNode;
+    (globalThis as any).SVGElement = origSvgElement;
+    (globalThis as any).MutationObserver = origMutationObserver;
+  });
+
+  function makeIslandResponse(opts: { turnId?: string; subagentText?: string; withActionBar?: boolean }) {
+    const resp = new FakeElement("section", { "data-test-id": "model-response" });
+    if (opts.turnId) {
+      resp.append(new FakeElement("div", { "data-model-response-turn-id": opts.turnId }, "Starting subagent..."));
+    }
+    if (opts.subagentText) {
+      resp.append(new FakeElement("div", { "data-testid": "subagent-status" }, opts.subagentText));
+    }
+    if (opts.withActionBar !== false) {
+      const actionBar = new FakeElement("div", { "data-testid": "chat-response-action-bar" });
+      const row = new FakeElement("div");
+      row.append(new FakeElement("button", { "aria-label": "Bad response" }));
+      row.append(new FakeElement("button", { "aria-label": "Copy" }));
+      row.append(new FakeElement("button", { "aria-label": "More" }));
+      actionBar.append(row);
+      resp.append(actionBar);
+    }
+    return resp;
+  }
+
+  function bootPlugin(opts: {
+    convId?: string | null;
+    pickerLabel?: string;
+    isGenerating?: () => boolean;
+    messages: () => Array<{ role: "user" | "model"; el: FakeElement }>;
+    responses: () => FakeElement[];
+  }) {
+    const listeners = new Map<string, Array<(...args: any[]) => void>>();
+    const registeredMenus: any[] = [];
+    const watchCbs: Array<(el: any) => void> = [];
+    const pickerBtn = new FakeElement("button", {
+      "data-testid": "bard-mode-menu-button",
+      "aria-label": `Model currently ${opts.pickerLabel ?? "4 Neon"}`,
+    });
+
+    const geminiMock = {
+      SEL: {
+        modelResponse: "[data-test-id='model-response']",
+        responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'])",
+        modeButton: "[data-testid='bard-mode-menu-button']",
+      },
+      q: (sel: string) => (sel === "[data-testid='bard-mode-menu-button']" ? pickerBtn : null),
+      qa: (sel: string) => (sel === "[data-test-id='model-response']" ? opts.responses() : []),
+      messages: opts.messages,
+      route: () => ({ conversationId: opts.convId ?? "c_subagent_123" }),
+      isGenerating: opts.isGenerating ?? (() => false),
+      watch: (_sel: string, cb: (el: any) => void) => {
+        watchCbs.push(cb);
+        for (const r of opts.responses()) cb(r);
+        return () => {};
+      },
+    };
+
+    const menusMock = {
+      register: (item: any) => {
+        registeredMenus.push(item);
+        return () => {};
+      },
+    };
+
+    const ctx = {
+      settings: { showInline: true, showInMenu: true, format: "name" },
+      css: () => {},
+      use: (name: string) => (name === "gemini" ? geminiMock : menusMock),
+      on: (ev: string, fn: (...args: any[]) => void) => {
+        const list = listeners.get(ev) ?? [];
+        list.push(fn);
+        listeners.set(ev, list);
+      },
+      setTimeout: (fn: () => void) => {
+        fn();
+        return 0;
+      },
+      cleanup: () => {},
+    };
+
+    responseModelDef.start(ctx as any);
+
+    const emit = (ev: string, ...args: any[]) => {
+      for (const fn of listeners.get(ev) ?? []) fn(...args);
+    };
+    const mountResponse = (el: FakeElement) => {
+      for (const cb of watchCbs) cb(el);
+    };
+
+    return { emit, mountResponse, registeredMenus };
+  }
+
+  test("shows model badge and More menu item while subagents are still running (before gemini:generating(false))", () => {
+    const userEl = new FakeElement("section", { "data-test-id": "user-query" }, "Run parallel analysis");
+    const respEl = makeIslandResponse({
+      turnId: "r_ab12cd3411111111",
+      subagentText: "1 subagent running",
+      withActionBar: true,
+    });
+    const responses: FakeElement[] = [];
+    let generating = false;
+
+    const { emit, mountResponse, registeredMenus } = bootPlugin({
+      pickerLabel: "4 Neon",
+      isGenerating: () => generating,
+      messages: () => [
+        { role: "user", el: userEl },
+        ...responses.map((el) => ({ role: "model" as const, el })),
+      ],
+      responses: () => responses,
+    });
+
+    // User sends prompt and generation starts; subagent stays running so gemini:generating(false) does NOT fire.
+    emit("gemini:send");
+    generating = true;
+    emit("gemini:generating", true);
+
+    responses.push(respEl);
+    mountResponse(respEl);
+
+    const badge = respEl.querySelector(".ggpp-reply-model");
+    expect(badge).not.toBeNull();
+    expect(badge?.textContent).toBe("4 Neon");
+    expect(badge?.title).toBe("Used 4 Neon model");
+    expect(getReplyModel("r_ab12cd3411111111")?.inferred).toBe(true);
+
+    // More (...) menu also resolves the model while subagent is running
+    const menuItem = registeredMenus[0];
+    expect(menuItem.when({ message: respEl })).toBe(true);
+    expect(menuItem.label({ message: respEl })).toBe("Used 4 Neon model");
+
+    // Server-confirmed metadata later upgrades the inferred fallback cleanly
+    emit("net:models", {
+      replies: [{ responseId: "r_ab12cd3411111111", modelName: "4 Neon", modelSlug: "gemini-4-neon" }],
+      catalog: [],
+    });
+    expect(getReplyModel("r_ab12cd3411111111")?.inferred).toBe(false);
+    expect(respEl.querySelector(".ggpp-reply-model")?.textContent).toBe("4 Neon");
+  });
+
+  test("shows model badge on a subagent-running response even before its response ID is stamped in the DOM", () => {
+    const userEl = new FakeElement("section", { "data-test-id": "user-query" }, "Investigate logs");
+    const respEl = makeIslandResponse({
+      subagentText: "1 subagent running",
+      withActionBar: true,
+    });
+    const responses: FakeElement[] = [respEl];
+
+    const { emit } = bootPlugin({
+      pickerLabel: "4 Neon",
+      isGenerating: () => true,
+      messages: () => [
+        { role: "user", el: userEl },
+        { role: "model", el: respEl },
+      ],
+      responses: () => responses,
+    });
+
+    // Already generating on mount (e.g., opened chat mid-subagent run) -> still renders badge without response ID
+    const badge = respEl.querySelector(".ggpp-reply-model");
+    expect(badge).not.toBeNull();
+    expect(badge?.textContent).toBe("4 Neon");
+
+    // Once the response ID mounts and server metadata arrives, it updates seamlessly
+    respEl.setAttribute("data-model-response-turn-id", "r_ef56ab7822222222");
+    emit("net:models", {
+      replies: [{ responseId: "r_ef56ab7822222222", modelName: "4 Carbon" }],
+      catalog: [],
+    });
+    expect(respEl.querySelector(".ggpp-reply-model")?.textContent).toBe("4 Carbon");
+    expect(respEl.querySelector(".ggpp-reply-model")?.title).toBe("Used 4 Carbon model");
+  });
+
+  test("does not mislabel earlier historical turns or idle chats with the current composer picker model", () => {
+    const oldUser = new FakeElement("section", { "data-test-id": "user-query" }, "Old question");
+    const oldResp = makeIslandResponse({ turnId: "r_1111222233333333", withActionBar: true });
+    const newUser = new FakeElement("section", { "data-test-id": "user-query" }, "New subagent task");
+    const activeResp = makeIslandResponse({
+      turnId: "r_4444555566666666",
+      subagentText: "2 subagents running",
+      withActionBar: true,
+    });
+
+    // Active turn is generating -> ONLY activeResp gets inferred picker model, NOT oldResp
+    bootPlugin({
+      pickerLabel: "4 Neon",
+      isGenerating: () => true,
+      messages: () => [
+        { role: "user", el: oldUser },
+        { role: "model", el: oldResp },
+        { role: "user", el: newUser },
+        { role: "model", el: activeResp },
+      ],
+      responses: () => [oldResp, activeResp],
+    });
+
+    expect(oldResp.querySelector(".ggpp-reply-model")).toBeNull();
+    expect(activeResp.querySelector(".ggpp-reply-model")?.textContent).toBe("4 Neon");
+
+    // Idle conversation -> unknown historical reply is NOT labeled from picker
+    clearModelStoreForTest();
+    const idleResp = makeIslandResponse({ turnId: "r_idle5555555555", withActionBar: true });
+    bootPlugin({
+      pickerLabel: "4 Neon",
+      isGenerating: () => false,
+      messages: () => [
+        { role: "user", el: oldUser },
+        { role: "model", el: idleResp },
+      ],
+      responses: () => [idleResp],
+    });
+    expect(idleResp.querySelector(".ggpp-reply-model")).toBeNull();
   });
 });

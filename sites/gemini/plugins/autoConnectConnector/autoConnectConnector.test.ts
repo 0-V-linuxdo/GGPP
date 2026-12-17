@@ -6,6 +6,7 @@ import {
   findMcpDialogAction,
   hasRelevantConnectorMutation,
   insertMentionProbe,
+  isBetterMentionsExcludedRow,
   matchesAllowlist,
   mergeDiscoveredConnectors,
   parseConnectorAllowlist,
@@ -367,5 +368,16 @@ describe("autoConnectConnector helpers", () => {
       alwaysVisible,
     );
     expect(hit?.kind).toBe("connect");
+  });
+
+  test("isBetterMentionsExcludedRow respects data-ggpp-bm-* attributes even when React wipes classes", () => {
+    expect(isBetterMentionsExcludedRow({ dataset: { ggppBmHidden: "1" } })).toBe(true);
+    expect(isBetterMentionsExcludedRow({ dataset: { ggppBmUnconnected: "1" } })).toBe(true);
+    expect(isBetterMentionsExcludedRow({ getAttribute: (k) => (k === "data-ggpp-bm-hidden" ? "1" : null) })).toBe(true);
+    expect(isBetterMentionsExcludedRow({ getAttribute: (k) => (k === "data-ggpp-bm-unconnected" ? "1" : null) })).toBe(true);
+    expect(isBetterMentionsExcludedRow({ classList: { contains: (c) => c === "ggpp-bm-hidden" } })).toBe(true);
+    expect(isBetterMentionsExcludedRow({ classList: { contains: (c) => c === "ggpp-bm-unconnected" } })).toBe(true);
+    expect(isBetterMentionsExcludedRow({ dataset: {}, getAttribute: () => null, classList: { contains: () => false } })).toBe(false);
+    expect(isBetterMentionsExcludedRow(null)).toBe(false);
   });
 });

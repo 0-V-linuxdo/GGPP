@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  countVisibleResponseMenuItems,
   findLikeButton,
   findOrphanedDividers,
   findStarButton,
@@ -804,5 +805,67 @@ describe("responseMenuCleaner Island UI fallback item alignment", () => {
     expect(strippedSel).toContain("[style*='font-variation-settings']");
     expect(label).toBe("Draft in Gmail");
     expect(shouldHideResponseItem(label, new Set(["hideDraftInGmail"]), "")).toBe(true);
+  });
+
+  test("matchBuiltInResponseItem prioritizes label/testId over fontIcon and avoids generic description/article false positives", () => {
+    // Explicit label always wins even if an earlier rule's fontIcon is present.
+    expect(matchBuiltInResponseItem("Draft in Gmail", { fontIcon: "docs" })?.settingKey).toBe("hideDraftInGmail");
+    expect(matchBuiltInResponseItem("Report legal issue", { fontIcon: "docs" })?.settingKey).toBe("hideReportLegal");
+    // Generic document icons ("description", "article") do not falsely hide unrelated items as Export to Docs.
+    expect(matchBuiltInResponseItem("Export to Markdown", { fontIcon: "description" })).toBeNull();
+    expect(matchBuiltInResponseItem("Read article", { fontIcon: "article" })).toBeNull();
+    // Specific Docs icons still work as localized fallback.
+    expect(matchBuiltInResponseItem("ドキュメントにエクスポート", { fontIcon: "docs" })?.settingKey).toBe("hideExportToDocs");
+    expect(matchBuiltInResponseItem("ドキュメントにエクスポート", { fontIcon: "docs_add_on" })?.settingKey).toBe("hideExportToDocs");
+  });
+
+  test("countVisibleResponseMenuItems detects empty panels when all rows are hidden vs visible siblings, moved items, or footer", () => {
+    const docsRow = makeNode("div", { attrs: { role: "menuitem" }, text: "Export to Docs" });
+    const gmailRow = makeNode("div", {
+      className: "ggpp-rmc-hidden",
+      attrs: { role: "menuitem" },
+      text: "Draft in Gmail",
+      hidden: true,
+    });
+    const panel = makeNode("div", {
+      attrs: { role: "menu" },
+      children: [docsRow, gmailRow],
+    });
+
+    // Only Draft in Gmail hidden -> Export to Docs still visible.
+    expect(countVisibleResponseMenuItems(panel)).toBe(1);
+
+    // Both hidden -> 0 visible items (triggers .ggpp-rmc-empty-panel collapse).
+    docsRow.classList.add("ggpp-rmc-hidden");
+    docsRow.hidden = true;
+    expect(countVisibleResponseMenuItems(panel)).toBe(0);
+
+    // Nested button inside a hidden menuitem does not falsely count as visible.
+    docsRow.append(makeNode("button", { text: "Inner" }));
+    expect(countVisibleResponseMenuItems(panel)).toBe(0);
+
+    // A visible moved Like item keeps the panel non-empty.
+    const movedLike = makeNode("button", {
+      className: "ggpp-rmc-moved-item",
+      attrs: { role: "menuitem", "data-ggpp-rmc-moved": "like" },
+      text: "Good response",
+    });
+    panel.append(movedLike);
+    expect(countVisibleResponseMenuItems(panel)).toBe(1);
+    movedLike.remove();
+
+    // A visible model footer also keeps the panel non-empty.
+    const footer = makeNode("div", { text: "Used 4 Neon model" });
+    panel.append(footer);
+    expect(countVisibleResponseMenuItems(panel)).toBe(1);
+    footer.classList.add("ggpp-rmc-hidden");
+    expect(countVisibleResponseMenuItems(panel)).toBe(0);
+  });
+
+  test("CSS guards wrapper collapsing against visible siblings and defines .ggpp-rmc-empty-panel", async () => {
+    const fs = await import("node:fs");
+    const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(src).toContain(':not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden)))');
+    expect(src).toContain(".ggpp-rmc-empty-panel");
   });
 });

@@ -129,6 +129,17 @@ describe("settingsMenuCleaner keyboard navigation skips hidden items", () => {
     expect(stepVisibleSettingsIndex(0, 2, "ArrowDown")).toBe(1);
     expect(stepVisibleSettingsIndex(1, 2, "ArrowDown")).toBe(0);
     expect(stepVisibleSettingsIndex(0, 2, "ArrowUp")).toBe(1);
+
+    // Also exclude rows marked only via data-ggpp-smc-hidden="1" (when React reconciles className).
+    const rAttrHidden = {
+      hidden: false,
+      style: { display: "" },
+      classList: { contains: () => false },
+      getAttribute: (k: string) => (k === "data-ggpp-smc-hidden" ? "1" : null),
+      closest: () => null,
+    };
+    const attrPanel = { querySelectorAll: () => [r1, rAttrHidden, r3] } as unknown as ParentNode;
+    expect(collectVisibleSettingsRows(attrPanel)).toEqual([r1 as unknown as HTMLElement, r3 as unknown as HTMLElement]);
   });
 
   test("isSettingsMenuPanel rejects [role='menu'] inside Island #at-mentions-v2-panel", () => {

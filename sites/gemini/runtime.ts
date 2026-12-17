@@ -120,6 +120,19 @@ export interface PluginInfo {
   neededBy: string[];
 }
 
+const DAY_MS = 86_400_000;
+
+function resolveFacadeUpdated(ggUpdated: unknown, updatedAt: unknown): string | undefined {
+  const str = typeof ggUpdated === "string" && ggUpdated ? ggUpdated : undefined;
+  const strMs = str ? Date.parse(str.length === 10 ? `${str}T00:00:00Z` : str) : NaN;
+  const numMs = typeof updatedAt === "number" && Number.isFinite(updatedAt) && updatedAt > 0 ? updatedAt : undefined;
+  if (numMs != null && (!Number.isFinite(strMs) || numMs > strMs)) {
+    const iso = new Date(numMs).toISOString();
+    return numMs % DAY_MS === 0 ? iso.slice(0, 10) : iso;
+  }
+  return str;
+}
+
 export class KernelFacade {
   constructor(readonly U: UsppLike) {}
 
@@ -185,12 +198,7 @@ export class KernelFacade {
         : schema
           ? { ...schema }
           : undefined,
-      updated:
-        typeof p.ggUpdated === "string" && p.ggUpdated
-          ? p.ggUpdated
-          : typeof p.updatedAt === "number" && Number.isFinite(p.updatedAt)
-            ? new Date(p.updatedAt).toISOString().slice(0, 10)
-            : undefined,
+      updated: resolveFacadeUpdated(p.ggUpdated, p.updatedAt),
       liveSettings: !!p.ggLiveSettings,
       start: () => {},
     } as PluginDef;

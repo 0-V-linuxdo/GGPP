@@ -7,6 +7,7 @@ import type { GeminiApi } from "../gemini";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
 import { placeSidenavSettingsEntry } from "./placeSidenavSettingsEntry";
+import { DAY_MS as DAY, RECENT_DAYS, sortRecentPlugins } from "./recentSort";
 import { settingField } from "./fields";
 import css from "./settings.css";
 
@@ -40,9 +41,7 @@ export interface SettingsUiApi {
 type Category = "Favorites" | "Recent" | "All" | Tag;
 type Filter = "all" | "enabled" | "disabled";
 
-const RECENT_DAYS = 7;
 const NEW_DAYS = 2;
-const DAY = 86_400_000;
 
 export default definePlugin({
   id: "settings",
@@ -316,11 +315,8 @@ export default definePlugin({
         switch (category) {
           case "Favorites":
             return [{ items: favorites.map((id) => all.find((p) => p.def.id === id)).filter((p): p is PluginInfo => !!p) }];
-          case "Recent": {
-            const cutoff = Date.now() - RECENT_DAYS * DAY;
-            const stamp = (p: PluginInfo) => (p.def.updated ? Date.parse(p.def.updated) : 0);
-            return [{ items: all.filter((p) => stamp(p) >= cutoff).sort((a, b) => stamp(b) - stamp(a) || byName(a, b)) }];
-          }
+          case "Recent":
+            return [{ items: sortRecentPlugins(all) }];
           case "All":
             return [
               { items: pinFirst(all.filter((p) => !p.def.required)) },

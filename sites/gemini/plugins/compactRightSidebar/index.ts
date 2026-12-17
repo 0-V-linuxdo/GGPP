@@ -63,14 +63,24 @@ const EXCLUDED_CONTROL_SEL = [
   "[data-sidenav-island-root]",
   "[data-test-id='side-nav']",
   "[data-test-id='side-nav-open-button']",
+  "[data-testid='side-nav-open-button']",
   "[data-test-id='side-nav-close-button']",
+  "[data-testid='side-nav-close-button']",
   "input-container",
   "[data-chat-composer-dock]",
   "user-query",
   "[data-test-id='user-query']",
+  "[data-testid='user-query']",
   "model-response",
   "[data-test-id='model-response']",
+  "[data-testid='model-response']",
   ".cdk-overlay-container",
+  "[data-base-ui-portal]",
+  "[data-floating-ui-portal]",
+  "[role='dialog']",
+  "[role='alertdialog']",
+  "[role='menu']",
+  "[role='listbox']",
   "a[href*='accounts.google.com']",
   "[class*='gb_']",
   "[data-test-id='conversation-actions-menu-icon-button']",
@@ -329,11 +339,45 @@ const CONVERSATION_MENU_BTN_SEL =
 const ISLAND_HEADER_FALLBACK_SEL =
   "header, [role='banner'], remy-plan-pill, [data-test-id*='plan-pill' i], [data-testid*='plan-pill' i]";
 
-const KNOWN_RIGHT_PANEL_LABEL_RE =
-  /^(?:getting started|open side panel|close side panel|side panel|computer|open computer|show computer|view computer|hide computer|sandbox|virtual machine|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦|开始使用|開始使用|打开侧边面板|開啟側邊面板)$/i;
+const ISLAND_PAGE_CONTAINER_SEL =
+  "[data-chat-island-root], declared-route-island-page, [data-chat-container]";
 
-function isTopRightHeaderCandidate(btn: Element): boolean {
-  if (isExcludedTopBarControl(btn)) return false;
+const ACTIVE_CONVERSATION_SEL =
+  "user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-testid='latest-turn-exchange'], [data-testid='user-prompt-content'], [data-model-response-turn-id]";
+
+const KNOWN_RIGHT_PANEL_LABEL_RE =
+  /^(?:getting started|open side panel|close side panel|side panel|computer|open computer|show computer|view computer|hide computer|sandbox|virtual machine|plan|files|tasks|progress|workspace|activity|artifacts|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦|开始使用|開始使用|快速入门|快速入門|打开侧边面板|開啟側邊面板|侧边面板|側邊面板|计划|計劃|文件|檔案|任务|任務|进度|進度|工作区|工作區)$/i;
+
+function matchesKnownRightPanelLabel(btn: Element): boolean {
+  const text = extractButtonVisibleText(btn);
+  if (text && KNOWN_RIGHT_PANEL_LABEL_RE.test(text)) return true;
+  const origAria = btn.getAttribute?.(RSB_ORIG_ARIA_ATTR)?.trim() ?? "";
+  const curAria = btn.getAttribute?.("aria-label")?.trim() ?? "";
+  if ((origAria && KNOWN_RIGHT_PANEL_LABEL_RE.test(origAria)) || (curAria && KNOWN_RIGHT_PANEL_LABEL_RE.test(curAria))) {
+    return true;
+  }
+  const origTitle = btn.getAttribute?.(RSB_ORIG_TITLE_ATTR)?.trim() ?? "";
+  const curTitle = btn.getAttribute?.("title")?.trim() ?? "";
+  if ((origTitle && KNOWN_RIGHT_PANEL_LABEL_RE.test(origTitle)) || (curTitle && KNOWN_RIGHT_PANEL_LABEL_RE.test(curTitle))) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Check whether `btn` is visibly positioned in the top-right header strip.
+ * Returns `null` when layout geometry is unavailable (e.g. headless unit-test mocks).
+ */
+function isInTopRightHeaderStrip(btn: Element): boolean | null {
+  if (typeof btn.getBoundingClientRect !== "function" || typeof window === "undefined" || !(window.innerWidth > 0)) {
+    return null;
+  }
+  const r = btn.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return false;
+  return r.top >= 0 && r.top < 96 && r.height >= 20 && r.height <= 56 && r.left > window.innerWidth * 0.5;
+}
+
+function hasStrongRightPanelSignal(btn: Element): boolean {
   if (btn.getAttribute?.(RSB_ATTR) === "1") return true;
   if (isComputerEntryButton(btn)) return true;
   try {
@@ -341,13 +385,16 @@ function isTopRightHeaderCandidate(btn: Element): boolean {
   } catch {
     /* ignore */
   }
-  const text = extractButtonVisibleText(btn);
-  if (text && KNOWN_RIGHT_PANEL_LABEL_RE.test(text)) return true;
-  if (typeof btn.getBoundingClientRect === "function" && typeof window !== "undefined" && window.innerWidth > 0) {
-    const r = btn.getBoundingClientRect();
-    if (r.width >= 36 && r.height >= 24 && r.height <= 48 && r.top >= 0 && r.top < 84 && r.right > window.innerWidth * 0.55) {
-      return isRightSidebarEntryCandidate(btn);
-    }
+  return matchesKnownRightPanelLabel(btn);
+}
+
+function isTopRightHeaderCandidate(btn: Element, hasConversation: boolean): boolean {
+  if (isExcludedTopBarControl(btn)) return false;
+  const inStrip = isInTopRightHeaderStrip(btn);
+  if (inStrip === false) return false;
+  if (hasStrongRightPanelSignal(btn)) return true;
+  if (inStrip === true && hasConversation) {
+    return isRightSidebarEntryCandidate(btn);
   }
   return false;
 }
@@ -398,14 +445,37 @@ export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLE
     }
   }
 
-  // Final Island UI fallback for top-right pills (e.g. "Getting started" / "Computer") outside <header> when no menu button is mounted.
+  // Final Island UI fallback for plain-div top-right pills (e.g. "Computer" / "Getting started")
+  // inside [data-chat-island-root], declared-route-island-page, [data-chat-container], or body
+  // when neither <header> nor conversation-actions-menu-icon-button is mounted.
   try {
-    for (const islandRoot of root.querySelectorAll?.<HTMLElement>("[data-chat-island-root]") ?? []) {
-      const hasConversation = !!islandRoot.querySelector?.("user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response']");
-      if (!hasConversation) continue;
-      for (const btn of islandRoot.querySelectorAll?.<HTMLElement>("button, [role='button']") ?? []) {
-        if (out.includes(btn)) continue;
-        if (isTopRightHeaderCandidate(btn)) out.push(btn);
+    const hasConversation = !!root.querySelector?.(ACTIVE_CONVERSATION_SEL);
+    const siblingScopes = new Set<Element>();
+    const scanRoots: ParentNode[] = [root];
+    for (const islandRoot of root.querySelectorAll?.<HTMLElement>(ISLAND_PAGE_CONTAINER_SEL) ?? []) {
+      if (!scanRoots.includes(islandRoot)) scanRoots.push(islandRoot);
+    }
+    const seenButtons = new Set<HTMLElement>(out);
+    for (const scanRoot of scanRoots) {
+      for (const btn of scanRoot.querySelectorAll?.<HTMLElement>("button, [role='button']") ?? []) {
+        if (seenButtons.has(btn)) continue;
+        if (!isTopRightHeaderCandidate(btn, hasConversation)) continue;
+        seenButtons.add(btn);
+        out.push(btn);
+        const parent = btn.parentElement;
+        if (isSafeTopBarScope(parent, "bard-mode-switcher")) {
+          siblingScopes.add(parent);
+        }
+      }
+    }
+    // Include sibling right-panel pills sharing the same safe top-right container (e.g. dynamic task/plan titles).
+    for (const parent of siblingScopes) {
+      for (const sib of parent.querySelectorAll?.<HTMLElement>("button, [role='button']") ?? []) {
+        if (seenButtons.has(sib)) continue;
+        if (isInTopRightHeaderStrip(sib) === false) continue;
+        if (!isRightSidebarEntryCandidate(sib)) continue;
+        seenButtons.add(sib);
+        out.push(sib);
       }
     }
   } catch {
@@ -608,20 +678,40 @@ export default definePlugin({
       }
     `);
 
-    const trackedHosts = new Set<HTMLElement>();
+    const observedContainers = new Map<HTMLElement, MutationObserver>();
+    const ATTR_FILTER = ["aria-label", "title", "data-test-id", "data-testid", "fonticon", "data-mat-icon-name", "svgicon", "name"];
+    const HOT_MUTATION_SEL =
+      "user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], #ggpp-layer, [data-chat-composer-dock], input-container";
+
     let syncScheduled = false;
+    const observeHost = (host: HTMLElement) => {
+      if (observedContainers.has(host)) return;
+      const mo = new MutationObserver(scheduleSync);
+      mo.observe(host, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ATTR_FILTER,
+      });
+      observedContainers.set(host, mo);
+    };
+
     const sync = () => {
       syncScheduled = false;
-      for (const host of Array.from(trackedHosts)) {
-        if (!host.isConnected) trackedHosts.delete(host);
-      }
-      if (trackedHosts.size > 0) {
-        for (const host of trackedHosts) {
-          syncRightSidebarButtons(host);
+      for (const [host, mo] of Array.from(observedContainers)) {
+        if (!host.isConnected) {
+          mo.disconnect();
+          observedContainers.delete(host);
         }
-        return;
       }
       syncRightSidebarButtons(document);
+      for (const btn of document.querySelectorAll<HTMLElement>(`[${RSB_ATTR}="1"]`)) {
+        const parent = btn.parentElement;
+        if (parent && isSafeTopBarScope(parent, "bard-mode-switcher")) {
+          observeHost(parent);
+        }
+      }
     };
 
     const scheduleSync = () => {
@@ -632,19 +722,11 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.topBar, (topBar) => {
-        trackedHosts.add(topBar);
-        sync();
-        const mo = new MutationObserver(scheduleSync);
-        mo.observe(topBar, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-          attributes: true,
-          attributeFilter: ["aria-label", "title", "data-test-id", "data-testid", "fonticon", "data-mat-icon-name", "svgicon", "name"],
-        });
+        observeHost(topBar);
+        scheduleSync();
         return () => {
-          mo.disconnect();
-          trackedHosts.delete(topBar);
+          observedContainers.get(topBar)?.disconnect();
+          observedContainers.delete(topBar);
         };
       }),
     );
@@ -657,51 +739,60 @@ export default definePlugin({
         }
         const gp = p.parentElement;
         const host = isSafeTopBarScope(gp, "bard-mode-switcher") ? (gp as HTMLElement) : (p as HTMLElement);
-        trackedHosts.add(host);
+        observeHost(host);
         scheduleSync();
-        const mo = new MutationObserver(scheduleSync);
-        mo.observe(host, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-          attributes: true,
-          attributeFilter: ["aria-label", "title", "data-test-id", "data-testid", "fonticon", "data-mat-icon-name", "svgicon", "name"],
-        });
         return () => {
-          mo.disconnect();
-          trackedHosts.delete(host);
+          observedContainers.get(host)?.disconnect();
+          observedContainers.delete(host);
         };
       }),
     );
     ctx.cleanup(
       gemini.watch(ISLAND_HEADER_FALLBACK_SEL, (host) => {
         if (!isSafeTopBarScope(host, "bard-mode-switcher")) return;
-        trackedHosts.add(host);
+        observeHost(host);
         scheduleSync();
-        const mo = new MutationObserver(scheduleSync);
-        mo.observe(host, {
-          childList: true,
-          subtree: true,
-          characterData: true,
-          attributes: true,
-          attributeFilter: ["aria-label", "title", "data-test-id", "data-testid", "fonticon", "data-mat-icon-name", "svgicon", "name"],
-        });
         return () => {
-          mo.disconnect();
-          trackedHosts.delete(host);
+          observedContainers.get(host)?.disconnect();
+          observedContainers.delete(host);
         };
       }),
     );
+    ctx.cleanup(
+      gemini.watch(ISLAND_PAGE_CONTAINER_SEL, () => {
+        scheduleSync();
+      }),
+    );
+
+    // Lightweight body observer to catch plain-div Island UI top-right pills (e.g. "Computer" / "Getting started")
+    // mounted or re-rendered outside <header> / <top-bar-actions> during navigation or streaming.
+    if (typeof MutationObserver !== "undefined" && document.body) {
+      const bodyMo = new MutationObserver((records) => {
+        for (const rec of records) {
+          if (rec.type !== "childList" || (!rec.addedNodes.length && !rec.removedNodes.length)) continue;
+          const target = rec.target instanceof Element ? rec.target : null;
+          if (target?.closest(HOT_MUTATION_SEL)) continue;
+          scheduleSync();
+          return;
+        }
+      });
+      bodyMo.observe(document.body, { childList: true, subtree: true });
+      ctx.cleanup(() => bodyMo.disconnect());
+    }
+
     ctx.on("gemini:route", () => {
       scheduleSync();
       ctx.setTimeout(sync, 350);
       ctx.setTimeout(sync, 900);
     });
+    ctx.on("gemini:response-start", scheduleSync);
+    ctx.on("gemini:response-end", scheduleSync);
 
     sync();
 
     ctx.cleanup(() => {
-      trackedHosts.clear();
+      for (const mo of observedContainers.values()) mo.disconnect();
+      observedContainers.clear();
       document.querySelectorAll<HTMLElement>(`[${RSB_ATTR}="1"]`).forEach(restoreRightSidebarButton);
       document.querySelectorAll<HTMLElement>(`[${RSB_WRAP_ATTR}="1"]`).forEach((el) => el.removeAttribute(RSB_WRAP_ATTR));
     });

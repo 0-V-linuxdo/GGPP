@@ -19,7 +19,7 @@ export default definePlugin({
     const gemini = ctx.use<GeminiApi>("gemini");
     const w = `${ctx.settings.width}rem`;
     ctx.css(`
-      .ggpp-wide { max-width: ${w} !important; }
+      .ggpp-wide, [data-ggpp-wide="1"] { max-width: ${w} !important; }
       /* Gemini also caps each block inside a reply (paragraphs, lists, code) and centers it. */
       model-response message-content .markdown > *,
       model-response message-content .markdown :is(p, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, table, pre, code-block, hr, response-element, .table-block-component),
@@ -37,6 +37,7 @@ export default definePlugin({
         const max = getComputedStyle(el).maxWidth;
         if (max !== "none" && max !== "100%") {
           el.classList.add("ggpp-wide");
+          el.setAttribute("data-ggpp-wide", "1");
           marked.add(el);
         }
       }
@@ -59,6 +60,11 @@ export default definePlugin({
       widen(gemini.q(gemini.SEL.inputArea), gemini.SEL.composer);
     };
     ctx.cleanup(gemini.watch(`${gemini.SEL.conversationTurn}, ${gemini.SEL.inputArea}`, () => void nextFrame(scan)));
-    ctx.cleanup(() => marked.forEach((el) => el.classList.remove("ggpp-wide")));
+    ctx.cleanup(() =>
+      marked.forEach((el) => {
+        el.classList.remove("ggpp-wide");
+        el.removeAttribute("data-ggpp-wide");
+      }),
+    );
   },
 });

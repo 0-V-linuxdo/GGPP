@@ -85,10 +85,52 @@ function convertSettings(U: UsppLike, schema: SettingsSchema | undefined) {
   return U.definePluginSettings(def);
 }
 
-function updatedAt(updated?: string): number | undefined {
+const DAY_MS = 86_400_000;
+
+function readBuildPluginUpdated(): Record<string, number> | undefined {
+  try {
+    return __GGPP_PLUGIN_UPDATED__;
+  } catch {
+    return undefined;
+  }
+}
+
+const BUILD_PLUGIN_UPDATED = readBuildPluginUpdated();
+
+export function parseUpdatedStamp(updated?: string): number | undefined {
   if (!updated) return undefined;
   const t = Date.parse(updated.length === 10 ? `${updated}T00:00:00Z` : updated);
   return Number.isFinite(t) ? t : undefined;
+}
+
+export function formatUpdatedStamp(ms?: number, fallback?: string): string | undefined {
+  if (typeof ms === "number" && Number.isFinite(ms) && ms > 0) {
+    const iso = new Date(ms).toISOString();
+    return ms % DAY_MS === 0 ? iso.slice(0, 10) : iso;
+  }
+  return fallback;
+}
+
+/**
+ * Resolve a plugin's effective last-updated timestamp by combining its manual
+ * `def.updated` metadata with build-time git/working-tree timestamps (taking the
+ * newest). Required infrastructure plugins are not auto-stamped.
+ */
+export function resolvePluginUpdated(
+  id: string,
+  manualUpdated?: string,
+  required?: boolean,
+  buildMap: Record<string, number> | undefined = BUILD_PLUGIN_UPDATED,
+): { updatedAt?: number; ggUpdated?: string } {
+  const manualMs = parseUpdatedStamp(manualUpdated);
+  const rawBuild = !required && buildMap ? buildMap[id] : undefined;
+  const buildMs = typeof rawBuild === "number" && Number.isFinite(rawBuild) && rawBuild > 0 ? rawBuild : undefined;
+  const bestMs =
+    manualMs != null && buildMs != null ? Math.max(manualMs, buildMs) : (buildMs ?? manualMs);
+  return {
+    updatedAt: bestMs,
+    ggUpdated: bestMs != null ? formatUpdatedStamp(bestMs, manualUpdated) : manualUpdated,
+  };
 }
 
 /** Convert a GG++ PluginDef into a Userscript++ plugin factory. */
@@ -102,6 +144,7 @@ export function definePlugin<S extends SettingsSchema>(def: GgPluginDef<S>) {
         ? U.StartAt.Init
         : U.StartAt.SiteReady;
 
+    const resolvedUpdated = resolvePluginUpdated(def.id, def.updated, def.required);
     return U.definePlugin({
       name: def.id,
       description: def.description,
@@ -114,8 +157,8 @@ export function definePlugin<S extends SettingsSchema>(def: GgPluginDef<S>) {
       dependencies: def.dependencies,
       startAt,
       settings,
-      updatedAt: updatedAt(def.updated),
-      ggUpdated: def.updated,
+      updatedAt: resolvedUpdated.updatedAt,
+      ggUpdated: resolvedUpdated.ggUpdated,
       ggDisplayName: def.name,
       ggIcon: def.icon,
       ggLiveSettings: !!def.liveSettings,

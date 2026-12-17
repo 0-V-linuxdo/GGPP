@@ -29,6 +29,28 @@ export function stepVisibleSettingsIndex(
   return currentIndex < 0 || currentIndex >= count ? count - 1 : (currentIndex - 1 + count) % count;
 }
 
+const SMC_HIDDEN_ATTR = "data-ggpp-smc-hidden";
+const SMC_ROW_ATTR = "data-ggpp-smc-row";
+const SMC_HAS_TRAIL_ATTR = "data-ggpp-smc-has-trail";
+
+function isSmcHidden(el: {
+  classList?: { contains?: (c: string) => boolean };
+  getAttribute?: (name: string) => string | null;
+  dataset?: { ggppSmcHidden?: string };
+}): boolean {
+  return (
+    !!el.classList?.contains?.("ggpp-smc-hidden") ||
+    el.getAttribute?.(SMC_HIDDEN_ATTR) === "1" ||
+    el.dataset?.ggppSmcHidden === "1"
+  );
+}
+
+function setSmcHidden(el: HTMLElement, hidden: boolean): void {
+  el.classList.toggle("ggpp-smc-hidden", hidden);
+  if (hidden) el.setAttribute(SMC_HIDDEN_ATTR, "1");
+  else el.removeAttribute(SMC_HIDDEN_ATTR);
+}
+
 export function collectVisibleSettingsRows(panel: ParentNode): HTMLElement[] {
   let rows: HTMLElement[] = [];
   try {
@@ -38,7 +60,7 @@ export function collectVisibleSettingsRows(panel: ParentNode): HTMLElement[] {
   }
   return rows.filter((row) => {
     if (row.hidden) return false;
-    if (row.classList?.contains("ggpp-smc-hidden")) return false;
+    if (isSmcHidden(row)) return false;
     if (typeof row.closest === "function" && row.closest(".ggpp-smc-revealed-group, .ggpp-smc-hidden-bar")) {
       return false;
     }
@@ -57,10 +79,13 @@ const CSS = `
   opacity: 0;
   animation: ggpp-smc-reveal-fallback 0s 120ms forwards;
 }
-.ggpp-smc-hidden:not(.ggpp-native-item) {
+.ggpp-smc-hidden:not(.ggpp-native-item),
+[${SMC_HIDDEN_ATTR}="1"]:not(.ggpp-native-item),
+:is(div, span, li):not([role="menu"]):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content):not(.desktop-settings-menu):not(#ggpp-layer):not([data-ggpp-smc-ready="1"]):has(> :is(.ggpp-smc-hidden, [${SMC_HIDDEN_ATTR}="1"]):not(.ggpp-native-item):only-child) {
   display: none !important;
 }
-.ggpp-smc-row {
+.ggpp-smc-row,
+[${SMC_ROW_ATTR}="1"] {
   position: relative !important;
 }
 .ggpp-smc-hide-btn {
@@ -85,10 +110,12 @@ const CSS = `
   transition: opacity 0.12s ease, color 0.1s ease, background 0.1s ease;
   z-index: 5;
 }
-.ggpp-smc-row:not(.ggpp-smc-has-trail) > .ggpp-smc-hide-btn {
+.ggpp-smc-row:not(.ggpp-smc-has-trail) > .ggpp-smc-hide-btn,
+[${SMC_ROW_ATTR}="1"]:not([${SMC_HAS_TRAIL_ATTR}="1"]) > .ggpp-smc-hide-btn {
   right: 12px;
 }
 .ggpp-smc-row:hover > .ggpp-smc-hide-btn,
+[${SMC_ROW_ATTR}="1"]:hover > .ggpp-smc-hide-btn,
 .ggpp-smc-hide-btn:focus-visible {
   opacity: 1;
   pointer-events: auto;
@@ -351,7 +378,7 @@ export default definePlugin({
       const openPanel = Array.from(document.querySelectorAll<HTMLElement>(SETTINGS_PANEL_SEL)).find(
         (p) => isVisible(p) && isSettingsMenuPanel(p) && !isNestedOverlayMenu(p, document),
       );
-      if (!openPanel || !openPanel.querySelector(".ggpp-smc-hidden")) return;
+      if (!openPanel || !openPanel.querySelector(`.ggpp-smc-hidden, [${SMC_HIDDEN_ATTR}='1']`)) return;
       const rows = collectVisibleSettingsRows(openPanel);
       if (!rows.length) return;
       e.preventDefault();
@@ -383,6 +410,9 @@ export default definePlugin({
         const label = extractRowText(row);
         if (!label || isProtectedGgppRow(row, label)) {
           row.classList.remove("ggpp-smc-hidden", "ggpp-smc-row", "ggpp-smc-has-trail");
+          row.removeAttribute(SMC_HIDDEN_ATTR);
+          row.removeAttribute(SMC_ROW_ATTR);
+          row.removeAttribute(SMC_HAS_TRAIL_ATTR);
           row.querySelector(":scope > .ggpp-smc-hide-btn")?.remove();
           rowHiddenMap.set(row, false);
           if (row.parentElement) parents.add(row.parentElement);
@@ -394,14 +424,18 @@ export default definePlugin({
           hiddenCount++;
           hiddenRows.push({ el: row, label });
         }
-        row.classList.toggle("ggpp-smc-hidden", hidden);
+        setSmcHidden(row, hidden);
         rowHiddenMap.set(row, hidden);
         if (row.parentElement) parents.add(row.parentElement);
 
         const existingBtn = row.querySelector<HTMLElement>(":scope > .ggpp-smc-hide-btn");
         if (ctx.settings.quickHideButton && !hidden) {
+          const hasTrail = rowHasTrailingIndicator(row);
           row.classList.add("ggpp-smc-row");
-          row.classList.toggle("ggpp-smc-has-trail", rowHasTrailingIndicator(row));
+          row.setAttribute(SMC_ROW_ATTR, "1");
+          row.classList.toggle("ggpp-smc-has-trail", hasTrail);
+          if (hasTrail) row.setAttribute(SMC_HAS_TRAIL_ATTR, "1");
+          else row.removeAttribute(SMC_HAS_TRAIL_ATTR);
           const btnSig = `${label}|${hidden ? 1 : 0}`;
           if (!existingBtn || existingBtn.dataset.ggppSmcSig !== btnSig) {
             existingBtn?.remove();
@@ -465,6 +499,8 @@ export default definePlugin({
         } else {
           existingBtn?.remove();
           row.classList.remove("ggpp-smc-row", "ggpp-smc-has-trail");
+          row.removeAttribute(SMC_ROW_ATTR);
+          row.removeAttribute(SMC_HAS_TRAIL_ATTR);
         }
       }
 
@@ -483,7 +519,7 @@ export default definePlugin({
         const emptyHeaderIndices = findEmptySectionHeaderIndices(classified);
         children.forEach((child, idx) => {
           if (classified[idx].kind === "header") {
-            child.classList.toggle("ggpp-smc-hidden", emptyHeaderIndices.has(idx));
+            setSmcHidden(child, emptyHeaderIndices.has(idx));
           }
         });
         // Hide orphaned native dividers (leading, trailing right before GG++ footer/revealed group, or consecutive).
@@ -501,7 +537,7 @@ export default definePlugin({
             else prevVisibleWasDivider = true;
             continue;
           }
-          if (!c.classList.contains("ggpp-smc-hidden")) {
+          if (!isSmcHidden(c)) {
             seenVisible = true;
             prevVisibleWasDivider = false;
           }
@@ -514,10 +550,10 @@ export default definePlugin({
             if (!hasVisibleAfter) dividerOrphan.add(i);
             continue;
           }
-          if (!c.classList.contains("ggpp-smc-hidden")) hasVisibleAfter = true;
+          if (!isSmcHidden(c)) hasVisibleAfter = true;
         }
         children.forEach((child, idx) => {
-          if (isDiv[idx]) child.classList.toggle("ggpp-smc-hidden", dividerOrphan.has(idx));
+          if (isDiv[idx]) setSmcHidden(child, dividerOrphan.has(idx));
         });
       }
 
@@ -746,9 +782,15 @@ export default definePlugin({
     ctx.cleanup(() => {
       mo.disconnect();
       document.querySelectorAll(".ggpp-smc-hide-btn, .ggpp-smc-revealed-group, .ggpp-smc-footer").forEach((el) => el.remove());
-      document.querySelectorAll(".ggpp-smc-hidden, .ggpp-smc-row, .ggpp-smc-has-trail").forEach((el) => {
-        el.classList.remove("ggpp-smc-hidden", "ggpp-smc-row", "ggpp-smc-has-trail");
-      });
+      document
+        .querySelectorAll(`.ggpp-smc-hidden, .ggpp-smc-row, .ggpp-smc-has-trail, [${SMC_HIDDEN_ATTR}], [${SMC_ROW_ATTR}], [${SMC_HAS_TRAIL_ATTR}], [data-ggpp-smc-ready]`)
+        .forEach((el) => {
+          el.classList.remove("ggpp-smc-hidden", "ggpp-smc-row", "ggpp-smc-has-trail");
+          el.removeAttribute(SMC_HIDDEN_ATTR);
+          el.removeAttribute(SMC_ROW_ATTR);
+          el.removeAttribute(SMC_HAS_TRAIL_ATTR);
+          el.removeAttribute("data-ggpp-smc-ready");
+        });
     });
   },
 });

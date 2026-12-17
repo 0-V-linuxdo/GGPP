@@ -13,6 +13,7 @@ import {
   normalizeTurnOrResponseHex,
   persistFallbackTimestamp,
   resolveConsistentFallbackFromStamps,
+  resolveModelStoredTimestamp,
   resolveUserStoredTimestamp,
   shouldAutoStampLiveModelResponse,
   shouldAutoStampLiveUserQuery,
@@ -765,5 +766,66 @@ describe("buildUserFallbackKey & chronological guard", () => {
       matchedKey: `${base}#1`,
       fromNewBucket: false,
     });
+  });
+
+  test("isStableDomId rejects React 19 useId and Base UI / Radix / Spark framework DOM IDs", () => {
+    expect(isStableDomId("base-ui-_r_1a_")).toBe(false);
+    expect(isStableDomId("base-ui-_r_123_")).toBe(false);
+    expect(isStableDomId("_r_12a_")).toBe(false);
+    expect(isStableDomId(":r1a:")).toBe(false);
+    expect(isStableDomId("radix-_r_123_")).toBe(false);
+    expect(isStableDomId("floating-ui-123")).toBe(false);
+    expect(isStableDomId("react-aria-1234")).toBe(false);
+    expect(isStableDomId("spark-thinking-0")).toBe(false);
+    expect(isStableDomId("collapsible-panel-1")).toBe(false);
+    expect(isStableDomId("chat-turn-001")).toBe(false);
+    expect(isStableDomId("r_eb13b992a05c9c6f")).toBe(true);
+    expect(isStableDomId("eb13b992a05c9c6f")).toBe(true);
+    expect(isStableDomId("550e8400-e29b-41d4-a716-446655440000")).toBe(true);
+  });
+
+  test("resolveModelStoredTimestamp detects day-old poisoned model stamps and self-heals from paired user prompt", () => {
+    const dec16Stale = Date.UTC(2026, 11, 16, 12, 39, 0);
+    const dec17User = Date.UTC(2026, 11, 17, 14, 6, 0);
+    const dec17Next = Date.UTC(2026, 11, 17, 14, 7, 0);
+
+    // Poisoned stable key from Dec 16 after a Dec 17 paired user prompt -> self-heal to user + 1s
+    expect(
+      resolveModelStoredTimestamp({
+        stored: dec16Stale,
+        isFallback: false,
+        inMessageList: true,
+        prevTimestamp: dec17User,
+        nextTimestamp: dec17Next,
+        ownerUserTimestamp: dec17User,
+        allowHealFromOwner: true,
+      }),
+    ).toEqual({ timestamp: dec17User + 1000, corrupted: true });
+
+    // Secondary reply in the same turn should drop corrupted stamp rather than backfilling user + 1s
+    expect(
+      resolveModelStoredTimestamp({
+        stored: dec16Stale,
+        isFallback: false,
+        inMessageList: true,
+        prevTimestamp: dec17User,
+        nextTimestamp: dec17Next,
+        ownerUserTimestamp: dec17User,
+        allowHealFromOwner: false,
+      }),
+    ).toEqual({ timestamp: undefined, corrupted: true });
+
+    // Legitimate historical reply from Dec 16 followed by a Dec 17 turn (with Dec 16 owner user) stays intact
+    expect(
+      resolveModelStoredTimestamp({
+        stored: dec16Stale,
+        isFallback: false,
+        inMessageList: true,
+        prevTimestamp: dec16Stale - 2000,
+        nextTimestamp: dec17Next,
+        ownerUserTimestamp: dec16Stale - 1000,
+        allowHealFromOwner: true,
+      }),
+    ).toEqual({ timestamp: dec16Stale, corrupted: false });
   });
 });
