@@ -16,7 +16,7 @@ export function settingField(
   const head = h(
     "div",
     { class: "ggpp-field-head" },
-    h("div", { class: "ggpp-field-label" }, def.label, def.restartNeeded && h("span", { class: "ggpp-pill ggpp-pill-warn", title: "Takes effect after a reload" }, "reload")),
+    h("div", { class: "ggpp-field-label" }, def.label, def.restartNeeded && h("span", { class: "ggpp-pill ggpp-pill-warn", "data-ggpp-tooltip": "Takes effect after a reload", "data-ggpp-tooltip-pos": "above" }, "reload")),
     def.description && h("div", { class: "ggpp-field-desc" }, def.description),
   );
   const row = h("div", { class: `ggpp-field ggpp-field-${def.type}`, dataset: { key } }, head);

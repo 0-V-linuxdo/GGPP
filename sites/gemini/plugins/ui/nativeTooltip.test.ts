@@ -130,5 +130,15 @@ describe("RecentTopics Google four-color tonal palette", () => {
     expect(cssSrc).toContain("border-radius: 8px;");
     expect(cssSrc).toContain("white-space: normal;");
     expect(cssSrc).toContain("overflow-wrap: break-word;");
+    expect(cssSrc).toContain("transition: opacity 0.08s");
+  });
+
+  test("GG++ tooltips use unified near-instant hover delay matching native buttons", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const uiSrc = readFileSync(resolve(here, "index.ts"), "utf8");
+    const usageSrc = readFileSync(resolve(here, "../usageDisplay/index.ts"), "utf8");
+    expect(uiSrc).toContain("const delay = Date.now() < tipWarmUntil ? 0 : 40;");
+    expect(usageSrc).toContain("showDelayMs: 40,");
+    expect(usageSrc).toContain("hideDelayMs: 80,");
   });
 });

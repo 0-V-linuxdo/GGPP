@@ -386,8 +386,8 @@ export default definePlugin({
         "position:fixed;z-index:2147483200;box-sizing:border-box;max-width:min(22rem,calc(100vw - 16px));padding:6px 12px;border-radius:10px;background:var(--gem-sys-color--inverse-surface, var(--ggpp-tooltip-bg, #303030));color:var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg, #f2f2f2));box-shadow:0 2px 6px rgb(0 0 0 / 22%);font:500 12px/18px var(--ggpp-font);white-space:pre-wrap;",
       gapPx: 8,
       viewportMarginPx: 8,
-      showDelayMs: 200,
-      hideDelayMs: 100,
+      showDelayMs: 40,
+      hideDelayMs: 80,
       preferredPlacement: "above",
       interactive: false,
     });
@@ -656,7 +656,8 @@ export default definePlugin({
           {
             class: "ggpp-btn ggpp-btn-primary",
             type: "button",
-            title: "刷新用量",
+            "data-ggpp-tooltip": "刷新用量",
+            "data-ggpp-tooltip-pos": "above",
             "aria-label": "刷新用量",
             disabled: replaying || undefined,
             onclick: () => {
@@ -684,7 +685,8 @@ export default definePlugin({
           "default",
         );
         clear.disabled = !log.length;
-        clear.title = "Clear usage history";
+        clear.setAttribute("data-ggpp-tooltip", "Clear usage history");
+        clear.setAttribute("data-ggpp-tooltip-pos", "above");
         clear.setAttribute("aria-label", "Clear usage history");
 
         const diagTable = h(

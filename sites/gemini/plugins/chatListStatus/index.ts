@@ -578,7 +578,11 @@ export default definePlugin({
           mark.textContent = "";
         }
         const nextTitle = s === "live" ? "Replying…" : s === "done" ? "New reply" : "Ended with an error";
-        if (mark.title !== nextTitle) mark.title = nextTitle;
+        if (mark.getAttribute?.("data-ggpp-tooltip") !== nextTitle) {
+          mark.setAttribute?.("data-ggpp-tooltip", nextTitle);
+          mark.setAttribute?.("data-ggpp-tooltip-pos", "above");
+          if (mark.hasAttribute?.("title")) mark.removeAttribute?.("title");
+        }
       }
     }
 

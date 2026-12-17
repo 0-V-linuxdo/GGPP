@@ -579,7 +579,8 @@ export default definePlugin({
                 type: "button",
                 class: "ggpp-smc-unhide-btn",
                 "aria-label": `Unhide ${item.label}`,
-                title: `Unhide ${item.label}`,
+                "data-ggpp-tooltip": `Unhide ${item.label}`,
+                "data-ggpp-tooltip-pos": "above",
                 onpointerdown: preventClose,
                 onmousedown: preventClose,
                 onclick: (e: MouseEvent) => {

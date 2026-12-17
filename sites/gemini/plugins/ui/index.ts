@@ -114,7 +114,7 @@ export default definePlugin({
       } else {
         tipWarmUntil = Date.now() + 350;
         tipEl.classList.remove("ggpp-in");
-        tipHideTimer = setTimeout(finishHide, 110);
+        tipHideTimer = setTimeout(finishHide, 80);
       }
     };
 
@@ -161,8 +161,12 @@ export default definePlugin({
         showTipFor(el);
         return;
       }
-      const delay = Date.now() < tipWarmUntil ? 40 : 280;
-      tipShowTimer = setTimeout(() => showTipFor(el), delay);
+      const delay = Date.now() < tipWarmUntil ? 0 : 40;
+      if (delay === 0) {
+        showTipFor(el);
+      } else {
+        tipShowTimer = setTimeout(() => showTipFor(el), delay);
+      }
     };
 
     document.addEventListener(

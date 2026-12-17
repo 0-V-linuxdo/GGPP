@@ -351,10 +351,18 @@ export const responseModelDef = {
       if (existing) {
         if (existing.textContent !== text) existing.textContent = text;
         if (existing.title !== usedTitle) existing.title = usedTitle;
+        if (existing.getAttribute("data-ggpp-tooltip") !== usedTitle) {
+          existing.setAttribute("data-ggpp-tooltip", usedTitle);
+          existing.setAttribute("data-ggpp-tooltip-pos", "above");
+        }
         if (existing.parentElement !== host) host.append(existing);
         return;
       }
-      const badge = h("span", { class: BADGE_CLASS, title: usedTitle }, text);
+      const badge = h(
+        "span",
+        { class: BADGE_CLASS, title: usedTitle, "data-ggpp-tooltip": usedTitle, "data-ggpp-tooltip-pos": "above" },
+        text,
+      );
       host.append(badge);
     };
 

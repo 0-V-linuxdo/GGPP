@@ -2604,7 +2604,8 @@ export default definePlugin({
                 type: "button",
                 class: "ggpp-bm-unhide-btn",
                 "aria-label": `Unhide ${row.label}`,
-                title: `Unhide ${row.label}`,
+                "data-ggpp-tooltip": `Unhide ${row.label}`,
+                "data-ggpp-tooltip-pos": "above",
                 onpointerdown: preventFocusLoss,
                 onmousedown: preventFocusLoss,
                 onclick: (e: MouseEvent) => {

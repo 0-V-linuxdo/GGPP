@@ -333,7 +333,7 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
   box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
   opacity: 0;
   transform: scale(0.94);
-  transition: opacity 0.12s cubic-bezier(0, 0, 0.2, 1), transform 0.12s cubic-bezier(0, 0, 0.2, 1);
+  transition: opacity 0.08s cubic-bezier(0, 0, 0.2, 1), transform 0.08s cubic-bezier(0, 0, 0.2, 1);
 }
 #ggpp-layer .ggpp-mat-tooltip.ggpp-in {
   opacity: 1;
