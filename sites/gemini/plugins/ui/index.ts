@@ -96,18 +96,27 @@ export default definePlugin({
     };
 
     let tipAnchor: HTMLElement | null = null;
+    let tipPending: HTMLElement | null = null;
     let tipShowTimer: ReturnType<typeof setTimeout> | undefined;
     let tipHideTimer: ReturnType<typeof setTimeout> | undefined;
     let tipWarmUntil = 0;
 
-    const hideTip = (immediate = false) => {
+    const cancelPendingTip = () => {
       clearTimeout(tipShowTimer);
+      tipShowTimer = undefined;
+      tipPending = null;
+    };
+
+    const hideTip = (immediate = false) => {
+      cancelPendingTip();
       clearTimeout(tipHideTimer);
+      tipHideTimer = undefined;
       if (!tipAnchor && tipEl.hidden) return;
       const finishHide = () => {
         tipEl.classList.remove("ggpp-in");
         tipEl.hidden = true;
         tipAnchor = null;
+        tipHideTimer = undefined;
       };
       if (immediate) {
         finishHide();
@@ -119,6 +128,7 @@ export default definePlugin({
     };
 
     const showTipFor = (target: HTMLElement) => {
+      cancelPendingTip();
       const label = (target.getAttribute("data-ggpp-tooltip") ?? "").trim();
       if (!label || !target.isConnected) {
         hideTip(true);
@@ -126,6 +136,7 @@ export default definePlugin({
       }
       if (target.hasAttribute("title")) target.removeAttribute("title");
       clearTimeout(tipHideTimer);
+      tipHideTimer = undefined;
       ensureLayer();
       tipAnchor = target;
       tipEl.textContent = label;
@@ -155,8 +166,10 @@ export default definePlugin({
       if (el.hasAttribute("title")) el.removeAttribute("title");
       const label = (el.getAttribute("data-ggpp-tooltip") ?? "").trim();
       if (!label) return;
-      clearTimeout(tipShowTimer);
+      if (tipPending === el && tipShowTimer !== undefined) return;
+      cancelPendingTip();
       clearTimeout(tipHideTimer);
+      tipHideTimer = undefined;
       if (tipAnchor === el && !tipEl.hidden) {
         showTipFor(el);
         return;
@@ -165,6 +178,7 @@ export default definePlugin({
       if (delay === 0) {
         showTipFor(el);
       } else {
+        tipPending = el;
         tipShowTimer = setTimeout(() => showTipFor(el), delay);
       }
     };
@@ -176,16 +190,21 @@ export default definePlugin({
         const t = eventElement(e.target)?.closest?.<HTMLElement>("[data-ggpp-tooltip]");
         if (t) scheduleTip(t);
         else if (tipAnchor) hideTip(false);
+        else if (tipPending) cancelPendingTip();
       },
       { capture: true, signal: ctx.signal },
     );
     document.addEventListener(
       "pointerout",
       (e: PointerEvent) => {
-        if (!tipAnchor) return;
+        const active = tipAnchor ?? tipPending;
+        if (!active) return;
         const related = e.relatedTarget as Node | null;
-        if (related && tipAnchor.contains(related)) return;
-        if ((e.target as Node | null) && tipAnchor.contains(e.target as Node)) hideTip(false);
+        if (related && active.contains(related)) return;
+        if ((e.target as Node | null) && active.contains(e.target as Node)) {
+          if (tipAnchor) hideTip(false);
+          else cancelPendingTip();
+        }
       },
       { capture: true, signal: ctx.signal },
     );
@@ -256,7 +275,7 @@ export default definePlugin({
         ),
         h(
           "button",
-          { class: "ggpp-toast-x", "data-ggpp-tooltip": "Dismiss", "aria-label": "Dismiss", onclick: (e: Event) => (e.stopPropagation(), close()) },
+          { class: "ggpp-toast-x", "data-ggpp-tooltip": "Dismiss", "data-ggpp-tooltip-pos": "above", "aria-label": "Dismiss", onclick: (e: Event) => (e.stopPropagation(), close()) },
           icon(I.x, 14),
         ),
       );
@@ -405,7 +424,7 @@ export default definePlugin({
           { class: "ggpp-modal-head" },
           o.icon && icon(o.icon, 20),
           h("h2", null, o.title),
-          h("button", { class: "ggpp-icon-btn", type: "button", "data-ggpp-tooltip": "Close", "aria-label": "Close", onclick: close }, icon(I.x, 18)),
+          h("button", { class: "ggpp-icon-btn", type: "button", "data-ggpp-tooltip": "Close", "data-ggpp-tooltip-pos": "above", "aria-label": "Close", onclick: close }, icon(I.x, 18)),
         ),
         body,
         o.footer && h("footer", { class: "ggpp-modal-foot" }, o.footer as any),
@@ -643,6 +662,8 @@ export default definePlugin({
           if (!el.getAttribute("aria-label")) el.setAttribute("aria-label", text);
         } else {
           el.removeAttribute("data-ggpp-tooltip");
+          el.removeAttribute("data-ggpp-tooltip-pos");
+          if (tipAnchor === el || tipPending === el) hideTip(true);
         }
       },
       menu: openMenu,

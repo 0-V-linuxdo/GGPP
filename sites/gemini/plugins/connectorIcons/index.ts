@@ -141,7 +141,8 @@ function createConnectorBadge(
           : resolved.kind === "preset"
             ? resolved.presetId
             : resolved.source,
-      title: raw,
+      "data-ggpp-tooltip": raw,
+      "data-ggpp-tooltip-pos": "above",
       "aria-label": raw,
       style: `--ggpp-ci-color: ${resolved.color}`,
     },
@@ -538,9 +539,15 @@ export default definePlugin({
         chip.removeAttribute("data-ggpp-ci-sig");
         chip.removeAttribute("data-ggpp-ci-source");
         chip.removeAttribute("data-ggpp-ci-fallback");
-        if (chip.getAttribute("data-ggpp-ci-added-title") === "1") {
-          chip.removeAttribute("title");
-          chip.removeAttribute("data-ggpp-ci-added-title");
+        if (chip.getAttribute("data-ggpp-ci-added-tooltip") === "1") {
+          chip.removeAttribute("data-ggpp-tooltip");
+          chip.removeAttribute("data-ggpp-tooltip-pos");
+          chip.removeAttribute("data-ggpp-ci-added-tooltip");
+          const origTitle = chip.getAttribute("data-ggpp-ci-orig-title");
+          if (origTitle !== null) {
+            chip.setAttribute("title", origTitle);
+            chip.removeAttribute("data-ggpp-ci-orig-title");
+          }
         }
       }
       enhancedChips.clear();
@@ -650,9 +657,15 @@ export default definePlugin({
         chip.setAttribute("data-ggpp-ci-sig", sig);
         if (isFallbackPlugIcon(resolved)) chip.setAttribute("data-ggpp-ci-fallback", "1");
         else chip.removeAttribute("data-ggpp-ci-fallback");
-        if (!chip.getAttribute("title")) {
-          chip.setAttribute("title", `@${clean}`);
-          chip.setAttribute("data-ggpp-ci-added-title", "1");
+        if (!chip.getAttribute("data-ggpp-tooltip")) {
+          const existingTitle = chip.getAttribute("title");
+          if (existingTitle) {
+            chip.setAttribute("data-ggpp-ci-orig-title", existingTitle);
+            chip.removeAttribute("title");
+          }
+          chip.setAttribute("data-ggpp-tooltip", existingTitle || `@${clean}`);
+          chip.setAttribute("data-ggpp-tooltip-pos", "above");
+          chip.setAttribute("data-ggpp-ci-added-tooltip", "1");
         }
         enhancedChips.add(chip);
       }

@@ -701,12 +701,15 @@ export default definePlugin({
     });
     const listEl = h("div", { class: "ggpp-em-list" });
     const footerHint = h("span", {}, "↑↓ · Enter · Esc");
+    const syncTip = t("从主输入框的 @ 菜单同步选项", "Sync options from main composer's @ menu");
     const syncFooterBtn = h(
       "button",
       {
         type: "button",
         class: "ggpp-em-icon-btn",
-        title: t("从主输入框的 @ 菜单同步选项", "Sync options from main composer's @ menu"),
+        "data-ggpp-tooltip": syncTip,
+        "data-ggpp-tooltip-pos": "above",
+        "aria-label": syncTip,
       },
       icon(REFRESH_ICON, 12),
       h("span", {}, t("同步", "Sync")),

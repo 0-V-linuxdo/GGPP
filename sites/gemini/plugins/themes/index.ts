@@ -201,7 +201,7 @@ export default definePlugin({
                       "div",
                       { class: "ggpp-card-head" },
                       h("span", { class: "ggpp-card-icon" }, icon(I.palette, 16)),
-                      h("span", { class: "ggpp-card-name", title: t.url ?? t.name }, t.name || t.url),
+                      h("span", { class: "ggpp-card-name", "data-ggpp-tooltip": t.url ?? t.name, "data-ggpp-tooltip-pos": "above" }, t.name || t.url),
                       h("span", { class: "ggpp-spacer" }),
                       t.url
                         ? ui.iconButton(I.copy, "Copy URL", () => void navigator.clipboard.writeText(t.url!))

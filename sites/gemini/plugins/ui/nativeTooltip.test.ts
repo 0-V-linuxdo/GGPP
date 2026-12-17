@@ -141,4 +141,20 @@ describe("RecentTopics Google four-color tonal palette", () => {
     expect(usageSrc).toContain("showDelayMs: 40,");
     expect(usageSrc).toContain("hideDelayMs: 80,");
   });
+
+  test("settings, chatBar, and ui avoid raw OS title attributes and cancel pending hover timers on pointerout", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const uiSrc = readFileSync(resolve(here, "index.ts"), "utf8");
+    const settingsSrc = readFileSync(resolve(here, "../settings/index.ts"), "utf8");
+    const chatBarSrc = readFileSync(resolve(here, "../chatBar/index.ts"), "utf8");
+
+    expect(settingsSrc).not.toContain("{ class: `ggpp-badge ${cls}`, title }");
+    expect(settingsSrc).not.toContain('class: "ggpp-card-name", title:');
+    expect(settingsSrc).not.toContain("{ title: lockReason }");
+    expect(settingsSrc).not.toContain('class: "ggpp-card-desc", title:');
+    expect(settingsSrc).not.toContain('class: "ggpp-hint", title:');
+    expect(chatBarSrc).not.toContain("? { title: tip }");
+    expect(uiSrc).toContain("const active = tipAnchor ?? tipPending;");
+    expect(uiSrc).toContain("else if (tipPending) cancelPendingTip();");
+  });
 });

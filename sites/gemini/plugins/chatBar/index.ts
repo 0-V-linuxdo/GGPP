@@ -89,7 +89,7 @@ export default definePlugin({
               class: `ggpp-chatbar-btn${b.active?.() ? " ggpp-active" : ""}`,
               type: "button",
               ...(usesOwnTooltip
-                ? { title: tip }
+                ? {}
                 : { "data-ggpp-tooltip": tip, "data-ggpp-tooltip-pos": "above" }),
               "aria-label": b.title,
               dataset: { ggppButton: b.id },

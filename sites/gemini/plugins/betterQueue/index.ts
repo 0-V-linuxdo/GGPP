@@ -1062,6 +1062,12 @@ export default definePlugin({
       requestAnimationFrame(() => input.focus());
     }
 
+    const qIconBtn = (paths: string | string[], label: string, onClick: (e: MouseEvent) => void) => {
+      const btn = ui.iconButton(paths, label, onClick);
+      btn.setAttribute("data-ggpp-tooltip-pos", "above");
+      return btn;
+    };
+
     function row(k: string, it: Item, i: number, items: Item[]) {
       const m = models();
       const attNames = (it.attachments ?? []).map((a) => a.name).filter(Boolean);
@@ -1073,8 +1079,8 @@ export default definePlugin({
         h(
           "div",
           { class: "ggpp-q-main" },
-          it.quote && h("span", { class: "ggpp-q-quote", title: it.quote }, `↳ ${it.quote}`),
-          displayText && h("span", { class: "ggpp-q-text", title: displayText }, displayText),
+          it.quote && h("span", { class: "ggpp-q-quote", "data-ggpp-tooltip": it.quote, "data-ggpp-tooltip-pos": "above" }, `↳ ${it.quote}`),
+          displayText && h("span", { class: "ggpp-q-text", "data-ggpp-tooltip": displayText, "data-ggpp-tooltip-pos": "above" }, displayText),
         ),
         it.attachments?.length &&
           h(
@@ -1138,12 +1144,12 @@ export default definePlugin({
             icon(I.clock, 12),
             h("span", { class: "ggpp-q-timer-text" }, formatCountdown(Math.max(0, it.sendAt - Date.now()))),
           ),
-        ui.iconButton(I.clock, it.sendAt ? "Edit countdown timer" : "Set countdown timer", (e) => {
+        qIconBtn(I.clock, it.sendAt ? "Edit countdown timer" : "Set countdown timer", (e) => {
           e.preventDefault();
           e.stopPropagation();
           openCountdownModal(k, it.id);
         }),
-        ui.iconButton(I.edit, "Edit queued message", async (e) => {
+        qIconBtn(I.edit, "Edit queued message", async (e) => {
           e.preventDefault();
           e.stopPropagation();
           const text = await ui.prompt({ title: "Edit queued message", value: it.text, multiline: true });
@@ -1153,20 +1159,20 @@ export default definePlugin({
         replying() &&
           items.length > 1 &&
           i > 0 &&
-          ui.iconButton(["M12 19V8", "M7 13l5-5 5 5", "M5 5h14"], "Move to top (send next)", (e) => {
+          qIconBtn(["M12 19V8", "M7 13l5-5 5 5", "M5 5h14"], "Move to top (send next)", (e) => {
             e.preventDefault();
             e.stopPropagation();
             paused.delete(k);
             setList(k, move(list(k), it.id, 0));
           }),
-        ui.iconButton(["M12 19V5", "M5 12l7-7 7 7"], "Send now", (e) => {
+        qIconBtn(["M12 19V5", "M5 12l7-7 7 7"], "Send now", (e) => {
           e.preventDefault();
           e.stopPropagation();
           stoppedAt = 0;
           paused.delete(k);
           void sendItem(k, it, { immediate: true });
         }),
-        ui.iconButton(I.x, "Remove from queue", (e) => {
+        qIconBtn(I.x, "Remove from queue", (e) => {
           e.preventDefault();
           e.stopPropagation();
           setList(k, list(k).filter((x) => x.id !== it.id));
@@ -1277,12 +1283,12 @@ export default definePlugin({
                 },
                 "primary",
               ),
-            ui.iconButton(I.trash, "Clear queue", async (e) => {
+            qIconBtn(I.trash, "Clear queue", async (e) => {
               e.preventDefault();
               e.stopPropagation();
               if (await ui.confirm({ title: "Clear queue", body: `Remove ${items.length} queued message(s)?`, confirm: "Clear", danger: true })) setList(k, []);
             }),
-            ui.iconButton(collapsed ? ["M18 15l-6-6-6 6"] : I.chevronDown, "Toggle queued messages", (e) => {
+            qIconBtn(collapsed ? ["M18 15l-6-6-6 6"] : I.chevronDown, "Toggle queued messages", (e) => {
               e.preventDefault();
               e.stopPropagation();
               collapsed = !collapsed;

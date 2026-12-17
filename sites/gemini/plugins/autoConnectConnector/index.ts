@@ -760,12 +760,15 @@ export default definePlugin({
               { class: "ggpp-acc-chips" },
               ...discovered.map((name) => {
                 const added = currentLower.has(name.toLowerCase());
+                const chipLabel = added ? `Remove ${name}` : `Add ${name}`;
                 return h(
                   "button",
                   {
                     type: "button",
                     class: `ggpp-acc-chip${added ? " is-added" : ""}`,
-                    title: added ? `Remove ${name}` : `Add ${name}`,
+                    "data-ggpp-tooltip": chipLabel,
+                    "data-ggpp-tooltip-pos": "above",
+                    "aria-label": chipLabel,
                     onclick: () => toggleConnector(name),
                   },
                   icon(added ? I.check : I.plus, 12),

@@ -608,7 +608,8 @@ export default definePlugin({
               {
                 class: "ggpp-ms-chip",
                 type: "button",
-                title: m.hint ? `${m.name} — ${m.hint}` : m.name,
+                "data-ggpp-tooltip": m.hint ? `${m.name} — ${m.hint}` : m.name,
+                "data-ggpp-tooltip-pos": "above",
                 "aria-pressed": String(isCurrent(m)),
                 dataset: { mode: m.id },
                 onclick: (e: Event) => {

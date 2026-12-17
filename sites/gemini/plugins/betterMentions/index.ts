@@ -1427,6 +1427,7 @@ export default definePlugin({
           "仅在主图标为 SVG 且未设置深色模式图标链接时生效；深色模式下自动反色适配",
           "Only applies when the main icon is an SVG and no dark-mode icon URL is set; auto-inverts in dark mode.",
         ),
+        "above",
       );
       const adaptiveSwitch = ui.switch(svgAdaptive, (checked) => {
         svgAdaptive = checked;
@@ -1535,6 +1536,7 @@ export default definePlugin({
           ui.tooltip(
             btn,
             isCustom ? t(`${item.name}（长按删除）`, `${item.name} (long-press to remove)`) : item.name,
+            "above",
           );
 
           let longPressTimer: ReturnType<typeof setTimeout> | null = null;
@@ -1677,7 +1679,8 @@ export default definePlugin({
               type: "button",
               class: "ggpp-bm-preset-btn",
               dataset: { id: p.id },
-              title: p.label,
+              "data-ggpp-tooltip": p.label,
+              "data-ggpp-tooltip-pos": "above",
               "aria-label": p.label,
               onclick: () => {
                 selectedPresetId = p.id;
@@ -2335,7 +2338,8 @@ export default definePlugin({
                   class: "ggpp-bm-sec-hide-btn",
                   dataset: { ggppBmSig: hideSig },
                   "aria-label": hideTip,
-                  title: hideTip,
+                  "data-ggpp-tooltip": hideTip,
+                  "data-ggpp-tooltip-pos": "above",
                 },
                 icon(I.eyeOff, 14),
               );
@@ -2649,7 +2653,8 @@ export default definePlugin({
                   type: "button",
                   class: "ggpp-bm-unhide-btn",
                   "aria-label": zh ? `恢复显示 ${secInfo.label}` : `Unhide ${secInfo.label} section`,
-                  title: zh ? `恢复显示 ${secInfo.label}` : `Unhide ${secInfo.label} section`,
+                  "data-ggpp-tooltip": zh ? `恢复显示 ${secInfo.label}` : `Unhide ${secInfo.label} section`,
+                  "data-ggpp-tooltip-pos": "above",
                   onpointerdown: preventFocusLoss,
                   onmousedown: preventFocusLoss,
                   onclick: (e: MouseEvent) => {

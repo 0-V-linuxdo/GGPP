@@ -470,7 +470,7 @@ export default definePlugin({
                   },
                 },
                 h("span", { class: "ggpp-stars-role" }, s.role === "user" ? "You" : "Gemini"),
-                h("span", { class: "ggpp-stars-text", title: s.snippet }, s.snippet),
+                h("span", { class: "ggpp-stars-text", "data-ggpp-tooltip": s.snippet, "data-ggpp-tooltip-pos": "above" }, s.snippet),
                 h(
                   "button",
                   {
@@ -478,6 +478,7 @@ export default definePlugin({
                     type: "button",
                     "aria-pressed": "true",
                     "data-ggpp-tooltip": "Unstar",
+                    "data-ggpp-tooltip-pos": "above",
                     "aria-label": "Unstar",
                     onclick: (e: Event) => {
                       e.stopPropagation();

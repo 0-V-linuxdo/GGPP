@@ -447,7 +447,8 @@ export default definePlugin({
                 class: "ggpp-smc-hide-btn",
                 dataset: { ggppSmcSig: btnSig },
                 "aria-label": hidden ? `Unhide ${label}` : `Hide ${label}`,
-                title: hidden ? `Unhide ${label}` : `Hide ${label}`,
+                "data-ggpp-tooltip": hidden ? `Unhide ${label}` : `Hide ${label}`,
+                "data-ggpp-tooltip-pos": "above",
               },
               icon(I.eyeOff, 13),
             );

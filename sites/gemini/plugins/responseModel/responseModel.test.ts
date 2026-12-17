@@ -437,7 +437,9 @@ describe("ResponseModel plugin with running subagents", () => {
     const badge = respEl.querySelector(".ggpp-reply-model");
     expect(badge).not.toBeNull();
     expect(badge?.textContent).toBe("4 Neon");
-    expect(badge?.title).toBe("Used 4 Neon model");
+    expect(badge?.getAttribute("data-ggpp-tooltip")).toBe("Used 4 Neon model");
+    expect(badge?.getAttribute("data-ggpp-tooltip-pos")).toBe("above");
+    expect(badge?.getAttribute("title")).toBeNull();
     expect(getReplyModel("r_ab12cd3411111111")?.inferred).toBe(true);
 
     // More (...) menu also resolves the model while subagent is running
@@ -484,7 +486,9 @@ describe("ResponseModel plugin with running subagents", () => {
       catalog: [],
     });
     expect(respEl.querySelector(".ggpp-reply-model")?.textContent).toBe("4 Carbon");
-    expect(respEl.querySelector(".ggpp-reply-model")?.title).toBe("Used 4 Carbon model");
+    expect(respEl.querySelector(".ggpp-reply-model")?.getAttribute("data-ggpp-tooltip")).toBe("Used 4 Carbon model");
+    expect(respEl.querySelector(".ggpp-reply-model")?.getAttribute("data-ggpp-tooltip-pos")).toBe("above");
+    expect(respEl.querySelector(".ggpp-reply-model")?.getAttribute("title")).toBeNull();
   });
 
   test("does not mislabel earlier historical turns or idle chats with the current composer picker model", () => {

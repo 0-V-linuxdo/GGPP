@@ -810,7 +810,8 @@ export default definePlugin({
                       class: "ggpp-ac-remove-btn",
                       role: "button",
                       tabindex: -1,
-                      title: zh ? "从列表移除" : "Remove from list",
+                      "data-ggpp-tooltip": zh ? "从列表移除" : "Remove from list",
+                      "data-ggpp-tooltip-pos": "above",
                       "aria-label": zh ? `从列表移除 ${name}` : `Remove ${name} from list`,
                       onclick: (ev: MouseEvent) => {
                         ev.preventDefault();

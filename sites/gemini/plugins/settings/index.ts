@@ -368,7 +368,7 @@ export default definePlugin({
             ? `Needed by ${p.neededBy.map((n) => kernel.plugin(n)?.def.name ?? n).join(", ")}`
             : "";
         const badge = (paths: string[], title: string, cls = "") =>
-          h("span", { class: `ggpp-badge ${cls}`, title }, icon(paths, 14));
+          h("span", { class: `ggpp-badge ${cls}`, "data-ggpp-tooltip": title, "data-ggpp-tooltip-pos": "above" }, icon(paths, 14));
         const toggle = (on: boolean) => {
           void kernel.setEnabled(id, on).then(() => {
             if (p.def.requiresRestart) void noteRestart(id);
@@ -384,7 +384,7 @@ export default definePlugin({
             "div",
             { class: "ggpp-card-head" },
             h("span", { class: "ggpp-card-icon" }, icon(p.def.icon ?? I.puzzle, 16)),
-            h("span", { class: "ggpp-card-name", title: p.def.name }, p.def.name),
+            h("span", { class: "ggpp-card-name", "data-ggpp-tooltip": p.def.name, "data-ggpp-tooltip-pos": "above" }, p.def.name),
             crashed && badge(I.ban, `This plugin failed to start${p.error ? `: ${p.error}` : ""}`, "ggpp-badge-err"),
             p.def.required && badge(I.info, "This plugin is required for GG++ to work"),
             p.def.requiresRestart && badge(I.reset, "Needs a page reload to fully apply"),
@@ -407,9 +407,13 @@ export default definePlugin({
                 pinned,
               ),
             hasVisibleSettings(p) && ui.iconButton(I.settings, "Settings", () => openPluginDialog(id)),
-            h("span", { title: lockReason }, ui.switch(p.enabled || p.implicit, toggle, locked)),
+            h(
+              "span",
+              lockReason ? { "data-ggpp-tooltip": lockReason, "data-ggpp-tooltip-pos": "above" } : null,
+              ui.switch(p.enabled || p.implicit, toggle, locked),
+            ),
           ),
-          h("p", { class: "ggpp-card-desc", title: p.def.description }, p.def.description),
+          h("p", { class: "ggpp-card-desc", ...(p.def.description ? { "data-ggpp-tooltip": p.def.description, "data-ggpp-tooltip-pos": "above" } : {}) }, p.def.description),
           (p.def.authors?.length || isNew(p)) &&
             h(
               "footer",
@@ -458,7 +462,7 @@ export default definePlugin({
         for (const b of nav.querySelectorAll<HTMLElement>(".ggpp-nav-item")) b.classList.toggle("ggpp-on", b.dataset.tab === tab.id);
         const body = h("div", { class: "ggpp-pane-body" });
         pane.replaceChildren(
-          h("header", { class: "ggpp-pane-head" }, h("h3", null, tab.label), tab.hint && h("span", { class: "ggpp-hint", title: tab.hint }, icon(I.info, 16))),
+          h("header", { class: "ggpp-pane-head" }, h("h3", null, tab.label), tab.hint && h("span", { class: "ggpp-hint", "data-ggpp-tooltip": tab.hint, "data-ggpp-tooltip-pos": "above" }, icon(I.info, 16))),
           body,
         );
         try {

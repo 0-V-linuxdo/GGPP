@@ -78,7 +78,7 @@ export function extractDomModelInfo(message: Element | null | undefined): ReplyM
     message.querySelector?.<HTMLElement>(`.${BADGE_CLASS}`) ??
     turn?.querySelector?.<HTMLElement>(`.${BADGE_CLASS}`);
   if (badge) {
-    const titleStr = (badge.title || badge.getAttribute?.("title") || "").trim();
+    const titleStr = (badge.getAttribute?.("data-ggpp-tooltip") || badge.title || badge.getAttribute?.("title") || "").trim();
     const titleMatch = titleStr.match(/^used\s+(.+?)\s+model$/i);
     const raw = (titleMatch?.[1] ?? badge.textContent ?? "").trim();
     if (raw && raw.length <= 60) {
@@ -350,7 +350,7 @@ export const responseModelDef = {
       const usedTitle = labelFor(response, "used", true) ?? text;
       if (existing) {
         if (existing.textContent !== text) existing.textContent = text;
-        if (existing.title !== usedTitle) existing.title = usedTitle;
+        if (existing.hasAttribute?.("title")) existing.removeAttribute?.("title");
         if (existing.getAttribute("data-ggpp-tooltip") !== usedTitle) {
           existing.setAttribute("data-ggpp-tooltip", usedTitle);
           existing.setAttribute("data-ggpp-tooltip-pos", "above");
@@ -360,7 +360,7 @@ export const responseModelDef = {
       }
       const badge = h(
         "span",
-        { class: BADGE_CLASS, title: usedTitle, "data-ggpp-tooltip": usedTitle, "data-ggpp-tooltip-pos": "above" },
+        { class: BADGE_CLASS, "data-ggpp-tooltip": usedTitle, "data-ggpp-tooltip-pos": "above" },
         text,
       );
       host.append(badge);
