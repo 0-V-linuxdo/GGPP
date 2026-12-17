@@ -1,7 +1,3 @@
-## 0.2.184
-
-- **BetterComposer**: Scope `[data-chat-composer-dock]` and `input-container` bottom-spacing rules (`margin-bottom: 0 !important; padding-bottom: ...`) strictly to active conversations (excluding New Chat zero-state), preventing `BetterComposer` from overriding `margin-bottom: auto` and shoving the New Chat input box to the bottom of the page.
-
 ## 0.2.183
 
 - **ThinkingPanel**: Fix `Thinking it through` display and collapse regression from `v0.2.182` — scope `overflow-y: auto` and `data-ggpp-tp-unclip="1"` strictly to non-collapsed panels (`:not(:has([aria-expanded="false"]))`), strip `data-ggpp-tp-unclip` immediately on `[aria-expanded="false"]`, and remove the blanket `height: auto` override on nested thinking step divs so Island UI accordions expand and collapse cleanly.
