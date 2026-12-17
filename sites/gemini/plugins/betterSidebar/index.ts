@@ -393,11 +393,14 @@ export default definePlugin({
       ${
         s.titleRowHover
           ? `@media (min-width: 48rem) {
-        ${gemini.SEL.sidenav} .expandable-section-header-actions { opacity: 0; transition: opacity .15s; }
+        ${gemini.SEL.sidenav} .expandable-section-header-actions,
+        [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus) { opacity: 0; transition: opacity .15s; }
         ${gemini.SEL.sidenav} expandable-section:is(:hover, :focus-within) .expandable-section-header-actions,
-        ${gemini.SEL.sidenav} .expandable-section-header-actions:has([aria-expanded='true']) { opacity: 1; }
+        ${gemini.SEL.sidenav} .expandable-section-header-actions:has([aria-expanded='true']),
+        [data-sidenav-island-root] :is(div, section):has(> :is(div, span) > .ggpp-sb-plus):is(:hover, :focus-within) :is(div, span):has(> .ggpp-sb-plus),
+        [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus):is(:hover, :focus-within, :has([aria-expanded='true'])) { opacity: 1; }
       }
-      @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions { transition: none; } }`
+      @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions, [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus) { transition: none; } }`
           : ""
       }
       .ggpp-sb-plus { all: unset; pointer-events: auto; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: inherit; }
@@ -460,23 +463,50 @@ export default definePlugin({
 
     // ---------- chats plus ----------
     if (s.chatsPlus) {
+      const makeChatsPlusBtn = () =>
+        h(
+          "button",
+          {
+            class: "ggpp-sb-plus",
+            type: "button",
+            title: "New chat",
+            "aria-label": "New chat",
+            onclick: (e: Event) => {
+              e.stopPropagation();
+              gemini.navigate(gemini.newChatUrl());
+            },
+          },
+          icon(I.plus, 16),
+        );
       ctx.cleanup(
         gemini.watch(`${SECTION("chats")} .expandable-section-header-actions`, (actions) => {
-          const btn = h(
-            "button",
-            {
-              class: "ggpp-sb-plus",
-              type: "button",
-              title: "New chat",
-              "aria-label": "New chat",
-              onclick: (e: Event) => {
-                e.stopPropagation();
-                gemini.navigate(gemini.newChatUrl());
-              },
-            },
-            icon(I.plus, 16),
-          );
+          if (actions.querySelector(".ggpp-sb-plus")) return;
+          const btn = makeChatsPlusBtn();
           actions.prepend(btn);
+          return () => btn.remove();
+        }),
+      );
+      // Island UI chats header: mount '+' next to the Filter button (filter_alt) in [data-sidenav-island-root].
+      const ISLAND_FILTER_BTN_SEL = [
+        "[data-sidenav-island-root] button[aria-label='Filter' i]",
+        "[data-sidenav-island-root] button[aria-label*='Filter' i][aria-haspopup='menu']",
+        "[data-sidenav-island-root] button[aria-label*='篩選']",
+        "[data-sidenav-island-root] button[aria-label*='筛选']",
+      ].join(", ");
+      ctx.cleanup(
+        gemini.watch(ISLAND_FILTER_BTN_SEL, (filterBtn) => {
+          let anchor: HTMLElement = filterBtn;
+          while (
+            anchor.parentElement &&
+            anchor.parentElement.tagName === "SPAN" &&
+            anchor.parentElement.children.length === 1
+          ) {
+            anchor = anchor.parentElement;
+          }
+          const host = anchor.parentElement;
+          if (!host || host.querySelector(":scope > .ggpp-sb-plus")) return;
+          const btn = makeChatsPlusBtn();
+          anchor.before(btn);
           return () => btn.remove();
         }),
       );

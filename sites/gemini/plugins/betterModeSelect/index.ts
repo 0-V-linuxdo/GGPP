@@ -365,7 +365,6 @@ export default definePlugin({
 
     function render() {
       const list = pins.map((p) => catalog.find((m) => m.id === p)).filter((m): m is Mode => !!m);
-      document.body.classList.toggle("ggpp-ms-hide", ctx.settings.hideNativeTrigger && list.length > 0);
       document.body.classList.toggle("ggpp-ms-no-chevron", ctx.settings.hideTriggerChevron);
       markTriggerChevrons(trigger());
       document.body.classList.toggle("ggpp-ms-compact-menu", ctx.settings.compactMenuWidth);
@@ -390,6 +389,8 @@ export default definePlugin({
           ),
         ),
       );
+      const hasMountedChips = list.length > 0 && [...bars].some((bar) => bar.isConnected && bar.childElementCount > 0);
+      document.body.classList.toggle("ggpp-ms-hide", !!ctx.settings.hideNativeTrigger && hasMountedChips);
     }
 
     ctx.cleanup(
