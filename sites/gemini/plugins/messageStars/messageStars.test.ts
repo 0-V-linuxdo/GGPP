@@ -499,3 +499,13 @@ describe("Island UI star button color alignment", () => {
     expect(hasStarsRuleIdx).toBeGreaterThan(darkRuleIdx);
   });
 });
+
+describe("messageStars Island UI native button parity", () => {
+  test("Island UI response action bar star matches native rgb(230, 230, 230) and Luminous Symbols star glyph", () => {
+    const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(src).toContain('fonticon: "star"');
+    expect(src).toContain('font-family: "Luminous Symbols", "Google Symbols"');
+    expect(src).toContain('[data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(230, 230, 230); }');
+    expect(src).toContain('.ggpp-stars-wrap .ggpp-star-btn { width: 36px; height: 36px;');
+  });
+});

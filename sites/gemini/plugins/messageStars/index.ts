@@ -131,12 +131,26 @@ export default definePlugin({
     }
 
     ctx.css(`
-      .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; flex-shrink: 0; align-self: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #8e918f)); }
-      :where(declared-route-island-page, [data-chat-island-root], [data-testid="chat-response-action-bar"], [data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(0, 0, 0, 0.55); }
-      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where(declared-route-island-page, [data-chat-island-root], [data-testid="chat-response-action-bar"], [data-testid="user-turn-actions"]) .ggpp-star-btn,
-      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) .ggpp-star-btn { color: rgba(255, 255, 255, 0.55); }
-      :where(body.light-theme, html.light-theme, [data-root-style="light"]) :where(declared-route-island-page, [data-chat-island-root], [data-testid="chat-response-action-bar"], [data-testid="user-turn-actions"]) .ggpp-star-btn,
-      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) .ggpp-star-btn { color: rgba(0, 0, 0, 0.55); }
+      .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; flex-shrink: 0; align-self: center; width: 32px; height: 32px; border-radius: 9999px; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #8e918f)); }
+      .ggpp-star-glyph { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important; font-size: 20px; width: 20px; height: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; -webkit-font-smoothing: antialiased; user-select: none; }
+      .ggpp-star-glyph::before { content: attr(fonticon); }
+      .ggpp-star-btn[aria-pressed="true"] .ggpp-star-glyph,
+      .ggpp-stars-wrap.ggpp-has .ggpp-star-glyph { font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; }
+      :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
+      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(230, 230, 230); }
+      :where(body.light-theme, html.light-theme, [data-root-style="light"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
+      :where([data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(0, 0, 0, 0.55); }
+      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(255, 255, 255, 0.55); }
+      :where(body.light-theme, html.light-theme, [data-root-style="light"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(0, 0, 0, 0.55); }
+      :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap .ggpp-star-btn { width: 36px; height: 36px; color: rgb(31, 31, 31); }
+      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) .ggpp-stars-wrap .ggpp-star-btn { color: rgb(227, 227, 227); }
+      :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap .ggpp-star-glyph { font-size: 24px; width: 24px; height: 24px; line-height: 24px; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 24, "wght" 300; }
+      :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap.ggpp-has .ggpp-star-glyph { font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 24, "wght" 300; }
       .ggpp-star-btn > * { pointer-events: none; }
       .ggpp-star-btn[hidden] { display: none; }
       model-response message-actions.hide-action-bar,
@@ -198,6 +212,13 @@ export default definePlugin({
     }
 
     const buttons = new Map<HTMLElement, HTMLButtonElement>();
+    const createNativeStarGlyph = () =>
+      h("span", {
+        class: "ggpp-star-glyph notranslate lumi-symbols",
+        "aria-hidden": "true",
+        fonticon: "star",
+        "data-mat-icon-name": "star",
+      });
     function starButton(msg: HTMLElement) {
       const btn = h(
         "button",
@@ -209,7 +230,7 @@ export default definePlugin({
             toggle(msg);
           },
         },
-        icon(I.star, 18),
+        createNativeStarGlyph(),
       );
       buttons.set(msg, btn);
       syncButton(msg, btn);
@@ -383,7 +404,7 @@ export default definePlugin({
       ctx.cleanup(
         gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
           if (more.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`)) return;
-          const btn = h("button", { class: "ggpp-star-btn", type: "button", "aria-label": "Starred messages" }, icon(I.star, 18));
+          const btn = h("button", { class: "ggpp-star-btn", type: "button", "aria-label": "Starred messages" }, createNativeStarGlyph());
           wrap = h("span", { class: "ggpp-stars-wrap" }, btn);
           const w = wrap;
           more.before(w);

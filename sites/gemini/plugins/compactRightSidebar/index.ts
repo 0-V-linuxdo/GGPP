@@ -510,6 +510,18 @@ export default definePlugin({
         overflow: hidden !important;
         flex: 0 0 40px !important;
       }
+      :where(declared-route-island-page, [data-chat-island-root]) :is(button, [role="button"])[${RSB_ATTR}="1"] {
+        width: 36px !important;
+        height: 36px !important;
+        min-width: 36px !important;
+        max-width: 36px !important;
+        flex: 0 0 36px !important;
+        color: rgb(31, 31, 31) !important;
+      }
+      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where(declared-route-island-page, [data-chat-island-root]) :is(button, [role="button"])[${RSB_ATTR}="1"],
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :is(button, [role="button"])[${RSB_ATTR}="1"] {
+        color: rgb(227, 227, 227) !important;
+      }
       :is(button, [role="button"])[${RSB_ATTR}="1"]:hover,
       :is(button, [role="button"])[${RSB_ATTR}="1"]:focus-visible {
         background: rgb(127 127 127 / 14%) !important;
