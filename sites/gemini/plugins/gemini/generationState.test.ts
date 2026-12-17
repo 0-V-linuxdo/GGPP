@@ -761,3 +761,94 @@ describe("v0.2.174 intermediate-state completion guards", () => {
     expect(toastSrc).toContain("hasCompletedSubagentsAwaitingReply");
   });
 });
+
+describe("v0.2.178 sweep: false-match and stale-state regression guards", () => {
+  it("textIndicatesSubagentsRunning rejects negated and finished background/subagent phrases", () => {
+    expect(textIndicatesSubagentsRunning("No subagents running")).toBe(false);
+    expect(textIndicatesSubagentsRunning("No background tasks running")).toBe(false);
+    expect(textIndicatesSubagentsRunning("Not running tasks in parallel")).toBe(false);
+    expect(textIndicatesSubagentsRunning("Finished working in the background")).toBe(false);
+    expect(textIndicatesSubagentsRunning("Stopped working in the background")).toBe(false);
+    expect(textIndicatesSubagentsRunning("没有子代理正在运行")).toBe(false);
+    expect(textIndicatesSubagentsRunning("无子代理运行中")).toBe(false);
+    expect(textIndicatesSubagentsRunning("已停止后台任务运行中")).toBe(false);
+    // Partial completion still counts as running
+    expect(textIndicatesSubagentsRunning("Completed 1 of 3 subagents")).toBe(true);
+    expect(textIndicatesSubagentsRunning("已完成 1/3 个子代理")).toBe(true);
+  });
+
+  it("ignores Island UI user prompts and sidebar conversation titles in hasRunningSubagents and hasActiveThinkingOrToolCall", () => {
+    const islandPromptSubagent = {
+      childElementCount: 0,
+      textContent: "1 subagent running",
+      closest: (sel: string) =>
+        sel.includes("[data-testid='user-prompt-content']") ? {} : null,
+    };
+    const islandPromptThinking = {
+      childElementCount: 0,
+      textContent: "Thinking it through...",
+      closest: (sel: string) =>
+        sel.includes("[data-testid='user-query']") ? {} : null,
+    };
+    const sidebarTitle = {
+      childElementCount: 0,
+      textContent: "Fix 2 subagents running bug",
+      closest: (sel: string) =>
+        sel.includes("[data-test-id='conversation']") ? {} : null,
+    };
+
+    const zeroStateDoc = {
+      querySelectorAll: (sel: string) => {
+        if (sel === "model-response") return [];
+        if (sel.includes("progress")) return [];
+        return [sidebarTitle, islandPromptSubagent];
+      },
+    } as unknown as ParentNode;
+    expect(hasRunningSubagents(zeroStateDoc, "model-response")).toBe(false);
+
+    const turnContainer = {
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("progress")) return [];
+        return [islandPromptSubagent, islandPromptThinking];
+      },
+    };
+    const lastResp = {
+      closest: () => turnContainer,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    const activeTurnDoc = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [lastResp] : []),
+    } as unknown as ParentNode;
+
+    expect(hasRunningSubagents(activeTurnDoc, "model-response")).toBe(false);
+    expect(hasActiveThinkingOrToolCall(activeTurnDoc, "model-response")).toBe(false);
+  });
+
+  it("hasCompletedSubagentsAwaitingReply returns false when latest response has terminal error or stopped .info-content", () => {
+    const makeTerminalResp = (kind: "error" | "stopped") => ({
+      closest: () => null,
+      querySelector: (sel: string) => {
+        if (kind === "error" && sel.includes("error")) return {};
+        if (kind === "stopped" && sel === ".info-content") return {};
+        return null;
+      },
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("message-content")) return [];
+        return [{ childElementCount: 0, textContent: "All subagents completed", closest: () => null }];
+      },
+      children: [],
+      textContent: "All subagents completed",
+    });
+
+    const errRoot = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [makeTerminalResp("error")] : []),
+    } as unknown as ParentNode;
+    const stopRoot = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [makeTerminalResp("stopped")] : []),
+    } as unknown as ParentNode;
+
+    expect(hasCompletedSubagentsAwaitingReply(errRoot)).toBe(false);
+    expect(hasCompletedSubagentsAwaitingReply(stopRoot)).toBe(false);
+  });
+});

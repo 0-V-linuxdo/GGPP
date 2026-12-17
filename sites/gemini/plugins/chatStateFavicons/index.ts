@@ -483,7 +483,7 @@ export default definePlugin({
         apply(state, true);
         return;
       }
-      if (document.hidden) apply(state);
+      if (document.hidden || state !== current) apply(state);
     }, 200);
 
     apply(compute(), true);

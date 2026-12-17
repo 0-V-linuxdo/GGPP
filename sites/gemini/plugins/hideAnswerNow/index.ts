@@ -34,7 +34,7 @@ button[data-testid="skip-thinking-button"],
 `;
 
 const BUTTON_SEL = 'button, [role="button"]';
-const EXCLUDED_ANCESTOR_SEL = '#ggpp-layer, .markdown, .response-content, user-query, [data-test-id="user-query"], [data-model-response-turn-id]';
+const EXCLUDED_ANCESTOR_SEL = '#ggpp-layer, .markdown, .response-content, message-content, pre, code, user-query, user-query-content, [data-test-id="user-query"], [data-testid="user-query"], [data-testid="user-prompt-content"], [data-testid="user-prompt-bubble"], [data-model-response-turn-id]';
 
 function normalizeLabel(text: string | null | undefined): string {
   return String(text ?? "").replace(/\s+/g, " ").trim();
@@ -71,6 +71,8 @@ export function hideAnswerNowButtons(root: ParentNode = document): number {
         btn.setAttribute(ANSWER_NOW_ATTR, "1");
       }
       count++;
+    } else if (btn.getAttribute(ANSWER_NOW_ATTR) === "1") {
+      btn.removeAttribute(ANSWER_NOW_ATTR);
     }
   }
   return count;

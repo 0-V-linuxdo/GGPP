@@ -4,6 +4,8 @@ import {
   findActiveSubagentStatus,
   formatSubagentPillCompactLabel,
   formatSubagentPillLabel,
+  isGenericBackgroundLabel,
+  isSubagentCompletedText,
   resolvePillMount,
   SUBAGENT_BOT_ICON,
   parseSubagentRunningText,
@@ -13,12 +15,18 @@ interface MockNode {
   tag: string;
   classes: string[];
   attrs: Record<string, string>;
+  style?: Record<string, string>;
+  hidden?: boolean;
+  nodeType?: number;
   text?: string;
   children: MockNode[];
   parentElement: MockNode | null;
   docOrder: number;
   readonly childElementCount: number;
+  readonly firstElementChild: MockNode | null;
   readonly textContent: string;
+  getAttribute(name: string): string | null;
+  hasAttribute(name: string): boolean;
   matches(sel: string): boolean;
   closest(sel: string): MockNode | null;
   querySelectorAll(sel: string): MockNode[];
@@ -40,6 +48,12 @@ function matchesSingle(node: MockNode, part: string): boolean {
     const val = attrName === "class" ? node.classes.join(" ") : (node.attrs[attrName] ?? "");
     return val.toLowerCase().includes(needle.toLowerCase());
   }
+  const attrExact = /^\[([^=\]]+)=['"]([^'"]+)['"](?:\s+i)?\]$/.exec(p);
+  if (attrExact) {
+    const [, attrName, expected] = attrExact;
+    const val = attrName === "class" ? node.classes.join(" ") : (node.attrs[attrName] ?? "");
+    return val.toLowerCase() === expected.toLowerCase();
+  }
   const attrPresence = /^\[([^=\]]+)\]$/.exec(p);
   if (attrPresence) {
     return attrPresence[1] in node.attrs;
@@ -53,18 +67,38 @@ function matchesSelector(node: MockNode, selector: string): boolean {
 
 function createNode(
   tag: string,
-  opts: { classes?: string[]; attrs?: Record<string, string>; text?: string; children?: MockNode[] } = {},
+  opts: {
+    classes?: string[];
+    attrs?: Record<string, string>;
+    style?: Record<string, string>;
+    hidden?: boolean;
+    nodeType?: number;
+    text?: string;
+    children?: MockNode[];
+  } = {},
 ): MockNode {
   const node: MockNode = {
     tag,
     classes: opts.classes ?? [],
     attrs: opts.attrs ?? {},
+    style: opts.style,
+    hidden: opts.hidden,
+    nodeType: opts.nodeType,
     text: opts.text,
     children: opts.children ?? [],
     parentElement: null,
     docOrder: 0,
     get childElementCount() {
       return this.children.length;
+    },
+    get firstElementChild() {
+      return this.children[0] ?? null;
+    },
+    getAttribute(name: string) {
+      return name in this.attrs ? this.attrs[name] : null;
+    },
+    hasAttribute(name: string) {
+      return name in this.attrs;
     },
     get textContent() {
       if (this.children.length === 0) return this.text ?? "";
@@ -561,5 +595,287 @@ describe("parseSubagentRunningText background/parallel task labels", () => {
     expect(parseSubagentRunningText("并行执行中")).toEqual({ running: 1 });
     expect(parseSubagentRunningText("后台任务运行中")).toEqual({ running: 1 });
     expect(parseSubagentRunningText("正在后台处理")).toEqual({ running: 1 });
+  });
+});
+
+
+describe("subagentPill false-positive regressions", () => {
+  it("rejects prose sentences, negation, and past-tense text mentioning subagents or background work", () => {
+    expect(parseSubagentRunningText("Fix 1 subagent running bug")).toBeNull();
+    expect(parseSubagentRunningText("Why does 1 subagent running stay visible?")).toBeNull();
+    expect(parseSubagentRunningText("Stopped working in the background")).toBeNull();
+    expect(parseSubagentRunningText("Finished running tasks in parallel")).toBeNull();
+    expect(parseSubagentRunningText("No longer working in the background")).toBeNull();
+    expect(parseSubagentRunningText("子代理运行中 bug 排查")).toBeNull();
+    expect(parseSubagentRunningText("已停止后台任务运行中")).toBeNull();
+
+    // Still accepts clean status labels with optional leading bullet / trailing ellipsis
+    expect(parseSubagentRunningText("• 2 subagents running...")).toEqual({ running: 2 });
+    expect(parseSubagentRunningText("Running tasks in parallel...")).toEqual({ running: 1 });
+    expect(parseSubagentRunningText("Working in the background…")).toEqual({ running: 1 });
+  });
+
+  it("classifies completion banners and generic background labels accurately", () => {
+    expect(isSubagentCompletedText("All subagents completed")).toBe(true);
+    expect(isSubagentCompletedText("3 of 3 subagents completed")).toBe(true);
+    expect(isSubagentCompletedText("0 subagents running")).toBe(true);
+    expect(isSubagentCompletedText("所有子代理已完成")).toBe(true);
+    expect(isSubagentCompletedText("2/2 个子代理已完成")).toBe(true);
+    expect(isSubagentCompletedText("1 of 3 subagents completed")).toBe(false);
+    expect(isSubagentCompletedText("2 subagents running")).toBe(false);
+
+    expect(isGenericBackgroundLabel("Running tasks in parallel")).toBe(true);
+    expect(isGenericBackgroundLabel("Working in the background")).toBe(true);
+    expect(isGenericBackgroundLabel("后台任务运行中")).toBe(true);
+    expect(isGenericBackgroundLabel("2 subagents running")).toBe(false);
+  });
+
+  it("suppresses stale running/background labels when the same turn already has a completion banner", () => {
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Run research" }),
+              createNode("model-response", {
+                children: [
+                  createNode("div", {
+                    classes: ["subagent-card"],
+                    children: [
+                      createNode("div", { text: "All subagents completed" }),
+                      createNode("div", {
+                        children: [createNode("span", { text: "Working in the background" })],
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(findActiveSubagentStatus(root as unknown as ParentNode)).toBeNull();
+  });
+
+  it("ignores generic background/parallel labels in finalized Classic and Island UI turns without a spinner", () => {
+    const classicFinalized = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("user-query", { text: "Compare options" }),
+              createNode("model-response", {
+                children: [
+                  createNode("div", {
+                    children: [createNode("span", { text: "Running tasks in parallel" })],
+                  }),
+                  createNode("message-actions", { text: "Copy" }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(findActiveSubagentStatus(classicFinalized as unknown as ParentNode)).toBeNull();
+
+    const islandFinalized = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            attrs: { "data-testid": "latest-turn-exchange" },
+            children: [
+              createNode("div", {
+                attrs: { "data-test-id": "model-response" },
+                children: [
+                  createNode("div", {
+                    attrs: { "data-testid": "spark-thinking-steps" },
+                    children: [
+                      createNode("button", {
+                        attrs: { "data-testid": "spark-thinking-steps-header" },
+                        text: "Working in the background",
+                      }),
+                    ],
+                  }),
+                  createNode("div", {
+                    attrs: { "data-testid": "chat-response-action-bar" },
+                    text: "Copy",
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(
+      findActiveSubagentStatus(islandFinalized as unknown as ParentNode, {
+        modelSel: "[data-test-id='model-response']",
+        turnSel: "[data-testid='latest-turn-exchange']",
+      }),
+    ).toBeNull();
+
+    // When a visible progress spinner is present (still actively running), it IS detected
+    const activeHeader = createNode("button", {
+      attrs: { "data-testid": "spark-thinking-steps-header" },
+      text: "Working in the background",
+    });
+    const islandActiveWithSpinner = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            attrs: { "data-testid": "latest-turn-exchange" },
+            children: [
+              createNode("div", {
+                attrs: { "data-test-id": "model-response" },
+                children: [
+                  createNode("div", {
+                    attrs: { "data-testid": "spark-thinking-steps" },
+                    children: [
+                      activeHeader,
+                      createNode("div", { attrs: { role: "progressbar" } }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    const active = findActiveSubagentStatus(islandActiveWithSpinner as unknown as ParentNode, {
+      modelSel: "[data-test-id='model-response']",
+      turnSel: "[data-testid='latest-turn-exchange']",
+    });
+    expect(active?.running).toBe(1);
+    expect(active?.sourceEl).toBe(activeHeader as unknown as HTMLElement);
+
+    // Explicitly idle (isGenerating: false) without a spinner rejects generic background labels
+    const unfinalizedIdle = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("model-response", {
+                children: [createNode("span", { text: "后台任务运行中" })],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+    expect(
+      findActiveSubagentStatus(unfinalizedIdle as unknown as ParentNode, { isGenerating: false }),
+    ).toBeNull();
+  });
+
+  it("ignores Island UI user prompt bubbles and expanded thinking-step body prose", () => {
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            attrs: { "data-testid": "latest-turn-exchange" },
+            children: [
+              createNode("div", {
+                attrs: { "data-testid": "user-prompt-bubble" },
+                children: [
+                  createNode("div", {
+                    attrs: { "data-testid": "user-prompt-content" },
+                    children: [createNode("span", { text: "1 subagent running" })],
+                  }),
+                ],
+              }),
+              createNode("div", {
+                attrs: { "data-test-id": "model-response" },
+                children: [
+                  createNode("div", {
+                    attrs: { "data-testid": "spark-thinking-steps" },
+                    children: [
+                      createNode("button", {
+                        attrs: { "data-testid": "spark-thinking-steps-header" },
+                        text: "Thought for 3 seconds",
+                      }),
+                      createNode("div", {
+                        children: [
+                          createNode("span", { text: "1 subagent running" }),
+                          createNode("div", { text: "Working in the background" }),
+                        ],
+                      }),
+                    ],
+                  }),
+                  createNode("div", {
+                    children: [
+                      createNode("p", { children: [createNode("span", { text: "1 subagent running" })] }),
+                      createNode("li", { children: [createNode("span", { text: "Working in the background" })] }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(
+      findActiveSubagentStatus(root as unknown as ParentNode, {
+        modelSel: "[data-test-id='model-response']",
+        turnSel: "[data-testid='latest-turn-exchange']",
+      }),
+    ).toBeNull();
+  });
+
+  it("ignores hidden, aria-hidden, sr-only, and inline display:none / opacity:0 status nodes", () => {
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("model-response", {
+                children: [
+                  createNode("span", { attrs: { "aria-hidden": "true" }, text: "1 subagent running" }),
+                  createNode("span", { attrs: { hidden: "" }, text: "1 subagent running" }),
+                  createNode("span", { classes: ["sr-only"], text: "1 subagent running" }),
+                  createNode("span", { classes: ["cdk-visually-hidden"], text: "1 subagent running" }),
+                  createNode("span", { style: { display: "none" }, text: "1 subagent running" }),
+                  createNode("span", { style: { opacity: "0" }, text: "1 subagent running" }),
+                  createNode("span", { style: { visibility: "hidden" }, text: "1 subagent running" }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(findActiveSubagentStatus(root as unknown as ParentNode)).toBeNull();
+  });
+
+  it("never falls back to scanning document chrome (sidebar/header) when no conversation turns exist", () => {
+    const fakeDocument = finalizeTree(
+      createNode("#document", {
+        nodeType: 9,
+        children: [
+          createNode("aside", {
+            attrs: { "data-sidenav-island-root": "" },
+            children: [
+              createNode("span", { text: "1 subagent running" }),
+              createNode("div", { text: "Working in the background" }),
+            ],
+          }),
+          createNode("header", {
+            children: [createNode("span", { text: "Running tasks in parallel" })],
+          }),
+        ],
+      }),
+    );
+
+    expect(findActiveSubagentStatus(fakeDocument as unknown as ParentNode)).toBeNull();
   });
 });

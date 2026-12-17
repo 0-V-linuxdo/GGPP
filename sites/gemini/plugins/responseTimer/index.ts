@@ -94,8 +94,10 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
   }
   if (typeof root.querySelectorAll === "function") {
     try {
+      const anchorExcludeSel =
+        "user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, pre, code, blockquote, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer";
       for (const el of root.querySelectorAll<HTMLElement>("button, [role='button']")) {
-        if (el.closest?.("user-query, [data-test-id='user-query'], message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer")) continue;
+        if (el.closest?.(anchorExcludeSel)) continue;
         const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
         if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
           return { el, mode: "after", isThinking: true };
@@ -103,7 +105,7 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
       }
       for (const el of root.querySelectorAll<HTMLElement>("span, div, p")) {
         if ((el.childElementCount ?? 0) > 2) continue;
-        if (el.closest?.("user-query, [data-test-id='user-query'], message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer")) continue;
+        if (el.closest?.(anchorExcludeSel)) continue;
         const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
         if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
           return { el, mode: "after", isThinking: true };
@@ -920,7 +922,13 @@ export default definePlugin({
     ctx.on("ggpp:response-duration", () => restoreCompletedBadges());
     ctx.on("gemini:response-start", (ev?: ResponseEvent) => startTimer(ev));
     ctx.on("gemini:generating", (on: boolean) => {
-      if (on && !active) startTimer();
+      if (on && !active) {
+        startTimer();
+      } else if (!on && active && !gemini.isGenerating()) {
+        // Clear stale live timer if generation stopped without emitting gemini:response-end (e.g. route-mount flicker).
+        runningByConv.delete(active.convKey);
+        detachActiveView();
+      }
     });
     ctx.on("gemini:response-end", (ev: ResponseEvent) => finishTimer(ev));
     ctx.on("gemini:response-left", (ev: ResponseEvent) => {

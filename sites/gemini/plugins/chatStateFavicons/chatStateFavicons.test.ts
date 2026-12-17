@@ -285,4 +285,102 @@ console.log(JSON.stringify({
     expect(out.isIdleNotErrorAfterGenFalse).toBe(true);
     expect(out.isDoneAfterFinal).toBe(true);
   });
+
+  test("polling interval clears stale rotate favicon to idle while tab is visible without a generating event", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.FAVICON_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+const headLinks = [];
+globalThis.MutationObserver = class {
+  observe() {}
+  disconnect() {}
+};
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 1; };
+globalThis.document = {
+  hidden: false,
+  head: {
+    append(el) { el.isConnected = true; headLinks.push(el); },
+  },
+  createElement(tag) {
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: "",
+      rel: "",
+      type: "",
+      dataset: {},
+      attrs: {},
+      isConnected: false,
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      remove() {
+        this.isConnected = false;
+        const i = headLinks.indexOf(this);
+        if (i >= 0) headLinks.splice(i, 1);
+      },
+    };
+    return el;
+  },
+  querySelectorAll() { return [...headLinks]; },
+  addEventListener() {},
+};
+
+const mod = await import(pathToFileURL(target).href);
+const plugin = mod.default;
+let generating = true;
+let pollFn = null;
+
+plugin.start({
+  settings: { style: "badge" },
+  signal: new AbortController().signal,
+  on() {},
+  cleanup() {},
+  setInterval(fn) { pollFn = fn; return 1; },
+  use() {
+    return {
+      route: () => ({ conversationId: "conv-1" }),
+      isGenerating: () => generating,
+      editorText: () => "",
+      editor: () => null,
+    };
+  },
+});
+
+const idleHref = mod.faviconHref("badge", "idle", 0);
+const beforeHref = headLinks.at(-1)?.getAttribute("href");
+generating = false;
+pollFn();
+const afterHref = headLinks.at(-1)?.getAttribute("href");
+
+console.log(JSON.stringify({
+  startedNotIdle: beforeHref !== idleHref,
+  clearedToIdleWhileVisible: afterHref === idleHref,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, FAVICON_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.startedNotIdle).toBe(true);
+    expect(out.clearedToIdleWhileVisible).toBe(true);
+  });
 });

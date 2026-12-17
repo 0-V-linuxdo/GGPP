@@ -1640,3 +1640,108 @@ console.log(JSON.stringify({ badge1After1, badge1Final, badge2Final, hasSuffixed
     expect(out.hasSuffixedKey).toBe(true);
   });
 });
+
+describe("responseTimer v0.2.178 sweep regressions", () => {
+  test("findThinkingAnchor ignores model prose and Island UI user prompts starting with Thinking/Thought/思考", () => {
+    const proseP = {
+      childElementCount: 0,
+      textContent: "Thinking about how to optimize this query...",
+      closest: (sel: string) => (sel.includes(".markdown") ? {} : null),
+    };
+    const islandUserSpan = {
+      childElementCount: 0,
+      textContent: "思考一下这个问题",
+      closest: (sel: string) => (sel.includes("[data-testid='user-prompt-content']") ? {} : null),
+    };
+    const root = {
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel.includes("p") ? [proseP, islandUserSpan] : []),
+    } as unknown as ParentNode;
+
+    expect(findThinkingAnchor(root)).toBeNull();
+  });
+
+  test("clears stale live timer when gemini:generating emits false without gemini:response-end", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let generating = true;
+let removed = false;
+const listeners = new Map();
+const badgeEl = {
+  className: "",
+  dataset: {},
+  textContent: "",
+  isConnected: true,
+  setAttribute() {},
+  remove() { this.isConnected = false; removed = true; },
+};
+
+globalThis.document = {
+  hidden: false,
+  createElement() { return badgeEl; },
+  querySelectorAll() { return []; },
+  addEventListener() {},
+};
+globalThis.window = { setTimeout, clearTimeout };
+
+const plugin = (await import(pathToFileURL(target).href)).default;
+plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() { return { textContent: "" }; },
+  on(ev, fn) { listeners.set(ev, fn); },
+  emit() {},
+  cleanup() {},
+  setTimeout,
+  use() {
+    return {
+      SEL: {
+        conversationTurn: ".conversation-container",
+        modelResponse: "model-response",
+        userQuery: "user-query",
+        thoughts: "model-thoughts",
+        conversationRow: "[data-test-id='conversation']",
+        conversationLink: "a[href*='/app/']",
+      },
+      route: () => ({ conversationId: "conv-flicker" }),
+      isGenerating: () => generating,
+      qa: () => [],
+      watch: () => () => {},
+    };
+  },
+  store: { get: () => ({}), set() {} },
+});
+
+// Generation flickers off without emitting gemini:response-end
+generating = false;
+listeners.get("gemini:generating")(false);
+console.log(JSON.stringify({ removed }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.removed).toBe(true);
+  });
+});

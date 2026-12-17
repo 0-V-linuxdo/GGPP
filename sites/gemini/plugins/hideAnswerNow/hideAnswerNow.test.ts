@@ -105,4 +105,16 @@ describe("hideAnswerNow", () => {
     expect(HIDE_ANSWER_NOW_CSS).toContain(`[${ANSWER_NOW_ATTR}="1"]`);
     expect(HIDE_ANSWER_NOW_CSS).toContain(":only-child)");
   });
+
+  test("removes stale hidden attribute from recycled buttons when label changes away from Answer now", () => {
+    const recycled = makeEl({ text: "Answer now" });
+    const root = { querySelectorAll: () => [recycled] } as unknown as ParentNode;
+
+    expect(hideAnswerNowButtons(root)).toBe(1);
+    expect(recycled.getAttribute(ANSWER_NOW_ATTR)).toBe("1");
+
+    recycled.textContent = "Copy";
+    expect(hideAnswerNowButtons(root)).toBe(0);
+    expect(recycled.getAttribute(ANSWER_NOW_ATTR)).toBeNull();
+  });
 });

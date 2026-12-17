@@ -22,6 +22,9 @@ export interface FindActiveSubagentOptions {
   modelSel?: string;
   turnSel?: string;
   userSel?: string;
+  actionsSel?: string;
+  errorSel?: string;
+  isGenerating?: boolean;
   hasPromptContent?: (el: HTMLElement) => boolean;
 }
 
@@ -37,21 +40,24 @@ export const SUBAGENT_BOT_ICON = [
 
 const MAX_STATUS_TEXT_LEN = 80;
 
-const EN_OF_RE = /\b(\d+)\s+of\s+(\d+)\s+subagents?\s+running\b/i;
-const EN_SLASH_RE = /\b(\d+)\s*\/\s*(\d+)\s+subagents?\s+running\b/i;
-const EN_COUNT_RE = /\b(\d+)\s+subagents?\s+running\b/i;
+const EN_OF_RE = /^(\d+)\s+of\s+(\d+)\s+subagents?\s+(?:running|in\s+progress)$/i;
+const EN_SLASH_RE = /^(\d+)\s*\/\s*(\d+)\s+subagents?\s+(?:running|in\s+progress)$/i;
+const EN_COUNT_RE = /^(\d+)\s+subagents?\s+(?:running|in\s+progress)$/i;
 
-const EN_COMPLETED_OF_RE = /\b(\d+)\s+of\s+(\d+)\s+subagents?\s+(?:completed|finished|done)\b/i;
-const EN_COMPLETED_SLASH_RE = /\b(\d+)\s*\/\s*(\d+)\s+subagents?\s+(?:completed|finished|done)\b/i;
+const EN_COMPLETED_OF_RE = /^(\d+)\s+of\s+(\d+)\s+subagents?\s+(?:completed|finished|done)$/i;
+const EN_COMPLETED_SLASH_RE = /^(\d+)\s*\/\s*(\d+)\s+subagents?\s+(?:completed|finished|done)$/i;
+const EN_ALL_COMPLETED_RE = /^(?:(?:all\s+)?subagents?\s+(?:completed|complete|finished|done)|0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress))$/i;
 
-const ZH_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
-const ZH_OF_RE = /(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
-const ZH_COUNT_RE = /(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)/;
-const EN_PARALLEL_BG_RE = /\b(?:running\s+tasks?\s+in\s+parallel|working\s+in\s+the\s+background|background\s+tasks?\s+(?:running|in\s+progress))\b/i;
-const ZH_BARE_RE = /(?:子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|正在并行运行任务|正在並行執行任務|并行执行中|並行執行中|后台任务(?:正在运行|运行中)|背景任務(?:正在執行|執行中)|正在后台处理|正在背景處理)/;
+const ZH_SLASH_RE = /^(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)$/;
+const ZH_OF_RE = /^(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:正在[运運]行|[运運]行中|正在執行|執行中)$/;
+const ZH_COUNT_RE = /^(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)$/;
+const EN_PARALLEL_BG_RE = /^(?:running\s+tasks?\s+in\s+parallel|working\s+in\s+the\s+background|background\s+tasks?\s+(?:running|in\s+progress))$/i;
+const ZH_BARE_SUBAGENT_RE = /^子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)$/;
+const ZH_PARALLEL_BG_RE = /^(?:正在并行运行任务|正在並行執行任務|并行执行中|並行執行中|后台任务(?:正在运行|运行中)|背景任務(?:正在執行|執行中)|正在后台处理|正在背景處理)$/;
 
-const ZH_COMPLETED_SLASH_RE = /(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:已完成|完成)/;
-const ZH_COMPLETED_OF_RE = /(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:已完成|完成)/;
+const ZH_COMPLETED_SLASH_RE = /^(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:已完成|完成)$/;
+const ZH_COMPLETED_OF_RE = /^(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:已完成|完成)$/;
+const ZH_ALL_COMPLETED_RE = /^(?:(?:所有|全部)?子(?:代理|任务|任務)(?:程式|人)?(?:已|全部)?完成|0+(?:\s*\/\s*\d+)?\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|\d+\s*[个個]?子代理(?:程式|人)?中有\s*0+\s*[个個]?(?:正在[运運]行|[运運]行中|正在執行|執行中))$/;
 
 const SUBAGENT_CANDIDATE_SEL = [
   "model-thoughts",
@@ -68,15 +74,151 @@ const SUBAGENT_CANDIDATE_SEL = [
   "div",
 ].join(", ");
 
+const EXCLUDED_ANCESTOR_SEL = [
+  "[data-ggpp-own]",
+  ".ggpp-subagent-pill-wrap",
+  ".ggpp-subagent-pill",
+  "#ggpp-layer",
+  ".ggpp-queue",
+  ".ggpp-queue-tray",
+  ".ggpp-cls",
+  "user-query",
+  "user-query-content",
+  "[data-test-id='user-query']",
+  "[data-testid='user-query']",
+  "[data-testid='user-prompt-content']",
+  "[data-testid='user-prompt-bubble']",
+  ".query-text",
+  ".user-query-bubble-with-background",
+  "message-content",
+  "[data-model-response-turn-id]",
+  ".markdown",
+  ".markdown-main-panel",
+  ".model-response-text",
+  ".thoughts-content",
+  ".thought-content",
+  ".thinking-content",
+  ".model-thoughts-content",
+  "pre",
+  "code",
+  "blockquote",
+  "p",
+  "li",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "td",
+  "th",
+  "input-container",
+  "input-area-v2",
+  "[data-chat-composer-dock]",
+  "[data-lexical-editor='true']",
+  "rich-textarea",
+  "textarea",
+  "input",
+  "message-actions",
+  "[data-testid='chat-response-action-bar']",
+  "[data-testid='user-turn-actions']",
+  "side-navigation-content",
+  "[data-sidenav-island-root]",
+  "top-bar-actions",
+  "[data-testid='chat-mobile-header']",
+  "nav",
+  "aside",
+  "header",
+  "[role='dialog']",
+  "[role='menu']",
+  "[role='listbox']",
+  ".cdk-overlay-container",
+  "[data-base-ui-portal]",
+  "[data-floating-ui-portal]",
+  "[hidden]",
+  "[aria-hidden='true']",
+  ".cdk-visually-hidden",
+  ".sr-only",
+  ".visually-hidden",
+].join(", ");
+
+const DEFAULT_ACTIONS_SEL = "message-actions, [data-testid='chat-response-action-bar']";
+const DEFAULT_ERROR_SEL = ".error-message, .response-error, [data-test-id='error-message']";
+
+const PROGRESS_SPINNER_SEL = [
+  "progress",
+  "[role='progressbar']",
+  "circular-progress",
+  "mat-progress-spinner",
+  "mat-spinner",
+  "[data-mat-icon-name='progress_activity']",
+  "[fonticon='progress_activity']",
+  "[data-mat-icon-name='autorenew']",
+  "[fonticon='autorenew']",
+].join(", ");
+
+const ICON_NOISE_SEL =
+  "mat-icon, gem-icon, svg, .google-symbols, .lumi-symbols, .material-symbols-outlined, .material-icons";
+
+function normalizeStatusText(text: string | null | undefined): string {
+  return String(text ?? "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^[•·–—\-:·\s]+/, "")
+    .replace(/(?:\.{3}|…|[.。•·\s])+$/, "")
+    .trim();
+}
+
+/**
+ * True when a status label represents a generic background/parallel activity
+ * indicator (without an explicit subagent count) that can linger in completed
+ * thinking steps once a turn finishes.
+ */
+export function isGenericBackgroundLabel(text: string | null | undefined): boolean {
+  const s = normalizeStatusText(text);
+  if (!s || s.length > MAX_STATUS_TEXT_LEN) return false;
+  return EN_PARALLEL_BG_RE.test(s) || ZH_PARALLEL_BG_RE.test(s);
+}
+
+/**
+ * True when a status label explicitly indicates that subagents in a turn have
+ * all completed (or 0 subagents are running).
+ */
+export function isSubagentCompletedText(text: string | null | undefined): boolean {
+  const s = normalizeStatusText(text);
+  if (!s || s.length > MAX_STATUS_TEXT_LEN) return false;
+  if (EN_ALL_COMPLETED_RE.test(s) || ZH_ALL_COMPLETED_RE.test(s)) return true;
+
+  let m = EN_COMPLETED_OF_RE.exec(s) ?? EN_COMPLETED_SLASH_RE.exec(s) ?? ZH_COMPLETED_SLASH_RE.exec(s);
+  if (m) {
+    const completed = Number.parseInt(m[1], 10);
+    const total = Number.parseInt(m[2], 10);
+    if (Number.isFinite(completed) && Number.isFinite(total) && total > 0 && completed >= total) {
+      return true;
+    }
+  }
+
+  m = ZH_COMPLETED_OF_RE.exec(s);
+  if (m) {
+    const total = Number.parseInt(m[1], 10);
+    const completed = Number.parseInt(m[2], 10);
+    if (Number.isFinite(completed) && Number.isFinite(total) && total > 0 && completed >= total) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 /**
  * Parse English and Chinese running-subagent status lines.
- * Returns `null` when `running === 0`, text indicates completion, or text is
- * longer than 80 characters.
+ * Returns `null` when `running === 0`, text indicates completion, text is
+ * arbitrary prose rather than a status label, or text is longer than 80 characters.
  */
 export function parseSubagentRunningText(
   text: string | null | undefined,
 ): SubagentRunningInfo | null {
-  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  const s = normalizeStatusText(text);
   if (!s || s.length > MAX_STATUS_TEXT_LEN) return null;
 
   let m = EN_OF_RE.exec(s);
@@ -125,7 +267,7 @@ export function parseSubagentRunningText(
     return { running };
   }
 
-  if (EN_PARALLEL_BG_RE.test(s) || ZH_BARE_RE.test(s)) {
+  if (EN_PARALLEL_BG_RE.test(s) || ZH_BARE_SUBAGENT_RE.test(s) || ZH_PARALLEL_BG_RE.test(s)) {
     return { running: 1 };
   }
 
@@ -154,6 +296,116 @@ export function parseSubagentRunningText(
   return null;
 }
 
+function isInsideIslandThinkingBody(el: HTMLElement): boolean {
+  if (typeof el.closest !== "function") return false;
+  const thinkingHost = el.closest<HTMLElement>(
+    "[data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking']",
+  );
+  if (!thinkingHost) return false;
+  if (
+    el.closest(
+      "[data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='subagent' i], subagent-card, subagent-status",
+    )
+  ) {
+    return false;
+  }
+  if (
+    el.closest(
+      "[data-testid='spark-thinking-steps-header'], [data-testid*='thinking-header' i]",
+    )
+  ) {
+    return false;
+  }
+  const firstChild =
+    thinkingHost.firstElementChild ??
+    (thinkingHost as unknown as { children?: HTMLElement[] }).children?.[0] ??
+    null;
+  if (!firstChild) return false;
+  if (el === firstChild) return false;
+  if (typeof firstChild.contains === "function" && firstChild.contains(el)) return false;
+  let cur: HTMLElement | null = el.parentElement ?? null;
+  while (cur && cur !== thinkingHost) {
+    if (cur === firstChild) return false;
+    cur = cur.parentElement ?? null;
+  }
+  return true;
+}
+
+function isExcludedOrHiddenNode(el: HTMLElement, userSel: string): boolean {
+  if (
+    typeof el.closest === "function" &&
+    (el.closest(EXCLUDED_ANCESTOR_SEL) || (userSel && el.closest(userSel)))
+  ) {
+    return true;
+  }
+  if (isInsideIslandThinkingBody(el)) return true;
+  if (
+    el.getAttribute?.("aria-hidden") === "true" ||
+    el.hasAttribute?.("hidden") ||
+    el.hidden === true
+  ) {
+    return true;
+  }
+  const inlineStyle = el.style;
+  if (
+    inlineStyle &&
+    (inlineStyle.display === "none" ||
+      inlineStyle.visibility === "hidden" ||
+      inlineStyle.opacity === "0")
+  ) {
+    return true;
+  }
+  if (typeof getComputedStyle === "function") {
+    if (!isVisible(el)) return true;
+    try {
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") {
+        return true;
+      }
+    } catch {
+      /* detached or test stub */
+    }
+  }
+  return false;
+}
+
+function extractCandidateText(el: HTMLElement): string {
+  if (typeof el.cloneNode === "function" && typeof el.querySelector === "function") {
+    try {
+      if (el.querySelector(ICON_NOISE_SEL)) {
+        const clone = el.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll(ICON_NOISE_SEL).forEach((n) => n.remove());
+        return clone.textContent ?? "";
+      }
+    } catch {
+      /* ignore minimal test DOM */
+    }
+  }
+  return el.textContent ?? "";
+}
+
+function hasVisibleProgressSpinner(scope: ParentNode, userSel: string): boolean {
+  try {
+    const spinners = scope.querySelectorAll<HTMLElement>(PROGRESS_SPINNER_SEL);
+    for (let i = 0; i < spinners.length; i++) {
+      if (!isExcludedOrHiddenNode(spinners[i], userSel)) return true;
+    }
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
+function isScopeFinalized(scope: ParentNode, actionsSel: string, errorSel: string): boolean {
+  try {
+    if (actionsSel && scope.querySelectorAll(actionsSel).length > 0) return true;
+    if (errorSel && scope.querySelectorAll(errorSel).length > 0) return true;
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
 function resolveTurnScope(el: HTMLElement, turnSel: string): ParentNode {
   if (typeof el.closest === "function") {
     const turn = el.closest<HTMLElement>(turnSel);
@@ -167,7 +419,8 @@ function resolveTurnScope(el: HTMLElement, turnSel: string): ParentNode {
  * conversation from newest to oldest (not stopping at the latest `user-query`),
  * so subagents still running in an earlier turn remain visible after the user
  * sends a follow-up message. Once subagents finish, Gemini updates their status
- * text away from `running`, so completed older turns will not match.
+ * text away from `running` (or displays a completion banner), so completed turns
+ * will not match.
  */
 export function findActiveSubagentStatus(
   root: ParentNode,
@@ -177,7 +430,14 @@ export function findActiveSubagentStatus(
     modelSel = "model-response",
     turnSel = ".conversation-container",
     userSel = "user-query",
+    actionsSel = DEFAULT_ACTIONS_SEL,
+    errorSel = DEFAULT_ERROR_SEL,
+    isGenerating,
   } = opts;
+
+  const isDocRoot =
+    (typeof Document !== "undefined" && root instanceof Document) ||
+    (root as { nodeType?: number }).nodeType === 9;
 
   const scopeSet = new Set<ParentNode>();
   try {
@@ -192,12 +452,12 @@ export function findActiveSubagentStatus(
         for (const turn of turns) {
           scopeSet.add(turn);
         }
-      } else {
+      } else if (!isDocRoot) {
         scopeSet.add(root);
       }
     }
   } catch {
-    scopeSet.add(root);
+    if (!isDocRoot) scopeSet.add(root);
   }
 
   const scopes = [...scopeSet];
@@ -210,20 +470,51 @@ export function findActiveSubagentStatus(
       continue;
     }
 
+    // If this turn already shows an explicit subagent completion banner (e.g.
+    // "All subagents completed" or "3 of 3 subagents completed"), ignore any
+    // stale running/background labels left inside the same turn.
+    let scopeCompleted = false;
+    for (let i = candidates.length - 1; i >= 0; i--) {
+      const el = candidates[i];
+      if ((el.childElementCount ?? 0) > 4) continue;
+      if (isExcludedOrHiddenNode(el, userSel)) continue;
+      if (isSubagentCompletedText(extractCandidateText(el))) {
+        scopeCompleted = true;
+        break;
+      }
+    }
+    if (scopeCompleted) continue;
+
+    let scopeFinalized: boolean | null = null;
+    let scopeHasSpinner: boolean | null = null;
+
     // Walk in reverse pre-order so more specific (innermost) and later nodes match first.
     for (let i = candidates.length - 1; i >= 0; i--) {
       const el = candidates[i];
-      if (
-        typeof el.closest === "function" &&
-        (el.closest("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, #ggpp-layer, .ggpp-queue, .ggpp-queue-tray, message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], rich-textarea") ||
-          (userSel && el.closest(userSel)))
-      ) {
-        continue;
-      }
       if ((el.childElementCount ?? 0) > 4) continue;
-      const parsed = parseSubagentRunningText(el.textContent);
+      if (isExcludedOrHiddenNode(el, userSel)) continue;
+      const text = extractCandidateText(el);
+      const parsed = parseSubagentRunningText(text);
       if (!parsed) continue;
-      if (typeof getComputedStyle === "function" && !isVisible(el)) continue;
+
+      // Generic background/parallel phrases (e.g. "Running tasks in parallel",
+      // "Working in the background") have no subagent count and can persist in
+      // completed thinking headers/steps after a turn finishes. Only treat them
+      // as active when the turn is still live (not finalized or has a visible
+      // progress spinner, and not explicitly idle without a spinner).
+      if (isGenericBackgroundLabel(text)) {
+        if (scopeHasSpinner === null) {
+          scopeHasSpinner = hasVisibleProgressSpinner(scope, userSel);
+        }
+        if (!scopeHasSpinner) {
+          if (isGenerating === false) continue;
+          if (scopeFinalized === null) {
+            scopeFinalized = isScopeFinalized(scope, actionsSel, errorSel);
+          }
+          if (scopeFinalized) continue;
+        }
+      }
+
       return { ...parsed, sourceEl: el };
     }
   }
@@ -549,6 +840,8 @@ export default definePlugin({
         modelSel: gemini.SEL.modelResponse,
         turnSel: gemini.SEL.conversationTurn,
         userSel: gemini.SEL.userQuery,
+        actionsSel: gemini.SEL.responseActions,
+        errorSel: gemini.SEL.error,
         hasPromptContent: gemini.hasUserPromptContent,
       });
       activeStatus = status;
@@ -595,6 +888,8 @@ export default definePlugin({
         childList: true,
         subtree: true,
         characterData: true,
+        attributes: true,
+        attributeFilter: ["class", "style", "hidden", "aria-hidden"],
       });
     }
 
@@ -614,7 +909,12 @@ export default definePlugin({
     };
     window.addEventListener("resize", onWindowResize);
 
-    ctx.on("gemini:route", scheduleRefresh);
+    ctx.on("gemini:route", () => {
+      activeStatus = null;
+      collapsed = false;
+      unmountPill();
+      scheduleRefresh();
+    });
     ctx.on("gemini:response-start", scheduleRefresh);
     ctx.on("gemini:response-end", scheduleRefresh);
     ctx.on("gemini:generating", scheduleRefresh);

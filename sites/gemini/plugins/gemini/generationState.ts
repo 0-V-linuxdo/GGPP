@@ -3,6 +3,9 @@ import { isVisible } from "../../../../src/lib/dom";
 const SUBAGENT_ZERO_RUNNING_RE =
   /\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b|(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中)|\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)/i;
 
+const SUBAGENT_NEGATED_OR_ENDED_RE =
+  /\b(?:no|not|without|zero)\s+(?:[\w-]+\s+){0,2}(?:subagents?|background\s+tasks?|tasks?)\b|\b(?:finished|stopped|cancelled|canceled|failed|done)\s+(?:working\s+in\s+the\s+background|running\s+tasks?\s+in\s+parallel|running\s+(?:\d+\s+)?subagents?|background\s+tasks?)\b|(?:没有|沒有|无|無|暂无|暫無)\s*(?:任何)?(?:子代理|后台任务|背景任務)|(?:已停止|已取消|已结束|已結束|不再)\s*(?:后台处理|背景處理|后台任务|背景任務|并行运行|並行執行|运行|運行)/i;
+
 export const SUBAGENT_RUNNING_RE =
   /^(?!.*\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b)(?!.*(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中))(?!.*\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)).*(?:\b(?:[1-9]\d*(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+)?subagents?\s+(?:running|in\s+progress)\b|\brunning\s+[1-9]\d*\s+subagents?\b|\brunning\s+tasks?\s+in\s+parallel\b|\bworking\s+in\s+the\s+background\b|\bbackground\s+tasks?\s+(?:running|in\s+progress)\b|(?:[1-9]\d*(?:\s*\/\s*\d+)?\s*[个個]\s*)?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|正在[运運]行\s*[1-9]\d*\s*[个個]?\s*子代理|\d+\s*[个個]子代理中有\s*[1-9]\d*\s*[个個]\s*(?:正在[运運]行|[运運]行中)|正在并行运行任务|正在並行執行任務|并行执行中|並行執行中|后台任务(?:正在运行|运行中)|背景任務(?:正在執行|執行中)|正在后台处理|正在背景處理)/i;
 
@@ -33,6 +36,7 @@ export function textIndicatesSubagentsRunning(text: string | null | undefined): 
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
   if (!s || s.length > 80) return false;
   if (SUBAGENT_ZERO_RUNNING_RE.test(s)) return false;
+  if (SUBAGENT_NEGATED_OR_ENDED_RE.test(s)) return false;
   if (SUBAGENT_RUNNING_RE.test(s)) return true;
 
   for (const re of [SUBAGENT_PARTIAL_EN_RE, SUBAGENT_PARTIAL_EN_PREFIX_RE, SUBAGENT_PARTIAL_ZH_FRAC_RE]) {
@@ -92,7 +96,7 @@ export function textIndicatesActiveThinking(text: string | null | undefined): bo
 
 function isIgnoredOrHiddenNode(el: Element): boolean {
   try {
-    if (el.closest?.(".ggpp-subagent-pill, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], rich-textarea")) return true;
+    if (el.closest?.("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-test-id='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
   } catch {
     /* ignore stub */
   }
@@ -299,7 +303,7 @@ export function hasRunningSubagents(
 }
 
 const NON_BODY_EXCLUDED_SEL =
-  "model-thoughts, thinking-overlay, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='subagent' i], message-actions, .info-content, .ggpp-response-timer, .ggpp-subagent-pill";
+  "model-thoughts, thinking-overlay, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='subagent' i], message-actions, [data-testid='chat-response-action-bar'], .info-content, .ggpp-response-timer, .ggpp-subagent-pill";
 
 export function responseHasSubstantiveBody(respEl: Element | null | undefined): boolean {
   if (!respEl || typeof respEl.querySelectorAll !== "function") return false;
@@ -414,11 +418,10 @@ export function hasCompletedSubagentsAwaitingReply(
 
   let hasFinalChrome = false;
   try {
-    hasFinalChrome = Boolean(
-      lastResp.querySelector(actionsSel) ||
-      lastResp.querySelector(errorSel) ||
-      lastResp.querySelector(".info-content"),
-    );
+    if (lastResp.querySelector(errorSel) || lastResp.querySelector(".info-content")) {
+      return false;
+    }
+    hasFinalChrome = Boolean(lastResp.querySelector(actionsSel));
   } catch {
     hasFinalChrome = false;
   }
