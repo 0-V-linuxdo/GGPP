@@ -595,6 +595,16 @@ describe("placeStatusMark", () => {
     expect(src).toContain('.ggpp-cls[data-s="done"]::after { background: #3186ff; }');
     expect(src).not.toContain("--gem-sys-color--primary");
   });
+
+  test("aligns fallback .ggpp-cls to 22px native spinner/pin column and reserves link padding in Neon Island UI", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain(
+      ":is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 22px; }",
+    );
+    expect(src).toContain(
+      ":is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 44px; }",
+    );
+  });
 });
 
 

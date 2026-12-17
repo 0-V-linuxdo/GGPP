@@ -8,7 +8,7 @@ import {
   recordModelCapture,
   resolveModelLabel,
 } from "./parseModelInfo";
-import { extractPickerModelName } from "./index";
+import { extractPickerModelName, responseIdOfElement } from "./index";
 
 beforeEach(() => {
   clearModelStoreForTest();
@@ -138,5 +138,59 @@ describe("parseModelsFromResponse", () => {
     expect(extractPickerModelName(mkBtn("Neon keyboard_arrow_down", true))).toBe("Neon");
     expect(extractPickerModelName(mkBtn("keyboard_arrow_down"))).toBeNull();
     expect(extractPickerModelName(null)).toBeNull();
+  });
+
+  test("extractPickerModelName reads aria-label model names across English and Chinese locales", () => {
+    const mkAriaBtn = (aria: string) =>
+      ({
+        getAttribute: (k: string) => (k === "aria-label" ? aria : null),
+        textContent: "",
+        cloneNode: () => ({ textContent: "", querySelectorAll: () => [] }),
+      }) as unknown as Element;
+    expect(extractPickerModelName(mkAriaBtn("Model currently 4 Neon"))).toBe("4 Neon");
+    expect(extractPickerModelName(mkAriaBtn("当前模型：4 Hydrogen"))).toBe("4 Hydrogen");
+  });
+
+  test("responseIdOfElement resolves Neon Island turn IDs, data-response-id, and non-English ancestor containers", () => {
+    const mkEl = (opts: {
+      attrs?: Record<string, string>;
+      id?: string;
+      qMap?: Record<string, any>;
+      closestMap?: Record<string, any>;
+    }) =>
+      ({
+        id: opts.id ?? "",
+        getAttribute: (k: string) => opts.attrs?.[k] ?? null,
+        querySelector: (s: string) => opts.qMap?.[s] ?? null,
+        closest: (s: string) => opts.closestMap?.[s] ?? null,
+      }) as unknown as Element;
+
+    // Ancestor data-model-response-turn-id
+    expect(
+      responseIdOfElement(
+        mkEl({
+          closestMap: {
+            "[data-model-response-turn-id]": { getAttribute: () => "r_abcdef1234567890" },
+          },
+        }),
+      ),
+    ).toBe("r_abcdef1234567890");
+
+    // Direct data-response-id
+    expect(responseIdOfElement(mkEl({ attrs: { "data-response-id": "1234567890abcdef" } }))).toBe(
+      "r_1234567890abcdef",
+    );
+
+    // Non-English ancestor container matched via general selector (no hardcoded English aria-label)
+    expect(
+      responseIdOfElement(
+        mkEl({
+          closestMap: {
+            ".conversation-container[id], [data-testid='latest-turn-exchange'][id], [id*='r_'], article > div > div[id]":
+              { id: "r_fedcba0987654321" },
+          },
+        }),
+      ),
+    ).toBe("r_fedcba0987654321");
   });
 });

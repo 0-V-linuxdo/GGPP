@@ -1,9 +1,15 @@
 import { definePlugin } from "../../shims/types";
 import { eventElement, h, icon, isVisible, sleep } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { extractConnectorsFromDom, mergeDiscoveredConnectors } from "../autoConnectConnector";
+import {
+  extractConnectorChipLabel,
+  extractConnectorsFromDom,
+  hasRelevantConnectorMutation,
+  isOverlayElementVisible,
+  mergeDiscoveredConnectors,
+} from "../autoConnectConnector";
 import type { BetterMentionsApi } from "../betterMentions";
-import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
+import { extractItemLabel, isMentionPopup, MENTION_ITEM_SEL, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import { emptyMentionState, normalizeMentionState, type MentionState } from "../betterMentions/store";
 import type { ConnectorIconsApi } from "../connectorIcons";
 import { resolveConnectorIcon, type ConnectorIconLookupContext } from "../connectorIcons/registry";
@@ -46,14 +52,8 @@ export function readEditorChipNames(editor: Element | null | undefined): string[
   if (!editor || typeof editor.querySelectorAll !== "function") return [];
   const chips = Array.from(editor.querySelectorAll<HTMLElement>(EDITOR_CHIP_SEL));
   const names: string[] = [];
-  const clean = (value: string | null | undefined) =>
-    (value ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
   for (const chip of chips) {
-    const label =
-      clean(chip.querySelector?.(".query-mention-chip-title")?.textContent) ||
-      clean(chip.textContent) ||
-      clean(chip.getAttribute("data-mention-name")) ||
-      clean(chip.getAttribute("data-mention-tool-name"));
+    const label = extractConnectorChipLabel(chip);
     if (label && label.length <= 80) names.push(label);
   }
   return normalizeConnectorList(names);
@@ -90,9 +90,180 @@ export function formatMessageWithConnectors(
   return `${prefix}\n${rawText}`;
 }
 
-function isAnyMentionPopupVisible(root: ParentNode = document): boolean {
+export function isAnyMentionPopupVisible(
+  root: ParentNode = document,
+  checkVisible: (el: Element) => boolean = isVisible,
+): boolean {
+  if (!root || typeof root.querySelectorAll !== "function") return false;
   const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
-  return popups.some((p) => isVisible(p) && isMentionPopup(p, false));
+  return popups.some((p) => isOverlayElementVisible(p, checkVisible) && isMentionPopup(p, false));
+}
+
+/** Find a clickable mention item matching `connectorName` inside any currently open `@` popup. */
+export function findMentionItemForConnector(
+  root: ParentNode,
+  connectorName: string,
+  checkVisible: (el: Element) => boolean = isVisible,
+): HTMLElement | null {
+  const target = connectorName.replace(/^@+/, "").replace(/\s+/g, " ").trim().toLowerCase();
+  if (!target || !root || typeof root.querySelectorAll !== "function") return null;
+  const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
+  for (const popup of popups) {
+    if (!isOverlayElementVisible(popup, checkVisible) || !isMentionPopup(popup, true)) continue;
+    const rows = Array.from(popup.querySelectorAll<HTMLElement>(MENTION_ITEM_SEL));
+    for (const row of rows) {
+      if (row.classList?.contains("ggpp-bm-proxy-row") || row.closest?.(".ggpp-bm-actions")) continue;
+      if ((row as HTMLButtonElement).disabled || row.getAttribute?.("aria-disabled") === "true") continue;
+      const label = extractItemLabel(row).replace(/^@+/, "").replace(/\s+/g, " ").trim().toLowerCase();
+      if (label === target) return row;
+    }
+  }
+  return null;
+}
+
+function normEditorText(s: string): string {
+  return s
+    .replace(/\r\n?/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/^[ \t]+$/gm, "")
+    .trim();
+}
+
+export interface LexicalBindOptions {
+  editor: HTMLElement;
+  raw: string;
+  missing: readonly string[];
+  existingChips: readonly string[];
+  gemini: Pick<GeminiApi, "editorText" | "setEditorText">;
+  root?: ParentNode;
+  checkVisible?: (el: Element) => boolean;
+  sleepFn?: (ms: number) => Promise<void>;
+  nowFn?: () => number;
+}
+
+/**
+ * Insert missing `@Connector` mentions into Neon Island UI's Lexical editor as real
+ * mention chips via `#at-mentions-v2-panel` when available, falling back cleanly to
+ * verified Lexical plain-text insertion (`paste` + `skipPaste` retry) when no popup matches.
+ */
+export async function bindLexicalConnectors({
+  editor,
+  raw,
+  missing,
+  existingChips,
+  gemini,
+  root = document,
+  checkVisible = isVisible,
+  sleepFn = sleep,
+  nowFn = Date.now,
+}: LexicalBindOptions): Promise<{ usedChips: boolean; boundCount: number }> {
+  const waitUntil = async (pred: () => boolean, timeoutMs: number, intervalMs = 30): Promise<boolean> => {
+    if (pred()) return true;
+    const deadline = nowFn() + timeoutMs;
+    while (nowFn() < deadline) {
+      await sleepFn(intervalMs);
+      if (pred()) return true;
+    }
+    return pred();
+  };
+
+  const clearEditor = async () => {
+    if (!normEditorText(gemini.editorText())) return;
+    gemini.setEditorText("");
+    await waitUntil(() => !normEditorText(gemini.editorText()), 500, 30);
+  };
+
+  const dismissPopup = () => {
+    if (!isAnyMentionPopupVisible(root, checkVisible)) return;
+    try {
+      editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
+    } catch {
+      /* ignore in minimal test DOM */
+    }
+  };
+
+  const preserveExistingChips = existingChips.length > 0;
+  if (!preserveExistingChips) {
+    await clearEditor();
+  }
+
+  let boundCount = 0;
+  for (const name of missing) {
+    const curText = gemini.editorText();
+    const shouldAppend = preserveExistingChips || boundCount > 0 || normEditorText(curText).length > 0;
+    const trigger = shouldAppend && curText.length > 0 && !/\s$/.test(curText) ? " @" : "@";
+    const chipsBefore = readEditorChipNames(editor).length;
+
+    gemini.setEditorText(trigger, shouldAppend, { skipPaste: true });
+    await waitUntil(
+      () =>
+        !!findMentionItemForConnector(root, name, checkVisible) ||
+        isAnyMentionPopupVisible(root, checkVisible),
+      380,
+      30,
+    );
+
+    let match = findMentionItemForConnector(root, name, checkVisible);
+    if (!match && isAnyMentionPopupVisible(root, checkVisible)) {
+      gemini.setEditorText(name, true, { skipPaste: true });
+      await waitUntil(() => !!findMentionItemForConnector(root, name, checkVisible), 380, 30);
+      match = findMentionItemForConnector(root, name, checkVisible);
+    }
+
+    if (match) {
+      match.click();
+      const targetLower = name.toLowerCase();
+      await waitUntil(
+        () => {
+          const namesNow = readEditorChipNames(editor);
+          return (
+            namesNow.length > chipsBefore ||
+            namesNow.some((c) => c.toLowerCase() === targetLower) ||
+            !isAnyMentionPopupVisible(root, checkVisible)
+          );
+        },
+        400,
+        30,
+      );
+      const namesAfter = readEditorChipNames(editor);
+      if (namesAfter.length > chipsBefore || namesAfter.some((c) => c.toLowerCase() === targetLower)) {
+        boundCount++;
+        continue;
+      }
+    }
+
+    dismissPopup();
+    if (boundCount === 0) break;
+  }
+
+  if (boundCount > 0) {
+    dismissPopup();
+    if (!preserveExistingChips && raw.trim()) {
+      const expectedRaw = normEditorText(raw);
+      gemini.setEditorText(`\n${raw}`, true);
+      const okAppend = await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 450, 30);
+      if (!okAppend) {
+        gemini.setEditorText(`\n${raw}`, true, { skipPaste: true });
+        await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 350, 30);
+      }
+    }
+    return { usedChips: true, boundCount };
+  }
+
+  // Fallback: no popup matched (e.g. custom/offline connector) -> verified plain-text Lexical write.
+  dismissPopup();
+  const expanded = formatMessageWithConnectors(raw, missing, existingChips);
+  const expectedExpanded = normEditorText(expanded);
+  await clearEditor();
+  gemini.setEditorText(expanded);
+  const okPaste = await waitUntil(() => normEditorText(gemini.editorText()) === expectedExpanded, 500, 30);
+  if (!okPaste) {
+    await clearEditor();
+    gemini.setEditorText(expanded, false, { skipPaste: true });
+    await waitUntil(() => normEditorText(gemini.editorText()) === expectedExpanded, 400, 30);
+  }
+  return { usedChips: false, boundCount: 0 };
 }
 
 export default definePlugin({
@@ -331,24 +502,16 @@ export default definePlugin({
       }, 300);
     };
     const MO_SKIP_EDITOR_SEL = "[data-lexical-editor], rich-textarea, .ql-editor";
-    const MO_SKIP_COMPOSER_SEL = "[data-chat-composer-dock], input-container";
     const mo = new MutationObserver((records) => {
       let hasNonEditorMutation = false;
-      let hasRelevantDiscovery = false;
       for (const r of records) {
         const t = r.target as Element | null;
         if (t?.closest?.(MO_SKIP_EDITOR_SEL)) continue;
         hasNonEditorMutation = true;
-        if (t?.closest?.(MENTION_POPUP_SEL)) {
-          hasRelevantDiscovery = true;
-          break;
-        }
-        if (t?.closest?.(MO_SKIP_COMPOSER_SEL)) continue;
-        hasRelevantDiscovery = true;
         break;
       }
       if (hasNonEditorMutation) syncPausedButtonState();
-      if (hasRelevantDiscovery) scheduleDiscover();
+      if (hasRelevantConnectorMutation(records)) scheduleDiscover();
     });
     if (document.body) mo.observe(document.body, { childList: true, subtree: true });
     ctx.cleanup(() => {
@@ -387,32 +550,29 @@ export default definePlugin({
       if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
       const raw = gemini.editorText();
       if (!raw.trim()) return false;
-      const expanded = applyConnectors(raw);
-      if (expanded === raw) return false;
+      const existingChips = readEditorChipNames(gemini.editor());
+      const missing = list.filter((c) => !hasConnectorMention(raw, c, existingChips));
+      const expanded = applyConnectors(raw, keyFor(), existingChips);
+      if (expanded === raw || !missing.length) return false;
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
       const ed = gemini.editor();
       const isLexical = !!ed?.hasAttribute?.("data-lexical-editor");
-      const hasEditorText = () =>
-        gemini
-          .editorText()
-          .replace(/[\u00a0\u200b-\u200d\ufeff]/g, " ")
-          .trim().length > 0;
+      const hasEditorText = () => normEditorText(gemini.editorText()).length > 0;
       if (!isLexical) {
         gemini.setEditorText(expanded);
       }
       void (async () => {
         try {
-          if (isLexical) {
-            if (hasEditorText()) {
-              gemini.setEditorText("");
-              const clearEnd = Date.now() + 500;
-              while (Date.now() < clearEnd && hasEditorText()) {
-                await sleep(30);
-              }
-            }
-            gemini.setEditorText(expanded);
+          if (isLexical && ed) {
+            await bindLexicalConnectors({
+              editor: ed,
+              raw,
+              missing,
+              existingChips,
+              gemini,
+            });
           }
           // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send.
           await sleep(80);
@@ -422,7 +582,25 @@ export default definePlugin({
           }
           bypass = true;
           document.documentElement.dataset.ggppAcSending = "1";
-          const sent = gemini.send();
+          let sent = gemini.send();
+          if (!sent && isLexical && ed) {
+            ed.focus?.();
+            ed.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "Enter",
+                code: "Enter",
+                keyCode: 13,
+                which: 13,
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+            const enterEnd = Date.now() + 500;
+            while (Date.now() < enterEnd && hasEditorText() && !gemini.isGenerating()) {
+              await sleep(40);
+            }
+            sent = !hasEditorText() || gemini.isGenerating();
+          }
           delete document.documentElement.dataset.ggppAcSending;
           bypass = false;
           if (!sent) {

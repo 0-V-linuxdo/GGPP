@@ -583,57 +583,246 @@ export function computeSettleDelayMs(opts: {
 export const SIDEBAR_NATIVE_SPINNER_SEL = [
   "progress",
   "[role='progressbar']",
+  "[aria-busy='true']",
   "circular-progress",
   "mat-progress-spinner",
   "mat-spinner",
   "[data-mat-icon-name='progress_activity']",
   "[data-mat-icon-name='autorenew']",
+  "[data-mat-icon-name='sync']",
   "[fonticon='progress_activity']",
   "[fonticon='autorenew']",
+  "[fonticon='sync']",
+  "[data-icon='progress_activity']",
+  "[data-icon='autorenew']",
+  "[data-icon='sync']",
   "remy-goal-status-badge [class*='spinner' i]",
   "remy-goal-status-badge [class*='loading' i]",
   "[class*='spinner' i]",
   "[class*='loading' i]",
+  "[data-testid*='spinner' i]",
+  "[data-testid*='loading' i]",
+  "[data-testid*='progress' i]",
+  "[data-test-id*='spinner' i]",
+  "[data-test-id*='loading' i]",
+  "[data-test-id*='progress' i]",
 ].join(", ");
+
+const SIDEBAR_FALLBACK_SPINNER_SEL = [
+  ".lumi-symbols",
+  ".google-symbols",
+  ".material-symbols-outlined",
+  ".material-symbols-rounded",
+  "mat-icon",
+  "gem-icon",
+  "svg",
+  "span:not(.title-text):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(.ggpp-cls):not(.ggpp-cls-icon)",
+  "div:not(.title-text):not([data-test-id='conversation-title']):not([data-testid='conversation-title'])",
+].join(", ");
+
+const SIDEBAR_SPINNER_LIGATURE_RE = /^(?:progress_activity|autorenew|sync)$/i;
+const SIDEBAR_SPINNER_ATTR_RE = /progress_activity|autorenew|(?:^|\s)sync(?:\s|$)|spinner|loading|generating|思考中|生成中|回复中/i;
+const SIDEBAR_EXCLUDED_PIN_OR_MENU_RE = /(?:^|[^a-z])(?:un)?pin(?:ned|ning)?(?:\b|$)|push_pin|pin_off|置顶|取消置顶|more options|更多选项/i;
+
+function isTransparentCssColor(color: string): boolean {
+  const c = color.trim().toLowerCase();
+  return !c || c === "transparent" || c === "rgba(0, 0, 0, 0)" || /,\s*0\)$/.test(c);
+}
+
+function isExcludedSidebarChrome(el: Element): boolean {
+  if (el.closest?.(".ggpp-cls")) return true;
+  try {
+    if (
+      el.closest?.(
+        "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .conversation-pin-icon, .title-text, [data-test-id='conversation-title'], [data-testid='conversation-title']",
+      )
+    ) {
+      return true;
+    }
+  } catch {
+    /* stub */
+  }
+  const hostBadge = el.closest?.("remy-goal-status-badge, mat-icon, gem-icon, button");
+  const label = [
+    el.getAttribute?.("data-mat-icon-name"),
+    el.getAttribute?.("fonticon"),
+    el.getAttribute?.("data-icon"),
+    el.getAttribute?.("aria-label"),
+    el.getAttribute?.("title"),
+    hostBadge?.getAttribute?.("data-mat-icon-name"),
+    hostBadge?.getAttribute?.("fonticon"),
+    hostBadge?.getAttribute?.("data-icon"),
+    hostBadge?.getAttribute?.("aria-label"),
+    hostBadge?.getAttribute?.("title"),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  if (
+    label.includes("flag") ||
+    label.includes("旗") ||
+    label.includes("unread") ||
+    label.includes("未读") ||
+    label.includes("complete") ||
+    label.includes("done") ||
+    label.includes("完成") ||
+    SIDEBAR_EXCLUDED_PIN_OR_MENU_RE.test(label)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isSidebarElementVisible(el: Element): boolean {
+  if (el.hasAttribute?.("hidden") || (el as HTMLElement).hidden === true) return false;
+  const inlineStyle = (el as HTMLElement).style;
+  if (
+    inlineStyle &&
+    (inlineStyle.display === "none" || inlineStyle.visibility === "hidden" || inlineStyle.opacity === "0")
+  ) {
+    return false;
+  }
+  if (typeof getComputedStyle === "function") {
+    if (!isVisible(el)) return false;
+    try {
+      const s = getComputedStyle(el);
+      if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") return false;
+    } catch {
+      /* detached / stub */
+    }
+  }
+  return true;
+}
+
+function hasAnimatedOrCircularSpinnerStyle(el: Element): boolean {
+  const tag = (el.tagName ?? "").toLowerCase();
+  if (tag === "svg") {
+    try {
+      if (el.querySelector?.("animateTransform, animate")) return true;
+    } catch {
+      /* stub */
+    }
+  }
+  if (typeof getComputedStyle !== "function") return false;
+  try {
+    const s = getComputedStyle(el);
+    const hasAnim = Boolean(s.animationName && s.animationName !== "none");
+    const rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+    const isIconSized = !rect || (rect.width >= 6 && rect.width <= 36 && rect.height >= 6 && rect.height <= 36);
+    if (hasAnim) {
+      if (tag === "svg" || tag === "circle" || tag === "path" || tag === "mat-icon" || tag === "gem-icon" || isIconSized) {
+        return true;
+      }
+    }
+    if (tag === "svg") {
+      for (const child of el.querySelectorAll?.("circle, path") ?? []) {
+        try {
+          const cs = getComputedStyle(child);
+          if (cs.animationName && cs.animationName !== "none") return true;
+        } catch {
+          /* stub */
+        }
+      }
+    }
+    // Pure CSS circular border-arc spinner (e.g. StyleX hashed ring with prefers-reduced-motion or static frame).
+    if (isIconSized && !(el.textContent ?? "").trim()) {
+      const br = s.borderRadius || "";
+      const circular = br === "50%" || br === "999px" || br === "9999px" || /50%/.test(br);
+      if (circular) {
+        const top = s.borderTopColor || "";
+        const right = s.borderRightColor || "";
+        const left = s.borderLeftColor || "";
+        const bottom = s.borderBottomColor || "";
+        if (top && right && top !== right) return true;
+        if (!isTransparentCssColor(top) && (isTransparentCssColor(right) || isTransparentCssColor(left) || isTransparentCssColor(bottom))) {
+          return true;
+        }
+        if (s.borderTopWidth && s.borderTopWidth !== "0px" && (isTransparentCssColor(right) || isTransparentCssColor(bottom))) {
+          return true;
+        }
+      }
+    }
+  } catch {
+    /* detached / stub */
+  }
+  return false;
+}
+
+export function normalizeConversationId(id: string | null | undefined): string | null {
+  if (!id) return null;
+  const trimmed = String(id).trim();
+  if (!trimmed) return null;
+  return trimmed.replace(/^c_/i, "").toLowerCase();
+}
+
+export function sameConversationId(a: string | null | undefined, b: string | null | undefined): boolean {
+  const na = normalizeConversationId(a);
+  const nb = normalizeConversationId(b);
+  return !!na && !!nb && na === nb;
+}
+
+/**
+ * Find the sidebar conversation row element matching `id`, supporting both
+ * nested `<a href="...">` links and direct-link rows, `/app/`, `/gem/`, and
+ * `/chat/` paths, and optional `c_` conversation ID prefixes.
+ */
+export function findSidebarRowForConversation(
+  rows: readonly Element[],
+  id: string | null | undefined,
+  linkSel = ":is(a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/'])",
+): Element | null {
+  if (!id || rows.length === 0) return null;
+  const normId = normalizeConversationId(id);
+  for (const row of rows) {
+    let href = "";
+    try {
+      const link =
+        row.querySelector?.<HTMLAnchorElement>(linkSel) ??
+        row.querySelector?.<HTMLAnchorElement>("a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/']") ??
+        null;
+      href = link?.getAttribute?.("href") || link?.href || "";
+    } catch {
+      /* stub */
+    }
+    if (!href) {
+      href = row.getAttribute?.("href") || (row as HTMLAnchorElement).href || "";
+    }
+    if (!href) continue;
+    if (href.includes(id) || (normId && href.toLowerCase().includes(normId))) {
+      return row;
+    }
+  }
+  return null;
+}
 
 export function rowShowsNativeSpinner(row: ParentNode | null | undefined): boolean {
   if (!row) return false;
   try {
     for (const el of row.querySelectorAll(SIDEBAR_NATIVE_SPINNER_SEL)) {
-      if (el.closest(".ggpp-cls")) continue;
-      const hostBadge = el.closest?.("remy-goal-status-badge, mat-icon");
-      const label = [
+      if (isExcludedSidebarChrome(el)) continue;
+      if (!isSidebarElementVisible(el)) continue;
+      return true;
+    }
+    // Neon Island UI (React + StyleX) fallback: ligature icon text (`.lumi-symbols`
+    // containing `progress_activity`), animated SVG/circle arcs, or StyleX-hashed
+    // circular border spinners without Angular `mat-progress-spinner` classes.
+    for (const el of row.querySelectorAll(SIDEBAR_FALLBACK_SPINNER_SEL)) {
+      if (isExcludedSidebarChrome(el)) continue;
+      if (!isSidebarElementVisible(el)) continue;
+      const ownAttrs = [
         el.getAttribute?.("data-mat-icon-name"),
         el.getAttribute?.("fonticon"),
+        el.getAttribute?.("data-icon"),
         el.getAttribute?.("aria-label"),
-        hostBadge?.getAttribute?.("data-mat-icon-name"),
-        hostBadge?.getAttribute?.("fonticon"),
-        hostBadge?.getAttribute?.("aria-label"),
       ]
         .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (
-        label.includes("flag") ||
-        label.includes("旗") ||
-        label.includes("unread") ||
-        label.includes("未读") ||
-        label.includes("complete") ||
-        label.includes("done") ||
-        label.includes("完成")
-      ) {
-        continue;
+        .join(" ");
+      if (ownAttrs && SIDEBAR_SPINNER_ATTR_RE.test(ownAttrs)) return true;
+      if ((el.childElementCount ?? 0) <= 1) {
+        const txt = (el.textContent ?? "").trim();
+        if (txt && SIDEBAR_SPINNER_LIGATURE_RE.test(txt)) return true;
       }
-      if (typeof getComputedStyle === "function") {
-        if (!isVisible(el)) continue;
-        try {
-          const s = getComputedStyle(el);
-          if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") continue;
-        } catch {
-          /* detached / stub */
-        }
-      }
-      return true;
+      if (hasAnimatedOrCircularSpinnerStyle(el)) return true;
     }
   } catch {
     return false;

@@ -7,11 +7,13 @@ import {
   computeSettleDelayMs,
   DEFAULT_SETTLE_MS,
   evaluateAwayCompletion,
+  findSidebarRowForConversation,
   hasActiveThinkingOrToolCall,
   hasCompletedSubagentsAwaitingReply,
   hasLiveSteerOrPendingContinuation,
   hasRunningSubagents,
   rowShowsNativeSpinner,
+  sameConversationId,
   SUBAGENT_SETTLE_MS,
   textIndicatesActiveThinking,
   textIndicatesSubagentsCompleted,
@@ -893,5 +895,140 @@ describe("v0.2.178 sweep: false-match and stale-state regression guards", () => 
     expect(hasRunningSubagents(threeTurnRoot, "model-response")).toBe(false);
     expect(oldTurnScanned).toBe(false);
     expect(respDoubleScanned).toBe(false);
+  });
+
+  it("rowShowsNativeSpinner detects Neon Island UI ligature, animated SVG, and StyleX circular rings while rejecting chrome", () => {
+    const lumiLigature = {
+      tagName: "SPAN",
+      childElementCount: 0,
+      textContent: "progress_activity",
+      isConnected: true,
+      closest: () => null,
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      getBoundingClientRect: () => ({ width: 16, height: 16 }),
+    };
+    const titleNamedProgress = {
+      tagName: "SPAN",
+      childElementCount: 0,
+      textContent: "progress_activity",
+      isConnected: true,
+      closest: (sel: string) => (sel.includes("conversation-title") ? {} : null),
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      getBoundingClientRect: () => ({ width: 80, height: 16 }),
+    };
+    const pinIcon = {
+      tagName: "SPAN",
+      childElementCount: 0,
+      textContent: "push_pin",
+      isConnected: true,
+      closest: () => null,
+      getAttribute: (k: string) => (k === "aria-label" ? "Pinned" : null),
+      hasAttribute: () => false,
+      getBoundingClientRect: () => ({ width: 16, height: 16 }),
+    };
+    const ggppOwnSpinner = {
+      tagName: "SPAN",
+      childElementCount: 0,
+      textContent: "progress_activity",
+      isConnected: true,
+      closest: (sel: string) => (sel.includes(".ggpp-cls") ? {} : null),
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      getBoundingClientRect: () => ({ width: 16, height: 16 }),
+    };
+    const makeRow = (fallbackEls: unknown[], primaryEls: unknown[] = []) =>
+      ({
+        querySelectorAll: (sel: string) => (sel.includes(".lumi-symbols") ? fallbackEls : primaryEls),
+      }) as unknown as ParentNode;
+
+    expect(rowShowsNativeSpinner(makeRow([lumiLigature]))).toBe(true);
+    expect(rowShowsNativeSpinner(makeRow([titleNamedProgress]))).toBe(false);
+    expect(rowShowsNativeSpinner(makeRow([pinIcon]))).toBe(false);
+    expect(rowShowsNativeSpinner(makeRow([ggppOwnSpinner]))).toBe(false);
+
+    // StyleX-hashed animated SVG and pure-CSS circular border ring (via getComputedStyle)
+    const prevGCS = (globalThis as { getComputedStyle?: unknown }).getComputedStyle;
+    const styleMap = new Map<unknown, Record<string, string>>();
+    (globalThis as { getComputedStyle?: unknown }).getComputedStyle = (el: unknown) =>
+      styleMap.get(el) ?? { display: "block", visibility: "visible", opacity: "1", animationName: "none" };
+    try {
+      const animatedSvg = {
+        tagName: "SVG",
+        childElementCount: 1,
+        textContent: "",
+        isConnected: true,
+        closest: () => null,
+        getAttribute: () => null,
+        hasAttribute: () => false,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        getBoundingClientRect: () => ({ width: 16, height: 16 }),
+      };
+      styleMap.set(animatedSvg, {
+        display: "block",
+        visibility: "visible",
+        opacity: "1",
+        animationName: "x1spin23",
+      });
+      const staticSvg = {
+        tagName: "SVG",
+        childElementCount: 1,
+        textContent: "",
+        isConnected: true,
+        closest: () => null,
+        getAttribute: () => null,
+        hasAttribute: () => false,
+        querySelector: () => null,
+        querySelectorAll: () => [],
+        getBoundingClientRect: () => ({ width: 16, height: 16 }),
+      };
+      const borderRing = {
+        tagName: "DIV",
+        childElementCount: 0,
+        textContent: "",
+        isConnected: true,
+        closest: () => null,
+        getAttribute: () => null,
+        hasAttribute: () => false,
+        getBoundingClientRect: () => ({ width: 16, height: 16 }),
+      };
+      styleMap.set(borderRing, {
+        display: "block",
+        visibility: "visible",
+        opacity: "1",
+        animationName: "none",
+        borderRadius: "50%",
+        borderTopColor: "rgb(255, 255, 255)",
+        borderRightColor: "transparent",
+        borderBottomColor: "rgb(255, 255, 255)",
+        borderLeftColor: "rgb(255, 255, 255)",
+        borderTopWidth: "2px",
+      });
+
+      expect(rowShowsNativeSpinner(makeRow([animatedSvg]))).toBe(true);
+      expect(rowShowsNativeSpinner(makeRow([staticSvg]))).toBe(false);
+      expect(rowShowsNativeSpinner(makeRow([borderRing]))).toBe(true);
+    } finally {
+      if (prevGCS === undefined) delete (globalThis as { getComputedStyle?: unknown }).getComputedStyle;
+      else (globalThis as { getComputedStyle?: unknown }).getComputedStyle = prevGCS;
+    }
+  });
+
+  it("findSidebarRowForConversation handles nested links, direct <a> rows, /chat/ paths, and c_ prefix mismatch", () => {
+    const nestedRow = {
+      querySelector: () => ({ getAttribute: () => "/app/abcdef123456" }),
+      getAttribute: () => null,
+    } as unknown as Element;
+    const directAnchorRow = {
+      querySelector: () => null,
+      getAttribute: (k: string) => (k === "href" ? "/chat/99887766aabb" : null),
+    } as unknown as Element;
+
+    expect(findSidebarRowForConversation([nestedRow, directAnchorRow], "c_abcdef123456")).toBe(nestedRow);
+    expect(findSidebarRowForConversation([nestedRow, directAnchorRow], "99887766aabb")).toBe(directAnchorRow);
+    expect(sameConversationId("c_abcdef123456", "abcdef123456")).toBe(true);
+    expect(sameConversationId("abcdef123456", "99887766aabb")).toBe(false);
   });
 });

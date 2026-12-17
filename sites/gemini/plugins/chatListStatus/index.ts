@@ -458,6 +458,8 @@ export default definePlugin({
       [data-testid='conversation'] > .ggpp-cls,
       gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }
       :is([data-test-id='conversation'], [data-testid='conversation']):has(> .ggpp-cls) a { padding-inline-end: 28px; }
+      :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 22px; }
+      :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 44px; }
       ${gemini.SEL.conversationRow}:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }
       ${gemini.SEL.conversationRow}:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon), [data-mat-icon-name='flag'], [fonticon='flag'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls { display: none !important; }
     `);

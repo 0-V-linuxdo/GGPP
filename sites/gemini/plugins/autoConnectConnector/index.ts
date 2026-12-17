@@ -13,15 +13,16 @@ import type { UiApi } from "../ui";
  */
 
 export const CONNECTOR_CARD_PROMPT_RE =
-  /gemini can use this app to help with your request|use this app to help|gemini\s*可以使用此应用|使用此应用来协助/i;
+  /gemini can use this app to help with your request|use this app to help|gemini\s*可以使用此应用|使用此应用来协助|gemini\s*可以使用此應用(?:程式)?|使用此應用(?:程式)?來協助/i;
 
 export const MCP_DIALOG_RE =
-  /connect this mcp server|model context protocol\s*\(mcp\)|连接此\s*mcp\s*服务器/i;
+  /connect this mcp server|model context protocol\s*\(mcp\)|连接此\s*mcp\s*服务器|連接此\s*mcp\s*伺服器/i;
 
-const CONTINUE_BTN_RE = /^(?:continue|connect|reconnect|继续|连接|重新连接)$/i;
-const DISMISS_BTN_RE = /^(?:no thanks|cancel|dismiss|不用了|取消)$/i;
-const CONNECT_BTN_RE = /^(?:connect|连接)$/i;
-const RISK_LABEL_RE = /understand and accept|security and privacy risks|了解并接受|安全与隐私风险|安全及隐私风险/i;
+const CONTINUE_BTN_RE = /^(?:continue|connect|reconnect|继续|繼續|连接|連接|重新连接|重新連接)$/i;
+const DISMISS_BTN_RE = /^(?:no thanks|cancel|dismiss|不用了|不用謝|取消)$/i;
+const CONNECT_BTN_RE = /^(?:connect|reconnect|连接|連接|重新连接|重新連接)$/i;
+const RISK_LABEL_RE =
+  /understand and accept|security and privacy risks|了解并接受|瞭解並接受|安全与隐私风险|安全及隐私风险|安全與隱私風險|安全及隱私風險/i;
 
 export const PENDING_HANDOFF_MS = 15_000;
 const CARD_CLICK_COOLDOWN_MS = 30_000;
@@ -35,7 +36,144 @@ export function parseConnectorAllowlist(raw: unknown): string[] {
     .filter(Boolean);
 }
 
-const CONNECTOR_SECTION_RE = /^(?:connectors?|extensions?|apps?|tools?|连接器|連接器|扩展|擴展|擴充功能|应用|應用|工具)$/i;
+const CONNECTOR_SECTION_RE =
+  /^(?:connectors?|extensions?|apps?|tools?|连接器|連接器|扩展|擴展|擴充功能|应用|應用|应用程序|應用程式|工具)$/i;
+
+const CLOSED_OVERLAY_SEL =
+  "[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']";
+
+const MENTION_HOST_OR_POPUP_SEL =
+  "#at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu";
+
+const MO_SKIP_EDITOR_SEL = "[data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
+const MO_SKIP_COMPOSER_SEL = "input-container, input-area-v2, [data-chat-composer-dock]";
+
+/**
+ * Check whether an overlay/card/button element is genuinely open and visible,
+ * filtering out Base UI closing/closed portals (`[data-closed]`, `[data-ending-style]`, `opacity: 0`).
+ */
+export function isOverlayElementVisible(
+  el: Element | null | undefined,
+  checkVisible: (node: Element) => boolean = isVisible,
+): boolean {
+  if (!el) return false;
+  if (el.closest?.(CLOSED_OVERLAY_SEL)) return false;
+  const popover = el.closest?.(".cdk-overlay-popover") as HTMLElement | null;
+  if (popover) {
+    try {
+      if (typeof popover.matches === "function" && !popover.matches(":popover-open")) return false;
+    } catch {
+      /* ignore environments without :popover-open */
+    }
+  }
+  if (
+    checkVisible === isVisible &&
+    typeof window !== "undefined" &&
+    typeof window.getComputedStyle === "function"
+  ) {
+    try {
+      const cs = window.getComputedStyle(el);
+      if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) {
+        return false;
+      }
+    } catch {
+      /* ignore in test stubs */
+    }
+  }
+  return checkVisible(el);
+}
+
+/**
+ * Extract a clean, deduplicated connector label from a mention chip element,
+ * handling Neon Island UI `[data-at-mention-chip="true"]` visually-hidden duplicate spans
+ * (e.g. `@WebcodexWebcodex` -> `Webcodex`).
+ */
+export function extractConnectorChipLabel(chip: Element): string {
+  const clean = (value: string | null | undefined) =>
+    (value ?? "")
+      .replace(/[\u200b-\u200d\ufeff]/g, "")
+      .replace(/^@+/, "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const dedupe = (raw: string): string => {
+    const s = clean(raw);
+    if (!s) return "";
+    // Collapse exact doubled string e.g. "WebcodexWebcodex" or "Gemini NotebookGemini Notebook"
+    if (s.length >= 2 && s.length % 2 === 0) {
+      const half = s.slice(0, s.length / 2);
+      if (half.toLowerCase() === s.slice(s.length / 2).toLowerCase()) {
+        return clean(half);
+      }
+    }
+    // Collapse "@Webcodex @Webcodex" or "Webcodex @Webcodex"
+    const m = s.match(/^(.+?)\s+@?\1$/i);
+    if (m?.[1]) return clean(m[1]);
+    return s;
+  };
+
+  const titleText = clean(chip.querySelector?.(".query-mention-chip-title")?.textContent);
+  if (titleText) return titleText;
+
+  // Walk childNodes skipping sr-only / visually-hidden duplicate spans when available.
+  let visibleFromChildren = "";
+  const childNodes = (chip as { childNodes?: ArrayLike<Node> }).childNodes;
+  if (childNodes && childNodes.length > 0) {
+    const walk = (node: Node): string => {
+      if (node.nodeType === 3) return node.textContent ?? "";
+      if (node.nodeType !== 1) return "";
+      const el = node as Element;
+      const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "";
+      if (/\b(?:sr-only|cdk-visually-hidden|visually-hidden)\b/.test(cls)) return "";
+      let acc = "";
+      for (const c of Array.from(el.childNodes ?? [])) acc += walk(c);
+      return acc;
+    };
+    let acc = "";
+    for (const c of Array.from(childNodes)) acc += walk(c);
+    visibleFromChildren = dedupe(acc);
+  }
+
+  return (
+    visibleFromChildren ||
+    dedupe(chip.textContent) ||
+    dedupe(chip.getAttribute?.("data-mention-name")) ||
+    clean(chip.getAttribute?.("data-mention-tool-name"))
+  );
+}
+
+/**
+ * Determine whether a MutationObserver batch should trigger connector scanning/discovery.
+ * Skips typing inside editors and unrelated composer mutations, while ALWAYS allowing
+ * `#at-mentions-v2-panel` / mention popups even when mounted inside `[data-chat-composer-dock]`.
+ */
+export function hasRelevantConnectorMutation(
+  records: Iterable<{ target?: EventTarget | null; addedNodes?: Iterable<Node> | ArrayLike<Node> }>,
+): boolean {
+  for (const r of records) {
+    const t = r.target as Element | null;
+    if (t?.closest?.(MO_SKIP_EDITOR_SEL)) continue;
+    if (t?.closest?.(MENTION_HOST_OR_POPUP_SEL) || t?.closest?.(MENTION_POPUP_SEL)) {
+      return true;
+    }
+    if (r.addedNodes) {
+      for (const node of Array.from(r.addedNodes)) {
+        if (!node || (node as { nodeType?: number }).nodeType !== 1) continue;
+        const el = node as Element;
+        if (
+          el.matches?.(MENTION_HOST_OR_POPUP_SEL) ||
+          el.matches?.(MENTION_POPUP_SEL) ||
+          el.querySelector?.(MENTION_HOST_OR_POPUP_SEL)
+        ) {
+          return true;
+        }
+      }
+    }
+    if (t?.closest?.(MO_SKIP_COMPOSER_SEL)) continue;
+    return true;
+  }
+  return false;
+}
 
 /** Merge newly discovered connector labels into an existing list, deduplicating case-insensitively. */
 function isLexicalEditor(editor: Element): boolean {
@@ -159,11 +297,7 @@ export function extractConnectorsFromDom(root: ParentNode = document): string[] 
   }
   const chips = Array.from(root.querySelectorAll<HTMLElement>("[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip"));
   for (const chip of chips) {
-    const titleText = (chip.querySelector?.(".query-mention-chip-title")?.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
-    const visibleText = (chip.textContent ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
-    const mentionName = (chip.getAttribute("data-mention-name") ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
-    const toolName = (chip.getAttribute("data-mention-tool-name") ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
-    const text = titleText || visibleText || mentionName || toolName;
+    const text = extractConnectorChipLabel(chip);
     if (text && text.length <= 60) found.push(text);
   }
   return mergeDiscoveredConnectors([], found);
@@ -265,12 +399,12 @@ export function findConnectorContinueCard(
   const buttons = root.querySelectorAll<HTMLElement>("button, [role='button']");
   for (const btn of buttons) {
     if (isDisabled(btn) || !CONTINUE_BTN_RE.test(buttonText(btn))) continue;
-    if (!checkVisible(btn)) continue;
+    if (!isOverlayElementVisible(btn, checkVisible)) continue;
 
     // Walk up a few levels to find the enclosing connector card (never the whole page).
     let cur: HTMLElement | null = btn.parentElement;
-    for (let depth = 0; cur && depth < 7; depth++, cur = cur.parentElement) {
-      if (cur.tagName === "BODY" || cur.tagName === "MAIN") break;
+    for (let depth = 0; cur && depth < 10; depth++, cur = cur.parentElement) {
+      if (cur.tagName === "BODY" || cur.tagName === "MAIN" || cur.tagName === "ARTICLE") break;
       const text = (cur.textContent ?? "").replace(/\s+/g, " ").trim();
       if (!text || text.length > 600) continue;
       if (!CONNECTOR_CARD_PROMPT_RE.test(text)) continue;
@@ -314,13 +448,13 @@ export function findMcpDialogAction(
   if (!allowlist.length || !root || typeof root.querySelectorAll !== "function") return null;
 
   const dialogs = root.querySelectorAll<HTMLElement>(
-    '[role="dialog"], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover',
+    '[role="dialog"], [role="alertdialog"], dialog[open], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal]',
   );
   const handoffActive =
     pendingConnector && now - pendingConnector.at <= PENDING_HANDOFF_MS ? pendingConnector.matched : null;
 
   for (const dialog of dialogs) {
-    if (!checkVisible(dialog)) continue;
+    if (!isOverlayElementVisible(dialog, checkVisible)) continue;
     const text = (dialog.textContent ?? "").replace(/\s+/g, " ").trim();
     if (!text || !MCP_DIALOG_RE.test(text)) continue;
 
@@ -629,17 +763,8 @@ export default definePlugin({
       scanTimer = setTimeout(runScan, delayMs);
     };
 
-    const MO_SKIP_SEL =
-      "input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
     const mo = new MutationObserver((records) => {
-      let relevant = false;
-      for (const r of records) {
-        const t = r.target as Element | null;
-        if (t?.closest?.(MO_SKIP_SEL)) continue;
-        relevant = true;
-        break;
-      }
-      if (relevant) schedule(150);
+      if (hasRelevantConnectorMutation(records)) schedule(150);
     });
     mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "aria-checked", "class"] });
 

@@ -288,4 +288,131 @@ console.log(JSON.stringify({ immediate, afterSpinnerCleared }));
       expect(gem).toContain("isRouteFlicker");
     });
   });
+
+  test("blocks background response-end and response-elsewhere while Neon Island sidebar row spins even when foreground chat is finalized", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESP_NOTIF_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let notifications = [];
+class FakeNotification {
+  static permission = "granted";
+  constructor(title, opts) { notifications.push({ title, opts }); }
+  close() {}
+}
+globalThis.Notification = FakeNotification;
+globalThis.window = { Notification: FakeNotification, addEventListener() {}, focus() {} };
+globalThis.document = { hidden: true, querySelectorAll() { return []; } };
+
+// Foreground chat ("会议记录内容整理与摘要") already has finalized action bar.
+const finalizedForegroundResp = {
+  querySelector: (sel) => (sel.includes("chat-response-action-bar") ? {} : null),
+};
+
+let bgSpinning = true;
+const bgIslandSpinner = {
+  tagName: "SPAN",
+  childElementCount: 0,
+  textContent: "progress_activity",
+  isConnected: true,
+  closest: () => null,
+  getAttribute: () => null,
+  hasAttribute: () => false,
+  getBoundingClientRect: () => ({ width: 16, height: 16 }),
+};
+const bgRow = {
+  querySelector: (sel) => (sel.includes("a") ? { getAttribute: () => "/app/bg44556677" } : null),
+  getAttribute: () => null,
+  querySelectorAll: (sel) => (bgSpinning && sel.includes(".lumi-symbols") ? [bgIslandSpinner] : []),
+};
+
+const gemini = {
+  SEL: {
+    conversationRow: "[data-testid='conversation']",
+    conversationLink: "a[href*='/app/']",
+    modelResponse: "[data-test-id='model-response']",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+  },
+  route: () => ({ conversationId: "fg11223344" }),
+  isGenerating: () => false,
+  qa: (sel) => {
+    if (sel === "[data-testid='conversation']") return [bgRow];
+    if (sel === "[data-test-id='model-response']") return [finalizedForegroundResp];
+    return [];
+  },
+};
+
+const listeners = new Map();
+const cleanups = [];
+const ctx = {
+  settings: { sound: false, soundUrl: "", volume: 50, browserNotification: true, onlyWhenHidden: true },
+  signal: new AbortController().signal,
+  cleanup(fn) { cleanups.push(fn); },
+  provide() {},
+  use: (id) => (id === "gemini" ? gemini : { button: () => ({}) }),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+// Background response-end (with c_ prefix and away: true) must NOT be bypassed by finalized foreground chat.
+listeners.get("gemini:response-end")({
+  conversationId: "c_bg44556677",
+  title: "GG++新UI适配测试",
+  hidden: true,
+  away: true,
+  responseId: "r-bg-end",
+  text: "",
+});
+const whileSpinningAfterEnd = notifications.length;
+
+// Background response-elsewhere while spinning must also be blocked.
+listeners.get("gemini:response-elsewhere")({
+  conversationId: "c_bg44556677",
+  title: "GG++新UI适配测试",
+  hidden: true,
+  responseId: "r-bg-else",
+});
+const whileSpinningAfterElsewhere = notifications.length;
+
+setTimeout(() => { bgSpinning = false; }, 120);
+await new Promise((r) => setTimeout(r, 700));
+const afterBgSpinnerCleared = notifications.length;
+
+for (const fn of cleanups) fn();
+console.log(JSON.stringify({
+  whileSpinningAfterEnd,
+  whileSpinningAfterElsewhere,
+  afterBgSpinnerCleared,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESP_NOTIF_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.whileSpinningAfterEnd).toBe(0);
+    expect(out.whileSpinningAfterElsewhere).toBe(0);
+    expect(out.afterBgSpinnerCleared).toBe(1);
+  });
 });

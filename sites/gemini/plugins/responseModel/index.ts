@@ -17,11 +17,19 @@ const BADGE_CLASS = "ggpp-reply-model";
 
 export function responseIdOfElement(message: Element | null | undefined): string | null {
   if (!message) return null;
-  const directTurnId =
-    message.getAttribute?.("data-model-response-turn-id") ||
-    message.querySelector<HTMLElement>("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id");
-  if (directTurnId) {
-    const rid = normalizeResponseId(directTurnId);
+  const directCandidates = [
+    message.getAttribute?.("data-model-response-turn-id"),
+    message.getAttribute?.("data-response-id"),
+    message.getAttribute?.("data-message-id"),
+    (message as HTMLElement).id,
+    message.querySelector<HTMLElement>("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id"),
+    message.closest<HTMLElement>("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id"),
+    message.querySelector<HTMLElement>("[data-response-id]")?.getAttribute?.("data-response-id"),
+    message.querySelector<HTMLElement>("[data-message-id]")?.getAttribute?.("data-message-id"),
+  ];
+  for (const raw of directCandidates) {
+    if (!raw) continue;
+    const rid = normalizeResponseId(raw);
     if (rid) return rid;
   }
   const mc = message.querySelector<HTMLElement>("message-content[id]");
@@ -35,7 +43,7 @@ export function responseIdOfElement(message: Element | null | undefined): string
     if (rid) return rid;
   }
   const conv = message.closest<HTMLElement>(
-    ".conversation-container[id], [data-testid='latest-turn-exchange'][id], article[aria-label='Conversation'] > div > div[id]",
+    ".conversation-container[id], [data-testid='latest-turn-exchange'][id], [id*='r_'], article > div > div[id]",
   );
   if (conv?.id) {
     const rid = normalizeResponseId(conv.id);
@@ -51,7 +59,10 @@ const PICKER_ICON_NOISE_SEL = [
   ".google-symbols",
   ".lumi-symbols",
   ".material-icons",
+  ".material-symbols-outlined",
+  ".material-symbols-rounded",
   "[aria-hidden='true']",
+  "[data-ggpp-ms-chevron]",
   ".cdk-visually-hidden",
   ".sr-only",
   "script",
@@ -60,9 +71,28 @@ const PICKER_ICON_NOISE_SEL = [
   "[id^='ggpp-']",
 ].join(", ");
 
+const PICKER_ARIA_PATTERNS = [
+  /currently\s+(.+)$/i,
+  /^(?:selected\s+model|model|mode)\s*[:：]\s*(.+)$/i,
+  /^(?:所選模型|当前模型|目前模型|已选模型|模型)\s*[:：]\s*(.+)$/i,
+];
+
 /** Extract clean model name from the model picker trigger, stripping Material Symbols ligatures. */
 export function extractPickerModelName(btn: Element | null | undefined): string | null {
   if (!btn) return null;
+  const clean = (s: string) =>
+    s
+      .replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
+  for (const re of PICKER_ARIA_PATTERNS) {
+    const m = aria.match(re);
+    if (m?.[1]) {
+      const cleanedAria = clean(m[1]);
+      if (cleanedAria && cleanedAria.length <= 40) return cleanedAria;
+    }
+  }
   let raw = "";
   if (typeof btn.cloneNode === "function") {
     const clone = btn.cloneNode(true) as Element;
@@ -74,10 +104,7 @@ export function extractPickerModelName(btn: Element | null | undefined): string 
     raw = (clone.textContent ?? "").trim();
   }
   if (!raw) raw = readableText(btn);
-  const cleaned = raw
-    .replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const cleaned = clean(raw);
   return cleaned && cleaned.length <= 40 ? cleaned : null;
 }
 
@@ -139,7 +166,8 @@ export default definePlugin({
       model-response message-actions.hide-action-bar,
       .message-actions-hover-boundary message-actions.hide-action-bar,
       .message-actions-hover-boundary .hide-action-bar,
-      [data-test-id="model-response"] [data-testid="chat-response-action-bar"] {
+      [data-test-id="model-response"] [data-testid="chat-response-action-bar"],
+      [data-testid="model-response"] [data-testid="chat-response-action-bar"] {
         opacity: 1 !important;
         visibility: visible !important;
       }
@@ -198,9 +226,14 @@ export default definePlugin({
     let activePickerConvId: string | null = null;
     const readPickerModel = () => extractPickerModelName(gemini.q(gemini.SEL.modeButton));
 
+    ctx.on("gemini:send", () => {
+      activePickerModel = readPickerModel();
+      activePickerConvId = gemini.route().conversationId;
+    });
+
     ctx.on("gemini:generating", (on: boolean) => {
       if (on) {
-        activePickerModel = readPickerModel();
+        activePickerModel = readPickerModel() ?? activePickerModel;
         activePickerConvId = gemini.route().conversationId;
         return;
       }
@@ -249,7 +282,12 @@ export default definePlugin({
             if (response.isConnected) syncOne(response);
           }, 150);
         });
-        mo.observe(response, { childList: true, subtree: true });
+        mo.observe(response, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["id", "data-model-response-turn-id", "data-response-id", "data-message-id"],
+        });
         return () => {
           clearTimeout(timer);
           mo.disconnect();

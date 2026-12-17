@@ -5,8 +5,11 @@ import { fileURLToPath } from "node:url";
 import { I } from "../../../../src/lib/icons";
 import autoConnectorsPlugin, {
   AUTO_CONNECTORS_CHATBAR_ORDER,
+  bindLexicalConnectors,
+  findMentionItemForConnector,
   formatMessageWithConnectors,
   hasConnectorMention,
+  isAnyMentionPopupVisible,
   normalizeConnectorList,
   readEditorChipNames,
 } from "./index";
@@ -146,5 +149,182 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     } as unknown as Element;
 
     expect(readEditorChipNames(fakeEditor)).toEqual(["Gemini Notebook", "Helium Mcp", "fallback_tool"]);
+  });
+
+  test("deduplicates doubled Neon Island UI [data-at-mention-chip=true] text and ignores sr-only spans", () => {
+    const fakeEditor = {
+      querySelectorAll: () => [
+        {
+          textContent: "@WebcodexWebcodex",
+          getAttribute: (name: string) => (name === "data-at-mention-chip" ? "true" : null),
+          querySelector: () => null,
+        },
+        {
+          textContent: "Gemini NotebookGemini Notebook",
+          getAttribute: (name: string) => (name === "data-at-mention-chip" ? "true" : null),
+          querySelector: () => null,
+          childNodes: [
+            { nodeType: 1, className: "sr-only", childNodes: [{ nodeType: 3, textContent: "Gemini Notebook" }] },
+            { nodeType: 1, className: "chip-label", childNodes: [{ nodeType: 3, textContent: "@Gemini Notebook" }] },
+          ],
+        },
+      ],
+    } as unknown as Element;
+
+    expect(readEditorChipNames(fakeEditor)).toEqual(["Webcodex", "Gemini Notebook"]);
+  });
+
+  test("isAnyMentionPopupVisible ignores closed/closing Base UI #at-mentions-v2-panel so Enter interception never stalls", () => {
+    const makePopup = (closedAttr: string | null) => ({
+      tagName: "DIV",
+      id: "at-mentions-v2-panel",
+      className: "",
+      textContent: "Connectors Webcodex",
+      getAttribute: () => null,
+      closest: (sel: string) => {
+        if (closedAttr && sel.includes(closedAttr)) return {};
+        if (sel.includes("#at-mentions-v2-panel")) return {};
+        return null;
+      },
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    });
+
+    const closedRoot = { querySelectorAll: () => [makePopup("[data-closed]")] } as unknown as ParentNode;
+    const endingRoot = { querySelectorAll: () => [makePopup("[data-ending-style]")] } as unknown as ParentNode;
+    const openRoot = { querySelectorAll: () => [makePopup(null)] } as unknown as ParentNode;
+
+    expect(isAnyMentionPopupVisible(closedRoot, () => true)).toBe(false);
+    expect(isAnyMentionPopupVisible(endingRoot, () => true)).toBe(false);
+    expect(isAnyMentionPopupVisible(openRoot, () => true)).toBe(true);
+  });
+
+  test("bindLexicalConnectors opens @ popup, clicks matching Neon mention item to bind chip, and appends user message", async () => {
+    let editorText = "check git status";
+    let popupOpen = false;
+    const chips: Array<{ textContent: string; getAttribute: (n: string) => string | null; querySelector: () => null }> = [];
+    const calls: Array<{ text: string; append?: boolean; opts?: { skipPaste?: boolean } }> = [];
+
+    const webcodexBtn = {
+      tagName: "BUTTON",
+      id: "at-mentions-v2-item-0",
+      className: "",
+      classList: { contains: () => false },
+      textContent: "Webcodex",
+      disabled: false,
+      getAttribute: (n: string) => (n === "aria-label" ? "Webcodex, Code tools" : null),
+      closest: () => null,
+      querySelector: () => null,
+      click() {
+        chips.push({
+          textContent: "@WebcodexWebcodex",
+          getAttribute: (n: string) => (n === "data-at-mention-chip" ? "true" : null),
+          querySelector: () => null,
+        });
+        editorText = "@Webcodex ";
+        popupOpen = false;
+      },
+    };
+
+    const popup = {
+      tagName: "DIV",
+      id: "at-mentions-v2-panel",
+      className: "",
+      textContent: "Connectors Webcodex",
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+      querySelector: () => null,
+      querySelectorAll: () => [webcodexBtn],
+    };
+
+    const root = {
+      querySelectorAll: () => (popupOpen ? [popup] : []),
+    } as unknown as ParentNode;
+
+    const editor = {
+      querySelectorAll: () => chips,
+      dispatchEvent: () => true,
+    } as unknown as HTMLElement;
+
+    const gemini = {
+      editorText: () => editorText,
+      setEditorText(text: string, append?: boolean, opts?: { skipPaste?: boolean }) {
+        calls.push({ text, append, opts });
+        if (!text && !append) {
+          editorText = "";
+          popupOpen = false;
+          return true;
+        }
+        editorText = append ? `${editorText}${text}` : text;
+        if (text.includes("@") && opts?.skipPaste) {
+          popupOpen = true;
+        }
+        return true;
+      },
+    };
+
+    const result = await bindLexicalConnectors({
+      editor,
+      raw: "check git status",
+      missing: ["Webcodex"],
+      existingChips: [],
+      gemini,
+      root,
+      checkVisible: () => true,
+      sleepFn: async () => {},
+    });
+
+    expect(result).toEqual({ usedChips: true, boundCount: 1 });
+    expect(readEditorChipNames(editor)).toEqual(["Webcodex"]);
+    expect(editorText).toContain("check git status");
+    expect(calls[0]).toEqual({ text: "", append: undefined, opts: undefined });
+    expect(calls[1]).toEqual({ text: "@", append: false, opts: { skipPaste: true } });
+    expect(findMentionItemForConnector(root, "Webcodex", () => true)).toBeNull();
+  });
+
+  test("bindLexicalConnectors falls back cleanly to verified Lexical paste/skipPaste when no mention popup opens", async () => {
+    let editorText = "hello world";
+    let pasteAttempts = 0;
+    const emptyRoot = { querySelectorAll: () => [] } as unknown as ParentNode;
+    const editor = {
+      querySelectorAll: () => [],
+      dispatchEvent: () => true,
+    } as unknown as HTMLElement;
+
+    const gemini = {
+      editorText: () => editorText,
+      setEditorText(text: string, append?: boolean, opts?: { skipPaste?: boolean }) {
+        if (!text && !append) {
+          editorText = "";
+          return true;
+        }
+        if (!opts?.skipPaste) {
+          pasteAttempts++;
+          // Simulate paste no-op so skipPaste retry is exercised
+          return true;
+        }
+        editorText = append ? `${editorText}${text}` : text;
+        return true;
+      },
+    };
+
+    let fakeNow = 0;
+    const result = await bindLexicalConnectors({
+      editor,
+      raw: "hello world",
+      missing: ["CustomMcp"],
+      existingChips: [],
+      gemini,
+      root: emptyRoot,
+      checkVisible: () => true,
+      sleepFn: async (ms) => {
+        fakeNow += ms;
+      },
+      nowFn: () => fakeNow,
+    });
+
+    expect(result).toEqual({ usedChips: false, boundCount: 0 });
+    expect(pasteAttempts).toBe(1);
+    expect(editorText).toBe("@CustomMcp\nhello world");
   });
 });

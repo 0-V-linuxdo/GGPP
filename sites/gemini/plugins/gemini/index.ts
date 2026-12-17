@@ -1290,6 +1290,7 @@ export default definePlugin({
     const onMutations = (records: MutationRecord[]) => {
       let hasChildList = false;
       let hasAttr = false;
+      let invalidatedChecked = false;
       for (const r of records) {
         if (isInsideLexicalEditor(r.target)) continue;
         if (r.type === "childList") {
@@ -1298,12 +1299,14 @@ export default definePlugin({
           hasAttr = true;
           if (r.target.nodeType === 1 && watchers.size > 0) {
             const targetEl = r.target as HTMLElement;
-            for (const w of watchers) w.checked.delete(targetEl);
+            for (const w of watchers) {
+              if (w.checked.delete(targetEl)) invalidatedChecked = true;
+            }
           }
         }
       }
       if (!hasChildList && !hasAttr) return;
-      schedule(hasChildList);
+      schedule(hasChildList || invalidatedChecked);
     };
 
     const mo = new MutationObserver(onMutations);
@@ -1311,7 +1314,7 @@ export default definePlugin({
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled"],
+      attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled", "data-test-id", "data-testid", "role"],
     });
     ctx.cleanup(() => mo.disconnect());
     window.addEventListener("popstate", () => schedule(true), { signal: ctx.signal });

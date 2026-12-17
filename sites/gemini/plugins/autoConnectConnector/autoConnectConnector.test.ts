@@ -1,8 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   clearMentionProbe,
+  extractConnectorChipLabel,
   findConnectorContinueCard,
   findMcpDialogAction,
+  hasRelevantConnectorMutation,
   insertMentionProbe,
   matchesAllowlist,
   mergeDiscoveredConnectors,
@@ -269,5 +271,101 @@ describe("autoConnectConnector helpers", () => {
     insertMentionProbe(lexicalEditor, null);
     expect(mutatedTextContent).toBe(false);
     expect(dispatched.some((d) => d.startsWith("beforeinput:"))).toBe(true);
+  });
+
+  test("extractConnectorChipLabel deduplicates Neon Island UI doubled chip text and sr-only spans", () => {
+    const doubled = {
+      textContent: "@WebcodexWebcodex",
+      getAttribute: () => null,
+      querySelector: () => null,
+    } as unknown as Element;
+    expect(extractConnectorChipLabel(doubled)).toBe("Webcodex");
+
+    const withSrOnly = {
+      textContent: "Gemini NotebookGemini Notebook",
+      getAttribute: () => null,
+      querySelector: () => null,
+      childNodes: [
+        { nodeType: 1, className: "sr-only", childNodes: [{ nodeType: 3, textContent: "Gemini Notebook" }] },
+        { nodeType: 1, className: "label", childNodes: [{ nodeType: 3, textContent: "@Gemini Notebook" }] },
+      ],
+    } as unknown as Element;
+    expect(extractConnectorChipLabel(withSrOnly)).toBe("Gemini Notebook");
+  });
+
+  test("hasRelevantConnectorMutation skips Lexical typing but triggers when #at-mentions-v2-panel mounts inside composer dock", () => {
+    const editorTarget = {
+      closest: (sel: string) => (sel.includes("[data-lexical-editor]") ? {} : null),
+    } as unknown as Element;
+    expect(hasRelevantConnectorMutation([{ target: editorTarget, addedNodes: [] }])).toBe(false);
+
+    const composerTarget = {
+      closest: (sel: string) =>
+        sel.split(",").some((part) => part.trim() === "[data-chat-composer-dock]") ? {} : null,
+    } as unknown as Element;
+    expect(hasRelevantConnectorMutation([{ target: composerTarget, addedNodes: [] }])).toBe(false);
+
+    const addedMentionPanel = {
+      nodeType: 1,
+      matches: (sel: string) => sel.includes("#at-mentions-v2-panel"),
+      querySelector: () => null,
+    } as unknown as Node;
+    expect(hasRelevantConnectorMutation([{ target: composerTarget, addedNodes: [addedMentionPanel] }])).toBe(true);
+  });
+
+  test("findConnectorContinueCard handles deeply nested Neon React cards and zh-TW labels", () => {
+    const cont = makeStub("button", { text: "繼續" });
+    const dismiss = makeStub("button", { text: "不用了" });
+    // Nest buttons 8 levels deep inside the card
+    let inner: StubEl = makeStub("div", { children: [dismiss, cont] });
+    for (let i = 0; i < 6; i++) inner = makeStub("div", { children: [inner] });
+    const card = makeStub("div", {
+      children: [
+        makeStub("div", { text: "Webcodex" }),
+        makeStub("div", { text: "Gemini 可以使用此應用程式來協助處理您的要求" }),
+        inner,
+      ],
+    });
+    const root = makeStub("div", { children: [card] });
+
+    const hit = findConnectorContinueCard(root as unknown as ParentNode, ["webcodex"], alwaysVisible);
+    expect(hit).not.toBeNull();
+    expect(hit?.button).toBe(cont as unknown as HTMLElement);
+    expect(hit?.matched).toBe("webcodex");
+  });
+
+  test("findMcpDialogAction ignores closed Base UI dialogs and matches zh-TW alertdialog", () => {
+    const heading = makeStub("h2", { text: "連接此 MCP 伺服器" });
+    const url = makeStub("div", { text: "https://macbook-pro.tail536f7a.ts.net:8443/mcp" });
+    const connectBtn = makeStub("button", { text: "連接", disabled: false });
+    const closedDialog = makeStub("div", {
+      attrs: { role: "dialog" },
+      children: [heading, url, connectBtn],
+    });
+    (closedDialog as unknown as { closest: (s: string) => unknown }).closest = (s: string) =>
+      s.includes("[data-closed]") ? {} : null;
+
+    const closedRoot = makeStub("div", { children: [closedDialog] });
+    expect(
+      findMcpDialogAction(closedRoot as unknown as ParentNode, ["macbook-pro.tail536f7a.ts.net"], null, 1000, alwaysVisible),
+    ).toBeNull();
+
+    const openDialog = makeStub("div", {
+      attrs: { role: "dialog" },
+      children: [
+        makeStub("h2", { text: "連接此 MCP 伺服器" }),
+        makeStub("div", { text: "https://macbook-pro.tail536f7a.ts.net:8443/mcp" }),
+        makeStub("button", { text: "連接", disabled: false }),
+      ],
+    });
+    const openRoot = makeStub("div", { children: [openDialog] });
+    const hit = findMcpDialogAction(
+      openRoot as unknown as ParentNode,
+      ["macbook-pro.tail536f7a.ts.net"],
+      null,
+      1000,
+      alwaysVisible,
+    );
+    expect(hit?.kind).toBe("connect");
   });
 });

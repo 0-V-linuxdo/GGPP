@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveNetHookWindow, shouldInspectFetchBody } from "./netHook";
+import { resolveNetHookUrl, resolveNetHookWindow, shouldInspectFetchBody } from "./netHook";
 
 test("resolveNetHookWindow returns a global object without throwing in non-DOM test env", () => {
   const w = resolveNetHookWindow();
@@ -25,4 +25,19 @@ test("netHook preserves original fetch Promise synchronously and uses WeakMap fo
   expect(src).toContain("return p;");
   expect(src).toContain("const xhrMeta = new WeakMap");
   expect(src).not.toContain(".__ggpp =");
+});
+
+test("resolveNetHookUrl resolves relative Island UI batchexecute/StreamGenerate paths against gemini origin", () => {
+  const base = "https://gemini.google.com/u/0/app/c_1234567890abcdef";
+  const batch = resolveNetHookUrl("/_/BardChatUi/data/batchexecute?rpcids=hNvQHb", base);
+  expect(batch).toBe("https://gemini.google.com/_/BardChatUi/data/batchexecute?rpcids=hNvQHb");
+  expect(shouldInspectFetchBody(batch)).toBe(true);
+
+  const stream = resolveNetHookUrl("/u/0/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate", base);
+  expect(stream).toBe("https://gemini.google.com/u/0/_/BardChatUi/data/assistant.lamda.BardFrontendService/StreamGenerate");
+  expect(shouldInspectFetchBody(stream, true)).toBe(true);
+
+  const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "netHook.ts"), "utf8");
+  expect(src).toContain("if ((e || requestId || captureModels) && p && typeof p.then === \"function\")");
+  expect(src).toContain("const url = resolveNetHookUrl(String(input?.url ?? input));");
 });

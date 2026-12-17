@@ -3,7 +3,14 @@ import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { preview } from "../../../../src/lib/text";
 import type { GeminiApi, ResponseEvent } from "../gemini";
-import { hasActiveThinkingOrToolCall, hasCompletedSubagentsAwaitingReply, hasRunningSubagents, rowShowsNativeSpinner } from "../gemini/generationState";
+import {
+  findSidebarRowForConversation,
+  hasActiveThinkingOrToolCall,
+  hasCompletedSubagentsAwaitingReply,
+  hasRunningSubagents,
+  rowShowsNativeSpinner,
+  sameConversationId,
+} from "../gemini/generationState";
 import type { UiApi } from "../ui";
 
 /** A chime and/or a system notification when Gemini finishes a reply. */
@@ -118,10 +125,11 @@ export default definePlugin({
     }
 
     const findSidebarRow = (id: string | null | undefined): Element | null => {
-      if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow || !gemini.SEL?.conversationLink) return null;
-      return (
-        gemini.qa(gemini.SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.includes(id)) ??
-        null
+      if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow) return null;
+      return findSidebarRowForConversation(
+        gemini.qa(gemini.SEL.conversationRow),
+        id,
+        gemini.SEL.conversationLink,
       );
     };
 
@@ -227,7 +235,7 @@ export default definePlugin({
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["class", "aria-hidden", "hidden"],
+        attributeFilter: ["class", "aria-hidden", "hidden", "aria-busy"],
       };
       try {
         if (canObserveRow) {
@@ -297,10 +305,10 @@ export default definePlugin({
       );
     };
 
-    const tryNotifyResponseEnd = (e: ResponseEvent, allowRetry: boolean): boolean => {
+    const tryNotifyResponseEnd = (e: ResponseEvent & { away?: boolean }, allowRetry: boolean): boolean => {
       if (e.error || e.interrupted) return true;
       const curId = gemini.route().conversationId;
-      const isActive = e.conversationId == null || e.conversationId === curId;
+      const isActive = !e.away && (e.conversationId == null || sameConversationId(e.conversationId, curId));
       if (isActive && gemini.isGenerating()) return true;
       const trimmedText = (e.text ?? "").trim();
       const rowSpinning = !!e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId));
@@ -323,9 +331,11 @@ export default definePlugin({
       if (!trimmedText && isActive && hasActiveThinkingOrToolCall(document, gemini.SEL?.modelResponse, gemini.SEL?.responseActions, gemini.SEL?.error)) {
         return true;
       }
+      // Foreground DOM actions only apply to the active conversation — never let a finalized
+      // foreground chat bypass a still-spinning background conversation's sidebar spinner.
       const finalizedOnScreen = isActive && hasFinalizedActiveResponseDom();
       if (!finalizedOnScreen && rowSpinning) {
-        if (allowRetry) {
+        if (allowRetry && e.conversationId) {
           scheduleSpinnerRetry(e.conversationId, () => tryNotifyResponseEnd(e, false));
         }
         return false;
@@ -349,9 +359,9 @@ export default definePlugin({
       return true;
     };
 
-    const tryNotifyElsewhere = (e: ResponseEvent, allowRetry: boolean): boolean => {
+    const tryNotifyElsewhere = (e: ResponseEvent & { away?: boolean }, allowRetry: boolean): boolean => {
       if (e.error || e.interrupted || !e.conversationId) return true;
-      const isCurrent = e.conversationId === gemini.route().conversationId;
+      const isCurrent = !e.away && sameConversationId(e.conversationId, gemini.route().conversationId);
       if (isCurrent && gemini.isGenerating()) return true;
       if (rowShowsNativeSpinner(findSidebarRow(e.conversationId))) {
         if (allowRetry) {

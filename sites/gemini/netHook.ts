@@ -31,6 +31,17 @@ function toPageFn(page: any, fn: any): any {
 const REPLY_URL_RE = /\/processSession\b|StreamGenerate/i;
 const MODEL_RPC_URL_RE = /batchexecute|StreamGenerate|\/processSession\b/i;
 
+/** Resolve relative request URLs (e.g. `/_/BardChatUi/data/batchexecute`) against the page origin. */
+export function resolveNetHookUrl(raw: string, baseHref?: string): string {
+  const s = String(raw ?? "");
+  if (!s) return "";
+  try {
+    const base = baseHref ?? (typeof location !== "undefined" ? location.href : undefined);
+    if (base) return new URL(s, base).href;
+  } catch {}
+  return s;
+}
+
 /** Only tee/read fetch bodies for Gemini reply or model RPC streams — never unrelated Google/signaler/asset streams. */
 export function shouldInspectFetchBody(url: string, isReply = false): boolean {
   return isReply || MODEL_RPC_URL_RE.test(url);
@@ -137,10 +148,11 @@ export function installNetHook() {
     // (never `async function`), so Angular/Zone.js Promise tracking & change detection
     // are never bypassed by an isolated-world native Promise.
     w.fetch = toPageFn(w, function (this: any, input: any, init?: any) {
-      const url = String(input?.url ?? input);
+      const url = resolveNetHookUrl(String(input?.url ?? input));
       const method = String(init?.method || (typeof input === "object" && input?.method) || "GET").toUpperCase();
       const watched = WATCH.test(url);
       const reply = REPLY.test(url) && method !== "GET";
+      const captureModels = MODEL_RPC.test(url);
       const e = watched ? entry("fetch", url) : null;
       let requestId: string | null = null;
       if (reply) requestId = onReplyStart(url, init?.body);
@@ -154,48 +166,54 @@ export function installNetHook() {
         throw err;
       }
 
-      if ((e || requestId) && p && typeof p.then === "function") {
+      if ((e || requestId || captureModels) && p && typeof p.then === "function") {
         p.then(
           (res: any) => {
             let deferredReplyEnd = false;
-            if (e) {
-              e.end = Date.now();
-              if (res && shouldInspectFetchBody(url, reply) && !res.bodyUsed && res.type !== "opaque") {
-                try {
-                  const clone = res.clone();
-                  const reader = clone.body?.getReader?.();
-                  if (reader) {
-                    if (requestId && res.ok) deferredReplyEnd = true;
-                    const rid = deferredReplyEnd ? requestId : null;
-                    (async () => {
-                      const captureModels = MODEL_RPC.test(url);
-                      let captured = "";
-                      let readError = false;
-                      try {
-                        for (;;) {
-                          const { done, value } = await reader.read();
-                          if (done) break;
+            if (e) e.end = Date.now();
+            if (res && shouldInspectFetchBody(url, reply) && !res.bodyUsed && res.type !== "opaque") {
+              try {
+                const clone = res.clone();
+                const reader = clone.body?.getReader?.();
+                if (reader) {
+                  if (requestId && res.ok) deferredReplyEnd = true;
+                  const rid = deferredReplyEnd ? requestId : null;
+                  (async () => {
+                    const decoder = new TextDecoder();
+                    let captured = "";
+                    let readError = false;
+                    try {
+                      for (;;) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        if (e) {
                           e.chunks++;
                           e.bytes += value?.byteLength || 0;
-                          const text = value ? new TextDecoder().decode(value) : "";
-                          if (captureModels && captured.length < 2_000_000) captured += text;
-                          const ids = idsIn(text);
-                          if (ids.length) {
-                            e.ids = [...new Set([...e.ids, ...ids])];
-                            emit({ phase: "chunk", ids, bytes: e.bytes, url: e.url });
-                          }
                         }
-                        if (captureModels && captured) inspectModels(url, captured);
-                      } catch {
-                        readError = true;
-                      } finally {
-                        e.end = Date.now();
-                        if (rid) onReplyEnd(rid, readError);
+                        const text = value ? decoder.decode(value, { stream: true }) : "";
+                        if (captureModels && captured.length < 2_000_000) captured += text;
+                        const ids = idsIn(text);
+                        if (ids.length) {
+                          if (e) e.ids = [...new Set([...e.ids, ...ids])];
+                          emit({ phase: "chunk", ids, bytes: e?.bytes ?? 0, url: e?.url ?? short(url) });
+                        }
                       }
-                    })();
-                  }
-                } catch {}
-              }
+                      const tail = decoder.decode();
+                      if (tail && captureModels && captured.length < 2_000_000) captured += tail;
+                      if (captureModels && captured) inspectModels(url, captured);
+                    } catch {
+                      readError = true;
+                    } finally {
+                      if (e) e.end = Date.now();
+                      if (rid) onReplyEnd(rid, readError);
+                    }
+                  })();
+                } else if (captureModels && typeof clone.text === "function") {
+                  clone.text().then((text: string) => {
+                    if (text) inspectModels(url, text);
+                  }).catch(() => {});
+                }
+              } catch {}
             }
             if (requestId && !deferredReplyEnd) onReplyEnd(requestId, !res?.ok);
           },
@@ -224,21 +242,22 @@ export function installNetHook() {
     });
     XO.prototype.send = toPageFn(w, function (this: XMLHttpRequest, body: any) {
       const meta = xhrMeta.get(this) || { method: "GET", url: "" };
-      const watched = WATCH.test(meta.url || "");
-      const reply = REPLY.test(meta.url || "") && meta.method !== "GET";
-      const e = watched ? entry("xhr", meta.url) : null;
+      const url = resolveNetHookUrl(meta.url || "");
+      const watched = WATCH.test(url);
+      const reply = REPLY.test(url) && meta.method !== "GET";
+      const e = watched ? entry("xhr", url) : null;
       let requestId: string | null = null;
-      if (reply) requestId = onReplyStart(meta.url, body);
-      if (e || requestId || MODEL_RPC.test(meta.url || "")) {
+      if (reply) requestId = onReplyStart(url, body);
+      if (e || requestId || MODEL_RPC.test(url)) {
         this.addEventListener(
           "loadend",
           () => {
             if (e) e.end = Date.now();
             if (requestId) onReplyEnd(requestId, (this as any).status >= 400);
-            if (MODEL_RPC.test(meta.url || "")) {
+            if (MODEL_RPC.test(url)) {
               try {
                 if (!this.responseType || this.responseType === "text") {
-                  inspectModels(meta.url || "", String(this.responseText || ""));
+                  inspectModels(url, String(this.responseText || ""));
                 }
               } catch {}
             }
