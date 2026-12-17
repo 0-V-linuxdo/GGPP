@@ -176,50 +176,26 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.greeting, (orig) => {
-        let view: HTMLElement | null = null;
-        let mo: MutationObserver | null = null;
-        const mount = () => {
-          if (view || !orig.isConnected) return;
-          if (!isUsableNativeGreeting(orig) || orig.previousElementSibling?.classList.contains("ggpp-greeting")) return;
-          mo?.disconnect();
-          mo = null;
-          const classes = [...orig.classList].filter((c) => !c.startsWith("ggpp-") && c !== "greeting-headline").join(" ");
-          view = h("h1", {
-            class: `ggpp-greeting ${classes}${ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : ""}`,
-            onclick: () => {
-              if (ctx.settings.mode !== "manual" || getSelection()?.toString()) return;
-              next();
-            },
-          });
-          // Look like Gemini's heading without reusing its class.
-          const cs = getComputedStyle(orig);
-          Object.assign(view.style, { font: cs.font, color: cs.color, letterSpacing: cs.letterSpacing, margin: cs.margin });
-          orig.classList.add("ggpp-greet-hidden");
-          orig.before(view);
-          views.add(view);
-          paint();
-        };
-        mount();
-        if (!view && !orig.classList.contains("ggpp-greeting")) {
-          // Angular/React may mount an empty or 0x0 <h1> first and hydrate text ("Toss me your next task") a tick later.
-          mo = new MutationObserver(() => {
-            mount();
-            syncIslandGreeting();
-          });
-          mo.observe(orig, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "style", "aria-hidden"] });
-          ctx.setTimeout(() => {
-            mount();
-            syncIslandGreeting();
-          }, 180);
-        }
+        // Skip our own heading and screen-reader-only headings like <h1 class="sr-only">Conversation with Gemini</h1>.
+        if (!isUsableNativeGreeting(orig) || orig.previousElementSibling?.classList.contains("ggpp-greeting")) return;
+        const classes = [...orig.classList].filter((c) => !c.startsWith("ggpp-") && c !== "greeting-headline").join(" ");
+        const view = h("h1", {
+          class: `ggpp-greeting ${classes}${ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : ""}`,
+          onclick: () => {
+            if (ctx.settings.mode !== "manual" || getSelection()?.toString()) return;
+            next();
+          },
+        });
+        // Look like Gemini's heading without reusing its class.
+        const cs = getComputedStyle(orig);
+        Object.assign(view.style, { font: cs.font, color: cs.color, letterSpacing: cs.letterSpacing, margin: cs.margin });
+        orig.classList.add("ggpp-greet-hidden");
+        orig.before(view);
+        views.add(view);
+        paint();
         return () => {
-          mo?.disconnect();
-          mo = null;
-          if (view) {
-            view.remove();
-            views.delete(view);
-            view = null;
-          }
+          view.remove();
+          views.delete(view);
           orig.classList.remove("ggpp-greet-hidden");
         };
       }),
@@ -378,26 +354,6 @@ export default definePlugin({
     );
     ctx.on("gemini:send", () => syncIslandGreeting());
     ctx.on("gemini:response-start", () => syncIslandGreeting());
-    // Re-sync after Chat <-> Task mode switches or delayed Angular/React zero-state heading hydration.
-    document.addEventListener(
-      "click",
-      (e) => {
-        if (!gemini.route().isHome) return;
-        const btn = (e.target instanceof Element ? e.target : null)?.closest("button, [role='button']");
-        if (!btn) return;
-        const txt = (btn.textContent ?? "").trim();
-        if (/^(?:chat|task|tasks|assign|聊天|任务|任務)$/i.test(txt)) {
-          ctx.setTimeout(syncIslandGreeting, 80);
-          ctx.setTimeout(syncIslandGreeting, 300);
-        }
-      },
-      { capture: true, signal: ctx.signal },
-    );
-    ctx.setInterval(() => {
-      if (!document.hidden && gemini.route().isHome && gemini.messages().length === 0) {
-        syncIslandGreeting();
-      }
-    }, 800);
     ctx.cleanup(clearIslandGreeting);
 
     if (index < 0 || ctx.settings.mode === "refresh") next();
