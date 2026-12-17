@@ -1,3 +1,7 @@
+## 0.2.185
+
+- **CustomGreeting**: Fix intermittent missed greeting replacement on New Chat (e.g. `"Toss me your next task"` after `PreferTask` or manual `Chat` ↔ `Task` toggle) by observing delayed heading hydration when Angular/React mounts an empty/0×0 heading first, re-syncing after `Chat`/`Task` clicks, and running a lightweight home-screen settle check.
+
 ## 0.2.184
 
 - **NoStarters**: On Island UI New Chat, stop hiding the `flex: 1` bottom-half spacer sibling of `[data-chat-composer-dock]` and the `Chat | Task` toggle inside it; descend into the spacer and hide only the starter recommendation list so the New Chat composer stays vertically centered and the `Chat | Task` toggle remains visible.
