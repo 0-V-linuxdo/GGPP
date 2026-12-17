@@ -418,41 +418,72 @@ export default definePlugin({
     }
 
     if (ctx.settings.showInHeader) {
+      const ensureHeaderWrap = (): HTMLElement => {
+        if (wrap) return wrap;
+        const btn = h("button", { class: "ggpp-star-btn", type: "button", "aria-label": "Starred messages" }, createNativeStarGlyph());
+        const w = h("span", { class: "ggpp-stars-wrap" }, btn);
+        const fine = matchMedia("(pointer: fine)").matches;
+        w.addEventListener("mouseenter", () => {
+          if (!fine) return;
+          clearTimeout(hoverTimer);
+          hoverTimer = setTimeout(openList, 120);
+        });
+        const leave = () => {
+          clearTimeout(hoverTimer);
+          if (!pinned) hoverTimer = setTimeout(() => !list.matches(":hover") && !w.matches(":hover") && closeList(), 180);
+        };
+        w.addEventListener("mouseleave", leave);
+        list.addEventListener("mouseleave", leave);
+        list.addEventListener("mouseenter", () => clearTimeout(hoverTimer));
+        btn.addEventListener("click", () => {
+          if (pinned) closeList();
+          else {
+            pinned = true;
+            openList();
+          }
+        });
+        btn.addEventListener("focus", openList);
+        wrap = w;
+        return w;
+      };
+
+      const mountHeaderStarBefore = (anchor: Element) => {
+        if (!anchor.isConnected) return;
+        const w = ensureHeaderWrap();
+        if (anchor.previousElementSibling !== w) {
+          anchor.before(w);
+        }
+        syncHeader();
+      };
+
       ctx.cleanup(
         gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
           if (more.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`)) return;
-          const btn = h("button", { class: "ggpp-star-btn", type: "button", "aria-label": "Starred messages" }, createNativeStarGlyph());
-          wrap = h("span", { class: "ggpp-stars-wrap" }, btn);
-          const w = wrap;
-          more.before(w);
-          const fine = matchMedia("(pointer: fine)").matches;
-          w.addEventListener("mouseenter", () => {
-            if (!fine) return;
-            clearTimeout(hoverTimer);
-            hoverTimer = setTimeout(openList, 120);
-          });
-          const leave = () => {
-            clearTimeout(hoverTimer);
-            if (!pinned) hoverTimer = setTimeout(() => !list.matches(":hover") && !w.matches(":hover") && closeList(), 180);
-          };
-          w.addEventListener("mouseleave", leave);
-          list.addEventListener("mouseleave", leave);
-          list.addEventListener("mouseenter", () => clearTimeout(hoverTimer));
-          btn.addEventListener("click", () => {
-            if (pinned) closeList();
-            else {
-              pinned = true;
-              openList();
-            }
-          });
-          btn.addEventListener("focus", openList);
-          syncHeader();
+          mountHeaderStarBefore(more);
           return () => {
-            w.remove();
-            if (wrap === w) wrap = null;
+            if (wrap && !document.querySelector(gemini.SEL.conversationMenuButton)) {
+              wrap.remove();
+            }
           };
         }),
       );
+
+      // Neon Island UI fallback: when conversation-actions-menu-icon-button is not rendered in the
+      // top-right header, anchor the Star button beside the top-right panel pill (e.g. "Getting started" / CompactRightSidebar).
+      ctx.cleanup(
+        gemini.watch("[data-ggpp-rsb='1'], [data-ggpp-rsb-wrap='1'], remy-plan-pill", (pill) => {
+          if (!gemini.route().conversationId) return;
+          if (pill.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.sidenav}, ${gemini.SEL.composer}`)) return;
+          if (document.querySelector(gemini.SEL.conversationMenuButton)) return;
+          const anchor = pill.closest("[data-ggpp-rsb-wrap='1'], remy-plan-pill") ?? pill;
+          mountHeaderStarBefore(anchor);
+        }),
+      );
+
+      ctx.cleanup(() => {
+        wrap?.remove();
+        wrap = null;
+      });
       document.addEventListener(
         "pointerdown",
         (e) => {

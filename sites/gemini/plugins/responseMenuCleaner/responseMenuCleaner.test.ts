@@ -777,4 +777,32 @@ describe("responseMenuCleaner Island UI fallback item alignment", () => {
     } as unknown as Element;
     expect(extractItemText(ariaOnlyRow)).toBe("Export to Docs");
   });
+
+  test("extractItemText strips Island UI .lumi-symbols / font-variation-settings icon ligatures so Draft in Gmail matches", async () => {
+    const { extractItemText } = await import("./index");
+    let strippedSel = "";
+    const islandDraftRow = {
+      querySelector: () => null,
+      getAttribute: () => null,
+      cloneNode: () => {
+        const clone = {
+          textContent: "mail Draft in Gmail",
+          querySelectorAll: (sel: string) => {
+            strippedSel = sel;
+            if (sel.includes(".lumi-symbols") && sel.includes("font-variation-settings")) {
+              return [{ remove: () => { clone.textContent = "Draft in Gmail"; } }];
+            }
+            return [];
+          },
+        };
+        return clone;
+      },
+    } as unknown as Element;
+
+    const label = extractItemText(islandDraftRow);
+    expect(strippedSel).toContain(".lumi-symbols");
+    expect(strippedSel).toContain("[style*='font-variation-settings']");
+    expect(label).toBe("Draft in Gmail");
+    expect(shouldHideResponseItem(label, new Set(["hideDraftInGmail"]), "")).toBe(true);
+  });
 });

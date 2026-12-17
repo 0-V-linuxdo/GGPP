@@ -193,7 +193,7 @@ function buildBuiltInSettingsSchema() {
 }
 
 const SETTINGS_ICON_NOISE_SEL =
-  "mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [class*='ggpp-'], [class*='shortcut' i]";
+  "mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [style*='font-variation-settings'], [class*='ggpp-'], [class*='shortcut' i]";
 
 export function extractRowText(row: Element): string {
   const labelEl = row.querySelector?.(

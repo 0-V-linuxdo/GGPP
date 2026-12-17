@@ -22,6 +22,9 @@ export const HIDE_BLUE_LM_GLOW_BEFORE_SELECTOR =
 export const HIDE_BLUE_BACKGROUND_CSS = [
   `${HIDE_BLUE_BACKGROUND_SELECTOR} { display: none !important; }`,
   `${HIDE_BLUE_LM_GLOW_BEFORE_SELECTOR} { background-image: none !important; }`,
+  `[data-chat-island-root] .blur-bg, [data-chat-island-root] .lm-glow, [data-chat-container] .blur-bg, [data-chat-container] .lm-glow { display: none !important; }`,
+  `[data-ggpp-bc-glow="1"] { display: none !important; opacity: 0 !important; visibility: hidden !important; background-image: none !important; }`,
+  `[data-ggpp-bc-glow-pseudo="1"]::before, [data-ggpp-bc-glow-pseudo="1"]::after { display: none !important; opacity: 0 !important; background-image: none !important; box-shadow: none !important; }`,
 ].join("\n");
 
 /** Chat lm-glow paint host ::after — dark zero-state ambient bloom shadow. */
@@ -29,6 +32,128 @@ export const HIDE_GLOW_SHADOW_SELECTOR =
   "chat-window.show-lm-background > div.lm-glow::after";
 
 export const HIDE_GLOW_SHADOW_CSS = `${HIDE_GLOW_SHADOW_SELECTOR} { display: none !important; }`;
+
+const ISLAND_GLOW_ROOT_SEL = "[data-chat-island-root], [data-chat-container], declared-route-island-page";
+const ISLAND_GLOW_PROTECTED_SEL = [
+  "input-container",
+  "[data-chat-composer-dock]",
+  "form",
+  "button",
+  "a",
+  "input",
+  "textarea",
+  "[contenteditable='true']",
+  "h1",
+  "h2",
+  ".ggpp-greeting",
+  "chat-spark-toggle",
+  "[data-test-id='user-query']",
+  "[data-test-id='model-response']",
+  "[data-testid='user-query']",
+  "[data-testid='model-response']",
+  "side-navigation-content",
+  "[data-sidenav-island-root]",
+  "nav",
+  "header",
+  "footer",
+  "#ggpp-layer",
+  "[role='menu']",
+  "[role='dialog']",
+].join(", ");
+
+const ISLAND_CONVERSATION_SEL =
+  "user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-model-response-turn-id]";
+
+function hasGlowFilterOrGradient(cs: CSSStyleDeclaration | null | undefined): boolean {
+  if (!cs) return false;
+  const bg = (cs.backgroundImage || "").toLowerCase();
+  if (bg && bg !== "none" && /(?:radial|conic|linear)-gradient\(/i.test(bg)) return true;
+  const filter = (cs.filter || "").toLowerCase();
+  if (/blur\(\s*(?:[2-9]\d|\d{3,})px/i.test(filter)) return true;
+  const shadow = (cs.boxShadow || "").toLowerCase();
+  if (shadow && shadow !== "none" && /\b(?:[4-9]\d|\d{3,})px\b/.test(shadow)) return true;
+  return false;
+}
+
+/**
+ * Detect and mark/unmark Neon Island UI zero-state ambient blue/purple glow layers
+ * (decorative blurred divs, gradient overlays, ambient canvases, and radial-gradient pseudo-elements)
+ * while strictly protecting the greeting, composer, Chat|Task toggle, and real conversation messages.
+ */
+export function syncIslandAmbientGlow(root: ParentNode, hide: boolean): void {
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  if (!hide) {
+    root.querySelectorAll<HTMLElement>("[data-ggpp-bc-glow]").forEach((el) => el.removeAttribute("data-ggpp-bc-glow"));
+    root.querySelectorAll<HTMLElement>("[data-ggpp-bc-glow-pseudo]").forEach((el) => el.removeAttribute("data-ggpp-bc-glow-pseudo"));
+    return;
+  }
+  const hosts = Array.from(root.querySelectorAll<HTMLElement>(ISLAND_GLOW_ROOT_SEL));
+  for (const host of hosts) {
+    if (host.querySelector?.(ISLAND_CONVERSATION_SEL)) {
+      host.querySelectorAll<HTMLElement>("[data-ggpp-bc-glow]").forEach((el) => el.removeAttribute("data-ggpp-bc-glow"));
+      host.querySelectorAll<HTMLElement>("[data-ggpp-bc-glow-pseudo]").forEach((el) => el.removeAttribute("data-ggpp-bc-glow-pseudo"));
+      continue;
+    }
+
+    // Check pseudo-elements on the zero-state root and its direct layout containers.
+    const pseudoTargets: HTMLElement[] = [host, ...(Array.from(host.children ?? []) as HTMLElement[])];
+    for (const target of pseudoTargets) {
+      if (typeof getComputedStyle !== "function") break;
+      try {
+        const before = getComputedStyle(target, "::before");
+        const after = getComputedStyle(target, "::after");
+        const hasPseudoGlow =
+          (before && before.content !== "none" && hasGlowFilterOrGradient(before)) ||
+          (after && after.content !== "none" && hasGlowFilterOrGradient(after));
+        if (hasPseudoGlow) target.setAttribute("data-ggpp-bc-glow-pseudo", "1");
+        else if (target.hasAttribute("data-ggpp-bc-glow-pseudo")) target.removeAttribute("data-ggpp-bc-glow-pseudo");
+      } catch {
+        /* ignore test stubs */
+      }
+    }
+
+    // Check decorative non-interactive glow elements (canvas, svg with blur/radialGradient, absolute/fixed blurred/gradient divs).
+    const candidates = Array.from(host.querySelectorAll<HTMLElement>("canvas, svg, div, span"));
+    for (const el of candidates) {
+      if (el.getAttribute("data-ggpp-bc-glow") === "1") continue;
+      if (el.matches?.(ISLAND_GLOW_PROTECTED_SEL) || el.closest?.("form, button, a, nav, header, footer, #ggpp-layer")) continue;
+      if (el.querySelector?.(ISLAND_GLOW_PROTECTED_SEL)) continue;
+      if ((el.textContent ?? "").trim().length > 0) continue;
+
+      const tag = (el.tagName || "").toUpperCase();
+      if (tag === "CANVAS") {
+        el.setAttribute("data-ggpp-bc-glow", "1");
+        continue;
+      }
+      if (tag === "SVG") {
+        if (el.querySelector?.("feGaussianBlur, radialGradient")) {
+          const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+          if (!r || (r.width >= 120 && r.height >= 80)) {
+            el.setAttribute("data-ggpp-bc-glow", "1");
+          }
+        }
+        continue;
+      }
+
+      if (typeof getComputedStyle !== "function") continue;
+      try {
+        const cs = getComputedStyle(el);
+        const isOverlayLayer =
+          cs.position === "absolute" ||
+          cs.position === "fixed" ||
+          cs.pointerEvents === "none" ||
+          el.getAttribute("aria-hidden") === "true";
+        if (!isOverlayLayer) continue;
+        if (!hasGlowFilterOrGradient(cs)) continue;
+        const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+        if (r && r.width > 0 && r.height > 0 && (r.width < 120 || r.height < 80)) continue;
+        el.setAttribute("data-ggpp-bc-glow", "1");
+      } catch {
+        /* ignore test stubs */
+      }
+    }
+  }
+}
 
 export function normalizeBottomScale(scale: unknown): number {
   const n = Number(scale);
@@ -206,6 +331,26 @@ export default definePlugin({
     const gemini = ctx.use<GeminiApi>("gemini");
     const style = ctx.css("");
     let stopWatch: (() => void) | null = null;
+    let glowRaf = 0;
+    let glowMo: MutationObserver | null = null;
+
+    const shouldHideGlow = () =>
+      ctx.settings.hideBlueBackground !== false || ctx.settings.hideGlowShadow !== false;
+
+    const runGlowSync = () => {
+      glowRaf = 0;
+      if (typeof document === "undefined") return;
+      syncIslandAmbientGlow(document, shouldHideGlow());
+    };
+
+    const scheduleGlowSync = () => {
+      if (typeof document === "undefined" || glowRaf) return;
+      if (typeof requestAnimationFrame === "function") {
+        glowRaf = requestAnimationFrame(runGlowSync);
+      } else {
+        runGlowSync();
+      }
+    };
 
     const apply = () => {
       const { bottomScale, opacity, blur, hideBlueBackground, hideGlowShadow } = ctx.settings;
@@ -217,6 +362,9 @@ export default definePlugin({
         hideBlueBackground,
         hideGlowShadow,
       });
+      if (typeof document !== "undefined") {
+        syncIslandAmbientGlow(document, shouldHideGlow());
+      }
       if (op < 100) {
         if (!stopWatch) {
           // Gemini rounds the outer box; give the inner surface the same radius once it is see-through.
@@ -232,10 +380,33 @@ export default definePlugin({
       }
     };
 
+    if (typeof document !== "undefined" && typeof MutationObserver !== "undefined" && document.body) {
+      glowMo = new MutationObserver((records) => {
+        if (!shouldHideGlow()) return;
+        for (const r of records) {
+          const t = r.target as Element | null;
+          if (t?.closest?.("[data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer")) continue;
+          if (t?.closest?.(ISLAND_GLOW_ROOT_SEL) || r.addedNodes.length > 0) {
+            scheduleGlowSync();
+            break;
+          }
+        }
+      });
+      glowMo.observe(document.body, { childList: true, subtree: true });
+    }
+
     ctx.cleanup(() => {
+      if (glowRaf && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(glowRaf);
+        glowRaf = 0;
+      }
+      glowMo?.disconnect();
+      glowMo = null;
+      if (typeof document !== "undefined") syncIslandAmbientGlow(document, false);
       stopWatch?.();
       stopWatch = null;
     });
+    ctx.on("gemini:route", () => scheduleGlowSync());
     ctx.on("settings:betterComposer", apply);
     apply();
   },

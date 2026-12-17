@@ -40,6 +40,7 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
     defaultHidden: false,
     labelPattern: /^(?:export to (?:google )?docs?|[导導]出到\s*(?:google\s*)?文[档檔]|[汇匯]出至\s*(?:google\s*)?(?:文件|文[档檔]))$/i,
     testIdPattern: /(?:export[-_]?to[-_]?docs|docs[-_]?export)/i,
+    fontIcons: ["docs", "description", "article"],
   },
   {
     id: "exportHistory",
@@ -56,6 +57,7 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
     defaultHidden: false,
     labelPattern: /^(?:draft in gmail|在\s*gmail\s*中(?:起草|[创創]建草稿|建立草稿|[撰寫]写草稿))$/i,
     testIdPattern: /(?:draft[-_]?in[-_]?gmail|gmail[-_]?draft)/i,
+    fontIcons: ["mail", "mail_outline", "gmail", "drafts"],
   },
   {
     id: "reportLegal",
@@ -112,7 +114,7 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
 ];
 
 export const RESPONSE_PANEL_SEL =
-  "[role='menu'], .mat-mdc-menu-panel, gem-menu, .popover-menu";
+  "[role='menu'], .mat-mdc-menu-panel, gem-menu, .popover-menu, [data-base-ui-portal] [role='listbox'], [data-floating-ui-portal] [role='listbox']";
 
 export const RESPONSE_ROW_SEL =
   "[role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], button.mat-mdc-menu-item, a.mat-mdc-menu-item, gem-menu-item, button";

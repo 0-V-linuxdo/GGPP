@@ -326,6 +326,32 @@ function isSafeTopBarScope(el: Element | null | undefined, extraSel?: string): e
 const CONVERSATION_MENU_BTN_SEL =
   "conversation-actions-icon, [data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button']";
 
+const ISLAND_HEADER_FALLBACK_SEL =
+  "header, [role='banner'], remy-plan-pill, [data-test-id*='plan-pill' i], [data-testid*='plan-pill' i]";
+
+const KNOWN_RIGHT_PANEL_LABEL_RE =
+  /^(?:getting started|open side panel|close side panel|side panel|computer|open computer|show computer|view computer|hide computer|sandbox|virtual machine|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦|开始使用|開始使用|打开侧边面板|開啟側邊面板)$/i;
+
+function isTopRightHeaderCandidate(btn: Element): boolean {
+  if (isExcludedTopBarControl(btn)) return false;
+  if (btn.getAttribute?.(RSB_ATTR) === "1") return true;
+  if (isComputerEntryButton(btn)) return true;
+  try {
+    if (btn.matches?.(EXPLICIT_RIGHT_PANEL_SEL) || btn.closest?.(EXPLICIT_RIGHT_PANEL_SEL)) return true;
+  } catch {
+    /* ignore */
+  }
+  const text = extractButtonVisibleText(btn);
+  if (text && KNOWN_RIGHT_PANEL_LABEL_RE.test(text)) return true;
+  if (typeof btn.getBoundingClientRect === "function" && typeof window !== "undefined" && window.innerWidth > 0) {
+    const r = btn.getBoundingClientRect();
+    if (r.width >= 36 && r.height >= 24 && r.height <= 48 && r.top >= 0 && r.top < 84 && r.right > window.innerWidth * 0.55) {
+      return isRightSidebarEntryCandidate(btn);
+    }
+  }
+  return false;
+}
+
 export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLElement[] {
   const scopes = new Set<ParentNode>();
   try {
@@ -347,6 +373,13 @@ export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLE
         }
       }
     }
+    // Neon Island UI fallback: desktop header / banner / remy-plan-pill when conversation-actions-menu-icon-button is absent.
+    for (const h of root.querySelectorAll?.(ISLAND_HEADER_FALLBACK_SEL) ?? []) {
+      if (h.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-chat-composer-dock], input-container")) continue;
+      if (isSafeTopBarScope(h, "bard-mode-switcher")) {
+        scopes.add(h);
+      }
+    }
   } catch {
     /* ignore */
   }
@@ -363,6 +396,20 @@ export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLE
       if (out.includes(btn)) continue;
       if (isRightSidebarEntryCandidate(btn)) out.push(btn);
     }
+  }
+
+  // Final Island UI fallback for top-right pills (e.g. "Getting started" / "Computer") outside <header> when no menu button is mounted.
+  try {
+    for (const islandRoot of root.querySelectorAll?.<HTMLElement>("[data-chat-island-root]") ?? []) {
+      const hasConversation = !!islandRoot.querySelector?.("user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response']");
+      if (!hasConversation) continue;
+      for (const btn of islandRoot.querySelectorAll?.<HTMLElement>("button, [role='button']") ?? []) {
+        if (out.includes(btn)) continue;
+        if (isTopRightHeaderCandidate(btn)) out.push(btn);
+      }
+    }
+  } catch {
+    /* ignore */
   }
   return out;
 }
@@ -626,9 +673,29 @@ export default definePlugin({
         };
       }),
     );
+    ctx.cleanup(
+      gemini.watch(ISLAND_HEADER_FALLBACK_SEL, (host) => {
+        if (!isSafeTopBarScope(host, "bard-mode-switcher")) return;
+        trackedHosts.add(host);
+        scheduleSync();
+        const mo = new MutationObserver(scheduleSync);
+        mo.observe(host, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ["aria-label", "title", "data-test-id", "data-testid", "fonticon", "data-mat-icon-name", "svgicon", "name"],
+        });
+        return () => {
+          mo.disconnect();
+          trackedHosts.delete(host);
+        };
+      }),
+    );
     ctx.on("gemini:route", () => {
       scheduleSync();
       ctx.setTimeout(sync, 350);
+      ctx.setTimeout(sync, 900);
     });
 
     sync();

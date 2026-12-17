@@ -42,6 +42,7 @@ const CSS = `
 }
 .ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
 .ggpp-rmc-moved-inline,
+:is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):has(> .ggpp-rmc-hidden:only-child),
 :is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-moved-inline:only-child) {
   display: none !important;
 }
@@ -128,21 +129,31 @@ function buildBuiltInSettingsSchema() {
   return out;
 }
 
+const RESPONSE_ICON_NOISE_SEL =
+  "mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [style*='font-variation-settings'], [class*='ggpp-'], [class*='shortcut' i]";
+
 export function extractItemText(el: Element): string {
   const labelEl = el.querySelector?.(
     ".gem-menu-item-label, .mat-mdc-menu-item-text, .mdc-list-item__primary-text, [class*='label' i]:not([class*='ggpp-'])",
   );
   if (labelEl) {
     const clone = labelEl.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
+    clone.querySelectorAll?.(`${RESPONSE_ICON_NOISE_SEL}, [aria-hidden='true']`).forEach((n) => n.remove());
     const t = normalizeResponseMenuLabel(clone.textContent ?? "");
     if (t) return t;
   }
   const clone = el.cloneNode(true) as HTMLElement;
-  clone.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
+  clone.querySelectorAll?.(`${RESPONSE_ICON_NOISE_SEL}, [aria-hidden='true']`).forEach((n) => n.remove());
   const text = normalizeResponseMenuLabel(clone.textContent ?? "");
   if (text) return text;
-  return normalizeResponseMenuLabel(el.getAttribute?.("aria-label") ?? "");
+
+  const ariaLabel = normalizeResponseMenuLabel(el.getAttribute?.("aria-label") ?? "");
+  if (ariaLabel) return ariaLabel;
+
+  // Island UI menuitems may wrap the visible text itself in aria-hidden="true"; strip only icon nodes as fallback.
+  const fallbackClone = el.cloneNode(true) as HTMLElement;
+  fallbackClone.querySelectorAll?.(RESPONSE_ICON_NOISE_SEL).forEach((n) => n.remove());
+  return normalizeResponseMenuLabel(fallbackClone.textContent ?? "");
 }
 
 function isZhMenu(panel: Element): boolean {
@@ -537,6 +548,9 @@ export default definePlugin({
       if (!owner) return;
       if (!isResponseMoreTrigger(btn)) return;
       lastResponseEl = owner;
+      scheduleScan();
+      ctx.setTimeout(scheduleScan, 80);
+      ctx.setTimeout(scheduleScan, 200);
     };
 
     document.addEventListener("pointerdown", recordTrigger, true);
@@ -667,6 +681,7 @@ export default definePlugin({
 
       for (const [row, hidden] of hideDecisions) {
         row.classList.toggle("ggpp-rmc-hidden", hidden);
+        row.hidden = hidden;
       }
 
       // 2. Hide/unhide non-button model footer elements (e.g. "Used 4 Neon model").
@@ -819,7 +834,11 @@ export default definePlugin({
       let urgentOverlay = false;
       for (const r of records) {
         const target = r.target as Element | null;
-        if (target?.closest?.(SKIP_MUTATION_SEL) && !target.closest?.("[role='menu'], gem-menu, .mat-mdc-menu-panel")) {
+        if (
+          target?.closest?.(SKIP_MUTATION_SEL) &&
+          !target.closest?.("[role='menu'], gem-menu, .mat-mdc-menu-panel") &&
+          !isOverlayMutation(r)
+        ) {
           continue;
         }
         let hit = false;
@@ -870,6 +889,7 @@ export default definePlugin({
       document.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => el.remove());
       document.querySelectorAll<HTMLElement>(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {
         el.classList.remove("ggpp-rmc-hidden", "ggpp-rmc-moved-inline");
+        el.hidden = false;
         el.removeAttribute("aria-hidden");
         const prevTab = el.getAttribute("data-ggpp-rmc-prev-tab");
         if (prevTab !== null) {
