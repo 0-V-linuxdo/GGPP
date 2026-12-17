@@ -7,6 +7,7 @@ import {
   HIDE_BLUE_LM_GLOW_BEFORE_SELECTOR,
   HIDE_GLOW_SHADOW_CSS,
   HIDE_GLOW_SHADOW_SELECTOR,
+  ISLAND_ACTIVE_COMPOSER_DOCK_SELECTOR,
   buildBetterComposerCss,
   buildComposerBottomOffsetCss,
   buildComposerOpacityCss,
@@ -165,6 +166,15 @@ describe("betterComposer CSS builders", () => {
       hideGlowShadow: false,
     });
     expect(allOff).toBe("");
+  });
+
+  test("scopes Island UI [data-chat-composer-dock] bottom spacing strictly to active conversations so New Chat stays vertically centered", () => {
+    for (const scale of [0, 50, 150]) {
+      const css = buildComposerBottomOffsetCss(scale);
+      expect(css).toContain(ISLAND_ACTIVE_COMPOSER_DOCK_SELECTOR);
+      expect(css).toContain("input-container:not(:has(.is-zero-state))");
+      expect(css).not.toMatch(/(?:^|,\s*)\[data-chat-composer-dock\]\s*\{/m);
+    }
   });
 });
 

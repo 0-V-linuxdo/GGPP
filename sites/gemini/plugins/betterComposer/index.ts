@@ -54,14 +54,19 @@ export function normalizeBlur(blur: unknown): number {
  * - 1..99%: proportionally compresses disclaimer spacing and composer bottom padding.
  * - 101..150%: adds proportional bottom padding on input-container.
  */
+/** Scope Island UI bottom-dock spacing strictly to active conversations so New Chat vertical centering stays intact. */
+export const ISLAND_ACTIVE_COMPOSER_DOCK_SELECTOR =
+  ":is([data-chat-island-root], [data-chat-container]):has([data-test-id='user-query'], [data-test-id='model-response']) [data-chat-composer-dock]";
+
 export function buildComposerBottomOffsetCss(scale: unknown): string {
   const pct = normalizeBottomScale(scale);
   if (pct === 100) return "";
+  const activeDock = ISLAND_ACTIVE_COMPOSER_DOCK_SELECTOR;
 
   if (pct === 0) {
     return `
       hallucination-disclaimer, .hallucination-disclaimer,
-      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p {
+      ${activeDock} [data-test-id*='disclaimer' i], ${activeDock} [data-testid*='disclaimer' i], ${activeDock} > p {
         height: 0 !important;
         min-height: 0 !important;
         max-height: 0 !important;
@@ -71,7 +76,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
         padding-bottom: 0 !important;
         overflow: hidden !important;
       }
-      input-container, input-container .input-area-container, input-area-v2, [data-chat-composer-dock] {
+      input-container:not(:has(.is-zero-state)), input-container:not(:has(.is-zero-state)) .input-area-container, input-area-v2:not(:has(.is-zero-state)), ${activeDock} {
         padding-bottom: 0 !important;
         margin-bottom: 0 !important;
       }
@@ -85,7 +90,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
     const containerPadBottom = Math.round(BASE_CONTAINER_PAD_BOTTOM_PX * factor);
     return `
       hallucination-disclaimer, .hallucination-disclaimer,
-      [data-chat-composer-dock] [data-test-id*='disclaimer' i], [data-chat-composer-dock] [data-testid*='disclaimer' i], [data-chat-composer-dock] > p {
+      ${activeDock} [data-test-id*='disclaimer' i], ${activeDock} [data-testid*='disclaimer' i], ${activeDock} > p {
         min-height: 0 !important;
         max-height: ${disclaimerMaxH}px !important;
         margin-top: 0 !important;
@@ -95,7 +100,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
         line-height: 1.15 !important;
         overflow: hidden !important;
       }
-      input-container, input-container .input-area-container, [data-chat-composer-dock] {
+      input-container:not(:has(.is-zero-state)), input-container:not(:has(.is-zero-state)) .input-area-container, ${activeDock} {
         padding-bottom: ${containerPadBottom}px !important;
         margin-bottom: 0 !important;
       }
@@ -104,7 +109,7 @@ export function buildComposerBottomOffsetCss(scale: unknown): string {
 
   const extraPx = Math.round(((pct - 100) / 100) * BASE_TOTAL_BOTTOM_PX);
   return `
-      input-container, [data-chat-composer-dock] {
+      input-container:not(:has(.is-zero-state)), ${activeDock} {
         padding-bottom: ${extraPx}px !important;
       }
     `;
