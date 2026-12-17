@@ -1,6 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { h, icon } from "../../../../src/lib/dom";
 import type { GeminiApi } from "../gemini";
+import { placeComposerChatBar } from "./placeComposerChatBar";
 
 /** A button slot in Gemini's composer toolbar that other plugins fill. */
 
@@ -23,7 +24,6 @@ export interface ChatBarApi {
   refresh(): void;
 }
 
-const MODE_BUTTON = "[data-test-id='bard-mode-menu-button']";
 
 export default definePlugin({
   id: "chatBar",
@@ -39,28 +39,58 @@ export default definePlugin({
     const bars = new Set<HTMLElement>();
 
     ctx.css(`
-      .ggpp-chatbar { display: inline-flex; align-items: center; gap: 2px; margin-inline: 4px; }
+      .ggpp-chatbar { display: inline-flex; align-items: center; flex-shrink: 0; gap: 2px; margin-inline: 4px; pointer-events: auto; position: relative; z-index: 2; }
       .ggpp-chatbar:empty { display: none; }
       .ggpp-chatbar-btn {
-        all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+        all: unset; pointer-events: auto; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
         min-width: 36px; height: 36px; padding: 0 8px; border-radius: 18px; cursor: pointer;
-        color: var(--gem-sys-color--on-surface-variant, currentColor); font: 500 13px/1 "Google Sans", sans-serif;
+        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6)); font: 500 13px/1 "Google Sans", sans-serif;
       }
+      .ggpp-chatbar-btn > * { pointer-events: none; }
       .ggpp-chatbar-btn:hover, .ggpp-chatbar-btn.ggpp-active { background: rgb(127 127 127 / 14%); }
       .ggpp-chatbar-btn:focus-visible { outline: 2px solid #0b57d0; }
       .ggpp-chatbar-btn span:empty { display: none; }
+      /* React + StyleX Island composer dock: expand the trailing grid track to fit .ggpp-chatbar + action button cleanly. */
+      [data-chat-composer-dock] form > div:has(.ggpp-chatbar:not(:empty)) {
+        grid-template-columns: auto minmax(0, 1fr) auto !important;
+      }
+      [data-chat-composer-dock] form > div:has(.ggpp-chatbar:not(:empty)) > :last-child {
+        display: flex !important;
+        flex-direction: row !important;
+        width: auto !important;
+        min-width: 44px;
+        align-items: center;
+        gap: 2px;
+      }
+      /* Align Island UI composer button colors with native controls (dark rgb(230, 230, 230), light on-surface). */
+      [data-chat-composer-dock] .ggpp-chatbar-btn {
+        color: var(--ggpp-fg, #1f1f1f);
+      }
+      :root[data-ggpp-theme="dark"] [data-chat-composer-dock] .ggpp-chatbar-btn,
+      body.dark-theme [data-chat-composer-dock] .ggpp-chatbar-btn {
+        color: rgb(230, 230, 230);
+      }
+      @media (max-width: 560px) {
+        .ggpp-chatbar { margin-inline: 1px; gap: 0; }
+        .ggpp-chatbar-btn { min-width: 30px; height: 30px; padding: 0 5px; }
+        .ggpp-chatbar-btn .ggpp-chatbar-label { display: none; }
+      }
     `);
 
     function render(bar: HTMLElement) {
       const list = [...buttons.values()].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
       bar.replaceChildren(
         ...list.map((b) => {
+          const tip = typeof b.title === "string" ? b.title : "";
+          const usesOwnTooltip = b.id === "usageDisplay";
           const el = h(
             "button",
             {
               class: `ggpp-chatbar-btn${b.active?.() ? " ggpp-active" : ""}`,
               type: "button",
-              title: typeof b.title === "string" ? b.title : "",
+              ...(usesOwnTooltip
+                ? { title: tip }
+                : { "data-ggpp-tooltip": tip, "data-ggpp-tooltip-pos": "above" }),
               "aria-label": b.title,
               dataset: { ggppButton: b.id },
               onclick: (e: MouseEvent) => {
@@ -74,7 +104,7 @@ export default definePlugin({
               },
             },
             b.render ? b.render() : icon(b.icon, 20),
-            h("span", null, b.text?.() ?? ""),
+            h("span", { class: "ggpp-chatbar-label" }, b.text?.() ?? ""),
           );
           return el;
         }),
@@ -88,21 +118,55 @@ export default definePlugin({
       gemini.watch(gemini.SEL.composer, (composer) => {
         if (composer.parentElement?.closest(gemini.SEL.composer)) return;
         const bar = h("div", { class: "ggpp-chatbar" });
-        const place = () => {
-          const mode = composer.querySelector<HTMLElement>(MODE_BUTTON);
-          const host = mode ? (mode.closest("bard-mode-switcher, .model-picker-container") ?? mode) : null;
-          if (host) {
-            if (host.previousElementSibling !== bar) host.before(bar);
-          } else if (!bar.isConnected) {
-            composer.querySelector(gemini.SEL.trailingActions)?.prepend(bar);
-          }
-        };
+        const place = () => placeComposerChatBar(bar, composer);
         place();
         bars.add(bar);
         render(bar);
-        const mo = new MutationObserver(place);
+        let placeRaf = 0;
+        const schedulePlace = () => {
+          if (placeRaf) return;
+          if (typeof requestAnimationFrame === "function") {
+            placeRaf = requestAnimationFrame(() => {
+              placeRaf = 0;
+              if (composer.isConnected) place();
+            });
+          } else {
+            place();
+          }
+        };
+        const EDITOR_INNER_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], .ql-editor";
+        const mo = new MutationObserver((records) => {
+          let relevant = false;
+          for (const r of records) {
+            const target = r.target;
+            if (bar.contains(target)) continue;
+            const targetEl = target.nodeType === 1 ? (target as Element) : target.parentElement;
+            if (targetEl?.closest?.(EDITOR_INNER_SEL)) continue;
+            relevant = true;
+            break;
+          }
+          if (relevant) schedulePlace();
+        });
         mo.observe(composer, { childList: true, subtree: true });
+        const doc = composer.ownerDocument ?? document;
+        const headerWatch =
+          doc.querySelector("top-bar-actions")?.parentElement ??
+          doc.querySelector("bard-mode-switcher")?.parentElement ??
+          doc.querySelector("[data-testid='chat-mobile-header']")?.parentElement ??
+          doc.querySelector(gemini.SEL.modeButton)?.parentElement ??
+          null;
+        if (headerWatch && headerWatch !== doc.body && headerWatch !== composer && !composer.contains(headerWatch)) {
+          try {
+            mo.observe(headerWatch, { childList: true, subtree: true });
+          } catch {
+            /* ignore disconnected or duplicate observe targets */
+          }
+        }
         return () => {
+          if (placeRaf && typeof cancelAnimationFrame === "function") {
+            cancelAnimationFrame(placeRaf);
+            placeRaf = 0;
+          }
           mo.disconnect();
           bars.delete(bar);
           bar.remove();

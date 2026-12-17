@@ -1,4 +1,712 @@
+## 0.2.188
+
+- **ChatListStatus (Neon Island Alignment)**: Align `.ggpp-cls` status spinner/dot to `inset-inline-end: 22px` on Island UI sidebar rows (`[data-sidenav-island-root], [data-test-id="side-nav"]`) so it lines up vertically with native pin and progress icons, and increase link `padding-inline-end` to `44px` to prevent long titles from overlapping.
+- **ResponseModel (Neon Island Fetch & ID Recovery)**: Resolve relative same-origin URLs in `netHook.ts` `wrapFetch()`/`wrapXhr()` so Island UI `batchexecute` (`hNvQHb`/`otAQ7b`) and `StreamGenerate` model metadata are captured again; broaden `responseIdOfElement()` for locale-independent Island turn/response IDs and `data-testid` variants; pre-capture active picker model on `gemini:send` and parse `aria-label` model names; observe `data-test-id`/`data-testid`/`role` changes in `gemini/index.ts` so negative-cached elements re-match dynamically.
+- **CompleteToast & ResponseNotification (Prevent Premature Away Alerts)**: Extend `rowShowsNativeSpinner()` in `generationState.ts` to recognize Neon Island sidebar spinners (`.lumi-symbols`/`.google-symbols` ligatures, animated SVG/CSS rings, `[aria-busy="true"]`, `[data-testid*="spinner|loading|progress"]`) and normalize `c_` prefixes in `findSidebarRowForConversation()`; prevent `e.away === true` events from bypassing sidebar spinner checks via the active foreground chat finalized DOM; add sidebar-spinner retry observer to `completeToast`.
+- **AutoConnectors & AutoConnectConnector (Neon Lexical Binding)**: Bind real Lexical `@` mention chips via `#at-mentions-v2-panel` selection with verified text fallback and Lexical `Enter` send fallback; ignore closing/hidden Base UI overlays (`[data-closed]`, `[data-ending-style]`, `opacity: 0`) on `Enter`; detect `#at-mentions-v2-panel` mounted inside `[data-chat-composer-dock]` in MOs; deduplicate `.sr-only` double-text on Neon chips; expand reconnect card ancestor depth and `zh-TW` labels.
+
+## 0.2.187
+
+- **Neon / Island UI Parity & P1 Performance Optimization**: Completed remaining Island UI adaptations and eliminated P1 polling/reflow overhead across 22 plugins:
+  - **BetterModeSelect**: Support Island UI `[role="menuitemradio"]` model menus (`findModelMenuOptions`, stable slug IDs without `data-test-id`, Base UI / Floating UI `silently()` hiding and `Escape` cleanup, and `[data-testid="bard-mode-menu-button"]` CSS parity).
+  - **BetterMentions & EditMentions**: Ignore closing Base UI mention popups (`[data-closed]`, `[data-ending-style]`, `opacity: 0`), suppress `[data-highlighted]` double-highlights, place `.ggpp-bm-hidden-bar` cleanly in `#at-mentions-v2-panel`; recognize Neon edit-message hosts (`[data-testid="user-query"]`, `[data-testid="latest-turn-exchange"]`, `article[aria-label="Conversation"] [role="region"]`), use Lexical-safe insertion/deletion, yield to native `#at-mentions-v2-panel`, and coalesce input microtasks.
+  - **BetterSidebar, CompactRightSidebar, ChatListStatus, Menus, CustomGreeting & Gemini Theme**: Fix Island batch-delete (`data-testid` + menu/dialog fallbacks), exclude Chinese recent-chat lists from shortcut scanning, hide batch controls when collapsed, fix dark-theme `compactRightSidebar` icon contrast (`html[data-color-scheme="dark"]` / `:root[data-ggpp-theme="dark"]`), add `gemini.theme()` Island scheme detection and `extractEditorText()` mention-chip dedup, reserve trailing padding for `chatListStatus`, fix `menus` Island settings classification without `<mat-icon>`, and remove 500ms/1500ms/class-attribute polling storms.
+  - **BetterQueue, Connectors & Instructions**: Batch-read/write `syncPos()` and pause 250ms timer when tray is hidden, add `zh-TW` (`刪除|關閉`) and `.lumi-symbols` support, hoist `.ggpp-q-slot` to dock level, fix Lexical clear-before-rewrite race in `autoConnectors`/`customInstructions`, and filter composer mutations in `connectorIcons`, `autoConnectConnector`, and `skillBlocker`.
+  - **MessageStars, BetterNavigator, ThinkingPanel, ResponseTimer & Notifications**: rAF-coalesce `syncNavMarks()`, remove 700ms/1000ms idle polling, make `betterNavigator.setMarks()` incremental with `ResizeObserver` + rAF-locked scroll tracking, scope `thinkingPanel` live sweep to the latest active turn with `WeakSet` gradient caching, keep `responseTimer` 100ms tick text-only, and dedupe subagent checks in `responseNotification`/`completeToast`.
+
+## 0.2.186
+
+- **Island UI / Neon P0 Performance Optimization**: Eliminated main-thread jank and typing lag caused by global `MutationObserver` storms and forced synchronous layouts across 13 core modules:
+  - **Gemini Adapter & GenerationState**: Short-circuit `checkRoute()` before sidebar scanning, gate the 700ms fallback interval to background/active states, filter pure Lexical typing mutations and add `runWatchers()` negative caching, make `gemini.messages().text` a lazy getter, cache `editor()`/`scroller()` fast paths, and stop `hasRunningSubagents` from falling back to full-document `button, span, div` scans.
+  - **ChatBar & InputHistory**: Remove `document.body` fallback observer on Island desktop, rAF-batch `place()` while ignoring Lexical edits, and fast-path non-navigation keys in `inputHistory` before touching `gemini.editor()`.
+  - **BetterMentions, BetterModeSelect & Menu Cleaners**: Exclude Lexical typing inside `[data-chat-composer-dock]` from `betterMentions` urgent overlay mutations, check open popup candidates before reading editor caret/rect, remove `betterModeSelect`'s `document.body` full-tree `style` observer on Island UI, and stop `settingsMenuCleaner`, `responseMenuCleaner`, `cleaner`, and `noShareLink` from running 60fps full-document scans on chat/typing mutations.
+  - **SubagentPill & HideAnswerNow**: Text-prefilter candidates before `getBoundingClientRect`/`getComputedStyle`, cap scans to the last 3 turns, remove `style`/`characterData` body storms, and replace `hideAnswerNow`'s global `:is(div, span):has(...)` CSS with targeted attribute marking.
+  - **MessageTimestamps & ChatStateFavicons**: Fast-path `markUserScroll` keydown checks, batch-cache `relabel()` clean text/keys to eliminate $O(N^3)$ cloning and redundant `--ggpp-ts-*` style writes, cache `Intl.DateTimeFormat` and anchor measurements, and cache `chatStateFavicons` draft state + 8-frame Canvas PNG DataURLs while reusing a single `<link id="ggpp-favicon">`.
+
+## 0.2.185
+
+- **CustomGreeting**: Consolidate Classic and Island UI home greeting replacement into a single `syncHomeGreeting()` owner so duplicate greetings can never appear; hide native headings via both `data-ggpp-greet-hidden="1"` and adjacent-sibling CSS (`.ggpp-greeting + :is(h1, h2, [role="heading"], ...)`) so Angular `[class]` / `lm-fade-in-up-animation` updates can never un-hide the native heading (e.g. `"What can I take off your plate?"` or `"Toss me your next task"`), and observe delayed heading hydration on `Chat` ↔ `Task` switches.
+
+## 0.2.184
+
+- **NoStarters**: On Island UI New Chat, stop hiding the `flex: 1` bottom-half spacer sibling of `[data-chat-composer-dock]` and the `Chat | Task` toggle inside it; descend into the spacer and hide only the starter recommendation list so the New Chat composer stays vertically centered and the `Chat | Task` toggle remains visible.
+
+## 0.2.183
+
+- **ThinkingPanel**: Fix `Thinking it through` display and collapse regression from `v0.2.182` — scope `overflow-y: auto` and `data-ggpp-tp-unclip="1"` strictly to non-collapsed panels (`:not(:has([aria-expanded="false"]))`), strip `data-ggpp-tp-unclip` immediately on `[aria-expanded="false"]`, and remove the blanket `height: auto` override on nested thinking step divs so Island UI accordions expand and collapse cleanly.
+
+## 0.2.182
+
+- **BetterModeSelect**: Track each mounted model switcher individually, re-attach `.ggpp-ms` chip bars automatically when React/Angular reconciles the composer after sending a message, clear `body.ggpp-ms-hide` on switcher unmount, and only hide a native model picker when its own replacement chip bar is mounted directly beside it (also supporting `[data-testid='bard-mode-menu-button']`).
+- **CustomGreeting**: Ignore screen-reader-only headings (`sr-only` / `"Conversation with Gemini"`) in both `gemini.SEL.greeting` and home greeting sync, remove the Lexical-only gate, handle `h1`/`h2`/`[role="heading"]` Task-mode headings, and clear immediately when the first message mounts.
+- **ThinkingPanel**: Unclip inner `overflow: hidden`/`clip` and `mask-image` fade wrappers inside open and live-streaming thinking panels (`data-ggpp-tp-unclip="1"`) plus multi-level expanded Island UI accordion wrappers so scrolling never truncates top or bottom lines while keeping collapsed accordions closed.
+- **NoStarters & BetterSidebar**: Protect model picker controls and `.ggpp-ms`/`.ggpp-chatbar` from zero-state starter hiding, and prevent Island UI `Header actions on hover` from hiding section toggle rows while broadening `New chat plus` Filter button matching.
+
+## 0.2.181
+
+- **BetterSidebar**: Added Island UI support for `New chat plus` (mounts `+` next to the chats header Filter button) and `Header actions on hover`.
+- **CustomGreeting**: Replaced Island UI Task-mode native StyleX `<h1>` greetings (e.g. `Let's cross something off your list`, `Let's get to work`) in place and handled live Chat ↔ Task mode transitions.
+- **BetterModeSelect**: Guarded `body.ggpp-ms-hide` so the native model picker is never hidden unless connected `.ggpp-ms` model chips are actually rendered.
+
+## 0.2.180
+
+- **Menus / ResponseMenuCleaner**: Fixed Island UI StyleX cloned `[role="menuitem"]` layout where outer `display: block` wrappers stacked icon, label, and chevron vertically (`86px`) and emptied icon wrappers caused a ~40px double-gap in the GG++ flyout.
+- **CustomGreeting**: Mounted rotating custom greeting cleanly above the composer on Island UI New Chat pages (where Gemini renders no native `<h1>` greeting).
+
+## 0.2.179
+
+- **MessageStars**: Matched Island UI native response action bar (`32×32`, `rgb(230, 230, 230)` / `rgb(31, 31, 31)`, `20px` `Luminous Symbols` `star` glyph with `FILL` 0→1 toggle) and top bar (`36×36`, `rgb(227, 227, 227)`, `24px`) while preserving user-turn muted opacity.
+- **CompactRightSidebar**: Aligned Island UI collapsed top-bar icon buttons (`Computer` / right sidebar) to native `36×36` and `rgb(227, 227, 227)` / `rgb(31, 31, 31)`.
+
+## 0.2.178
+
+- **SubagentPill**: Anchored running/background status regexes, suppressed stale running pills on completed/finalized turns and completion banners, excluded Island UI user prompts, expanded thinking prose, nav/dialog chrome, and hidden/`sr-only` nodes, added attribute observation and immediate unmount on route change.
+- **GenerationState / ResponseTimer / ChatStateFavicons / HideAnswerNow**: Excluded Island UI user prompts, sidebar titles, composer, and GG++ own wrappers from `generationState`; rejected negated/ended subagent phrases (`No subagents running`, `没有子代理正在运行`, etc.); cleared terminal error/stopped `hasCompletedSubagentsAwaitingReply`; prevented `responseTimer` prose false-matches and stale ticking on `gemini:generating(false)`; fixed `chatStateFavicons` visible-tab stale `"rotate"`; cleared recycled `hideAnswerNow` attributes.
+
+## 0.2.177
+
+- **ChatListStatus**: Restored Gemini's native `Luminous Symbols` `progress_activity` ligature spinner glyph on both Island UI and Classic UI instead of the fallback hand-drawn SVG arc.
+
+## 0.2.176
+
+- **BetterMentions / EditMentions / Menus**: Fixed Island UI `@` mentions menu (`#at-mentions-v2-panel`) where visual item/header wrappers carry `aria-hidden="true"`, added `輸入文字即可搜尋更多內容` footer detection, and prevented `menus` from tagging `@` mention panels.
+- **BetterQueue / Gemini Lexical Editor**: Fixed Lexical clear-before-paste (`beforeinput` `deleteContentBackward` before `execCommand("delete")`), multiline/NBSP/ZWSP normalization, async clear/settle before retry, composer-scoped `sendButton()`, Island UI `SEL.userQuery`, and `Enter` fallback on stalled Lexical sends.
+- **CompactRightSidebar**: Collapsed the top-right `Computer` / `電腦` pill into a compact circular laptop icon button (`data-ggpp-rsb-kind="computer"`) alongside the right-sidebar icon button.
+- **Island UI Codebase Sweep**: Fixed similar `aria-hidden`, Lexical mutation, multiline NBSP, and `#at-mentions-v2-panel` collision/matching bugs across `autoConnectConnector`, `inputHistory`, `settingsMenuCleaner`, `responseMenuCleaner`, `skillBlocker`, `cleaner`, `noShareLink`, `connectorIcons`, and `betterSidebar`.
+
+## 0.2.175
+
+- **BetterSidebar (Island UI)**: Fold Island UI sidebar quick-entry links into the More section and auto-collapse Notebooks.
+- **Island UI Plugin Parity (Batch A & B)**: Complete Island UI selector, DOM, and behavior support across `Incognito`, `NoShareLink`, `BetterLinks`, `Cleaner`, `AutoRetry`, `AccountSwitcher`, `NoStarters`, and `StreamerMode` with unit tests.
+- **Island UI Final Polish**: Render a self-contained inline `<svg>` spinner in `ChatListStatus` instead of relying on `<mat-icon>` ligature fonts; add Island UI temporary-chat active selectors in `PreferTask`; extend `gemini.SEL` (`overlay`, `tempChatButton`, `zeroState`) for Island UI portals and containers; and cover `[data-base-ui-portal]` / `[data-floating-ui-portal]` menus in `SettingsMenuCleaner` anti-flicker CSS and `isOverlayMutation`.
+
+## 0.2.174
+- **BetterModeSelect (P0 Island UI Freeze Fix)**: Scope `alignModelMenu()` strictly to legacy Angular CDK overlays (`.cdk-overlay-pane, .cdk-overlay-popover`), skipping Island UI BaseUI/FloatingUI Poppers completely so BaseUI's native `autoUpdate` positioning loop is never deadlocked, and guard `overlayObserver` with a re-entrancy lock (`isAligning`) plus `disconnect()` protection while keeping `markTriggerChevrons()`.
+- **MessageTimestamps & ResponseTimer (Multi-Response Turn Isolation)**: Prevent consecutive assistant responses within the same turn (e.g. background subagent wakeups) from overwriting earlier `endAt` timestamps, borrowing `m0` or `ownerUserT + 1000` fallbacks, sharing turn/response keys (`#${inTurnIdx}` disambiguation), crossing badge scopes inside `restoreCompletedBadges()`, or reusing `lastFinished.startAt` after a new `model-response` mounts.
+- **ThinkingPanel (Island UI Expanded Scroll Fix)**: Ensure expanded `[data-testid="spark-thinking-steps"]` and `[data-testid="chat-turn-thinking"]` bodies carry `overflow-y: auto !important; overscroll-behavior: contain;` and unlock inner single-child accordion wrappers (`overflow-y: visible !important; max-height: none !important;`) so long thinking traces scroll cleanly without bottom-line clipping.
+- **Generation State & Completion Guards (Intermediate-State False Completion Fix)**: Expand parallel/background task detection (`Running tasks in parallel`, `Working in the background`, and Chinese equivalents) across `generationState` and `SubagentPill`; add `hasCompletedSubagentsAwaitingReply()` (latest-response scoped with a 20s safety cap to prevent historical hangs), extend settle to `2000ms` during `Finished thinking` empty-body gaps and raise `SUBAGENT_SETTLE_MS` to `6000ms`; keep `gemini.isGenerating()` `true` while `endTimer` is active, guard background-tab fast-path settlement, pass `hasPromptContent: gemini.hasUserPromptContent` in `BetterQueue`, and wire subagent/awaiting-reply guards into `ResponseNotification` and `CompleteToast`.
+
+## 0.2.173
+
+- **BetterModeSelect**: Fix Island UI BaseUI Popper positioning and 27px `--available-height` clamping by aligning the outer popper wrapper and clearing stale inner `[role="menu"]` fixed/inset overrides; fix `ggpp-ms-no-chevron` hiding Island UI `<span>keyboard_arrow_down</span>` chevrons.
+- **BetterQueue & Model Name Extraction**: Strip Material Symbols ligature tokens (e.g. `keyboard_arrow_down`, `expand_more`) via shared `cleanModelName()` / `extractModelTriggerName()` across `BetterModeSelect`, `BetterQueue` (including persisted items), and `ExportChat`; collapse empty Lexical selection inside `<p>`, add async `skipPaste` fallback (`execCommand`/`beforeinput`/`input`) when Lexical drops synthetic paste events, and add `enterkeyhint="send"` Enter fallback so queued messages send reliably on Island UI.
+- **Native Tooltip**: Replace single-line `inline-flex` pill clipping on `#ggpp-layer .ggpp-mat-tooltip` with wrapped `border-radius: 8px` layout so long tooltips never clip on left/right edges.
+- **BetterNavigator**: Deduplicate Island UI `[data-at-mention-chip="true"]` text extraction in `messageText` and outline labels (fixing `@Gemini NotebookGemini Notebook` duplication).
+- **Island UI Visual & Selector Parity**: Align `.ggpp-chatbar-btn` icon color (`rgb(230, 230, 230)` dark / native light) and `.ggpp-rmc-fallback` menu rows (`36px` height, `8px` padding, `rgb(230, 230, 230)` dark) to Island UI native chrome; add `[data-chat-composer-dock] form` alignment for `SubagentPill`, `[data-testid="chat-turn-thinking"]` scroll/max-height rules for `ThinkingPanel`, `data-testid*=` right-panel variants for `CompactRightSidebar`, and Traditional Chinese (zh-TW) selectors/labels across `Gemini`, `ChatBar`, `HideAnswerNow`, `PreferTask`, `SettingsMenuCleaner`, `Settings`, `BetterMentions`, and `UsageDisplay`.
+
+## 0.2.172
+
+- **NoDictation & ChatBar**: Collapse Island UI's 3-column composer trailing track (`44px`) and empty `.ggpp-chatbar` reservation when the voice/dictate button is hidden, and add zh-TW/zh-CN voice button label matching (`語音輸入` / `聽寫` / `听写` / `语音` / `麦克风`).
+- **Hidden-Element Wrapper Space Audit**: Collapse single-child outer wrapper containers left behind by hidden native controls across 7 plugins (`BetterModeSelect`, `ResponseMenuCleaner`, `HideAnswerNow`, `NoSidebarIdentity`, `BetterSidebar`, `NoStarters`, `Cleaner`).
+- **BetterQueue & Lexical `setEditorText`**: Replace destructive `replaceChildren()` on Island UI Lexical editors with native selection sync + `ClipboardEvent("paste")` so React state and the Send button update reliably, add Island Send/Stop & `generationState` selectors, and wait for Lexical text reconciliation before clicking Send (preserving v0.2.171 image attachment clearing).
+- **ConnectorIcons & Sibling Mention/Chip Plugins**: Prefer visible chip display names over opaque Island UI `data-mention-tool-name` machine IDs (e.g. `custom_mcp__*` / `notebooklm_mcp`) across `ConnectorIcons`, `EditMentions`, `AutoConnectors`, and `AutoConnectConnector`; preserve text labels on generic `fallback-plug` icons in compact mode; hide nested Island native icons; and add Island UI portal + Traditional Chinese (`連接器` / `提及` / `電腦` / `子代理程式`) support across `BetterMentions`, `CompactRightSidebar`, and `SubagentPill`.
+- **MessageStars**: Align idle `.ggpp-star-btn` on Island UI to exact native Copy gray (`rgba(255, 255, 255, 0.55)` in dark mode, `rgba(0, 0, 0, 0.55)` in light mode) while preserving hover and starred orange/gold states.
+
+## 0.2.171
+
+- **ResponseTimer**: Re-home the Island UI response timer cleanly beside `[data-testid="spark-thinking-steps-header"]` without shifting the header row.
+- **Island UI Icon & Star Colors**: Replace bright `currentColor` fallbacks on `--gem-sys-color--on-surface-variant` with muted Island UI grays across ChatBar, BetterModeSelect, CompactRightSidebar, AutoCollapse, and MessageStars.
+- **BetterModeSelect**: Remove `[role="menu"]` from the popup cloak selector and add a 120ms `@keyframes` reveal fallback so Island UI model menus never stay hidden, alongside menu transform/observer fixes.
+- **BetterQueue**: Detect, capture, and clear Island UI composer preview `<img>` attachments (`blob:` / `data:image/`) when queueing mid-reply or via `Alt+Enter`.
+- **Island UI CSS & Positioning Polish**: Refine tooltips, usage display geometry, sidebar/chatbar layout, and Island UI CSS rules across plugins.
+
+## 0.2.170
+
+- **MessageTimestamps**: Fix model-response timestamp drifting right on Island UI when the thinking header or reply text is flush with the host's left padding (`rawOffset === 0`) instead of falling through to trailing StyleX icon ligatures (`keyboard_arrow_down`) or nested steps, and snap running-timer header rows back to the response column edge.
+
+## 0.2.169
+- **New Chat Zero-State & Scope-Guard Hardening (`gemini`, `customGreeting`, `noStarters`, `cleaner`, `connectorIcons`, `betterModeSelect`)**:
+  - **BetterModeSelect**: Tightened chevron-hide CSS (`> .mat-icon:last-of-type:not(:first-of-type)`, `> svg:last-of-type:not(:first-of-type)`, plus explicit chevron/arrow class selectors) so single-icon model buttons never hide their primary icon.
+  - **Cleaner**: Added `:not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button']))` container guards to `[data-test-id*='upgrade'|'upsell'|'promo']` rules so broad promo/upsell wrappers can never hide the greeting, composer, or model picker.
+  - **ConnectorIcons**: Excluded composer, top-bar, sidebar, and zero-state ancestors (`EXCLUDED_CHIP_ANCESTOR_SEL`) and checked `isInsideUnsafeAncestor(chip)` directly so mention chip replacement only touches real chat messages.
+  - **CustomGreeting & Gemini**: Extended `gemini.SEL.greeting` to Island UI zero-state `h1` headings and added Lexical composer placeholder detection/restoration (`aria-placeholder` and sibling placeholder node) on New Chat.
+  - **NoStarters**: Extended zero-state starter-card hiding (`[data-testid*='suggestion'|'starter'|'prompt-card'|'recommended' i]`) and `[data-chat-composer-dock]` keep-guards to Island UI `[data-chat-island-root]`.
+
+## 0.2.168
+- **CompactRightSidebar**: Fixed regression on Gemini Neon Island UI where `[data-header-mode="desktop-overlay"]` matched the entire `chat-container` (`rect: 820×999`), turning New Chat buttons/icons into right-sidebar icons. Removed `[data-header-mode]` from `gemini.SEL.topBar` and `findRightSidebarEntryButtons`, added strict chat-content scope guards, and scoped Island UI top-right panel detection cleanly to the sibling container of `[data-test-id="conversation-actions-menu-icon-button"]` (such as `remy-plan-pill`).
+- **HideFooterDisclaimer**: Added `[data-chat-composer-dock] > p` to hide Gemini Neon Island UI's `"Gemini is AI and can make mistakes."` footer disclaimer cleanly with `visibility: hidden` without shifting the composer.
+- **ResponseModel**: Stripped Material Symbols ligature icon text (e.g. `keyboard_arrow_down`, `expand_more`, `arrow_drop_down`, and `[aria-hidden="true"]` icon spans) in `extractPickerModelName()` so inferred model badges display cleanly (e.g. `"Neon"` instead of `"Neon keyboard_arrow_down"`).
+
+## 0.2.167
+- **Complete Gemini Island UI Adaptation (Sidebar, Messages, Composer & Menus)**: Extended dual-architecture Island UI DOM selectors and layout handling across all remaining sidebar, conversation, composer, and overlay menu plugins (`betterSidebar`, `chatListStatus`, `compactRightSidebar`, `customSidebarIdentity`, `noSidebarIdentity`, `settings`, `menus`, `settingsMenuCleaner`, `betterQuotes`, `userQuotes`, `hideAnswerNow`, `messageStars`, `messageTimestamps`, `responseMenuCleaner`, `responseModel`, `responseTimer`, `subagentPill`, `thinkingPanel`, `autoConnectConnector`, `autoConnectors`, `autoDismissBreak`, `betterComposer`, `betterMentions`, `betterModeSelect`, `betterNavigator`, `betterQueue`, `cleaner`, `connectorIcons`, `editMentions`, `hideFooterDisclaimer`, `preferTask`, and `gemini` core).
+
+## 0.2.166
+- **Gemini Neon Island UI Full Plugin Pass (`gemini`, `messageStars`, `responseModel`, `responseMenuCleaner`, `settings`, `chatListStatus`, `recentTopics`, `betterSidebar`, `noSidebarIdentity`)**: Added Island UI selectors for model-response action bars (`[data-testid="chat-response-action-bar"]`, `[data-testid="response-thumbs-up-button"]`), sidebar conversation rows/titles (`div[data-test-id="conversation"]`, `span[data-test-id="conversation-title"]`), and sidebar account/settings footer (`[data-test-id="side-nav"] div:has(> [data-test-id="settings-and-help-button"])`), enabling `MessageStars`, `ResponseModel`, `ResponseMenuCleaner`, GG++ sidebar settings launcher, `NoSidebarIdentity`, and sidebar status plugins on the new React + StyleX UI.
+
+## 0.2.165
+- **Gemini Neon React + StyleX Island UI Adaptation (`gemini`, `chatBar`, `betterQueue`, `responseTimer`, `messageTimestamps`, `messageStars`, `noDictation`, `widerChat`, `skillBlocker`, `betterComposer`)**: Added dual-architecture DOM selectors and layout support for Gemini's new React + StyleX Island frontend (`declared-route-island-page`, `[data-chat-island-root]`, `[data-chat-composer-dock]`, Lexical `[data-test-id="prompt-input"]`, `section[data-test-id="user-query"]`, `section[data-test-id="model-response"]`, `[data-model-response-turn-id]`, `[data-chat-scrollport]`, `[data-testid="spark-thinking-steps-header"]`, `[data-testid="user-turn-actions"]`, and `[data-sidenav-island-root]`), mounting `.ggpp-chatbar` cleanly inside the composer pill's trailing grid track while preserving full classic Angular compatibility.
+
+## 0.2.164
+
+- **BetterMentions, EditMentions & AutoConnectConnector**: Adapt to Gemini's updated `@` mention popup where the bottom `View all connectors` row is replaced by `Type to search for more`—recognize search-hint footer rows (EN/ZH) as non-reorderable `fixedFooter` items, exclude them from keyboard navigation (`ArrowDown`/`ArrowUp`/`Enter`) and mention/connector catalog harvesting, add `.cdk-overlay-popover`/`:popover-open` detection with deferred `rAF` scanning, and set explicit sans-serif `--ggpp-font` on `.ggpp-bm-hidden-bar` and injected popup UI to prevent serif font fallback.
+- **Menus, SettingsMenuCleaner, ResponseMenuCleaner & BetterModeSelect**: Mark skipped `.cdk-overlay-popover` panels with `data-ggpp-menus-ready="1"`, extend `overlayHost`, model-picker alignment/compaction, and dialog host selectors (`AutoConnectConnector`, `AutoDismissBreak`) to `.cdk-overlay-popover`, and set explicit sans-serif `--ggpp-font` on `.ggpp-smc-footer`, `.ggpp-smc-revealed-group`, and `.ggpp-rmc-moved-item.ggpp-rmc-fallback`.
+
+## 0.2.163
+
+- **Menus, BetterSidebar & SettingsMenuCleaner**: Apply the same Frame-0 pre-paint `opacity: 0` cloak (with 120ms safety reveal and close-time reset) to all `.cdk-overlay-popover` menus (conversation `...` menus, sidebar overflow menus, and Settings popover menus) so every customized popover reveals in one clean frame without flashing the original menu first.
+
+## 0.2.162
+
+- **ResponseMenuCleaner & Menus**: Add a pre-paint `opacity: 0` cloak (with 120ms safety reveal) on newly opened `.cdk-overlay-popover` response `...` menus and align `menus` popover attachment to `nextFrame`, eliminating the 1-frame flash of the uncleaned native menu while preserving clean first-click open and outside-click dismiss.
+
+## 0.2.161
+
+- **ResponseMenuCleaner**: Restrict `focusout` capture guard strictly to synchronous `mutating` hides (removing the 260ms post-hide window) and only apply focus/inert transitions on newly hidden rows so clicking outside the response `...` menu always closes it on the first click.
+- **BetterSidebar & SettingsMenuCleaner**: Apply the same `.cdk-overlay-popover` `requestAnimationFrame` deferral so sidebar overflow and settings popover menus never race Angular's first-open `showPopover()` lifecycle.
+
+## 0.2.160
+
+- **ResponseMenuCleaner & Menus**: Defer DOM mutations on `.cdk-overlay-popover` menus to `requestAnimationFrame` (and require `isVisible(p)`) while keeping `inert` / `focusout` protection so Angular completes its first-click `showPopover()` lifecycle without self-closing.
+- **MessageTimestamps**: Wrap individual `data-ggpp-ts` writes (including `gemini.watch` mount passes) in `preserveBottomPin` so chat-switch timestamp hydration never pushes a bottom-pinned chat upward.
+
+## 0.2.159
+
+- **ResponseMenuCleaner & Menus**: Check HTML `:popover-open` state before mutating `.cdk-overlay-popover` menus, mark hidden native rows `inert` + `tabIndex=-1`, and guard against transient `focusout` during row hiding so the first click on a response `...` menu always opens reliably.
+- **ResponseNotification & CompleteToast**: Bypass Chromium background-tab timer throttling via unthrottled `MutationObserver` microtasks and fast-path finalized replies in hidden tabs; stop lagging sidebar spinners from blocking already-finalized on-screen replies; add `MutationObserver`-driven instant retries for background-chat spinners and tighten settle delays.
+- **Chat Switch Scroll Pinning**: Preserve bottom scroll pinning across post-route height changes in `MessageTimestamps`, `AutoCollapse`, and `ConnectorIcons` so switching back to a chat scrolled to the bottom no longer jumps upward.
+
+## 0.2.158
+
+- **ResponseMenuCleaner**: Prevented `<gem-menu>` from self-closing on first click when the initially focused/active native row (such as `Listen`) is hidden by transferring focus to the first remaining visible menu row before applying `display: none`; also matched `.cdk-overlay-popover` wrappers in synchronous overlay detection.
+- **ConnectorIcons**: Transformed `@connector` mentions and native connector chips synchronously when `<user-query>` bubbles mount or expand (`luminous-expanded`) with a re-entrancy guard, preventing a delayed 180ms height shrink from triggering Gemini's `ResizeObserver` and immediately re-collapsing expanded user messages.
+- **MessageTimestamps**: Suppressed end timestamps while `isModelInProgress()` is true, removed un-debounced instant end-stamping on transient `!isGenerating()` flickers during thinking/tool calls, and allowed later real completion timestamps to supersede any earlier end stamp.
+
+## 0.2.157 (2026-12-15)
+- **Menus, ResponseMenuCleaner, SettingsMenuCleaner, BetterMentions & BetterSidebar**: Eliminated first-frame popup jitter across all overlay menus by processing newly mounted overlay panels synchronously before first paint (replacing 0x0-failing `isVisible` gates with `isMenuPanelOpen`, adding synchronous mount observers in `menus`/`betterMentions`/`betterSidebar`, and preserving `.ggpp-rmc-moved-item` across `data-visible` toggles).
+- **MessageTimestamps**: Persisted and reconciled background chat completion end timestamps on `gemini:response-elsewhere` so chats finished in the background retain their `start - end` range and duration badge.
+- **ResponseTimer**: Prioritized original wall-clock `lastFinished.startAt` over gap-subtracting `reactivatedElapsed` on multi-step reactivations, and automatically reconciled >65s duration drift against `MessageTimestamps`'s `data-ggpp-duration-ms` so the duration pill always matches the `HH:MM - HH:MM` range above it.
+
+## 0.2.156 (2026-12-15)
+- **ResponseTimer & MessageTimestamps**: Show elapsed duration badges on **all** replies in a conversation instead of only the latest turn; stops pruning earlier turns' completed badges, restores saved durations across every response, and backfills historical replies from MessageTimestamps start/end ranges (`data-ggpp-duration-ms`), plus adds `.response-container-header` as a fallback anchor for non-thinking replies.
+
+## 0.2.155 (2026-12-15)
+- **Menus & ResponseMenuCleaner**: Fixed divider placement in the response overflow (`...`) menu so the separator always sits directly above the bottom `Used <model> model` footer (and below moved `Good response` / `Star` items) regardless of plugin execution order.
+
+## 0.2.154 (2026-12-15)
+- **Menus & ResponseMenuCleaner**: Fixed missing bottom model footer (`Used <model> model`) in the response overflow (`...`) menu when moved Like/Star items were injected first; `menus` now ignores `.ggpp-rmc-moved-item` when checking whether it already populated the menu.
+- **ResponseMenuCleaner**: Replaced boolean Like/Star move toggles with 3-way options (`Move to More (…) menu`, `Hide completely`, `Keep inline`) so inline Like and Star buttons can also be hidden directly without adding them to the `...` menu.
+- **AutoConnectors & BetterQueue**: Moved AutoConnectors capture listeners to `document` (running strictly after BetterQueue's `window` capture), gated on `e.defaultPrevented` instead of unconditionally bailing while `gemini.isGenerating()`, so live-steer / generating sends still prepend auto-connectors; also passed empty `existingChips` when BetterQueue drains queued messages.
+
+## 0.2.153 (2026-12-15)
+
+- **BetterQueue**: Added `Send countdown when reply finishes` toggle (enabled by default) so countdown-scheduled queued messages send immediately if the current chat's reply finishes before the timer expires.
+- **UI Microcopy Cleanup**: Streamlined remaining verbose plugin/setting descriptions and removed internal `RPC` / whitelist jargon from UsageDisplay diagnostics.
+
+## 0.2.152 (2026-12-15)
+
+- **UsageDisplay**: Streamlined verbose, developer-jargon microcopy in the Gemini usage modal and tooltip (`todayBaselineExplain`, `modalNoLive`, `hoverWaiting`, `statsEmptyHint`) to concise single-sentence user-facing descriptions without internal RPC or hardcoded-timezone implementation details.
+
+## 0.2.151 (2026-12-15)
+
+- **ResponseMenuCleaner**: Preserve cloned native Luminous Symbols `<gem-icon>` / `<mat-icon>` glyphs (`thumb_up` / `star`, with native filled active state) instead of oversized Lucide SVGs so `Good response` and `Star` match native response menu icons pixel-for-pixel.
+- **Native Overlay Pre-Paint Alignment & Sync**: Eliminate first-frame menu flicker and height/position jumps across `BetterModeSelect` (also guard CDK style attribute mutations), `ResponseMenuCleaner`, `SettingsMenuCleaner`, and `Menus` by syncing overlay menus synchronously in the `MutationObserver` microtask before Frame 0 paint, and optically sizing fallback menu SVGs to `18px` (`stroke-width: 1.7`).
+
+## 0.2.150 (2026-12-15)
+
+- **BetterModeSelect Zero-Jump Popup Positioning (`betterModeSelect`)**: Cloak the model picker `.cdk-overlay-pane` before alignment (`data-ggpp-ms-aligned="1"`) and run centered positioning synchronously in a `MutationObserver` microtask before first paint, eliminating the initial left-position flash and rightward jump.
+
+## 0.2.149 (2026-12-15)
+
+- **AutoConnectors Paused Badge Polish (`autoConnectors`)**: Remove strikethrough from the connector count number when AutoConnectors is paused, keeping only the clean diagonal slash on the plug icon and subtle muted opacity.
+
+## 0.2.148 (2026-12-15)
+
+- **BetterModeSelect Centered Popup Alignment (`betterModeSelect`)**: Center the model picker popup horizontally on the model trigger button (with viewport edge clamping and an 8px vertical gap above/below the button) so the compact menu no longer shifts far to the left or overlaps the composer pill.
+
+## 0.2.147 (2026-12-15)
+
+- **BetterQueue & Gemini Generating Detection (`gemini`, `betterQueue`)**: Keep `gemini.isGenerating()` and `betterQueue`'s enqueue guard active when typing mid-reply causes Gemini's composer to swap `.send-button.stop` to `.send-button.has-input.submit` while the latest `model-response` is still streaming without `message-actions`, preventing queued messages from sending immediately.
+- **ResponseMenuCleaner Native Alignment (`responseMenuCleaner`)**: Clone a native sibling menu item template (matching `menus`'s `paintNativeItem` structure, icon slot, padding, row height, typography, and hover state) for moved `Good response` and `Star` rows in the response `...` overflow menu.
+
 # Changelog
+
+## 0.2.146
+
+- **ConnectorIcons & AutoConnectors**: Resolve connector icons from `BetterMentions` custom icon store first (supporting light/dark URLs, SVG adaptive tinting, emoji/presets, and live updates), hide native mention chip text in compact mode while preserving copy-paste, and display matching custom icons on the left of each option in the `Auto connectors for this chat` modal.
+- **BetterModeSelect**: Collapse empty `div.trailing-container` slots and remove extra `gem-menu-item` right padding so the model picker popup genuinely shrinks its right-side whitespace.
+- **CompactRightSidebar**: Fix `EXCLUDED_CONTROL_SEL` matching page-level `ggpp-*` classes on `<body>`/`<html>`, restoring compact icon conversion for `"Getting started"` and other right-sidebar toggle pills.
+- **ResponseMenuCleaner (New Plugin)**: Hide unwanted options in Gemini's model-response `...` overflow menu (with orphan divider cleanup and custom labels) and move the inline Like and Star buttons into the overflow menu.
+
+## 0.2.145
+
+- **AutoConnectors**: Remove the redundant `Connectors` item from the sidebar conversation overflow (`⋮`) menu; keep configuration on the composer plug button.
+
+## 0.2.144
+
+- **ResponseNotification & Gemini**: Eliminate phantom alert chimes when switching chats by eagerly unlocking `AudioContext` on user gestures, aborting stale deferred `AudioContext.resume()` callbacks (>2s), deduplicating completion keys across active/away events, and suppressing brief route-mount spinner flickers.
+
+## 0.2.143
+
+- **BetterModeSelect**: Hide the model button's right-side expand/collapse chevron by default (`hideTriggerChevron`) and narrow excessive right-side whitespace in the model picker popup (`compactMenuWidth`).
+- **BetterQueue & AutoConnectors**: Fix queued messages sending directly while Gemini is generating (yield to queue in `autoConnectors` and `customInstructions` when generating; intercept both `Enter` and Send button clicks in `betterQueue`), and add per-item custom countdown timers (`Alt+Enter` or clock button) that send immediately when due.
+- **AutoConnectors**: Support right-clicking the plug trigger button to pause/resume automatic connector injection with a distinct paused visual state.
+- **ConnectorIcons (New Plugin)**: Replace `@Connector` mention text (such as `@Mini Rdc`, `@Webcodex`, `@Google Drive`) with crisp inline icon badges while preserving copy-paste text.
+- **Completion Notification**: Eliminate notification lag and chat-switch stalls by removing false-positive sidebar spinner matches, unblocking cross-chat away completion, observing in-place attribute mutations, deferring `wrapFetch` reply-end until stream EOF, and retrying suppressed notifications once a lagging spinner clears.
+
+## 0.2.142
+- Overlay & menu isolation audit:
+  - BetterMentions: filter `scan()` by `isVisible(el)` and reject response overflow (`Export to Docs` / `Draft in Gmail` / `Report legal issue`), tools drawer (`.toolbox-drawer-menu` / `Deep Research` / `Canvas`), upload (`Upload files` / `Import code`), and mode picker menus even when `@` is in the editor.
+  - Menus: skip `@`-mention popups, `.simplified-input-menu`, and `toolbox-drawer` so stale triggers (e.g. Settings gear) never inject GG++ items into unrelated menus.
+  - SettingsMenuCleaner: check `isVisible(p)` during `scan()` and exclude upload/tools/mode-picker containers.
+  - SkillBlocker: skip `#ggpp-layer`, composer (`input-container`/`.ql-editor`), and chat messages (`user-query`/`model-response`) so blocked names never hide GG++ settings or conversation content.
+
+## 0.2.141
+- BetterMentions: exclude Gemini's `+` upload menu (`.simplified-input-menu` / `Upload files` / `Add from Drive`) from mention popup detection so the connector loading hint and row enhancements only target the real `@` mention popup.
+
+## 0.2.140
+- BetterMentions: show a lightweight loading placeholder ("正在加载连接器…" / "Loading connectors…") while the `@` popup is mounted and waiting for connectors to load when other sections are hidden or collapsed, auto-clearing once items arrive or after 8s.
+
+## 0.2.139 — 2026-12-15
+- **BetterMentions**: Fix `@` popup keyboard navigation when filtering (`@query`), typing `@` mid-text, pressing arrow keys before debounced scan completes, or when pinned proxies rebuild; suppress native Material focus/selected pseudo-element double highlights.
+- **ResponseNotification & Gemini**: Fix delayed completion notifications/chimes by avoiding `requestAnimationFrame` stalls in background tabs, checking completion immediately on `visibilitychange` and current-chat `net:stream-end`, resuming suspended `AudioContext`, and notifying on `gemini:response-elsewhere`.
+
+## v0.2.138 (2026-12-15)
+
+- **BetterMentions**: Import missing `isVisible` helper in `betterMentions/index.ts` so `ArrowDown`/`ArrowUp`/`Home`/`End` keyboard navigation skips hidden, collapsed, and moved-to-top items without throwing `ReferenceError`.
+- **AutoConnectors & CustomInstructions**: Listen on `window` capture (supporting `Enter`, `Cmd+Enter`, and `Ctrl+Enter`) and wait for Quill/Angular editor sync (`80ms`) after `setEditorText` before clicking Send so injected `@connector` prefixes are never dropped by a 0ms send race.
+- **ChatBar**: Keep `.ggpp-chatbar` anchored inside the composer's trailing actions on narrow viewports instead of jumping up into the top page header when Gemini moves the model picker to the header.
+- **SettingsMenuCleaner & EditMentions**: Fix `isSettingsMenuPanel` / `isMentionPopup` / `headerEl` call-site mismatches caught by TypeScript checks.
+
+## 0.2.137 — 2026-12-14
+
+- **BetterQueue + AutoConnectors**: Apply per-conversation `autoConnectors` when draining or immediately sending queued messages so follow-up messages sent via the queue always retain selected `@connector` mentions.
+
+## 0.2.136 — 2026-12-14
+
+- **AutoConnectors**: Separate injected `@connector` mentions from the user message with a newline (`\n`), and keep the composer plug button background transparent unless hovered.
+- **Gemini core & SubagentPill**: Further exclude thinking-body prose (`.thoughts-content`, `.thought-content`, `.thinking-content`) and composer/queue containers from active-subagent text scanning so idle chats never falsely trigger generating spinners or BetterQueue queueing.
+
+## 0.2.135 — 2026-12-14
+
+- **Gemini core & SubagentPill**: Ignore `user-query`, `message-content`, `.markdown`, `.model-response-text`, `pre`, `code`, and `blockquote` when scanning for active subagent status text so chat prose mentioning running subagents never leaves `isGenerating()` stuck `true` or causes a permanent sidebar spinner.
+- **AutoConnectors**: Simplify the composer button tooltip to a concise label (`Auto connectors` / `自动连接器`) without listing `@...` connector names.
+- **BetterMentions & SettingsMenuCleaner**: Intercept `ArrowDown` / `ArrowUp` / `Home` / `End` keyboard navigation in the `@` mention popup and Settings menu to automatically skip hidden, collapsed, and moved-to-top items.
+
+## 0.2.134 — 2026-12-15
+
+- **autoConnectors**: Move connector button into the composer toolbar immediately to the left of the usage ring (`chatBar` order `0` before `usageDisplay` order `1`) and replace the puzzle icon with a plug (`I.plug`) icon.
+- **gemini / completion listeners**: Prevent premature completion toasts, sound/browser notifications, sidebar done dots, favicon changes, timer freezes, and auto-retries when only a subset of subagents finish or during the subagent-to-final-reply handoff window (detect partial-completion progress, active subagent spinners, multi-turn running subagents, and sidebar spinners; extend handoff settle grace to 2.5s; harden `completeToast`, `responseNotification`, `chatListStatus`, `chatStateFavicons`, `responseTimer`, and `autoRetry`).
+- **compactRightSidebar**: Strictly exclude Gemini top-bar `Computer` / 电脑 buttons from being collapsed into a duplicate right-sidebar icon.
+- **subagentPill**: Scan backwards across earlier turns in the same conversation so sending a follow-up message while prior subagents are still running never hides the floating pill.
+
+## 0.2.133 — 2026-12-15
+
+- **autoConnectors**: Move connector toggle button outside the left edge of the rounded input box (instead of inside `.leading-actions-wrapper`) and fix stray `"false"` text rendering when 0 connectors are selected.
+- **subagentPill**: Align the floating pill strictly with the left edge of the rounded input box via live container offset syncing.
+- **chatListStatus**: Match sidebar completed blue dot color to Gemini native `#3186ff`.
+
+## 0.2.132 — 2026-12-15
+
+- **BetterQueue Multi-Item Reliability & Manual-Stop Pause (`betterQueue`)**:
+  - Extracted and hardened native quote detection/clearing (`quoteHelper.ts`) and quote persistence (`store.ts`) so multi-item queues preserve native quotes across outer sibling bars, edits, and consecutive sends without losing or leaking quotes.
+  - Added a deduplicated, bounded-retry auto-send scheduler (`autoSendHelper.ts`) wired to `gemini:response-end`, `gemini:generating`, `sendItem` completion, and `gemini:route` so multi-item queues reliably auto-drain without stalling.
+  - Added immediate manual-stop pause detection (`stopPauseHelper.ts`) on capture-phase `pointerdown` + `click` so clicking Stop immediately pauses the queue and cancels pending auto-send timers (never suppressed by `internalStopUntil` for trusted user clicks).
+- **SubagentPill Left Alignment, Bot Icon & Compact Toggle (`subagentPill`)**: Left-aligned the floating pill with the composer, replaced the icon with a Lucide `bot` subagent icon, and added click-to-toggle between the compact capsule (e.g. `3 subagents`) and full running status.
+
+## 0.2.131 — 2026-12-15
+
+- **Left-Side AutoConnectors Button (`autoConnectors`)**: Moved the per-conversation AutoConnectors button to the left side of the composer inside `.leading-actions-wrapper` (next to the `+` button) instead of the right-side toolbar.
+
+## 0.2.130 — 2026-12-15
+
+- **Hide "Answer now" Button (`hideAnswerNow`)**: Added a default-on plugin that hides Gemini's floating "Answer now" / "立即回复" button above the composer while thinking.
+- **Per-Conversation Auto Connectors (`autoConnectors`)**: Added a default-on plugin that lets you select one or more `@connectors` for the current conversation (from the composer toolbar button or conversation `⋮` menu, with passive auto-discovery from `@` popups/chips plus manual entry) and automatically includes missing `@connector` mentions whenever you send a message in that conversation.
+
+## 0.2.129 — 2026-12-15
+
+- **Clean In-Progress Message Timestamp (`messageTimestamps`)**: Show only the start time (e.g. `11:16`) while a reply is still generating instead of appending a trailing ` - …` placeholder; switch to the full `start - end` range once the reply finishes.
+
+## 0.2.128 — 2026-12-15
+
+- **Subagent Status Pill (`subagentPill`)**: Added a default-on pill button above the composer showing the live count of running subagents (supporting English/Chinese and partial-completion counts like `1/2 subagents running`), with smooth scroll-to-status on click and automatic hiding when idle.
+- **Subagent Partial-Completion Status Detection (`gemini`, `chatListStatus`, `chatStateFavicons`)**: Expanded `SUBAGENT_RUNNING_RE` to recognize English/Chinese partial-completion counters (e.g. `1 of 2 subagents running`, `1/2 个子代理正在运行`, excluding `0`) and scanned all `model-response` / `.conversation-container` scopes from the latest real non-empty `user-query` onward so synthetic continuation responses no longer clear the running indicator.
+- **Latest-Only Response Timer (`responseTimer`)**: Prune older timer badges on send, start, attach, finish, and restore so only the reply corresponding to the latest user message retains a timer badge.
+- **Sidebar Status Dot Alignment (`chatListStatus`)**: Hide inactive trailing menu buttons with `display: none !important` when not hovered or focused so the `.ggpp-cls` status dot aligns flush with the spinner column.
+
+## 0.2.127 — 2026-12-14
+
+- **Plugin consolidation (`BetterComposer`)**: Merged `ComposerBottomOffset`, `ComposerOpacity`, `HideBlueBackground`, and `HideGlowShadow` into a single live-updating **BetterComposer** plugin (`bottomScale`, `opacity`, `blur`, `hideBlueBackground`, `hideGlowShadow`) with one-time automatic migration of existing user settings.
+
+## 0.2.126 — 2026-12-14
+
+- **MessageTimestamps**: Upgraded model reply timestamps to display a start–end time range (e.g., `20:32 - 20:33`, `20:32 - …` while generating, with smart cross-day date formatting and single-timestamp fallback for historical replies).
+
+## 0.2.125 — 2026-12-14
+
+- **BetterSidebar (`betterSidebar`)**: Merged `SidebarMore` into `BetterSidebar` with an opt-in `foldShortcuts` master toggle (`default: false`), `hideNewChat` toggle, and one-time automatic migration (`migrateSidebarMoreToBetterSidebar`) preserving existing enabled `SidebarMore` configurations.
+
+## 0.2.124 - 2026-12-14
+
+- **Keep Reply Action Bars Visible Across LR26 `.hide-action-bar` (`messageStars`, `responseModel`, `responseTimer`)**: Override Gemini LR26's `.message-actions-hover-boundary .hide-action-bar { opacity: 0 }` on `model-response message-actions` so reply action toolbars (Good/Bad response, Copy, More `…`, GG++ Star button, and `ResponseModel` inline badge) stay visible on desktop viewports (`> 768px`) instead of vanishing on earlier replies or whenever a newer turn is streaming or interrupted; and tightly scope `ResponseTimer`'s narrow-screen `:has(> .ggpp-response-timer)` rule to thinking/response header hosts.
+
+## 0.2.123 - 2026-12-14
+
+- **Complete Narrow-Viewport Polish (`betterNavigator`, `chatBar`, `compactRightSidebar`, `messageStars`, `editMentions`, `responseTimer`)**: Anchor `BetterNavigator` to `scroller.clientWidth` (sitting cleanly inside non-overlay vertical scrollbars without stealing scrollbar thumb clicks), slim the compact rail to `0.875rem` (`14px`) with loop-free `hiddenByViewport` resize recovery so it clears user bubbles, star buttons, and reply text; collapse `ChatBar` text labels to icon-only below `560px` while shrinking `ChatBar` (`30px`), `MessageStars` (`30px`), and `CompactRightSidebar` (`32px`) top-bar buttons and clamping `.ggpp-stars-list` horizontally; fix `EditMentions`'s JS horizontal clamping (`popup.offsetWidth` + `6px`/`12px` viewport margin, removing the stale `Math.max(260, ...)` floor); and reserve right-rail clearance + thinking-button `max-width` truncation for `ResponseTimer` below `840px` so long thinking summaries never push the timer badge into the navigator rail.
+
+## 0.2.122 - 2026-12-14
+
+- **Fix Modal Close `×` Button Blocked by Duplicate USPP Overlay (`settings`, `ui`, `gemini`)**: Implement real `settingsHost.isOpen()` (backed by `settingsUI.isOpen()` and `#ggpp-layer .ggpp-settings`) so Userscript++ no longer spawns a duplicate `.uspp-ggpp-overlay` inside `<uspp-ggpp-root>` 800ms after `openSettings()` on top of GG++'s modal; exempt `<uspp-ggpp-root>` targets from `ui.modal`'s outside-pointer blocker so any framework overlay remains clickable; and add `type="button"` + `hideTip(true)` on modal close.
+- **Narrow-Viewport Layout Fixes (`betterNavigator`, `editMentions`, `chatBar`)**: Switch `BetterNavigator` to a sleek compact `1.125rem` edge rail (`ggpp-nav-compact`) whenever the chat scroller is `<= 840px` or right gutter is `< 52px` (and auto-hide below `360px`) so the timeline no longer overlaps message text or star buttons; replace `EditMentions`'s `clamp(260px, 340px, calc(100vw - 24px))` with `min(340px, calc(100vw - 24px))` so ultra-narrow viewports never overflow; and compact `ChatBar` buttons (`32×32`) below `560px` to preserve top-bar title room.
+
+## 0.2.121 - 2026-12-14
+
+- **New plugin: HideGlowShadow (`hideGlowShadow`)**: Hide Gemini's dark zero-state ambient bloom shadow layer (`chat-window.show-lm-background > div.lm-glow::after`, which paints `var(--bard-color-lm-glow-bloom)` — `rgb(0, 0, 0)` at `opacity: 0.5` in dark mode — through the bottom half of `glow_mask.svg` behind the greeting and composer), stopping its bloom animation without altering host layout, `::before`, composer inputs, or voice controls.
+
+## 0.2.120 - 2026-12-14
+
+- **EditMentions Post-Completion Close & Inline CJK Trigger Polish (`editMentions`)**: Keep the `@` popup closed immediately after completing an `@Connector ` selection (preventing Quill's post-insertion `input`/`selectionchange` events from re-opening the popup on the trailing space while re-enabling if the user backspaces into the mention or types a new `@`); only match trailing-space queries when a multi-word option actually continues after the space (e.g. `@Tabbit ` -> `Tabbit MCP`) and auto-close when typing prose after `@mention `; and allow triggering `@` directly after CJK characters without a space (e.g. `请用@Webcodex`) while still ignoring email addresses (`user@example.com`).
+
+## 0.2.119 - 2026-12-14
+
+- **EditMentions & Gemini Adapter Main-Composer Isolation Fix (`editMentions`, `gemini`, `autoConnectConnector`)**: Exclude `<rich-textarea class="edit-rich-textarea">` inside `<user-query>` / `<user-query-content>` from `SEL.editor` and `gemini.editor()` so sent-message Quill edit boxes mounted above `<input-container>` in DOM order are never mistaken for the bottom main composer (fixing the self-rejection collision where `EditMentions` ignored the edit box, while preventing other composer plugins from hijacking message edits); support both Gemini's `enable-rich-query-formatting` `<rich-textarea class="edit-rich-textarea"> .ql-editor[contenteditable="true"]` (excluding `.ql-clipboard`) and fallback `<textarea matInput>` edit inputs; normalize Quill `\u00a0` (`&nbsp;`) spaces, anchor the popup to the non-collapsed `@query` `Range` rect in Firefox, preserve keyboard highlight across `selectionchange`, verify Quill `execCommand("insertText")` mutations so Angular's `Update` button enables immediately, and seed connectors from `AutoConnectConnector` + rendered chat `@mention` chips + silent main-composer sync.
+
+## 0.2.117 - 2026-12-14
+
+- **New plugin: EditMentions (`editMentions`)**: Support typing `@` while editing a sent user message to pop up a Gemini-native mention picker with connectors and styles, keyboard navigation (`↑`/`↓`/`Enter`/`Tab`/`Esc`), automatic sync from the main composer's `@` menu, and full inheritance of `BetterMentions` pinned order, custom icons, hidden items, and hidden categories.
+
+## 0.2.116 - 2026-12-14
+
+- **BetterMentions Complete Hide Coverage (`betterMentions`)**: Allow hiding fixed-footer action rows (such as `View all connectors` / `查看所有连接器`) via a hover hide button while keeping them non-pinnable and non-reorderable; add the missing hover hide button to `Pinned` group proxy rows (`pinMode: "top"`); generalize whole-category hiding (`hiddenSections`) to every section header (`Connectors`, `Skills`, `Styles`, etc.) with one-click recovery in `Show` and `Restore all`; and automatically collapse section headers when every row inside them has been hidden.
+
+## 0.2.115 - 2026-12-14
+
+- **BetterMentions Hide Entire `Styles` Category (`betterMentions`)**: Add a `hideStylesSection` setting (and a hover hide button directly on the `Styles` section header in the `@` mention popup) to hide the entire `Styles` category—header, all style items, empty wrappers, and orphaned dividers—with one-click recovery from the popup's `Show` revealed section and `Restore all` button.
+
+## 0.2.114 - 2026-12-13
+
+- **BetterMentions Upgraded Icon Picker UI/UX (`betterMentions`)**: Redesign the `@` mention icon picker modal inspired by `Template_shortcuts.js`—introducing bilingual (`zh`/`en`) segmented tabs (`Image URL` / `Built-in` / `Emoji`), auto-resizing icon URL `<textarea>` fields paired with debounced `40×40` live preview boxes (with CSP-safe external image prefetch caching), optional dark-mode icon URL with live dark preview, conditional **SVG adaptive processing** toggle with tooltip hint (auto-inverting monochrome SVGs in dark mode when no dark icon URL is set), a collapsible preset + user-saved **Icon library** with `+ Add to library`, click-to-apply, and long-press-to-remove, plus quick-pick Emoji buttons and a unified Save/Cancel/Reset footer.
+
+## 0.2.113 - 2026-12-13
+
+- **Modal & Overlay Click-Through / Input-Leak Isolation (`ui`, `betterMentions`, `menus`, `betterQueue`, `settingsMenuCleaner`)**: Add full event and focus isolation to `ui.modal` (`modalIsolation.ts`)—suppressing outside `.ql-editor` `focusout`/`blur` when focus enters a modal, isolating text-input and backdrop pointer/click events from `document`-capture outside-click dispatchers (Angular CDK), stopping bubble-phase pointer/keyboard/IME/paste/focus events on `.ggpp-backdrop`, blocking outside keyboard/input/paste events while a modal is open so typing never leaks into Gemini's composer, focusing the modal on open (`tabindex="-1"`), and restoring focus on close; isolate `ui.menu`, `ui.toast`, and `menus` native flyout overlays; guard `BetterMentions` `onDefaultKeyDown`/`onWindowClickCapture`, `SettingsMenuCleaner` `onWindowClickCapture`, and `BetterQueue` `paste`/`drop`/`change` listeners against `#ggpp-layer` modals; and add `Enter`-to-apply + `className: "ggpp-bm-modal"` in `openIconPicker`.
+- **External Icon HTTP 403 Anti-Hotlink Retry & WAF Favicon Fallback (`externalImage`)**: Retry HTTP 401/403/406/429/503 external icon fetches with browser cookies and same-origin `Referer`/`Origin` headers for anti-hotlink CDNs/WAFs, and fall back to Google's first-party favicon service (`www.google.com/s2/favicons`) when a WAF-blocked site icon URL (such as `apple-touch-icon.png` or `favicon.ico`) still returns 403.
+
+## 0.2.112 - 2026-12-13
+
+- **BetterMentions Live Re-Scan Fix (`betterMentions`)**: Replace the overly broad `[class*='ggpp-']` self-exclusion in `isMentionPopup` and `findItemIconSlot` with exact GG++-owned selectors (`[data-ggpp-own]`, `.ggpp-menu`, `.ggpp-modal`, `.ggpp-bm-icon`, etc.) so adding `.ggpp-bm-has-footer` to an open `@` popup (or `.ggpp-bm-native-hidden` / `.ggpp-bm-slot-replaced` to a native icon slot) no longer causes subsequent `scan()` calls to ignore the open popup—Pin, reorder, hide, and icon edits now update immediately in place without reopening the menu.
+
+## 0.2.111 - 2026-12-13
+
+- **BetterMentions Swatch Colors & `dom.ts` String-Style Support (`betterMentions`, `dom`)**: Pass `{ backgroundColor: c }` to `.ggpp-bm-swatch` buttons (and teach `h()`/`applyProps` in `src/lib/dom.ts` to assign `style.cssText` when given a string) so preset color swatches render their actual colors instead of default button gray.
+- **CSP-Safe External Image URLs (`betterMentions`, `customSidebarIdentity`)**: Fetch third-party `https://`/`http://` icon and avatar URLs (such as `raw.githubusercontent.com`) via `GM.xmlHttpRequest`, sniff/validate image bytes, downscale raster icons to compact `data:image/png;base64,...` URIs allowed by `gemini.google.com`'s strict `img-src` CSP, raise `sanitizeIconUrl`'s `data:image/` cap to 128 KB, and automatically inline previously saved external mention icon URLs.
+- **RecentTopics Official Gemini Sparkle Icon (`recentTopics`)**: Replace the clipped Unicode `✦` text glyph in `New chat` / empty preview cards with Google's official 4-color Gemini sparkle icon (`gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_...png`).
+- **Locale-Adaptive Timestamps & Usage History Dates (`messageTimestamps`, `usageDisplay`)**: Format dated message timestamps using the active Gemini UI language (`<html lang>`, falling back to `navigator.language`) instead of always defaulting to the OS/browser locale, and adapt `UsageDisplay` history day labels to Chinese/English UI language.
+
+## 0.2.110 - 2026-12-13
+
+- **BetterMentions & SettingsMenuCleaner Nested-Button Click Fix (`betterMentions`, `settingsMenuCleaner`)**: Render inline row action buttons (Pin, Move up/down, Custom icon, Hide) as `<span role="button" tabindex="0">` instead of nested `<button>` elements inside Gemini's native `<button>` menu rows (which broke click dispatch in Firefox/Gecko), trigger actions immediately on primary `pointerdown` with capture-phase trailing-click suppression so underlying menu rows never misfire, and run synchronous `scan()` on state updates.
+
+## 0.2.109 - 2026-12-13
+
+- **Startup Migration for Disabled `CustomGreeting` & Legacy List Serialization (`migrate`)**: Run `restoreLegacyGreetingDefaults()` at startup so untouched persisted legacy greeting defaults are restored even when `CustomGreeting` is disabled, serialize `ggList` values consistently in legacy settings fallback migration, and clean up remaining legacy greeting text fixtures.
+
+## 0.2.108 - 2026-12-13
+
+- **CustomGreeting Default Phrases (`customGreeting`)**: Restore the original 3 default home greeting phrases (`Ask not what your country can do for you — ask what you can do for your country.`, `It always seems impossible until it is done.`, `The best way to predict the future is to create it.`) and automatically migrate untouched legacy overwritten defaults on startup without affecting customized user phrases.
+
+## 0.2.107 - 2026-12-13
+
+- **Sidenav GG++ Launcher Version Tooltip (`settings`)**: Include the live GG++ version number (`GG++ v0.2.107`) in the bottom-left sidenav launcher button's hover tooltip and `aria-label`.
+- **BetterMentions Resilient First-Connector Default Selection (`betterMentions`)**: Replace immediate `pointerover` clearing with `pointermove` (`>= 4px` movement delta) so a stationary cursor resting inside the `@` popup area never wipes the default connector highlight on open; promote default selection to the first visible connector when `Connectors` mounts asynchronously after `Skills`; and treat `defaultSelectFirstConnector` as enabled unless explicitly set to `false`.
+
+## 0.2.106 - 2026-12-13
+
+- **BetterMentions Deep Divider & Empty Wrapper Cleanup (`betterMentions`)**: Collapse native wrapper containers whose only mention rows are hidden/collapsed (e.g. folded `Styles` list/footer wrappers), detect wrapped/visual-rule dividers (`<= 4px` border/bg rules and divider-only wrappers) bottom-up across all popup ancestor containers, and trim excess bottom padding right above `.ggpp-bm-hidden-bar`.
+
+## 0.2.105 - 2026-12-13
+
+- **BetterMentions Default-Select First Connector (`betterMentions`)**: Highlight the first visible non-footer connector (e.g. `Webcodex`) automatically when the `@` mention popup opens (`defaultSelectFirstConnector`, enabled by default), syncing native hover/active state and allowing immediate `Enter`/`Tab` confirmation while cleanly yielding to `ArrowUp`/`ArrowDown`/`Escape`, mouse hover, or `@query` filtering.
+- **BetterMentions & SettingsMenuCleaner Orphaned Divider & Blank-Band Cleanup (`betterMentions`, `settingsMenuCleaner`)**: Hide orphaned native dividers (`<mat-divider>`, `<hr>`, `[role="separator"]`) that become leading, consecutive, or trailing right above the GG++ footer / empty collapsed `Styles` section, eliminating the double horizontal line and blank vertical gap between `> Styles` and the `N hidden | Show | Restore all` bar.
+
+## 0.2.104 - 2026-12-13
+
+- **SettingsMenuCleaner & BetterMentions Hover-Only Controls (`settingsMenuCleaner`, `betterMentions`)**: Replace `.ggpp-smc-row:focus-within > .ggpp-smc-hide-btn` with `.ggpp-smc-hide-btn:focus-visible` (and scope `BetterMentions` focus reveal to `.ggpp-bm-actions:focus-within`) so Angular CDK's automatic initial focus on the first menu item (`Usage limits`, etc.) when opening a popup no longer immediately displays the hide icon or hover toolbar without hovering.
+- **BetterMentions & SettingsMenuCleaner Bottom-Revealed Hidden Section & Reliable `Hide again` (`betterMentions`, `settingsMenuCleaner`)**: Intercept `pointerdown` + `mousedown` on the hidden-items footer bar and its buttons, update `Show` / `Hide again` and hidden counts in-place with synchronous `scan()` so `Hide again` always responds immediately; and render revealed hidden items in a dedicated bottom section (`.ggpp-bm-revealed-group` / `.ggpp-smc-revealed-group`) right above the footer bar with one-click unhide buttons instead of revealing them at the top and shifting active items.
+
+## 0.2.103 - 2026-12-13
+
+- **BetterMentions Popup Scoping & Cross-Menu Audit (`betterMentions`, `settingsMenuCleaner`)**: Reject Gemini's Settings menu (`.desktop-settings-menu`, `.ggpp-native-item`, and Settings-specific labels like `Usage limits`, `Manage subscription`, `Personal Intelligence`, `Data & privacy`, `Preferences`, `Keyboard shortcuts`), model picker, sidebar `More` (`overflow-menu-item`), and conversation 3-dot menus unconditionally in `isMentionPopup()` even when `@` is in the composer; tighten `editorHasAt` to active trailing `@query` tokens only (preventing earlier `@Webcodex` mentions in the draft from hijacking unrelated menus); and exclude mention popups in `isSettingsMenuPanel()`.
+- **BetterMentions Styles Re-Scan Collapse Fix (`betterMentions`)**: Add `extractSectionHeaderText()` (ignoring `.ggpp-bm-sec-caret`, `.ggpp-bm-sec-count`, and other `ggpp-*` children, plus caching `dataset.ggppBmSectionLabel`) and use it in `isSectionHeaderElement()` / `collectPopupSections()`, fixing the root cause where injecting the count badge (`8`) turned `"Styles"` into `"Styles8"` on the next scan and immediately unfolded all Style rows while leaving `> Styles 8` visually collapsed.
+- **MessageTimestamps Repeated-Prompt & Rapid-Follow-Up Fix (`messageTimestamps`)**: Replace raw `hasStoredStamp()` checks with chronologically verified `hasValidStamp()` (`pendingStamps.has(el) || verifiedStampOf(el, msgs) !== undefined`) so a stale fallback hash from an earlier identical prompt (e.g. repeated prompts in a virtualized chat) never blocks stamping the newly sent prompt or its paired reply; add `persistFallbackTimestamp()` to allocate the next free `#occ` slot (`#1..#15`) when the base fallback key belongs to an older turn; and snapshot `lastUserElAtSend` on `onSend()` so `reconcileInflight()` never clears `__inflight_u__` before the new `<user-query>` mounts.
+
+## 0.2.102 - 2026-12-13
+
+- **BetterMentions Styles Collapse & Resting Pin Specificity (`betterMentions`)**: Enforce inline `display: none !important` + `hidden` on collapsed/hidden/moved-to-top rows (cleaned up when expanded or disabled) so Angular Material's `display: flex !important` rules can never keep `Styles` items visible when `> Styles` is folded; also harden `.ggpp-bm-actions.ggpp-bm-has-pin` with `!important` on transparent unboxed resting styles.
+- **GG++ Settings Flyout Blank-Pill Fix (`menus`, `settingsMenuCleaner`)**: Strip `.ggpp-smc-hidden` / `.ggpp-smc-row` / `.ggpp-smc-has-trail` / `.ggpp-smc-hide-btn` and prefer non-hidden native templates in `paintNativeItem()` / `fill()`, and scope `.ggpp-smc-hidden:not(.ggpp-native-item)` so hiding native submenu triggers (`Theme`, `Help`, `Location`, etc.) via `SettingsMenuCleaner` never hides cloned items inside the `GG++ >` flyout submenu.
+- **MessageTimestamps Appended-Tail & Fast-Reply Catch-Up (`messageTimestamps`)**: Track `lastKnownBottomUserEl` per conversation so a genuinely newly appended bottom `<user-query>` after route settle (`>2.5s`) is immediately stamped even if `onSend()` was missed (e.g. Steer / IME / custom send) and `isGenerating()` hasn't flipped yet (or already finished a fast ~1s reply), and record `lastSendActivityAt` on both `gemini:response-start` and appended-bottom-user detection so the paired `<model-response>` is also guaranteed to stamp.
+- **AutoConnectConnector Auto-Discovery (`autoConnectConnector`)**: Passively harvest available connectors from Gemini's `@` mention popup (`Connectors` / `Extensions` section) and conversation `@mention` chips, persist the discovered list, and show a **Detected connectors** quick-toggle chip panel with **Scan connectors** (auto-probes `@` when composer is empty) and **Add all** actions directly inside `AutoConnectConnector` settings.
+
+## 0.2.101 - 2026-12-13
+
+- **BetterMentions & SettingsMenuCleaner Native Visual Alignment (`betterMentions`, `settingsMenuCleaner`)**: Align `BetterMentions`'s resting pinned indicator with Gemini's native pinned conversation icon (unboxed transparent background, no border/shadow, muted `var(--ggpp-fg-2)` `16px` pushpin aligned on the right, expanding into the hover toolbar only on row hover/focus and isolating `.ggpp-bm-pin-btn` so active custom-icon/hide states never leak at rest); fix `applyRowIcon()` for void/replaced/SVG/icon leaf slots (`<img>`, `<svg>`, `<mat-icon>`, `<gem-icon>`, `<canvas>`) by hiding the native leaf node (`.ggpp-bm-native-hidden`) and inserting the replacement icon as a preceding sibling (`slot.before(iconEl)`) plus binding a one-time `error` listener on native `<img>` slots so broken/empty connector square boxes (e.g. `Webcodex`) are reliably replaced; and align `SettingsMenuCleaner`'s `.ggpp-smc-hide-btn` to a clean borderless circular native-style icon button.
+- **MessageTimestamps Latest / Steer Turn Stamping (`messageTimestamps`)**: Guard `reconcileInflight()` with `shouldClearInflightOnExistingStamp()` so a `relabel()` tick firing before the newly sent `<user-query>` / `<model-response>` mounts no longer wipes `__inflight_u__` / `__inflight_m__` against the previous turn's existing stamp; add `reconcileLiveTail()` inside `relabel()` and trigger `scheduleRelabel()` on `gemini:response-start` so newly sent, steered, or streaming turns always receive their timestamps immediately even if the initial DOM mount callback missed `isGenerating()`.
+
+## 0.2.100 - 2026-12-13
+
+- **BetterMentions (`betterMentions`)**: Collapse the `Styles` section in Gemini's `@` mention popup by default (`collapseStylesByDefault: true`), turning the `Styles` header into a click-to-toggle fold header with item count badge and automatically expanding it whenever filtering with `@<query>`.
+
+## 0.2.99 - 2026-12-13
+
+- **BetterMentions & SettingsMenuCleaner Stability (`betterMentions`, `settingsMenuCleaner`)**: Ignore `.ggpp-bm-icon` inside `isMissingIconSlot()` so auto-filled icons no longer oscillate in a 60fps add/remove jitter loop; diff `.ggpp-bm-actions`, `.ggpp-bm-pinned-group`, `.ggpp-bm-hidden-bar`, `.ggpp-smc-hide-btn`, and `.ggpp-smc-footer` by signature instead of tearing them down on every `MutationObserver` tick (and ignore Material `.mat-ripple-element` noise), fixing unresponsive Pin / Hide clicks.
+- **BetterQueue Native Quote & Steer Draft Preservation (`betterQueue`, `gemini`)**: Preserve `> ` prefixes on Quill `<blockquote>` nodes in `extractEditorText()`; capture Gemini's native composer quote pill (`↳ ...`) into queued items (`Item.quote`), display a compact ellipsized quote badge in the queue row, clear the native quote pill on queue, and pause `sendItem()` if the user's active draft holds a native quote; self-heal detached `slot`/`widthRef` and clamp tray `top` above the composer (`computeTrayTop`) when a native quote pill expands the composer upward; and wait asynchronously for Gemini to clear the editor before restoring the user's draft after Steer / normal sends so in-progress composer text is never swallowed.
+
+## 0.2.98 - 2026-12-13
+
+- **SettingsMenuCleaner (`settingsMenuCleaner`)**: New Declutter plugin for hiding unwanted entries in Gemini's bottom-left Settings popup (`Usage limits`, `Manage subscription`, `Personal Intelligence`, `Avatar`, `Gems`, `Theme`, `Task settings`, `Browser`, `Channels`, `Cart and orders`, `Media watermark`, `Developer Mode`, `Keyboard shortcuts`, `Import memory to Gemini`, `Your public links`, `Send feedback`, `Help`, `Location`, `Gemini History`, plus custom labels) via per-item switches or a one-click hover hide button, automatically collapsing empty section headings (`Preferences`, `Data & privacy`) while always protecting the `GG++` entry.
+
+## 0.2.97 - 2026-12-13
+
+- **BetterMentions (`betterMentions`)**: New Composer plugin for Gemini's `@` mention popup — supports pinning options (either at the top of each section or gathered into a dedicated **Pinned** group at the top via `pinMode`), drag-and-drop plus up/down reordering within sections (keeping system footer actions like `View all connectors` fixed at the bottom), hiding and restoring unused options from the popup footer, smart auto-generated icons for connectors that lack a native icon (replacing empty placeholder boxes with semantic SVG icons or monogram badges), and a custom icon picker supporting built-in SVG icons + color swatches, Emoji, or custom image URLs.
+
+## 0.2.96 - 2026-12-13
+
+- **Sidebar Status Dot Deduplication & Sync (`chatListStatus`, `gemini`)**: Detect Gemini's native unread/completed solid dot (`rowHasNativeDot`, `NATIVE_SIDEBAR_DOT_SEL`, trailing solid-dot geometry/pseudo-elements, and `:has(...)` CSS suppression) so GG++ no longer renders a duplicate dot alongside Gemini's native blue dot; change the fallback `.ggpp-cls[data-s="done"]::after` color from `--gem-sys-color--on-surface` (white in dark mode) to `--gem-sys-color--primary, #3b82f6`; re-run the 500ms native-chrome check whenever `status.size > 0` (covering `done` and `error` states, not only `live`); guard `gemini:response-elsewhere` and `syncActiveGenerating` against leaving stale `done` dots on the currently open visible chat; hide fallback `> .ggpp-cls` on hover/focus to prevent overlapping the row menu button; prevent trailing wrappers hosting `.ggpp-cls` from triggering self-detection blink loops; use `isShownStatus` consistently in `rowHasNativeFlag`; and exclude hidden or flag/unread icons from `rowShowsNativeSpinner`.
+
+## 0.2.95 - 2026-12-13
+
+- **Horizontal Scrollbar & Overflow Hardening (`betterNavigator`, `inputHistory`, `betterQueue`, `messageStars`, `menus`, `ui`, `settings`, `recentTopics`)**: Remove `.ggpp-nav-menu::after` from inside the scrolling `.ggpp-nav-menu` container (where `right: -0.75rem` inflated `scrollWidth` by 12px and forced a permanent horizontal scrollbar) and relocate the hover bridge to `.ggpp-nav-rail::before` (active only while hovered/focused/open); replace outer `outline: 2px solid` on `.ggpp-ih-row.ggpp-live` with `box-shadow: inset 0 0 0 2px`; switch vertical-only popups, menus, lists, and settings panes to `overflow-y: auto; overflow-x: hidden;`; and add `min-width: 0` to flex/grid rows and ellipsized labels (`.ggpp-nav-row span:last-child`, `.ggpp-q-row`, `.ggpp-ih-row`, `.ggpp-rt-title-text`).
+- **BetterQueue Attachments & Send-Now Icon (`betterQueue`)**: Support queueing messages with local file/image attachments (including attachment-only messages) by capturing staged `File` objects from paste, drop, `<input type="file">`, and blob/data previews, clearing the composer on queue, showing a `📎` attachment badge in the queue row, and re-attaching files via `DataTransfer` when sending; also change the row **Send now** icon from a right arrow (`→`) to an upward arrow (`↑`).
+- **Thinking Timestamp Alignment (`messageTimestamps`)**: Snap the model response timestamp anchor left edge back to the leading thinking spinner/header button when a response is actively thinking (`Thinking it through...`), eliminating the ~36px rightward indent relative to finished responses.
+
+## 0.2.94 - 2026-12-13
+
+- **Sidebar Scroll Fade Seam (`settings`)**: Extend Gemini's sticky `side-navigation-content` `.bottom-gradient` and `.top-gradient` overlays by `2px` (`bottom: -2px` / `top: -2px`, `height: 18px`) so fractional-DPR browsers (such as Firefox Nightly) no longer leak a 1px unmasked bright text sliver above `sidenav-mavatar-footer`.
+
+## 0.2.93 - 2026-12-13
+
+- **Sidenav Collapsed Detection (`gemini`, `settings`, `customSidebarIdentity`, `ui`)**: Stop treating `side-navigation-content.rail` as "collapsed" (Gemini desktop keeps `.rail` even when the sidebar is expanded). Track actual collapsed state via `ResizeObserver` (`data-ggpp-sidenav-collapsed="1"` when `0 < width <= 120`), restoring horizontal footer button layout and 40px launcher sizing when expanded, honoring custom `avatarSize` when expanded, and keeping expanded footer tooltips positioned `above` instead of colliding to the `right`.
+- **Quill Editor Line-Break Fidelity (`gemini`, `betterQueue`, `inputHistory`, `customInstructions`)**: Extract `.ql-editor` text per paragraph block (`extractEditorText`) instead of Chromium's `innerText` (which inflates `<p><br></p>` empty lines into multiple extra newlines) and use the same reader inside `setEditorText` verification, preventing queued or restored messages from turning 1 blank line into 3–4 blank lines.
+
+## 0.2.92 - 2026-12-13
+
+- **Gemini Adapter**: Filter synthetic empty subagent-continuation `<user-query>` shells out of `gemini.messages()` and `gemini.title()` by default (with `{ includeSynthetic: true }` for `MessageTimestamps` ghost-stamp recovery and `gemini.hasUserPromptContent()` shared across plugins, automatically eliminating empty `## You` turns in `ExportChat` and blank prompt previews in `RecentTopics`); prevent `messageText(el, "user")` from falling back to unstripped chrome text on empty `<user-query>` nodes and strip hidden thoughts/icons/badges in off-screen `content-visibility: auto` `messageText(el, "model")`; remove the `gemini.sendButton()` fallback that returned Gemini's `.stop` button while generating; rebuild Quill `<p>` paragraphs in `setEditorText` when `execCommand` no-ops on non-empty or unfocused editors; keep `isGenerating()` active during Task/Agent live `Steer` swaps and subagent continuation container mounts; refresh `checkRoute()` in stream listeners and guard `/app` new-chat route adoption against known sidebar conversations; and block `.stop` clicks from triggering `onSend()`.
+- **UI Layering, Hit-Testing & Event Targets (`ui`, `dom`, `chatBar`, `betterModeSelect`, `betterSidebar`, `menus`, `messageStars`, `autoCollapse`, `preferTask`, `skillBlocker`, `chatListStatus`, `settings`)**: Establish explicit `#ggpp-layer` stacking tiers (`z-index: 10` `.ggpp-q` < `20` `.ggpp-toasts` < `30` `.ggpp-backdrop` < `40` `.ggpp-menu` < `45` `.ggpp-native-flyout` < tooltips) with `ui.ensureLayer()` so modals and dropdown menus never render behind the queue tray; normalize `Text`-node `EventTarget`s (`eventElement`), `SVGAnimatedString` class lists (`classString`), and `contenteditable` descendants (`isEditable`); enforce `pointer-events: auto` on `all: unset` controls inside `input-container`, header, and message toolbars while disabling pointer interception on hidden `opacity: 0` sidebar bulk-select checkboxes; serialize `BetterModeSelect` silent picker probes; and add `Enter`/`Space` keyboard activation plus `(?:c_)?` conversation ID matching in `Menus` and `BetterSidebar`.
+- **CustomInstructions, BetterQueue, AutoRetry, InputHistory, ResponseTimer & BetterNavigator**: Replace `CustomInstructions`'s fixed `60ms` `setTimeout` before `gemini.send()` with async `isActionableSendButton` polling, draft restoration on timeout, and a `customInstructions` service consumed cleanly by `BetterQueue`; harden `BetterQueue` against `pointercancel` drag-disarm races, mid-send `Enter` duplicate queueing, composer file attachments, stale `stoppedAt` re-pausing, `/app` -> `/app/<id>` mid-send promotion, queued `Send now` clicks while `sending`, and synthetic `<user-query>` false send acceptance; scope `AutoRetry` strictly to the latest failed turn (`isVisible` + `readableText` instead of document-wide `qa(RETRY).pop()`); queue multiple `InputHistory` captures and guard virtual-scroll/modal `Escape` races; unify `ResponseTimer` `hex:`/`t:`/`r:` keys without volatile virtual-scroll window indices and ignore `.stop` clicks; and reconcile `BetterNavigator` active message tracking, label caching, and two-way virtualized `Ctrl/⌘ + ↑/↓` scrolling.
+
+## 0.2.91 - 2026-12-13
+
+- **BetterQueue**: Expose a working **Send now** button on every queued message row even while Gemini is currently replying (replacing the `move(..., 0)` no-op that left row #1 completely unresponsive while generating, while keeping a separate **Move to top** reorder button for row #2+); support immediate mid-generation sending via Gemini's native Task/Agent Steer send button when available or cleanly stopping the active stream without pausing the queue before sending; detect prompt acceptance across virtualized 10-turn `infinite-scroller` windows (`hasQueueSendBeenAccepted`); and keep `.ggpp-q-row` non-draggable by default with `.ggpp-q button * { pointer-events: none; }` so HTML5 drag controllers in Firefox/Chromium never swallow button clicks.
+- **Gemini Adapter**: Add `isActionableSendButton` to reject outer `gem-icon-button.stop` wrappers, `Stop` `aria-label`s, and `aria-disabled="true"` states in `gemini.send()` / `gemini.sendButton()` (returning `false` honestly when not clicked), and add a direct `InputEvent` fallback in `setEditorText` when `execCommand` silently no-ops.
+
+## 0.2.90 - 2026-12-13
+
+- **MessageTimestamps**: Fix `elementHasUserPromptContent` falsely matching Gemini's always-present empty `.file-preview-container` wrapper and `enable-inline-at-mention-chips` class on synthetic subagent-continuation `<user-query>` shells (which rendered a floating ghost timestamp on the empty subagent wakeup turn while hijacking `lastUserIdx` away from the real Turn-1 user prompt and subagent-dispatch reply); recover orphaned Turn-1 / multi-container subagent timestamps across the full logical turn (`resolveLogicalTurnEvidence` + cross-container `pairedUserQuery`); heal late-stamped user prompts recorded after their paired reply; include legacy `null:u:<hash>` keys in new-chat fallback lookup; and coalesce immediate `relabel()` passes on virtual-scroll mounts.
+- **Gemini Adapter**: Refresh `checkRoute()` synchronously inside `gemini.route()` and `checkGenerating()` whenever `location.href` changes so SPA `pushState` navigations never attribute a newly opened or created chat's timestamps to the previous conversation ID.
+
+## 0.2.89 - 2026-12-13
+
+- **MessageTimestamps**: Start synchronously with `sessionStorage` instant write-through (`120ms` IndexedDB persistence + `beforeunload`/`pagehide` flush + cross-tab `data:changed` sync) so rapid reloads never lose timestamps; unify `.conversation-container[id]` bare hex and `message-content[id]` `r_<hex>` keys (`normalizeTurnOrResponseHex`) with intra-turn sub-indexing; persist per-conversation `__inflight_u__` / `__inflight_m__` timestamps across immediate chat switches and reloads; guard `/app` new-chat adoption against leaking `__new__` keys when clicking an existing sidebar chat; scan `#0..#15` fallback occurrences across virtualized scroll windows; add symmetric `user <-> model` turn backfilling without destructive key deletion; and support multi-step Task/tool replies and `@mention`/chip-only prompts.
+- **Gemini Adapter**: Fix `textOf()` nullish coalescing (`??` -> `||`) so `content-visibility: auto` off-screen turns fall back to `textContent` instead of returning `""`, fall through empty `.query-text-line` nodes in `messageText(el, "user")`, strip `model-response-message-content` in `responseId()`, and emit `gemini:send` on programmatic `gemini.send()` calls (e.g. `BetterQueue`).
+
+## 0.2.88 - 2026-12-13
+
+- **BetterQueue**: Portal the interactive `.ggpp-q` tray into `#ggpp-layer` (keeping an invisible in-flow `.ggpp-q-slot` spacer inside `input-container` synced to the tray's height and composer pill width) so Gemini's `input-container` stacking contexts, `::before`/`::after` overlays, and `pointer-events` rules can never occlude queue buttons; also disable row `draggable` during button `pointerdown` so slight pointer movement never cancels button clicks.
+- **MessageTimestamps**: Remove the 10-minute inter-turn cliff in `isFallbackTimestampConsistent` that dropped valid fallback timestamps whenever turns were >10 minutes apart; store and look up both `turn` and `responseId` stable keys together (cross-promoting when one arrives later); stop `relabel()` from discarding `unstampedReplyByConv` before chat DOM hydrates; retry late-hydrating `user-query` mounts up to 4 times; backfill missing user timestamps from verified paired model replies; and flush pending timestamp saves on `pagehide`/`visibilitychange`.
+
+## 0.2.87 - 2026-12-13
+
+- **UI Tooltip**: Fix invisible light-on-light text and oversized pill geometry on GG++ native tooltips caused by unscoped `mat-tooltip-component` style probing inheriting dark-mode body text color; style `#ggpp-layer .ggpp-mat-tooltip` directly with theme-synced high-contrast Material 3 inverse pill tokens (`#e3e3e3` / `#1f1f1f` in dark mode, `#303030` / `#f2f2f2` in light mode, `9999px` capsule radius).
+
+## 0.2.86 - 2026-12-13
+
+- **CompactRightSidebar**: New plugin that collapses the wide right-sidebar entry pill in the top bar (e.g. "Getting started") into a compact icon button.
+- **MessageTimestamps**: Persist fallback keys for streaming replies and new `/app` chats across chat switches, promote them to stable IDs on return, and skip empty subagent wakeup turns.
+- **ResponseTimer**: Preserve running and completed reply timers across chat switches, keep active tool-call thinking turns running, and reactivate paused turn badges.
+- **RecentTopics & UI**: Switch RecentTopics to the Google four-color tonal palette and align GG++ button tooltips with Gemini native Material pill tooltips.
+- **Menus & BetterNavigator**: Add safe-triangle (menu-aim) protection to native flyout menus, `ui.menu` submenus, and root Settings panel hover-off so diagonal pointer movement into a submenu never closes it prematurely, plus a hover bridge on BetterNavigator's outline menu.
+- **BetterQueue**: Re-enable `pointer-events: auto` on `.ggpp-q` (overriding Gemini's `pointer-events: none` on `input-container`), stop button click propagation, and prevent `draggable` rows from hijacking button clicks so all queue controls respond reliably.
+
+## 0.2.85 - 2026-12-13
+
+- **MessageTimestamps**: Revert v0.2.84 changes (`9003ca6`) while performing root-cause analysis on missing timestamps and chat-switch timer stalls.
+
+## 0.2.84 - 2026-12-13
+
+- **MessageTimestamps**: Fix missing Turn-1 timestamps in brand-new chats started from `/app` (adopt `null -> conversationId` without resetting the route grace window), skip empty/hidden subagent-wakeup `user-query` nodes so ghost timestamps never float in empty space, and stamp delayed subagent follow-up replies with their actual mount time.
+
+## 0.2.83 - 2026-12-13
+
+- **MessageTimestamps**: Stamp newly mounted `model-response` elements immediately via `pendingStamps` and `shouldAutoStampLiveModelResponse` (covering fast connector/tool replies that finish before `response-end` and steered replies where a follow-up `user-query` arrives before completion), and stop skipping `lastModelIdx` in `gemini:response-end` when a steer prompt mounts after it.
+
+## 0.2.82 - 2026-12-13
+
+- **MessageTimestamps**: Reserve `18px` top padding inside `user-query[data-ggpp-ts]` (`overflow: visible`) and clamp `--ggpp-ts-top` to `>= 0px` via `computeUserTimestampOffsets` (also supporting image-only prompts), preventing steer and attachment-bearing user timestamps from protruding above `user-query` at `-17px` and being clipped by ancestor overflow containers.
+
+## 0.2.81 - 2026-12-13
+
+- **MessageTimestamps**: Stamp steer/follow-up user messages sent mid-generation by broadening send/steer button click detection and auto-stamping newly appended bottom `user-query` nodes while generating (guarded against route-load and scroll-up history).
+- **BetterQueue**: Mount the queue tray inside `input-container` directly above `.input-area-container` / `input-area-v2` with `position: relative; z-index: 3` and match its width to the inner composer pill so Task/sticky composers never overlap the queue.
+
+## 0.2.80 - 2026-12-13
+
+- **MessageTimestamps**: Reject positional/framework DOM IDs (`user-query-content-0`, `model-response-0`, `cdk-*`, `mat-*`) via `isStableDomId`, guard `sentAt` against staleness (`> 60s`) and cross-conversation leakage, and validate/self-heal stored user-prompt timestamps against neighbor chronology and their paired `model-response` timestamp (eliminating lingering wrong dates like `12月11日 18:43` on repeated prompts such as `重试`).
+
+## 0.2.79 - 2026-12-12
+
+- **MessageTimestamps**: Revert the over-broad ancestor checks and `[class*="avatar" i]` wildcard introduced in `v0.2.77` (which matched Gemini's `.response-container-with-gpi-avatar` wrapper and `display: contents` Angular hosts whose `getBoundingClientRect()` is `0×0`), returning to the clean `v0.2.76` `TreeWalker` + `Range` baseline with only two surgical fixes: remove `[aria-hidden="true"]` from the ignore list and replace `.ggpp-rt-badge` with exact injected badge selectors (`.ggpp-response-timer`, `#ggpp-response-model`, `.ggpp-star-btn`, `.ggpp-cls`).
+
+## 0.2.78 - 2026-12-12
+
+- **MessageTimestamps**: Replace the broad `[class*="ggpp-"]` ignore filter with exact injected badge selectors (`.ggpp-response-timer`, `#ggpp-response-model`, `.ggpp-star-btn`, `.ggpp-cls`) so `WiderChat`'s `.ggpp-wide` class on response/query wrappers never causes `TreeWalker` to skip every text node inside `model-response`.
+
+## 0.2.77 - 2026-12-12
+
+- **MessageTimestamps**: Remove `[aria-hidden="true"]` from the text-anchor ignore list (Angular Material / GDS thinking header buttons wrap visible titles in `aria-hidden="true"`), replace `.ggpp-rt-badge` with `.ggpp-response-timer` + `[class*="ggpp-"]` / `[id^="ggpp-"]` so timestamps never align to GG++'s own timer badge (`1m 35s`), walk ancestors up to `model-response` to skip clipped/hidden screen-reader containers and icon fonts (`Luminous Symbols` / `gem-icon`), traverse open Shadow DOM and sibling `.conversation-container` thinking headers, and never let a `0px` leading text node short-circuit an indented offset.
+
+## 0.2.76 - 2026-12-12
+
+- **MessageTimestamps**: Measure the exact rendered left edge of the first visible text character inside `model-response` via `TreeWalker` + `Range` (skipping `.cdk-visually-hidden`, icons, and timer badges), so timestamps align cleanly above collapsed thinking headers (`正在调查问题未解决的原因` / `Finished thinking`) even when outer wrappers or buttons span full width.
+- **ChatListStatus**: Remove `min-height: 100%` on `remy-goal-status-badge` and enforce horizontal `flex-direction: row; flex-wrap: nowrap; width: auto` on trailing sidebar containers so the fallback spinner sits cleanly side-by-side with the pin icon instead of pushing it below the row.
+- **AutoDismissBreak**: Broaden hourglass icon detection (`data-mat-icon-name` / `hourglass*`), add a safe `mat-dialog-container` / `[role="dialog"]` fallback matching break-reminder copy + `Got it` / `知道了` button (while continuing to exclude GG++ UI and message content), observe attribute updates, and re-scan on `visibilitychange`.
+
+## 0.2.75 - 2026-12-12
+
+- **AutoConnectConnector**: Support custom/Shadow DOM risk checkboxes (`gem-checkbox`, `md-checkbox`, `mat-checkbox`, `<label>`) in `Connect this MCP server` dialogs, and block re-clicking the inline `Continue` card behind an already-open MCP dialog (fixing infinite popup loops).
+- **ResponseTimer**: Always prefer the newest `.conversation-container` turn, reject stale `model-response` nodes that precede the latest `user-query` or already carry a completed timer badge, and match non-button `Thinking it through...` headers before the chevron mounts so new timers never attach to the previous turn.
+- **MessageTimestamps**: Fix model timestamp left-alignment snapping to `0` when a full-width wrapper precedes an indented thinking header, pair `user-query` keys with adjacent `model-response` IDs plus live `WeakMap` pending stamps, and reject stale legacy text-hash fallback timestamps that violate neighbor chronology in virtualized long chats.
+
+## 0.2.74 - 2026-12-12
+
+- **AutoConnectConnector**: New opt-in plugin that automatically reconnects user-specified MCP connectors / custom apps (configured by name or MCP server URL/host) when Gemini disconnects mid-task — clicking `Continue` on the inline prompt card and then checking the risk acknowledgement and clicking `Connect` in the `Connect this MCP server` confirmation dialog.
+
+## 0.2.73 - 2026-12-12
+
+- **ResponseTimer**: Detect Gemini's new Task/Agent thinking header buttons (e.g. `Thinking it through... >`) via broader selectors and visible label matching, search `.conversation-container` when thinking mounts outside `model-response`, and start reliably on `gemini:generating`, `gemini:route`, and response mount.
+- **ThinkingPanel**: Broaden thinking/tool-call container CSS scope (including scrim/mask/vignette and pseudo-elements) and add a lightweight runtime gradient-overlay cleaner (`cleanThinkingGradients`) so obfuscated dark top-fade bands over tool-call lists are removed cleanly.
+- **MessageTimestamps**: Disambiguate repeated identical user prompts (e.g. multiple `"重试"` messages in one chat) by preferring turn/sibling-response IDs and adding an occurrence index (`#1`, `#2`, ...) to fallback text-hash keys, so newer identical prompts no longer reuse the earliest message's date.
+
+## 0.2.72 - 2026-12-12
+
+- **ChatListStatus**: Fix misaligned status marks (spinner and completed/error dots) in sidebar conversation rows by enforcing full-height flex centering on `remy-goal-status-badge` and `.hovered-trailing-content` hosts, keeping a uniform `16×16` centered `.ggpp-cls` box with `::after` 8px dots for `done`/`error` states so dots align on the exact same axis as the spinner, preserving pinned icons when unhovered, and anchoring the fallback row mount cleanly at the vertically centered trailing edge.
+
+## 0.2.71 - 2026-12-12
+
+- **Network Hook (`netHook`)**: Return the original `window.fetch` Promise synchronously instead of wrapping every `fetch` in an isolated-world `async function` (which bypassed Angular/Zone.js Promise tracking and could leave Gemini's sidebar stuck on the loading spinner), limit `res.clone()` stream tapping to reply/model RPC URLs instead of all Google/signaler/asset fetches, and store XHR metadata in a `WeakMap`.
+- **UsageObserver**: Patch `XMLHttpRequest.prototype.open`/`send` via a `WeakMap` instead of replacing the `window.XMLHttpRequest` constructor, skip raw `<script>` injection when Trusted Types is enforced without a default policy (eliminating `TrustedScript`/`TrustedScriptURL` console errors), and fall back cleanly to verified direct `unsafeWindow` hooks on Chromium.
+- **SidebarMore & NoStarters**: Defer inserting the promoted `Customize` item into Angular's sidebar container until sidebar hydration completes (`.content-loaded` and not `.is-loading`), strip `ng-star-inserted` with block layout, add a `MutationObserver` self-mutation guard, and avoid redundant attribute writes on unchanged nodes.
+
+## 0.2.70 - 2026-12-12
+
+- **CustomGreeting / Gemini Adapter**: Extend `SEL.greeting` to match Gemini's new home greeting (`modular-zero-state assistant-messages-primary h1` / `modular-zero-state h1:not(.ggpp-greeting)`), which no longer uses `.greeting-headline`.
+- **NoStarters**: Harden both CSS sibling selectors and JS `markZeroStateRecommendations` guards to protect `assistant-messages-primary` and `h1` directly as well as wrapper elements.
+
+## 0.2.69 - 2026-12-12
+
+- **NoStarters**: Scope `zero-state-block-picker` hiding strictly to `zero-state-block-picker:has(suggestion-block, suggestion)` so the greeting picker (`assistant-messages-primary` / `h1`) above the composer stays visible.
+
+## 0.2.68 - 2026-12-12
+
+- **NoStarters**: Hide `zero-state-block-picker`, `suggestion-block`, `suggestion`, and its `.bottom-section-container` directly inside `modular-zero-state` (matching the live Gemini home screen DOM where Task/Neon recommendations live inside `<zero-state-block-picker>` rather than as its sibling).
+
+## 0.2.67 - 2026-12-12
+
+- **SidebarMore**: Fix **Hide New chat** to match all sidebar `New chat` entries across `side-nav-action-button`, nested `new-chat-button` triggers, icons (`edit_square` / `gemini_chat`), and localized labels (`New chat` / `新对话` / `发起新对话`).
+- **NoStarters**: Extend home-screen declutter to hide the Task/Neon recommendation list below the `Chat | Task` toggle (`chat-spark-toggle`) via both CSS and safe sibling marking while keeping the greeting, composer, and toggle intact.
+
+## 0.2.66 - 2026-12-12
+
+- **ChatListStatus**: Switch from a custom SVG ring to Gemini's native `progress_activity` (`lumi-symbols` `mat-icon`) spinner, exclude `.ggpp-cls-icon` from the `:has(...)` hide rule, and ignore wrapper containers hosting `.ggpp-cls` in `rowHasNativeGeneratingSpinner` so the spinner no longer blinks every 500ms.
+
+## 0.2.65 - 2026-12-12
+
+- **ChatListStatus**: Build the official open-arc SVG progress spinner with `document.createElementNS` instead of `Element.innerHTML`, fixing Trusted Types CSP errors (`Sink type mismatch violation blocked by CSP`) that caused `chatListStatus` to auto-disable on Gemini.
+
+## 0.2.64 - 2026-12-12
+
+- **MessageTimestamps**: Resolve model reply timestamp alignment using strict selector priority (`modelText > *` → `modelText` → thinking header button) instead of a combined `querySelectorAll`, preventing full-width wrappers from snapping all reply timestamps to the left edge.
+- **SidebarMore**: Strip `data-ggpp-sidebar-more-hidden` from cloned `More` popup items and prefer a visible native item as the clone template so folded shortcuts (`Daily brief`, `Library`, `Images`, `Scheduled`) no longer disappear when `Customize` is promoted outside `More`.
+
+## 0.2.63 - 2026-12-11
+
+- **Settings**: Move the `New` badge from the plugin card title row to the bottom-right footer corner so long plugin names no longer truncate.
+- **SidebarMore**: Promote `Customize` outside into the sidebar right before `More` whenever "Move Customize into More" is off (even when Gemini natively places `Customize` inside `More`), and add a **Hide New chat** option to hide the sidebar's `New chat` entry.
+- **ChatListStatus**: Replace the bordered CSS spinner with Gemini's official open-arc rounded-cap SVG spinner (`progress_activity` style, no background track).
+- **MessageTimestamps**: Fix horizontal offset when a reply is still in thinking/tool-call state (`model-thoughts` fallback) and fix vertical occlusion when a user prompt includes uploaded images or file previews above the text bubble.
+
+## 0.2.62 - 2026-12-11
+
+- Add **ComposerBottomOffset** plugin to customize the distance between the bottom composer and the bottom of the page (default `50%`, half of Gemini's original spacing, live slider).
+- Add **ResponseTimer** plugin showing a subtle live elapsed timer next to `Thinking it through...` while Gemini responds (with optional tenths and post-completion retention).
+- Add **ThinkingPanel** plugin to remove dark mismatched fade bands on tool-call previews, enable scrollable tool-call history, and support a customizable max height when manually expanded.
+- Fix **SidebarMore**: fold `Daily brief` into `More` by default so `Customize` stays as the second sidebar item, and strip stale active/background styles on injected `More` popup items on the Connector/Discover page.
+- Fix false completion notifications when switching away from a still-spinning chat (`evaluateAwayCompletion` checks sidebar spinner state and requires real stream/spinner transitions), and fix **ChatListStatus** to show the spinner on the active chat and while subagents are running (`N subagents running`).
+- Remove web **AutoAllow** plugin now that Gemini natively provides "Always allow".
+
+## 0.2.61 - 2026-12-11
+
+- Sync **RecentTopics**, **MessageStars**, and **BetterSidebar** caches with the Gemini sidebar so renamed chat titles update immediately and deleted conversations are pruned without false positives on paginated lists.
+
+## 0.2.60 - 2026-12-11
+
+- Fix update notification toast re-appearing on chat switch or reload via synchronous `ggpp:updateToastShown` guard, timer zero-remaining close fix, SPA pathname matching in `gemini.navigate()`, and hardened `UILanguageLock` cooldown & `unsafeWindow` reading; also deduplicate `CompleteToast` / `ResponseNotification` and reset `reloadPrompted` when pending reloads clear.
+- Reduce Gemini page-load, streaming, and scroll overhead: skip redundant `el.matches()` and idle 700ms full-DOM scans in **Gemini Adapter**, debounce per-response `MutationObserver` in **ResponseModel**, raise `AutoAllow` / `AutoDismissBreak` debounce to 250ms, batch DOM reads/writes + rAF-throttle scroll in **MessageStars**, and pause background-tab polling in **BetterNavigator** and **ChatListStatus**.
+
+## 0.2.59 - 2026-12-11
+
+- Polish the update notification toast to a full-width card with header-aligned close button, combined version badge, hover/focus countdown pause with progress bar, adaptive Chinese/English copy, and clean inline code pill wrapping.
+- Align **UsageDisplay** hover tooltip with Gemini's native Material Design 3 inverse-surface tooltip style and preferred below placement.
+
+## 0.2.58 - 2026-12-11
+
+- Redesign the update notification toast and changelog entries with structured layout (version badge, bulleted summary, dedicated `View details →` footer) and proper inline Markdown rendering for **bold** and `code` tokens.
+
+## 0.2.57 - 2026-12-11
+
+- Fix **MessageStars** hiding the Star button prematurely when a model reply or user prompt scrolls near the top of the viewport (`actionBarIsDetachedFromMessage` now only hides truly detached sticky bars whose message body has scrolled off the top).
+
+## 0.2.56 - 2026-12-11
+
+- Add **UILanguageLock** plugin to lock Gemini's web UI language (Chinese `zh-CN` / English `en`) via `?hl=` with instant switching and SPA URL preservation.
+
+## 0.2.55 - 2026-12-08
+
+- Sync runtime `VERSION` with `GM_info.script.version` and the build version so Settings footer and update checks always show the current version.
+- Update changelog entries and recent plugin update dates.
+
+## 0.2.54 - 2026-12-08
+
+- Preserve plugin `updated` dates in `KernelFacade.ggDef` so the Plugins **Recent** category tab displays properly.
+
+## 0.2.53 - 2026-12-08
+
+- Fix `SidebarMore` `MutationObserver` infinite loop when opening the sidebar **More** popup, and avoid empty collapsed-rail labels overwriting expanded labels.
+
+## 0.2.51 - 2026-12-08
+
+- Fix `SidebarMore` top-layer **More** popover detection, prevent `GG++` from leaking into the **More** menu, fix `"Luminous Symbols"` icon font in native flyouts, and remove duplicate submenu chevrons.
+
+## 0.2.50 - 2026-12-08
+
+- Add **SidebarMore** plugin to fold sidebar shortcuts (`Library`, `Images`, `Scheduled`, optional `Customize`) into the **More** popup menu.
+
+## 0.2.49 - 2026-12-08
+
+- Keep a subtle theme-aware border on the composer when `ComposerOpacity` is below 100% (including 0%) and remove `overflow: clip`.
+- Keep the in-composer usage widget visible during Task/Canvas views and only hide `BetterNavigator` when an open canvas actually overlaps the rail.
+
+## 0.2.48 - 2026-12-07
+
+- Add **ResponseModel** plugin to display which Gemini model generated each reply in the reply **More (`…`)** menu, pixel-aligned with the macOS Gemini desktop app.
+
+## 0.2.45 - 2026-12-07
+
+- Make `ComposerOpacity`, `StreamerMode`, sliders, color pickers, and `showIf` settings apply live without reloading, and fix submenu chevron rendering.
+
+## 0.2.44 - 2026-12-03
+
+- Hide Gemini's footer disclaimer ("AI can make mistakes." and the same line in other languages). HideFooterDisclaimer uses visibility:hidden on `hallucination-disclaimer` and `.hallucination-disclaimer`, so the text is gone and the bottom bar keeps that space. Cleaner's disclaimer switch uses the same rule and no longer uses display:none.
+
+## 0.2.43 - 2026-12-03
+
+- Dismiss Gemini's take-a-break reminder automatically. AutoDismissBreak clicks the acknowledgment on `digital-wellbeing-nudge` (hourglass icon, `dismiss-button`). Server-localized title, body, and button text are covered; other dialogs are left alone.
+
+## 0.2.42 - 2026-12-03
+
+- Unify the installed 0.2.x line with official main: AutoAllow, outline filtering, sidebar status, Nightly favicons, usage tooltips, sidenav settings, and native settings flyouts.
+- Keep PreferTask and Task canvas behavior. PreferTask also selects a Chat/Task pill when Gemini's spark toggle is absent, and still leaves open threads alone.
+- New installs leave aggressive declutter plugins off. An existing GG++ profile keeps the switches it already had.
+- Stamp 0.2.42 so userscript managers treat this build as newer than 0.2.41 and 0.2.21. Update checks stay on the main branch userscript.
+- Remove BetterQuotes' extra Quote button. Gemini already quotes selected reply text. Clicking a quoted line in a sent message still jumps back to that passage.
 
 ## 0.2.5 - 2026-11-30
 

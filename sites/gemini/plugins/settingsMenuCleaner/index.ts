@@ -1,0 +1,754 @@
+import { definePlugin } from "../../shims/types";
+import { coerceListSetting } from "../../runtime";
+import { debounce, eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
+import { I } from "../../../../src/lib/icons";
+import { isMenuPanelOpen, isNestedOverlayMenu } from "../menus/overlayMenu";
+import {
+  findEmptySectionHeaderIndices,
+  isProtectedGgppRow,
+  isSettingsDividerElement,
+  isSettingsMenuPanel,
+  isSettingsSectionHeader,
+  matchBuiltInSettingsItem,
+  normalizeSettingsItemLabel,
+  SETTINGS_MENU_ITEMS,
+  SETTINGS_PANEL_SEL,
+  SETTINGS_ROW_SEL,
+  shouldHideSettingsItem,
+} from "./rules";
+
+export function stepVisibleSettingsIndex(
+  currentIndex: number,
+  count: number,
+  key: "ArrowDown" | "ArrowUp" | "Home" | "End",
+): number {
+  if (count <= 0) return -1;
+  if (key === "Home") return 0;
+  if (key === "End") return count - 1;
+  if (key === "ArrowDown") return currentIndex < 0 || currentIndex >= count ? 0 : (currentIndex + 1) % count;
+  return currentIndex < 0 || currentIndex >= count ? count - 1 : (currentIndex - 1 + count) % count;
+}
+
+export function collectVisibleSettingsRows(panel: ParentNode): HTMLElement[] {
+  let rows: HTMLElement[] = [];
+  try {
+    rows = Array.from(panel.querySelectorAll<HTMLElement>(SETTINGS_ROW_SEL));
+  } catch {
+    return [];
+  }
+  return rows.filter((row) => {
+    if (row.hidden) return false;
+    if (row.classList?.contains("ggpp-smc-hidden")) return false;
+    if (typeof row.closest === "function" && row.closest(".ggpp-smc-revealed-group, .ggpp-smc-hidden-bar")) {
+      return false;
+    }
+    if (row.style?.display === "none") return false;
+    if (typeof getComputedStyle === "function" && !isVisible(row)) return false;
+    return true;
+  });
+}
+
+const CSS = `
+@keyframes ggpp-smc-reveal-fallback {
+  to { opacity: 1; }
+}
+.cdk-overlay-popover .desktop-settings-menu:not([data-ggpp-smc-ready="1"]),
+:is(.cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal]) :is(.mat-mdc-menu-panel, [role="menu"], gem-menu):has([data-test-id="settings-and-help-button"], [data-test-id="theme-toggle"], [data-test-id="activity-link"], [data-test-id="extensions-link"]):not([data-ggpp-smc-ready="1"]) {
+  opacity: 0;
+  animation: ggpp-smc-reveal-fallback 0s 120ms forwards;
+}
+.ggpp-smc-hidden:not(.ggpp-native-item) {
+  display: none !important;
+}
+.ggpp-smc-row {
+  position: relative !important;
+}
+.ggpp-smc-hide-btn {
+  position: absolute;
+  right: 34px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, color 0.1s ease, background 0.1s ease;
+  z-index: 5;
+}
+.ggpp-smc-row:not(.ggpp-smc-has-trail) > .ggpp-smc-hide-btn {
+  right: 12px;
+}
+.ggpp-smc-row:hover > .ggpp-smc-hide-btn,
+.ggpp-smc-hide-btn:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.ggpp-smc-hide-btn:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 12%));
+  color: var(--ggpp-fg, #e3e3e3);
+}
+.ggpp-smc-hide-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.ggpp-smc-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 14px;
+  margin-top: 2px;
+  border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: 12px;
+  color: var(--ggpp-fg-3, #8e918f);
+}
+.ggpp-smc-footer button {
+  border: none;
+  background: transparent;
+  color: var(--ggpp-accent, #a8c7fa);
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+.ggpp-smc-footer button:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+}
+.ggpp-smc-revealed-group {
+  margin-top: 2px;
+  padding: 4px 0 2px;
+  border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+}
+.ggpp-smc-revealed-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  font-size: 13px;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  opacity: 0.78;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.1s ease, opacity 0.1s ease;
+}
+.ggpp-smc-revealed-row:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+  opacity: 1;
+}
+.ggpp-smc-revealed-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ggpp-smc-unhide-btn {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ggpp-fg-2, #c4c7c5);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ggpp-smc-unhide-btn:hover {
+  background: var(--ggpp-hover, rgb(227 227 227 / 12%));
+  color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-smc-unhide-btn svg {
+  width: 14px;
+  height: 14px;
+}
+`;
+
+function buildBuiltInSettingsSchema() {
+  const out: Record<string, { type: "boolean"; label: string; description: string; default: boolean }> = {};
+  for (const item of SETTINGS_MENU_ITEMS) {
+    out[item.key] = {
+      type: "boolean",
+      label: item.label,
+      description: `Hide "${item.label.replace(/^Hide\s+/i, "")}" in Gemini's Settings popup (${item.section}).`,
+      default: false,
+    };
+  }
+  return out;
+}
+
+const SETTINGS_ICON_NOISE_SEL =
+  "mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [class*='ggpp-'], [class*='shortcut' i]";
+
+export function extractRowText(row: Element): string {
+  const labelEl = row.querySelector?.(
+    ".gem-menu-item-label, .mat-mdc-menu-item-text, .mdc-list-item__primary-text, [class*='label' i]:not([class*='ggpp-'])",
+  );
+  if (labelEl) {
+    const clone = labelEl.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.(`${SETTINGS_ICON_NOISE_SEL}, [aria-hidden='true']`).forEach((n) => n.remove());
+    const t = normalizeSettingsItemLabel(clone.textContent ?? "");
+    if (t) return t;
+  }
+  const clone = row.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll?.(`${SETTINGS_ICON_NOISE_SEL}, [aria-hidden='true']`).forEach((n) => n.remove());
+  const stripped = normalizeSettingsItemLabel(clone.textContent ?? "");
+  if (stripped) return stripped;
+
+  // Island UI menuitems may wrap visual labels in aria-hidden="true" and expose the label on aria-label.
+  const ariaLabel = normalizeSettingsItemLabel(row.getAttribute?.("aria-label") ?? "");
+  if (ariaLabel) return ariaLabel;
+
+  const fallbackClone = row.cloneNode(true) as HTMLElement;
+  fallbackClone.querySelectorAll?.(SETTINGS_ICON_NOISE_SEL).forEach((n) => n.remove());
+  return normalizeSettingsItemLabel(fallbackClone.textContent ?? "");
+}
+
+function rowHasTrailingIndicator(row: Element): boolean {
+  if (row.getAttribute("aria-haspopup") === "menu") return true;
+  if (row.classList?.contains("mat-mdc-menu-item-submenu-trigger")) return true;
+  if (row.querySelector?.("[class*='shortcut' i], [fonticon='chevron_right'], [data-mat-icon-name='chevron_right']")) return true;
+  return /(?:⌘|Ctrl\+)/.test(row.textContent ?? "");
+}
+
+export default definePlugin({
+  id: "settingsMenuCleaner",
+  name: "SettingsMenuCleaner",
+  description: "Hide unwanted items from Gemini's bottom-left Settings popup menu (with one-click hover hide and per-item toggles).",
+  tags: ["Declutter"],
+  icon: I.eyeOff,
+  enabledByDefault: true,
+  updated: "2026-12-13",
+  dependencies: ["gemini"],
+  liveSettings: true,
+  settings: {
+    quickHideButton: {
+      type: "boolean",
+      label: "Hover hide button",
+      description: "Show a subtle eye-off button when hovering any native Settings menu item to hide it in one click.",
+      default: true,
+    },
+    showRestoreFooter: {
+      type: "boolean",
+      label: "Show hidden-count footer",
+      description: "Show a compact footer bar in the Settings popup when items are hidden so you can temporarily reveal or restore them.",
+      default: false,
+    },
+    ...buildBuiltInSettingsSchema(),
+    customHidden: {
+      type: "list",
+      label: "Extra items to hide",
+      description: "Exact menu item labels (one per row) to hide in addition to the switches above.",
+      placeholder: "e.g. Location",
+      default: [] as string[],
+    },
+  },
+  async start(ctx) {
+    ctx.css(CSS);
+
+    let quickHidden: string[] = Array.isArray(await ctx.data.get<string[]>("quickHidden", []))
+      ? (await ctx.data.get<string[]>("quickHidden", [])).map((s) => normalizeSettingsItemLabel(String(s)).toLowerCase()).filter(Boolean)
+      : [];
+    let revealHidden = false;
+    let mutating = false;
+    let scheduled = false;
+
+    const persistQuick = debounce(() => {
+      void ctx.data.set("quickHidden", quickHidden);
+    }, 150);
+    ctx.cleanup(() => persistQuick.cancel());
+
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key !== "settingsMenuCleaner:quickHidden" || !Array.isArray(value)) return;
+      quickHidden = value.map((s) => normalizeSettingsItemLabel(String(s)).toLowerCase()).filter(Boolean);
+      scheduleScan();
+    });
+
+    const getEnabledBuiltInKeys = (): Set<string> => {
+      const s = new Set<string>();
+      for (const item of SETTINGS_MENU_ITEMS) {
+        if (ctx.settings[item.key]) s.add(item.key);
+      }
+      return s;
+    };
+
+    const getCustomHiddenLower = (): Set<string> => {
+      const s = new Set<string>(quickHidden);
+      for (const name of coerceListSetting(ctx.settings.customHidden)) {
+        const clean = normalizeSettingsItemLabel(name).toLowerCase();
+        if (clean) s.add(clean);
+      }
+      return s;
+    };
+
+    const hideLabel = (label: string) => {
+      const def = matchBuiltInSettingsItem(label);
+      if (def) {
+        ctx.setSetting(def.key, true);
+        scheduleScan();
+        return;
+      }
+      const lower = normalizeSettingsItemLabel(label).toLowerCase();
+      if (lower && !quickHidden.includes(lower)) {
+        quickHidden = [...quickHidden, lower];
+        persistQuick();
+        scheduleScan();
+      }
+    };
+
+    const restoreAll = () => {
+      for (const item of SETTINGS_MENU_ITEMS) {
+        if (ctx.settings[item.key]) ctx.setSetting(item.key, false);
+      }
+      if (coerceListSetting(ctx.settings.customHidden).length) {
+        ctx.setSetting("customHidden", []);
+      }
+      if (quickHidden.length) {
+        quickHidden = [];
+        persistQuick();
+      }
+      revealHidden = false;
+      scheduleScan();
+    };
+
+    const preventClose = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+    };
+
+    let suppressRowClickUntil = 0;
+    const onWindowClickCapture = (e: MouseEvent) => {
+      if (Date.now() >= suppressRowClickUntil) return;
+      if (eventElement(e.target)?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
+      suppressRowClickUntil = 0;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("click", onWindowClickCapture, true);
+    ctx.cleanup(() => window.removeEventListener("click", onWindowClickCapture, true));
+
+    const onMenuKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp" && e.key !== "Home" && e.key !== "End") return;
+      const targetEl = eventElement(e.target);
+      if (targetEl?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
+      const openPanel = Array.from(document.querySelectorAll<HTMLElement>(SETTINGS_PANEL_SEL)).find(
+        (p) => isVisible(p) && isSettingsMenuPanel(p) && !isNestedOverlayMenu(p, document),
+      );
+      if (!openPanel || !openPanel.querySelector(".ggpp-smc-hidden")) return;
+      const rows = collectVisibleSettingsRows(openPanel);
+      if (!rows.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const activeEl = (document.activeElement as HTMLElement | null)?.closest?.<HTMLElement>(SETTINGS_ROW_SEL) ?? null;
+      const curIdx = activeEl ? rows.indexOf(activeEl) : -1;
+      const nextIdx = stepVisibleSettingsIndex(curIdx, rows.length, e.key);
+      if (nextIdx >= 0) rows[nextIdx].focus();
+    };
+    window.addEventListener("keydown", onMenuKeyDown, true);
+    ctx.cleanup(() => window.removeEventListener("keydown", onMenuKeyDown, true));
+
+    function processPanel(panel: HTMLElement) {
+      if (isNestedOverlayMenu(panel, document)) return;
+
+      const enabledKeys = getEnabledBuiltInKeys();
+      const customLower = getCustomHiddenLower();
+      const rows = Array.from(panel.querySelectorAll<HTMLElement>(SETTINGS_ROW_SEL));
+      if (!rows.length) return;
+
+      // Track hidden state per row and organize by parent to collapse empty section headers.
+      const rowHiddenMap = new Map<HTMLElement, boolean>();
+      const parents = new Set<HTMLElement>();
+      let hiddenCount = 0;
+      const hiddenRows: { el: HTMLElement; label: string }[] = [];
+
+      for (const row of rows) {
+        const label = extractRowText(row);
+        if (!label || isProtectedGgppRow(row, label)) {
+          row.classList.remove("ggpp-smc-hidden", "ggpp-smc-row", "ggpp-smc-has-trail");
+          row.querySelector(":scope > .ggpp-smc-hide-btn")?.remove();
+          rowHiddenMap.set(row, false);
+          if (row.parentElement) parents.add(row.parentElement);
+          continue;
+        }
+
+        const hidden = shouldHideSettingsItem(label, enabledKeys, customLower);
+        if (hidden) {
+          hiddenCount++;
+          hiddenRows.push({ el: row, label });
+        }
+        row.classList.toggle("ggpp-smc-hidden", hidden);
+        rowHiddenMap.set(row, hidden);
+        if (row.parentElement) parents.add(row.parentElement);
+
+        const existingBtn = row.querySelector<HTMLElement>(":scope > .ggpp-smc-hide-btn");
+        if (ctx.settings.quickHideButton && !hidden) {
+          row.classList.add("ggpp-smc-row");
+          row.classList.toggle("ggpp-smc-has-trail", rowHasTrailingIndicator(row));
+          const btnSig = `${label}|${hidden ? 1 : 0}`;
+          if (!existingBtn || existingBtn.dataset.ggppSmcSig !== btnSig) {
+            existingBtn?.remove();
+            const btn = h(
+              "span",
+              {
+                role: "button",
+                tabindex: "0",
+                class: "ggpp-smc-hide-btn",
+                dataset: { ggppSmcSig: btnSig },
+                "aria-label": hidden ? `Unhide ${label}` : `Hide ${label}`,
+                title: hidden ? `Unhide ${label}` : `Hide ${label}`,
+              },
+              icon(I.eyeOff, 13),
+            );
+            const runHideAction = () => {
+              if (hidden) {
+                const def = matchBuiltInSettingsItem(label);
+                if (def && ctx.settings[def.key]) ctx.setSetting(def.key, false);
+                const lower = normalizeSettingsItemLabel(label).toLowerCase();
+                if (quickHidden.includes(lower)) {
+                  quickHidden = quickHidden.filter((x) => x !== lower);
+                  persistQuick();
+                }
+                scan();
+              } else {
+                hideLabel(label);
+              }
+            };
+            let lastPointerTriggerAt = 0;
+            btn.addEventListener("pointerdown", (e: PointerEvent) => {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              lastPointerTriggerAt = Date.now();
+              suppressRowClickUntil = lastPointerTriggerAt + 450;
+              runHideAction();
+            });
+            btn.addEventListener("mousedown", (e: MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+            });
+            btn.addEventListener("click", (e: MouseEvent) => {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              if (Date.now() - lastPointerTriggerAt < 500) return;
+              runHideAction();
+            });
+            btn.addEventListener("keydown", (e: KeyboardEvent) => {
+              if (e.key !== "Enter" && e.key !== " ") return;
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation();
+              runHideAction();
+            });
+            row.append(btn);
+          }
+        } else {
+          existingBtn?.remove();
+          row.classList.remove("ggpp-smc-row", "ggpp-smc-has-trail");
+        }
+      }
+
+      // Hide section headers whose items are all hidden.
+      for (const parent of parents) {
+        const children = Array.from(parent.children) as HTMLElement[];
+        const classified = children.map((child) => {
+          if (rowHiddenMap.has(child)) {
+            return { kind: "item" as const, hidden: !!rowHiddenMap.get(child) };
+          }
+          if (isSettingsSectionHeader(child)) {
+            return { kind: "header" as const };
+          }
+          return { kind: "other" as const };
+        });
+        const emptyHeaderIndices = findEmptySectionHeaderIndices(classified);
+        children.forEach((child, idx) => {
+          if (classified[idx].kind === "header") {
+            child.classList.toggle("ggpp-smc-hidden", emptyHeaderIndices.has(idx));
+          }
+        });
+        // Hide orphaned native dividers (leading, trailing right before GG++ footer/revealed group, or consecutive).
+        let seenVisible = false;
+        let prevVisibleWasDivider = false;
+        const dividerOrphan = new Set<number>();
+        const isDiv = children.map((c) => isSettingsDividerElement(c));
+        const isFooterEl = (c: HTMLElement) =>
+          c.classList.contains("ggpp-smc-footer") || c.classList.contains("ggpp-smc-revealed-group");
+        for (let i = 0; i < children.length; i++) {
+          const c = children[i];
+          if (isFooterEl(c)) continue;
+          if (isDiv[i]) {
+            if (!seenVisible || prevVisibleWasDivider) dividerOrphan.add(i);
+            else prevVisibleWasDivider = true;
+            continue;
+          }
+          if (!c.classList.contains("ggpp-smc-hidden")) {
+            seenVisible = true;
+            prevVisibleWasDivider = false;
+          }
+        }
+        let hasVisibleAfter = false;
+        for (let i = children.length - 1; i >= 0; i--) {
+          const c = children[i];
+          if (isFooterEl(c)) continue;
+          if (isDiv[i]) {
+            if (!hasVisibleAfter) dividerOrphan.add(i);
+            continue;
+          }
+          if (!c.classList.contains("ggpp-smc-hidden")) hasVisibleAfter = true;
+        }
+        children.forEach((child, idx) => {
+          if (isDiv[idx]) child.classList.toggle("ggpp-smc-hidden", dividerOrphan.has(idx));
+        });
+      }
+
+      const host = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
+      const existingRevealed = host.querySelector<HTMLElement>(":scope > .ggpp-smc-revealed-group");
+      const existingFooter = panel.querySelector<HTMLElement>(".ggpp-smc-footer");
+
+      // Render revealed hidden settings items at the bottom (right above the footer bar) so showing them never jumps the menu.
+      if (ctx.settings.showRestoreFooter && revealHidden && hiddenRows.length > 0) {
+        const revSig = hiddenRows.map((r) => r.label).join("|");
+        if (!existingRevealed || existingRevealed.dataset.ggppSmcSig !== revSig) {
+          existingRevealed?.remove();
+          const revGroup = h("div", {
+            class: "ggpp-smc-revealed-group",
+            dataset: { ggppSmcSig: revSig },
+            onpointerdown: preventClose,
+            onmousedown: preventClose,
+          });
+          for (const item of hiddenRows) {
+            const unhideBtn = h(
+              "button",
+              {
+                type: "button",
+                class: "ggpp-smc-unhide-btn",
+                "aria-label": `Unhide ${item.label}`,
+                title: `Unhide ${item.label}`,
+                onpointerdown: preventClose,
+                onmousedown: preventClose,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const def = matchBuiltInSettingsItem(item.label);
+                  if (def && ctx.settings[def.key]) ctx.setSetting(def.key, false);
+                  const lower = normalizeSettingsItemLabel(item.label).toLowerCase();
+                  if (quickHidden.includes(lower)) {
+                    quickHidden = quickHidden.filter((x) => x !== lower);
+                    persistQuick();
+                  }
+                  scan();
+                },
+              },
+              icon(I.eyeOff, 14),
+            );
+            const revRow = h(
+              "div",
+              {
+                class: "ggpp-smc-revealed-row",
+                onpointerdown: preventClose,
+                onmousedown: preventClose,
+                onclick: (e: MouseEvent) => {
+                  if ((e.target as Element | null)?.closest?.(".ggpp-smc-unhide-btn")) return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  item.el.click();
+                },
+              },
+              h("span", { class: "ggpp-smc-revealed-label" }, item.label),
+              unhideBtn,
+            );
+            revGroup.append(revRow);
+          }
+          if (existingFooter && existingFooter.parentElement === host) existingFooter.before(revGroup);
+          else host.append(revGroup);
+        }
+      } else {
+        existingRevealed?.remove();
+      }
+
+      // Optional restore footer bar updated in-place so clicking Show / Hide again never drops the button mid-click.
+      if (ctx.settings.showRestoreFooter && hiddenCount > 0) {
+        if (!existingFooter) {
+          const countSpan = h("span", { class: "ggpp-smc-footer-count" }, `${hiddenCount} hidden`);
+          const toggleBtn = h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-smc-footer-toggle",
+              onpointerdown: preventClose,
+              onmousedown: preventClose,
+              onclick: (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                revealHidden = !revealHidden;
+                scan();
+              },
+            },
+            revealHidden ? "Hide again" : "Show",
+          );
+          const restoreBtn = h(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-smc-footer-restore",
+              onpointerdown: preventClose,
+              onmousedown: preventClose,
+              onclick: (e: MouseEvent) => {
+                e.preventDefault();
+                e.stopPropagation();
+                restoreAll();
+              },
+            },
+            "Restore all",
+          );
+          const footer = h(
+            "div",
+            {
+              class: "ggpp-smc-footer",
+              onpointerdown: preventClose,
+              onmousedown: preventClose,
+            },
+            countSpan,
+            h("div", null, toggleBtn, restoreBtn),
+          );
+          host.append(footer);
+        } else {
+          const countSpan = existingFooter.querySelector<HTMLElement>(".ggpp-smc-footer-count");
+          const nextCount = `${hiddenCount} hidden`;
+          if (countSpan && countSpan.textContent !== nextCount) countSpan.textContent = nextCount;
+          const toggleBtn = existingFooter.querySelector<HTMLElement>(".ggpp-smc-footer-toggle");
+          const nextToggle = revealHidden ? "Hide again" : "Show";
+          if (toggleBtn && toggleBtn.textContent !== nextToggle) toggleBtn.textContent = nextToggle;
+        }
+      } else {
+        existingFooter?.remove();
+      }
+      panel.setAttribute("data-ggpp-smc-ready", "1");
+    }
+
+    function scan() {
+      scheduled = false;
+      if (mutating) return;
+      document.querySelectorAll<HTMLElement>("[data-ggpp-smc-ready='1']").forEach((p) => {
+        if (!isMenuPanelOpen(p)) p.removeAttribute("data-ggpp-smc-ready");
+      });
+      const panels = Array.from(document.querySelectorAll<HTMLElement>(SETTINGS_PANEL_SEL)).filter(
+        (p) => isMenuPanelOpen(p) && getComputedStyle(p).display !== "none" && isSettingsMenuPanel(p),
+      );
+      if (!panels.length) {
+        revealHidden = false;
+        return;
+      }
+      const panelSet = new Set(panels);
+      const roots = panels.filter((p) => {
+        let cur = p.parentElement;
+        while (cur) {
+          if (panelSet.has(cur)) return false;
+          cur = cur.parentElement;
+        }
+        return true;
+      });
+      mutating = true;
+      try {
+        for (const p of roots) processPanel(p);
+      } finally {
+        mutating = false;
+      }
+    }
+
+    function scheduleScan() {
+      if (scheduled) return;
+      scheduled = true;
+      requestAnimationFrame(scan);
+    }
+
+    const isNoiseNode = (n: Node) =>
+      n.nodeType === 1 &&
+      ((n as Element).classList?.contains("mat-ripple-element") ||
+        (n as Element).classList?.contains("ggpp-smc-hide-btn"));
+
+    const SKIP_MUTATION_SEL =
+      "[data-chat-scrollport], [data-chat-composer-dock], [data-lexical-editor], infinite-scroller, message-content, [data-model-response-turn-id]";
+    const OVERLAY_NODE_SEL =
+      ".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu'], [data-base-ui-portal], [data-floating-ui-portal]";
+
+    const nodeMatchesOverlay = (n: Node): boolean =>
+      n.nodeType === 1 &&
+      Boolean((n as Element).matches?.(OVERLAY_NODE_SEL) || (n as Element).querySelector?.("[role='menu']"));
+
+    const isOverlayMutation = (r: MutationRecord): boolean => {
+      const t = r.target as Element | null;
+      if (
+        t?.closest?.(
+          ".cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], .desktop-settings-menu, [data-ggpp-smc-ready='1']",
+        )
+      ) {
+        return true;
+      }
+      for (const n of Array.from(r.addedNodes)) {
+        if (nodeMatchesOverlay(n)) return true;
+      }
+      for (const n of Array.from(r.removedNodes)) {
+        if (nodeMatchesOverlay(n)) return true;
+      }
+      return false;
+    };
+
+    const mo = new MutationObserver((records) => {
+      if (mutating) return;
+      let urgentOverlay = false;
+      for (const r of records) {
+        const target = r.target as Element | null;
+        if (target?.closest?.(SKIP_MUTATION_SEL)) continue;
+        let hit = false;
+        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        if (!hit) {
+          for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        }
+        if (hit && isOverlayMutation(r)) {
+          urgentOverlay = true;
+          break;
+        }
+      }
+      if (urgentOverlay) {
+        const hasPopover = !!document.querySelector(".cdk-overlay-popover gem-menu, .cdk-overlay-popover [role='menu']");
+        if (!hasPopover) scan();
+        scheduleScan();
+      }
+    });
+    if (document.body) {
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+    scheduleScan();
+
+    ctx.on("settings:settingsMenuCleaner", () => scheduleScan());
+
+    ctx.cleanup(() => {
+      mo.disconnect();
+      document.querySelectorAll(".ggpp-smc-hide-btn, .ggpp-smc-revealed-group, .ggpp-smc-footer").forEach((el) => el.remove());
+      document.querySelectorAll(".ggpp-smc-hidden, .ggpp-smc-row, .ggpp-smc-has-trail").forEach((el) => {
+        el.classList.remove("ggpp-smc-hidden", "ggpp-smc-row", "ggpp-smc-has-trail");
+      });
+    });
+  },
+});

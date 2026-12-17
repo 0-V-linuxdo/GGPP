@@ -1,7 +1,7 @@
 import { h } from "./dom";
 
 /** Pretty-print a one-line CSS snippet: one declaration per line, blank line between rules. */
-export function formatCss(css: string) {
+function formatCss(css: string) {
   let out = "";
   let depth = 0;
   const pad = () => "    ".repeat(depth);

@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
-import { h, icon } from "../../../../src/lib/dom";
+import { eventElement, h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi } from "../gemini";
+import { isActionableSendButton, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
 /**
@@ -12,7 +12,36 @@ import type { UiApi } from "../ui";
 const DEDUPE_MS = 2000;
 const SETTLE_MS = 120;
 
-const normalize = (t: string) => t.replace(/​/g, "").replace(/\r\n?/g, "\n").trim();
+const MENTION_POPUP_OPEN_SEL = "#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu";
+
+/** Normalize composer text across Quill and Island UI Lexical (`\u00a0` blank lines / NBSP runs). */
+export const normalizeHistoryText = (t: string) =>
+  t
+    .replace(/\u200b/g, "")
+    .replace(/\u00a0/g, " ")
+    .replace(/\r\n?/g, "\n")
+    .replace(/^[ \t]+$/gm, "")
+    .trim();
+
+const normalize = normalizeHistoryText;
+
+/** True while Gemini's `@` mention popup is visibly open so ArrowUp/ArrowDown navigate the popup. */
+export function isMentionPopupOpen(root: ParentNode = document): boolean {
+  if (!root || typeof root.querySelectorAll !== "function") return false;
+  const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_OPEN_SEL));
+  for (const el of popups) {
+    if (el.hidden || el.getAttribute("aria-hidden") === "true") continue;
+    if (el.style?.display === "none" || el.style?.visibility === "hidden") continue;
+    try {
+      const cs = typeof getComputedStyle === "function" ? getComputedStyle(el) : null;
+      if (cs && (cs.display === "none" || cs.visibility === "hidden")) continue;
+    } catch {
+      /* ignore in minimal test DOM */
+    }
+    return true;
+  }
+  return false;
+}
 
 export default definePlugin({
   id: "inputHistory",
@@ -43,6 +72,7 @@ export default definePlugin({
     let shown = "";
     let lastCapture = { text: "", at: 0 };
     let modalOpen = false;
+    let modalClosedAt = 0;
     let settleUntil = 0;
     let userMovedCaret = false;
 
@@ -56,15 +86,8 @@ export default definePlugin({
     });
 
     /** A send is only recorded once Gemini actually accepts it (a reply starts or a new prompt appears). */
-    let pendingSend = "";
-    function capture() {
-      const text = normalize(gemini.editorText());
-      if (text) pendingSend = text;
-      endBrowsing();
-    }
-    function commit() {
-      const text = pendingSend;
-      pendingSend = "";
+    const pendingQueue: { text: string; at: number }[] = [];
+    function pushHistoryEntry(text: string) {
       if (!text) return;
       const now = Date.now();
       if (text === lastCapture.text && now - lastCapture.at < DEDUPE_MS) return;
@@ -72,7 +95,33 @@ export default definePlugin({
       if (list[list.length - 1] === text) return;
       list.push(text);
       trim();
-      void save();
+    }
+    function capture() {
+      const text = normalize(gemini.editorText());
+      if (text) {
+        const now = Date.now();
+        const prev = pendingQueue[pendingQueue.length - 1];
+        if (!prev || prev.text !== text || now - prev.at >= DEDUPE_MS) {
+          pendingQueue.push({ text, at: now });
+          if (pendingQueue.length > 25) pendingQueue.shift();
+        }
+      }
+      endBrowsing();
+    }
+    function commit() {
+      if (!pendingQueue.length) return;
+      const cutoff = Date.now() - 120_000;
+      let changed = false;
+      while (pendingQueue.length) {
+        const item = pendingQueue.shift()!;
+        if (item.at >= cutoff) {
+          const beforeLen = list.length;
+          const beforeTop = list[list.length - 1];
+          pushHistoryEntry(item.text);
+          if (list.length !== beforeLen || list[list.length - 1] !== beforeTop) changed = true;
+        }
+      }
+      if (changed) void save();
     }
 
     // ---------- HUD ----------
@@ -82,18 +131,33 @@ export default definePlugin({
       "div",
       { class: "ggpp-ih-hud", hidden: true },
       counter,
-      h("button", { class: "ggpp-ih-x", type: "button", title: "Exit history", "aria-label": "Exit history", onclick: () => restoreDraft() }, icon(I.x, 14)),
+      h("button", { class: "ggpp-ih-x", type: "button", "data-ggpp-tooltip": "Exit history", "data-ggpp-tooltip-pos": "above", "aria-label": "Exit history", onclick: () => restoreDraft() }, icon(I.x, 14)),
     );
-    document.body.append(hud);
+    ui.ensureLayer().append(hud);
     ctx.cleanup(() => hud.remove());
+
+    let hudBoxRo: ResizeObserver | null = null;
+    let hudObservedBox: HTMLElement | null = null;
+    const stopHudResizeObserver = () => {
+      hudBoxRo?.disconnect();
+      hudObservedBox = null;
+    };
+    ctx.cleanup(stopHudResizeObserver);
 
     function placeHud() {
       if (cursor < 0 || modalOpen) {
         hud.hidden = true;
+        stopHudResizeObserver();
         return;
       }
       const box = gemini.q(gemini.SEL.inputArea) ?? gemini.composer();
       if (!box) return;
+      if (typeof ResizeObserver !== "undefined" && hudObservedBox !== box) {
+        if (!hudBoxRo) hudBoxRo = new ResizeObserver(placeHud);
+        hudBoxRo.disconnect();
+        hudBoxRo.observe(box);
+        hudObservedBox = box;
+      }
       const r = box.getBoundingClientRect();
       counter.textContent = `${cursor + 1} / ${list.length}`;
       counter.setAttribute("aria-label", `Show input history (${cursor + 1} / ${list.length})`);
@@ -102,10 +166,11 @@ export default definePlugin({
       hud.style.top = `${r.top - 8}px`;
     }
     window.addEventListener("resize", placeHud, { signal: ctx.signal });
+    document.addEventListener("scroll", placeHud, { capture: true, passive: true, signal: ctx.signal });
 
     ctx.css(`
       .ggpp-ih-hud {
-        position: fixed; z-index: 2147482000; transform: translate(-50%, -100%);
+        position: fixed; z-index: 15; transform: translate(-50%, -100%);
         display: flex; align-items: center; gap: 2px; padding: 2px 4px 2px 10px; border-radius: 14px;
         background: var(--ggpp-surface-2); color: var(--ggpp-fg-2); box-shadow: var(--ggpp-shadow);
         font: 500 12px/20px var(--ggpp-font); animation: ggpp-ih-in .12s ease-out;
@@ -115,9 +180,9 @@ export default definePlugin({
       .ggpp-ih-hud button:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }
       .ggpp-ih-count { font-variant-numeric: tabular-nums; }
       @keyframes ggpp-ih-in { from { opacity: 0; } }
-      .ggpp-ih-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow: auto; }
-      .ggpp-ih-row { display: flex; gap: 8px; align-items: flex-start; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--ggpp-surface); cursor: pointer; }
-      .ggpp-ih-row.ggpp-live { outline: 2px solid var(--ggpp-accent); }
+      .ggpp-ih-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; overflow-x: hidden; }
+      .ggpp-ih-row { display: flex; gap: 8px; align-items: flex-start; min-width: 0; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--ggpp-surface); cursor: pointer; }
+      .ggpp-ih-row.ggpp-live { box-shadow: inset 0 0 0 2px var(--ggpp-accent); }
       .ggpp-ih-idx { color: var(--ggpp-fg-3); font-variant-numeric: tabular-nums; min-width: 2.5em; }
       .ggpp-ih-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .ggpp-ih-row.ggpp-open .ggpp-ih-text { -webkit-line-clamp: unset; display: block; }
@@ -147,6 +212,7 @@ export default definePlugin({
         sel?.addRange(range);
       }, 0);
       placeHud();
+      requestAnimationFrame(placeHud);
     }
 
     function endBrowsing() {
@@ -178,8 +244,10 @@ export default definePlugin({
     }
 
     function onKey(e: KeyboardEvent) {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (cursor < 0 && e.key !== "Enter" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
       const ed = gemini.editor();
-      if (!ed || e.isComposing || e.keyCode === 229) return;
+      if (!ed) return;
       // Gemini blurs the editor on Esc before page scripts see the key, so accept Esc from anywhere while browsing.
       if (e.key === "Escape" && cursor >= 0 && !modalOpen && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
         ctx.log.debug("restore draft via keydown");
@@ -191,7 +259,7 @@ export default definePlugin({
       }
       if (!ed.contains(e.target as Node)) return;
 
-      if (e.key === "Enter" && !e.shiftKey && !e.altKey) {
+      if (e.key === "Enter" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey) {
         capture();
         return;
       }
@@ -205,6 +273,7 @@ export default definePlugin({
         return;
       }
       if ((e.key !== "ArrowUp" && e.key !== "ArrowDown") || e.shiftKey || e.ctrlKey || e.metaKey || modalOpen) return;
+      if (isMentionPopupOpen(document)) return;
       const up = e.key === "ArrowUp";
       if (!e.altKey && !caretAtEdge(ed, up)) return;
 
@@ -237,7 +306,11 @@ export default definePlugin({
     ctx.on("key:early", (e: KeyboardEvent) => {
       if (e.key === "Escape") escAt = Date.now();
     });
-    window.addEventListener("keyup", (e) => e.key === "Escape" && restoreFromEsc("keyup"), { capture: true, signal: ctx.signal });
+    window.addEventListener(
+      "keyup",
+      (e) => e.key === "Escape" && !modalOpen && Date.now() - modalClosedAt >= 250 && restoreFromEsc("keyup"),
+      { capture: true, signal: ctx.signal },
+    );
     // Gemini's Esc handling blurs the message box. Even if no key event reaches GG++, a blur to nowhere
     // (no new focus target, no click just before) while browsing history is that Esc: restore the draft.
     // (Firefox may not deliver this Esc to the page at all, so the blur is the only signal.)
@@ -288,15 +361,25 @@ export default definePlugin({
     document.addEventListener(
       "click",
       (e) => {
-        const btn = (e.target as HTMLElement).closest?.("[data-test-id='send-button-container'] button");
-        if (btn && !btn.closest(".stop")) capture();
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
+        if (btn && isActionableSendButton(btn)) capture();
       },
       { capture: true, signal: ctx.signal },
     );
     ctx.on("gemini:route", () => endBrowsing());
     ctx.on("gemini:response-start", commit);
     ctx.on("gemini:stream-start", commit);
-    ctx.cleanup(gemini.watch(gemini.SEL.userQuery, () => void (pendingSend && setTimeout(commit, 50))));
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.userQuery, (el) => {
+        if (
+          pendingQueue.length &&
+          Date.now() - pendingQueue[pendingQueue.length - 1].at < 15_000 &&
+          gemini.hasUserPromptContent(el)
+        ) {
+          setTimeout(commit, 50);
+        }
+      }),
+    );
 
     // ---------- history browser ----------
 
@@ -378,6 +461,7 @@ export default definePlugin({
         content: [h("p", { class: "ggpp-muted" }, "Stored on this device."), body],
         onClose: () => {
           modalOpen = false;
+          modalClosedAt = Date.now();
           placeHud();
         },
       });

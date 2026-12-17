@@ -1,0 +1,1080 @@
+import { definePlugin } from "../../shims/types";
+import { eventElement } from "../../../../src/lib/dom";
+import { I } from "../../../../src/lib/icons";
+import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { rowShowsNativeSpinner } from "../gemini/generationState";
+import { readSidebarConversations } from "../gemini/sidebarSync";
+
+export const TIMER_BADGE_CLASS = "ggpp-response-timer";
+const MAX_STORED_DURATIONS = 5000;
+const NEW_CONV_BUCKET = "__new__";
+
+export interface ThinkingAnchor {
+  el: HTMLElement;
+  mode: "after" | "inside";
+  isThinking: boolean;
+}
+
+export const THINKING_BUTTON_SELECTORS = [
+  "model-thoughts .thoughts-header-button",
+  '[data-test-id="thoughts-header-button"]',
+  "[data-testid='spark-thinking-steps-header']",
+  "[data-testid='chat-turn-thinking'] button",
+  "thinking-overlay .thoughts-header-button",
+  "model-thoughts button",
+  "thinking-overlay button",
+  '[data-test-id*="thought" i] button',
+  '[data-test-id*="thinking" i] button',
+  '[class*="thoughts-header" i] button',
+  '[class*="thought-header" i] button',
+  '[class*="thinking-header" i] button',
+  '[class*="thinking-toggle" i]',
+] as const;
+
+export const THINKING_HEADER_SELECTORS = [
+  "thought-header",
+  "model-thoughts .thoughts-header",
+  "[data-testid='chat-turn-thinking']",
+  "[data-testid='spark-thinking-steps']",
+  "thinking-overlay .thoughts-header",
+  '[class*="thoughts-header" i]',
+  '[class*="thought-header" i]',
+  '[class*="thinking-header" i]',
+] as const;
+
+export const THINKING_LABEL_RE =
+  /^(?:thinking|thought|show thinking|hide thinking|finished thinking|思考|正在思考|思考过程|思考中|推理)/i;
+
+export const FALLBACK_HEADER_SELECTORS = [
+  ".response-header",
+  ".model-response-header",
+  ".response-container-header",
+  "[data-testid='chat-turn-header']",
+  "[data-testid='model-response-header']",
+] as const;
+
+/** Format an elapsed duration in milliseconds as a compact human-readable string. */
+export function formatElapsed(ms: number, showTenths = true): string {
+  const clamped = Number.isFinite(ms) && ms > 0 ? ms : 0;
+
+  if (showTenths && clamped < 60_000) {
+    const tenths = Math.round(clamped / 100);
+    if (tenths < 600) {
+      return `${(tenths / 10).toFixed(1)}s`;
+    }
+    const mins = Math.floor(tenths / 600);
+    const secs = Math.floor((tenths % 600) / 10);
+    return `${mins}m ${secs}s`;
+  }
+
+  const totalSec = Math.floor(clamped / 1000);
+  if (totalSec < 60) return `${totalSec}s`;
+
+  const hrs = Math.floor(totalSec / 3600);
+  const mins = Math.floor((totalSec % 3600) / 60);
+  const secs = totalSec % 60;
+  return hrs > 0 ? `${hrs}h ${mins}m ${secs}s` : `${mins}m ${secs}s`;
+}
+
+/**
+ * Find the best anchor inside a response/turn to place the timer badge directly
+ * to the right of Gemini's thinking header (falling back to the response header
+ * until the thinking block mounts).
+ */
+export function findThinkingAnchor(root: ParentNode | null | undefined): ThinkingAnchor | null {
+  if (!root || typeof root.querySelector !== "function") return null;
+
+  for (const sel of THINKING_BUTTON_SELECTORS) {
+    const el = root.querySelector<HTMLElement>(sel);
+    if (el) return { el, mode: "after", isThinking: true };
+  }
+  for (const sel of THINKING_HEADER_SELECTORS) {
+    const el = root.querySelector<HTMLElement>(sel);
+    if (el) return { el, mode: "inside", isThinking: true };
+  }
+  if (typeof root.querySelectorAll === "function") {
+    try {
+      const anchorExcludeSel =
+        "user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, pre, code, blockquote, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer";
+      for (const el of root.querySelectorAll<HTMLElement>("button, [role='button']")) {
+        if (el.closest?.(anchorExcludeSel)) continue;
+        const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
+          return { el, mode: "after", isThinking: true };
+        }
+      }
+    } catch {
+      /* ignore test mocks without selector support */
+    }
+  }
+  for (const sel of FALLBACK_HEADER_SELECTORS) {
+    const el = root.querySelector<HTMLElement>(sel);
+    if (el) return { el, mode: "inside", isThinking: false };
+  }
+  return null;
+}
+
+/** Place `badge` relative to `anchor` without redundant DOM moves. */
+export function placeTimerBadge(anchor: ThinkingAnchor, badge: HTMLElement): boolean {
+  if (!anchor?.el || !badge) return false;
+
+  if (anchor.mode === "after") {
+    if (badge.previousElementSibling === anchor.el && badge.parentNode === anchor.el.parentNode) {
+      return true;
+    }
+    if (typeof anchor.el.insertAdjacentElement === "function") {
+      anchor.el.insertAdjacentElement("afterend", badge);
+      return true;
+    }
+    if (typeof anchor.el.after === "function") {
+      anchor.el.after(badge);
+      return true;
+    }
+    return false;
+  }
+
+  if (badge.parentNode === anchor.el && anchor.el.lastElementChild === badge) {
+    return true;
+  }
+  anchor.el.append(badge);
+  return true;
+}
+
+/**
+ * True only when `badge` is still connected and sitting in the exact DOM position
+ * required by `anchor` (immediately AFTER `anchor.el` for `mode: "after"`, or as
+ * the last child inside `anchor.el` for `mode: "inside"`). Detects Island UI React
+ * reconciliations that replace or re-append `[data-testid="spark-thinking-steps-header"]`
+ * after an unmanaged `.ggpp-response-timer` sibling, leaving the pill on the left.
+ */
+export function isTimerBadgeCorrectlyPlaced(
+  badge: HTMLElement | null | undefined,
+  anchor: ThinkingAnchor | null | undefined,
+): boolean {
+  if (!badge || !anchor?.el) return false;
+  if (badge.isConnected === false || anchor.el.isConnected === false) return false;
+  if (anchor.mode === "after") {
+    return badge.parentNode === anchor.el.parentNode && badge.previousElementSibling === anchor.el;
+  }
+  return badge.parentNode === anchor.el && anchor.el.lastElementChild === badge;
+}
+
+interface ActiveTimer {
+  startAt: number;
+  convKey: string;
+  badge: HTMLElement;
+  anchoredToThinking: boolean;
+  anchor: ThinkingAnchor | null;
+  lastRehomeAt: number;
+  intervalId: ReturnType<typeof setInterval> | null;
+}
+
+const REHOME_THROTTLE_MS = 650;
+
+export function isStableTimerId(id: string | null | undefined): boolean {
+  if (!id) return false;
+  const s = id.trim();
+  if (!s) return false;
+  if (/(?:^|[-_])(?:r|c|rc)_[0-9a-f]{8,}(?:$|[-_])/i.test(s)) return true;
+  if (/^[0-9a-f]{12,}$/i.test(s)) return true;
+  if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(s)) return true;
+  if (/^(?:user-query|model-response|message-content|conversation-container|turn|cdk|mat|ng|mdc)(?:[-_]|$)/i.test(s)) {
+    return false;
+  }
+  return s.length >= 12 && /[a-z]/i.test(s) && /\d/.test(s);
+}
+
+function quickHash(text: string): number {
+  let h = 0;
+  for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return h;
+}
+
+export default definePlugin({
+  id: "responseTimer",
+  name: "ResponseTimer",
+  description:
+    "Show a live elapsed timer to the right of Gemini's thinking header while generating a reply.",
+  tags: ["Chat"],
+  icon: I.clock,
+  enabledByDefault: true,
+  liveSettings: true,
+  updated: "2026-12-12",
+  dependencies: ["gemini"],
+  settings: {
+    keepAfterComplete: {
+      type: "boolean",
+      label: "Keep elapsed time after completion",
+      description:
+        "Keep the final elapsed duration visible next to the thinking header once the reply finishes.",
+      default: true,
+    },
+    showTenths: {
+      type: "boolean",
+      label: "Show tenths of a second",
+      description: "Display one decimal place under one minute (e.g. 4.2s instead of 4s).",
+      default: true,
+    },
+  },
+  start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
+
+    ctx.css(`
+      .${TIMER_BADGE_CLASS} {
+        display: inline-flex;
+        align-items: center;
+        margin-inline-start: 8px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        font: 500 12px/18px var(--ggpp-font, "Google Sans Text", sans-serif);
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.01em;
+        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6));
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        white-space: nowrap;
+        user-select: none;
+        pointer-events: none;
+        vertical-align: middle;
+        flex-shrink: 0;
+      }
+      .${TIMER_BADGE_CLASS}[data-state="running"] {
+        color: var(--gem-sys-color--primary, var(--ggpp-accent, #8ab4f8));
+        background: color-mix(in srgb, currentColor 11%, transparent);
+      }
+      body.ggpp-immersive-open .${TIMER_BADGE_CLASS} { display: none !important; }
+      @media (max-width: 840px) {
+        :is(model-response, [data-test-id="model-response"]) :is(model-thoughts, thinking-overlay, thought-header, .thoughts-header, .response-header, .model-response-header, [data-testid="chat-turn-thinking"], [data-testid="spark-thinking-steps"]):has(> .${TIMER_BADGE_CLASS}) {
+          max-width: calc(100% - 18px);
+          box-sizing: border-box;
+        }
+        :is(model-response, [data-test-id="model-response"]) :is(button, [role="button"]):has(+ .${TIMER_BADGE_CLASS}) {
+          min-width: 0;
+          max-width: calc(100% - 68px);
+        }
+      }
+      @media (max-width: 560px) {
+        .${TIMER_BADGE_CLASS} {
+          margin-inline-start: 6px;
+          padding: 1px 6px;
+          font-size: 11px;
+        }
+      }
+    `);
+
+    const showTenths = () => ctx.settings.showTenths !== false;
+    const keepAfterComplete = () => ctx.settings.keepAfterComplete !== false;
+    const bucketOf = (cid: string | null | undefined) => cid || NEW_CONV_BUCKET;
+
+    let active: ActiveTimer | null = null;
+    /** Live start times preserved per conversation across chat switches. */
+    const runningByConv = new Map<string, number>();
+    /** Elapsed durations for background chats that finished while viewing another chat. */
+    const pendingCompletedByConv = new Map<string, number>();
+    /** Most recent completed turn start time per conversation so continuation legs keep the original startAt. */
+    const lastFinishedByConv = new Map<string, { startAt: number; finishedAt: number; respEl: HTMLElement | null; modelCount: number }>();
+    /** Persisted completed durations keyed by stable response/turn ID (or conversation fallback key). */
+    let durations: Record<string, number> = {};
+    const knownSidebarIds = new Set<string>();
+    const refreshSidebarIds = () => {
+      try {
+        for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) knownSidebarIds.add(id);
+      } catch {
+        /* ignore in test stubs */
+      }
+    };
+    refreshSidebarIds();
+    let saveTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastSendAt = 0;
+
+    const scheduleSaveDurations = () => {
+      if (!ctx.data?.set) return;
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        const keys = Object.keys(durations);
+        if (keys.length > MAX_STORED_DURATIONS) {
+          for (const k of keys.slice(0, keys.length - MAX_STORED_DURATIONS)) {
+            delete durations[k];
+          }
+        }
+        void ctx.data.set("durations", durations);
+      }, 400);
+    };
+
+    if (ctx.data?.get) {
+      void Promise.resolve(ctx.data.get<Record<string, number>>("durations", {}))
+        .then((loaded) => {
+          if (loaded && typeof loaded === "object") {
+            durations = { ...loaded, ...durations };
+            restoreCompletedBadges();
+          }
+        })
+        .catch(() => {});
+    }
+
+    const clearTimerInterval = (timer: ActiveTimer | null = active) => {
+      if (timer?.intervalId !== null && timer?.intervalId !== undefined) {
+        clearInterval(timer.intervalId);
+        timer.intervalId = null;
+      }
+    };
+
+    const findDoneBadge = (root: ParentNode): HTMLElement | null => {
+      try {
+        return root.querySelector?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`) ?? null;
+      } catch {
+        return null;
+      }
+    };
+
+    const pruneDuplicateBadgesInRoot = (root: ParentNode | null | undefined, keepBadge?: HTMLElement | null) => {
+      if (!root) return;
+      try {
+        root.querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
+          if (el !== keepBadge) el.remove();
+        });
+      } catch {
+        /* ignore in minimal DOM stubs */
+      }
+    };
+
+    const removeAllDoneBadges = () => {
+      try {
+        document.querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((el) => {
+          el.remove();
+        });
+      } catch {
+        /* ignore in minimal DOM stubs */
+      }
+    };
+
+    const normalizeTimerHex = (raw: string | null | undefined): string | null => {
+      if (!raw) return null;
+      const s = raw.trim();
+      const rMatch = s.match(/(?:^|[^a-z0-9])(?:r|rc)_([0-9a-f]{8,})(?:$|[^0-9a-f])/i);
+      if (rMatch) return rMatch[1].toLowerCase();
+      if (/^[0-9a-f]{12,}$/i.test(s)) return s.toLowerCase();
+      return null;
+    };
+
+    const extractOwnResponseIds = (el: HTMLElement): string[] => {
+      const ids: string[] = [];
+      const pushId = (raw: string | null | undefined) => {
+        if (!isStableTimerId(raw)) return;
+        const v = raw!.trim();
+        if (v && !ids.includes(v)) ids.push(v);
+      };
+      pushId(gemini.responseId?.(el) ?? null);
+      pushId(el.getAttribute?.("data-response-id"));
+      try {
+        const idEl = el.querySelector?.<HTMLElement>(
+          "[data-model-response-turn-id], [id^='message-content-id-'], [id^='model-response-message-content'], [data-response-id], [data-message-id]",
+        );
+        const raw =
+          idEl?.getAttribute?.("data-model-response-turn-id") ||
+          el.getAttribute?.("data-model-response-turn-id") ||
+          idEl?.getAttribute?.("data-response-id") ||
+          idEl?.getAttribute?.("data-message-id") ||
+          idEl?.id ||
+          el.id ||
+          "";
+        const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
+        pushId(cleaned);
+      } catch {
+        /* ignore mock without selector support */
+      }
+      return ids;
+    };
+
+    const extractRespStableKeys = (respEl: HTMLElement | null | undefined): string[] => {
+      if (!respEl) return [];
+      const keys: string[] = [];
+      const add = (k: string) => {
+        if (k && !keys.includes(k)) keys.push(k);
+      };
+      const turnEl = respEl.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
+      const inTurnModels =
+        turnEl && typeof turnEl.querySelectorAll === "function"
+          ? Array.from(turnEl.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse))
+          : [];
+      const inTurnIdx = Math.max(0, inTurnModels.indexOf(respEl));
+      const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
+      const multiInTurn = inTurnModels.length > 1;
+
+      const rawTurn =
+        turnEl?.id ||
+        turnEl?.getAttribute?.("data-turn-id") ||
+        respEl.getAttribute?.("data-turn-id") ||
+        "";
+      const turnTrim = isStableTimerId(rawTurn) ? rawTurn.trim() : "";
+      const turnHex = turnTrim ? normalizeTimerHex(turnTrim) : null;
+
+      // Prioritize respEl's own response IDs before turnEl-derived keys.
+      const ownIds = extractOwnResponseIds(respEl);
+      const siblingIds = multiInTurn
+        ? inTurnModels.filter((other) => other !== respEl).flatMap((other) => extractOwnResponseIds(other))
+        : [];
+      for (const id of ownIds) {
+        const hex = normalizeTimerHex(id);
+        const isShared =
+          multiInTurn &&
+          (siblingIds.includes(id) ||
+            (!!turnTrim && (id === turnTrim || (!!hex && !!turnHex && hex === turnHex))));
+        const idSuffix = isShared ? suffix : "";
+        if (hex) add(`hex:${hex}${idSuffix}`);
+        add(`r:${id}${idSuffix}`);
+      }
+
+      if (turnTrim) {
+        if (turnHex) add(`hex:${turnHex}${suffix}`);
+        add(`t:${turnTrim}${suffix}`);
+      }
+      return keys;
+    };
+
+    const extractRespFallbackKeys = (
+      respEl: HTMLElement | null | undefined,
+      convKeyStr: string,
+      allResponses?: HTMLElement[],
+    ): string[] => {
+      if (!respEl || !convKeyStr) return [];
+      const list = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
+      const idx = list.indexOf(respEl);
+      const rawText = (gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 180);
+      if (!rawText && idx < 0) return [];
+      if (rawText) {
+        const h = quickHash(rawText);
+        return [`${convKeyStr}:mh:${h}`, `${convKeyStr}:m:${h}#${Math.max(0, idx)}`];
+      }
+      return [`${convKeyStr}:idx:${idx}`];
+    };
+
+    const recordDurationForElement = (
+      hostEl: ParentNode | null | undefined,
+      convKeyStr: string,
+      elapsedMs: number,
+    ) => {
+      if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return;
+      let respEl: HTMLElement | null = null;
+      const asEl = hostEl as HTMLElement | null;
+      if (asEl) {
+        if (asEl.tagName?.toLowerCase() === "model-response" || asEl.matches?.(gemini.SEL.modelResponse)) respEl = asEl;
+        else respEl = asEl.closest?.<HTMLElement>(gemini.SEL.modelResponse) ?? asEl.querySelector?.<HTMLElement>(gemini.SEL.modelResponse) ?? null;
+      }
+      if (!respEl) {
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        respEl = responses[responses.length - 1] ?? null;
+      }
+      const stables = extractRespStableKeys(respEl);
+      const fallbacks = extractRespFallbackKeys(respEl, convKeyStr);
+      for (const k of stables) durations[k] = elapsedMs;
+      for (const k of fallbacks) durations[k] = elapsedMs;
+      if (stables.length || fallbacks.length) scheduleSaveDurations();
+    };
+
+    const isStaleBeforeLatestUser = (node: ParentNode): boolean => {
+      if (!gemini.SEL.userQuery) return false;
+      const users = gemini
+        .qa(gemini.SEL.userQuery)
+        .filter((u) => (typeof gemini.hasUserPromptContent === "function" ? gemini.hasUserPromptContent(u) : true));
+      const lastUser = users[users.length - 1];
+      if (!lastUser || node === lastUser) return false;
+      if (typeof (node as Node).contains === "function" && (node as Node).contains(lastUser)) return false;
+      if (typeof lastUser.compareDocumentPosition === "function") {
+        const pos = lastUser.compareDocumentPosition(node as Node);
+        // Reject nodes that precede the latest user query in document order (previous turn).
+        if (pos & 2 /* DOCUMENT_POSITION_PRECEDING */) return true;
+      }
+      return false;
+    };
+
+    const candidateRoots = (preferredRoot?: ParentNode | null, allowExistingDone = false): ParentNode[] => {
+      const roots: ParentNode[] = [];
+      const push = (node: ParentNode | null | undefined) => {
+        if (!node || roots.includes(node)) return;
+        if (isStaleBeforeLatestUser(node)) return;
+        if (!allowExistingDone && findDoneBadge(node)) return;
+        roots.push(node);
+      };
+      // Prefer the newest conversation turn first so a new timer never attaches to the previous turn's response.
+      const turns = gemini.qa(gemini.SEL.conversationTurn);
+      if (turns.length > 0) push(turns[turns.length - 1]);
+      push(preferredRoot);
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      if (responses.length > 0) push(responses[responses.length - 1]);
+      return roots;
+    };
+
+    const attachBadge = (
+      timer: ActiveTimer,
+      preferredRoot?: ParentNode | null,
+      allowReactivate = false,
+    ): boolean => {
+      for (const root of candidateRoots(preferredRoot, false)) {
+        const anchor = findThinkingAnchor(root);
+        if (!anchor) continue;
+        if (placeTimerBadge(anchor, timer.badge)) {
+          timer.anchoredToThinking = anchor.isThinking;
+          timer.anchor = anchor;
+          pruneDuplicateBadgesInRoot(root, timer.badge);
+          return true;
+        }
+      }
+      if (allowReactivate) {
+        for (const root of candidateRoots(preferredRoot, true)) {
+          const existingDone = findDoneBadge(root);
+          const anchor = findThinkingAnchor(root);
+          if (!anchor) continue;
+          if (existingDone && existingDone !== timer.badge) {
+            existingDone.remove();
+          }
+          if (placeTimerBadge(anchor, timer.badge)) {
+            timer.anchoredToThinking = anchor.isThinking;
+            timer.anchor = anchor;
+            pruneDuplicateBadgesInRoot(root, timer.badge);
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+
+    const createBadgeEl = (state: "running" | "done", elapsedMs: number): HTMLElement => {
+      const badge = document.createElement("span");
+      badge.className = TIMER_BADGE_CLASS;
+      badge.dataset.state = state;
+      if (state === "done") badge.dataset.elapsedMs = String(elapsedMs);
+      badge.setAttribute("aria-live", "off");
+      badge.textContent = formatElapsed(elapsedMs, showTenths());
+      return badge;
+    };
+
+    const restoreCompletedBadges = () => {
+      if (!keepAfterComplete()) {
+        removeAllDoneBadges();
+        return;
+      }
+      const cid = gemini.route().conversationId;
+      const cKey = bucketOf(cid);
+      const kept = new Set<HTMLElement>();
+      if (active?.badge) kept.add(active.badge);
+      const pruneUnkept = () => {
+        try {
+          document.querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
+            if (!kept.has(el)) el.remove();
+          });
+        } catch {
+          /* ignore in minimal DOM stubs */
+        }
+      };
+
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      if (responses.length === 0) {
+        pruneUnkept();
+        return;
+      }
+
+      const lastResp = responses[responses.length - 1];
+
+      // Apply any background completion recorded while viewing another chat to the latest response.
+      if (cid && pendingCompletedByConv.has(cid) && !gemini.isGenerating() && !isStaleBeforeLatestUser(lastResp)) {
+        const pendingMs = pendingCompletedByConv.get(cid)!;
+        pendingCompletedByConv.delete(cid);
+        recordDurationForElement(lastResp, cKey, pendingMs);
+      }
+
+      let backfilledAny = false;
+      for (let i = 0; i < responses.length; i++) {
+        const resp = responses[i];
+        const turn = resp.closest?.<HTMLElement>(gemini.SEL.conversationTurn) ?? resp;
+        const turnModelCount =
+          turn !== resp && typeof turn.querySelectorAll === "function"
+            ? turn.querySelectorAll(gemini.SEL.modelResponse).length
+            : 1;
+        const multiInTurn = turnModelCount > 1;
+        const badgeScope = multiInTurn ? resp : turn;
+        const isLast = i === responses.length - 1;
+
+        // Leave the actively generating response's live running badge untouched.
+        if (
+          active &&
+          (resp === active.badge.parentNode ||
+            (typeof resp.contains === "function" && resp.contains(active.badge)) ||
+            (!multiInTurn &&
+              (turn === active.badge.parentNode ||
+                (typeof turn.contains === "function" && turn.contains(active.badge)))))
+        ) {
+          continue;
+        }
+        if (isLast && !isStaleBeforeLatestUser(resp) && gemini.isGenerating() && runningByConv.has(cKey)) {
+          continue;
+        }
+
+        const stables = extractRespStableKeys(resp);
+        let fallbacksCache: string[] | null = null;
+        const getFallbacks = () => (fallbacksCache ??= extractRespFallbackKeys(resp, cKey, responses));
+        const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
+        const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 ? tsDurRaw : undefined;
+        const existing = multiInTurn ? findDoneBadge(resp) : (findDoneBadge(turn) ?? findDoneBadge(resp));
+        if (existing) {
+          kept.add(existing);
+          let savedMs = Number(existing.dataset.elapsedMs);
+          if (tsDur !== undefined && (!Number.isFinite(savedMs) || Math.abs(savedMs - tsDur) > 65_000)) {
+            savedMs = tsDur;
+            existing.dataset.elapsedMs = String(tsDur);
+            existing.textContent = formatElapsed(tsDur, showTenths());
+            for (const k of [...stables, ...getFallbacks()]) {
+              durations[k] = tsDur;
+              backfilledAny = true;
+            }
+          } else if (Number.isFinite(savedMs)) {
+            for (const k of stables) {
+              if (durations[k] === undefined) {
+                durations[k] = savedMs;
+                backfilledAny = true;
+              }
+            }
+          }
+          const anchor = multiInTurn ? findThinkingAnchor(resp) : (findThinkingAnchor(turn) ?? findThinkingAnchor(resp));
+          if (anchor) {
+            placeTimerBadge(anchor, existing);
+            pruneDuplicateBadgesInRoot(badgeScope, existing);
+          }
+          continue;
+        }
+
+        let elapsedMs: number | undefined;
+        for (const k of stables) {
+          if (durations[k] !== undefined) {
+            elapsedMs = durations[k];
+            break;
+          }
+        }
+        if (elapsedMs === undefined) {
+          for (const k of getFallbacks()) {
+            if (durations[k] !== undefined) {
+              elapsedMs = durations[k];
+              break;
+            }
+          }
+        }
+        if (tsDur !== undefined && (elapsedMs === undefined || Math.abs(elapsedMs - tsDur) > 65_000)) {
+          elapsedMs = tsDur;
+          for (const k of [...stables, ...getFallbacks()]) {
+            durations[k] = tsDur;
+            backfilledAny = true;
+          }
+        }
+        if (elapsedMs === undefined) continue;
+
+        for (const k of stables) {
+          if (durations[k] === undefined) {
+            durations[k] = elapsedMs;
+            backfilledAny = true;
+          }
+        }
+
+        const anchor = multiInTurn ? findThinkingAnchor(resp) : (findThinkingAnchor(turn) ?? findThinkingAnchor(resp));
+        if (!anchor) continue;
+        const badge = createBadgeEl("done", elapsedMs);
+        placeTimerBadge(anchor, badge);
+        pruneDuplicateBadgesInRoot(badgeScope, badge);
+        kept.add(badge);
+      }
+
+      pruneUnkept();
+      if (backfilledAny) scheduleSaveDurations();
+    };
+
+    /** Pause the DOM interval when switching away without losing the conversation's running `startAt`. */
+    const detachActiveView = () => {
+      if (!active) return;
+      clearTimerInterval(active);
+      active.badge.remove();
+      active = null;
+    };
+
+    const needsBadgeRehome = (timer: ActiveTimer): boolean => {
+      if (!timer.badge.isConnected || !timer.anchoredToThinking || !timer.anchor) return true;
+      // Upgrade container-attached badges (e.g. [data-testid="spark-thinking-steps"] before
+      // spark-thinking-steps-header mounts) as soon as the header button appears.
+      if (timer.anchor.mode !== "after") return true;
+      return !isTimerBadgeCorrectlyPlaced(timer.badge, timer.anchor);
+    };
+
+    const maybeRehomeActive = (now: number) => {
+      if (!active || now - active.lastRehomeAt < REHOME_THROTTLE_MS) return;
+      active.lastRehomeAt = now;
+      if (needsBadgeRehome(active)) {
+        attachBadge(active, null, true);
+      }
+    };
+
+    const tick = () => {
+      if (!active) return;
+      const currentKey = bucketOf(gemini.route().conversationId);
+      if (currentKey !== active.convKey) {
+        detachActiveView();
+        return;
+      }
+      const now = Date.now();
+      const text = formatElapsed(now - active.startAt, showTenths());
+      if (active.badge.textContent !== text) {
+        active.badge.textContent = text;
+      }
+      maybeRehomeActive(now);
+    };
+
+    const startInterval = () => {
+      if (!active || active.intervalId !== null || document.hidden) return;
+      const stepMs = showTenths() ? 100 : 1000;
+      active.intervalId = setInterval(tick, stepMs);
+    };
+
+    const startTimer = (ev?: ResponseEvent) => {
+      const now = Date.now();
+      const currentKey = bucketOf(gemini.route().conversationId);
+      const hadRecentSend = lastSendAt > 0 && now - lastSendAt <= 4000;
+
+      // Determine whether an existing done badge in the current turn should be reactivated
+      // (e.g. a multi-step MCP/connector tool call resumed after a brief Stop-button gap).
+      let reactivatedElapsed = 0;
+      if (!hadRecentSend) {
+        for (const root of candidateRoots(null, true)) {
+          const done = findDoneBadge(root);
+          if (done) {
+            const ms = Number(done.dataset.elapsedMs);
+            if (Number.isFinite(ms) && ms > 0) {
+              reactivatedElapsed = ms;
+              break;
+            }
+          }
+        }
+      }
+
+      const lastFinished = !hadRecentSend ? lastFinishedByConv.get(currentKey) : undefined;
+      if (hadRecentSend) lastFinishedByConv.delete(currentKey);
+      const currentResponses = gemini.qa(gemini.SEL.modelResponse);
+      const latestResp = currentResponses[currentResponses.length - 1] ?? null;
+      const mountedNewResponse =
+        !!lastFinished &&
+        (currentResponses.length > lastFinished.modelCount ||
+          (latestResp !== null && lastFinished.respEl !== null && latestResp !== lastFinished.respEl));
+
+      let startAt: number;
+      const preserved = runningByConv.get(currentKey);
+      if (!hadRecentSend && preserved !== undefined) {
+        startAt = preserved;
+      } else if (ev?.resumed && typeof ev.startedAt === "number" && ev.startedAt > 0) {
+        startAt = ev.startedAt;
+      } else if (
+        !hadRecentSend &&
+        !mountedNewResponse &&
+        lastFinished &&
+        now - lastFinished.finishedAt <= 600_000 &&
+        lastFinished.startAt > 0
+      ) {
+        startAt = lastFinished.startAt;
+      } else if (!hadRecentSend && reactivatedElapsed > 0) {
+        startAt = now - reactivatedElapsed;
+      } else if (typeof ev?.startedAt === "number" && ev.startedAt > 0 && now - ev.startedAt <= 600_000 && !hadRecentSend) {
+        startAt = ev.startedAt;
+      } else {
+        startAt = now;
+      }
+
+      if (hadRecentSend) lastSendAt = 0;
+      runningByConv.set(currentKey, startAt);
+
+      if (active) detachActiveView();
+
+      const badge = createBadgeEl("running", Math.max(0, now - startAt));
+
+      active = {
+        startAt,
+        convKey: currentKey,
+        badge,
+        anchoredToThinking: false,
+        anchor: null,
+        lastRehomeAt: now,
+        intervalId: null,
+      };
+
+      attachBadge(active, null, reactivatedElapsed > 0 || preserved !== undefined || !!ev?.resumed);
+      startInterval();
+    };
+
+    const findSidebarRow = (id: string | null | undefined): Element | null => {
+      if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow || !gemini.SEL?.conversationLink) return null;
+      return (
+        gemini.qa(gemini.SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.includes(id)) ??
+        null
+      );
+    };
+
+    const finishTimer = (ev?: ResponseEvent) => {
+      const currentKey = bucketOf(gemini.route().conversationId);
+      const evKey = ev?.conversationId ? ev.conversationId : currentKey;
+      if (!ev?.error && !ev?.interrupted && evKey === currentKey && gemini.isGenerating()) {
+        if (!active) {
+          startTimer({
+            conversationId: ev?.conversationId ?? gemini.route().conversationId,
+            title: ev?.title ?? "",
+            hidden: document.hidden,
+            startedAt: runningByConv.get(currentKey) ?? ev?.startedAt,
+            resumed: true,
+          });
+        }
+        return;
+      }
+      const savedStart = runningByConv.get(evKey) ?? runningByConv.get(currentKey);
+      runningByConv.delete(evKey);
+      if (evKey === currentKey) runningByConv.delete(currentKey);
+
+      if (!active) {
+        if (ev?.conversationId && typeof ev.duration === "number" && ev.duration > 0) {
+          pendingCompletedByConv.set(ev.conversationId, ev.duration);
+        }
+        return;
+      }
+      const cur = active;
+      clearTimerInterval(cur);
+      active = null;
+
+      if (currentKey !== cur.convKey) {
+        cur.badge.remove();
+        return;
+      }
+
+      const effectiveStart = cur.startAt > 0 ? cur.startAt : (savedStart ?? 0);
+      const elapsedMs = Math.max(
+        0,
+        Number.isFinite(ev?.duration) && effectiveStart <= 0
+          ? Number(ev?.duration)
+          : Date.now() - effectiveStart,
+      );
+
+      if (needsBadgeRehome(cur)) {
+        attachBadge(cur, null, true);
+      }
+
+      if (effectiveStart > 0) {
+        const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
+        const finishedRespEl =
+          cur.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ??
+          responsesAtFinish[responsesAtFinish.length - 1] ??
+          null;
+        lastFinishedByConv.set(cur.convKey, {
+          startAt: effectiveStart,
+          finishedAt: Date.now(),
+          respEl: finishedRespEl,
+          modelCount: responsesAtFinish.length,
+        });
+      }
+      recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs);
+
+      if (!keepAfterComplete()) {
+        cur.badge.remove();
+        removeAllDoneBadges();
+        return;
+      }
+
+      cur.badge.dataset.state = "done";
+      cur.badge.dataset.elapsedMs = String(elapsedMs);
+      cur.badge.textContent = formatElapsed(elapsedMs, showTenths());
+    };
+
+    const onVisibilityChange = () => {
+      if (!active) return;
+      if (document.hidden) {
+        clearTimerInterval(active);
+      } else {
+        tick();
+        startInterval();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange, { signal: ctx.signal });
+    document.addEventListener(
+      "keydown",
+      (e: KeyboardEvent) => {
+        if (
+          e.key === "Enter" &&
+          !e.shiftKey &&
+          !e.altKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.isComposing &&
+          e.keyCode !== 229
+        ) {
+          const ed = typeof gemini.editor === "function" ? gemini.editor() : null;
+          if (!ed || !e.target || ed.contains(e.target as Node)) lastSendAt = Date.now();
+        }
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener(
+      "click",
+      (e: MouseEvent) => {
+        const t = eventElement(e.target);
+        const btn = t?.closest?.<HTMLElement>(
+          `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送']`,
+        );
+        if (btn && !btn.className?.toString().includes("ggpp-") && isActionableSendButton(btn)) lastSendAt = Date.now();
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    ctx.on("gemini:send", () => {
+      lastSendAt = Date.now();
+      lastFinishedByConv.delete(bucketOf(gemini.route().conversationId));
+    });
+
+    ctx.on("ggpp:response-duration", () => restoreCompletedBadges());
+    ctx.on("gemini:response-start", (ev?: ResponseEvent) => startTimer(ev));
+    ctx.on("gemini:generating", (on: boolean) => {
+      if (on && !active) {
+        startTimer();
+      } else if (!on && active && !gemini.isGenerating()) {
+        // Clear stale live timer if generation stopped without emitting gemini:response-end (e.g. route-mount flicker).
+        runningByConv.delete(active.convKey);
+        detachActiveView();
+      }
+    });
+    ctx.on("gemini:response-end", (ev: ResponseEvent) => finishTimer(ev));
+    ctx.on("gemini:response-left", (ev: ResponseEvent) => {
+      if (ev?.conversationId && typeof ev.startedAt === "number" && ev.startedAt > 0) {
+        runningByConv.set(ev.conversationId, ev.startedAt);
+      }
+    });
+    ctx.on("gemini:response-elsewhere", (ev: ResponseEvent) => {
+      if (!ev?.conversationId) return;
+      if (
+        !ev.error &&
+        ((ev.conversationId === gemini.route().conversationId && gemini.isGenerating()) ||
+          rowShowsNativeSpinner(findSidebarRow(ev.conversationId)))
+      ) {
+        return;
+      }
+      const savedStart = runningByConv.get(ev.conversationId);
+      runningByConv.delete(ev.conversationId);
+      const dur =
+        typeof ev.duration === "number" && ev.duration > 0
+          ? ev.duration
+          : savedStart
+            ? Math.max(0, Date.now() - savedStart)
+            : 0;
+      if (dur > 0) pendingCompletedByConv.set(ev.conversationId, dur);
+    });
+    ctx.on("gemini:response-lost", (ev: ResponseEvent) => {
+      if (ev?.conversationId) runningByConv.delete(ev.conversationId);
+    });
+    ctx.on("gemini:route", (payload?: { route?: Route; prev?: Route }) => {
+      const prevId = payload?.prev?.conversationId;
+      const nextId = payload?.route?.conversationId ?? gemini.route().conversationId;
+
+      // Brand-new chat created from /app adopts its server-assigned conversationId without losing its timer.
+      if (prevId === null && nextId && !knownSidebarIds.has(nextId)) {
+        const newStart = runningByConv.get(NEW_CONV_BUCKET);
+        if (newStart !== undefined) {
+          runningByConv.set(nextId, newStart);
+          runningByConv.delete(NEW_CONV_BUCKET);
+        }
+        for (const k of Object.keys(durations)) {
+          if (k.startsWith(`${NEW_CONV_BUCKET}:`)) {
+            durations[`${nextId}:${k.slice(NEW_CONV_BUCKET.length + 1)}`] = durations[k];
+            delete durations[k];
+          }
+        }
+        if (active && active.convKey === NEW_CONV_BUCKET) {
+          active.convKey = nextId;
+          refreshSidebarIds();
+          knownSidebarIds.add(nextId);
+          return;
+        }
+      }
+      refreshSidebarIds();
+      if (nextId) knownSidebarIds.add(nextId);
+
+      const currentKey = bucketOf(nextId);
+      if (active && currentKey !== active.convKey) {
+        detachActiveView();
+      }
+      if (!active && (gemini.isGenerating() || (nextId && runningByConv.has(nextId) && gemini.isGenerating()))) {
+        startTimer({ conversationId: nextId, title: "", hidden: document.hidden, startedAt: runningByConv.get(currentKey), resumed: runningByConv.has(currentKey) });
+      }
+      restoreCompletedBadges();
+      if (typeof ctx.setTimeout === "function") {
+        ctx.setTimeout(restoreCompletedBadges, 350);
+      }
+    });
+
+    const onResponseMount = (el: HTMLElement) => {
+      const currentKey = bucketOf(gemini.route().conversationId);
+      if (!active && gemini.isGenerating()) {
+        startTimer({
+          conversationId: gemini.route().conversationId,
+          title: "",
+          hidden: document.hidden,
+          startedAt: runningByConv.get(currentKey),
+          resumed: runningByConv.has(currentKey),
+        });
+      }
+      if (active) {
+        if (currentKey !== active.convKey) {
+          detachActiveView();
+        } else {
+          const root = el.closest?.(gemini.SEL.conversationTurn) ?? el.closest?.(gemini.SEL.modelResponse) ?? el;
+          active.lastRehomeAt = Date.now();
+          attachBadge(active, root, runningByConv.has(currentKey));
+        }
+      }
+      restoreCompletedBadges();
+      if (typeof ctx.setTimeout === "function") {
+        ctx.setTimeout(restoreCompletedBadges, 140);
+      }
+    };
+
+    ctx.cleanup(gemini.watch(gemini.SEL.thoughts, onResponseMount));
+    ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, onResponseMount));
+
+    ctx.on("settings:responseTimer", () => {
+      if (active) {
+        clearTimerInterval(active);
+        tick();
+        startInterval();
+      }
+      const keep = keepAfterComplete();
+      const tenths = showTenths();
+      document.querySelectorAll<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((el) => {
+        if (!keep) {
+          el.remove();
+          return;
+        }
+        const saved = Number(el.dataset.elapsedMs);
+        if (Number.isFinite(saved)) {
+          el.textContent = formatElapsed(saved, tenths);
+        }
+      });
+      if (keep) {
+        restoreCompletedBadges();
+      }
+    });
+
+    if (gemini.isGenerating()) {
+      startTimer();
+    } else {
+      restoreCompletedBadges();
+    }
+
+    ctx.cleanup(() => {
+      clearTimeout(saveTimer);
+      clearTimerInterval(active);
+      active = null;
+      runningByConv.clear();
+      pendingCompletedByConv.clear();
+      document.querySelectorAll(`.${TIMER_BADGE_CLASS}`).forEach((el) => el.remove());
+    });
+  },
+});

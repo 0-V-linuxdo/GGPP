@@ -1,0 +1,321 @@
+import { expect, test } from "bun:test";
+import {
+  cleanNativeQuoteText,
+  clearComposerNativeQuote,
+  findComposerNativeQuoteEl,
+  readComposerNativeQuote,
+} from "./quoteHelper";
+
+/** Zero-dependency mock DOM node supporting CSS selector matching, tree traversal, cloneNode, remove, and click. */
+class MockEl {
+  tagName: string;
+  id = "";
+  className = "";
+  attrs: Record<string, string> = {};
+  ownText = "";
+  children: MockEl[] = [];
+  parentElement: MockEl | null = null;
+  hidden = false;
+  title = "";
+  style: Record<string, string> = {};
+  clicks = 0;
+  onClick?: () => void;
+
+  constructor(
+    tagName: string,
+    opts?: {
+      id?: string;
+      className?: string;
+      attrs?: Record<string, string>;
+      text?: string;
+      hidden?: boolean;
+      title?: string;
+      style?: Record<string, string>;
+      onClick?: () => void;
+    },
+    children: MockEl[] = [],
+  ) {
+    this.tagName = tagName.toUpperCase();
+    if (opts?.id) this.id = opts.id;
+    if (opts?.className) this.className = opts.className;
+    if (opts?.attrs) this.attrs = { ...opts.attrs };
+    if (opts?.text) this.ownText = opts.text;
+    if (opts?.hidden) this.hidden = opts.hidden;
+    if (opts?.title) this.title = opts.title;
+    if (opts?.style) this.style = { ...opts.style };
+    if (opts?.onClick) this.onClick = opts.onClick;
+    for (const c of children) this.append(c);
+  }
+
+  append(...nodes: MockEl[]): this {
+    for (const n of nodes) {
+      n.parentElement = this;
+      this.children.push(n);
+    }
+    return this;
+  }
+
+  remove(): void {
+    if (!this.parentElement) return;
+    const idx = this.parentElement.children.indexOf(this);
+    if (idx >= 0) this.parentElement.children.splice(idx, 1);
+    this.parentElement = null;
+  }
+
+  click(): void {
+    this.clicks += 1;
+    this.onClick?.();
+  }
+
+  get previousElementSibling(): MockEl | null {
+    if (!this.parentElement) return null;
+    const idx = this.parentElement.children.indexOf(this);
+    return idx > 0 ? this.parentElement.children[idx - 1] : null;
+  }
+
+  get textContent(): string {
+    if (!this.children.length) return this.ownText;
+    return [this.ownText, ...this.children.map((c) => c.textContent)].filter(Boolean).join(" ");
+  }
+
+  getAttribute(name: string): string | null {
+    if (name === "id") return this.id || null;
+    if (name === "class") return this.className || null;
+    if (name === "title") return this.title || this.attrs.title || null;
+    return name in this.attrs ? this.attrs[name] : null;
+  }
+
+  matches(selector: string): boolean {
+    return selector
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean)
+      .some((part) => this.matchesSingle(part));
+  }
+
+  private matchesSingle(part: string): boolean {
+    // Handle simple tag / #id / .class / [attr='val'] / [attr*='val' i] / [attr]
+    const tokens = part.match(/(?:#[\w-]+|\.[\w-]+|\[[^\]]+\]|^[a-zA-Z][\w-]*)/g);
+    if (!tokens || tokens.join("") !== part) return false;
+    for (const tok of tokens) {
+      if (tok.startsWith("#")) {
+        if (this.id !== tok.slice(1)) return false;
+      } else if (tok.startsWith(".")) {
+        const cls = tok.slice(1);
+        if (!this.className.split(/\s+/).includes(cls)) return false;
+      } else if (tok.startsWith("[")) {
+        const m = tok.match(/^\[([\w-]+)(?:([*]?)=['"]([^'"]*)['"](?:\s+i)?)?\]$/i);
+        if (!m) return false;
+        const [, attrName, op, val] = m;
+        const actual = this.getAttribute(attrName);
+        if (actual === null) return false;
+        if (val !== undefined) {
+          const ci = /\s+i\]$/i.test(tok);
+          const a = ci ? actual.toLowerCase() : actual;
+          const v = ci ? val.toLowerCase() : val;
+          if (op === "*") {
+            if (!a.includes(v)) return false;
+          } else if (a !== v) {
+            return false;
+          }
+        }
+      } else {
+        if (this.tagName !== tok.toUpperCase()) return false;
+      }
+    }
+    return true;
+  }
+
+  closest(selector: string): MockEl | null {
+    let cur: MockEl | null = this;
+    while (cur) {
+      if (cur.matches(selector)) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  querySelectorAll(selector: string): MockEl[] {
+    const out: MockEl[] = [];
+    const walk = (node: MockEl) => {
+      for (const c of node.children) {
+        if (c.matches(selector)) out.push(c);
+        walk(c);
+      }
+    };
+    walk(this);
+    return out;
+  }
+
+  querySelector(selector: string): MockEl | null {
+    return this.querySelectorAll(selector)[0] ?? null;
+  }
+
+  cloneNode(deep = false): MockEl {
+    const cloned = new MockEl(this.tagName, {
+      id: this.id,
+      className: this.className,
+      attrs: this.attrs,
+      text: this.ownText,
+      hidden: this.hidden,
+      title: this.title,
+      style: this.style,
+    });
+    if (deep) {
+      for (const c of this.children) cloned.append(c.cloneNode(true));
+    }
+    return cloned;
+  }
+}
+
+const asEl = (node: MockEl): Element => node as unknown as Element;
+
+test("cleanNativeQuoteText strips icon ligatures, leading arrows, NBSP, and zero-width chars while preserving multiline quotes", () => {
+  expect(cleanNativeQuoteText("subdirectory_arrow_right  ↳  first\u00a0line\u200b\n\n\nsecond line  close")).toBe(
+    "first line\n\nsecond line",
+  );
+  expect(cleanNativeQuoteText("format_quote   ")).toBe("");
+});
+
+test("skips earlier empty or ignored quote matches and finds the real native quote pill via querySelectorAll", () => {
+  const ggppQuote = new MockEl("div", { className: "ggpp-q-quote", text: "queued item quote" });
+  const emptyHiddenQuote = new MockEl("quoted-text", { hidden: true, text: "stale hidden" });
+  const emptyPlaceholder = new MockEl("div", { className: "quote-container", text: "   " });
+  const realQuote = new MockEl("div", { className: "quote-bar" }, [
+    new MockEl("mat-icon", { attrs: { fonticon: "subdirectory_arrow_right" }, text: "subdirectory_arrow_right" }),
+    new MockEl("span", { text: "Actual native quote" }),
+    new MockEl("button", { attrs: { "aria-label": "Remove quote" }, text: "close" }),
+  ]);
+  const editor = new MockEl("rich-textarea", {}, [
+    new MockEl("div", { className: "ql-editor" }, [new MockEl("div", { className: "quote-preview", text: "inside editor" })]),
+  ]);
+
+  const composer = new MockEl("input-container", {}, [
+    ggppQuote,
+    emptyHiddenQuote,
+    emptyPlaceholder,
+    realQuote,
+    new MockEl("input-area-v2", {}, [editor]),
+  ]);
+
+  expect(findComposerNativeQuoteEl(asEl(composer))).toBe(realQuote as unknown as HTMLElement);
+  expect(readComposerNativeQuote(asEl(composer))).toBe("Actual native quote");
+});
+
+test("finds native quote pill mounted outside input-area-v2 inside input-container even when passed input-area-v2", () => {
+  const quotePill = new MockEl("selection-quote", {}, [new MockEl("span", { text: "Quoted from outer container" })]);
+  const inputAreaV2 = new MockEl("input-area-v2", {}, [new MockEl("rich-textarea")]);
+  new MockEl("input-container", {}, [quotePill, inputAreaV2]);
+
+  expect(readComposerNativeQuote(asEl(inputAreaV2))).toBe("Quoted from outer container");
+});
+
+test("finds native quote pill mounted as a sibling bar directly above input-container while ignoring chat history", () => {
+  const chatHistory = new MockEl("chat-history", {}, [
+    new MockEl("model-response", {}, [new MockEl("quoted-text", { text: "History quote must be ignored" })]),
+  ]);
+  const siblingQuoteBar = new MockEl("reply-preview", {}, [
+    new MockEl("span", { className: "google-symbols", text: "subdirectory_arrow_right" }),
+    new MockEl("span", { text: "Sibling bar quote" }),
+    new MockEl("button", { attrs: { "aria-label": "Close" } }),
+  ]);
+  const composer = new MockEl("input-container", {}, [new MockEl("input-area-v2", {}, [new MockEl("rich-textarea")])]);
+  new MockEl("div", { className: "bottom-container" }, [chatHistory, siblingQuoteBar, composer]);
+
+  expect(findComposerNativeQuoteEl(asEl(composer))).toBe(siblingQuoteBar as unknown as HTMLElement);
+  expect(readComposerNativeQuote(asEl(composer))).toBe("Sibling bar quote");
+});
+
+test("ignores chat history quotes when no composer quote pill exists", () => {
+  const chatHistory = new MockEl("infinite-scroller", {}, [
+    new MockEl("user-query", {}, [new MockEl("div", { className: "quoted-text", text: "Old user quote" })]),
+  ]);
+  const composer = new MockEl("input-container", {}, [new MockEl("input-area-v2", {}, [new MockEl("rich-textarea")])]);
+  new MockEl("div", { className: "chat-window-content" }, [chatHistory, composer]);
+
+  expect(findComposerNativeQuoteEl(asEl(composer))).toBeNull();
+  expect(readComposerNativeQuote(asEl(composer))).toBe("");
+});
+
+test("falls back to subdirectory_arrow_right mat-icon textContent without fonticon attribute", () => {
+  const pill = new MockEl("div", { className: "custom-pill" }, [
+    new MockEl("mat-icon", { text: "subdirectory_arrow_right" }),
+    new MockEl("span", { text: "Icon fallback quote" }),
+  ]);
+  const composer = new MockEl("input-container", {}, [pill, new MockEl("input-area-v2", {}, [new MockEl("rich-textarea")])]);
+
+  expect(findComposerNativeQuoteEl(asEl(composer))).toBe(pill as unknown as HTMLElement);
+  expect(readComposerNativeQuote(asEl(composer))).toBe("Icon fallback quote");
+});
+
+test("clearComposerNativeQuote clicks sibling dismiss button on parent wrapper when inner quoted-text matched", () => {
+  let wrapper!: MockEl;
+  const closeBtn = new MockEl("button", {
+    attrs: { "aria-label": "Dismiss" },
+    onClick: () => wrapper.remove(),
+  });
+  wrapper = new MockEl("div", { className: "header-row" }, [
+    new MockEl("span", { className: "quoted-text", text: "Inner quote span" }),
+    closeBtn,
+  ]);
+  const composer = new MockEl("input-container", {}, [wrapper, new MockEl("input-area-v2", {}, [new MockEl("rich-textarea")])]);
+
+  expect(readComposerNativeQuote(asEl(composer))).toBe("Inner quote span");
+  expect(clearComposerNativeQuote(asEl(composer))).toBe(true);
+  expect(closeBtn.clicks).toBe(1);
+  expect(readComposerNativeQuote(asEl(composer))).toBe("");
+});
+
+test("clearComposerNativeQuote supports role=button with close icon and Chinese aria-labels across consecutive queued quotes", () => {
+  const composer = new MockEl("input-container", {}, [new MockEl("input-area-v2", {}, [new MockEl("rich-textarea")])]);
+
+  // Queue message #1 with quote 1
+  const pill1 = new MockEl("quoted-text", {}, [
+    new MockEl("span", { text: "First native quote" }),
+    new MockEl("div", {
+      attrs: { role: "button", "aria-label": "关闭引用" },
+      onClick: () => pill1.remove(),
+    }),
+  ]);
+  composer.children.unshift(pill1);
+  pill1.parentElement = composer;
+
+  expect(readComposerNativeQuote(asEl(composer))).toBe("First native quote");
+  expect(clearComposerNativeQuote(asEl(composer))).toBe(true);
+  expect(readComposerNativeQuote(asEl(composer))).toBe("");
+
+  // Queue message #2 with quote 2
+  const pill2 = new MockEl("div", { attrs: { "data-test-id": "selection-quote" } }, [
+    new MockEl("span", { text: "Second native quote" }),
+    new MockEl(
+      "div",
+      {
+        attrs: { role: "button" },
+        onClick: () => pill2.remove(),
+      },
+      [new MockEl("mat-icon", { attrs: { fonticon: "close" } })],
+    ),
+  ]);
+  composer.children.unshift(pill2);
+  pill2.parentElement = composer;
+
+  expect(readComposerNativeQuote(asEl(composer))).toBe("Second native quote");
+  expect(clearComposerNativeQuote(asEl(composer))).toBe(true);
+  expect(readComposerNativeQuote(asEl(composer))).toBe("");
+});
+
+test("works with minimal mocks that only stub querySelector", () => {
+  const quoteEl = {
+    textContent: "subdirectory_arrow_right minimal quote close",
+    closest: () => null,
+    cloneNode: () => ({
+      textContent: "minimal quote",
+      querySelectorAll: () => [],
+    }),
+  };
+  const composer = {
+    querySelector: (sel: string) => (sel.includes("quoted-text") ? quoteEl : null),
+    querySelectorAll: () => [],
+  };
+  expect(readComposerNativeQuote(composer as unknown as Element)).toBe("minimal quote");
+});

@@ -24,6 +24,7 @@ import {
   shouldHideChatListStatus,
   shouldHideModelStar,
   shouldHideNavigatorForImmersive,
+  shouldHideRailForImmersive,
   STAR_ACTION_ROW_SELECTOR,
   stopButtonCountsAsGenerating,
 } from "./taskLayout";
@@ -243,6 +244,31 @@ describe("stars on sticky canvas-top actions", () => {
     expect(actionBarIsDetachedFromMessage({ actionTop: -16, messageBottom: 400 })).toBe(false);
   });
 
+  test("normal in-flow model and user action bars near the top of the viewport stay visible", () => {
+    const modelNearTop = { left: 442, top: 43, right: 1150, bottom: 75 };
+    const modelHalfOffTop = { left: 442, top: -10, right: 1150, bottom: 22 };
+    const userNearTop = { left: 442, top: 27, right: 1150, bottom: 63 };
+    const modelOffscreen = { left: 442, top: -136, right: 1150, bottom: -104 };
+    const zeroRect = { left: 0, top: 0, right: 0, bottom: 0 };
+
+    expect(shouldHideModelStar({ action: modelNearTop, messageBottom: 75, chips: [], viewportHeight: 1000 })).toBe(false);
+    expect(shouldHideModelStar({ action: modelHalfOffTop, messageBottom: 22, chips: [], viewportHeight: 1000 })).toBe(false);
+    expect(shouldHideModelStar({ action: userNearTop, messageBottom: 75, chips: [], viewportHeight: 1000 })).toBe(false);
+    expect(shouldHideModelStar({ action: modelOffscreen, messageBottom: -104, chips: [], viewportHeight: 1000 })).toBe(false);
+    expect(shouldHideModelStar({ action: zeroRect, messageBottom: 0, chips: [], viewportHeight: 1000 })).toBe(false);
+  });
+
+  test("sticky bar stays hidden as soon as its message scrolls above the viewport", () => {
+    expect(
+      shouldHideModelStar({
+        action: STICKY_ACTIONS,
+        messageBottom: -5,
+        chips: [OPEN_CANVAS],
+        viewportHeight: 1000,
+      }),
+    ).toBe(true);
+  });
+
   test("user-star hosts are in the action-row selector", () => {
     expect(STAR_ACTION_ROW_SELECTOR).toContain("luminous-actions-container");
     expect(STAR_ACTION_ROW_SELECTOR).toContain("query-content-actions");
@@ -332,8 +358,8 @@ describe("immersive hosts and foreign timelines", () => {
     expect(css).toBe("body.ggpp-immersive-open .gemini-timeline-bar, body.ggpp-immersive-open .gv-timeline-style-ruler");
   });
 
-  test("hides GG++ chrome that sits on the canvas", () => {
-    expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-chatbar");
+  test("hides GG++ chrome that sits on the canvas while keeping in-composer chatbar", () => {
+    expect(IMMERSIVE_CHROME_SELECTOR).not.toContain(".ggpp-chatbar");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-ms");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain(".ggpp-q");
     expect(IMMERSIVE_CHROME_SELECTOR).toContain(".uspp-ggpp-floating");
@@ -344,8 +370,24 @@ describe("immersive hosts and foreign timelines", () => {
     expect(IMMERSIVE_CHROME_SELECTOR).not.toContain("uspp-ggpp-ggpp");
     expect(IMMERSIVE_CHROME_SELECTOR).not.toContain("uspp-ggpp-cttf");
     expect(immersiveChromeHideCss()).toBe(
-      "body.ggpp-immersive-open :is(.ggpp-chatbar, .ggpp-ms, .ggpp-q, .uspp-ggpp-floating, uspp-ggpp-root, uspp-cttf-root, .uspp-cttf-bar, .gv-usage-pill)",
+      "body.ggpp-immersive-open :is(.ggpp-ms, .ggpp-q, .uspp-ggpp-floating, uspp-ggpp-root, uspp-cttf-root, .uspp-cttf-bar, .gv-usage-pill)",
     );
+  });
+
+  test("only hides nav rail when an open immersive host overlaps the rail strip", () => {
+    const railRect = { left: 1292, right: 1332, top: 100, bottom: 700 };
+    const inlineCard = {
+      hasInlinePreview: true,
+      hasCloseControl: true,
+      rect: { left: 448, right: 1156, top: 200, bottom: 700, width: 708, height: 500 },
+    };
+    const coveringCanvas = {
+      hasInlinePreview: true,
+      hasCloseControl: true,
+      rect: { left: 288, right: 1344, top: 0, bottom: 900, width: 1056, height: 900 },
+    };
+    expect(shouldHideRailForImmersive({ railRect, chips: [inlineCard], viewportHeight: 1000 })).toBe(false);
+    expect(shouldHideRailForImmersive({ railRect, chips: [coveringCanvas], viewportHeight: 1000 })).toBe(true);
   });
 
   test("hides GG++ timestamps, not native chat-day-timestamp", () => {

@@ -3,13 +3,13 @@
  * HTML strings: every node is built with createElement / createElementNS.
  */
 
-/** Marks nodes GG++ created, so a later GG++ instance can remove what a dead one left behind. */
-export const OWN = "data-ggpp-own";
+/** Marks nodes GG++ created (matched by [data-ggpp-own] self-exclusion selectors). */
+const OWN = "data-ggpp-own";
 
 type Child = Node | string | number | false | null | undefined | Child[];
 type Props = Record<string, any> & {
   class?: string;
-  style?: Partial<CSSStyleDeclaration> | Record<string, string>;
+  style?: string | Partial<CSSStyleDeclaration> | Record<string, string>;
   dataset?: Record<string, string>;
 };
 
@@ -24,9 +24,13 @@ function applyProps(el: Element, props: Props) {
     if (value === undefined || value === null || value === false) continue;
     if (key === "class") el.setAttribute("class", value);
     else if (key === "style") {
-      for (const [k, v] of Object.entries(value)) {
-        if (k.startsWith("--")) (el as HTMLElement).style.setProperty(k, v as string);
-        else ((el as HTMLElement).style as any)[k] = v;
+      if (typeof value === "string") {
+        (el as HTMLElement).style.cssText = value;
+      } else {
+        for (const [k, v] of Object.entries(value)) {
+          if (k.startsWith("--")) (el as HTMLElement).style.setProperty(k, v as string);
+          else ((el as HTMLElement).style as any)[k] = v;
+        }
       }
     } else if (key === "dataset") Object.assign((el as HTMLElement).dataset, value);
     else if (key.startsWith("on") && typeof value === "function") {
@@ -99,11 +103,40 @@ export function onReady(fn: () => void) {
   else document.addEventListener("DOMContentLoaded", fn, { once: true });
 }
 
+/** Normalize an EventTarget (including Text nodes in Gecko/Blink) to its nearest Element. */
+export function eventElement(target: EventTarget | null | undefined): HTMLElement | null {
+  if (!target) return null;
+  if (typeof Element !== "undefined" && target instanceof Element) return target as HTMLElement;
+  const cand = target as { closest?: unknown; parentElement?: unknown; nodeType?: unknown };
+  if (typeof cand.closest === "function") return target as HTMLElement;
+  const parent = cand.parentElement as { closest?: unknown } | null | undefined;
+  if (parent && (typeof parent.closest === "function" || (typeof Element !== "undefined" && parent instanceof Element))) {
+    return parent as HTMLElement;
+  }
+  return null;
+}
+
+/** Safe class string across HTMLElement (`string`), SVGElement (`SVGAnimatedString`), and test stubs. */
+export function classString(
+  el: { className?: unknown; getAttribute?: (name: string) => string | null } | null | undefined,
+): string {
+  if (!el) return "";
+  const raw = el.className;
+  if (typeof raw === "string") return raw;
+  if (raw && typeof (raw as { baseVal?: unknown }).baseVal === "string") {
+    return (raw as { baseVal: string }).baseVal;
+  }
+  return typeof el.getAttribute === "function" ? (el.getAttribute("class") ?? "") : "";
+}
+
 /** Is the event target an editable field (so global shortcuts should back off)? */
-export function isEditable(target: EventTarget | null) {
-  const el = target as HTMLElement | null;
+export function isEditable(target: EventTarget | null): boolean {
+  const el = eventElement(target);
   if (!el) return false;
-  return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName);
+  if (el.isContentEditable) return true;
+  if (typeof el.tagName === "string" && /^(INPUT|TEXTAREA|SELECT)$/i.test(el.tagName)) return true;
+  if (el.parentElement?.isContentEditable) return true;
+  return typeof el.closest === "function" && !!el.closest("[contenteditable='true'], [contenteditable='']");
 }
 
 export function download(filename: string, content: string | Blob, type = "text/plain") {
@@ -135,24 +168,4 @@ export function nextFrame(fn: () => void) {
   setTimeout(run, 100);
 }
 
-/**
- * Remove everything an earlier GG++ instance left in the page. When the extension is reloaded or
- * updated, the old content script is cut off but its elements and classes stay behind.
- */
-export function sweepLeftovers() {
-  document.querySelectorAll(`[${OWN}], style[data-ggpp], link[data-ggpp], .ggpp-native-item, canvas.ggpp-starry`).forEach((n) => n.remove());
-  for (const el of document.querySelectorAll<HTMLElement>("[class*='ggpp-']")) {
-    [...el.classList].filter((c) => c.startsWith("ggpp-")).forEach((c) => el.classList.remove(c));
-  }
-  for (const el of document.querySelectorAll<HTMLElement>("*")) {
-    for (const attr of [...el.attributes]) {
-      if (!attr.name.startsWith("data-ggpp")) continue;
-      if (attr.name === "data-ggpp-label") el.setAttribute("aria-label", attr.value);
-      if (attr.name === "data-ggpp-blocked") el.style.removeProperty("display");
-      if (attr.name === "data-ggpp-original" && el instanceof HTMLImageElement) el.src = attr.value;
-      el.removeAttribute(attr.name);
-    }
-    for (const prop of [...el.style].filter((p) => p.startsWith("--ggpp-"))) el.style.removeProperty(prop);
-  }
-  delete document.documentElement.dataset.ggppTheme;
-}
+export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));

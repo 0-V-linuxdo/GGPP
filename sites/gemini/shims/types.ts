@@ -17,8 +17,6 @@ export type {
   SettingDef,
   Tag,
   Logger,
-  StorageBackend,
-  PluginState,
   PluginDef,
 } from "../../../src/kernel/types";
 
@@ -117,6 +115,7 @@ export function definePlugin<S extends SettingsSchema>(def: GgPluginDef<S>) {
       startAt,
       settings,
       updatedAt: updatedAt(def.updated),
+      ggUpdated: def.updated,
       ggDisplayName: def.name,
       ggIcon: def.icon,
       ggLiveSettings: !!def.liveSettings,
@@ -139,8 +138,3 @@ export function definePlugin<S extends SettingsSchema>(def: GgPluginDef<S>) {
   };
 }
 
-export const StartAt = {
-  Init: "Init",
-  DOMContentLoaded: "DOMContentLoaded",
-  SiteReady: "SiteReady",
-} as const;

@@ -11,6 +11,7 @@ export function settingField(
   def: SettingDef,
   value: unknown,
   onChange: (v: unknown) => void,
+  opts?: { live?: boolean },
 ): HTMLElement {
   const head = h(
     "div",
@@ -29,6 +30,7 @@ export function settingField(
     case "number": {
       const n = value as number;
       if (def.slider && def.min !== undefined && def.max !== undefined) {
+        let last = n;
         const out = h("output", { class: "ggpp-slider-value" }, `${n}${def.unit ?? ""}`);
         const input = h("input", {
           type: "range",
@@ -37,9 +39,20 @@ export function settingField(
           max: def.max,
           step: def.step ?? 1,
           value: n,
-          oninput: () => (out.textContent = `${input.value}${def.unit ?? ""}`),
-          onchange: () => onChange(Number(input.value)),
         });
+        const commit = () => {
+          const v = Number(input.value);
+          out.textContent = `${v}${def.unit ?? ""}`;
+          if (v !== last) {
+            last = v;
+            onChange(v);
+          }
+        };
+        input.oninput = () => {
+          out.textContent = `${input.value}${def.unit ?? ""}`;
+          if (opts?.live) commit();
+        };
+        input.onchange = commit;
         row.append(h("div", { class: "ggpp-slider-row" }, input, out));
       } else {
         const input = h("input", {
@@ -81,7 +94,19 @@ export function settingField(
       break;
     }
     case "color": {
-      const input = h("input", { type: "color", class: "ggpp-color", value: value as string, onchange: () => onChange(input.value) });
+      let last = value as string;
+      const input = h("input", { type: "color", class: "ggpp-color", value: last });
+      const commit = () => {
+        const v = input.value;
+        if (v !== last) {
+          last = v;
+          onChange(v);
+        }
+      };
+      input.oninput = () => {
+        if (opts?.live) commit();
+      };
+      input.onchange = commit;
       row.classList.add("ggpp-field-inline");
       row.append(input);
       break;

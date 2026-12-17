@@ -1,15 +1,13 @@
-import type { Kernel, PluginInfo } from "../../shims/kernel";
+import type { KernelFacade as Kernel, PluginInfo } from "../../runtime";
 import { definePlugin, TAGS, type Tag } from "../../shims/types";
-import { getU } from "../../runtime";
-import { h, icon, isEditable } from "../../../../src/lib/dom";
+import { eventElement, h, icon, isEditable } from "../../../../src/lib/dom";
+import { brandMark } from "../../../../src/lib/brandMark";
 import { I } from "../../../../src/lib/icons";
+import type { GeminiApi } from "../gemini";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
+import { placeSidenavSettingsEntry } from "./placeSidenavSettingsEntry";
 import { settingField } from "./fields";
-import {
-  formatRuntimeFingerprint,
-  readRuntimeFingerprint,
-} from "./runtimeFingerprint";
 import css from "./settings.css";
 
 /**
@@ -30,6 +28,7 @@ export interface SettingsTab {
 export interface SettingsUiApi {
   open(tab?: string, pluginId?: string): void;
   close(): void;
+  isOpen(): boolean;
   registerTab(tab: SettingsTab): () => void;
   openPluginDialog(id: string): void;
   /** Settings tabs in display order. */
@@ -63,11 +62,37 @@ export default definePlugin({
     },
   },
   async start(ctx) {
+    const tabs = new Map<string, SettingsTab>();
+    const settingsUIApi = {} as SettingsUiApi;
+    let queuedOpen: [string?, string?] | null = null;
+    settingsUIApi.open = (tab, pluginId) => {
+      queuedOpen = [tab, pluginId];
+    };
+    settingsUIApi.close = () => {};
+    settingsUIApi.openPluginDialog = () => {};
+    settingsUIApi.tabs = () => [];
+    settingsUIApi.configurable = () => [];
+    settingsUIApi.registerTab = (tab) => {
+      tabs.set(tab.id, tab);
+      return () => {
+        tabs.delete(tab.id);
+      };
+    };
+    ctx.provide("settingsUI", settingsUIApi);
+
+    try {
     const kernel = ctx.use<Kernel>("kernel");
     const ui = ctx.use<UiApi>("ui");
     ctx.css(css);
 
-    const tabs = new Map<string, SettingsTab>();
+    settingsUIApi.registerTab = (tab) => {
+      tabs.set(tab.id, tab);
+      kernel.emit("settings:tabs-changed", tab.id);
+      return () => {
+        tabs.delete(tab.id);
+        kernel.emit("settings:tabs-changed", tab.id);
+      };
+    };
     let favorites = await ctx.data.get<string[]>("favorites", []);
     let pins = await ctx.data.get<string[]>("pins", []);
     const firstSeen = await ctx.data.get<Record<string, number>>("firstSeen", {});
@@ -106,7 +131,11 @@ export default definePlugin({
       else if (p.enabled === bootState.get(id)) pendingReload.delete(id);
       else pendingReload.add(id);
       ctx.emit("settings:reload-changed", pendingReload.size);
-      if (!pendingReload.size || reloadPrompted) return;
+      if (!pendingReload.size) {
+        reloadPrompted = false;
+        return;
+      }
+      if (reloadPrompted) return;
       reloadPrompted = true;
       if (
         await ui.confirm({
@@ -125,18 +154,36 @@ export default definePlugin({
       if (!p) return;
       const schema = p.def.settings ?? {};
       const list = h("div", { class: "ggpp-fields" });
+      const hasShowIf = Object.values(schema).some((d) => d.showIf);
+      const visibleEntries = (values: Record<string, unknown>) =>
+        Object.entries(schema).filter(([, s]) => !s.showIf || s.showIf(values));
+      let visibleKeys = "";
       const render = () => {
         const values = kernel.values(id);
-        const fields = Object.entries(schema)
-          .filter(([, s]) => !s.showIf || s.showIf(values))
-          .map(([key, s]) =>
-            settingField(ui, key, s, values[key], (v) => {
+        const visible = visibleEntries(values);
+        visibleKeys = visible.map(([k]) => k).join("\0");
+        const fields = visible.map(([key, s]) =>
+          settingField(
+            ui,
+            key,
+            s,
+            values[key],
+            (v) => {
               kernel.setSetting(id, key, v);
               if (s.restartNeeded) void noteRestart(id, true);
-              // Conditional fields may appear or vanish.
-              if (Object.values(schema).some((d) => d.showIf)) queueMicrotask(render);
-            }),
-          );
+              // Conditional fields may appear or vanish; only re-render when visibility changes so sliders keep focus mid-drag.
+              if (hasShowIf) {
+                queueMicrotask(() => {
+                  const nextKeys = visibleEntries(kernel.values(id))
+                    .map(([k]) => k)
+                    .join("\0");
+                  if (nextKeys !== visibleKeys) render();
+                });
+              }
+            },
+            { live: !!p.def.liveSettings },
+          ),
+        );
         list.replaceChildren(...(fields.length ? fields : [h("p", { class: "ggpp-muted" }, "No configurable settings.")]));
       };
       render();
@@ -220,37 +267,18 @@ export default definePlugin({
         h("option", { value: "disabled" }, "Disabled"),
       );
       const listEl = h("div", { class: "ggpp-plugin-scroll" });
-      // Local runtime fingerprint (build marker + plugin count + hideBlue only). No URL/title/messages/logs.
-      const fpEl = h("div", {
-        class: "ggpp-runtime-fp",
-        role: "status",
-        style: {
-          fontSize: "11px",
-          lineHeight: "16px",
-          color: "var(--ggpp-fg-3)",
-          padding: "0 0 8px",
-          fontFamily: "var(--ggpp-font)",
-          wordBreak: "break-all",
-        },
-      });
-      const syncFingerprint = () => {
-        const fp = readRuntimeFingerprint(() => kernel.plugins());
-        fpEl.dataset.ggppFpBuild = fp.build;
-        fpEl.dataset.ggppFpPluginCount = String(fp.pluginCount);
-        fpEl.dataset.ggppFpHasHideBlue = String(fp.hasHideBlueBackground);
-        fpEl.dataset.ggppFpHideBlueState = fp.hideBlueBackgroundState;
-        fpEl.textContent = formatRuntimeFingerprint(fp);
-      };
-      container.append(fpEl, banner, strip, h("div", { class: "ggpp-searchbar" }, search, filterSel), listEl);
+      container.append(banner, strip, h("div", { class: "ggpp-searchbar" }, search, filterSel), listEl);
 
       const syncBanner = () => (banner.hidden = !(pendingReload.size && reloadPrompted));
       syncBanner();
 
       function renderStrip() {
         const all = visible();
+        const hasRecent = all.some((p) => !!p.def.updated);
+        if (category === "Recent" && !hasRecent) category = "All";
         const cats: Category[] = [
           "Favorites",
-          "Recent",
+          ...(hasRecent ? (["Recent"] as const) : []),
           "All",
           ...TAGS.filter((t) => all.some((p) => p.def.tags.includes(t))),
         ];
@@ -305,8 +333,7 @@ export default definePlugin({
 
       function renderList() {
         const secs = sections();
-        const count = secs.reduce((n, s) => n + s.items.length, 0);
-        search.placeholder = `Search ${count} plugins...`;
+        search.placeholder = `Search ${visible().length} plugins...`;
         const q = query.trim().toLowerCase();
         const match = (p: PluginInfo) => !q || `${p.def.name} ${p.def.description}`.toLowerCase().includes(q);
         const nodes: Node[] = [];
@@ -365,7 +392,6 @@ export default definePlugin({
             crashed && badge(I.ban, `This plugin failed to start${p.error ? `: ${p.error}` : ""}`, "ggpp-badge-err"),
             p.def.required && badge(I.info, "This plugin is required for GG++ to work"),
             p.def.requiresRestart && badge(I.reset, "Needs a page reload to fully apply"),
-            isNew(p) && h("span", { class: "ggpp-pill" }, "New"),
             h("span", { class: "ggpp-spacer" }),
             active(
               ui.iconButton(I.star, starred ? "Remove from favorites" : "Add to favorites", () => {
@@ -388,12 +414,17 @@ export default definePlugin({
             h("span", { title: lockReason }, ui.switch(p.enabled || p.implicit, toggle, locked)),
           ),
           h("p", { class: "ggpp-card-desc", title: p.def.description }, p.def.description),
-          p.def.authors?.length && h("footer", { class: "ggpp-card-foot" }, p.def.authors.join(", ")),
+          (p.def.authors?.length || isNew(p)) &&
+            h(
+              "footer",
+              { class: "ggpp-card-foot" },
+              h("span", { class: "ggpp-card-authors" }, p.def.authors?.join(", ") ?? ""),
+              isNew(p) && h("span", { class: "ggpp-pill ggpp-pill-foot" }, "New"),
+            ),
         );
       }
 
       const refresh = () => {
-        syncFingerprint();
         renderStrip();
         renderList();
         syncBanner();
@@ -478,9 +509,10 @@ export default definePlugin({
       if (pluginId) openPluginDialog(pluginId);
     }
 
-    ctx.provide("settingsUI", {
+    Object.assign(settingsUIApi, {
       open: openSettings,
       close: () => open?.close(),
+      isOpen: () => Boolean(open),
       openPluginDialog,
       tabs: () => allTabs().map(({ id, label, icon }) => ({ id, label, icon })),
       configurable: () =>
@@ -496,6 +528,11 @@ export default definePlugin({
         };
       },
     } satisfies SettingsUiApi);
+    if (queuedOpen) {
+      const [tab, pluginId] = queuedOpen;
+      queuedOpen = null;
+      openSettings(tab, pluginId);
+    }
     ctx.cleanup(() => open?.close());
 
     ctx.cleanup(
@@ -511,22 +548,42 @@ export default definePlugin({
       }),
     );
 
-    // USPP core only adds a floating settings button when !GM.menu (AdGuard-like).
-    // Violentmonkey provides GM.menu, so the framework floating entry is skipped —
-    // register GG++'s own floating slot so the on-page 悬浮入口 always exists.
+    // Icon-only launcher immediately left of Gemini's sidenav gear (beside W / Pro).
+    // Do not use the USPP floating pill — that sits in the bottom-right CTTF chrome.
     try {
-      const U = getU();
-      // FloatingHost expects a Preact icon component; GG++ I.* are path arrays — use label text.
-      const offFloat = U.addSlotItem?.("floating", "ggpp.settingsFloating", {
-        label: "GG++",
-        showLabel: true,
-        order: -1000,
-        onSelect: () => openSettings(),
-      });
-      if (typeof offFloat === "function") ctx.cleanup(offFloat);
-      else ctx.cleanup(() => U.removeSlotItem?.("floating", "ggpp.settingsFloating"));
-    } catch (e) {
-      ctx.log.warn("failed to register GG++ floating settings entry", e);
+    const gemini = ctx.use<GeminiApi>("gemini");
+    const mark = brandMark(20);
+    const entry = h(
+      "button",
+      {
+        class: "ggpp-sidenav-settings",
+        type: "button",
+        "data-ggpp-tooltip": `GG++ ${/^v/i.test(kernel.version) ? kernel.version : `v${kernel.version}`}`,
+        "data-ggpp-tooltip-pos": "above",
+        "aria-label": `GG++ ${/^v/i.test(kernel.version) ? kernel.version : `v${kernel.version}`} settings`,
+        onpointerdown: (e: Event) => {
+          e.stopPropagation();
+        },
+        onclick: (e: Event) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openSettings();
+        },
+      },
+      mark,
+    );
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.accountFooter, (footer) => {
+        const place = () => placeSidenavSettingsEntry(entry, footer);
+        place();
+        const mo = new MutationObserver(place);
+        mo.observe(footer, { childList: true, subtree: true });
+        return () => mo.disconnect();
+      }),
+    );
+    ctx.cleanup(() => entry.remove());
+    } catch (err) {
+      ctx.log.error("sidenav settings entry failed", err);
     }
 
     ctx.on("ggpp:open-settings", (p?: { tab?: string; plugin?: string }) => openSettings(p?.tab, p?.plugin));
@@ -536,7 +593,7 @@ export default definePlugin({
       (e) => {
         if (!ctx.settings.shortcut) return;
         if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || (e.key !== "," && e.code !== "Comma")) return;
-        if (isEditable(e.target) && !(e.target as HTMLElement).closest?.("rich-textarea")) return;
+        if (isEditable(e.target) && !eventElement(e.target)?.closest?.("rich-textarea, [data-chat-composer-dock]")) return;
         e.preventDefault();
         e.stopPropagation();
         if (open) open.close();
@@ -544,5 +601,8 @@ export default definePlugin({
       },
       { capture: true, signal: ctx.signal },
     );
+    } catch (err) {
+      ctx.log.error("settings start failed", err);
+    }
   },
 });

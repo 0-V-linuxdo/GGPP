@@ -1,0 +1,403 @@
+import { describe, expect, test } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+describe("completeToast premature-completion guards", () => {
+  test("suppresses premature response-end/response-elsewhere while generating or spinning, and hides stale toast on resume", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.COMPLETE_TOAST_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: () => ["M0 0"] }),
+}));
+
+class FakeNode {}
+globalThis.Node = FakeNode;
+function makeEl(tag, attrs = {}, children = []) {
+  const el = Object.assign(new FakeNode(), {
+    tagName: tag.toUpperCase(),
+    className: attrs.class || "",
+    textContent: "",
+    children: [],
+    parentElement: null,
+    isConnected: false,
+    attrs: { ...attrs },
+    addEventListener() {},
+    setAttribute(k, v) { el.attrs[k] = v; },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    closest() { return null; },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (typeof n === "string") el.textContent += n;
+        else if (n) { n.parentElement = el; n.isConnected = true; el.children.push(n); }
+      }
+    },
+    remove() {
+      el.isConnected = false;
+      if (el.parentElement) {
+        el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
+        el.parentElement = null;
+      }
+    },
+    querySelector(sel) {
+      const cls = sel.startsWith(".") ? sel.slice(1) : "";
+      for (const c of el.children) {
+        if (cls && c.className.split(/\s+/).includes(cls)) return c;
+        const found = c.querySelector?.(sel);
+        if (found) return found;
+      }
+      return null;
+    },
+    querySelectorAll() { return []; },
+  });
+  el.append(...children);
+  return el;
+}
+
+const body = makeEl("body");
+let hidden = true;
+globalThis.document = {
+  get hidden() { return hidden; },
+  body,
+  addEventListener() {},
+  createElement(tag) { return makeEl(tag); },
+  createElementNS(_ns, tag) { return makeEl(tag); },
+  createTextNode(t) { return String(t); },
+};
+globalThis.window = { setTimeout, clearTimeout };
+
+let routeId = "conv-1";
+let generating = true;
+let rowSpinnerActive = true;
+
+function makeSidebarRow(id, spinning) {
+  const spinnerEl = {
+    closest() { return null; },
+    getAttribute(k) { return k === "data-mat-icon-name" ? "progress_activity" : ""; },
+    getBoundingClientRect() { return { width: 16, height: 16 }; },
+  };
+  return {
+    querySelector(sel) {
+      if (sel === "a") return { href: "https://gemini.google.com/app/" + id };
+      return null;
+    },
+    querySelectorAll() {
+      return spinning ? [spinnerEl] : [];
+    },
+  };
+}
+
+const listeners = new Map();
+const gemini = {
+  SEL: { conversationRow: ".row", conversationLink: "a" },
+  route: () => ({ conversationId: routeId }),
+  isGenerating: () => generating,
+  newChatUrl: () => "https://gemini.google.com/app",
+  navigate() {},
+  qa: (sel) => (sel === ".row" ? [makeSidebarRow("conv-2", rowSpinnerActive)] : []),
+};
+
+const ctx = {
+  settings: { keepUntilDismissed: true, duration: 6, showPreview: true, whenHidden: true },
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+// 1) Partial subagent response-end while generating === true must NOT toast or poison seenReplies.
+listeners.get("gemini:response-end")({
+  conversationId: "conv-1",
+  title: "Task Chat",
+  hidden: true,
+  responseId: "resp-1",
+  text: "Subagent 1 done",
+});
+const countWhileGenerating = body.children.length;
+
+// 2) Final response-end with same responseId once generating === false MUST toast.
+generating = false;
+listeners.get("gemini:response-end")({
+  conversationId: "conv-1",
+  title: "Task Chat",
+  hidden: true,
+  responseId: "resp-1",
+  text: "All subagents finished!",
+});
+const countAfterFinalEnd = body.children.length;
+
+// 3) Resuming generation on conv-1 hides the stale toast.
+listeners.get("gemini:response-start")({ conversationId: "conv-1", title: "Task Chat", hidden: true });
+const countAfterResumeStart = body.children.length;
+
+// 4) response-elsewhere while conv-2 sidebar row still has a native spinner must NOT toast.
+listeners.get("gemini:response-elsewhere")({
+  conversationId: "conv-2",
+  title: "Background Chat",
+  hidden: false,
+  responseId: "resp-2",
+});
+const countWhileRowSpinning = body.children.length;
+
+// 5) response-elsewhere for currently visible active chat conv-1 must NOT toast.
+hidden = false;
+listeners.get("gemini:response-elsewhere")({
+  conversationId: "conv-1",
+  title: "Task Chat",
+  hidden: false,
+  responseId: "resp-1b",
+});
+const countForVisibleCurrent = body.children.length;
+
+// 6) Once conv-2 spinner clears, response-elsewhere with same responseId MUST toast.
+rowSpinnerActive = false;
+listeners.get("gemini:response-elsewhere")({
+  conversationId: "conv-2",
+  title: "Background Chat",
+  hidden: false,
+  responseId: "resp-2",
+});
+const countAfterSpinnerCleared = body.children.length;
+
+// 7) stream-start on conv-2 hides its stale toast.
+listeners.get("gemini:stream-start")({ conversationId: "conv-2", title: "Background Chat", hidden: false });
+const countAfterStreamResume = body.children.length;
+
+// 8) gemini:generating(true) hides a stale toast for the active chat.
+hidden = true;
+listeners.get("gemini:response-end")({
+  conversationId: "conv-1",
+  title: "Task Chat",
+  hidden: true,
+  responseId: "resp-3",
+  text: "Done",
+});
+const countBeforeGenTrue = body.children.length;
+listeners.get("gemini:generating")(true);
+const countAfterGenTrue = body.children.length;
+
+console.log(JSON.stringify({
+  countWhileGenerating,
+  countAfterFinalEnd,
+  countAfterResumeStart,
+  countWhileRowSpinning,
+  countForVisibleCurrent,
+  countAfterSpinnerCleared,
+  countAfterStreamResume,
+  countBeforeGenTrue,
+  countAfterGenTrue,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, COMPLETE_TOAST_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.countWhileGenerating).toBe(0);
+    expect(out.countAfterFinalEnd).toBe(1);
+    expect(out.countAfterResumeStart).toBe(0);
+    expect(out.countWhileRowSpinning).toBe(0);
+    expect(out.countForVisibleCurrent).toBe(0);
+    expect(out.countAfterSpinnerCleared).toBe(1);
+    expect(out.countAfterStreamResume).toBe(0);
+    expect(out.countBeforeGenTrue).toBe(1);
+    expect(out.countAfterGenTrue).toBe(0);
+  });
+
+  test("does not toast Response ready for a spinning Neon Island background chat while foreground is a finalized chat, and auto-toasts once spinner clears", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.COMPLETE_TOAST_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: () => ["M0 0"] }),
+}));
+
+class FakeNode {}
+globalThis.Node = FakeNode;
+function makeEl(tag, attrs = {}, children = []) {
+  const el = Object.assign(new FakeNode(), {
+    tagName: tag.toUpperCase(),
+    className: attrs.class || "",
+    textContent: "",
+    children: [],
+    parentElement: null,
+    isConnected: false,
+    attrs: { ...attrs },
+    addEventListener() {},
+    setAttribute(k, v) { el.attrs[k] = v; },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    closest() { return null; },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (typeof n === "string") el.textContent += n;
+        else if (n) { n.parentElement = el; n.isConnected = true; el.children.push(n); }
+      }
+    },
+    remove() {
+      el.isConnected = false;
+      if (el.parentElement) {
+        el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
+        el.parentElement = null;
+      }
+    },
+    querySelector(sel) {
+      const cls = sel.startsWith(".") ? sel.slice(1) : "";
+      for (const c of el.children) {
+        if (cls && c.className.split(/\s+/).includes(cls)) return c;
+        const found = c.querySelector?.(sel);
+        if (found) return found;
+      }
+      return null;
+    },
+    querySelectorAll() { return []; },
+  });
+  el.append(...children);
+  return el;
+}
+
+const body = makeEl("body");
+let hidden = false;
+globalThis.document = {
+  get hidden() { return hidden; },
+  body,
+  addEventListener() {},
+  createElement(tag) { return makeEl(tag); },
+  createElementNS(_ns, tag) { return makeEl(tag); },
+  createTextNode(t) { return String(t); },
+};
+globalThis.window = { setTimeout, clearTimeout };
+
+// Foreground is a finalized old chat ("会议记录内容整理与摘要") with action bar mounted.
+const finalizedForegroundResp = {
+  querySelector: (sel) => (sel.includes("chat-response-action-bar") ? {} : null),
+};
+
+// Background chat ("GG++新UI适配测试") is a direct <a> row with a Neon Island .lumi-symbols spinner.
+let bgRowSpinning = true;
+const bgIslandSpinner = {
+  tagName: "SPAN",
+  childElementCount: 0,
+  textContent: "progress_activity",
+  isConnected: true,
+  closest: () => null,
+  getAttribute: () => null,
+  hasAttribute: () => false,
+  getBoundingClientRect: () => ({ width: 16, height: 16 }),
+};
+const bgRow = {
+  querySelector: () => null,
+  getAttribute: (k) => (k === "href" ? "/app/bg99887766" : null),
+  querySelectorAll: (sel) => (bgRowSpinning && sel.includes(".lumi-symbols") ? [bgIslandSpinner] : []),
+};
+
+const listeners = new Map();
+const cleanups = [];
+const gemini = {
+  SEL: {
+    conversationRow: "[data-testid='conversation']",
+    conversationLink: "a[href*='/app/']",
+    modelResponse: "[data-test-id='model-response']",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+  },
+  route: () => ({ conversationId: "fg11223344" }),
+  isGenerating: () => false,
+  newChatUrl: () => "https://gemini.google.com/app",
+  navigate() {},
+  qa: (sel) => {
+    if (sel === "[data-testid='conversation']") return [bgRow];
+    if (sel === "[data-test-id='model-response']") return [finalizedForegroundResp];
+    return [];
+  },
+};
+
+const ctx = {
+  settings: { keepUntilDismissed: true, duration: 6, showPreview: true, whenHidden: true },
+  signal: new AbortController().signal,
+  css() {},
+  cleanup(fn) { cleanups.push(fn); },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+// 1) response-elsewhere with c_ prefix while bgRow has Neon Island spinner -> MUST NOT toast!
+listeners.get("gemini:response-elsewhere")({
+  conversationId: "c_bg99887766",
+  title: "GG++新UI适配测试",
+  hidden: false,
+  responseId: "resp-bg-1",
+});
+const countAfterElsewhereSpinning = body.children.length;
+
+// 2) response-end with hidden=true & away=true while foreground is finalized -> MUST NOT be bypassed by foreground DOM!
+hidden = true;
+listeners.get("gemini:response-end")({
+  conversationId: "c_bg99887766",
+  title: "GG++新UI适配测试",
+  hidden: true,
+  away: true,
+  responseId: "resp-bg-2",
+  text: "",
+});
+const countAfterEndSpinning = body.children.length;
+
+// 3) Once background spinner clears, retry automatically delivers the toast!
+hidden = false;
+setTimeout(() => { bgRowSpinning = false; }, 120);
+await new Promise((r) => setTimeout(r, 700));
+const countAfterSpinnerCleared = body.children.length;
+
+for (const fn of cleanups) fn();
+console.log(JSON.stringify({
+  countAfterElsewhereSpinning,
+  countAfterEndSpinning,
+  countAfterSpinnerCleared,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, COMPLETE_TOAST_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.countAfterElsewhereSpinning).toBe(0);
+    expect(out.countAfterEndSpinning).toBe(0);
+    expect(out.countAfterSpinnerCleared).toBe(1);
+  });
+});

@@ -1,0 +1,172 @@
+import { describe, expect, test } from "bun:test";
+import {
+  findEmptySectionHeaderIndices,
+  isProtectedGgppRow,
+  isSettingsMenuPanel,
+  matchBuiltInSettingsItem,
+  normalizeSettingsItemLabel,
+  SETTINGS_MENU_ITEMS,
+  shouldHideSettingsItem,
+} from "./rules";
+
+describe("settingsMenuCleaner rules", () => {
+  test("matches all built-in Gemini Settings popup items in English and Chinese", () => {
+    const cases: [string, string][] = [
+      ["Usage limits", "hideUsageLimits"],
+      ["使用限额", "hideUsageLimits"],
+      ["Manage subscription", "hideManageSubscription"],
+      ["Personal Intelligence", "hidePersonalIntelligence"],
+      ["Avatar", "hideAvatar"],
+      ["Gems", "hideGems"],
+      ["Theme", "hideTheme"],
+      ["Task settings", "hideTaskSettings"],
+      ["Browser", "hideBrowser"],
+      ["Channels", "hideChannels"],
+      ["Cart and orders", "hideCartAndOrders"],
+      ["Media watermark", "hideMediaWatermark"],
+      ["Developer Mode", "hideDeveloperMode"],
+      ["Keyboard shortcuts ⌘/", "hideKeyboardShortcuts"],
+      ["Import memory to Gemini", "hideImportMemory"],
+      ["Your public links", "hidePublicLinks"],
+      ["Send feedback", "hideSendFeedback"],
+      ["Help", "hideHelp"],
+      ["Location", "hideLocation"],
+      ["位置", "hideLocation"],
+      ["Gemini History", "hideGeminiHistory"],
+    ];
+
+    for (const [label, expectedKey] of cases) {
+      const hit = matchBuiltInSettingsItem(label);
+      expect(hit?.key).toBe(expectedKey);
+    }
+    expect(SETTINGS_MENU_ITEMS.length).toBe(19);
+  });
+
+  test("normalizeSettingsItemLabel strips keyboard shortcut suffixes", () => {
+    expect(normalizeSettingsItemLabel("Keyboard shortcuts   ⌘/")).toBe("Keyboard shortcuts");
+    expect(normalizeSettingsItemLabel("Keyboard shortcuts Ctrl+/")).toBe("Keyboard shortcuts");
+  });
+
+  test("never hides GG++ even if listed in customHidden", () => {
+    const enabled = new Set<string>(["hideLocation"]);
+    const custom = new Set<string>(["gg++", "custom experimental"]);
+
+    expect(shouldHideSettingsItem("GG++", enabled, custom)).toBe(false);
+    expect(shouldHideSettingsItem("Location", enabled, custom)).toBe(true);
+    expect(shouldHideSettingsItem("Custom Experimental", enabled, custom)).toBe(true);
+    expect(shouldHideSettingsItem("Theme", enabled, custom)).toBe(false);
+    expect(isProtectedGgppRow({}, "GG++")).toBe(true);
+    expect(isProtectedGgppRow({ classList: { contains: (c) => c === "ggpp-native-item" } }, "Location")).toBe(true);
+  });
+
+  test("isSettingsMenuPanel identifies Settings popup and rejects GG++ flyouts / unrelated menus", () => {
+    expect(
+      isSettingsMenuPanel({
+        className: "mat-mdc-menu-panel desktop-settings-menu",
+        textContent: "Theme",
+        closest: () => null,
+      }),
+    ).toBe(true);
+
+    expect(
+      isSettingsMenuPanel({
+        className: "mat-mdc-menu-panel",
+        textContent: "Usage limits Manage subscription Preferences Theme Data & privacy Location",
+        closest: () => null,
+      }),
+    ).toBe(true);
+
+    // Nested Theme submenu only has Light / Dark / System
+    expect(
+      isSettingsMenuPanel({
+        className: "mat-mdc-menu-panel",
+        textContent: "System Light Dark",
+        closest: () => null,
+      }),
+    ).toBe(false);
+
+    // GG++ flyout
+    expect(
+      isSettingsMenuPanel({
+        className: "mat-mdc-menu-panel ggpp-native-flyout",
+        textContent: "Preferences Data & privacy",
+        closest: () => ({}),
+      }),
+    ).toBe(false);
+  });
+
+  test("findEmptySectionHeaderIndices hides section headers when all items under them are hidden", () => {
+    const entries = [
+      { kind: "item" as const, hidden: false }, // Usage limits
+      { kind: "header" as const }, // Preferences (idx 1)
+      { kind: "item" as const, hidden: true },
+      { kind: "item" as const, hidden: true },
+      { kind: "header" as const }, // Data & privacy (idx 4)
+      { kind: "item" as const, hidden: true },
+      { kind: "item" as const, hidden: false }, // Gemini History visible
+    ];
+    const empty = findEmptySectionHeaderIndices(entries);
+    expect(empty.has(1)).toBe(true);
+    expect(empty.has(4)).toBe(false);
+  });
+});
+
+describe("settingsMenuCleaner keyboard navigation skips hidden items", () => {
+  test("collectVisibleSettingsRows excludes .ggpp-smc-hidden and stepVisibleSettingsIndex wraps cleanly", async () => {
+    const { collectVisibleSettingsRows, stepVisibleSettingsIndex } = await import("./index");
+    const makeRow = (hiddenClass: boolean, hiddenAttr = false) => ({
+      hidden: hiddenAttr,
+      style: { display: "" },
+      classList: { contains: (c: string) => hiddenClass && c === "ggpp-smc-hidden" },
+      closest: () => null,
+    });
+    const r1 = makeRow(false);
+    const r2 = makeRow(true);
+    const r3 = makeRow(false);
+    const fakePanel = { querySelectorAll: () => [r1, r2, r3] } as unknown as ParentNode;
+
+    expect(collectVisibleSettingsRows(fakePanel)).toEqual([r1 as unknown as HTMLElement, r3 as unknown as HTMLElement]);
+    expect(stepVisibleSettingsIndex(0, 2, "ArrowDown")).toBe(1);
+    expect(stepVisibleSettingsIndex(1, 2, "ArrowDown")).toBe(0);
+    expect(stepVisibleSettingsIndex(0, 2, "ArrowUp")).toBe(1);
+  });
+
+  test("isSettingsMenuPanel rejects [role='menu'] inside Island #at-mentions-v2-panel", () => {
+    const panel = {
+      tagName: "DIV",
+      className: "",
+      textContent: "Preferences Personal intelligence Keyboard shortcuts",
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+    };
+    expect(isSettingsMenuPanel(panel)).toBe(false);
+  });
+
+  test("extractRowText recovers Island UI aria-hidden visual wrappers via aria-label and non-icon fallback", async () => {
+    const { extractRowText } = await import("./index");
+    const makeIslandRow = (ariaLabel: string | null, innerText: string) => {
+      let strippedHidden = false;
+      const makeClone = () => ({
+        querySelectorAll: (sel: string) => {
+          if (sel.includes("[aria-hidden='true']")) {
+            return [{ remove: () => { strippedHidden = true; } }];
+          }
+          return [];
+        },
+        get textContent() {
+          return strippedHidden ? "" : innerText;
+        },
+      });
+      return {
+        querySelector: () => null,
+        getAttribute: (k: string) => (k === "aria-label" ? ariaLabel : null),
+        cloneNode: () => {
+          strippedHidden = false;
+          return makeClone();
+        },
+      } as unknown as Element;
+    };
+
+    expect(extractRowText(makeIslandRow("Usage limits", "Usage limits"))).toBe("Usage limits");
+    expect(extractRowText(makeIslandRow(null, "Personal intelligence"))).toBe("Personal intelligence");
+  });
+});

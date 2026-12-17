@@ -1,0 +1,1747 @@
+import { describe, expect, test } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  findThinkingAnchor,
+  formatElapsed,
+  isTimerBadgeCorrectlyPlaced,
+  placeTimerBadge,
+  TIMER_BADGE_CLASS,
+} from "./index";
+
+interface FakeNode {
+  tagName: string;
+  className: string;
+  dataset: Record<string, string>;
+  attributes: Record<string, string>;
+  textContent: string;
+  parentNode: FakeNode | null;
+  children: FakeNode[];
+  isConnected: boolean;
+  previousElementSibling: FakeNode | null;
+  lastElementChild: FakeNode | null;
+  querySelector: (sel: string) => FakeNode | null;
+  insertAdjacentElement: (pos: string, node: FakeNode) => FakeNode | null;
+  append: (...nodes: FakeNode[]) => void;
+  remove: () => void;
+  setAttribute: (k: string, v: string) => void;
+  closest: (sel: string) => FakeNode | null;
+}
+
+function makeNode(
+  tagName: string,
+  opts: {
+    className?: string;
+    testId?: string;
+    children?: FakeNode[];
+    connected?: boolean;
+  } = {},
+): FakeNode {
+  const node: FakeNode = {
+    tagName: tagName.toUpperCase(),
+    className: opts.className ?? "",
+    dataset: {},
+    attributes: opts.testId ? { "data-test-id": opts.testId } : {},
+    textContent: "",
+    parentNode: null,
+    children: [],
+    isConnected: opts.connected ?? true,
+    get previousElementSibling() {
+      if (!node.parentNode) return null;
+      const idx = node.parentNode.children.indexOf(node);
+      return idx > 0 ? node.parentNode.children[idx - 1] : null;
+    },
+    get lastElementChild() {
+      return node.children.length > 0 ? node.children[node.children.length - 1] : null;
+    },
+    querySelector(sel: string) {
+      return matchTree(node, sel);
+    },
+    insertAdjacentElement(pos: string, child: FakeNode) {
+      if (pos !== "afterend" || !node.parentNode) return null;
+      child.remove();
+      const idx = node.parentNode.children.indexOf(node);
+      node.parentNode.children.splice(idx + 1, 0, child);
+      child.parentNode = node.parentNode;
+      child.isConnected = node.parentNode.isConnected;
+      return child;
+    },
+    append(...nodes: FakeNode[]) {
+      for (const child of nodes) {
+        child.remove();
+        node.children.push(child);
+        child.parentNode = node;
+        child.isConnected = node.isConnected;
+      }
+    },
+    remove() {
+      if (!node.parentNode) return;
+      const idx = node.parentNode.children.indexOf(node);
+      if (idx >= 0) node.parentNode.children.splice(idx, 1);
+      node.parentNode = null;
+      node.isConnected = false;
+    },
+    setAttribute(k: string, v: string) {
+      node.attributes[k] = v;
+    },
+    closest(sel: string) {
+      for (let cur: FakeNode | null = node; cur; cur = cur.parentNode) {
+        if (matchesSimple(cur, sel)) return cur;
+      }
+      return null;
+    },
+  };
+  for (const child of opts.children ?? []) {
+    node.append(child);
+  }
+  return node;
+}
+
+function matchesSimple(node: FakeNode, part: string): boolean {
+  if (part.startsWith(".")) {
+    return node.className.split(/\s+/).includes(part.slice(1));
+  }
+  const attrMatch = part.match(/^\[data-test-id="([^"]+)"\]$/);
+  if (attrMatch) {
+    return node.attributes["data-test-id"] === attrMatch[1];
+  }
+  return node.tagName.toLowerCase() === part.toLowerCase();
+}
+
+function matchesSelector(node: FakeNode, sel: string): boolean {
+  const parts = sel.trim().split(/\s+/);
+  if (!matchesSimple(node, parts[parts.length - 1])) return false;
+  if (parts.length === 1) return true;
+  let cur = node.parentNode;
+  let i = parts.length - 2;
+  while (cur && i >= 0) {
+    if (matchesSimple(cur, parts[i])) i -= 1;
+    cur = cur.parentNode;
+  }
+  return i < 0;
+}
+
+function matchTree(root: FakeNode, sel: string): FakeNode | null {
+  for (const child of root.children) {
+    if (matchesSelector(child, sel)) return child;
+    const found = matchTree(child, sel);
+    if (found) return found;
+  }
+  return null;
+}
+
+describe("responseTimer helpers", () => {
+  test("formatElapsed formats sub-minute, minute, hour, and edge durations", () => {
+    expect(formatElapsed(-500, true)).toBe("0.0s");
+    expect(formatElapsed(Number.NaN, true)).toBe("0.0s");
+    expect(formatElapsed(0, true)).toBe("0.0s");
+    expect(formatElapsed(0, false)).toBe("0s");
+    expect(formatElapsed(4240, true)).toBe("4.2s");
+    expect(formatElapsed(4240, false)).toBe("4s");
+    expect(formatElapsed(59_900, true)).toBe("59.9s");
+    expect(formatElapsed(59_960, true)).toBe("1m 0s");
+    expect(formatElapsed(72_400, true)).toBe("1m 12s");
+    expect(formatElapsed(72_400, false)).toBe("1m 12s");
+    expect(formatElapsed(3_665_000, true)).toBe("1h 1m 5s");
+  });
+
+  test("findThinkingAnchor prefers model-thoughts button, then thought-header, then fallback", () => {
+    const btn = makeNode("button", { className: "thoughts-header-button" });
+    const header = makeNode("div", { className: "thoughts-header", children: [btn] });
+    const thoughts = makeNode("model-thoughts", { children: [header] });
+    const resp = makeNode("model-response", { children: [thoughts] });
+
+    const anchor = findThinkingAnchor(resp as unknown as ParentNode);
+    expect(anchor).not.toBeNull();
+    expect(anchor?.el).toBe(btn as unknown as HTMLElement);
+    expect(anchor?.mode).toBe("after");
+    expect(anchor?.isThinking).toBe(true);
+
+    const thoughtHeader = makeNode("thought-header");
+    const resp2 = makeNode("model-response", { children: [thoughtHeader] });
+    const anchor2 = findThinkingAnchor(resp2 as unknown as ParentNode);
+    expect(anchor2?.el).toBe(thoughtHeader as unknown as HTMLElement);
+    expect(anchor2?.mode).toBe("inside");
+    expect(anchor2?.isThinking).toBe(true);
+
+    const fallback = makeNode("div", { className: "response-header" });
+    const resp3 = makeNode("model-response", { children: [fallback] });
+    const anchor3 = findThinkingAnchor(resp3 as unknown as ParentNode);
+    expect(anchor3?.el).toBe(fallback as unknown as HTMLElement);
+    expect(anchor3?.mode).toBe("inside");
+    expect(anchor3?.isThinking).toBe(false);
+  });
+
+  test("placeTimerBadge inserts right after thinking button and avoids redundant moves", () => {
+    const btn = makeNode("button", { className: "thoughts-header-button" });
+    const chevron = makeNode("span", { className: "trailing" });
+    const header = makeNode("div", { className: "thoughts-header", children: [btn, chevron] });
+    const badge = makeNode("span", { className: TIMER_BADGE_CLASS, connected: false });
+
+    const anchor = { el: btn as unknown as HTMLElement, mode: "after" as const, isThinking: true };
+    expect(placeTimerBadge(anchor, badge as unknown as HTMLElement)).toBe(true);
+    expect(header.children).toEqual([btn, badge, chevron]);
+
+    // Second call is an idempotent no-op.
+    expect(placeTimerBadge(anchor, badge as unknown as HTMLElement)).toBe(true);
+    expect(header.children).toEqual([btn, badge, chevron]);
+  });
+
+  test("findThinkingAnchor matches new Gemini Task thinking buttons by visible label", () => {
+    const taskBtn = makeNode("button", { className: "toggle-btn" });
+    taskBtn.textContent = "Thinking it through...";
+    const wrapper = makeNode("div", { className: "agent-step", children: [taskBtn] });
+    const turn = makeNode("div", { className: "conversation-container", children: [wrapper] });
+    (turn as unknown as { querySelectorAll: (s: string) => FakeNode[] }).querySelectorAll = (sel: string) =>
+      sel.includes("button") ? [taskBtn] : [];
+
+    const anchor = findThinkingAnchor(turn as unknown as ParentNode);
+    expect(anchor).not.toBeNull();
+    expect(anchor?.el).toBe(taskBtn as unknown as HTMLElement);
+    expect(anchor?.mode).toBe("after");
+    expect(anchor?.isThinking).toBe(true);
+  });
+});
+
+describe("responseTimer plugin lifecycle", () => {
+  test("ticks while generating, freezes on end, pauses when hidden, and cleans up on route switch", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+// Minimal DOM & timer harness
+const badges = new Set();
+const docListeners = new Map();
+let hidden = false;
+let now = 10_000;
+Date.now = () => now;
+
+let nextIntervalId = 1;
+const intervals = new Map();
+globalThis.setInterval = (fn, ms) => {
+  const id = nextIntervalId++;
+  intervals.set(id, { fn, ms });
+  return id;
+};
+globalThis.clearInterval = (id) => {
+  intervals.delete(id);
+};
+
+function makeEl(tag, cls = "", children = []) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    dataset: {},
+    attrs: {},
+    textContent: "",
+    parentNode: null,
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const i = el.parentNode.children.indexOf(el);
+      return i > 0 ? el.parentNode.children[i - 1] : null;
+    },
+    get lastElementChild() {
+      return el.children[el.children.length - 1] ?? null;
+    },
+    setAttribute(k, v) { el.attrs[k] = v; },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !el.parentNode) return null;
+      child.remove();
+      const i = el.parentNode.children.indexOf(el);
+      el.parentNode.children.splice(i + 1, 0, child);
+      child.parentNode = el.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    append(...nodes) {
+      for (const c of nodes) {
+        c.remove();
+        el.children.push(c);
+        c.parentNode = el;
+        c.isConnected = true;
+      }
+    },
+    remove() {
+      if (el.parentNode) {
+        const i = el.parentNode.children.indexOf(el);
+        if (i >= 0) el.parentNode.children.splice(i, 1);
+      }
+      el.parentNode = null;
+      el.isConnected = false;
+    },
+    querySelector(sel) {
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (sel === "model-thoughts .thoughts-header-button" && c.className === "thoughts-header-button") return c;
+          const r = walk(c);
+          if (r) return r;
+        }
+        return null;
+      };
+      return walk(el);
+    },
+    closest(sel) {
+      for (let cur = el; cur; cur = cur.parentNode) {
+        if (cur.tagName.toLowerCase() === sel.toLowerCase()) return cur;
+      }
+      return null;
+    },
+  };
+  for (const c of children) el.append(c);
+  return el;
+}
+
+const thinkingBtn = makeEl("button", "thoughts-header-button");
+const thoughtsHeader = makeEl("div", "thoughts-header", [thinkingBtn]);
+const modelThoughts = makeEl("model-thoughts", "", [thoughtsHeader]);
+const modelResponse = makeEl("model-response", "", [modelThoughts]);
+
+globalThis.document = {
+  get hidden() { return hidden; },
+  createElement(tag) {
+    const el = makeEl(tag);
+    el.isConnected = false;
+    badges.add(el);
+    return el;
+  },
+  addEventListener(type, fn) { docListeners.set(type, fn); },
+  querySelectorAll(sel) {
+    return [...badges].filter((b) => {
+      if (!b.isConnected) return false;
+      if (sel.includes('data-state="done"')) return b.dataset.state === "done";
+      return true;
+    });
+  },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const def = mod.default;
+
+const settings = { keepAfterComplete: true, showTenths: true };
+const listeners = new Map();
+const cleanups = [];
+let convId = "chat-a";
+
+const ctx = {
+  settings,
+  signal: new AbortController().signal,
+  css() { return { textContent: "" }; },
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup(fn) { cleanups.push(fn); },
+  use() {
+    return {
+      SEL: { modelResponse: "model-response", conversationTurn: ".conversation-container", thoughts: ":is(thinking-overlay, model-thoughts)" },
+      qa(sel) { return sel === "model-response" ? [modelResponse] : []; },
+      route() { return { conversationId: convId, href: "", path: "", isHome: false }; },
+      isGenerating() { return false; },
+      watch() { return () => {}; },
+    };
+  },
+};
+
+def.start(ctx);
+
+// 1. Start response and tick
+listeners.get("gemini:response-start")();
+const intervalCountWhileRunning = intervals.size;
+const initialBadgeText = thoughtsHeader.children[1]?.textContent;
+
+now += 4250;
+for (const entry of intervals.values()) entry.fn();
+const tickedText = thoughtsHeader.children[1]?.textContent;
+
+// 2. Pause when document is hidden, resume when visible
+hidden = true;
+docListeners.get("visibilitychange")();
+const intervalCountWhileHidden = intervals.size;
+
+hidden = false;
+now += 1000;
+docListeners.get("visibilitychange")();
+const resumedText = thoughtsHeader.children[1]?.textContent;
+const intervalCountAfterResume = intervals.size;
+
+// 3. Finish response -> freezes badge
+now += 500;
+listeners.get("gemini:response-end")({ duration: 5750 });
+const doneBadge = thoughtsHeader.children[1];
+const doneState = doneBadge?.dataset.state;
+const doneText = doneBadge?.textContent;
+const intervalCountAfterDone = intervals.size;
+
+// 4. Live setting toggle showTenths -> false updates completed badge
+settings.showTenths = false;
+listeners.get("settings:responseTimer")();
+const noTenthsText = doneBadge?.textContent;
+
+// 5. Start a second response then switch chats -> cancels without leaking
+listeners.get("gemini:response-start")();
+const runningBeforeSwitch = intervals.size;
+convId = "chat-b";
+listeners.get("gemini:route")();
+const runningAfterSwitch = intervals.size;
+
+// 6. Cleanup removes remaining badges
+cleanups.forEach((fn) => fn());
+const remainingAfterCleanup = [...badges].filter((b) => b.isConnected).length;
+
+console.log(JSON.stringify({
+  id: def.id,
+  name: def.name,
+  tags: def.tags,
+  icon: def.icon,
+  enabledByDefault: def.enabledByDefault,
+  liveSettings: def.liveSettings,
+  intervalCountWhileRunning,
+  initialBadgeText,
+  tickedText,
+  intervalCountWhileHidden,
+  resumedText,
+  intervalCountAfterResume,
+  doneState,
+  doneText,
+  intervalCountAfterDone,
+  noTenthsText,
+  runningBeforeSwitch,
+  runningAfterSwitch,
+  remainingAfterCleanup,
+}));
+`;
+
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+
+    expect(out.id).toBe("responseTimer");
+    expect(out.name).toBe("ResponseTimer");
+    expect(out.tags).toEqual(["Chat"]);
+    expect(out.icon).toBe("clock");
+    expect(out.enabledByDefault).toBe(true);
+    expect(out.liveSettings).toBe(true);
+    expect(out.intervalCountWhileRunning).toBe(1);
+    expect(out.initialBadgeText).toBe("0.0s");
+    expect(out.tickedText).toBe("4.3s");
+    expect(out.intervalCountWhileHidden).toBe(0);
+    expect(out.resumedText).toBe("5.3s");
+    expect(out.intervalCountAfterResume).toBe(1);
+    expect(out.doneState).toBe("done");
+    expect(out.doneText).toBe("5.8s");
+    expect(out.intervalCountAfterDone).toBe(0);
+    expect(out.noTenthsText).toBe("5s");
+    expect(out.runningBeforeSwitch).toBe(1);
+    expect(out.runningAfterSwitch).toBe(0);
+    expect(out.remainingAfterCleanup).toBe(0);
+  });
+
+  test("preserves running and completed timers across chat switches and reactivates same-turn tool pauses", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let now = 50_000;
+Date.now = () => now;
+const intervals = new Map();
+let nextId = 1;
+globalThis.setInterval = (fn, ms) => { const id = nextId++; intervals.set(id, { fn, ms }); return id; };
+globalThis.clearInterval = (id) => { intervals.delete(id); };
+
+const badges = new Set();
+function makeEl(tag, cls = "", children = [], id = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    id,
+    dataset: {},
+    attrs: id ? { id } : {},
+    textContent: "",
+    parentNode: null,
+    parentElement: null,
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const i = el.parentNode.children.indexOf(el);
+      return i > 0 ? el.parentNode.children[i - 1] : null;
+    },
+    get lastElementChild() { return el.children[el.children.length - 1] ?? null; },
+    setAttribute(k, v) { el.attrs[k] = v; },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !el.parentNode) return null;
+      child.remove();
+      const i = el.parentNode.children.indexOf(el);
+      el.parentNode.children.splice(i + 1, 0, child);
+      child.parentNode = el.parentNode;
+      child.parentElement = el.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    append(...nodes) {
+      for (const c of nodes) {
+        c.remove();
+        el.children.push(c);
+        c.parentNode = el;
+        c.parentElement = el;
+        c.isConnected = true;
+      }
+    },
+    remove() {
+      if (el.parentNode) {
+        const i = el.parentNode.children.indexOf(el);
+        if (i >= 0) el.parentNode.children.splice(i, 1);
+      }
+      el.parentNode = null;
+      el.parentElement = null;
+      el.isConnected = false;
+    },
+    querySelector(sel) {
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (sel === "model-thoughts .thoughts-header-button" && c.className === "thoughts-header-button") return c;
+          if (sel.includes('data-state="done"') && c.className === "ggpp-response-timer" && c.dataset.state === "done") return c;
+          const r = walk(c);
+          if (r) return r;
+        }
+        return null;
+      };
+      return walk(el);
+    },
+    closest(sel) {
+      for (let cur = el; cur; cur = cur.parentNode) {
+        if (cur.tagName.toLowerCase() === sel.toLowerCase()) return cur;
+      }
+      return null;
+    },
+  };
+  for (const c of children) el.append(c);
+  return el;
+}
+
+function buildResponseDom(respId) {
+  const btn = makeEl("button", "thoughts-header-button");
+  const header = makeEl("div", "thoughts-header", [btn]);
+  const thoughts = makeEl("model-thoughts", "", [header]);
+  const resp = makeEl("model-response", "", [thoughts], respId);
+  return { btn, header, resp };
+}
+
+let currentDom = buildResponseDom("r_112233445566");
+let generating = true;
+let convId = "chat-a";
+
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; badges.add(el); return el; },
+  addEventListener() {},
+  querySelectorAll(sel) {
+    return [...badges].filter((b) => b.isConnected && (!sel.includes('data-state="done"') || b.dataset.state === "done"));
+  },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const def = mod.default;
+const listeners = new Map();
+const stored = {};
+
+def.start({
+  settings: { keepAfterComplete: true, showTenths: true },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  data: {
+    get: async () => stored,
+    set: async (_k, v) => Object.assign(stored, v),
+  },
+  use() {
+    return {
+      SEL: { modelResponse: "model-response", conversationTurn: ".conversation-container", thoughts: ":is(thinking-overlay, model-thoughts)", userQuery: "user-query" },
+      qa(sel) { return sel === "model-response" ? [currentDom.resp] : []; },
+      route() { return { conversationId: convId, href: "", path: "", isHome: false }; },
+      isGenerating() { return generating; },
+      responseId(el) { return el.id || null; },
+      messageText() { return "Sample reply"; },
+      watch() { return () => {}; },
+    };
+  },
+});
+
+// 1. Start in chat-a at t=50_000, run 2.5s -> switch to chat-b -> advance 6.0s -> return to chat-a while still generating
+now += 2500;
+for (const e of intervals.values()) e.fn();
+const beforeLeave = currentDom.header.children[1]?.textContent;
+
+listeners.get("gemini:response-left")({ conversationId: "chat-a", startedAt: 50_000 });
+convId = "chat-b";
+generating = false;
+currentDom = buildResponseDom("r_998877665544");
+listeners.get("gemini:route")({ route: { conversationId: "chat-b" }, prev: { conversationId: "chat-a" } });
+
+now += 6000;
+convId = "chat-a";
+generating = true;
+currentDom = buildResponseDom("r_112233445566");
+listeners.get("gemini:route")({ route: { conversationId: "chat-a" }, prev: { conversationId: "chat-b" } });
+const afterReturnRunning = currentDom.header.children[1]?.textContent;
+const afterReturnState = currentDom.header.children[1]?.dataset.state;
+
+// 2. Finish at t=60_000 (10.0s elapsed) -> switch to chat-b -> switch back to chat-a with fresh DOM -> done badge restored!
+now += 1500;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: "chat-a", duration: 10_000 });
+const completedText = currentDom.header.children[1]?.textContent;
+
+convId = "chat-b";
+currentDom = buildResponseDom("r_998877665544");
+listeners.get("gemini:route")({ route: { conversationId: "chat-b" }, prev: { conversationId: "chat-a" } });
+
+convId = "chat-a";
+currentDom = buildResponseDom("r_112233445566"); // Brand-new DOM node (Angular destroyed old one!)
+listeners.get("gemini:route")({ route: { conversationId: "chat-a" }, prev: { conversationId: "chat-b" } });
+const restoredAfterSwitchBack = currentDom.header.children[1]?.textContent;
+const restoredState = currentDom.header.children[1]?.dataset.state;
+
+console.log(JSON.stringify({
+  beforeLeave,
+  afterReturnRunning,
+  afterReturnState,
+  completedText,
+  restoredAfterSwitchBack,
+  restoredState,
+}));
+`;
+
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.beforeLeave).toBe("2.5s");
+    expect(out.afterReturnRunning).toBe("8.5s");
+    expect(out.afterReturnState).toBe("running");
+    expect(out.completedText).toBe("10.0s");
+    expect(out.restoredAfterSwitchBack).toBe("10.0s");
+    expect(out.restoredState).toBe("done");
+  });
+
+  test("keeps and restores timer badges for all responses and backfills from messageTimestamps duration", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let now = 100_000;
+Date.now = () => now;
+const intervals = new Map();
+let nextId = 1;
+globalThis.setInterval = (fn, ms) => { const id = nextId++; intervals.set(id, { fn, ms }); return id; };
+globalThis.clearInterval = (id) => { intervals.delete(id); };
+
+const badges = new Set();
+let docOrderCounter = 1;
+function makeEl(tag, cls = "", children = [], id = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    id,
+    docOrder: docOrderCounter++,
+    dataset: {},
+    attrs: id ? { id } : {},
+    textContent: "",
+    parentNode: null,
+    parentElement: null,
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const i = el.parentNode.children.indexOf(el);
+      return i > 0 ? el.parentNode.children[i - 1] : null;
+    },
+    get lastElementChild() { return el.children[el.children.length - 1] ?? null; },
+    setAttribute(k, v) { el.attrs[k] = v; },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    contains(other) {
+      if (other === el) return true;
+      for (const c of el.children) {
+        if (c.contains(other)) return true;
+      }
+      return false;
+    },
+    compareDocumentPosition(other) {
+      if (!other || other === el) return 0;
+      if (other.docOrder < el.docOrder) return 2; // DOCUMENT_POSITION_PRECEDING
+      if (other.docOrder > el.docOrder) return 4; // DOCUMENT_POSITION_FOLLOWING
+      return 0;
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !el.parentNode) return null;
+      child.remove();
+      const i = el.parentNode.children.indexOf(el);
+      el.parentNode.children.splice(i + 1, 0, child);
+      child.parentNode = el.parentNode;
+      child.parentElement = el.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    append(...nodes) {
+      for (const c of nodes) {
+        c.remove();
+        el.children.push(c);
+        c.parentNode = el;
+        c.parentElement = el;
+        c.isConnected = true;
+      }
+    },
+    remove() {
+      if (el.parentNode) {
+        const i = el.parentNode.children.indexOf(el);
+        if (i >= 0) el.parentNode.children.splice(i, 1);
+      }
+      el.parentNode = null;
+      el.parentElement = null;
+      el.isConnected = false;
+    },
+    querySelector(sel) {
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (sel === "model-thoughts .thoughts-header-button" && c.className === "thoughts-header-button") return c;
+          if (sel.includes('data-state="done"') && c.className === "ggpp-response-timer" && c.dataset.state === "done") return c;
+          const r = walk(c);
+          if (r) return r;
+        }
+        return null;
+      };
+      return walk(el);
+    },
+    closest(sel) {
+      for (let cur = el; cur; cur = cur.parentNode) {
+        if (sel.startsWith(".")) {
+          if ((cur.className || "").split(/\s+/).includes(sel.slice(1))) return cur;
+        } else if (cur.tagName.toLowerCase() === sel.toLowerCase()) {
+          return cur;
+        }
+      }
+      return null;
+    },
+  };
+  for (const c of children) el.append(c);
+  return el;
+}
+
+function buildTurn(respId, userText = "Hello") {
+  const userQuery = makeEl("user-query");
+  userQuery.textContent = userText;
+  const btn = makeEl("button", "thoughts-header-button");
+  const header = makeEl("div", "thoughts-header", [btn]);
+  const thoughts = makeEl("model-thoughts", "", [header]);
+  const resp = makeEl("model-response", "", [thoughts], respId);
+  const turn = makeEl("div", "conversation-container", [userQuery, resp]);
+  return { userQuery, btn, header, resp, turn };
+}
+
+let turns = [buildTurn("r_111111111111", "Prompt 1")];
+let extraUsers = [];
+let generating = false;
+let convId = "chat-multi";
+
+const connectedBadges = () => [...badges].filter((b) => b.isConnected);
+
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; badges.add(el); return el; },
+  addEventListener() {},
+  querySelectorAll(sel) {
+    return [...badges].filter((b) => b.isConnected && (!sel.includes('data-state="done"') || b.dataset.state === "done"));
+  },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const def = mod.default;
+const listeners = new Map();
+const stored = {};
+
+def.start({
+  settings: { keepAfterComplete: true, showTenths: true },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  data: {
+    get: async () => stored,
+    set: async (_k, v) => Object.assign(stored, v),
+  },
+  use() {
+    return {
+      SEL: {
+        modelResponse: "model-response",
+        conversationTurn: ".conversation-container",
+        thoughts: ":is(thinking-overlay, model-thoughts)",
+        userQuery: "user-query",
+      },
+      qa(sel) {
+        if (sel === "model-response") return turns.map((t) => t.resp);
+        if (sel === ".conversation-container") return turns.map((t) => t.turn);
+        if (sel === "user-query") return [...turns.map((t) => t.userQuery), ...extraUsers];
+        return [];
+      },
+      hasUserPromptContent(u) { return Boolean((u.textContent || "").trim()); },
+      route() { return { conversationId: convId, href: "", path: "", isHome: false }; },
+      isGenerating() { return generating; },
+      responseId(el) { return el.id || null; },
+      messageText(el) { return "Reply " + el.id; },
+      watch() { return () => {}; },
+    };
+  },
+});
+
+// 1. Turn 1 runs for 3.0s and finishes -> Turn 1 has done badge "3.0s"
+generating = true;
+listeners.get("gemini:response-start")();
+now += 3000;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: convId });
+const turn1DoneText = turns[0].header.children[1]?.textContent ?? null;
+
+// 2. User sends a new prompt -> Turn 1's done badge vanishes immediately
+listeners.get("gemini:send")();
+const badgesAfterSend = connectedBadges().length;
+const turn1BadgeAfterSend = turns[0].header.children[1] ?? null;
+
+// 3. Turn 2 mounts, runs 4.5s, and finishes -> only Turn 2 has a badge
+turns.push(buildTurn("r_222222222222", "Prompt 2"));
+generating = true;
+listeners.get("gemini:response-start")();
+now += 4500;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: convId });
+const turn1BadgeAfterTurn2 = turns[0].header.children[1] ?? null;
+const turn2DoneText = turns[1].header.children[1]?.textContent ?? null;
+const totalBadgesAfterTurn2 = connectedBadges().length;
+
+// 4. Same-turn tool-pause reactivation (no recent send): continues from 4.5s -> 6.5s without duplicating badges
+now += 5000; // past the 4000ms recent-send window
+generating = true;
+listeners.get("gemini:response-start")();
+now += 2000;
+for (const e of intervals.values()) e.fn();
+const reactivatedText = turns[1].header.children[1]?.textContent ?? null;
+const totalBadgesDuringReactivate = connectedBadges().length;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: convId });
+const reactivatedDoneText = turns[1].header.children[1]?.textContent ?? null;
+
+// 5. Switch away and back with fresh DOM for both turns + a historical turn with messageTimestamps duration -> all 3 restored
+convId = "chat-other";
+turns = [buildTurn("r_999999999999", "Other")];
+listeners.get("gemini:route")({ route: { conversationId: "chat-other" }, prev: { conversationId: "chat-multi" } });
+
+convId = "chat-multi";
+const histTurn = buildTurn("r_000000000000", "Historical");
+histTurn.resp.dataset.ggppDurationMs = "125000";
+turns = [histTurn, buildTurn("r_111111111111", "Prompt 1"), buildTurn("r_222222222222", "Prompt 2")];
+
+listeners.get("gemini:route")({ route: { conversationId: "chat-multi" }, prev: { conversationId: "chat-other" } });
+const histAfterRestore = turns[0].header.children[1]?.textContent ?? null;
+const turn1AfterRestore = turns[1].header.children[1]?.textContent ?? null;
+const turn2AfterRestore = turns[2].header.children[1]?.textContent ?? null;
+const totalBadgesAfterRestore = connectedBadges().length;
+
+// 6. A newer real user-query appears after responses[responses.length - 1] -> completed turns keep their done badges
+const pendingUser = makeEl("user-query");
+pendingUser.textContent = "Prompt 3 (pending reply)";
+extraUsers = [pendingUser];
+listeners.get("gemini:route")({ route: { conversationId: "chat-multi" }, prev: { conversationId: "chat-multi" } });
+const badgesWhenStaleExisting = connectedBadges().length;
+const turn2WhenStaleExisting = turns[2].header.children[1]?.textContent ?? null;
+
+console.log(JSON.stringify({
+  turn1DoneText,
+  badgesAfterSend,
+  turn1BadgeAfterSend: turn1BadgeAfterSend?.textContent ?? null,
+  turn1BadgeAfterTurn2: turn1BadgeAfterTurn2?.textContent ?? null,
+  turn2DoneText,
+  totalBadgesAfterTurn2,
+  reactivatedText,
+  totalBadgesDuringReactivate,
+  reactivatedDoneText,
+  histAfterRestore,
+  turn1AfterRestore,
+  turn2AfterRestore,
+  totalBadgesAfterRestore,
+  badgesWhenStaleExisting,
+  turn2WhenStaleExisting,
+}));
+`;
+
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.turn1DoneText).toBe("3.0s");
+    expect(out.badgesAfterSend).toBe(1);
+    expect(out.turn1BadgeAfterSend).toBe("3.0s");
+    expect(out.turn1BadgeAfterTurn2).toBe("3.0s");
+    expect(out.turn2DoneText).toBe("4.5s");
+    expect(out.totalBadgesAfterTurn2).toBe(2);
+    expect(out.reactivatedText).toBe("11.5s");
+    expect(out.totalBadgesDuringReactivate).toBe(2);
+    expect(out.reactivatedDoneText).toBe("11.5s");
+    expect(out.histAfterRestore).toBe("2m 5s");
+    expect(out.turn1AfterRestore).toBe("3.0s");
+    expect(out.turn2AfterRestore).toBe("11.5s");
+    expect(out.totalBadgesAfterRestore).toBe(3);
+    expect(out.badgesWhenStaleExisting).toBe(3);
+    expect(out.turn2WhenStaleExisting).toBe("11.5s");
+  });
+});
+
+
+describe("responseTimer premature-completion guards", () => {
+  test("does not freeze on partial subagent response-end while generating, and guards response-elsewhere while row spins", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let now = 200_000;
+Date.now = () => now;
+const intervals = new Map();
+let nextId = 1;
+globalThis.setInterval = (fn, ms) => { const id = nextId++; intervals.set(id, { fn, ms }); return id; };
+globalThis.clearInterval = (id) => { intervals.delete(id); };
+
+const badges = new Set();
+function makeEl(tag, cls = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    dataset: {},
+    attrs: {},
+    textContent: "",
+    parentNode: null,
+    parentElement: null,
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const i = el.parentNode.children.indexOf(el);
+      return i > 0 ? el.parentNode.children[i - 1] : null;
+    },
+    setAttribute(k, v) { el.attrs[k] = v; },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    insertAdjacentElement(pos, child) {
+      if (child.parentNode) {
+        child.parentNode.children = child.parentNode.children.filter((c) => c !== child);
+      }
+      if (pos === "afterend" && el.parentNode) {
+        const i = el.parentNode.children.indexOf(el);
+        el.parentNode.children.splice(i + 1, 0, child);
+        child.parentNode = el.parentNode;
+        child.parentElement = el.parentNode;
+      } else {
+        el.children.push(child);
+        child.parentNode = el;
+        child.parentElement = el;
+      }
+      child.isConnected = true;
+      if (child.className.includes("ggpp-response-timer")) badges.add(child);
+      return child;
+    },
+    appendChild(child) { return el.insertAdjacentElement("beforeend", child); },
+    remove() {
+      el.isConnected = false;
+      badges.delete(el);
+      if (el.parentNode) {
+        el.parentNode.children = el.parentNode.children.filter((c) => c !== el);
+        el.parentNode = null;
+        el.parentElement = null;
+      }
+    },
+    matches(sel) {
+      return sel.split(",").map((s) => s.trim()).some((s) => {
+        const last = s.split(/\s+/).pop() || "";
+        return last.toUpperCase() === el.tagName || (last.startsWith(".") && el.className.split(/\s+/).includes(last.slice(1)));
+      });
+    },
+    closest(sel) {
+      let cur = el;
+      while (cur) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    querySelector(sel) { return el.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (c.matches(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(el);
+      return out;
+    },
+  };
+  return el;
+}
+
+const turn = makeEl("div", "conversation-container");
+const resp = makeEl("model-response");
+const thoughts = makeEl("model-thoughts");
+const btn = makeEl("button");
+thoughts.appendChild(btn);
+resp.appendChild(thoughts);
+turn.appendChild(resp);
+
+globalThis.document = {
+  hidden: false,
+  createElement: (tag) => makeEl(tag),
+  addEventListener() {},
+  querySelectorAll(sel) {
+    if (sel.includes("ggpp-response-timer")) return [...badges];
+    return [];
+  },
+};
+
+let routeId = "conv-a";
+let generating = true;
+let keepAfterComplete = true;
+let rowBSpinning = true;
+
+const rowB = {
+  querySelector: (sel) => (sel === "a" ? { href: "https://gemini.google.com/app/conv-b" } : null),
+  querySelectorAll: () => (rowBSpinning ? [{ closest: () => null, getAttribute: () => "progress_activity" }] : []),
+};
+
+const listeners = new Map();
+const gemini = {
+  SEL: {
+    conversationTurn: ".conversation-container",
+    modelResponse: "model-response",
+    thoughts: "model-thoughts",
+    conversationRow: ".row",
+    conversationLink: "a",
+  },
+  route: () => ({ conversationId: routeId }),
+  isGenerating: () => generating,
+  editor: () => null,
+  qa(sel) {
+    if (sel === ".conversation-container") return [turn];
+    if (sel === "model-response") return [resp];
+    if (sel === ".row") return [rowB];
+    return [];
+  },
+  watch: () => () => {},
+};
+
+const ctx = {
+  settings: {
+    get keepAfterComplete() { return keepAfterComplete; },
+    showTenths: true,
+    position: "thinking",
+  },
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  store: { get: () => ({}), set() {} },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+// 1) Start timer at t=200_000.
+listeners.get("gemini:response-start")({ conversationId: "conv-a", title: "A", hidden: false });
+now += 3_000;
+// Partial subagent response-end while gemini.isGenerating() is still true -> must NOT freeze or drop interval!
+listeners.get("gemini:response-end")({ conversationId: "conv-a", title: "A", hidden: false });
+const badgeAfterPartial = [...badges][0];
+const stateAfterPartial = badgeAfterPartial?.dataset.state ?? null;
+const intervalsAfterPartial = intervals.size;
+
+// 2) Advance another 4s, then true final response-end with generating === false -> total elapsed must be 7.0s (original startAt preserved).
+now += 4_000;
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: "conv-a", title: "A", hidden: false });
+const finalState = badgeAfterPartial?.dataset.state ?? null;
+const finalText = badgeAfterPartial?.textContent ?? null;
+
+// 3) Background chat conv-b: left at t=now, gets premature response-elsewhere while sidebar row still spins -> runningByConv preserved!
+listeners.get("gemini:response-left")({ conversationId: "conv-b", title: "B", hidden: false, startedAt: now });
+now += 2_000;
+listeners.get("gemini:response-elsewhere")({ conversationId: "conv-b", title: "B", hidden: false });
+// Switch into conv-b while still generating -> should resume with 2.0s elapsed, NOT reset to 0.0s!
+routeId = "conv-b";
+generating = true;
+listeners.get("gemini:route")({ route: { conversationId: "conv-b" }, prev: { conversationId: "conv-a" } });
+const convBResumedText = [...badges][0]?.textContent ?? null;
+
+// 4) Continuation leg resume when keepAfterComplete is false preserves original startAt via lastFinishedByConv.
+keepAfterComplete = false;
+now += 3_000; // conv-b total 5.0s
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: "conv-b", title: "B", hidden: false });
+const badgesAfterHiddenComplete = badges.size;
+now += 2_000; // brief 2s gap, then continuation leg resumes without a user send
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: "conv-b", title: "B", hidden: false });
+const resumedNoBadgeText = [...badges][0]?.textContent ?? null;
+
+console.log(JSON.stringify({
+  stateAfterPartial,
+  intervalsAfterPartial,
+  finalState,
+  finalText,
+  convBResumedText,
+  badgesAfterHiddenComplete,
+  resumedNoBadgeText,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.stateAfterPartial).toBe("running");
+    expect(out.intervalsAfterPartial).toBe(1);
+    expect(out.finalState).toBe("done");
+    expect(out.finalText).toBe("7.0s");
+    expect(out.convBResumedText).toBe("2.0s");
+    expect(out.badgesAfterHiddenComplete).toBe(0);
+    expect(out.resumedNoBadgeText).toBe("7.0s");
+  });
+});
+
+describe("Island UI spark-thinking-steps-header timer placement & re-homing", () => {
+  test("isTimerBadgeCorrectlyPlaced detects preceding-sibling badge left by React reconciliation and placeTimerBadge moves it back after the header button", () => {
+    const row = makeNode("div");
+    const btn = makeNode("button");
+    btn.attributes["data-testid"] = "spark-thinking-steps-header";
+    const badge = makeNode("span");
+    badge.className = TIMER_BADGE_CLASS;
+
+    // Simulate React re-appending header button AFTER an unmanaged .ggpp-response-timer sibling
+    row.append(badge, btn);
+    const anchor = { el: btn as unknown as HTMLElement, mode: "after" as const, isThinking: true };
+    expect(isTimerBadgeCorrectlyPlaced(badge as unknown as HTMLElement, anchor)).toBe(false);
+
+    placeTimerBadge(anchor, badge as unknown as HTMLElement);
+    expect(row.children).toEqual([btn, badge]);
+    expect(isTimerBadgeCorrectlyPlaced(badge as unknown as HTMLElement, anchor)).toBe(true);
+
+    // Simulate React replacing the header button with a new button instance appended after badge
+    btn.remove();
+    const btn2 = makeNode("button");
+    btn2.attributes["data-testid"] = "spark-thinking-steps-header";
+    row.append(btn2);
+    expect(row.children).toEqual([badge, btn2]);
+    expect(isTimerBadgeCorrectlyPlaced(badge as unknown as HTMLElement, anchor)).toBe(false);
+
+    const anchor2 = { el: btn2 as unknown as HTMLElement, mode: "after" as const, isThinking: true };
+    placeTimerBadge(anchor2, badge as unknown as HTMLElement);
+    expect(row.children).toEqual([btn2, badge]);
+    expect(isTimerBadgeCorrectlyPlaced(badge as unknown as HTMLElement, anchor2)).toBe(true);
+  });
+
+  test("live tick upgrades container-attached badge and re-homes running badge to the right of spark-thinking-steps-header after React remount", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+const listeners = new Map();
+const intervals = new Map();
+let nextIv = 1;
+let now = 500_000;
+Date.now = () => now;
+globalThis.setInterval = (fn) => { const id = nextIv++; intervals.set(id, fn); return id; };
+globalThis.clearInterval = (id) => { intervals.delete(id); };
+
+function mkNode(tag, attrs = {}) {
+  const n = {
+    tagName: tag.toUpperCase(),
+    className: "",
+    dataset: {},
+    attributes: { ...attrs },
+    textContent: "",
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i > 0 ? this.parentNode.children[i - 1] : null;
+    },
+    get lastElementChild() { return this.children[this.children.length - 1] ?? null; },
+    setAttribute(k, v) { this.attributes[k] = v; },
+    getAttribute(k) { return this.attributes[k] ?? null; },
+    closest() { return null; },
+    contains(target) {
+      if (target === this) return true;
+      return this.children.some((c) => c.contains?.(target));
+    },
+    querySelector(sel) {
+      const mAttr = /^\\[([\\w-]+)=['"]([^'"]+)['"]\\]$/.exec(sel.trim());
+      if (mAttr) {
+        for (const c of this.children) {
+          if (c.attributes[mAttr[1]] === mAttr[2]) return c;
+          const hit = c.querySelector(sel);
+          if (hit) return hit;
+        }
+        return null;
+      }
+      if (sel.includes(".ggpp-response-timer")) {
+        const wantDone = sel.includes('data-state="done"');
+        for (const c of this.children) {
+          if (c.className.includes("ggpp-response-timer") && (!wantDone || c.dataset.state === "done")) return c;
+          const hit = c.querySelector(sel);
+          if (hit) return hit;
+        }
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const c of node.children) {
+          if (sel.includes(".ggpp-response-timer") && c.className.includes("ggpp-response-timer")) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !this.parentNode) return null;
+      child.remove();
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, child);
+      child.parentNode = this.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    append(...nodes) {
+      for (const child of nodes) {
+        child.remove();
+        this.children.push(child);
+        child.parentNode = this;
+        child.isConnected = true;
+      }
+    },
+    remove() {
+      if (this.parentNode) {
+        const i = this.parentNode.children.indexOf(this);
+        if (i >= 0) this.parentNode.children.splice(i, 1);
+        this.parentNode = null;
+      }
+      this.isConnected = false;
+    },
+  };
+  return n;
+}
+
+const modelResp = mkNode("section", { "data-test-id": "model-response" });
+const thinkingSteps = mkNode("div", { "data-testid": "spark-thinking-steps" });
+const headerRow = mkNode("div");
+thinkingSteps.append(headerRow);
+modelResp.append(thinkingSteps);
+
+globalThis.document = {
+  hidden: false,
+  createElement: (tag) => mkNode(tag),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  querySelectorAll: () => [],
+};
+globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+
+const gemini = {
+  SEL: {
+    conversationTurn: "section[data-test-id='model-response']",
+    modelResponse: "section[data-test-id='model-response']",
+    thoughts: "[data-testid='spark-thinking-steps']",
+    userQuery: "section[data-test-id='user-query']",
+    conversationRow: "",
+    conversationLink: "",
+  },
+  route: () => ({ conversationId: "conv-island" }),
+  isGenerating: () => true,
+  qa: (sel) => (sel.includes("model-response") ? [modelResp] : []),
+  watch: () => () => {},
+  responseId: () => "r_abcdef123456",
+};
+
+const ctx = {
+  settings: { keepAfterComplete: true, showTenths: true },
+  css: () => {},
+  cleanup: () => {},
+  use: () => gemini,
+  on: (ev, fn) => listeners.set(ev, fn),
+  data: { get: () => Promise.resolve({}), set: () => {} },
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.RESPONSE_TIMER_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.RESPONSE_TIMER_INDEX);
+mod.default.start(ctx);
+
+// 1. Initially only [data-testid="spark-thinking-steps"] exists (mode="inside")
+const badge = modelResp.querySelector(".ggpp-response-timer");
+const initialParent = badge?.parentNode === thinkingSteps;
+
+// 2. Island UI mounts [data-testid="spark-thinking-steps-header"] inside headerRow
+const headerBtn1 = mkNode("button", { "data-testid": "spark-thinking-steps-header" });
+headerRow.append(headerBtn1);
+now += 1000;
+for (const fn of intervals.values()) fn();
+const afterMountOrder = headerRow.children.map((c) => c.tagName);
+
+// 3. React reconciles headerRow: removes headerBtn1 and appends headerBtn2 AFTER the unmanaged badge
+headerBtn1.remove();
+const headerBtn2 = mkNode("button", { "data-testid": "spark-thinking-steps-header" });
+headerRow.append(headerBtn2);
+const misplacedOrder = headerRow.children.map((c) => c.tagName);
+
+// 4. Next tick immediately re-homes badge back to the RIGHT of headerBtn2
+now += 1000;
+for (const fn of intervals.values()) fn();
+const rehomedOrder = headerRow.children.map((c) => c.tagName);
+
+console.log(JSON.stringify({ initialParent, afterMountOrder, misplacedOrder, rehomedOrder }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.initialParent).toBe(true);
+    expect(out.afterMountOrder).toEqual(["BUTTON", "SPAN"]);
+    expect(out.misplacedOrder).toEqual(["SPAN", "BUTTON"]);
+    expect(out.rehomedOrder).toEqual(["BUTTON", "SPAN"]);
+  });
+});
+
+describe("responseTimer multi-response same-turn isolation", () => {
+  test("isolates two consecutive model-responses in the same turn without sharing keys, badges, or lastFinished.startAt", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts");
+    const driver = `
+let now = 1_770_000_000_000;
+Date.now = () => now;
+const listeners = new Map();
+const stored = {};
+
+function mkNode(tag, attrs = {}) {
+  const node = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.class || "",
+    attributes: { ...attrs },
+    dataset: {},
+    style: {},
+    textContent: attrs.text || "",
+    children: [],
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    get isConnected() { return this.parentNode !== null; },
+    get nextSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i >= 0 ? this.parentNode.children[i + 1] ?? null : null;
+    },
+    get previousSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i > 0 ? this.parentNode.children[i - 1] ?? null : null;
+    },
+    get classList() {
+      return {
+        contains: (c) => node.className.split(/\\s+/).includes(c),
+        add: (c) => { if (!node.className.split(/\\s+/).includes(c)) node.className = (node.className + " " + c).trim(); },
+      };
+    },
+    getAttribute(k) { return k === "id" ? (this.id || null) : (this.attributes[k] ?? null); },
+    setAttribute(k, v) { if (k === "id") this.id = String(v); else this.attributes[k] = String(v); },
+    matches(sel) {
+      for (const raw of sel.split(",")) {
+        const p = raw.trim().replace(/"/g, "'");
+        if (p === ".ggpp-response-timer" && this.classList.contains("ggpp-response-timer")) return true;
+        if (p.includes(".ggpp-response-timer") && p.includes("done") && this.classList.contains("ggpp-response-timer") && this.dataset.state === "done") return true;
+        if (p === "section[data-test-id='model-response']" && this.attributes["data-test-id"] === "model-response") return true;
+        if (p === "div.conversation-container" && this.classList.contains("conversation-container")) return true;
+        if (p === "[data-testid='spark-thinking-steps-header']" && this.attributes["data-testid"] === "spark-thinking-steps-header") return true;
+        if (p === "[data-testid='spark-thinking-steps']" && this.attributes["data-testid"] === "spark-thinking-steps") return true;
+        if (p === "button" && this.tagName === "BUTTON") return true;
+      }
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (c.matches(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    append(child) {
+      child.remove();
+      child.parentNode = this;
+      this.children.push(child);
+    },
+    prepend(child) {
+      child.remove();
+      child.parentNode = this;
+      this.children.unshift(child);
+    },
+    insertBefore(child, ref) {
+      child.remove();
+      child.parentNode = this;
+      const idx = ref ? this.children.indexOf(ref) : -1;
+      if (idx < 0) this.children.push(child);
+      else this.children.splice(idx, 0, child);
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos === "afterend") this.after(child);
+      else if (pos === "beforeend") this.append(child);
+      else if (pos === "afterbegin") this.prepend(child);
+      return child;
+    },
+    after(child) {
+      if (!this.parentNode) return;
+      child.remove();
+      child.parentNode = this.parentNode;
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, child);
+    },
+    remove() {
+      if (!this.parentNode) return;
+      const idx = this.parentNode.children.indexOf(this);
+      if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      this.parentNode = null;
+    },
+    compareDocumentPosition() { return 0; },
+  };
+  return node;
+}
+
+const root = mkNode("div");
+const turn = mkNode("div", { class: "conversation-container", id: "turn_abcdef123456" });
+root.append(turn);
+
+function makeModelResp(text) {
+  const resp = mkNode("section", { "data-test-id": "model-response", "data-turn-id": "turn_abcdef123456", text });
+  const steps = mkNode("div", { "data-testid": "spark-thinking-steps" });
+  const row = mkNode("div");
+  const hdr = mkNode("button", { "data-testid": "spark-thinking-steps-header", text: "Finished thinking" });
+  row.append(hdr);
+  steps.append(row);
+  resp.append(steps);
+  return resp;
+}
+
+const resp1 = makeModelResp("First reply");
+turn.append(resp1);
+
+let generating = true;
+const responses = [resp1];
+
+globalThis.document = {
+  hidden: false,
+  createElement: (tag) => mkNode(tag),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  querySelectorAll: (sel) => root.querySelectorAll(sel),
+};
+globalThis.window = { addEventListener: () => {}, removeEventListener: () => {} };
+
+const gemini = {
+  SEL: {
+    conversationTurn: "div.conversation-container",
+    modelResponse: "section[data-test-id='model-response']",
+    thoughts: "[data-testid='spark-thinking-steps']",
+    userQuery: "section[data-test-id='user-query']",
+    conversationRow: "",
+    conversationLink: "",
+  },
+  route: () => ({ conversationId: "conv-multi" }),
+  isGenerating: () => generating,
+  qa: (sel) => (sel.includes("model-response") ? [...responses] : []),
+  watch: () => () => {},
+  responseId: () => "r_abcdef123456",
+  messageText: (el) => el.textContent,
+};
+
+const ctx = {
+  settings: { keepAfterComplete: true, showTenths: false },
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+  use: () => gemini,
+  on: (ev, fn) => listeners.set(ev, fn),
+  data: {
+    get: () => Promise.resolve(stored),
+    set: (_k, v) => Object.assign(stored, v),
+  },
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.RESPONSE_TIMER_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.RESPONSE_TIMER_INDEX);
+mod.default.start(ctx);
+
+// Reply 1 runs for 20s and finishes
+now += 20_000;
+generating = false;
+listeners.get("gemini:response-end")?.({ conversationId: "conv-multi", duration: 20_000 });
+const badge1After1 = resp1.querySelector(".ggpp-response-timer")?.textContent ?? null;
+
+// 14 minutes later, a second model-response mounts in the SAME turn (background subagent wakeup)
+now += 840_000;
+const resp2 = makeModelResp("Second subagent reply");
+turn.append(resp2);
+responses.push(resp2);
+generating = true;
+listeners.get("gemini:response-start")?.({ conversationId: "conv-multi", startedAt: now });
+
+now += 15_000;
+generating = false;
+listeners.get("gemini:response-end")?.({ conversationId: "conv-multi", duration: 15_000 });
+
+// Trigger restoreCompletedBadges via ggpp:response-duration
+listeners.get("ggpp:response-duration")?.();
+
+const badge1Final = resp1.querySelector(".ggpp-response-timer")?.textContent ?? null;
+const badge2Final = resp2.querySelector(".ggpp-response-timer")?.textContent ?? null;
+const hasSuffixedKey = Object.keys(stored).some((k) => k.endsWith("#1"));
+
+await new Promise((r) => setTimeout(r, 450));
+const hasSuffixedKeyAfterSave = Object.keys(stored).some((k) => k.endsWith("#1"));
+console.log(JSON.stringify({ badge1After1, badge1Final, badge2Final, hasSuffixedKey: hasSuffixedKey || hasSuffixedKeyAfterSave }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.badge1After1).toBe("20s");
+    expect(out.badge1Final).toBe("20s");
+    expect(out.badge2Final).toBe("15s");
+    expect(out.hasSuffixedKey).toBe(true);
+  });
+});
+
+describe("responseTimer v0.2.178 sweep regressions", () => {
+  test("findThinkingAnchor ignores model prose and Island UI user prompts starting with Thinking/Thought/思考", () => {
+    const proseP = {
+      childElementCount: 0,
+      textContent: "Thinking about how to optimize this query...",
+      closest: (sel: string) => (sel.includes(".markdown") ? {} : null),
+    };
+    const islandUserSpan = {
+      childElementCount: 0,
+      textContent: "思考一下这个问题",
+      closest: (sel: string) => (sel.includes("[data-testid='user-prompt-content']") ? {} : null),
+    };
+    const root = {
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel.includes("p") ? [proseP, islandUserSpan] : []),
+    } as unknown as ParentNode;
+
+    expect(findThinkingAnchor(root)).toBeNull();
+  });
+
+  test("clears stale live timer when gemini:generating emits false without gemini:response-end", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let generating = true;
+let removed = false;
+const listeners = new Map();
+const badgeEl = {
+  className: "",
+  dataset: {},
+  textContent: "",
+  isConnected: true,
+  setAttribute() {},
+  remove() { this.isConnected = false; removed = true; },
+};
+
+globalThis.document = {
+  hidden: false,
+  createElement() { return badgeEl; },
+  querySelectorAll() { return []; },
+  addEventListener() {},
+};
+globalThis.window = { setTimeout, clearTimeout };
+
+const plugin = (await import(pathToFileURL(target).href)).default;
+plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() { return { textContent: "" }; },
+  on(ev, fn) { listeners.set(ev, fn); },
+  emit() {},
+  cleanup() {},
+  setTimeout,
+  use() {
+    return {
+      SEL: {
+        conversationTurn: ".conversation-container",
+        modelResponse: "model-response",
+        userQuery: "user-query",
+        thoughts: "model-thoughts",
+        conversationRow: "[data-test-id='conversation']",
+        conversationLink: "a[href*='/app/']",
+      },
+      route: () => ({ conversationId: "conv-flicker" }),
+      isGenerating: () => generating,
+      qa: () => [],
+      watch: () => () => {},
+    };
+  },
+  store: { get: () => ({}), set() {} },
+});
+
+// Generation flickers off without emitting gemini:response-end
+generating = false;
+listeners.get("gemini:generating")(false);
+console.log(JSON.stringify({ removed }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.removed).toBe(true);
+  });
+});

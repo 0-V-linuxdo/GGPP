@@ -124,7 +124,8 @@ export class KernelFacade {
   constructor(readonly U: UsppLike) {}
 
   get version(): string {
-    return String(this.U.scriptVersion ?? this.U.version ?? "0.0.0");
+    const gmVer = typeof (globalThis as any).GM_info !== "undefined" ? (globalThis as any).GM_info?.script?.version : undefined;
+    return String(this.U.scriptVersion ?? gmVer ?? this.U.version ?? "0.0.0");
   }
 
   private ggDef(p: any): PluginDef {
@@ -156,6 +157,7 @@ export class KernelFacade {
                       ? "select"
                       : "string";
               if (isList) type = "list";
+              else if (ggType === "color") type = "color";
               const defVal = isList
                 ? coerceListSetting(schema?.[k]?.default ?? s.default)
                 : s.default;
@@ -173,6 +175,7 @@ export class KernelFacade {
                   unit: s.units,
                   options: s.options,
                   restartNeeded: s.restartNeeded,
+                  showIf: schema?.[k]?.showIf,
                   placeholder: (s as any).placeholder ?? (schema?.[k] as any)?.placeholder,
                   multiline: !!(s as any).multiline,
                 },
@@ -182,6 +185,12 @@ export class KernelFacade {
         : schema
           ? { ...schema }
           : undefined,
+      updated:
+        typeof p.ggUpdated === "string" && p.ggUpdated
+          ? p.ggUpdated
+          : typeof p.updatedAt === "number" && Number.isFinite(p.updatedAt)
+            ? new Date(p.updatedAt).toISOString().slice(0, 10)
+            : undefined,
       liveSettings: !!p.ggLiveSettings,
       start: () => {},
     } as PluginDef;
@@ -244,6 +253,19 @@ export class KernelFacade {
     return Promise.resolve();
   }
 
+  private restartIfNeeded(id: string, key?: string) {
+    const p = this.U.plugins?.[id];
+    if (!p || p.ggLiveSettings || p.required || p.requiresRestart || !this.isRunning(id)) return;
+    if (typeof this.U.setPluginEnabled !== "function") return;
+    if (key !== undefined) {
+      if (p.settings?.def?.[key]?.restartNeeded) return;
+    } else if (Object.values(p.settings?.def ?? {}).some((s: any) => s?.restartNeeded)) {
+      return;
+    }
+    this.U.setPluginEnabled(id, false);
+    this.U.setPluginEnabled(id, true);
+  }
+
   setSetting(id: string, key: string, value: unknown) {
     const p = this.U.plugins?.[id];
     if (p?.settings?.store) {
@@ -252,6 +274,7 @@ export class KernelFacade {
         : value;
       p.settings.store[key] = write;
     }
+    this.restartIfNeeded(id, key);
     emit(`settings:${id}`, this.values(id));
     emit("kernel:changed", id);
   }
@@ -266,6 +289,7 @@ export class KernelFacade {
         p.settings.store[k] = d;
       }
     }
+    this.restartIfNeeded(id);
     emit(`settings:${id}`, this.values(id));
     emit("kernel:changed", id);
   }
@@ -324,8 +348,16 @@ export function createGgContext(
     id: def.id,
     settings: settingsProxy as any,
     setSetting(key, value) {
+      const facade = getKernelFacade();
+      if (facade && U.plugins?.[def.id]?.settings?.store === store) {
+        facade.setSetting(def.id, key, value);
+        return;
+      }
       if (store) writeSetting(key, value);
-      else getKernelFacade()?.setSetting(def.id, key, value);
+      if (facade) {
+        facade.emit(`settings:${def.id}`, facade.values(def.id));
+        facade.emit("kernel:changed", def.id);
+      }
     },
     signal: usppCtx.signal,
     cleanup(fn) {

@@ -1,6 +1,19 @@
 import { definePlugin } from "../../shims/types";
-import { isVisible, nextFrame } from "../../../../src/lib/dom";
+import { eventElement, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGenerating } from "./taskLayout";
+import {
+  computeSettleDelayMs,
+  DEFAULT_SETTLE_MS,
+  evaluateAwayCompletion,
+  hasActiveThinkingOrToolCall,
+  hasLiveSteerOrPendingContinuation,
+  hasCompletedSubagentsAwaitingReply,
+  hasRunningSubagents,
+  rowShowsNativeSpinner,
+  SUBAGENT_SETTLE_MS,
+  type AwayEntry,
+} from "./generationState";
+import { extractConversationIdFromHref, readSidebarConversations } from "./sidebarSync";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -10,47 +23,47 @@ import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGene
 
 /** Every entry is a single selector (lists are wrapped in :is()), so entries compose with combinators. */
 export const SEL = {
-  main: ":is(bard-sidenav-content, main.chat-app, [role='main'])",
-  chatWindow: "chat-window",
-  scroller: ":is(infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container)",
-  conversationTurn: ".conversation-container",
-  userQuery: "user-query",
-  userText: ".query-text",
-  userLine: ":is(.query-text-line, .query-bullet-item)",
-  userBubble: ".user-query-bubble-with-background",
-  modelResponse: "model-response",
+  main: ":is(bard-sidenav-content, main.chat-app, [role='main'], [data-chat-container])",
+  chatWindow: ":is(chat-window, [data-chat-island-root], [data-chat-container])",
+  scroller: ":is(infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, [data-chat-scrollport])",
+  conversationTurn: ":is(.conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id])",
+  userQuery: ":is(user-query, [data-test-id='user-query'], [data-testid='user-query'], [role='region']:not(user-query *, [data-test-id='user-query'] *, [data-testid='user-query'] *):not(:has([data-test-id='user-query'], [data-testid='user-query'])):has([data-testid='user-prompt-content'], [data-testid='user-prompt-bubble']))",
+  userText: ":is(.query-text, [data-testid='user-prompt-content'])",
+  userLine: ":is(.query-text-line, .query-bullet-item, [data-testid='user-prompt-content'] > :is(p, div))",
+  userBubble: ":is(.user-query-bubble-with-background, [data-testid='user-prompt-bubble'])",
+  modelResponse: ":is(model-response, [data-test-id='model-response'], [data-testid='model-response'])",
   sparkToggle: "chat-spark-toggle",
   sparkTask: "chat-spark-toggle gem-segmented-button[data-value='40']",
   sparkTaskButton: "chat-spark-toggle gem-segmented-button[data-value='40'] button",
   sparkChat: "chat-spark-toggle gem-segmented-button[data-value='0']",
-  modelText: ":is(message-content .markdown-main-panel, message-content .markdown)",
-  messageContent: "message-content",
-  thoughts: ":is(thinking-overlay, model-thoughts)",
-  responseActions: "message-actions",
-  composer: "input-container",
-  inputArea: ":is(input-area-v2 .input-area, input-area-v2)",
-  editor: "rich-textarea .ql-editor[contenteditable='true']",
+  modelText: ":is(message-content .markdown-main-panel, message-content .markdown, [data-model-response-turn-id])",
+  messageContent: ":is(message-content, [data-model-response-turn-id])",
+  thoughts: ":is(thinking-overlay, model-thoughts, [data-testid='spark-thinking-steps'])",
+  responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'])",
+  composer: ":is(input-container, [data-chat-composer-dock])",
+  inputArea: ":is(input-area-v2 .input-area, input-area-v2, [data-chat-composer-dock] form)",
+  editor: ":is(rich-textarea:not(.edit-rich-textarea) .ql-editor[contenteditable='true'], [data-chat-composer-dock] [data-test-id='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-lexical-editor='true'][contenteditable='true'])",
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
-  modeButton: "[data-test-id='bard-mode-menu-button']",
-  sendButton: ":is([data-test-id='send-button-container'] gem-icon-button.send-button button, [data-test-id='send-button-container'] button)",
-  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, button[aria-label='Stop response'])",
-  mic: "speech-dictation-mic-button",
-  sidenav: "side-navigation-content",
-  sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
-  conversationRow: "gem-nav-list-item[data-test-id='conversation']",
-  conversationTitle: ".title-text",
+  modeButton: ":is([data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'])",
+  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
+  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], button[aria-label*='停止'])",
+  mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'])",
+  sidenav: ":is(side-navigation-content, [data-sidenav-island-root])",
+  sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
+  conversationRow: ":is(gem-nav-list-item[data-test-id='conversation'], [data-test-id='conversation'], [data-testid='conversation'])",
+  conversationTitle: ":is(.title-text, [data-test-id='conversation-title'], [data-testid='conversation-title'])",
   conversationLink: ":is(a[href*='/app/'], a[href*='/gem/'])",
-  rowMenuButton: "[data-test-id='actions-menu-button']",
-  accountFooter: "sidenav-mavatar-footer",
-  topBar: "top-bar-actions",
-  conversationMenuButton: "conversation-actions-icon",
-  tempChatButton: "gem-icon-button.temp-chat-button",
-  zeroState: ":is(modular-zero-state, zero-state-block-picker)",
-  greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline)",
-  overlay: ".cdk-overlay-container",
+  rowMenuButton: ":is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'])",
+  accountFooter: ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button']))",
+  topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'])",
+  conversationMenuButton: ":is(conversation-actions-icon, [data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'])",
+  tempChatButton: ":is(gem-icon-button.temp-chat-button, temp-chat-button, [data-test-id='temp-chat-button'], [data-testid='temp-chat-button'], [data-test-id='temporary-chat-button'], [data-testid='temporary-chat-button'], [data-test-id*='temp-chat' i], [data-testid*='temp-chat' i], [data-test-id*='temporary-chat' i], [data-testid*='temporary-chat' i])",
+  zeroState: ":is(modular-zero-state, zero-state-block-picker, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-test-id='model-response'])), [data-chat-container]:not(:has([data-test-id='user-query'], [data-test-id='model-response'])))",
+  greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline, modular-zero-state assistant-messages-primary h1, modular-zero-state h1:not(.ggpp-greeting), :is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-test-id='model-response'])) h1:not(.ggpp-greeting))",
+  overlay: ":is(.cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal])",
   error: ":is(response-container .error-message, .response-error, [data-test-id='error-message'])",
-  codeBlock: "code-block",
+  codeBlock: ":is(code-block, [data-testid='code-block'])",
   immersiveChip: "immersive-entry-chip",
   immersiveHost: IMMERSIVE_HOST_SELECTOR,
   inlinePreview: "inline-preview",
@@ -74,6 +87,8 @@ export interface ResponseEvent {
   error?: boolean;
   interrupted?: boolean;
   duration?: number;
+  startedAt?: number;
+  resumed?: boolean;
 }
 
 export interface Message {
@@ -94,7 +109,7 @@ export type Watcher = (el: HTMLElement) => void | (() => void);
 
 function parseRoute(): Route {
   const path = location.pathname.replace(/^\/u\/\d+/, "");
-  const m = path.match(/\/(?:app|gem\/[^/]+|chat)\/([0-9a-f]{8,})/i);
+  const m = path.match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})/i);
   return {
     href: location.href,
     path,
@@ -104,7 +119,644 @@ function parseRoute(): Route {
 }
 
 function textOf(el: Element | null | undefined) {
-  return (el as HTMLElement | null)?.innerText?.trim() ?? el?.textContent?.trim() ?? "";
+  return (el as HTMLElement | null)?.innerText?.trim() || el?.textContent?.trim() || "";
+}
+
+const EDITOR_BLOCK_TAGS = new Set(["P", "DIV", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "PRE"]);
+const EDITOR_LIST_TAGS = new Set(["UL", "OL"]);
+
+/**
+ * Read plain text from Quill's `.ql-editor` without Chromium's `innerText`
+ * inflating `<p>` / `<p><br></p>` paragraph boundaries into extra blank lines.
+ */
+function normalizeEditorExtractedText(raw: string): string {
+  return raw
+    .replace(/\r\n?/g, "\n")
+    .replace(/\u00a0/g, " ")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/^[ \t]+$/gm, "")
+    .trim();
+}
+
+const EDITOR_SR_ONLY_SEL = ".sr-only, .cdk-visually-hidden, .visually-hidden";
+const EDITOR_MENTION_CHIP_SEL = "[data-at-mention-chip], .query-mention-chip";
+
+function isEditorSrOnly(el: Element): boolean {
+  if (
+    el.classList?.contains("sr-only") ||
+    el.classList?.contains("cdk-visually-hidden") ||
+    el.classList?.contains("visually-hidden")
+  ) {
+    return true;
+  }
+  try {
+    return typeof el.matches === "function" && el.matches(EDITOR_SR_ONLY_SEL);
+  } catch {
+    return false;
+  }
+}
+
+function isEditorMentionChip(el: Element): boolean {
+  if (el.hasAttribute?.("data-at-mention-chip") || el.classList?.contains("query-mention-chip")) {
+    return true;
+  }
+  try {
+    return typeof el.matches === "function" && el.matches(EDITOR_MENTION_CHIP_SEL);
+  } catch {
+    return false;
+  }
+}
+
+function extractEditorMentionChipText(chip: Element): string {
+  const collect = (node: Node): string => {
+    if (node.nodeType === 3) return node.textContent ?? "";
+    if (node.nodeType !== 1) return "";
+    const el = node as Element;
+    if (isEditorSrOnly(el)) return "";
+    let acc = "";
+    for (const child of Array.from(el.childNodes ?? [])) acc += collect(child);
+    return acc;
+  };
+  const rawText = (collect(chip) || chip.textContent || "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+  const titleText = chip.querySelector?.(".query-mention-chip-title")?.textContent?.trim() ?? "";
+  let label = "";
+  if (titleText) {
+    const cleanTitle = titleText.replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    label = rawText.startsWith("@") || chip.hasAttribute?.("data-at-mention-chip") ? `@${cleanTitle}` : cleanTitle;
+  } else {
+    label = dedupeMentionChipText(rawText);
+  }
+  if (!label) {
+    const attrName = (chip.getAttribute?.("data-mention-name") || chip.getAttribute?.("aria-label") || "").trim();
+    label = dedupeMentionChipText(attrName);
+  }
+  return label;
+}
+
+export function extractEditorText(ed: Element | null | undefined): string {
+  if (!ed) return "";
+  const children = Array.from(ed.childNodes ?? []);
+  const readBlock = (block: Element): string => {
+    let out = "";
+    let endedWithBr = false;
+    const walk = (node: Node) => {
+      if (node.nodeType === 3) {
+        const text = node.textContent ?? "";
+        if (text) {
+          out += text;
+          endedWithBr = false;
+        }
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const el = node as Element;
+      if (isEditorSrOnly(el)) return;
+      if (isEditorMentionChip(el)) {
+        const chipText = extractEditorMentionChipText(el);
+        if (chipText) {
+          out += chipText;
+          endedWithBr = false;
+        }
+        return;
+      }
+      if (el.tagName === "BR") {
+        out += "\n";
+        endedWithBr = true;
+        return;
+      }
+      for (const child of Array.from(el.childNodes ?? [])) walk(child);
+    };
+    for (const child of Array.from(block.childNodes ?? [])) walk(child);
+    if (endedWithBr && out.endsWith("\n")) out = out.slice(0, -1);
+    return out;
+  };
+
+  const hasBlockChild = children.some(
+    (n) =>
+      n.nodeType === 1 &&
+      (EDITOR_BLOCK_TAGS.has((n as Element).tagName) || EDITOR_LIST_TAGS.has((n as Element).tagName)),
+  );
+  if (!hasBlockChild) {
+    if (children.length === 0) return normalizeEditorExtractedText(textOf(ed));
+    return normalizeEditorExtractedText(readBlock(ed));
+  }
+
+  const lines: string[] = [];
+  for (const node of children) {
+    if (node.nodeType === 3) {
+      const t = (node.textContent ?? "").replace(/\r\n?/g, "\n");
+      if (t.trim()) lines.push(t);
+      continue;
+    }
+    if (node.nodeType !== 1) continue;
+    const el = node as Element;
+    if (isEditorSrOnly(el)) continue;
+    if (isEditorMentionChip(el)) {
+      const chipText = extractEditorMentionChipText(el);
+      if (chipText) lines.push(chipText);
+      continue;
+    }
+    if (EDITOR_LIST_TAGS.has(el.tagName)) {
+      for (const item of Array.from(el.childNodes ?? [])) {
+        if (item.nodeType === 1) lines.push(readBlock(item as Element));
+      }
+    } else if (EDITOR_BLOCK_TAGS.has(el.tagName)) {
+      const blockText = readBlock(el);
+      if (el.tagName === "BLOCKQUOTE" && blockText.trim()) {
+        lines.push(
+          blockText
+            .split("\n")
+            .map((line) => (/^\s*>/.test(line) ? line : `> ${line}`))
+            .join("\n"),
+        );
+      } else {
+        lines.push(blockText);
+      }
+    } else if (el.tagName === "BR") {
+      lines.push("");
+    } else {
+      lines.push(readBlock(el));
+    }
+  }
+  return normalizeEditorExtractedText(lines.join("\n"));
+}
+
+/** innerText is empty for content-visibility-skipped / off-screen turns; textContent still has the card. */
+/**
+ * Collapse duplicated mention chip text such as `@Gemini NotebookGemini Notebook`
+ * or `@Gemini Notebook @Gemini Notebook` into a single clean label (`@Gemini Notebook`).
+ */
+export function dedupeMentionChipText(raw: string): string {
+  const cleaned = String(raw ?? "")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!cleaned) return "";
+
+  const repeatedAt = cleaned.match(/^(@.+?)\s*\1$/i);
+  if (repeatedAt?.[1]) return repeatedAt[1].trim();
+
+  const hasAt = cleaned.startsWith("@");
+  const body = hasAt ? cleaned.slice(1).trim() : cleaned;
+  if (body.length >= 2) {
+    const spacedDup = body.match(/^(.+?)\s+\1$/i);
+    if (spacedDup?.[1]) return `${hasAt ? "@" : ""}${spacedDup[1].trim()}`;
+    if (body.length % 2 === 0) {
+      const half = body.length / 2;
+      const left = body.slice(0, half);
+      const right = body.slice(half);
+      if (left.toLowerCase() === right.toLowerCase()) {
+        return `${hasAt ? "@" : ""}${left.trim()}`;
+      }
+    }
+  }
+  return cleaned;
+}
+
+const USER_NOISE_SEL =
+  ".cdk-visually-hidden, .sr-only, .visually-hidden, .ggpp-ci-badge .ggpp-ci-label, .ggpp-ci-badge .ggpp-ci-icon, .ggpp-ci-chip-icon";
+
+/**
+ * Extract clean user prompt text from a line or prompt container, removing
+ * visually-hidden duplicate spans and normalizing Island UI `[data-at-mention-chip="true"]`
+ * chips so mention labels never repeat (e.g. `@Gemini NotebookGemini Notebook` -> `@Gemini Notebook`).
+ */
+export function extractCleanUserNodeText(el: Element | null | undefined, extraRemoveSel?: string): string {
+  if (!el) return "";
+  if (typeof el.cloneNode !== "function") return (el.textContent ?? "").trim();
+  const clone = el.cloneNode(true) as HTMLElement;
+  const removeSel = extraRemoveSel ? `${USER_NOISE_SEL}, ${extraRemoveSel}` : USER_NOISE_SEL;
+  clone.querySelectorAll?.(removeSel).forEach((n) => n.remove());
+
+  const chips = clone.querySelectorAll?.("[data-at-mention-chip], .query-mention-chip");
+  if (chips && chips.length > 0) {
+    chips.forEach((chip) => {
+      const rawText = (chip.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+      const titleText = chip.querySelector?.(".query-mention-chip-title")?.textContent?.trim() ?? "";
+      let label = "";
+      if (titleText) {
+        const cleanTitle = titleText.replace(/^@+/, "").replace(/\s+/g, " ").trim();
+        label = rawText.startsWith("@") || chip.hasAttribute?.("data-at-mention-chip") ? `@${cleanTitle}` : cleanTitle;
+      } else {
+        label = dedupeMentionChipText(rawText);
+      }
+      if (!label) {
+        const attrName = (chip.getAttribute?.("data-mention-name") || chip.getAttribute?.("aria-label") || "").trim();
+        label = dedupeMentionChipText(attrName);
+      }
+      if (label) chip.textContent = label;
+    });
+  }
+  return (clone.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+}
+
+export function readableText(el: Element | null | undefined): string {
+  const inner = (el as HTMLElement | null)?.innerText?.trim();
+  if (inner) return inner;
+  if (
+    el &&
+    typeof el.cloneNode === "function" &&
+    typeof (el as ParentNode).querySelector === "function" &&
+    (el as ParentNode).querySelector("script, style, [class*='ggpp-'], [id^='ggpp-']")
+  ) {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.("script, style, [class*='ggpp-'], [id^='ggpp-']").forEach((n) => n.remove());
+    return clone.textContent?.trim() ?? "";
+  }
+  return el?.textContent?.trim() || "";
+}
+
+/**
+ * True only when a `<user-query>` actually holds user-authored prompt text, an
+ * `@mention` chip, or real uploaded media/file items. Ignores Gemini's always-mounted
+ * empty `<div class="file-preview-container"><!----></div>` wrapper and feature-flag
+ * classes like `enable-inline-at-mention-chips` on synthetic subagent wakeup turns.
+ */
+const MODEL_ICON_NOISE_SEL = [
+  "mat-icon",
+  "gem-icon",
+  "svg",
+  ".google-symbols",
+  ".lumi-symbols",
+  ".material-icons",
+  ".material-symbols-outlined",
+  ".material-symbols-rounded",
+  "[aria-hidden='true']",
+  "[data-ggpp-ms-chevron]",
+  ".cdk-visually-hidden",
+  ".sr-only",
+  "script",
+  "style",
+  "[class*='ggpp-']",
+  "[id^='ggpp-']",
+].join(", ");
+
+const MODEL_ARIA_PATTERNS = [
+  /currently\s+(.+)$/i,
+  /^(?:selected\s+model|model|mode)\s*[:：]\s*(.+)$/i,
+  /^(?:所選模型|当前模型|目前模型|已选模型|模型)\s*[:：]\s*(.+)$/i,
+];
+
+/** Strip Material Symbols ligature tokens (e.g. `keyboard_arrow_down`, `expand_more`) from a model name. */
+export function cleanModelName(raw: string | null | undefined): string {
+  return String(raw ?? "")
+    .replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/gi, " ")
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/** Extract clean model name from Gemini's model picker trigger across Classic and Island UI. */
+export function extractModelTriggerName(btn: Element | null | undefined): string {
+  if (!btn) return "";
+  const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
+  for (const re of MODEL_ARIA_PATTERNS) {
+    const m = aria.match(re);
+    if (m?.[1]) {
+      const cleaned = cleanModelName(m[1]);
+      if (cleaned) return cleaned;
+    }
+  }
+  let raw = "";
+  if (typeof btn.cloneNode === "function") {
+    const clone = btn.cloneNode(true) as Element;
+    try {
+      clone.querySelectorAll?.(MODEL_ICON_NOISE_SEL).forEach((n) => n.remove());
+    } catch {
+      /* ignore minimal test DOMs */
+    }
+    raw = (clone.textContent ?? "").trim();
+  }
+  if (!raw) raw = readableText(btn);
+  return cleanModelName(raw);
+}
+
+export function elementHasUserPromptContent(
+  userEl: {
+    querySelector: (selector: string) => unknown;
+    querySelectorAll: (selector: string) => Iterable<{ children?: { length: number } }>;
+  },
+  cleanText: string,
+): boolean {
+  if (cleanText.length > 0) return true;
+  if (
+    userEl.querySelector(
+      "img, video, audio, canvas, user-query-file-preview, uploader-file-preview, .uploaded-file-preview, [data-at-mention-chip], .query-mention-chip",
+    )
+  ) {
+    return true;
+  }
+  for (const c of userEl.querySelectorAll(
+    ".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]",
+  )) {
+    if ((c.children?.length ?? 0) > 0) return true;
+  }
+  return false;
+}
+
+/**
+ * True when a composer button is an enabled Send/Steer action rather than a
+ * disabled control or Gemini's Stop button (where `.stop` sits on the outer
+ * `<gem-icon-button class="send-button stop">` wrapper).
+ */
+export function isActionableSendButton(
+  btn: {
+    disabled?: boolean;
+    matches?: (sel: string) => boolean;
+    closest?: (sel: string) => unknown;
+    querySelector?: (sel: string) => unknown;
+    hasAttribute?: (name: string) => boolean;
+    getAttribute?: (name: string) => string | null;
+  } | null | undefined,
+): boolean {
+  if (!btn) return false;
+  if (btn.disabled === true || btn.hasAttribute?.("disabled") || btn.getAttribute?.("aria-disabled") === "true") return false;
+  if (btn.matches?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']")) return false;
+  if (btn.closest?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']")) return false;
+  if (btn.querySelector?.("[fonticon='stop'], [data-mat-icon-name='stop']")) return false;
+  const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
+  if (/^(?:stop\b|停止)/i.test(aria)) return false;
+  return true;
+}
+
+/**
+ * Set or append text in Gemini's composer editor, supporting both Island UI's
+ * Lexical editor (`[data-lexical-editor]`) and classic Angular Quill (`.ql-editor`).
+ *
+ * On Lexical, direct DOM mutations (`replaceChildren` / `textContent`) corrupt
+ * Lexical's internal `_keyToDOMMap` without updating React/Lexical `EditorState`.
+ * Instead we drive selection, deletion, and `ClipboardEvent("paste")` (falling
+ * back to `execCommand("insertText")` / `beforeinput` only if unhandled).
+ */
+export function setEditorElementText(
+  ed: HTMLElement | null | undefined,
+  text: string,
+  append = false,
+  opts?: { skipPaste?: boolean },
+): boolean {
+  if (!ed) return false;
+  const doc = ed.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+  const win = doc?.defaultView ?? (typeof window !== "undefined" ? window : null);
+  const beforeText = extractEditorText(ed);
+  const targetText = append && beforeText ? `${beforeText}${text}` : text;
+  const norm = (s: string) => normalizeEditorExtractedText(s);
+  const isLexical =
+    ed.getAttribute?.("data-lexical-editor") === "true" ||
+    ed.hasAttribute?.("data-lexical-editor");
+
+  ed.focus?.();
+  const sel =
+    typeof win?.getSelection === "function"
+      ? win.getSelection()
+      : typeof getSelection === "function"
+        ? getSelection()
+        : null;
+
+  const selectRange = (collapseToEnd: boolean, useSelectAllCmd: boolean, collapseInsideEmptyPara = false) => {
+    if (sel && doc && typeof doc.createRange === "function") {
+      try {
+        const range = doc.createRange();
+        const firstP = collapseInsideEmptyPara ? ed.querySelector?.("p") : null;
+        if (firstP) {
+          range.selectNodeContents(firstP);
+          range.collapse(true);
+        } else {
+          range.selectNodeContents(ed);
+          if (collapseToEnd) range.collapse(false);
+        }
+        sel.removeAllRanges();
+        sel.addRange(range);
+      } catch {
+        /* ignore in minimal test DOM */
+      }
+    }
+    if (useSelectAllCmd && !collapseToEnd && doc && typeof doc.execCommand === "function") {
+      try {
+        doc.execCommand("selectAll");
+      } catch {
+        /* ignore */
+      }
+    }
+    if (useSelectAllCmd && doc && typeof doc.dispatchEvent === "function") {
+      try {
+        const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+        if (EventCtor) doc.dispatchEvent(new EventCtor("selectionchange"));
+      } catch {
+        /* ignore */
+      }
+    }
+  };
+
+  if (isLexical) {
+    const isEmpty = () =>
+      !extractEditorText(ed) && !(ed.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+
+    const clearLexical = () => {
+      if (isEmpty()) return;
+      // On live Gemini Island UI (Lexical), document.execCommand("delete") is a no-op and can
+      // disturb selection, whereas beforeinput("deleteContentBackward") right after selectAll +
+      // selectionchange cleanly clears Lexical's EditorState.
+      selectRange(false, true);
+      const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
+      const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+      let beforeInputHandled = false;
+      try {
+        const evt = InputEventCtor
+          ? new InputEventCtor("beforeinput", {
+              bubbles: true,
+              cancelable: true,
+              inputType: "deleteContentBackward",
+            })
+          : EventCtor
+            ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
+            : null;
+        if (evt) {
+          ed.dispatchEvent(evt);
+          beforeInputHandled = !!evt.defaultPrevented;
+        }
+      } catch {
+        /* ignore */
+      }
+      if (isEmpty() || beforeInputHandled) return;
+      selectRange(false, true);
+      try {
+        doc?.execCommand?.("delete");
+      } catch {
+        /* ignore */
+      }
+      if (isEmpty()) return;
+      selectRange(false, true);
+      const KeyboardEventCtor =
+        win?.KeyboardEvent ?? (typeof KeyboardEvent !== "undefined" ? KeyboardEvent : null);
+      try {
+        if (KeyboardEventCtor) {
+          ed.dispatchEvent(
+            new KeyboardEventCtor("keydown", {
+              bubbles: true,
+              cancelable: true,
+              key: "Backspace",
+              code: "Backspace",
+            }),
+          );
+        }
+      } catch {
+        /* ignore */
+      }
+    };
+
+    if (!targetText) {
+      clearLexical();
+      return true;
+    }
+
+    if (append) {
+      selectRange(true, true);
+    } else if (!isEmpty()) {
+      clearLexical();
+    } else {
+      selectRange(false, false, true);
+    }
+
+    const pasteText = text.replace(/\r\n?/g, "\n");
+    let handled = false;
+    const ClipboardEventCtor =
+      win?.ClipboardEvent ?? (typeof ClipboardEvent !== "undefined" ? ClipboardEvent : null);
+    const DataTransferCtor =
+      win?.DataTransfer ?? (typeof DataTransfer !== "undefined" ? DataTransfer : null);
+
+    if (!opts?.skipPaste && ClipboardEventCtor) {
+      try {
+        let dt: DataTransfer | undefined;
+        if (DataTransferCtor) {
+          dt = new DataTransferCtor();
+          dt.setData("text/plain", pasteText);
+        }
+        const pasteEvt = new ClipboardEventCtor("paste", {
+          bubbles: true,
+          cancelable: true,
+          ...(dt ? { clipboardData: dt } : {}),
+        });
+        if (dt && !pasteEvt.clipboardData) {
+          try {
+            Object.defineProperty(pasteEvt, "clipboardData", { value: dt, configurable: true });
+          } catch {
+            /* ignore */
+          }
+        }
+        ed.dispatchEvent(pasteEvt);
+        if (pasteEvt.defaultPrevented) {
+          handled = true;
+        }
+      } catch {
+        /* fall through */
+      }
+    }
+
+    if (!handled) {
+      let ok = false;
+      try {
+        ok = !!doc?.execCommand?.("insertText", false, pasteText);
+      } catch {
+        ok = false;
+      }
+      const after = norm(extractEditorText(ed));
+      const expected = norm(targetText);
+      if (ok && (append ? after.endsWith(norm(pasteText)) : after === expected)) {
+        handled = true;
+      }
+    }
+
+    if (!handled) {
+      const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
+      const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+      try {
+        const evt = InputEventCtor
+          ? new InputEventCtor("beforeinput", {
+              bubbles: true,
+              cancelable: true,
+              inputType: "insertText",
+              data: pasteText,
+            })
+          : EventCtor
+            ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
+            : null;
+        if (evt) ed.dispatchEvent(evt);
+        const afterBefore = norm(extractEditorText(ed));
+        if (afterBefore !== norm(targetText)) {
+          const inp = InputEventCtor
+            ? new InputEventCtor("input", {
+                bubbles: true,
+                inputType: "insertText",
+                data: pasteText,
+              })
+            : EventCtor
+              ? new EventCtor("input", { bubbles: true })
+              : null;
+          if (inp) ed.dispatchEvent(inp);
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+    return true;
+  }
+
+  // Classic Quill (.ql-editor) path
+  selectRange(append, false);
+  const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
+  const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
+  const dispatchInput = (inputType: string, data?: string) => {
+    try {
+      const evt = InputEventCtor
+        ? new InputEventCtor("input", { bubbles: true, inputType, ...(data !== undefined ? { data } : {}) })
+        : EventCtor
+          ? new EventCtor("input", { bubbles: true })
+          : null;
+      if (evt) ed.dispatchEvent(evt);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  if (!targetText) {
+    const ok = !!doc?.execCommand?.("delete");
+    if (!ok || extractEditorText(ed) || (ed.textContent ?? "").trim()) {
+      if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {
+        const p = doc.createElement("p");
+        p.append(doc.createElement("br"));
+        ed.replaceChildren(p);
+      } else {
+        ed.textContent = "";
+      }
+      dispatchInput("deleteContentBackward");
+    }
+  } else {
+    const ok = !!doc?.execCommand?.("insertText", false, text);
+    const after = norm(extractEditorText(ed));
+    const expected = norm(targetText);
+    if (!ok || (append ? !after.endsWith(norm(text)) : after !== expected)) {
+      if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {
+        const paragraphs = targetText.replace(/\r\n?/g, "\n").split("\n").map((line) => {
+          const p = doc.createElement("p");
+          if (line) p.textContent = line;
+          else p.append(doc.createElement("br"));
+          return p;
+        });
+        ed.replaceChildren(...paragraphs);
+        if (sel && typeof doc.createRange === "function") {
+          const endRange = doc.createRange();
+          endRange.selectNodeContents(ed);
+          endRange.collapse(false);
+          sel.removeAllRanges();
+          sel.addRange(endRange);
+        }
+      } else {
+        ed.textContent = targetText;
+      }
+      dispatchInput("insertText", text);
+    }
+  }
+  return true;
 }
 
 export default definePlugin({
@@ -116,14 +768,34 @@ export default definePlugin({
   hidden: true,
   icon: ["M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"],
   start(ctx) {
-    const watchers = new Set<{ selector: string; fn: Watcher; seen: Map<HTMLElement, (() => void) | void> }>();
+    const watchers = new Set<{
+      selector: string;
+      fn: Watcher;
+      seen: Map<HTMLElement, (() => void) | void>;
+      checked: WeakSet<HTMLElement>;
+    }>();
     let route = parseRoute();
+    let lastRouteChangeAt = 0;
+    let lastStreamStartAt = 0;
     let generating = false;
     let generatingSince = 0;
     /** Conversation the in-flight reply belongs to. */
     let generatingIn: string | null = null;
     let generatingTitle = "";
+    /** Per-conversation generation start times preserved across chat switches. */
+    const startedAtByConv = new Map<string, number>();
+    const knownSidebarConvIds = new Set<string>();
+    const refreshKnownSidebarIds = () => {
+      try {
+        for (const id of readSidebarConversations(document, SEL).byId.keys()) knownSidebarConvIds.add(id);
+      } catch {
+        /* ignore in minimal test DOM */
+      }
+    };
+    refreshKnownSidebarIds();
     let scheduled = false;
+    let cachedEditor: HTMLElement | null = null;
+    let cachedScroller: HTMLElement | null = null;
 
     const q = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) =>
       root.querySelector<T>(s);
@@ -149,12 +821,15 @@ export default definePlugin({
       }
       for (const w of watchers) {
         for (const el of found) {
+          if (w.seen.has(el) || w.checked.has(el)) continue;
           try {
-            if (!el.matches(w.selector)) continue;
+            if (!el.matches(w.selector)) {
+              w.checked.add(el);
+              continue;
+            }
           } catch {
             continue;
           }
-          if (w.seen.has(el)) continue;
           let dispose: (() => void) | void = undefined;
           try {
             dispose = w.fn(el);
@@ -177,57 +852,209 @@ export default definePlugin({
 
     function checkRoute() {
       if (location.href === route.href) return;
+      refreshKnownSidebarIds();
+      cachedEditor = null;
+      cachedScroller = null;
       const prev = route;
       route = parseRoute();
-      // A brand-new chat gets its id while the first reply streams.
-      if (generating && generatingIn === null && prev.conversationId === null) generatingIn = route.conversationId;
+      // A brand-new chat gets its id while the first reply streams (never when clicking an existing sidebar chat from /app).
+      const isNewPromotion =
+        prev.conversationId === null &&
+        !!route.conversationId &&
+        !knownSidebarConvIds.has(route.conversationId);
+      if (generating && generatingIn === null && isNewPromotion && isGenerating()) {
+        generatingIn = route.conversationId;
+        if (route.conversationId && generatingSince > 0) {
+          startedAtByConv.set(route.conversationId, generatingSince);
+        }
+      } else if (generating && prev.conversationId !== route.conversationId) {
+        if (generatingIn !== null && route.conversationId !== generatingIn) {
+          leave();
+          if (!isGenerating()) {
+            clearTimeout(endTimer);
+            endTimer = undefined;
+            generating = false;
+            sawSubagentsInTurn = false;
+            subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
+            ctx.emit("gemini:generating", false);
+          }
+        } else if (generatingIn === null && !isGenerating()) {
+          clearTimeout(endTimer);
+          endTimer = undefined;
+          generating = false;
+          sawSubagentsInTurn = false;
+          subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
+          ctx.emit("gemini:generating", false);
+        }
+      }
+      if (route.conversationId) knownSidebarConvIds.add(route.conversationId);
+      lastRouteChangeAt = Date.now();
       ctx.emit("gemini:route", { route, prev });
     }
 
+    const isMainComposerEditor = (el: HTMLElement) =>
+      !el.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+
     function editor() {
-      const all = qa(SEL.editor);
-      return all.find(isVisible) ?? all[0] ?? null;
+      if (cachedEditor?.isConnected && cachedEditor.matches(SEL.editor) && isMainComposerEditor(cachedEditor)) {
+        return cachedEditor;
+      }
+      const all = qa(SEL.editor).filter(isMainComposerEditor);
+      if (all.length === 1) {
+        cachedEditor = all[0];
+        return cachedEditor;
+      }
+      const inComposer = all.filter((el) => !!el.closest("input-container, input-area-v2, [data-chat-composer-dock]"));
+      cachedEditor =
+        inComposer.length === 1
+          ? inComposer[0]
+          : inComposer.length
+            ? (inComposer.find(isVisible) ?? inComposer[0] ?? null)
+            : (all.find(isVisible) ?? all[0] ?? null);
+      return cachedEditor;
+    }
+
+    const hasUserPromptContent = (el: HTMLElement): boolean =>
+      elementHasUserPromptContent(el, messageText(el, "user"));
+
+    let subagentCompletedSeenAt = 0;
+    let lastSubagentsRunningAt = 0;
+
+    function isGeneratingState(): { active: boolean; subagentsRunning: boolean } {
+      const nowMs = Date.now();
+      const hasStop = qa(SEL.stop).some((el) =>
+        stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
+      );
+      const subagentsRunning = hasRunningSubagents(document, SEL.modelResponse, {
+        turnSel: SEL.conversationTurn,
+        userSel: SEL.userQuery,
+        hasPromptContent: hasUserPromptContent,
+      });
+      if (subagentsRunning) {
+        lastSubagentsRunningAt = nowMs;
+        subagentCompletedSeenAt = 0;
+      }
+      const activeRowSpinner =
+        !!route.conversationId && rowShowsNativeSpinner(findConversationRow(route.conversationId));
+      const recentSubagentTransition =
+        sawSubagentsInTurn || (lastSubagentsRunningAt > 0 && nowMs - lastSubagentsRunningAt <= 20_000);
+      const completedAwaiting =
+        !subagentsRunning &&
+        hasCompletedSubagentsAwaitingReply(document, {
+          modelSel: SEL.modelResponse,
+          turnSel: SEL.conversationTurn,
+          actionsSel: SEL.responseActions,
+          errorSel: SEL.error,
+          subagentLaunchResp,
+          recentTransition: recentSubagentTransition,
+          rowHasNativeSpinner: activeRowSpinner,
+          completedSeenAt: subagentCompletedSeenAt || undefined,
+          now: nowMs,
+        });
+      if (completedAwaiting) {
+        if (!subagentCompletedSeenAt) subagentCompletedSeenAt = nowMs;
+      } else if (!subagentsRunning) {
+        subagentCompletedSeenAt = 0;
+      }
+      const active =
+        hasStop ||
+        subagentsRunning ||
+        completedAwaiting ||
+        hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error) ||
+        hasLiveSteerOrPendingContinuation(document, {
+          turnSel: SEL.conversationTurn,
+          userSel: SEL.userQuery,
+          modelSel: SEL.modelResponse,
+          actionsSel: SEL.responseActions,
+          errorSel: SEL.error,
+          hasPromptContent: hasUserPromptContent,
+        });
+      return { active, subagentsRunning: subagentsRunning || completedAwaiting };
     }
 
     function isGenerating() {
-      return qa(SEL.stop).some((el) =>
-        stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
-      );
+      return isGeneratingState().active;
     }
 
     function title() {
       const active = q<HTMLAnchorElement>(`${SEL.conversationRow} a[aria-current='page'], ${SEL.conversationRow} a.is-active`);
-      const fromRow = textOf(active?.querySelector(".title-text") ?? active);
+      const fromRow = textOf(active?.querySelector(SEL.conversationTitle) ?? active);
       if (fromRow) return fromRow;
       const t = document.title.replace(/\s*[-–|]\s*(Google\s+)?Gemini\s*$/i, "").trim();
       if (t && !/^(Google )?Gemini$/i.test(t)) return t;
-      const first = messageEls().find((el) => el.matches(SEL.userQuery)) ?? messageEls()[0] ?? q(SEL.userQuery);
+      const contentEls = messageEls().filter((el) => !el.matches(SEL.userQuery) || hasUserPromptContent(el));
+      const first = contentEls.find((el) => el.matches(SEL.userQuery)) ?? contentEls[0];
       return first ? messageText(first, first.matches(SEL.userQuery) ? "user" : "model").replace(/\s+/g, " ").trim().slice(0, 60) || "Gemini" : "Gemini";
     }
 
     /** Pending "reply ended" decision: the stop button can vanish a moment before the URL changes. */
     let endTimer: ReturnType<typeof setTimeout> | undefined;
     ctx.cleanup(() => clearTimeout(endTimer));
-    const SETTLE_MS = 700;
+    const SETTLE_MS = DEFAULT_SETTLE_MS;
+    let sawSubagentsInTurn = false;
+    let subagentLaunchResp: HTMLElement | null = null;
+
+    const recordSubagentState = (subagentsRunning: boolean) => {
+      if (!subagentsRunning) return;
+      sawSubagentsInTurn = true;
+      const responses = qa(SEL.modelResponse);
+      subagentLaunchResp = responses[responses.length - 1] ?? null;
+    };
+
+    const getSettleDelayMs = (): number => {
+      const responses = qa(SEL.modelResponse);
+      const lastResp = responses[responses.length - 1] ?? null;
+      const lastText = lastResp ? messageText(lastResp, "model") : "";
+      const explicitlyStopped =
+        INTERRUPT.test(lastText.slice(-200)) ||
+        (!!lastResp && INTERRUPT.test(lastResp.querySelector(".info-content")?.textContent ?? ""));
+      return computeSettleDelayMs({
+        sawSubagentsInTurn,
+        subagentLaunchResp,
+        lastResp,
+        responseActionsSel: SEL.responseActions,
+        errorSel: SEL.error,
+        explicitlyStopped,
+        settleMs: SETTLE_MS,
+        subagentSettleMs: SUBAGENT_SETTLE_MS,
+      });
+    };
 
     function checkGenerating() {
-      const now = isGenerating();
+      checkRoute();
+      const { active: now, subagentsRunning } = isGeneratingState();
+      if (now) recordSubagentState(subagentsRunning);
       if (now === generating) {
         if (now && route.conversationId !== generatingIn && generatingIn !== null) leave();
         return;
       }
       generating = now;
       if (now) {
-        // Same reply resumed (e.g. the button flickered): keep its start time.
+        // Same reply resumed (e.g. the button flickered or subagents handed off): keep its start time.
         if (endTimer) {
           clearTimeout(endTimer);
           endTimer = undefined;
           if (route.conversationId === generatingIn) return;
         }
-        generatingSince = Date.now();
+        sawSubagentsInTurn = subagentsRunning;
+        subagentLaunchResp = subagentsRunning ? (qa(SEL.modelResponse).pop() ?? null) : null;
+        const preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
+        const resumed = preservedStart !== undefined;
+        generatingSince = preservedStart ?? Date.now();
         generatingIn = route.conversationId;
+        if (generatingIn) startedAtByConv.set(generatingIn, generatingSince);
         generatingTitle = title();
-        ctx.emit("gemini:response-start", { conversationId: generatingIn, title: generatingTitle, hidden: document.hidden } satisfies ResponseEvent);
+        ctx.emit("gemini:response-start", {
+          conversationId: generatingIn,
+          title: generatingTitle,
+          hidden: document.hidden,
+          startedAt: generatingSince,
+          resumed,
+        } satisfies ResponseEvent);
         ctx.emit("gemini:generating", true);
         return;
       }
@@ -236,20 +1063,119 @@ export default definePlugin({
         ctx.emit("gemini:generating", false);
         return;
       }
-      // Leaving a chat often removes the stop button before the URL changes. Wait briefly so that is
-      // reported as leaving (still replying elsewhere), not as the reply having finished.
+      // Leaving a chat often removes the stop button before the URL changes, and subagents have a
+      // 1-2s handoff gap before the main agent begins its final synthesis reply. Wait before finishing.
       clearTimeout(endTimer);
-      endTimer = setTimeout(() => {
+      const delayMs = getSettleDelayMs();
+      const armedConvId = generatingIn;
+      const armedLast = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
+      const armedRowSpinner =
+        !!armedConvId && rowShowsNativeSpinner(findConversationRow(armedConvId));
+      const armedCompletedAwaiting = hasCompletedSubagentsAwaitingReply(document, {
+        modelSel: SEL.modelResponse,
+        turnSel: SEL.conversationTurn,
+        actionsSel: SEL.responseActions,
+        errorSel: SEL.error,
+        subagentLaunchResp,
+        recentTransition: sawSubagentsInTurn || (lastSubagentsRunningAt > 0 && Date.now() - lastSubagentsRunningAt <= 20_000),
+        rowHasNativeSpinner: armedRowSpinner,
+        completedSeenAt: subagentCompletedSeenAt || undefined,
+      });
+      const armedAlreadyFinalized =
+        !!armedLast &&
+        !!(
+          armedLast.querySelector(SEL.responseActions) ||
+          armedLast.querySelector(SEL.error) ||
+          armedLast.querySelector(".info-content")
+        ) &&
+        (!sawSubagentsInTurn || armedLast !== subagentLaunchResp) &&
+        !armedCompletedAwaiting &&
+        !armedRowSpinner;
+      const armedSnapshot = armedAlreadyFinalized
+        ? (() => {
+            const lastText = messageText(armedLast, "model");
+            const interrupted =
+              INTERRUPT.test(lastText.slice(-200)) ||
+              INTERRUPT.test(armedLast.querySelector(".info-content")?.textContent ?? "");
+            const error =
+              !interrupted &&
+              (armedLast.querySelector(SEL.error) !== null || (lastText.length < 400 && ERROR_TEXT.test(lastText.trim())));
+            return {
+              conversationId: armedConvId,
+              title: title(),
+              responseId: responseId(armedLast),
+              text: lastText,
+              error,
+              interrupted,
+              startedAt: generatingSince,
+            };
+          })()
+        : null;
+      const finalizeEnd = () => {
         endTimer = undefined;
         checkRoute();
-        if (generating) return;
-        if (route.conversationId !== generatingIn && generatingIn !== null) leave();
-        else finish();
+        const recheck = isGeneratingState();
+        if (generating || recheck.active) {
+          generating = true;
+          recordSubagentState(recheck.subagentsRunning);
+          return;
+        }
+        if (route.conversationId !== generatingIn && generatingIn !== null) {
+          if (armedSnapshot) {
+            sawSubagentsInTurn = false;
+            subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
+            if (armedSnapshot.conversationId) startedAtByConv.delete(armedSnapshot.conversationId);
+            ctx.emit("gemini:response-end", {
+              conversationId: armedSnapshot.conversationId,
+              title: armedSnapshot.title,
+              hidden: document.hidden,
+              responseId: armedSnapshot.responseId,
+              text: armedSnapshot.text,
+              error: armedSnapshot.error,
+              interrupted: armedSnapshot.interrupted,
+              duration: Date.now() - armedSnapshot.startedAt,
+              startedAt: armedSnapshot.startedAt,
+            } satisfies ResponseEvent);
+          } else {
+            leave();
+          }
+        } else {
+          finish();
+        }
         ctx.emit("gemini:generating", false);
-      }, SETTLE_MS);
+      };
+      // In background tabs, Chromium throttles setTimeout to 1s-60s. When the final reply already
+      // mounted its response-actions/error/info bar (and isn't a subagent handoff), finalize via
+      // an unthrottled microtask so completion notifications fire without background timer lag.
+      if (document.hidden && armedAlreadyFinalized) {
+        let cancelled = false;
+        const microSentinel = { _cancel: () => { cancelled = true; } } as unknown as ReturnType<typeof setTimeout>;
+        endTimer = microSentinel;
+        queueMicrotask(() => {
+          if (cancelled || endTimer !== microSentinel || ctx.signal.aborted) return;
+          finalizeEnd();
+        });
+      } else {
+        endTimer = setTimeout(finalizeEnd, delayMs);
+      }
     }
 
     function finish() {
+      const elapsed = Date.now() - generatingSince;
+      const isRouteFlicker =
+        lastRouteChangeAt > 0 &&
+        generatingSince >= lastRouteChangeAt - 100 &&
+        generatingSince - lastRouteChangeAt < 1200 &&
+        elapsed < 1500 &&
+        lastStreamStartAt < lastRouteChangeAt;
+      sawSubagentsInTurn = false;
+      subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
+      if (route.conversationId) startedAtByConv.delete(route.conversationId);
+      if (isRouteFlicker) return;
       const last = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
       const lastText = last ? messageText(last, "model") : "";
       // "You stopped this response" is a note below the reply, outside the reply text.
@@ -264,6 +1190,7 @@ export default definePlugin({
         error,
         interrupted,
         duration: Date.now() - generatingSince,
+        startedAt: generatingSince,
       } satisfies ResponseEvent);
     }
 
@@ -272,46 +1199,164 @@ export default definePlugin({
       if (generatingIn === null) return;
       const left = generatingIn;
       const leftTitle = generatingTitle;
-      ctx.emit("gemini:response-left", { conversationId: left, title: leftTitle, hidden: document.hidden } satisfies ResponseEvent);
+      const leftStart = generatingSince;
+      const leftHadSubagents = sawSubagentsInTurn;
+      sawSubagentsInTurn = false;
+      subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      lastSubagentsRunningAt = 0;
+      if (leftStart > 0) startedAtByConv.set(left, leftStart);
+      ctx.emit("gemini:response-left", {
+        conversationId: left,
+        title: leftTitle,
+        hidden: document.hidden,
+        startedAt: leftStart || undefined,
+      } satisfies ResponseEvent);
       generatingIn = route.conversationId;
+      if (generating && generatingIn) {
+        generatingSince = startedAtByConv.get(generatingIn) ?? Date.now();
+        startedAtByConv.set(generatingIn, generatingSince);
+      }
       generatingTitle = title();
-      away.set(left, { title: leftTitle, leftAt: Date.now(), lastData: 0, endedAt: 0 });
+      const initialSpinner = rowShowsNativeSpinner(findConversationRow(left));
+      away.set(left, {
+        title: leftTitle,
+        leftAt: Date.now(),
+        lastData: 0,
+        endedAt: 0,
+        sawNativeSpinner: initialSpinner,
+        spinnerClearedAt: 0,
+        hadSubagents: leftHadSubagents,
+      });
     }
+
+    let domDirty = true;
+    let checkAwayFn: (() => void) | null = null;
 
     function tick() {
       scheduled = false;
       lastTick = Date.now();
       checkRoute();
       checkGenerating();
-      runWatchers();
+      checkAwayFn?.();
+      if (domDirty) {
+        domDirty = false;
+        runWatchers();
+      }
     }
 
-    // At most one pass every ~120 ms: Gemini mutates the DOM thousands of times while loading.
+    // At most one pass every ~180 ms: Gemini mutates the DOM thousands of times while loading.
+    // Never schedule via requestAnimationFrame while document.hidden is true: rAF is suspended in
+    // background tabs, which would latch `scheduled = true` and stall completion detection until return.
     let lastTick = 0;
-    const schedule = () => {
+    let lastHiddenMicroCheck = 0;
+    let hiddenMicroQueued = false;
+    const schedule = (markDirty = true) => {
+      if (markDirty) domDirty = true;
+      // MutationObserver is NOT throttled in hidden tabs, whereas setTimeout is throttled to 1s-60s.
+      // When a reply is active or tracked in `away`, run a lightweight unthrottled microtask check so
+      // mounting .response-actions or clearing a sidebar spinner is detected immediately.
+      if (document.hidden && (generating || endTimer || away.size > 0)) {
+        const now = Date.now();
+        if (!hiddenMicroQueued && now - lastHiddenMicroCheck >= 120) {
+          hiddenMicroQueued = true;
+          queueMicrotask(() => {
+            hiddenMicroQueued = false;
+            if (ctx.signal.aborted) return;
+            lastHiddenMicroCheck = Date.now();
+            checkRoute();
+            checkGenerating();
+            checkAwayFn?.();
+          });
+        }
+      }
       if (scheduled) return;
       scheduled = true;
-      const wait = 120 - (Date.now() - lastTick);
-      if (wait > 0) setTimeout(() => nextFrame(tick), wait);
-      else nextFrame(tick);
+      const wait = Math.max(0, 180 - (Date.now() - lastTick));
+      if (document.hidden) {
+        setTimeout(tick, Math.max(wait, 180));
+      } else if (wait > 0) {
+        setTimeout(() => nextFrame(tick), wait);
+      } else {
+        nextFrame(tick);
+      }
     };
 
-    const mo = new MutationObserver(schedule);
-    mo.observe(document.documentElement, { childList: true, subtree: true });
+    const isInsideLexicalEditor = (node: Node | null): boolean => {
+      const el = node?.nodeType === 1 ? (node as Element) : node?.parentElement ?? null;
+      return !!el?.closest?.("[data-lexical-editor='true']");
+    };
+
+    const onMutations = (records: MutationRecord[]) => {
+      let hasChildList = false;
+      let hasAttr = false;
+      let invalidatedChecked = false;
+      for (const r of records) {
+        if (isInsideLexicalEditor(r.target)) continue;
+        if (r.type === "childList") {
+          hasChildList = true;
+        } else if (r.type === "attributes") {
+          hasAttr = true;
+          if (r.target.nodeType === 1 && watchers.size > 0) {
+            const targetEl = r.target as HTMLElement;
+            for (const w of watchers) {
+              if (w.checked.delete(targetEl)) invalidatedChecked = true;
+            }
+          }
+        }
+      }
+      if (!hasChildList && !hasAttr) return;
+      schedule(hasChildList || invalidatedChecked);
+    };
+
+    const mo = new MutationObserver(onMutations);
+    mo.observe(document.documentElement, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled", "data-test-id", "data-testid", "role"],
+    });
     ctx.cleanup(() => mo.disconnect());
-    window.addEventListener("popstate", schedule, { signal: ctx.signal });
-    // rAF is paused in background tabs; keep detecting completion there.
+    window.addEventListener("popstate", () => schedule(true), { signal: ctx.signal });
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (!document.hidden) {
+          if (generating || endTimer) {
+            checkRoute();
+            checkGenerating();
+          }
+          checkAwayFn?.();
+        }
+      },
+      { signal: ctx.signal },
+    );
+    // rAF is paused in background tabs; keep detecting completion there without idle full-DOM scans.
     ctx.setInterval(() => {
       checkRoute();
-      checkGenerating();
-      runWatchers();
+      if ((document.hidden && (generating || endTimer || away.size > 0)) || generating || endTimer) checkGenerating();
+      if (domDirty && !document.hidden) {
+        domDirty = false;
+        runWatchers();
+      }
     }, 700);
     ctx.cleanup(() => {
       for (const w of watchers) for (const d of w.seen.values()) d?.();
       watchers.clear();
     });
 
-    const responseId = (el: HTMLElement) => q(SEL.messageContent, el)?.id.replace(/^message-content-id-/, "") ?? null;
+    const responseId = (el: HTMLElement) => {
+      const raw =
+        q("[data-model-response-turn-id]", el)?.getAttribute("data-model-response-turn-id") ||
+        el.getAttribute("data-model-response-turn-id") ||
+        q(SEL.messageContent, el)?.id ||
+        q("[id*='r_']", el)?.id ||
+        el.closest<HTMLElement>(".conversation-container[id]")?.id ||
+        el.closest<HTMLElement>("[data-testid='latest-turn-exchange'][id], article[aria-label='Conversation'] > div > div[id]")?.id ||
+        "";
+      const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "").trim();
+      return cleaned || null;
+    };
 
     function messageEls(): HTMLElement[] {
       // Named Chat/Task hosts only. Extra custom children of .conversation-container
@@ -320,48 +1365,66 @@ export default definePlugin({
       return qa(`${SEL.userQuery}, ${SEL.modelResponse}`);
     }
 
-    function messages(): Message[] {
-      return messageEls().map((el, index) => {
+    function messages(opts?: { includeSynthetic?: boolean }): Message[] {
+      const list = opts?.includeSynthetic
+        ? messageEls()
+        : messageEls().filter((el) => !el.matches(SEL.userQuery) || hasUserPromptContent(el));
+      return list.map((el, index) => {
         const role: Role = el.matches(SEL.userQuery) ? "user" : "model";
-        return { role, el, index, text: messageText(el, role) };
+        let cachedText: string | undefined;
+        return {
+          role,
+          el,
+          index,
+          get text() {
+            return (cachedText ??= messageText(el, role));
+          },
+        };
       });
     }
 
     function messageText(el: HTMLElement, role: Role = el.matches(SEL.userQuery) ? "user" : "model") {
       if (role === "user") {
         const lines = qa(SEL.userLine, el);
-        if (lines.length) return lines.map((l) => (l.textContent ?? "").trim()).join("\n").trim();
+        if (lines.length) {
+          const fromLines = lines.map((l) => extractCleanUserNodeText(l)).join("\n").trim();
+          if (fromLines) return fromLines;
+        }
         const box = q(SEL.userText, el);
-        if (!box) return textOf(el);
-        const clone = box.cloneNode(true) as HTMLElement;
-        clone.querySelectorAll(".cdk-visually-hidden").forEach((n) => n.remove());
-        return clone.textContent?.trim() ?? "";
+        if (box) {
+          const fromBox = extractCleanUserNodeText(box);
+          if (fromBox) return fromBox;
+        }
+        if (typeof el.cloneNode === "function") {
+          return extractCleanUserNodeText(
+            el,
+            "script, style, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, [class*='ggpp-']:not(.ggpp-ci-badge):not(.ggpp-ci-sr), [id^='ggpp-']",
+          );
+        }
+        return textOf(el);
       }
-      return textOf(q(SEL.modelText, el) ?? el);
+      const fromMd = readableText(q(SEL.modelText, el));
+      return fromMd || readableText(el);
     }
 
-    function setEditorText(text: string, append = false) {
-      const ed = editor();
-      if (!ed) return false;
-      ed.focus();
-      const sel = getSelection();
-      if (sel) {
-        const range = document.createRange();
-        range.selectNodeContents(ed);
-        if (append) range.collapse(false);
-        sel.removeAllRanges();
-        sel.addRange(range);
-      }
-      if (!text) {
-        document.execCommand("delete");
-      } else if (!document.execCommand("insertText", false, text)) {
-        ed.textContent = text;
-        ed.dispatchEvent(new InputEvent("input", { bubbles: true }));
-      }
-      return true;
+    function setEditorText(text: string, append = false, opts?: { skipPaste?: boolean }) {
+      return setEditorElementText(editor(), text, append, opts);
     }
 
     function theme(): "dark" | "light" {
+      const root = document.documentElement;
+      const scheme = root?.getAttribute("data-color-scheme")?.trim().toLowerCase();
+      if (scheme === "dark" || scheme === "light") return scheme;
+      if (root?.classList.contains("dark-theme")) return "dark";
+      if (root?.classList.contains("light-theme")) return "light";
+      const rootStyle = (
+        root?.getAttribute("data-root-style") ??
+        document.querySelector("[data-root-style]")?.getAttribute("data-root-style") ??
+        ""
+      )
+        .trim()
+        .toLowerCase();
+      if (rootStyle === "dark" || rootStyle === "light") return rootStyle;
       const body = document.body;
       if (body?.classList.contains("dark-theme")) return "dark";
       if (body?.classList.contains("light-theme")) return "light";
@@ -383,41 +1446,69 @@ export default definePlugin({
      * connection, so a left chat's reply is done once that stream goes quiet: no data mentioning the
      * chat (or, if ids can't be seen, no data at all) for QUIET_MS.
      */
-    const away = new Map<string, { title: string; leftAt: number; lastData: number; endedAt: number }>();
-    const QUIET_MS = 5000;
+    const away = new Map<string, AwayEntry>();
+    const QUIET_MS = 2000;
     /** After the reply request ends, wait this long for Gemini to retry before calling the reply done. */
-    const CONFIRM_MS = 3000;
+    const CONFIRM_MS = 700;
+    const SPINNER_SETTLE_MS = 350;
     let lastAnyStart = 0;
     const GIVE_UP_MS = 15 * 60_000;
     let lastAnyData = 0;
+    const findAwayEntry = (id: string | null | undefined): AwayEntry | undefined => {
+      if (!id) return undefined;
+      return away.get(id) ?? away.get(id.replace(/^c_/i, "")) ?? away.get(`c_${id.replace(/^c_/i, "")}`);
+    };
     ctx.on("net:chunk", (e: { ids: string[]; bytes: number }) => {
       if (!e.bytes) return;
       const now = Date.now();
       lastAnyData = now;
       for (const id of e.ids) {
-        const a = away.get(id);
+        const a = findAwayEntry(id);
         if (a) a.lastData = now;
       }
     });
-    ctx.setInterval(() => {
+    const findConversationRow = (id: string) =>
+      qa(SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(SEL.conversationLink)?.href.includes(id)) ?? null;
+    const checkAway = () => {
+      if (away.size === 0) return;
+      checkRoute();
       const now = Date.now();
       for (const [id, a] of away) {
         if (id === route.conversationId) {
           away.delete(id);
           continue;
         }
-        const inFlight = [...requests.values()].includes(id);
-        // Precise path: the reply request ended, nothing restarted, and the data has settled.
-        const confirmed = a.endedAt > 0 && now - a.endedAt >= CONFIRM_MS && now - lastAnyData >= 2000 && lastAnyStart <= a.endedAt;
-        // Fallback: the reply had already arrived before you left, so only quiet tells us it is over.
-        const lastSeen = a.lastData || Math.max(lastAnyData, a.leftAt);
-        const quiet = now - a.leftAt >= QUIET_MS && now - lastSeen >= QUIET_MS && now - lastAnyStart >= QUIET_MS && !inFlight;
-        if (!confirmed && !quiet && now - a.leftAt < GIVE_UP_MS) continue;
+        const inFlight = [...requests.values()].includes(id) || streams.has(id);
+        const row = findConversationRow(id);
+        const decision = evaluateAwayCompletion({
+          entry: a,
+          now,
+          inFlight,
+          rowHasNativeSpinner: rowShowsNativeSpinner(row),
+          lastAnyData,
+          lastAnyStart,
+          confirmMs: CONFIRM_MS,
+          quietMs: QUIET_MS,
+          spinnerSettleMs: SPINNER_SETTLE_MS,
+          giveUpMs: GIVE_UP_MS,
+        });
+        if (decision === "wait") continue;
         away.delete(id);
-        if (now - a.leftAt > GIVE_UP_MS) continue;
-        ctx.emit("gemini:response-elsewhere", { conversationId: id, title: rowTitle(id) ?? a.title, hidden: document.hidden, error: false } satisfies ResponseEvent);
+        const startedAt = startedAtByConv.get(id);
+        startedAtByConv.delete(id);
+        if (decision === "drop") continue;
+        ctx.emit("gemini:response-elsewhere", {
+          conversationId: id,
+          title: rowTitle(id) ?? a.title,
+          hidden: document.hidden,
+          error: false,
+          startedAt,
+          duration: startedAt ? Math.max(0, now - startedAt) : undefined,
+        } satisfies ResponseEvent);
       }
-    }, 1000);
+    };
+    checkAwayFn = checkAway;
+    ctx.setInterval(checkAway, 500);
     const rowTitle = (id: string) =>
       qa(SEL.conversationRow)
         .find((r) => r.querySelector<HTMLAnchorElement>(SEL.conversationLink)?.href.includes(id))
@@ -430,29 +1521,52 @@ export default definePlugin({
     document.addEventListener(
       "keydown",
       (e) => {
-        if (e.key === "Enter" && !e.shiftKey && !e.isComposing && editor()?.contains(e.target as Node)) onSend();
+        if (
+          e.key === "Enter" &&
+          !e.shiftKey &&
+          !e.altKey &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.isComposing &&
+          e.keyCode !== 229 &&
+          editor()?.contains(e.target as Node)
+        ) {
+          onSend();
+        }
       },
       { capture: true, signal: ctx.signal },
     );
     document.addEventListener(
       "click",
       (e) => {
-        if ((e.target as HTMLElement).closest?.("[data-test-id='send-button-container'] button")) onSend();
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEL.sendButton);
+        if (btn && isActionableSendButton(btn)) onSend();
       },
       { capture: true, signal: ctx.signal },
     );
     ctx.on("net:stream-start", (e: { conversationId: string | null; requestId: string }) => {
+      checkRoute();
+      const now = Date.now();
       // A reply request you didn't just send (e.g. Gemini retrying a reply in a chat you left) cancels
       // pending "done" calls; one you sent in the chat on screen doesn't.
-      if (Date.now() - sentAt > 1500) {
-        lastAnyStart = Date.now();
-        for (const a of away.values()) a.endedAt = 0;
+      if (now - sentAt > 1500) {
+        lastAnyStart = now;
+        if (!e.conversationId && !generating) {
+          for (const a of away.values()) a.endedAt = 0;
+        }
       }
-      if (Date.now() - sentAt > 5000 && !generating) return;
+      const isTrackedAway = !!e.conversationId && away.has(e.conversationId);
+      if (!isTrackedAway && now - sentAt > 5000 && !generating) return;
       // A request is always sent from the chat on screen, so that is the best owner when the body can't be read.
       const id = e.conversationId ?? route.conversationId ?? "new";
       if (e.requestId) requests.set(e.requestId, id);
-      streams.set(id, { title: rowTitle(id) ?? title() });
+      const awayEntry = away.get(id);
+      if (awayEntry) {
+        awayEntry.endedAt = 0;
+        awayEntry.lastData = now;
+      }
+      streams.set(id, { title: rowTitle(id) ?? awayEntry?.title ?? title() });
+      lastStreamStartAt = Date.now();
       ctx.emit("gemini:stream-start", { conversationId: id === "new" ? null : id, title: streams.get(id)!.title, hidden: document.hidden } satisfies ResponseEvent);
     });
     ctx.on("gemini:route", ({ route: r, prev }: { route: Route; prev: Route }) => {
@@ -465,61 +1579,138 @@ export default definePlugin({
       }
     });
     ctx.on("net:stream-end", (e: { conversationId: string | null; requestId: string; error: boolean }) => {
+      checkRoute();
       // Gemini opens a short and a long processSession per send; the reply text streams in the long one.
       const id = requests.get(e.requestId);
       requests.delete(e.requestId);
       if (!id) return;
+      const hasOtherActiveRequests = [...requests.values()].includes(id);
       const info = streams.get(id);
-      streams.delete(id);
-      if (id === route.conversationId) return;
+      if (!hasOtherActiveRequests) streams.delete(id);
+      if (id === route.conversationId) {
+        if (!hasOtherActiveRequests) checkGenerating();
+        if (!hasOtherActiveRequests) schedule();
+        return;
+      }
       // The reply text streams in the longest of these requests. When the last one for a chat you left
       // ends, start the confirmation wait; the interval above reports it once nothing restarts.
       const a = away.get(id);
-      if (!a || [...requests.values()].includes(id)) return;
+      if (!a || hasOtherActiveRequests || streams.has(id)) return;
+      if (rowShowsNativeSpinner(findConversationRow(id))) {
+        a.sawNativeSpinner = true;
+        a.spinnerClearedAt = 0;
+        a.lastData = Date.now();
+        a.endedAt = 0;
+        return;
+      }
       if (e.error) {
         // Leaving a chat can abort its stream; Gemini then replays the reply when you come back. We
         // can't know when it really finishes, so say nothing rather than announce it too early.
         away.delete(id);
+        startedAtByConv.delete(id);
         ctx.emit("gemini:response-lost", { conversationId: id, title: a.title, hidden: document.hidden } satisfies ResponseEvent);
         return;
       }
       a.endedAt = Date.now();
       if (info?.title) a.title = info.title;
+      ctx.setTimeout(checkAway, CONFIRM_MS + 25);
     });
+
+    /** Call fn for every current and future element matching selector; its return value runs on removal. */
+    function watch(selector: string, fn: Watcher) {
+      const w = { selector, fn, seen: new Map(), checked: new WeakSet<HTMLElement>() };
+      watchers.add(w);
+      schedule();
+      return () => {
+        watchers.delete(w);
+        for (const d of w.seen.values()) d?.();
+      };
+    }
+
+    // Incrementally register sidebar conversation ids as rows mount so checkRoute() stays O(1) when URL is unchanged.
+    ctx.cleanup(
+      watch(SEL.conversationRow, (row) => {
+        const link = row.querySelector<HTMLAnchorElement>(SEL.conversationLink);
+        const id = extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href);
+        if (id) knownSidebarConvIds.add(id);
+      }),
+    );
+
+    // Track true collapsed rail state by rendered width instead of `.rail`,
+    // because Gemini keeps `.rail` on `side-navigation-content` even when expanded.
+    const syncSidenavCollapsed = (nav: HTMLElement) => {
+      const width = typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().width : 0;
+      const collapsed = width > 0 && width <= 120 ? "1" : "0";
+      if (nav.getAttribute("data-ggpp-sidenav-collapsed") !== collapsed) {
+        nav.setAttribute("data-ggpp-sidenav-collapsed", collapsed);
+      }
+    };
+    ctx.cleanup(
+      watch(SEL.sidenav, (nav) => {
+        syncSidenavCollapsed(nav);
+        const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => syncSidenavCollapsed(nav)) : null;
+        ro?.observe(nav);
+        return () => {
+          ro?.disconnect();
+          nav.removeAttribute("data-ggpp-sidenav-collapsed");
+        };
+      }),
+    );
 
     ctx.provide("gemini", {
       SEL,
       q,
       qa,
-      /** Call fn for every current and future element matching selector; its return value runs on removal. */
-      watch(selector: string, fn: Watcher) {
-        const w = { selector, fn, seen: new Map() };
-        watchers.add(w);
-        schedule();
-        return () => {
-          watchers.delete(w);
-          for (const d of w.seen.values()) d?.();
-        };
+      watch,
+      route: () => {
+        if (location.href !== route.href) checkRoute();
+        return route;
       },
-      route: () => route,
       title,
       editor,
-      editorText: () => textOf(editor()),
+      editorText: () => extractEditorText(editor()),
       setEditorText,
       composer: () => editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer),
       responseId,
-      sendButton: () => qa(SEL.sendButton).find(isVisible) ?? null,
-      send() {
-        const btn = qa(SEL.sendButton).find(isVisible);
-        if (btn && !btn.matches(".stop") && !btn.hasAttribute("disabled")) btn.click();
-        return !!btn;
+      sendButton: () => {
+        const isMainSend = (b: HTMLElement) =>
+          isVisible(b) &&
+          isActionableSendButton(b) &&
+          !b.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+        const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+        return (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend) ?? null;
       },
-      isGenerating: () => generating,
+      send() {
+        const isMainSend = (b: HTMLElement) =>
+          isVisible(b) &&
+          isActionableSendButton(b) &&
+          !b.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+        const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+        const btn = (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend);
+        if (!btn) return false;
+        onSend();
+        ctx.emit("gemini:send");
+        btn.click();
+        return true;
+      },
+      isGenerating: () => generating || endTimer !== undefined,
+      hasUserPromptContent,
       messages,
       messageText,
       scroller: () => {
+        if (cachedScroller?.isConnected && cachedScroller.matches(SEL.scroller)) {
+          return cachedScroller;
+        }
         const all = qa(SEL.scroller);
-        return all.find((el) => el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) ?? all[0] ?? null;
+        if (all.length === 1) {
+          cachedScroller = all[0];
+          return cachedScroller;
+        }
+        cachedScroller =
+          all.find((el) => el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) ??
+          all[0] ??
+          null;
+        return cachedScroller;
       },
       sidenav: () => q(SEL.sidenav),
       toggleSidenav: () => q(SEL.sidenavToggle)?.click(),
@@ -531,8 +1722,18 @@ export default definePlugin({
       navigate(url: string) {
         const target = new URL(url, location.href);
         if (target.href === location.href) return;
-        // Let Gemini's router handle it when an in-app link exists.
-        const link = qa<HTMLAnchorElement>("a[href]").find((l) => l.href === target.href);
+        // Let Gemini's router handle it when an in-app link exists (ignore query params like ?hl=).
+        const normPath = (p: string) => p.replace(/\/+$/, "");
+        const targetPath = normPath(target.pathname);
+        const link = qa<HTMLAnchorElement>("a[href]").find((l) => {
+          if (l.href === target.href) return true;
+          try {
+            const u = new URL(l.href, location.href);
+            return u.origin === target.origin && normPath(u.pathname) === targetPath;
+          } catch {
+            return false;
+          }
+        });
         if (link) return link.click();
         if (/^(\/u\/\d+)?\/app\/?$/.test(target.pathname)) {
           const newChat = q("[data-test-id='new-chat-button'] a, [data-test-id='new-chat-button'] button, [data-test-id='new-chat-button']");
@@ -553,13 +1754,14 @@ export type GeminiApi = {
   title(): string;
   editor(): HTMLElement | null;
   editorText(): string;
-  setEditorText(text: string, append?: boolean): boolean;
+  setEditorText(text: string, append?: boolean, opts?: { skipPaste?: boolean }): boolean;
   composer(): HTMLElement | null;
   responseId(modelResponse: HTMLElement): string | null;
   sendButton(): HTMLElement | null;
   send(): boolean;
   isGenerating(): boolean;
-  messages(): Message[];
+  hasUserPromptContent(userEl: HTMLElement): boolean;
+  messages(opts?: { includeSynthetic?: boolean }): Message[];
   messageText(el: HTMLElement, role?: Role): string;
   scroller(): HTMLElement | null;
   sidenav(): HTMLElement | null;

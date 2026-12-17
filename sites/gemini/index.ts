@@ -5,9 +5,10 @@
  * is invoked at build time for metadata.
  */
 import { bindApi, getKernelFacade } from "./runtime";
-import { migrateGgSettings } from "./migrate";
+import { hadExistingGgProfile, migrateGgSettings, migrateComposerPluginsToBetterComposer, migrateSidebarMoreToBetterSidebar, preserveLegacyDeclutterDefaults, restoreLegacyGreetingDefaults, retireRedundantPlugins } from "./migrate";
 import { installNetHook } from "./netHook";
 import { installUsageObserver } from "./usageObserver";
+import { recordModelCapture } from "./plugins/responseModel/parseModelInfo";
 
 export default (U: any) => {
   bindApi(U);
@@ -17,7 +18,7 @@ export default (U: any) => {
     name: "Gemini",
     matches: ["*://gemini.google.com/*"],
     ready: {
-      element: ":is(bard-sidenav-content, main.chat-app, [role='main'], chat-window, side-navigation-content)",
+      element: ":is(bard-sidenav-content, main.chat-app, [role='main'], chat-window, side-navigation-content, [data-chat-island-root], [data-chat-container], declared-route-island-page)",
       timeout: 20000,
     },
     styleHost: "adopted",
@@ -50,11 +51,19 @@ export default (U: any) => {
         }
       },
       isOpen() {
-        return false;
+        const ui = getKernelFacade()?.service<{ isOpen?: () => boolean }>("settingsUI");
+        if (ui?.isOpen?.()) return true;
+        return typeof document !== "undefined" && Boolean(document.querySelector("#ggpp-layer .ggpp-settings"));
       },
     },
     start() {
       migrateGgSettings();
+      const existingGgProfile = hadExistingGgProfile();
+      retireRedundantPlugins();
+      preserveLegacyDeclutterDefaults(existingGgProfile);
+      restoreLegacyGreetingDefaults();
+      migrateSidebarMoreToBetterSidebar();
+      migrateComposerPluginsToBetterComposer();
       installNetHook();
       // Voyager-style MAIN-world batchexecute capture/replay (userscript sandbox ≠ page fetch/WIZ).
       installUsageObserver();
@@ -77,6 +86,13 @@ export default (U: any) => {
             });
           } else if (d.phase === "log") {
             kernel?.emit("net:log", Array.isArray(d.entries) ? d.entries.map(String) : []);
+          } else if (d.phase === "models") {
+            const capture = {
+              replies: Array.isArray(d.replies) ? d.replies : [],
+              catalog: Array.isArray(d.catalog) ? d.catalog : [],
+            };
+            recordModelCapture(capture);
+            kernel?.emit("net:models", capture);
           }
         } catch {
           /* ignore */

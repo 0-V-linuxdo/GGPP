@@ -18,6 +18,8 @@
   --ggpp-ok: #146c2e;
   --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 15%), 0 1px 3px rgb(0 0 0 / 30%);
   --ggpp-radius: 16px;
+  --ggpp-tooltip-bg: #303030;
+  --ggpp-tooltip-fg: #f2f2f2;
 }
 
 :root[data-ggpp-theme="dark"] {
@@ -37,6 +39,8 @@
   --ggpp-warn: #fdd663;
   --ggpp-ok: #6dd58c;
   --ggpp-shadow: 0 4px 8px 3px rgb(0 0 0 / 30%), 0 1px 3px rgb(0 0 0 / 50%);
+  --ggpp-tooltip-bg: #e3e3e3;
+  --ggpp-tooltip-fg: #1f1f1f;
 }
 
 #ggpp-layer {
@@ -56,6 +60,7 @@
 /* toasts */
 #ggpp-layer .ggpp-toasts {
   position: fixed;
+  z-index: 20;
   right: 16px;
   bottom: 16px;
   display: flex;
@@ -106,6 +111,7 @@
 /* modal */
 .ggpp-backdrop {
   position: fixed;
+  z-index: 30;
   inset: 0;
   display: grid;
   place-items: center;
@@ -130,6 +136,7 @@
   overflow: hidden;
   animation: ggpp-pop 0.18s cubic-bezier(0.2, 0, 0, 1);
 }
+.ggpp-modal:focus { outline: none; }
 
 @keyframes ggpp-pop {
   from { opacity: 0; transform: scale(0.96); }
@@ -151,7 +158,8 @@
 
 .ggpp-modal-body {
   padding: 4px 24px 20px;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -168,6 +176,7 @@
 /* controls */
 .ggpp-btn {
   all: unset;
+  pointer-events: auto;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -188,10 +197,10 @@
 .ggpp-btn-ghost { border-color: transparent; }
 .ggpp-btn-primary { background: var(--ggpp-accent); color: var(--ggpp-accent-fg); border-color: transparent; }
 .ggpp-btn-primary:hover { background: var(--ggpp-accent); filter: brightness(1.08); }
-.ggpp-btn-danger { background: var(--ggpp-danger); color: var(--ggpp-bg); border-color: transparent; }
 
 .ggpp-icon-btn {
   all: unset;
+  pointer-events: auto;
   box-sizing: border-box;
   display: inline-grid;
   place-items: center;
@@ -203,12 +212,14 @@
   flex: none;
 }
 
+.ggpp-icon-btn > * { pointer-events: none; }
 .ggpp-icon-btn:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }
 .ggpp-icon-btn:focus-visible { outline: 2px solid var(--ggpp-accent); }
 .ggpp-icon-btn.ggpp-active { color: var(--ggpp-accent); }
 
 .ggpp-switch {
   all: unset;
+  pointer-events: auto;
   box-sizing: border-box;
   position: relative;
   flex: none;
@@ -262,9 +273,11 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
 /* menu */
 .ggpp-menu {
   position: fixed;
+  z-index: 40;
   min-width: 180px;
   max-height: 60vh;
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 8px 0;
   border-radius: 8px;
   background: var(--ggpp-surface);
@@ -286,6 +299,12 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
   cursor: pointer;
 }
 
+#ggpp-layer .ggpp-menu-item::before,
+#ggpp-layer .ggpp-menu-item::after {
+  content: none !important;
+  display: none !important;
+}
+
 .ggpp-menu-item:hover, .ggpp-menu-item:focus-visible { background: var(--ggpp-hover); }
 .ggpp-menu-item.ggpp-danger { color: var(--ggpp-danger); }
 .ggpp-menu-gap { width: 16px; }
@@ -293,3 +312,33 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
 .ggpp-menu-more { color: var(--ggpp-fg-2); }
 .ggpp-menu-sep { height: 1px; margin: 8px 0; background: var(--ggpp-border-soft); }
 .ggpp-menu-heading { padding: 8px 16px 4px; font: 500 12px/16px var(--ggpp-font); color: var(--ggpp-fg-2); }
+
+/* native Gemini Lumi tooltip pill */
+#ggpp-layer .ggpp-mat-tooltip {
+  position: fixed;
+  z-index: 2147483200;
+  pointer-events: none;
+  display: block;
+  box-sizing: border-box;
+  max-width: min(24rem, calc(100vw - 16px));
+  padding: 6px 12px;
+  border-radius: 8px;
+  background: var(--gem-sys-color--inverse-surface, var(--ggpp-tooltip-bg)) !important;
+  color: var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg)) !important;
+  font: 400 13px/18px var(--ggpp-font);
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
+  opacity: 0;
+  transform: scale(0.94);
+  transition: opacity 0.12s cubic-bezier(0, 0, 0.2, 1), transform 0.12s cubic-bezier(0, 0, 0.2, 1);
+}
+#ggpp-layer .ggpp-mat-tooltip.ggpp-in {
+  opacity: 1;
+  transform: scale(1);
+}
+#ggpp-layer .ggpp-mat-tooltip[hidden] {
+  display: none !important;
+}

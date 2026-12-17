@@ -3,6 +3,13 @@ import { h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { preview, truncate } from "../../../../src/lib/text";
 import type { GeminiApi, ResponseEvent } from "../gemini";
+import {
+  findSidebarRowForConversation,
+  hasCompletedSubagentsAwaitingReply,
+  hasRunningSubagents,
+  rowShowsNativeSpinner,
+  sameConversationId,
+} from "../gemini/generationState";
 
 /**
  * A toast when a reply finishes somewhere you are not looking: in a chat you
@@ -116,20 +123,297 @@ export default definePlugin({
       arm();
     }
 
-    // Replies that finish in a chat you are not viewing (reported from the network by the extension).
-    ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
-      if (e.error || !e.conversationId) return;
-      show(e.conversationId, e.title, "");
+    const seenReplies = new Set<string>();
+    const claimReply = (e: ResponseEvent) => {
+      const textSample = (e.text ?? "").trim().slice(0, 48);
+      const key =
+        e.responseId ??
+        (e.conversationId
+          ? textSample
+            ? `${e.conversationId}:${textSample}`
+            : e.startedAt
+              ? `${e.conversationId}:t:${e.startedAt}`
+              : null
+          : null);
+      if (!key) return true;
+      if (seenReplies.has(key)) return false;
+      if (seenReplies.size >= 80) {
+        const oldest = seenReplies.values().next().value;
+        if (oldest !== undefined) seenReplies.delete(oldest);
+      }
+      seenReplies.add(key);
+      return true;
+    };
+
+    const findSidebarRow = (id: string | null | undefined): Element | null => {
+      if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow) return null;
+      return findSidebarRowForConversation(
+        gemini.qa(gemini.SEL.conversationRow),
+        id,
+        gemini.SEL.conversationLink,
+      );
+    };
+
+    const isActiveConversation = (e: ResponseEvent & { away?: boolean }): boolean => {
+      if (e.away) return false;
+      const cur = gemini.route().conversationId;
+      return e.conversationId == null ? true : sameConversationId(e.conversationId, cur);
+    };
+
+    const pendingRetries = new Map<string, ReturnType<typeof setTimeout>>();
+    const pendingDeliverers = new Map<string, () => boolean>();
+    let retryMo: MutationObserver | null = null;
+    let retryMoTimer: ReturnType<typeof setTimeout> | undefined;
+    let retryMoObservingBody = false;
+    let observedRetryRows = new WeakSet<Node>();
+
+    const stopRetryObserverIfIdle = () => {
+      if (pendingDeliverers.size === 0) {
+        if (retryMoTimer !== undefined) {
+          clearTimeout(retryMoTimer);
+          retryMoTimer = undefined;
+        }
+        if (retryMo) {
+          retryMo.disconnect();
+          retryMo = null;
+          retryMoObservingBody = false;
+          observedRetryRows = new WeakSet<Node>();
+        }
+      }
+    };
+
+    const clearPendingRetry = (convId: string | null | undefined) => {
+      if (!convId) return;
+      const t = pendingRetries.get(convId);
+      if (t !== undefined) {
+        clearTimeout(t);
+        pendingRetries.delete(convId);
+      }
+      pendingDeliverers.delete(convId);
+      stopRetryObserverIfIdle();
+    };
+
+    const flushPendingDeliverers = () => {
+      retryMoTimer = undefined;
+      if (ctx.signal.aborted || pendingDeliverers.size === 0) {
+        stopRetryObserverIfIdle();
+        return;
+      }
+      for (const [convId, deliver] of [...pendingDeliverers]) {
+        if (deliver()) {
+          clearPendingRetry(convId);
+        }
+      }
+      stopRetryObserverIfIdle();
+    };
+
+    const isSidebarMutation = (mutations: MutationRecord[]): boolean => {
+      const rowSel = gemini.SEL?.conversationRow;
+      if (!rowSel) return true;
+      for (const m of mutations) {
+        const t = m.target;
+        if (t instanceof Element && (t.matches(rowSel) || t.closest(rowSel) || t.querySelector?.(rowSel))) {
+          return true;
+        }
+        for (const n of m.addedNodes) {
+          if (n instanceof Element && (n.matches(rowSel) || n.closest(rowSel) || n.querySelector?.(rowSel))) {
+            return true;
+          }
+        }
+        for (const n of m.removedNodes) {
+          if (n instanceof Element && (n.matches(rowSel) || n.querySelector?.(rowSel))) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+
+    const ensureRetryObserver = (convId?: string) => {
+      if (typeof MutationObserver === "undefined") return;
+      const targetRow = convId ? findSidebarRow(convId) : null;
+      const canObserveRow = !!targetRow && typeof Node !== "undefined" && targetRow instanceof Node;
+      if (!canObserveRow && !document.body) return;
+
+      if (!retryMo) {
+        retryMo = new MutationObserver((mutations) => {
+          if (ctx.signal.aborted || pendingDeliverers.size === 0) {
+            stopRetryObserverIfIdle();
+            return;
+          }
+          if (retryMoObservingBody && !isSidebarMutation(mutations)) return;
+          if (retryMoTimer !== undefined) return;
+          retryMoTimer = setTimeout(flushPendingDeliverers, 180);
+          (retryMoTimer as { unref?: () => void }).unref?.();
+        });
+      }
+
+      const opts: MutationObserverInit = {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "aria-hidden", "hidden", "aria-busy"],
+      };
+      try {
+        if (canObserveRow) {
+          if (!retryMoObservingBody && !observedRetryRows.has(targetRow)) {
+            retryMo.observe(targetRow, opts);
+            observedRetryRows.add(targetRow);
+          }
+        } else if (!retryMoObservingBody && document.body) {
+          retryMo.observe(document.body, opts);
+          retryMoObservingBody = true;
+        }
+      } catch {
+        retryMo?.disconnect();
+        retryMo = null;
+        retryMoObservingBody = false;
+        observedRetryRows = new WeakSet<Node>();
+      }
+    };
+
+    const scheduleSpinnerRetry = (convId: string, deliver: () => boolean, attempt = 0) => {
+      const prevTimer = pendingRetries.get(convId);
+      if (prevTimer !== undefined) {
+        clearTimeout(prevTimer);
+        pendingRetries.delete(convId);
+      }
+      if (attempt >= 50) {
+        pendingDeliverers.delete(convId);
+        stopRetryObserverIfIdle();
+        return;
+      }
+      pendingDeliverers.set(convId, deliver);
+      ensureRetryObserver(convId);
+      const timer = setTimeout(() => {
+        pendingRetries.delete(convId);
+        if (ctx.signal.aborted) return;
+        if (deliver()) {
+          clearPendingRetry(convId);
+        } else {
+          scheduleSpinnerRetry(convId, deliver, attempt + 1);
+        }
+      }, 300);
+      (timer as { unref?: () => void }).unref?.();
+      pendingRetries.set(convId, timer);
+    };
+
+    ctx.cleanup(() => {
+      for (const t of pendingRetries.values()) clearTimeout(t);
+      pendingRetries.clear();
+      pendingDeliverers.clear();
+      stopRetryObserverIfIdle();
     });
 
-    ctx.on("gemini:response-end", (e: ResponseEvent) => {
-      if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted) return;
-      show(e.conversationId, e.title, e.text ?? "");
+    const tryToastElsewhere = (e: ResponseEvent & { away?: boolean }, allowRetry: boolean): boolean => {
+      if (e.error || e.interrupted || !e.conversationId) return true;
+      const isCurrent = !e.away && sameConversationId(e.conversationId, gemini.route().conversationId);
+      if (isCurrent && (!document.hidden || gemini.isGenerating() || !ctx.settings.whenHidden)) return true;
+      if (rowShowsNativeSpinner(findSidebarRow(e.conversationId))) {
+        if (allowRetry) {
+          scheduleSpinnerRetry(e.conversationId, () => tryToastElsewhere(e, false));
+        }
+        return false;
+      }
+      clearPendingRetry(e.conversationId);
+      if (!claimReply(e)) return true;
+      show(e.conversationId, e.title, "");
+      return true;
+    };
+
+    // Replies that finish in a chat you are not viewing (reported from the network by the extension).
+    ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
+      tryToastElsewhere(e, true);
     });
+
+    const hasFinalizedActiveResponseDom = (): boolean => {
+      if (typeof gemini.qa !== "function" || !gemini.SEL?.modelResponse) return false;
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      const last = responses[responses.length - 1];
+      if (!last || typeof last.querySelector !== "function") return false;
+      const actionsSel = gemini.SEL.responseActions;
+      const errorSel = gemini.SEL.error;
+      return Boolean(
+        (actionsSel && last.querySelector(actionsSel)) ||
+        (errorSel && last.querySelector(errorSel)) ||
+        last.querySelector(".info-content"),
+      );
+    };
+
+    const tryToastResponseEnd = (e: ResponseEvent & { away?: boolean }, allowRetry: boolean): boolean => {
+      if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted) return true;
+      const active = isActiveConversation(e);
+      if (active && gemini.isGenerating()) return true;
+      const rowSpinning = !!e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId));
+      if (active) {
+        const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
+          turnSel: gemini.SEL?.conversationTurn,
+          userSel: gemini.SEL?.userQuery,
+          hasPromptContent: gemini.hasUserPromptContent,
+        });
+        if (subagentsRunning) return true;
+        const subagentsAwaiting = hasCompletedSubagentsAwaitingReply(document, {
+          modelSel: gemini.SEL?.modelResponse,
+          turnSel: gemini.SEL?.conversationTurn,
+          actionsSel: gemini.SEL?.responseActions,
+          errorSel: gemini.SEL?.error,
+          rowHasNativeSpinner: rowSpinning,
+        });
+        if (subagentsAwaiting) return true;
+      }
+      // Foreground DOM actions only apply to the active conversation — never let a finalized
+      // foreground chat bypass a still-spinning background conversation's sidebar spinner.
+      const finalizedOnScreen = active && hasFinalizedActiveResponseDom();
+      if (!finalizedOnScreen && rowSpinning) {
+        if (allowRetry && e.conversationId) {
+          scheduleSpinnerRetry(e.conversationId, () => tryToastResponseEnd(e, false));
+        }
+        return false;
+      }
+      clearPendingRetry(e.conversationId);
+      if (!claimReply(e)) return true;
+      show(e.conversationId, e.title, e.text ?? "");
+      return true;
+    };
+
+    ctx.on("gemini:response-end", (e: ResponseEvent) => {
+      tryToastResponseEnd(e, true);
+    });
+
+    ctx.on("gemini:response-start", (e?: ResponseEvent) => {
+      const id = e?.conversationId ?? gemini.route().conversationId;
+      clearPendingRetry(id);
+      if (!card) return;
+      if (sameConversationId(card.id, id) || (card.id === null && sameConversationId(id, gemini.route().conversationId))) hide();
+    });
+
+    ctx.on("gemini:generating", (on: boolean) => {
+      if (!on) return;
+      clearPendingRetry(gemini.route().conversationId);
+      if (!card) return;
+      if (sameConversationId(card.id, gemini.route().conversationId) || card.id === null) hide();
+    });
+
+    ctx.on("gemini:stream-start", (e?: ResponseEvent) => {
+      clearPendingRetry(e?.conversationId);
+      if (card && e?.conversationId && sameConversationId(card.id, e.conversationId)) hide();
+    });
+
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (!document.hidden && card && !card.timer && !ctx.settings.keepUntilDismissed) {
+          if (card.remaining <= 0) hide();
+          else arm();
+        }
+      },
+      { signal: ctx.signal },
+    );
 
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
-      if (card && card.id === id) hide();
+      clearPendingRetry(id);
+      if (card && sameConversationId(card.id, id)) hide();
     });
   },
 });

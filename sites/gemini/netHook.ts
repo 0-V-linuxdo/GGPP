@@ -1,4 +1,5 @@
 /* global unsafeWindow, exportFunction */
+import { parseModelsFromResponse } from "./plugins/responseModel/parseModelInfo";
 declare const unsafeWindow: Window | undefined;
 declare const exportFunction: undefined | ((fn: any, targetScope: any, options?: any) => any);
 
@@ -27,6 +28,25 @@ function toPageFn(page: any, fn: any): any {
   return fn;
 }
 
+const REPLY_URL_RE = /\/processSession\b|StreamGenerate/i;
+const MODEL_RPC_URL_RE = /batchexecute|StreamGenerate|\/processSession\b/i;
+
+/** Resolve relative request URLs (e.g. `/_/BardChatUi/data/batchexecute`) against the page origin. */
+export function resolveNetHookUrl(raw: string, baseHref?: string): string {
+  const s = String(raw ?? "");
+  if (!s) return "";
+  try {
+    const base = baseHref ?? (typeof location !== "undefined" ? location.href : undefined);
+    if (base) return new URL(s, base).href;
+  } catch {}
+  return s;
+}
+
+/** Only tee/read fetch bodies for Gemini reply or model RPC streams — never unrelated Google/signaler/asset streams. */
+export function shouldInspectFetchBody(url: string, isReply = false): boolean {
+  return isReply || MODEL_RPC_URL_RE.test(url);
+}
+
 /** Page-world reply-stream hook (formerly static/extension/netHook.js). */
 export function installNetHook() {
   const w = resolveNetHookWindow();
@@ -41,7 +61,8 @@ export function installNetHook() {
     }
   }
 
-  const REPLY = /\/processSession\b|StreamGenerate/i;
+  const REPLY = REPLY_URL_RE;
+  const MODEL_RPC = MODEL_RPC_URL_RE;
   const WATCH = /gemini\.google\.com|clients6\.google\.com|googleapis\.com/i;
   const CONV = /(?<![a-z0-9_])c_([0-9a-f]{12,})/gi;
   let seq = 0;
@@ -110,75 +131,140 @@ export function installNetHook() {
     return requestId;
   };
   const onReplyEnd = (requestId: string, error = false) => emit({ phase: "end", requestId, error });
+  const inspectModels = (url: string, text: string) => {
+    if (!text || !MODEL_RPC.test(url)) return;
+    try {
+      const cap = parseModelsFromResponse(url, text);
+      if (cap.replies.length || cap.catalog.length) {
+        emit({ phase: "models", replies: cap.replies, catalog: cap.catalog });
+      }
+    } catch {}
+  };
 
   const wrapFetch = () => {
     const orig = w.fetch;
     if (typeof orig !== "function") return;
-    w.fetch = toPageFn(w, async function (input: any, init?: any) {
-      const url = String(input?.url ?? input);
-      const method = (init?.method || "GET").toUpperCase();
+    // IMPORTANT: Keep this a synchronous wrapper that returns `orig`'s exact Promise
+    // (never `async function`), so Angular/Zone.js Promise tracking & change detection
+    // are never bypassed by an isolated-world native Promise.
+    w.fetch = toPageFn(w, function (this: any, input: any, init?: any) {
+      const url = resolveNetHookUrl(String(input?.url ?? input));
+      const method = String(init?.method || (typeof input === "object" && input?.method) || "GET").toUpperCase();
       const watched = WATCH.test(url);
       const reply = REPLY.test(url) && method !== "GET";
+      const captureModels = MODEL_RPC.test(url);
       const e = watched ? entry("fetch", url) : null;
       let requestId: string | null = null;
       if (reply) requestId = onReplyStart(url, init?.body);
+
+      let p: Promise<Response>;
       try {
-        const res = await orig.apply(this, arguments as any);
-        if (e) {
-          e.end = Date.now();
-          try {
-            const clone = res.clone();
-            const reader = clone.body?.getReader?.();
-            if (reader) {
-              (async () => {
-                try {
-                  for (;;) {
-                    const { done, value } = await reader.read();
-                    if (done) break;
-                    e.chunks++;
-                    e.bytes += value?.byteLength || 0;
-                    const text = value ? new TextDecoder().decode(value) : "";
-                    const ids = idsIn(text);
-                    if (ids.length) {
-                      e.ids = [...new Set([...e.ids, ...ids])];
-                      emit({ phase: "chunk", ids, bytes: e.bytes, url: e.url });
-                    }
-                  }
-                } catch {}
-              })();
-            }
-          } catch {}
-        }
-        if (requestId) onReplyEnd(requestId, !res.ok);
-        return res;
+        p = orig.apply(this ?? w, arguments as any);
       } catch (err) {
         if (e) e.end = Date.now();
         if (requestId) onReplyEnd(requestId, true);
         throw err;
       }
+
+      if ((e || requestId || captureModels) && p && typeof p.then === "function") {
+        p.then(
+          (res: any) => {
+            let deferredReplyEnd = false;
+            if (e) e.end = Date.now();
+            if (res && shouldInspectFetchBody(url, reply) && !res.bodyUsed && res.type !== "opaque") {
+              try {
+                const clone = res.clone();
+                const reader = clone.body?.getReader?.();
+                if (reader) {
+                  if (requestId && res.ok) deferredReplyEnd = true;
+                  const rid = deferredReplyEnd ? requestId : null;
+                  (async () => {
+                    const decoder = new TextDecoder();
+                    let captured = "";
+                    let readError = false;
+                    try {
+                      for (;;) {
+                        const { done, value } = await reader.read();
+                        if (done) break;
+                        if (e) {
+                          e.chunks++;
+                          e.bytes += value?.byteLength || 0;
+                        }
+                        const text = value ? decoder.decode(value, { stream: true }) : "";
+                        if (captureModels && captured.length < 2_000_000) captured += text;
+                        const ids = idsIn(text);
+                        if (ids.length) {
+                          if (e) e.ids = [...new Set([...e.ids, ...ids])];
+                          emit({ phase: "chunk", ids, bytes: e?.bytes ?? 0, url: e?.url ?? short(url) });
+                        }
+                      }
+                      const tail = decoder.decode();
+                      if (tail && captureModels && captured.length < 2_000_000) captured += tail;
+                      if (captureModels && captured) inspectModels(url, captured);
+                    } catch {
+                      readError = true;
+                    } finally {
+                      if (e) e.end = Date.now();
+                      if (rid) onReplyEnd(rid, readError);
+                    }
+                  })();
+                } else if (captureModels && typeof clone.text === "function") {
+                  clone.text().then((text: string) => {
+                    if (text) inspectModels(url, text);
+                  }).catch(() => {});
+                }
+              } catch {}
+            }
+            if (requestId && !deferredReplyEnd) onReplyEnd(requestId, !res?.ok);
+          },
+          () => {
+            if (e) e.end = Date.now();
+            if (requestId) onReplyEnd(requestId, true);
+          },
+        );
+      }
+
+      return p;
     });
   };
 
   const wrapXhr = () => {
     const XO = w.XMLHttpRequest;
-    if (!XO) return;
+    if (!XO?.prototype) return;
+    const xhrMeta = new WeakMap<object, { method: string; url: string }>();
     const open = XO.prototype.open;
     const send = XO.prototype.send;
-    XO.prototype.open = toPageFn(w, function (method: string, url: string) {
-      (this as any).__ggpp = { method: String(method || "GET").toUpperCase(), url: String(url) };
+    XO.prototype.open = toPageFn(w, function (this: XMLHttpRequest, method: string, url: string) {
+      try {
+        xhrMeta.set(this, { method: String(method || "GET").toUpperCase(), url: String(url) });
+      } catch {}
       return open.apply(this, arguments as any);
     });
-    XO.prototype.send = toPageFn(w, function (body: any) {
-      const meta = (this as any).__ggpp || {};
-      const watched = WATCH.test(meta.url || "");
-      const reply = REPLY.test(meta.url || "") && meta.method !== "GET";
-      const e = watched ? entry("xhr", meta.url) : null;
+    XO.prototype.send = toPageFn(w, function (this: XMLHttpRequest, body: any) {
+      const meta = xhrMeta.get(this) || { method: "GET", url: "" };
+      const url = resolveNetHookUrl(meta.url || "");
+      const watched = WATCH.test(url);
+      const reply = REPLY.test(url) && meta.method !== "GET";
+      const e = watched ? entry("xhr", url) : null;
       let requestId: string | null = null;
-      if (reply) requestId = onReplyStart(meta.url, body);
-      this.addEventListener("loadend", () => {
-        if (e) e.end = Date.now();
-        if (requestId) onReplyEnd(requestId, (this as any).status >= 400);
-      });
+      if (reply) requestId = onReplyStart(url, body);
+      if (e || requestId || MODEL_RPC.test(url)) {
+        this.addEventListener(
+          "loadend",
+          () => {
+            if (e) e.end = Date.now();
+            if (requestId) onReplyEnd(requestId, (this as any).status >= 400);
+            if (MODEL_RPC.test(url)) {
+              try {
+                if (!this.responseType || this.responseType === "text") {
+                  inspectModels(url, String(this.responseText || ""));
+                }
+              } catch {}
+            }
+          },
+          { once: true },
+        );
+      }
       if (e) {
         this.addEventListener("progress", (ev: any) => {
           e.bytes = ev.loaded || e.bytes;

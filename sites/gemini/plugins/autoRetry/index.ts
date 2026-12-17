@@ -1,12 +1,38 @@
 import { definePlugin } from "../../shims/types";
+import { isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi, ResponseEvent } from "../gemini";
+import { readableText, type GeminiApi, type ResponseEvent } from "../gemini";
 import type { UiApi } from "../ui";
 
 /** Retry a reply that ended in an error, using Gemini's own retry control. */
 
-const RETRY = "[data-test-id='regenerate-button'] button, button[data-test-id='regenerate-button'], button[aria-label='Redo'], button[aria-label*='Retry' i], button[aria-label*='Try again' i], button[aria-label*='重试']";
+export const RETRY = [
+  "[data-test-id='regenerate-button'] button",
+  "button[data-test-id='regenerate-button']",
+  "[data-test-id='response-regenerate-button'] button",
+  "button[data-test-id='response-regenerate-button']",
+  "[data-test-id='retry-button'] button",
+  "button[data-test-id='retry-button']",
+  "[data-testid='regenerate-button'] button",
+  "button[data-testid='regenerate-button']",
+  "[data-testid='response-regenerate-button'] button",
+  "button[data-testid='response-regenerate-button']",
+  "[data-testid='retry-button'] button",
+  "button[data-testid='retry-button']",
+  "[data-testid*='regenerate' i] button",
+  "button[data-testid*='regenerate' i]",
+  "button[aria-label='Redo']",
+  "button[aria-label*='Regenerate' i]",
+  "button[aria-label*='Retry' i]",
+  "button[aria-label*='Try again' i]",
+  "button[aria-label*='重试']",
+  "button[aria-label*='重新生成']",
+  "button[aria-label*='重試']",
+  "button[aria-label*='再試一次']",
+  "button[aria-label*='重做']",
+].join(", ");
 const MENU_ITEM = "gem-menu-item, [role='menuitem']";
+export const MENU_RETRY_RE = /try again|retry|redo|regenerate|重试|重試|再试一次|再試一次|重新生成|重做/i;
 
 export default definePlugin({
   id: "autoRetry",
@@ -28,6 +54,9 @@ export default definePlugin({
     ctx.cleanup(() => clearTimeout(timer));
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
+      const curConvId = gemini.route().conversationId;
+      const sameActiveChat = curConvId === e.conversationId || e.conversationId === null;
+      if (sameActiveChat && gemini.isGenerating()) return;
       const key = e.conversationId ?? "new";
       if (!e.error) {
         counts.delete(key);
@@ -44,9 +73,18 @@ export default definePlugin({
       ui.toast({ title: `Retrying… (${n}/${ctx.settings.maxRetries})`, icon: I.retry, duration: ctx.settings.delay * 1000 + 1500 });
       clearTimeout(timer);
       timer = setTimeout(() => {
-        if (gemini.isGenerating() || gemini.route().conversationId !== e.conversationId) return;
+        const curConvId = gemini.route().conversationId;
+        const sameChat =
+          curConvId === e.conversationId ||
+          (e.conversationId === null && !!curConvId && gemini.qa(gemini.SEL.modelResponse).length <= 2);
+        if (gemini.isGenerating() || !sameChat || !!gemini.editorText().trim()) return;
         const last = gemini.qa(gemini.SEL.modelResponse).pop();
-        const btn = last?.querySelector<HTMLElement>(RETRY) ?? gemini.qa(RETRY).pop();
+        const turn = last?.closest<HTMLElement>(gemini.SEL.conversationTurn);
+        // Never fall back to document-wide `qa(RETRY).pop()`, which clicks an earlier turn's Redo button and wipes later history.
+        const btn =
+          [...(last?.querySelectorAll<HTMLElement>(RETRY) ?? []), ...(turn?.querySelectorAll<HTMLElement>(RETRY) ?? [])].find(
+            (b) => isVisible(b) && !b.hasAttribute("disabled") && b.getAttribute("aria-disabled") !== "true",
+          ) ?? null;
         if (!btn) {
           ui.toast({ title: "Couldn't find Gemini's retry button." });
           return;
@@ -55,9 +93,12 @@ export default definePlugin({
         btn.click();
         // Redo may open a small menu of variants; pick the plain retry.
         setTimeout(() => {
-          const opened = [...document.querySelectorAll<HTMLElement>(MENU_ITEM)].filter((el) => !before.has(el) && el.offsetParent);
+          const opened = [...document.querySelectorAll<HTMLElement>(MENU_ITEM)].filter((el) => !before.has(el) && isVisible(el));
           if (!opened.length) return;
-          (opened.find((el) => /try again|redo|regenerate|重试|重新生成/i.test(el.innerText)) ?? opened[0]).click();
+          const choice =
+            opened.find((el) => MENU_RETRY_RE.test(readableText(el))) ??
+            opened.find((el) => !el.querySelector("input, textarea") && el.getAttribute("aria-disabled") !== "true");
+          choice?.click();
         }, 350);
       }, ctx.settings.delay * 1000);
     });

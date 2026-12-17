@@ -51,7 +51,8 @@ export const IMMERSIVE_HOST_SELECTOR = "immersive-entry-chip, immersive-panel, c
 /** Gemini applies this class while a canvas is expanded; it can remain after Close. */
 export const CANVAS_WINDOW_SELECTOR = "chat-window.lm-canvas-styling";
 
-export const STAR_ACTION_ROW_SELECTOR = "message-actions, .luminous-actions-container, .query-content-actions";
+export const STAR_ACTION_ROW_SELECTOR =
+  'message-actions, .luminous-actions-container, .query-content-actions, [data-testid="chat-response-action-bar"], [data-testid="user-turn-actions"]';
 
 /** `uspp-` page names. Split so USPP scopeNames cannot rewrite them to uspp-ggpp-*. */
 function pageUsSel(name: string): string {
@@ -59,7 +60,6 @@ function pageUsSel(name: string): string {
 }
 
 export const IMMERSIVE_CHROME_SELECTOR = [
-  ".ggpp-chatbar",
   ".ggpp-ms",
   ".ggpp-q",
   `.${pageUsSel("ggpp-floating")}`,
@@ -81,7 +81,7 @@ export function immersiveChromeHideCss(prefix = "body.ggpp-immersive-open"): str
 }
 
 export function immersiveTimestampHideCss(prefix = "body.ggpp-immersive-open"): string {
-  return `${prefix} :is(user-query, model-response)[data-ggpp-ts]::before`;
+  return `${prefix} :is(user-query, [data-test-id="user-query"], model-response, [data-test-id="model-response"])[data-ggpp-ts]::before`;
 }
 
 export function isImmersiveHostTag(tagName: string): boolean {
@@ -96,8 +96,26 @@ export function looksLikeCanvasCloseControl(label: string): boolean {
 export type ImmersiveChipSignal = {
   hasInlinePreview: boolean;
   hasCloseControl: boolean;
-  rect: { width: number; height: number; top: number; bottom: number };
+  rect: { width: number; height: number; top: number; bottom: number; left?: number; right?: number };
 };
+
+/** Hide the nav rail only when an open immersive host actually overlaps the rail strip. */
+export function shouldHideRailForImmersive(opts: {
+  railRect: { left: number; right: number; top: number; bottom: number };
+  chips: ImmersiveChipSignal[];
+  viewportHeight?: number;
+}): boolean {
+  return opts.chips.some((chip) => {
+    if (!chipLooksOpenFromDom({ ...chip, viewportHeight: opts.viewportHeight })) return false;
+    if (chip.rect.left === undefined || chip.rect.right === undefined) return true;
+    return rectsOverlap(opts.railRect, {
+      left: chip.rect.left,
+      right: chip.rect.right,
+      top: chip.rect.top,
+      bottom: chip.rect.bottom,
+    });
+  });
+}
 
 /** Preview + Close in the live chip is open; size ≥240×240 in view is the fallback. */
 export function chipLooksOpenFromDom(opts: ImmersiveChipSignal & { viewportHeight?: number }): boolean {
@@ -121,11 +139,17 @@ export function isImmersiveOpen(opts: {
 /** Sticky / canvas-chrome action bar whose message body has scrolled off the top. */
 export function actionBarIsDetachedFromMessage(opts: {
   actionTop: number;
+  actionBottom?: number;
   messageBottom: number;
   viewportTop?: number;
 }): boolean {
   const top = opts.viewportTop ?? 0;
-  return opts.actionTop < top + 80 && opts.messageBottom < top + 80;
+  const hasBottom = opts.actionBottom !== undefined;
+  const actionBottom = opts.actionBottom ?? opts.actionTop;
+  // Ignore offscreen or zero-height rects (e.g. Island UI content-visibility: auto skipped turns).
+  if (hasBottom && (actionBottom <= opts.actionTop || actionBottom <= top)) return false;
+  if (!hasBottom && opts.actionTop < top - 20) return false;
+  return opts.actionTop < top + 80 && opts.messageBottom <= top && actionBottom > opts.messageBottom + 4;
 }
 
 export function rectsOverlap(
@@ -141,7 +165,15 @@ export function shouldHideModelStar(opts: {
   chips: { width: number; height: number; top: number; bottom: number; left: number; right: number }[];
   viewportHeight?: number;
 }): boolean {
-  if (actionBarIsDetachedFromMessage({ actionTop: opts.action.top, messageBottom: opts.messageBottom })) return true;
+  if (
+    actionBarIsDetachedFromMessage({
+      actionTop: opts.action.top,
+      actionBottom: opts.action.bottom,
+      messageBottom: opts.messageBottom,
+    })
+  ) {
+    return true;
+  }
   const vh = opts.viewportHeight ?? 800;
   return opts.chips.some((chip) => {
     if (!isLargeImmersiveRect(chip, vh)) return false;

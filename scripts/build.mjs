@@ -3,8 +3,9 @@
 //   node scripts/build.mjs            → userscript/GGPP.user.js (+ .dev)
 //   node scripts/build.mjs --dev
 //   USPP_DIR=/path/to/pinned/UserscriptPP node scripts/build.mjs
-import { spawnSync, execSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { prepareRelease } from "./release-output.mjs";
+import { applyUpdateUiPatches } from "./patch-update-ui.mjs";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, cpSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -26,7 +27,7 @@ function patchUsppBuild(srcText) {
   const pluginFile = join(root, "scripts/ggpp-esbuild-plugins.mjs");
   let text = srcText;
   if (!text.includes("plugins: [scopeNames(")) {
-    throw new Error("USPP build.mjs does not contain plugins: [scopeNames( — cannot inject aliases");
+    throw new Error("USPP build.mjs does not contain plugins: [scopeNames( — cannot inject ggpp-css-text");
   }
   if (!text.includes("ggppPlugins")) {
     const nl = text.indexOf("\n");
@@ -34,15 +35,14 @@ function patchUsppBuild(srcText) {
   }
   text = text.replace(
     "plugins: [scopeNames(",
-    `plugins: [...ggppPlugins(${JSON.stringify(root)}), scopeNames(`,
+    "plugins: [...ggppPlugins(), scopeNames(",
   );
   // Define legacy compile-time constants referenced by settings UI.
   if (text.includes("__USPP_VERSION__: JSON.stringify(cfg.version || VERSION)")) {
     text = text.replace(
       "__USPP_VERSION__: JSON.stringify(cfg.version || VERSION),",
       `__USPP_VERSION__: JSON.stringify(cfg.version || VERSION),
-            __GGPP_TARGET__: JSON.stringify("userscript"),
-            __GGPP_VERSION__: JSON.stringify(cfg.version || VERSION),`,
+            __GGPP_TARGET__: JSON.stringify("userscript"),`,
     );
   }
   return text;
@@ -64,6 +64,7 @@ function main() {
 
     const buildSrc = readFileSync(join(tmp, "scripts/build.mjs"), "utf8");
     writeFileSync(join(tmp, "scripts/build.mjs"), patchUsppBuild(buildSrc));
+    applyUpdateUiPatches(tmp);
 
     const node = process.execPath;
     const buildArgs = [
@@ -80,12 +81,20 @@ function main() {
 
     // Also produce an ignored local dist/GGPP.user.js compatibility copy.
     mkdirSync(join(root, "dist"), { recursive: true });
+    function fixUpdate(s) {
+      return s.replace(/^(\/\/ @updateURL\s+)(\S+)$/m, (_, pfx, url) => pfx + url.replace(/GGPP\.meta\.js$/, "GGPP.user.js"));
+    }
     if (!isDev) {
       const file = join(OUT, "GGPP.user.js");
       const release = prepareRelease(readFileSync(file, "utf8"), readFileSync(join(root, "THIRD_PARTY_NOTICES.md"), "utf8"), readFileSync(join(root, "LICENSE"), "utf8"));
       writeFileSync(file, release.code);
       if (process.env.GGPP_BUILD_AUDIT) writeFileSync(process.env.GGPP_BUILD_AUDIT, JSON.stringify(release.report, null, 2) + "\n");
       console.log(`Release packaging: ${release.report.removedStandaloneSourceComments} generated path comments removed; runtime tokens identical`);
+      for (const name of ["GGPP.user.js", "GGPP.meta.js"]) {
+        const out = join(OUT, name);
+        if (!existsSync(out)) continue;
+        writeFileSync(out, fixUpdate(readFileSync(out, "utf8")));
+      }
     }
     const built = join(OUT, isDev ? "GGPP.dev.user.js" : "GGPP.user.js");
     const alt = existsSync(built) ? built : join(OUT, "GGPP.user.js");

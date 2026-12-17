@@ -1,0 +1,784 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  NATIVE_SIDEBAR_DOT_SEL,
+  NATIVE_SIDEBAR_FLAG_SEL,
+  NATIVE_SIDEBAR_SPINNER_SEL,
+  placeStatusMark,
+  rowHasNativeDot,
+  rowHasNativeFlag,
+  rowHasNativeGeneratingSpinner,
+  rowHasNativeStatusChrome,
+} from "./index";
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const ROOT = resolve(HERE, "../../../..");
+
+const nativeGetComputedStyle = globalThis.getComputedStyle;
+
+beforeAll(() => {
+  globalThis.getComputedStyle = ((el: Element) => {
+    const style = (el as { _style?: CSSStyleDeclaration })._style;
+    return (
+      style ??
+      ({
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        animationName: "none",
+        borderRadius: "0px",
+        borderTopColor: "",
+        borderRightColor: "",
+        borderLeftColor: "",
+        borderBottomColor: "",
+        borderTopWidth: "0px",
+      } as unknown as CSSStyleDeclaration)
+    );
+  }) as typeof getComputedStyle;
+});
+
+afterAll(() => {
+  globalThis.getComputedStyle = nativeGetComputedStyle;
+});
+
+describe("chatListStatus restore", () => {
+  test("plugin is on by default and hides when native spinner or flag is visible", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toMatch(/enabledByDefault:\s*true/);
+    expect(src).not.toMatch(/Off by default: Gemini already shows a spinner/);
+    expect(src).toContain("rowHasNativeStatusChrome(row)");
+    expect(src).toContain("rowHasNativeFlag");
+    expect(src).toContain("rowHasNativeDot");
+    expect(src).toContain("placeStatusMark(row, mark)");
+    expect(src).toContain("remy-goal-status-badge");
+    expect(src).not.toContain("title.before(mark)");
+    expect(src).not.toContain("right: 36px");
+    expect(src).toContain("width: 16px");
+    expect(src).toContain("currentColor");
+    expect(src).toContain('.ggpp-cls[data-s="done"]::after { background: #3186ff; }');
+    expect(src).not.toContain('.ggpp-cls[data-s="done"]::after { background: var(--gem-sys-color--on-surface');
+    expect(src).not.toMatch(/if \(s === "live" && row\.querySelector\(/);
+    expect(src).not.toMatch(/const PIN_SEL[\s\S]{0,500}aria-label\*='pin'/);
+    expect(src).toContain("[aria-label='Pin' i]");
+    expect(src).toContain("looksLikeTrailingRing");
+    expect(src).toContain("isPinOnlyChrome");
+    expect(src).toContain("looksLikeGeneratingMark");
+    expect(src).toContain("rowHasExtraTrailingStatus");
+    expect(src).toContain("hovered-trailing-content");
+    expect(src).toContain("gem-icon");
+    expect(src).toMatch(/status\.size > 0[\s\S]{0,20}paint\(\)/);
+    expect(src).toContain("}, 500)");
+  });
+
+  test("v2 restore re-enables retired profiles; old retire-off is gone", () => {
+    const migrate = readFileSync(resolve(ROOT, "sites/gemini/migrate.ts"), "utf8");
+    const site = readFileSync(resolve(ROOT, "sites/gemini/index.ts"), "utf8");
+    expect(migrate).toContain('ggpp:restored-chatListStatus-v2');
+    expect(migrate).not.toContain('chatListStatus: { enabled: true }');
+    expect(migrate).toContain('U.setPluginEnabled?.("chatListStatus", true)');
+    expect(migrate).not.toMatch(/setPluginEnabled\?\.\("chatListStatus", false\)/);
+    expect(migrate).not.toContain("ggpp:retired-chatListStatus-v1");
+    expect(site).toContain("retireRedundantPlugins()");
+  });
+});
+
+function fakeEl(opts: {
+  visible?: boolean;
+  sel?: string;
+  closest?: (s: string) => unknown;
+  attrs?: Record<string, string>;
+  html?: string;
+  className?: string;
+  tagName?: string;
+  box?: { left: number; right: number; width: number; height: number };
+  children?: Array<{ getAttribute: (n: string) => string | null }>;
+  style?: Record<string, string>;
+  kind?: string;
+}) {
+  const visible = opts.visible !== false;
+  const size = visible ? 16 : 0;
+  const box = opts.box ?? { left: 200, right: 216, width: size, height: size };
+  const el = {
+    isConnected: true,
+    _kind: opts.kind,
+    _style: opts.style,
+    tagName: opts.tagName || "DIV",
+    className: opts.className || "",
+    getBoundingClientRect: () => ({ width: box.width, height: box.height, left: box.left, right: box.right, top: 0, bottom: box.height }),
+    closest: opts.closest ?? ((s: string) => (opts.sel && s.includes(opts.sel) ? {} : null)),
+    getAttribute: (n: string) => opts.attrs?.[n] ?? null,
+    textContent: opts.attrs?.text ?? "",
+    outerHTML: opts.html ?? "",
+    querySelector: (s: string) => (s.includes("circle") && opts.kind === "svg-ring" ? {} : null),
+    querySelectorAll: (s: string) => (s.includes("path") ? opts.children ?? [] : []),
+  };
+  return el;
+}
+
+function fakeRow(nodes: unknown[], hostBox = { left: 0, right: 260, width: 260, height: 40 }) {
+  return {
+    querySelectorAll: (sel: string) => {
+      const all = nodes as Array<{ _kind?: string }>;
+      if (sel.includes("[role='progressbar']") || sel.includes("circular-progress")) {
+        return all.filter((n) => n._kind === "spinner");
+      }
+      if (sel.includes("unread") || sel.includes("status-dot")) {
+        return all.filter((n) => n._kind === "dot-sel");
+      }
+      if (sel.includes("flag") || sel.includes("红旗") || sel.includes("旗帜")) {
+        return all.filter((n) => n._kind === "flag");
+      }
+      if (sel.startsWith("svg, mat-icon") || sel.startsWith("svg, mat-icon, .google-symbols")) {
+        return all.filter((n) => n._kind === "flag" || n._kind === "svg" || n._kind === "svg-ring");
+      }
+      if (sel.includes("hovered-trailing-content")) {
+        return all.filter((n) => n._kind === "trail");
+      }
+      if (sel.startsWith("span,") || sel.includes("gem-icon-button") || sel.includes("gem-icon")) {
+        return all.filter(
+          (n) => n._kind === "ring" || n._kind === "svg-ring" || n._kind === "spinner" || n._kind === "svg" || n._kind === "gem-icon" || n._kind === "dot",
+        );
+      }
+      return [];
+    },
+    getBoundingClientRect: () => hostBox,
+  } as unknown as ParentNode;
+}
+
+describe("rowHasNativeGeneratingSpinner", () => {
+  test("selector covers progressbar hosts", () => {
+    expect(NATIVE_SIDEBAR_SPINNER_SEL).toContain("[role='progressbar']");
+    expect(NATIVE_SIDEBAR_SPINNER_SEL).toContain("circular-progress");
+    expect(NATIVE_SIDEBAR_SPINNER_SEL).toContain("mat-progress-spinner");
+    expect(NATIVE_SIDEBAR_SPINNER_SEL).toContain("progress_activity");
+  });
+
+  test("false when the row has no native spinner", () => {
+    expect(rowHasNativeGeneratingSpinner(fakeRow([]))).toBe(false);
+  });
+
+  test("false for a zero-size progressbar (native spinner missing)", () => {
+    const hidden = fakeEl({ visible: false, kind: "spinner" });
+    expect(rowHasNativeGeneratingSpinner(fakeRow([hidden]))).toBe(false);
+  });
+
+  test("true only when a native spinner has layout size", () => {
+    const hidden = fakeEl({ visible: false, kind: "spinner" });
+    const shown = fakeEl({ visible: true, kind: "spinner" });
+    expect(rowHasNativeGeneratingSpinner(fakeRow([hidden, shown]))).toBe(true);
+  });
+
+  test("true for Gemini progress_activity generating icon", () => {
+    const icon = fakeEl({ visible: true, attrs: { "data-mat-icon-name": "progress_activity" }, kind: "spinner" });
+    expect(rowHasNativeGeneratingSpinner(fakeRow([icon]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([icon]))).toBe(true);
+  });
+
+  test("aria-label=spinner is a spinner, not a pin", () => {
+    const spinner = fakeEl({
+      visible: true,
+      kind: "svg",
+      attrs: { "aria-label": "spinner" },
+      closest: () => null,
+    });
+    expect(rowHasNativeGeneratingSpinner(fakeRow([spinner]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([spinner]))).toBe(true);
+  });
+
+  test("unlabeled trailing CSS ring hides GG++", () => {
+    const ring = fakeEl({
+      visible: true,
+      kind: "ring",
+      box: { left: 188, right: 204, width: 16, height: 16 },
+      closest: () => null,
+      style: {
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        animationName: "rotate",
+        borderRadius: "50%",
+        borderTopColor: "currentColor",
+        borderRightColor: "transparent",
+        borderLeftColor: "transparent",
+        borderBottomColor: "transparent",
+        borderTopWidth: "2px",
+      },
+    });
+    expect(rowHasNativeGeneratingSpinner(fakeRow([ring]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([ring]))).toBe(true);
+  });
+
+  test("unlabeled 16px ring inside pinned container still hides GG++", () => {
+    const ring = fakeEl({
+      visible: true,
+      kind: "ring",
+      box: { left: 188, right: 204, width: 16, height: 16 },
+      closest: (sel: string) => (sel.includes("Pinned chat") || sel.includes("Pin") ? {} : null),
+      style: {
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        animationName: "rotate",
+        borderRadius: "50%",
+        borderTopColor: "currentColor",
+        borderRightColor: "transparent",
+        borderLeftColor: "transparent",
+        borderBottomColor: "transparent",
+        borderTopWidth: "2px",
+      },
+    });
+    expect(rowHasNativeGeneratingSpinner(fakeRow([ring]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([ring]))).toBe(true);
+  });
+
+  test("pin-only trailing control is not a native spinner", () => {
+    const pin = fakeEl({
+      visible: true,
+      kind: "ring",
+      box: { left: 188, right: 204, width: 16, height: 16 },
+      closest: (sel: string) => (sel.includes("Pinned chat") || sel.includes("Pin") ? {} : null),
+      attrs: { "aria-label": "Pinned chat" },
+      style: {
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        animationName: "none",
+        borderRadius: "0px",
+        borderTopColor: "",
+        borderRightColor: "",
+        borderLeftColor: "",
+        borderBottomColor: "",
+        borderTopWidth: "0px",
+      },
+    });
+    expect(rowHasNativeGeneratingSpinner(fakeRow([pin]))).toBe(false);
+    expect(rowHasNativeFlag(fakeRow([pin]))).toBe(false);
+    expect(rowHasNativeStatusChrome(fakeRow([pin]))).toBe(false);
+  });
+
+  test("unlabeled gem-icon sibling of pin hides GG++", () => {
+    const pin = fakeEl({
+      visible: true,
+      kind: "pin-host",
+      className: "gem-conversation-actions-menu-button conversation-pin-icon ng-star-inserted",
+      tagName: "GEM-ICON",
+      attrs: { "aria-label": "Pinned chat" },
+      box: { left: 208, right: 232, width: 24, height: 24 },
+    });
+    const spin = fakeEl({
+      visible: true,
+      kind: "gem-icon",
+      className: "ng-star-inserted",
+      tagName: "GEM-ICON",
+      closest: () => null,
+      box: { left: 176, right: 200, width: 24, height: 24 },
+    });
+    const trail = {
+      _kind: "trail",
+      children: [spin, pin],
+    };
+    expect(rowHasNativeGeneratingSpinner(fakeRow([trail]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([trail]))).toBe(true);
+  });
+
+  test("pin-only hovered trailing content keeps GG++", () => {
+    const pin = fakeEl({
+      visible: true,
+      kind: "pin-host",
+      className: "gem-conversation-actions-menu-button conversation-pin-icon ng-star-inserted",
+      tagName: "GEM-ICON",
+      attrs: { "aria-label": "Pinned chat" },
+      box: { left: 208, right: 232, width: 24, height: 24 },
+    });
+    const trail = {
+      _kind: "trail",
+      children: [pin],
+    };
+    expect(rowHasNativeGeneratingSpinner(fakeRow([trail]))).toBe(false);
+    expect(rowHasNativeStatusChrome(fakeRow([trail]))).toBe(false);
+  });
+
+  test("no native chrome keeps GG++ live mark", () => {
+    const titleDot = fakeEl({
+      visible: true,
+      kind: "ring",
+      box: { left: 12, right: 20, width: 8, height: 8 },
+      closest: () => null,
+      style: { animationName: "none", borderRadius: "50%" },
+    });
+    expect(rowHasNativeGeneratingSpinner(fakeRow([titleDot]))).toBe(false);
+    expect(rowHasNativeStatusChrome(fakeRow([titleDot]))).toBe(false);
+  });
+});
+
+describe("native flag hides GG++ status", () => {
+  test("selector includes Gemini flag hosts", () => {
+    expect(NATIVE_SIDEBAR_FLAG_SEL).toContain("data-mat-icon-name='flag'");
+    expect(NATIVE_SIDEBAR_FLAG_SEL).toContain("红旗");
+  });
+
+  test("true for a named mat-icon flag", () => {
+    const flag = fakeEl({ visible: true, attrs: { "data-mat-icon-name": "flag" }, kind: "flag" });
+    const row = fakeRow([flag]);
+    expect(rowHasNativeFlag(row)).toBe(true);
+    expect(rowHasNativeStatusChrome(row)).toBe(true);
+  });
+
+  test("true for a trailing unlabeled flag SVG", () => {
+    const svg = fakeEl({
+      visible: true,
+      kind: "svg",
+      box: { left: 200, right: 220, width: 20, height: 20 },
+      children: [{ getAttribute: (n: string) => (n === "d" ? "M14.4 6L14 4H5v17h2v-7h5.6l.4 2h7V6z" : null) }],
+    });
+    expect(rowHasNativeFlag(fakeRow([svg]))).toBe(true);
+  });
+
+  test("false for the pin icon", () => {
+    const pin = fakeEl({
+      visible: true,
+      kind: "flag",
+      closest: (s: string) => (s.includes("Pin") || s.includes("置顶") ? {} : null),
+      attrs: { "aria-label": "Pinned chat" },
+    });
+    expect(rowHasNativeFlag(fakeRow([pin]))).toBe(false);
+    expect(rowHasNativeStatusChrome(fakeRow([pin]))).toBe(false);
+  });
+
+  test("native spinner also counts as status chrome", () => {
+    const spinner = fakeEl({ visible: true, kind: "spinner" });
+    expect(rowHasNativeStatusChrome(fakeRow([spinner]))).toBe(true);
+  });
+
+  test("opacity:0 hidden flag does not hide GG++ status", () => {
+    const hiddenFlag = fakeEl({
+      visible: true,
+      kind: "flag",
+      attrs: { "data-mat-icon-name": "flag" },
+      style: { visibility: "visible", display: "block", opacity: "0" },
+    });
+    expect(rowHasNativeFlag(fakeRow([hiddenFlag]))).toBe(false);
+  });
+});
+
+describe("native unread/completed dot hides GG++ status", () => {
+  test("selector covers unread and status-dot markers", () => {
+    expect(NATIVE_SIDEBAR_DOT_SEL).toContain("unread");
+    expect(NATIVE_SIDEBAR_DOT_SEL).toContain("status-dot");
+  });
+
+  test("trailing solid blue dot hides GG++ status", () => {
+    const blueDot = fakeEl({
+      visible: true,
+      kind: "dot",
+      tagName: "SPAN",
+      box: { left: 222, right: 230, width: 8, height: 8 },
+      closest: () => null,
+      style: {
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        animationName: "none",
+        borderRadius: "50%",
+        backgroundColor: "rgb(66, 133, 244)",
+      },
+    });
+    expect(rowHasNativeDot(fakeRow([blueDot]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([blueDot]))).toBe(true);
+  });
+
+  test("semantic unread dot element hides GG++ status", () => {
+    const unread = fakeEl({
+      visible: true,
+      kind: "dot-sel",
+      tagName: "SPAN",
+      className: "unread-indicator",
+      closest: () => null,
+    });
+    expect(rowHasNativeDot(fakeRow([unread]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([unread]))).toBe(true);
+  });
+
+  test("left-side dot next to title or text pill is not a native trailing dot", () => {
+    const leftDot = fakeEl({
+      visible: true,
+      kind: "dot",
+      tagName: "SPAN",
+      box: { left: 12, right: 20, width: 8, height: 8 },
+      closest: () => null,
+      style: {
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        borderRadius: "50%",
+        backgroundColor: "rgb(66, 133, 244)",
+      },
+    });
+    const textBadge = fakeEl({
+      visible: true,
+      kind: "dot",
+      tagName: "SPAN",
+      attrs: { text: "3" },
+      box: { left: 220, right: 232, width: 12, height: 12 },
+      closest: () => null,
+      style: {
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+        borderRadius: "50%",
+        backgroundColor: "rgb(66, 133, 244)",
+      },
+    });
+    expect(rowHasNativeDot(fakeRow([leftDot]))).toBe(false);
+    expect(rowHasNativeDot(fakeRow([textBadge]))).toBe(false);
+  });
+
+  test("remy-goal-status-badge hosting only .ggpp-cls inside trailing container never self-triggers", () => {
+    const badgeWithGgpp = {
+      ...fakeEl({
+        visible: true,
+        tagName: "REMY-GOAL-STATUS-BADGE",
+        box: { left: 210, right: 226, width: 16, height: 16 },
+        closest: () => null,
+      }),
+      querySelector: (sel: string) => (sel === ".ggpp-cls" ? {} : null),
+    };
+    const trail = {
+      _kind: "trail",
+      children: [badgeWithGgpp],
+    };
+    expect(rowHasNativeGeneratingSpinner(fakeRow([trail]))).toBe(false);
+    expect(rowHasNativeStatusChrome(fakeRow([trail]))).toBe(false);
+  });
+});
+
+
+function mini(tag: string, className = "", attrs: Record<string, string> = {}) {
+  const kids: any[] = [];
+  const node: any = {
+    tagName: tag.toUpperCase(),
+    className,
+    classList: { contains: (c: string) => ` ${className} `.includes(` ${c} `) },
+    children: kids,
+    parentElement: null,
+    get nextElementSibling() {
+      const p = node.parentElement;
+      if (!p) return null;
+      const i = p.children.indexOf(node);
+      return i >= 0 ? p.children[i + 1] ?? null : null;
+    },
+    get previousElementSibling() {
+      const p = node.parentElement;
+      if (!p) return null;
+      const i = p.children.indexOf(node);
+      return i > 0 ? p.children[i - 1] ?? null : null;
+    },
+    getAttribute: (name: string) => attrs[name] ?? null,
+    querySelector(sel: string) {
+      const match = (el: any) => {
+        if (sel.startsWith(".")) return ` ${el.className} `.includes(` ${sel.slice(1)} `);
+        return el.tagName === sel.toUpperCase();
+      };
+      const walk = (el: any): any => {
+        for (const child of el.children) {
+          if (match(child)) return child;
+          const hit = walk(child);
+          if (hit) return hit;
+        }
+        return null;
+      };
+      return walk(node);
+    },
+    append(...els: any[]) {
+      for (const el of els) {
+        if (el.parentElement) {
+          const arr = el.parentElement.children as any[];
+          const i = arr.indexOf(el);
+          if (i >= 0) arr.splice(i, 1);
+        }
+        el.parentElement = node;
+        kids.push(el);
+      }
+    },
+    insertBefore(el: any, before: any) {
+      if (el.parentElement) {
+        const arr = el.parentElement.children as any[];
+        const i = arr.indexOf(el);
+        if (i >= 0) arr.splice(i, 1);
+      }
+      el.parentElement = node;
+      const i = before ? kids.indexOf(before) : -1;
+      kids.splice(i >= 0 ? i : kids.length, 0, el);
+    },
+    before(el: any) {
+      node.parentElement.insertBefore(el, node);
+    },
+  };
+  return node;
+}
+
+describe("placeStatusMark", () => {
+  test("uses remy-goal-status-badge instead of prefixing the title", () => {
+    const row = mini("div");
+    const title = mini("div", "title-text");
+    const badge = mini("remy-goal-status-badge");
+    const pin = mini("span", "conversation-pin-icon");
+    row.append(title, badge, pin);
+    const mark = mini("span", "ggpp-cls");
+    placeStatusMark(row as unknown as Element, mark as unknown as HTMLElement);
+    expect(mark.parentElement).toBe(badge);
+    expect(title.previousElementSibling).toBe(null);
+  });
+
+  test("falls back to hovered-trailing-content before the pin", () => {
+    const row = mini("div");
+    const title = mini("div", "title-text");
+    const trail = mini("div", "hovered-trailing-content");
+    const pin = mini("span", "conversation-pin-icon", { "aria-label": "Pinned chat" });
+    trail.append(pin);
+    row.append(title, trail);
+    const mark = mini("span", "ggpp-cls");
+    placeStatusMark(row as unknown as Element, mark as unknown as HTMLElement);
+    expect(mark.parentElement).toBe(trail);
+    expect(mark.nextElementSibling).toBe(pin);
+    expect(title.previousElementSibling).toBe(null);
+  });
+
+  test("wrapper hosting .ggpp-cls is never misdetected as a native spinner (no 500ms blink loop)", () => {
+    const wrapperWithGgpp = {
+      ...fakeEl({
+        visible: true,
+        kind: "ring",
+        box: { left: 188, right: 204, width: 16, height: 16 },
+        closest: () => null,
+      }),
+      querySelector: (sel: string) => (sel === ".ggpp-cls" ? {} : null),
+      querySelectorAll: (sel: string) => (sel === "circle" ? [{ closest: (s: string) => (s === ".ggpp-cls" ? {} : null) }] : []),
+    };
+    expect(rowHasNativeGeneratingSpinner(fakeRow([wrapperWithGgpp as any]))).toBe(false);
+  });
+
+  test("falls back to row host with centered trailing CSS and uniform 16px indicator box", () => {
+    const row = mini("gem-nav-list-item");
+    const link = mini("a");
+    const title = mini("div", "title-text");
+    link.append(title);
+    row.append(link);
+    const mark = mini("span", "ggpp-cls");
+    placeStatusMark(row as unknown as Element, mark as unknown as HTMLElement);
+    expect(mark.parentElement).toBe(row);
+
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain('.ggpp-cls[data-s="done"]::after');
+    expect(src).toContain("flex-direction: row !important; flex-wrap: nowrap !important;");
+    expect(src).toContain("min-height: 0 !important;");
+    expect(src).toContain("gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }");
+  });
+
+  test("collapses non-hovered trailing menu siblings with display: none so .ggpp-cls aligns with the spinner column", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain(
+      "gem-nav-list-item[data-test-id='conversation']:not(:hover):not(:focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { display: none !important; }",
+    );
+    expect(src).not.toContain(
+      ".hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { opacity: 0; }",
+    );
+    expect(src).toContain(
+      "gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { opacity: 1; }",
+    );
+  });
+
+  test("uses Gemini native #3186ff blue for the done dot instead of pale --gem-sys-color--primary", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain('.ggpp-cls[data-s="done"]::after { background: #3186ff; }');
+    expect(src).not.toContain("--gem-sys-color--primary");
+  });
+
+  test("aligns fallback .ggpp-cls to 22px native spinner/pin column and reserves link padding in Neon Island UI", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain(
+      ":is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 22px; }",
+    );
+    expect(src).toContain(
+      ":is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 44px; }",
+    );
+  });
+});
+
+
+describe("chatListStatus premature-completion guards", () => {
+  test("does not flip live -> done on response-end while generating or response-elsewhere while sidebar row spins", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.CHAT_LIST_STATUS_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+function makeEl(tag, cls = "") {
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    dataset: {},
+    attrs: {},
+    textContent: "",
+    title: "",
+    children: [],
+    parentElement: null,
+    classList: { contains: (c) => el.className.split(/\s+/).includes(c) },
+    setAttribute(k, v) { el.attrs[k] = v; if (k === "class") el.className = String(v); },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    get firstChild() { return el.children[0] ?? null; },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n) { n.parentElement = el; el.children.push(n); }
+      }
+    },
+    insertBefore(node) {
+      node.parentElement = el;
+      el.children.push(node);
+    },
+    replaceChildren(...nodes) {
+      el.children = [];
+      el.append(...nodes);
+    },
+    remove() {
+      if (el.parentElement) {
+        el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
+        el.parentElement = null;
+      }
+    },
+    querySelector(sel) {
+      if (sel === ".ggpp-cls-icon") return el.children.find((c) => c.className.includes("ggpp-cls-icon")) ?? null;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  return el;
+}
+
+function makeRow(id, getSpinning) {
+  const markHost = makeEl("div", "hovered-trailing-content");
+  const spinnerEl = {
+    closest: () => null,
+    getAttribute: (k) => (k === "data-mat-icon-name" ? "progress_activity" : ""),
+    getBoundingClientRect: () => ({ width: 16, height: 16 }),
+    classList: { contains: () => false },
+    children: [],
+  };
+  return {
+    id,
+    markHost,
+    querySelector(sel) {
+      if (sel === "a") return { href: "https://gemini.google.com/app/" + id };
+      if (sel === ".ggpp-cls") return markHost.children.find((c) => c.className.includes("ggpp-cls")) ?? null;
+      if (sel === ".hovered-trailing-content") return markHost;
+      return null;
+    },
+    querySelectorAll(sel) {
+      if (getSpinning() && (sel.includes("progress_activity") || sel.includes("progressbar"))) return [spinnerEl];
+      return [];
+    },
+  };
+}
+
+let generating = true;
+let rowASpinning = false;
+let rowBSpinning = true;
+const rowA = makeRow("aaaa1111", () => rowASpinning);
+const rowB = makeRow("bbbb2222", () => rowBSpinning);
+
+globalThis.document = {
+  hidden: true,
+  createElement: (tag) => makeEl(tag),
+  createTextNode: (t) => String(t),
+  addEventListener() {},
+  querySelectorAll: () => [],
+};
+
+const listeners = new Map();
+const gemini = {
+  SEL: { conversationRow: ".row", conversationLink: "a" },
+  route: () => ({ conversationId: "aaaa1111" }),
+  isGenerating: () => generating,
+  qa: (sel) => (sel === ".row" ? [rowA, rowB] : []),
+  watch: () => () => {},
+};
+
+const ctx = {
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  setInterval() { return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+// 1) Active chat aaaa1111 gets premature response-end while generating === true -> must stay live.
+listeners.get("gemini:response-start")({ conversationId: "aaaa1111", title: "A", hidden: true });
+listeners.get("gemini:response-end")({ conversationId: "aaaa1111", title: "A", hidden: true });
+const stateAWhileGenerating = rowA.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// 2) Once generating === false, response-end flips aaaa1111 to done (tab hidden).
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: "aaaa1111", title: "A", hidden: true });
+const stateAAfterComplete = rowA.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// 3) Background chat bbbb2222 gets premature response-elsewhere while its sidebar row still spins -> stays live (not done).
+listeners.get("gemini:response-elsewhere")({ conversationId: "bbbb2222", title: "B", hidden: false });
+// Spinner hides our mark while spinning; turn off spinner without another event and check if it stayed live (not done).
+rowBSpinning = false;
+listeners.get("gemini:route")(); // triggers paint via status check or let's trigger response-start/paint
+// Wait: route didn't change aaaa1111; trigger response-elsewhere only after spinner cleared to verify done transition:
+const stateBBeforeFinalElsewhere = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+listeners.get("gemini:response-elsewhere")({ conversationId: "bbbb2222", title: "B", hidden: false });
+const stateBAfterFinalElsewhere = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+console.log(JSON.stringify({
+  stateAWhileGenerating,
+  stateAAfterComplete,
+  stateBBeforeFinalElsewhere,
+  stateBAfterFinalElsewhere,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, CHAT_LIST_STATUS_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.stateAWhileGenerating).toBe("live");
+    expect(out.stateAAfterComplete).toBe("done");
+    expect(out.stateBBeforeFinalElsewhere).toBe("live");
+    expect(out.stateBAfterFinalElsewhere).toBe("done");
+  });
+});
+
+describe("chatListStatus native progress_activity glyph", () => {
+  test("renders Gemini native Luminous Symbols progress_activity ligature instead of hand-drawn SVG arc", () => {
+    const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(src).toContain('fonticon", "progress_activity"');
+    expect(src).toContain('font-family: "Luminous Symbols", "Google Symbols"');
+    expect(src).toContain('content: attr(fonticon)');
+    expect(src).not.toContain('M12 3a9 9 0 1 1-9 9');
+  });
+});

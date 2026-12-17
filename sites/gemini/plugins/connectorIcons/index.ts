@@ -1,0 +1,854 @@
+import { definePlugin } from "../../shims/types";
+import { h } from "../../../../src/lib/dom";
+import { preserveBottomPin } from "../gemini/scrollPin";
+import { I } from "../../../../src/lib/icons";
+import { extractConnectorsFromDom, mergeDiscoveredConnectors } from "../autoConnectConnector";
+import type { AutoConnectorsApi } from "../autoConnectors";
+import type { BetterMentionsApi } from "../betterMentions";
+import { MENTION_POPUP_SEL } from "../betterMentions/dom";
+import {
+  emptyMentionState,
+  normalizeMentionKey,
+  normalizeMentionState,
+  sanitizeIconUrl,
+  type MentionState,
+} from "../betterMentions/store";
+import type { GeminiApi } from "../gemini";
+import {
+  BUILTIN_CONNECTOR_NAMES,
+  isInsideUnsafeAncestor,
+  normalizeConnectorName,
+  resolveConnectorIcon,
+  tokenizeConnectorMentions,
+  type ConnectorIconLookupContext,
+  type ResolvedConnectorIcon,
+} from "./registry";
+import {
+  extractNativeConnectorIconsFromDom,
+  renderResolvedConnectorIcon,
+} from "./render";
+
+export interface ConnectorIconsApi {
+  getNativeIconUrl(name: string): string | null;
+  listNativeIcons(): Record<string, string>;
+}
+
+const BADGE_CLASS = "ggpp-ci-badge";
+const CHIP_ICON_CLASS = "ggpp-ci-chip-icon";
+const CHIP_NATIVE_CLASS = "ggpp-ci-chip-native";
+const CHIP_ENHANCED_CLASS = "ggpp-ci-chip-enhanced";
+const COMPACT_ROOT_CLASS = "ggpp-ci-compact";
+const ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
+const NATIVE_CHIP_SEL =
+  "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
+const EXCLUDED_CHIP_ANCESTOR_SEL =
+  "input-container, input-area-v2, [data-chat-composer-dock], #at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
+const MO_SKIP_ANCESTOR_SEL =
+  "input-container, [data-chat-composer-dock], [data-lexical-editor], #ggpp-layer";
+
+
+const MACHINE_TOOL_ID_RE = /^(?:custom_mcp__[a-z0-9_-]+|[a-z0-9]+(?:_[a-z0-9]+)+)$/i;
+
+/**
+ * Extract the human-readable connector display name from a Gemini mention chip.
+ * On Gemini Neon Island UI, `data-mention-tool-name` holds an internal machine ID
+ * (e.g. `notebooklm_mcp` or `custom_mcp__1fed37b5...`), while the visible text holds
+ * the actual connector label (`Gemini Notebook`, `Helium Mcp`). Prefer visible text
+ * and `data-mention-name` over opaque machine IDs so custom/native icons resolve properly.
+ */
+export function extractChipDisplayName(chip: Element): string {
+  const titleText = normalizeConnectorName(
+    chip.querySelector?.(".query-mention-chip-title")?.textContent ?? "",
+  );
+  if (titleText && titleText.length <= 60) return titleText;
+
+  const nativeWrap = chip.querySelector?.(`:scope > .${CHIP_NATIVE_CLASS}`);
+  const textSource = nativeWrap ?? chip;
+  let visibleText = "";
+  if (textSource && typeof textSource.textContent === "string") {
+    visibleText = normalizeConnectorName(textSource.textContent);
+  }
+  if (visibleText && visibleText.length <= 60) return visibleText;
+
+  const mentionName = normalizeConnectorName(chip.getAttribute?.("data-mention-name") ?? "");
+  if (mentionName && mentionName.length <= 60) return mentionName;
+
+  const ariaLabel = normalizeConnectorName(chip.getAttribute?.("aria-label") ?? "");
+  if (ariaLabel && ariaLabel.length <= 60) return ariaLabel;
+
+  const toolName = normalizeConnectorName(chip.getAttribute?.("data-mention-tool-name") ?? "");
+  if (toolName && toolName.length <= 60 && !MACHINE_TOOL_ID_RE.test(toolName)) return toolName;
+  return toolName;
+}
+
+function extractCssVarIconUrl(el: HTMLElement, isDark: boolean): string | null {
+  const style = el.style;
+  if (!style || typeof style.getPropertyValue !== "function") return null;
+  const primary = isDark ? "--composer-mention-chip-icon-dark" : "--composer-mention-chip-icon-light";
+  const secondary = isDark ? "--composer-mention-chip-icon-light" : "--composer-mention-chip-icon-dark";
+  for (const prop of [primary, secondary]) {
+    const raw = style.getPropertyValue(prop).trim();
+    const m = raw.match(/^url\((["']?)(.*?)\1\)$/i);
+    if (m?.[2]) {
+      const safe = sanitizeIconUrl(m[2].trim());
+      if (safe) return safe;
+    }
+  }
+  return null;
+}
+
+function isFallbackPlugIcon(resolved: ResolvedConnectorIcon): boolean {
+  return resolved.kind === "svg" && resolved.spec.id === "fallback-plug";
+}
+
+function iconSignature(isDark: boolean, resolved: ResolvedConnectorIcon): string {
+  if (resolved.kind === "url") {
+    return `${isDark ? 1 : 0}|${resolved.source}|url|${resolved.url}|${resolved.adaptive ? 1 : 0}`;
+  }
+  if (resolved.kind === "emoji") {
+    return `${isDark ? 1 : 0}|${resolved.source}|emoji|${resolved.emoji}`;
+  }
+  if (resolved.kind === "preset") {
+    return `${isDark ? 1 : 0}|${resolved.source}|preset|${resolved.presetId}|${resolved.color}`;
+  }
+  return `${isDark ? 1 : 0}|builtin|svg|${resolved.spec.id}|${resolved.color}`;
+}
+
+function createConnectorBadge(
+  raw: string,
+  name: string,
+  resolved: ResolvedConnectorIcon,
+  sig: string,
+): HTMLSpanElement {
+  const iconWrap = h(
+    "span",
+    { class: "ggpp-ci-icon", "aria-hidden": "true" },
+    renderResolvedConnectorIcon(resolved, { size: 16, adaptiveClass: ADAPTIVE_CLASS }),
+  );
+
+  const badge = h(
+    "span",
+    {
+      class: BADGE_CLASS,
+      "data-ggpp-connector": raw,
+      "data-ggpp-ci-name": name,
+      "data-ggpp-ci-source": resolved.source,
+      "data-ggpp-ci-sig": sig,
+      "data-ggpp-ci-fallback": isFallbackPlugIcon(resolved) ? "1" : undefined,
+      "data-ggpp-connector-id":
+        resolved.kind === "svg"
+          ? resolved.spec.id
+          : resolved.kind === "preset"
+            ? resolved.presetId
+            : resolved.source,
+      title: raw,
+      "aria-label": raw,
+      style: `--ggpp-ci-color: ${resolved.color}`,
+    },
+    iconWrap,
+    // Visually hidden `@Name` text so copy-paste preserves the original `@Connector` mention verbatim.
+    h("span", { class: "ggpp-ci-sr" }, raw),
+    h("span", { class: "ggpp-ci-label", "aria-hidden": "true" }, name),
+  );
+  return badge;
+}
+
+export default definePlugin({
+  id: "connectorIcons",
+  name: "ConnectorIcons",
+  description:
+    "Replace @connector text in sent messages and connector chips with crisp, intuitive inline icons.",
+  tags: ["Messages", "Composer"],
+  icon: I.puzzle,
+  enabledByDefault: true,
+  liveSettings: true,
+  updated: "2026-12-15",
+  dependencies: ["gemini"],
+  settings: {
+    compactMode: {
+      type: "boolean",
+      label: "Compact icon-only badges",
+      description:
+        "Show icon-only pills with the full connector name on hover. Turn off to also show the connector label.",
+      default: true,
+    },
+    replaceInMessages: {
+      type: "boolean",
+      label: "Replace @mentions in messages",
+      description:
+        "Replace @Connector mentions in sent user messages with inline icon badges (never edits inputs, code blocks, or emails).",
+      default: true,
+    },
+    enhanceConnectorChips: {
+      type: "boolean",
+      label: "Enhance connector chips",
+      description:
+        "Add crisp icons to native Gemini connector chips and AutoConnectors badges.",
+      default: true,
+    },
+  },
+
+  async start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
+
+    ctx.css(`
+      .${BADGE_CLASS} {
+        --ggpp-ci-color: #8ab4f8;
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 1px 6px 1px 4px;
+        margin: 0 2px;
+        border-radius: 6px;
+        border: 1px solid color-mix(in srgb, var(--ggpp-ci-color) 32%, transparent);
+        background: color-mix(in srgb, var(--ggpp-ci-color) 13%, transparent);
+        color: var(--ggpp-ci-color);
+        font-size: 0.86em;
+        font-weight: 500;
+        line-height: 1.35;
+        vertical-align: -0.18em;
+        cursor: default;
+        transition: background-color 140ms ease, border-color 140ms ease, transform 140ms ease;
+      }
+      .${BADGE_CLASS}:hover {
+        background: color-mix(in srgb, var(--ggpp-ci-color) 22%, transparent);
+        border-color: color-mix(in srgb, var(--ggpp-ci-color) 52%, transparent);
+      }
+      .${BADGE_CLASS} .ggpp-ci-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 16px;
+        height: 16px;
+        flex: 0 0 auto;
+      }
+      .${BADGE_CLASS} .ggpp-ci-icon svg,
+      .${BADGE_CLASS} .ggpp-ci-icon img {
+        width: 16px;
+        height: 16px;
+        display: block;
+        object-fit: contain;
+      }
+      .${BADGE_CLASS} .ggpp-ci-icon img.${ADAPTIVE_CLASS},
+      .${CHIP_ICON_CLASS} img.${ADAPTIVE_CLASS} {
+        filter: invert(1) hue-rotate(180deg);
+      }
+      .${BADGE_CLASS} .ggpp-ci-label {
+        color: var(--gem-sys-color--on-surface, inherit);
+        white-space: nowrap;
+        max-width: 160px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .${BADGE_CLASS} .ggpp-ci-sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+        opacity: 0;
+        pointer-events: none;
+        font-size: 1px;
+      }
+      html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS}:not([data-ggpp-ci-fallback="1"]) {
+        padding: 2px 4px;
+        gap: 0;
+      }
+      html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS}:not([data-ggpp-ci-fallback="1"]) .ggpp-ci-label {
+        display: none;
+      }
+      .${CHIP_ICON_CLASS} {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 17px;
+        height: 17px;
+        margin-right: 4px;
+        color: var(--ggpp-ci-color, #8ab4f8);
+        flex: 0 0 auto;
+        vertical-align: -0.18em;
+      }
+      .${CHIP_ICON_CLASS} svg,
+      .${CHIP_ICON_CLASS} img {
+        width: 17px;
+        height: 17px;
+        display: block;
+        object-fit: contain;
+      }
+      .${CHIP_ENHANCED_CLASS} {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        vertical-align: -0.18em;
+      }
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} {
+        display: inline-flex;
+        align-items: center;
+      }
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} img,
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} svg,
+      .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} > span[aria-hidden="true"]:has(> img, > svg) {
+        display: none;
+      }
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS}:not([data-ggpp-ci-fallback="1"]) {
+        gap: 0;
+        padding-left: 3px;
+        padding-right: 3px;
+      }
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS}:not([data-ggpp-ci-fallback="1"]) .${CHIP_ICON_CLASS} {
+        margin-right: 0;
+      }
+      html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS}:not([data-ggpp-ci-fallback="1"]) .${CHIP_NATIVE_CLASS} {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+        opacity: 0;
+        pointer-events: none;
+        font-size: 1px;
+      }
+    `);
+
+    let learned: string[] = mergeDiscoveredConnectors(
+      [],
+      await ctx.data.get<string[]>("learned", []),
+    );
+    let knownNames: string[] = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
+
+    const nativeIcons: Record<string, string> = {};
+    try {
+      const savedNative = await ctx.data.get<Record<string, unknown>>("nativeIcons", {});
+      if (savedNative && typeof savedNative === "object") {
+        for (const [k, v] of Object.entries(savedNative)) {
+          const nk = normalizeMentionKey(k.replace(/^@+/, ""));
+          const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
+          if (nk && safe) nativeIcons[nk] = safe;
+        }
+      }
+    } catch {
+      /* ignore corrupted native icon cache */
+    }
+
+    let fallbackMentionState: MentionState = emptyMentionState();
+    try {
+      const rawBm = await ctx.data.global?.get<unknown>("betterMentions:state", null);
+      if (rawBm) fallbackMentionState = normalizeMentionState(rawBm);
+    } catch {
+      /* optional fallback */
+    }
+
+    const saveLearned = () => {
+      void ctx.data.set("learned", learned);
+    };
+
+    let saveNativeTimer: number | null = null;
+    const scheduleSaveNativeIcons = () => {
+      if (saveNativeTimer !== null) return;
+      saveNativeTimer = window.setTimeout(() => {
+        saveNativeTimer = null;
+        void ctx.data.set("nativeIcons", { ...nativeIcons });
+      }, 400);
+    };
+
+    const recordNativeIcon = (name: string, rawUrl: string): boolean => {
+      const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+      const safe = sanitizeIconUrl(rawUrl);
+      if (!key || !safe) return false;
+      if (nativeIcons[key] === safe) return false;
+      nativeIcons[key] = safe;
+      scheduleSaveNativeIcons();
+      return true;
+    };
+
+    const mergeKnown = (incoming: readonly string[]): boolean => {
+      const nextLearned = mergeDiscoveredConnectors(learned, incoming);
+      if (nextLearned.length === learned.length) return false;
+      learned = nextLearned;
+      knownNames = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
+      processedQueryText = new WeakMap<HTMLElement, string>();
+      saveLearned();
+      return true;
+    };
+
+    const isDarkTheme = (): boolean => {
+      try {
+        return gemini.theme() === "dark";
+      } catch {
+        return false;
+      }
+    };
+
+    const getLookupContext = (): ConnectorIconLookupContext => {
+      const bm = ctx.tryUse<BetterMentionsApi>("betterMentions");
+      return {
+        getCustomIcon: bm?.getCustomIcon ? (name) => bm.getCustomIcon(name) : undefined,
+        customIcons: bm?.listCustomIcons ? bm.listCustomIcons() : fallbackMentionState.icons,
+        getNativeIconUrl: (name) => {
+          const fromBm = bm?.getNativeIconUrl?.(name);
+          if (fromBm) return fromBm;
+          const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+          return key ? nativeIcons[key] ?? null : null;
+        },
+        nativeIcons,
+        isDark: isDarkTheme(),
+      };
+    };
+
+    const discoverConnectors = (): boolean => {
+      const discovered: string[] = [];
+      try {
+        const autoApi = ctx.tryUse<AutoConnectorsApi>("autoConnectors");
+        const active = autoApi?.getForConversation?.();
+        if (Array.isArray(active) && active.length) discovered.push(...active);
+      } catch {
+        /* optional dependency */
+      }
+      try {
+        const bm = ctx.tryUse<BetterMentionsApi>("betterMentions");
+        const customMap = bm?.listCustomIcons?.() ?? fallbackMentionState.icons;
+        for (const key of Object.keys(customMap)) {
+          if (key) discovered.push(key);
+        }
+      } catch {
+        /* optional dependency */
+      }
+      try {
+        const domFound = extractConnectorsFromDom(document);
+        if (domFound.length) discovered.push(...domFound);
+      } catch {
+        /* ignore */
+      }
+      try {
+        const nativeFound = extractNativeConnectorIconsFromDom(document);
+        let nativeChanged = false;
+        for (const [k, url] of Object.entries(nativeFound)) {
+          if (recordNativeIcon(k, url)) nativeChanged = true;
+        }
+        if (nativeChanged) refreshIcons();
+      } catch {
+        /* ignore */
+      }
+      return discovered.length ? mergeKnown(discovered) : false;
+    };
+
+    const createdBadges = new Set<HTMLSpanElement>();
+    const enhancedChips = new Set<HTMLElement>();
+    let processedQueryText = new WeakMap<HTMLElement, string>();
+
+    const refreshIcons = () => {
+      const lookup = getLookupContext();
+      const isDark = Boolean(lookup.isDark);
+
+      for (const badge of Array.from(createdBadges)) {
+        if (!badge.isConnected) {
+          createdBadges.delete(badge);
+          continue;
+        }
+        const name = badge.getAttribute("data-ggpp-ci-name") ?? badge.getAttribute("data-ggpp-connector") ?? "";
+        if (!name) continue;
+        const resolved = resolveConnectorIcon(name, lookup);
+        const sig = iconSignature(isDark, resolved);
+        if (badge.getAttribute("data-ggpp-ci-sig") === sig) continue;
+
+        const iconWrap = badge.querySelector<HTMLElement>(".ggpp-ci-icon");
+        if (iconWrap) {
+          iconWrap.replaceChildren(
+            renderResolvedConnectorIcon(resolved, { size: 16, adaptiveClass: ADAPTIVE_CLASS }),
+          );
+        }
+        badge.style.setProperty("--ggpp-ci-color", resolved.color);
+        badge.setAttribute("data-ggpp-ci-source", resolved.source);
+        badge.setAttribute("data-ggpp-ci-sig", sig);
+        if (isFallbackPlugIcon(resolved)) badge.setAttribute("data-ggpp-ci-fallback", "1");
+        else badge.removeAttribute("data-ggpp-ci-fallback");
+      }
+
+      for (const chip of Array.from(enhancedChips)) {
+        if (!chip.isConnected) {
+          enhancedChips.delete(chip);
+          continue;
+        }
+        const name = chip.getAttribute("data-ggpp-ci-name") ?? "";
+        if (!name) continue;
+        const resolved = resolveConnectorIcon(name, lookup);
+        const sig = iconSignature(isDark, resolved);
+        if (chip.getAttribute("data-ggpp-ci-sig") === sig) continue;
+
+        const iconEl = chip.querySelector<HTMLElement>(`:scope > .${CHIP_ICON_CLASS}`);
+        if (iconEl) {
+          iconEl.style.setProperty("--ggpp-ci-color", resolved.color);
+          iconEl.replaceChildren(
+            renderResolvedConnectorIcon(resolved, { size: 17, adaptiveClass: ADAPTIVE_CLASS }),
+          );
+        }
+        chip.setAttribute("data-ggpp-ci-source", resolved.source);
+        chip.setAttribute("data-ggpp-ci-sig", sig);
+        if (isFallbackPlugIcon(resolved)) chip.setAttribute("data-ggpp-ci-fallback", "1");
+        else chip.removeAttribute("data-ggpp-ci-fallback");
+      }
+    };
+
+    const restoreBadges = () => {
+      const parents = new Set<Node>();
+      for (const badge of createdBadges) {
+        if (badge.isConnected) {
+          const parent = badge.parentNode;
+          const original = badge.getAttribute("data-ggpp-connector") ?? badge.textContent ?? "";
+          badge.replaceWith(document.createTextNode(original));
+          if (parent) parents.add(parent);
+        }
+      }
+      createdBadges.clear();
+      processedQueryText = new WeakMap<HTMLElement, string>();
+      for (const parent of parents) {
+        try {
+          parent.normalize();
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+
+    const restoreChips = () => {
+      for (const chip of enhancedChips) {
+        if (!chip.isConnected) continue;
+        chip.querySelectorAll(`:scope > .${CHIP_ICON_CLASS}`).forEach((el) => el.remove());
+        const nativeWrap = chip.querySelector<HTMLElement>(`:scope > .${CHIP_NATIVE_CLASS}`);
+        if (nativeWrap) {
+          while (nativeWrap.firstChild) {
+            chip.insertBefore(nativeWrap.firstChild, nativeWrap);
+          }
+          nativeWrap.remove();
+        }
+        chip.classList.remove(CHIP_ENHANCED_CLASS);
+        chip.removeAttribute("data-ggpp-ci-chip");
+        chip.removeAttribute("data-ggpp-ci-name");
+        chip.removeAttribute("data-ggpp-ci-sig");
+        chip.removeAttribute("data-ggpp-ci-source");
+        chip.removeAttribute("data-ggpp-ci-fallback");
+        if (chip.getAttribute("data-ggpp-ci-added-title") === "1") {
+          chip.removeAttribute("title");
+          chip.removeAttribute("data-ggpp-ci-added-title");
+        }
+      }
+      enhancedChips.clear();
+    };
+
+    const transformUserQuery = (queryEl: HTMLElement) => {
+      if (ctx.settings.replaceInMessages === false) return;
+      const curText = queryEl.textContent ?? "";
+      if (processedQueryText.get(queryEl) === curText) return;
+      const targets = Array.from(queryEl.querySelectorAll<HTMLElement>(gemini.SEL.userText));
+      const roots = targets.length ? targets : [queryEl];
+      const lookup = getLookupContext();
+      const isDark = Boolean(lookup.isDark);
+
+      for (const root of roots) {
+        if (isInsideUnsafeAncestor(root)) continue;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            if (isInsideUnsafeAncestor(node)) return NodeFilter.FILTER_REJECT;
+            if ((node.parentElement)?.closest(`.${CHIP_ENHANCED_CLASS}`)) return NodeFilter.FILTER_REJECT;
+            const val = node.textContent ?? "";
+            return val.includes("@") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+          },
+        });
+        const textNodes: Text[] = [];
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          textNodes.push(n as Text);
+        }
+        for (const node of textNodes) {
+          const text = node.textContent ?? "";
+          const segments = tokenizeConnectorMentions(text, knownNames);
+          if (!segments.some((s) => s.type === "mention")) continue;
+
+          const frag = document.createDocumentFragment();
+          for (const seg of segments) {
+            if (seg.type === "text") {
+              frag.appendChild(document.createTextNode(seg.text));
+            } else {
+              const resolved = resolveConnectorIcon(seg.name, lookup);
+              const sig = iconSignature(isDark, resolved);
+              const badge = createConnectorBadge(seg.raw, seg.name, resolved, sig);
+              createdBadges.add(badge);
+              frag.appendChild(badge);
+            }
+          }
+          node.replaceWith(frag);
+        }
+      }
+      processedQueryText.set(queryEl, queryEl.textContent ?? "");
+    };
+
+    const enhanceChipsIn = (root: ParentNode = document) => {
+      if (ctx.settings.enhanceConnectorChips === false) return;
+      const chips = Array.from(root.querySelectorAll<HTMLElement>(NATIVE_CHIP_SEL));
+      if (!chips.length) return;
+      const lookup = getLookupContext();
+      const isDark = Boolean(lookup.isDark);
+
+      for (const chip of chips) {
+        if (isInsideUnsafeAncestor(chip) || chip.closest(`.${BADGE_CLASS}`) || chip.closest(EXCLUDED_CHIP_ANCESTOR_SEL)) continue;
+
+        if (chip.getAttribute("data-ggpp-ci-chip") === "1") {
+          enhancedChips.add(chip);
+          continue;
+        }
+
+        const clean = extractChipDisplayName(chip);
+        if (!clean || clean.length > 60) continue;
+
+        // Capture any loaded native <img> icon URL (or Island CSS var icon) before wrapping its children.
+        const nativeImg = chip.querySelector<HTMLImageElement>(
+          `img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`,
+        );
+        if (nativeImg && !(nativeImg.complete && nativeImg.naturalWidth === 0)) {
+          const imgSrc = (nativeImg.getAttribute("src") ?? nativeImg.src ?? "").trim();
+          if (imgSrc) recordNativeIcon(clean, imgSrc);
+        } else {
+          const cssIconUrl = extractCssVarIconUrl(chip, isDark);
+          if (cssIconUrl) recordNativeIcon(clean, cssIconUrl);
+        }
+
+        const resolved = resolveConnectorIcon(clean, lookup);
+        const sig = iconSignature(isDark, resolved);
+
+        // Wrap original chip contents into `.ggpp-ci-chip-native` so compact mode hides visible
+        // label text while preserving copy-paste and allowing clean restoration on disable.
+        const nativeWrap = h("span", { class: CHIP_NATIVE_CLASS });
+        while (chip.firstChild) {
+          nativeWrap.appendChild(chip.firstChild);
+        }
+
+        const iconEl = h(
+          "span",
+          {
+            class: CHIP_ICON_CLASS,
+            "aria-hidden": "true",
+            style: `--ggpp-ci-color: ${resolved.color}`,
+          },
+          renderResolvedConnectorIcon(resolved, { size: 17, adaptiveClass: ADAPTIVE_CLASS }),
+        );
+
+        chip.append(iconEl, nativeWrap);
+        chip.classList.add(CHIP_ENHANCED_CLASS);
+        chip.setAttribute("data-ggpp-ci-chip", "1");
+        chip.setAttribute("data-ggpp-ci-name", clean);
+        chip.setAttribute("data-ggpp-ci-source", resolved.source);
+        chip.setAttribute("data-ggpp-ci-sig", sig);
+        if (isFallbackPlugIcon(resolved)) chip.setAttribute("data-ggpp-ci-fallback", "1");
+        else chip.removeAttribute("data-ggpp-ci-fallback");
+        if (!chip.getAttribute("title")) {
+          chip.setAttribute("title", `@${clean}`);
+          chip.setAttribute("data-ggpp-ci-added-title", "1");
+        }
+        enhancedChips.add(chip);
+      }
+    };
+
+    let mutating = false;
+    const withMutating = (fn: () => void) => {
+      if (mutating) return;
+      mutating = true;
+      try {
+        fn();
+      } finally {
+        mutating = false;
+      }
+    };
+
+    const transformSingleQuerySync = (q: HTMLElement) => {
+      withMutating(() => {
+        if (ctx.settings.replaceInMessages !== false) transformUserQuery(q);
+        if (ctx.settings.enhanceConnectorChips !== false) enhanceChipsIn(q);
+      });
+    };
+
+    const sweep = () => {
+      preserveBottomPin(
+        gemini.scroller?.(),
+        () => {
+          withMutating(() => {
+            discoverConnectors();
+            if (ctx.settings.replaceInMessages !== false) {
+              for (const q of gemini.qa(gemini.SEL.userQuery)) transformUserQuery(q);
+            }
+            if (ctx.settings.enhanceConnectorChips !== false) {
+              enhanceChipsIn(document);
+            }
+            refreshIcons();
+          });
+        },
+        { thresholdPx: 120 },
+      );
+    };
+
+    const applySettings = () => {
+      const compact = ctx.settings.compactMode !== false;
+      document.documentElement.classList.toggle(COMPACT_ROOT_CLASS, compact);
+      if (ctx.settings.replaceInMessages === false) {
+        restoreBadges();
+      }
+      if (ctx.settings.enhanceConnectorChips === false) {
+        restoreChips();
+      }
+      sweep();
+    };
+
+    let sweepTimer: number | null = null;
+    const scheduleSweep = () => {
+      if (sweepTimer !== null) return;
+      sweepTimer = window.setTimeout(() => {
+        sweepTimer = null;
+        sweep();
+      }, 180);
+    };
+
+    let bmUnsub: (() => void) | null = null;
+    let boundBmApi: BetterMentionsApi | null = null;
+    const bindBetterMentionsSub = () => {
+      const bm = ctx.tryUse<BetterMentionsApi>("betterMentions") ?? null;
+      if (!bm || bm === boundBmApi) return;
+      bmUnsub?.();
+      boundBmApi = bm;
+      bmUnsub = bm.subscribe?.(() => {
+        discoverConnectors();
+        refreshIcons();
+      }) ?? null;
+    };
+
+    bindBetterMentionsSub();
+    applySettings();
+
+    ctx.on("settings:connectorIcons", applySettings);
+    ctx.on("gemini:route", scheduleSweep);
+    ctx.on("gemini:response-end", scheduleSweep);
+    ctx.on("betterMentions:icons-changed", () => {
+      bindBetterMentionsSub();
+      discoverConnectors();
+      refreshIcons();
+    });
+    ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
+      if (key !== "betterMentions:state") return;
+      fallbackMentionState = normalizeMentionState(value);
+      discoverConnectors();
+      refreshIcons();
+    });
+
+    ctx.provide("connectorIcons", {
+      getNativeIconUrl: (name: string) => {
+        const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+        return key ? nativeIcons[key] ?? null : null;
+      },
+      listNativeIcons: () => ({ ...nativeIcons }),
+    } satisfies ConnectorIconsApi);
+
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.userQuery, (el) => {
+        discoverConnectors();
+        transformSingleQuerySync(el);
+      }),
+    );
+
+    // Synchronously compact @mentions & connector chips when a user-query bubble expands/mounts
+    // so Gemini's ResizeObserver never sees a delayed 180ms height shrink and immediately re-collapse it.
+    const mo = new MutationObserver((records) => {
+      if (mutating) return;
+      const syncQueries = new Set<HTMLElement>();
+      let needsScheduled = false;
+      for (const r of records) {
+        const t = r.target as Element | null;
+        if (t?.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
+        const hostQuery = t?.closest?.<HTMLElement>(gemini.SEL.userQuery) ?? null;
+        if (hostQuery) {
+          syncQueries.add(hostQuery);
+          continue;
+        }
+        if (t?.closest?.(MENTION_POPUP_SEL) || t?.closest?.(NATIVE_CHIP_SEL)) {
+          needsScheduled = true;
+          continue;
+        }
+        for (const n of Array.from(r.addedNodes)) {
+          if (n.nodeType !== 1) continue;
+          const el = n as HTMLElement;
+          if (el.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
+          if (el.classList?.contains(BADGE_CLASS) || el.classList?.contains(CHIP_ICON_CLASS) || el.classList?.contains(CHIP_NATIVE_CLASS)) {
+            continue;
+          }
+          if (el.matches?.(gemini.SEL.userQuery)) {
+            syncQueries.add(el);
+          } else {
+            const innerQueries = el.querySelectorAll?.<HTMLElement>(gemini.SEL.userQuery);
+            if (innerQueries && innerQueries.length) {
+              innerQueries.forEach((q) => syncQueries.add(q));
+            } else {
+              const parentQ = el.closest?.<HTMLElement>(gemini.SEL.userQuery);
+              if (parentQ) {
+                syncQueries.add(parentQ);
+              } else if (
+                el.matches?.(NATIVE_CHIP_SEL) ||
+                el.matches?.(MENTION_POPUP_SEL) ||
+                el.querySelector?.(NATIVE_CHIP_SEL) ||
+                el.querySelector?.(MENTION_POPUP_SEL)
+              ) {
+                needsScheduled = true;
+              }
+            }
+          }
+        }
+      }
+      if (syncQueries.size) {
+        syncQueries.forEach((q) => transformSingleQuerySync(q));
+      }
+      if (needsScheduled) scheduleSweep();
+    });
+    if (document.body) {
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+
+    // Re-render icons automatically when Gemini switches between light and dark theme.
+    const themeMo = new MutationObserver(() => refreshIcons());
+    if (document.body) {
+      themeMo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+    }
+    themeMo.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class", "data-ggpp-theme"],
+    });
+    const mql = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+    const onSchemeChange = () => refreshIcons();
+    mql?.addEventListener?.("change", onSchemeChange);
+
+    ctx.cleanup(() => {
+      bmUnsub?.();
+      bmUnsub = null;
+      boundBmApi = null;
+      mo.disconnect();
+      themeMo.disconnect();
+      mql?.removeEventListener?.("change", onSchemeChange);
+      if (sweepTimer !== null) {
+        clearTimeout(sweepTimer);
+        sweepTimer = null;
+      }
+      if (saveNativeTimer !== null) {
+        clearTimeout(saveNativeTimer);
+        saveNativeTimer = null;
+      }
+      document.documentElement.classList.remove(COMPACT_ROOT_CLASS);
+      restoreBadges();
+      restoreChips();
+    });
+  },
+});

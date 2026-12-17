@@ -1,0 +1,120 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { computeNativeTooltipPosition, resolvePreferredPlacement } from "./nativeTooltip";
+import { GOOGLE_TOPIC_PALETTE, pickGoogleTopicTone } from "../recentTopics/index";
+
+describe("nativeTooltip positioning & placement", () => {
+  test("auto-selects right placement only when sidenav is truly collapsed, below in top-bar-actions, and above otherwise", () => {
+    const collapsedNavByAttr = {
+      getAttribute: (name: string) => (name === "data-ggpp-sidenav-collapsed" ? "1" : null),
+      getBoundingClientRect: () => ({ width: 72 }),
+    };
+    const collapsedRailBtn = {
+      closest: (sel: string) => (sel.includes("side-navigation-content") ? collapsedNavByAttr : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(collapsedRailBtn, "above")).toBe("right");
+
+    const islandCollapsedRailBtn = {
+      closest: (sel: string) => (sel.includes("[data-sidenav-island-root]") ? collapsedNavByAttr : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(islandCollapsedRailBtn, "above")).toBe("right");
+
+    const collapsedNavByWidth = {
+      getAttribute: () => null,
+      getBoundingClientRect: () => ({ width: 68 }),
+    };
+    const narrowRailBtn = {
+      closest: (sel: string) => (sel.includes("side-navigation-content") ? collapsedNavByWidth : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(narrowRailBtn, "above")).toBe("right");
+
+    // Gemini keeps `.rail` on `side-navigation-content` even when expanded; keep explicit "above" when wide.
+    const expandedRailNav = {
+      getAttribute: (name: string) => (name === "data-ggpp-sidenav-collapsed" ? "0" : null),
+      getBoundingClientRect: () => ({ width: 280 }),
+    };
+    const expandedFooterBtn = {
+      closest: (sel: string) => (sel.includes("side-navigation-content") ? expandedRailNav : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(expandedFooterBtn, "above")).toBe("above");
+
+    const topBarBtn = {
+      closest: (sel: string) => (sel.includes("top-bar-actions") ? {} : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(topBarBtn, null)).toBe("below");
+
+    const islandHeaderBtn = {
+      closest: (sel: string) => (sel.includes("[data-testid='chat-mobile-header']") ? {} : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(islandHeaderBtn, null)).toBe("below");
+
+    const footerBtn = {
+      closest: () => null,
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(footerBtn, "above")).toBe("above");
+  });
+
+  test("positions above, below, and right cleanly and flips when near viewport edge", () => {
+    const viewport = { width: 1280, height: 800 };
+    const tooltip = { width: 72, height: 32 };
+
+    // Sidenav expanded footer button near bottom -> places above
+    const above = computeNativeTooltipPosition({
+      anchor: { left: 180, right: 220, top: 740, bottom: 780, width: 40, height: 40 },
+      tooltip,
+      viewport,
+      placement: "above",
+    });
+    expect(above).toEqual({ placement: "above", left: 164, top: 700 });
+
+    // Sidenav rail button -> places to the right, vertically centered
+    const right = computeNativeTooltipPosition({
+      anchor: { left: 16, right: 48, top: 720, bottom: 752, width: 32, height: 32 },
+      tooltip,
+      viewport,
+      placement: "right",
+    });
+    expect(right).toEqual({ placement: "right", left: 56, top: 720 });
+
+    // Top-bar button near top edge requesting above -> flips to below
+    const flipped = computeNativeTooltipPosition({
+      anchor: { left: 1180, right: 1220, top: 12, bottom: 52, width: 40, height: 40 },
+      tooltip,
+      viewport,
+      placement: "above",
+    });
+    expect(flipped.placement).toBe("below");
+    expect(flipped.top).toBe(60);
+  });
+});
+
+describe("RecentTopics Google four-color tonal palette", () => {
+  test("uses official Google Blue, Red, Yellow, and Green tonal families", () => {
+    expect(GOOGLE_TOPIC_PALETTE.map((t) => t.id)).toEqual(["blue", "red", "yellow", "green"]);
+    expect(pickGoogleTopicTone("home").id).toBe("blue");
+
+    const seen = new Set<string>();
+    for (let i = 0; i < 40; i++) {
+      const tone = pickGoogleTopicTone(`conv_${i}_abcdef`);
+      seen.add(tone.id);
+      expect(tone.lightAccent).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(tone.darkAccent).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+    expect(seen.size).toBe(4);
+  });
+
+  test("native tooltip CSS uses high-contrast theme tokens and never stamps unscoped probe color", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const uiSrc = readFileSync(resolve(here, "index.ts"), "utf8");
+    const cssSrc = readFileSync(resolve(here, "ui.css"), "utf8");
+    expect(uiSrc).not.toContain("sampleNativeTooltipChrome");
+    expect(cssSrc).toContain("--ggpp-tooltip-bg: #e3e3e3;");
+    expect(cssSrc).toContain("--ggpp-tooltip-fg: #1f1f1f;");
+    expect(cssSrc).toContain("color: var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg)) !important;");
+    expect(cssSrc).toContain("border-radius: 8px;");
+    expect(cssSrc).toContain("white-space: normal;");
+    expect(cssSrc).toContain("overflow-wrap: break-word;");
+  });
+});

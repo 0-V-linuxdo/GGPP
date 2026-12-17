@@ -1,22 +1,221 @@
 import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
 
+export const CLEANER_PROMO_ATTR = "data-ggpp-cleaner-promo";
+export const CLEANER_LOCKED_MODEL_ATTR = "data-ggpp-cleaner-locked-model";
+
+const SAFE_CONTAINER_GUARD =
+  ":not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button']))";
+
 const RULES = {
   hideUpgrade: [
     "[data-test-id='desktop-upgrade-tier2-button']",
-    "[data-test-id*='upgrade' i]",
-    "[data-test-id*='upsell' i]",
+    `[data-test-id*='upgrade' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-test-id*='upsell' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='upgrade' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='upsell' i]${SAFE_CONTAINER_GUARD}`,
     "top-bar-actions .buttons-container.adv-upsell",
+    `:is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is([data-test-id='desktop-upgrade-tier2-button'], [data-test-id*='upgrade' i], [data-test-id*='upsell' i], [data-testid*='upgrade' i], [data-testid*='upsell' i]):only-child)`,
   ],
-  hidePromoGreeting: ["new-model-promo-greeting .greeting-container > :not(.ggpp-greeting)"],
-  hideGetApp: ["desktop-get-app-button", "[data-test-id='desktop-get-app-button']"],
-  hideBanners: ["remy-access-restricted-banner", "condensed-tos-disclaimer", "[data-test-id*='promo' i]", ".promo-banner"],
+  hidePromoGreeting: [
+    "new-model-promo-greeting:not(:has(.ggpp-greeting))",
+    "new-model-promo-greeting .greeting-container > :not(.ggpp-greeting)",
+    `[data-test-id*='promo-greeting' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='promo-greeting' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-test-id*='zero-state-promo' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='zero-state-promo' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-test-id*='home-promo' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='home-promo' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-test-id*='new-model-promo' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='new-model-promo' i]${SAFE_CONTAINER_GUARD}`,
+    `:is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-test-id='model-response'])) :is([data-testid*='promo' i], [data-test-id*='promo' i])${SAFE_CONTAINER_GUARD}`,
+    `[${CLEANER_PROMO_ATTR}='1']`,
+    `:is(div, span)${SAFE_CONTAINER_GUARD}:not([data-chat-island-root]):not([data-chat-container]):has(> [${CLEANER_PROMO_ATTR}='1']:only-child)`,
+  ],
+  hideGetApp: [
+    "desktop-get-app-button",
+    "[data-test-id='desktop-get-app-button']",
+    "[data-testid='desktop-get-app-button']",
+    `:is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is(desktop-get-app-button, [data-test-id='desktop-get-app-button'], [data-testid='desktop-get-app-button']):only-child)`,
+  ],
+  hideBanners: [
+    "remy-access-restricted-banner",
+    "condensed-tos-disclaimer",
+    `[data-test-id*='promo' i]${SAFE_CONTAINER_GUARD}`,
+    `[data-testid*='promo' i]${SAFE_CONTAINER_GUARD}`,
+    ".promo-banner",
+  ],
   hideLockedModels: [
     "[data-test-id^='bard-mode-option-']:has([data-test-id*='upsell' i], [fonticon='lock'])",
     "[data-test-id^='bard-mode-option-'][aria-disabled='true']",
+    "[role='menu'] :is([role='menuitemradio'], [role='menuitem']):has([data-test-id*='upsell' i], [data-testid*='upsell' i], [fonticon='lock'], [data-mat-icon-name='lock'])",
+    "[role='menu'] :is([role='menuitemradio'], [role='menuitem'])[aria-disabled='true']:has([data-test-id*='mode' i], [data-testid*='mode' i], [data-test-id*='model' i], [data-testid*='model' i])",
+    `[${CLEANER_LOCKED_MODEL_ATTR}='1']`,
+    `:is(div, span, li):not([role='menu']):not([data-chat-island-root]):not([data-chat-composer-dock]):has(> [${CLEANER_LOCKED_MODEL_ATTR}='1']:only-child)`,
   ],
-  hideDisclaimer: ["hallucination-disclaimer"],
 };
+
+const MENU_CONTAINER_SEL = "[role='menu'], [role='listbox'], gem-menu, .mat-mdc-menu-panel";
+const MODEL_ITEM_SEL = "[role='menuitemradio'], [role='menuitem'], [data-test-id^='bard-mode-option-']";
+const ISLAND_HOME_ROOT_SEL = "[data-chat-island-root], [data-chat-container]";
+const TURN_SEL = "[data-test-id='user-query'], [data-test-id='model-response'], user-query, model-response";
+const PROTECTED_DESCENDANT_SEL =
+  ".ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], [data-test-id='user-query'], [data-test-id='model-response'], user-query, model-response";
+
+const PROMO_TESTID_RE = /(?:promo|announcement|whats[-_]?new|new[-_]?model[-_]?promo|zero[-_]?state[-_]?promo|home[-_]?promo|upsell|upgrade[-_]?banner)/i;
+const PROMO_CTA_RE = /\b(?:let'?s\s+go|try\s+now|try\s+gemini|get\s+started|upgrade|learn\s+more)\b|立即體?驗|立即体验|開始使用|开始使用|升級|升级/i;
+const NON_MODEL_LOCK_LABEL_RE = /^(?:lock|privacy|security|password|鎖定|锁定|隱私|隐私|安全)$/i;
+
+function normalizeText(value: string | null | undefined): string {
+  return String(value ?? "").replace(/\s+/g, " ").trim();
+}
+
+function isGgppOwned(el: Element): boolean {
+  const cls = typeof el.className === "string" ? el.className : "";
+  if (/\bggpp-/.test(cls)) return true;
+  return !!el.closest?.("#ggpp-layer, [class*='ggpp-']");
+}
+
+/** Detect legacy `[fonticon="lock"]` or Island UI Material Symbols `<span>lock</span>`. */
+export function hasLockIcon(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  const direct = (el.getAttribute?.("fonticon") ?? el.getAttribute?.("data-mat-icon-name") ?? "").trim().toLowerCase();
+  if (direct === "lock" || direct === "lock_outline") return true;
+  if (el.querySelector?.("[fonticon='lock'], [data-mat-icon-name='lock'], [fonticon='lock_outline'], [data-mat-icon-name='lock_outline']")) {
+    return true;
+  }
+  const icons = el.querySelectorAll ? Array.from(el.querySelectorAll("span, i, mat-icon")) : [];
+  for (const node of icons) {
+    if (typeof node.childElementCount === "number" && node.childElementCount > 0) continue;
+    const text = normalizeText(node.textContent).toLowerCase();
+    if (text === "lock" || text === "lock_outline") return true;
+  }
+  return false;
+}
+
+function stripLockToken(text: string): string {
+  return normalizeText(text.replace(/\block(?:_outline)?\b/gi, " "));
+}
+
+/** Check whether a model picker menu item is upgrade-gated / locked in Angular or Island UI. */
+export function isLockedModelMenuItem(el: Element | null | undefined): boolean {
+  if (!el || typeof el.matches !== "function") return false;
+  if (isGgppOwned(el)) return false;
+  if (!el.matches(MODEL_ITEM_SEL)) return false;
+
+  const testId = (el.getAttribute?.("data-test-id") ?? el.getAttribute?.("data-testid") ?? "").trim().toLowerCase();
+  const hasUpsell = !!el.querySelector?.("[data-test-id*='upsell' i], [data-testid*='upsell' i]");
+  const lockedIcon = hasLockIcon(el);
+
+  if (testId.startsWith("bard-mode-option-")) {
+    return lockedIcon || hasUpsell || el.getAttribute?.("aria-disabled") === "true";
+  }
+
+  if (el.matches("[role='menuitemradio']")) {
+    return lockedIcon || hasUpsell || el.getAttribute?.("aria-disabled") === "true";
+  }
+
+  if (el.matches("[role='menuitem']")) {
+    if (el.closest?.("#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu")) return false;
+    const menu = el.closest?.(MENU_CONTAINER_SEL);
+    if (!menu) return false;
+    if (hasUpsell) return true;
+    if (!lockedIcon) return false;
+    const isModelMenu = !!menu.querySelector?.(
+      "[role='menuitemradio'], [data-test-id^='bard-mode-option-'], [data-testid*='model' i], [data-testid*='mode' i]",
+    );
+    if (isModelMenu) return true;
+    const label = stripLockToken(el.textContent ?? "");
+    return !!label && !NON_MODEL_LOCK_LABEL_RE.test(label);
+  }
+
+  return false;
+}
+
+/** Check whether an element inside Island UI home zero-state is a promotional greeting/banner. */
+export function isIslandPromoGreeting(el: Element | null | undefined): boolean {
+  if (!el || typeof el.matches !== "function") return false;
+  if (isGgppOwned(el)) return false;
+  if (el.matches(ISLAND_HOME_ROOT_SEL) || el.matches(PROTECTED_DESCENDANT_SEL)) return false;
+  if (el.querySelector?.(PROTECTED_DESCENDANT_SEL)) return false;
+
+  const homeRoot = el.closest?.(ISLAND_HOME_ROOT_SEL);
+  if (!homeRoot) return false;
+  if (homeRoot.querySelector?.(TURN_SEL)) return false;
+
+  const testId = (el.getAttribute?.("data-test-id") ?? el.getAttribute?.("data-testid") ?? "").trim();
+  if (testId && PROMO_TESTID_RE.test(testId)) return true;
+
+  const role = (el.getAttribute?.("role") ?? "").trim().toLowerCase();
+  const cls = typeof el.className === "string" ? el.className : "";
+  const isPromoContainer =
+    role === "banner" ||
+    role === "region" ||
+    /\b(?:promo|announcement|banner)\b/i.test(cls);
+
+  if (isPromoContainer) {
+    const text = normalizeText(el.textContent);
+    if (text && PROMO_CTA_RE.test(text)) return true;
+  }
+
+  return false;
+}
+
+/** Mark locked model items in open model menus so CSS hides them without leaving empty placeholders. */
+export function markLockedModels(root: ParentNode = document): number {
+  if (!root || typeof root.querySelectorAll !== "function") return 0;
+  let count = 0;
+  for (const item of Array.from(root.querySelectorAll(MODEL_ITEM_SEL))) {
+    if (isLockedModelMenuItem(item)) {
+      if (item.getAttribute(CLEANER_LOCKED_MODEL_ATTR) !== "1") {
+        item.setAttribute(CLEANER_LOCKED_MODEL_ATTR, "1");
+      }
+      count++;
+    }
+  }
+  return count;
+}
+
+/** Mark Island UI home-screen promotional greeting banners so CSS hides them cleanly. */
+export function markIslandPromoGreetings(root: ParentNode = document): number {
+  if (!root || typeof root.querySelectorAll !== "function") return 0;
+  let count = 0;
+  const homes = Array.from(root.querySelectorAll(ISLAND_HOME_ROOT_SEL));
+  for (const home of homes) {
+    if (home.querySelector?.(TURN_SEL)) continue;
+    const candidates = Array.from(
+      home.querySelectorAll(
+        "[data-testid], [data-test-id], [role='banner'], [role='region'], [class*='promo' i], [class*='banner' i]",
+      ),
+    );
+    for (const el of candidates) {
+      if (isIslandPromoGreeting(el)) {
+        if (el.getAttribute(CLEANER_PROMO_ATTR) !== "1") {
+          el.setAttribute(CLEANER_PROMO_ATTR, "1");
+        }
+        count++;
+      }
+    }
+  }
+  return count;
+}
+
+export function clearCleanerMarks(root: ParentNode = document): void {
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  for (const el of Array.from(root.querySelectorAll(`[${CLEANER_LOCKED_MODEL_ATTR}]`))) {
+    el.removeAttribute(CLEANER_LOCKED_MODEL_ATTR);
+  }
+  for (const el of Array.from(root.querySelectorAll(`[${CLEANER_PROMO_ATTR}]`))) {
+    el.removeAttribute(CLEANER_PROMO_ATTR);
+  }
+}
+
+/** Display-none rules for enabled Cleaner toggles. Footer disclaimer is owned by hideFooterDisclaimer. */
+export function cleanerCss(settings: Record<string, unknown>): string[] {
+  const hide = (Object.keys(RULES) as (keyof typeof RULES)[]).filter((k) => settings[k]);
+  if (!hide.length) return [];
+  return [`${hide.flatMap((k) => RULES[k]).join(",\n")} { display: none !important; }`];
+}
 
 export default definePlugin({
   id: "cleaner",
@@ -24,18 +223,87 @@ export default definePlugin({
   description: "Hide upgrade prompts, promo banners and locked models.",
   tags: ["Declutter"],
   icon: I.brush,
-  enabledByDefault: true,
-  updated: "2026-10-14",
+  enabledByDefault: false,
+  updated: "2026-12-16",
   settings: {
     hideUpgrade: { type: "boolean", label: "Upgrade buttons", description: "The Upgrade / Google AI plan buttons and links.", default: true },
     hidePromoGreeting: { type: "boolean", label: "Home promo", description: "The new-model promo headline and \"Let's go\" button on the home screen.", default: true },
     hideGetApp: { type: "boolean", label: "Get app button", description: "The \"Get app\" promo in the top bar.", default: true },
     hideBanners: { type: "boolean", label: "Promo banners", description: "Promotional banners and cards.", default: true },
     hideLockedModels: { type: "boolean", label: "Locked models", description: "Models you cannot use (upgrade gated) in the model picker.", default: true },
-    hideDisclaimer: { type: "boolean", label: "Disclaimer line", description: "The \"Gemini is AI and can make mistakes\" line under the message box.", default: false },
   },
   start(ctx) {
-    const on = (Object.keys(RULES) as (keyof typeof RULES)[]).filter((k) => ctx.settings[k]);
-    if (on.length) ctx.css(`${on.flatMap((k) => RULES[k]).join(",\n")} { display: none !important; }`);
+    const settings = ctx.settings as Record<string, unknown>;
+    for (const css of cleanerCss(settings)) ctx.css(css);
+
+    const watchLocked = !!settings.hideLockedModels;
+    const watchPromo = !!settings.hidePromoGreeting;
+    if (!watchLocked && !watchPromo) return;
+
+    let rafId: number | null = null;
+    const scan = () => {
+      rafId = null;
+      if (watchLocked) markLockedModels(document);
+      if (watchPromo) markIslandPromoGreetings(document);
+    };
+    const schedule = () => {
+      if (rafId !== null) return;
+      rafId = typeof requestAnimationFrame === "function" ? requestAnimationFrame(scan) : (setTimeout(scan, 16) as unknown as number);
+    };
+
+    scan();
+
+    const HOME_PROMO_SCOPE_SEL = "[data-chat-island-root], modular-zero-state";
+
+    const mo = new MutationObserver((records) => {
+      let menuChanged = false;
+      let promoChanged = false;
+      const isHome = watchPromo && !document.querySelector(TURN_SEL);
+      for (const r of records) {
+        const target = r.target as Element | null;
+        if (watchLocked && !menuChanged) {
+          if (target?.closest?.(MENU_CONTAINER_SEL)) {
+            menuChanged = true;
+          } else {
+            for (const n of Array.from(r.addedNodes)) {
+              if (n.nodeType !== 1) continue;
+              const el = n as Element;
+              if (el.matches?.(MENU_CONTAINER_SEL) || el.querySelector?.(MENU_CONTAINER_SEL)) {
+                menuChanged = true;
+                break;
+              }
+            }
+          }
+        }
+        if (isHome && !promoChanged) {
+          if (target?.closest?.(HOME_PROMO_SCOPE_SEL)) {
+            promoChanged = true;
+          } else {
+            for (const n of Array.from(r.addedNodes)) {
+              if (n.nodeType !== 1) continue;
+              const el = n as Element;
+              if (el.matches?.(HOME_PROMO_SCOPE_SEL) || el.querySelector?.(HOME_PROMO_SCOPE_SEL)) {
+                promoChanged = true;
+                break;
+              }
+            }
+          }
+        }
+        if ((!watchLocked || menuChanged) && (!isHome || promoChanged)) break;
+      }
+      if (menuChanged) markLockedModels(document);
+      if (menuChanged || promoChanged) schedule();
+    });
+    if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+
+    ctx.cleanup(() => {
+      mo.disconnect();
+      if (rafId !== null) {
+        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId);
+        else clearTimeout(rafId);
+        rafId = null;
+      }
+      clearCleanerMarks(document);
+    });
   },
 });

@@ -148,16 +148,3 @@ export interface PluginDef<S extends SettingsSchema = SettingsSchema> {
   start(ctx: PluginContext<S>): void | Promise<void>;
   stop?(ctx: PluginContext<S>): void;
 }
-
-export function definePlugin<S extends SettingsSchema>(def: PluginDef<S>): PluginDef<S> {
-  return def;
-}
-
-export interface StorageBackend {
-  get<T>(key: string): Promise<T | undefined>;
-  set(key: string, value: unknown): Promise<void>;
-  remove(key: string): Promise<void>;
-  onExternalChange?(fn: (key: string, value: unknown) => void): void;
-}
-
-export type PluginState = "stopped" | "running" | "error";

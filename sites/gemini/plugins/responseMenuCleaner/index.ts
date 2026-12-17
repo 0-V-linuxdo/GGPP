@@ -1,0 +1,886 @@
+import { definePlugin } from "../../shims/types";
+import { eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
+import { I } from "../../../../src/lib/icons";
+import type { GeminiApi } from "../gemini";
+import { isMenuPanelOpen, isNestedOverlayMenu } from "../menus/overlayMenu";
+import {
+  extractFontIcon,
+  extractTestId,
+  findLikeButton,
+  findOrphanedDividers,
+  findStarButton,
+  isLikeButtonActive,
+  isProtectedGgppElement,
+  isResponseDividerElement,
+  isResponseMoreTrigger,
+  isResponseOverflowMenu,
+  isStarButtonActive,
+  MODEL_FOOTER_RE,
+  normalizeResponseMenuLabel,
+  resolveClickableTarget,
+  RESPONSE_MENU_ITEMS,
+  RESPONSE_PANEL_SEL,
+  RESPONSE_ROW_SEL,
+  shouldHideResponseItem,
+} from "./rules";
+
+const THUMBS_UP_ICON = [
+  "M7 10v12",
+  "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z",
+];
+
+const CSS = `
+@keyframes ggpp-rmc-reveal-fallback {
+  to { opacity: 1; }
+}
+/* Pre-paint cloak on Frame 0 so Angular finishes showPopover()/FocusTrap invisibly without
+   flashing the uncleaned native menu before Frame 1 rAF cleaning completes. */
+.cdk-overlay-popover gem-menu[data-test-id="more-menu-button"]:not([data-ggpp-rmc-ready="1"]),
+.cdk-overlay-popover gem-menu:has(> gem-menu-item[data-test-id="listen-button"], > gem-menu-item[data-test-id="export-to-docs-button"], > gem-menu-item[data-test-id="copy-button"]):not([data-ggpp-rmc-ready="1"]) {
+  opacity: 0;
+  animation: ggpp-rmc-reveal-fallback 0s 120ms forwards;
+}
+.ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
+.ggpp-rmc-moved-inline,
+:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-moved-inline:only-child) {
+  display: none !important;
+}
+.ggpp-rmc-moved-item.ggpp-rmc-fallback {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 12px;
+  background: transparent;
+  color: var(--gem-sys-color--on-surface, inherit);
+  font: inherit;
+  font-family: var(--ggpp-font, "Google Sans Text", "Google Sans", Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+  font-size: 14px;
+  line-height: 20px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+}
+/* Island UI [role="menu"] fallback items: align height/padding/color with native 36px menu rows. */
+:where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content)) .ggpp-rmc-moved-item.ggpp-rmc-fallback,
+.ggpp-rmc-moved-item.ggpp-rmc-fallback.ggpp-rmc-island {
+  height: 36px;
+  min-height: 36px;
+  padding: 8px;
+  border-radius: 8px;
+  color: var(--ggpp-fg, #1f1f1f);
+}
+:where(:root[data-ggpp-theme="dark"], body.dark-theme) :where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content)) .ggpp-rmc-moved-item.ggpp-rmc-fallback:not(.ggpp-rmc-active),
+:where(:root[data-ggpp-theme="dark"], body.dark-theme) .ggpp-rmc-moved-item.ggpp-rmc-fallback.ggpp-rmc-island:not(.ggpp-rmc-active) {
+  color: rgb(230, 230, 230);
+}
+.ggpp-rmc-moved-item.ggpp-rmc-fallback:hover,
+.ggpp-rmc-moved-item.ggpp-rmc-fallback:focus-visible {
+  background: var(--ggpp-hover, rgb(227 227 227 / 8%));
+  outline: none;
+}
+.ggpp-rmc-moved-item .ggpp-rmc-moved-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  color: currentColor;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active .ggpp-rmc-moved-icon,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active .gem-menu-item-label {
+  color: var(--gem-sys-color--primary, #a8c7fa);
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active mat-icon {
+  color: var(--gem-sys-color--primary, #a8c7fa);
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="like"].ggpp-rmc-active svg {
+  fill: currentColor;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .ggpp-rmc-moved-icon,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active .gem-menu-item-label,
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active mat-icon {
+  color: #ff7a17;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active mat-icon {
+  font-variation-settings: "FILL" 1, "wght" 400, "GRAD" 0, "opsz" 20;
+}
+.ggpp-rmc-moved-item[data-ggpp-rmc-moved="star"].ggpp-rmc-active svg {
+  fill: currentColor;
+}
+`;
+
+function buildBuiltInSettingsSchema() {
+  const out: Record<string, { type: "boolean"; label: string; description: string; default: boolean }> = {};
+  for (const item of RESPONSE_MENU_ITEMS) {
+    out[item.settingKey] = {
+      type: "boolean",
+      label: item.label,
+      description: `Hide "${item.label.replace(/^Hide /, "")}" in Gemini's response overflow (...) menu.`,
+      default: item.defaultHidden,
+    };
+  }
+  return out;
+}
+
+export function extractItemText(el: Element): string {
+  const labelEl = el.querySelector?.(
+    ".gem-menu-item-label, .mat-mdc-menu-item-text, .mdc-list-item__primary-text, [class*='label' i]:not([class*='ggpp-'])",
+  );
+  if (labelEl) {
+    const clone = labelEl.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
+    const t = normalizeResponseMenuLabel(clone.textContent ?? "");
+    if (t) return t;
+  }
+  const clone = el.cloneNode(true) as HTMLElement;
+  clone.querySelectorAll?.("mat-icon, gem-icon, svg, [class*='ggpp-'], [class*='shortcut' i]").forEach((n) => n.remove());
+  const text = normalizeResponseMenuLabel(clone.textContent ?? "");
+  if (text) return text;
+  return normalizeResponseMenuLabel(el.getAttribute?.("aria-label") ?? "");
+}
+
+function isZhMenu(panel: Element): boolean {
+  if (/[\u4e00-\u9fff]/.test(panel.textContent ?? "")) return true;
+  if (typeof document !== "undefined") {
+    const lang = document.documentElement?.lang ?? "";
+    if (lang.toLowerCase().startsWith("zh")) return true;
+  }
+  return false;
+}
+
+export interface MovedActionSpec {
+  kind: "like" | "star";
+  label: string;
+  active: boolean;
+  onTrigger: () => void;
+}
+
+const CLONE_STRIP_ATTRS = [
+  "id",
+  "jslog",
+  "data-test-id",
+  "data-testid",
+  "aria-describedby",
+  "aria-controls",
+  "aria-expanded",
+  "aria-owns",
+  "aria-haspopup",
+  "aria-activedescendant",
+  "cdk-describedby-host",
+  "data-ggpp-item",
+];
+
+function findNativeMenuTemplate(host: HTMLElement): HTMLElement | null {
+  const candidates = Array.from(
+    host.querySelectorAll<HTMLElement>("gem-menu-item, button.mat-mdc-menu-item, [role^='menuitem']"),
+  ).filter((el) => !el.classList.contains("ggpp-rmc-moved-item"));
+  if (!candidates.length) return null;
+  // Prefer a genuine native Gemini item (not GG++'s own injected item) that has a native icon or label slot.
+  const hasNativeStructure = (el: HTMLElement) =>
+    Boolean(
+      el.querySelector?.("gem-icon, mat-icon, .gem-menu-item-label, .mat-mdc-menu-item-text, .ggpp-native-icon") ||
+        el.classList.contains("lm-menu-item-theme") ||
+        el.tagName.toLowerCase() === "gem-menu-item",
+    );
+  return (
+    candidates.find((el) => !el.classList.contains("ggpp-native-item") && hasNativeStructure(el)) ??
+    candidates.find((el) => hasNativeStructure(el)) ??
+    null
+  );
+}
+
+function buildMovedMenuItem(template: HTMLElement | null, spec: MovedActionSpec, sig: string, isIslandMenu = false): HTMLElement {
+  const fontIconName = spec.kind === "like" ? "thumb_up" : "star";
+  const svgIcon =
+    spec.kind === "like"
+      ? icon(THUMBS_UP_ICON, 18, { "stroke-width": "1.7" })
+      : icon(I.star, 18, { "stroke-width": "1.7" });
+  let el: HTMLElement;
+
+  if (template) {
+    el = template.cloneNode(true) as HTMLElement;
+    const allNodes = [el, ...Array.from(el.querySelectorAll<HTMLElement>("*"))];
+    for (const n of allNodes) {
+      for (const attr of CLONE_STRIP_ATTRS) n.removeAttribute?.(attr);
+    }
+    el.classList.remove(
+      "mat-mdc-menu-item-highlighted",
+      "cdk-focused",
+      "cdk-mouse-focused",
+      "cdk-keyboard-focused",
+      "active",
+      "selected",
+      "mat-mdc-menu-trigger",
+      "mat-mdc-menu-item-submenu-trigger",
+      "ggpp-rmc-hidden",
+      "ggpp-smc-hidden",
+      "ggpp-smc-row",
+      "ggpp-smc-has-trail",
+      "ggpp-native-item",
+    );
+    if (el.hasAttribute?.("data-active")) el.setAttribute("data-active", "false");
+    el.hidden = false;
+    el.style?.removeProperty?.("display");
+    el.style?.removeProperty?.("width");
+    el.style?.removeProperty?.("height");
+    el.style?.removeProperty?.("min-height");
+    el.style?.removeProperty?.("max-height");
+    el.style?.removeProperty?.("padding");
+    el.querySelectorAll?.(
+      ".mat-mdc-menu-submenu-icon, .gem-menu-item-hover-trailing-icon, .ggpp-smc-hide-btn, .trailing-container > *, .gem-menu-item-trailing-icon",
+    ).forEach((n) => n.remove());
+
+    const leading =
+      Array.from(el.querySelectorAll<HTMLElement>("gem-icon, mat-icon, .ggpp-native-icon")).find(
+        (n) => !n.closest?.(".trailing-container") && !n.classList.contains("gem-menu-item-trailing-icon"),
+      ) ?? null;
+    const textEl = [".gem-menu-item-label", ".label span", ".label"]
+      .map((sel) => el.querySelector<HTMLElement>(sel))
+      .find(Boolean);
+    const fallbackText = !textEl ? el.querySelector<HTMLElement>(".mat-mdc-menu-item-text") : null;
+    const isIslandStyleX = !leading && !textEl && !fallbackText;
+
+    if (isIslandStyleX) {
+      el.removeAttribute?.("href");
+      const innerRow =
+        el.children?.length === 1 && el.firstElementChild instanceof HTMLElement
+          ? (el.firstElementChild as HTMLElement)
+          : el;
+      innerRow.classList?.add("ggpp-native-inner-row");
+      innerRow.querySelectorAll?.("svg, [aria-hidden='true']").forEach((n) => n.remove());
+      const leaf = Array.from(innerRow.querySelectorAll?.<HTMLElement>("span, div") ?? []).find(
+        (n) => !n.children?.length && (n.textContent ?? "").trim().length > 0,
+      );
+      for (const child of Array.from(innerRow.children ?? [])) {
+        if (child !== leaf && !child.contains?.(leaf ?? null) && !(child.textContent ?? "").trim()) {
+          child.remove();
+        }
+      }
+      if (leaf) {
+        leaf.textContent = spec.label;
+        leaf.classList?.add("ggpp-native-label");
+      } else {
+        innerRow.replaceChildren(h("span", { class: "gds-body-s gem-menu-item-label ggpp-native-label" }, spec.label));
+      }
+      const iconWrap = h(
+        "span",
+        { class: "ggpp-native-icon gem-menu-item-icon ggpp-rmc-moved-icon", "aria-hidden": "true" },
+        svgIcon,
+      );
+      innerRow.prepend(iconWrap);
+    } else {
+      const nativeMatIcon =
+        leading?.tagName?.toLowerCase() === "mat-icon"
+          ? leading
+          : leading?.querySelector?.<HTMLElement>("mat-icon") ?? null;
+      if (leading && nativeMatIcon) {
+        nativeMatIcon.setAttribute("role", "img");
+        nativeMatIcon.setAttribute("aria-hidden", "true");
+        nativeMatIcon.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
+        nativeMatIcon.setAttribute("fonticon", fontIconName);
+        nativeMatIcon.setAttribute("data-mat-icon-type", "font");
+        nativeMatIcon.setAttribute("data-mat-icon-name", fontIconName);
+        nativeMatIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+        if (typeof nativeMatIcon.replaceChildren === "function") nativeMatIcon.replaceChildren();
+        else nativeMatIcon.textContent = "";
+        leading.classList.add("ggpp-rmc-moved-icon");
+      } else {
+        const iconWrap = h(
+          "span",
+          { class: "ggpp-native-icon gem-menu-item-icon ggpp-rmc-moved-icon", "aria-hidden": "true" },
+          svgIcon,
+        );
+        if (leading) {
+          leading.replaceWith(iconWrap);
+        } else {
+          iconWrap.classList.add("ggpp-native-icon-pad");
+          el.prepend(iconWrap);
+        }
+      }
+
+      if (textEl) {
+        textEl.textContent = spec.label;
+      } else if (fallbackText && !fallbackText.querySelector?.("gem-icon, mat-icon, .ggpp-rmc-moved-icon")) {
+        fallbackText.textContent = spec.label;
+      } else {
+        el.append(h("span", { class: "gds-body-s gem-menu-item-label" }, spec.label));
+      }
+    }
+
+    el.classList.add("ggpp-native-item", "ggpp-rmc-moved-item");
+    if (spec.active) el.classList.add("ggpp-rmc-active");
+    el.setAttribute("role", "menuitem");
+    el.tabIndex = 0;
+    el.setAttribute("aria-pressed", spec.active ? "true" : "false");
+    el.setAttribute("data-ggpp-rmc-moved", spec.kind);
+    el.setAttribute("data-ggpp-rmc-sig", sig);
+
+    const setHover = (on: boolean) => {
+      el.classList.toggle("cdk-focused", on);
+      el.classList.toggle("cdk-mouse-focused", on);
+      el.classList.toggle("active", on);
+      if (el.hasAttribute?.("data-active")) el.setAttribute("data-active", on ? "true" : "false");
+    };
+    el.addEventListener?.("pointerenter", () => setHover(true));
+    el.addEventListener?.("pointerleave", () => setHover(false));
+    el.addEventListener?.("click", (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      spec.onTrigger();
+    });
+  } else {
+    el = h(
+      "button",
+      {
+        type: "button",
+        role: "menuitem",
+        class: `mat-mdc-menu-item ggpp-rmc-moved-item ggpp-rmc-fallback${isIslandMenu ? " ggpp-rmc-island" : ""}${spec.active ? " ggpp-rmc-active" : ""}`,
+        "aria-pressed": spec.active ? "true" : "false",
+        dataset: {
+          ggppRmcMoved: spec.kind,
+          ggppRmcSig: sig,
+        },
+        onclick: (e: MouseEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          spec.onTrigger();
+        },
+      },
+      h("span", { class: "ggpp-native-icon gem-menu-item-icon ggpp-rmc-moved-icon", "aria-hidden": "true" }, svgIcon),
+      h("span", { class: "gds-body-s gem-menu-item-label ggpp-rmc-moved-label" }, spec.label),
+    );
+  }
+
+  return el;
+}
+
+/**
+ * Idempotently syncs moved action items (Like / Star) inside an open response overflow menu.
+ * Clones a native sibling menu item template when present so alignment, row height, icon slot,
+ * typography, and hover state match native Gemini rows pixel-for-pixel.
+ * Exported for direct unit testing.
+ */
+export function syncMovedMenuItems(panel: HTMLElement, specs: readonly MovedActionSpec[]): void {
+  const host = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
+  const wantedKinds = new Set(specs.map((s) => s.kind));
+
+  // Remove stale moved items that are no longer requested.
+  host.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-item").forEach((el) => {
+    const kind = el.getAttribute("data-ggpp-rmc-moved") as "like" | "star" | null;
+    if (!kind || !wantedKinds.has(kind)) el.remove();
+  });
+
+  if (!specs.length) return;
+
+  const template = findNativeMenuTemplate(host);
+  const isIslandMenu =
+    panel.getAttribute?.("role") === "menu" &&
+    panel.tagName?.toLowerCase() !== "gem-menu" &&
+    !panel.classList?.contains("mat-mdc-menu-panel") &&
+    !panel.classList?.contains("mat-mdc-menu-content") &&
+    !panel.closest?.(".cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover");
+
+  // Insert right before the footer divider (native or GG++ .ggpp-native-sep) or before the model footer when present.
+  const children = Array.from(host.children) as HTMLElement[];
+  const isFooterSep = (el: HTMLElement) =>
+    isResponseDividerElement(el) || el.classList.contains("ggpp-native-sep");
+  const isModelFooter = (el: HTMLElement) =>
+    el.classList.contains("ggpp-native-info") || MODEL_FOOTER_RE.test(normalizeResponseMenuLabel(el.textContent ?? ""));
+  let insertAnchor: HTMLElement | null = null;
+  for (let i = 0; i < children.length; i++) {
+    const child = children[i];
+    if (child.classList.contains("ggpp-rmc-moved-item")) continue;
+    if (isFooterSep(child)) {
+      const next = children.slice(i + 1).find((n) => !n.classList.contains("ggpp-rmc-moved-item"));
+      if (next && isModelFooter(next)) {
+        insertAnchor = child;
+        break;
+      }
+    }
+    if (isModelFooter(child)) {
+      insertAnchor = child;
+      break;
+    }
+  }
+
+  for (const spec of specs) {
+    const sig = `${spec.kind}|${spec.active ? 1 : 0}|${spec.label}|${template ? "tpl" : isIslandMenu ? "fb-island" : "fb"}`;
+    let btn = host.querySelector<HTMLElement>(`.ggpp-rmc-moved-item[data-ggpp-rmc-moved="${spec.kind}"]`);
+    if (btn && btn.getAttribute("data-ggpp-rmc-sig") === sig) {
+      if (
+        insertAnchor &&
+        insertAnchor.parentElement === host &&
+        typeof btn.compareDocumentPosition === "function" &&
+        (btn.compareDocumentPosition(insertAnchor) & 4) === 0
+      ) {
+        host.insertBefore(btn, insertAnchor);
+      }
+      continue;
+    }
+    if (btn) btn.remove();
+
+    btn = buildMovedMenuItem(template, spec, sig, isIslandMenu);
+
+    if (insertAnchor && insertAnchor.parentElement === host) {
+      host.insertBefore(btn, insertAnchor);
+    } else {
+      host.append(btn);
+    }
+  }
+}
+
+export type InlineButtonAction = "menu" | "hide" | "keep";
+
+export function resolveInlineButtonAction(actionVal: unknown, legacyMoveVal: unknown): InlineButtonAction {
+  if (actionVal === "menu" || actionVal === "hide" || actionVal === "keep") return actionVal;
+  if (legacyMoveVal === false) return "keep";
+  return "menu";
+}
+
+export default definePlugin({
+  id: "responseMenuCleaner",
+  name: "ResponseMenuCleaner",
+  description: "Hide unwanted options in Gemini's response overflow (...) menu, and move or hide inline Like and Star buttons.",
+  tags: ["Messages", "Declutter"],
+  icon: I.eyeOff,
+  enabledByDefault: true,
+  updated: "2026-12-15",
+  dependencies: ["gemini"],
+  liveSettings: true,
+  settings: {
+    likeAction: {
+      type: "select",
+      label: "Inline Like button",
+      description: "Move the inline thumbs-up button into the (...) menu, hide it completely, or keep it inline.",
+      default: "menu",
+      options: [
+        { value: "menu", label: "Move to More (…) menu" },
+        { value: "hide", label: "Hide completely" },
+        { value: "keep", label: "Keep inline" },
+      ],
+    },
+    starAction: {
+      type: "select",
+      label: "Inline Star button",
+      description: "Move the inline Star button into the (...) menu, hide it completely, or keep it inline.",
+      default: "menu",
+      options: [
+        { value: "menu", label: "Move to More (…) menu" },
+        { value: "hide", label: "Hide completely" },
+        { value: "keep", label: "Keep inline" },
+      ],
+    },
+    ...buildBuiltInSettingsSchema(),
+    customHidden: {
+      type: "string",
+      label: "Custom hidden items",
+      description: "Comma- or newline-separated item names to hide (case-insensitive substring match).",
+      placeholder: "e.g. Export to Colab, Listen",
+      default: "",
+    },
+  },
+  start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
+    ctx.css(CSS);
+
+    let mutating = false;
+    let scheduled = false;
+    let rafId = 0;
+    let lastResponseEl: HTMLElement | null = null;
+    const panelFirstVisible = new WeakMap<HTMLElement, HTMLElement>();
+
+    // Swallow spurious focusout events ONLY while we are synchronously hiding a focused row
+    // inside processPanel (mutating === true). Never intercept real user outside-clicks.
+    const onFocusOutCapture = (e: FocusEvent) => {
+      if (!mutating) return;
+      const target = eventElement(e.target);
+      if (!target) return;
+      const panel = target.closest<HTMLElement>(RESPONSE_PANEL_SEL);
+      if (!panel) return;
+      const related = eventElement(e.relatedTarget);
+      if (related && panel.contains(related) && !related.closest(".ggpp-rmc-hidden")) return;
+      const fallback = panelFirstVisible.get(panel);
+      if (!fallback || !fallback.isConnected || fallback.classList.contains("ggpp-rmc-hidden")) return;
+      e.stopImmediatePropagation();
+      fallback.tabIndex = 0;
+      if (typeof fallback.focus === "function") {
+        try {
+          fallback.focus({ preventScroll: true });
+        } catch {
+          fallback.focus();
+        }
+      }
+    };
+    document.addEventListener("focusout", onFocusOutCapture, true);
+    ctx.cleanup(() => document.removeEventListener("focusout", onFocusOutCapture, true));
+
+    const getEnabledBuiltInKeys = (): Set<string> => {
+      const s = new Set<string>();
+      for (const item of RESPONSE_MENU_ITEMS) {
+        if (ctx.settings[item.settingKey]) s.add(item.settingKey);
+      }
+      return s;
+    };
+
+    const recordTrigger = (e: Event) => {
+      const target = eventElement(e.target);
+      if (!target || target.closest("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
+      const btn = target.closest<HTMLElement>("button, [role='button'], gem-icon-button");
+      if (!btn) return;
+      const owner = btn.closest<HTMLElement>("model-response, [data-test-id='model-response']") ?? btn.closest<HTMLElement>("message-actions, [data-testid='chat-response-action-bar']");
+      if (!owner) return;
+      if (!isResponseMoreTrigger(btn)) return;
+      lastResponseEl = owner;
+    };
+
+    document.addEventListener("pointerdown", recordTrigger, true);
+    document.addEventListener("click", recordTrigger, true);
+    ctx.cleanup(() => {
+      document.removeEventListener("pointerdown", recordTrigger, true);
+      document.removeEventListener("click", recordTrigger, true);
+    });
+
+    function syncInlineBar(bar: HTMLElement) {
+      if (!bar.closest("model-response, [data-test-id='model-response'], [data-testid='model-response']")) return;
+      const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
+      const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
+      const hideLikeInline = likeAction === "menu" || likeAction === "hide";
+      const hideStarInline = starAction === "menu" || starAction === "hide";
+
+      const likeBtn = findLikeButton(bar);
+      if (likeBtn) likeBtn.classList.toggle("ggpp-rmc-moved-inline", hideLikeInline);
+      const starBtn = findStarButton(bar);
+      if (starBtn) starBtn.classList.toggle("ggpp-rmc-moved-inline", hideStarInline);
+    }
+
+    function syncInlineButtons() {
+      const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
+      const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
+      const hideLikeInline = likeAction === "menu" || likeAction === "hide";
+      const hideStarInline = starAction === "menu" || starAction === "hide";
+
+      // Only hide inline Like & Star inside model-response / message-actions (never user-query or top bar).
+      const actionBars = Array.from(document.querySelectorAll<HTMLElement>("model-response message-actions, model-response .response-actions, [data-test-id='model-response'] [data-testid='chat-response-action-bar'], [data-testid='model-response'] [data-testid='chat-response-action-bar']"));
+      const activeHidden = new Set<Element>();
+
+      for (const bar of actionBars) {
+        if (hideLikeInline) {
+          const likeBtn = findLikeButton(bar);
+          if (likeBtn) {
+            likeBtn.classList.add("ggpp-rmc-moved-inline");
+            activeHidden.add(likeBtn);
+          }
+        }
+        if (hideStarInline) {
+          const starBtn = findStarButton(bar);
+          if (starBtn) {
+            starBtn.classList.add("ggpp-rmc-moved-inline");
+            activeHidden.add(starBtn);
+          }
+        }
+      }
+
+      document.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-inline").forEach((el) => {
+        if (!activeHidden.has(el)) el.classList.remove("ggpp-rmc-moved-inline");
+      });
+    }
+
+    function processPanel(panel: HTMLElement) {
+      if (isNestedOverlayMenu(panel, document)) return;
+
+      const enabledKeys = getEnabledBuiltInKeys();
+      const customHidden = typeof ctx.settings.customHidden === "string" ? ctx.settings.customHidden : "";
+
+      // 1. Hide/unhide interactive menu rows.
+      const rows = Array.from(panel.querySelectorAll<HTMLElement>(RESPONSE_ROW_SEL));
+      const rowSet = new Set<Element>(rows);
+      const hideDecisions = new Map<HTMLElement, boolean>();
+      let firstVisibleRow: HTMLElement | null = null;
+
+      for (const row of rows) {
+        if (row.classList.contains("ggpp-rmc-moved-item")) {
+          if (!firstVisibleRow) firstVisibleRow = row;
+          continue;
+        }
+        const label = extractItemText(row);
+        if (isProtectedGgppElement(row, label)) {
+          hideDecisions.set(row, false);
+          if (!firstVisibleRow) firstVisibleRow = row;
+          continue;
+        }
+        const hidden = shouldHideResponseItem(label, enabledKeys, customHidden, {
+          testId: extractTestId(row),
+          fontIcon: extractFontIcon(row),
+          includeFooter: true,
+        });
+        hideDecisions.set(row, hidden);
+        if (!hidden && !firstVisibleRow) firstVisibleRow = row;
+      }
+
+      // Transfer focus off any row about to be hidden and mark hidden rows inert/unfocusable
+      // so Angular's FocusTrap/ListKeyManager never focuses a display:none row or drops focus to
+      // document.body (which fires focusout outside <gem-menu> and immediately closes the menu).
+      const activeEl = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+      if (firstVisibleRow) panelFirstVisible.set(panel, firstVisibleRow);
+      for (const [row, hidden] of hideDecisions) {
+        if (hidden) {
+          if (row.classList.contains("ggpp-rmc-hidden")) continue;
+          const holdsFocus = activeEl && (activeEl === row || row.contains(activeEl));
+          const isActiveRow = row.classList.contains("active") || row.tabIndex === 0;
+          if (firstVisibleRow && (holdsFocus || isActiveRow)) {
+            firstVisibleRow.tabIndex = 0;
+            if (holdsFocus && typeof firstVisibleRow.focus === "function") {
+              try {
+                firstVisibleRow.focus({ preventScroll: true });
+              } catch {
+                firstVisibleRow.focus();
+              }
+            }
+          }
+          if (row.getAttribute("data-ggpp-rmc-prev-tab") === null && row.hasAttribute("tabindex")) {
+            row.setAttribute("data-ggpp-rmc-prev-tab", row.getAttribute("tabindex") ?? "");
+          }
+          row.tabIndex = -1;
+          row.setAttribute("aria-hidden", "true");
+          try {
+            (row as HTMLElement & { inert?: boolean }).inert = true;
+          } catch {}
+        } else if (row.classList.contains("ggpp-rmc-hidden")) {
+          const prevTab = row.getAttribute("data-ggpp-rmc-prev-tab");
+          if (prevTab !== null) {
+            if (prevTab === "") row.removeAttribute("tabindex");
+            else row.setAttribute("tabindex", prevTab);
+            row.removeAttribute("data-ggpp-rmc-prev-tab");
+          }
+          row.removeAttribute("aria-hidden");
+          try {
+            (row as HTMLElement & { inert?: boolean }).inert = false;
+          } catch {}
+        }
+      }
+
+      for (const [row, hidden] of hideDecisions) {
+        row.classList.toggle("ggpp-rmc-hidden", hidden);
+      }
+
+      // 2. Hide/unhide non-button model footer elements (e.g. "Used 4 Neon model").
+      const contentRoot = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
+      const contentChildren = Array.from(contentRoot.children) as HTMLElement[];
+      for (const child of contentChildren) {
+        if (rowSet.has(child) || child.classList.contains("ggpp-rmc-moved-item") || isResponseDividerElement(child)) {
+          continue;
+        }
+        const text = normalizeResponseMenuLabel(child.textContent ?? "");
+        if (!text || !MODEL_FOOTER_RE.test(text)) continue;
+        const hidden = shouldHideResponseItem(text, enabledKeys, customHidden, {
+          testId: extractTestId(child),
+          includeFooter: true,
+        });
+        child.classList.toggle("ggpp-rmc-hidden", hidden);
+      }
+
+      // 3. Inject / sync moved Like & Star buttons when enabled and owning response is known.
+      const owner = lastResponseEl && lastResponseEl.isConnected ? lastResponseEl : null;
+      const movedSpecs: MovedActionSpec[] = [];
+      const zh = isZhMenu(panel);
+
+      const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
+      const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
+
+      if (owner && likeAction === "menu") {
+        const likeBtn = findLikeButton(owner);
+        const clickable = resolveClickableTarget(likeBtn);
+        if (likeBtn && clickable) {
+          const active = isLikeButtonActive(likeBtn);
+          movedSpecs.push({
+            kind: "like",
+            label: zh ? (active ? "已赞" : "赞") : (active ? "Liked" : "Good response"),
+            active,
+            onTrigger: () => {
+              clickable.click();
+              scheduleScan();
+            },
+          });
+        }
+      }
+
+      if (owner && starAction === "menu") {
+        const starBtn = findStarButton(owner);
+        const clickable = resolveClickableTarget(starBtn);
+        if (starBtn && clickable) {
+          const active = isStarButtonActive(starBtn);
+          movedSpecs.push({
+            kind: "star",
+            label: zh ? (active ? "取消收藏" : "收藏") : (active ? "Unstar" : "Star"),
+            active,
+            onTrigger: () => {
+              clickable.click();
+              scheduleScan();
+            },
+          });
+        }
+      }
+
+      syncMovedMenuItems(panel, movedSpecs);
+
+      // 4. Clean up orphaned dividers (leading, trailing, or consecutive).
+      const allDividers: HTMLElement[] = [];
+      for (const container of [contentRoot, panel]) {
+        for (const child of Array.from(container.children) as HTMLElement[]) {
+          if (isResponseDividerElement(child) && !allDividers.includes(child)) {
+            allDividers.push(child);
+          }
+        }
+      }
+      const orphaned = new Set<Element>(findOrphanedDividers(panel, "ggpp-rmc-hidden"));
+      for (const div of allDividers) {
+        div.classList.toggle("ggpp-rmc-hidden", orphaned.has(div));
+      }
+
+      panel.setAttribute("data-ggpp-rmc-ready", "1");
+    }
+
+    function scan() {
+      scheduled = false;
+      rafId = 0;
+      if (mutating) return;
+
+      mutating = true;
+      try {
+        document.querySelectorAll<HTMLElement>("[data-ggpp-rmc-ready='1']").forEach((p) => {
+          if (!isMenuPanelOpen(p)) p.removeAttribute("data-ggpp-rmc-ready");
+        });
+
+        const panels = Array.from(document.querySelectorAll<HTMLElement>(RESPONSE_PANEL_SEL)).filter(
+          (p) => isMenuPanelOpen(p) && isVisible(p) && isResponseOverflowMenu(p),
+        );
+        if (!panels.length) return;
+
+        const panelSet = new Set(panels);
+        const roots = panels.filter((p) => {
+          let cur = p.parentElement;
+          while (cur) {
+            if (panelSet.has(cur)) return false;
+            cur = cur.parentElement;
+          }
+          return true;
+        });
+
+        for (const p of roots) processPanel(p);
+      } finally {
+        mutating = false;
+      }
+    }
+
+    function scheduleScan() {
+      if (scheduled) return;
+      scheduled = true;
+      rafId = requestAnimationFrame(scan);
+    }
+
+    const isNoiseNode = (n: Node) =>
+      n.nodeType === 1 &&
+      ((n as Element).classList?.contains("mat-ripple-element") ||
+        (n as Element).classList?.contains("ggpp-rmc-moved-item"));
+
+    const SKIP_MUTATION_SEL =
+      "[data-chat-scrollport], [data-chat-composer-dock], [data-lexical-editor], infinite-scroller, message-content, [data-model-response-turn-id], rich-textarea, .ql-editor";
+    const OVERLAY_CONTAINER_SEL =
+      ".cdk-overlay-container, .cdk-overlay-popover, .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], gem-menu, [role='menu']";
+    const OVERLAY_NODE_SEL =
+      ".cdk-overlay-popover, .cdk-overlay-pane, .mat-mdc-menu-panel, [data-base-ui-portal], [data-floating-ui-portal], gem-menu, [role='menu']";
+
+    const nodeMatchesOverlay = (n: Node): boolean => {
+      if (n.nodeType !== 1) return false;
+      const el = n as Element;
+      return Boolean(el.matches?.(OVERLAY_NODE_SEL) || el.querySelector?.("gem-menu, .mat-mdc-menu-panel, [role='menu']"));
+    };
+
+    const isOverlayMutation = (r: MutationRecord): boolean => {
+      const t = r.target as Element | null;
+      if (t?.closest?.(OVERLAY_CONTAINER_SEL)) return true;
+      for (const n of Array.from(r.addedNodes)) {
+        if (nodeMatchesOverlay(n)) return true;
+      }
+      for (const n of Array.from(r.removedNodes)) {
+        if (nodeMatchesOverlay(n)) return true;
+      }
+      return false;
+    };
+
+    const mo = new MutationObserver((records) => {
+      if (mutating) return;
+      let urgentOverlay = false;
+      for (const r of records) {
+        const target = r.target as Element | null;
+        if (target?.closest?.(SKIP_MUTATION_SEL) && !target.closest?.("[role='menu'], gem-menu, .mat-mdc-menu-panel")) {
+          continue;
+        }
+        let hit = false;
+        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        if (!hit) {
+          for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        }
+        if (hit && isOverlayMutation(r)) {
+          urgentOverlay = true;
+          break;
+        }
+      }
+      if (urgentOverlay) {
+        // Defer HTML .cdk-overlay-popover menus to rAF so Angular finishes showPopover() + focus init
+        // before rows are hidden; classic .cdk-overlay-container menus can still clean synchronously.
+        const hasPopover = !!document.querySelector(".cdk-overlay-popover gem-menu, .cdk-overlay-popover [role='menu']");
+        const hasMountedRows = !!document.querySelector(`${RESPONSE_PANEL_SEL} ${RESPONSE_ROW_SEL}`);
+        if (!hasPopover && hasMountedRows) scan();
+        scheduleScan();
+      }
+    });
+
+    if (document.body) {
+      mo.observe(document.body, { childList: true, subtree: true });
+    }
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.responseActions, (bar) => {
+        syncInlineBar(bar);
+        const barMo = new MutationObserver(() => syncInlineBar(bar));
+        barMo.observe(bar, { childList: true, subtree: true });
+        return () => barMo.disconnect();
+      }),
+    );
+    syncInlineButtons();
+    scheduleScan();
+
+    ctx.on("gemini:route", () => syncInlineButtons());
+    ctx.on("gemini:response-end", () => syncInlineButtons());
+    ctx.on("settings:responseMenuCleaner", () => {
+      syncInlineButtons();
+      scheduleScan();
+    });
+
+    ctx.cleanup(() => {
+      mo.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+      document.querySelectorAll("[data-ggpp-rmc-ready]").forEach((el) => el.removeAttribute("data-ggpp-rmc-ready"));
+      document.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => el.remove());
+      document.querySelectorAll<HTMLElement>(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {
+        el.classList.remove("ggpp-rmc-hidden", "ggpp-rmc-moved-inline");
+        el.removeAttribute("aria-hidden");
+        const prevTab = el.getAttribute("data-ggpp-rmc-prev-tab");
+        if (prevTab !== null) {
+          if (prevTab === "") el.removeAttribute("tabindex");
+          else el.setAttribute("tabindex", prevTab);
+          el.removeAttribute("data-ggpp-rmc-prev-tab");
+        }
+        try {
+          (el as HTMLElement & { inert?: boolean }).inert = false;
+        } catch {}
+      });
+    });
+  },
+});

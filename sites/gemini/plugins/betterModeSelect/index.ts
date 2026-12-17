@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
-import { h, isEditable, nextFrame } from "../../../../src/lib/dom";
+import {h, isEditable, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi } from "../gemini";
+import { cleanModelName, extractModelTriggerName, readableText, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
 /** Pin models from Gemini's model picker as one-click chips next to it; Ctrl+M cycles the pinned ones. */
@@ -20,8 +20,244 @@ export interface ModelsApi {
   pickByName(name: string): Promise<boolean>;
 }
 
-const OPTION = "[data-test-id^='bard-mode-option-']";
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const OPTION = "[data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']";
+const CLOSED_OVERLAY_SEL = "[hidden], [aria-hidden='true'], [data-closed], [data-ending-style], [data-state='closed']";
+const NON_MODEL_MENU_SEL = "#ggpp-layer, #at-mentions-v2-panel, [id^='at-mentions-'], .simplified-input-menu, .toolbox-drawer-menu";
+
+function isOptionLocked(el: HTMLElement): boolean {
+  if ((el as HTMLButtonElement).disabled) return true;
+  if (el.getAttribute?.("aria-disabled") === "true") return true;
+  if (el.hasAttribute?.("disabled") || el.hasAttribute?.("data-disabled") || el.hasAttribute?.("data-locked")) return true;
+  return false;
+}
+
+function isMenuContainerClosed(menu: HTMLElement): boolean {
+  if (menu.hidden) return true;
+  if (menu.closest?.(CLOSED_OVERLAY_SEL)) return true;
+  if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+    try {
+      const cs = window.getComputedStyle(menu);
+      if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) return true;
+    } catch {
+      /* ignore in test stubs */
+    }
+  }
+  return false;
+}
+
+/**
+ * Derive a stable model option ID from `data-test-id` / `data-testid` when present,
+ * or safely fall back to a normalized slug from the cleaned model name (for Island UI
+ * `[role="menuitemradio"]` options that omit `data-test-id`).
+ */
+export function getModelOptionId(el: HTMLElement, cleanedName = ""): string {
+  const rawTestId =
+    el.dataset?.testId ??
+    el.getAttribute?.("data-test-id") ??
+    el.getAttribute?.("data-testid") ??
+    "";
+  if (rawTestId) {
+    const stripped = rawTestId.replace(/^bard-mode-option-/, "").trim();
+    if (stripped) return stripped;
+  }
+  const fallbackName = cleanedName || cleanModelName(readableText(el).split("\n")[0] ?? "");
+  const slug = fallbackName
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return slug || "model";
+}
+
+/**
+ * Find model picker option elements across both legacy Angular (`bard-mode-option-*`)
+ * and Island UI BaseUI/FloatingUI menus (`[role="menu"]` with `[role="menuitemradio"]` /
+ * `[role="menuitem"]` opened by the model trigger button).
+ */
+export function findModelMenuOptions(
+  root: ParentNode = document,
+  triggerEl?: HTMLElement | null,
+): HTMLElement[] {
+  if (!root || typeof root.querySelectorAll !== "function") return [];
+
+  const legacy = Array.from(root.querySelectorAll<HTMLElement>(OPTION)).filter(
+    (el) => !isOptionLocked(el) && !el.closest?.(CLOSED_OVERLAY_SEL),
+  );
+  if (legacy.length > 0) return legacy;
+
+  const btn =
+    triggerEl ??
+    (typeof root.querySelector === "function"
+      ? root.querySelector<HTMLElement>(
+          "[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], bard-mode-switcher button",
+        )
+      : null);
+  const triggerExpanded = Boolean(
+    btn &&
+      (btn.getAttribute?.("aria-expanded") === "true" ||
+        btn.hasAttribute?.("data-popup-open") ||
+        btn.getAttribute?.("data-state") === "open"),
+  );
+
+  const candidateMenus: HTMLElement[] = [];
+  const seenMenus = new Set<HTMLElement>();
+  const addMenu = (menu: HTMLElement | null | undefined) => {
+    if (!menu || seenMenus.has(menu)) return;
+    if (menu.closest?.(NON_MODEL_MENU_SEL) || isMenuContainerClosed(menu)) return;
+    seenMenus.add(menu);
+    candidateMenus.push(menu);
+  };
+
+  if (btn) {
+    const controlledIds = `${btn.getAttribute?.("aria-controls") ?? ""} ${btn.getAttribute?.("aria-owns") ?? ""}`
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    for (const id of controlledIds) {
+      const target =
+        typeof (root as Document).getElementById === "function"
+          ? (root as Document).getElementById(id)
+          : root.querySelector<HTMLElement>(`#${id}`);
+      if (!target) continue;
+      if (target.matches?.("[role='menu']")) addMenu(target);
+      else addMenu(target.querySelector?.<HTMLElement>("[role='menu']") ?? target);
+    }
+  }
+
+  if (triggerExpanded && candidateMenus.length === 0) {
+    for (const menu of Array.from(
+      root.querySelectorAll<HTMLElement>(
+        "[data-base-ui-portal] [role='menu'], [data-floating-ui-portal] [role='menu'], [role='menu']",
+      ),
+    )) {
+      addMenu(menu);
+    }
+  }
+
+  for (const menu of candidateMenus) {
+    const radios = Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitemradio']")).filter(
+      (el) => !isOptionLocked(el),
+    );
+    if (radios.length > 0) return radios;
+    const items = Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitem']")).filter(
+      (el) => !isOptionLocked(el),
+    );
+    if (items.length > 0) return items;
+  }
+
+  return [];
+}
+
+/**
+ * Center the model picker popup horizontally on the model trigger button,
+ * clamped safely inside the viewport, with a clean gap above (or below) the trigger.
+ */
+export function computeCenteredMenuPosition(
+  triggerRect: { left: number; width: number; top: number; bottom: number },
+  paneSize: { width: number; height: number },
+  viewport: { width: number; height: number },
+  gap = 8,
+  margin = 8,
+): { left: number; top?: number; bottom?: number } {
+  const triggerCenter = triggerRect.left + triggerRect.width / 2;
+  const idealLeft = Math.round(triggerCenter - paneSize.width / 2);
+  const maxLeft = Math.max(margin, Math.round(viewport.width - paneSize.width - margin));
+  const left = Math.max(margin, Math.min(idealLeft, maxLeft));
+
+  const spaceAbove = triggerRect.top - gap - margin;
+  const spaceBelow = viewport.height - triggerRect.bottom - gap - margin;
+  if (spaceAbove >= paneSize.height || spaceAbove >= spaceBelow) {
+    const bottom = Math.max(margin, Math.round(viewport.height - triggerRect.top + gap));
+    return { left, bottom };
+  }
+  const top = Math.max(margin, Math.round(triggerRect.bottom + gap));
+  return { left, top };
+}
+
+const CHEVRON_LIGATURE_RE =
+  /^(?:keyboard_arrow_down|keyboard_arrow_up|expand_more|expand_less|arrow_drop_down|arrow_drop_up|stat_minus_1|stat_1)$/i;
+
+/**
+ * Mark leaf icon spans inside Gemini's model picker trigger (e.g. Island UI's
+ * `<span>keyboard_arrow_down</span>`) so `body.ggpp-ms-no-chevron` can hide them reliably.
+ */
+export function markTriggerChevrons(root: ParentNode | null | undefined): number {
+  if (!root || typeof root.querySelectorAll !== "function") return 0;
+  let marked = 0;
+  for (const el of Array.from(root.querySelectorAll("span, i, mat-icon, gem-icon"))) {
+    const isLeaf = !el.children || el.children.length === 0;
+    const text = (el.textContent ?? "").trim();
+    if (isLeaf && CHEVRON_LIGATURE_RE.test(text)) {
+      if (el.getAttribute("data-ggpp-ms-chevron") !== "1") {
+        el.setAttribute("data-ggpp-ms-chevron", "1");
+      }
+      marked++;
+    } else if (el.getAttribute("data-ggpp-ms-chevron") === "1") {
+      el.removeAttribute("data-ggpp-ms-chevron");
+    }
+  }
+  return marked;
+}
+
+export interface ModelMenuTarget {
+  pane: HTMLElement;
+  menu: HTMLElement | null;
+  isPopper: boolean;
+}
+
+/**
+ * Resolve the legacy Angular CDK overlay pane that should receive centered fixed positioning.
+ * On Island UI (BaseUI / FloatingUI Popper), `[role="menu"]` has no `.cdk-overlay-pane` /
+ * `.cdk-overlay-popover` ancestor — we return `null` so BaseUI's native `autoUpdate`
+ * positioning loop is never fought or deadlocked by style overrides.
+ */
+export function resolveModelMenuTarget(optionEl: HTMLElement | null | undefined): ModelMenuTarget | null {
+  if (!optionEl || typeof optionEl.closest !== "function") return null;
+  const cdkPane = optionEl.closest<HTMLElement>(".cdk-overlay-pane, .cdk-overlay-popover");
+  if (!cdkPane) return null;
+  const menu = optionEl.closest<HTMLElement>("[role='menu']");
+  return { pane: cdkPane, menu, isPopper: false };
+}
+
+export function alignModelMenuTarget(
+  target: ModelMenuTarget,
+  btnRect: { left: number; width: number; top: number; bottom: number },
+  viewport: { width: number; height: number },
+  gap = 8,
+  margin = 8,
+): boolean {
+  if (target.isPopper || btnRect.width <= 0) return false;
+  const { pane, menu } = target;
+  const paneRect = pane.getBoundingClientRect();
+  const menuRect = menu && menu !== pane ? menu.getBoundingClientRect() : null;
+  const width = Math.max(paneRect.width, menuRect?.width ?? 0);
+  const height = Math.max(paneRect.height, menuRect?.height ?? 0, menu?.scrollHeight ?? 0);
+  if (width <= 0) return false;
+
+  const pos = computeCenteredMenuPosition(btnRect, { width, height }, viewport, gap, margin);
+  pane.style.setProperty("position", "fixed", "important");
+  pane.style.setProperty("margin", "0", "important");
+  pane.style.setProperty("inset", "auto", "important");
+  pane.style.setProperty("left", `${pos.left}px`, "important");
+  pane.style.setProperty("right", "auto", "important");
+  if (pos.bottom !== undefined) {
+    pane.style.setProperty("bottom", `${pos.bottom}px`, "important");
+    pane.style.setProperty("top", "auto", "important");
+  } else if (pos.top !== undefined) {
+    pane.style.setProperty("top", `${pos.top}px`, "important");
+    pane.style.setProperty("bottom", "auto", "important");
+  }
+  pane.setAttribute("data-ggpp-ms-aligned", "1");
+  return true;
+}
+
+export function shouldHideNativeTrigger(opts: {
+  hideNativeTrigger: boolean;
+  chipCount: number;
+  barConnected: boolean;
+  barDirectlyBeforeHost: boolean;
+}): boolean {
+  return !!opts.hideNativeTrigger && opts.chipCount > 0 && opts.barConnected && opts.barDirectlyBeforeHost;
+}
 
 export default definePlugin({
   id: "betterModeSelect",
@@ -35,6 +271,8 @@ export default definePlugin({
   liveSettings: true,
   settings: {
     hideNativeTrigger: { type: "boolean", label: "Hide model picker", description: "Hide Gemini's own model button when chips are shown. Thinking level stays reachable only through it.", default: false },
+    hideTriggerChevron: { type: "boolean", label: "Hide picker chevron", description: "Hide the expand/collapse chevron icon on Gemini's model button to save horizontal space.", default: true },
+    compactMenuWidth: { type: "boolean", label: "Compact model menu", description: "Remove excessive right-side whitespace in the model picker popup.", default: true },
     shortcut: { type: "boolean", label: "Ctrl+M", description: "Cycle pinned models with Ctrl+M.", default: true },
   },
   async start(ctx) {
@@ -42,67 +280,247 @@ export default definePlugin({
     const ui = ctx.use<UiApi>("ui");
     let catalog = await ctx.data.get<Mode[]>("catalog", []);
     let pins = await ctx.data.get<string[]>("pins", []);
-    const bars = new Set<HTMLElement>();
+    interface ModeMount {
+      sw: HTMLElement;
+      host: HTMLElement;
+      bar: HTMLElement;
+    }
+    const mounts = new Map<HTMLElement, ModeMount>();
 
     ctx.css(`
-      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, gem-menu) { opacity: 0 !important; pointer-events: none !important; }
-      .ggpp-ms { display: inline-flex; align-items: center; gap: 2px; margin-inline: 2px; }
+      body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover, gem-menu, [data-base-ui-portal], [data-floating-ui-portal], [role="menu"]) { opacity: 0 !important; pointer-events: none !important; }
+      .ggpp-ms { display: inline-flex; align-items: center; gap: 2px; margin-inline: 2px; pointer-events: auto; position: relative; z-index: 2; }
       .ggpp-ms:empty { display: none; }
       .ggpp-ms-chip {
-        all: unset; box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: 16px; cursor: pointer; white-space: nowrap;
-        font: 500 13px/32px "Google Sans", var(--ggpp-font); color: var(--gem-sys-color--on-surface-variant, currentColor);
+        all: unset; pointer-events: auto; box-sizing: border-box; height: 32px; padding: 0 10px; border-radius: 16px; cursor: pointer; white-space: nowrap;
+        font: 500 13px/32px "Google Sans", var(--ggpp-font); color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #9aa0a6));
       }
       .ggpp-ms-chip:hover { background: rgb(127 127 127 / 14%); }
       .ggpp-ms-chip[aria-pressed='true'] { color: #ff7a17; }
       .ggpp-ms-chip:focus-visible { outline: 2px solid var(--ggpp-accent); }
-      body.ggpp-ms-hide bard-mode-switcher { display: none !important; }
+      body.ggpp-ms-hide :is(bard-mode-switcher, .model-picker-container, [data-test-id="bard-mode-menu-button"], [data-testid="bard-mode-menu-button"])[data-ggpp-ms-hidden="1"],
+      body.ggpp-ms-hide [data-chat-composer-dock] :is(div, span):has(> :is([data-test-id="bard-mode-menu-button"], [data-testid="bard-mode-menu-button"])[data-ggpp-ms-hidden="1"]:only-child):not(:has(.ggpp-ms, [data-chat-composer-dock])) { display: none !important; }
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"],
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"],
+      body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
+      body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
+      body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="chevron"],
+      body.ggpp-ms-no-chevron button[data-testid="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
+      body.ggpp-ms-no-chevron button[data-testid="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
+      body.ggpp-ms-no-chevron button[data-testid="bard-mode-menu-button"] mat-icon[fonticon*="chevron"],
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] > .mat-icon:last-of-type:not(:first-of-type),
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] > svg:last-of-type:not(:first-of-type),
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] > .mat-icon:last-of-type:not(:first-of-type),
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] > svg:last-of-type:not(:first-of-type),
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="chevron" i],
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="arrow" i],
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="chevron" i],
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] :is(.mat-icon, svg)[class*="arrow" i] {
+        display: none !important; width: 0 !important; margin: 0 !important;
+      }
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"],
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] {
+        padding-inline: 10px !important; gap: 0 !important; min-width: 0 !important;
+      }
+      body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] .logo-pill-label-container,
+      body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] .logo-pill-label-container {
+        gap: 0 !important; padding-inline-end: 0 !important;
+      }
+      body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [role="menu"]:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [role="menu"]:has([data-testid^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]),
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]) {
+        min-width: 0 !important; width: auto !important;
+      }
+      body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) > .container,
+      body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]) > .container,
+      body.ggpp-ms-compact-menu .popover-menu:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [role="menu"]:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [role="menu"]:has([data-testid^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]),
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]),
+      body.ggpp-ms-compact-menu .mat-mdc-menu-panel:has([data-test-id^="bard-mode-option-"]),
+      body.ggpp-ms-compact-menu .mat-mdc-menu-content:has([data-test-id^="bard-mode-option-"]) {
+        min-width: 0 !important; width: max-content !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item,
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"],
+      body.ggpp-ms-compact-menu [data-testid^="bard-mode-option-"],
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]) [role="menuitemradio"],
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]) [role="menuitemradio"] {
+        min-width: 0 !important; padding-inline-end: 0 !important; margin-inline-end: 0 !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item-content,
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] gem-menu-item-content,
+      body.ggpp-ms-compact-menu [data-testid^="bard-mode-option-"] gem-menu-item-content {
+        min-width: 0 !important; padding-inline-end: 10px !important;
+      }
+      body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) .trailing-container:not(:has(*)),
+      body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"] .trailing-container:not(:has(*)),
+      body.ggpp-ms-compact-menu [data-testid^="bard-mode-option-"] .trailing-container:not(:has(*)) {
+        display: none !important; width: 0 !important; min-width: 0 !important;
+      }
+      @keyframes ggpp-ms-reveal-fallback {
+        to { opacity: 1; }
+      }
+      .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]),
+      .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]):not([data-ggpp-ms-aligned="1"]) {
+        opacity: 0;
+        animation: ggpp-ms-reveal-fallback 0s 120ms forwards;
+      }
       .ggpp-ms-row { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
       .ggpp-ms-row > span { flex: 1; min-width: 0; }
       .ggpp-ms-row small { display: block; color: var(--ggpp-fg-3); }
     `);
 
     const trigger = () => gemini.q(gemini.SEL.modeButton);
-    const currentName = () => trigger()?.getAttribute("aria-label")?.match(/currently\s+(.+)$/i)?.[1]?.trim() ?? trigger()?.innerText.trim() ?? "";
+    const currentName = () => extractModelTriggerName(trigger());
     const isCurrent = (m: Mode) => {
       const cur = currentName().toLowerCase();
       return !!cur && (m.name.toLowerCase() === cur || m.name.toLowerCase().endsWith(` ${cur}`));
     };
 
     function learn(items: HTMLElement[]) {
-      const found = items.map((el) => {
-        const lines = el.innerText.split("\n").map((l) => l.trim()).filter(Boolean);
-        return { id: el.dataset.testId!.replace("bard-mode-option-", ""), name: lines[0] ?? "", hint: lines.slice(1).join(" ") };
-      });
+      const seen = new Set<string>();
+      const found: Mode[] = [];
+      for (const el of items) {
+        const lines = readableText(el).split("\n").map((l) => cleanModelName(l)).filter(Boolean);
+        const name = lines[0] ?? "";
+        if (!name) continue;
+        const id = getModelOptionId(el, name);
+        if (!id || seen.has(id)) continue;
+        seen.add(id);
+        found.push({ id, name, hint: lines.slice(1).join(" ") });
+      }
       if (!found.length || JSON.stringify(found) === JSON.stringify(catalog)) return;
       catalog = found;
       pins = pins.filter((p) => catalog.some((m) => m.id === p));
       void ctx.data.set("catalog", catalog);
       render();
     }
-    // Learn the catalog whenever the picker is opened.
-    ctx.cleanup(gemini.watch(OPTION, () => void nextFrame(() => learn(gemini.qa(OPTION)))));
-
-    async function silently<T>(fn: () => Promise<T>): Promise<T | undefined> {
-      const btn = trigger();
-      if (!btn) return undefined;
-      document.body.classList.add("ggpp-ms-silent");
-      try {
-        btn.click();
-        return await fn();
-      } finally {
-        await sleep(30);
-        if (document.querySelector(OPTION)) {
-          document.querySelector<HTMLElement>(".cdk-overlay-backdrop")?.click();
-          document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-        }
-        await sleep(200);
-        document.body.classList.remove("ggpp-ms-silent");
+    let overlayRoot: HTMLElement | null = null;
+    const overlayObserverOpts: MutationObserverInit = {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style"],
+    };
+    let isAligning = false;
+    let overlayObserver: MutationObserver | null = null;
+    const observeOverlay = () => {
+      if (!overlayObserver || ctx.signal.aborted) return;
+      if (!overlayRoot || !overlayRoot.isConnected) {
+        overlayRoot = document.querySelector<HTMLElement>(".cdk-overlay-container");
       }
+      if (overlayRoot) {
+        overlayObserver.observe(overlayRoot, overlayObserverOpts);
+      }
+    };
+
+    function alignModelMenu(optionEl?: HTMLElement): boolean {
+      if (silentDepth > 0 || isAligning) return false;
+      const target = resolveModelMenuTarget(optionEl ?? gemini.q(OPTION));
+      if (!target) return false;
+      isAligning = true;
+      overlayObserver?.disconnect();
+      try {
+        const btn = trigger();
+        if (!btn) {
+          target.pane.setAttribute("data-ggpp-ms-aligned", "1");
+          return false;
+        }
+        return alignModelMenuTarget(
+          target,
+          btn.getBoundingClientRect(),
+          { width: window.innerWidth, height: window.innerHeight },
+        );
+      } finally {
+        isAligning = false;
+        observeOverlay();
+      }
+    }
+
+    // Synchronously align legacy CDK model picker panes before frame 0 paints,
+    // with re-entrancy lock + disconnect() guard so style writes never self-trigger.
+    overlayObserver = new MutationObserver(() => {
+      if (silentDepth > 0 || isAligning) return;
+      const opt = gemini.q(OPTION);
+      if (!opt || !resolveModelMenuTarget(opt)) return;
+      const aligned = alignModelMenu(opt);
+      if (!aligned) {
+        void nextFrame(() => {
+          const cur = gemini.q(OPTION);
+          if (cur && resolveModelMenuTarget(cur) && !alignModelMenu(cur)) {
+            resolveModelMenuTarget(cur)?.pane.setAttribute("data-ggpp-ms-aligned", "1");
+          }
+        });
+      }
+    });
+    observeOverlay();
+    ctx.cleanup(() => {
+      overlayObserver?.disconnect();
+      overlayObserver = null;
+    });
+
+    // Learn the catalog and re-verify alignment once options settle.
+    ctx.cleanup(
+      gemini.watch(`${OPTION}, [role="menu"] [role="menuitemradio"]`, (el) => {
+        if (el.closest(".cdk-overlay-container")) observeOverlay();
+        alignModelMenu(el);
+        void nextFrame(() => {
+          const opts = findModelMenuOptions(document, trigger());
+          if (opts.length) learn(opts);
+          if (!alignModelMenu(el)) {
+            resolveModelMenuTarget(el)?.pane.setAttribute("data-ggpp-ms-aligned", "1");
+          }
+        });
+        window.setTimeout(() => alignModelMenu(el), 60);
+      }),
+    );
+    window.addEventListener("resize", () => alignModelMenu(), { passive: true, signal: ctx.signal });
+
+    let silentQueue: Promise<unknown> = Promise.resolve();
+    let silentDepth = 0;
+    function silently<T>(fn: () => Promise<T>): Promise<T | undefined> {
+      const run = async (): Promise<T | undefined> => {
+        const btn = trigger();
+        if (!btn) return undefined;
+        silentDepth++;
+        document.body.classList.add("ggpp-ms-silent");
+        try {
+          btn.click();
+          return await fn();
+        } finally {
+          await sleep(30);
+          const btnExpanded =
+            btn.getAttribute("aria-expanded") === "true" ||
+            btn.hasAttribute("data-popup-open") ||
+            btn.getAttribute("data-state") === "open";
+          const hasOpenMenu = btnExpanded || findModelMenuOptions(document, btn).length > 0 || !!document.querySelector(OPTION);
+          if (hasOpenMenu) {
+            document.querySelector<HTMLElement>(".cdk-overlay-backdrop")?.click();
+            const esc = new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true });
+            document.dispatchEvent(esc);
+            if (btn.isConnected) {
+              btn.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
+            }
+          }
+          await sleep(200);
+          silentDepth = Math.max(0, silentDepth - 1);
+          if (silentDepth === 0) document.body.classList.remove("ggpp-ms-silent");
+        }
+      };
+      const next = silentQueue.then(run, run);
+      silentQueue = next.then(() => undefined, () => undefined);
+      return next;
     }
 
     async function waitOptions() {
       for (let i = 0; i < 30; i++) {
-        const items = gemini.qa(OPTION);
+        const items = findModelMenuOptions(document, trigger());
         if (items.length) return items;
         await sleep(50);
       }
@@ -113,13 +531,63 @@ export default definePlugin({
       await silently(async () => {
         const items = await waitOptions();
         learn(items);
-        items.find((el) => el.dataset.testId === `bard-mode-option-${id}`)?.click();
+        items
+          .find((el) => {
+            const name = cleanModelName(readableText(el).split("\n")[0] ?? "");
+            return getModelOptionId(el, name) === id;
+          })
+          ?.click();
       });
       setTimeout(render, 300);
     }
 
+    function clearHiddenMark(el: HTMLElement | null | undefined) {
+      if (el?.getAttribute("data-ggpp-ms-hidden") === "1") {
+        el.removeAttribute("data-ggpp-ms-hidden");
+      }
+    }
+
+    /** Ensure every tracked switcher still has its chip bar mounted directly before it and accurate hide state. */
+    function syncMounts() {
+      const list = pins.map((p) => catalog.find((m) => m.id === p)).filter((m): m is Mode => !!m);
+      let anyHidden = false;
+      for (const [sw, mount] of Array.from(mounts.entries())) {
+        if (!sw.isConnected) {
+          clearHiddenMark(mount.host);
+          clearHiddenMark(sw);
+          mount.bar.remove();
+          mounts.delete(sw);
+          continue;
+        }
+        const nextHost = sw.closest<HTMLElement>(".model-picker-container") ?? sw;
+        if (nextHost !== mount.host) {
+          clearHiddenMark(mount.host);
+          mount.host = nextHost;
+        }
+        if (mount.host.parentElement && (!mount.bar.isConnected || mount.host.previousElementSibling !== mount.bar)) {
+          mount.host.before(mount.bar);
+        }
+        const hideThis = shouldHideNativeTrigger({
+          hideNativeTrigger: !!ctx.settings.hideNativeTrigger,
+          chipCount: mount.bar.childElementCount,
+          barConnected: mount.bar.isConnected,
+          barDirectlyBeforeHost: mount.host.previousElementSibling === mount.bar,
+        });
+        if (hideThis && list.length > 0) {
+          mount.host.setAttribute("data-ggpp-ms-hidden", "1");
+          sw.setAttribute("data-ggpp-ms-hidden", "1");
+          anyHidden = true;
+        } else {
+          clearHiddenMark(mount.host);
+          clearHiddenMark(sw);
+        }
+      }
+      document.body.classList.toggle("ggpp-ms-hide", anyHidden);
+    }
+
     /** Cheap update of which chip is active, without rebuilding the chips. */
     function syncActive() {
+      syncMounts();
       for (const chip of document.querySelectorAll<HTMLElement>(".ggpp-ms-chip")) {
         const m = catalog.find((x) => x.id === chip.dataset.mode);
         if (m) chip.setAttribute("aria-pressed", String(isCurrent(m)));
@@ -129,8 +597,10 @@ export default definePlugin({
 
     function render() {
       const list = pins.map((p) => catalog.find((m) => m.id === p)).filter((m): m is Mode => !!m);
-      document.body.classList.toggle("ggpp-ms-hide", ctx.settings.hideNativeTrigger && list.length > 0);
-      bars.forEach((bar) =>
+      document.body.classList.toggle("ggpp-ms-no-chevron", ctx.settings.hideTriggerChevron);
+      markTriggerChevrons(trigger());
+      document.body.classList.toggle("ggpp-ms-compact-menu", ctx.settings.compactMenuWidth);
+      for (const { bar } of mounts.values()) {
         bar.replaceChildren(
           ...list.map((m) =>
             h(
@@ -149,37 +619,58 @@ export default definePlugin({
               m.name,
             ),
           ),
-        ),
-      );
+        );
+      }
+      syncMounts();
     }
 
     ctx.cleanup(
-      gemini.watch("bard-mode-switcher", (sw) => {
-        const host = sw.closest(".model-picker-container") ?? sw;
+      gemini.watch(`bard-mode-switcher, ${gemini.SEL.modeButton}`, (sw) => {
+        if (!sw.matches("bard-mode-switcher") && sw.closest("bard-mode-switcher")) return;
+        const host = sw.closest<HTMLElement>(".model-picker-container") ?? sw;
         const bar = h("span", { class: "ggpp-ms" });
         host.before(bar);
-        bars.add(bar);
+        const mount: ModeMount = { sw, host, bar };
+        mounts.set(sw, mount);
+        markTriggerChevrons(sw);
         render();
-        // Keep the active chip in sync with the picker label.
-        // Gemini may swap the whole button when the model changes, so watch the switcher subtree.
-        const mo = new MutationObserver(() => nextFrame(syncActive));
+        // Keep the active chip in sync with the picker label and re-attach bar if React/Angular reconciles it away on send.
+        const mo = new MutationObserver(() => {
+          markTriggerChevrons(sw);
+          void nextFrame(syncActive);
+        });
         mo.observe(sw, { attributes: true, attributeFilter: ["aria-label"], childList: true, subtree: true, characterData: true });
+        if (host.parentElement) {
+          mo.observe(host.parentElement, { childList: true });
+        }
         return () => {
           mo.disconnect();
+          clearHiddenMark(mount.host);
+          clearHiddenMark(sw);
           bar.remove();
-          bars.delete(bar);
+          mounts.delete(sw);
+          syncMounts();
         };
       }),
     );
-    ctx.cleanup(() => document.body.classList.remove("ggpp-ms-hide", "ggpp-ms-silent"));
+    ctx.on("gemini:send", () => void nextFrame(syncActive));
+    ctx.on("gemini:response-start", () => void nextFrame(syncActive));
+    ctx.on("gemini:response-end", () => void nextFrame(syncActive));
+    ctx.on("gemini:route", () => void nextFrame(syncActive));
+    ctx.cleanup(() => document.body.classList.remove("ggpp-ms-hide", "ggpp-ms-silent", "ggpp-ms-no-chevron", "ggpp-ms-compact-menu"));
     ctx.on("settings:betterModeSelect", render);
+    render();
 
     // Lets other plugins (BetterQueue) read and switch the model.
     ctx.provide("models", {
       current: () => catalog.find(isCurrent)?.name ?? currentName(),
       list: () => catalog,
       async pickByName(name: string) {
-        const m = catalog.find((x) => x.name === name);
+        const target = cleanModelName(name);
+        if (!target) return false;
+        const m =
+          catalog.find((x) => cleanModelName(x.name) === target) ??
+          catalog.find((x) => cleanModelName(x.name).toLowerCase() === target.toLowerCase());
         if (!m || isCurrent(m)) return !!m;
         await pick(m.id);
         return true;

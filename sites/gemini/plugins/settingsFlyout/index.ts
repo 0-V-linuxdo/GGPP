@@ -27,7 +27,12 @@ export default definePlugin({
     pluginShortcuts: { type: "boolean", label: "Plugin settings", description: "Show a submenu that opens a plugin's settings directly. Pick the plugins below.", default: true },
   },
   async start(ctx) {
-    const settingsUI = ctx.use<SettingsUiApi>("settingsUI");
+    let settingsUI = ctx.tryUse<SettingsUiApi>("settingsUI");
+    while (!settingsUI || typeof settingsUI.open !== "function") {
+      if (ctx.signal.aborted) throw new Error('Service "settingsUI" is not available');
+      await new Promise<void>((resolve) => ctx.setTimeout(resolve, 0));
+      settingsUI = ctx.tryUse<SettingsUiApi>("settingsUI");
+    }
     const ui = ctx.use<UiApi>("ui");
     /** Explicit choices; a plugin not listed is shown when it has settings. */
     let chosen = await ctx.data.get<Record<string, boolean>>("menuPlugins", {});
@@ -40,12 +45,8 @@ export default definePlugin({
       const out: MenuEntry[] = [];
       // Never leave the flyout empty.
       if (s.showOpenSettings || (!tabs.length && !plugins.length)) out.push({ label: "Open Settings", icon: I.settings, onClick: () => settingsUI.open() });
-      if (tabs.length) {
-        if (out.length) out.push({ separator: true });
-        out.push(...tabs);
-      }
+      if (tabs.length) out.push(...tabs);
       if (plugins.length) {
-        if (out.length) out.push({ separator: true });
         out.push({
           label: "Plugin settings",
           icon: I.puzzle,
@@ -64,6 +65,7 @@ export default definePlugin({
         icon: I.ggpp,
         order: -100,
         submenu: entries,
+        onSelect: () => settingsUI.open(),
       }),
     );
 

@@ -1,5 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { h } from "../../../../src/lib/dom";
+import { fetchExternalImageAsDataUrl, isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 
@@ -34,22 +35,58 @@ export default definePlugin({
     const gemini = ctx.use<GeminiApi>("gemini");
     const { displayName, avatarUrl, avatarSize } = ctx.settings;
     const name = displayName.trim();
-    const url = /^(https:|data:image\/)/.test(avatarUrl.trim()) ? avatarUrl.trim() : "";
+    const rawUrl = /^(https:|data:image\/)/.test(avatarUrl.trim()) ? avatarUrl.trim() : "";
+    let url = rawUrl && isCspAllowedGeminiImageUrl(rawUrl) ? rawUrl : "";
+    const AVATAR_BOX = `${gemini.SEL.accountFooter} :is(.mavatar-container, a[gem-open-account-menu] > div:first-child)`;
+    const AVATAR_IMG = `${AVATAR_BOX} img`;
+    const USER_NAME = `${gemini.SEL.accountFooter} :is(.mavatar-user-name, a[gem-open-account-menu] > div:nth-child(2) > span:first-child)`;
+    let disposed = false;
+    const syncAvatars = () => {
+      if (!url) return;
+      for (const img of gemini.qa<HTMLImageElement>(AVATAR_IMG)) {
+        if (img.src !== url) {
+          delete img.dataset.ggppFailed;
+          img.dataset.ggppOriginal ??= img.src;
+          img.src = url;
+        }
+      }
+    };
+    const pendingPreviewImgs = new Set<HTMLImageElement>();
+    if (rawUrl && !url) {
+      void fetchExternalImageAsDataUrl(rawUrl, { maxSize: SIZE, cropSquare: true })
+        .then((dataUrl) => {
+          if (disposed) return;
+          url = dataUrl;
+          syncAvatars();
+          for (const preview of pendingPreviewImgs) {
+            preview.src = url;
+            preview.style.display = "block";
+          }
+        })
+        .catch(() => {
+          // External URL failed to load; leave Google's avatar intact.
+        });
+    }
+    ctx.cleanup(() => {
+      disposed = true;
+      pendingPreviewImgs.clear();
+    });
 
     ctx.css(`
-      sidenav-mavatar-footer .mavatar-container { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
-      sidenav-mavatar-footer .mavatar-container img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
-      side-navigation-content.rail sidenav-mavatar-footer .mavatar-container { width: 32px !important; height: 32px !important; }
+      ${AVATAR_BOX} { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
+      ${AVATAR_IMG} { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
+      side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container,
+      [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX} { width: 32px !important; height: 32px !important; }
       ${
         name
-          ? `sidenav-mavatar-footer .mavatar-user-name { font-size: 0 !important; }
-      sidenav-mavatar-footer .mavatar-user-name::after { content: ${JSON.stringify(name)}; font-size: var(--gem-sys-typography-type-scale--body-m-font-size, 14px); }`
+          ? `${USER_NAME} { font-size: 0 !important; }
+      ${USER_NAME}::after { content: ${JSON.stringify(name)}; font-size: var(--gem-sys-typography-type-scale--body-m-font-size, 14px); }`
           : ""
       }
     `);
 
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.accountFooter} .mavatar-container img`, (img) => {
+      gemini.watch(AVATAR_IMG, (img) => {
         if (!url) return;
         const original = (img as HTMLImageElement).src;
         const swap = () => {
@@ -76,9 +113,10 @@ export default definePlugin({
     );
 
     // Gemini can swap the footer image without adding a new element; keep ours in place.
-    if (url) {
+    if (rawUrl) {
       ctx.setInterval(() => {
-        for (const img of gemini.qa<HTMLImageElement>(`${gemini.SEL.accountFooter} .mavatar-container img`)) {
+        if (!url) return;
+        for (const img of gemini.qa<HTMLImageElement>(AVATAR_IMG)) {
           if (img.src !== url && !img.dataset.ggppFailed) {
             img.dataset.ggppOriginal ??= img.src;
             img.src = url;
@@ -89,6 +127,7 @@ export default definePlugin({
 
     ctx.provide("panel:customSidebarIdentity", (panel: HTMLElement) => {
       const preview = h("img", { alt: "", src: url, style: { width: "64px", height: "64px", borderRadius: "50%", objectFit: "cover", display: url ? "block" : "none" } });
+      pendingPreviewImgs.add(preview);
       const drop = h(
         "div",
         {

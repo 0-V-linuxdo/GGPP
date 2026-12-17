@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { NavigatorApi } from "../betterNavigator";
 import type { GeminiApi } from "../gemini";
+import { readSidebarConversations, reconcileCachedConversations } from "../gemini/sidebarSync";
 import { STAR_ACTION_ROW_SELECTOR, shouldHideModelStar } from "../gemini/taskLayout";
 
 /** Star any message, see this chat's starred list from the top bar, and jump back to it. */
@@ -23,16 +24,27 @@ const ORANGE = "#ff7a17";
 export type StarHostLike = {
   querySelector(selectors: string): StarHostLike | null;
   readonly firstElementChild: StarHostLike | null;
+  matches?(selectors: string): boolean;
+  querySelectorAll?(selectors: string): ArrayLike<unknown>;
 };
 
 /** Prefer native button row; else legacy hosts in document order. */
 export function pickModelStarHost<T extends StarHostLike>(row: T): StarHostLike {
-  return (
+  const legacy =
     row.querySelector(".buttons-container-v2") ??
-    row.querySelector(".actions-container-v2, .response-actions") ??
-    row.firstElementChild ??
-    row
-  );
+    row.querySelector(".actions-container-v2, .response-actions");
+  if (legacy) return legacy;
+  const first = row.firstElementChild;
+  if (first) {
+    const hasDomChecks = typeof first.matches === "function" && typeof first.querySelectorAll === "function";
+    if (
+      !hasDomChecks ||
+      (!first.matches!("button, [role='button'], svg") && first.querySelectorAll!("button, [role='button']").length >= 2)
+    ) {
+      return first;
+    }
+  }
+  return row;
 }
 
 /** Remove btn; delete map entry only if it still references this btn. */
@@ -45,14 +57,49 @@ export function releaseStarButton<M, B extends { remove(): void }>(
   if (buttons.get(msg) === btn) buttons.delete(msg);
 }
 
+/** Prefer the inner hover toolbar (copy/edit) over a wrapping actions row. */
+export function pickUserStarHost<T extends StarHostLike>(row: T): StarHostLike {
+  return (
+    row.querySelector(".luminous-actions-container") ??
+    row.querySelector(".query-content-actions") ??
+    row
+  );
+}
+
+/** Place the star before Gemini's trailing flex spacer so it stays in the button cluster. */
+export function insertModelStarButton<
+  B,
+  S extends { before(node: B): void },
+  H extends { querySelector(selectors: string): S | null; append(node: B): void },
+>(host: H, btn: B): void {
+  const spacer = host.querySelector(".spacer");
+  if (spacer) spacer.before(btn);
+  else host.append(btn);
+}
+
+/** Re-home an existing star when a better inner toolbar appears later. */
+export function placeStarOnHost<
+  B extends { parentElement?: H | null; nextElementSibling?: unknown },
+  S extends { before(node: B): void },
+  H extends { querySelector(selectors: string): S | null; append(node: B): void },
+>(host: H, btn: B): void {
+  if (btn.parentElement === host) {
+    const spacer = host.querySelector(".spacer");
+    if (spacer && btn.nextElementSibling !== spacer) spacer.before(btn);
+    return;
+  }
+  insertModelStarButton(host, btn);
+}
+
 export default definePlugin({
   id: "messageStars",
   name: "MessageStars",
   description: "Star any message from its hover toolbar, then open this chat's starred list from the top bar to jump back.",
   tags: ["Messages"],
   icon: I.star,
-  updated: "2026-10-14",
+  updated: "2026-12-11",
   dependencies: ["gemini"],
+  enabledByDefault: true,
   settings: {
     showInHeader: { type: "boolean", label: "Starred list in top bar", description: "Show a star next to the conversation menu that opens this chat's starred messages.", default: true },
   },
@@ -67,17 +114,62 @@ export default definePlugin({
     });
     const save = () => ctx.data.set("stars", stars);
     const nav = () => ctx.tryUse<NavigatorApi>("navigator");
+    const seenSidebarIds = new Set<string>();
+
+    function syncStarsWithSidebar() {
+      if (!stars.length) return;
+      const snapshot = readSidebarConversations(document, gemini.SEL);
+      const res = reconcileCachedConversations(stars, {
+        getId: (s) => s.conversationId || null,
+        snapshot,
+        seenIds: seenSidebarIds,
+        currentConversationId: gemini.route().conversationId,
+      });
+      if (!res.changed) return;
+      stars = res.items;
+      void save();
+    }
 
     ctx.css(`
-      .ggpp-star-btn { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, currentColor); }
+      .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; flex-shrink: 0; align-self: center; width: 32px; height: 32px; border-radius: 9999px; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #8e918f)); }
+      .ggpp-star-glyph { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important; font-size: 20px; width: 20px; height: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; -webkit-font-smoothing: antialiased; user-select: none; }
+      .ggpp-star-glyph::before { content: attr(fonticon); }
+      :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
+      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(230, 230, 230); }
+      :where(body.light-theme, html.light-theme, [data-root-style="light"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
+      :where([data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(0, 0, 0, 0.55); }
+      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(255, 255, 255, 0.55); }
+      :where(body.light-theme, html.light-theme, [data-root-style="light"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(0, 0, 0, 0.55); }
+      :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap .ggpp-star-btn { width: 36px; height: 36px; color: rgb(31, 31, 31); }
+      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) .ggpp-stars-wrap .ggpp-star-btn { color: rgb(227, 227, 227); }
+      :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap .ggpp-star-glyph { font-size: 24px; width: 24px; height: 24px; line-height: 24px; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 24, "wght" 300; }
+      :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap.ggpp-has .ggpp-star-glyph { font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 24, "wght" 300; }
+      .ggpp-star-btn > * { pointer-events: none; }
       .ggpp-star-btn[hidden] { display: none; }
-      .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { background: rgb(127 127 127 / 14%); }
+      model-response message-actions.hide-action-bar,
+      .message-actions-hover-boundary message-actions.hide-action-bar,
+      .message-actions-hover-boundary .hide-action-bar,
+      [data-test-id="model-response"] [data-testid="chat-response-action-bar"] {
+        opacity: 1 !important;
+        visibility: visible !important;
+      }
+      user-query .ggpp-star-btn, [data-test-id="user-query"] .ggpp-star-btn { opacity: 0; pointer-events: none; }
+      user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, [data-test-id="user-query"]:hover [data-testid="user-turn-actions"] .ggpp-star-btn, [data-test-id="user-query"]:focus-within [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; }
+      @media (hover: none) { user-query .luminous-actions-container .ggpp-star-btn, user-query .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, [data-test-id="user-query"] [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; } }
+      .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { color: var(--gem-sys-color--on-surface, var(--ggpp-fg, currentColor)); background: var(--ggpp-hover, rgb(127 127 127 / 14%)); }
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }
       .ggpp-star-btn[aria-pressed="true"] svg { fill: currentColor; }
-      .ggpp-stars-wrap { position: relative; display: inline-flex; align-items: center; }
+      .ggpp-star-btn[aria-pressed="true"] .ggpp-star-glyph, .ggpp-stars-wrap.ggpp-has .ggpp-star-glyph { font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; }
+      .ggpp-stars-wrap { position: relative; display: inline-flex; align-items: center; pointer-events: auto; }
       .ggpp-stars-wrap.ggpp-has .ggpp-star-btn { color: ${ORANGE}; }
+      @media (max-width: 560px) { .ggpp-stars-wrap .ggpp-star-btn { width: 30px; height: 30px; } }
       .ggpp-stars-list {
-        position: fixed; z-index: 2147482600; width: min(18rem, 70vw); max-height: 60vh; overflow: auto; padding: 8px;
+        position: fixed; z-index: 2147482600; box-sizing: border-box; width: min(18rem, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; overflow-x: hidden; padding: 8px;
         border-radius: 12px; background: var(--ggpp-surface); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow); font: 13px/18px var(--ggpp-font);
       }
       .ggpp-stars-list[hidden] { display: none; }
@@ -119,6 +211,13 @@ export default definePlugin({
     }
 
     const buttons = new Map<HTMLElement, HTMLButtonElement>();
+    const createNativeStarGlyph = () =>
+      h("span", {
+        class: "ggpp-star-glyph notranslate lumi-symbols",
+        "aria-hidden": "true",
+        fonticon: "star",
+        "data-mat-icon-name": "star",
+      });
     function starButton(msg: HTMLElement) {
       const btn = h(
         "button",
@@ -130,7 +229,7 @@ export default definePlugin({
             toggle(msg);
           },
         },
-        icon(I.star, 18),
+        createNativeStarGlyph(),
       );
       buttons.set(msg, btn);
       syncButton(msg, btn);
@@ -139,21 +238,28 @@ export default definePlugin({
     function syncButton(msg: HTMLElement, btn: HTMLButtonElement) {
       const mid = idOf(msg);
       const on = !!mid && isStarred(mid);
+      const label = on ? "Unstar" : "Star";
       btn.setAttribute("aria-pressed", String(on));
-      btn.title = on ? "Unstar" : "Star";
-      btn.setAttribute("aria-label", btn.title);
+      btn.removeAttribute("title");
+      btn.setAttribute("data-ggpp-tooltip", label);
+      btn.setAttribute("data-ggpp-tooltip-pos", "below");
+      btn.setAttribute("aria-label", label);
     }
 
-    function starShouldHide(msg: HTMLElement, row: HTMLElement) {
+    function readChipRects() {
+      return gemini.qa(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip).map((chip) => {
+        const c = chip.getBoundingClientRect();
+        return { width: c.width, height: c.height, top: c.top, bottom: c.bottom, left: c.left, right: c.right };
+      });
+    }
+
+    function starShouldHide(msg: HTMLElement, row: HTMLElement, chips = readChipRects()) {
       const rr = row.getBoundingClientRect();
       const mr = msg.getBoundingClientRect();
       return shouldHideModelStar({
         action: { top: rr.top, bottom: rr.bottom, left: rr.left, right: rr.right },
         messageBottom: mr.bottom,
-        chips: gemini.qa(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip).map((chip) => {
-          const c = chip.getBoundingClientRect();
-          return { width: c.width, height: c.height, top: c.top, bottom: c.bottom, left: c.left, right: c.right };
-        }),
+        chips,
         viewportHeight: innerHeight,
       });
     }
@@ -164,34 +270,73 @@ export default definePlugin({
     }
 
     function syncStarVisibility() {
+      if (document.hidden || !buttons.size) return;
+      const chips = readChipRects();
+      const updates: [HTMLButtonElement, boolean][] = [];
       for (const [msg, btn] of buttons) {
         if (!msg.isConnected) continue;
         const row = starActionRow(msg, btn);
         if (!row) continue;
-        btn.hidden = starShouldHide(msg, row);
+        updates.push([btn, starShouldHide(msg, row, chips)]);
+      }
+      for (const [btn, hide] of updates) {
+        if (btn.hidden !== hide) btn.hidden = hide;
       }
     }
 
-    // Model replies: the action row under each reply.
+    function mountStar(
+      msg: HTMLElement,
+      host: HTMLElement,
+      hideAgainst: HTMLElement,
+      chips?: ReturnType<typeof readChipRects>,
+    ) {
+      let btn = buttons.get(msg);
+      if (!btn || !btn.isConnected) btn = starButton(msg);
+      placeStarOnHost(host, btn);
+      const hide = starShouldHide(msg, hideAgainst, chips);
+      if (btn.hidden !== hide) btn.hidden = hide;
+      return btn;
+    }
+
+    let navMarksRaf = 0;
+    const scheduleSyncNavMarks = () => {
+      if (navMarksRaf) return;
+      navMarksRaf = requestAnimationFrame(() => {
+        navMarksRaf = 0;
+        syncNavMarks();
+      });
+    };
+    ctx.cleanup(() => {
+      if (navMarksRaf) cancelAnimationFrame(navMarksRaf);
+    });
+
+    // Model replies: the action row under each reply. Re-home when the inner button row appears later.
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.modelResponse} message-actions`, (row) => {
+      gemini.watch(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2, ${gemini.SEL.modelResponse} [data-testid="chat-response-action-bar"]`, (row) => {
         const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse)!;
-        const host = pickModelStarHost(row) as HTMLElement;
-        const btn = starButton(msg);
-        host.append(btn);
-        btn.hidden = starShouldHide(msg, row);
-        return () => releaseStarButton(buttons, msg, btn);
+        const actions = row.closest("message-actions, [data-testid='chat-response-action-bar']") ?? row;
+        const host = pickModelStarHost(actions) as HTMLElement;
+        const btn = mountStar(msg, host, row);
+        scheduleSyncNavMarks();
+        return () => {
+          if (btn.parentElement === host) releaseStarButton(buttons, msg, btn);
+          scheduleSyncNavMarks();
+        };
       }),
     );
-    // Your prompts: the hover actions next to the bubble.
+    // Your prompts: the hover actions next to the bubble (skip empty synthetic subagent shells).
+    // Re-home if Gemini stamps the inner copy/edit bar after the outer wrap.
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions`, (row) => {
+      gemini.watch(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions, ${gemini.SEL.userQuery} [data-testid="user-turn-actions"]`, (row) => {
         const msg = row.closest<HTMLElement>(gemini.SEL.userQuery)!;
-        if (buttons.has(msg)) return;
-        const btn = starButton(msg);
-        row.append(btn);
-        btn.hidden = starShouldHide(msg, row);
-        return () => releaseStarButton(buttons, msg, btn);
+        if (!gemini.hasUserPromptContent(msg)) return;
+        const host = pickUserStarHost(row) as HTMLElement;
+        const btn = mountStar(msg, host, row);
+        scheduleSyncNavMarks();
+        return () => {
+          if (btn.parentElement === host) releaseStarButton(buttons, msg, btn);
+          scheduleSyncNavMarks();
+        };
       }),
     );
 
@@ -240,7 +385,8 @@ export default definePlugin({
                     class: "ggpp-star-btn",
                     type: "button",
                     "aria-pressed": "true",
-                    title: "Unstar",
+                    "data-ggpp-tooltip": "Unstar",
+                    "aria-label": "Unstar",
                     onclick: (e: Event) => {
                       e.stopPropagation();
                       stars = stars.filter((x) => x !== s);
@@ -258,11 +404,12 @@ export default definePlugin({
 
     function openList() {
       if (!wrap) return;
+      syncStarsWithSidebar();
       renderList();
       list.hidden = false;
       const r = wrap.getBoundingClientRect();
       const below = r.bottom + 6;
-      list.style.left = `${Math.max(8, r.right - list.offsetWidth)}px`;
+      list.style.left = `${Math.max(8, Math.min(r.right - list.offsetWidth, innerWidth - list.offsetWidth - 8))}px`;
       list.style.top = below + list.offsetHeight > innerHeight ? `${Math.max(8, r.top - 6 - list.offsetHeight)}px` : `${below}px`;
     }
     function closeList() {
@@ -274,7 +421,7 @@ export default definePlugin({
       ctx.cleanup(
         gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
           if (more.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`)) return;
-          const btn = h("button", { class: "ggpp-star-btn", type: "button", title: "Starred messages", "aria-label": "Starred messages" }, icon(I.star, 18));
+          const btn = h("button", { class: "ggpp-star-btn", type: "button", "aria-label": "Starred messages" }, createNativeStarGlyph());
           wrap = h("span", { class: "ggpp-stars-wrap" }, btn);
           const w = wrap;
           more.before(w);
@@ -322,22 +469,86 @@ export default definePlugin({
       wrap?.classList.toggle("ggpp-has", stars.some((s) => s.conversationId === conv()));
     }
 
+    function syncNavMarks() {
+      const marked = new Set(
+        gemini
+          .messages()
+          .filter((m) => {
+            const id = idOf(m.el);
+            return !!id && isStarred(id);
+          })
+          .map((m) => m.el),
+      );
+      nav()?.setMarks(marked);
+    }
+
+    function relocateStars() {
+      for (const [msg, btn] of [...buttons]) {
+        if (!msg.isConnected) releaseStarButton(buttons, msg, btn);
+      }
+      const chips = readChipRects();
+      for (const row of gemini.qa(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2, ${gemini.SEL.modelResponse} [data-testid="chat-response-action-bar"]`)) {
+        const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse);
+        if (!msg) continue;
+        const actions = row.closest("message-actions, [data-testid='chat-response-action-bar']") ?? row;
+        const host = pickModelStarHost(actions) as HTMLElement;
+        mountStar(msg, host, row, chips);
+      }
+      for (const row of gemini.qa(`${gemini.SEL.userQuery} .luminous-actions-container, ${gemini.SEL.userQuery} .query-content-actions, ${gemini.SEL.userQuery} [data-testid="user-turn-actions"]`)) {
+        const msg = row.closest<HTMLElement>(gemini.SEL.userQuery);
+        if (!msg || !gemini.hasUserPromptContent(msg)) continue;
+        const host = pickUserStarHost(row) as HTMLElement;
+        mountStar(msg, host, row, chips);
+      }
+    }
+
     function refresh() {
+      syncStarsWithSidebar();
       buttons.forEach((btn, msg) => syncButton(msg, btn));
+      relocateStars();
       syncStarVisibility();
       syncHeader();
       if (!list.hidden) renderList();
-      const marked = new Set(gemini.messages().filter((m) => { const id = idOf(m.el); return !!id && isStarred(id); }).map((m) => m.el));
-      nav()?.setMarks(marked);
+      syncNavMarks();
     }
     ctx.on("gemini:route", () => {
       closeList();
       setTimeout(refresh, 300);
     });
     ctx.on("plugin:started", (id: string) => id === "betterNavigator" && refresh());
-    document.addEventListener("scroll", syncStarVisibility, { capture: true, passive: true, signal: ctx.signal });
-    window.addEventListener("resize", syncStarVisibility, { signal: ctx.signal });
-    ctx.setInterval(syncStarVisibility, 1000);
+    let starVisRaf = 0;
+    const scheduleSyncStarVisibility = () => {
+      if (starVisRaf || document.hidden) return;
+      starVisRaf = requestAnimationFrame(() => {
+        starVisRaf = 0;
+        syncStarVisibility();
+      });
+    };
+    ctx.cleanup(() => {
+      if (starVisRaf) cancelAnimationFrame(starVisRaf);
+    });
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip, () => {
+        scheduleSyncStarVisibility();
+        return () => scheduleSyncStarVisibility();
+      }),
+    );
+    ctx.on("gemini:response-end", () => {
+      relocateStars();
+      scheduleSyncStarVisibility();
+    });
+    document.addEventListener("scroll", scheduleSyncStarVisibility, { capture: true, passive: true, signal: ctx.signal });
+    window.addEventListener("resize", scheduleSyncStarVisibility, { signal: ctx.signal });
+    // Low-frequency fallback: skip when idle and all mounted buttons remain connected.
+    ctx.setInterval(() => {
+      if (document.hidden || !buttons.size) return;
+      for (const [msg, btn] of buttons) {
+        if (!msg.isConnected || !btn.isConnected) {
+          relocateStars();
+          return;
+        }
+      }
+    }, 5000);
     setTimeout(refresh, 500);
     ctx.cleanup(() => nav()?.setMarks(new Set()));
   },

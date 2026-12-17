@@ -1,9 +1,10 @@
 import { definePlugin } from "../../shims/types";
-import { h, isEditable, nextFrame } from "../../../../src/lib/dom";
+import { h, isEditable } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { GeminiApi, Message } from "../gemini";
-import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, type ImmersiveChipSignal } from "../gemini/taskLayout";
+import { CANVAS_WINDOW_SELECTOR, FOREIGN_TIMELINE_SELECTOR, IMMERSIVE_HOST_SELECTOR, foreignTimelineHideCss, immersiveChromeHideCss, isImmersiveOpen, liveNavigatorIndex, looksLikeCanvasCloseControl, shouldHideRailForImmersive, type ImmersiveChipSignal } from "../gemini/taskLayout";
+import { computeNavRailLayout, filterNavMessages, isPermissionWaitText, navLabelText } from "./navItems";
 
 /**
  * A Notion-style outline of the conversation: a tick rail at the right edge of
@@ -29,7 +30,7 @@ export default definePlugin({
   tags: ["Navigation"],
   icon: I.scroll,
   enabledByDefault: true,
-  updated: "2026-10-14",
+  updated: "2026-12-08",
   dependencies: ["gemini"],
   settings: {
     showAssistant: { type: "boolean", label: "Show replies", description: "List Gemini's replies in the outline, not only your messages.", default: true },
@@ -50,15 +51,17 @@ export default definePlugin({
     const { showAssistant, jumpEffect } = ctx.settings;
     let items: Message[] = [];
     let current = -1;
+    let currentEl: HTMLElement | null = null;
     let lockUntil = 0;
     let marks = new Set<HTMLElement>();
-    const labels = new WeakMap<HTMLElement, string>();
+    const labels = new WeakMap<HTMLElement, { raw: string; out: string }>();
 
     ctx.css(`
       .ggpp-nav-rail {
-        position: fixed; z-index: 30; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
+        position: fixed; z-index: 900; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: flex-end;
         width: 2.5rem; transform: translateY(-50%);
       }
+      .ggpp-nav-rail *, .ggpp-nav-rail *::before, .ggpp-nav-rail *::after { box-sizing: border-box; }
       .ggpp-nav-rail[hidden] { display: none; }
       ${foreignTimelineHideCss()} { display: none !important; }
       ${immersiveChromeHideCss()} { display: none !important; }
@@ -69,8 +72,18 @@ export default definePlugin({
       .ggpp-nav-tick.ggpp-live::after { background: none; border-top: 1px dashed var(--ggpp-fg-2); }
       .ggpp-nav-tick.ggpp-marked::after { background: #f59e0b; height: 2px; }
       .ggpp-nav-tick:focus-visible { outline: 2px solid var(--ggpp-accent); }
+      .ggpp-nav-rail::before { content: ""; position: absolute; top: -1rem; bottom: -1rem; left: -0.75rem; width: 0.75rem; pointer-events: none; }
+      .ggpp-nav-rail:hover::before, .ggpp-nav-rail:focus-within::before, .ggpp-nav-rail.ggpp-open::before { pointer-events: auto; }
+      .ggpp-nav-rail.ggpp-nav-compact { width: 0.875rem; padding-right: 1px; opacity: .55; transition: opacity .15s; }
+      .ggpp-nav-rail.ggpp-nav-compact:hover, .ggpp-nav-rail.ggpp-nav-compact:focus-within, .ggpp-nav-rail.ggpp-nav-compact.ggpp-open { opacity: 1; }
+      .ggpp-nav-rail.ggpp-nav-compact::before { left: -0.375rem; width: 0.375rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick { width: 0.875rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick::after { width: .25rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick[data-role="model"]::after { width: .4375rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-tick.ggpp-cur::after { width: .625rem; }
+      .ggpp-nav-rail.ggpp-nav-compact .ggpp-nav-menu { right: 1.05rem; width: min(16.5rem, calc(100vw - 2rem)); max-height: min(62vh, calc(100vh - 7rem)); }
       .ggpp-nav-menu {
-        position: absolute; right: 2.75rem; top: 50%; width: min(18rem, 70vw); max-height: 70vh; overflow: auto;
+        position: absolute; right: 2.75rem; top: 50%; width: min(18rem, calc(100vw - 4rem)); max-height: 70vh; overflow-y: auto; overflow-x: hidden;
         padding: 8px; border-radius: 12px; background: var(--ggpp-surface); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow);
         font: 13px/18px var(--ggpp-font); opacity: 0; pointer-events: none; transform: translate(6px, -50%); transition: opacity .2s, transform .2s;
       }
@@ -79,7 +92,7 @@ export default definePlugin({
       .ggpp-nav-row { all: unset; box-sizing: border-box; display: flex; gap: 8px; width: 100%; padding: 5px 8px; border-radius: 8px; border: 1px solid transparent; cursor: pointer; }
       .ggpp-nav-row:hover, .ggpp-nav-row.ggpp-aim { background: var(--ggpp-hover); }
       .ggpp-nav-row.ggpp-cur { border-color: var(--ggpp-accent); }
-      .ggpp-nav-row span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ggpp-nav-row span:last-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ggpp-nav-flash { outline: 2px solid var(--ggpp-accent) !important; outline-offset: 4px; border-radius: 12px; transition: outline-color .3s; }
       @media (prefers-reduced-motion: reduce) {
         .ggpp-nav-tick::after, .ggpp-nav-menu { transition: none; }
@@ -97,16 +110,21 @@ export default definePlugin({
 
     function label(m: Message) {
       const cached = labels.get(m.el);
-      if (cached && !(m.role === "model" && gemini.isGenerating())) return cached;
-      let text = m.text.replace(/\s+/g, " ").trim();
-      if (!text) text = m.el.querySelector("img") ? "Image" : m.el.querySelector("uploader-file-preview, .file-preview-container *") ? "Attachment" : m.role === "model" && gemini.isGenerating() ? "Writing…" : "…";
+      if (cached && cached.raw === m.text && !(m.role === "model" && gemini.isGenerating())) return cached.out;
+      let text = navLabelText(m.text);
+      const isFallback = !text;
+      if (!text) text = m.el.querySelector("img") ? "Image" : m.el.querySelector("uploader-file-preview, .file-preview-container *, [data-testid*='file-preview' i], [data-testid*='attachment' i]") ? "Attachment" : m.role === "model" && gemini.isGenerating() ? "Writing…" : "…";
       const out = truncate(text, 61);
-      labels.set(m.el, out);
+      if (!isFallback || out === "Image" || out === "Attachment") {
+        labels.set(m.el, { raw: m.text, out });
+      }
       return out;
     }
 
-    function collect() {
-      items = gemini.messages().filter((m) => showAssistant || m.role === "user");
+    function collect(): Message[] {
+      const all = gemini.messages();
+      items = filterNavMessages(all, { showAssistant, generating: gemini.isGenerating() });
+      return all;
     }
 
     function hostOpenSignal(el: HTMLElement): ImmersiveChipSignal {
@@ -121,31 +139,63 @@ export default definePlugin({
       return {
         hasInlinePreview: !!pr && pr.width > 0 && pr.height > 0,
         hasCloseControl,
-        rect: { width: r.width, height: r.height, top: r.top, bottom: r.bottom },
+        rect: { width: r.width, height: r.height, top: r.top, bottom: r.bottom, left: r.left, right: r.right },
       };
     }
 
-    function immersiveOpen() {
+    function collectImmersiveChips(): ImmersiveChipSignal[] {
+      return gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map(hostOpenSignal);
+    }
+
+    function immersiveOpen(chips = collectImmersiveChips()) {
       const chatWindow = gemini.q(gemini.SEL.chatWindow);
       return isImmersiveOpen({
         chatWindowHasCanvasStyling: !!gemini.q(gemini.SEL.canvasWindow ?? CANVAS_WINDOW_SELECTOR) || !!chatWindow?.classList.contains("lm-canvas-styling"),
-        chips: gemini.qa(gemini.SEL.immersiveHost ?? IMMERSIVE_HOST_SELECTOR).map(hostOpenSignal),
+        chips,
         viewportHeight: innerHeight,
       });
     }
 
-    function syncImmersiveClass(open = immersiveOpen()) {
+    function railBlockedByImmersive(chips = collectImmersiveChips()) {
+      const scroller = gemini.scroller();
+      if (!scroller) return immersiveOpen(chips);
+      const r = scroller.getBoundingClientRect();
+      if (r.width < 1 || r.height < 1) return true;
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      const composer = gemini.composer()?.getBoundingClientRect();
+      const bottom = composer && composer.top > r.top ? composer.top : r.bottom;
+      const left = r.right - 2.5 * rem - 0.75 * rem;
+      return shouldHideRailForImmersive({
+        railRect: { left, right: left + 2.5 * rem, top: Math.max(r.top, 0), bottom },
+        chips,
+        viewportHeight: innerHeight,
+      });
+    }
+
+    function syncImmersiveClass(chips = collectImmersiveChips()) {
+      const open = immersiveOpen(chips);
       document.documentElement.classList.toggle("ggpp-immersive-open", open);
       document.body?.classList.toggle("ggpp-immersive-open", open);
       return open;
     }
 
     function render() {
-      collect();
-      const open = syncImmersiveClass();
-      rail.hidden = items.length < 2 || open;
+      const allMessages = collect();
+      syncObservedScroller();
+      if (currentEl) {
+        const found = items.findIndex((m) => m.el === currentEl);
+        if (found >= 0) current = found;
+        else if (current >= items.length) current = items.length - 1;
+      } else if (current >= items.length) {
+        current = items.length - 1;
+      }
+      const chips = collectImmersiveChips();
+      syncImmersiveClass(chips);
+      hiddenByViewport = false;
+      rail.hidden = items.length < 2 || railBlockedByImmersive(chips);
       if (rail.hidden) return;
-      const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating());
+      const waiting = allMessages.some((m) => isPermissionWaitText(m.text));
+      const liveIdx = liveNavigatorIndex(items.length, gemini.isGenerating() && !waiting);
       const live = liveIdx >= 0 ? items[liveIdx] : undefined;
       ticks.replaceChildren(
         ...items.map((m, i) =>
@@ -173,22 +223,31 @@ export default definePlugin({
       place();
     }
 
+    let hiddenByViewport = false;
+
     function place() {
       if (items.length < 2) {
+        hiddenByViewport = false;
         rail.hidden = true;
         return;
       }
-      if (syncImmersiveClass()) {
+      const chips = collectImmersiveChips();
+      syncImmersiveClass(chips);
+      if (railBlockedByImmersive(chips)) {
+        hiddenByViewport = false;
         rail.hidden = true;
         return;
       }
-      if (rail.hidden) {
+      if (rail.hidden && !hiddenByViewport) {
         render();
         return;
       }
       const scroller = gemini.scroller();
-      if (!scroller || rail.hidden) return;
+      syncObservedScroller(scroller);
+      if (!scroller) return;
       const r = scroller.getBoundingClientRect();
+      const innerWidthPx = scroller.clientWidth > 0 ? Math.min(r.width, scroller.clientWidth) : r.width;
+      const innerRight = r.left + innerWidthPx;
       const composer = gemini.composer()?.getBoundingClientRect();
       const bottom = composer && composer.top > r.top ? composer.top : r.bottom;
       const height = bottom - Math.max(r.top, 0);
@@ -197,12 +256,41 @@ export default definePlugin({
       const fit = Math.max(2, Math.min(per * rem, (height - 32) / items.length));
       rail.dataset.ticks = String(items.length);
       rail.style.setProperty("--ggpp-tick-h", `${fit}px`);
-      let left = r.right - 2.5 * rem - 0.75 * rem;
+      let contentRight: number | null = null;
+      for (const it of items) {
+        const mr = it.el.getBoundingClientRect();
+        if (mr.width > 0 && mr.bottom > 0 && mr.top < (innerHeight || 9999)) {
+          contentRight = contentRight == null ? mr.right : Math.max(contentRight, mr.right);
+        }
+      }
+      const layout = computeNavRailLayout({
+        scrollerRight: innerRight,
+        scrollerWidth: innerWidthPx,
+        contentRight,
+        rem,
+      });
+      rail.classList.toggle("ggpp-nav-compact", layout.compact);
+      if (layout.hidden) {
+        hiddenByViewport = true;
+        rail.hidden = true;
+        return;
+      }
+      if (hiddenByViewport) {
+        hiddenByViewport = false;
+        rail.hidden = false;
+        if (ticks.childElementCount !== items.length) {
+          render();
+          return;
+        }
+      }
+      if (rail.hidden) return;
+      let left = layout.left;
+      const railW = layout.width;
       // Other extensions (e.g. Gemini Voyager's timeline) put their own rail at the same edge; sit beside it.
       for (const other of document.querySelectorAll<HTMLElement>(".gemini-timeline-bar, [class*='timeline-bar']")) {
         if (rail.contains(other)) continue;
         const o = other.getBoundingClientRect();
-        if (o.width && o.left < left + 2.5 * rem && o.right > left) left = o.left - 2.5 * rem - 8;
+        if (o.width && o.left < left + railW && o.right > left) left = Math.max(0, o.left - railW - 8);
       }
       rail.style.left = `${left}px`;
       // Keep every tick on screen: clamp the centred rail inside the visible chat area.
@@ -220,6 +308,7 @@ export default definePlugin({
     }
 
     function setCurrent(i: number) {
+      currentEl = items[i]?.el ?? null;
       if (i === current) return;
       current = i;
       ticks.querySelector(".ggpp-cur")?.classList.remove("ggpp-cur");
@@ -246,7 +335,7 @@ export default definePlugin({
 
     function flash(el: HTMLElement) {
       if (jumpEffect === "none") return;
-      const target = el.querySelector<HTMLElement>(".user-query-bubble-with-background, .markdown-main-panel") ?? el;
+      const target = el.querySelector<HTMLElement>(".user-query-bubble-with-background, [data-testid='user-prompt-bubble'], .markdown-main-panel, [data-model-response-turn-id]") ?? el;
       target.classList.add("ggpp-nav-flash");
       const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1000 : 2000;
       setTimeout(() => target.classList.remove("ggpp-nav-flash"), ms);
@@ -277,6 +366,31 @@ export default definePlugin({
     }
     const jumpIndex = (i: number) => items[i] && jump(items[i].el);
 
+    let placeRaf = 0;
+    const schedulePlace = () => {
+      if (placeRaf || document.hidden) return;
+      placeRaf = requestAnimationFrame(() => {
+        placeRaf = 0;
+        place();
+      });
+    };
+    ctx.cleanup(() => {
+      if (placeRaf) cancelAnimationFrame(placeRaf);
+    });
+
+    let observedScroller: HTMLElement | null = null;
+    const resizeObserver = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => schedulePlace()) : null;
+    const syncObservedScroller = (scroller: HTMLElement | null = gemini.scroller()) => {
+      if (!resizeObserver || scroller === observedScroller) return;
+      if (observedScroller) resizeObserver.unobserve(observedScroller);
+      observedScroller = scroller;
+      if (scroller) resizeObserver.observe(scroller);
+    };
+    ctx.cleanup(() => {
+      resizeObserver?.disconnect();
+      observedScroller = null;
+    });
+
     let pendingRender = false;
     const scheduleRender = () => {
       if (pendingRender) return;
@@ -294,13 +408,31 @@ export default definePlugin({
     ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => (scheduleRender(), scheduleRender)));
     ctx.on("gemini:route", () => {
       current = -1;
+      currentEl = null;
+      syncObservedScroller();
       scheduleRender();
     });
     ctx.on("gemini:generating", scheduleRender);
-    ctx.on("gemini:response-end", () => setTimeout(render, 300));
-    document.addEventListener("scroll", () => nextFrame(track), { capture: true, passive: true, signal: ctx.signal });
-    window.addEventListener("resize", place, { signal: ctx.signal });
-    ctx.setInterval(place, 1000);
+    ctx.on("gemini:response-end", () => setTimeout(() => { render(); track(); }, 300));
+    let trackRaf = false;
+    const scheduleTrack = () => {
+      if (trackRaf) return;
+      trackRaf = true;
+      requestAnimationFrame(() => {
+        trackRaf = false;
+        track();
+      });
+    };
+    document.addEventListener(
+      "scroll",
+      (e) => {
+        const t = e.target;
+        if (t !== document && t !== document.documentElement && t !== document.body && t !== gemini.scroller()) return;
+        scheduleTrack();
+      },
+      { capture: true, passive: true, signal: ctx.signal },
+    );
+    window.addEventListener("resize", schedulePlace, { signal: ctx.signal });
 
     async function toEdge(top: boolean) {
       const scroller = gemini.scroller();
@@ -308,17 +440,20 @@ export default definePlugin({
       let cancelled = false;
       const cancel = () => (cancelled = true);
       for (const ev of ["wheel", "pointerdown", "touchstart"]) scroller.addEventListener(ev, cancel, { once: true, passive: true });
-      if (!top) {
-        scroller.scrollTop = scroller.scrollHeight;
-        return;
-      }
-      // Gemini loads older turns when the top is reached; keep going until nothing new arrives.
+      const edgeNode = () => {
+        const turns = gemini.qa(gemini.SEL.conversationTurn);
+        return top ? (turns[0] ?? null) : (turns[turns.length - 1] ?? null);
+      };
+      // Gemini virtualizes turns in both directions; keep scrolling until neither scrollHeight nor the edge turn changes.
       for (let tries = 0; tries < 40 && !cancelled; tries++) {
-        const before = scroller.scrollHeight;
-        scroller.scrollTop = 0;
-        await new Promise((r) => setTimeout(r, 400));
-        if (scroller.scrollHeight === before) break;
+        const beforeH = scroller.scrollHeight;
+        const beforeEdge = edgeNode();
+        scroller.scrollTop = top ? 0 : scroller.scrollHeight;
+        await new Promise((r) => setTimeout(r, 380));
+        if (scroller.scrollHeight === beforeH && edgeNode() === beforeEdge) break;
       }
+      if (!cancelled && !top) scroller.scrollTop = scroller.scrollHeight;
+      track();
     }
 
     document.addEventListener(
@@ -346,11 +481,18 @@ export default definePlugin({
       { signal: ctx.signal },
     );
 
+    function syncMarkClasses() {
+      const count = Math.min(items.length, ticks.children.length);
+      for (let i = 0; i < count; i++) {
+        ticks.children[i].classList.toggle("ggpp-marked", marks.has(items[i].el));
+      }
+    }
+
     ctx.provide("navigator", {
       jump,
       setMarks(m) {
         marks = m;
-        render();
+        syncMarkClasses();
       },
     } satisfies NavigatorApi);
     render();

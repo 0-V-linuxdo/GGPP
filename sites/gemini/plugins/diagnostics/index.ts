@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { Kernel } from "../../shims/kernel";
+import type { KernelFacade as Kernel } from "../../runtime";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
@@ -55,25 +55,14 @@ export default definePlugin({
       title: gemini.title(),
       messages: gemini.messages().length,
       anchors: Object.fromEntries(ANCHORS.map((k) => [k, gemini.qa(gemini.SEL[k]).length])),
-      network: netLog,
       pageNetwork: pageNet,
       plugins: kernel.plugins().map((p) => `${p.def.id}:${p.state}${p.error ? ` (${p.error})` : ""}`),
     });
-    let netLog: string[] = [];
     let pageNet: string[] = [];
     ctx.on("net:log", (entries: string[]) => (pageNet = entries));
-    const pullNet = async () => {
-      if (__GGPP_TARGET__ !== "extension") return;
-      try {
-        netLog = await (globalThis as any).browser.runtime.sendMessage({ type: "ggpp:net-log" });
-      } catch (e) {
-        netLog = [`unavailable: ${e}`];
-      }
-    };
     ctx.provide("panel:diagnostics", async (el: HTMLElement) => {
       // Ask the page-world hook for its request log (it answers with a ggpp:net "log" event).
       window.dispatchEvent(new CustomEvent("ggpp:net-log-request"));
-      await pullNet();
       await new Promise((r) => setTimeout(r, 150));
       const pre = h("pre", { style: { whiteSpace: "pre-wrap", fontSize: "12px", maxHeight: "40vh", overflow: "auto", margin: "0" } }, JSON.stringify(report(), null, 2));
       el.append(

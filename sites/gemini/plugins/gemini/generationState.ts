@@ -1,0 +1,920 @@
+import { isVisible } from "../../../../src/lib/dom";
+
+const SUBAGENT_ZERO_RUNNING_RE =
+  /\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b|(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中)|\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)/i;
+
+const SUBAGENT_NEGATED_OR_ENDED_RE =
+  /\b(?:no|not|without|zero)\s+(?:[\w-]+\s+){0,2}(?:subagents?|background\s+tasks?|tasks?)\b|\b(?:finished|stopped|cancelled|canceled|failed|done)\s+(?:working\s+in\s+the\s+background|running\s+tasks?\s+in\s+parallel|running\s+(?:\d+\s+)?subagents?|background\s+tasks?)\b|(?:没有|沒有|无|無|暂无|暫無)\s*(?:任何)?(?:子代理|后台任务|背景任務)|(?:已停止|已取消|已结束|已結束|不再)\s*(?:后台处理|背景處理|后台任务|背景任務|并行运行|並行執行|运行|運行)/i;
+
+export const SUBAGENT_RUNNING_RE =
+  /^(?!.*\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b)(?!.*(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中))(?!.*\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)).*(?:\b(?:[1-9]\d*(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+)?subagents?\s+(?:running|in\s+progress)\b|\brunning\s+[1-9]\d*\s+subagents?\b|\brunning\s+tasks?\s+in\s+parallel\b|\bworking\s+in\s+the\s+background\b|\bbackground\s+tasks?\s+(?:running|in\s+progress)\b|(?:[1-9]\d*(?:\s*\/\s*\d+)?\s*[个個]\s*)?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|正在[运運]行\s*[1-9]\d*\s*[个個]?\s*子代理|\d+\s*[个個]子代理中有\s*[1-9]\d*\s*[个個]\s*(?:正在[运運]行|[运運]行中)|正在并行运行任务|正在並行執行任務|并行执行中|並行執行中|后台任务(?:正在运行|运行中)|背景任務(?:正在執行|執行中)|正在后台处理|正在背景處理)/i;
+
+export const SUBAGENT_COMPLETED_RE =
+  /(?:\b(?:all\s+subagents?|subagents?)\s+(?:completed|complete|done|finished)\b|\b([1-9]\d*)\s*(?:of|\/)\s*\1\s+subagents?\s+(?:completed|complete|done|finished)\b|(?:所有|全部)?子(?:代理|任务|任務)(?:程式|人)?(?:已|全部)?完成)/i;
+
+const SUBAGENT_PARTIAL_EN_RE =
+  /\b(\d+)\s*(?:of|\/)\s*(\d+)\s+subagents?(?:\s+(?:completed|complete|done|finished))?\b/i;
+
+const SUBAGENT_PARTIAL_EN_PREFIX_RE =
+  /\b(?:completed|complete|done|finished)\s+(\d+)\s*(?:of|\/)\s*(\d+)\s+subagents?\b/i;
+
+const SUBAGENT_PARTIAL_ZH_TOTAL_FIRST_RE =
+  /(\d+)\s*个?\s*子代理(?:中)?\s*(?:已|共)?(?:完成|结束)(?:了)?\s*(\d+)\s*个?/i;
+
+const SUBAGENT_PARTIAL_ZH_FRAC_RE =
+  /(?:已完成|完成)?\s*(\d+)\s*\/\s*(\d+)\s*个?\s*子代理(?:\s*(?:已完成|完成|结束))?/i;
+
+export const ACTIVE_THINKING_TEXT_RE =
+  /^(?:thinking(?:\s+it\s+through|\s+about\b.*)?(?:\.\.\.|…)|正在思考.*|思考中.*)$/i;
+
+export const DEFAULT_SETTLE_MS = 200;
+export const THINKING_GAP_SETTLE_MS = 2000;
+export const SUBAGENT_SETTLE_MS = 6000;
+export const COMPLETED_SUBAGENT_MAX_WAIT_MS = 20_000;
+
+export function textIndicatesSubagentsRunning(text: string | null | undefined): boolean {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!s || s.length > 80) return false;
+  if (SUBAGENT_ZERO_RUNNING_RE.test(s)) return false;
+  if (SUBAGENT_NEGATED_OR_ENDED_RE.test(s)) return false;
+  if (SUBAGENT_RUNNING_RE.test(s)) return true;
+
+  for (const re of [SUBAGENT_PARTIAL_EN_RE, SUBAGENT_PARTIAL_EN_PREFIX_RE, SUBAGENT_PARTIAL_ZH_FRAC_RE]) {
+    const m = s.match(re);
+    if (m) {
+      const completed = Number(m[1]);
+      const total = Number(m[2]);
+      if (Number.isFinite(completed) && Number.isFinite(total) && total > 0 && completed < total) {
+        return true;
+      }
+    }
+  }
+
+  const zhTotalFirst = s.match(SUBAGENT_PARTIAL_ZH_TOTAL_FIRST_RE);
+  if (zhTotalFirst) {
+    const total = Number(zhTotalFirst[1]);
+    const completed = Number(zhTotalFirst[2]);
+    if (Number.isFinite(completed) && Number.isFinite(total) && total > 0 && completed < total) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+export function textIndicatesSubagentsCompleted(text: string | null | undefined): boolean {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!s || s.length > 80) return false;
+  if (textIndicatesSubagentsRunning(s)) return false;
+  if (SUBAGENT_COMPLETED_RE.test(s)) return true;
+  for (const re of [SUBAGENT_PARTIAL_EN_RE, SUBAGENT_PARTIAL_EN_PREFIX_RE, SUBAGENT_PARTIAL_ZH_FRAC_RE]) {
+    const m = s.match(re);
+    if (m) {
+      const completed = Number(m[1]);
+      const total = Number(m[2]);
+      if (Number.isFinite(completed) && Number.isFinite(total) && total > 0 && completed >= total) {
+        return true;
+      }
+    }
+  }
+  const zhTotalFirst = s.match(SUBAGENT_PARTIAL_ZH_TOTAL_FIRST_RE);
+  if (zhTotalFirst) {
+    const total = Number(zhTotalFirst[1]);
+    const completed = Number(zhTotalFirst[2]);
+    if (Number.isFinite(completed) && Number.isFinite(total) && total > 0 && completed >= total) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function textIndicatesActiveThinking(text: string | null | undefined): boolean {
+  const s = String(text ?? "").replace(/\s+/g, " ").trim();
+  if (!s || s.length > 80) return false;
+  return ACTIVE_THINKING_TEXT_RE.test(s);
+}
+
+function isIgnoredOrHiddenNode(el: Element): boolean {
+  try {
+    if (el.closest?.("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-test-id='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
+  } catch {
+    /* ignore stub */
+  }
+  if (
+    el.getAttribute?.("aria-hidden") === "true" ||
+    el.hasAttribute?.("hidden") ||
+    (el as HTMLElement).hidden === true
+  ) {
+    return true;
+  }
+  const inlineStyle = (el as HTMLElement).style;
+  if (
+    inlineStyle &&
+    (inlineStyle.display === "none" || inlineStyle.visibility === "hidden" || inlineStyle.opacity === "0")
+  ) {
+    return true;
+  }
+  if (typeof getComputedStyle === "function") {
+    if (!isVisible(el)) return true;
+    try {
+      const s = getComputedStyle(el);
+      if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") return true;
+    } catch {
+      /* detached / stub */
+    }
+  }
+  return false;
+}
+
+function isProgressElement(el: Element): boolean {
+  const tag = (el.tagName ?? "").toLowerCase();
+  if (
+    tag === "progress" ||
+    tag === "circular-progress" ||
+    tag === "mat-progress-spinner" ||
+    tag === "mat-spinner"
+  ) {
+    return true;
+  }
+  const role = el.getAttribute?.("role")?.toLowerCase();
+  if (role === "progressbar") return true;
+  const icon = `${el.getAttribute?.("data-mat-icon-name") || ""} ${el.getAttribute?.("fonticon") || ""}`.toLowerCase();
+  if (icon.includes("progress_activity") || icon.includes("autorenew")) return true;
+  return false;
+}
+
+/**
+ * Detect when the latest `model-response` is still actively thinking or awaiting
+ * an in-flight tool/connector call (e.g. "Thinking it through..." with no
+ * completed `message-actions` footer yet), even if Gemini temporarily hides the
+ * composer Stop button between tool legs or during chat-switch hydration.
+ */
+export function hasActiveThinkingOrToolCall(
+  root: ParentNode,
+  modelResponseSel = "model-response",
+  responseActionsSel = "message-actions",
+  errorSel = ".error-message",
+): boolean {
+  let lastResp: Element | null = null;
+  try {
+    const responses = [...root.querySelectorAll(modelResponseSel)];
+    if (responses.length === 0) return false;
+    lastResp = responses[responses.length - 1];
+  } catch {
+    return false;
+  }
+  if (!lastResp) return false;
+
+  try {
+    if (lastResp.querySelector(responseActionsSel) || lastResp.querySelector(errorSel) || lastResp.querySelector(".info-content")) {
+      return false;
+    }
+  } catch {
+    /* ignore selector fallback */
+  }
+
+  const turnScope: ParentNode =
+    (typeof (lastResp as HTMLElement).closest === "function"
+      ? (lastResp as HTMLElement).closest(".conversation-container, [data-testid='latest-turn-exchange']")
+      : null) ?? lastResp;
+
+  try {
+    for (const sp of turnScope.querySelectorAll(
+      "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner",
+    )) {
+      if (isIgnoredOrHiddenNode(sp)) continue;
+      return true;
+    }
+    for (const el of turnScope.querySelectorAll(
+      "model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, span, div",
+    )) {
+      if (el.childElementCount > 4) continue;
+      if (!textIndicatesActiveThinking(el.textContent)) continue;
+      if (isIgnoredOrHiddenNode(el)) continue;
+      return true;
+    }
+  } catch {
+    return false;
+  }
+
+  return false;
+}
+
+const SUBAGENT_CANDIDATE_SEL =
+  "model-thoughts, [data-test-id*='subagent' i], [class*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='status' i], button, span, div";
+
+const SUBAGENT_TEXT_HINT_RE = /subagent|parallel|background|子代理|子任务|子任務|并行|並行|后台|背景/i;
+
+const SUBAGENT_SPINNER_SEL = [
+  "[data-test-id*='subagent' i] progress",
+  "[data-test-id*='subagent' i] [role='progressbar']",
+  "[data-test-id*='subagent' i] circular-progress",
+  "[data-test-id*='subagent' i] mat-progress-spinner",
+  "[data-test-id*='subagent' i] mat-spinner",
+  "[class*='subagent' i] progress",
+  "[class*='subagent' i] [role='progressbar']",
+  "[class*='subagent' i] circular-progress",
+  "[class*='subagent' i] mat-progress-spinner",
+  "[class*='subagent' i] mat-spinner",
+  "subagent-card progress",
+  "subagent-card [role='progressbar']",
+  "subagent-card circular-progress",
+  "subagent-card mat-progress-spinner",
+  "subagent-card mat-spinner",
+  "subagent-status progress",
+  "subagent-status [role='progressbar']",
+  "subagent-status circular-progress",
+  "subagent-status mat-progress-spinner",
+  "subagent-status mat-spinner",
+].join(", ");
+
+/**
+ * Detect Gemini's active subagent status line (e.g. "2 subagents running",
+ * "1 of 3 subagents completed", or an active subagent progress spinner),
+ * where the composer Stop button is absent even though the turn is still active —
+ * scanning backwards across all `model-response` turns in the current conversation
+ * so still-running subagents on an earlier turn are detected even after a follow-up
+ * user message or synthetic continuation container.
+ */
+export function hasRunningSubagents(
+  root: ParentNode,
+  modelResponseSel = "model-response",
+  opts: {
+    turnSel?: string;
+    userSel?: string;
+    hasPromptContent?: (userEl: HTMLElement) => boolean;
+  } = {},
+): boolean {
+  const { turnSel = ".conversation-container" } = opts;
+
+  let responses: HTMLElement[] = [];
+  try {
+    responses = [...root.querySelectorAll<HTMLElement>(modelResponseSel)];
+  } catch {
+    responses = [];
+  }
+
+  if (responses.length === 0) return false;
+
+  const scopes: ParentNode[] = [];
+  const seen = new Set<ParentNode>();
+  const addScope = (node: ParentNode | null | undefined) => {
+    if (!node || seen.has(node)) return;
+    seen.add(node);
+    scopes.push(node);
+  };
+
+  const startIdx = Math.max(0, responses.length - 2);
+  for (let i = responses.length - 1; i >= startIdx; i--) {
+    const resp = responses[i];
+    const turnContainer = typeof resp.closest === "function" ? resp.closest(turnSel) : null;
+    addScope(turnContainer ?? resp);
+  }
+
+  for (const scope of scopes) {
+    try {
+      for (const sp of scope.querySelectorAll(SUBAGENT_SPINNER_SEL)) {
+        if (!isProgressElement(sp)) continue;
+        if (isIgnoredOrHiddenNode(sp)) continue;
+        return true;
+      }
+    } catch {
+      /* ignore selector fallback */
+    }
+
+    let candidates: Element[] = [];
+    try {
+      candidates = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
+    } catch {
+      continue;
+    }
+
+    for (const el of candidates) {
+      if (el.childElementCount > 4) continue;
+      const text = el.textContent;
+      if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
+      if (!textIndicatesSubagentsRunning(text)) continue;
+      if (isIgnoredOrHiddenNode(el)) continue;
+      return true;
+    }
+  }
+  return false;
+}
+
+const NON_BODY_EXCLUDED_SEL =
+  "model-thoughts, thinking-overlay, [data-testid='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='subagent' i], message-actions, [data-testid='chat-response-action-bar'], .info-content, .ggpp-response-timer, .ggpp-subagent-pill";
+
+export function responseHasSubstantiveBody(respEl: Element | null | undefined): boolean {
+  if (!respEl || typeof respEl.querySelectorAll !== "function") return false;
+  try {
+    const bodyNodes = [...respEl.querySelectorAll("message-content, .markdown, .model-response-text, [data-model-response-turn-id]")];
+    if (bodyNodes.length > 0) {
+      for (const node of bodyNodes) {
+        if (typeof node.closest === "function" && node.closest(NON_BODY_EXCLUDED_SEL)) continue;
+        const txt = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (txt && !textIndicatesSubagentsCompleted(txt) && !textIndicatesSubagentsRunning(txt)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    const children = (respEl as HTMLElement).children;
+    if (children && children.length > 0) {
+      for (const child of Array.from(children)) {
+        if (typeof child.matches === "function" && child.matches(NON_BODY_EXCLUDED_SEL)) continue;
+        if (typeof child.closest === "function" && child.closest(NON_BODY_EXCLUDED_SEL)) continue;
+        const txt = (child.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (txt && !textIndicatesSubagentsCompleted(txt) && !textIndicatesSubagentsRunning(txt)) {
+          return true;
+        }
+      }
+      return false;
+    }
+    const ownText = (respEl.textContent ?? "").replace(/\s+/g, " ").trim();
+    return !!ownText && !textIndicatesSubagentsCompleted(ownText) && !textIndicatesSubagentsRunning(ownText);
+  } catch {
+    return false;
+  }
+}
+
+export interface CompletedSubagentsAwaitingOpts {
+  modelSel?: string;
+  turnSel?: string;
+  actionsSel?: string;
+  errorSel?: string;
+  subagentLaunchResp?: Element | null;
+  recentTransition?: boolean;
+  explicitlyStopped?: boolean;
+  rowHasNativeSpinner?: boolean;
+  completedSeenAt?: number;
+  now?: number;
+  maxWaitMs?: number;
+}
+
+/**
+ * True when the latest response displays "All subagents completed" (or equivalent)
+ * while the main agent is still transitioning into its final synthesis reply.
+ * Guarded against historical conversations and capped at `maxWaitMs` (20s) to prevent hangs.
+ */
+export function hasCompletedSubagentsAwaitingReply(
+  root: ParentNode,
+  opts: CompletedSubagentsAwaitingOpts = {},
+): boolean {
+  const {
+    modelSel = "model-response",
+    turnSel = ".conversation-container",
+    actionsSel = "message-actions",
+    errorSel = ".error-message",
+    subagentLaunchResp = null,
+    recentTransition = false,
+    explicitlyStopped = false,
+    rowHasNativeSpinner = false,
+    completedSeenAt,
+    now = Date.now(),
+    maxWaitMs = COMPLETED_SUBAGENT_MAX_WAIT_MS,
+  } = opts;
+
+  if (explicitlyStopped) return false;
+  if (typeof completedSeenAt === "number" && completedSeenAt > 0 && now - completedSeenAt > maxWaitMs) {
+    return false;
+  }
+
+  let responses: Element[] = [];
+  try {
+    responses = [...root.querySelectorAll(modelSel)];
+  } catch {
+    return false;
+  }
+  const lastResp = responses[responses.length - 1];
+  if (!lastResp) return false;
+
+  let scope: ParentNode = lastResp;
+  try {
+    const turnContainer = typeof lastResp.closest === "function" ? lastResp.closest(turnSel) : null;
+    if (turnContainer) scope = turnContainer;
+  } catch {
+    /* ignore stub */
+  }
+
+  let foundCompletedBanner = false;
+  let candidates: Element[] = [];
+  try {
+    candidates = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
+  } catch {
+    candidates = [];
+  }
+  for (const el of candidates) {
+    if (el.childElementCount > 4) continue;
+    const text = el.textContent;
+    if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
+    if (!textIndicatesSubagentsCompleted(text)) continue;
+    if (isIgnoredOrHiddenNode(el)) continue;
+    foundCompletedBanner = true;
+    break;
+  }
+  if (!foundCompletedBanner) return false;
+
+  let hasFinalChrome = false;
+  try {
+    if (lastResp.querySelector(errorSel) || lastResp.querySelector(".info-content")) {
+      return false;
+    }
+    hasFinalChrome = Boolean(lastResp.querySelector(actionsSel));
+  } catch {
+    hasFinalChrome = false;
+  }
+
+  const hasBody = responseHasSubstantiveBody(lastResp);
+  // (a) No final chrome or no substantive reply text outside thoughts/subagent cards
+  if (!hasFinalChrome || !hasBody) return true;
+  // (b) Same subagent-launching response (or recent transition) without a new finalized response
+  if ((subagentLaunchResp && lastResp === subagentLaunchResp) || recentTransition) {
+    if (!(subagentLaunchResp && lastResp !== subagentLaunchResp && hasFinalChrome)) {
+      return true;
+    }
+  }
+  // (c) Sidebar row for this conversation still displays a native spinner
+  if (rowHasNativeSpinner) return true;
+  return false;
+}
+
+/**
+ * True when Gemini is mid-turn even without a visible `.stop` button:
+ * 1) Task/Agent mode swapped `.stop` to a live `Steer` button while the latest
+ *    response still has no finished `message-actions` / error / stopped footer; or
+ * 2) A synthetic empty-`<user-query>` subagent continuation `.conversation-container`
+ *    has just mounted and its synthesis `<model-response>` has not finished yet.
+ */
+export function hasLiveSteerOrPendingContinuation(
+  root: ParentNode,
+  opts: {
+    turnSel?: string;
+    userSel?: string;
+    modelSel?: string;
+    actionsSel?: string;
+    errorSel?: string;
+    hasPromptContent?: (userEl: HTMLElement) => boolean;
+  } = {},
+): boolean {
+  const {
+    turnSel = ".conversation-container",
+    userSel = "user-query",
+    modelSel = "model-response",
+    actionsSel = "message-actions",
+    errorSel = ".error-message",
+    hasPromptContent,
+  } = opts;
+
+  try {
+    const responses = [...root.querySelectorAll<HTMLElement>(modelSel)];
+    const lastResp = responses[responses.length - 1] ?? null;
+    const lastRespDone =
+      !!lastResp &&
+      !!(
+        lastResp.querySelector(actionsSel) ||
+        lastResp.querySelector(errorSel) ||
+        lastResp.querySelector(".info-content")
+      );
+
+    if (lastResp && !lastRespDone) {
+      for (const steer of root.querySelectorAll<HTMLElement>(
+        ":is([data-test-id='send-button-container'], .send-button-container, [data-chat-composer-dock]) :is(button[aria-label*='Steer' i], [data-test-id*='steer' i] button, [data-test-id*='steer' i], gem-icon-button.send-button.has-input, gem-icon-button.send-button.submit, button[type='submit'], button[data-test-id='send-button'], button[data-testid='send-button'], button[aria-label*='Submit' i], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'])",
+      )) {
+        if (
+          (steer as HTMLButtonElement).disabled === true ||
+          steer.hasAttribute?.("disabled") ||
+          steer.getAttribute?.("aria-disabled") === "true" ||
+          steer.matches?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']") ||
+          steer.closest?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']") ||
+          steer.querySelector?.("[fonticon='stop'], [data-mat-icon-name='stop']") ||
+          /^(?:stop\b|停止)/i.test((steer.getAttribute?.("aria-label") ?? "").trim())
+        ) {
+          continue;
+        }
+        if (typeof getComputedStyle === "function" && !isVisible(steer)) continue;
+        return true;
+      }
+    }
+
+    if (hasPromptContent) {
+      const turns = [...root.querySelectorAll<HTMLElement>(turnSel)];
+      const lastTurn = turns[turns.length - 1];
+      if (lastTurn && turns.length >= 2) {
+        const turnUsers = [...lastTurn.querySelectorAll<HTMLElement>(userSel)];
+        if (turnUsers.length > 0 && turnUsers.every((u) => !hasPromptContent(u))) {
+          const turnModels = [...lastTurn.querySelectorAll<HTMLElement>(modelSel)];
+          if (turnModels.length === 0) return true;
+          const tailModel = turnModels[turnModels.length - 1];
+          const tailDone = !!(
+            tailModel.querySelector(actionsSel) ||
+            tailModel.querySelector(errorSel) ||
+            tailModel.querySelector(".info-content")
+          );
+          if (!tailDone) return true;
+        }
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+/**
+ * Compute how long to wait before declaring generation finished.
+ * When a turn observed running subagents and no brand-new completed final
+ * `model-response` has appeared after the subagent-launching response yet,
+ * wait longer (`SUBAGENT_SETTLE_MS`) to bridge the 1-2s handoff gap before the
+ * main agent begins streaming its final synthesis reply.
+ */
+export function computeSettleDelayMs(opts: {
+  sawSubagentsInTurn: boolean;
+  subagentLaunchResp: Element | null;
+  lastResp: Element | null;
+  responseActionsSel?: string;
+  errorSel?: string;
+  explicitlyStopped?: boolean;
+  settleMs?: number;
+  thinkingGapSettleMs?: number;
+  subagentSettleMs?: number;
+}): number {
+  const {
+    sawSubagentsInTurn,
+    subagentLaunchResp,
+    lastResp,
+    responseActionsSel = "message-actions",
+    errorSel = ".error-message",
+    explicitlyStopped = false,
+    settleMs = DEFAULT_SETTLE_MS,
+    thinkingGapSettleMs = THINKING_GAP_SETTLE_MS,
+    subagentSettleMs = SUBAGENT_SETTLE_MS,
+  } = opts;
+  if (explicitlyStopped) return settleMs;
+
+  let lastHasFinalChrome = false;
+  if (lastResp) {
+    try {
+      lastHasFinalChrome = Boolean(
+        lastResp.querySelector(responseActionsSel) ||
+        lastResp.querySelector(errorSel) ||
+        lastResp.querySelector(".info-content"),
+      );
+    } catch {
+      lastHasFinalChrome = false;
+    }
+  }
+
+  if (sawSubagentsInTurn) {
+    if (lastResp && lastResp !== subagentLaunchResp && lastHasFinalChrome) {
+      return settleMs;
+    }
+    return subagentSettleMs;
+  }
+
+  // Thinking/tool collapsed gap ("Finished thinking" with no final chrome and no reply body yet):
+  // extend settle window so 200ms isn't pierced before final text streams in.
+  if (lastResp && !lastHasFinalChrome && !responseHasSubstantiveBody(lastResp)) {
+    return Math.max(settleMs, thinkingGapSettleMs);
+  }
+
+  return settleMs;
+}
+
+export const SIDEBAR_NATIVE_SPINNER_SEL = [
+  "progress",
+  "[role='progressbar']",
+  "[aria-busy='true']",
+  "circular-progress",
+  "mat-progress-spinner",
+  "mat-spinner",
+  "[data-mat-icon-name='progress_activity']",
+  "[data-mat-icon-name='autorenew']",
+  "[data-mat-icon-name='sync']",
+  "[fonticon='progress_activity']",
+  "[fonticon='autorenew']",
+  "[fonticon='sync']",
+  "[data-icon='progress_activity']",
+  "[data-icon='autorenew']",
+  "[data-icon='sync']",
+  "remy-goal-status-badge [class*='spinner' i]",
+  "remy-goal-status-badge [class*='loading' i]",
+  "[class*='spinner' i]",
+  "[class*='loading' i]",
+  "[data-testid*='spinner' i]",
+  "[data-testid*='loading' i]",
+  "[data-testid*='progress' i]",
+  "[data-test-id*='spinner' i]",
+  "[data-test-id*='loading' i]",
+  "[data-test-id*='progress' i]",
+].join(", ");
+
+const SIDEBAR_FALLBACK_SPINNER_SEL = [
+  ".lumi-symbols",
+  ".google-symbols",
+  ".material-symbols-outlined",
+  ".material-symbols-rounded",
+  "mat-icon",
+  "gem-icon",
+  "svg",
+  "span:not(.title-text):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(.ggpp-cls):not(.ggpp-cls-icon)",
+  "div:not(.title-text):not([data-test-id='conversation-title']):not([data-testid='conversation-title'])",
+].join(", ");
+
+const SIDEBAR_SPINNER_LIGATURE_RE = /^(?:progress_activity|autorenew|sync)$/i;
+const SIDEBAR_SPINNER_ATTR_RE = /progress_activity|autorenew|(?:^|\s)sync(?:\s|$)|spinner|loading|generating|思考中|生成中|回复中/i;
+const SIDEBAR_EXCLUDED_PIN_OR_MENU_RE = /(?:^|[^a-z])(?:un)?pin(?:ned|ning)?(?:\b|$)|push_pin|pin_off|置顶|取消置顶|more options|更多选项/i;
+
+function isTransparentCssColor(color: string): boolean {
+  const c = color.trim().toLowerCase();
+  return !c || c === "transparent" || c === "rgba(0, 0, 0, 0)" || /,\s*0\)$/.test(c);
+}
+
+function isExcludedSidebarChrome(el: Element): boolean {
+  if (el.closest?.(".ggpp-cls")) return true;
+  try {
+    if (
+      el.closest?.(
+        "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .conversation-pin-icon, .title-text, [data-test-id='conversation-title'], [data-testid='conversation-title']",
+      )
+    ) {
+      return true;
+    }
+  } catch {
+    /* stub */
+  }
+  const hostBadge = el.closest?.("remy-goal-status-badge, mat-icon, gem-icon, button");
+  const label = [
+    el.getAttribute?.("data-mat-icon-name"),
+    el.getAttribute?.("fonticon"),
+    el.getAttribute?.("data-icon"),
+    el.getAttribute?.("aria-label"),
+    el.getAttribute?.("title"),
+    hostBadge?.getAttribute?.("data-mat-icon-name"),
+    hostBadge?.getAttribute?.("fonticon"),
+    hostBadge?.getAttribute?.("data-icon"),
+    hostBadge?.getAttribute?.("aria-label"),
+    hostBadge?.getAttribute?.("title"),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+  if (
+    label.includes("flag") ||
+    label.includes("旗") ||
+    label.includes("unread") ||
+    label.includes("未读") ||
+    label.includes("complete") ||
+    label.includes("done") ||
+    label.includes("完成") ||
+    SIDEBAR_EXCLUDED_PIN_OR_MENU_RE.test(label)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function isSidebarElementVisible(el: Element): boolean {
+  if (el.hasAttribute?.("hidden") || (el as HTMLElement).hidden === true) return false;
+  const inlineStyle = (el as HTMLElement).style;
+  if (
+    inlineStyle &&
+    (inlineStyle.display === "none" || inlineStyle.visibility === "hidden" || inlineStyle.opacity === "0")
+  ) {
+    return false;
+  }
+  if (typeof getComputedStyle === "function") {
+    if (!isVisible(el)) return false;
+    try {
+      const s = getComputedStyle(el);
+      if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") return false;
+    } catch {
+      /* detached / stub */
+    }
+  }
+  return true;
+}
+
+function hasAnimatedOrCircularSpinnerStyle(el: Element): boolean {
+  const tag = (el.tagName ?? "").toLowerCase();
+  if (tag === "svg") {
+    try {
+      if (el.querySelector?.("animateTransform, animate")) return true;
+    } catch {
+      /* stub */
+    }
+  }
+  if (typeof getComputedStyle !== "function") return false;
+  try {
+    const s = getComputedStyle(el);
+    const hasAnim = Boolean(s.animationName && s.animationName !== "none");
+    const rect = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+    const isIconSized = !rect || (rect.width >= 6 && rect.width <= 36 && rect.height >= 6 && rect.height <= 36);
+    if (hasAnim) {
+      if (tag === "svg" || tag === "circle" || tag === "path" || tag === "mat-icon" || tag === "gem-icon" || isIconSized) {
+        return true;
+      }
+    }
+    if (tag === "svg") {
+      for (const child of el.querySelectorAll?.("circle, path") ?? []) {
+        try {
+          const cs = getComputedStyle(child);
+          if (cs.animationName && cs.animationName !== "none") return true;
+        } catch {
+          /* stub */
+        }
+      }
+    }
+    // Pure CSS circular border-arc spinner (e.g. StyleX hashed ring with prefers-reduced-motion or static frame).
+    if (isIconSized && !(el.textContent ?? "").trim()) {
+      const br = s.borderRadius || "";
+      const circular = br === "50%" || br === "999px" || br === "9999px" || /50%/.test(br);
+      if (circular) {
+        const top = s.borderTopColor || "";
+        const right = s.borderRightColor || "";
+        const left = s.borderLeftColor || "";
+        const bottom = s.borderBottomColor || "";
+        if (top && right && top !== right) return true;
+        if (!isTransparentCssColor(top) && (isTransparentCssColor(right) || isTransparentCssColor(left) || isTransparentCssColor(bottom))) {
+          return true;
+        }
+        if (s.borderTopWidth && s.borderTopWidth !== "0px" && (isTransparentCssColor(right) || isTransparentCssColor(bottom))) {
+          return true;
+        }
+      }
+    }
+  } catch {
+    /* detached / stub */
+  }
+  return false;
+}
+
+export function normalizeConversationId(id: string | null | undefined): string | null {
+  if (!id) return null;
+  const trimmed = String(id).trim();
+  if (!trimmed) return null;
+  return trimmed.replace(/^c_/i, "").toLowerCase();
+}
+
+export function sameConversationId(a: string | null | undefined, b: string | null | undefined): boolean {
+  const na = normalizeConversationId(a);
+  const nb = normalizeConversationId(b);
+  return !!na && !!nb && na === nb;
+}
+
+/**
+ * Find the sidebar conversation row element matching `id`, supporting both
+ * nested `<a href="...">` links and direct-link rows, `/app/`, `/gem/`, and
+ * `/chat/` paths, and optional `c_` conversation ID prefixes.
+ */
+export function findSidebarRowForConversation(
+  rows: readonly Element[],
+  id: string | null | undefined,
+  linkSel = ":is(a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/'])",
+): Element | null {
+  if (!id || rows.length === 0) return null;
+  const normId = normalizeConversationId(id);
+  for (const row of rows) {
+    let href = "";
+    try {
+      const link =
+        row.querySelector?.<HTMLAnchorElement>(linkSel) ??
+        row.querySelector?.<HTMLAnchorElement>("a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/']") ??
+        null;
+      href = link?.getAttribute?.("href") || link?.href || "";
+    } catch {
+      /* stub */
+    }
+    if (!href) {
+      href = row.getAttribute?.("href") || (row as HTMLAnchorElement).href || "";
+    }
+    if (!href) continue;
+    if (href.includes(id) || (normId && href.toLowerCase().includes(normId))) {
+      return row;
+    }
+  }
+  return null;
+}
+
+export function rowShowsNativeSpinner(row: ParentNode | null | undefined): boolean {
+  if (!row) return false;
+  try {
+    for (const el of row.querySelectorAll(SIDEBAR_NATIVE_SPINNER_SEL)) {
+      if (isExcludedSidebarChrome(el)) continue;
+      if (!isSidebarElementVisible(el)) continue;
+      return true;
+    }
+    // Neon Island UI (React + StyleX) fallback: ligature icon text (`.lumi-symbols`
+    // containing `progress_activity`), animated SVG/circle arcs, or StyleX-hashed
+    // circular border spinners without Angular `mat-progress-spinner` classes.
+    for (const el of row.querySelectorAll(SIDEBAR_FALLBACK_SPINNER_SEL)) {
+      if (isExcludedSidebarChrome(el)) continue;
+      if (!isSidebarElementVisible(el)) continue;
+      const ownAttrs = [
+        el.getAttribute?.("data-mat-icon-name"),
+        el.getAttribute?.("fonticon"),
+        el.getAttribute?.("data-icon"),
+        el.getAttribute?.("aria-label"),
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (ownAttrs && SIDEBAR_SPINNER_ATTR_RE.test(ownAttrs)) return true;
+      if ((el.childElementCount ?? 0) <= 1) {
+        const txt = (el.textContent ?? "").trim();
+        if (txt && SIDEBAR_SPINNER_LIGATURE_RE.test(txt)) return true;
+      }
+      if (hasAnimatedOrCircularSpinnerStyle(el)) return true;
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export interface AwayEntry {
+  title: string;
+  leftAt: number;
+  lastData: number;
+  endedAt: number;
+  sawNativeSpinner: boolean;
+  spinnerClearedAt: number;
+  hadSubagents?: boolean;
+}
+
+export type AwayDecision = "wait" | "emit" | "drop";
+
+/**
+ * Decide whether a background chat that the user navigated away from has truly
+ * finished. Never emits while the sidebar row still displays a native spinner,
+ * and never emits purely on an unverified quiet timeout when neither a spinner
+ * nor network chunks were ever observed.
+ */
+export function evaluateAwayCompletion(opts: {
+  entry: AwayEntry;
+  now: number;
+  inFlight: boolean;
+  rowHasNativeSpinner: boolean;
+  lastAnyData: number;
+  lastAnyStart: number;
+  confirmMs?: number;
+  quietMs?: number;
+  spinnerSettleMs?: number;
+  giveUpMs?: number;
+}): AwayDecision {
+  const {
+    entry,
+    now,
+    inFlight,
+    rowHasNativeSpinner,
+    lastAnyData,
+    lastAnyStart,
+    confirmMs = 1200,
+    quietMs = 2500,
+    spinnerSettleMs = 600,
+    giveUpMs = 15 * 60_000,
+  } = opts;
+
+  void lastAnyData;
+  void lastAnyStart;
+
+  const effectiveConfirmMs = entry.hadSubagents ? Math.max(confirmMs, SUBAGENT_SETTLE_MS) : confirmMs;
+  const effectiveSpinnerSettleMs = entry.hadSubagents ? Math.max(spinnerSettleMs, SUBAGENT_SETTLE_MS) : spinnerSettleMs;
+
+  if (rowHasNativeSpinner) {
+    entry.sawNativeSpinner = true;
+    entry.spinnerClearedAt = 0;
+    entry.lastData = now;
+    entry.endedAt = 0;
+    return "wait";
+  }
+
+  if (entry.sawNativeSpinner) {
+    if (!entry.spinnerClearedAt) entry.spinnerClearedAt = now;
+    if (now - entry.spinnerClearedAt >= effectiveSpinnerSettleMs && !inFlight) {
+      return "emit";
+    }
+    return "wait";
+  }
+
+  // Once this conversation's own stream explicitly ended and is no longer in-flight,
+  // activity in OTHER chats (lastAnyData / lastAnyStart) must not block its completion.
+  if (
+    entry.endedAt > 0 &&
+    !inFlight &&
+    now - entry.endedAt >= effectiveConfirmMs &&
+    (entry.lastData === 0 || now - entry.lastData >= 800)
+  ) {
+    return "emit";
+  }
+
+  if (
+    entry.lastData > 0 &&
+    !inFlight &&
+    now - entry.leftAt >= quietMs &&
+    now - entry.lastData >= quietMs
+  ) {
+    return "emit";
+  }
+
+  if (now - entry.leftAt >= giveUpMs) return "drop";
+  return "wait";
+}
