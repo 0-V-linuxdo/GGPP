@@ -222,4 +222,251 @@ console.log(JSON.stringify({ m1TsAfter1, m1DurAfter1, m1TsFinal, m1DurFinal, m2T
     expect(out.m2TsFinal).not.toContain("22:17");
     expect(out.m2DurFinal).toBe(15_000);
   });
+
+  test("P0 perf: skips scroller() on typing keydown, skips redundant style writes and second relabel pass", () => {
+    const target = resolve(here, "./index.ts");
+    const driver = `
+const baseDate = new Date(2026, 11, 16, 22, 17, 0, 0);
+let now = baseDate.getTime();
+Date.now = () => now;
+const docListeners = new Map();
+const winListeners = new Map();
+let intervalFn = null;
+let scrollerCalls = 0;
+let styleWrites = 0;
+let rectCalls = 0;
+let cloneCalls = 0;
+
+function mkNode(tag, attrs = {}) {
+  const node = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.class || "",
+    attributes: { ...attrs },
+    dataset: {},
+    offsetWidth: attrs.offsetWidth ?? 600,
+    style: {
+      props: new Map(),
+      getPropertyValue(k) { return this.props.get(k) ?? ""; },
+      setProperty(k, v) { styleWrites++; this.props.set(k, v); },
+      removeProperty(k) { this.props.delete(k); },
+    },
+    textContent: attrs.text || "",
+    children: [],
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    get isConnected() { return true; },
+    get classList() {
+      return {
+        contains: (c) => node.className.split(/\\s+/).includes(c),
+        add: () => {},
+        remove: () => {},
+        toggle: () => {},
+      };
+    },
+    hasAttribute(k) {
+      if (k === "data-ggpp-ts") return this.dataset.ggppTs !== undefined;
+      return k in this.attributes;
+    },
+    getAttribute(k) {
+      if (k === "id") return this.id || null;
+      if (k === "data-ggpp-ts") return this.dataset.ggppTs ?? null;
+      return this.attributes[k] ?? null;
+    },
+    setAttribute(k, v) {
+      if (k === "id") this.id = String(v);
+      else if (k === "data-ggpp-ts") this.dataset.ggppTs = String(v);
+      else this.attributes[k] = String(v);
+    },
+    removeAttribute(k) {
+      if (k === "data-ggpp-ts") delete this.dataset.ggppTs;
+      else delete this.attributes[k];
+    },
+    matches(sel) {
+      for (const raw of sel.split(",")) {
+        const p = raw.trim();
+        if (p === "section[data-test-id='user-query']" && this.attributes["data-test-id"] === "user-query") return true;
+        if (p === "section[data-test-id='model-response']" && this.attributes["data-test-id"] === "model-response") return true;
+        if (p === "div.conversation-container" && this.classList.contains("conversation-container")) return true;
+        if (p === ".model-text" && this.classList.contains("model-text")) return true;
+      }
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (c.matches(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    append(child) { child.parentNode = this; this.children.push(child); },
+    cloneNode() { cloneCalls++; return mkNode(tag, attrs); },
+    getBoundingClientRect() { rectCalls++; return { left: attrs.left ?? 0, right: 400, top: 0, bottom: 40, width: 400, height: 40 }; },
+  };
+  return node;
+}
+
+const turn = mkNode("div", { class: "conversation-container", id: "turn_aabbccddeeff" });
+const userEl = mkNode("section", { "data-test-id": "user-query", text: "" });
+const modelEl = mkNode("section", { "data-test-id": "model-response", "data-response-id": "r_aabbccddeeff", text: "Reply" });
+const modelText = mkNode("div", { class: "model-text", left: 48, text: "Reply" });
+modelEl.append(modelText);
+turn.append(userEl);
+turn.append(modelEl);
+
+const msgList = [
+  { role: "user", el: userEl },
+  { role: "model", el: modelEl },
+];
+const scrollerEl = mkNode("div", { class: "scroller" });
+
+globalThis.document = {
+  hidden: false,
+  documentElement: { lang: "en-US" },
+  body: mkNode("body"),
+  addEventListener: (ev, fn) => {
+    const arr = docListeners.get(ev) ?? [];
+    arr.push(fn);
+    docListeners.set(ev, arr);
+  },
+  removeEventListener: () => {},
+  querySelectorAll: () => [],
+};
+globalThis.window = {
+  addEventListener: (ev, fn) => winListeners.set(ev, fn),
+  removeEventListener: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+};
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 1; };
+
+const gemini = {
+  SEL: {
+    conversationTurn: "div.conversation-container",
+    userQuery: "section[data-test-id='user-query']",
+    modelResponse: "section[data-test-id='model-response']",
+    modelText: ".model-text",
+    thoughts: ".thoughts",
+    userBubble: ".user-bubble",
+    conversationLink: "",
+  },
+  route: () => ({ conversationId: "conv-perf" }),
+  isGenerating: () => false,
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: (sel) => {
+    if (sel.includes("user-query")) return [userEl];
+    if (sel.includes("model-response")) return [modelEl];
+    return [];
+  },
+  q: () => null,
+  scroller: () => { scrollerCalls++; return scrollerEl; },
+  editor: () => null,
+  watch: () => () => {},
+  responseId: (el) => el.getAttribute("data-response-id"),
+};
+
+const ctx = {
+  settings: { showDate: false },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+  setInterval: (fn) => { intervalFn = fn; return 1; },
+  emit: () => {},
+  use: () => gemini,
+  on: () => {},
+  data: {
+    get: async (k) => (k === "stamps" ? { r_aabbccddeeff: now - 5000 } : {}),
+    set: async () => {},
+  },
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+await mod.default.start(ctx);
+await new Promise((r) => setTimeout(r, 10));
+
+// 1. Typing keydown must not call gemini.scroller()
+const scrollerBeforeTyping = scrollerCalls;
+for (const fn of docListeners.get("keydown") ?? []) {
+  fn({ type: "keydown", key: "a", target: document.body });
+  fn({ type: "keydown", key: "b", target: document.body });
+}
+const scrollerAfterTyping = scrollerCalls;
+
+// 2. First relabel measures layout and sets --ggpp-ts-start; second relabel hits cache with 0 styleWrites & 0 rectCalls
+intervalFn();
+const styleWritesAfterFirst = styleWrites;
+const rectCallsAfterFirst = rectCalls;
+const cloneCallsAfterFirst = cloneCalls;
+
+intervalFn();
+const styleWritesAfterSecond = styleWrites;
+const rectCallsAfterSecond = rectCalls;
+const cloneCallsAfterSecond = cloneCalls;
+
+// 3. ArrowUp sets userScrolledSinceRoute, subsequent wheel does not call scroller()
+const scrollerBeforeArrow = scrollerCalls;
+for (const fn of docListeners.get("keydown") ?? []) {
+  fn({ type: "keydown", key: "ArrowUp", target: document.body });
+}
+const scrollerAfterArrow = scrollerCalls;
+for (const fn of docListeners.get("wheel") ?? []) {
+  fn({ type: "wheel", target: scrollerEl });
+}
+const scrollerAfterWheel = scrollerCalls;
+
+console.log(JSON.stringify({
+  typingScrollerDelta: scrollerAfterTyping - scrollerBeforeTyping,
+  secondRelabelStyleDelta: styleWritesAfterSecond - styleWritesAfterFirst,
+  secondRelabelRectDelta: rectCallsAfterSecond - rectCallsAfterFirst,
+  secondRelabelCloneDelta: cloneCallsAfterSecond - cloneCallsAfterFirst,
+  arrowScrollerDelta: scrollerAfterArrow - scrollerBeforeArrow,
+  wheelAfterScrollDelta: scrollerAfterWheel - scrollerAfterArrow,
+  modelStartStyle: modelEl.style.getPropertyValue("--ggpp-ts-start"),
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.typingScrollerDelta).toBe(0);
+    expect(out.secondRelabelStyleDelta).toBe(0);
+    expect(out.secondRelabelRectDelta).toBe(0);
+    expect(out.secondRelabelCloneDelta).toBe(1); // single cleanText check on empty userEl, no second pass
+    expect(out.arrowScrollerDelta).toBe(1);
+    expect(out.wheelAfterScrollDelta).toBe(0);
+    expect(out.modelStartStyle).toBe("48px");
+  });
 });

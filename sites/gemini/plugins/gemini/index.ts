@@ -13,7 +13,7 @@ import {
   SUBAGENT_SETTLE_MS,
   type AwayEntry,
 } from "./generationState";
-import { readSidebarConversations } from "./sidebarSync";
+import { extractConversationIdFromHref, readSidebarConversations } from "./sidebarSync";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -697,7 +697,12 @@ export default definePlugin({
   hidden: true,
   icon: ["M12 3l2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z"],
   start(ctx) {
-    const watchers = new Set<{ selector: string; fn: Watcher; seen: Map<HTMLElement, (() => void) | void> }>();
+    const watchers = new Set<{
+      selector: string;
+      fn: Watcher;
+      seen: Map<HTMLElement, (() => void) | void>;
+      checked: WeakSet<HTMLElement>;
+    }>();
     let route = parseRoute();
     let lastRouteChangeAt = 0;
     let lastStreamStartAt = 0;
@@ -716,7 +721,10 @@ export default definePlugin({
         /* ignore in minimal test DOM */
       }
     };
+    refreshKnownSidebarIds();
     let scheduled = false;
+    let cachedEditor: HTMLElement | null = null;
+    let cachedScroller: HTMLElement | null = null;
 
     const q = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) =>
       root.querySelector<T>(s);
@@ -742,9 +750,12 @@ export default definePlugin({
       }
       for (const w of watchers) {
         for (const el of found) {
-          if (w.seen.has(el)) continue;
+          if (w.seen.has(el) || w.checked.has(el)) continue;
           try {
-            if (!el.matches(w.selector)) continue;
+            if (!el.matches(w.selector)) {
+              w.checked.add(el);
+              continue;
+            }
           } catch {
             continue;
           }
@@ -769,8 +780,10 @@ export default definePlugin({
     }
 
     function checkRoute() {
-      refreshKnownSidebarIds();
       if (location.href === route.href) return;
+      refreshKnownSidebarIds();
+      cachedEditor = null;
+      cachedScroller = null;
       const prev = route;
       route = parseRoute();
       // A brand-new chat gets its id while the first reply streams (never when clicking an existing sidebar chat from /app).
@@ -812,13 +825,26 @@ export default definePlugin({
       ctx.emit("gemini:route", { route, prev });
     }
 
+    const isMainComposerEditor = (el: HTMLElement) =>
+      !el.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+
     function editor() {
-      const isMainComposerEditor = (el: HTMLElement) =>
-        !el.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+      if (cachedEditor?.isConnected && cachedEditor.matches(SEL.editor) && isMainComposerEditor(cachedEditor)) {
+        return cachedEditor;
+      }
       const all = qa(SEL.editor).filter(isMainComposerEditor);
+      if (all.length === 1) {
+        cachedEditor = all[0];
+        return cachedEditor;
+      }
       const inComposer = all.filter((el) => !!el.closest("input-container, input-area-v2, [data-chat-composer-dock]"));
-      if (inComposer.length) return inComposer.find(isVisible) ?? inComposer[0] ?? null;
-      return all.find(isVisible) ?? all[0] ?? null;
+      cachedEditor =
+        inComposer.length === 1
+          ? inComposer[0]
+          : inComposer.length
+            ? (inComposer.find(isVisible) ?? inComposer[0] ?? null)
+            : (all.find(isVisible) ?? all[0] ?? null);
+      return cachedEditor;
     }
 
     const hasUserPromptContent = (el: HTMLElement): boolean =>
@@ -1154,8 +1180,8 @@ export default definePlugin({
     let lastTick = 0;
     let lastHiddenMicroCheck = 0;
     let hiddenMicroQueued = false;
-    const schedule = () => {
-      domDirty = true;
+    const schedule = (markDirty = true) => {
+      if (markDirty) domDirty = true;
       // MutationObserver is NOT throttled in hidden tabs, whereas setTimeout is throttled to 1s-60s.
       // When a reply is active or tracked in `away`, run a lightweight unthrottled microtask check so
       // mounting .response-actions or clearing a sidebar spinner is detected immediately.
@@ -1185,7 +1211,31 @@ export default definePlugin({
       }
     };
 
-    const mo = new MutationObserver(schedule);
+    const isInsideLexicalEditor = (node: Node | null): boolean => {
+      const el = node?.nodeType === 1 ? (node as Element) : node?.parentElement ?? null;
+      return !!el?.closest?.("[data-lexical-editor='true']");
+    };
+
+    const onMutations = (records: MutationRecord[]) => {
+      let hasChildList = false;
+      let hasAttr = false;
+      for (const r of records) {
+        if (isInsideLexicalEditor(r.target)) continue;
+        if (r.type === "childList") {
+          hasChildList = true;
+        } else if (r.type === "attributes") {
+          hasAttr = true;
+          if (r.target.nodeType === 1 && watchers.size > 0) {
+            const targetEl = r.target as HTMLElement;
+            for (const w of watchers) w.checked.delete(targetEl);
+          }
+        }
+      }
+      if (!hasChildList && !hasAttr) return;
+      schedule(hasChildList);
+    };
+
+    const mo = new MutationObserver(onMutations);
     mo.observe(document.documentElement, {
       childList: true,
       subtree: true,
@@ -1193,7 +1243,7 @@ export default definePlugin({
       attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled"],
     });
     ctx.cleanup(() => mo.disconnect());
-    window.addEventListener("popstate", schedule, { signal: ctx.signal });
+    window.addEventListener("popstate", () => schedule(true), { signal: ctx.signal });
     document.addEventListener(
       "visibilitychange",
       () => {
@@ -1210,7 +1260,7 @@ export default definePlugin({
     // rAF is paused in background tabs; keep detecting completion there without idle full-DOM scans.
     ctx.setInterval(() => {
       checkRoute();
-      if (!document.hidden || generating || endTimer) checkGenerating();
+      if ((document.hidden && (generating || endTimer || away.size > 0)) || generating || endTimer) checkGenerating();
       if (domDirty && !document.hidden) {
         domDirty = false;
         runWatchers();
@@ -1247,7 +1297,15 @@ export default definePlugin({
         : messageEls().filter((el) => !el.matches(SEL.userQuery) || hasUserPromptContent(el));
       return list.map((el, index) => {
         const role: Role = el.matches(SEL.userQuery) ? "user" : "model";
-        return { role, el, index, text: messageText(el, role) };
+        let cachedText: string | undefined;
+        return {
+          role,
+          el,
+          index,
+          get text() {
+            return (cachedText ??= messageText(el, role));
+          },
+        };
       });
     }
 
@@ -1473,7 +1531,7 @@ export default definePlugin({
 
     /** Call fn for every current and future element matching selector; its return value runs on removal. */
     function watch(selector: string, fn: Watcher) {
-      const w = { selector, fn, seen: new Map() };
+      const w = { selector, fn, seen: new Map(), checked: new WeakSet<HTMLElement>() };
       watchers.add(w);
       schedule();
       return () => {
@@ -1481,6 +1539,15 @@ export default definePlugin({
         for (const d of w.seen.values()) d?.();
       };
     }
+
+    // Incrementally register sidebar conversation ids as rows mount so checkRoute() stays O(1) when URL is unchanged.
+    ctx.cleanup(
+      watch(SEL.conversationRow, (row) => {
+        const link = row.querySelector<HTMLAnchorElement>(SEL.conversationLink);
+        const id = extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href);
+        if (id) knownSidebarConvIds.add(id);
+      }),
+    );
 
     // Track true collapsed rail state by rendered width instead of `.rail`,
     // because Gemini keeps `.rail` on `side-navigation-content` even when expanded.
@@ -1544,8 +1611,19 @@ export default definePlugin({
       messages,
       messageText,
       scroller: () => {
+        if (cachedScroller?.isConnected && cachedScroller.matches(SEL.scroller)) {
+          return cachedScroller;
+        }
         const all = qa(SEL.scroller);
-        return all.find((el) => el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) ?? all[0] ?? null;
+        if (all.length === 1) {
+          cachedScroller = all[0];
+          return cachedScroller;
+        }
+        cachedScroller =
+          all.find((el) => el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) ??
+          all[0] ??
+          null;
+        return cachedScroller;
       },
       sidenav: () => q(SEL.sidenav),
       toggleSidenav: () => q(SEL.sidenavToggle)?.click(),

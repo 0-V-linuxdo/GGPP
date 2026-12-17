@@ -203,6 +203,8 @@ export function hasActiveThinkingOrToolCall(
 const SUBAGENT_CANDIDATE_SEL =
   "model-thoughts, [data-test-id*='subagent' i], [class*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='status' i], button, span, div";
 
+const SUBAGENT_TEXT_HINT_RE = /subagent|parallel|background|子代理|子任务|子任務|并行|並行|后台|背景/i;
+
 const SUBAGENT_SPINNER_SEL = [
   "[data-test-id*='subagent' i] progress",
   "[data-test-id*='subagent' i] [role='progressbar']",
@@ -252,6 +254,8 @@ export function hasRunningSubagents(
     responses = [];
   }
 
+  if (responses.length === 0) return false;
+
   const scopes: ParentNode[] = [];
   const seen = new Set<ParentNode>();
   const addScope = (node: ParentNode | null | undefined) => {
@@ -260,17 +264,11 @@ export function hasRunningSubagents(
     scopes.push(node);
   };
 
-  if (responses.length === 0) {
-    addScope(root);
-  } else {
-    for (let i = responses.length - 1; i >= 0; i--) {
-      const resp = responses[i];
-      const turnContainer = typeof resp.closest === "function" ? resp.closest(turnSel) : null;
-      addScope(turnContainer ?? resp);
-      if (turnContainer && turnContainer !== resp) {
-        addScope(resp);
-      }
-    }
+  const startIdx = Math.max(0, responses.length - 2);
+  for (let i = responses.length - 1; i >= startIdx; i--) {
+    const resp = responses[i];
+    const turnContainer = typeof resp.closest === "function" ? resp.closest(turnSel) : null;
+    addScope(turnContainer ?? resp);
   }
 
   for (const scope of scopes) {
@@ -294,6 +292,7 @@ export function hasRunningSubagents(
     for (const el of candidates) {
       if (el.childElementCount > 4) continue;
       const text = el.textContent;
+      if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
       if (!textIndicatesSubagentsRunning(text)) continue;
       if (isIgnoredOrHiddenNode(el)) continue;
       return true;
@@ -389,30 +388,29 @@ export function hasCompletedSubagentsAwaitingReply(
   const lastResp = responses[responses.length - 1];
   if (!lastResp) return false;
 
-  const scopes: ParentNode[] = [lastResp];
+  let scope: ParentNode = lastResp;
   try {
     const turnContainer = typeof lastResp.closest === "function" ? lastResp.closest(turnSel) : null;
-    if (turnContainer && turnContainer !== lastResp) scopes.push(turnContainer);
+    if (turnContainer) scope = turnContainer;
   } catch {
     /* ignore stub */
   }
 
   let foundCompletedBanner = false;
-  for (const scope of scopes) {
-    let candidates: Element[] = [];
-    try {
-      candidates = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
-    } catch {
-      continue;
-    }
-    for (const el of candidates) {
-      if (el.childElementCount > 4) continue;
-      if (!textIndicatesSubagentsCompleted(el.textContent)) continue;
-      if (isIgnoredOrHiddenNode(el)) continue;
-      foundCompletedBanner = true;
-      break;
-    }
-    if (foundCompletedBanner) break;
+  let candidates: Element[] = [];
+  try {
+    candidates = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
+  } catch {
+    candidates = [];
+  }
+  for (const el of candidates) {
+    if (el.childElementCount > 4) continue;
+    const text = el.textContent;
+    if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
+    if (!textIndicatesSubagentsCompleted(text)) continue;
+    if (isIgnoredOrHiddenNode(el)) continue;
+    foundCompletedBanner = true;
+    break;
   }
   if (!foundCompletedBanner) return false;
 

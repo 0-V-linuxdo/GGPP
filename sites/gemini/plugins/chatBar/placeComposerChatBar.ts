@@ -6,7 +6,7 @@
  * trailing actions / send button container at all.
  */
 
-const MODE_BUTTON = "[data-test-id='bard-mode-menu-button']";
+const MODE_BUTTON = "[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']";
 
 type QueryRoot = { querySelector: (sel: string) => Element | null };
 

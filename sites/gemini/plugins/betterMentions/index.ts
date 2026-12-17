@@ -1053,13 +1053,15 @@ export default definePlugin({
     };
 
     const onDefaultKeyDown = (e: KeyboardEvent) => {
+      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
+      const isNavKey = !e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End");
+      const isConfirmOrEscKey = (!e.shiftKey && (e.key === "Enter" || e.key === "Tab")) || e.key === "Escape";
+      if (!isNavKey && !isConfirmOrEscKey) return;
+      if (!activePopup && !activeDefaultEl && !isNavKey) return;
       const target = eventElement(e.target);
       if (target?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal") || document.querySelector("#ggpp-layer .ggpp-backdrop")) {
         return;
       }
-      if (e.isComposing || e.keyCode === 229 || e.ctrlKey || e.metaKey || e.altKey) return;
-
-      const isNavKey = !e.shiftKey && (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Home" || e.key === "End");
       const popup = isNavKey ? resolveLivePopup() : (activePopup && activePopup.isConnected && isMentionPopupOpen(activePopup) ? activePopup : null);
       if (popup && isNavKey) {
         let rows = collectVisibleMentionNavRows(popup);
@@ -2788,7 +2790,7 @@ export default definePlugin({
       try {
         const ed = gemini.editor();
         const sel = window.getSelection?.();
-        if (ed && sel && sel.rangeCount > 0 && ed.contains(sel.anchorNode)) {
+        if (ed && sel && sel.rangeCount > 0 && sel.anchorNode && ed.contains(sel.anchorNode)) {
           const r = document.createRange();
           r.setStart(ed, 0);
           r.setEnd(sel.anchorNode, sel.anchorOffset);
@@ -2801,23 +2803,33 @@ export default definePlugin({
       return full;
     }
 
+    function resetClosedPopupState() {
+      activePopup = null;
+      revealHidden = false;
+      stylesExpandedOverride = null;
+      defaultSelectionApplied = false;
+      defaultSelectionIsConnector = false;
+      loadingHintTimedOut = false;
+      clearLoadingHintTimer();
+      if (activeDefaultEl) clearDefaultSelection();
+    }
+
     function scan() {
       scheduled = false;
       if (mutating) return;
+      const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL)).filter(
+        (el) => !el.hasAttribute("data-at-mention-chip"),
+      );
+      if (!candidates.length || !candidates.some((el) => isMentionPopupOpen(el))) {
+        resetClosedPopupState();
+        return;
+      }
       const caretText = getEditorTextBeforeCaret();
       const editorHasAt = /(?:^|\s)@[^\s]*$/.test(caretText) || /@[^\s]*$/.test(caretText);
       const isFiltering = /(?:^|\s)@[^\s]+$/.test(caretText);
-      const candidates = Array.from(document.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
       const popups = candidates.filter((el) => isMentionPopupOpen(el) && isMentionPopup(el, editorHasAt));
       if (!popups.length) {
-        activePopup = null;
-        revealHidden = false;
-        stylesExpandedOverride = null;
-        defaultSelectionApplied = false;
-        defaultSelectionIsConnector = false;
-        loadingHintTimedOut = false;
-        clearLoadingHintTimer();
-        if (activeDefaultEl) clearDefaultSelection();
+        resetClosedPopupState();
         return;
       }
       // Keep only outermost matched popups.
@@ -2855,28 +2867,36 @@ export default definePlugin({
         (n as Element).classList?.contains("ggpp-bm-loading-hint") ||
         (n as Element).classList?.contains("ggpp-bm-loading-dot"));
 
+    const EDITOR_INPUT_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], .ql-editor, rich-textarea";
+    const OVERLAY_CONTAINER_SEL =
+      "#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+    const OVERLAY_NODE_SEL =
+      "#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+    const OVERLAY_DESCENDANT_SEL = "#at-mentions-v2-panel, [id^='at-mentions-'], [role='listbox'], [role='menu']";
+
+    const nodeMatchesOverlay = (n: Node): boolean => {
+      if (n.nodeType !== 1) return false;
+      const el = n as Element;
+      if (el.matches?.(".cdk-overlay-popover") || el.closest?.(".cdk-overlay-popover")) return false;
+      return Boolean(el.matches?.(OVERLAY_NODE_SEL) || el.querySelector?.(OVERLAY_DESCENDANT_SEL));
+    };
+
     const isMentionOverlayMutation = (r: MutationRecord): boolean => {
       const t = r.target as Element | null;
       if (t?.closest?.(".cdk-overlay-popover")) return false;
-      if (t?.closest?.("#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [data-chat-composer-dock], [role='listbox'], [role='menu']")) return true;
+      if (t?.closest?.(EDITOR_INPUT_SEL)) return false;
+      if (t?.closest?.(OVERLAY_CONTAINER_SEL)) return true;
       for (const n of Array.from(r.addedNodes)) {
-        if (n.nodeType === 1) {
-          const el = n as Element;
-          if (el.matches?.(".cdk-overlay-popover") || el.closest?.(".cdk-overlay-popover")) return false;
-          if (
-            el.matches?.("#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']") ||
-            el.querySelector?.("#at-mentions-v2-panel, [id^='at-mentions-'], [role='listbox'], [role='menu']")
-          ) {
-            return true;
-          }
-        }
+        if (nodeMatchesOverlay(n)) return true;
+      }
+      for (const n of Array.from(r.removedNodes)) {
+        if (nodeMatchesOverlay(n)) return true;
       }
       return false;
     };
 
     const mo = new MutationObserver((records) => {
       if (mutating) return;
-      let relevant = false;
       let urgentOverlay = false;
       for (const r of records) {
         let hit = false;
@@ -2884,15 +2904,14 @@ export default definePlugin({
         if (!hit) {
           for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
         }
-        if (hit) {
-          relevant = true;
-          if (isMentionOverlayMutation(r)) urgentOverlay = true;
+        if (hit && isMentionOverlayMutation(r)) {
+          urgentOverlay = true;
+          break;
         }
       }
       if (urgentOverlay) {
         scan();
-        scheduleScan();
-      } else if (relevant) {
+      } else if (activePopup && !activePopup.isConnected) {
         scheduleScan();
       }
     });

@@ -851,4 +851,47 @@ describe("v0.2.178 sweep: false-match and stale-state regression guards", () => 
     expect(hasCompletedSubagentsAwaitingReply(errRoot)).toBe(false);
     expect(hasCompletedSubagentsAwaitingReply(stopRoot)).toBe(false);
   });
+
+  it("P0 perf guards: hasRunningSubagents skips empty root, caps at 2 recent turns, and avoids parent+child double scan", () => {
+    let rootScannedForCandidates = false;
+    const emptyRoot = {
+      querySelectorAll: (sel: string) => {
+        if (sel === "model-response") return [];
+        rootScannedForCandidates = true;
+        return [{ childElementCount: 0, textContent: "2 subagents running", closest: () => null }];
+      },
+    } as unknown as ParentNode;
+    expect(hasRunningSubagents(emptyRoot, "model-response")).toBe(false);
+    expect(rootScannedForCandidates).toBe(false);
+
+    let oldTurnScanned = false;
+    let respDoubleScanned = false;
+    const oldResp = {
+      closest: () => null,
+      querySelectorAll: () => {
+        oldTurnScanned = true;
+        return [{ childElementCount: 0, textContent: "2 subagents running", closest: () => null }];
+      },
+    };
+    const recentTurn = {
+      querySelectorAll: () => [{ childElementCount: 0, textContent: "Normal finished reply", closest: () => null }],
+    };
+    const resp2 = {
+      closest: () => recentTurn,
+      querySelectorAll: () => {
+        respDoubleScanned = true;
+        return [];
+      },
+    };
+    const resp3 = {
+      closest: () => null,
+      querySelectorAll: () => [{ childElementCount: 0, textContent: "Done", closest: () => null }],
+    };
+    const threeTurnRoot = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [oldResp, resp2, resp3] : []),
+    } as unknown as ParentNode;
+    expect(hasRunningSubagents(threeTurnRoot, "model-response")).toBe(false);
+    expect(oldTurnScanned).toBe(false);
+    expect(respDoubleScanned).toBe(false);
+  });
 });

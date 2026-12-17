@@ -39,6 +39,24 @@ export const SUBAGENT_BOT_ICON = [
 ];
 
 const MAX_STATUS_TEXT_LEN = 80;
+const MAX_RAW_CANDIDATE_TEXT_LEN = 256;
+const MAX_RECENT_SCOPES = 3;
+
+/**
+ * Lightweight pre-filter covering every legitimate English and Chinese
+ * subagent / parallel / background status or completion keyword.
+ * Applied to raw `el.textContent` before any layout/style checks.
+ */
+const FAST_STATUS_KEYWORD_RE =
+  /subagent|parallel|background|子代理|子任务|子任務|并行|並行|后台|背景/i;
+
+const IGNORED_MUTATION_ANCESTOR_SEL = [
+  ".ggpp-response-timer",
+  "#ggpp-layer",
+  "[data-chat-composer-dock]",
+  "[data-lexical-editor]",
+  "input-container",
+].join(", ");
 
 const EN_OF_RE = /^(\d+)\s+of\s+(\d+)\s+subagents?\s+(?:running|in\s+progress)$/i;
 const EN_SLASH_RE = /^(\d+)\s*\/\s*(\d+)\s+subagents?\s+(?:running|in\s+progress)$/i;
@@ -461,7 +479,8 @@ export function findActiveSubagentStatus(
   }
 
   const scopes = [...scopeSet];
-  for (let sIdx = scopes.length - 1; sIdx >= 0; sIdx--) {
+  const minScopeIdx = Math.max(0, scopes.length - MAX_RECENT_SCOPES);
+  for (let sIdx = scopes.length - 1; sIdx >= minScopeIdx; sIdx--) {
     const scope = scopes[sIdx];
     let candidates: HTMLElement[] = [];
     try {
@@ -470,30 +489,42 @@ export function findActiveSubagentStatus(
       continue;
     }
 
-    // If this turn already shows an explicit subagent completion banner (e.g.
-    // "All subagents completed" or "3 of 3 subagents completed"), ignore any
-    // stale running/background labels left inside the same turn.
-    let scopeCompleted = false;
+    // Fast text pre-screen before any DOM layout/style checks (isExcludedOrHiddenNode)
+    // or DOM cloning (extractCandidateText). Walk in reverse pre-order so innermost
+    // and later nodes are evaluated first.
+    const textCandidates: HTMLElement[] = [];
     for (let i = candidates.length - 1; i >= 0; i--) {
       const el = candidates[i];
       if ((el.childElementCount ?? 0) > 4) continue;
+      const raw = el.textContent;
+      if (!raw || raw.length > MAX_RAW_CANDIDATE_TEXT_LEN) continue;
+      if (!FAST_STATUS_KEYWORD_RE.test(raw)) continue;
+      textCandidates.push(el);
+    }
+    if (textCandidates.length === 0) continue;
+
+    // If this turn already shows an explicit subagent completion banner (e.g.
+    // "All subagents completed" or "3 of 3 subagents completed"), ignore any
+    // stale running/background labels left inside the same turn.
+    const visibleCandidates: Array<{ el: HTMLElement; text: string }> = [];
+    let scopeCompleted = false;
+    for (let i = 0; i < textCandidates.length; i++) {
+      const el = textCandidates[i];
       if (isExcludedOrHiddenNode(el, userSel)) continue;
-      if (isSubagentCompletedText(extractCandidateText(el))) {
+      const text = extractCandidateText(el);
+      if (isSubagentCompletedText(text)) {
         scopeCompleted = true;
         break;
       }
+      visibleCandidates.push({ el, text });
     }
     if (scopeCompleted) continue;
 
     let scopeFinalized: boolean | null = null;
     let scopeHasSpinner: boolean | null = null;
 
-    // Walk in reverse pre-order so more specific (innermost) and later nodes match first.
-    for (let i = candidates.length - 1; i >= 0; i--) {
-      const el = candidates[i];
-      if ((el.childElementCount ?? 0) > 4) continue;
-      if (isExcludedOrHiddenNode(el, userSel)) continue;
-      const text = extractCandidateText(el);
+    for (let i = 0; i < visibleCandidates.length; i++) {
+      const { el, text } = visibleCandidates[i];
       const parsed = parseSubagentRunningText(text);
       if (!parsed) continue;
 
@@ -875,10 +906,38 @@ export default definePlugin({
       }, 60);
     }
 
+    const turnOrThinkingSel = [
+      gemini.SEL.modelResponse,
+      gemini.SEL.conversationTurn,
+      gemini.SEL.thoughts,
+      "[data-testid='chat-turn-thinking']",
+      "[data-test-id*='subagent' i]",
+      "[data-testid*='subagent' i]",
+      "[class*='subagent' i]",
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    function mutationAddsTurnOrThinking(rec: MutationRecord): boolean {
+      if (rec.type !== "childList" || rec.addedNodes.length === 0) return false;
+      for (let i = 0; i < rec.addedNodes.length; i++) {
+        const node = rec.addedNodes[i];
+        if (!(node instanceof Element)) continue;
+        if (node.matches(turnOrThinkingSel) || node.querySelector(turnOrThinkingSel)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     const observer = new MutationObserver((records) => {
+      const idle = !gemini.isGenerating() && !activeStatus;
       for (const rec of records) {
         const target = rec.target;
         if (target instanceof Node && wrapEl.contains(target)) continue;
+        const targetEl = target instanceof Element ? target : target.parentElement;
+        if (targetEl?.closest?.(IGNORED_MUTATION_ANCESTOR_SEL)) continue;
+        if (idle && !mutationAddsTurnOrThinking(rec)) continue;
         scheduleRefresh();
         return;
       }
@@ -889,7 +948,7 @@ export default definePlugin({
         subtree: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ["class", "style", "hidden", "aria-hidden"],
+        attributeFilter: ["class", "hidden", "aria-hidden"],
       });
     }
 

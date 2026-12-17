@@ -167,6 +167,7 @@ function resolveFirstVisibleTextStart(
   const SHOW_TEXT = 4;
   const walker = doc.createTreeWalker(hostEl, SHOW_TEXT);
   const range = doc.createRange();
+  const ignoredParents = new WeakMap<Element, boolean>();
   let node: Node | null;
   let scanned = 0;
   let fallbackZero: { offset: number; authoritative: boolean } | null = null;
@@ -176,7 +177,13 @@ function resolveFirstVisibleTextStart(
     const idx = raw.search(/\S/);
     if (idx < 0) continue;
     const parent = node.parentElement;
-    if (!parent || isIgnoredTextParent(parent, hostEl)) continue;
+    if (!parent) continue;
+    let ignored = ignoredParents.get(parent);
+    if (ignored === undefined) {
+      ignored = isIgnoredTextParent(parent, hostEl);
+      ignoredParents.set(parent, ignored);
+    }
+    if (ignored) continue;
     try {
       range.setStart(node, idx);
       range.setEnd(node, Math.min(raw.length, idx + 1));

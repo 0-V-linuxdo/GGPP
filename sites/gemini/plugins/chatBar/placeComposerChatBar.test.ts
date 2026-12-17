@@ -52,6 +52,7 @@ class FakeEl {
     return this.kids.some((k) => k.contains(other));
   }
   matches(sel: string): boolean {
+    if (sel.includes(",")) return sel.split(",").some((part) => this.matches(part));
     const s = sel.trim();
     if (s.startsWith(".")) return this.className.split(/\s+/).includes(s.slice(1));
     const star = /^\[class\*='([^']+)'\]$/.exec(s);
@@ -243,6 +244,14 @@ describe("placeComposerChatBar", () => {
     placeComposerChatBar(barB as unknown as HTMLElement, composerB as unknown as HTMLElement);
     expect(host.previousElementSibling).toBe(null);
     expect(barB.parent).toBe(trailingB);
+  });
+
+  test("recognizes Island UI data-testid='bard-mode-menu-button' model picker", () => {
+    const modeBtn = el("button", { attrs: { "data-testid": "bard-mode-menu-button" } });
+    const composer = connected(el("div", { attrs: { "data-chat-composer-dock": "" }, kids: [modeBtn] }));
+    const bar = el("div", { className: "ggpp-chatbar" });
+    placeComposerChatBar(bar as unknown as HTMLElement, composer as unknown as HTMLElement);
+    expect(modeBtn.previousElementSibling).toBe(bar);
   });
 });
 

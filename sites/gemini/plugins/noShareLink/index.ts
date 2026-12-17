@@ -174,8 +174,10 @@ export default definePlugin({
         }
         if (hasMenu) break;
       }
-      if (hasMenu) markShareMenuItems(document);
-      schedule();
+      if (hasMenu) {
+        markShareMenuItems(document);
+        schedule();
+      }
     });
     if (document.body) mo.observe(document.body, { childList: true, subtree: true });
 

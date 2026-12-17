@@ -286,13 +286,23 @@ function paintOnCanvas(style: string, state: FaviconState, angle: number): strin
   return canvas.toDataURL("image/png");
 }
 
+const faviconHrefCache = new Map<string, string | null>();
+
 export function faviconHref(style: string, state: FaviconState, angle = 0): string | null {
-  try {
-    return paintOnCanvas(style, state, angle);
-  } catch {
-    const svg = svgFor(style, state, angle);
-    return svg ? pngFromSvg(svg) : null;
+  const normAngle = state === "rotate" ? ((angle % 360) + 360) % 360 : 0;
+  const cacheKey = `${style}:${state}:${normAngle}`;
+  if (faviconHrefCache.has(cacheKey)) {
+    return faviconHrefCache.get(cacheKey)!;
   }
+  let href: string | null;
+  try {
+    href = paintOnCanvas(style, state, normAngle);
+  } catch {
+    const svg = svgFor(style, state, normAngle);
+    href = svg ? pngFromSvg(svg) : null;
+  }
+  faviconHrefCache.set(cacheKey, href);
+  return href;
 }
 
 export default definePlugin({
@@ -335,13 +345,25 @@ export default definePlugin({
     let applying = false;
     const original: { el: HTMLLinkElement; href: string; rel: string; type: string; sizes: string }[] = [];
 
-    const hasDraft = () => !!gemini.editorText().replace(/\u200b/g, "").trim();
+    const readHasDraft = () => !!gemini.editorText().replace(/\u200b/g, "").trim();
+    let cachedHasDraft = readHasDraft();
+
+    const EDITOR_CONTAINER_SEL = "[data-chat-composer-dock], input-container, rich-textarea, [contenteditable='true'], textarea";
+    const isEditorTarget = (target: EventTarget | null): boolean => {
+      if (!target || typeof target !== "object") return false;
+      const node = target as { nodeType?: number; parentElement?: Element | null; matches?: (s: string) => boolean; closest?: (s: string) => Element | null };
+      const el = node.nodeType === 1 ? (node as unknown as Element) : node.parentElement ?? null;
+      if (!el) return false;
+      const editorSel = gemini.SEL?.editor;
+      if (editorSel && (el.matches?.(editorSel) || el.closest?.(editorSel))) return true;
+      return !!el.closest?.(EDITOR_CONTAINER_SEL);
+    };
 
     function compute(): FaviconState {
       const next = computeFaviconState({
         generating: gemini.isGenerating(),
-        draft: hasDraft() && typedSinceSwitch,
-        hasDraft: hasDraft(),
+        draft: cachedHasDraft && typedSinceSwitch,
+        hasDraft: cachedHasDraft,
         interrupted,
         lastError,
         justFinished,
@@ -381,11 +403,11 @@ export default definePlugin({
     function apply(state: FaviconState, force = false) {
       const style = ctx.settings.style;
       if (style !== lastStyle) force = true;
-      const href = faviconHref(style, state, state === "rotate" ? angle : 0);
       const extra = others();
       if (!force && state === current && link?.isConnected && extra.length === 0) {
         return;
       }
+      const href = faviconHref(style, state, state === "rotate" ? angle : 0);
       applying = true;
       try {
         current = state;
@@ -398,15 +420,18 @@ export default definePlugin({
           remember(l);
           l.remove();
         }
-        link?.remove();
-        link = document.createElement("link");
-        link.id = "ggpp-favicon";
-        link.rel = "icon";
-        link.type = "image/png";
-        link.setAttribute("sizes", "any");
-        link.dataset.ggpp = "favicon";
-        document.head.append(link);
-        link.setAttribute("href", href);
+        if (!link || !link.isConnected) {
+          link = document.createElement("link");
+          link.id = "ggpp-favicon";
+          link.rel = "icon";
+          link.type = "image/png";
+          link.setAttribute("sizes", "any");
+          link.dataset.ggpp = "favicon";
+          document.head.append(link);
+        }
+        if (link.getAttribute("href") !== href) {
+          link.setAttribute("href", href);
+        }
       } finally {
         applying = false;
       }
@@ -429,10 +454,12 @@ export default definePlugin({
         justFinished = false;
         angle = 0;
       }
+      cachedHasDraft = readHasDraft();
       update();
     });
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       if (e.conversationId !== gemini.route().conversationId) return;
+      cachedHasDraft = readHasDraft();
       if (gemini.isGenerating()) {
         apply(compute());
         return;
@@ -453,6 +480,7 @@ export default definePlugin({
       }
       conversation = id;
       typedSinceSwitch = false;
+      cachedHasDraft = readHasDraft();
       justFinished = false;
       lastError = false;
       interrupted = false;
@@ -460,7 +488,11 @@ export default definePlugin({
       update();
     });
     const onInput = (e: Event) => {
-      if (!gemini.editor()?.contains(e.target as Node)) return;
+      if (!isEditorTarget(e.target)) return;
+      const target = e.target as { nodeType?: number; parentElement?: Element | null; value?: unknown; textContent?: string | null };
+      const el = target.nodeType === 1 ? target : target.parentElement;
+      const rawText = typeof el?.value === "string" ? el.value : (el?.textContent ?? "");
+      cachedHasDraft = !!rawText.replace(/\u200b/g, "").trim();
       typedSinceSwitch = true;
       update();
     };
@@ -483,7 +515,8 @@ export default definePlugin({
         apply(state, true);
         return;
       }
-      if (document.hidden || state !== current) apply(state);
+      if (document.hidden && state === current) return;
+      if (state !== current) apply(state);
     }, 200);
 
     apply(compute(), true);

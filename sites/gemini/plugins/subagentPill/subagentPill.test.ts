@@ -878,4 +878,67 @@ describe("subagentPill false-positive regressions", () => {
 
     expect(findActiveSubagentStatus(fakeDocument as unknown as ParentNode)).toBeNull();
   });
+
+  it("fast-screens non-matching candidate text before calling closest() or style checks", () => {
+    let closestCalls = 0;
+    const plainNode = {
+      tagName: "SPAN",
+      childElementCount: 0,
+      textContent: "Hello world, ordinary reply text",
+      closest: () => {
+        closestCalls++;
+        return null;
+      },
+    };
+    const longNode = {
+      tagName: "DIV",
+      childElementCount: 0,
+      textContent: "subagent ".repeat(40),
+      closest: () => {
+        closestCalls++;
+        return null;
+      },
+    };
+    const fakeResp = {
+      closest: () => null,
+      querySelectorAll: () => [plainNode, longNode],
+    };
+    const fakeRoot = {
+      querySelectorAll: (sel: string) => (sel === "model-response" ? [fakeResp] : []),
+    } as unknown as ParentNode;
+
+    expect(findActiveSubagentStatus(fakeRoot)).toBeNull();
+    expect(closestCalls).toBe(0);
+  });
+
+  it("caps scanning to at most the 3 most recent conversation turns", () => {
+    const root = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [
+              createNode("model-response", {
+                children: [createNode("span", { text: "2 subagents running" })],
+              }),
+            ],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [createNode("model-response", { children: [createNode("div", { text: "Turn 2" })] })],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [createNode("model-response", { children: [createNode("div", { text: "Turn 3" })] })],
+          }),
+          createNode("div", {
+            classes: ["conversation-container"],
+            children: [createNode("model-response", { children: [createNode("div", { text: "Turn 4" })] })],
+          }),
+        ],
+      }),
+    );
+
+    expect(findActiveSubagentStatus(root as unknown as ParentNode)).toBeNull();
+  });
 });

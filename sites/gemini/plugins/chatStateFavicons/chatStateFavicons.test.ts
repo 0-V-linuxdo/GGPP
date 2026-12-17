@@ -383,4 +383,141 @@ console.log(JSON.stringify({
     expect(out.startedNotIdle).toBe(true);
     expect(out.clearedToIdleWhileVisible).toBe(true);
   });
+
+  test("P0 perf: caches editor draft without polling editorText, reuses #ggpp-favicon link, and skips hidden idle ticks", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.FAVICON_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+const headLinks = [];
+const docListeners = new Map();
+let createLinkCount = 0;
+let createCanvasCount = 0;
+let editorTextCalls = 0;
+let editorCalls = 0;
+
+globalThis.MutationObserver = class {
+  observe() {}
+  disconnect() {}
+};
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 1; };
+globalThis.document = {
+  hidden: true,
+  head: {
+    append(el) { el.isConnected = true; headLinks.push(el); },
+  },
+  createElement(tag) {
+    if (tag === "link") createLinkCount++;
+    if (tag === "canvas") {
+      createCanvasCount++;
+      return { width: 0, height: 0, getContext: () => null };
+    }
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: "",
+      rel: "",
+      type: "",
+      dataset: {},
+      attrs: {},
+      isConnected: false,
+      setAttribute(k, v) { this.attrs[k] = String(v); },
+      getAttribute(k) { return this.attrs[k] ?? null; },
+      remove() {
+        this.isConnected = false;
+        const i = headLinks.indexOf(this);
+        if (i >= 0) headLinks.splice(i, 1);
+      },
+    };
+    return el;
+  },
+  querySelectorAll() { return [...headLinks]; },
+  addEventListener(ev, fn) { docListeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+let generating = false;
+let pollFn = null;
+
+mod.default.start({
+  settings: { style: "badge" },
+  signal: new AbortController().signal,
+  on() {},
+  cleanup() {},
+  setInterval(fn) { pollFn = fn; return 1; },
+  use() {
+    return {
+      SEL: { editor: ".ql-editor" },
+      route: () => ({ conversationId: "conv-perf" }),
+      isGenerating: () => generating,
+      editorText: () => { editorTextCalls++; return ""; },
+      editor: () => { editorCalls++; return null; },
+    };
+  },
+});
+
+const editorTextAfterStart = editorTextCalls;
+const linksAfterStart = createLinkCount;
+
+// 10 idle ticks while hidden -> 0 editorText() calls, 0 new links
+for (let i = 0; i < 10; i++) pollFn();
+const editorTextAfterIdleTicks = editorTextCalls;
+const linksAfterIdleTicks = createLinkCount;
+
+// Input inside editor updates draft -> switches to ready without calling gemini.editor()
+const inputTarget = {
+  nodeType: 1,
+  textContent: "hello draft",
+  matches: (sel) => sel.includes(".ql-editor"),
+  closest: () => null,
+};
+docListeners.get("input")?.({ target: inputTarget });
+const readyHref = mod.faviconHref("badge", "ready", 0);
+const hrefAfterInput = headLinks[0]?.getAttribute("href");
+
+// 16 rotate ticks (2 full rotations) -> reuses same link & caches canvas after first 8 angles
+generating = true;
+for (let i = 0; i < 8; i++) pollFn();
+const canvasAfterFirstRot = createCanvasCount;
+for (let i = 0; i < 8; i++) pollFn();
+const canvasAfterSecondRot = createCanvasCount;
+
+console.log(JSON.stringify({
+  idleTickEditorTextDelta: editorTextAfterIdleTicks - editorTextAfterStart,
+  idleTickLinkDelta: linksAfterIdleTicks - linksAfterStart,
+  editorCallsOnInput: editorCalls,
+  becameReadyOnInput: hrefAfterInput === readyHref,
+  totalLinksCreated: createLinkCount,
+  secondRotationCanvasDelta: canvasAfterSecondRot - canvasAfterFirstRot,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, FAVICON_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.idleTickEditorTextDelta).toBe(0);
+    expect(out.idleTickLinkDelta).toBe(0);
+    expect(out.editorCallsOnInput).toBe(0);
+    expect(out.becameReadyOnInput).toBe(true);
+    expect(out.totalLinksCreated).toBe(1);
+    expect(out.secondRotationCanvasDelta).toBe(0);
+  });
 });

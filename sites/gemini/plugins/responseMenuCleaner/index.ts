@@ -1,6 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
+import type { GeminiApi } from "../gemini";
 import { isMenuPanelOpen, isNestedOverlayMenu } from "../menus/overlayMenu";
 import {
   extractFontIcon,
@@ -485,6 +486,7 @@ export default definePlugin({
     },
   },
   start(ctx) {
+    const gemini = ctx.use<GeminiApi>("gemini");
     ctx.css(CSS);
 
     let mutating = false;
@@ -544,6 +546,19 @@ export default definePlugin({
       document.removeEventListener("click", recordTrigger, true);
     });
 
+    function syncInlineBar(bar: HTMLElement) {
+      if (!bar.closest("model-response, [data-test-id='model-response'], [data-testid='model-response']")) return;
+      const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
+      const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
+      const hideLikeInline = likeAction === "menu" || likeAction === "hide";
+      const hideStarInline = starAction === "menu" || starAction === "hide";
+
+      const likeBtn = findLikeButton(bar);
+      if (likeBtn) likeBtn.classList.toggle("ggpp-rmc-moved-inline", hideLikeInline);
+      const starBtn = findStarButton(bar);
+      if (starBtn) starBtn.classList.toggle("ggpp-rmc-moved-inline", hideStarInline);
+    }
+
     function syncInlineButtons() {
       const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
       const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
@@ -551,7 +566,7 @@ export default definePlugin({
       const hideStarInline = starAction === "menu" || starAction === "hide";
 
       // Only hide inline Like & Star inside model-response / message-actions (never user-query or top bar).
-      const actionBars = Array.from(document.querySelectorAll<HTMLElement>("model-response message-actions, model-response .response-actions, [data-test-id='model-response'] [data-testid='chat-response-action-bar']"));
+      const actionBars = Array.from(document.querySelectorAll<HTMLElement>("model-response message-actions, model-response .response-actions, [data-test-id='model-response'] [data-testid='chat-response-action-bar'], [data-testid='model-response'] [data-testid='chat-response-action-bar']"));
       const activeHidden = new Set<Element>();
 
       for (const bar of actionBars) {
@@ -738,8 +753,6 @@ export default definePlugin({
 
       mutating = true;
       try {
-        syncInlineButtons();
-
         document.querySelectorAll<HTMLElement>("[data-ggpp-rmc-ready='1']").forEach((p) => {
           if (!isMenuPanelOpen(p)) p.removeAttribute("data-ggpp-rmc-ready");
         });
@@ -776,35 +789,47 @@ export default definePlugin({
       ((n as Element).classList?.contains("mat-ripple-element") ||
         (n as Element).classList?.contains("ggpp-rmc-moved-item"));
 
+    const SKIP_MUTATION_SEL =
+      "[data-chat-scrollport], [data-chat-composer-dock], [data-lexical-editor], infinite-scroller, message-content, [data-model-response-turn-id], rich-textarea, .ql-editor";
+    const OVERLAY_CONTAINER_SEL =
+      ".cdk-overlay-container, .cdk-overlay-popover, .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], gem-menu, [role='menu']";
+    const OVERLAY_NODE_SEL =
+      ".cdk-overlay-popover, .cdk-overlay-pane, .mat-mdc-menu-panel, [data-base-ui-portal], [data-floating-ui-portal], gem-menu, [role='menu']";
+
+    const nodeMatchesOverlay = (n: Node): boolean => {
+      if (n.nodeType !== 1) return false;
+      const el = n as Element;
+      return Boolean(el.matches?.(OVERLAY_NODE_SEL) || el.querySelector?.("gem-menu, .mat-mdc-menu-panel, [role='menu']"));
+    };
+
     const isOverlayMutation = (r: MutationRecord): boolean => {
       const t = r.target as Element | null;
-      if (t?.closest?.(".cdk-overlay-container, .cdk-overlay-popover, .cdk-overlay-pane, gem-menu, [role='menu']")) return true;
+      if (t?.closest?.(OVERLAY_CONTAINER_SEL)) return true;
       for (const n of Array.from(r.addedNodes)) {
-        if (n.nodeType !== 1) continue;
-        const el = n as Element;
-        if (
-          el.matches?.(".cdk-overlay-popover, .cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu']") ||
-          el.querySelector?.("gem-menu, .mat-mdc-menu-panel, [role='menu']")
-        ) {
-          return true;
-        }
+        if (nodeMatchesOverlay(n)) return true;
+      }
+      for (const n of Array.from(r.removedNodes)) {
+        if (nodeMatchesOverlay(n)) return true;
       }
       return false;
     };
 
     const mo = new MutationObserver((records) => {
       if (mutating) return;
-      let relevant = false;
       let urgentOverlay = false;
       for (const r of records) {
+        const target = r.target as Element | null;
+        if (target?.closest?.(SKIP_MUTATION_SEL) && !target.closest?.("[role='menu'], gem-menu, .mat-mdc-menu-panel")) {
+          continue;
+        }
         let hit = false;
         for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
         if (!hit) {
           for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
         }
-        if (hit) {
-          relevant = true;
-          if (isOverlayMutation(r)) urgentOverlay = true;
+        if (hit && isOverlayMutation(r)) {
+          urgentOverlay = true;
+          break;
         }
       }
       if (urgentOverlay) {
@@ -814,17 +839,29 @@ export default definePlugin({
         const hasMountedRows = !!document.querySelector(`${RESPONSE_PANEL_SEL} ${RESPONSE_ROW_SEL}`);
         if (!hasPopover && hasMountedRows) scan();
         scheduleScan();
-      } else if (relevant) {
-        scheduleScan();
       }
     });
 
     if (document.body) {
       mo.observe(document.body, { childList: true, subtree: true });
     }
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.responseActions, (bar) => {
+        syncInlineBar(bar);
+        const barMo = new MutationObserver(() => syncInlineBar(bar));
+        barMo.observe(bar, { childList: true, subtree: true });
+        return () => barMo.disconnect();
+      }),
+    );
+    syncInlineButtons();
     scheduleScan();
 
-    ctx.on("settings:responseMenuCleaner", () => scheduleScan());
+    ctx.on("gemini:route", () => syncInlineButtons());
+    ctx.on("gemini:response-end", () => syncInlineButtons());
+    ctx.on("settings:responseMenuCleaner", () => {
+      syncInlineButtons();
+      scheduleScan();
+    });
 
     ctx.cleanup(() => {
       mo.disconnect();

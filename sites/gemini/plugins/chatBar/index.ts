@@ -122,15 +122,40 @@ export default definePlugin({
         place();
         bars.add(bar);
         render(bar);
-        const mo = new MutationObserver(place);
+        let placeRaf = 0;
+        const schedulePlace = () => {
+          if (placeRaf) return;
+          if (typeof requestAnimationFrame === "function") {
+            placeRaf = requestAnimationFrame(() => {
+              placeRaf = 0;
+              if (composer.isConnected) place();
+            });
+          } else {
+            place();
+          }
+        };
+        const EDITOR_INNER_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], .ql-editor";
+        const mo = new MutationObserver((records) => {
+          let relevant = false;
+          for (const r of records) {
+            const target = r.target;
+            if (bar.contains(target)) continue;
+            const targetEl = target.nodeType === 1 ? (target as Element) : target.parentElement;
+            if (targetEl?.closest?.(EDITOR_INNER_SEL)) continue;
+            relevant = true;
+            break;
+          }
+          if (relevant) schedulePlace();
+        });
         mo.observe(composer, { childList: true, subtree: true });
         const doc = composer.ownerDocument ?? document;
         const headerWatch =
           doc.querySelector("top-bar-actions")?.parentElement ??
           doc.querySelector("bard-mode-switcher")?.parentElement ??
           doc.querySelector("[data-testid='chat-mobile-header']")?.parentElement ??
-          doc.body;
-        if (headerWatch && headerWatch !== composer && !composer.contains(headerWatch)) {
+          doc.querySelector(gemini.SEL.modeButton)?.parentElement ??
+          null;
+        if (headerWatch && headerWatch !== doc.body && headerWatch !== composer && !composer.contains(headerWatch)) {
           try {
             mo.observe(headerWatch, { childList: true, subtree: true });
           } catch {
@@ -138,6 +163,10 @@ export default definePlugin({
           }
         }
         return () => {
+          if (placeRaf && typeof cancelAnimationFrame === "function") {
+            cancelAnimationFrame(placeRaf);
+            placeRaf = 0;
+          }
           mo.disconnect();
           bars.delete(bar);
           bar.remove();

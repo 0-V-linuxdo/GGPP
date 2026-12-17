@@ -248,7 +248,7 @@ export default definePlugin({
       void ctx.data.set("catalog", catalog);
       render();
     }
-    const overlayRoot = document.body;
+    let overlayRoot: HTMLElement | null = null;
     const overlayObserverOpts: MutationObserverInit = {
       childList: true,
       subtree: true,
@@ -258,7 +258,11 @@ export default definePlugin({
     let isAligning = false;
     let overlayObserver: MutationObserver | null = null;
     const observeOverlay = () => {
-      if (overlayRoot && overlayObserver && !ctx.signal.aborted) {
+      if (!overlayObserver || ctx.signal.aborted) return;
+      if (!overlayRoot || !overlayRoot.isConnected) {
+        overlayRoot = document.querySelector<HTMLElement>(".cdk-overlay-container");
+      }
+      if (overlayRoot) {
         overlayObserver.observe(overlayRoot, overlayObserverOpts);
       }
     };
@@ -311,6 +315,7 @@ export default definePlugin({
     // Learn the catalog and re-verify alignment once options settle.
     ctx.cleanup(
       gemini.watch(OPTION, (el) => {
+        if (el.closest(".cdk-overlay-container")) observeOverlay();
         alignModelMenu(el);
         void nextFrame(() => {
           learn(gemini.qa(OPTION));

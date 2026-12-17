@@ -36,17 +36,40 @@ export function resolveTimestampLocale(opts?: {
   return nav || undefined;
 }
 
+const dtfCache = new Map<string, Intl.DateTimeFormat>();
+
+function getCachedDateTimeFormat(
+  locale: string | undefined,
+  kind: "day" | "time" | "date",
+  timeZone?: string,
+): Intl.DateTimeFormat {
+  const key = `${locale ?? ""}|${kind}|${timeZone ?? ""}`;
+  let fmt = dtfCache.get(key);
+  if (!fmt) {
+    const tzOpt = timeZone ? { timeZone } : {};
+    if (kind === "day") {
+      fmt = new Intl.DateTimeFormat("en-CA", tzOpt);
+    } else if (kind === "time") {
+      fmt = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, ...tzOpt });
+    } else {
+      fmt = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", ...tzOpt });
+    }
+    if (dtfCache.size > 64) dtfCache.clear();
+    dtfCache.set(key, fmt);
+  }
+  return fmt;
+}
+
 export function formatMessageTimestamp(
   t: number,
   opts: { showDate: boolean; now?: number; htmlLang?: string | null; navigatorLang?: string | null; timeZone?: string },
 ): string {
   const d = new Date(t);
   const nowDate = new Date(opts.now ?? Date.now());
-  const tzOpt = opts.timeZone ? { timeZone: opts.timeZone } : {};
-  const today =
-    opts.timeZone
-      ? new Intl.DateTimeFormat("en-CA", tzOpt).format(nowDate) === new Intl.DateTimeFormat("en-CA", tzOpt).format(d)
-      : nowDate.toDateString() === d.toDateString();
+  const today = opts.timeZone
+    ? getCachedDateTimeFormat("en-CA", "day", opts.timeZone).format(nowDate) ===
+      getCachedDateTimeFormat("en-CA", "day", opts.timeZone).format(d)
+    : nowDate.toDateString() === d.toDateString();
   const locale = resolveTimestampLocale({
     htmlLang:
       opts.htmlLang !== undefined
@@ -56,9 +79,9 @@ export function formatMessageTimestamp(
           : "",
     navigatorLang: opts.navigatorLang !== undefined ? opts.navigatorLang : typeof navigator !== "undefined" ? navigator.language : "",
   });
-  const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false, ...tzOpt });
+  const time = getCachedDateTimeFormat(locale, "time", opts.timeZone).format(d);
   if (today || !opts.showDate) return time;
-  const date = d.toLocaleDateString(locale, { month: "short", day: "numeric", ...tzOpt });
+  const date = getCachedDateTimeFormat(locale, "date", opts.timeZone).format(d);
   return `${date} ${time}`;
 }
 
@@ -81,9 +104,9 @@ export function formatMessageTimestampRange(
   const effectiveEnd = end < start ? start : end;
   const startDate = new Date(start);
   const endDate = new Date(effectiveEnd);
-  const tzOpt = opts.timeZone ? { timeZone: opts.timeZone } : {};
   const sameDay = opts.timeZone
-    ? new Intl.DateTimeFormat("en-CA", tzOpt).format(startDate) === new Intl.DateTimeFormat("en-CA", tzOpt).format(endDate)
+    ? getCachedDateTimeFormat("en-CA", "day", opts.timeZone).format(startDate) ===
+      getCachedDateTimeFormat("en-CA", "day", opts.timeZone).format(endDate)
     : startDate.toDateString() === endDate.toDateString();
   const locale = resolveTimestampLocale({
     htmlLang:
@@ -94,11 +117,11 @@ export function formatMessageTimestampRange(
           : "",
     navigatorLang: opts.navigatorLang !== undefined ? opts.navigatorLang : typeof navigator !== "undefined" ? navigator.language : "",
   });
-  const endTime = endDate.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false, ...tzOpt });
+  const endTime = getCachedDateTimeFormat(locale, "time", opts.timeZone).format(endDate);
   if (sameDay || !opts.showDate) {
     return `${startText} - ${endTime}`;
   }
-  const endDateStr = endDate.toLocaleDateString(locale, { month: "short", day: "numeric", ...tzOpt });
+  const endDateStr = getCachedDateTimeFormat(locale, "date", opts.timeZone).format(endDate);
   return `${startText} - ${endDateStr} ${endTime}`;
 }
 
@@ -550,6 +573,7 @@ export default definePlugin({
 
     const save = () => {
       saveDirty = true;
+      if (activeBatch) activeBatch.mutatedStamps = true;
       writeSessionMap(SESSION_RECENT_KEY, stamps);
       clearTimeout(saveTimer);
       saveTimer = setTimeout(flushSave, 120);
@@ -673,10 +697,92 @@ export default definePlugin({
       return isStableDomId(cleaned) ? cleaned : null;
     };
 
+    type FallbackBundle = {
+      primary: string | null;
+      all: string[];
+      bases: string[];
+      newChatAlts: string[];
+    };
+
+    type ResolvedKeyInfo = {
+      key: string;
+      isFallback: boolean;
+      stableKeys: string[];
+      readonly fallbackKey: string | null;
+      readonly fallbackKeys: string[];
+      readonly fallbackBases: string[];
+      readonly newChatAltKeys: string[];
+    };
+
+    type RelabelBatchContext = {
+      cid: string | null;
+      msgs: ReturnType<GeminiApi["messages"]>;
+      msgIndex: Map<HTMLElement, number>;
+      allUsers: HTMLElement[];
+      allModels: HTMLElement[] | null;
+      rawUserText: WeakMap<HTMLElement, string>;
+      cleanUserText: WeakMap<HTMLElement, string>;
+      hasUserContent: WeakMap<HTMLElement, boolean>;
+      modelText: WeakMap<HTMLElement, string>;
+      userFallback: WeakMap<HTMLElement, FallbackBundle>;
+      modelFallback: WeakMap<HTMLElement, FallbackBundle>;
+      resolvedKeys: WeakMap<HTMLElement, ResolvedKeyInfo | null>;
+      mutatedStamps: boolean;
+    };
+
+    let activeBatch: RelabelBatchContext | null = null;
+
+    type AnchorLayoutCache = {
+      width: number;
+      layoutEpoch: number;
+      stateKey: string;
+      start?: number | null;
+      endPx?: number;
+      topPx?: number;
+    };
+    const anchorCache = new WeakMap<HTMLElement, AnchorLayoutCache>();
+    let layoutEpoch = 0;
+
+    const setStyleVar = (el: HTMLElement, prop: string, val: string) => {
+      if (el.style.getPropertyValue?.(prop) !== val) {
+        el.style.setProperty(prop, val);
+      }
+    };
+    const removeStyleVar = (el: HTMLElement, prop: string) => {
+      if (typeof el.style.getPropertyValue !== "function" || el.style.getPropertyValue(prop)) {
+        el.style.removeProperty(prop);
+      }
+    };
+
+    const indexOfMsg = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): number => {
+      if (activeBatch && activeBatch.msgs === msgs) {
+        return activeBatch.msgIndex.get(el) ?? -1;
+      }
+      return msgs.findIndex((m) => m.el === el);
+    };
+
+    const getRawUserText = (userEl: HTMLElement): string => {
+      if (activeBatch) {
+        const cached = activeBatch.rawUserText.get(userEl);
+        if (cached !== undefined) return cached;
+        const text = gemini.messageText(userEl, "user");
+        activeBatch.rawUserText.set(userEl, text);
+        return text;
+      }
+      return gemini.messageText(userEl, "user");
+    };
+
     const extractCleanUserText = (userEl: HTMLElement): string => {
-      const msgText = gemini.messageText(userEl, "user");
+      if (activeBatch) {
+        const cached = activeBatch.cleanUserText.get(userEl);
+        if (cached !== undefined) return cached;
+      }
+      const msgText = getRawUserText(userEl);
       const norm = normalizePromptTextForHash(msgText);
-      if (norm) return norm;
+      if (norm) {
+        activeBatch?.cleanUserText.set(userEl, norm);
+        return norm;
+      }
       if (typeof userEl.cloneNode === "function") {
         const clone = userEl.cloneNode(true) as HTMLElement;
         clone
@@ -685,19 +791,42 @@ export default definePlugin({
           )
           .forEach((n) => n.remove());
         const fallback = normalizePromptTextForHash(clone.textContent ?? "");
-        if (fallback) return fallback;
+        if (fallback) {
+          activeBatch?.cleanUserText.set(userEl, fallback);
+          return fallback;
+        }
       }
+      activeBatch?.cleanUserText.set(userEl, "");
       return "";
     };
 
-    const hasUserPromptContent = (userEl: HTMLElement): boolean =>
-      elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
+    const hasUserPromptContent = (userEl: HTMLElement): boolean => {
+      if (activeBatch) {
+        const cached = activeBatch.hasUserContent.get(userEl);
+        if (cached !== undefined) return cached;
+        const res = elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
+        activeBatch.hasUserContent.set(userEl, res);
+        return res;
+      }
+      return elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
+    };
+
+    const getNormalizedModelText = (modelEl: HTMLElement): string => {
+      if (activeBatch) {
+        const cached = activeBatch.modelText.get(modelEl);
+        if (cached !== undefined) return cached;
+        const text = normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
+        activeBatch.modelText.set(modelEl, text);
+        return text;
+      }
+      return normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
+    };
 
     const rawMessages = () => gemini.messages({ includeSynthetic: true });
 
     const pairedModelResponse = (userEl: HTMLElement, msgs = rawMessages()): HTMLElement | null => {
       const turnEl = userEl.closest<HTMLElement>(gemini.SEL.conversationTurn);
-      const idx = msgs.findIndex((m) => m.el === userEl);
+      const idx = indexOfMsg(userEl, msgs);
       if (idx >= 0 && msgs[idx + 1]?.role === "model") {
         const nextEl = msgs[idx + 1].el;
         if (!turnEl || turnEl.contains(nextEl)) return nextEl;
@@ -713,7 +842,7 @@ export default definePlugin({
       const turnContentUsers = turnEl
         ? [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.userQuery)].filter(hasUserPromptContent)
         : [];
-      const idx = msgs.findIndex((m) => m.el === modelEl);
+      const idx = indexOfMsg(modelEl, msgs);
       if (idx >= 0) {
         for (let i = idx - 1; i >= 0; i--) {
           if (msgs[i].role === "user" && hasUserPromptContent(msgs[i].el)) {
@@ -726,32 +855,29 @@ export default definePlugin({
       return null;
     };
 
-    type FallbackBundle = {
-      primary: string | null;
-      all: string[];
-      bases: string[];
-      newChatAlts: string[];
-    };
-
     const computeUserFallbackBundle = (
       userEl: HTMLElement,
-      cid = gemini.route().conversationId,
+      cid = activeBatch ? activeBatch.cid : gemini.route().conversationId,
     ): FallbackBundle => {
-      const rawText = gemini.messageText(userEl, "user").slice(0, 240);
+      if (activeBatch && cid === activeBatch.cid) {
+        const cached = activeBatch.userFallback.get(userEl);
+        if (cached) return cached;
+      }
+      const rawText = getRawUserText(userEl).slice(0, 240);
       const cleanText = extractCleanUserText(userEl).slice(0, 240);
       const variants = [...new Set([cleanText, rawText].filter(Boolean))];
       const all: string[] = [];
       const bases: string[] = [];
       const newChatAlts: string[] = [];
+      const allUsers = activeBatch ? activeBatch.allUsers : gemini.qa(gemini.SEL.userQuery);
 
       if (variants.length) {
-        const allUsers = gemini.qa(gemini.SEL.userQuery);
         for (const vText of variants) {
           const isClean = vText === cleanText;
           let occurrence = 0;
           for (const other of allUsers) {
             if (other === userEl) break;
-            const otherText = (isClean ? extractCleanUserText(other) : gemini.messageText(other, "user")).slice(0, 240);
+            const otherText = (isClean ? extractCleanUserText(other) : getRawUserText(other)).slice(0, 240);
             if (otherText === vText) occurrence++;
           }
           const k = buildUserFallbackKey(cid, vText, occurrence);
@@ -765,12 +891,18 @@ export default definePlugin({
             if (!newChatAlts.includes(legacyNullKey)) newChatAlts.push(legacyNullKey);
           }
         }
-        return { primary: all[0] ?? null, all, bases, newChatAlts };
+        const res = { primary: all[0] ?? null, all, bases, newChatAlts };
+        if (activeBatch && cid === activeBatch.cid) activeBatch.userFallback.set(userEl, res);
+        return res;
       }
 
-      if (!hasUserPromptContent(userEl)) return { primary: null, all: [], bases: [], newChatAlts: [] };
+      if (!hasUserPromptContent(userEl)) {
+        const empty = { primary: null, all: [], bases: [], newChatAlts: [] };
+        if (activeBatch && cid === activeBatch.cid) activeBatch.userFallback.set(userEl, empty);
+        return empty;
+      }
       let mediaIdx = 0;
-      for (const other of gemini.qa(gemini.SEL.userQuery)) {
+      for (const other of allUsers) {
         if (other === userEl) break;
         if (!extractCleanUserText(other) && hasUserPromptContent(other)) mediaIdx++;
       }
@@ -782,18 +914,24 @@ export default definePlugin({
         const mnk = buildUserFallbackKey(null, "[media]", 0);
         if (mnk) newChatAlts.push(mnk);
       }
-      return { primary: mk, all, bases, newChatAlts };
+      const res = { primary: mk, all, bases, newChatAlts };
+      if (activeBatch && cid === activeBatch.cid) activeBatch.userFallback.set(userEl, res);
+      return res;
     };
 
     const computeModelFallbackBundle = (
       modelEl: HTMLElement,
       msgs = rawMessages(),
-      cid = gemini.route().conversationId,
+      cid = activeBatch ? activeBatch.cid : gemini.route().conversationId,
     ): FallbackBundle => {
+      if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
+        const cached = activeBatch.modelFallback.get(modelEl);
+        if (cached) return cached;
+      }
       const all: string[] = [];
       const bases: string[] = [];
       const newChatAlts: string[] = [];
-      const idx = msgs.findIndex((m) => m.el === modelEl);
+      const idx = indexOfMsg(modelEl, msgs);
       if (idx >= 0) {
         let subModelIndex = 0;
         for (let i = idx - 1; i >= 0; i--) {
@@ -820,17 +958,30 @@ export default definePlugin({
                 const mnk = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex });
                 if (mnk && !newChatAlts.includes(mnk)) newChatAlts.push(mnk);
               }
-              return { primary: all[0] ?? null, all, bases, newChatAlts };
+              const res = { primary: all[0] ?? null, all, bases, newChatAlts };
+              if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
+                activeBatch.modelFallback.set(modelEl, res);
+              }
+              return res;
             }
           }
         }
       }
-      const mText = normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
-      if (!mText) return { primary: null, all: [], bases: [], newChatAlts: [] };
+      const mText = getNormalizedModelText(modelEl);
+      if (!mText) {
+        const empty = { primary: null, all: [], bases: [], newChatAlts: [] };
+        if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
+          activeBatch.modelFallback.set(modelEl, empty);
+        }
+        return empty;
+      }
+      const allModels = activeBatch
+        ? (activeBatch.allModels ??= gemini.qa(gemini.SEL.modelResponse))
+        : gemini.qa(gemini.SEL.modelResponse);
       let occ = 0;
-      for (const other of gemini.qa(gemini.SEL.modelResponse)) {
+      for (const other of allModels) {
         if (other === modelEl) break;
-        if (normalizePromptTextForHash(gemini.messageText(other, "model")).slice(0, 240) === mText) occ++;
+        if (getNormalizedModelText(other) === mText) occ++;
       }
       const mk = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: occ });
       const mb = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: 0 });
@@ -840,25 +991,52 @@ export default definePlugin({
         const mnk = buildModelFallbackKey({ conversationId: null, modelText: mText, occurrence: 0 });
         if (mnk) newChatAlts.push(mnk);
       }
-      return { primary: mk, all, bases, newChatAlts };
+      const res = { primary: mk, all, bases, newChatAlts };
+      if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
+        activeBatch.modelFallback.set(modelEl, res);
+      }
+      return res;
     };
 
     const pushUnique = (arr: string[], key: string | null | undefined) => {
       if (key && !arr.includes(key)) arr.push(key);
     };
 
+    const makeLazyStableKeyInfo = (stableKeys: string[], computeFb: () => FallbackBundle): ResolvedKeyInfo => {
+      let fbCache: FallbackBundle | null = null;
+      const getFb = (): FallbackBundle => (fbCache ??= computeFb());
+      return {
+        key: stableKeys[0],
+        isFallback: false,
+        stableKeys,
+        get fallbackKey() {
+          return getFb().primary;
+        },
+        get fallbackKeys() {
+          return getFb().all;
+        },
+        get fallbackBases() {
+          return getFb().bases;
+        },
+        get newChatAltKeys() {
+          return getFb().newChatAlts;
+        },
+      };
+    };
+
     const resolveKey = (
       el: HTMLElement,
       msgs = rawMessages(),
-    ): {
-      key: string;
-      isFallback: boolean;
-      stableKeys: string[];
-      fallbackKey: string | null;
-      fallbackKeys: string[];
-      fallbackBases: string[];
-      newChatAltKeys: string[];
-    } | null => {
+    ): ResolvedKeyInfo | null => {
+      if (activeBatch && activeBatch.msgs === msgs && activeBatch.resolvedKeys.has(el)) {
+        return activeBatch.resolvedKeys.get(el) ?? null;
+      }
+      const cacheAndReturn = (res: ResolvedKeyInfo | null): ResolvedKeyInfo | null => {
+        if (activeBatch && activeBatch.msgs === msgs) {
+          activeBatch.resolvedKeys.set(el, res);
+        }
+        return res;
+      };
       const turnEl = el.closest<HTMLElement>(gemini.SEL.conversationTurn);
       const rawTurn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
       const turn = isStableDomId(rawTurn) ? rawTurn.trim() : "";
@@ -866,7 +1044,6 @@ export default definePlugin({
       const stableKeys: string[] = [];
 
       if (el.matches(gemini.SEL.modelResponse)) {
-        const fb = computeModelFallbackBundle(el, msgs);
         const inTurnModels = turnEl ? [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse)] : [];
         const inTurnIdx = Math.max(0, inTurnModels.indexOf(el));
         const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
@@ -895,30 +1072,24 @@ export default definePlugin({
           }
         }
         if (stableKeys.length) {
-          return {
-            key: stableKeys[0],
-            isFallback: false,
-            stableKeys,
-            fallbackKey: fb.primary,
-            fallbackKeys: fb.all,
-            fallbackBases: fb.bases,
-            newChatAltKeys: fb.newChatAlts,
-          };
+          return cacheAndReturn(makeLazyStableKeyInfo(stableKeys, () => computeModelFallbackBundle(el, msgs)));
         }
-        return fb.primary
-          ? {
-              key: fb.primary,
-              isFallback: true,
-              stableKeys: [],
-              fallbackKey: fb.primary,
-              fallbackKeys: fb.all,
-              fallbackBases: fb.bases,
-              newChatAltKeys: fb.newChatAlts,
-            }
-          : null;
+        const fb = computeModelFallbackBundle(el, msgs);
+        return cacheAndReturn(
+          fb.primary
+            ? {
+                key: fb.primary,
+                isFallback: true,
+                stableKeys: [],
+                fallbackKey: fb.primary,
+                fallbackKeys: fb.all,
+                fallbackBases: fb.bases,
+                newChatAltKeys: fb.newChatAlts,
+              }
+            : null,
+        );
       }
 
-      const fb = computeUserFallbackBundle(el);
       const inTurnUsers = turnEl ? [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.userQuery)].filter(hasUserPromptContent) : [];
       const inTurnIdx = Math.max(0, inTurnUsers.indexOf(el));
       const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
@@ -940,27 +1111,22 @@ export default definePlugin({
         }
       }
       if (stableKeys.length) {
-        return {
-          key: stableKeys[0],
-          isFallback: false,
-          stableKeys,
-          fallbackKey: fb.primary,
-          fallbackKeys: fb.all,
-          fallbackBases: fb.bases,
-          newChatAltKeys: fb.newChatAlts,
-        };
+        return cacheAndReturn(makeLazyStableKeyInfo(stableKeys, () => computeUserFallbackBundle(el)));
       }
-      return fb.primary
-        ? {
-            key: fb.primary,
-            isFallback: true,
-            stableKeys: [],
-            fallbackKey: fb.primary,
-            fallbackKeys: fb.all,
-            fallbackBases: fb.bases,
-            newChatAltKeys: fb.newChatAlts,
-          }
-        : null;
+      const fb = computeUserFallbackBundle(el);
+      return cacheAndReturn(
+        fb.primary
+          ? {
+              key: fb.primary,
+              isFallback: true,
+              stableKeys: [],
+              fallbackKey: fb.primary,
+              fallbackKeys: fb.all,
+              fallbackBases: fb.bases,
+              newChatAltKeys: fb.newChatAlts,
+            }
+          : null,
+      );
     };
 
     const lookupStable = (info: NonNullable<ReturnType<typeof resolveKey>>): number | undefined => {
@@ -1035,7 +1201,7 @@ export default definePlugin({
       if (stable !== undefined) return stable;
       const info = resolveKey(el, msgs);
       if (!info) return undefined;
-      const idx = msgs.findIndex((m) => m.el === el);
+      const idx = indexOfMsg(el, msgs);
       const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
       const fb = resolveConsistentFallbackFromStamps({
         stamps,
@@ -1077,7 +1243,7 @@ export default definePlugin({
     const isModelInProgress = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): boolean => {
       if (!gemini.isGenerating()) return false;
       const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
-      const elIdx = msgs.findIndex((m) => m.el === el);
+      const elIdx = indexOfMsg(el, msgs);
       if (elIdx < 0 || elIdx < lastUserIdx) return false;
       for (let i = elIdx + 1; i < msgs.length; i++) {
         if (msgs[i].role === "model") return false;
@@ -1145,9 +1311,9 @@ export default definePlugin({
       const isUser = el.matches(gemini.SEL.userQuery);
       if (isUser && !hasUserPromptContent(el)) {
         // Hidden/empty subagent wakeup placeholder: never display a floating ghost timestamp.
-        el.removeAttribute("data-ggpp-ts");
-        el.style.removeProperty("--ggpp-ts-end");
-        el.style.removeProperty("--ggpp-ts-top");
+        if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
+        removeStyleVar(el, "--ggpp-ts-end");
+        removeStyleVar(el, "--ggpp-ts-top");
         return;
       }
 
@@ -1172,11 +1338,13 @@ export default definePlugin({
         persistToInfo(t);
       }
       if (!t && info) {
-        const idx = msgs.findIndex((m) => m.el === el);
-        const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
+        const idx = indexOfMsg(el, msgs);
         let stored = info.isFallback ? undefined : lookupStable(info);
+        let neighbors: { prevT: number | undefined; nextT: number | undefined } | null = null;
+        const getNeighbors = () => (neighbors ??= neighborStableTimestamps(idx, msgs));
 
         if (stored === undefined) {
+          const { prevT, nextT } = getNeighbors();
           const fbMatch = resolveConsistentFallbackFromStamps({
             stamps,
             primaryKeys: info.fallbackKeys,
@@ -1198,8 +1366,9 @@ export default definePlugin({
           if (stored !== undefined) {
             t = stored;
           } else {
+            const { prevT, nextT } = getNeighbors();
             const ownerUser = pairedUserQuery(el, msgs);
-            const ownerIdx = ownerUser ? msgs.findIndex((m) => m.el === ownerUser) : -1;
+            const ownerIdx = ownerUser ? indexOfMsg(ownerUser, msgs) : -1;
             let isFirstModelAfterOwner = false;
             if (ownerIdx >= 0 && idx > ownerIdx) {
               isFirstModelAfterOwner = true;
@@ -1223,6 +1392,7 @@ export default definePlugin({
             }
           }
         } else {
+          const { prevT, nextT } = getNeighbors();
           const pairedEl = pairedModelResponse(el, msgs);
           const logicalEvidence =
             idx >= 0 ? resolveLogicalTurnEvidence(idx, msgs, prevT, nextT) : { firstModelT: undefined, ghostUserT: undefined };
@@ -1256,11 +1426,12 @@ export default definePlugin({
         }
       }
       if (!t || (ctx.settings.hideOwnMessages && isUser)) {
-        el.removeAttribute("data-ggpp-ts");
+        if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
         return;
       }
 
       let text: string;
+      let activelyGenerating = false;
       if (isUser) {
         text = fmt(t);
       } else {
@@ -1288,10 +1459,10 @@ export default definePlugin({
           persistEndToInfo(endT);
         }
         if (!endT && info) {
-          const idx = msgs.findIndex((m) => m.el === el);
-          const { nextT } = neighborStableTimestamps(idx, msgs);
           let storedEnd = info.isFallback ? undefined : lookupStableEnd(info);
           if (storedEnd === undefined) {
+            const idx = indexOfMsg(el, msgs);
+            const { nextT } = neighborStableTimestamps(idx, msgs);
             const fbEndMatch = resolveConsistentFallbackFromStamps({
               stamps: endStamps,
               primaryKeys: info.fallbackKeys,
@@ -1320,7 +1491,7 @@ export default definePlugin({
           }
         }
 
-        const activelyGenerating = isModelInProgress(el, msgs);
+        activelyGenerating = isModelInProgress(el, msgs);
         if (activelyGenerating) {
           seenGeneratingModels.add(el);
           // Never display a premature end timestamp while the response is still actively generating.
@@ -1340,6 +1511,7 @@ export default definePlugin({
         }
       }
       if (el.dataset.ggppTs !== text) {
+        if (activeBatch && !el.dataset.ggppTs) activeBatch.mutatedStamps = true;
         preserveBottomPin(
           gemini.scroller?.(),
           () => {
@@ -1349,38 +1521,83 @@ export default definePlugin({
         );
       }
       // Line the label up with the visible text column (Gemini centres reply blocks and right-aligns prompts).
-      const box = el.getBoundingClientRect();
-      if (el.matches(gemini.SEL.modelResponse)) {
-        const start = resolveModelTimestampStart(el, box.left, {
-          modelText: gemini.SEL.modelText,
-          thoughts: gemini.SEL.thoughts,
-        });
-        if (start !== null) {
-          el.style.setProperty("--ggpp-ts-start", `${start}px`);
-        }
-      } else {
-        const bubble = el.querySelector<HTMLElement>(gemini.SEL.userBubble);
-        let topMost = Number.POSITIVE_INFINITY;
-        let rightMost = Number.NEGATIVE_INFINITY;
-        if (bubble) {
-          const b = bubble.getBoundingClientRect();
-          if (b.width > 0 && b.height > 0) {
-            topMost = b.top;
-            rightMost = b.right;
+      if (!isUser) {
+        const thoughtBtn = el.querySelector<HTMLElement>(
+          "button[aria-expanded], .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='spark-thinking-steps-header']",
+        );
+        const thoughtState = thoughtBtn
+          ? `${thoughtBtn.getAttribute("aria-expanded") ?? ""}:${thoughtBtn.previousElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}`
+          : "none";
+        const hasModelText = el.querySelector(gemini.SEL.modelText) ? "1" : "0";
+        const stateKey = `${activelyGenerating ? "1" : "0"}|${hasModelText}|${thoughtState}`;
+        const width = el.offsetWidth ?? 0;
+        const cached = width > 0 ? anchorCache.get(el) : undefined;
+        if (
+          cached &&
+          cached.width === width &&
+          cached.layoutEpoch === layoutEpoch &&
+          cached.stateKey === stateKey &&
+          cached.start !== null &&
+          cached.start !== undefined &&
+          !activelyGenerating
+        ) {
+          setStyleVar(el, "--ggpp-ts-start", `${cached.start}px`);
+        } else {
+          const box = el.getBoundingClientRect();
+          const start = resolveModelTimestampStart(el, box.left, {
+            modelText: gemini.SEL.modelText,
+            thoughts: gemini.SEL.thoughts,
+          });
+          if (start !== null) {
+            setStyleVar(el, "--ggpp-ts-start", `${start}px`);
+          }
+          if (width > 0) {
+            anchorCache.set(el, { width, layoutEpoch, stateKey, start });
           }
         }
-        for (const media of el.querySelectorAll<HTMLElement>(
+      } else {
+        const mediaNodes = el.querySelectorAll<HTMLElement>(
           "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *, [data-testid='user-submitted-quotes']",
-        )) {
-          const r = media.getBoundingClientRect();
-          if (r.width <= 0 || r.height <= 0) continue;
-          if (r.top < topMost) topMost = r.top;
-          if (r.right > rightMost) rightMost = r.right;
-        }
-        if (Number.isFinite(topMost) && Number.isFinite(rightMost)) {
-          const { endPx, topPx } = computeUserTimestampOffsets(box, topMost, rightMost);
-          el.style.setProperty("--ggpp-ts-end", `${endPx}px`);
-          el.style.setProperty("--ggpp-ts-top", `${topPx}px`);
+        );
+        const width = el.offsetWidth ?? 0;
+        const stateKey = `u|${mediaNodes.length}`;
+        const cached = width > 0 ? anchorCache.get(el) : undefined;
+        if (
+          cached &&
+          cached.width === width &&
+          cached.layoutEpoch === layoutEpoch &&
+          cached.stateKey === stateKey &&
+          cached.endPx !== undefined &&
+          cached.topPx !== undefined
+        ) {
+          setStyleVar(el, "--ggpp-ts-end", `${cached.endPx}px`);
+          setStyleVar(el, "--ggpp-ts-top", `${cached.topPx}px`);
+        } else {
+          const box = el.getBoundingClientRect();
+          const bubble = el.querySelector<HTMLElement>(gemini.SEL.userBubble);
+          let topMost = Number.POSITIVE_INFINITY;
+          let rightMost = Number.NEGATIVE_INFINITY;
+          if (bubble) {
+            const b = bubble.getBoundingClientRect();
+            if (b.width > 0 && b.height > 0) {
+              topMost = b.top;
+              rightMost = b.right;
+            }
+          }
+          for (const media of mediaNodes) {
+            const r = media.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) continue;
+            if (r.top < topMost) topMost = r.top;
+            if (r.right > rightMost) rightMost = r.right;
+          }
+          if (Number.isFinite(topMost) && Number.isFinite(rightMost)) {
+            const { endPx, topPx } = computeUserTimestampOffsets(box, topMost, rightMost);
+            setStyleVar(el, "--ggpp-ts-end", `${endPx}px`);
+            setStyleVar(el, "--ggpp-ts-top", `${topPx}px`);
+            if (width > 0) {
+              anchorCache.set(el, { width, layoutEpoch, stateKey, endPx, topPx });
+            }
+          }
         }
       }
     }
@@ -1617,13 +1834,15 @@ export default definePlugin({
 
     let userScrolledSinceRoute = false;
     const markUserScroll = (e: Event) => {
-      const scroller = gemini.scroller?.();
-      if (!scroller) return;
+      if (userScrolledSinceRoute) return;
       if (e.type === "keydown") {
         const key = (e as KeyboardEvent).key;
-        if (key === "ArrowUp" || key === "PageUp" || key === "Home") userScrolledSinceRoute = true;
+        if (key !== "ArrowUp" && key !== "PageUp" && key !== "Home") return;
+        if (gemini.scroller?.()) userScrolledSinceRoute = true;
         return;
       }
+      const scroller = gemini.scroller?.();
+      if (!scroller) return;
       const t = e.target as Node | null;
       if (t && (t === scroller || scroller.contains(t))) userScrolledSinceRoute = true;
     };
@@ -1639,13 +1858,38 @@ export default definePlugin({
         () => {
           refreshKnownSidebarIds();
           const msgs = rawMessages();
-          reconcileInflight(msgs);
-          reconcileLiveTail(msgs);
-          msgs.forEach((m) => label(m.el, msgs));
-          for (const m of msgs) {
-            if (!m.el.dataset.ggppTs && (m.role === "model" || hasUserPromptContent(m.el))) {
-              label(m.el, msgs);
+          const msgIndex = new Map<HTMLElement, number>();
+          for (let i = 0; i < msgs.length; i++) msgIndex.set(msgs[i].el, i);
+          const prevBatch = activeBatch;
+          const batch: RelabelBatchContext = {
+            cid: gemini.route().conversationId,
+            msgs,
+            msgIndex,
+            allUsers: gemini.qa(gemini.SEL.userQuery),
+            allModels: null,
+            rawUserText: new WeakMap(),
+            cleanUserText: new WeakMap(),
+            hasUserContent: new WeakMap(),
+            modelText: new WeakMap(),
+            userFallback: new WeakMap(),
+            modelFallback: new WeakMap(),
+            resolvedKeys: new WeakMap(),
+            mutatedStamps: false,
+          };
+          activeBatch = batch;
+          try {
+            reconcileInflight(msgs);
+            reconcileLiveTail(msgs);
+            msgs.forEach((m) => label(m.el, msgs));
+            if (batch.mutatedStamps) {
+              for (const m of msgs) {
+                if (!m.el.dataset.ggppTs && (m.role === "model" || hasUserPromptContent(m.el))) {
+                  label(m.el, msgs);
+                }
+              }
             }
+          } finally {
+            activeBatch = prevBatch;
           }
         },
         { thresholdPx: 140, userScrolled: userScrolledSinceRoute },
@@ -2052,9 +2296,23 @@ export default definePlugin({
     });
     refreshKnownSidebarIds();
     ctx.setInterval(relabel, 2000);
-    window.addEventListener("resize", relabel, { signal: ctx.signal });
+    let resizeRaf = 0;
+    const onResize = () => {
+      layoutEpoch++;
+      if (resizeRaf) return;
+      if (typeof requestAnimationFrame === "function") {
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = 0;
+          relabel();
+        });
+      } else {
+        scheduleRelabel();
+      }
+    };
+    window.addEventListener("resize", onResize, { signal: ctx.signal });
     ctx.cleanup(() => {
       clearTimeout(saveTimer);
+      if (resizeRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(resizeRaf);
       document.querySelectorAll("[data-ggpp-ts]").forEach((n) => {
         n.removeAttribute("data-ggpp-ts");
         (n as HTMLElement).style.removeProperty("--ggpp-ts-start");

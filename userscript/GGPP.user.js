@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.185
+// @version      0.2.186
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,7 +841,7 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.185", date: null, notes: ['**CustomGreeting**: Consolidate Classic and Island UI home greeting replacement into a single `syncHomeGreeting()` owner so duplicate greetings can never appear; hide native headings via both `data-ggpp-greet-hidden="1"` and adjacent-sibling CSS (`.ggpp-greeting + :is(h1, h2, [role="heading"], ...)`) so Angular `[class]` / `lm-fade-in-up-animation` updates can never un-hide the native heading (e.g. `"What can I take off your plate?"` or `"Toss me your next task"`), and observe delayed heading hydration on `Chat` ↔ `Task` switches.'] }, { version: "0.2.184", date: null, notes: ["**NoStarters**: On Island UI New Chat, stop hiding the `flex: 1` bottom-half spacer sibling of `[data-chat-composer-dock]` and the `Chat | Task` toggle inside it; descend into the spacer and hide only the starter recommendation list so the New Chat composer stays vertically centered and the `Chat | Task` toggle remains visible."] }, { version: "0.2.183", date: null, notes: ['**ThinkingPanel**: Fix `Thinking it through` display and collapse regression from `v0.2.182` — scope `overflow-y: auto` and `data-ggpp-tp-unclip="1"` strictly to non-collapsed panels (`:not(:has([aria-expanded="false"]))`), strip `data-ggpp-tp-unclip` immediately on `[aria-expanded="false"]`, and remove the blanket `height: auto` override on nested thinking step divs so Island UI accordions expand and collapse cleanly.'] }, { version: "0.2.182", date: null, notes: ["**BetterModeSelect**: Track each mounted model switcher individually, re-attach `.ggpp-ms` chip bars automatically when React/Angular reconciles the composer after sending a message, clear `body.ggpp-ms-hide` on switcher unmount, and only hide a native model picker when its own replacement chip bar is mounted directly beside it (also supporting `[data-testid='bard-mode-menu-button']`).", '**CustomGreeting**: Ignore screen-reader-only headings (`sr-only` / `"Conversation with Gemini"`) in both `gemini.SEL.greeting` and home greeting sync, remove the Lexical-only gate, handle `h1`/`h2`/`[role="heading"]` Task-mode headings, and clear immediately when the first message mounts.', '**ThinkingPanel**: Unclip inner `overflow: hidden`/`clip` and `mask-image` fade wrappers inside open and live-streaming thinking panels (`data-ggpp-tp-unclip="1"`) plus multi-level expanded Island UI accordion wrappers so scrolling never truncates top or bottom lines while keeping collapsed accordions closed.', "**NoStarters & BetterSidebar**: Protect model picker controls and `.ggpp-ms`/`.ggpp-chatbar` from zero-state starter hiding, and prevent Island UI `Header actions on hover` from hiding section toggle rows while broadening `New chat plus` Filter button matching."] }, { version: "0.2.181", date: null, notes: ["**BetterSidebar**: Added Island UI support for `New chat plus` (mounts `+` next to the chats header Filter button) and `Header actions on hover`.", "**CustomGreeting**: Replaced Island UI Task-mode native StyleX `<h1>` greetings (e.g. `Let's cross something off your list`, `Let's get to work`) in place and handled live Chat ↔ Task mode transitions.", "**BetterModeSelect**: Guarded `body.ggpp-ms-hide` so the native model picker is never hidden unless connected `.ggpp-ms` model chips are actually rendered."] }, { version: "0.2.180", date: null, notes: ['**Menus / ResponseMenuCleaner**: Fixed Island UI StyleX cloned `[role="menuitem"]` layout where outer `display: block` wrappers stacked icon, label, and chevron vertically (`86px`) and emptied icon wrappers caused a ~40px double-gap in the GG++ flyout.', "**CustomGreeting**: Mounted rotating custom greeting cleanly above the composer on Island UI New Chat pages (where Gemini renders no native `<h1>` greeting)."] }, { version: "0.2.179", date: null, notes: ["**MessageStars**: Matched Island UI native response action bar (`32×32`, `rgb(230, 230, 230)` / `rgb(31, 31, 31)`, `20px` `Luminous Symbols` `star` glyph with `FILL` 0→1 toggle) and top bar (`36×36`, `rgb(227, 227, 227)`, `24px`) while preserving user-turn muted opacity.", "**CompactRightSidebar**: Aligned Island UI collapsed top-bar icon buttons (`Computer` / right sidebar) to native `36×36` and `rgb(227, 227, 227)` / `rgb(31, 31, 31)`."] }, { version: "0.2.178", date: null, notes: ["**SubagentPill**: Anchored running/background status regexes, suppressed stale running pills on completed/finalized turns and completion banners, excluded Island UI user prompts, expanded thinking prose, nav/dialog chrome, and hidden/`sr-only` nodes, added attribute observation and immediate unmount on route change.", '**GenerationState / ResponseTimer / ChatStateFavicons / HideAnswerNow**: Excluded Island UI user prompts, sidebar titles, composer, and GG++ own wrappers from `generationState`; rejected negated/ended subagent phrases (`No subagents running`, `没有子代理正在运行`, etc.); cleared terminal error/stopped `hasCompletedSubagentsAwaitingReply`; prevented `responseTimer` prose false-matches and stale ticking on `gemini:generating(false)`; fixed `chatStateFavicons` visible-tab stale `"rotate"`; cleared recycled `hideAnswerNow` attributes.'] }, { version: "0.2.177", date: null, notes: ["**ChatListStatus**: Restored Gemini's native `Luminous Symbols` `progress_activity` ligature spinner glyph on both Island UI and Classic UI instead of the fallback hand-drawn SVG arc."] }, { version: "0.2.176", date: null, notes: ['**BetterMentions / EditMentions / Menus**: Fixed Island UI `@` mentions menu (`#at-mentions-v2-panel`) where visual item/header wrappers carry `aria-hidden="true"`, added `輸入文字即可搜尋更多內容` footer detection, and prevented `menus` from tagging `@` mention panels.', '**BetterQueue / Gemini Lexical Editor**: Fixed Lexical clear-before-paste (`beforeinput` `deleteContentBackward` before `execCommand("delete")`), multiline/NBSP/ZWSP normalization, async clear/settle before retry, composer-scoped `sendButton()`, Island UI `SEL.userQuery`, and `Enter` fallback on stalled Lexical sends.', '**CompactRightSidebar**: Collapsed the top-right `Computer` / `電腦` pill into a compact circular laptop icon button (`data-ggpp-rsb-kind="computer"`) alongside the right-sidebar icon button.', "**Island UI Codebase Sweep**: Fixed similar `aria-hidden`, Lexical mutation, multiline NBSP, and `#at-mentions-v2-panel` collision/matching bugs across `autoConnectConnector`, `inputHistory`, `settingsMenuCleaner`, `responseMenuCleaner`, `skillBlocker`, `cleaner`, `noShareLink`, `connectorIcons`, and `betterSidebar`."] }, { version: "0.2.175", date: null, notes: ["**BetterSidebar (Island UI)**: Fold Island UI sidebar quick-entry links into the More section and auto-collapse Notebooks.", "**Island UI Plugin Parity (Batch A & B)**: Complete Island UI selector, DOM, and behavior support across `Incognito`, `NoShareLink`, `BetterLinks`, `Cleaner`, `AutoRetry`, `AccountSwitcher`, `NoStarters`, and `StreamerMode` with unit tests.", "**Island UI Final Polish**: Render a self-contained inline `<svg>` spinner in `ChatListStatus` instead of relying on `<mat-icon>` ligature fonts; add Island UI temporary-chat active selectors in `PreferTask`; extend `gemini.SEL` (`overlay`, `tempChatButton`, `zeroState`) for Island UI portals and containers; and cover `[data-base-ui-portal]` / `[data-floating-ui-portal]` menus in `SettingsMenuCleaner` anti-flicker CSS and `isOverlayMutation`."] }, { version: "0.2.174", date: null, notes: ["**BetterModeSelect (P0 Island UI Freeze Fix)**: Scope `alignModelMenu()` strictly to legacy Angular CDK overlays (`.cdk-overlay-pane, .cdk-overlay-popover`), skipping Island UI BaseUI/FloatingUI Poppers completely so BaseUI's native `autoUpdate` positioning loop is never deadlocked, and guard `overlayObserver` with a re-entrancy lock (`isAligning`) plus `disconnect()` protection while keeping `markTriggerChevrons()`.", "**MessageTimestamps & ResponseTimer (Multi-Response Turn Isolation)**: Prevent consecutive assistant responses within the same turn (e.g. background subagent wakeups) from overwriting earlier `endAt` timestamps, borrowing `m0` or `ownerUserT + 1000` fallbacks, sharing turn/response keys (`#${inTurnIdx}` disambiguation), crossing badge scopes inside `restoreCompletedBadges()`, or reusing `lastFinished.startAt` after a new `model-response` mounts.", '**ThinkingPanel (Island UI Expanded Scroll Fix)**: Ensure expanded `[data-testid="spark-thinking-steps"]` and `[data-testid="chat-turn-thinking"]` bodies carry `overflow-y: auto !important; overscroll-behavior: contain;` and unlock inner single-child accordion wrappers (`overflow-y: visible !important; max-height: none !important;`) so long thinking traces scroll cleanly without bottom-line clipping.', "**Generation State & Completion Guards (Intermediate-State False Completion Fix)**: Expand parallel/background task detection (`Running tasks in parallel`, `Working in the background`, and Chinese equivalents) across `generationState` and `SubagentPill`; add `hasCompletedSubagentsAwaitingReply()` (latest-response scoped with a 20s safety cap to prevent historical hangs), extend settle to `2000ms` during `Finished thinking` empty-body gaps and raise `SUBAGENT_SETTLE_MS` to `6000ms`; keep `gemini.isGenerating()` `true` while `endTimer` is active, guard background-tab fast-path settlement, pass `hasPromptContent: gemini.hasUserPromptContent` in `BetterQueue`, and wire subagent/awaiting-reply guards into `ResponseNotification` and `CompleteToast`."] }, { version: "0.2.173", date: null, notes: ['**BetterModeSelect**: Fix Island UI BaseUI Popper positioning and 27px `--available-height` clamping by aligning the outer popper wrapper and clearing stale inner `[role="menu"]` fixed/inset overrides; fix `ggpp-ms-no-chevron` hiding Island UI `<span>keyboard_arrow_down</span>` chevrons.', '**BetterQueue & Model Name Extraction**: Strip Material Symbols ligature tokens (e.g. `keyboard_arrow_down`, `expand_more`) via shared `cleanModelName()` / `extractModelTriggerName()` across `BetterModeSelect`, `BetterQueue` (including persisted items), and `ExportChat`; collapse empty Lexical selection inside `<p>`, add async `skipPaste` fallback (`execCommand`/`beforeinput`/`input`) when Lexical drops synthetic paste events, and add `enterkeyhint="send"` Enter fallback so queued messages send reliably on Island UI.', "**Native Tooltip**: Replace single-line `inline-flex` pill clipping on `#ggpp-layer .ggpp-mat-tooltip` with wrapped `border-radius: 8px` layout so long tooltips never clip on left/right edges.", '**BetterNavigator**: Deduplicate Island UI `[data-at-mention-chip="true"]` text extraction in `messageText` and outline labels (fixing `@Gemini NotebookGemini Notebook` duplication).', '**Island UI Visual & Selector Parity**: Align `.ggpp-chatbar-btn` icon color (`rgb(230, 230, 230)` dark / native light) and `.ggpp-rmc-fallback` menu rows (`36px` height, `8px` padding, `rgb(230, 230, 230)` dark) to Island UI native chrome; add `[data-chat-composer-dock] form` alignment for `SubagentPill`, `[data-testid="chat-turn-thinking"]` scroll/max-height rules for `ThinkingPanel`, `data-testid*=` right-panel variants for `CompactRightSidebar`, and Traditional Chinese (zh-TW) selectors/labels across `Gemini`, `ChatBar`, `HideAnswerNow`, `PreferTask`, `SettingsMenuCleaner`, `Settings`, `BetterMentions`, and `UsageDisplay`.'] }, { version: "0.2.172", date: null, notes: ["**NoDictation & ChatBar**: Collapse Island UI's 3-column composer trailing track (`44px`) and empty `.ggpp-chatbar` reservation when the voice/dictate button is hidden, and add zh-TW/zh-CN voice button label matching (`語音輸入` / `聽寫` / `听写` / `语音` / `麦克风`).", "**Hidden-Element Wrapper Space Audit**: Collapse single-child outer wrapper containers left behind by hidden native controls across 7 plugins (`BetterModeSelect`, `ResponseMenuCleaner`, `HideAnswerNow`, `NoSidebarIdentity`, `BetterSidebar`, `NoStarters`, `Cleaner`).", '**BetterQueue & Lexical `setEditorText`**: Replace destructive `replaceChildren()` on Island UI Lexical editors with native selection sync + `ClipboardEvent("paste")` so React state and the Send button update reliably, add Island Send/Stop & `generationState` selectors, and wait for Lexical text reconciliation before clicking Send (preserving v0.2.171 image attachment clearing).', "**ConnectorIcons & Sibling Mention/Chip Plugins**: Prefer visible chip display names over opaque Island UI `data-mention-tool-name` machine IDs (e.g. `custom_mcp__*` / `notebooklm_mcp`) across `ConnectorIcons`, `EditMentions`, `AutoConnectors`, and `AutoConnectConnector`; preserve text labels on generic `fallback-plug` icons in compact mode; hide nested Island native icons; and add Island UI portal + Traditional Chinese (`連接器` / `提及` / `電腦` / `子代理程式`) support across `BetterMentions`, `CompactRightSidebar`, and `SubagentPill`.", "**MessageStars**: Align idle `.ggpp-star-btn` on Island UI to exact native Copy gray (`rgba(255, 255, 255, 0.55)` in dark mode, `rgba(0, 0, 0, 0.55)` in light mode) while preserving hover and starred orange/gold states."] }, { version: "0.2.171", date: null, notes: ['**ResponseTimer**: Re-home the Island UI response timer cleanly beside `[data-testid="spark-thinking-steps-header"]` without shifting the header row.', "**Island UI Icon & Star Colors**: Replace bright `currentColor` fallbacks on `--gem-sys-color--on-surface-variant` with muted Island UI grays across ChatBar, BetterModeSelect, CompactRightSidebar, AutoCollapse, and MessageStars.", '**BetterModeSelect**: Remove `[role="menu"]` from the popup cloak selector and add a 120ms `@keyframes` reveal fallback so Island UI model menus never stay hidden, alongside menu transform/observer fixes.', "**BetterQueue**: Detect, capture, and clear Island UI composer preview `<img>` attachments (`blob:` / `data:image/`) when queueing mid-reply or via `Alt+Enter`.", "**Island UI CSS & Positioning Polish**: Refine tooltips, usage display geometry, sidebar/chatbar layout, and Island UI CSS rules across plugins."] }, { version: "0.2.170", date: null, notes: ["**MessageTimestamps**: Fix model-response timestamp drifting right on Island UI when the thinking header or reply text is flush with the host's left padding (`rawOffset === 0`) instead of falling through to trailing StyleX icon ligatures (`keyboard_arrow_down`) or nested steps, and snap running-timer header rows back to the response column edge."] }, { version: "0.2.169", date: null, notes: ["**New Chat Zero-State & Scope-Guard Hardening (`gemini`, `customGreeting`, `noStarters`, `cleaner`, `connectorIcons`, `betterModeSelect`)**:", "**BetterModeSelect**: Tightened chevron-hide CSS (`> .mat-icon:last-of-type:not(:first-of-type)`, `> svg:last-of-type:not(:first-of-type)`, plus explicit chevron/arrow class selectors) so single-icon model buttons never hide their primary icon.", "**Cleaner**: Added `:not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button']))` container guards to `[data-test-id*='upgrade'|'upsell'|'promo']` rules so broad promo/upsell wrappers can never hide the greeting, composer, or model picker.", "**ConnectorIcons**: Excluded composer, top-bar, sidebar, and zero-state ancestors (`EXCLUDED_CHIP_ANCESTOR_SEL`) and checked `isInsideUnsafeAncestor(chip)` directly so mention chip replacement only touches real chat messages.", "**CustomGreeting & Gemini**: Extended `gemini.SEL.greeting` to Island UI zero-state `h1` headings and added Lexical composer placeholder detection/restoration (`aria-placeholder` and sibling placeholder node) on New Chat.", "**NoStarters**: Extended zero-state starter-card hiding (`[data-testid*='suggestion'|'starter'|'prompt-card'|'recommended' i]`) and `[data-chat-composer-dock]` keep-guards to Island UI `[data-chat-island-root]`."] }, { version: "0.2.168", date: null, notes: ['**CompactRightSidebar**: Fixed regression on Gemini Neon Island UI where `[data-header-mode="desktop-overlay"]` matched the entire `chat-container` (`rect: 820×999`), turning New Chat buttons/icons into right-sidebar icons. Removed `[data-header-mode]` from `gemini.SEL.topBar` and `findRightSidebarEntryButtons`, added strict chat-content scope guards, and scoped Island UI top-right panel detection cleanly to the sibling container of `[data-test-id="conversation-actions-menu-icon-button"]` (such as `remy-plan-pill`).', '**HideFooterDisclaimer**: Added `[data-chat-composer-dock] > p` to hide Gemini Neon Island UI\'s `"Gemini is AI and can make mistakes."` footer disclaimer cleanly with `visibility: hidden` without shifting the composer.', '**ResponseModel**: Stripped Material Symbols ligature icon text (e.g. `keyboard_arrow_down`, `expand_more`, `arrow_drop_down`, and `[aria-hidden="true"]` icon spans) in `extractPickerModelName()` so inferred model badges display cleanly (e.g. `"Neon"` instead of `"Neon keyboard_arrow_down"`).'] }, { version: "0.2.167", date: null, notes: ["**Complete Gemini Island UI Adaptation (Sidebar, Messages, Composer & Menus)**: Extended dual-architecture Island UI DOM selectors and layout handling across all remaining sidebar, conversation, composer, and overlay menu plugins (`betterSidebar`, `chatListStatus`, `compactRightSidebar`, `customSidebarIdentity`, `noSidebarIdentity`, `settings`, `menus`, `settingsMenuCleaner`, `betterQuotes`, `userQuotes`, `hideAnswerNow`, `messageStars`, `messageTimestamps`, `responseMenuCleaner`, `responseModel`, `responseTimer`, `subagentPill`, `thinkingPanel`, `autoConnectConnector`, `autoConnectors`, `autoDismissBreak`, `betterComposer`, `betterMentions`, `betterModeSelect`, `betterNavigator`, `betterQueue`, `cleaner`, `connectorIcons`, `editMentions`, `hideFooterDisclaimer`, `preferTask`, and `gemini` core)."] }, { version: "0.2.166", date: null, notes: ['**Gemini Neon Island UI Full Plugin Pass (`gemini`, `messageStars`, `responseModel`, `responseMenuCleaner`, `settings`, `chatListStatus`, `recentTopics`, `betterSidebar`, `noSidebarIdentity`)**: Added Island UI selectors for model-response action bars (`[data-testid="chat-response-action-bar"]`, `[data-testid="response-thumbs-up-button"]`), sidebar conversation rows/titles (`div[data-test-id="conversation"]`, `span[data-test-id="conversation-title"]`), and sidebar account/settings footer (`[data-test-id="side-nav"] div:has(> [data-test-id="settings-and-help-button"])`), enabling `MessageStars`, `ResponseModel`, `ResponseMenuCleaner`, GG++ sidebar settings launcher, `NoSidebarIdentity`, and sidebar status plugins on the new React + StyleX UI.'] }, { version: "0.2.165", date: null, notes: ['**Gemini Neon React + StyleX Island UI Adaptation (`gemini`, `chatBar`, `betterQueue`, `responseTimer`, `messageTimestamps`, `messageStars`, `noDictation`, `widerChat`, `skillBlocker`, `betterComposer`)**: Added dual-architecture DOM selectors and layout support for Gemini\'s new React + StyleX Island frontend (`declared-route-island-page`, `[data-chat-island-root]`, `[data-chat-composer-dock]`, Lexical `[data-test-id="prompt-input"]`, `section[data-test-id="user-query"]`, `section[data-test-id="model-response"]`, `[data-model-response-turn-id]`, `[data-chat-scrollport]`, `[data-testid="spark-thinking-steps-header"]`, `[data-testid="user-turn-actions"]`, and `[data-sidenav-island-root]`), mounting `.ggpp-chatbar` cleanly inside the composer pill\'s trailing grid track while preserving full classic Angular compatibility.'] }, { version: "0.2.164", date: null, notes: ["**BetterMentions, EditMentions & AutoConnectConnector**: Adapt to Gemini's updated `@` mention popup where the bottom `View all connectors` row is replaced by `Type to search for more`—recognize search-hint footer rows (EN/ZH) as non-reorderable `fixedFooter` items, exclude them from keyboard navigation (`ArrowDown`/`ArrowUp`/`Enter`) and mention/connector catalog harvesting, add `.cdk-overlay-popover`/`:popover-open` detection with deferred `rAF` scanning, and set explicit sans-serif `--ggpp-font` on `.ggpp-bm-hidden-bar` and injected popup UI to prevent serif font fallback.", '**Menus, SettingsMenuCleaner, ResponseMenuCleaner & BetterModeSelect**: Mark skipped `.cdk-overlay-popover` panels with `data-ggpp-menus-ready="1"`, extend `overlayHost`, model-picker alignment/compaction, and dialog host selectors (`AutoConnectConnector`, `AutoDismissBreak`) to `.cdk-overlay-popover`, and set explicit sans-serif `--ggpp-font` on `.ggpp-smc-footer`, `.ggpp-smc-revealed-group`, and `.ggpp-rmc-moved-item.ggpp-rmc-fallback`.'] }, { version: "0.2.163", date: null, notes: ["**Menus, BetterSidebar & SettingsMenuCleaner**: Apply the same Frame-0 pre-paint `opacity: 0` cloak (with 120ms safety reveal and close-time reset) to all `.cdk-overlay-popover` menus (conversation `...` menus, sidebar overflow menus, and Settings popover menus) so every customized popover reveals in one clean frame without flashing the original menu first."] }, { version: "0.2.162", date: null, notes: ["**ResponseMenuCleaner & Menus**: Add a pre-paint `opacity: 0` cloak (with 120ms safety reveal) on newly opened `.cdk-overlay-popover` response `...` menus and align `menus` popover attachment to `nextFrame`, eliminating the 1-frame flash of the uncleaned native menu while preserving clean first-click open and outside-click dismiss."] }, { version: "0.2.161", date: null, notes: ["**ResponseMenuCleaner**: Restrict `focusout` capture guard strictly to synchronous `mutating` hides (removing the 260ms post-hide window) and only apply focus/inert transitions on newly hidden rows so clicking outside the response `...` menu always closes it on the first click.", "**BetterSidebar & SettingsMenuCleaner**: Apply the same `.cdk-overlay-popover` `requestAnimationFrame` deferral so sidebar overflow and settings popover menus never race Angular's first-open `showPopover()` lifecycle."] }, { version: "0.2.160", date: null, notes: ["**ResponseMenuCleaner & Menus**: Defer DOM mutations on `.cdk-overlay-popover` menus to `requestAnimationFrame` (and require `isVisible(p)`) while keeping `inert` / `focusout` protection so Angular completes its first-click `showPopover()` lifecycle without self-closing.", "**MessageTimestamps**: Wrap individual `data-ggpp-ts` writes (including `gemini.watch` mount passes) in `preserveBottomPin` so chat-switch timestamp hydration never pushes a bottom-pinned chat upward."] }, { version: "0.2.159", date: null, notes: ["**ResponseMenuCleaner & Menus**: Check HTML `:popover-open` state before mutating `.cdk-overlay-popover` menus, mark hidden native rows `inert` + `tabIndex=-1`, and guard against transient `focusout` during row hiding so the first click on a response `...` menu always opens reliably.", "**ResponseNotification & CompleteToast**: Bypass Chromium background-tab timer throttling via unthrottled `MutationObserver` microtasks and fast-path finalized replies in hidden tabs; stop lagging sidebar spinners from blocking already-finalized on-screen replies; add `MutationObserver`-driven instant retries for background-chat spinners and tighten settle delays.", "**Chat Switch Scroll Pinning**: Preserve bottom scroll pinning across post-route height changes in `MessageTimestamps`, `AutoCollapse`, and `ConnectorIcons` so switching back to a chat scrolled to the bottom no longer jumps upward."] }, { version: "0.2.158", date: null, notes: ["**ResponseMenuCleaner**: Prevented `<gem-menu>` from self-closing on first click when the initially focused/active native row (such as `Listen`) is hidden by transferring focus to the first remaining visible menu row before applying `display: none`; also matched `.cdk-overlay-popover` wrappers in synchronous overlay detection.", "**ConnectorIcons**: Transformed `@connector` mentions and native connector chips synchronously when `<user-query>` bubbles mount or expand (`luminous-expanded`) with a re-entrancy guard, preventing a delayed 180ms height shrink from triggering Gemini's `ResizeObserver` and immediately re-collapsing expanded user messages.", "**MessageTimestamps**: Suppressed end timestamps while `isModelInProgress()` is true, removed un-debounced instant end-stamping on transient `!isGenerating()` flickers during thinking/tool calls, and allowed later real completion timestamps to supersede any earlier end stamp."] }, { version: "0.2.157", date: "2026-12-15", notes: ["**Menus, ResponseMenuCleaner, SettingsMenuCleaner, BetterMentions & BetterSidebar**: Eliminated first-frame popup jitter across all overlay menus by processing newly mounted overlay panels synchronously before first paint (replacing 0x0-failing `isVisible` gates with `isMenuPanelOpen`, adding synchronous mount observers in `menus`/`betterMentions`/`betterSidebar`, and preserving `.ggpp-rmc-moved-item` across `data-visible` toggles).", "**MessageTimestamps**: Persisted and reconciled background chat completion end timestamps on `gemini:response-elsewhere` so chats finished in the background retain their `start - end` range and duration badge.", "**ResponseTimer**: Prioritized original wall-clock `lastFinished.startAt` over gap-subtracting `reactivatedElapsed` on multi-step reactivations, and automatically reconciled >65s duration drift against `MessageTimestamps`'s `data-ggpp-duration-ms` so the duration pill always matches the `HH:MM - HH:MM` range above it."] }, { version: "0.2.156", date: "2026-12-15", notes: ["**ResponseTimer & MessageTimestamps**: Show elapsed duration badges on **all** replies in a conversation instead of only the latest turn; stops pruning earlier turns' completed badges, restores saved durations across every response, and backfills historical replies from MessageTimestamps start/end ranges (`data-ggpp-duration-ms`), plus adds `.response-container-header` as a fallback anchor for non-thinking replies."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.186", date: null, notes: ["**Island UI / Neon P0 Performance Optimization**: Eliminated main-thread jank and typing lag caused by global `MutationObserver` storms and forced synchronous layouts across 13 core modules:", "**Gemini Adapter & GenerationState**: Short-circuit `checkRoute()` before sidebar scanning, gate the 700ms fallback interval to background/active states, filter pure Lexical typing mutations and add `runWatchers()` negative caching, make `gemini.messages().text` a lazy getter, cache `editor()`/`scroller()` fast paths, and stop `hasRunningSubagents` from falling back to full-document `button, span, div` scans.", "**ChatBar & InputHistory**: Remove `document.body` fallback observer on Island desktop, rAF-batch `place()` while ignoring Lexical edits, and fast-path non-navigation keys in `inputHistory` before touching `gemini.editor()`.", "**BetterMentions, BetterModeSelect & Menu Cleaners**: Exclude Lexical typing inside `[data-chat-composer-dock]` from `betterMentions` urgent overlay mutations, check open popup candidates before reading editor caret/rect, remove `betterModeSelect`'s `document.body` full-tree `style` observer on Island UI, and stop `settingsMenuCleaner`, `responseMenuCleaner`, `cleaner`, and `noShareLink` from running 60fps full-document scans on chat/typing mutations.", "**SubagentPill & HideAnswerNow**: Text-prefilter candidates before `getBoundingClientRect`/`getComputedStyle`, cap scans to the last 3 turns, remove `style`/`characterData` body storms, and replace `hideAnswerNow`'s global `:is(div, span):has(...)` CSS with targeted attribute marking.", '**MessageTimestamps & ChatStateFavicons**: Fast-path `markUserScroll` keydown checks, batch-cache `relabel()` clean text/keys to eliminate $O(N^3)$ cloning and redundant `--ggpp-ts-*` style writes, cache `Intl.DateTimeFormat` and anchor measurements, and cache `chatStateFavicons` draft state + 8-frame Canvas PNG DataURLs while reusing a single `<link id="ggpp-favicon">`.'] }, { version: "0.2.185", date: null, notes: ['**CustomGreeting**: Consolidate Classic and Island UI home greeting replacement into a single `syncHomeGreeting()` owner so duplicate greetings can never appear; hide native headings via both `data-ggpp-greet-hidden="1"` and adjacent-sibling CSS (`.ggpp-greeting + :is(h1, h2, [role="heading"], ...)`) so Angular `[class]` / `lm-fade-in-up-animation` updates can never un-hide the native heading (e.g. `"What can I take off your plate?"` or `"Toss me your next task"`), and observe delayed heading hydration on `Chat` ↔ `Task` switches.'] }, { version: "0.2.184", date: null, notes: ["**NoStarters**: On Island UI New Chat, stop hiding the `flex: 1` bottom-half spacer sibling of `[data-chat-composer-dock]` and the `Chat | Task` toggle inside it; descend into the spacer and hide only the starter recommendation list so the New Chat composer stays vertically centered and the `Chat | Task` toggle remains visible."] }, { version: "0.2.183", date: null, notes: ['**ThinkingPanel**: Fix `Thinking it through` display and collapse regression from `v0.2.182` — scope `overflow-y: auto` and `data-ggpp-tp-unclip="1"` strictly to non-collapsed panels (`:not(:has([aria-expanded="false"]))`), strip `data-ggpp-tp-unclip` immediately on `[aria-expanded="false"]`, and remove the blanket `height: auto` override on nested thinking step divs so Island UI accordions expand and collapse cleanly.'] }, { version: "0.2.182", date: null, notes: ["**BetterModeSelect**: Track each mounted model switcher individually, re-attach `.ggpp-ms` chip bars automatically when React/Angular reconciles the composer after sending a message, clear `body.ggpp-ms-hide` on switcher unmount, and only hide a native model picker when its own replacement chip bar is mounted directly beside it (also supporting `[data-testid='bard-mode-menu-button']`).", '**CustomGreeting**: Ignore screen-reader-only headings (`sr-only` / `"Conversation with Gemini"`) in both `gemini.SEL.greeting` and home greeting sync, remove the Lexical-only gate, handle `h1`/`h2`/`[role="heading"]` Task-mode headings, and clear immediately when the first message mounts.', '**ThinkingPanel**: Unclip inner `overflow: hidden`/`clip` and `mask-image` fade wrappers inside open and live-streaming thinking panels (`data-ggpp-tp-unclip="1"`) plus multi-level expanded Island UI accordion wrappers so scrolling never truncates top or bottom lines while keeping collapsed accordions closed.', "**NoStarters & BetterSidebar**: Protect model picker controls and `.ggpp-ms`/`.ggpp-chatbar` from zero-state starter hiding, and prevent Island UI `Header actions on hover` from hiding section toggle rows while broadening `New chat plus` Filter button matching."] }, { version: "0.2.181", date: null, notes: ["**BetterSidebar**: Added Island UI support for `New chat plus` (mounts `+` next to the chats header Filter button) and `Header actions on hover`.", "**CustomGreeting**: Replaced Island UI Task-mode native StyleX `<h1>` greetings (e.g. `Let's cross something off your list`, `Let's get to work`) in place and handled live Chat ↔ Task mode transitions.", "**BetterModeSelect**: Guarded `body.ggpp-ms-hide` so the native model picker is never hidden unless connected `.ggpp-ms` model chips are actually rendered."] }, { version: "0.2.180", date: null, notes: ['**Menus / ResponseMenuCleaner**: Fixed Island UI StyleX cloned `[role="menuitem"]` layout where outer `display: block` wrappers stacked icon, label, and chevron vertically (`86px`) and emptied icon wrappers caused a ~40px double-gap in the GG++ flyout.', "**CustomGreeting**: Mounted rotating custom greeting cleanly above the composer on Island UI New Chat pages (where Gemini renders no native `<h1>` greeting)."] }, { version: "0.2.179", date: null, notes: ["**MessageStars**: Matched Island UI native response action bar (`32×32`, `rgb(230, 230, 230)` / `rgb(31, 31, 31)`, `20px` `Luminous Symbols` `star` glyph with `FILL` 0→1 toggle) and top bar (`36×36`, `rgb(227, 227, 227)`, `24px`) while preserving user-turn muted opacity.", "**CompactRightSidebar**: Aligned Island UI collapsed top-bar icon buttons (`Computer` / right sidebar) to native `36×36` and `rgb(227, 227, 227)` / `rgb(31, 31, 31)`."] }, { version: "0.2.178", date: null, notes: ["**SubagentPill**: Anchored running/background status regexes, suppressed stale running pills on completed/finalized turns and completion banners, excluded Island UI user prompts, expanded thinking prose, nav/dialog chrome, and hidden/`sr-only` nodes, added attribute observation and immediate unmount on route change.", '**GenerationState / ResponseTimer / ChatStateFavicons / HideAnswerNow**: Excluded Island UI user prompts, sidebar titles, composer, and GG++ own wrappers from `generationState`; rejected negated/ended subagent phrases (`No subagents running`, `没有子代理正在运行`, etc.); cleared terminal error/stopped `hasCompletedSubagentsAwaitingReply`; prevented `responseTimer` prose false-matches and stale ticking on `gemini:generating(false)`; fixed `chatStateFavicons` visible-tab stale `"rotate"`; cleared recycled `hideAnswerNow` attributes.'] }, { version: "0.2.177", date: null, notes: ["**ChatListStatus**: Restored Gemini's native `Luminous Symbols` `progress_activity` ligature spinner glyph on both Island UI and Classic UI instead of the fallback hand-drawn SVG arc."] }, { version: "0.2.176", date: null, notes: ['**BetterMentions / EditMentions / Menus**: Fixed Island UI `@` mentions menu (`#at-mentions-v2-panel`) where visual item/header wrappers carry `aria-hidden="true"`, added `輸入文字即可搜尋更多內容` footer detection, and prevented `menus` from tagging `@` mention panels.', '**BetterQueue / Gemini Lexical Editor**: Fixed Lexical clear-before-paste (`beforeinput` `deleteContentBackward` before `execCommand("delete")`), multiline/NBSP/ZWSP normalization, async clear/settle before retry, composer-scoped `sendButton()`, Island UI `SEL.userQuery`, and `Enter` fallback on stalled Lexical sends.', '**CompactRightSidebar**: Collapsed the top-right `Computer` / `電腦` pill into a compact circular laptop icon button (`data-ggpp-rsb-kind="computer"`) alongside the right-sidebar icon button.', "**Island UI Codebase Sweep**: Fixed similar `aria-hidden`, Lexical mutation, multiline NBSP, and `#at-mentions-v2-panel` collision/matching bugs across `autoConnectConnector`, `inputHistory`, `settingsMenuCleaner`, `responseMenuCleaner`, `skillBlocker`, `cleaner`, `noShareLink`, `connectorIcons`, and `betterSidebar`."] }, { version: "0.2.175", date: null, notes: ["**BetterSidebar (Island UI)**: Fold Island UI sidebar quick-entry links into the More section and auto-collapse Notebooks.", "**Island UI Plugin Parity (Batch A & B)**: Complete Island UI selector, DOM, and behavior support across `Incognito`, `NoShareLink`, `BetterLinks`, `Cleaner`, `AutoRetry`, `AccountSwitcher`, `NoStarters`, and `StreamerMode` with unit tests.", "**Island UI Final Polish**: Render a self-contained inline `<svg>` spinner in `ChatListStatus` instead of relying on `<mat-icon>` ligature fonts; add Island UI temporary-chat active selectors in `PreferTask`; extend `gemini.SEL` (`overlay`, `tempChatButton`, `zeroState`) for Island UI portals and containers; and cover `[data-base-ui-portal]` / `[data-floating-ui-portal]` menus in `SettingsMenuCleaner` anti-flicker CSS and `isOverlayMutation`."] }, { version: "0.2.174", date: null, notes: ["**BetterModeSelect (P0 Island UI Freeze Fix)**: Scope `alignModelMenu()` strictly to legacy Angular CDK overlays (`.cdk-overlay-pane, .cdk-overlay-popover`), skipping Island UI BaseUI/FloatingUI Poppers completely so BaseUI's native `autoUpdate` positioning loop is never deadlocked, and guard `overlayObserver` with a re-entrancy lock (`isAligning`) plus `disconnect()` protection while keeping `markTriggerChevrons()`.", "**MessageTimestamps & ResponseTimer (Multi-Response Turn Isolation)**: Prevent consecutive assistant responses within the same turn (e.g. background subagent wakeups) from overwriting earlier `endAt` timestamps, borrowing `m0` or `ownerUserT + 1000` fallbacks, sharing turn/response keys (`#${inTurnIdx}` disambiguation), crossing badge scopes inside `restoreCompletedBadges()`, or reusing `lastFinished.startAt` after a new `model-response` mounts.", '**ThinkingPanel (Island UI Expanded Scroll Fix)**: Ensure expanded `[data-testid="spark-thinking-steps"]` and `[data-testid="chat-turn-thinking"]` bodies carry `overflow-y: auto !important; overscroll-behavior: contain;` and unlock inner single-child accordion wrappers (`overflow-y: visible !important; max-height: none !important;`) so long thinking traces scroll cleanly without bottom-line clipping.', "**Generation State & Completion Guards (Intermediate-State False Completion Fix)**: Expand parallel/background task detection (`Running tasks in parallel`, `Working in the background`, and Chinese equivalents) across `generationState` and `SubagentPill`; add `hasCompletedSubagentsAwaitingReply()` (latest-response scoped with a 20s safety cap to prevent historical hangs), extend settle to `2000ms` during `Finished thinking` empty-body gaps and raise `SUBAGENT_SETTLE_MS` to `6000ms`; keep `gemini.isGenerating()` `true` while `endTimer` is active, guard background-tab fast-path settlement, pass `hasPromptContent: gemini.hasUserPromptContent` in `BetterQueue`, and wire subagent/awaiting-reply guards into `ResponseNotification` and `CompleteToast`."] }, { version: "0.2.173", date: null, notes: ['**BetterModeSelect**: Fix Island UI BaseUI Popper positioning and 27px `--available-height` clamping by aligning the outer popper wrapper and clearing stale inner `[role="menu"]` fixed/inset overrides; fix `ggpp-ms-no-chevron` hiding Island UI `<span>keyboard_arrow_down</span>` chevrons.', '**BetterQueue & Model Name Extraction**: Strip Material Symbols ligature tokens (e.g. `keyboard_arrow_down`, `expand_more`) via shared `cleanModelName()` / `extractModelTriggerName()` across `BetterModeSelect`, `BetterQueue` (including persisted items), and `ExportChat`; collapse empty Lexical selection inside `<p>`, add async `skipPaste` fallback (`execCommand`/`beforeinput`/`input`) when Lexical drops synthetic paste events, and add `enterkeyhint="send"` Enter fallback so queued messages send reliably on Island UI.', "**Native Tooltip**: Replace single-line `inline-flex` pill clipping on `#ggpp-layer .ggpp-mat-tooltip` with wrapped `border-radius: 8px` layout so long tooltips never clip on left/right edges.", '**BetterNavigator**: Deduplicate Island UI `[data-at-mention-chip="true"]` text extraction in `messageText` and outline labels (fixing `@Gemini NotebookGemini Notebook` duplication).', '**Island UI Visual & Selector Parity**: Align `.ggpp-chatbar-btn` icon color (`rgb(230, 230, 230)` dark / native light) and `.ggpp-rmc-fallback` menu rows (`36px` height, `8px` padding, `rgb(230, 230, 230)` dark) to Island UI native chrome; add `[data-chat-composer-dock] form` alignment for `SubagentPill`, `[data-testid="chat-turn-thinking"]` scroll/max-height rules for `ThinkingPanel`, `data-testid*=` right-panel variants for `CompactRightSidebar`, and Traditional Chinese (zh-TW) selectors/labels across `Gemini`, `ChatBar`, `HideAnswerNow`, `PreferTask`, `SettingsMenuCleaner`, `Settings`, `BetterMentions`, and `UsageDisplay`.'] }, { version: "0.2.172", date: null, notes: ["**NoDictation & ChatBar**: Collapse Island UI's 3-column composer trailing track (`44px`) and empty `.ggpp-chatbar` reservation when the voice/dictate button is hidden, and add zh-TW/zh-CN voice button label matching (`語音輸入` / `聽寫` / `听写` / `语音` / `麦克风`).", "**Hidden-Element Wrapper Space Audit**: Collapse single-child outer wrapper containers left behind by hidden native controls across 7 plugins (`BetterModeSelect`, `ResponseMenuCleaner`, `HideAnswerNow`, `NoSidebarIdentity`, `BetterSidebar`, `NoStarters`, `Cleaner`).", '**BetterQueue & Lexical `setEditorText`**: Replace destructive `replaceChildren()` on Island UI Lexical editors with native selection sync + `ClipboardEvent("paste")` so React state and the Send button update reliably, add Island Send/Stop & `generationState` selectors, and wait for Lexical text reconciliation before clicking Send (preserving v0.2.171 image attachment clearing).', "**ConnectorIcons & Sibling Mention/Chip Plugins**: Prefer visible chip display names over opaque Island UI `data-mention-tool-name` machine IDs (e.g. `custom_mcp__*` / `notebooklm_mcp`) across `ConnectorIcons`, `EditMentions`, `AutoConnectors`, and `AutoConnectConnector`; preserve text labels on generic `fallback-plug` icons in compact mode; hide nested Island native icons; and add Island UI portal + Traditional Chinese (`連接器` / `提及` / `電腦` / `子代理程式`) support across `BetterMentions`, `CompactRightSidebar`, and `SubagentPill`.", "**MessageStars**: Align idle `.ggpp-star-btn` on Island UI to exact native Copy gray (`rgba(255, 255, 255, 0.55)` in dark mode, `rgba(0, 0, 0, 0.55)` in light mode) while preserving hover and starred orange/gold states."] }, { version: "0.2.171", date: null, notes: ['**ResponseTimer**: Re-home the Island UI response timer cleanly beside `[data-testid="spark-thinking-steps-header"]` without shifting the header row.', "**Island UI Icon & Star Colors**: Replace bright `currentColor` fallbacks on `--gem-sys-color--on-surface-variant` with muted Island UI grays across ChatBar, BetterModeSelect, CompactRightSidebar, AutoCollapse, and MessageStars.", '**BetterModeSelect**: Remove `[role="menu"]` from the popup cloak selector and add a 120ms `@keyframes` reveal fallback so Island UI model menus never stay hidden, alongside menu transform/observer fixes.', "**BetterQueue**: Detect, capture, and clear Island UI composer preview `<img>` attachments (`blob:` / `data:image/`) when queueing mid-reply or via `Alt+Enter`.", "**Island UI CSS & Positioning Polish**: Refine tooltips, usage display geometry, sidebar/chatbar layout, and Island UI CSS rules across plugins."] }, { version: "0.2.170", date: null, notes: ["**MessageTimestamps**: Fix model-response timestamp drifting right on Island UI when the thinking header or reply text is flush with the host's left padding (`rawOffset === 0`) instead of falling through to trailing StyleX icon ligatures (`keyboard_arrow_down`) or nested steps, and snap running-timer header rows back to the response column edge."] }, { version: "0.2.169", date: null, notes: ["**New Chat Zero-State & Scope-Guard Hardening (`gemini`, `customGreeting`, `noStarters`, `cleaner`, `connectorIcons`, `betterModeSelect`)**:", "**BetterModeSelect**: Tightened chevron-hide CSS (`> .mat-icon:last-of-type:not(:first-of-type)`, `> svg:last-of-type:not(:first-of-type)`, plus explicit chevron/arrow class selectors) so single-icon model buttons never hide their primary icon.", "**Cleaner**: Added `:not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button']))` container guards to `[data-test-id*='upgrade'|'upsell'|'promo']` rules so broad promo/upsell wrappers can never hide the greeting, composer, or model picker.", "**ConnectorIcons**: Excluded composer, top-bar, sidebar, and zero-state ancestors (`EXCLUDED_CHIP_ANCESTOR_SEL`) and checked `isInsideUnsafeAncestor(chip)` directly so mention chip replacement only touches real chat messages.", "**CustomGreeting & Gemini**: Extended `gemini.SEL.greeting` to Island UI zero-state `h1` headings and added Lexical composer placeholder detection/restoration (`aria-placeholder` and sibling placeholder node) on New Chat.", "**NoStarters**: Extended zero-state starter-card hiding (`[data-testid*='suggestion'|'starter'|'prompt-card'|'recommended' i]`) and `[data-chat-composer-dock]` keep-guards to Island UI `[data-chat-island-root]`."] }, { version: "0.2.168", date: null, notes: ['**CompactRightSidebar**: Fixed regression on Gemini Neon Island UI where `[data-header-mode="desktop-overlay"]` matched the entire `chat-container` (`rect: 820×999`), turning New Chat buttons/icons into right-sidebar icons. Removed `[data-header-mode]` from `gemini.SEL.topBar` and `findRightSidebarEntryButtons`, added strict chat-content scope guards, and scoped Island UI top-right panel detection cleanly to the sibling container of `[data-test-id="conversation-actions-menu-icon-button"]` (such as `remy-plan-pill`).', '**HideFooterDisclaimer**: Added `[data-chat-composer-dock] > p` to hide Gemini Neon Island UI\'s `"Gemini is AI and can make mistakes."` footer disclaimer cleanly with `visibility: hidden` without shifting the composer.', '**ResponseModel**: Stripped Material Symbols ligature icon text (e.g. `keyboard_arrow_down`, `expand_more`, `arrow_drop_down`, and `[aria-hidden="true"]` icon spans) in `extractPickerModelName()` so inferred model badges display cleanly (e.g. `"Neon"` instead of `"Neon keyboard_arrow_down"`).'] }, { version: "0.2.167", date: null, notes: ["**Complete Gemini Island UI Adaptation (Sidebar, Messages, Composer & Menus)**: Extended dual-architecture Island UI DOM selectors and layout handling across all remaining sidebar, conversation, composer, and overlay menu plugins (`betterSidebar`, `chatListStatus`, `compactRightSidebar`, `customSidebarIdentity`, `noSidebarIdentity`, `settings`, `menus`, `settingsMenuCleaner`, `betterQuotes`, `userQuotes`, `hideAnswerNow`, `messageStars`, `messageTimestamps`, `responseMenuCleaner`, `responseModel`, `responseTimer`, `subagentPill`, `thinkingPanel`, `autoConnectConnector`, `autoConnectors`, `autoDismissBreak`, `betterComposer`, `betterMentions`, `betterModeSelect`, `betterNavigator`, `betterQueue`, `cleaner`, `connectorIcons`, `editMentions`, `hideFooterDisclaimer`, `preferTask`, and `gemini` core)."] }, { version: "0.2.166", date: null, notes: ['**Gemini Neon Island UI Full Plugin Pass (`gemini`, `messageStars`, `responseModel`, `responseMenuCleaner`, `settings`, `chatListStatus`, `recentTopics`, `betterSidebar`, `noSidebarIdentity`)**: Added Island UI selectors for model-response action bars (`[data-testid="chat-response-action-bar"]`, `[data-testid="response-thumbs-up-button"]`), sidebar conversation rows/titles (`div[data-test-id="conversation"]`, `span[data-test-id="conversation-title"]`), and sidebar account/settings footer (`[data-test-id="side-nav"] div:has(> [data-test-id="settings-and-help-button"])`), enabling `MessageStars`, `ResponseModel`, `ResponseMenuCleaner`, GG++ sidebar settings launcher, `NoSidebarIdentity`, and sidebar status plugins on the new React + StyleX UI.'] }, { version: "0.2.165", date: null, notes: ['**Gemini Neon React + StyleX Island UI Adaptation (`gemini`, `chatBar`, `betterQueue`, `responseTimer`, `messageTimestamps`, `messageStars`, `noDictation`, `widerChat`, `skillBlocker`, `betterComposer`)**: Added dual-architecture DOM selectors and layout support for Gemini\'s new React + StyleX Island frontend (`declared-route-island-page`, `[data-chat-island-root]`, `[data-chat-composer-dock]`, Lexical `[data-test-id="prompt-input"]`, `section[data-test-id="user-query"]`, `section[data-test-id="model-response"]`, `[data-model-response-turn-id]`, `[data-chat-scrollport]`, `[data-testid="spark-thinking-steps-header"]`, `[data-testid="user-turn-actions"]`, and `[data-sidenav-island-root]`), mounting `.ggpp-chatbar` cleanly inside the composer pill\'s trailing grid track while preserving full classic Angular compatibility.'] }, { version: "0.2.164", date: null, notes: ["**BetterMentions, EditMentions & AutoConnectConnector**: Adapt to Gemini's updated `@` mention popup where the bottom `View all connectors` row is replaced by `Type to search for more`—recognize search-hint footer rows (EN/ZH) as non-reorderable `fixedFooter` items, exclude them from keyboard navigation (`ArrowDown`/`ArrowUp`/`Enter`) and mention/connector catalog harvesting, add `.cdk-overlay-popover`/`:popover-open` detection with deferred `rAF` scanning, and set explicit sans-serif `--ggpp-font` on `.ggpp-bm-hidden-bar` and injected popup UI to prevent serif font fallback.", '**Menus, SettingsMenuCleaner, ResponseMenuCleaner & BetterModeSelect**: Mark skipped `.cdk-overlay-popover` panels with `data-ggpp-menus-ready="1"`, extend `overlayHost`, model-picker alignment/compaction, and dialog host selectors (`AutoConnectConnector`, `AutoDismissBreak`) to `.cdk-overlay-popover`, and set explicit sans-serif `--ggpp-font` on `.ggpp-smc-footer`, `.ggpp-smc-revealed-group`, and `.ggpp-rmc-moved-item.ggpp-rmc-fallback`.'] }, { version: "0.2.163", date: null, notes: ["**Menus, BetterSidebar & SettingsMenuCleaner**: Apply the same Frame-0 pre-paint `opacity: 0` cloak (with 120ms safety reveal and close-time reset) to all `.cdk-overlay-popover` menus (conversation `...` menus, sidebar overflow menus, and Settings popover menus) so every customized popover reveals in one clean frame without flashing the original menu first."] }, { version: "0.2.162", date: null, notes: ["**ResponseMenuCleaner & Menus**: Add a pre-paint `opacity: 0` cloak (with 120ms safety reveal) on newly opened `.cdk-overlay-popover` response `...` menus and align `menus` popover attachment to `nextFrame`, eliminating the 1-frame flash of the uncleaned native menu while preserving clean first-click open and outside-click dismiss."] }, { version: "0.2.161", date: null, notes: ["**ResponseMenuCleaner**: Restrict `focusout` capture guard strictly to synchronous `mutating` hides (removing the 260ms post-hide window) and only apply focus/inert transitions on newly hidden rows so clicking outside the response `...` menu always closes it on the first click.", "**BetterSidebar & SettingsMenuCleaner**: Apply the same `.cdk-overlay-popover` `requestAnimationFrame` deferral so sidebar overflow and settings popover menus never race Angular's first-open `showPopover()` lifecycle."] }, { version: "0.2.160", date: null, notes: ["**ResponseMenuCleaner & Menus**: Defer DOM mutations on `.cdk-overlay-popover` menus to `requestAnimationFrame` (and require `isVisible(p)`) while keeping `inert` / `focusout` protection so Angular completes its first-click `showPopover()` lifecycle without self-closing.", "**MessageTimestamps**: Wrap individual `data-ggpp-ts` writes (including `gemini.watch` mount passes) in `preserveBottomPin` so chat-switch timestamp hydration never pushes a bottom-pinned chat upward."] }, { version: "0.2.159", date: null, notes: ["**ResponseMenuCleaner & Menus**: Check HTML `:popover-open` state before mutating `.cdk-overlay-popover` menus, mark hidden native rows `inert` + `tabIndex=-1`, and guard against transient `focusout` during row hiding so the first click on a response `...` menu always opens reliably.", "**ResponseNotification & CompleteToast**: Bypass Chromium background-tab timer throttling via unthrottled `MutationObserver` microtasks and fast-path finalized replies in hidden tabs; stop lagging sidebar spinners from blocking already-finalized on-screen replies; add `MutationObserver`-driven instant retries for background-chat spinners and tighten settle delays.", "**Chat Switch Scroll Pinning**: Preserve bottom scroll pinning across post-route height changes in `MessageTimestamps`, `AutoCollapse`, and `ConnectorIcons` so switching back to a chat scrolled to the bottom no longer jumps upward."] }, { version: "0.2.158", date: null, notes: ["**ResponseMenuCleaner**: Prevented `<gem-menu>` from self-closing on first click when the initially focused/active native row (such as `Listen`) is hidden by transferring focus to the first remaining visible menu row before applying `display: none`; also matched `.cdk-overlay-popover` wrappers in synchronous overlay detection.", "**ConnectorIcons**: Transformed `@connector` mentions and native connector chips synchronously when `<user-query>` bubbles mount or expand (`luminous-expanded`) with a re-entrancy guard, preventing a delayed 180ms height shrink from triggering Gemini's `ResizeObserver` and immediately re-collapsing expanded user messages.", "**MessageTimestamps**: Suppressed end timestamps while `isModelInProgress()` is true, removed un-debounced instant end-stamping on transient `!isGenerating()` flickers during thinking/tool calls, and allowed later real completion timestamps to supersede any earlier end stamp."] }, { version: "0.2.157", date: "2026-12-15", notes: ["**Menus, ResponseMenuCleaner, SettingsMenuCleaner, BetterMentions & BetterSidebar**: Eliminated first-frame popup jitter across all overlay menus by processing newly mounted overlay panels synchronously before first paint (replacing 0x0-failing `isVisible` gates with `isMenuPanelOpen`, adding synchronous mount observers in `menus`/`betterMentions`/`betterSidebar`, and preserving `.ggpp-rmc-moved-item` across `data-visible` toggles).", "**MessageTimestamps**: Persisted and reconciled background chat completion end timestamps on `gemini:response-elsewhere` so chats finished in the background retain their `start - end` range and duration badge.", "**ResponseTimer**: Prioritized original wall-clock `lastFinished.startAt` over gap-subtracting `reactivatedElapsed` on multi-step reactivations, and automatically reconciled >65s duration drift against `MessageTimestamps`'s `data-ggpp-duration-ms` so the duration pill always matches the `HH:MM - HH:MM` range above it."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1738,7 +1738,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.185" : "0.0.0";
+  var VERSION = true ? "0.2.186" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -5498,8 +5498,8 @@ Public License instead of this License.  But first, please read
     "at-mentions-menu",
     "at-mention-menu",
     "mention-menu",
-    "[data-test-id*='mention' i]",
-    "[data-testid*='mention' i]",
+    "[data-test-id*='mention' i]:not([data-at-mention-chip])",
+    "[data-testid*='mention' i]:not([data-at-mention-chip])",
     ".cdk-overlay-pane [role='listbox']",
     ".cdk-overlay-pane [role='menu']",
     ".cdk-overlay-pane .mat-mdc-menu-panel",
@@ -7259,6 +7259,7 @@ Public License instead of this License.  But first, please read
     return false;
   }
   var SUBAGENT_CANDIDATE_SEL = "model-thoughts, [data-test-id*='subagent' i], [class*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='status' i], button, span, div";
+  var SUBAGENT_TEXT_HINT_RE = /subagent|parallel|background|子代理|子任务|子任務|并行|並行|后台|背景/i;
   var SUBAGENT_SPINNER_SEL = [
     "[data-test-id*='subagent' i] progress",
     "[data-test-id*='subagent' i] [role='progressbar']",
@@ -7289,6 +7290,7 @@ Public License instead of this License.  But first, please read
     } catch {
       responses = [];
     }
+    if (responses.length === 0) return false;
     const scopes2 = [];
     const seen = /* @__PURE__ */ new Set();
     const addScope = (node) => {
@@ -7296,17 +7298,11 @@ Public License instead of this License.  But first, please read
       seen.add(node);
       scopes2.push(node);
     };
-    if (responses.length === 0) {
-      addScope(root2);
-    } else {
-      for (let i3 = responses.length - 1; i3 >= 0; i3--) {
-        const resp = responses[i3];
-        const turnContainer = typeof resp.closest === "function" ? resp.closest(turnSel) : null;
-        addScope(turnContainer ?? resp);
-        if (turnContainer && turnContainer !== resp) {
-          addScope(resp);
-        }
-      }
+    const startIdx = Math.max(0, responses.length - 2);
+    for (let i3 = responses.length - 1; i3 >= startIdx; i3--) {
+      const resp = responses[i3];
+      const turnContainer = typeof resp.closest === "function" ? resp.closest(turnSel) : null;
+      addScope(turnContainer ?? resp);
     }
     for (const scope of scopes2) {
       try {
@@ -7326,6 +7322,7 @@ Public License instead of this License.  But first, please read
       for (const el of candidates2) {
         if (el.childElementCount > 4) continue;
         const text = el.textContent;
+        if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
         if (!textIndicatesSubagentsRunning(text)) continue;
         if (isIgnoredOrHiddenNode(el)) continue;
         return true;
@@ -7392,28 +7389,27 @@ Public License instead of this License.  But first, please read
     }
     const lastResp = responses[responses.length - 1];
     if (!lastResp) return false;
-    const scopes2 = [lastResp];
+    let scope = lastResp;
     try {
       const turnContainer = typeof lastResp.closest === "function" ? lastResp.closest(turnSel) : null;
-      if (turnContainer && turnContainer !== lastResp) scopes2.push(turnContainer);
+      if (turnContainer) scope = turnContainer;
     } catch {
     }
     let foundCompletedBanner = false;
-    for (const scope of scopes2) {
-      let candidates2 = [];
-      try {
-        candidates2 = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
-      } catch {
-        continue;
-      }
-      for (const el of candidates2) {
-        if (el.childElementCount > 4) continue;
-        if (!textIndicatesSubagentsCompleted(el.textContent)) continue;
-        if (isIgnoredOrHiddenNode(el)) continue;
-        foundCompletedBanner = true;
-        break;
-      }
-      if (foundCompletedBanner) break;
+    let candidates2 = [];
+    try {
+      candidates2 = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
+    } catch {
+      candidates2 = [];
+    }
+    for (const el of candidates2) {
+      if (el.childElementCount > 4) continue;
+      const text = el.textContent;
+      if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
+      if (!textIndicatesSubagentsCompleted(text)) continue;
+      if (isIgnoredOrHiddenNode(el)) continue;
+      foundCompletedBanner = true;
+      break;
     }
     if (!foundCompletedBanner) return false;
     let hasFinalChrome = false;
@@ -8162,7 +8158,10 @@ Public License instead of this License.  But first, please read
         } catch {
         }
       };
+      refreshKnownSidebarIds();
       let scheduled2 = false;
+      let cachedEditor = null;
+      let cachedScroller = null;
       const q4 = (s3, root2 = document) => root2.querySelector(s3);
       const qa = (s3, root2 = document) => [...root2.querySelectorAll(s3)];
       function runWatchers() {
@@ -8182,9 +8181,12 @@ Public License instead of this License.  But first, please read
         }
         for (const w4 of watchers) {
           for (const el of found) {
-            if (w4.seen.has(el)) continue;
+            if (w4.seen.has(el) || w4.checked.has(el)) continue;
             try {
-              if (!el.matches(w4.selector)) continue;
+              if (!el.matches(w4.selector)) {
+                w4.checked.add(el);
+                continue;
+              }
             } catch {
               continue;
             }
@@ -8208,8 +8210,10 @@ Public License instead of this License.  But first, please read
         }
       }
       function checkRoute() {
-        refreshKnownSidebarIds();
         if (location.href === route.href) return;
+        refreshKnownSidebarIds();
+        cachedEditor = null;
+        cachedScroller = null;
         const prev = route;
         route = parseRoute();
         const isNewPromotion = prev.conversationId === null && !!route.conversationId && !knownSidebarConvIds.has(route.conversationId);
@@ -8246,12 +8250,19 @@ Public License instead of this License.  But first, please read
         lastRouteChangeAt = Date.now();
         ctx.emit("gemini:route", { route, prev });
       }
+      const isMainComposerEditor = (el) => !el.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
       function editor() {
-        const isMainComposerEditor = (el) => !el.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+        if (cachedEditor?.isConnected && cachedEditor.matches(SEL.editor) && isMainComposerEditor(cachedEditor)) {
+          return cachedEditor;
+        }
         const all = qa(SEL.editor).filter(isMainComposerEditor);
+        if (all.length === 1) {
+          cachedEditor = all[0];
+          return cachedEditor;
+        }
         const inComposer = all.filter((el) => !!el.closest("input-container, input-area-v2, [data-chat-composer-dock]"));
-        if (inComposer.length) return inComposer.find(isVisible) ?? inComposer[0] ?? null;
-        return all.find(isVisible) ?? all[0] ?? null;
+        cachedEditor = inComposer.length === 1 ? inComposer[0] : inComposer.length ? inComposer.find(isVisible) ?? inComposer[0] ?? null : all.find(isVisible) ?? all[0] ?? null;
+        return cachedEditor;
       }
       const hasUserPromptContent = (el) => elementHasUserPromptContent(el, messageText(el, "user"));
       let subagentCompletedSeenAt = 0;
@@ -8530,8 +8541,8 @@ Public License instead of this License.  But first, please read
       let lastTick = 0;
       let lastHiddenMicroCheck = 0;
       let hiddenMicroQueued = false;
-      const schedule = () => {
-        domDirty = true;
+      const schedule = (markDirty = true) => {
+        if (markDirty) domDirty = true;
         if (document.hidden && (generating || endTimer || away.size > 0)) {
           const now2 = Date.now();
           if (!hiddenMicroQueued && now2 - lastHiddenMicroCheck >= 120) {
@@ -8557,7 +8568,29 @@ Public License instead of this License.  But first, please read
           nextFrame(tick);
         }
       };
-      const mo3 = new MutationObserver(schedule);
+      const isInsideLexicalEditor = (node) => {
+        const el = node?.nodeType === 1 ? node : node?.parentElement ?? null;
+        return !!el?.closest?.("[data-lexical-editor='true']");
+      };
+      const onMutations = (records2) => {
+        let hasChildList = false;
+        let hasAttr = false;
+        for (const r3 of records2) {
+          if (isInsideLexicalEditor(r3.target)) continue;
+          if (r3.type === "childList") {
+            hasChildList = true;
+          } else if (r3.type === "attributes") {
+            hasAttr = true;
+            if (r3.target.nodeType === 1 && watchers.size > 0) {
+              const targetEl = r3.target;
+              for (const w4 of watchers) w4.checked.delete(targetEl);
+            }
+          }
+        }
+        if (!hasChildList && !hasAttr) return;
+        schedule(hasChildList);
+      };
+      const mo3 = new MutationObserver(onMutations);
       mo3.observe(document.documentElement, {
         childList: true,
         subtree: true,
@@ -8565,7 +8598,7 @@ Public License instead of this License.  But first, please read
         attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled"]
       });
       ctx.cleanup(() => mo3.disconnect());
-      window.addEventListener("popstate", schedule, { signal: ctx.signal });
+      window.addEventListener("popstate", () => schedule(true), { signal: ctx.signal });
       document.addEventListener(
         "visibilitychange",
         () => {
@@ -8581,7 +8614,7 @@ Public License instead of this License.  But first, please read
       );
       ctx.setInterval(() => {
         checkRoute();
-        if (!document.hidden || generating || endTimer) checkGenerating();
+        if (document.hidden && (generating || endTimer || away.size > 0) || generating || endTimer) checkGenerating();
         if (domDirty && !document.hidden) {
           domDirty = false;
           runWatchers();
@@ -8603,7 +8636,15 @@ Public License instead of this License.  But first, please read
         const list2 = opts?.includeSynthetic ? messageEls() : messageEls().filter((el) => !el.matches(SEL.userQuery) || hasUserPromptContent(el));
         return list2.map((el, index) => {
           const role = el.matches(SEL.userQuery) ? "user" : "model";
-          return { role, el, index, text: messageText(el, role) };
+          let cachedText;
+          return {
+            role,
+            el,
+            index,
+            get text() {
+              return cachedText ??= messageText(el, role);
+            }
+          };
         });
       }
       function messageText(el, role = el.matches(SEL.userQuery) ? "user" : "model") {
@@ -8791,7 +8832,7 @@ Public License instead of this License.  But first, please read
         ctx.setTimeout(checkAway, CONFIRM_MS + 25);
       });
       function watch(selector, fn2) {
-        const w4 = { selector, fn: fn2, seen: /* @__PURE__ */ new Map() };
+        const w4 = { selector, fn: fn2, seen: /* @__PURE__ */ new Map(), checked: /* @__PURE__ */ new WeakSet() };
         watchers.add(w4);
         schedule();
         return () => {
@@ -8799,6 +8840,13 @@ Public License instead of this License.  But first, please read
           for (const d3 of w4.seen.values()) d3?.();
         };
       }
+      ctx.cleanup(
+        watch(SEL.conversationRow, (row) => {
+          const link = row.querySelector(SEL.conversationLink);
+          const id = extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href);
+          if (id) knownSidebarConvIds.add(id);
+        })
+      );
       const syncSidenavCollapsed = (nav) => {
         const width = typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().width : 0;
         const collapsed = width > 0 && width <= 120 ? "1" : "0";
@@ -8852,8 +8900,16 @@ Public License instead of this License.  But first, please read
         messages,
         messageText,
         scroller: () => {
+          if (cachedScroller?.isConnected && cachedScroller.matches(SEL.scroller)) {
+            return cachedScroller;
+          }
           const all = qa(SEL.scroller);
-          return all.find((el) => el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) ?? all[0] ?? null;
+          if (all.length === 1) {
+            cachedScroller = all[0];
+            return cachedScroller;
+          }
+          cachedScroller = all.find((el) => el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)) ?? all[0] ?? null;
+          return cachedScroller;
         },
         sidenav: () => q4(SEL.sidenav),
         toggleSidenav: () => q4(SEL.sidenavToggle)?.click(),
@@ -11143,12 +11199,15 @@ ${rawText}`;
         return null;
       };
       const onDefaultKeyDown = (e3) => {
+        if (e3.isComposing || e3.keyCode === 229 || e3.ctrlKey || e3.metaKey || e3.altKey) return;
+        const isNavKey = !e3.shiftKey && (e3.key === "ArrowDown" || e3.key === "ArrowUp" || e3.key === "Home" || e3.key === "End");
+        const isConfirmOrEscKey = !e3.shiftKey && (e3.key === "Enter" || e3.key === "Tab") || e3.key === "Escape";
+        if (!isNavKey && !isConfirmOrEscKey) return;
+        if (!activePopup && !activeDefaultEl && !isNavKey) return;
         const target2 = eventElement(e3.target);
         if (target2?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal") || document.querySelector("#ggpp-layer .ggpp-backdrop")) {
           return;
         }
-        if (e3.isComposing || e3.keyCode === 229 || e3.ctrlKey || e3.metaKey || e3.altKey) return;
-        const isNavKey = !e3.shiftKey && (e3.key === "ArrowDown" || e3.key === "ArrowUp" || e3.key === "Home" || e3.key === "End");
         const popup = isNavKey ? resolveLivePopup() : activePopup && activePopup.isConnected && isMentionPopupOpen2(activePopup) ? activePopup : null;
         if (popup && isNavKey) {
           let rows = collectVisibleMentionNavRows(popup);
@@ -12672,7 +12731,7 @@ ${k4}`);
         try {
           const ed = gemini.editor();
           const sel = window.getSelection?.();
-          if (ed && sel && sel.rangeCount > 0 && ed.contains(sel.anchorNode)) {
+          if (ed && sel && sel.rangeCount > 0 && sel.anchorNode && ed.contains(sel.anchorNode)) {
             const r3 = document.createRange();
             r3.setStart(ed, 0);
             r3.setEnd(sel.anchorNode, sel.anchorOffset);
@@ -12683,23 +12742,32 @@ ${k4}`);
         }
         return full;
       }
+      function resetClosedPopupState() {
+        activePopup = null;
+        revealHidden = false;
+        stylesExpandedOverride = null;
+        defaultSelectionApplied = false;
+        defaultSelectionIsConnector = false;
+        loadingHintTimedOut = false;
+        clearLoadingHintTimer();
+        if (activeDefaultEl) clearDefaultSelection();
+      }
       function scan2() {
         scheduled2 = false;
         if (mutating) return;
+        const candidates2 = Array.from(document.querySelectorAll(MENTION_POPUP_SEL)).filter(
+          (el) => !el.hasAttribute("data-at-mention-chip")
+        );
+        if (!candidates2.length || !candidates2.some((el) => isMentionPopupOpen2(el))) {
+          resetClosedPopupState();
+          return;
+        }
         const caretText = getEditorTextBeforeCaret();
         const editorHasAt = /(?:^|\s)@[^\s]*$/.test(caretText) || /@[^\s]*$/.test(caretText);
         const isFiltering = /(?:^|\s)@[^\s]+$/.test(caretText);
-        const candidates2 = Array.from(document.querySelectorAll(MENTION_POPUP_SEL));
         const popups = candidates2.filter((el) => isMentionPopupOpen2(el) && isMentionPopup(el, editorHasAt));
         if (!popups.length) {
-          activePopup = null;
-          revealHidden = false;
-          stylesExpandedOverride = null;
-          defaultSelectionApplied = false;
-          defaultSelectionIsConnector = false;
-          loadingHintTimedOut = false;
-          clearLoadingHintTimer();
-          if (activeDefaultEl) clearDefaultSelection();
+          resetClosedPopupState();
           return;
         }
         const popupSet = new Set(popups);
@@ -12725,24 +12793,31 @@ ${k4}`);
         requestAnimationFrame(scan2);
       }
       const isNoiseNode = (n2) => n2.nodeType === 1 && (n2.classList?.contains("mat-ripple-element") || n2.classList?.contains("ggpp-bm-actions") || n2.classList?.contains("ggpp-bm-icon") || n2.classList?.contains("ggpp-bm-sec-caret") || n2.classList?.contains("ggpp-bm-sec-count") || n2.classList?.contains("ggpp-bm-loading-hint") || n2.classList?.contains("ggpp-bm-loading-dot"));
+      const EDITOR_INPUT_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], .ql-editor, rich-textarea";
+      const OVERLAY_CONTAINER_SEL = "#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+      const OVERLAY_NODE_SEL = "#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
+      const OVERLAY_DESCENDANT_SEL = "#at-mentions-v2-panel, [id^='at-mentions-'], [role='listbox'], [role='menu']";
+      const nodeMatchesOverlay = (n2) => {
+        if (n2.nodeType !== 1) return false;
+        const el = n2;
+        if (el.matches?.(".cdk-overlay-popover") || el.closest?.(".cdk-overlay-popover")) return false;
+        return Boolean(el.matches?.(OVERLAY_NODE_SEL) || el.querySelector?.(OVERLAY_DESCENDANT_SEL));
+      };
       const isMentionOverlayMutation = (r3) => {
         const t3 = r3.target;
         if (t3?.closest?.(".cdk-overlay-popover")) return false;
-        if (t3?.closest?.("#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [data-chat-composer-dock], [role='listbox'], [role='menu']")) return true;
+        if (t3?.closest?.(EDITOR_INPUT_SEL)) return false;
+        if (t3?.closest?.(OVERLAY_CONTAINER_SEL)) return true;
         for (const n2 of Array.from(r3.addedNodes)) {
-          if (n2.nodeType === 1) {
-            const el = n2;
-            if (el.matches?.(".cdk-overlay-popover") || el.closest?.(".cdk-overlay-popover")) return false;
-            if (el.matches?.("#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']") || el.querySelector?.("#at-mentions-v2-panel, [id^='at-mentions-'], [role='listbox'], [role='menu']")) {
-              return true;
-            }
-          }
+          if (nodeMatchesOverlay(n2)) return true;
+        }
+        for (const n2 of Array.from(r3.removedNodes)) {
+          if (nodeMatchesOverlay(n2)) return true;
         }
         return false;
       };
       const mo3 = new MutationObserver((records2) => {
         if (mutating) return;
-        let relevant = false;
         let urgentOverlay = false;
         for (const r3 of records2) {
           let hit = false;
@@ -12756,15 +12831,14 @@ ${k4}`);
               break;
             }
           }
-          if (hit) {
-            relevant = true;
-            if (isMentionOverlayMutation(r3)) urgentOverlay = true;
+          if (hit && isMentionOverlayMutation(r3)) {
+            urgentOverlay = true;
+            break;
           }
         }
         if (urgentOverlay) {
           scan2();
-          scheduleScan();
-        } else if (relevant) {
+        } else if (activePopup && !activePopup.isConnected) {
           scheduleScan();
         }
       });
@@ -13009,7 +13083,7 @@ ${k4}`);
         void ctx.data.set("catalog", catalog);
         render();
       }
-      const overlayRoot = document.body;
+      let overlayRoot = null;
       const overlayObserverOpts = {
         childList: true,
         subtree: true,
@@ -13019,7 +13093,11 @@ ${k4}`);
       let isAligning = false;
       let overlayObserver = null;
       const observeOverlay = () => {
-        if (overlayRoot && overlayObserver && !ctx.signal.aborted) {
+        if (!overlayObserver || ctx.signal.aborted) return;
+        if (!overlayRoot || !overlayRoot.isConnected) {
+          overlayRoot = document.querySelector(".cdk-overlay-container");
+        }
+        if (overlayRoot) {
           overlayObserver.observe(overlayRoot, overlayObserverOpts);
         }
       };
@@ -13066,6 +13144,7 @@ ${k4}`);
       });
       ctx.cleanup(
         gemini.watch(OPTION, (el) => {
+          if (el.closest(".cdk-overlay-container")) observeOverlay();
           alignModelMenu(el);
           void nextFrame(() => {
             learn(gemini.qa(OPTION));
@@ -17090,7 +17169,7 @@ ${body}` : quoted;
     }
   });
 
-  var MODE_BUTTON = "[data-test-id='bard-mode-menu-button']";
+  var MODE_BUTTON = "[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']";
   function modeHost(root2) {
     const mode = root2?.querySelector(MODE_BUTTON);
     if (!mode) return null;
@@ -17238,17 +17317,45 @@ ${body}` : quoted;
           place2();
           bars.add(bar);
           render(bar);
-          const mo3 = new MutationObserver(place2);
+          let placeRaf = 0;
+          const schedulePlace = () => {
+            if (placeRaf) return;
+            if (typeof requestAnimationFrame === "function") {
+              placeRaf = requestAnimationFrame(() => {
+                placeRaf = 0;
+                if (composer.isConnected) place2();
+              });
+            } else {
+              place2();
+            }
+          };
+          const EDITOR_INNER_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], .ql-editor";
+          const mo3 = new MutationObserver((records2) => {
+            let relevant = false;
+            for (const r3 of records2) {
+              const target2 = r3.target;
+              if (bar.contains(target2)) continue;
+              const targetEl = target2.nodeType === 1 ? target2 : target2.parentElement;
+              if (targetEl?.closest?.(EDITOR_INNER_SEL)) continue;
+              relevant = true;
+              break;
+            }
+            if (relevant) schedulePlace();
+          });
           mo3.observe(composer, { childList: true, subtree: true });
           const doc = composer.ownerDocument ?? document;
-          const headerWatch = doc.querySelector("top-bar-actions")?.parentElement ?? doc.querySelector("bard-mode-switcher")?.parentElement ?? doc.querySelector("[data-testid='chat-mobile-header']")?.parentElement ?? doc.body;
-          if (headerWatch && headerWatch !== composer && !composer.contains(headerWatch)) {
+          const headerWatch = doc.querySelector("top-bar-actions")?.parentElement ?? doc.querySelector("bard-mode-switcher")?.parentElement ?? doc.querySelector("[data-testid='chat-mobile-header']")?.parentElement ?? doc.querySelector(gemini.SEL.modeButton)?.parentElement ?? null;
+          if (headerWatch && headerWatch !== doc.body && headerWatch !== composer && !composer.contains(headerWatch)) {
             try {
               mo3.observe(headerWatch, { childList: true, subtree: true });
             } catch {
             }
           }
           return () => {
+            if (placeRaf && typeof cancelAnimationFrame === "function") {
+              cancelAnimationFrame(placeRaf);
+              placeRaf = 0;
+            }
             mo3.disconnect();
             bars.delete(bar);
             bar.remove();
@@ -18047,13 +18154,22 @@ ${body}` : quoted;
     }
     return canvas.toDataURL("image/png");
   }
+  var faviconHrefCache = /* @__PURE__ */ new Map();
   function faviconHref(style, state3, angle = 0) {
-    try {
-      return paintOnCanvas(style, state3, angle);
-    } catch {
-      const svg3 = svgFor(style, state3, angle);
-      return svg3 ? pngFromSvg(svg3) : null;
+    const normAngle = state3 === "rotate" ? (angle % 360 + 360) % 360 : 0;
+    const cacheKey = `${style}:${state3}:${normAngle}`;
+    if (faviconHrefCache.has(cacheKey)) {
+      return faviconHrefCache.get(cacheKey);
     }
+    let href;
+    try {
+      href = paintOnCanvas(style, state3, normAngle);
+    } catch {
+      const svg3 = svgFor(style, state3, normAngle);
+      href = svg3 ? pngFromSvg(svg3) : null;
+    }
+    faviconHrefCache.set(cacheKey, href);
+    return href;
   }
   var chatStateFavicons_default = definePlugin({
     id: "chatStateFavicons",
@@ -18093,12 +18209,23 @@ ${body}` : quoted;
       let link = null;
       let applying = false;
       const original = [];
-      const hasDraft = () => !!gemini.editorText().replace(/\u200b/g, "").trim();
+      const readHasDraft = () => !!gemini.editorText().replace(/\u200b/g, "").trim();
+      let cachedHasDraft = readHasDraft();
+      const EDITOR_CONTAINER_SEL = "[data-chat-composer-dock], input-container, rich-textarea, [contenteditable='true'], textarea";
+      const isEditorTarget = (target2) => {
+        if (!target2 || typeof target2 !== "object") return false;
+        const node = target2;
+        const el = node.nodeType === 1 ? node : node.parentElement ?? null;
+        if (!el) return false;
+        const editorSel = gemini.SEL?.editor;
+        if (editorSel && (el.matches?.(editorSel) || el.closest?.(editorSel))) return true;
+        return !!el.closest?.(EDITOR_CONTAINER_SEL);
+      };
       function compute() {
         const next = computeFaviconState({
           generating: gemini.isGenerating(),
-          draft: hasDraft() && typedSinceSwitch,
-          hasDraft: hasDraft(),
+          draft: cachedHasDraft && typedSinceSwitch,
+          hasDraft: cachedHasDraft,
           interrupted,
           lastError,
           justFinished
@@ -18134,11 +18261,11 @@ ${body}` : quoted;
       function apply2(state3, force = false) {
         const style = ctx.settings.style;
         if (style !== lastStyle) force = true;
-        const href = faviconHref(style, state3, state3 === "rotate" ? angle : 0);
         const extra = others();
         if (!force && state3 === current3 && link?.isConnected && extra.length === 0) {
           return;
         }
+        const href = faviconHref(style, state3, state3 === "rotate" ? angle : 0);
         applying = true;
         try {
           current3 = state3;
@@ -18151,15 +18278,18 @@ ${body}` : quoted;
             remember(l3);
             l3.remove();
           }
-          link?.remove();
-          link = document.createElement("link");
-          link.id = "ggpp-favicon";
-          link.rel = "icon";
-          link.type = "image/png";
-          link.setAttribute("sizes", "any");
-          link.dataset.ggpp = "favicon";
-          document.head.append(link);
-          link.setAttribute("href", href);
+          if (!link || !link.isConnected) {
+            link = document.createElement("link");
+            link.id = "ggpp-favicon";
+            link.rel = "icon";
+            link.type = "image/png";
+            link.setAttribute("sizes", "any");
+            link.dataset.ggpp = "favicon";
+            document.head.append(link);
+          }
+          if (link.getAttribute("href") !== href) {
+            link.setAttribute("href", href);
+          }
         } finally {
           applying = false;
         }
@@ -18180,10 +18310,12 @@ ${body}` : quoted;
           justFinished = false;
           angle = 0;
         }
+        cachedHasDraft = readHasDraft();
         update();
       });
       ctx.on("gemini:response-end", (e3) => {
         if (e3.conversationId !== gemini.route().conversationId) return;
+        cachedHasDraft = readHasDraft();
         if (gemini.isGenerating()) {
           apply2(compute());
           return;
@@ -18204,6 +18336,7 @@ ${body}` : quoted;
         }
         conversation = id;
         typedSinceSwitch = false;
+        cachedHasDraft = readHasDraft();
         justFinished = false;
         lastError = false;
         interrupted = false;
@@ -18211,7 +18344,11 @@ ${body}` : quoted;
         update();
       });
       const onInput = (e3) => {
-        if (!gemini.editor()?.contains(e3.target)) return;
+        if (!isEditorTarget(e3.target)) return;
+        const target2 = e3.target;
+        const el = target2.nodeType === 1 ? target2 : target2.parentElement;
+        const rawText = typeof el?.value === "string" ? el.value : el?.textContent ?? "";
+        cachedHasDraft = !!rawText.replace(/\u200b/g, "").trim();
         typedSinceSwitch = true;
         update();
       };
@@ -18233,7 +18370,8 @@ ${body}` : quoted;
           apply2(state3, true);
           return;
         }
-        if (document.hidden || state3 !== current3) apply2(state3);
+        if (document.hidden && state3 === current3) return;
+        if (state3 !== current3) apply2(state3);
       }, 200);
       apply2(compute(), true);
       ctx.cleanup(() => restore());
@@ -18452,28 +18590,45 @@ ${body}` : quoted;
         rafId = typeof requestAnimationFrame === "function" ? requestAnimationFrame(scan2) : setTimeout(scan2, 16);
       };
       scan2();
+      const HOME_PROMO_SCOPE_SEL = "[data-chat-island-root], modular-zero-state";
       const mo3 = new MutationObserver((records2) => {
-        if (watchLocked) {
-          let menuChanged = false;
-          for (const r3 of records2) {
-            const target2 = r3.target;
+        let menuChanged = false;
+        let promoChanged = false;
+        const isHome = watchPromo && !document.querySelector(TURN_SEL);
+        for (const r3 of records2) {
+          const target2 = r3.target;
+          if (watchLocked && !menuChanged) {
             if (target2?.closest?.(MENU_CONTAINER_SEL)) {
               menuChanged = true;
-              break;
-            }
-            for (const n2 of Array.from(r3.addedNodes)) {
-              if (n2.nodeType !== 1) continue;
-              const el = n2;
-              if (el.matches?.(MENU_CONTAINER_SEL) || el.querySelector?.(MENU_CONTAINER_SEL)) {
-                menuChanged = true;
-                break;
+            } else {
+              for (const n2 of Array.from(r3.addedNodes)) {
+                if (n2.nodeType !== 1) continue;
+                const el = n2;
+                if (el.matches?.(MENU_CONTAINER_SEL) || el.querySelector?.(MENU_CONTAINER_SEL)) {
+                  menuChanged = true;
+                  break;
+                }
               }
             }
-            if (menuChanged) break;
           }
-          if (menuChanged) markLockedModels(document);
+          if (isHome && !promoChanged) {
+            if (target2?.closest?.(HOME_PROMO_SCOPE_SEL)) {
+              promoChanged = true;
+            } else {
+              for (const n2 of Array.from(r3.addedNodes)) {
+                if (n2.nodeType !== 1) continue;
+                const el = n2;
+                if (el.matches?.(HOME_PROMO_SCOPE_SEL) || el.querySelector?.(HOME_PROMO_SCOPE_SEL)) {
+                  promoChanged = true;
+                  break;
+                }
+              }
+            }
+          }
+          if ((!watchLocked || menuChanged) && (!isHome || promoChanged)) break;
         }
-        schedule();
+        if (menuChanged) markLockedModels(document);
+        if (menuChanged || promoChanged) schedule();
       });
       if (document.body) mo3.observe(document.body, { childList: true, subtree: true });
       ctx.cleanup(() => {
@@ -21856,18 +22011,11 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
   });
 
   var ANSWER_NOW_ATTR = "data-ggpp-hide-answer-now";
+  var ANSWER_NOW_WRAP_ATTR = "data-ggpp-hide-answer-now-wrap";
   var ANSWER_NOW_RE = /^(?:answer\s+now|skip\s+thinking|立即回复|立即回覆|立即回答|马上回复|馬上回覆|马上回答|跳过思考|跳過思考)$/i;
-  var ANSWER_NOW_WRAPPER_TARGETS = [
-    `[${ANSWER_NOW_ATTR}="1"]`,
-    '[data-test-id="answer-now-button"]',
-    '[data-testid="answer-now-button"]',
-    '[data-test-id="skip-thinking-button"]',
-    '[data-testid="skip-thinking-button"]',
-    ".answer-now-button",
-    ".skip-thinking-button"
-  ].join(", ");
   var HIDE_ANSWER_NOW_CSS = `
 [${ANSWER_NOW_ATTR}="1"],
+[${ANSWER_NOW_WRAP_ATTR}="1"],
 button[data-test-id="answer-now-button"],
 [data-test-id="answer-now-button"],
 button[data-testid="answer-now-button"],
@@ -21877,13 +22025,22 @@ button[data-test-id="skip-thinking-button"],
 button[data-testid="skip-thinking-button"],
 [data-testid="skip-thinking-button"],
 .answer-now-button,
-.skip-thinking-button,
-:is(div, span):not([data-chat-composer-dock]):not([data-chat-island-root]):not([data-test-id="model-response"]):has(> :is(${ANSWER_NOW_WRAPPER_TARGETS}):only-child) {
+.skip-thinking-button {
   display: none !important;
 }
 `;
   var BUTTON_SEL = 'button, [role="button"]';
   var EXCLUDED_ANCESTOR_SEL = '#ggpp-layer, .markdown, .response-content, message-content, pre, code, user-query, user-query-content, [data-test-id="user-query"], [data-testid="user-query"], [data-testid="user-prompt-content"], [data-testid="user-prompt-bubble"], [data-model-response-turn-id]';
+  var IGNORED_MUTATION_ANCESTOR_SEL = [
+    "[data-chat-composer-dock]",
+    "[data-lexical-editor]",
+    "input-container",
+    "#ggpp-layer",
+    "[data-sidenav-island-root]",
+    "side-navigation-content",
+    "nav",
+    "aside"
+  ].join(", ");
   function normalizeLabel(text) {
     return String(text ?? "").replace(/\s+/g, " ").trim();
   }
@@ -21901,27 +22058,70 @@ button[data-testid="skip-thinking-button"],
     if (aria && ANSWER_NOW_RE.test(aria)) return true;
     return false;
   }
+  function isGuardedSingleChildWrapper(parent) {
+    if (!parent) return false;
+    const tag = parent.tagName?.toUpperCase();
+    if (tag !== "DIV" && tag !== "SPAN") return false;
+    if (parent.getAttribute?.("data-chat-composer-dock") !== null || parent.getAttribute?.("data-chat-island-root") !== null || parent.getAttribute?.("data-test-id") === "model-response" || parent.getAttribute?.("data-testid") === "model-response") {
+      return false;
+    }
+    if (parent.closest?.(EXCLUDED_ANCESTOR_SEL)) return false;
+    const childCount = typeof parent.childElementCount === "number" ? parent.childElementCount : parent.children?.length;
+    return childCount === 1;
+  }
   function hideAnswerNowButtons(root2 = document) {
     if (!root2 || typeof root2.querySelectorAll !== "function") return 0;
     let count2 = 0;
+    const activeWrappers = /* @__PURE__ */ new Set();
     const buttons = Array.from(root2.querySelectorAll(BUTTON_SEL));
     for (const btn of buttons) {
+      const parent = btn.parentElement;
       if (isAnswerNowButton(btn)) {
         if (btn.getAttribute(ANSWER_NOW_ATTR) !== "1") {
           btn.setAttribute(ANSWER_NOW_ATTR, "1");
         }
+        if (isGuardedSingleChildWrapper(parent)) {
+          if (parent.getAttribute(ANSWER_NOW_WRAP_ATTR) !== "1") {
+            parent.setAttribute(ANSWER_NOW_WRAP_ATTR, "1");
+          }
+          activeWrappers.add(parent);
+        } else if (parent?.getAttribute?.(ANSWER_NOW_WRAP_ATTR) === "1") {
+          parent.removeAttribute(ANSWER_NOW_WRAP_ATTR);
+        }
         count2++;
       } else if (btn.getAttribute(ANSWER_NOW_ATTR) === "1") {
         btn.removeAttribute(ANSWER_NOW_ATTR);
+        if (parent?.getAttribute?.(ANSWER_NOW_WRAP_ATTR) === "1") {
+          parent.removeAttribute(ANSWER_NOW_WRAP_ATTR);
+        }
+      }
+    }
+    for (const wrap2 of Array.from(root2.querySelectorAll(`[${ANSWER_NOW_WRAP_ATTR}]`))) {
+      if (!activeWrappers.has(wrap2) && wrap2.getAttribute(ANSWER_NOW_WRAP_ATTR) === "1") {
+        wrap2.removeAttribute(ANSWER_NOW_WRAP_ATTR);
       }
     }
     return count2;
   }
   function clearHiddenAnswerNowButtons(root2 = document) {
     if (!root2 || typeof root2.querySelectorAll !== "function") return;
-    for (const el of Array.from(root2.querySelectorAll(`[${ANSWER_NOW_ATTR}]`))) {
+    for (const el of Array.from(
+      root2.querySelectorAll(`[${ANSWER_NOW_ATTR}], [${ANSWER_NOW_WRAP_ATTR}]`)
+    )) {
       el.removeAttribute(ANSWER_NOW_ATTR);
+      el.removeAttribute(ANSWER_NOW_WRAP_ATTR);
     }
+  }
+  function mutationAddsButton(rec) {
+    if (rec.type !== "childList" || rec.addedNodes.length === 0) return false;
+    for (let i3 = 0; i3 < rec.addedNodes.length; i3++) {
+      const node = rec.addedNodes[i3];
+      if (!(node instanceof Element)) continue;
+      if (node.matches(BUTTON_SEL) || node.querySelector(BUTTON_SEL)) {
+        return true;
+      }
+    }
+    return false;
   }
   var hideAnswerNow_default = definePlugin({
     id: "hideAnswerNow",
@@ -21933,6 +22133,7 @@ button[data-testid="skip-thinking-button"],
     updated: "2026-12-15",
     dependencies: ["gemini"],
     start(ctx) {
+      const gemini = ctx.use("gemini");
       ctx.css(HIDE_ANSWER_NOW_CSS);
       let rafId = null;
       const scan2 = () => {
@@ -21944,8 +22145,23 @@ button[data-testid="skip-thinking-button"],
         rafId = typeof requestAnimationFrame === "function" ? requestAnimationFrame(scan2) : window.setTimeout(scan2, 16);
       };
       scan2();
-      const mo3 = new MutationObserver(() => schedule());
-      if (document.body) mo3.observe(document.body, { childList: true, subtree: true, characterData: true });
+      const mo3 = new MutationObserver((records2) => {
+        const generating = gemini.isGenerating();
+        for (const rec of records2) {
+          const target2 = rec.target;
+          const targetEl = target2 instanceof Element ? target2 : target2.parentElement;
+          if (targetEl?.closest?.(IGNORED_MUTATION_ANCESTOR_SEL)) continue;
+          if (rec.type === "characterData") {
+            if (!targetEl?.closest?.(BUTTON_SEL)) continue;
+            schedule();
+            return;
+          }
+          if (!generating && !mutationAddsButton(rec)) continue;
+          schedule();
+          return;
+        }
+      });
+      if (document.body) mo3.observe(document.body, { childList: true, subtree: true });
       ctx.on("gemini:route", schedule);
       ctx.on("gemini:response-start", schedule);
       ctx.on("gemini:generating", schedule);
@@ -22333,8 +22549,10 @@ button[data-testid="skip-thinking-button"],
         return up ? rect.top - box.top < line * 0.8 : box.bottom - rect.bottom < line * 0.8;
       }
       function onKey(e3) {
+        if (e3.isComposing || e3.keyCode === 229) return;
+        if (cursor < 0 && e3.key !== "Enter" && e3.key !== "ArrowUp" && e3.key !== "ArrowDown") return;
         const ed = gemini.editor();
-        if (!ed || e3.isComposing || e3.keyCode === 229) return;
+        if (!ed) return;
         if (e3.key === "Escape" && cursor >= 0 && !modalOpen && !e3.ctrlKey && !e3.metaKey && !e3.shiftKey && !e3.altKey) {
           ctx.log.debug("restore draft via keydown");
           e3.preventDefault();
@@ -24436,6 +24654,7 @@ button[data-testid="skip-thinking-button"],
     const SHOW_TEXT = 4;
     const walker = doc.createTreeWalker(hostEl, SHOW_TEXT);
     const range = doc.createRange();
+    const ignoredParents = /* @__PURE__ */ new WeakMap();
     let node;
     let scanned = 0;
     let fallbackZero = null;
@@ -24445,7 +24664,13 @@ button[data-testid="skip-thinking-button"],
       const idx = raw2.search(/\S/);
       if (idx < 0) continue;
       const parent = node.parentElement;
-      if (!parent || isIgnoredTextParent(parent, hostEl)) continue;
+      if (!parent) continue;
+      let ignored = ignoredParents.get(parent);
+      if (ignored === void 0) {
+        ignored = isIgnoredTextParent(parent, hostEl);
+        ignoredParents.set(parent, ignored);
+      }
+      if (ignored) continue;
       try {
         range.setStart(node, idx);
         range.setEnd(node, Math.min(raw2.length, idx + 1));
@@ -24513,18 +24738,35 @@ button[data-testid="skip-thinking-button"],
     const nav = (opts?.navigatorLang ?? "").trim();
     return nav || void 0;
   }
+  var dtfCache = /* @__PURE__ */ new Map();
+  function getCachedDateTimeFormat(locale, kind, timeZone) {
+    const key = `${locale ?? ""}|${kind}|${timeZone ?? ""}`;
+    let fmt = dtfCache.get(key);
+    if (!fmt) {
+      const tzOpt = timeZone ? { timeZone } : {};
+      if (kind === "day") {
+        fmt = new Intl.DateTimeFormat("en-CA", tzOpt);
+      } else if (kind === "time") {
+        fmt = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, ...tzOpt });
+      } else {
+        fmt = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", ...tzOpt });
+      }
+      if (dtfCache.size > 64) dtfCache.clear();
+      dtfCache.set(key, fmt);
+    }
+    return fmt;
+  }
   function formatMessageTimestamp(t3, opts) {
     const d3 = new Date(t3);
     const nowDate = new Date(opts.now ?? Date.now());
-    const tzOpt = opts.timeZone ? { timeZone: opts.timeZone } : {};
-    const today = opts.timeZone ? new Intl.DateTimeFormat("en-CA", tzOpt).format(nowDate) === new Intl.DateTimeFormat("en-CA", tzOpt).format(d3) : nowDate.toDateString() === d3.toDateString();
+    const today = opts.timeZone ? getCachedDateTimeFormat("en-CA", "day", opts.timeZone).format(nowDate) === getCachedDateTimeFormat("en-CA", "day", opts.timeZone).format(d3) : nowDate.toDateString() === d3.toDateString();
     const locale = resolveTimestampLocale({
       htmlLang: opts.htmlLang !== void 0 ? opts.htmlLang : typeof document !== "undefined" ? document.documentElement?.getAttribute?.("lang") ?? document.documentElement?.lang ?? "" : "",
       navigatorLang: opts.navigatorLang !== void 0 ? opts.navigatorLang : typeof navigator !== "undefined" ? navigator.language : ""
     });
-    const time2 = d3.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false, ...tzOpt });
+    const time2 = getCachedDateTimeFormat(locale, "time", opts.timeZone).format(d3);
     if (today || !opts.showDate) return time2;
-    const date = d3.toLocaleDateString(locale, { month: "short", day: "numeric", ...tzOpt });
+    const date = getCachedDateTimeFormat(locale, "date", opts.timeZone).format(d3);
     return `${date} ${time2}`;
   }
   function formatMessageTimestampRange(start, end, opts) {
@@ -24535,17 +24777,16 @@ button[data-testid="skip-thinking-button"],
     const effectiveEnd = end < start ? start : end;
     const startDate = new Date(start);
     const endDate = new Date(effectiveEnd);
-    const tzOpt = opts.timeZone ? { timeZone: opts.timeZone } : {};
-    const sameDay = opts.timeZone ? new Intl.DateTimeFormat("en-CA", tzOpt).format(startDate) === new Intl.DateTimeFormat("en-CA", tzOpt).format(endDate) : startDate.toDateString() === endDate.toDateString();
+    const sameDay = opts.timeZone ? getCachedDateTimeFormat("en-CA", "day", opts.timeZone).format(startDate) === getCachedDateTimeFormat("en-CA", "day", opts.timeZone).format(endDate) : startDate.toDateString() === endDate.toDateString();
     const locale = resolveTimestampLocale({
       htmlLang: opts.htmlLang !== void 0 ? opts.htmlLang : typeof document !== "undefined" ? document.documentElement?.getAttribute?.("lang") ?? document.documentElement?.lang ?? "" : "",
       navigatorLang: opts.navigatorLang !== void 0 ? opts.navigatorLang : typeof navigator !== "undefined" ? navigator.language : ""
     });
-    const endTime = endDate.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hour12: false, ...tzOpt });
+    const endTime = getCachedDateTimeFormat(locale, "time", opts.timeZone).format(endDate);
     if (sameDay || !opts.showDate) {
       return `${startText} - ${endTime}`;
     }
-    const endDateStr = endDate.toLocaleDateString(locale, { month: "short", day: "numeric", ...tzOpt });
+    const endDateStr = getCachedDateTimeFormat(locale, "date", opts.timeZone).format(endDate);
     return `${startText} - ${endDateStr} ${endTime}`;
   }
   function normalizePromptTextForHash(text) {
@@ -24823,6 +25064,7 @@ button[data-testid="skip-thinking-button"],
       };
       const save2 = () => {
         saveDirty = true;
+        if (activeBatch) activeBatch.mutatedStamps = true;
         writeSessionMap(SESSION_RECENT_KEY, stamps);
         clearTimeout(saveTimer);
         saveTimer = setTimeout(flushSave, 120);
@@ -24921,25 +25163,84 @@ button[data-testid="skip-thinking-button"],
         const cleaned = raw2.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
         return isStableDomId(cleaned) ? cleaned : null;
       };
+      let activeBatch = null;
+      const anchorCache = /* @__PURE__ */ new WeakMap();
+      let layoutEpoch = 0;
+      const setStyleVar = (el, prop, val) => {
+        if (el.style.getPropertyValue?.(prop) !== val) {
+          el.style.setProperty(prop, val);
+        }
+      };
+      const removeStyleVar = (el, prop) => {
+        if (typeof el.style.getPropertyValue !== "function" || el.style.getPropertyValue(prop)) {
+          el.style.removeProperty(prop);
+        }
+      };
+      const indexOfMsg = (el, msgs) => {
+        if (activeBatch && activeBatch.msgs === msgs) {
+          return activeBatch.msgIndex.get(el) ?? -1;
+        }
+        return msgs.findIndex((m3) => m3.el === el);
+      };
+      const getRawUserText = (userEl) => {
+        if (activeBatch) {
+          const cached = activeBatch.rawUserText.get(userEl);
+          if (cached !== void 0) return cached;
+          const text = gemini.messageText(userEl, "user");
+          activeBatch.rawUserText.set(userEl, text);
+          return text;
+        }
+        return gemini.messageText(userEl, "user");
+      };
       const extractCleanUserText = (userEl) => {
-        const msgText = gemini.messageText(userEl, "user");
+        if (activeBatch) {
+          const cached = activeBatch.cleanUserText.get(userEl);
+          if (cached !== void 0) return cached;
+        }
+        const msgText = getRawUserText(userEl);
         const norm3 = normalizePromptTextForHash(msgText);
-        if (norm3) return norm3;
+        if (norm3) {
+          activeBatch?.cleanUserText.set(userEl, norm3);
+          return norm3;
+        }
         if (typeof userEl.cloneNode === "function") {
           const clone3 = userEl.cloneNode(true);
           clone3.querySelectorAll?.(
             ".cdk-visually-hidden, .sr-only, .visually-hidden, message-actions, .luminous-actions-container, .query-content-actions, [data-testid='user-turn-actions'], [data-testid='user-submitted-quotes'], button, svg, mat-icon, gem-icon, script, style, [class*='ggpp-'], [id^='ggpp-']"
           ).forEach((n2) => n2.remove());
           const fallback = normalizePromptTextForHash(clone3.textContent ?? "");
-          if (fallback) return fallback;
+          if (fallback) {
+            activeBatch?.cleanUserText.set(userEl, fallback);
+            return fallback;
+          }
         }
+        activeBatch?.cleanUserText.set(userEl, "");
         return "";
       };
-      const hasUserPromptContent = (userEl) => elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
+      const hasUserPromptContent = (userEl) => {
+        if (activeBatch) {
+          const cached = activeBatch.hasUserContent.get(userEl);
+          if (cached !== void 0) return cached;
+          const res = elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
+          activeBatch.hasUserContent.set(userEl, res);
+          return res;
+        }
+        return elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
+      };
+      const getNormalizedModelText = (modelEl) => {
+        if (activeBatch) {
+          const cached = activeBatch.modelText.get(modelEl);
+          if (cached !== void 0) return cached;
+          const text = normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
+          activeBatch.modelText.set(modelEl, text);
+          return text;
+        }
+        return normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
+      };
       const rawMessages = () => gemini.messages({ includeSynthetic: true });
       const pairedModelResponse = (userEl, msgs = rawMessages()) => {
         const turnEl = userEl.closest(gemini.SEL.conversationTurn);
-        const idx = msgs.findIndex((m3) => m3.el === userEl);
+        const idx = indexOfMsg(userEl, msgs);
         if (idx >= 0 && msgs[idx + 1]?.role === "model") {
           const nextEl = msgs[idx + 1].el;
           if (!turnEl || turnEl.contains(nextEl)) return nextEl;
@@ -24952,7 +25253,7 @@ button[data-testid="skip-thinking-button"],
       const pairedUserQuery = (modelEl, msgs = rawMessages()) => {
         const turnEl = modelEl.closest(gemini.SEL.conversationTurn);
         const turnContentUsers = turnEl ? [...turnEl.querySelectorAll(gemini.SEL.userQuery)].filter(hasUserPromptContent) : [];
-        const idx = msgs.findIndex((m3) => m3.el === modelEl);
+        const idx = indexOfMsg(modelEl, msgs);
         if (idx >= 0) {
           for (let i3 = idx - 1; i3 >= 0; i3--) {
             if (msgs[i3].role === "user" && hasUserPromptContent(msgs[i3].el)) {
@@ -24964,21 +25265,25 @@ button[data-testid="skip-thinking-button"],
         if (turnContentUsers.length) return turnContentUsers[turnContentUsers.length - 1];
         return null;
       };
-      const computeUserFallbackBundle = (userEl, cid = gemini.route().conversationId) => {
-        const rawText = gemini.messageText(userEl, "user").slice(0, 240);
+      const computeUserFallbackBundle = (userEl, cid = activeBatch ? activeBatch.cid : gemini.route().conversationId) => {
+        if (activeBatch && cid === activeBatch.cid) {
+          const cached = activeBatch.userFallback.get(userEl);
+          if (cached) return cached;
+        }
+        const rawText = getRawUserText(userEl).slice(0, 240);
         const cleanText = extractCleanUserText(userEl).slice(0, 240);
         const variants = [...new Set([cleanText, rawText].filter(Boolean))];
         const all = [];
         const bases = [];
         const newChatAlts = [];
+        const allUsers = activeBatch ? activeBatch.allUsers : gemini.qa(gemini.SEL.userQuery);
         if (variants.length) {
-          const allUsers = gemini.qa(gemini.SEL.userQuery);
           for (const vText of variants) {
             const isClean = vText === cleanText;
             let occurrence = 0;
             for (const other of allUsers) {
               if (other === userEl) break;
-              const otherText = (isClean ? extractCleanUserText(other) : gemini.messageText(other, "user")).slice(0, 240);
+              const otherText = (isClean ? extractCleanUserText(other) : getRawUserText(other)).slice(0, 240);
               if (otherText === vText) occurrence++;
             }
             const k4 = buildUserFallbackKey(cid, vText, occurrence);
@@ -24992,11 +25297,17 @@ button[data-testid="skip-thinking-button"],
               if (!newChatAlts.includes(legacyNullKey)) newChatAlts.push(legacyNullKey);
             }
           }
-          return { primary: all[0] ?? null, all, bases, newChatAlts };
+          const res2 = { primary: all[0] ?? null, all, bases, newChatAlts };
+          if (activeBatch && cid === activeBatch.cid) activeBatch.userFallback.set(userEl, res2);
+          return res2;
         }
-        if (!hasUserPromptContent(userEl)) return { primary: null, all: [], bases: [], newChatAlts: [] };
+        if (!hasUserPromptContent(userEl)) {
+          const empty = { primary: null, all: [], bases: [], newChatAlts: [] };
+          if (activeBatch && cid === activeBatch.cid) activeBatch.userFallback.set(userEl, empty);
+          return empty;
+        }
         let mediaIdx = 0;
-        for (const other of gemini.qa(gemini.SEL.userQuery)) {
+        for (const other of allUsers) {
           if (other === userEl) break;
           if (!extractCleanUserText(other) && hasUserPromptContent(other)) mediaIdx++;
         }
@@ -25008,13 +25319,19 @@ button[data-testid="skip-thinking-button"],
           const mnk = buildUserFallbackKey(null, "[media]", 0);
           if (mnk) newChatAlts.push(mnk);
         }
-        return { primary: mk, all, bases, newChatAlts };
+        const res = { primary: mk, all, bases, newChatAlts };
+        if (activeBatch && cid === activeBatch.cid) activeBatch.userFallback.set(userEl, res);
+        return res;
       };
-      const computeModelFallbackBundle = (modelEl, msgs = rawMessages(), cid = gemini.route().conversationId) => {
+      const computeModelFallbackBundle = (modelEl, msgs = rawMessages(), cid = activeBatch ? activeBatch.cid : gemini.route().conversationId) => {
+        if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
+          const cached = activeBatch.modelFallback.get(modelEl);
+          if (cached) return cached;
+        }
         const all = [];
         const bases = [];
         const newChatAlts = [];
-        const idx = msgs.findIndex((m3) => m3.el === modelEl);
+        const idx = indexOfMsg(modelEl, msgs);
         if (idx >= 0) {
           let subModelIndex = 0;
           for (let i3 = idx - 1; i3 >= 0; i3--) {
@@ -25041,17 +25358,28 @@ button[data-testid="skip-thinking-button"],
                   const mnk = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex });
                   if (mnk && !newChatAlts.includes(mnk)) newChatAlts.push(mnk);
                 }
-                return { primary: all[0] ?? null, all, bases, newChatAlts };
+                const res2 = { primary: all[0] ?? null, all, bases, newChatAlts };
+                if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
+                  activeBatch.modelFallback.set(modelEl, res2);
+                }
+                return res2;
               }
             }
           }
         }
-        const mText = normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
-        if (!mText) return { primary: null, all: [], bases: [], newChatAlts: [] };
+        const mText = getNormalizedModelText(modelEl);
+        if (!mText) {
+          const empty = { primary: null, all: [], bases: [], newChatAlts: [] };
+          if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
+            activeBatch.modelFallback.set(modelEl, empty);
+          }
+          return empty;
+        }
+        const allModels = activeBatch ? activeBatch.allModels ??= gemini.qa(gemini.SEL.modelResponse) : gemini.qa(gemini.SEL.modelResponse);
         let occ = 0;
-        for (const other of gemini.qa(gemini.SEL.modelResponse)) {
+        for (const other of allModels) {
           if (other === modelEl) break;
-          if (normalizePromptTextForHash(gemini.messageText(other, "model")).slice(0, 240) === mText) occ++;
+          if (getNormalizedModelText(other) === mText) occ++;
         }
         const mk = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: occ });
         const mb = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: 0 });
@@ -25061,19 +25389,52 @@ button[data-testid="skip-thinking-button"],
           const mnk = buildModelFallbackKey({ conversationId: null, modelText: mText, occurrence: 0 });
           if (mnk) newChatAlts.push(mnk);
         }
-        return { primary: mk, all, bases, newChatAlts };
+        const res = { primary: mk, all, bases, newChatAlts };
+        if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
+          activeBatch.modelFallback.set(modelEl, res);
+        }
+        return res;
       };
       const pushUnique = (arr, key) => {
         if (key && !arr.includes(key)) arr.push(key);
       };
+      const makeLazyStableKeyInfo = (stableKeys, computeFb) => {
+        let fbCache = null;
+        const getFb = () => fbCache ??= computeFb();
+        return {
+          key: stableKeys[0],
+          isFallback: false,
+          stableKeys,
+          get fallbackKey() {
+            return getFb().primary;
+          },
+          get fallbackKeys() {
+            return getFb().all;
+          },
+          get fallbackBases() {
+            return getFb().bases;
+          },
+          get newChatAltKeys() {
+            return getFb().newChatAlts;
+          }
+        };
+      };
       const resolveKey = (el, msgs = rawMessages()) => {
+        if (activeBatch && activeBatch.msgs === msgs && activeBatch.resolvedKeys.has(el)) {
+          return activeBatch.resolvedKeys.get(el) ?? null;
+        }
+        const cacheAndReturn = (res) => {
+          if (activeBatch && activeBatch.msgs === msgs) {
+            activeBatch.resolvedKeys.set(el, res);
+          }
+          return res;
+        };
         const turnEl = el.closest(gemini.SEL.conversationTurn);
         const rawTurn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
         const turn = isStableDomId(rawTurn) ? rawTurn.trim() : "";
         const turnHex = normalizeTurnOrResponseHex(turn);
         const stableKeys = [];
         if (el.matches(gemini.SEL.modelResponse)) {
-          const fb2 = computeModelFallbackBundle(el, msgs);
           const inTurnModels = turnEl ? [...turnEl.querySelectorAll(gemini.SEL.modelResponse)] : [];
           const inTurnIdx2 = Math.max(0, inTurnModels.indexOf(el));
           const suffix2 = inTurnIdx2 > 0 ? `#${inTurnIdx2}` : "";
@@ -25097,27 +25458,21 @@ button[data-testid="skip-thinking-button"],
             }
           }
           if (stableKeys.length) {
-            return {
-              key: stableKeys[0],
-              isFallback: false,
-              stableKeys,
+            return cacheAndReturn(makeLazyStableKeyInfo(stableKeys, () => computeModelFallbackBundle(el, msgs)));
+          }
+          const fb2 = computeModelFallbackBundle(el, msgs);
+          return cacheAndReturn(
+            fb2.primary ? {
+              key: fb2.primary,
+              isFallback: true,
+              stableKeys: [],
               fallbackKey: fb2.primary,
               fallbackKeys: fb2.all,
               fallbackBases: fb2.bases,
               newChatAltKeys: fb2.newChatAlts
-            };
-          }
-          return fb2.primary ? {
-            key: fb2.primary,
-            isFallback: true,
-            stableKeys: [],
-            fallbackKey: fb2.primary,
-            fallbackKeys: fb2.all,
-            fallbackBases: fb2.bases,
-            newChatAltKeys: fb2.newChatAlts
-          } : null;
+            } : null
+          );
         }
-        const fb = computeUserFallbackBundle(el);
         const inTurnUsers = turnEl ? [...turnEl.querySelectorAll(gemini.SEL.userQuery)].filter(hasUserPromptContent) : [];
         const inTurnIdx = Math.max(0, inTurnUsers.indexOf(el));
         const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
@@ -25138,25 +25493,20 @@ button[data-testid="skip-thinking-button"],
           }
         }
         if (stableKeys.length) {
-          return {
-            key: stableKeys[0],
-            isFallback: false,
-            stableKeys,
+          return cacheAndReturn(makeLazyStableKeyInfo(stableKeys, () => computeUserFallbackBundle(el)));
+        }
+        const fb = computeUserFallbackBundle(el);
+        return cacheAndReturn(
+          fb.primary ? {
+            key: fb.primary,
+            isFallback: true,
+            stableKeys: [],
             fallbackKey: fb.primary,
             fallbackKeys: fb.all,
             fallbackBases: fb.bases,
             newChatAltKeys: fb.newChatAlts
-          };
-        }
-        return fb.primary ? {
-          key: fb.primary,
-          isFallback: true,
-          stableKeys: [],
-          fallbackKey: fb.primary,
-          fallbackKeys: fb.all,
-          fallbackBases: fb.bases,
-          newChatAltKeys: fb.newChatAlts
-        } : null;
+          } : null
+        );
       };
       const lookupStable = (info) => {
         let found;
@@ -25221,7 +25571,7 @@ button[data-testid="skip-thinking-button"],
         if (stable !== void 0) return stable;
         const info = resolveKey(el, msgs);
         if (!info) return void 0;
-        const idx = msgs.findIndex((m3) => m3.el === el);
+        const idx = indexOfMsg(el, msgs);
         const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
         const fb = resolveConsistentFallbackFromStamps({
           stamps,
@@ -25251,7 +25601,7 @@ button[data-testid="skip-thinking-button"],
       const isModelInProgress = (el, msgs) => {
         if (!gemini.isGenerating()) return false;
         const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
-        const elIdx = msgs.findIndex((m3) => m3.el === el);
+        const elIdx = indexOfMsg(el, msgs);
         if (elIdx < 0 || elIdx < lastUserIdx) return false;
         for (let i3 = elIdx + 1; i3 < msgs.length; i3++) {
           if (msgs[i3].role === "model") return false;
@@ -25300,9 +25650,9 @@ button[data-testid="skip-thinking-button"],
       function label(el, msgs = rawMessages()) {
         const isUser = el.matches(gemini.SEL.userQuery);
         if (isUser && !hasUserPromptContent(el)) {
-          el.removeAttribute("data-ggpp-ts");
-          el.style.removeProperty("--ggpp-ts-end");
-          el.style.removeProperty("--ggpp-ts-top");
+          if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
+          removeStyleVar(el, "--ggpp-ts-end");
+          removeStyleVar(el, "--ggpp-ts-top");
           return;
         }
         const info = resolveKey(el, msgs);
@@ -25325,10 +25675,12 @@ button[data-testid="skip-thinking-button"],
           persistToInfo(t3);
         }
         if (!t3 && info) {
-          const idx = msgs.findIndex((m3) => m3.el === el);
-          const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
+          const idx = indexOfMsg(el, msgs);
           let stored = info.isFallback ? void 0 : lookupStable(info);
+          let neighbors = null;
+          const getNeighbors = () => neighbors ??= neighborStableTimestamps(idx, msgs);
           if (stored === void 0) {
+            const { prevT, nextT } = getNeighbors();
             const fbMatch = resolveConsistentFallbackFromStamps({
               stamps,
               primaryKeys: info.fallbackKeys,
@@ -25349,8 +25701,9 @@ button[data-testid="skip-thinking-button"],
             if (stored !== void 0) {
               t3 = stored;
             } else {
+              const { prevT, nextT } = getNeighbors();
               const ownerUser = pairedUserQuery(el, msgs);
-              const ownerIdx = ownerUser ? msgs.findIndex((m3) => m3.el === ownerUser) : -1;
+              const ownerIdx = ownerUser ? indexOfMsg(ownerUser, msgs) : -1;
               let isFirstModelAfterOwner = false;
               if (ownerIdx >= 0 && idx > ownerIdx) {
                 isFirstModelAfterOwner = true;
@@ -25374,6 +25727,7 @@ button[data-testid="skip-thinking-button"],
               }
             }
           } else {
+            const { prevT, nextT } = getNeighbors();
             const pairedEl = pairedModelResponse(el, msgs);
             const logicalEvidence = idx >= 0 ? resolveLogicalTurnEvidence(idx, msgs, prevT, nextT) : { firstModelT: void 0, ghostUserT: void 0 };
             const pairedModelT = (pairedEl ? verifiedStampOf(pairedEl, msgs) : void 0) ?? logicalEvidence.firstModelT;
@@ -25403,10 +25757,11 @@ button[data-testid="skip-thinking-button"],
           }
         }
         if (!t3 || ctx.settings.hideOwnMessages && isUser) {
-          el.removeAttribute("data-ggpp-ts");
+          if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
           return;
         }
         let text;
+        let activelyGenerating = false;
         if (isUser) {
           text = fmt(t3);
         } else {
@@ -25433,10 +25788,10 @@ button[data-testid="skip-thinking-button"],
             persistEndToInfo(endT);
           }
           if (!endT && info) {
-            const idx = msgs.findIndex((m3) => m3.el === el);
-            const { nextT } = neighborStableTimestamps(idx, msgs);
             let storedEnd = info.isFallback ? void 0 : lookupStableEnd(info);
             if (storedEnd === void 0) {
+              const idx = indexOfMsg(el, msgs);
+              const { nextT } = neighborStableTimestamps(idx, msgs);
               const fbEndMatch = resolveConsistentFallbackFromStamps({
                 stamps: endStamps,
                 primaryKeys: info.fallbackKeys,
@@ -25464,7 +25819,7 @@ button[data-testid="skip-thinking-button"],
               endT = t3;
             }
           }
-          const activelyGenerating = isModelInProgress(el, msgs);
+          activelyGenerating = isModelInProgress(el, msgs);
           if (activelyGenerating) {
             seenGeneratingModels.add(el);
             endT = void 0;
@@ -25483,6 +25838,7 @@ button[data-testid="skip-thinking-button"],
           }
         }
         if (el.dataset.ggppTs !== text) {
+          if (activeBatch && !el.dataset.ggppTs) activeBatch.mutatedStamps = true;
           preserveBottomPin(
             gemini.scroller?.(),
             () => {
@@ -25491,38 +25847,66 @@ button[data-testid="skip-thinking-button"],
             { thresholdPx: 160, userScrolled: userScrolledSinceRoute }
           );
         }
-        const box = el.getBoundingClientRect();
-        if (el.matches(gemini.SEL.modelResponse)) {
-          const start = resolveModelTimestampStart(el, box.left, {
-            modelText: gemini.SEL.modelText,
-            thoughts: gemini.SEL.thoughts
-          });
-          if (start !== null) {
-            el.style.setProperty("--ggpp-ts-start", `${start}px`);
-          }
-        } else {
-          const bubble = el.querySelector(gemini.SEL.userBubble);
-          let topMost = Number.POSITIVE_INFINITY;
-          let rightMost = Number.NEGATIVE_INFINITY;
-          if (bubble) {
-            const b3 = bubble.getBoundingClientRect();
-            if (b3.width > 0 && b3.height > 0) {
-              topMost = b3.top;
-              rightMost = b3.right;
+        if (!isUser) {
+          const thoughtBtn = el.querySelector(
+            "button[aria-expanded], .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='spark-thinking-steps-header']"
+          );
+          const thoughtState = thoughtBtn ? `${thoughtBtn.getAttribute("aria-expanded") ?? ""}:${thoughtBtn.previousElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}` : "none";
+          const hasModelText = el.querySelector(gemini.SEL.modelText) ? "1" : "0";
+          const stateKey = `${activelyGenerating ? "1" : "0"}|${hasModelText}|${thoughtState}`;
+          const width = el.offsetWidth ?? 0;
+          const cached = width > 0 ? anchorCache.get(el) : void 0;
+          if (cached && cached.width === width && cached.layoutEpoch === layoutEpoch && cached.stateKey === stateKey && cached.start !== null && cached.start !== void 0 && !activelyGenerating) {
+            setStyleVar(el, "--ggpp-ts-start", `${cached.start}px`);
+          } else {
+            const box = el.getBoundingClientRect();
+            const start = resolveModelTimestampStart(el, box.left, {
+              modelText: gemini.SEL.modelText,
+              thoughts: gemini.SEL.thoughts
+            });
+            if (start !== null) {
+              setStyleVar(el, "--ggpp-ts-start", `${start}px`);
+            }
+            if (width > 0) {
+              anchorCache.set(el, { width, layoutEpoch, stateKey, start });
             }
           }
-          for (const media of el.querySelectorAll(
+        } else {
+          const mediaNodes = el.querySelectorAll(
             "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *, [data-testid='user-submitted-quotes']"
-          )) {
-            const r3 = media.getBoundingClientRect();
-            if (r3.width <= 0 || r3.height <= 0) continue;
-            if (r3.top < topMost) topMost = r3.top;
-            if (r3.right > rightMost) rightMost = r3.right;
-          }
-          if (Number.isFinite(topMost) && Number.isFinite(rightMost)) {
-            const { endPx, topPx } = computeUserTimestampOffsets(box, topMost, rightMost);
-            el.style.setProperty("--ggpp-ts-end", `${endPx}px`);
-            el.style.setProperty("--ggpp-ts-top", `${topPx}px`);
+          );
+          const width = el.offsetWidth ?? 0;
+          const stateKey = `u|${mediaNodes.length}`;
+          const cached = width > 0 ? anchorCache.get(el) : void 0;
+          if (cached && cached.width === width && cached.layoutEpoch === layoutEpoch && cached.stateKey === stateKey && cached.endPx !== void 0 && cached.topPx !== void 0) {
+            setStyleVar(el, "--ggpp-ts-end", `${cached.endPx}px`);
+            setStyleVar(el, "--ggpp-ts-top", `${cached.topPx}px`);
+          } else {
+            const box = el.getBoundingClientRect();
+            const bubble = el.querySelector(gemini.SEL.userBubble);
+            let topMost = Number.POSITIVE_INFINITY;
+            let rightMost = Number.NEGATIVE_INFINITY;
+            if (bubble) {
+              const b3 = bubble.getBoundingClientRect();
+              if (b3.width > 0 && b3.height > 0) {
+                topMost = b3.top;
+                rightMost = b3.right;
+              }
+            }
+            for (const media of mediaNodes) {
+              const r3 = media.getBoundingClientRect();
+              if (r3.width <= 0 || r3.height <= 0) continue;
+              if (r3.top < topMost) topMost = r3.top;
+              if (r3.right > rightMost) rightMost = r3.right;
+            }
+            if (Number.isFinite(topMost) && Number.isFinite(rightMost)) {
+              const { endPx, topPx } = computeUserTimestampOffsets(box, topMost, rightMost);
+              setStyleVar(el, "--ggpp-ts-end", `${endPx}px`);
+              setStyleVar(el, "--ggpp-ts-top", `${topPx}px`);
+              if (width > 0) {
+                anchorCache.set(el, { width, layoutEpoch, stateKey, endPx, topPx });
+              }
+            }
           }
         }
       }
@@ -25729,13 +26113,15 @@ button[data-testid="skip-thinking-button"],
       };
       let userScrolledSinceRoute = false;
       const markUserScroll = (e3) => {
-        const scroller = gemini.scroller?.();
-        if (!scroller) return;
+        if (userScrolledSinceRoute) return;
         if (e3.type === "keydown") {
           const key = e3.key;
-          if (key === "ArrowUp" || key === "PageUp" || key === "Home") userScrolledSinceRoute = true;
+          if (key !== "ArrowUp" && key !== "PageUp" && key !== "Home") return;
+          if (gemini.scroller?.()) userScrolledSinceRoute = true;
           return;
         }
+        const scroller = gemini.scroller?.();
+        if (!scroller) return;
         const t3 = e3.target;
         if (t3 && (t3 === scroller || scroller.contains(t3))) userScrolledSinceRoute = true;
       };
@@ -25750,13 +26136,38 @@ button[data-testid="skip-thinking-button"],
           () => {
             refreshKnownSidebarIds();
             const msgs = rawMessages();
-            reconcileInflight(msgs);
-            reconcileLiveTail(msgs);
-            msgs.forEach((m3) => label(m3.el, msgs));
-            for (const m3 of msgs) {
-              if (!m3.el.dataset.ggppTs && (m3.role === "model" || hasUserPromptContent(m3.el))) {
-                label(m3.el, msgs);
+            const msgIndex = /* @__PURE__ */ new Map();
+            for (let i3 = 0; i3 < msgs.length; i3++) msgIndex.set(msgs[i3].el, i3);
+            const prevBatch = activeBatch;
+            const batch = {
+              cid: gemini.route().conversationId,
+              msgs,
+              msgIndex,
+              allUsers: gemini.qa(gemini.SEL.userQuery),
+              allModels: null,
+              rawUserText: /* @__PURE__ */ new WeakMap(),
+              cleanUserText: /* @__PURE__ */ new WeakMap(),
+              hasUserContent: /* @__PURE__ */ new WeakMap(),
+              modelText: /* @__PURE__ */ new WeakMap(),
+              userFallback: /* @__PURE__ */ new WeakMap(),
+              modelFallback: /* @__PURE__ */ new WeakMap(),
+              resolvedKeys: /* @__PURE__ */ new WeakMap(),
+              mutatedStamps: false
+            };
+            activeBatch = batch;
+            try {
+              reconcileInflight(msgs);
+              reconcileLiveTail(msgs);
+              msgs.forEach((m3) => label(m3.el, msgs));
+              if (batch.mutatedStamps) {
+                for (const m3 of msgs) {
+                  if (!m3.el.dataset.ggppTs && (m3.role === "model" || hasUserPromptContent(m3.el))) {
+                    label(m3.el, msgs);
+                  }
+                }
               }
+            } finally {
+              activeBatch = prevBatch;
             }
           },
           { thresholdPx: 140, userScrolled: userScrolledSinceRoute }
@@ -26113,9 +26524,23 @@ button[data-testid="skip-thinking-button"],
       });
       refreshKnownSidebarIds();
       ctx.setInterval(relabel, 2e3);
-      window.addEventListener("resize", relabel, { signal: ctx.signal });
+      let resizeRaf = 0;
+      const onResize = () => {
+        layoutEpoch++;
+        if (resizeRaf) return;
+        if (typeof requestAnimationFrame === "function") {
+          resizeRaf = requestAnimationFrame(() => {
+            resizeRaf = 0;
+            relabel();
+          });
+        } else {
+          scheduleRelabel();
+        }
+      };
+      window.addEventListener("resize", onResize, { signal: ctx.signal });
       ctx.cleanup(() => {
         clearTimeout(saveTimer);
+        if (resizeRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(resizeRaf);
         document.querySelectorAll("[data-ggpp-ts]").forEach((n2) => {
           n2.removeAttribute("data-ggpp-ts");
           n2.style.removeProperty("--ggpp-ts-start");
@@ -26303,8 +26728,10 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
           }
           if (hasMenu) break;
         }
-        if (hasMenu) markShareMenuItems(document);
-        schedule();
+        if (hasMenu) {
+          markShareMenuItems(document);
+          schedule();
+        }
       });
       if (document.body) mo3.observe(document.body, { childList: true, subtree: true });
       ctx.cleanup(() => {
@@ -28008,6 +28435,7 @@ ${depth === 0 ? "\n" : ""}`;
       }
     },
     start(ctx) {
+      const gemini = ctx.use("gemini");
       ctx.css(CSS4);
       let mutating = false;
       let scheduled2 = false;
@@ -28059,12 +28487,23 @@ ${depth === 0 ? "\n" : ""}`;
         document.removeEventListener("pointerdown", recordTrigger, true);
         document.removeEventListener("click", recordTrigger, true);
       });
+      function syncInlineBar(bar) {
+        if (!bar.closest("model-response, [data-test-id='model-response'], [data-testid='model-response']")) return;
+        const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, ctx.settings.moveLikeToMenu);
+        const starAction = resolveInlineButtonAction(ctx.settings.starAction, ctx.settings.moveStarToMenu);
+        const hideLikeInline = likeAction === "menu" || likeAction === "hide";
+        const hideStarInline = starAction === "menu" || starAction === "hide";
+        const likeBtn = findLikeButton(bar);
+        if (likeBtn) likeBtn.classList.toggle("ggpp-rmc-moved-inline", hideLikeInline);
+        const starBtn = findStarButton(bar);
+        if (starBtn) starBtn.classList.toggle("ggpp-rmc-moved-inline", hideStarInline);
+      }
       function syncInlineButtons() {
         const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, ctx.settings.moveLikeToMenu);
         const starAction = resolveInlineButtonAction(ctx.settings.starAction, ctx.settings.moveStarToMenu);
         const hideLikeInline = likeAction === "menu" || likeAction === "hide";
         const hideStarInline = starAction === "menu" || starAction === "hide";
-        const actionBars = Array.from(document.querySelectorAll("model-response message-actions, model-response .response-actions, [data-test-id='model-response'] [data-testid='chat-response-action-bar']"));
+        const actionBars = Array.from(document.querySelectorAll("model-response message-actions, model-response .response-actions, [data-test-id='model-response'] [data-testid='chat-response-action-bar'], [data-testid='model-response'] [data-testid='chat-response-action-bar']"));
         const activeHidden = /* @__PURE__ */ new Set();
         for (const bar of actionBars) {
           if (hideLikeInline) {
@@ -28228,7 +28667,6 @@ ${depth === 0 ? "\n" : ""}`;
         if (mutating) return;
         mutating = true;
         try {
-          syncInlineButtons();
           document.querySelectorAll("[data-ggpp-rmc-ready='1']").forEach((p3) => {
             if (!isMenuPanelOpen(p3)) p3.removeAttribute("data-ggpp-rmc-ready");
           });
@@ -28256,23 +28694,33 @@ ${depth === 0 ? "\n" : ""}`;
         rafId = requestAnimationFrame(scan2);
       }
       const isNoiseNode = (n2) => n2.nodeType === 1 && (n2.classList?.contains("mat-ripple-element") || n2.classList?.contains("ggpp-rmc-moved-item"));
+      const SKIP_MUTATION_SEL = "[data-chat-scrollport], [data-chat-composer-dock], [data-lexical-editor], infinite-scroller, message-content, [data-model-response-turn-id], rich-textarea, .ql-editor";
+      const OVERLAY_CONTAINER_SEL = ".cdk-overlay-container, .cdk-overlay-popover, .cdk-overlay-pane, [data-base-ui-portal], [data-floating-ui-portal], gem-menu, [role='menu']";
+      const OVERLAY_NODE_SEL = ".cdk-overlay-popover, .cdk-overlay-pane, .mat-mdc-menu-panel, [data-base-ui-portal], [data-floating-ui-portal], gem-menu, [role='menu']";
+      const nodeMatchesOverlay = (n2) => {
+        if (n2.nodeType !== 1) return false;
+        const el = n2;
+        return Boolean(el.matches?.(OVERLAY_NODE_SEL) || el.querySelector?.("gem-menu, .mat-mdc-menu-panel, [role='menu']"));
+      };
       const isOverlayMutation = (r3) => {
         const t3 = r3.target;
-        if (t3?.closest?.(".cdk-overlay-container, .cdk-overlay-popover, .cdk-overlay-pane, gem-menu, [role='menu']")) return true;
+        if (t3?.closest?.(OVERLAY_CONTAINER_SEL)) return true;
         for (const n2 of Array.from(r3.addedNodes)) {
-          if (n2.nodeType !== 1) continue;
-          const el = n2;
-          if (el.matches?.(".cdk-overlay-popover, .cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu']") || el.querySelector?.("gem-menu, .mat-mdc-menu-panel, [role='menu']")) {
-            return true;
-          }
+          if (nodeMatchesOverlay(n2)) return true;
+        }
+        for (const n2 of Array.from(r3.removedNodes)) {
+          if (nodeMatchesOverlay(n2)) return true;
         }
         return false;
       };
       const mo3 = new MutationObserver((records2) => {
         if (mutating) return;
-        let relevant = false;
         let urgentOverlay = false;
         for (const r3 of records2) {
+          const target2 = r3.target;
+          if (target2?.closest?.(SKIP_MUTATION_SEL) && !target2.closest?.("[role='menu'], gem-menu, .mat-mdc-menu-panel")) {
+            continue;
+          }
           let hit = false;
           for (const n2 of Array.from(r3.addedNodes)) if (!isNoiseNode(n2)) {
             hit = true;
@@ -28284,9 +28732,9 @@ ${depth === 0 ? "\n" : ""}`;
               break;
             }
           }
-          if (hit) {
-            relevant = true;
-            if (isOverlayMutation(r3)) urgentOverlay = true;
+          if (hit && isOverlayMutation(r3)) {
+            urgentOverlay = true;
+            break;
           }
         }
         if (urgentOverlay) {
@@ -28294,15 +28742,27 @@ ${depth === 0 ? "\n" : ""}`;
           const hasMountedRows = !!document.querySelector(`${RESPONSE_PANEL_SEL} ${RESPONSE_ROW_SEL}`);
           if (!hasPopover && hasMountedRows) scan2();
           scheduleScan();
-        } else if (relevant) {
-          scheduleScan();
         }
       });
       if (document.body) {
         mo3.observe(document.body, { childList: true, subtree: true });
       }
+      ctx.cleanup(
+        gemini.watch(gemini.SEL.responseActions, (bar) => {
+          syncInlineBar(bar);
+          const barMo = new MutationObserver(() => syncInlineBar(bar));
+          barMo.observe(bar, { childList: true, subtree: true });
+          return () => barMo.disconnect();
+        })
+      );
+      syncInlineButtons();
       scheduleScan();
-      ctx.on("settings:responseMenuCleaner", () => scheduleScan());
+      ctx.on("gemini:route", () => syncInlineButtons());
+      ctx.on("gemini:response-end", () => syncInlineButtons());
+      ctx.on("settings:responseMenuCleaner", () => {
+        syncInlineButtons();
+        scheduleScan();
+      });
       ctx.cleanup(() => {
         mo3.disconnect();
         if (rafId) cancelAnimationFrame(rafId);
@@ -31466,21 +31926,30 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
         requestAnimationFrame(scan2);
       }
       const isNoiseNode = (n2) => n2.nodeType === 1 && (n2.classList?.contains("mat-ripple-element") || n2.classList?.contains("ggpp-smc-hide-btn"));
+      const SKIP_MUTATION_SEL = "[data-chat-scrollport], [data-chat-composer-dock], [data-lexical-editor], infinite-scroller, message-content, [data-model-response-turn-id]";
+      const OVERLAY_NODE_SEL = ".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu'], [data-base-ui-portal], [data-floating-ui-portal]";
+      const nodeMatchesOverlay = (n2) => n2.nodeType === 1 && Boolean(n2.matches?.(OVERLAY_NODE_SEL) || n2.querySelector?.("[role='menu']"));
       const isOverlayMutation = (r3) => {
         const t3 = r3.target;
-        if (t3?.closest?.(".cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
+        if (t3?.closest?.(
+          ".cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], .desktop-settings-menu, [data-ggpp-smc-ready='1']"
+        )) {
+          return true;
+        }
         for (const n2 of Array.from(r3.addedNodes)) {
-          if (n2.nodeType === 1 && (n2.matches?.(".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu'], [data-base-ui-portal], [data-floating-ui-portal]") || !!n2.querySelector?.("[role='menu']"))) {
-            return true;
-          }
+          if (nodeMatchesOverlay(n2)) return true;
+        }
+        for (const n2 of Array.from(r3.removedNodes)) {
+          if (nodeMatchesOverlay(n2)) return true;
         }
         return false;
       };
       const mo3 = new MutationObserver((records2) => {
         if (mutating) return;
-        let relevant = false;
         let urgentOverlay = false;
         for (const r3 of records2) {
+          const target2 = r3.target;
+          if (target2?.closest?.(SKIP_MUTATION_SEL)) continue;
           let hit = false;
           for (const n2 of Array.from(r3.addedNodes)) if (!isNoiseNode(n2)) {
             hit = true;
@@ -31492,16 +31961,14 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
               break;
             }
           }
-          if (hit) {
-            relevant = true;
-            if (isOverlayMutation(r3)) urgentOverlay = true;
+          if (hit && isOverlayMutation(r3)) {
+            urgentOverlay = true;
+            break;
           }
         }
         if (urgentOverlay) {
           const hasPopover = !!document.querySelector(".cdk-overlay-popover gem-menu, .cdk-overlay-popover [role='menu']");
           if (!hasPopover) scan2();
-          scheduleScan();
-        } else if (relevant) {
           scheduleScan();
         }
       });
@@ -31725,6 +32192,16 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
     "M9 13v2"
   ];
   var MAX_STATUS_TEXT_LEN = 80;
+  var MAX_RAW_CANDIDATE_TEXT_LEN = 256;
+  var MAX_RECENT_SCOPES = 3;
+  var FAST_STATUS_KEYWORD_RE = /subagent|parallel|background|子代理|子任务|子任務|并行|並行|后台|背景/i;
+  var IGNORED_MUTATION_ANCESTOR_SEL2 = [
+    ".ggpp-response-timer",
+    "#ggpp-layer",
+    "[data-chat-composer-dock]",
+    "[data-lexical-editor]",
+    "input-container"
+  ].join(", ");
   var EN_OF_RE = /^(\d+)\s+of\s+(\d+)\s+subagents?\s+(?:running|in\s+progress)$/i;
   var EN_SLASH_RE = /^(\d+)\s*\/\s*(\d+)\s+subagents?\s+(?:running|in\s+progress)$/i;
   var EN_COUNT_RE = /^(\d+)\s+subagents?\s+(?:running|in\s+progress)$/i;
@@ -32053,7 +32530,8 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
       if (!isDocRoot) scopeSet.add(root2);
     }
     const scopes2 = [...scopeSet];
-    for (let sIdx = scopes2.length - 1; sIdx >= 0; sIdx--) {
+    const minScopeIdx = Math.max(0, scopes2.length - MAX_RECENT_SCOPES);
+    for (let sIdx = scopes2.length - 1; sIdx >= minScopeIdx; sIdx--) {
       const scope = scopes2[sIdx];
       let candidates2 = [];
       try {
@@ -32061,24 +32539,33 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
       } catch {
         continue;
       }
-      let scopeCompleted = false;
+      const textCandidates = [];
       for (let i3 = candidates2.length - 1; i3 >= 0; i3--) {
         const el = candidates2[i3];
         if ((el.childElementCount ?? 0) > 4) continue;
+        const raw2 = el.textContent;
+        if (!raw2 || raw2.length > MAX_RAW_CANDIDATE_TEXT_LEN) continue;
+        if (!FAST_STATUS_KEYWORD_RE.test(raw2)) continue;
+        textCandidates.push(el);
+      }
+      if (textCandidates.length === 0) continue;
+      const visibleCandidates = [];
+      let scopeCompleted = false;
+      for (let i3 = 0; i3 < textCandidates.length; i3++) {
+        const el = textCandidates[i3];
         if (isExcludedOrHiddenNode(el, userSel)) continue;
-        if (isSubagentCompletedText(extractCandidateText(el))) {
+        const text = extractCandidateText(el);
+        if (isSubagentCompletedText(text)) {
           scopeCompleted = true;
           break;
         }
+        visibleCandidates.push({ el, text });
       }
       if (scopeCompleted) continue;
       let scopeFinalized = null;
       let scopeHasSpinner = null;
-      for (let i3 = candidates2.length - 1; i3 >= 0; i3--) {
-        const el = candidates2[i3];
-        if ((el.childElementCount ?? 0) > 4) continue;
-        if (isExcludedOrHiddenNode(el, userSel)) continue;
-        const text = extractCandidateText(el);
+      for (let i3 = 0; i3 < visibleCandidates.length; i3++) {
+        const { el, text } = visibleCandidates[i3];
         const parsed = parseSubagentRunningText(text);
         if (!parsed) continue;
         if (isGenericBackgroundLabel(text)) {
@@ -32387,10 +32874,34 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
           });
         }, 60);
       }
+      const turnOrThinkingSel = [
+        gemini.SEL.modelResponse,
+        gemini.SEL.conversationTurn,
+        gemini.SEL.thoughts,
+        "[data-testid='chat-turn-thinking']",
+        "[data-test-id*='subagent' i]",
+        "[data-testid*='subagent' i]",
+        "[class*='subagent' i]"
+      ].filter(Boolean).join(", ");
+      function mutationAddsTurnOrThinking(rec) {
+        if (rec.type !== "childList" || rec.addedNodes.length === 0) return false;
+        for (let i3 = 0; i3 < rec.addedNodes.length; i3++) {
+          const node = rec.addedNodes[i3];
+          if (!(node instanceof Element)) continue;
+          if (node.matches(turnOrThinkingSel) || node.querySelector(turnOrThinkingSel)) {
+            return true;
+          }
+        }
+        return false;
+      }
       const observer = new MutationObserver((records2) => {
+        const idle = !gemini.isGenerating() && !activeStatus;
         for (const rec of records2) {
           const target2 = rec.target;
           if (target2 instanceof Node && wrapEl.contains(target2)) continue;
+          const targetEl = target2 instanceof Element ? target2 : target2.parentElement;
+          if (targetEl?.closest?.(IGNORED_MUTATION_ANCESTOR_SEL2)) continue;
+          if (idle && !mutationAddsTurnOrThinking(rec)) continue;
           scheduleRefresh();
           return;
         }
@@ -32401,7 +32912,7 @@ side-navigation-content .top-gradient { top: -2px !important; height: 18px !impo
           subtree: true,
           characterData: true,
           attributes: true,
-          attributeFilter: ["class", "style", "hidden", "aria-hidden"]
+          attributeFilter: ["class", "hidden", "aria-hidden"]
         });
       }
       const stopComposerWatch = gemini.watch(gemini.SEL.composer, (composer) => {

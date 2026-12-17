@@ -687,41 +687,52 @@ export default definePlugin({
       ((n as Element).classList?.contains("mat-ripple-element") ||
         (n as Element).classList?.contains("ggpp-smc-hide-btn"));
 
+    const SKIP_MUTATION_SEL =
+      "[data-chat-scrollport], [data-chat-composer-dock], [data-lexical-editor], infinite-scroller, message-content, [data-model-response-turn-id]";
+    const OVERLAY_NODE_SEL =
+      ".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu'], [data-base-ui-portal], [data-floating-ui-portal]";
+
+    const nodeMatchesOverlay = (n: Node): boolean =>
+      n.nodeType === 1 &&
+      Boolean((n as Element).matches?.(OVERLAY_NODE_SEL) || (n as Element).querySelector?.("[role='menu']"));
+
     const isOverlayMutation = (r: MutationRecord): boolean => {
       const t = r.target as Element | null;
-      if (t?.closest?.(".cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
+      if (
+        t?.closest?.(
+          ".cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], .desktop-settings-menu, [data-ggpp-smc-ready='1']",
+        )
+      ) {
+        return true;
+      }
       for (const n of Array.from(r.addedNodes)) {
-        if (
-          n.nodeType === 1 &&
-          ((n as Element).matches?.(".cdk-overlay-pane, .mat-mdc-menu-panel, gem-menu, [role='menu'], [data-base-ui-portal], [data-floating-ui-portal]") ||
-            !!(n as Element).querySelector?.("[role='menu']"))
-        ) {
-          return true;
-        }
+        if (nodeMatchesOverlay(n)) return true;
+      }
+      for (const n of Array.from(r.removedNodes)) {
+        if (nodeMatchesOverlay(n)) return true;
       }
       return false;
     };
 
     const mo = new MutationObserver((records) => {
       if (mutating) return;
-      let relevant = false;
       let urgentOverlay = false;
       for (const r of records) {
+        const target = r.target as Element | null;
+        if (target?.closest?.(SKIP_MUTATION_SEL)) continue;
         let hit = false;
         for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
         if (!hit) {
           for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
         }
-        if (hit) {
-          relevant = true;
-          if (isOverlayMutation(r)) urgentOverlay = true;
+        if (hit && isOverlayMutation(r)) {
+          urgentOverlay = true;
+          break;
         }
       }
       if (urgentOverlay) {
         const hasPopover = !!document.querySelector(".cdk-overlay-popover gem-menu, .cdk-overlay-popover [role='menu']");
         if (!hasPopover) scan();
-        scheduleScan();
-      } else if (relevant) {
         scheduleScan();
       }
     });

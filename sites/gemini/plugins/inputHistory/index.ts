@@ -244,8 +244,10 @@ export default definePlugin({
     }
 
     function onKey(e: KeyboardEvent) {
+      if (e.isComposing || e.keyCode === 229) return;
+      if (cursor < 0 && e.key !== "Enter" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
       const ed = gemini.editor();
-      if (!ed || e.isComposing || e.keyCode === 229) return;
+      if (!ed) return;
       // Gemini blurs the editor on Esc before page scripts see the key, so accept Esc from anywhere while browsing.
       if (e.key === "Escape" && cursor >= 0 && !modalOpen && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
         ctx.log.debug("restore draft via keydown");

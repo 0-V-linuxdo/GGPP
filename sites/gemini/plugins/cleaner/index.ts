@@ -253,28 +253,46 @@ export default definePlugin({
 
     scan();
 
+    const HOME_PROMO_SCOPE_SEL = "[data-chat-island-root], modular-zero-state";
+
     const mo = new MutationObserver((records) => {
-      if (watchLocked) {
-        let menuChanged = false;
-        for (const r of records) {
-          const target = r.target as Element | null;
+      let menuChanged = false;
+      let promoChanged = false;
+      const isHome = watchPromo && !document.querySelector(TURN_SEL);
+      for (const r of records) {
+        const target = r.target as Element | null;
+        if (watchLocked && !menuChanged) {
           if (target?.closest?.(MENU_CONTAINER_SEL)) {
             menuChanged = true;
-            break;
-          }
-          for (const n of Array.from(r.addedNodes)) {
-            if (n.nodeType !== 1) continue;
-            const el = n as Element;
-            if (el.matches?.(MENU_CONTAINER_SEL) || el.querySelector?.(MENU_CONTAINER_SEL)) {
-              menuChanged = true;
-              break;
+          } else {
+            for (const n of Array.from(r.addedNodes)) {
+              if (n.nodeType !== 1) continue;
+              const el = n as Element;
+              if (el.matches?.(MENU_CONTAINER_SEL) || el.querySelector?.(MENU_CONTAINER_SEL)) {
+                menuChanged = true;
+                break;
+              }
             }
           }
-          if (menuChanged) break;
         }
-        if (menuChanged) markLockedModels(document);
+        if (isHome && !promoChanged) {
+          if (target?.closest?.(HOME_PROMO_SCOPE_SEL)) {
+            promoChanged = true;
+          } else {
+            for (const n of Array.from(r.addedNodes)) {
+              if (n.nodeType !== 1) continue;
+              const el = n as Element;
+              if (el.matches?.(HOME_PROMO_SCOPE_SEL) || el.querySelector?.(HOME_PROMO_SCOPE_SEL)) {
+                promoChanged = true;
+                break;
+              }
+            }
+          }
+        }
+        if ((!watchLocked || menuChanged) && (!isHome || promoChanged)) break;
       }
-      schedule();
+      if (menuChanged) markLockedModels(document);
+      if (menuChanged || promoChanged) schedule();
     });
     if (document.body) mo.observe(document.body, { childList: true, subtree: true });
 
