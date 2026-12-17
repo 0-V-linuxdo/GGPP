@@ -40,7 +40,11 @@ export function isUsableNativeGreeting(el: Element | null | undefined): el is HT
   if (typeof h.closest === "function" && h.closest(EXCLUDED_HEADING_ANCESTOR_SEL)) return false;
   const txt = (h.textContent ?? "").replace(/\s+/g, " ").trim();
   if (!txt || SR_HEADING_RE.test(txt)) return false;
-  if (typeof h.getBoundingClientRect === "function" && !h.classList?.contains("ggpp-greet-hidden")) {
+  if (
+    typeof h.getBoundingClientRect === "function" &&
+    !h.classList?.contains("ggpp-greet-hidden") &&
+    h.getAttribute?.("data-ggpp-greet-hidden") !== "1"
+  ) {
     const r = h.getBoundingClientRect();
     if (r && r.width <= 1 && r.height <= 1) return false;
   }
@@ -97,7 +101,9 @@ export default definePlugin({
     let index = await ctx.data.get("index", -1);
 
     ctx.css(`
-      .ggpp-greet-hidden { display: none !important; }
+      .ggpp-greet-hidden,
+      [data-ggpp-greet-hidden="1"],
+      .ggpp-greeting + :is(h1, h2, [role="heading"], .greeting-headline, [class*="greeting-headline" i], [class*="greeting-title" i]):not(.ggpp-greeting) { display: none !important; }
       .ggpp-greeting { margin: 0; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
       .ggpp-greeting.ggpp-clickable { cursor: pointer; user-select: text; }
       .ggpp-greeting.ggpp-greeting-island {
@@ -174,32 +180,6 @@ export default definePlugin({
       if (ctx.settings.placeholder) applyPlaceholder(text);
     }
 
-    ctx.cleanup(
-      gemini.watch(gemini.SEL.greeting, (orig) => {
-        // Skip our own heading and screen-reader-only headings like <h1 class="sr-only">Conversation with Gemini</h1>.
-        if (!isUsableNativeGreeting(orig) || orig.previousElementSibling?.classList.contains("ggpp-greeting")) return;
-        const classes = [...orig.classList].filter((c) => !c.startsWith("ggpp-") && c !== "greeting-headline").join(" ");
-        const view = h("h1", {
-          class: `ggpp-greeting ${classes}${ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : ""}`,
-          onclick: () => {
-            if (ctx.settings.mode !== "manual" || getSelection()?.toString()) return;
-            next();
-          },
-        });
-        // Look like Gemini's heading without reusing its class.
-        const cs = getComputedStyle(orig);
-        Object.assign(view.style, { font: cs.font, color: cs.color, letterSpacing: cs.letterSpacing, margin: cs.margin });
-        orig.classList.add("ggpp-greet-hidden");
-        orig.before(view);
-        views.add(view);
-        paint();
-        return () => {
-          view.remove();
-          views.delete(view);
-          orig.classList.remove("ggpp-greet-hidden");
-        };
-      }),
-    );
     if (ctx.settings.placeholder) {
       ctx.cleanup(
         gemini.watch(gemini.SEL.editor, () => {
@@ -228,11 +208,8 @@ export default definePlugin({
       lexicalPlaceholders.clear();
     });
 
-    // Unified New Chat greeting sync (covers Island UI Chat/Task modes and Classic Angular UI Task/custom headings):
-    // - When a visible native heading (<h1>, <h2>, [role="heading"]) exists (e.g. "Let's cross something off your list"),
-    //   hide it and mount our styled replacement right before it.
-    // - When no native heading exists (e.g. Island UI Chat mode "Ask Gemini"), mount .ggpp-greeting-island above the composer form.
-    const findNativeHeading = (): HTMLElement | null => {
+    const NATIVE_HEADING_SEL = "h1, h2, [role='heading'], .greeting-headline, [class*='greeting-headline' i], [class*='greeting-title' i]";
+    const findNativeHeadings = (): HTMLElement[] => {
       const roots = [
         document.querySelector("modular-zero-state"),
         document.querySelector("[data-chat-island-root]"),
@@ -241,127 +218,175 @@ export default definePlugin({
         document.body,
       ].filter((el): el is HTMLElement => !!el);
       const seen = new Set<Element>();
+      const out: HTMLElement[] = [];
       for (const root of roots) {
-        for (const el of Array.from(root.querySelectorAll<HTMLElement>("h1, h2, [role='heading'], [class*='greeting-headline' i], [class*='greeting-title' i]"))) {
+        for (const el of Array.from(root.querySelectorAll<HTMLElement>(NATIVE_HEADING_SEL))) {
           if (seen.has(el)) continue;
           seen.add(el);
           if (!isUsableNativeGreeting(el)) continue;
-          return el;
+          out.push(el);
         }
       }
-      return null;
+      return out;
     };
 
-    let islandView: HTMLElement | null = null;
-    let islandHiddenOrig: HTMLElement | null = null;
-    const clearIslandGreeting = () => {
-      if (islandView) {
-        islandView.remove();
-        views.delete(islandView);
-        islandView = null;
-      }
-      if (islandHiddenOrig) {
-        islandHiddenOrig.classList.remove("ggpp-greet-hidden");
-        islandHiddenOrig = null;
-      }
+    const hideNative = (el: HTMLElement) => {
+      if (el.getAttribute("data-ggpp-greet-hidden") !== "1") el.setAttribute("data-ggpp-greet-hidden", "1");
+      if (!el.classList.contains("ggpp-greet-hidden")) el.classList.add("ggpp-greet-hidden");
     };
-    const syncIslandGreeting = () => {
+    const showNative = (el: HTMLElement) => {
+      el.removeAttribute("data-ggpp-greet-hidden");
+      el.classList.remove("ggpp-greet-hidden");
+    };
+
+    let activeView: HTMLElement | null = null;
+    const hiddenOriginals = new Set<HTMLElement>();
+    const clearHomeGreeting = () => {
+      if (activeView) {
+        activeView.remove();
+        views.delete(activeView);
+        activeView = null;
+      }
+      for (const orig of Array.from(hiddenOriginals)) {
+        showNative(orig);
+      }
+      hiddenOriginals.clear();
+    };
+
+    const makeView = (extraClass = "") => {
+      const clickable = ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : "";
+      const el = h("h1", {
+        class: `ggpp-greeting${extraClass ? ` ${extraClass}` : ""}${clickable}`,
+        onclick: () => {
+          if (ctx.settings.mode !== "manual" || getSelection()?.toString()) return;
+          next();
+        },
+      });
+      views.add(el);
+      return el;
+    };
+
+    const syncHomeGreeting = () => {
       const isHome = gemini.route().isHome && gemini.messages().length === 0;
       if (!isHome) {
-        clearIslandGreeting();
+        clearHomeGreeting();
         return;
       }
-      const hasManagedNative = Array.from(document.querySelectorAll<HTMLElement>(gemini.SEL.greeting)).some(
-        (el) => isUsableNativeGreeting(el) && el !== islandHiddenOrig && !!el.previousElementSibling?.classList.contains("ggpp-greeting"),
-      );
-      if (hasManagedNative) {
-        clearIslandGreeting();
-        return;
-      }
-      const nativeHeading = findNativeHeading();
-      if (nativeHeading) {
-        if (nativeHeading.previousElementSibling?.classList.contains("ggpp-greeting") && nativeHeading !== islandHiddenOrig) {
-          clearIslandGreeting();
-          return;
+
+      const natives = findNativeHeadings();
+      if (natives.length > 0) {
+        const primary = natives[0];
+        // Clean up any stale originals no longer in natives
+        for (const old of Array.from(hiddenOriginals)) {
+          if (!natives.includes(old)) {
+            showNative(old);
+            hiddenOriginals.delete(old);
+          }
         }
-        if (islandHiddenOrig && islandHiddenOrig !== nativeHeading) {
-          islandHiddenOrig.classList.remove("ggpp-greet-hidden");
-        }
-        const cs = getComputedStyle(nativeHeading);
-        if (!islandView) {
-          islandView = h("h1", {
-            class: `ggpp-greeting${ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : ""}`,
-            onclick: () => {
-              if (ctx.settings.mode !== "manual" || getSelection()?.toString()) return;
-              next();
-            },
-          });
-          views.add(islandView);
+        const classes = [...primary.classList]
+          .filter((c) => !c.startsWith("ggpp-") && c !== "greeting-headline")
+          .join(" ");
+        const cs = getComputedStyle(primary);
+        if (!activeView) {
+          activeView = makeView(classes);
         } else {
-          islandView.classList.remove("ggpp-greeting-island");
+          const clickable = ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : "";
+          const nextCls = `ggpp-greeting${classes ? ` ${classes}` : ""}${clickable}`;
+          if (activeView.className !== nextCls) activeView.className = nextCls;
         }
-        Object.assign(islandView.style, { font: cs.font, color: cs.color, letterSpacing: cs.letterSpacing, margin: cs.margin });
-        nativeHeading.classList.add("ggpp-greet-hidden");
-        islandHiddenOrig = nativeHeading;
-        if (islandView.nextElementSibling !== nativeHeading) {
-          nativeHeading.before(islandView);
+        Object.assign(activeView.style, {
+          font: cs.font,
+          color: cs.color,
+          letterSpacing: cs.letterSpacing,
+          margin: cs.margin,
+        });
+        for (const n of natives) {
+          hideNative(n);
+          hiddenOriginals.add(n);
+        }
+        if (activeView.nextElementSibling !== primary) {
+          primary.before(activeView);
         }
         paint();
         return;
       }
-      if (islandHiddenOrig) {
-        islandHiddenOrig.classList.remove("ggpp-greet-hidden");
-        islandHiddenOrig = null;
+
+      // No native heading (e.g. Island UI Chat mode): unhide any detached originals and mount above composer form.
+      for (const old of Array.from(hiddenOriginals)) {
+        showNative(old);
+        hiddenOriginals.delete(old);
       }
       const ed = gemini.editor();
-      const form = ed?.closest<HTMLElement>("form") ?? ed?.closest<HTMLElement>("input-area-v2") ?? gemini.q<HTMLElement>("[data-chat-composer-dock] form");
+      const form =
+        ed?.closest<HTMLElement>("form") ??
+        ed?.closest<HTMLElement>("input-area-v2") ??
+        gemini.q<HTMLElement>("[data-chat-composer-dock] form");
       const anchor = form?.previousElementSibling?.classList.contains("ggpp-q-slot")
         ? (form.previousElementSibling as HTMLElement)
         : form;
       if (!anchor || !anchor.parentElement) return;
-      if (!islandView) {
-        islandView = h("h1", {
-          class: `ggpp-greeting ggpp-greeting-island${ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : ""}`,
-          onclick: () => {
-            if (ctx.settings.mode !== "manual" || getSelection()?.toString()) return;
-            next();
-          },
-        });
-        views.add(islandView);
+      if (!activeView) {
+        activeView = makeView("ggpp-greeting-island");
       } else {
-        islandView.classList.add("ggpp-greeting-island");
-        islandView.removeAttribute("style");
+        const clickable = ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : "";
+        activeView.className = `ggpp-greeting ggpp-greeting-island${clickable}`;
+        activeView.removeAttribute("style");
       }
-      if (islandView.nextElementSibling !== anchor) {
-        anchor.before(islandView);
+      if (activeView.nextElementSibling !== anchor) {
+        anchor.before(activeView);
       }
       paint();
     };
+
     ctx.cleanup(
-      gemini.watch(gemini.SEL.editor, () => {
-        syncIslandGreeting();
+      gemini.watch(`${gemini.SEL.greeting}, main :is(h1, h2, [role='heading']):not(.ggpp-greeting)`, (el) => {
+        syncHomeGreeting();
+        if (el.classList.contains("ggpp-greeting")) return;
+        // Observe delayed text/class hydration (e.g. Angular lm-fade-in-up-animation or Chat<->Task switch)
+        const mo = new MutationObserver(() => syncHomeGreeting());
+        mo.observe(el, {
+          childList: true,
+          subtree: true,
+          characterData: true,
+          attributes: true,
+          attributeFilter: ["class", "style", "aria-hidden"],
+        });
+        return () => {
+          mo.disconnect();
+          syncHomeGreeting();
+        };
       }),
     );
-    ctx.cleanup(
-      gemini.watch("main :is(h1, h2, [role='heading']):not(.ggpp-greeting)", () => {
-        syncIslandGreeting();
-      }),
+    ctx.cleanup(gemini.watch(gemini.SEL.editor, () => syncHomeGreeting()));
+    ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`, () => syncHomeGreeting()));
+    ctx.on("gemini:send", () => syncHomeGreeting());
+    ctx.on("gemini:response-start", () => syncHomeGreeting());
+    document.addEventListener(
+      "click",
+      (e) => {
+        if (!gemini.route().isHome) return;
+        const btn = (e.target instanceof Element ? e.target : null)?.closest("button, [role='button']");
+        if (!btn) return;
+        if (/^(?:chat|task|tasks|assign|聊天|任务|任務)$/i.test((btn.textContent ?? "").trim())) {
+          ctx.setTimeout(syncHomeGreeting, 60);
+          ctx.setTimeout(syncHomeGreeting, 250);
+        }
+      },
+      { capture: true, signal: ctx.signal },
     );
-    ctx.cleanup(
-      gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`, () => {
-        syncIslandGreeting();
-      }),
-    );
-    ctx.on("gemini:send", () => syncIslandGreeting());
-    ctx.on("gemini:response-start", () => syncIslandGreeting());
-    ctx.cleanup(clearIslandGreeting);
+    ctx.setInterval(() => {
+      if (!document.hidden && gemini.route().isHome && gemini.messages().length === 0) {
+        syncHomeGreeting();
+      }
+    }, 500);
+    ctx.cleanup(clearHomeGreeting);
 
     if (index < 0 || ctx.settings.mode === "refresh") next();
-    syncIslandGreeting();
+    syncHomeGreeting();
     ctx.on("gemini:route", ({ route, prev }) => {
       if (ctx.settings.mode === "refresh" && route.isHome && !prev.isHome) next();
       else paint();
-      syncIslandGreeting();
+      syncHomeGreeting();
     });
     if (ctx.settings.mode === "interval" && phrases.length > 1) {
       ctx.setInterval(() => gemini.route().isHome && !document.hidden && next(), ctx.settings.intervalSec * 1000);
