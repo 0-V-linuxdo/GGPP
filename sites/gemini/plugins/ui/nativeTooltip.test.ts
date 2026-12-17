@@ -88,6 +88,20 @@ describe("nativeTooltip positioning & placement", () => {
     expect(flipped.placement).toBe("below");
     expect(flipped.top).toBe(60);
   });
+
+  test("messageStars action-bar button and betterSidebar plus button align tooltip placement above, and ui resets tip coords before measuring", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const starsSrc = readFileSync(resolve(here, "../messageStars/index.ts"), "utf8");
+    const uiSrc = readFileSync(resolve(here, "./index.ts"), "utf8");
+    const sbSrc = readFileSync(resolve(here, "../betterSidebar/index.ts"), "utf8");
+
+    expect(starsSrc).toContain('btn.setAttribute("data-ggpp-tooltip-pos", "above")');
+    expect(starsSrc).not.toContain('btn.setAttribute("data-ggpp-tooltip-pos", "below")');
+    expect(uiSrc).toContain('tipEl.style.left = "0px";');
+    expect(uiSrc).toContain('tipEl.style.top = "0px";');
+    expect(sbSrc).toContain('"data-ggpp-tooltip": "New chat"');
+    expect(sbSrc).toContain('"data-ggpp-tooltip-pos": "above"');
+  });
 });
 
 describe("RecentTopics Google four-color tonal palette", () => {

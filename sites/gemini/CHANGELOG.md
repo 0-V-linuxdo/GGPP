@@ -1,3 +1,7 @@
+## 0.2.190
+
+- **Tooltip Placement Alignment (`MessageStars`, `UI`, `BetterSidebar`)**: Switch `MessageStars` action-bar button (`Star`/`Unstar`) tooltip from `"below"` to `"above"` so it aligns with native Gemini action-bar buttons and no longer overlaps the bottom composer (auto-flipping to `"below"` near the top edge); reset `tipEl.style.left`/`top` to `0px` before measuring `offsetWidth`/`offsetHeight` in `ui/index.ts` so prior right-edge tooltips never skew horizontal centering; switch `BetterSidebar` `New chat` (`+`) button from OS `title` to native-styled `data-ggpp-tooltip` (`"above"`).
+
 ## 0.2.189
 
 - **ChatListStatus (Neon Island Icon Conflict)**: Remove `a[href]` exclusion in `rowHasNativeFlag()` so native red flags inside Island UI conversation links are detected; add `.lumi-symbols`, `outlined_flag`, red-tint SVG detection, `rowShowsNativeSpinner()` delegation, `[aria-busy="true"]` / `[data-testid*="flag|spinner|loading|progress"]` CSS `:has()` guards, and nested-icon cache signature invalidation so `.ggpp-cls` never conflicts with native flags or spinners.

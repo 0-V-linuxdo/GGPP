@@ -129,6 +129,8 @@ export default definePlugin({
       ensureLayer();
       tipAnchor = target;
       tipEl.textContent = label;
+      tipEl.style.left = "0px";
+      tipEl.style.top = "0px";
       tipEl.hidden = false;
       const ar = target.getBoundingClientRect();
       if (ar.width <= 0 && ar.height <= 0) {

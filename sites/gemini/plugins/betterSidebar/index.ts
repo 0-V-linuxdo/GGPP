@@ -476,7 +476,8 @@ export default definePlugin({
           {
             class: "ggpp-sb-plus",
             type: "button",
-            title: "New chat",
+            "data-ggpp-tooltip": "New chat",
+            "data-ggpp-tooltip-pos": "above",
             "aria-label": "New chat",
             onclick: (e: Event) => {
               e.stopPropagation();

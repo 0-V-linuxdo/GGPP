@@ -242,7 +242,7 @@ export default definePlugin({
       btn.setAttribute("aria-pressed", String(on));
       btn.removeAttribute("title");
       btn.setAttribute("data-ggpp-tooltip", label);
-      btn.setAttribute("data-ggpp-tooltip-pos", "below");
+      btn.setAttribute("data-ggpp-tooltip-pos", "above");
       btn.setAttribute("aria-label", label);
     }
 
