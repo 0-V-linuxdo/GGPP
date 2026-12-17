@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import {
   extractConnectorChipLabel,
   extractConnectorsFromDom,
+  extractInstalledConnectorsFromMentionPopups,
   hasRelevantConnectorMutation,
   isOverlayElementVisible,
   mergeDiscoveredConnectors,
@@ -342,10 +343,31 @@ export default definePlugin({
       .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive {
         filter: invert(1) hue-rotate(180deg);
       }
+      .ggpp-ac-remove-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 999px;
+        color: var(--ggpp-fg-3);
+        opacity: 0;
+        transition: opacity 0.12s ease, background 0.12s ease, color 0.12s ease;
+        flex: none;
+      }
+      .ggpp-ac-option-row:hover .ggpp-ac-remove-btn,
+      .ggpp-ac-remove-btn:focus-visible {
+        opacity: 1;
+      }
+      .ggpp-ac-remove-btn:hover {
+        background: var(--ggpp-hover);
+        color: var(--ggpp-fg);
+      }
     `);
 
     let assigned = await ctx.data.get<Record<string, string[]>>("assigned", {});
     let catalog = normalizeConnectorList(await ctx.data.get<string[]>("catalog", []));
+    let manualCatalog = normalizeConnectorList(await ctx.data.get<string[]>("manualCatalog", []));
     let paused = !!(await ctx.data.get<boolean>("paused", false));
     let fallbackMentionState: MentionState = emptyMentionState();
     try {
@@ -374,6 +396,7 @@ export default definePlugin({
 
     const saveAssigned = () => ctx.data.set("assigned", assigned);
     const saveCatalog = () => ctx.data.set("catalog", catalog);
+    const saveManualCatalog = () => ctx.data.set("manualCatalog", manualCatalog);
     const savePaused = () => ctx.data.set("paused", paused);
 
     const syncPausedButtonState = () => {
@@ -455,7 +478,14 @@ export default definePlugin({
       syncPausedButtonState();
     };
 
-    const mergeCatalog = (incoming: readonly string[]) => {
+    const mergeCatalog = (incoming: readonly string[], isManual = false) => {
+      if (isManual) {
+        const nextManual = mergeDiscoveredConnectors(manualCatalog, incoming);
+        if (nextManual.length !== manualCatalog.length) {
+          manualCatalog = nextManual;
+          void saveManualCatalog();
+        }
+      }
       const merged = mergeDiscoveredConnectors(catalog, incoming);
       if (merged.length !== catalog.length) {
         catalog = merged;
@@ -463,7 +493,37 @@ export default definePlugin({
       }
     };
 
+    const replaceDiscoveredCatalog = (liveInstalled: readonly string[]) => {
+      const next = mergeDiscoveredConnectors(manualCatalog, liveInstalled);
+      const same = next.length === catalog.length && next.every((v, i) => v === catalog[i]);
+      if (!same) {
+        catalog = next;
+        void saveCatalog();
+      }
+    };
+
+    const removeCatalogItem = (name: string) => {
+      const target = name.trim().toLowerCase();
+      const nextCat = catalog.filter((c) => c.toLowerCase() !== target);
+      if (nextCat.length !== catalog.length) {
+        catalog = nextCat;
+        void saveCatalog();
+      }
+      const nextManual = manualCatalog.filter((c) => c.toLowerCase() !== target);
+      if (nextManual.length !== manualCatalog.length) {
+        manualCatalog = nextManual;
+        void saveManualCatalog();
+      }
+    };
+
     const discoverNow = () => {
+      const edText = (gemini.editorText() ?? "").trim();
+      const isFiltering = /(?:^|\s)@[^\s@]+$/.test(edText);
+      const popupSnap = extractInstalledConnectorsFromMentionPopups(document);
+      if (popupSnap.hasOpenConnectorsPopup && popupSnap.connectors.length > 0 && !isFiltering) {
+        replaceDiscoveredCatalog(popupSnap.connectors);
+        return;
+      }
       const found = extractConnectorsFromDom(document);
       if (found.length) mergeCatalog(found);
     };
@@ -688,7 +748,7 @@ export default definePlugin({
       const addFromInput = () => {
         const clean = input.value.replace(/^@+/, "").replace(/\s+/g, " ").trim();
         if (!clean) return;
-        mergeCatalog([clean]);
+        mergeCatalog([clean], true);
         const cur = selectedFor(key);
         if (!cur.some((c) => c.toLowerCase() === clean.toLowerCase())) {
           setSelectedFor(key, [...cur, clean]);
@@ -716,7 +776,11 @@ export default definePlugin({
       const draw = () => {
         const selected = selectedFor(key);
         const selectedKeys = new Set(selected.map((c) => c.toLowerCase()));
-        const options = mergeDiscoveredConnectors(selected, catalog);
+        const hiddenKeys = new Set(fallbackMentionState.hidden.map((k) => k.trim().toLowerCase()));
+        const visibleCatalog = catalog.filter(
+          (name) => selectedKeys.has(name.toLowerCase()) || !hiddenKeys.has(name.toLowerCase()),
+        );
+        const options = mergeDiscoveredConnectors(selected, visibleCatalog);
 
         if (!options.length) {
           list.replaceChildren(
@@ -739,6 +803,25 @@ export default definePlugin({
                 { class: "ggpp-ac-option-icon", "aria-hidden": "true" },
                 renderResolvedConnectorIcon(resolvedIcon, { size: 18 }),
               );
+              const removeBtn = !active
+                ? h(
+                    "span",
+                    {
+                      class: "ggpp-ac-remove-btn",
+                      role: "button",
+                      tabindex: -1,
+                      title: zh ? "从列表移除" : "Remove from list",
+                      "aria-label": zh ? `从列表移除 ${name}` : `Remove ${name} from list`,
+                      onclick: (ev: MouseEvent) => {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        removeCatalogItem(name);
+                        draw();
+                      },
+                    },
+                    icon(I.x, 14),
+                  )
+                : null;
               return h(
                 "button",
                 {
@@ -754,7 +837,7 @@ export default definePlugin({
                 },
                 iconWrap,
                 h("span", { style: { flex: "1", textAlign: "left" } }, `@${name}`),
-                active && icon(I.check, 16),
+                active ? icon(I.check, 16) : removeBtn,
               );
             }),
           );

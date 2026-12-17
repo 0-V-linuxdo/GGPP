@@ -301,6 +301,117 @@ export function isConnectorsSection(sectionKey: string): boolean {
   return /^(?:connectors?|extensions?|apps?|tools?|连接器|連接器|扩展|擴充功能|擴展|应用|應用|應用程式|工具)$/i.test(sectionKey.trim());
 }
 
+const UNCONNECTED_SECTION_RE =
+  /^(?:available(?:\s+(?:connectors?|apps?|extensions?|tools?))?|more\s+(?:connectors?|apps?|extensions?|tools?)|discover(?:\s+(?:connectors?|apps?|more))?|explore|browse|recommended|suggested|directory|unconnected|not\s+connected|disconnected|uninstalled|not\s+installed|disabled|未[连連]接|未安[装裝]|未[开開][启啟]|未[启啟]用|已停用|已[关關][闭閉]|更多[连連]接器|可[连連]接|探索|[发發][现現]|推[荐薦])$/i;
+
+const UNCONNECTED_ACTION_TEXT_RE =
+  /^(?:connect|not\s+connected|disconnected|install|not\s+installed|enable|turn\s+on|disabled|off|[连連]接|未[连連]接|安[装裝]|未安[装裝]|[开開][启啟]|未[开開][启啟]|[启啟]用|未[启啟]用|已停用|已[关關][闭閉])$/i;
+
+const UNCONNECTED_ARIA_SEGMENT_RE =
+  /(?:^|[,，·|—\-–]\s*)(?:connect|not\s+connected|disconnected|install|not\s+installed|enable|turn\s+on|disabled|未[连連]接|未安[装裝]|未[开開][启啟]|未[启啟]用|已停用|已[关關][闭閉]|去[连連]接|前往[连連]接|点击[连連]接|點擊[连連]接)(?:\s*$|\s*[,，·|—\-–])/i;
+
+const UNCONNECTED_STATUS_ATTR_RE =
+  /^(?:disconnected|unconnected|not_connected|not-connected|uninstalled|not_installed|not-installed|disabled|inactive|available|off|false)$/i;
+
+const UNCONNECTED_CHILD_SEL = [
+  "[data-connected='false']",
+  "[data-installed='false']",
+  "[data-enabled='false']",
+  "[data-active='false']",
+  "[data-test-id*='connect-button' i]",
+  "[data-testid*='connect-button' i]",
+  "[data-test-id*='unconnected' i]",
+  "[data-testid*='unconnected' i]",
+  "[data-test-id*='not-connected' i]",
+  "[data-testid*='not-connected' i]",
+  "[data-test-id*='disconnected' i]",
+  "[data-testid*='disconnected' i]",
+  "[data-test-id*='uninstalled' i]",
+  "[data-testid*='uninstalled' i]",
+  "[data-test-id*='install-badge' i]",
+  "[data-testid*='install-badge' i]",
+  "[class*='unconnected' i]",
+  "[class*='not-connected' i]",
+  "[class*='disconnected' i]",
+  "[class*='uninstalled' i]",
+  "[class*='connect-badge' i]",
+  "[class*='connect-pill' i]",
+  "[class*='connect-cta' i]",
+].join(", ");
+
+const UNCONNECTED_ICON_GLYPH_RE = /^(?:link_off|cloud_off|power_off|extension_off|plug_off)$/i;
+
+/** True when a mention popup section header explicitly lists uninstalled/unconnected/discoverable items. */
+export function isUnconnectedSectionHeader(sectionLabel: string | null | undefined): boolean {
+  const clean = String(sectionLabel ?? "").replace(/\s+/g, " ").trim();
+  if (!clean) return false;
+  return UNCONNECTED_SECTION_RE.test(clean);
+}
+
+/**
+ * True when a mention popup row represents an uninstalled, unconnected, or disabled connector
+ * (e.g. marketplace directory items showing "Connect" / "Not connected" / "Install" / "未连接" / "未开启"
+ * or `data-connected="false"` / `aria-disabled="true"`).
+ */
+export function isUnconnectedMentionRow(row: Element | null | undefined): boolean {
+  if (!row) return false;
+  const html = row as HTMLElement & { disabled?: boolean };
+  if (html.disabled === true || row.getAttribute?.("aria-disabled") === "true") return true;
+  if (
+    row.getAttribute?.("data-connected") === "false" ||
+    row.getAttribute?.("data-installed") === "false" ||
+    row.getAttribute?.("data-enabled") === "false" ||
+    row.getAttribute?.("data-active") === "false"
+  ) {
+    return true;
+  }
+  for (const attr of ["data-status", "data-state", "data-connection-state", "data-connector-state"]) {
+    const v = row.getAttribute?.(attr)?.trim();
+    if (v && UNCONNECTED_STATUS_ATTR_RE.test(v)) return true;
+  }
+
+  try {
+    const marker = row.querySelector?.(UNCONNECTED_CHILD_SEL);
+    if (marker && !marker.closest?.(".ggpp-bm-actions")) return true;
+  } catch {
+    /* minimal test DOM */
+  }
+
+  const label = extractItemLabel(row);
+  const labelLower = label.toLowerCase();
+
+  const ariaLabel = (row.getAttribute?.("aria-label") ?? "").replace(/\s+/g, " ").trim();
+  if (ariaLabel && UNCONNECTED_ARIA_SEGMENT_RE.test(ariaLabel)) {
+    const parts = ariaLabel.split(/[,，]/).map((s) => s.trim()).filter(Boolean);
+    if (parts.length >= 2 && parts.slice(1).some((p) => UNCONNECTED_ACTION_TEXT_RE.test(p) || UNCONNECTED_ARIA_SEGMENT_RE.test(p))) {
+      return true;
+    }
+  }
+
+  try {
+    const candidates = row.querySelectorAll?.("button, span, div, mat-icon, gem-icon, [role='button'], [role='status']") ?? [];
+    for (const el of Array.from(candidates)) {
+      if (el.closest?.(".ggpp-bm-actions, .ggpp-bm-icon")) continue;
+      if ((el as HTMLElement).childElementCount > 1) continue;
+      const glyph = (
+        el.getAttribute?.("data-mat-icon-name") ||
+        el.getAttribute?.("fonticon") ||
+        ""
+      ).trim();
+      if (glyph && UNCONNECTED_ICON_GLYPH_RE.test(glyph)) return true;
+      const txt = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!txt || txt.length > 24) continue;
+      if (txt.toLowerCase() === labelLower) continue;
+      if (UNCONNECTED_ICON_GLYPH_RE.test(txt)) return true;
+      if (UNCONNECTED_ACTION_TEXT_RE.test(txt)) return true;
+    }
+  } catch {
+    /* minimal test DOM */
+  }
+
+  return false;
+}
+
 /** True when a DOM element is a native visual divider/separator inside a mention popup (never a GG++ element). */
 export function isMentionDividerElement(el: Element): boolean {
   const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className.toLowerCase() : "";
@@ -397,13 +508,13 @@ export function pickDefaultMentionRow(
   for (const sec of sections) {
     if (!isConnectorsSection(sec.sectionKey) || collapsedSectionKeys.has(sec.sectionKey)) continue;
     for (const row of sec.items) {
-      if (!row.fixedFooter && !hiddenSet.has(row.key)) return row;
+      if (!row.fixedFooter && !hiddenSet.has(row.key) && !row.el?.classList?.contains?.("ggpp-bm-unconnected")) return row;
     }
   }
   for (const sec of sections) {
     if (collapsedSectionKeys.has(sec.sectionKey)) continue;
     for (const row of sec.items) {
-      if (!row.fixedFooter && !hiddenSet.has(row.key)) return row;
+      if (!row.fixedFooter && !hiddenSet.has(row.key) && !row.el?.classList?.contains?.("ggpp-bm-unconnected")) return row;
     }
   }
   return null;
@@ -666,6 +777,7 @@ export function collectVisibleMentionNavRows(popup: ParentNode): HTMLElement[] {
     if (
       cl &&
       (cl.contains("ggpp-bm-hidden") ||
+        cl.contains("ggpp-bm-unconnected") ||
         cl.contains("ggpp-bm-moved-to-top") ||
         cl.contains("ggpp-bm-section-collapsed") ||
         cl.contains("ggpp-bm-section-hidden") ||

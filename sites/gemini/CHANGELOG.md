@@ -1,3 +1,9 @@
+## 0.2.189
+
+- **ChatListStatus (Neon Island Icon Conflict)**: Remove `a[href]` exclusion in `rowHasNativeFlag()` so native red flags inside Island UI conversation links are detected; add `.lumi-symbols`, `outlined_flag`, red-tint SVG detection, `rowShowsNativeSpinner()` delegation, `[aria-busy="true"]` / `[data-testid*="flag|spinner|loading|progress"]` CSS `:has()` guards, and nested-icon cache signature invalidation so `.ggpp-cls` never conflicts with native flags or spinners.
+- **UsageDisplay (Hover Tooltip Reliability)**: Add document-level capture delegation (`pointerover`/`pointerout`/`focusin`/`focusout`) with Text-node normalization, lazy `document.body` mounting & detached-node re-attachment, sibling-leave filtering inside `.ggpp-chatbar`, duplicate-enter timer preservation, explicit `display: block`/`none` toggling, fallback tooltip colors, `z-index: 2147483200`, and 200ms hover delay so the usage ring tooltip always responds on hover.
+- **BetterMentions, AutoConnectors, AutoConnectConnector & EditMentions (Filter Uninstalled / Disabled Connectors)**: Add shared `isUnconnectedMentionRow()` and `isUnconnectedSectionHeader()` detection to hide uninstalled/unconnected/disabled connectors in the `@` popup (`hideUnconnected`, default on) and exclude them from DOM harvesting; reconcile discovered connector catalogs against live unfiltered `@` popups instead of appending forever, respect `BetterMentions` hidden items in `AutoConnectors`, and add one-click removal for stale unselected catalog entries.
+
 ## 0.2.188
 
 - **ChatListStatus (Neon Island Alignment)**: Align `.ggpp-cls` status spinner/dot to `inset-inline-end: 22px` on Island UI sidebar rows (`[data-sidenav-island-root], [data-test-id="side-nav"]`) so it lines up vertically with native pin and progress icons, and increase link `padding-inline-end` to `44px` to prevent long titles from overlapping.

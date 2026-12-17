@@ -383,10 +383,10 @@ export default definePlugin({
       shortAriaLabel: hoverTitle(uiLang()),
       getMessage: tooltip,
       panelCssText:
-        "position:fixed;z-index:2147483000;box-sizing:border-box;max-width:min(22rem,calc(100vw - 16px));padding:6px 12px;border-radius:10px;background:var(--ggpp-tooltip-bg);color:var(--ggpp-tooltip-fg);box-shadow:0 2px 6px rgb(0 0 0 / 22%);font:500 12px/18px var(--ggpp-font);white-space:pre-wrap;",
+        "position:fixed;z-index:2147483200;box-sizing:border-box;max-width:min(22rem,calc(100vw - 16px));padding:6px 12px;border-radius:10px;background:var(--gem-sys-color--inverse-surface, var(--ggpp-tooltip-bg, #303030));color:var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg, #f2f2f2));box-shadow:0 2px 6px rgb(0 0 0 / 22%);font:500 12px/18px var(--ggpp-font);white-space:pre-wrap;",
       gapPx: 8,
       viewportMarginPx: 8,
-      showDelayMs: 400,
+      showDelayMs: 200,
       hideDelayMs: 100,
       preferredPlacement: "above",
       interactive: false,

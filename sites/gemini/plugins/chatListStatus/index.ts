@@ -16,6 +16,13 @@ export const NATIVE_SIDEBAR_SPINNER_SEL = [
   "circular-progress",
   "mat-progress-spinner",
   "mat-spinner",
+  "[aria-busy='true']",
+  "[data-test-id*='spinner' i]",
+  "[data-testid*='spinner' i]",
+  "[data-test-id*='loading' i]",
+  "[data-testid*='loading' i]",
+  "[data-test-id*='progress' i]",
+  "[data-testid*='progress' i]",
   "[data-mat-icon-name='progress_activity']",
   "[data-mat-icon-name='autorenew']",
   "[data-mat-icon-name='sync']",
@@ -32,9 +39,15 @@ export const NATIVE_SIDEBAR_FLAG_SEL = [
   "mat-icon[fonticon='outlined_flag']",
   "[data-mat-icon-name='flag']",
   "[data-mat-icon-name='outlined_flag']",
+  "[fonticon='flag']",
+  "[fonticon='outlined_flag']",
+  "[data-test-id*='flag' i]",
+  "[data-testid*='flag' i]",
   "[aria-label*='flag' i]",
   "[aria-label*='旗帜']",
+  "[aria-label*='旗幟']",
   "[aria-label*='红旗']",
+  "[aria-label*='紅旗']",
 ].join(", ");
 
 /** Native Gemini unread / completed dot indicators on a conversation row. */
@@ -255,11 +268,12 @@ function looksLikeTrailingRing(el: Element, hostBox: DOMRect): boolean {
 
 export function rowHasNativeGeneratingSpinner(row: ParentNode): boolean {
   const host = row as Element;
+  if (rowShowsNativeSpinner(host)) return true;
   if (rowHasExtraTrailingStatus(host)) return true;
   for (const el of host.querySelectorAll(NATIVE_SIDEBAR_SPINNER_SEL)) {
     if (isShownStatus(el) && !isPinOnlyChrome(el) && !isMenuChrome(el)) return true;
   }
-  for (const el of host.querySelectorAll("svg, mat-icon, .google-symbols, [class*='spinner' i], [class*='loading' i]")) {
+  for (const el of host.querySelectorAll("svg, mat-icon, .google-symbols, .lumi-symbols, [class*='spinner' i], [class*='loading' i]")) {
     if (!isShownStatus(el) || isPinOnlyChrome(el) || isMenuChrome(el)) continue;
     if (looksLikeNamedSpinner(el)) return true;
   }
@@ -365,21 +379,51 @@ export function rowHasNativeDot(row: ParentNode): boolean {
   return false;
 }
 
+function isReddishColor(color: string | null | undefined): boolean {
+  if (!color) return false;
+  const c = color.trim().toLowerCase();
+  if (!c) return false;
+  if (/^#(?:ea4335|d93025|f28b82|f2b8b5|ef4444|dc2626|e53935|f44336|ff5252)$/i.test(c)) return true;
+  const m = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  if (!m) return false;
+  const r = Number(m[1]);
+  const g = Number(m[2]);
+  const b = Number(m[3]);
+  return r >= 180 && g <= 130 && b <= 130 && r - Math.max(g, b) >= 60;
+}
+
+function hasRedFlagTint(el: Element): boolean {
+  try {
+    const stroke = el.getAttribute?.("stroke");
+    const fill = el.getAttribute?.("fill");
+    if (isReddishColor(stroke) || isReddishColor(fill)) return true;
+    const cs = getComputedStyle(el);
+    if (isReddishColor(cs.color) || isReddishColor(cs.stroke) || isReddishColor(cs.fill)) return true;
+    for (const shape of el.querySelectorAll?.("path, polygon, rect, line") ?? []) {
+      if (isReddishColor(shape.getAttribute?.("stroke")) || isReddishColor(shape.getAttribute?.("fill"))) return true;
+    }
+  } catch {
+    /* tests */
+  }
+  return false;
+}
+
 export function rowHasNativeFlag(row: ParentNode): boolean {
   const host = row as Element;
   for (const el of host.querySelectorAll(NATIVE_SIDEBAR_FLAG_SEL)) {
-    if (isShownStatus(el) && !isPinChrome(el) && !el.closest(".ggpp-cls")) return true;
+    if (isShownStatus(el) && !isPinChrome(el) && !isMenuChrome(el) && !el.closest(".ggpp-cls")) return true;
   }
   const box = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect() : null;
-  for (const el of host.querySelectorAll("svg, mat-icon, .google-symbols")) {
-    if (!isShownStatus(el) || isPinChrome(el) || el.closest("a[href]") || el.closest(".ggpp-cls")) continue;
-    const label = `${el.getAttribute("data-mat-icon-name") || ""} ${el.getAttribute("fonticon") || ""} ${el.getAttribute("aria-label") || ""} ${el.textContent || ""}`.toLowerCase();
+  for (const el of host.querySelectorAll("svg, mat-icon, .google-symbols, .lumi-symbols, span[style*='font-variation-settings']")) {
+    if (!isShownStatus(el) || isPinChrome(el) || isMenuChrome(el) || el.closest(".ggpp-cls")) continue;
+    const label = `${el.getAttribute("data-mat-icon-name") || ""} ${el.getAttribute("fonticon") || ""} ${el.getAttribute("aria-label") || ""} ${el.getAttribute("title") || ""} ${el.textContent || ""}`.toLowerCase();
     if (label.includes("flag") || label.includes("旗")) return true;
     const d = [...el.querySelectorAll("path")].map((p) => p.getAttribute("d") || "").join(" ");
     if (FLAG_PATH.test(d)) return true;
+    if (hasRedFlagTint(el)) return true;
     if (box) {
       const r = el.getBoundingClientRect();
-      if (r.width >= 10 && r.width <= 28 && r.height >= 10 && r.height <= 28 && r.left > box.right - 72 && r.right < box.right - 12) return true;
+      if (r.width >= 10 && r.width <= 28 && r.height >= 10 && r.height <= 28 && r.left > box.right - 88 && r.right <= box.right + 4) return true;
     }
   }
   return false;
@@ -461,7 +505,7 @@ export default definePlugin({
       :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 22px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 44px; }
       ${gemini.SEL.conversationRow}:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }
-      ${gemini.SEL.conversationRow}:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon), [data-mat-icon-name='flag'], [fonticon='flag'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls { display: none !important; }
+      ${gemini.SEL.conversationRow}:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon), [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls { display: none !important; }
     `);
 
     const createNativeProgressIcon = () => {
@@ -477,7 +521,13 @@ export default definePlugin({
     };
 
     const idOf = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
-    const staticChromeCache = new WeakMap<Element, { status: Status; childCount: number; hide: boolean }>();
+    const staticChromeCache = new WeakMap<Element, { status: Status; sig: string; hide: boolean }>();
+
+    const chromeSignature = (row: Element): string => {
+      const childCount = row.childElementCount ?? 0;
+      const iconCount = row.querySelectorAll("svg, mat-icon, .lumi-symbols, .google-symbols, [role='progressbar'], circular-progress, mat-progress-spinner, mat-spinner").length;
+      return `${childCount}:${iconCount}`;
+    };
 
     function paint() {
       const rows = gemini.qa(gemini.SEL.conversationRow);
@@ -490,13 +540,13 @@ export default definePlugin({
         let hide = !s;
         if (!hide && s) {
           if (s === "done" || s === "error") {
-            const childCount = (row as Element).childElementCount ?? 0;
+            const sig = chromeSignature(row);
             const cached = staticChromeCache.get(row);
-            if (cached && cached.status === s && cached.childCount === childCount) {
+            if (cached && cached.status === s && cached.sig === sig) {
               hide = cached.hide;
             } else {
               hide = shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || rowHasNativeStatusChrome(row);
-              staticChromeCache.set(row, { status: s, childCount, hide });
+              staticChromeCache.set(row, { status: s, sig, hide });
             }
           } else {
             staticChromeCache.delete(row);

@@ -227,4 +227,38 @@ describe("createUsageTooltipController — behavioral (mini DOM)", () => {
     expect(index.includes("return hoverTitle(uiLang())")).toBe(true);
     expect(index.includes("return tooltip();")).toBe(false);
   });
+
+  test("re-attaches detached tipEl, ignores sibling leave, and preserves pending showTimer on duplicate enter", () => {
+    const { bar, btn } = makeBarWithButton(document);
+    const sibling = document.createElement("button") as unknown as MiniElement;
+    sibling.setAttribute("data-ggpp-button", "autoConnectors");
+    bar.appendChild(sibling);
+
+    const ctrl = makeCtrl(false, { showDelayMs: 200, hideDelayMs: 100 });
+    ctrl.attach();
+
+    // Detach tipEl (simulating SPA body reset) and verify show re-attaches it cleanly.
+    const tip = ctrl.getTipElement() as unknown as MiniElement;
+    tip.remove();
+    expect(tip.isConnected).toBe(false);
+
+    btn.dispatchEvent(new MiniEvent("pointerenter"));
+    const firstTimerCount = clock.timers.size;
+    const firstTimerId = [...clock.timers.keys()][0];
+    expect(firstTimerCount).toBe(1);
+
+    // Duplicate enter on same button must NOT reset the pending timer.
+    btn.dispatchEvent(new MiniEvent("pointerenter"));
+    expect([...clock.timers.keys()][0]).toBe(firstTimerId);
+
+    // Leaving a sibling button inside .ggpp-chatbar must NOT cancel usageDisplay's pending show.
+    sibling.dispatchEvent(new MiniEvent("pointerleave", { relatedTarget: document.body }));
+    expect(clock.timers.has(firstTimerId)).toBe(true);
+
+    // Fire timer -> tip becomes visible and re-attached to document.body.
+    clock.timers.get(firstTimerId)!();
+    expect(ctrl.isVisible()).toBe(true);
+    expect(tip.isConnected).toBe(true);
+    expect(tip.hidden).toBe(false);
+  });
 });

@@ -105,6 +105,13 @@ type TriggerState = {
 const DEFAULT_TRIGGER = '[data-ggpp-button="usageDisplay"]';
 const DEFAULT_BAR = ".ggpp-chatbar";
 
+function toElementNode(el: EventTarget | null): Element | null {
+  if (!el || typeof (el as Node).nodeType !== "number") return null;
+  if ((el as Node).nodeType === 1) return el as Element;
+  if ((el as Node).nodeType === 3) return (el as Node).parentElement;
+  return null;
+}
+
 function isElementNode(el: EventTarget | null): el is Element {
   return !!el && typeof (el as Element).nodeType === "number" && (el as Element).nodeType === 1;
 }
@@ -115,15 +122,27 @@ function isButtonElement(el: Element): el is HTMLButtonElement {
 }
 
 function isTrigger(el: EventTarget | null, selector: string): el is HTMLButtonElement {
-  return isElementNode(el) && isButtonElement(el) && el.matches(selector);
+  const node = toElementNode(el);
+  return !!node && isButtonElement(node) && node.matches(selector);
 }
 
 function closestTrigger(el: EventTarget | null, bar: Element, selector: string): HTMLButtonElement | null {
-  if (!isElementNode(el)) return null;
-  if (!bar.contains(el)) return null;
-  const t = el.closest(selector);
+  const node = toElementNode(el);
+  if (!node) return null;
+  if (!bar.contains(node)) return null;
+  const t = node.closest(selector);
   if (!t || !isButtonElement(t)) return null;
   return t;
+}
+
+function closestTriggerInDoc(el: EventTarget | null, barSelector: string, triggerSelector: string): { bar: Element; btn: HTMLButtonElement } | null {
+  const node = toElementNode(el);
+  if (!node) return null;
+  const t = node.closest?.(triggerSelector) ?? null;
+  if (!t || !isButtonElement(t)) return null;
+  const bar = t.closest?.(barSelector) ?? null;
+  if (!bar) return null;
+  return { bar, btn: t };
 }
 
 /**
@@ -177,6 +196,7 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
   /** After Escape: block show until pointer truly left AND focus left. */
   let escapeLatch = false;
   let activeTrigger: TriggerState | null = null;
+  let pendingTrigger: HTMLButtonElement | null = null;
   const patched = new WeakMap<HTMLButtonElement, TriggerState>();
   let mo: MutationObserver | null = null;
   const bars = new Set<Element>();
@@ -184,13 +204,15 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
   const clearShow = () => {
     if (showTimer != null) clock.clearTimeout(showTimer);
     showTimer = null;
+    pendingTrigger = null;
   };
   const clearHide = () => {
     if (hideTimer != null) clock.clearTimeout(hideTimer);
     hideTimer = null;
   };
 
-  function ensureNodes() {
+  function ensureNodes(): boolean {
+    if (!doc.body) return false;
     if (!tipEl) {
       tipEl = doc.createElement("div");
       tipEl.id = tipId;
@@ -198,8 +220,11 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
       tipEl.style.cssText = config.panelCssText;
       if (!config.interactive) tipEl.style.pointerEvents = "none";
       tipEl.hidden = true;
+      tipEl.style.display = "none";
       // Plain text only — never innerHTML.
       tipEl.appendChild(doc.createTextNode(""));
+      doc.body.appendChild(tipEl);
+    } else if (!tipEl.isConnected) {
       doc.body.appendChild(tipEl);
     }
     if (!descEl) {
@@ -210,11 +235,14 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
         "position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;";
       descEl.appendChild(doc.createTextNode(""));
       doc.body.appendChild(descEl);
+    } else if (!descEl.isConnected) {
+      doc.body.appendChild(descEl);
     }
+    return true;
   }
 
   function setTipText(msg: string) {
-    ensureNodes();
+    if (!ensureNodes()) return;
     const ensureText = (host: HTMLElement) => {
       let n = host.firstChild;
       if (!n || n.nodeType !== 3) {
@@ -257,20 +285,24 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
   }
 
   function placeTip(btn: HTMLButtonElement) {
-    ensureNodes();
+    if (!ensureNodes()) return;
     const r = btn.getBoundingClientRect();
     const tr = tipEl!.getBoundingClientRect();
     // If hidden, width/height may be 0 — measure off-screen briefly.
     let tw = tr.width;
     let th = tr.height;
     if (tw < 1 || th < 1) {
+      tipEl!.style.top = "0px";
+      tipEl!.style.left = "0px";
       tipEl!.hidden = false;
+      tipEl!.style.display = "block";
       tipEl!.style.visibility = "hidden";
       const m = tipEl!.getBoundingClientRect();
       tw = m.width;
       th = m.height;
       tipEl!.style.visibility = "";
       tipEl!.hidden = true;
+      tipEl!.style.display = "none";
     }
     const pos = positionUsageTooltip({
       anchor: { top: r.top, left: r.left, width: r.width, height: r.height },
@@ -288,13 +320,14 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
   function showNow(btn: HTMLButtonElement) {
     if (escapeLatch) return;
     clearHide();
-    ensureNodes();
+    if (!ensureNodes()) return;
     patchTrigger(btn);
     activeTrigger = patched.get(btn) ?? null;
     const msg = config.getMessage() || "";
     setTipText(msg);
     placeTip(btn);
     tipEl!.hidden = false;
+    tipEl!.style.display = "block";
     visible = true;
   }
 
@@ -302,7 +335,10 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
     clearShow();
     clearHide();
     visible = false;
-    if (tipEl) tipEl.hidden = true;
+    if (tipEl) {
+      tipEl.hidden = true;
+      tipEl.style.display = "none";
+    }
     activeTrigger = null;
   }
 
@@ -313,13 +349,18 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
       placeTip(btn);
       return;
     }
+    if (showTimer != null && pendingTrigger === btn) {
+      return;
+    }
     clearShow();
     if (config.showDelayMs <= 0) {
       showNow(btn);
       return;
     }
+    pendingTrigger = btn;
     showTimer = clock.setTimeout(() => {
       showTimer = null;
+      pendingTrigger = null;
       if (escapeLatch) return;
       if (!hoverInside && !focusInside) return;
       showNow(btn);
@@ -373,6 +414,9 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
 
   function onPointerLeave(e: Event) {
     const bar = eventBar(e.currentTarget);
+    if (bar && e.currentTarget === bar && !closestTrigger(e.target, bar, triggerSelector)) {
+      return;
+    }
     const related = (e as PointerEvent).relatedTarget as Node | null;
     if (config.interactive && tipEl && related && tipEl.contains(related)) {
       hoverInside = true;
@@ -389,6 +433,65 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
     }
     hoverInside = false;
     if (escapeLatch && !focusInside) escapeLatch = false;
+    requestHide();
+  }
+
+  function onDocPointerOver(e: Event) {
+    if ((e as PointerEvent).pointerType === "touch") return;
+    const hit = closestTriggerInDoc(e.target, barSelector, triggerSelector);
+    if (!hit) return;
+    if (!bars.has(hit.bar)) {
+      bindBar(hit.bar);
+      observeBar(hit.bar);
+    } else if (!patched.has(hit.btn)) {
+      patchTrigger(hit.btn);
+    }
+    hoverInside = true;
+    if (escapeLatch) return;
+    requestShow(hit.btn);
+  }
+
+  function onDocPointerOut(e: Event) {
+    const hit = closestTriggerInDoc(e.target, barSelector, triggerSelector);
+    if (!hit) return;
+    const related = (e as PointerEvent).relatedTarget as Node | null;
+    if (related && (hit.btn.contains(related) || (config.interactive && tipEl && tipEl.contains(related)))) {
+      return;
+    }
+    if (related && closestTrigger(related, hit.bar, triggerSelector)) {
+      return;
+    }
+    hoverInside = false;
+    if (escapeLatch && !focusInside) escapeLatch = false;
+    requestHide();
+  }
+
+  function onDocFocusIn(e: Event) {
+    const hit = closestTriggerInDoc(e.target, barSelector, triggerSelector);
+    if (!hit) return;
+    if (!bars.has(hit.bar)) {
+      bindBar(hit.bar);
+      observeBar(hit.bar);
+    } else if (!patched.has(hit.btn)) {
+      patchTrigger(hit.btn);
+    }
+    focusInside = true;
+    if (escapeLatch) return;
+    requestShow(hit.btn);
+  }
+
+  function onDocFocusOut(e: Event) {
+    const hit = closestTriggerInDoc(e.target, barSelector, triggerSelector);
+    if (!hit) return;
+    const related = (e as FocusEvent).relatedTarget as Node | null;
+    if (related && (hit.btn.contains(related) || (config.interactive && tipEl && tipEl.contains(related)))) {
+      return;
+    }
+    if (related && closestTrigger(related, hit.bar, triggerSelector)) {
+      return;
+    }
+    focusInside = false;
+    if (escapeLatch && !hoverInside) escapeLatch = false;
     requestHide();
   }
 
@@ -523,6 +626,12 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
     const MO = config.MutationObserver ?? globalThis.MutationObserver;
     mo = new MO(onMutations);
     syncBars();
+    if (typeof doc.addEventListener === "function") {
+      doc.addEventListener("pointerover", onDocPointerOver, true);
+      doc.addEventListener("pointerout", onDocPointerOut, true);
+      doc.addEventListener("focusin", onDocFocusIn, true);
+      doc.addEventListener("focusout", onDocFocusOut, true);
+    }
     win.addEventListener("keydown", onKeyDown, true);
     win.addEventListener("scroll", onScroll, true);
     win.addEventListener("resize", onResize);
@@ -537,6 +646,12 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
     escapeLatch = false;
     hoverInside = false;
     focusInside = false;
+    if (typeof doc.removeEventListener === "function") {
+      doc.removeEventListener("pointerover", onDocPointerOver, true);
+      doc.removeEventListener("pointerout", onDocPointerOut, true);
+      doc.removeEventListener("focusin", onDocFocusIn, true);
+      doc.removeEventListener("focusout", onDocFocusOut, true);
+    }
     win.removeEventListener("keydown", onKeyDown, true);
     win.removeEventListener("scroll", onScroll, true);
     win.removeEventListener("resize", onResize);

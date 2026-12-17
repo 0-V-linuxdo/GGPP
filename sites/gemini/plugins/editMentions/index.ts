@@ -8,6 +8,8 @@ import {
   collectPopupSections,
   findItemIconSlot,
   isMentionPopup,
+  isUnconnectedMentionRow,
+  isUnconnectedSectionHeader,
   MENTION_POPUP_SEL,
 } from "../betterMentions/dom";
 import {
@@ -553,9 +555,11 @@ function harvestNativeMentionPopups(): MentionCatalogEntry[] {
     const sections = collectPopupSections(popup);
     for (const sec of sections) {
       const sectionLabel = sec.sectionLabel || (sec.headerEl?.textContent ?? "").trim() || "Connectors";
+      if (isUnconnectedSectionHeader(sectionLabel)) continue;
       const sectionKey = sec.sectionKey || normalizeMentionKey(sectionLabel) || "connectors";
       for (const item of sec.items) {
         if (item.fixedFooter || isFixedFooterLabel(item.label)) continue;
+        if (item.el?.classList?.contains?.("ggpp-bm-unconnected") || isUnconnectedMentionRow(item.el)) continue;
         const iconUrl = extractNativeIconUrl(item.el);
         harvested.push({
           key: item.key,

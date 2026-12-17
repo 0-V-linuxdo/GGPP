@@ -14,6 +14,8 @@ import {
   isMentionPopup,
   isMissingIconSlot,
   isStylesSection,
+  isUnconnectedMentionRow,
+  isUnconnectedSectionHeader,
   MENTION_POPUP_SEL,
   collectVisibleMentionNavRows,
   pickDefaultMentionRow,
@@ -60,6 +62,7 @@ const CSS = `
   position: relative !important;
 }
 .ggpp-bm-row.ggpp-bm-hidden,
+.ggpp-bm-row.ggpp-bm-unconnected,
 .ggpp-bm-row.ggpp-bm-moved-to-top,
 .ggpp-bm-row.ggpp-bm-section-collapsed,
 .ggpp-bm-section-hidden,
@@ -914,6 +917,12 @@ export default definePlugin({
       type: "boolean",
       label: "Allow hiding options",
       description: "Show a Hide button on @ popup items to hide unused connectors or styles (restorable from the popup footer).",
+      default: true,
+    },
+    hideUnconnected: {
+      type: "boolean",
+      label: "Hide uninstalled / unconnected connectors",
+      description: "Automatically hide connectors that are not installed or enabled in the @ popup.",
       default: true,
     },
     showControls: {
@@ -2197,8 +2206,10 @@ export default definePlugin({
 
       for (const sec of sections) {
         const isStyles = isStylesSection(sec.sectionKey);
-        const sectionHidden = (isStyles && stylesHidden) || hiddenSectionSet.has(sec.sectionKey);
-        if (sectionHidden && !hiddenSectionsInPopup.some((x) => x.key === sec.sectionKey)) {
+        const hideUnconnected = ctx.settings.hideUnconnected !== false;
+        const unconnectedSection = hideUnconnected && !isFiltering && isUnconnectedSectionHeader(sec.sectionLabel);
+        const sectionHidden = (isStyles && stylesHidden) || hiddenSectionSet.has(sec.sectionKey) || unconnectedSection;
+        if (sectionHidden && !unconnectedSection && !hiddenSectionsInPopup.some((x) => x.key === sec.sectionKey)) {
           hiddenSectionsInPopup.push({ key: sec.sectionKey, label: sec.sectionLabel || sec.sectionKey, isStyles });
         }
         const sectionFolded = isStyles && !sectionHidden && stylesCollapsed;
@@ -2335,29 +2346,31 @@ export default definePlugin({
           }
         }
 
-        const reorderable = sorted.filter((r) => !r.fixedFooter && !hiddenSet.has(r.key));
+        const reorderable = sorted.filter((r) => !r.fixedFooter && !hiddenSet.has(r.key) && !(hideUnconnected && isUnconnectedMentionRow(r.el)));
         const reorderableKeys = reorderable.map((r) => r.key);
 
         for (const row of sorted) {
           row.el.classList.add("ggpp-bm-row");
           row.el.classList.toggle("ggpp-bm-search-hint", isSearchHintFooterLabel(row.label));
           row.el.dataset.ggppBmSectionKeys = reorderableKeys.join("\n");
+          const isUnconnected = hideUnconnected && !row.fixedFooter && (unconnectedSection || isUnconnectedMentionRow(row.el));
           const isHidden = hiddenSet.has(row.key);
-          if (isHidden && !sectionHidden) {
+          if (isHidden && !sectionHidden && !isUnconnected) {
             hiddenCountInPopup++;
             hiddenRows.push(row);
           }
           row.el.classList.toggle("ggpp-bm-hidden", isHidden);
+          row.el.classList.toggle("ggpp-bm-unconnected", isUnconnected);
           row.el.classList.toggle("ggpp-bm-section-collapsed", sectionFolded);
           row.el.classList.toggle("ggpp-bm-section-hidden", sectionHidden);
 
-          const isPinned = !row.fixedFooter && pinnedSet.has(row.key);
-          const movedToTop = pinMode === "top" && isPinned && !isHidden && !sectionHidden;
+          const isPinned = !row.fixedFooter && !isUnconnected && pinnedSet.has(row.key);
+          const movedToTop = pinMode === "top" && isPinned && !isHidden && !sectionHidden && !isUnconnected;
           row.el.classList.toggle("ggpp-bm-moved-to-top", movedToTop);
           if (movedToTop) topPinnedRows.push(row);
 
           // Enforce inline display:none !important + hidden so Angular Material's display:flex !important cannot override collapsed/hidden rows.
-          const shouldHideRow = isHidden || sectionFolded || sectionHidden || movedToTop;
+          const shouldHideRow = isHidden || isUnconnected || sectionFolded || sectionHidden || movedToTop;
           if (shouldHideRow) {
             row.el.style.setProperty("display", "none", "important");
             row.el.hidden = true;

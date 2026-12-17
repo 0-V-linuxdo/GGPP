@@ -2,7 +2,13 @@ import { definePlugin } from "../../shims/types";
 import { coerceListSetting } from "../../runtime";
 import { h, icon, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { collectPopupSections, isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
+import {
+  collectPopupSections,
+  isMentionPopup,
+  isUnconnectedMentionRow,
+  isUnconnectedSectionHeader,
+  MENTION_POPUP_SEL,
+} from "../betterMentions/dom";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
@@ -278,7 +284,39 @@ export function mergeDiscoveredConnectors(existing: readonly string[], incoming:
 }
 
 /**
- * Extract connector names from any currently open `@` mention popup (`Connectors` / `Extensions` section)
+ * Inspect currently open `@` mention popups and return only installed/enabled connector names,
+ * filtering out unconnected/uninstalled/disabled rows and sections.
+ */
+export function extractInstalledConnectorsFromMentionPopups(
+  root: ParentNode = document,
+  checkVisible: (el: Element) => boolean = isVisible,
+): { hasOpenConnectorsPopup: boolean; connectors: string[] } {
+  if (!root || typeof root.querySelectorAll !== "function") {
+    return { hasOpenConnectorsPopup: false, connectors: [] };
+  }
+  const found: string[] = [];
+  let hasOpenConnectorsPopup = false;
+  const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
+  for (const popup of popups) {
+    if (!isOverlayElementVisible(popup, checkVisible) || !isMentionPopup(popup, false)) continue;
+    const sections = collectPopupSections(popup);
+    for (const sec of sections) {
+      if (isUnconnectedSectionHeader(sec.sectionLabel)) continue;
+      if (!CONNECTOR_SECTION_RE.test(sec.sectionKey) && !CONNECTOR_SECTION_RE.test(sec.sectionLabel)) continue;
+      hasOpenConnectorsPopup = true;
+      for (const item of sec.items) {
+        if (item.fixedFooter || !item.label) continue;
+        if (item.el?.classList?.contains?.("ggpp-bm-unconnected") || item.el?.classList?.contains?.("ggpp-bm-hidden")) continue;
+        if (isUnconnectedMentionRow(item.el)) continue;
+        found.push(item.label);
+      }
+    }
+  }
+  return { hasOpenConnectorsPopup, connectors: mergeDiscoveredConnectors([], found) };
+}
+
+/**
+ * Extract installed/enabled connector names from any currently open `@` mention popup (`Connectors` / `Extensions` section)
  * as well as `@mention` chips already rendered in the conversation.
  */
 export function extractConnectorsFromDom(root: ParentNode = document): string[] {
@@ -289,9 +327,13 @@ export function extractConnectorsFromDom(root: ParentNode = document): string[] 
     if (!isMentionPopup(popup, false)) continue;
     const sections = collectPopupSections(popup);
     for (const sec of sections) {
+      if (isUnconnectedSectionHeader(sec.sectionLabel)) continue;
       if (!CONNECTOR_SECTION_RE.test(sec.sectionKey) && !CONNECTOR_SECTION_RE.test(sec.sectionLabel)) continue;
       for (const item of sec.items) {
-        if (!item.fixedFooter && item.label) found.push(item.label);
+        if (item.fixedFooter || !item.label) continue;
+        if (item.el?.classList?.contains?.("ggpp-bm-unconnected") || item.el?.classList?.contains?.("ggpp-bm-hidden")) continue;
+        if (isUnconnectedMentionRow(item.el)) continue;
+        found.push(item.label);
       }
     }
   }
@@ -578,14 +620,30 @@ export default definePlugin({
       return now - prev >= cooldownMs;
     };
 
-    const recordDiscovered = (names: readonly string[]) => {
+    const recordDiscovered = (names: readonly string[], replaceFromPopup = false) => {
       if (!names.length) return false;
-      const merged = mergeDiscoveredConnectors(discovered, names);
+      const merged = replaceFromPopup
+        ? mergeDiscoveredConnectors(coerceListSetting(ctx.settings.connectors), names)
+        : mergeDiscoveredConnectors(discovered, names);
       if (merged.length === discovered.length && merged.every((v, i) => v === discovered[i])) return false;
       discovered = merged;
       void ctx.data.set("discovered", discovered);
       panelRender?.();
       return true;
+    };
+
+    const syncDiscoveredFromDom = () => {
+      const gemini = ctx.tryUse<GeminiApi>("gemini");
+      const editorText = (gemini?.editorText?.() ?? "").trim();
+      const isFiltering = /(?:^|\s)@[^\s@]+$/.test(editorText);
+      const popupSnap = extractInstalledConnectorsFromMentionPopups(document);
+      if (popupSnap.hasOpenConnectorsPopup && popupSnap.connectors.length > 0 && !isFiltering) {
+        recordDiscovered(popupSnap.connectors, true);
+        return popupSnap.connectors;
+      }
+      const domFound = extractConnectorsFromDom(document);
+      if (domFound.length) recordDiscovered(domFound, false);
+      return domFound;
     };
 
     const toggleConnector = (name: string) => {
@@ -716,13 +774,13 @@ export default definePlugin({
 
       panelRender = render;
       // Passive immediate scan of any already-open @ popup or conversation chips when opening settings.
-      recordDiscovered(extractConnectorsFromDom(document));
+      syncDiscoveredFromDom();
       render();
     });
 
     const runScan = () => {
       // Passively harvest connector names whenever Gemini's @ mention popup is open.
-      recordDiscovered(extractConnectorsFromDom(document));
+      syncDiscoveredFromDom();
       if (!allowlist.length) return;
       const now = Date.now();
 

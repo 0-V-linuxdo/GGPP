@@ -781,4 +781,28 @@ describe("chatListStatus native progress_activity glyph", () => {
     expect(src).toContain('content: attr(fonticon)');
     expect(src).not.toContain('M12 3a9 9 0 1 1-9 9');
   });
+
+  test("Neon Island UI red flag inside a[href] and .lumi-symbols outlined_flag hide GG++ status mark", () => {
+    const redFlagInLink = fakeEl({
+      visible: true,
+      kind: "svg",
+      tagName: "SVG",
+      attrs: { stroke: "#ef4444" },
+      box: { left: 238, right: 254, width: 16, height: 16 },
+      closest: (s: string) => (s.includes("a[href]") ? {} : null),
+    });
+    expect(rowHasNativeFlag(fakeRow([redFlagInLink]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([redFlagInLink]))).toBe(true);
+
+    const lumiFlag = fakeEl({
+      visible: true,
+      kind: "flag",
+      tagName: "SPAN",
+      className: "lumi-symbols",
+      attrs: { fonticon: "outlined_flag", text: "outlined_flag" },
+      closest: (s: string) => (s.includes("a[href]") ? {} : null),
+    });
+    expect(rowHasNativeFlag(fakeRow([lumiFlag]))).toBe(true);
+    expect(rowHasNativeStatusChrome(fakeRow([lumiFlag]))).toBe(true);
+  });
 });

@@ -1059,3 +1059,61 @@ test("betterMentions Base UI closing guard, [data-highlighted] dual-highlight fi
   expect(bmSrc).toContain("panelHasNativeHintSibling");
   expect(bmSrc).toContain('popup.closest?.<HTMLElement>("#at-mentions-v2-panel")');
 });
+
+test("isUnconnectedMentionRow & isUnconnectedSectionHeader filter uninstalled/disabled connectors without false positives", async () => {
+  const { isUnconnectedMentionRow, isUnconnectedSectionHeader } = await import("./dom");
+
+  expect(isUnconnectedSectionHeader("Connectors")).toBe(false);
+  expect(isUnconnectedSectionHeader("连接器")).toBe(false);
+  expect(isUnconnectedSectionHeader("連接器")).toBe(false);
+  expect(isUnconnectedSectionHeader("Available connectors")).toBe(true);
+  expect(isUnconnectedSectionHeader("More connectors")).toBe(true);
+  expect(isUnconnectedSectionHeader("未连接")).toBe(true);
+  expect(isUnconnectedSectionHeader("未安裝")).toBe(true);
+
+  const mkRow = (opts: {
+    label: string;
+    attrs?: Record<string, string>;
+    badgeText?: string;
+    disabled?: boolean;
+  }) => {
+    const badge = opts.badgeText
+      ? {
+          tagName: "SPAN",
+          className: "badge",
+          textContent: opts.badgeText,
+          childElementCount: 0,
+          getAttribute: () => null,
+          closest: () => null,
+        }
+      : null;
+    const title = {
+      tagName: "SPAN",
+      className: "title",
+      textContent: opts.label,
+      childElementCount: 0,
+      getAttribute: () => null,
+      closest: () => null,
+    };
+    return {
+      tagName: "BUTTON",
+      disabled: !!opts.disabled,
+      textContent: opts.badgeText ? `${opts.label} ${opts.badgeText}` : opts.label,
+      getAttribute: (k: string) => opts.attrs?.[k] ?? null,
+      querySelector: (sel: string) => {
+        if (sel.includes("title")) return title;
+        return null;
+      },
+      querySelectorAll: () => (badge ? [title, badge] : [title]),
+      closest: () => null,
+    } as unknown as Element;
+  };
+
+  expect(isUnconnectedMentionRow(mkRow({ label: "Webcodex" }))).toBe(false);
+  expect(isUnconnectedMentionRow(mkRow({ label: "Helium Mcp" }))).toBe(false);
+  expect(isUnconnectedMentionRow(mkRow({ label: "Airtable", badgeText: "Connect" }))).toBe(true);
+  expect(isUnconnectedMentionRow(mkRow({ label: "Albertsons", badgeText: "未连接" }))).toBe(true);
+  expect(isUnconnectedMentionRow(mkRow({ label: "Angi", attrs: { "data-connected": "false" } }))).toBe(true);
+  expect(isUnconnectedMentionRow(mkRow({ label: "Any.do", attrs: { "aria-label": "Any.do, Not connected" } }))).toBe(true);
+  expect(isUnconnectedMentionRow(mkRow({ label: "Gemini Notebook", attrs: { "aria-disabled": "true" } }))).toBe(true);
+});
