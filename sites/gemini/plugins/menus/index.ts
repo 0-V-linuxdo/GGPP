@@ -393,13 +393,35 @@ export default definePlugin({
           if (!fallback.querySelector("gem-icon")) fallback.textContent = label;
         } else {
           // Island UI / StyleX [role="menuitem"] template without Angular class names.
-          el.querySelectorAll("svg, [aria-hidden='true']").forEach((n) => n.remove());
-          const textLeaf = [...el.querySelectorAll<HTMLElement>("span, div")].find(
+          // The outer <a>/<div> is display:block while its single inner <div> is the flex row
+          // containing [iconWrapperDiv, labelDiv]. Populate inside that inner flex row and
+          // remove the emptied native icon wrapper so items never stack vertically or double-gap.
+          el.removeAttribute("href");
+          const innerRow =
+            el.children.length === 1 && el.firstElementChild instanceof HTMLElement
+              ? (el.firstElementChild as HTMLElement)
+              : el;
+          innerRow.classList.add("ggpp-native-inner-row");
+          innerRow.querySelectorAll("svg, [aria-hidden='true']").forEach((n) => n.remove());
+          const textLeaf = [...innerRow.querySelectorAll<HTMLElement>("span, div")].find(
             (n) => !n.children.length && (n.textContent ?? "").trim().length > 0,
           );
-          if (textLeaf) textLeaf.textContent = label;
-          else el.replaceChildren(h("span", { class: "gem-menu-item-label" }, label));
-          paintNativeLeading(leading, el, iconPaths);
+          // Drop emptied native icon wrapper divs left behind after removing [aria-hidden='true'].
+          for (const child of [...innerRow.children]) {
+            if (child !== textLeaf && !child.contains(textLeaf ?? null) && !(child.textContent ?? "").trim()) {
+              child.remove();
+            }
+          }
+          if (textLeaf) {
+            textLeaf.textContent = label;
+            textLeaf.classList.add("ggpp-native-label");
+          } else {
+            innerRow.replaceChildren(h("span", { class: "gem-menu-item-label ggpp-native-label" }, label));
+          }
+          paintNativeLeading(leading, innerRow, iconPaths);
+          // Avoid double margin when innerRow already uses flex gap (remove pad class on innerRow).
+          const injectedPad = innerRow.querySelector(":scope > .ggpp-native-icon-pad");
+          if (injectedPad) injectedPad.classList.remove("ggpp-native-icon-pad");
         }
       } else {
         el = h("button", { class: "mat-mdc-menu-item mat-focus-indicator lm-menu-item-theme", type: "button" }, h("span", { class: "gds-body-s gem-menu-item-label" }, label));
@@ -409,7 +431,7 @@ export default definePlugin({
       el.setAttribute("role", "menuitem");
       el.tabIndex = 0;
       if (trailing === "more" || trailing === "check") {
-        const slot = el.querySelector(".trailing-container") ?? el.querySelector(".mat-mdc-menu-item-text") ?? el;
+        const slot = el.querySelector(".trailing-container") ?? el.querySelector(".ggpp-native-inner-row") ?? el.querySelector(".mat-mdc-menu-item-text") ?? el;
         slot.append(nativeTrailingIcon(template, trailing));
         if (trailing === "more") el.classList.add("mat-mdc-menu-trigger", "mat-mdc-menu-item-submenu-trigger");
       }
@@ -762,6 +784,9 @@ export default definePlugin({
       .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
+      .ggpp-native-inner-row { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 12px !important; width: 100% !important; min-height: 36px; box-sizing: border-box; }
+      .ggpp-native-inner-row > .ggpp-native-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ggpp-native-inner-row > .gem-menu-item-trailing-icon { margin-inline-start: auto !important; flex: none !important; }
       .ggpp-native-info { display: block; align-self: stretch; box-sizing: border-box; padding: 6px 16px 4px; font: 400 13px/18px var(--ggpp-font, "Google Sans Text", Roboto, system-ui, sans-serif); color: currentColor; opacity: 0.56; cursor: default !important; pointer-events: none; user-select: none; white-space: nowrap; }
       gem-menu > .ggpp-native-info { padding: 6px 8px 4px; }
       .ggpp-native-item .gem-menu-item-trailing-icon { margin-inline-start: auto; }

@@ -239,43 +239,73 @@ function buildMovedMenuItem(template: HTMLElement | null, spec: MovedActionSpec,
       Array.from(el.querySelectorAll<HTMLElement>("gem-icon, mat-icon, .ggpp-native-icon")).find(
         (n) => !n.closest?.(".trailing-container") && !n.classList.contains("gem-menu-item-trailing-icon"),
       ) ?? null;
-    const nativeMatIcon =
-      leading?.tagName?.toLowerCase() === "mat-icon"
-        ? leading
-        : leading?.querySelector?.<HTMLElement>("mat-icon") ?? null;
-    if (leading && nativeMatIcon) {
-      nativeMatIcon.setAttribute("role", "img");
-      nativeMatIcon.setAttribute("aria-hidden", "true");
-      nativeMatIcon.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
-      nativeMatIcon.setAttribute("fonticon", fontIconName);
-      nativeMatIcon.setAttribute("data-mat-icon-type", "font");
-      nativeMatIcon.setAttribute("data-mat-icon-name", fontIconName);
-      nativeMatIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
-      if (typeof nativeMatIcon.replaceChildren === "function") nativeMatIcon.replaceChildren();
-      else nativeMatIcon.textContent = "";
-      leading.classList.add("ggpp-rmc-moved-icon");
-    } else {
+    const textEl = [".gem-menu-item-label", ".label span", ".label"]
+      .map((sel) => el.querySelector<HTMLElement>(sel))
+      .find(Boolean);
+    const fallbackText = !textEl ? el.querySelector<HTMLElement>(".mat-mdc-menu-item-text") : null;
+    const isIslandStyleX = !leading && !textEl && !fallbackText;
+
+    if (isIslandStyleX) {
+      el.removeAttribute?.("href");
+      const innerRow =
+        el.children?.length === 1 && el.firstElementChild instanceof HTMLElement
+          ? (el.firstElementChild as HTMLElement)
+          : el;
+      innerRow.classList?.add("ggpp-native-inner-row");
+      innerRow.querySelectorAll?.("svg, [aria-hidden='true']").forEach((n) => n.remove());
+      const leaf = Array.from(innerRow.querySelectorAll?.<HTMLElement>("span, div") ?? []).find(
+        (n) => !n.children?.length && (n.textContent ?? "").trim().length > 0,
+      );
+      for (const child of Array.from(innerRow.children ?? [])) {
+        if (child !== leaf && !child.contains?.(leaf ?? null) && !(child.textContent ?? "").trim()) {
+          child.remove();
+        }
+      }
+      if (leaf) {
+        leaf.textContent = spec.label;
+        leaf.classList?.add("ggpp-native-label");
+      } else {
+        innerRow.replaceChildren(h("span", { class: "gds-body-s gem-menu-item-label ggpp-native-label" }, spec.label));
+      }
       const iconWrap = h(
         "span",
         { class: "ggpp-native-icon gem-menu-item-icon ggpp-rmc-moved-icon", "aria-hidden": "true" },
         svgIcon,
       );
-      if (leading) {
-        leading.replaceWith(iconWrap);
-      } else {
-        iconWrap.classList.add("ggpp-native-icon-pad");
-        el.prepend(iconWrap);
-      }
-    }
-
-    const textEl = [".gem-menu-item-label", ".label span", ".label"]
-      .map((sel) => el.querySelector<HTMLElement>(sel))
-      .find(Boolean);
-    if (textEl) {
-      textEl.textContent = spec.label;
+      innerRow.prepend(iconWrap);
     } else {
-      const fallbackText = el.querySelector<HTMLElement>(".mat-mdc-menu-item-text");
-      if (fallbackText && !fallbackText.querySelector?.("gem-icon, mat-icon, .ggpp-rmc-moved-icon")) {
+      const nativeMatIcon =
+        leading?.tagName?.toLowerCase() === "mat-icon"
+          ? leading
+          : leading?.querySelector?.<HTMLElement>("mat-icon") ?? null;
+      if (leading && nativeMatIcon) {
+        nativeMatIcon.setAttribute("role", "img");
+        nativeMatIcon.setAttribute("aria-hidden", "true");
+        nativeMatIcon.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font mat-icon-no-color";
+        nativeMatIcon.setAttribute("fonticon", fontIconName);
+        nativeMatIcon.setAttribute("data-mat-icon-type", "font");
+        nativeMatIcon.setAttribute("data-mat-icon-name", fontIconName);
+        nativeMatIcon.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+        if (typeof nativeMatIcon.replaceChildren === "function") nativeMatIcon.replaceChildren();
+        else nativeMatIcon.textContent = "";
+        leading.classList.add("ggpp-rmc-moved-icon");
+      } else {
+        const iconWrap = h(
+          "span",
+          { class: "ggpp-native-icon gem-menu-item-icon ggpp-rmc-moved-icon", "aria-hidden": "true" },
+          svgIcon,
+        );
+        if (leading) {
+          leading.replaceWith(iconWrap);
+        } else {
+          iconWrap.classList.add("ggpp-native-icon-pad");
+          el.prepend(iconWrap);
+        }
+      }
+
+      if (textEl) {
+        textEl.textContent = spec.label;
+      } else if (fallbackText && !fallbackText.querySelector?.("gem-icon, mat-icon, .ggpp-rmc-moved-icon")) {
         fallbackText.textContent = spec.label;
       } else {
         el.append(h("span", { class: "gds-body-s gem-menu-item-label" }, spec.label));

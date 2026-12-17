@@ -134,8 +134,6 @@ export default definePlugin({
       .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; flex-shrink: 0; align-self: center; width: 32px; height: 32px; border-radius: 9999px; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #8e918f)); }
       .ggpp-star-glyph { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important; font-size: 20px; width: 20px; height: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; -webkit-font-smoothing: antialiased; user-select: none; }
       .ggpp-star-glyph::before { content: attr(fonticon); }
-      .ggpp-star-btn[aria-pressed="true"] .ggpp-star-glyph,
-      .ggpp-stars-wrap.ggpp-has .ggpp-star-glyph { font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; }
       :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
       :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn,
       :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(230, 230, 230); }
@@ -166,6 +164,7 @@ export default definePlugin({
       .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { color: var(--gem-sys-color--on-surface, var(--ggpp-fg, currentColor)); background: var(--ggpp-hover, rgb(127 127 127 / 14%)); }
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }
       .ggpp-star-btn[aria-pressed="true"] svg { fill: currentColor; }
+      .ggpp-star-btn[aria-pressed="true"] .ggpp-star-glyph, .ggpp-stars-wrap.ggpp-has .ggpp-star-glyph { font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; }
       .ggpp-stars-wrap { position: relative; display: inline-flex; align-items: center; pointer-events: auto; }
       .ggpp-stars-wrap.ggpp-has .ggpp-star-btn { color: ${ORANGE}; }
       @media (max-width: 560px) { .ggpp-stars-wrap .ggpp-star-btn { width: 30px; height: 30px; } }

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 /**
  * Imports product helpers from ./index (same module as inject wiring).
  * Box lacks shims/dom — run on Mac after gated copy (see PATCH.md).

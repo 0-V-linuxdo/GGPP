@@ -78,6 +78,15 @@ export default definePlugin({
       .ggpp-greet-hidden { display: none !important; }
       .ggpp-greeting { margin: 0; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
       .ggpp-greeting.ggpp-clickable { cursor: pointer; user-select: text; }
+      .ggpp-greeting.ggpp-greeting-island {
+        font: 500 28px/36px "Google Sans Flex", "Google Sans", "Google Sans Text", -apple-system, system-ui, sans-serif;
+        color: var(--ggpp-fg, rgb(230, 230, 230));
+        letter-spacing: -0.01em;
+        margin: 0 auto 24px;
+        max-width: 660px;
+        padding: 0 16px;
+        box-sizing: border-box;
+      }
     `);
 
     const next = () => {
@@ -197,10 +206,62 @@ export default definePlugin({
       lexicalPlaceholders.clear();
     });
 
+    // Island UI New Chat has no native greeting <h1>; mount our greeting above the composer on home.
+    let islandView: HTMLElement | null = null;
+    const syncIslandGreeting = () => {
+      const isHome = gemini.route().isHome && gemini.messages().length === 0;
+      const hasNative = !!document.querySelector(gemini.SEL.greeting + ":not(.ggpp-greeting)");
+      if (!isHome || hasNative) {
+        if (islandView) {
+          islandView.remove();
+          views.delete(islandView);
+          islandView = null;
+        }
+        return;
+      }
+      const ed = gemini.editor();
+      if (!ed || ed.getAttribute("data-lexical-editor") !== "true") return;
+      const form = ed.closest<HTMLElement>("form");
+      const anchor = form?.previousElementSibling?.classList.contains("ggpp-q-slot")
+        ? (form.previousElementSibling as HTMLElement)
+        : form;
+      if (!anchor || !anchor.parentElement) return;
+      if (!islandView) {
+        islandView = h("h1", {
+          class: `ggpp-greeting ggpp-greeting-island${ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : ""}`,
+          onclick: () => {
+            if (ctx.settings.mode !== "manual" || getSelection()?.toString()) return;
+            next();
+          },
+        });
+        views.add(islandView);
+      }
+      if (islandView.nextElementSibling !== anchor) {
+        anchor.before(islandView);
+      }
+      paint();
+    };
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.editor, () => {
+        syncIslandGreeting();
+      }),
+    );
+    ctx.on("gemini:send", () => syncIslandGreeting());
+    ctx.on("gemini:response-start", () => syncIslandGreeting());
+    ctx.cleanup(() => {
+      if (islandView) {
+        islandView.remove();
+        views.delete(islandView);
+        islandView = null;
+      }
+    });
+
     if (index < 0 || ctx.settings.mode === "refresh") next();
+    syncIslandGreeting();
     ctx.on("gemini:route", ({ route, prev }) => {
       if (ctx.settings.mode === "refresh" && route.isHome && !prev.isHome) next();
       else paint();
+      syncIslandGreeting();
     });
     if (ctx.settings.mode === "interval" && phrases.length > 1) {
       ctx.setInterval(() => gemini.route().isHome && !document.hidden && next(), ctx.settings.intervalSec * 1000);
