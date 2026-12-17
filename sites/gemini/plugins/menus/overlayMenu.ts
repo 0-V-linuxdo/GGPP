@@ -1,5 +1,6 @@
 /** Gemini / Angular Material overlay menus. Nested CDK submenus are sibling panes, not DOM children. */
-export const MENU_PANEL_SEL = "gem-menu, .mat-mdc-menu-panel, [role='menu']";
+export const MENU_PANEL_SEL =
+  "gem-menu, .mat-mdc-menu-panel, [role='menu'], [data-base-ui-portal] [role='listbox'], [data-floating-ui-portal] [role='listbox']";
 
 /**
  * True when a `role="menu"` panel belongs to GG++ itself, Gemini's `@` mentions popup

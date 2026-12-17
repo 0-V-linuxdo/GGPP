@@ -1,3 +1,8 @@
+## 0.2.193
+
+- **ResponseMenuCleaner, Menus & ResponseModel (Always Show Model Footer in `...` Menu)**: Gate `.ggpp-rmc-empty-panel` on `data-ggpp-menus-ready="1"`, re-scan on `data-ggpp-menus-ready` changes, and clear `.ggpp-rmc-empty-panel` when `menus` injects items so `ResponseMenuCleaner` no longer hides the `...` menu before `Used <model> model` (`ggpp-response-model`) is mounted; omit leading `.ggpp-native-sep` dividers and step out of hidden single-child wrappers (`resolveTailInsertAnchor()`) when all native rows are hidden; support Island UI portal `[role="listbox"]` / `responseActions` trigger fallback in `menus` and add DOM/menu-only picker fallback in `ResponseModel` so finished replies always display their model footer.
+- **ResponseTimer & MessageTimestamps (Purge Persisted Corrupted `7h...` Durations & Framework IDs)**: Sanitize persisted `durations`, `stamps`, and `endStamps` on load (and `sessionStorage` / `data:changed`), purging out-of-range durations (`> 1h` / `<= 0`) and invalid React/Base UI framework-ID keys (`base-ui-_r_*`, `_r_*`, etc.) back to storage, and remove corrupted existing badges in `restoreCompletedBadges()` so pre-v0.2.192 `7h 34m 55s` artifacts disappear immediately.
+
 ## 0.2.192
 
 - **ResponseMenuCleaner (Empty Menu Shell & Matching Precedence)**: Narrow `exportToDocs.fontIcons` to `["docs", "docs_add_on"]`, enforce 3-pass matching precedence (`labelPattern` -> `testIdPattern` -> `fontIcons`), tighten wrapper-collapse CSS with `:not([role^="menuitem"])` and GG++ guards, avoid resetting `row.hidden` on unrelated rows, and hide the empty menu shell (`.ggpp-rmc-empty-panel`) whenever all response menu items are hidden.

@@ -393,9 +393,10 @@ export function shouldHideResponseItem(
   return false;
 }
 
-/** True when an element inside the response menu is a native visual divider. */
+/** True when an element inside the response menu is a native visual divider or GG++ separator. */
 export function isResponseDividerElement(el: ElementLike): boolean {
   const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";
+  if (el.classList?.contains("ggpp-native-sep") || /\bggpp-native-sep\b/.test(cls)) return true;
   if (cls.includes("ggpp-")) return false;
   if (el.matches?.(RESPONSE_ROW_SEL) || el.querySelector?.(RESPONSE_ROW_SEL)) return false;
   const tag = (el.tagName ?? "").toLowerCase();
@@ -407,11 +408,15 @@ export function isResponseDividerElement(el: ElementLike): boolean {
   return false;
 }
 
-/** True when an element is currently hidden (by our class, `hidden` attr, or inline `display: none`). */
+/** True when an element is currently hidden (by our class, `hidden` attr, inline `display: none`, or a wrapper whose children are all hidden). */
 function isElementHidden(el: ElementLike, hiddenClass: string): boolean {
   if (el.hidden) return true;
   if (el.classList?.contains(hiddenClass)) return true;
   if (el.style?.display === "none") return true;
+  const children = el.children ? Array.from(el.children) : [];
+  if (children.length > 0 && children.every((ch) => isElementHidden(ch, hiddenClass))) {
+    return true;
+  }
   return false;
 }
 

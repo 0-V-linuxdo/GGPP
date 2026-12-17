@@ -867,5 +867,109 @@ describe("responseMenuCleaner Island UI fallback item alignment", () => {
     const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
     expect(src).toContain(':not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden)))');
     expect(src).toContain(".ggpp-rmc-empty-panel");
+    expect(src).toContain(".ggpp-rmc-hidden.ggpp-native-sep");
+  });
+
+  test("when all native rows (Export to Docs, Draft in Gmail) are hidden, Used <model> model stays visible without stray leading divider or empty-panel collapse", async () => {
+    const { classifyMenuTrigger, resolveTailInsertAnchor } = await import("../menus/index");
+    const { MENU_PANEL_SEL } = await import("../menus/overlayMenu");
+
+    // 1. Island UI menu with hidden Export to Docs & Draft in Gmail inside single-child wrappers.
+    const docsRow = makeNode("div", {
+      className: "ggpp-rmc-hidden",
+      attrs: { role: "menuitem" },
+      text: "Export to Docs",
+      hidden: true,
+    });
+    const docsWrap = makeNode("div", { children: [docsRow] });
+    const gmailRow = makeNode("div", {
+      className: "ggpp-rmc-hidden",
+      attrs: { role: "menuitem" },
+      text: "Draft in Gmail",
+      hidden: true,
+    });
+    const gmailWrap = makeNode("div", { children: [gmailRow] });
+    const panel = makeNode("div", {
+      attrs: { role: "menu", "data-ggpp-menus-ready": "1" },
+      children: [docsWrap, gmailWrap],
+    });
+
+    // resolveTailInsertAnchor steps out of gmailWrap so injected model info is a direct child of panel.
+    const insertAnchor = resolveTailInsertAnchor(
+      panel as unknown as HTMLElement,
+      gmailRow as unknown as HTMLElement,
+    );
+    expect(insertAnchor as unknown).toBe(gmailWrap);
+
+    // Injecting Used 4 Neon model (without leading sep) keeps panel non-empty (count === 1).
+    const modelInfo = makeNode("div", {
+      className: "ggpp-native-item ggpp-native-info",
+      attrs: { role: "menuitem", "aria-disabled": "true", "data-ggpp-item": "ggpp-response-model" },
+      text: "Used 4 Neon model",
+    });
+    panel.append(modelInfo);
+    expect(countVisibleResponseMenuItems(panel)).toBe(1);
+
+    // If menus ran first and inserted .ggpp-native-sep before RMC hid all native rows,
+    // findOrphanedDividers treats .ggpp-native-sep as a leading orphaned divider even when
+    // the hidden native rows are wrapped in single-child divs.
+    const sep = makeNode("div", {
+      className: "ggpp-native-item ggpp-native-sep",
+      attrs: { role: "separator" },
+    });
+    const panelWithLeadingSep = makeNode("div", {
+      attrs: { role: "menu", "data-ggpp-menus-ready": "1" },
+      children: [docsWrap, gmailWrap, sep, modelInfo],
+    });
+    expect(findOrphanedDividers(panelWithLeadingSep)).toEqual([sep]);
+
+    // When a moved item or visible native item precedes .ggpp-native-sep, it is NOT orphaned.
+    const movedLike = makeNode("button", {
+      className: "ggpp-rmc-moved-item",
+      attrs: { role: "menuitem", "data-ggpp-rmc-moved": "like" },
+      text: "Good response",
+    });
+    const panelWithMoved = makeNode("div", {
+      attrs: { role: "menu", "data-ggpp-menus-ready": "1" },
+      children: [docsWrap, gmailWrap, movedLike, sep, modelInfo],
+    });
+    expect(findOrphanedDividers(panelWithMoved)).toEqual([]);
+
+    // 2. Island UI trigger inside [data-testid="chat-response-action-bar"] outside model-response
+    // still classifies as "message" and resolves the sibling model-response.
+    const modelResp = makeNode("section", { attrs: { "data-test-id": "model-response" } });
+    const moreBtn = makeNode("button", { attrs: { "aria-label": "More", "data-testid": "response-more-button" } });
+    const actionBar = makeNode("div", {
+      attrs: { "data-testid": "chat-response-action-bar" },
+      children: [moreBtn],
+    });
+    makeNode("div", {
+      attrs: { "data-testid": "latest-turn-exchange" },
+      children: [modelResp, actionBar],
+    });
+    const ctx = classifyMenuTrigger(
+      moreBtn as unknown as HTMLElement,
+      {
+        modelResponse: "model-response, [data-test-id='model-response'], [data-testid='model-response']",
+        responseActions: "message-actions, [data-testid='chat-response-action-bar']",
+        conversationRow: "[data-test-id='conversation']",
+        conversationLink: "a[href*='/app/']",
+        conversationMenuButton: "[data-test-id='conversation-actions-menu-icon-button']",
+      } as any,
+    );
+    expect(ctx.location).toBe("message");
+    expect(ctx.message as unknown).toBe(modelResp);
+
+    // 3. Portal listbox selector is included in MENU_PANEL_SEL and RMC waits for data-ggpp-menus-ready.
+    expect(MENU_PANEL_SEL).toContain("[data-base-ui-portal] [role='listbox']");
+    expect(MENU_PANEL_SEL).toContain("[data-floating-ui-portal] [role='listbox']");
+
+    const fs = await import("node:fs");
+    const rmcSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    const menusSrc = fs.readFileSync(new URL("../menus/index.ts", import.meta.url), "utf8");
+    expect(rmcSrc).toContain('panel.getAttribute("data-ggpp-menus-ready") === "1"');
+    expect(rmcSrc).toContain('attributeFilter: ["data-ggpp-menus-ready"]');
+    expect(menusSrc).toContain('!n.classList.contains("ggpp-rmc-hidden")');
+    expect(menusSrc).toContain('panel.classList.remove("ggpp-rmc-empty-panel")');
   });
 });

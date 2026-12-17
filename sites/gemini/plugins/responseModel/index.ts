@@ -53,6 +53,57 @@ export function responseIdOfElement(message: Element | null | undefined): string
     const rid = normalizeResponseId(conv.id);
     if (rid) return rid;
   }
+  const turn = message.closest<HTMLElement>(
+    ".conversation-container, [data-testid='latest-turn-exchange'], article",
+  );
+  if (turn && turn !== message) {
+    const siblingTurnId =
+      turn.querySelector<HTMLElement>("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id") ??
+      turn.querySelector<HTMLElement>("[data-response-id]")?.getAttribute?.("data-response-id") ??
+      turn.querySelector<HTMLElement>("[data-message-id]")?.getAttribute?.("data-message-id") ??
+      turn.querySelector<HTMLElement>("message-content[id]")?.id;
+    const rid = normalizeResponseId(siblingTurnId);
+    if (rid) return rid;
+  }
+  return null;
+}
+
+/** Extract model metadata from an already-rendered badge or native data-model-* attributes on the response DOM. */
+export function extractDomModelInfo(message: Element | null | undefined): ReplyModelInfo | null {
+  if (!message) return null;
+  const turn = message.closest?.<HTMLElement>(
+    ".conversation-container, [data-testid='latest-turn-exchange'], article",
+  );
+  const badge =
+    message.querySelector?.<HTMLElement>(`.${BADGE_CLASS}`) ??
+    turn?.querySelector?.<HTMLElement>(`.${BADGE_CLASS}`);
+  if (badge) {
+    const titleStr = (badge.title || badge.getAttribute?.("title") || "").trim();
+    const titleMatch = titleStr.match(/^used\s+(.+?)\s+model$/i);
+    const raw = (titleMatch?.[1] ?? badge.textContent ?? "").trim();
+    if (raw && raw.length <= 60) {
+      return { responseId: responseIdOfElement(message) ?? "", modelName: raw, inferred: true };
+    }
+  }
+  const attrSel = "[data-model-name], [data-model-display-name], [data-model-slug], [data-model-id]";
+  const hasAttr =
+    message.getAttribute?.("data-model-name") ||
+    message.getAttribute?.("data-model-display-name") ||
+    message.getAttribute?.("data-model-slug") ||
+    message.getAttribute?.("data-model-id");
+  const attrHost = hasAttr
+    ? message
+    : message.querySelector?.<HTMLElement>(attrSel) ?? message.closest?.<HTMLElement>(attrSel);
+  if (attrHost) {
+    const modelName =
+      (attrHost.getAttribute?.("data-model-display-name") || attrHost.getAttribute?.("data-model-name") || "").trim() ||
+      undefined;
+    const modelSlug = (attrHost.getAttribute?.("data-model-slug") || "").trim() || undefined;
+    const modelId = (attrHost.getAttribute?.("data-model-id") || "").trim().toLowerCase() || undefined;
+    if (modelName || modelSlug || modelId) {
+      return { responseId: responseIdOfElement(message) ?? "", modelName, modelSlug, modelId };
+    }
+  }
   return null;
 }
 
@@ -221,6 +272,7 @@ export const responseModelDef = {
       message: Element | null | undefined,
       fmt: ModelLabelFormat,
       allowInfer = false,
+      forMenu = false,
     ): string | null => {
       if (!message) return null;
       const catalog = getModelCatalog();
@@ -244,12 +296,24 @@ export const responseModelDef = {
         const elFallback = inferredByElement.get(message);
         if (elFallback) return resolveModelLabel(elFallback, catalog, fmt);
       }
+      const domFallback = extractDomModelInfo(message);
+      if (domFallback) return resolveModelLabel(domFallback, catalog, fmt);
       if (!allowInfer) return null;
       const pickerModel = currentInferredPickerModel();
-      if (!pickerModel) return null;
-      if (!latestTurnModelResponses().includes(message as HTMLElement)) return null;
-      const info = recordInferredForResponse(message, pickerModel);
-      return resolveModelLabel(info, catalog, fmt);
+      if (pickerModel && latestTurnModelResponses().includes(message as HTMLElement)) {
+        const info = recordInferredForResponse(message, pickerModel);
+        return resolveModelLabel(info, catalog, fmt);
+      }
+      // When opening a finished reply's (...) menu on Island UI where net:models has no
+      // cached entry (e.g. SSR-hydrated chat or uncaptured RPC), fall back to the active
+      // picker model without polluting the shared cache or passive inline badges.
+      if (forMenu) {
+        const fallbackPicker = readPickerModel();
+        if (fallbackPicker) {
+          return resolveModelLabel({ responseId: rid ?? "", modelName: fallbackPicker, inferred: true }, catalog, fmt);
+        }
+      }
+      return null;
     };
 
     const syncOne = (response: HTMLElement) => {
@@ -363,8 +427,8 @@ export const responseModelDef = {
         location: "message",
         order: 999,
         disabled: true,
-        when: (c) => !!ctx.settings.showInMenu && !!labelFor(c.message, "used", true),
-        label: (c) => labelFor(c.message, "used", true) ?? "",
+        when: (c) => !!ctx.settings.showInMenu && !!labelFor(c.message, "used", true, true),
+        label: (c) => labelFor(c.message, "used", true, true) ?? "",
       }),
     );
 

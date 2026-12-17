@@ -701,4 +701,198 @@ console.log(JSON.stringify({
     expect(out.m2Ts).not.toContain("Dec 16");
     expect(out.m2Dur).toBe(20_000);
   });
+
+  test("Issue B: purges persisted framework-ID keys and corrupted 7h endStamps on load and persists cleaned maps", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+const dataStore = new Map();
+const t0 = new Date("2026-12-17T14:40:05.000Z").getTime();
+const sevenHoursMs = (7 * 3600 + 34 * 60 + 55) * 1000;
+Date.now = () => t0 + sevenHoursMs + 60_000;
+
+function mkNode(tag, opts = {}) {
+  const attrs = { ...opts };
+  delete attrs.text;
+  delete attrs.class;
+  const node = {
+    tagName: tag.toUpperCase(),
+    id: opts.id || "",
+    className: opts.class || "",
+    textContent: opts.text || "",
+    dataset: {},
+    style: {
+      _m: new Map(),
+      getPropertyValue(k) { return this._m.get(k) ?? ""; },
+      setProperty(k, v) { this._m.set(k, v); },
+      removeProperty(k) { this._m.delete(k); },
+    },
+    children: [],
+    parentNode: null,
+    isConnected: true,
+    getAttribute(k) { return attrs[k] ?? null; },
+    matches(sel) {
+      if (sel.includes("user-query")) return attrs["data-test-id"] === "user-query";
+      if (sel.includes("model-response")) return attrs["data-test-id"] === "model-response";
+      if (sel.includes("conversation-container")) return this.className.includes("conversation-container");
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (c.matches(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    append(child) { child.parentNode = this; this.children.push(child); },
+    getBoundingClientRect: () => ({ left: 0, right: 400, top: 0, bottom: 40, width: 400, height: 40 }),
+  };
+  return node;
+}
+
+const turn1 = mkNode("div", { class: "conversation-container" });
+const model1 = mkNode("section", { "data-test-id": "model-response", "data-model-response-turn-id": "r_abcdef1234567890", text: "Corrupt 7h reply" });
+turn1.append(model1);
+
+const turn2 = mkNode("div", { class: "conversation-container" });
+const model2 = mkNode("section", { "data-test-id": "model-response", "data-model-response-turn-id": "r_1122334455667788", text: "Valid 15s reply" });
+turn2.append(model2);
+
+const msgList = [
+  { role: "model", el: model1 },
+  { role: "model", el: model2 },
+];
+
+globalThis.document = {
+  hidden: false,
+  documentElement: { lang: "en-US" },
+  body: mkNode("body"),
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  querySelectorAll: () => [],
+};
+globalThis.window = {
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+};
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 0; };
+
+const gemini = {
+  SEL: {
+    conversationTurn: "div.conversation-container",
+    userQuery: "section[data-test-id='user-query']",
+    modelResponse: "section[data-test-id='model-response']",
+    conversationLink: "",
+  },
+  route: () => ({ conversationId: "conv-sanitize-ts" }),
+  isGenerating: () => false,
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: (sel) => (sel.includes("model-response") ? [model1, model2] : []),
+  q: () => null,
+  scroller: () => null,
+  watch: () => () => {},
+  responseId: (el) => (el === model1 ? "r_abcdef1234567890" : "r_1122334455667788"),
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+
+const saved = {};
+dataStore.set("stamps", {
+  "base-ui-_r_1a_": t0,
+  "base-ui-_r_1a_:m": t0,
+  "_r_2b_": t0,
+  "model-response-0": t0,
+  "r_abcdef1234567890": t0,
+  "r_1122334455667788": t0 + 60_000,
+  "r_9988776655443322": t0 + 120_000,
+});
+dataStore.set("endStamps", {
+  "base-ui-_r_1a_": t0 + 10_000,
+  "r_abcdef1234567890": t0 + sevenHoursMs,
+  "r_1122334455667788": t0 + 75_000,
+  "r_9988776655443322": t0 + 100_000,
+});
+
+const ctx = {
+  settings: { showDate: true },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn) => setTimeout(fn, 0),
+  setInterval: () => 0,
+  emit: () => {},
+  use: () => gemini,
+  on: () => {},
+  data: {
+    get: async (k, def) => (dataStore.has(k) ? dataStore.get(k) : def),
+    set: async (k, v) => { saved[k] = v; dataStore.set(k, v); },
+  },
+};
+
+await mod.default.start(ctx);
+await new Promise((r) => setTimeout(r, 30));
+
+console.log(JSON.stringify({
+  savedStampsKeys: Object.keys(saved.stamps || {}),
+  savedEndStampsKeys: Object.keys(saved.endStamps || {}),
+  m1Ts: model1.dataset.ggppTs ?? null,
+  m1Dur: model1.dataset.ggppDurationMs ?? null,
+  m2Ts: model2.dataset.ggppTs ?? null,
+  m2Dur: model2.dataset.ggppDurationMs ?? null,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.savedStampsKeys).not.toContain("base-ui-_r_1a_");
+    expect(out.savedStampsKeys).not.toContain("base-ui-_r_1a_:m");
+    expect(out.savedStampsKeys).not.toContain("_r_2b_");
+    expect(out.savedStampsKeys).not.toContain("model-response-0");
+    expect(out.savedStampsKeys).toContain("r_abcdef1234567890");
+    expect(out.savedStampsKeys).toContain("r_1122334455667788");
+
+    expect(out.savedEndStampsKeys).not.toContain("base-ui-_r_1a_");
+    expect(out.savedEndStampsKeys).not.toContain("r_abcdef1234567890");
+    expect(out.savedEndStampsKeys).not.toContain("r_9988776655443322");
+    expect(out.savedEndStampsKeys).toContain("r_1122334455667788");
+
+    expect(out.m1Ts).not.toContain(" - ");
+    expect(out.m1Dur).toBeNull();
+    expect(out.m2Ts).toContain(" - ");
+    expect(out.m2Dur).toBe("15000");
+  });
 });

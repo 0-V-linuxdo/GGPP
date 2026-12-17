@@ -6,7 +6,11 @@ import {
   formatElapsed,
   isStableTimerId,
   isTimerBadgeCorrectlyPlaced,
+  isValidDurationKey,
+  isValidDurationMs,
+  MAX_RUNNING_AGE_MS,
   placeTimerBadge,
+  sanitizePersistedDurations,
   TIMER_BADGE_CLASS,
 } from "./index";
 
@@ -1952,5 +1956,225 @@ console.log(JSON.stringify({ afterStaleStart, afterCorruptTsDur, afterSendReset 
     expect(out.afterStaleStart).toBe("12.3s");
     expect(out.afterCorruptTsDur).toBe("12.3s");
     expect(out.afterSendReset).toBe("3.2s");
+  });
+
+  test("Issue B: purges pre-existing persisted 7h 34m 55s durations and framework-ID keys on load and removes corrupted badges", () => {
+    const sevenHoursMs = (7 * 3600 + 34 * 60 + 55) * 1000;
+    expect(isValidDurationMs(12_300)).toBe(true);
+    expect(isValidDurationMs(MAX_RUNNING_AGE_MS)).toBe(true);
+    expect(isValidDurationMs(sevenHoursMs)).toBe(false);
+    expect(isValidDurationMs(0)).toBe(false);
+    expect(isValidDurationMs(-100)).toBe(false);
+    expect(isValidDurationMs(Number.NaN)).toBe(false);
+
+    expect(isValidDurationKey("r:r_abcdef1234567890")).toBe(true);
+    expect(isValidDurationKey("hex:abcdef1234567890#1")).toBe(true);
+    expect(isValidDurationKey("conv-1:m:12345#0")).toBe(true);
+    expect(isValidDurationKey("base-ui-_r_1a_")).toBe(false);
+    expect(isValidDurationKey("r:base-ui-_r_1a_")).toBe(false);
+    expect(isValidDurationKey("t:_r_2b_")).toBe(false);
+    expect(isValidDurationKey(":r1:")).toBe(false);
+
+    const sanitized = sanitizePersistedDurations({
+      "r:r_abcdef1234567890": sevenHoursMs,
+      "hex:abcdef1234567890": sevenHoursMs,
+      "base-ui-_r_1a_": 11_000,
+      "r:base-ui-_r_1a_": 11_000,
+      "_r_2b_": 5_000,
+      "r:r_1122334455667788": 14_500,
+    });
+    expect(sanitized.purged).toBe(true);
+    expect(sanitized.cleaned).toEqual({ "r:r_1122334455667788": 14_500 });
+
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+const sevenHoursMs = (7 * 3600 + 34 * 60 + 55) * 1000;
+let savedDurations = null;
+
+function makeEl(tag, opts = {}) {
+  const attrs = { ...(opts.attrs || {}) };
+  if (opts["data-testid"]) attrs["data-testid"] = opts["data-testid"];
+  if (opts["data-test-id"]) attrs["data-test-id"] = opts["data-test-id"];
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: opts.className || "",
+    dataset: { ...(opts.dataset || {}) },
+    textContent: opts.text || "",
+    parentNode: null,
+    children: [],
+    isConnected: true,
+    get previousElementSibling() {
+      if (!this.parentNode) return null;
+      const idx = this.parentNode.children.indexOf(this);
+      return idx > 0 ? this.parentNode.children[idx - 1] : null;
+    },
+    get lastElementChild() { return this.children[this.children.length - 1] ?? null; },
+    getAttribute(k) { return attrs[k] ?? null; },
+    setAttribute(k, v) { attrs[k] = String(v); },
+    matches(sel) {
+      if (sel.includes("model-response")) return attrs["data-test-id"] === "model-response";
+      if (sel.includes("spark-thinking-steps-header")) return attrs["data-testid"] === "spark-thinking-steps-header";
+      if (sel.includes("ggpp-response-timer")) {
+        if (!this.className.includes("ggpp-response-timer")) return false;
+        return !sel.includes('data-state="done"') || this.dataset.state === "done";
+      }
+      return false;
+    },
+    closest() { return null; },
+    querySelector(sel) {
+      const walk = (node) => {
+        for (const ch of node.children) {
+          if (ch.matches(sel)) return ch;
+          const hit = walk(ch);
+          if (hit) return hit;
+        }
+        return null;
+      };
+      return walk(this);
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const ch of node.children) {
+          if (ch.matches(sel)) out.push(ch);
+          walk(ch);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n.parentNode) {
+          const idx = n.parentNode.children.indexOf(n);
+          if (idx >= 0) n.parentNode.children.splice(idx, 1);
+        }
+        n.parentNode = this;
+        n.isConnected = true;
+        this.children.push(n);
+      }
+    },
+    insertAdjacentElement(pos, node) {
+      if (pos !== "afterend" || !this.parentNode) return null;
+      if (node.parentNode) {
+        const idx = node.parentNode.children.indexOf(node);
+        if (idx >= 0) node.parentNode.children.splice(idx, 1);
+      }
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, node);
+      node.parentNode = this.parentNode;
+      node.isConnected = true;
+      return node;
+    },
+    remove() {
+      if (this.parentNode) {
+        const idx = this.parentNode.children.indexOf(this);
+        if (idx >= 0) this.parentNode.children.splice(idx, 1);
+      }
+      this.parentNode = null;
+      this.isConnected = false;
+    },
+  };
+  return el;
+}
+
+const headerBtn1 = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Finished thinking" });
+const thinkingWrap1 = makeEl("div", { "data-testid": "chat-turn-thinking" });
+const corruptBadge = makeEl("span", {
+  className: "ggpp-response-timer",
+  dataset: { state: "done", elapsedMs: String(sevenHoursMs) },
+  text: "7h 34m 55s",
+});
+thinkingWrap1.append(headerBtn1, corruptBadge);
+const resp1 = makeEl("section", { "data-test-id": "model-response" });
+resp1.append(thinkingWrap1);
+
+const headerBtn2 = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Finished thinking" });
+const thinkingWrap2 = makeEl("div", { "data-testid": "chat-turn-thinking" });
+thinkingWrap2.append(headerBtn2);
+const resp2 = makeEl("section", { "data-test-id": "model-response" });
+resp2.append(thinkingWrap2);
+
+const responses = [resp1, resp2];
+const badges = new Set([corruptBadge]);
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; badges.add(el); return el; },
+  addEventListener() {},
+  querySelectorAll(sel) {
+    return [...badges].filter((b) => b.isConnected && (!sel.includes('data-state="done"') || b.dataset.state === "done"));
+  },
+};
+
+const plugin = (await import(pathToFileURL(target).href)).default;
+plugin.start({
+  settings: { keepAfterComplete: true, showTenths: true },
+  signal: new AbortController().signal,
+  css() {},
+  on() {},
+  cleanup() {},
+  data: {
+    get: async () => ({
+      "r:r_abcdef1234567890": sevenHoursMs,
+      "hex:abcdef1234567890": sevenHoursMs,
+      "base-ui-_r_1a_": 11_000,
+      "r:base-ui-_r_1a_": 11_000,
+      "_r_2b_": 5_000,
+      "r:r_1122334455667788": 14_500,
+    }),
+    set: async (_k, v) => { savedDurations = v; },
+  },
+  use() {
+    return {
+      SEL: {
+        conversationTurn: ".conversation-container",
+        modelResponse: "section[data-test-id='model-response']",
+        userQuery: "user-query",
+        thoughts: "[data-testid='spark-thinking-steps']",
+      },
+      route: () => ({ conversationId: "conv-purge-7h", href: "", path: "", isHome: false }),
+      isGenerating: () => false,
+      qa: (sel) => (sel.includes("model-response") ? [...responses] : []),
+      responseId: (el) => (el === resp1 ? "r_abcdef1234567890" : "r_1122334455667788"),
+      messageText: () => "Reply",
+      watch: () => () => {},
+    };
+  },
+});
+
+await new Promise((r) => setTimeout(r, 20));
+console.log(JSON.stringify({
+  resp1Badges: thinkingWrap1.children.filter((c) => c.className.includes("ggpp-response-timer")).map((c) => c.textContent),
+  resp2Badges: thinkingWrap2.children.filter((c) => c.className.includes("ggpp-response-timer")).map((c) => c.textContent),
+  savedDurations,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.resp1Badges).toEqual([]);
+    expect(out.resp2Badges).toEqual(["14.5s"]);
+    expect(out.savedDurations).toEqual({
+      "r:r_1122334455667788": 14_500,
+    });
   });
 });

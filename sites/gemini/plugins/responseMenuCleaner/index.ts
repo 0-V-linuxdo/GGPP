@@ -42,6 +42,7 @@ const CSS = `
   animation: ggpp-rmc-reveal-fallback 0s 120ms forwards;
 }
 .ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
+.ggpp-rmc-hidden.ggpp-native-sep,
 .ggpp-rmc-moved-inline,
 :is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden))),
 :is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-moved-inline:only-child) {
@@ -776,8 +777,11 @@ export default definePlugin({
 
       // 5. Collapse the menu shell when we hid at least one item and zero visible items remain
       // so Gemini doesn't render an empty dark rounded pill.
+      // Wait for the `menus` plugin (`data-ggpp-menus-ready="1"`) before collapsing so we never
+      // hide the panel before `Used <model> model` (or other GG++ items) are injected.
       const visibleRemaining = countVisibleResponseMenuItems(panel, "ggpp-rmc-hidden");
-      panel.classList.toggle("ggpp-rmc-empty-panel", hiddenByUs > 0 && visibleRemaining === 0);
+      const menusReady = panel.getAttribute("data-ggpp-menus-ready") === "1";
+      panel.classList.toggle("ggpp-rmc-empty-panel", menusReady && hiddenByUs > 0 && visibleRemaining === 0);
 
       panel.setAttribute("data-ggpp-rmc-ready", "1");
     }
@@ -861,6 +865,13 @@ export default definePlugin({
       let urgentOverlay = false;
       for (const r of records) {
         const target = r.target as Element | null;
+        if (r.type === "attributes" && r.attributeName === "data-ggpp-menus-ready") {
+          if (target?.matches?.(RESPONSE_PANEL_SEL)) {
+            urgentOverlay = true;
+            break;
+          }
+          continue;
+        }
         if (
           target?.closest?.(SKIP_MUTATION_SEL) &&
           !target.closest?.("[role='menu'], gem-menu, .mat-mdc-menu-panel") &&
@@ -889,7 +900,12 @@ export default definePlugin({
     });
 
     if (document.body) {
-      mo.observe(document.body, { childList: true, subtree: true });
+      mo.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["data-ggpp-menus-ready"],
+      });
     }
     ctx.cleanup(
       gemini.watch(gemini.SEL.responseActions, (bar) => {

@@ -8,7 +8,7 @@ import {
   recordModelCapture,
   resolveModelLabel,
 } from "./parseModelInfo";
-import { extractPickerModelName, responseIdOfElement, responseModelDef } from "./index";
+import { extractDomModelInfo, extractPickerModelName, responseIdOfElement, responseModelDef } from "./index";
 
 beforeEach(() => {
   clearModelStoreForTest();
@@ -526,5 +526,37 @@ describe("ResponseModel plugin with running subagents", () => {
       responses: () => [idleResp],
     });
     expect(idleResp.querySelector(".ggpp-reply-model")).toBeNull();
+  });
+
+  test("More (...) menu resolves model on finished Island UI reply via DOM or picker fallback without polluting inline badge", () => {
+    const userEl = new FakeElement("section", { "data-test-id": "user-query" }, "Explain this");
+    const finishedResp = makeIslandResponse({ turnId: "r_finished12345678", withActionBar: true });
+
+    const { registeredMenus } = bootPlugin({
+      pickerLabel: "4 Neon",
+      isGenerating: () => false,
+      messages: () => [
+        { role: "user", el: userEl },
+        { role: "model", el: finishedResp },
+      ],
+      responses: () => [finishedResp],
+    });
+
+    // Passive inline badge stays unlabelled on idle chat without server capture.
+    expect(finishedResp.querySelector(".ggpp-reply-model")).toBeNull();
+
+    // Opening the More (...) menu still resolves "Used 4 Neon model" via picker fallback.
+    const menuItem = registeredMenus[0];
+    expect(menuItem.when({ message: finishedResp })).toBe(true);
+    expect(menuItem.label({ message: finishedResp })).toBe("Used 4 Neon model");
+    // And does not pollute the shared cache or inline badge.
+    expect(getReplyModel("r_finished12345678")).toBeUndefined();
+    expect(finishedResp.querySelector(".ggpp-reply-model")).toBeNull();
+
+    // DOM data-model-name attribute takes precedence over picker fallback.
+    const attrResp = makeIslandResponse({ turnId: "r_domattr12345678", withActionBar: true });
+    attrResp.setAttribute("data-model-name", "4 Carbon");
+    expect(extractDomModelInfo(attrResp as unknown as Element)?.modelName).toBe("4 Carbon");
+    expect(menuItem.label({ message: attrResp })).toBe("Used 4 Carbon model");
   });
 });

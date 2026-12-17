@@ -8,7 +8,7 @@ import { readSidebarConversations } from "../gemini/sidebarSync";
 export const TIMER_BADGE_CLASS = "ggpp-response-timer";
 const MAX_STORED_DURATIONS = 5000;
 const NEW_CONV_BUCKET = "__new__";
-const MAX_RUNNING_AGE_MS = 60 * 60_000;
+export const MAX_RUNNING_AGE_MS = 60 * 60_000;
 
 export interface ThinkingAnchor {
   el: HTMLElement;
@@ -193,6 +193,39 @@ export function isStableTimerId(id: string | null | undefined): boolean {
   return s.length >= 16 && /^[a-z0-9_-]+$/i.test(s) && /[a-z0-9]{12,}/i.test(s) && /[a-z]/i.test(s) && /\d/.test(s);
 }
 
+export function isValidDurationMs(ms: unknown): ms is number {
+  return typeof ms === "number" && Number.isFinite(ms) && ms > 0 && ms <= MAX_RUNNING_AGE_MS;
+}
+
+export function isValidDurationKey(key: string): boolean {
+  if (!key || typeof key !== "string") return false;
+  if (key.startsWith("hex:")) {
+    const rawHex = key.slice(4).replace(/#\d+$/, "");
+    return /^[0-9a-f]{8,}$/i.test(rawHex);
+  }
+  if (key.startsWith("r:") || key.startsWith("t:")) {
+    const rawId = key.slice(2).replace(/#\d+$/, "");
+    return isStableTimerId(rawId);
+  }
+  if (/:(?:m|mh|idx):/.test(key)) return true;
+  return isStableTimerId(key.replace(/#\d+$/, ""));
+}
+
+export function sanitizePersistedDurations(
+  raw: Readonly<Record<string, unknown>>,
+): { cleaned: Record<string, number>; purged: boolean } {
+  const cleaned: Record<string, number> = {};
+  let purged = false;
+  for (const [k, v] of Object.entries(raw)) {
+    if (isValidDurationKey(k) && isValidDurationMs(v)) {
+      cleaned[k] = v;
+    } else {
+      purged = true;
+    }
+  }
+  return { cleaned, purged };
+}
+
 function quickHash(text: string): number {
   let h = 0;
   for (const ch of text) h = (h * 31 + ch.charCodeAt(0)) | 0;
@@ -295,25 +328,40 @@ export default definePlugin({
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let lastSendAt = 0;
 
+    const persistDurationsNow = () => {
+      if (!ctx.data?.set) return;
+      for (const k of Object.keys(durations)) {
+        if (!isValidDurationKey(k) || !isValidDurationMs(durations[k])) {
+          delete durations[k];
+        }
+      }
+      const keys = Object.keys(durations);
+      if (keys.length > MAX_STORED_DURATIONS) {
+        for (const k of keys.slice(0, keys.length - MAX_STORED_DURATIONS)) {
+          delete durations[k];
+        }
+      }
+      void ctx.data.set("durations", { ...durations });
+    };
+
     const scheduleSaveDurations = () => {
       if (!ctx.data?.set) return;
       clearTimeout(saveTimer);
-      saveTimer = setTimeout(() => {
-        const keys = Object.keys(durations);
-        if (keys.length > MAX_STORED_DURATIONS) {
-          for (const k of keys.slice(0, keys.length - MAX_STORED_DURATIONS)) {
-            delete durations[k];
-          }
-        }
-        void ctx.data.set("durations", durations);
-      }, 400);
+      saveTimer = setTimeout(persistDurationsNow, 400);
     };
 
     if (ctx.data?.get) {
       void Promise.resolve(ctx.data.get<Record<string, number>>("durations", {}))
         .then((loaded) => {
           if (loaded && typeof loaded === "object") {
-            durations = { ...loaded, ...durations };
+            const { cleaned, purged } = sanitizePersistedDurations(loaded);
+            durations = { ...cleaned, ...durations };
+            for (const k of Object.keys(durations)) {
+              if (!isValidDurationKey(k) || !isValidDurationMs(durations[k])) {
+                delete durations[k];
+              }
+            }
+            if (purged) persistDurationsNow();
             restoreCompletedBadges();
           }
         })
@@ -465,7 +513,7 @@ export default definePlugin({
       convKeyStr: string,
       elapsedMs: number,
     ) => {
-      if (!Number.isFinite(elapsedMs) || elapsedMs < 0) return;
+      if (!isValidDurationMs(elapsedMs)) return;
       let respEl: HTMLElement | null = null;
       const asEl = hostEl as HTMLElement | null;
       if (asEl) {
@@ -628,9 +676,8 @@ export default definePlugin({
         const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 && tsDurRaw <= MAX_RUNNING_AGE_MS ? tsDurRaw : undefined;
         const existing = multiInTurn ? findDoneBadge(resp) : (findDoneBadge(turn) ?? findDoneBadge(resp));
         if (existing) {
-          kept.add(existing);
           let savedMs = Number(existing.dataset.elapsedMs);
-          if (tsDur !== undefined && (!Number.isFinite(savedMs) || Math.abs(savedMs - tsDur) > 65_000)) {
+          if (tsDur !== undefined && (!isValidDurationMs(savedMs) || Math.abs(savedMs - tsDur) > 65_000)) {
             savedMs = tsDur;
             existing.dataset.elapsedMs = String(tsDur);
             existing.textContent = formatElapsed(tsDur, showTenths());
@@ -638,7 +685,16 @@ export default definePlugin({
               durations[k] = tsDur;
               backfilledAny = true;
             }
-          } else if (Number.isFinite(savedMs)) {
+          } else if (!isValidDurationMs(savedMs)) {
+            for (const k of [...stables, ...getFallbacks()]) {
+              if (durations[k] !== undefined && !isValidDurationMs(durations[k])) {
+                delete durations[k];
+                backfilledAny = true;
+              }
+            }
+            existing.remove();
+            continue;
+          } else {
             for (const k of stables) {
               if (durations[k] === undefined) {
                 durations[k] = savedMs;
@@ -646,6 +702,7 @@ export default definePlugin({
               }
             }
           }
+          kept.add(existing);
           const anchor = multiInTurn ? findThinkingAnchor(resp) : (findThinkingAnchor(turn) ?? findThinkingAnchor(resp));
           if (anchor) {
             placeTimerBadge(anchor, existing);
@@ -656,16 +713,26 @@ export default definePlugin({
 
         let elapsedMs: number | undefined;
         for (const k of stables) {
-          if (durations[k] !== undefined) {
-            elapsedMs = durations[k];
-            break;
+          const v = durations[k];
+          if (v !== undefined) {
+            if (isValidDurationMs(v)) {
+              elapsedMs = v;
+              break;
+            }
+            delete durations[k];
+            backfilledAny = true;
           }
         }
         if (elapsedMs === undefined) {
           for (const k of getFallbacks()) {
-            if (durations[k] !== undefined) {
-              elapsedMs = durations[k];
-              break;
+            const v = durations[k];
+            if (v !== undefined) {
+              if (isValidDurationMs(v)) {
+                elapsedMs = v;
+                break;
+              }
+              delete durations[k];
+              backfilledAny = true;
             }
           }
         }
@@ -676,7 +743,7 @@ export default definePlugin({
             backfilledAny = true;
           }
         }
-        if (elapsedMs === undefined) continue;
+        if (!isValidDurationMs(elapsedMs)) continue;
 
         for (const k of stables) {
           if (durations[k] === undefined) {
@@ -867,7 +934,7 @@ export default definePlugin({
       if (evKey === currentKey) runningByConv.delete(currentKey);
 
       if (!active) {
-        if (ev?.conversationId && typeof ev.duration === "number" && ev.duration > 0) {
+        if (ev?.conversationId && isValidDurationMs(ev.duration)) {
           pendingCompletedByConv.set(ev.conversationId, ev.duration);
         }
         return;
@@ -888,6 +955,11 @@ export default definePlugin({
           ? Number(ev?.duration)
           : Date.now() - effectiveStart,
       );
+
+      if (!Number.isFinite(elapsedMs) || elapsedMs > MAX_RUNNING_AGE_MS) {
+        cur.badge.remove();
+        return;
+      }
 
       if (needsBadgeRehome(cur)) {
         attachBadge(cur, null, true);
@@ -1002,7 +1074,7 @@ export default definePlugin({
           : savedStart
             ? Math.max(0, Date.now() - savedStart)
             : 0;
-      if (dur > 0) pendingCompletedByConv.set(ev.conversationId, dur);
+      if (isValidDurationMs(dur)) pendingCompletedByConv.set(ev.conversationId, dur);
     });
     ctx.on("gemini:response-lost", (ev: ResponseEvent) => {
       if (ev?.conversationId) runningByConv.delete(ev.conversationId);
@@ -1096,8 +1168,10 @@ export default definePlugin({
           return;
         }
         const saved = Number(el.dataset.elapsedMs);
-        if (Number.isFinite(saved)) {
+        if (isValidDurationMs(saved)) {
           el.textContent = formatElapsed(saved, tenths);
+        } else {
+          el.remove();
         }
       });
       if (keep) {

@@ -19,6 +19,7 @@ const SESSION_RECENT_KEY = "ggpp:messageTimestamps:recent";
 const SESSION_RECENT_END_KEY = "ggpp:messageTimestamps:recentEnd";
 const SESSION_RECENT_MAX = 240;
 const INFLIGHT_MAX_AGE_MS = 30 * 60_000;
+export const MAX_RESPONSE_DURATION_MS = 60 * 60_000;
 export const NEW_CONV_BUCKET = "__new__";
 
 export function resolveTimestampLocale(opts?: {
@@ -324,6 +325,66 @@ export function isStableDomId(id: string | null | undefined): boolean {
 }
 
 /**
+ * Validate a persisted storage key in `stamps` / `endStamps`. Keeps inflight
+ * keys, conversation-scoped fallback keys (`:u:` / `:m:`), and stable server
+ * DOM IDs (with optional `:u` / `:m` / `#N` suffixes), while rejecting leaked
+ * framework IDs like `base-ui-_r_1a_`, `_r_1a_`, or `model-response-0`.
+ */
+export function isValidTimestampStorageKey(key: string): boolean {
+  if (!key || typeof key !== "string") return false;
+  if (/:__inflight_(?:u|m|me)__$/.test(key)) return true;
+  if (/:(?:u|m):/.test(key)) return true;
+  const baseId = key.replace(/(?::[um])?(?:#\d+)?$/, "");
+  return isStableDomId(baseId);
+}
+
+/**
+ * Sanitize persisted `stamps` and `endStamps` maps: drops invalid framework-ID
+ * keys and non-positive/non-finite timestamps, and purges `endStamps` entries
+ * whose implied duration exceeds `MAX_RESPONSE_DURATION_MS` or precedes start
+ * by more than 5 seconds.
+ */
+export function sanitizePersistedTimestampMaps(
+  rawStamps: Readonly<Record<string, unknown>> | null | undefined,
+  rawEndStamps: Readonly<Record<string, unknown>> | null | undefined,
+): {
+  stamps: Record<string, number>;
+  endStamps: Record<string, number>;
+  purgedStamps: boolean;
+  purgedEndStamps: boolean;
+} {
+  const stamps: Record<string, number> = {};
+  const endStamps: Record<string, number> = {};
+  let purgedStamps = false;
+  let purgedEndStamps = false;
+
+  if (rawStamps && typeof rawStamps === "object") {
+    for (const [k, v] of Object.entries(rawStamps)) {
+      if (isValidTimestampStorageKey(k) && typeof v === "number" && Number.isFinite(v) && v > 0) {
+        stamps[k] = v;
+      } else {
+        purgedStamps = true;
+      }
+    }
+  }
+  if (rawEndStamps && typeof rawEndStamps === "object") {
+    for (const [k, v] of Object.entries(rawEndStamps)) {
+      if (!isValidTimestampStorageKey(k) || typeof v !== "number" || !Number.isFinite(v) || v <= 0) {
+        purgedEndStamps = true;
+        continue;
+      }
+      const start = stamps[k];
+      if (start !== undefined && (v - start > MAX_RESPONSE_DURATION_MS || v < start - 5_000)) {
+        purgedEndStamps = true;
+        continue;
+      }
+      endStamps[k] = v;
+    }
+  }
+  return { stamps, endStamps, purgedStamps, purgedEndStamps };
+}
+
+/**
  * Guard against stale text-hash collisions in virtualized long chats (e.g. a
  * new "重试" at the bottom hitting an older "重试" scrolled out of the DOM).
  * Rejects any fallback timestamp that violates chronological order relative to
@@ -586,7 +647,7 @@ export default definePlugin({
           const parsed = JSON.parse(rawRecent) as Record<string, unknown>;
           if (parsed && typeof parsed === "object") {
             for (const [k, v] of Object.entries(parsed)) {
-              if (typeof v === "number" && Number.isFinite(v) && v > 0) target[k] = v;
+              if (isValidTimestampStorageKey(k) && typeof v === "number" && Number.isFinite(v) && v > 0) target[k] = v;
             }
           }
         }
@@ -596,6 +657,12 @@ export default definePlugin({
     };
     hydrateSessionMap(SESSION_RECENT_KEY, stamps);
     hydrateSessionMap(SESSION_RECENT_END_KEY, endStamps);
+    for (const [k, end] of Object.entries(endStamps)) {
+      const start = stamps[k];
+      if (start !== undefined && (end - start > MAX_RESPONSE_DURATION_MS || end < start - 5_000)) {
+        delete endStamps[k];
+      }
+    }
 
     const writeSessionMap = (storageKey: string, source: Record<string, number>) => {
       try {
@@ -673,20 +740,27 @@ export default definePlugin({
       Promise.resolve(ctx.data.get<Record<string, number>>("endStamps", {})),
     ])
       .then(([loaded, loadedEnd]) => {
-        if (loaded && typeof loaded === "object") {
-          for (const [k, v] of Object.entries(loaded)) {
-            if (stamps[k] === undefined && typeof v === "number" && Number.isFinite(v) && v > 0) {
-              stamps[k] = v;
-            }
+        const sanitized = sanitizePersistedTimestampMaps(loaded, loadedEnd);
+        for (const [k, v] of Object.entries(sanitized.stamps)) {
+          if (stamps[k] === undefined) {
+            stamps[k] = v;
           }
         }
-        if (loadedEnd && typeof loadedEnd === "object") {
-          for (const [k, v] of Object.entries(loadedEnd)) {
-            if (endStamps[k] === undefined && typeof v === "number" && Number.isFinite(v) && v > 0) {
-              endStamps[k] = v;
-            }
+        for (const [k, v] of Object.entries(sanitized.endStamps)) {
+          if (endStamps[k] === undefined) {
+            endStamps[k] = v;
           }
         }
+        let purgedAfterMerge = false;
+        for (const [k, end] of Object.entries(endStamps)) {
+          const start = stamps[k];
+          if (start !== undefined && (end - start > MAX_RESPONSE_DURATION_MS || end < start - 5_000)) {
+            delete endStamps[k];
+            purgedAfterMerge = true;
+          }
+        }
+        if (sanitized.purgedStamps) saveDirty = true;
+        if (sanitized.purgedEndStamps || purgedAfterMerge) endSaveDirty = true;
         idbHydrated = true;
         if (saveDirty || endSaveDirty) flushSave();
         relabel();
@@ -701,7 +775,7 @@ export default definePlugin({
       if (k === "messageTimestamps:stamps" && value !== lastSavedSnapshot) {
         let changed = false;
         for (const [sk, sv] of Object.entries(value)) {
-          if (stamps[sk] === undefined && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
+          if (stamps[sk] === undefined && isValidTimestampStorageKey(sk) && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
             stamps[sk] = sv;
             changed = true;
           }
@@ -710,7 +784,9 @@ export default definePlugin({
       } else if (k === "messageTimestamps:endStamps" && value !== lastSavedEndSnapshot) {
         let changed = false;
         for (const [sk, sv] of Object.entries(value)) {
-          if (endStamps[sk] === undefined && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
+          if (endStamps[sk] === undefined && isValidTimestampStorageKey(sk) && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
+            const start = stamps[sk];
+            if (start !== undefined && (sv - start > MAX_RESPONSE_DURATION_MS || sv < start - 5_000)) continue;
             endStamps[sk] = sv;
             changed = true;
           }
@@ -1626,8 +1702,19 @@ export default definePlugin({
           }
         }
         if (endT !== undefined) {
-          if (t - endT > 5_000) {
+          if (t - endT > 5_000 || endT - t > MAX_RESPONSE_DURATION_MS) {
             endT = undefined;
+            if (info) {
+              let purgedAnyEnd = false;
+              for (const k of [...info.stableKeys, ...info.fallbackKeys]) {
+                const ev = endStamps[k];
+                if (ev !== undefined && (t - ev > 5_000 || ev - t > MAX_RESPONSE_DURATION_MS)) {
+                  delete endStamps[k];
+                  purgedAnyEnd = true;
+                }
+              }
+              if (purgedAnyEnd) saveEnd();
+            }
           } else if (endT < t) {
             endT = t;
           }
@@ -1642,7 +1729,7 @@ export default definePlugin({
         }
         const inProgress = activelyGenerating;
         text = fmtRange(t, endT, inProgress);
-        if (endT !== undefined && endT > t) {
+        if (endT !== undefined && endT > t && endT - t <= MAX_RESPONSE_DURATION_MS) {
           const durStr = String(endT - t);
           if (el.dataset.ggppDurationMs !== durStr) {
             el.dataset.ggppDurationMs = durStr;

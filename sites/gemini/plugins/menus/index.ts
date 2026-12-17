@@ -55,8 +55,8 @@ export interface MenusApi {
   register(item: MenuItem): () => void;
 }
 
-function classify(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
-  const label = `${trigger.getAttribute("aria-label") ?? ""} ${trigger.getAttribute("mattooltip") ?? ""} ${trigger.dataset.testId ?? ""} ${trigger.getAttribute("data-testid") ?? ""}`;
+export function classifyMenuTrigger(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
+  const label = `${trigger.getAttribute("aria-label") ?? ""} ${trigger.getAttribute("mattooltip") ?? ""} ${trigger.dataset?.testId ?? ""} ${trigger.getAttribute("data-testid") ?? ""}`;
   const iconEl = trigger.querySelector(
     "mat-icon, span.google-symbols, .google-symbols, .lumi-symbols, .material-symbols-outlined, .material-symbols-rounded",
   );
@@ -75,8 +75,21 @@ function classify(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
       }
     }
   }
-  if (trigger.closest(sel.modelResponse)) {
-    return { location: "message", trigger, message: trigger.closest<HTMLElement>(sel.modelResponse)! };
+  const modelResp = trigger.closest<HTMLElement>(sel.modelResponse);
+  if (modelResp) {
+    return { location: "message", trigger, message: modelResp };
+  }
+  const actionsBar = trigger.closest<HTMLElement>(sel.responseActions);
+  if (actionsBar) {
+    const turn = actionsBar.closest<HTMLElement>(
+      ".conversation-container, [data-testid='latest-turn-exchange'], article",
+    );
+    const resolvedMsg =
+      actionsBar.closest<HTMLElement>(sel.modelResponse) ??
+      turn?.querySelector<HTMLElement>(sel.modelResponse) ??
+      actionsBar.parentElement?.querySelector<HTMLElement>(sel.modelResponse) ??
+      actionsBar;
+    return { location: "message", trigger, message: resolvedMsg };
   }
   const row = trigger.closest<HTMLElement>(sel.conversationRow);
   if (row) {
@@ -101,6 +114,26 @@ function classify(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
     return { location: "settings", trigger };
   }
   return { location: "other", trigger };
+}
+
+/**
+ * Steps out of single-child wrapper elements (e.g. Island UI `div`/`li` wrapping one
+ * menuitem) so injected `.ggpp-native-item` rows are inserted as siblings at the menu
+ * container level rather than trapped inside a hidden single-item wrapper.
+ */
+export function resolveTailInsertAnchor(panel: HTMLElement, tail: HTMLElement): HTMLElement {
+  const contentRoot = panel.querySelector<HTMLElement>(".mat-mdc-menu-content") ?? panel;
+  let cur = tail;
+  while (cur.parentElement && cur.parentElement !== contentRoot && cur.parentElement !== panel) {
+    const parent = cur.parentElement;
+    const tag = parent.tagName?.toLowerCase() ?? "";
+    if ((tag === "div" || tag === "li") && parent.children.length === 1) {
+      cur = parent;
+    } else {
+      break;
+    }
+  }
+  return cur;
 }
 
 const STRIP_ATTRS = [
@@ -143,7 +176,7 @@ export default definePlugin({
     let lastMenuTrigger: HTMLElement | null = null;
 
     const PANEL = MENU_PANEL_SEL;
-    const ITEM = "gem-menu-item, [role^='menuitem']";
+    const ITEM = "gem-menu-item, [role^='menuitem'], [role='option']";
     const TRIGGER = "button, [role='button'], a, gem-icon-button, gem-menu-item, [role^='menuitem']";
     const inMenu = (el: Element) => !!el.closest(`${PANEL}, .cdk-overlay-container`);
     const nested = (panel: HTMLElement) => isNestedOverlayMenu(panel, document, lastMenuTrigger, lastTrigger);
@@ -779,7 +812,7 @@ export default definePlugin({
     function fill(panel: HTMLElement, trigger: HTMLElement | null) {
       if (!trigger || !isMenuPanelOpen(panel) || nested(panel)) return;
       if (panel.querySelector("gem-menu-item.overflow-menu-item")) return;
-      const c = classify(trigger, gemini.SEL);
+      const c = classifyMenuTrigger(trigger, gemini.SEL);
       const list = [...items.values()]
         .filter((i) => i.location === c.location && (!i.when || i.when(c)))
         .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -788,7 +821,9 @@ export default definePlugin({
       if (!native.length) return;
       // Conversation menus: just above the last (destructive) action, like Delete. Elsewhere: at the end.
       const anchor = c.location === "conversation" && native.length > 1 ? native[native.length - 1] : null;
-      const visibleNative = native.filter((n) => !n.classList.contains("ggpp-smc-hidden"));
+      const visibleNative = native.filter(
+        (n) => !n.classList.contains("ggpp-smc-hidden") && !n.classList.contains("ggpp-rmc-hidden") && !n.hidden,
+      );
       const pool = visibleNative.length ? visibleNative : native;
       const template =
         pool.find((n) => n.classList.contains("mat-mdc-menu-item-submenu-trigger") || n.getAttribute("aria-haspopup") === "menu") ??
@@ -797,9 +832,14 @@ export default definePlugin({
         native[0];
       const nodes = list.map((item) => makeItem(template, item, c, panel));
       const moved = [...panel.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-item")];
-      const tail = moved.length ? moved[moved.length - 1] : native[native.length - 1];
+      const rawTail = moved.length ? moved[moved.length - 1] : native[native.length - 1];
+      const tail = resolveTailInsertAnchor(panel, rawTail);
       if (anchor) anchor.before(...nodes);
-      else tail.after(h("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes);
+      else if (visibleNative.length > 0 || moved.length > 0) tail.after(h("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes);
+      else tail.after(...nodes);
+      if (nodes.length > 0 && panel.classList.contains("ggpp-rmc-empty-panel")) {
+        panel.classList.remove("ggpp-rmc-empty-panel");
+      }
     }
 
     ctx.css(`
