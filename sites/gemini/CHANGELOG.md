@@ -1,3 +1,7 @@
+## 0.2.177
+
+- **ChatListStatus**: Restored Gemini's native `Luminous Symbols` `progress_activity` ligature spinner glyph on both Island UI and Classic UI instead of the fallback hand-drawn SVG arc.
+
 ## 0.2.176
 
 - **BetterMentions / EditMentions / Menus**: Fixed Island UI `@` mentions menu (`#at-mentions-v2-panel`) where visual item/header wrappers carry `aria-hidden="true"`, added `輸入文字即可搜尋更多內容` footer detection, and prevented `menus` from tagging `@` mention panels.

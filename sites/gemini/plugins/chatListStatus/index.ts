@@ -440,7 +440,8 @@ export default definePlugin({
       ${gemini.SEL.conversationRow} { position: relative; }
       .ggpp-cls { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 0; padding: 0; line-height: 1; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; color: var(--gem-sys-color--on-surface, currentColor); }
       .ggpp-cls[data-s="live"] { background: transparent; border: none; }
-      .ggpp-cls[data-s="live"] .ggpp-cls-icon { width: 16px; height: 16px; display: block; color: currentColor; animation: ggpp-cls-spin 1s linear infinite; }
+      .ggpp-cls[data-s="live"] .ggpp-cls-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols" !important; font-size: 16px; width: 16px; height: 16px; line-height: 16px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; -webkit-font-smoothing: antialiased; animation: ggpp-cls-spin 1s linear infinite; }
+      .ggpp-cls[data-s="live"] .ggpp-cls-icon::before { content: attr(fonticon); }
       .ggpp-cls[data-s="done"]::after, .ggpp-cls[data-s="error"]::after { content: ""; display: block; width: 8px; height: 8px; border-radius: 50%; }
       .ggpp-cls[data-s="done"]::after { background: #3186ff; }
       .ggpp-cls[data-s="error"]::after { background: #ef4444; }
@@ -460,26 +461,15 @@ export default definePlugin({
     `);
 
     const createNativeProgressIcon = () => {
-      const SVG_NS = "http://www.w3.org/2000/svg";
-      const makeSvg = (tag: string) =>
-        typeof document.createElementNS === "function"
-          ? document.createElementNS(SVG_NS, tag)
-          : document.createElement(tag);
-      const svgEl = makeSvg("svg");
-      svgEl.setAttribute("class", "ggpp-cls-icon");
-      svgEl.setAttribute("viewBox", "0 0 24 24");
-      svgEl.setAttribute("width", "16");
-      svgEl.setAttribute("height", "16");
-      svgEl.setAttribute("fill", "none");
-      svgEl.setAttribute("aria-hidden", "true");
-      svgEl.setAttribute("focusable", "false");
-      const arc = makeSvg("path");
-      arc.setAttribute("d", "M12 3a9 9 0 1 1-9 9");
-      arc.setAttribute("stroke", "currentColor");
-      arc.setAttribute("stroke-width", "2.4");
-      arc.setAttribute("stroke-linecap", "round");
-      svgEl.append(arc);
-      return svgEl;
+      const el = document.createElement("span");
+      el.setAttribute("role", "img");
+      el.setAttribute("aria-hidden", "true");
+      el.className = "ggpp-cls-icon notranslate lm-icon-m lumi-symbols mat-ligature-font";
+      el.setAttribute("fonticon", "progress_activity");
+      el.setAttribute("data-mat-icon-type", "font");
+      el.setAttribute("data-mat-icon-name", "progress_activity");
+      el.setAttribute("data-mat-icon-namespace", "lumi-symbols");
+      return el;
     };
 
     const idOf = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;

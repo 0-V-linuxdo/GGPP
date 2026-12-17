@@ -762,3 +762,13 @@ console.log(JSON.stringify({
     expect(out.stateBAfterFinalElsewhere).toBe("done");
   });
 });
+
+describe("chatListStatus native progress_activity glyph", () => {
+  test("renders Gemini native Luminous Symbols progress_activity ligature instead of hand-drawn SVG arc", () => {
+    const src = readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+    expect(src).toContain('fonticon", "progress_activity"');
+    expect(src).toContain('font-family: "Luminous Symbols", "Google Symbols"');
+    expect(src).toContain('content: attr(fonticon)');
+    expect(src).not.toContain('M12 3a9 9 0 1 1-9 9');
+  });
+});
