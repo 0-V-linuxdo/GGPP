@@ -1,3 +1,4 @@
+import { shouldHideNativeTrigger } from "./index";
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
@@ -210,5 +211,15 @@ describe("betterModeSelect Island UI BaseUI Popper & chevron fixes", () => {
     expect(chevronSpan.getAttribute("data-ggpp-ms-chevron")).toBe("1");
     expect(labelSpan.getAttribute("data-ggpp-ms-chevron")).toBeNull();
     expect(css).toContain('body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"]');
+  });
+});
+
+describe("shouldHideNativeTrigger", () => {
+  test("hides native model picker only when replacement chips are mounted right before host", () => {
+    expect(shouldHideNativeTrigger({ hideNativeTrigger: true, chipCount: 2, barConnected: true, barDirectlyBeforeHost: true })).toBe(true);
+    expect(shouldHideNativeTrigger({ hideNativeTrigger: true, chipCount: 0, barConnected: true, barDirectlyBeforeHost: true })).toBe(false);
+    expect(shouldHideNativeTrigger({ hideNativeTrigger: true, chipCount: 2, barConnected: false, barDirectlyBeforeHost: true })).toBe(false);
+    expect(shouldHideNativeTrigger({ hideNativeTrigger: true, chipCount: 2, barConnected: true, barDirectlyBeforeHost: false })).toBe(false);
+    expect(shouldHideNativeTrigger({ hideNativeTrigger: false, chipCount: 2, barConnected: true, barDirectlyBeforeHost: true })).toBe(false);
   });
 });

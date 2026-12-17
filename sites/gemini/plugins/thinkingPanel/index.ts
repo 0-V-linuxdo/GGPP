@@ -15,6 +15,7 @@ const THINKING_SCOPED_HOST_SEL = `:is(model-thoughts, thinking-overlay, [data-te
 
 export const CLEAN_BG_ATTR = "data-ggpp-tp-clean";
 export const CLEAN_PSEUDO_ATTR = "data-ggpp-tp-clean-pseudo";
+export const UNCLIP_ATTR = "data-ggpp-tp-unclip";
 
 export function normalizeExpandedMaxHeight(value: unknown): number {
   const n = Number(value);
@@ -58,6 +59,8 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
       [${CLEAN_BG_ATTR}="1"] {
         background: transparent !important;
         background-image: none !important;
+        mask-image: none !important;
+        -webkit-mask-image: none !important;
       }
       ${THINKING_SCOPED_HOST_SEL} :is(
         .thoughts-content,
@@ -122,6 +125,14 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         scrollbar-width: thin;
         scrollbar-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 24%, transparent) transparent;
       }
+      [${UNCLIP_ATTR}="1"] {
+        overflow-y: visible !important;
+        overflow-x: visible !important;
+        height: auto !important;
+        clip-path: none !important;
+        mask-image: none !important;
+        -webkit-mask-image: none !important;
+      }
     `);
   }
 
@@ -144,15 +155,25 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
         overflow-y: auto !important;
         overscroll-behavior: contain;
       }
-      /* Unlock Island UI CSS-grid / flex accordion inner wrapper (overflow: hidden; min-height: 0)
-         so capping the outer body height makes it scroll cleanly instead of clipping the bottom line. */
+      /* Unlock Island UI CSS-grid / flex accordion inner wrappers (overflow: hidden / fixed height / mask)
+         so capping the outer body height makes it scroll cleanly without clipping top/bottom lines. */
+      [${UNCLIP_ATTR}="1"],
       [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child,
       [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child,
       [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child,
-      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child {
+      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child > :only-child,
+      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > div,
+      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > div,
+      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > div > div,
+      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > div > div,
+      [data-testid="spark-thinking-steps"]:has([aria-expanded="true"]) > :not(:first-child) > div > div > div,
+      [data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > div > div > div {
         overflow-y: visible !important;
         overflow-x: visible !important;
+        height: auto !important;
         max-height: none !important;
+        mask-image: none !important;
+        -webkit-mask-image: none !important;
       }
     `);
   }
@@ -211,6 +232,59 @@ export function cleanThinkingGradients(
   return marked;
 }
 
+/**
+ * Mark inner clipping wrappers (overflow: hidden/clip or gradient mask-image) inside open/streaming
+ * thinking panels so the outer scrollable container displays the full trace without top/bottom truncation.
+ * Never touches collapsed 0px accordions.
+ */
+export function unclipThinkingContainers(
+  root: ParentNode,
+  getStyle: typeof getComputedStyle = globalThis.getComputedStyle,
+): number {
+  if (!root || typeof root.querySelectorAll !== "function" || typeof getStyle !== "function") return 0;
+  let marked = 0;
+  const hosts = root.querySelectorAll<HTMLElement>(
+    '[data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], model-thoughts, thinking-overlay',
+  );
+  for (const host of hosts) {
+    const children = Array.from(host.children ?? []) as HTMLElement[];
+    const bodies = children.length > 1 ? children.slice(1) : children;
+    for (const body of bodies) {
+      const bodyHeight = body.getBoundingClientRect?.().height ?? body.clientHeight ?? 0;
+      if (bodyHeight <= 20) {
+        if (typeof body.querySelectorAll === "function") {
+          for (const prev of body.querySelectorAll<HTMLElement>(`[${UNCLIP_ATTR}]`)) {
+            prev.removeAttribute(UNCLIP_ATTR);
+          }
+        }
+        continue;
+      }
+      if (typeof body.querySelectorAll !== "function") continue;
+      for (const el of body.querySelectorAll<HTMLElement>("div, section, ul, ol")) {
+        try {
+          const s = getStyle(el) as CSSStyleDeclaration & { webkitMaskImage?: string };
+          const oy = s.overflowY || s.overflow || "";
+          const clippedOverflow =
+            (oy === "hidden" || oy === "clip") &&
+            (el.clientHeight ?? 0) > 20 &&
+            (el.scrollHeight ?? 0) > (el.clientHeight ?? 0) + 2;
+          const mask = `${s.maskImage || ""} ${s.webkitMaskImage || ""}`;
+          const hasMaskFade = mask.includes("gradient(");
+          if (clippedOverflow || hasMaskFade) {
+            if (el.getAttribute(UNCLIP_ATTR) !== "1") {
+              el.setAttribute(UNCLIP_ATTR, "1");
+              marked++;
+            }
+          }
+        } catch {
+          /* detached / test stub */
+        }
+      }
+    }
+  }
+  return marked;
+}
+
 export default definePlugin({
   id: "thinkingPanel",
   name: "ThinkingPanel",
@@ -252,14 +326,15 @@ export default definePlugin({
     const clearMarks = () => {
       document.querySelectorAll(`[${CLEAN_BG_ATTR}]`).forEach((n) => n.removeAttribute(CLEAN_BG_ATTR));
       document.querySelectorAll(`[${CLEAN_PSEUDO_ATTR}]`).forEach((n) => n.removeAttribute(CLEAN_PSEUDO_ATTR));
+      document.querySelectorAll(`[${UNCLIP_ATTR}]`).forEach((n) => n.removeAttribute(UNCLIP_ATTR));
     };
     const sweep = (root: ParentNode = document) => {
-      if (ctx.settings.cleanBackground === false) return;
-      cleanThinkingGradients(root);
+      if (ctx.settings.cleanBackground !== false) cleanThinkingGradients(root);
+      if (ctx.settings.scrollableHistory !== false) unclipThinkingContainers(root);
     };
     const apply = () => {
       style.textContent = buildThinkingPanelCss(ctx.settings);
-      if (ctx.settings.cleanBackground === false) clearMarks();
+      if (ctx.settings.cleanBackground === false && ctx.settings.scrollableHistory === false) clearMarks();
       else sweep();
     };
     ctx.on("settings:thinkingPanel", apply);
@@ -279,7 +354,7 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
     ctx.setInterval(() => {
-      if (!document.hidden && ctx.settings.cleanBackground !== false && gemini.isGenerating()) {
+      if (!document.hidden && (ctx.settings.cleanBackground !== false || ctx.settings.scrollableHistory !== false) && gemini.isGenerating()) {
         sweep();
       }
     }, 1000);

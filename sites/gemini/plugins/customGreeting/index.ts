@@ -25,6 +25,28 @@ export function isLegacyOverwrittenGreetingPhrases(phrases: readonly string[]): 
   );
 }
 
+
+const SR_HEADING_RE = /^(?:conversation with gemini|和\s*gemini\s*的[对對][话話]|与\s*gemini\s*的[对對][话話])$/i;
+const EXCLUDED_HEADING_ANCESTOR_SEL =
+  "[data-sidenav-island-root], side-navigation-content, nav, [role='navigation'], [role='dialog'], #ggpp-layer, [data-chat-composer-dock], input-container";
+
+/** Return true only for a real, visible native home-screen greeting heading (never sr-only or nav/dialog headings). */
+export function isUsableNativeGreeting(el: Element | null | undefined): el is HTMLElement {
+  if (!el || !(el instanceof Object)) return false;
+  const h = el as HTMLElement;
+  if (h.classList?.contains("ggpp-greeting")) return false;
+  if (h.classList?.contains("sr-only") || h.classList?.contains("cdk-visually-hidden")) return false;
+  if (h.getAttribute?.("aria-hidden") === "true") return false;
+  if (typeof h.closest === "function" && h.closest(EXCLUDED_HEADING_ANCESTOR_SEL)) return false;
+  const txt = (h.textContent ?? "").replace(/\s+/g, " ").trim();
+  if (!txt || SR_HEADING_RE.test(txt)) return false;
+  if (typeof h.getBoundingClientRect === "function" && !h.classList?.contains("ggpp-greet-hidden")) {
+    const r = h.getBoundingClientRect();
+    if (r && r.width <= 1 && r.height <= 1) return false;
+  }
+  return true;
+}
+
 export default definePlugin({
   id: "customGreeting",
   name: "CustomGreeting",
@@ -154,8 +176,8 @@ export default definePlugin({
 
     ctx.cleanup(
       gemini.watch(gemini.SEL.greeting, (orig) => {
-        // Our own heading copies Gemini's classes for styling, so it matches the same selector: skip it.
-        if (orig.classList.contains("ggpp-greeting") || orig.previousElementSibling?.classList.contains("ggpp-greeting")) return;
+        // Skip our own heading and screen-reader-only headings like <h1 class="sr-only">Conversation with Gemini</h1>.
+        if (!isUsableNativeGreeting(orig) || orig.previousElementSibling?.classList.contains("ggpp-greeting")) return;
         const classes = [...orig.classList].filter((c) => !c.startsWith("ggpp-") && c !== "greeting-headline").join(" ");
         const view = h("h1", {
           class: `ggpp-greeting ${classes}${ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : ""}`,
@@ -206,24 +228,26 @@ export default definePlugin({
       lexicalPlaceholders.clear();
     });
 
-    // Island UI New Chat:
-    // - In Task mode ("Describe a task"), Gemini renders a native StyleX <h1> inside <main>
-    //   (e.g. "Let's cross something off your list", "Let's get to work") with no semantic class.
-    //   Hide that native <h1> and mount our styled replacement right before it.
-    // - In Chat mode ("Ask Gemini"), there is no native <h1>; mount .ggpp-greeting-island above <form>.
-    const SR_HEADING_RE = /^(?:conversation with gemini|和\s*gemini\s*的[对對][话話]|与\s*gemini\s*的[对對][话話])$/i;
-    const findIslandNativeHeading = (): HTMLElement | null => {
-      const main = document.querySelector("main") ?? document.body;
-      if (!main) return null;
-      for (const h1 of Array.from(main.querySelectorAll<HTMLElement>("h1"))) {
-        if (h1.classList.contains("ggpp-greeting")) continue;
-        if (h1.closest("[data-sidenav-island-root], nav, [role='navigation'], [role='dialog'], #ggpp-layer")) continue;
-        if (h1.classList.contains("sr-only") || h1.classList.contains("cdk-visually-hidden")) continue;
-        const txt = (h1.textContent ?? "").trim();
-        if (!txt || SR_HEADING_RE.test(txt)) continue;
-        const r = h1.getBoundingClientRect?.();
-        if (r && r.width <= 1 && r.height <= 1 && !h1.classList.contains("ggpp-greet-hidden")) continue;
-        return h1;
+    // Unified New Chat greeting sync (covers Island UI Chat/Task modes and Classic Angular UI Task/custom headings):
+    // - When a visible native heading (<h1>, <h2>, [role="heading"]) exists (e.g. "Let's cross something off your list"),
+    //   hide it and mount our styled replacement right before it.
+    // - When no native heading exists (e.g. Island UI Chat mode "Ask Gemini"), mount .ggpp-greeting-island above the composer form.
+    const findNativeHeading = (): HTMLElement | null => {
+      const roots = [
+        document.querySelector("modular-zero-state"),
+        document.querySelector("[data-chat-island-root]"),
+        document.querySelector("[data-chat-container]"),
+        document.querySelector("main"),
+        document.body,
+      ].filter((el): el is HTMLElement => !!el);
+      const seen = new Set<Element>();
+      for (const root of roots) {
+        for (const el of Array.from(root.querySelectorAll<HTMLElement>("h1, h2, [role='heading'], [class*='greeting-headline' i], [class*='greeting-title' i]"))) {
+          if (seen.has(el)) continue;
+          seen.add(el);
+          if (!isUsableNativeGreeting(el)) continue;
+          return el;
+        }
       }
       return null;
     };
@@ -243,22 +267,27 @@ export default definePlugin({
     };
     const syncIslandGreeting = () => {
       const isHome = gemini.route().isHome && gemini.messages().length === 0;
-      const hasLegacyNative = !!document.querySelector(gemini.SEL.greeting + ":not(.ggpp-greeting)");
-      if (!isHome || hasLegacyNative) {
+      if (!isHome) {
         clearIslandGreeting();
         return;
       }
-      const ed = gemini.editor();
-      if (!ed || ed.getAttribute("data-lexical-editor") !== "true") {
+      const hasManagedNative = Array.from(document.querySelectorAll<HTMLElement>(gemini.SEL.greeting)).some(
+        (el) => isUsableNativeGreeting(el) && el !== islandHiddenOrig && !!el.previousElementSibling?.classList.contains("ggpp-greeting"),
+      );
+      if (hasManagedNative) {
         clearIslandGreeting();
         return;
       }
-      const nativeH1 = findIslandNativeHeading();
-      if (nativeH1) {
-        if (islandHiddenOrig && islandHiddenOrig !== nativeH1) {
+      const nativeHeading = findNativeHeading();
+      if (nativeHeading) {
+        if (nativeHeading.previousElementSibling?.classList.contains("ggpp-greeting") && nativeHeading !== islandHiddenOrig) {
+          clearIslandGreeting();
+          return;
+        }
+        if (islandHiddenOrig && islandHiddenOrig !== nativeHeading) {
           islandHiddenOrig.classList.remove("ggpp-greet-hidden");
         }
-        const cs = getComputedStyle(nativeH1);
+        const cs = getComputedStyle(nativeHeading);
         if (!islandView) {
           islandView = h("h1", {
             class: `ggpp-greeting${ctx.settings.mode === "manual" && phrases.length > 1 ? " ggpp-clickable" : ""}`,
@@ -272,10 +301,10 @@ export default definePlugin({
           islandView.classList.remove("ggpp-greeting-island");
         }
         Object.assign(islandView.style, { font: cs.font, color: cs.color, letterSpacing: cs.letterSpacing, margin: cs.margin });
-        nativeH1.classList.add("ggpp-greet-hidden");
-        islandHiddenOrig = nativeH1;
-        if (islandView.nextElementSibling !== nativeH1) {
-          nativeH1.before(islandView);
+        nativeHeading.classList.add("ggpp-greet-hidden");
+        islandHiddenOrig = nativeHeading;
+        if (islandView.nextElementSibling !== nativeHeading) {
+          nativeHeading.before(islandView);
         }
         paint();
         return;
@@ -284,7 +313,8 @@ export default definePlugin({
         islandHiddenOrig.classList.remove("ggpp-greet-hidden");
         islandHiddenOrig = null;
       }
-      const form = ed.closest<HTMLElement>("form");
+      const ed = gemini.editor();
+      const form = ed?.closest<HTMLElement>("form") ?? ed?.closest<HTMLElement>("input-area-v2") ?? gemini.q<HTMLElement>("[data-chat-composer-dock] form");
       const anchor = form?.previousElementSibling?.classList.contains("ggpp-q-slot")
         ? (form.previousElementSibling as HTMLElement)
         : form;
@@ -313,7 +343,12 @@ export default definePlugin({
       }),
     );
     ctx.cleanup(
-      gemini.watch("main h1:not(.ggpp-greeting)", () => {
+      gemini.watch("main :is(h1, h2, [role='heading']):not(.ggpp-greeting)", () => {
+        syncIslandGreeting();
+      }),
+    );
+    ctx.cleanup(
+      gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`, () => {
         syncIslandGreeting();
       }),
     );

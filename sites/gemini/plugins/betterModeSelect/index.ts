@@ -125,6 +125,15 @@ export function alignModelMenuTarget(
   return true;
 }
 
+export function shouldHideNativeTrigger(opts: {
+  hideNativeTrigger: boolean;
+  chipCount: number;
+  barConnected: boolean;
+  barDirectlyBeforeHost: boolean;
+}): boolean {
+  return !!opts.hideNativeTrigger && opts.chipCount > 0 && opts.barConnected && opts.barDirectlyBeforeHost;
+}
+
 export default definePlugin({
   id: "betterModeSelect",
   name: "BetterModeSelect",
@@ -146,7 +155,12 @@ export default definePlugin({
     const ui = ctx.use<UiApi>("ui");
     let catalog = await ctx.data.get<Mode[]>("catalog", []);
     let pins = await ctx.data.get<string[]>("pins", []);
-    const bars = new Set<HTMLElement>();
+    interface ModeMount {
+      sw: HTMLElement;
+      host: HTMLElement;
+      bar: HTMLElement;
+    }
+    const mounts = new Map<HTMLElement, ModeMount>();
 
     ctx.css(`
       body.ggpp-ms-silent :is(.cdk-overlay-container, .cdk-overlay-pane, .cdk-overlay-popover, gem-menu, [role="menu"]:has([data-test-id^="bard-mode-option-"])) { opacity: 0 !important; pointer-events: none !important; }
@@ -159,8 +173,8 @@ export default definePlugin({
       .ggpp-ms-chip:hover { background: rgb(127 127 127 / 14%); }
       .ggpp-ms-chip[aria-pressed='true'] { color: #ff7a17; }
       .ggpp-ms-chip:focus-visible { outline: 2px solid var(--ggpp-accent); }
-      body.ggpp-ms-hide :is(bard-mode-switcher, [data-test-id="bard-mode-menu-button"]),
-      body.ggpp-ms-hide [data-chat-composer-dock] :is(div, span):has(> [data-test-id="bard-mode-menu-button"]:only-child):not(:has(.ggpp-ms, [data-chat-composer-dock])) { display: none !important; }
+      body.ggpp-ms-hide :is(bard-mode-switcher, .model-picker-container, [data-test-id="bard-mode-menu-button"], [data-testid="bard-mode-menu-button"])[data-ggpp-ms-hidden="1"],
+      body.ggpp-ms-hide [data-chat-composer-dock] :is(div, span):has(> :is([data-test-id="bard-mode-menu-button"], [data-testid="bard-mode-menu-button"])[data-ggpp-ms-hidden="1"]:only-child):not(:has(.ggpp-ms, [data-chat-composer-dock])) { display: none !important; }
       body.ggpp-ms-no-chevron [data-test-id="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="arrow"],
       body.ggpp-ms-no-chevron button[data-test-id="bard-mode-menu-button"] mat-icon[fonticon*="expand"],
@@ -354,8 +368,53 @@ export default definePlugin({
       setTimeout(render, 300);
     }
 
+    function clearHiddenMark(el: HTMLElement | null | undefined) {
+      if (el?.getAttribute("data-ggpp-ms-hidden") === "1") {
+        el.removeAttribute("data-ggpp-ms-hidden");
+      }
+    }
+
+    /** Ensure every tracked switcher still has its chip bar mounted directly before it and accurate hide state. */
+    function syncMounts() {
+      const list = pins.map((p) => catalog.find((m) => m.id === p)).filter((m): m is Mode => !!m);
+      let anyHidden = false;
+      for (const [sw, mount] of Array.from(mounts.entries())) {
+        if (!sw.isConnected) {
+          clearHiddenMark(mount.host);
+          clearHiddenMark(sw);
+          mount.bar.remove();
+          mounts.delete(sw);
+          continue;
+        }
+        const nextHost = sw.closest<HTMLElement>(".model-picker-container") ?? sw;
+        if (nextHost !== mount.host) {
+          clearHiddenMark(mount.host);
+          mount.host = nextHost;
+        }
+        if (mount.host.parentElement && (!mount.bar.isConnected || mount.host.previousElementSibling !== mount.bar)) {
+          mount.host.before(mount.bar);
+        }
+        const hideThis = shouldHideNativeTrigger({
+          hideNativeTrigger: !!ctx.settings.hideNativeTrigger,
+          chipCount: mount.bar.childElementCount,
+          barConnected: mount.bar.isConnected,
+          barDirectlyBeforeHost: mount.host.previousElementSibling === mount.bar,
+        });
+        if (hideThis && list.length > 0) {
+          mount.host.setAttribute("data-ggpp-ms-hidden", "1");
+          sw.setAttribute("data-ggpp-ms-hidden", "1");
+          anyHidden = true;
+        } else {
+          clearHiddenMark(mount.host);
+          clearHiddenMark(sw);
+        }
+      }
+      document.body.classList.toggle("ggpp-ms-hide", anyHidden);
+    }
+
     /** Cheap update of which chip is active, without rebuilding the chips. */
     function syncActive() {
+      syncMounts();
       for (const chip of document.querySelectorAll<HTMLElement>(".ggpp-ms-chip")) {
         const m = catalog.find((x) => x.id === chip.dataset.mode);
         if (m) chip.setAttribute("aria-pressed", String(isCurrent(m)));
@@ -368,7 +427,7 @@ export default definePlugin({
       document.body.classList.toggle("ggpp-ms-no-chevron", ctx.settings.hideTriggerChevron);
       markTriggerChevrons(trigger());
       document.body.classList.toggle("ggpp-ms-compact-menu", ctx.settings.compactMenuWidth);
-      bars.forEach((bar) =>
+      for (const { bar } of mounts.values()) {
         bar.replaceChildren(
           ...list.map((m) =>
             h(
@@ -387,35 +446,44 @@ export default definePlugin({
               m.name,
             ),
           ),
-        ),
-      );
-      const hasMountedChips = list.length > 0 && [...bars].some((bar) => bar.isConnected && bar.childElementCount > 0);
-      document.body.classList.toggle("ggpp-ms-hide", !!ctx.settings.hideNativeTrigger && hasMountedChips);
+        );
+      }
+      syncMounts();
     }
 
     ctx.cleanup(
       gemini.watch(`bard-mode-switcher, ${gemini.SEL.modeButton}`, (sw) => {
         if (!sw.matches("bard-mode-switcher") && sw.closest("bard-mode-switcher")) return;
-        const host = sw.closest(".model-picker-container") ?? sw;
+        const host = sw.closest<HTMLElement>(".model-picker-container") ?? sw;
         const bar = h("span", { class: "ggpp-ms" });
         host.before(bar);
-        bars.add(bar);
+        const mount: ModeMount = { sw, host, bar };
+        mounts.set(sw, mount);
         markTriggerChevrons(sw);
         render();
-        // Keep the active chip in sync with the picker label.
-        // Gemini may swap the whole button when the model changes, so watch the switcher subtree.
+        // Keep the active chip in sync with the picker label and re-attach bar if React/Angular reconciles it away on send.
         const mo = new MutationObserver(() => {
           markTriggerChevrons(sw);
           void nextFrame(syncActive);
         });
         mo.observe(sw, { attributes: true, attributeFilter: ["aria-label"], childList: true, subtree: true, characterData: true });
+        if (host.parentElement) {
+          mo.observe(host.parentElement, { childList: true });
+        }
         return () => {
           mo.disconnect();
+          clearHiddenMark(mount.host);
+          clearHiddenMark(sw);
           bar.remove();
-          bars.delete(bar);
+          mounts.delete(sw);
+          syncMounts();
         };
       }),
     );
+    ctx.on("gemini:send", () => void nextFrame(syncActive));
+    ctx.on("gemini:response-start", () => void nextFrame(syncActive));
+    ctx.on("gemini:response-end", () => void nextFrame(syncActive));
+    ctx.on("gemini:route", () => void nextFrame(syncActive));
     ctx.cleanup(() => document.body.classList.remove("ggpp-ms-hide", "ggpp-ms-silent", "ggpp-ms-no-chevron", "ggpp-ms-compact-menu"));
     ctx.on("settings:betterModeSelect", render);
     render();

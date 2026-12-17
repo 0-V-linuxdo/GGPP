@@ -104,7 +104,7 @@ describe("noStarters", () => {
 
   test("CSS collapses starter-only rows while guarding composer, greeting, and mixed containers", () => {
     expect(NO_STARTERS_CSS).toContain(
-      "div:not(:has([data-chat-composer-dock], input-container, h1, .ggpp-greeting)):has(> :is(",
+      "div:not(:has([data-chat-composer-dock], input-container, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, h1, .ggpp-greeting)):has(> :is(",
     );
     expect(NO_STARTERS_CSS).toContain(")):not(:has(> :not(:is(");
   });

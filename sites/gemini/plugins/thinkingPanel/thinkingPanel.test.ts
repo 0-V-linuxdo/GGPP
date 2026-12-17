@@ -5,6 +5,8 @@ import {
   CLEAN_PSEUDO_ATTR,
   cleanThinkingGradients,
   normalizeExpandedMaxHeight,
+  UNCLIP_ATTR,
+  unclipThinkingContainers,
 } from "./index";
 
 describe("thinkingPanel", () => {
@@ -103,5 +105,44 @@ describe("thinkingPanel", () => {
     expect(css).toContain('[data-testid="chat-turn-thinking"]:has([aria-expanded="true"]) > :not(:first-child) > :only-child');
     expect(css).toContain("overflow-y: visible !important;");
     expect(css).toContain("max-height: none !important;");
+  });
+
+  it("unclips inner hidden/masked wrappers inside open streaming thinking panels while leaving collapsed panels untouched", () => {
+    const makeNode = (opts: { height: number; clientHeight?: number; scrollHeight?: number; children?: unknown[] }) => {
+      const attrs = new Map<string, string>();
+      return {
+        clientHeight: opts.clientHeight ?? opts.height,
+        scrollHeight: opts.scrollHeight ?? opts.height,
+        children: opts.children ?? [],
+        getBoundingClientRect: () => ({ height: opts.height }),
+        getAttribute: (k: string) => attrs.get(k) ?? null,
+        setAttribute: (k: string, v: string) => attrs.set(k, v),
+        removeAttribute: (k: string) => attrs.delete(k),
+        querySelectorAll: () => opts.children ?? [],
+      };
+    };
+
+    const clippedInner = makeNode({ height: 120, clientHeight: 120, scrollHeight: 480 });
+    const maskedInner = makeNode({ height: 120, clientHeight: 120, scrollHeight: 120 });
+    const openBody = makeNode({ height: 320, children: [clippedInner, maskedInner] });
+    const header = makeNode({ height: 32 });
+    const openHost = makeNode({ height: 360, children: [header, openBody] });
+
+    const collapsedInner = makeNode({ height: 0, clientHeight: 0, scrollHeight: 300 });
+    collapsedInner.setAttribute(UNCLIP_ATTR, "1");
+    const collapsedBody = makeNode({ height: 0, children: [collapsedInner] });
+    const collapsedHost = makeNode({ height: 32, children: [header, collapsedBody] });
+
+    const root = { querySelectorAll: () => [openHost, collapsedHost] } as unknown as ParentNode;
+    const fakeStyle = ((el: unknown) => {
+      if (el === clippedInner) return { overflowY: "hidden", overflow: "hidden", maskImage: "none" };
+      if (el === maskedInner) return { overflowY: "visible", overflow: "visible", maskImage: "linear-gradient(transparent, black)" };
+      return { overflowY: "visible", overflow: "visible", maskImage: "none" };
+    }) as unknown as typeof getComputedStyle;
+
+    expect(unclipThinkingContainers(root, fakeStyle)).toBe(2);
+    expect(clippedInner.getAttribute(UNCLIP_ATTR)).toBe("1");
+    expect(maskedInner.getAttribute(UNCLIP_ATTR)).toBe("1");
+    expect(collapsedInner.getAttribute(UNCLIP_ATTR)).toBeNull();
   });
 });

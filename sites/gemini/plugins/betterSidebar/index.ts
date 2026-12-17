@@ -394,13 +394,13 @@ export default definePlugin({
         s.titleRowHover
           ? `@media (min-width: 48rem) {
         ${gemini.SEL.sidenav} .expandable-section-header-actions,
-        [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus) { opacity: 0; transition: opacity .15s; }
+        [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus):not(:has(button[aria-expanded])) { opacity: 0; transition: opacity .15s; }
         ${gemini.SEL.sidenav} expandable-section:is(:hover, :focus-within) .expandable-section-header-actions,
         ${gemini.SEL.sidenav} .expandable-section-header-actions:has([aria-expanded='true']),
-        [data-sidenav-island-root] :is(div, section):has(> :is(div, span) > .ggpp-sb-plus):is(:hover, :focus-within) :is(div, span):has(> .ggpp-sb-plus),
-        [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus):is(:hover, :focus-within, :has([aria-expanded='true'])) { opacity: 1; }
+        [data-sidenav-island-root] :is(div, section):has(> :is(div, span) > .ggpp-sb-plus):is(:hover, :focus-within) :is(div, span):has(> .ggpp-sb-plus):not(:has(button[aria-expanded])),
+        [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus):not(:has(button[aria-expanded])):is(:hover, :focus-within, :has([aria-expanded='true'])) { opacity: 1; }
       }
-      @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions, [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus) { transition: none; } }`
+      @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions, [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus):not(:has(button[aria-expanded])) { transition: none; } }`
           : ""
       }
       .ggpp-sb-plus { all: unset; pointer-events: auto; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: inherit; }
@@ -489,7 +489,7 @@ export default definePlugin({
       // Island UI chats header: mount '+' next to the Filter button (filter_alt) in [data-sidenav-island-root].
       const ISLAND_FILTER_BTN_SEL = [
         "[data-sidenav-island-root] button[aria-label='Filter' i]",
-        "[data-sidenav-island-root] button[aria-label*='Filter' i][aria-haspopup='menu']",
+        "[data-sidenav-island-root] button[aria-label*='Filter' i]",
         "[data-sidenav-island-root] button[aria-label*='篩選']",
         "[data-sidenav-island-root] button[aria-label*='筛选']",
       ].join(", ");
