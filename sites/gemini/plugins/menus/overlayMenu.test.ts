@@ -153,7 +153,8 @@ test("source and userscript skip nested CDK overlay menus", () => {
   expect(js).toContain("pointerover");
   expect(js).not.toContain('if (other.querySelector(".ggpp-native-item")) return true;');
   expect(js).not.toContain("if (controls) continue");
-  expect(js).toMatch(/@version\s+0\.2\.185/);
+  const pkgVersion = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")).version as string;
+  expect(js).toMatch(new RegExp(`@version\\s+${pkgVersion.replace(/\./g, "\\.")}`));
   expect(js).not.toMatch(/@version\s+0\.2\.43/);
   expect(js).not.toMatch(/@version\s+0\.2\.42/);
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);

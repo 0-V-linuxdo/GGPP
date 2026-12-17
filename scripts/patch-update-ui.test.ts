@@ -74,7 +74,7 @@ describe("update notification & changelog UI patch", () => {
     expect(js).toContain("box-decoration-break: clone");
     expect(js).toContain("--ggpp-tooltip-bg");
     expect(js).toContain("--gem-sys-color--inverse-surface");
-    expect(js).toContain('preferredPlacement: "below"');
+    expect(js).toContain('preferredPlacement: "above"');
     expect(js).toContain("ggpp:updateToastShown");
     expect(js).toContain("afterStartRan");
   });

@@ -186,7 +186,8 @@ test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for 
   expect(js).toContain('I3.list, "list"');
   expect(js).not.toContain("[I3.ggpp");
   expect(js).not.toContain("if (host && name)");
-  expect(js).toMatch(/@version\s+0\.2\.185/);
+  const pkgVersion = JSON.parse(readFileSync(resolve(ROOT, "package.json"), "utf8")).version as string;
+  expect(js).toMatch(new RegExp(`@version\\s+${pkgVersion.replace(/\./g, "\\.")}`));
   expect(js).not.toMatch(/@version\s+0\.2\.43/);
   expect(js).not.toMatch(/@version\s+0\.2\.42/);
   expect(js).toMatch(/@updateURL\s+https:\/\/raw\.githubusercontent\.com\/0-V-linuxdo\/GGPP\/main\/userscript\/GGPP\.user\.js/);

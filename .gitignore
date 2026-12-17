@@ -1,9 +1,6 @@
 node_modules/
 .build-deps/
 dist/
-dist-dev/
-dist-next/
-acceptance/
 coverage/
 .cache/
 .DS_Store

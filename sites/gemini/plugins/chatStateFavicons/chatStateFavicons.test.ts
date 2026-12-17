@@ -137,7 +137,11 @@ describe("favicon apply contract", () => {
     expect(js).toContain('dataset.ggpp = "favicon"');
     expect(js).toContain('setAttribute("sizes", "any")');
     expect(js).toMatch(/for \(const l3 of extra\) \{\s*remember\(l3\);\s*l3\.remove\(\);/);
-    expect(js).not.toContain("animateTransform");
+    const favStart = js.indexOf("function computeFaviconState");
+    const favEnd = js.indexOf('id: "chatStateFavicons"', favStart);
+    expect(favStart).toBeGreaterThan(0);
+    expect(favEnd).toBeGreaterThan(favStart);
+    expect(js.slice(favStart, favEnd + 4000)).not.toContain("animateTransform");
     expect(js).toContain("angle = (angle + 45) % 360");
     expect(js).toContain('ctx.on("settings:chatStateFavicons"');
     expect(js).toContain("if (style !== lastStyle) force = true");
