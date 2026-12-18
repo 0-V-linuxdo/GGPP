@@ -16,6 +16,7 @@ import type { ConnectorIconsApi } from "../connectorIcons";
 import { resolveConnectorIcon, type ConnectorIconLookupContext } from "../connectorIcons/registry";
 import { renderResolvedConnectorIcon } from "../connectorIcons/render";
 import type { ChatBarApi } from "../chatBar";
+import type { CustomInstructionsApi } from "../customInstructions";
 import { isActionableSendButton, type GeminiApi } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
@@ -169,10 +170,16 @@ export async function bindLexicalConnectors({
     return pred();
   };
 
-  const clearEditor = async () => {
-    if (!normEditorText(gemini.editorText())) return;
-    gemini.setEditorText("");
-    await waitUntil(() => !normEditorText(gemini.editorText()), 500, 30);
+  const isEditorCleared = () =>
+    !normEditorText(gemini.editorText()) && readEditorChipNames(editor).length === 0;
+
+  const clearEditor = async (): Promise<boolean> => {
+    if (isEditorCleared()) return true;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      gemini.setEditorText("");
+      if (await waitUntil(isEditorCleared, 350, 25)) return true;
+    }
+    return isEditorCleared();
   };
 
   const dismissPopup = () => {
@@ -242,11 +249,13 @@ export async function bindLexicalConnectors({
     dismissPopup();
     if (!preserveExistingChips && raw.trim()) {
       const expectedRaw = normEditorText(raw);
-      gemini.setEditorText(`\n${raw}`, true);
-      const okAppend = await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 450, 30);
-      if (!okAppend) {
-        gemini.setEditorText(`\n${raw}`, true, { skipPaste: true });
-        await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 350, 30);
+      if (!normEditorText(gemini.editorText()).includes(expectedRaw)) {
+        gemini.setEditorText(`\n${raw}`, true);
+        const okAppend = await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 450, 30);
+        if (!okAppend && !normEditorText(gemini.editorText()).includes(expectedRaw)) {
+          gemini.setEditorText(`\n${raw}`, true, { skipPaste: true });
+          await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 350, 30);
+        }
       }
     }
     return { usedChips: true, boundCount };
@@ -259,7 +268,7 @@ export async function bindLexicalConnectors({
   await clearEditor();
   gemini.setEditorText(expanded);
   const okPaste = await waitUntil(() => normEditorText(gemini.editorText()) === expectedExpanded, 500, 30);
-  if (!okPaste) {
+  if (!okPaste && normEditorText(gemini.editorText()) !== expectedExpanded) {
     await clearEditor();
     gemini.setEditorText(expanded, false, { skipPaste: true });
     await waitUntil(() => normEditorText(gemini.editorText()) === expectedExpanded, 400, 30);
@@ -605,20 +614,25 @@ export default definePlugin({
 
     function intercept(e: Event): boolean {
       if (e.defaultPrevented || paused || bypass || inFlight) return false;
+      if (document.documentElement.dataset.ggppCiSending === "1") return false;
       const list = selectedFor(keyFor());
       if (!list.length) return false;
       if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
-      const raw = gemini.editorText();
-      if (!raw.trim()) return false;
+      const rawDraft = gemini.editorText();
+      if (!rawDraft.trim()) return false;
+      const convKey = keyFor();
+      const raw = ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawDraft, convKey) ?? rawDraft;
       const existingChips = readEditorChipNames(gemini.editor());
       const missing = list.filter((c) => !hasConnectorMention(raw, c, existingChips));
-      const expanded = applyConnectors(raw, keyFor(), existingChips);
+      const expanded = applyConnectors(raw, convKey, existingChips);
       if (expanded === raw || !missing.length) return false;
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
       const ed = gemini.editor();
-      const isLexical = !!ed?.hasAttribute?.("data-lexical-editor");
+      const isLexical =
+        !!ed?.hasAttribute?.("data-lexical-editor") ||
+        (ed?.getAttribute?.("data-test-id") === "prompt-input" && !!ed?.closest?.("[data-chat-composer-dock]"));
       const hasEditorText = () => normEditorText(gemini.editorText()).length > 0;
       if (!isLexical) {
         gemini.setEditorText(expanded);
@@ -671,7 +685,7 @@ export default definePlugin({
                 await sleep(30);
               }
             }
-            gemini.setEditorText(raw);
+            gemini.setEditorText(rawDraft);
             ui.toast({
               title: isZhLocale() ? "自动附带连接器发送失败" : "Couldn't send with auto connectors",
               body: isZhLocale() ? "发送按钮未在超时前就绪，已恢复原文本。" : "Send button did not become ready in time.",

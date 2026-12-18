@@ -85,7 +85,8 @@ export default definePlugin({
     let bypass = false;
     let inFlight = false;
     function intercept(e: Event) {
-      if (bypass || inFlight || !e.isTrusted) return false;
+      if (e.defaultPrevented || bypass || inFlight || !e.isTrusted) return false;
+      if (document.documentElement.dataset.ggppAcSending === "1") return false;
       if (gemini.isGenerating()) return false;
       const raw = gemini.editorText();
       const text = raw.trim();
@@ -95,12 +96,18 @@ export default definePlugin({
       e.stopImmediatePropagation();
       inFlight = true;
       const ed = gemini.editor();
-      const isLexical = !!ed?.hasAttribute?.("data-lexical-editor");
-      const hasEditorText = () =>
-        gemini
-          .editorText()
-          .replace(/[\u00a0\u200b-\u200d\ufeff]/g, " ")
-          .trim().length > 0;
+      const isLexical =
+        !!ed?.hasAttribute?.("data-lexical-editor") ||
+        (ed?.getAttribute?.("data-test-id") === "prompt-input" && !!ed?.closest?.("[data-chat-composer-dock]"));
+      const norm = (s: string) =>
+        s
+          .replace(/\r\n?/g, "\n")
+          .replace(/\u00a0/g, " ")
+          .replace(/[\u200b-\u200d\ufeff]/g, "")
+          .replace(/^[ \t]+$/gm, "")
+          .trim();
+      const hasEditorText = () => norm(gemini.editorText()).length > 0;
+      const expectedExpanded = norm(expanded);
       if (!isLexical) {
         gemini.setEditorText(expanded);
       }
@@ -116,6 +123,24 @@ export default definePlugin({
               }
             }
             gemini.setEditorText(expanded);
+            const pasteEnd = Date.now() + 500;
+            while (Date.now() < pasteEnd && norm(gemini.editorText()) !== expectedExpanded) {
+              await sleep(30);
+            }
+            if (norm(gemini.editorText()) !== expectedExpanded) {
+              if (hasEditorText()) {
+                gemini.setEditorText("");
+                const clearRetryEnd = Date.now() + 400;
+                while (Date.now() < clearRetryEnd && hasEditorText()) {
+                  await sleep(30);
+                }
+              }
+              gemini.setEditorText(expanded, false, { skipPaste: true });
+              const biEnd = Date.now() + 400;
+              while (Date.now() < biEnd && norm(gemini.editorText()) !== expectedExpanded) {
+                await sleep(30);
+              }
+            }
           }
           await sleep(80);
           const end = Date.now() + 2000;
@@ -123,7 +148,27 @@ export default definePlugin({
             await sleep(40);
           }
           bypass = true;
-          const sent = gemini.send();
+          document.documentElement.dataset.ggppCiSending = "1";
+          let sent = gemini.send();
+          if (!sent && isLexical && ed) {
+            ed.focus?.();
+            ed.dispatchEvent(
+              new KeyboardEvent("keydown", {
+                key: "Enter",
+                code: "Enter",
+                keyCode: 13,
+                which: 13,
+                bubbles: true,
+                cancelable: true,
+              }),
+            );
+            const enterEnd = Date.now() + 500;
+            while (Date.now() < enterEnd && hasEditorText() && !gemini.isGenerating()) {
+              await sleep(40);
+            }
+            sent = !hasEditorText() || gemini.isGenerating();
+          }
+          delete document.documentElement.dataset.ggppCiSending;
           bypass = false;
           if (!sent) {
             if (isLexical && hasEditorText()) {
@@ -137,6 +182,7 @@ export default definePlugin({
             ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I.scroll });
           }
         } finally {
+          delete document.documentElement.dataset.ggppCiSending;
           bypass = false;
           inFlight = false;
         }

@@ -1,3 +1,10 @@
+## 0.2.198
+
+- **AutoConnectors, Gemini Adapter, EditMentions, CustomInstructions & BetterQueue (Fix 3x Message Duplication on Neon Island Lexical Composer)**:
+  - Eliminate the 3-tier synchronous fallback cascade in `setEditorElementText` (`sites/gemini/plugins/gemini/index.ts`): Neon Island UI's Lexical editor (`[data-lexical-editor="true"]`) accepts `execCommand("insertText")`, synthetic `beforeinput("insertText")`, and synthetic `input("insertText")` and commits all three on deferred microtasks (`0ms` synchronous DOM stays unchanged), which previously caused every `{ skipPaste: true }` or non-paste write to queue all 3 insertions sequentially and repeat outgoing messages 3 times (`msgmsgmsg`) while also turning the `"@"` popup trigger into `"@@@"` (breaking mention popup matching).
+  - Dispatch `beforeinput("insertText")` first on Lexical editors and stop immediately whenever `evt.defaultPrevented` is `true` (or `execCommand("insertText")` returns `true`), preserving multiline `\n` breaks and opening `#at-mentions-v2-panel` cleanly with a single `"@"`; resolve Main-World `unsafeWindow` event/DataTransfer constructors when matching `ed.ownerDocument`, collapse `append` selections inside the last `<p>` (with `selectionchange` notification), and broaden `isLexical` to `[data-test-id="prompt-input"]` inside `[data-chat-composer-dock]`.
+  - Harden `bindLexicalConnectors` (`autoConnectors`) with chip-aware `clearEditor()` retry verification, idempotent append/fallback guards, and `CustomInstructionsApi.apply()` composition (preserving `rawDraft` on rollback); add matching `defaultPrevented` single-dispatch guards in `EditMentions.applyContentEditableCompletion` and `syncFromMainComposer`, verify Lexical reconciliation + `ggppCiSending` bypass in `CustomInstructions`, and honor `ggppAcSending`/`ggppCiSending` on `BetterQueue`'s `window` capture `keydown` listener.
+
 ## 0.2.197
 
 - **PreferTask (Reliable New-Chat Task Selection Across Neon Island & Legacy UIs)**:

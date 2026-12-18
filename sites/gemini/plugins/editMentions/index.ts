@@ -456,9 +456,24 @@ export function applyContentEditableCompletion(root: HTMLElement, token: ActiveA
         data: inserted,
       });
       root.dispatchEvent(beforeEvt);
-      applied = (root.textContent ?? "") !== beforeFull;
+      applied = beforeEvt.defaultPrevented || (root.textContent ?? "") !== beforeFull;
     } catch {
       applied = false;
+    }
+
+    if (!applied) {
+      try {
+        const insertEvt = new InputEvent("beforeinput", {
+          bubbles: true,
+          cancelable: true,
+          inputType: "insertText",
+          data: inserted,
+        });
+        root.dispatchEvent(insertEvt);
+        applied = insertEvt.defaultPrevented || (root.textContent ?? "") !== beforeFull;
+      } catch {
+        applied = false;
+      }
     }
 
     if (!applied && typeof ClipboardEvent === "function") {
@@ -471,7 +486,7 @@ export function applyContentEditableCompletion(root: HTMLElement, token: ActiveA
           ...(dt ? { clipboardData: dt } : {}),
         });
         root.dispatchEvent(pasteEvt);
-        applied = (root.textContent ?? "") !== beforeFull;
+        applied = pasteEvt.defaultPrevented || (root.textContent ?? "") !== beforeFull;
       } catch {
         applied = false;
       }
@@ -480,7 +495,7 @@ export function applyContentEditableCompletion(root: HTMLElement, token: ActiveA
     if (!applied) {
       try {
         const ok = document.execCommand?.("insertText", false, inserted) ?? false;
-        applied = ok && (root.textContent ?? "") !== beforeFull;
+        applied = ok || (root.textContent ?? "") !== beforeFull;
       } catch {
         applied = false;
       }
@@ -804,22 +819,28 @@ export default definePlugin({
       try {
         const isLexicalEditor = editor.hasAttribute?.("data-lexical-editor") ?? false;
         editor.focus();
-        document.execCommand?.("insertText", false, "@");
-        if (!(editor.textContent ?? "").includes("@")) {
-          if (isLexicalEditor) {
-            try {
-              editor.dispatchEvent(
-                new InputEvent("beforeinput", {
-                  bubbles: true,
-                  cancelable: true,
-                  inputType: "insertText",
-                  data: "@",
-                }),
-              );
-            } catch {
-              /* ignore */
-            }
-          } else {
+        if (isLexicalEditor && typeof gemini.setEditorText === "function") {
+          gemini.setEditorText("@", false, { skipPaste: true });
+        } else if (isLexicalEditor) {
+          let handled = false;
+          try {
+            const evt = new InputEvent("beforeinput", {
+              bubbles: true,
+              cancelable: true,
+              inputType: "insertText",
+              data: "@",
+            });
+            editor.dispatchEvent(evt);
+            handled = evt.defaultPrevented || (editor.textContent ?? "").includes("@");
+          } catch {
+            handled = false;
+          }
+          if (!handled) {
+            document.execCommand?.("insertText", false, "@");
+          }
+        } else {
+          document.execCommand?.("insertText", false, "@");
+          if (!(editor.textContent ?? "").includes("@")) {
             editor.textContent = "@";
             editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
           }

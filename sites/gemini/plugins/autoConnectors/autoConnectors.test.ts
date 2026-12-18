@@ -327,4 +327,240 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(pasteAttempts).toBe(1);
     expect(editorText).toBe("@CustomMcp\nhello world");
   });
+
+  test("bindLexicalConnectors + setEditorElementText never duplicates message 3x on microtask-deferred Lexical editors (chip & fallback paths)", async () => {
+    const { extractEditorText, setEditorElementText } = await import("../gemini/index");
+
+    const makeAsyncLexicalEnv = (withPopupConnector: boolean) => {
+      let currentText = "原始消息内容\n第二行";
+      let chipLabel = "";
+      let popupOpen = false;
+      const listeners = new Map<string, Array<(e: any) => void>>();
+
+      const para = {
+        tagName: "P",
+        nodeType: 1,
+        get childNodes() {
+          const nodes: any[] = [];
+          if (chipLabel) {
+            nodes.push({
+              nodeType: 1,
+              tagName: "SPAN",
+              textContent: chipLabel,
+              hasAttribute: (n: string) => n === "data-at-mention-chip",
+              getAttribute: (n: string) => (n === "data-at-mention-chip" ? "true" : null),
+              classList: { contains: () => false },
+              childNodes: [{ nodeType: 3, textContent: chipLabel }],
+            });
+          }
+          if (currentText) {
+            nodes.push({ nodeType: 3, textContent: currentText });
+          }
+          return nodes;
+        },
+      };
+
+      const doc: any = {
+        defaultView: {
+          InputEvent: class {
+            type: string;
+            inputType?: string;
+            data?: string;
+            defaultPrevented = false;
+            constructor(type: string, init?: any) {
+              this.type = type;
+              this.inputType = init?.inputType;
+              this.data = init?.data;
+            }
+            preventDefault() {
+              this.defaultPrevented = true;
+            }
+          },
+          Event: class {
+            type: string;
+            defaultPrevented = false;
+            constructor(type: string) {
+              this.type = type;
+            }
+            preventDefault() {
+              this.defaultPrevented = true;
+            }
+          },
+          ClipboardEvent: null,
+          DataTransfer: null,
+          getSelection: () => ({
+            removeAllRanges() {},
+            addRange() {},
+          }),
+        },
+        createRange: () => ({
+          selectNodeContents() {},
+          collapse() {},
+        }),
+        dispatchEvent: () => true,
+        execCommand: (cmd: string, _ui?: boolean, val?: string) => {
+          if (cmd === "insertText") {
+            queueMicrotask(() => {
+              currentText += val ?? "";
+            });
+            return true;
+          }
+          return true;
+        },
+      };
+
+      const editor: any = {
+        tagName: "DIV",
+        nodeType: 1,
+        ownerDocument: doc,
+        get textContent() {
+          return `${chipLabel}${currentText}`;
+        },
+        get childNodes() {
+          return [para];
+        },
+        getAttribute: (n: string) => (n === "data-lexical-editor" ? "true" : null),
+        hasAttribute: (n: string) => n === "data-lexical-editor",
+        focus() {},
+        querySelector: (sel: string) => (sel === "p" ? para : null),
+        querySelectorAll: (sel: string) => {
+          if (sel === "p") return [para];
+          if (sel.includes("[data-at-mention-chip]") && chipLabel) {
+            return [
+              {
+                textContent: chipLabel,
+                getAttribute: (n: string) => (n === "data-at-mention-chip" ? "true" : null),
+                querySelector: () => null,
+              },
+            ];
+          }
+          return [];
+        },
+        addEventListener(type: string, fn: (e: any) => void) {
+          const arr = listeners.get(type) ?? [];
+          arr.push(fn);
+          listeners.set(type, arr);
+        },
+        dispatchEvent(evt: any) {
+          for (const fn of listeners.get(evt.type) ?? []) fn(evt);
+          return !evt.defaultPrevented;
+        },
+      };
+
+      // Mirrors live Neon Island UI Lexical: beforeinput & input queue microtask updates!
+      editor.addEventListener("beforeinput", (evt: any) => {
+        if (evt.inputType === "deleteContentBackward") {
+          evt.preventDefault();
+          queueMicrotask(() => {
+            currentText = "";
+            chipLabel = "";
+            popupOpen = false;
+          });
+        } else if (evt.inputType === "insertText" && typeof evt.data === "string") {
+          evt.preventDefault();
+          const data = evt.data;
+          queueMicrotask(() => {
+            currentText += data;
+            // Popup only opens on a single "@", NOT "@@@"!
+            popupOpen = currentText === "@";
+          });
+        }
+      });
+      editor.addEventListener("input", (evt: any) => {
+        if (evt.inputType === "insertText" && typeof evt.data === "string") {
+          const data = evt.data;
+          queueMicrotask(() => {
+            currentText += data;
+          });
+        }
+      });
+
+      const connectorBtn = {
+        tagName: "BUTTON",
+        id: "at-mentions-v2-item-0",
+        className: "",
+        classList: { contains: () => false },
+        textContent: "Webcodex",
+        disabled: false,
+        getAttribute: (n: string) => (n === "aria-label" ? "Webcodex, Code tools" : null),
+        closest: () => null,
+        querySelector: () => null,
+        click() {
+          chipLabel = "@Webcodex";
+          currentText = " ";
+          popupOpen = false;
+        },
+      };
+
+      const popup = {
+        tagName: "DIV",
+        id: "at-mentions-v2-panel",
+        className: "",
+        textContent: "Connectors Webcodex",
+        getAttribute: () => null,
+        closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+        querySelector: () => null,
+        querySelectorAll: () => (withPopupConnector ? [connectorBtn] : []),
+      };
+
+      const root = {
+        querySelectorAll: () => (popupOpen ? [popup] : []),
+      } as unknown as ParentNode;
+
+      const gemini = {
+        editorText: () => extractEditorText(editor as unknown as Element),
+        setEditorText: (t: string, append?: boolean, opts?: { skipPaste?: boolean }) =>
+          setEditorElementText(editor as unknown as HTMLElement, t, append, opts),
+      };
+
+      return { editor, root, gemini };
+    };
+
+    // Case 1: Connector present in #at-mentions-v2-panel -> binds real chip + 1x message (not 3x!)
+    let clock1 = 0;
+    const env1 = makeAsyncLexicalEnv(true);
+    const res1 = await bindLexicalConnectors({
+      editor: env1.editor,
+      raw: "原始消息内容\n第二行",
+      missing: ["Webcodex"],
+      existingChips: [],
+      gemini: env1.gemini,
+      root: env1.root,
+      checkVisible: () => true,
+      sleepFn: async (ms) => {
+        clock1 += ms;
+        await Promise.resolve();
+      },
+      nowFn: () => clock1,
+    });
+    await Promise.resolve();
+    expect(res1).toEqual({ usedChips: true, boundCount: 1 });
+    const final1 = env1.gemini.editorText();
+    expect(final1.match(/原始消息内容/g)?.length).toBe(1);
+    expect(final1).toContain("@Webcodex");
+    expect(final1).toContain("原始消息内容\n第二行");
+
+    // Case 2: Unlisted connector fallback -> writes "@CustomOffline\n原始消息内容\n第二行" strictly ONCE (not 3x!)
+    let clock2 = 0;
+    const env2 = makeAsyncLexicalEnv(false);
+    const res2 = await bindLexicalConnectors({
+      editor: env2.editor,
+      raw: "原始消息内容\n第二行",
+      missing: ["CustomOffline"],
+      existingChips: [],
+      gemini: env2.gemini,
+      root: env2.root,
+      checkVisible: () => true,
+      sleepFn: async (ms) => {
+        clock2 += ms;
+        await Promise.resolve();
+      },
+      nowFn: () => clock2,
+    });
+    await Promise.resolve();
+    expect(res2).toEqual({ usedChips: false, boundCount: 0 });
+    const final2 = env2.gemini.editorText();
+    expect(final2).toBe("@CustomOffline\n原始消息内容\n第二行");
+    expect(final2.match(/原始消息内容/g)?.length).toBe(1);
+  });
 });

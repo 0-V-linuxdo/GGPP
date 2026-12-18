@@ -498,13 +498,19 @@ export function setEditorElementText(
 ): boolean {
   if (!ed) return false;
   const doc = ed.ownerDocument ?? (typeof document !== "undefined" ? document : null);
-  const win = doc?.defaultView ?? (typeof window !== "undefined" ? window : null);
+  const defaultWin = doc?.defaultView ?? (typeof window !== "undefined" ? window : null);
+  const rawUnsafeWin =
+    typeof (globalThis as { unsafeWindow?: Window }).unsafeWindow !== "undefined"
+      ? (globalThis as { unsafeWindow?: Window }).unsafeWindow ?? null
+      : null;
+  const win = rawUnsafeWin && doc && rawUnsafeWin.document === doc ? rawUnsafeWin : defaultWin;
   const beforeText = extractEditorText(ed);
   const targetText = append && beforeText ? `${beforeText}${text}` : text;
   const norm = (s: string) => normalizeEditorExtractedText(s);
   const isLexical =
     ed.getAttribute?.("data-lexical-editor") === "true" ||
-    ed.hasAttribute?.("data-lexical-editor");
+    ed.hasAttribute?.("data-lexical-editor") ||
+    (ed.getAttribute?.("data-test-id") === "prompt-input" && !!ed.closest?.("[data-chat-composer-dock]"));
 
   ed.focus?.();
   const sel =
@@ -514,14 +520,27 @@ export function setEditorElementText(
         ? getSelection()
         : null;
 
-  const selectRange = (collapseToEnd: boolean, useSelectAllCmd: boolean, collapseInsideEmptyPara = false) => {
+  const selectRange = (
+    collapseToEnd: boolean,
+    notifySelectionChange: boolean,
+    collapseInsideEmptyPara = false,
+    useSelectAllCmd = false,
+  ) => {
     if (sel && doc && typeof doc.createRange === "function") {
       try {
         const range = doc.createRange();
         const firstP = collapseInsideEmptyPara ? ed.querySelector?.("p") : null;
+        const paras =
+          collapseToEnd && isLexical && typeof ed.querySelectorAll === "function"
+            ? ed.querySelectorAll("p")
+            : null;
+        const lastP = paras && paras.length > 0 ? paras[paras.length - 1] : null;
         if (firstP) {
           range.selectNodeContents(firstP);
           range.collapse(true);
+        } else if (lastP) {
+          range.selectNodeContents(lastP);
+          range.collapse(false);
         } else {
           range.selectNodeContents(ed);
           if (collapseToEnd) range.collapse(false);
@@ -539,7 +558,7 @@ export function setEditorElementText(
         /* ignore */
       }
     }
-    if (useSelectAllCmd && doc && typeof doc.dispatchEvent === "function") {
+    if (notifySelectionChange && doc && typeof doc.dispatchEvent === "function") {
       try {
         const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
         if (EventCtor) doc.dispatchEvent(new EventCtor("selectionchange"));
@@ -558,7 +577,7 @@ export function setEditorElementText(
       // On live Gemini Island UI (Lexical), document.execCommand("delete") is a no-op and can
       // disturb selection, whereas beforeinput("deleteContentBackward") right after selectAll +
       // selectionchange cleanly clears Lexical's EditorState.
-      selectRange(false, true);
+      selectRange(false, true, false, true);
       const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
       const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
       let beforeInputHandled = false;
@@ -580,14 +599,14 @@ export function setEditorElementText(
         /* ignore */
       }
       if (isEmpty() || beforeInputHandled) return;
-      selectRange(false, true);
+      selectRange(false, true, false, true);
       try {
         doc?.execCommand?.("delete");
       } catch {
         /* ignore */
       }
       if (isEmpty()) return;
-      selectRange(false, true);
+      selectRange(false, true, false, true);
       const KeyboardEventCtor =
         win?.KeyboardEvent ?? (typeof KeyboardEvent !== "undefined" ? KeyboardEvent : null);
       try {
@@ -612,11 +631,11 @@ export function setEditorElementText(
     }
 
     if (append) {
-      selectRange(true, true);
+      selectRange(true, true, false, false);
     } else if (!isEmpty()) {
       clearLexical();
     } else {
-      selectRange(false, false, true);
+      selectRange(false, true, true, false);
     }
 
     const pasteText = text.replace(/\r\n?/g, "\n");
@@ -654,23 +673,14 @@ export function setEditorElementText(
       }
     }
 
-    if (!handled) {
-      let ok = false;
-      try {
-        ok = !!doc?.execCommand?.("insertText", false, pasteText);
-      } catch {
-        ok = false;
-      }
-      const after = norm(extractEditorText(ed));
-      const expected = norm(targetText);
-      if (ok && (append ? after.endsWith(norm(pasteText)) : after === expected)) {
-        handled = true;
-      }
-    }
+    // Lexical reconciles DOM updates on a microtask rather than synchronously during dispatchEvent/execCommand.
+    // Never chain execCommand("insertText") -> beforeinput("insertText") -> input("insertText") based on a 0ms
+    // synchronous DOM read, which queues 3 deferred Lexical insertions ("msgmsgmsg"). Prefer beforeinput("insertText")
+    // first (preserves multiline "\n", opens "#at-mentions-v2-panel" on "@", and sets defaultPrevented synchronously).
+    const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
+    const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
 
     if (!handled) {
-      const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
-      const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
       try {
         const evt = InputEventCtor
           ? new InputEventCtor("beforeinput", {
@@ -682,20 +692,48 @@ export function setEditorElementText(
           : EventCtor
             ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
             : null;
-        if (evt) ed.dispatchEvent(evt);
-        const afterBefore = norm(extractEditorText(ed));
-        if (afterBefore !== norm(targetText)) {
-          const inp = InputEventCtor
-            ? new InputEventCtor("input", {
-                bubbles: true,
-                inputType: "insertText",
-                data: pasteText,
-              })
-            : EventCtor
-              ? new EventCtor("input", { bubbles: true })
-              : null;
-          if (inp) ed.dispatchEvent(inp);
+        if (evt) {
+          ed.dispatchEvent(evt);
+          const afterBefore = norm(extractEditorText(ed));
+          const expected = norm(targetText);
+          if (
+            evt.defaultPrevented ||
+            (append ? afterBefore.endsWith(norm(pasteText)) : afterBefore === expected)
+          ) {
+            handled = true;
+          }
         }
+      } catch {
+        /* fall through */
+      }
+    }
+
+    if (!handled) {
+      let ok = false;
+      try {
+        ok = !!doc?.execCommand?.("insertText", false, pasteText);
+      } catch {
+        ok = false;
+      }
+      const after = norm(extractEditorText(ed));
+      const expected = norm(targetText);
+      if (ok || (append ? after.endsWith(norm(pasteText)) : after === expected)) {
+        handled = true;
+      }
+    }
+
+    if (!handled) {
+      try {
+        const inp = InputEventCtor
+          ? new InputEventCtor("input", {
+              bubbles: true,
+              inputType: "insertText",
+              data: pasteText,
+            })
+          : EventCtor
+            ? new EventCtor("input", { bubbles: true })
+            : null;
+        if (inp) ed.dispatchEvent(inp);
       } catch {
         /* ignore */
       }

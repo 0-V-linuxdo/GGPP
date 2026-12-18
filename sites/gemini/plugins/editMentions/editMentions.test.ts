@@ -296,5 +296,7 @@ describe("EditMentions Neon UI host, Lexical safety, native panel yield & P1 per
     expect(emSrc).toContain("hasVisibleNativeMentionPanel()");
     expect(emSrc).toContain("isMentionOverlayMutation(r)");
     expect(emSrc).toContain("seededForCurrentOpen");
+    expect(emSrc).toContain("beforeEvt.defaultPrevented");
+    expect(emSrc).toContain("pasteEvt.defaultPrevented");
   });
 });

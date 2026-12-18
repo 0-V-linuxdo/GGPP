@@ -480,12 +480,12 @@ describe("Lexical & Quill setEditorElementText", () => {
     expect(nonEmptyEd.textContentWrites).toBe(0);
   });
 
-  test("Lexical falls back to execCommand('insertText') and beforeinput without replaceChildren when paste is not defaultPrevented", () => {
+  test("Lexical falls back to beforeinput('insertText') first when paste is not defaultPrevented and stops without firing execCommand or input (preventing 3x duplication)", () => {
     const doc = new MockDocument();
     const ed = new MockNode("div", { "data-lexical-editor": "", contenteditable: "true" });
     ed.setOwnerDocument(doc);
 
-    // Paste listener does NOT preventDefault; beforeinput handles insertion
+    // Paste listener does NOT preventDefault; beforeinput handles insertion and calls preventDefault()
     ed.addEventListener("beforeinput", (evt) => {
       if (evt.inputType === "insertText" && evt.data) {
         evt.preventDefault();
@@ -495,15 +495,62 @@ describe("Lexical & Quill setEditorElementText", () => {
 
     expect(setEditorElementText(ed as unknown as HTMLElement, "Fallback text")).toBe(true);
     expect(ed.dispatchedEvents.some((e) => e.type === "paste")).toBe(true);
-    expect(doc.execCalls.some((c) => c.cmd === "insertText" && c.val === "Fallback text")).toBe(true);
     expect(
       ed.dispatchedEvents.some(
         (e) => e.type === "beforeinput" && e.inputType === "insertText" && e.data === "Fallback text",
       ),
     ).toBe(true);
+    // Must NOT also invoke execCommand("insertText") or InputEvent("input") once beforeinput handled it
+    expect(doc.execCalls.some((c) => c.cmd === "insertText")).toBe(false);
+    expect(ed.dispatchedEvents.some((e) => e.type === "input" && e.inputType === "insertText")).toBe(false);
     expect(extractEditorText(ed as unknown as Element)).toBe("Fallback text");
     expect(ed.replaceChildrenCalls).toBe(0);
     expect(ed.textContentWrites).toBe(0);
+  });
+
+  test("Lexical async microtask-deferred editor never inserts text 3x when skipPaste is true", async () => {
+    const doc = new MockDocument();
+    const ed = new MockNode("div", { "data-lexical-editor": "true", contenteditable: "true" });
+    ed.setOwnerDocument(doc);
+    ed.setLexicalLines([""]);
+
+    let queuedText = "";
+    const queueInsert = (chunk: string) => {
+      queueMicrotask(() => {
+        queuedText += chunk;
+        ed.setLexicalLines(queuedText.split("\n"));
+      });
+    };
+
+    // Mirrors live Neon Island UI Lexical: beforeinput, execCommand("insertText"), and input("insertText")
+    // ALL schedule deferred microtask updates rather than mutating DOM synchronously.
+    doc.execHandler = (cmd, val) => {
+      if (cmd === "insertText") {
+        queueInsert(val ?? "");
+        return true;
+      }
+      return false;
+    };
+    ed.addEventListener("beforeinput", (evt) => {
+      if (evt.inputType === "insertText" && evt.data) {
+        evt.preventDefault();
+        queueInsert(evt.data);
+      }
+    });
+    ed.addEventListener("input", (evt) => {
+      if (evt.inputType === "insertText" && evt.data) {
+        queueInsert(evt.data);
+      }
+    });
+
+    expect(setEditorElementText(ed as unknown as HTMLElement, "第一行\n第二行", false, { skipPaste: true })).toBe(true);
+    // Synchronously still empty before microtasks flush
+    expect(extractEditorText(ed as unknown as Element)).toBe("");
+    await Promise.resolve();
+    // Must commit strictly ONCE (never repeated 3x!) with multiline newlines intact
+    expect(extractEditorText(ed as unknown as Element)).toBe("第一行\n第二行");
+    expect(doc.execCalls.some((c) => c.cmd === "insertText")).toBe(false);
+    expect(ed.dispatchedEvents.filter((e) => e.type === "input").length).toBe(0);
   });
 
   test("Classic Quill .ql-editor fallback path preserves replaceChildren <p>/<br> and input event", () => {

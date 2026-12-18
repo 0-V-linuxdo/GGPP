@@ -529,7 +529,19 @@ export default definePlugin({
     window.addEventListener(
       "keydown",
       (e) => {
-        if (bypassEnterKey || e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.isComposing || e.keyCode === 229) return;
+        if (
+          bypassEnterKey ||
+          document.documentElement.dataset.ggppAcSending === "1" ||
+          document.documentElement.dataset.ggppCiSending === "1" ||
+          e.key !== "Enter" ||
+          e.shiftKey ||
+          e.ctrlKey ||
+          e.metaKey ||
+          e.isComposing ||
+          e.keyCode === 229
+        ) {
+          return;
+        }
         if (!gemini.editor()?.contains(e.target as Node) || isAnyMentionPopupVisible(document)) return;
         if (e.altKey) {
           enqueueComposerDraft(e, { openCountdown: true });
@@ -544,7 +556,14 @@ export default definePlugin({
     window.addEventListener(
       "click",
       (e) => {
-        if (bypassSendClick || document.documentElement.dataset.ggppAcSending === "1" || !isReplyingNow()) return;
+        if (
+          bypassSendClick ||
+          document.documentElement.dataset.ggppAcSending === "1" ||
+          document.documentElement.dataset.ggppCiSending === "1" ||
+          !isReplyingNow()
+        ) {
+          return;
+        }
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
         if (!btn || !isActionableSendButton(btn)) return;
         enqueueComposerDraft(e);
