@@ -1,3 +1,8 @@
+## 0.2.200
+
+- **NoStarters (Fix Starter Prompts Reappearing Under `Chat | Task` on Neon Island UI)**:
+  - Separate `ISLAND_STRUCTURAL_KEEP_SEL` from `ISLAND_KEEP_SEL` in `sites/gemini/plugins/noStarters/index.ts` so the bottom flex spacer containing `[data-zero-state-composer-foot]` (`Chat | Task` toggle) still enters `hideStartersInside()` instead of being skipped by `isProtected(sib, ISLAND_KEEP_SEL)`, hiding sibling zero-state prompt suggestions while keeping the `Chat | Task` toggle and vertical centering intact.
+
 ## 0.2.199
 
 - **UI Tooltip & AutoConnectors (Two-Line Wrapping for Long Tooltips)**:

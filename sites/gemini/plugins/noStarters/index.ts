@@ -38,8 +38,19 @@ const ISLAND_CONVERSATION_SEL =
 const LEGACY_KEEP_SEL =
   "input-container, input-area-v2, [data-chat-composer-dock], [data-zero-state-composer-foot], form, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, .blur-bg, assistant-messages-primary, h1, chat-spark-toggle";
 
-const ISLAND_KEEP_SEL = [
-  LEGACY_KEEP_SEL,
+const ISLAND_STRUCTURAL_KEEP_SEL = [
+  "input-container",
+  "input-area-v2",
+  "[data-chat-composer-dock]",
+  "form",
+  "bard-mode-switcher",
+  "[data-test-id='bard-mode-menu-button']",
+  "[data-testid='bard-mode-menu-button']",
+  ".ggpp-ms",
+  ".ggpp-chatbar",
+  ".blur-bg",
+  "assistant-messages-primary",
+  "h1",
   ".greeting-headline",
   ".ggpp-greeting",
   "side-navigation-content",
@@ -55,6 +66,11 @@ const ISLAND_KEEP_SEL = [
   "[data-testid='chat-mobile-header']",
   "[data-test-id='prompt-input']",
   "[data-lexical-editor='true']",
+].join(", ");
+
+const ISLAND_KEEP_SEL = [
+  LEGACY_KEEP_SEL,
+  ISLAND_STRUCTURAL_KEEP_SEL,
 ].join(", ");
 
 export const NO_STARTERS_CSS = `
@@ -223,9 +239,11 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
       while (cur && cur !== islandRoot) {
         let sib = cur.nextElementSibling as HTMLElement | null;
         while (sib) {
-          if (!isProtected(sib, ISLAND_KEEP_SEL)) {
-            const hasToggle = !!findIslandModeToggle(sib);
-            if (hasToggle || isFlexSpacer(sib)) {
+          const hasToggle = !!findIslandModeToggle(sib);
+          if (hasToggle && !isProtected(sib, ISLAND_STRUCTURAL_KEEP_SEL)) {
+            hideStartersInside(sib);
+          } else if (!isProtected(sib, ISLAND_KEEP_SEL)) {
+            if (isFlexSpacer(sib)) {
               hideStartersInside(sib);
             } else {
               const looksLikeStarter =

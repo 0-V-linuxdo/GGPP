@@ -204,4 +204,50 @@ describe("noStarters", () => {
     expect(toggleWrap.getAttribute("data-ggpp-no-starters")).toBeNull();
     expect(starterList.getAttribute("data-ggpp-no-starters")).toBe("1");
   });
+
+  test("hides Island UI starter suggestions inside bottom flex spacer even when [data-zero-state-composer-foot] wraps Chat/Task tabs", () => {
+    const root = makeNode("div");
+    const islandRoot = makeNode("div");
+    islandRoot.setAttribute("data-chat-island-root", "");
+    const chatContainer = makeNode("div");
+    chatContainer.setAttribute("data-chat-container", "");
+    const dock = makeNode("div");
+    dock.setAttribute("data-chat-composer-dock", "");
+
+    const bottomSpacer = makeNode("div", "bottom-spacer");
+    const composerFoot = makeNode("div");
+    composerFoot.setAttribute("data-zero-state-composer-foot", "");
+    const tablist = makeNode("div");
+    tablist.setAttribute("role", "tablist");
+    const chatTab = makeNode("button");
+    chatTab.setAttribute("role", "tab");
+    chatTab.setAttribute("jslog", "370079;track:impression,generic_click");
+    chatTab.textContent = "對話";
+    const taskTab = makeNode("button");
+    taskTab.setAttribute("role", "tab");
+    taskTab.setAttribute("jslog", "370080;track:impression,generic_click");
+    taskTab.textContent = "任務";
+    tablist.append(chatTab, taskTab);
+    composerFoot.append(tablist);
+
+    const starterList = makeNode("div", "starter-list");
+    const s1 = makeNode("button");
+    s1.textContent = "Stop overpaying on bills";
+    const s2 = makeNode("button");
+    s2.textContent = "Build a chatbot to learn AI basics";
+    starterList.append(s1, s2);
+
+    bottomSpacer.append(composerFoot, starterList);
+    chatContainer.append(dock, bottomSpacer);
+    islandRoot.append(chatContainer);
+    root.append(islandRoot);
+
+    markZeroStateRecommendations(root as unknown as ParentNode, true);
+
+    expect(bottomSpacer.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(bottomSpacer.getAttribute("data-ggpp-no-starters-keep")).toBe("1");
+    expect(composerFoot.getAttribute("data-ggpp-no-starters")).toBeNull();
+    expect(composerFoot.getAttribute("data-ggpp-no-starters-keep")).toBe("1");
+    expect(starterList.getAttribute("data-ggpp-no-starters")).toBe("1");
+  });
 });
