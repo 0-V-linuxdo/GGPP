@@ -1320,7 +1320,36 @@ export default definePlugin({
       attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled", "data-test-id", "data-testid", "role"],
     });
     ctx.cleanup(() => mo.disconnect());
-    window.addEventListener("popstate", () => schedule(true), { signal: ctx.signal });
+    window.addEventListener("popstate", () => {
+      checkRoute();
+      schedule(true);
+    }, { signal: ctx.signal });
+    if (typeof history !== "undefined" && typeof history.pushState === "function") {
+      const origPushState = history.pushState;
+      const origReplaceState = history.replaceState;
+      const notifyHistoryRoute = () => {
+        if (ctx.signal.aborted) return;
+        queueMicrotask(() => {
+          if (ctx.signal.aborted) return;
+          checkRoute();
+          schedule(true);
+        });
+      };
+      history.pushState = function (...args: Parameters<History["pushState"]>) {
+        const ret = origPushState.apply(this, args);
+        notifyHistoryRoute();
+        return ret;
+      };
+      history.replaceState = function (...args: Parameters<History["replaceState"]>) {
+        const ret = origReplaceState.apply(this, args);
+        notifyHistoryRoute();
+        return ret;
+      };
+      ctx.cleanup(() => {
+        if (history.pushState !== origPushState) history.pushState = origPushState;
+        if (history.replaceState !== origReplaceState) history.replaceState = origReplaceState;
+      });
+    }
     document.addEventListener(
       "visibilitychange",
       () => {
@@ -1747,7 +1776,13 @@ export default definePlugin({
       },
       navigate(url: string) {
         const target = new URL(url, location.href);
-        if (target.href === location.href) return;
+        if (target.href === location.href) {
+          if (/^(\/u\/\d+)?\/app\/?$/.test(target.pathname) && q(`${SEL.userQuery}, ${SEL.modelResponse}`)) {
+            const newChat = q("[data-test-id='new-chat-button'] a, [data-test-id='new-chat-button'] button, [data-test-id='new-chat-button'], [data-testid='new-chat-button']");
+            if (newChat) newChat.click();
+          }
+          return;
+        }
         // Let Gemini's router handle it when an in-app link exists (ignore query params like ?hl=).
         const normPath = (p: string) => p.replace(/\/+$/, "");
         const targetPath = normPath(target.pathname);

@@ -36,7 +36,7 @@ const ISLAND_CONVERSATION_SEL =
   "user-query, [data-test-id='user-query'], model-response, [data-test-id='model-response'], [data-model-response-turn-id]";
 
 const LEGACY_KEEP_SEL =
-  "input-container, input-area-v2, [data-chat-composer-dock], form, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, .blur-bg, assistant-messages-primary, h1, chat-spark-toggle";
+  "input-container, input-area-v2, [data-chat-composer-dock], [data-zero-state-composer-foot], form, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, .blur-bg, assistant-messages-primary, h1, chat-spark-toggle";
 
 const ISLAND_KEEP_SEL = [
   LEGACY_KEEP_SEL,
@@ -145,17 +145,18 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
     }
 
     const MODE_TOGGLE_CHAT_RE = /^(?:chat|聊天|對話|对话)$/i;
-    const MODE_TOGGLE_TASK_RE = /^(?:task|tasks|assign|任务|任務)$/i;
+    const MODE_TOGGLE_TASK_RE = /^(?:task|tasks|assign|assign a task|任务|任務)$/i;
     const findIslandModeToggle = (container: Element): HTMLElement | null => {
-      const explicit = container.querySelector<HTMLElement>("chat-spark-toggle");
+      const explicit = container.querySelector<HTMLElement>("chat-spark-toggle, [data-zero-state-composer-foot]");
       if (explicit) return explicit;
-      const buttons = Array.from(container.querySelectorAll<HTMLElement>("button, [role='button']"));
+      const buttons = Array.from(container.querySelectorAll<HTMLElement>("button, [role='button'], [role='tab']"));
       let chatBtn: HTMLElement | null = null;
       let taskBtn: HTMLElement | null = null;
       for (const b of buttons) {
+        const jslog = (b.getAttribute("jslog") ?? "").trim();
         const txt = (b.textContent ?? "").replace(/\s+/g, " ").trim();
-        if (!chatBtn && MODE_TOGGLE_CHAT_RE.test(txt)) chatBtn = b;
-        else if (!taskBtn && MODE_TOGGLE_TASK_RE.test(txt)) taskBtn = b;
+        if (!chatBtn && (jslog.startsWith("370079;") || MODE_TOGGLE_CHAT_RE.test(txt))) chatBtn = b;
+        else if (!taskBtn && (jslog.startsWith("370080;") || MODE_TOGGLE_TASK_RE.test(txt))) taskBtn = b;
       }
       if (!chatBtn || !taskBtn) return null;
       // Find lowest common ancestor of Chat and Task buttons inside container.

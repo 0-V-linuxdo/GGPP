@@ -302,7 +302,7 @@ describe("preferTask is home-only", () => {
     ).toBe(false);
   });
 
-  test("never clicks on /app/<id> even if isHome is wrongly true", () => {
+  test("never clicks on /app/<id> or /app/c_<id> even if isHome is wrongly true", () => {
     expect(
       preferTaskShouldClick({
         isHome: true,
@@ -313,9 +313,18 @@ describe("preferTask is home-only", () => {
         hasTaskButton: true,
       }),
     ).toBe(false);
+    expect(
+      preferTaskShouldClick({
+        isHome: true,
+        href: "https://gemini.google.com/app/c_44eaf038f87ea041",
+        tempChatOn: false,
+        taskAlreadySelected: false,
+        hasTaskButton: true,
+      }),
+    ).toBe(false);
   });
 
-  test("home clicks once", () => {
+  test("home clicks once and respects settled, userOverrode, hasMessages, and editorHasText", () => {
     const home = {
       isHome: true,
       href: "https://gemini.google.com/app",
@@ -326,6 +335,10 @@ describe("preferTask is home-only", () => {
     };
     expect(preferTaskShouldClick(home)).toBe(true);
     expect(preferTaskShouldClick({ ...home, doneForHref: home.href })).toBe(false);
+    expect(preferTaskShouldClick({ ...home, settled: true })).toBe(false);
+    expect(preferTaskShouldClick({ ...home, userOverrode: true })).toBe(false);
+    expect(preferTaskShouldClick({ ...home, hasMessages: true })).toBe(false);
+    expect(preferTaskShouldClick({ ...home, editorHasText: true })).toBe(false);
     expect(preferTaskShouldClick({ ...home, tempChatOn: true })).toBe(false);
     expect(preferTaskShouldClick({ ...home, taskAlreadySelected: true })).toBe(false);
     expect(preferTaskShouldClick({ ...home, hasTaskButton: false })).toBe(false);

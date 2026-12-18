@@ -195,14 +195,20 @@ export function chatListStatusHost(hasTrailingSlot: boolean): "trailing-slot" | 
 export function preferTaskShouldClick(opts: {
   isHome: boolean;
   href: string;
-  doneForHref: string;
+  doneForHref?: string;
+  settled?: boolean;
+  userOverrode?: boolean;
+  hasMessages?: boolean;
+  editorHasText?: boolean;
   tempChatOn: boolean;
   taskAlreadySelected: boolean;
   hasTaskButton: boolean;
 }): boolean {
-  if (!opts.isHome || opts.doneForHref === opts.href) return false;
+  if (!opts.isHome) return false;
+  if (opts.settled || opts.userOverrode || opts.hasMessages || opts.editorHasText) return false;
+  if (opts.doneForHref && opts.doneForHref === opts.href) return false;
   if (opts.tempChatOn || opts.taskAlreadySelected || !opts.hasTaskButton) return false;
-  if (/\/(?:app|gem\/[^/]+|chat)\/[0-9a-f]{8,}(?:[/?#]|$)/i.test(opts.href)) return false;
+  if (/\/(?:app|gem\/[^/]+|chat)\/(?:c_)?[0-9a-f]{8,}(?:[/?#]|$)/i.test(opts.href)) return false;
   return true;
 }
 
