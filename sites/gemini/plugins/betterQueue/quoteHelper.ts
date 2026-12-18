@@ -1,10 +1,13 @@
 /** Helpers for locating, reading, and dismissing Gemini's native composer quote pill (`↳ ...`). */
 
 const NATIVE_QUOTE_SEL = [
+  "[data-testid='composer-quote-banner']",
+  "[data-test-id='composer-quote-banner']",
   "quoted-text",
   "selection-quote",
   "reply-preview",
   "[data-test-id*='quote' i]",
+  "[data-testid*='quote' i]",
   "[class*='quoted-text' i]",
   "[class*='quote-container' i]",
   "[class*='quote-preview' i]",
@@ -21,6 +24,13 @@ const NATIVE_QUOTE_SEL = [
   "[class*='quote' i]",
 ].join(", ");
 
+const EXPLICIT_DISMISS_BTN_SEL = [
+  "[data-testid='composer-quote-banner-dismiss']",
+  "[data-test-id='composer-quote-banner-dismiss']",
+  "button[data-testid*='quote'][data-testid*='dismiss']",
+  "button[data-test-id*='quote'][data-test-id*='dismiss']",
+].join(", ");
+
 const QUOTE_ICON_SEL = [
   "[fonticon='subdirectory_arrow_right']",
   "[data-mat-icon-name='subdirectory_arrow_right']",
@@ -33,6 +43,7 @@ const QUOTE_ICON_SEL = [
   ".material-icons",
   ".material-symbols-outlined",
   ".material-symbols-rounded",
+  "span[aria-hidden='true']",
 ].join(", ");
 
 const IGNORED_ANCESTOR_SEL = [
@@ -48,8 +59,12 @@ const IGNORED_ANCESTOR_SEL = [
   ".trailing-actions-wrapper",
   "user-query",
   "[data-test-id='user-query']",
+  "[data-testid='user-query']",
+  "[data-testid='user-submitted-quote']",
+  "[data-testid='user-submitted-quotes']",
   "model-response",
   "[data-test-id='model-response']",
+  "[data-testid='model-response']",
   "message-content",
   "[data-model-response-turn-id]",
   "[data-chat-scrollport]",
@@ -75,8 +90,10 @@ const CHROME_REMOVE_SEL = [
 
 const EDITOR_WRAPPER_SEL = "rich-textarea, .ql-editor, input-area-v2, [data-lexical-editor='true'], [data-test-id='prompt-input']";
 const TOP_LEVEL_TAGS = new Set(["BODY", "HTML", "MAIN", "APP-ROOT"]);
-const QUOTE_ICON_RE = /^(?:subdirectory_arrow_right|format_quote)$/i;
+const QUOTE_ICON_RE = /^(?:subdirectory_arrow_right|format_quote|reply)$/i;
+const CLOSE_LIGATURE_RE = /^(?:close|clear|cancel)$/i;
 const DISMISS_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|×|✕|✖|移除|删除|刪除|取消|关闭|關閉/i;
+const NON_DISMISS_ACTION_RE = /\b(?:send|submit|steer|dictate|mic|microphone|upload|attach|plus|menu)\b|发送|傳送|提交|語音|语音|開啟輸入選單|打开输入菜单/i;
 
 /** Strip icon ligature names, UI arrows, NBSP/zero-width noise, and extra whitespace from native quote text. */
 export function cleanNativeQuoteText(raw: string): string {
@@ -107,16 +124,27 @@ export function cleanNativeQuoteText(raw: string): string {
   return out.join("\n").trim();
 }
 
-function isHiddenEl(el: Element): boolean {
+function isVisuallyHiddenStyle(el: Element): boolean {
   const htmlEl = el as HTMLElement;
   if (htmlEl.hidden === true) return true;
-  if (el.getAttribute?.("aria-hidden") === "true") return true;
   if (htmlEl.style?.display === "none" || htmlEl.style?.visibility === "hidden") return true;
+  return false;
+}
+
+function isHiddenEl(el: Element): boolean {
+  if (isVisuallyHiddenStyle(el)) return true;
+  if (el.getAttribute?.("aria-hidden") === "true") return true;
   return false;
 }
 
 function isIgnored(el: Element): boolean {
   if (isHiddenEl(el)) return true;
+  if (el.closest?.(IGNORED_ANCESTOR_SEL)) return true;
+  return false;
+}
+
+function isIconIgnored(el: Element): boolean {
+  if (isVisuallyHiddenStyle(el)) return true;
   if (el.closest?.(IGNORED_ANCESTOR_SEL)) return true;
   return false;
 }
@@ -211,7 +239,7 @@ function findQuoteInRoot(root: Element): HTMLElement | null {
   }
 
   for (const ic of queryAllMatches(root, QUOTE_ICON_SEL)) {
-    if (!isQuoteIcon(ic) || isIgnored(ic)) continue;
+    if (!isQuoteIcon(ic) || isIconIgnored(ic) || ic.closest?.("button, [role='button']")) continue;
     let host: HTMLElement | null = ic.parentElement;
     for (let depth = 0; host && host !== root && depth < 6; depth++, host = host.parentElement) {
       if (isIgnored(host) || host.querySelector?.(EDITOR_WRAPPER_SEL)) break;
@@ -246,10 +274,32 @@ export function readComposerNativeQuote(composer: Element | null | undefined): s
   return extractCleanTextFromEl(el);
 }
 
-function findDismissButton(container: Element): HTMLElement | null {
+function hasCloseGlyphSpan(btn: Element): boolean {
+  const spans = btn.querySelectorAll?.("span, mat-icon, gem-icon, i") ?? [];
+  for (const s of Array.from(spans)) {
+    const childrenLen = (s as HTMLElement).children?.length ?? 0;
+    if (childrenLen === 0 && CLOSE_LIGATURE_RE.test((s.textContent ?? "").trim())) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function findDismissButton(container: Element, opts?: { requireExplicitOrLabel?: boolean }): HTMLElement | null {
+  try {
+    const explicit = container.querySelector?.<HTMLElement>(EXPLICIT_DISMISS_BTN_SEL);
+    if (explicit && !isHiddenEl(explicit)) return explicit;
+  } catch {
+    // Ignore selector syntax errors in minimal mock environments.
+  }
+
   const btns = container.querySelectorAll?.<HTMLElement>("button, [role='button']") ?? [];
+  let unlabeledFallback: HTMLElement | null = null;
   for (const b of Array.from(btns)) {
     if (isHiddenEl(b)) continue;
+    if (b.closest?.(IGNORED_ANCESTOR_SEL)) continue;
+    const testId = `${b.getAttribute?.("data-testid") ?? ""} ${b.getAttribute?.("data-test-id") ?? ""}`.toLowerCase();
+    if (testId.includes("quote") && testId.includes("dismiss")) return b;
     const label = [
       b.getAttribute?.("aria-label") ?? "",
       b.getAttribute?.("title") ?? "",
@@ -260,18 +310,37 @@ function findDismissButton(container: Element): HTMLElement | null {
     ]
       .join(" ")
       .toLowerCase();
-    const hasCloseIcon = !!b.querySelector?.(
-      "[fonticon='close'], [data-mat-icon-name='close'], [fonticon='clear'], [data-mat-icon-name='clear'], [fonticon='cancel'], [data-mat-icon-name='cancel']",
-    );
-    if (!label.trim() || hasCloseIcon || DISMISS_LABEL_RE.test(label)) {
+    if (NON_DISMISS_ACTION_RE.test(label) && !DISMISS_LABEL_RE.test(label)) continue;
+    const hasCloseIcon =
+      hasCloseGlyphSpan(b) ||
+      !!b.querySelector?.(
+        "[fonticon='close'], [data-mat-icon-name='close'], [fonticon='clear'], [data-mat-icon-name='clear'], [fonticon='cancel'], [data-mat-icon-name='cancel']",
+      );
+    if (hasCloseIcon || DISMISS_LABEL_RE.test(label)) {
       return b;
     }
+    if (!opts?.requireExplicitOrLabel && !unlabeledFallback && !label.trim()) {
+      unlabeledFallback = b;
+    }
   }
-  return null;
+  return unlabeledFallback;
 }
 
 /** Dismiss Gemini's native composer quote pill if it exposes a close/remove button (inline or on its immediate wrapper). */
 export function clearComposerNativeQuote(composer: Element | null | undefined): boolean {
+  if (!composer) return false;
+  for (const root of collectSearchRoots(composer)) {
+    try {
+      const explicit = root.querySelector?.<HTMLElement>(EXPLICIT_DISMISS_BTN_SEL);
+      if (explicit && !isHiddenEl(explicit) && !explicit.closest?.(IGNORED_ANCESTOR_SEL)) {
+        explicit.click();
+        return true;
+      }
+    } catch {
+      /* ignore */
+    }
+  }
+
   const el = findComposerNativeQuoteEl(composer);
   if (!el) return false;
 
@@ -282,14 +351,16 @@ export function clearComposerNativeQuote(composer: Element | null | undefined): 
   }
 
   let parent = el.parentElement;
-  for (let depth = 0; parent && depth < 2; depth++, parent = parent.parentElement) {
+  for (let depth = 0; parent && depth < 3; depth++, parent = parent.parentElement) {
     if (parent === composer || (parent.tagName ?? "").toUpperCase() === "INPUT-CONTAINER") break;
-    if (isIgnored(parent) || parent.querySelector?.(EDITOR_WRAPPER_SEL)) break;
-    const siblingBtn = findDismissButton(parent);
+    if (isIgnored(parent)) break;
+    const sharesEditor = !!parent.querySelector?.(EDITOR_WRAPPER_SEL);
+    const siblingBtn = findDismissButton(parent, { requireExplicitOrLabel: sharesEditor });
     if (siblingBtn) {
       siblingBtn.click();
       return true;
     }
+    if (sharesEditor) break;
   }
 
   return false;

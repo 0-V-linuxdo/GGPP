@@ -319,3 +319,82 @@ test("works with minimal mocks that only stub querySelector", () => {
   };
   expect(readComposerNativeQuote(composer as unknown as Element)).toBe("minimal quote");
 });
+
+test("detects and dismisses Neon Island UI [data-testid='composer-quote-banner'] while ignoring history submitted quotes and toolbar buttons", () => {
+  const historySubmittedQuote = new MockEl(
+    "div",
+    { attrs: { "data-testid": "user-submitted-quote" } },
+    [
+      new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "reply" }),
+      new MockEl("span", { text: "Old submitted history quote" }),
+    ],
+  );
+  const historyTurn = new MockEl("section", { attrs: { "data-test-id": "user-query" } }, [historySubmittedQuote]);
+
+  let banner!: MockEl;
+  const plusBtn = new MockEl("button", { attrs: { "aria-label": "開啟輸入選單，選取工具和上傳類型" } }, [
+    new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "plus" }),
+  ]);
+  const dismissBtn = new MockEl(
+    "button",
+    {
+      attrs: {
+        "aria-label": "移除引用的訊息",
+        "data-testid": "composer-quote-banner-dismiss",
+      },
+      onClick: () => banner.remove(),
+    },
+    [new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "close" })],
+  );
+  banner = new MockEl(
+    "div",
+    { attrs: { "data-testid": "composer-quote-banner" } },
+    [
+      new MockEl("div", {}, [new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "reply" })]),
+      new MockEl("div", {}, [new MockEl("span", { text: "Highlighted Island quote text" })]),
+      dismissBtn,
+    ],
+  );
+  const lexicalEditor = new MockEl("div", {
+    attrs: { "data-test-id": "prompt-input", "data-lexical-editor": "true", contenteditable: "true" },
+    text: "Follow-up prompt",
+  });
+  const sendBtn = new MockEl("button", { attrs: { "data-test-id": "send-button", "aria-label": "傳送訊息" } });
+  const formGrid = new MockEl("div", {}, [banner, plusBtn, lexicalEditor, sendBtn]);
+  const dock = new MockEl("div", { attrs: { "data-chat-composer-dock": "" } }, [
+    new MockEl("form", {}, [formGrid]),
+  ]);
+  new MockEl("div", { attrs: { "data-chat-container": "" } }, [historyTurn, dock]);
+
+  expect(findComposerNativeQuoteEl(asEl(dock))).toBe(banner as unknown as HTMLElement);
+  expect(readComposerNativeQuote(asEl(dock))).toBe("Highlighted Island quote text");
+  expect(clearComposerNativeQuote(asEl(dock))).toBe(true);
+  expect(dismissBtn.clicks).toBe(1);
+  expect(plusBtn.clicks).toBe(0);
+  expect(sendBtn.clicks).toBe(0);
+  expect(findComposerNativeQuoteEl(asEl(dock))).toBeNull();
+  expect(readComposerNativeQuote(asEl(dock))).toBe("");
+});
+
+test("falls back to aria-hidden reply icon span on Island UI when data-testid is absent", () => {
+  let banner!: MockEl;
+  const closeBtn = new MockEl(
+    "button",
+    { onClick: () => banner.remove() },
+    [new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "close" })],
+  );
+  banner = new MockEl("div", { className: "x9f619 xeuugli" }, [
+    new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "reply" }),
+    new MockEl("span", { text: "Reply icon fallback quote" }),
+    closeBtn,
+  ]);
+  const editor = new MockEl("div", { attrs: { "data-test-id": "prompt-input", "data-lexical-editor": "true" } });
+  const dock = new MockEl("div", { attrs: { "data-chat-composer-dock": "" } }, [
+    new MockEl("form", {}, [new MockEl("div", {}, [banner, editor])]),
+  ]);
+
+  expect(readComposerNativeQuote(asEl(dock))).toBe("Reply icon fallback quote");
+  expect(clearComposerNativeQuote(asEl(dock))).toBe(true);
+  expect(closeBtn.clicks).toBe(1);
+  expect(readComposerNativeQuote(asEl(dock))).toBe("");
+});

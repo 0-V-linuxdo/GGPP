@@ -497,6 +497,7 @@ export default definePlugin({
         gemini.setEditorText("");
         if (quote) clearComposerNativeQuote(gemini.composer());
         if (opts.openCountdown) openCountdownModal(k, id);
+        else gemini.blurComposer?.();
         return;
       }
       void (async () => {
@@ -523,6 +524,7 @@ export default definePlugin({
         if (quote) clearComposerNativeQuote(gemini.composer());
         stagedFiles = [];
         if (opts.openCountdown) openCountdownModal(k, id);
+        else gemini.blurComposer?.();
       })();
     }
 
@@ -833,6 +835,8 @@ export default definePlugin({
               gemini.setEditorText(draft);
             }
           })();
+        } else {
+          gemini.blurComposer?.();
         }
         if (switchedModel && m && cleanModelName(curItem.model) && before && before.toLowerCase() !== cleanModelName(curItem.model).toLowerCase() && key() === ak) await m.pickByName(before);
       } catch (e) {

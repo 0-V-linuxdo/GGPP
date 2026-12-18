@@ -564,4 +564,95 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(final2).toBe("@CustomOffline\n原始消息内容\n第二行");
     expect(final2.match(/原始消息内容/g)?.length).toBe(1);
   });
+
+  test("extractEditorText prefixes @ on Island [data-at-mention-chip] chips without leading @ and bindLexicalConnectors avoids redundant double rewrite", async () => {
+    const { extractEditorText } = await import("../gemini/index");
+
+    const islandChipNoAt = {
+      nodeType: 1,
+      tagName: "SPAN",
+      textContent: "Gemini Notebook",
+      hasAttribute: (n: string) => n === "data-at-mention-chip",
+      getAttribute: (n: string) => (n === "data-at-mention-chip" ? "true" : null),
+      classList: { contains: () => false },
+      querySelector: () => null,
+      childNodes: [{ nodeType: 3, textContent: "Gemini Notebook" }],
+    };
+    const para1 = {
+      nodeType: 1,
+      tagName: "P",
+      childNodes: [islandChipNoAt],
+    };
+    const para2 = {
+      nodeType: 1,
+      tagName: "P",
+      childNodes: [{ nodeType: 3, textContent: "Follow up question" }],
+    };
+    const mockEditor = {
+      nodeType: 1,
+      tagName: "DIV",
+      childNodes: [para1, para2],
+      querySelectorAll: (sel: string) =>
+        sel.includes("[data-at-mention-chip]") ? [islandChipNoAt] : [],
+      dispatchEvent: () => true,
+    };
+
+    expect(extractEditorText(mockEditor as unknown as Element)).toBe("@Gemini Notebook\nFollow up question");
+
+    // Simulate fallback paste automatically turning "@Gemini Notebook" into an Island chip without "@" in textContent:
+    // bindLexicalConnectors must accept it on the first paste without calling skipPaste a second time.
+    let skipPasteCalls = 0;
+    let pasted = false;
+    const emptyRoot = { querySelectorAll: () => [] } as unknown as ParentNode;
+    const gemini = {
+      editorText: () => (pasted ? "Gemini Notebook\n\nFollow up question" : ""),
+      setEditorText(text: string, _append?: boolean, opts?: { skipPaste?: boolean }) {
+        if (!text) {
+          pasted = false;
+          return true;
+        }
+        if (opts?.skipPaste) {
+          if (text !== "@" && text !== "Gemini Notebook") skipPasteCalls++;
+          return true;
+        }
+        pasted = true;
+        return true;
+      },
+    };
+    const editorWithPasteChip = {
+      querySelectorAll: () => (pasted ? [islandChipNoAt] : []),
+      dispatchEvent: () => true,
+    } as unknown as HTMLElement;
+
+    let clock = 0;
+    await bindLexicalConnectors({
+      editor: editorWithPasteChip,
+      raw: "Follow up question",
+      missing: ["Gemini Notebook"],
+      existingChips: [],
+      gemini,
+      root: emptyRoot,
+      checkVisible: () => true,
+      sleepFn: async (ms) => {
+        clock += ms;
+      },
+      nowFn: () => clock,
+    });
+
+    expect(skipPasteCalls).toBe(0);
+  });
+
+  test("autoConnectors & gemini adapter blur composer focus after send and dismiss residual native quote banners", () => {
+    const acSrc = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    const ciSrc = readFileSync(resolve(HERE, "../customInstructions/index.ts"), "utf8");
+    const gemSrc = readFileSync(resolve(HERE, "../gemini/index.ts"), "utf8");
+
+    expect(acSrc).toContain("findComposerNativeQuoteEl(compBefore)");
+    expect(acSrc).toContain("clearComposerNativeQuote(compNow)");
+    expect(acSrc).toContain("gemini.blurComposer?.()");
+    expect(acSrc).toContain('document.documentElement.dataset.ggppRewriting = "1"');
+    expect(ciSrc).toContain("clearComposerNativeQuote(compNow)");
+    expect(ciSrc).toContain("gemini.blurComposer?.()");
+    expect(gemSrc).toContain("function blurComposer()");
+  });
 });

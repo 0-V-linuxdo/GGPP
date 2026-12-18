@@ -181,16 +181,25 @@ function extractEditorMentionChipText(chip: Element): string {
   };
   const rawText = (collect(chip) || chip.textContent || "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
   const titleText = chip.querySelector?.(".query-mention-chip-title")?.textContent?.trim() ?? "";
+  const isAtChip = rawText.startsWith("@") || !!chip.hasAttribute?.("data-at-mention-chip");
   let label = "";
   if (titleText) {
     const cleanTitle = titleText.replace(/^@+/, "").replace(/\s+/g, " ").trim();
-    label = rawText.startsWith("@") || chip.hasAttribute?.("data-at-mention-chip") ? `@${cleanTitle}` : cleanTitle;
+    label = isAtChip ? `@${cleanTitle}` : cleanTitle;
   } else {
     label = dedupeMentionChipText(rawText);
   }
   if (!label) {
-    const attrName = (chip.getAttribute?.("data-mention-name") || chip.getAttribute?.("aria-label") || "").trim();
+    const attrName = (
+      chip.getAttribute?.("data-ggpp-ci-name") ||
+      chip.getAttribute?.("data-mention-name") ||
+      chip.getAttribute?.("aria-label") ||
+      ""
+    ).trim();
     label = dedupeMentionChipText(attrName);
+  }
+  if (label && isAtChip && !label.startsWith("@")) {
+    label = `@${label}`;
   }
   return label;
 }
@@ -1588,9 +1597,112 @@ export default definePlugin({
     // request that starts right after you send, or while a reply is on screen, is treated as a reply.
     let sentAt = 0;
     const onSend = () => (sentAt = Date.now());
+
+    // Clear composer focus right after a prompt is submitted so the box returns to its default
+    // unfocused state immediately instead of lingering in focused state for 2-6s (across Gemini's
+    // +130-320ms post-submit prompt-input.focus() and in-place send-button -> stop-button morph).
+    const POST_SEND_MENTION_POPUP_SEL =
+      "#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu";
+    const isMentionMenuOpenNow = (): boolean => {
+      for (const el of qa(POST_SEND_MENTION_POPUP_SEL)) {
+        if (el.hidden || el.getAttribute("aria-hidden") === "true") continue;
+        if (el.closest?.("[hidden], [aria-hidden='true'], [data-closed], [data-ending-style]")) continue;
+        if (isVisible(el)) return true;
+      }
+      return false;
+    };
+
+    let postSendBlurSeq = 0;
+    let postSendUserReengaged = false;
+    const postSendBlurTimers = new Set<ReturnType<typeof setTimeout>>();
+    const clearPostSendBlurTimers = () => {
+      for (const t of postSendBlurTimers) clearTimeout(t);
+      postSendBlurTimers.clear();
+    };
+    ctx.cleanup(clearPostSendBlurTimers);
+
+    const isRewritingBeforeSend = () =>
+      document.documentElement?.dataset?.ggppRewriting === "1";
+
+    const performComposerBlur = (allowWhileEditorNonEmpty = false) => {
+      if (isRewritingBeforeSend()) return;
+      const ed = editor();
+      const comp = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+      const active = document.activeElement as HTMLElement | null;
+      if (active && comp?.contains(active) && !active.closest("#ggpp-layer")) {
+        const isEditorActive = !!ed && (active === ed || ed.contains(active));
+        if (!isEditorActive) {
+          active.blur?.();
+        }
+      }
+      if (!ed) return;
+      if (!allowWhileEditorNonEmpty && extractEditorText(ed).trim().length > 0) return;
+      try {
+        const sel = window.getSelection?.();
+        if (
+          sel &&
+          sel.rangeCount > 0 &&
+          (ed.contains(sel.anchorNode) || ed.contains(sel.focusNode))
+        ) {
+          sel.removeAllRanges();
+        }
+      } catch {
+        /* ignore in minimal test DOM */
+      }
+      const curActive = document.activeElement as HTMLElement | null;
+      if (curActive && (curActive === ed || ed.contains(curActive) || (comp?.contains(curActive) && !curActive.closest("#ggpp-layer")))) {
+        curActive.blur?.();
+      }
+      ed.blur?.();
+    };
+
+    function blurComposer() {
+      clearPostSendBlurTimers();
+      const seq = ++postSendBlurSeq;
+      postSendUserReengaged = false;
+      for (const delay of [0, 60, 180, 320, 480]) {
+        const timer = setTimeout(() => {
+          postSendBlurTimers.delete(timer);
+          if (ctx.signal.aborted || seq !== postSendBlurSeq || postSendUserReengaged || isRewritingBeforeSend()) {
+            return;
+          }
+          performComposerBlur(false);
+        }, delay);
+        postSendBlurTimers.add(timer);
+      }
+    }
+
+    document.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (!e.isTrusted || postSendBlurTimers.size === 0) return;
+        const t = eventElement(e.target);
+        if (!t || t.closest?.(SEL.sendButton)) return;
+        const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+        if (comp?.contains(t)) {
+          postSendUserReengaged = true;
+          clearPostSendBlurTimers();
+        }
+      },
+      { capture: true, signal: ctx.signal },
+    );
+
     document.addEventListener(
       "keydown",
       (e) => {
+        if (
+          e.isTrusted &&
+          postSendBlurTimers.size > 0 &&
+          e.key !== "Enter" &&
+          e.key !== "Shift" &&
+          e.key !== "Control" &&
+          e.key !== "Meta" &&
+          e.key !== "Alt" &&
+          editor()?.contains(e.target as Node)
+        ) {
+          postSendUserReengaged = true;
+          clearPostSendBlurTimers();
+        }
         if (
           e.key === "Enter" &&
           !e.shiftKey &&
@@ -1602,6 +1714,13 @@ export default definePlugin({
           editor()?.contains(e.target as Node)
         ) {
           onSend();
+          if (!isMentionMenuOpenNow()) {
+            queueMicrotask(() => {
+              if (!ctx.signal.aborted && !isRewritingBeforeSend()) {
+                blurComposer();
+              }
+            });
+          }
         }
       },
       { capture: true, signal: ctx.signal },
@@ -1610,7 +1729,14 @@ export default definePlugin({
       "click",
       (e) => {
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEL.sendButton);
-        if (btn && isActionableSendButton(btn)) onSend();
+        if (btn && isActionableSendButton(btn)) {
+          onSend();
+          queueMicrotask(() => {
+            if (!ctx.signal.aborted && !isRewritingBeforeSend()) {
+              blurComposer();
+            }
+          });
+        }
       },
       { capture: true, signal: ctx.signal },
     );
@@ -1763,6 +1889,7 @@ export default definePlugin({
       editor,
       editorText: () => extractEditorText(editor()),
       setEditorText,
+      blurComposer,
       composer: () => editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer),
       responseId,
       sendButton: () => {
@@ -1784,6 +1911,7 @@ export default definePlugin({
         onSend();
         ctx.emit("gemini:send");
         btn.click();
+        blurComposer();
         return true;
       },
       isGenerating: () => generating || endTimer !== undefined,
@@ -1854,6 +1982,7 @@ export type GeminiApi = {
   editor(): HTMLElement | null;
   editorText(): string;
   setEditorText(text: string, append?: boolean, opts?: { skipPaste?: boolean }): boolean;
+  blurComposer(): void;
   composer(): HTMLElement | null;
   responseId(modelResponse: HTMLElement): string | null;
   sendButton(): HTMLElement | null;

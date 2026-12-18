@@ -178,4 +178,20 @@ describe("Gemini Neon React + StyleX Island UI adaptation", () => {
     expect(qMount.beforeEl).toBe(form as unknown as HTMLElement);
     expect(qMount.widthRef).toBe(form as unknown as HTMLElement);
   });
+
+  test("placeComposerChatBar anchors stably before .ggpp-ms without ping-pong reordering next to bard-mode-menu-button", () => {
+    const modeBtn = new FakeEl("button", { "data-test-id": "bard-mode-menu-button" });
+    const msBar = new FakeEl("span", { class: "ggpp-ms" });
+    const chatBar = new FakeEl("div", { class: "ggpp-chatbar" });
+    const trailing = new FakeEl("span", {}, [msBar, modeBtn]);
+    const dock = new FakeEl("div", { "data-chat-composer-dock": "" }, [new FakeEl("form", {}, [trailing])]);
+
+    placeComposerChatBar(chatBar as unknown as HTMLElement, dock as unknown as HTMLElement, null);
+    expect(trailing.children).toEqual([chatBar, msBar, modeBtn]);
+
+    // Running placeComposerChatBar again (or after betterModeSelect verifies modeBtn.previousElementSibling === msBar) is a no-op.
+    expect(modeBtn.previousElementSibling).toBe(msBar);
+    placeComposerChatBar(chatBar as unknown as HTMLElement, dock as unknown as HTMLElement, null);
+    expect(trailing.children).toEqual([chatBar, msBar, modeBtn]);
+  });
 });

@@ -2,6 +2,11 @@ import { definePlugin } from "../../shims/types";
 import {eventElement, h, icon, uid, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { ChatBarApi } from "../chatBar";
+import {
+  clearComposerNativeQuote,
+  findComposerNativeQuoteEl,
+  readComposerNativeQuote,
+} from "../betterQueue/quoteHelper";
 import { isActionableSendButton, type GeminiApi } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { MenusApi } from "../menus";
@@ -84,6 +89,7 @@ export default definePlugin({
 
     let bypass = false;
     let inFlight = false;
+    let sendSeq = 0;
     function intercept(e: Event) {
       if (e.defaultPrevented || bypass || inFlight || !e.isTrusted) return false;
       if (document.documentElement.dataset.ggppAcSending === "1") return false;
@@ -95,6 +101,13 @@ export default definePlugin({
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
+      const mySeq = ++sendSeq;
+      document.documentElement.dataset.ggppRewriting = "1";
+      const compBefore = gemini.composer();
+      const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
+      const quoteBeforeSend = hadNativeQuote ? readComposerNativeQuote(compBefore) : "";
+      const prevUserCount = gemini.qa(gemini.SEL.userQuery).length;
+      const wasGeneratingBefore = gemini.isGenerating();
       const ed = gemini.editor();
       const isLexical =
         !!ed?.hasAttribute?.("data-lexical-editor") ||
@@ -147,6 +160,7 @@ export default definePlugin({
           while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
             await sleep(40);
           }
+          delete document.documentElement.dataset.ggppRewriting;
           bypass = true;
           document.documentElement.dataset.ggppCiSending = "1";
           let sent = gemini.send();
@@ -180,8 +194,34 @@ export default definePlugin({
             }
             gemini.setEditorText(raw);
             ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I.scroll });
+          } else {
+            const acceptEnd = Date.now() + 600;
+            while (
+              Date.now() < acceptEnd &&
+              hasEditorText() &&
+              gemini.qa(gemini.SEL.userQuery).length <= prevUserCount &&
+              (wasGeneratingBefore || !gemini.isGenerating())
+            ) {
+              await sleep(30);
+            }
+            gemini.blurComposer?.();
+            if (hadNativeQuote) {
+              const dismissResidualQuote = () => {
+                if (sendSeq !== mySeq || hasEditorText()) return;
+                const compNow = gemini.composer();
+                if (!findComposerNativeQuoteEl(compNow)) return;
+                if (quoteBeforeSend && readComposerNativeQuote(compNow) !== quoteBeforeSend) return;
+                clearComposerNativeQuote(compNow);
+                gemini.blurComposer?.();
+              };
+              await sleep(60);
+              dismissResidualQuote();
+              window.setTimeout(dismissResidualQuote, 240);
+              window.setTimeout(dismissResidualQuote, 600);
+            }
           }
         } finally {
+          delete document.documentElement.dataset.ggppRewriting;
           delete document.documentElement.dataset.ggppCiSending;
           bypass = false;
           inFlight = false;

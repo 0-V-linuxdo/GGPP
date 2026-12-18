@@ -135,13 +135,21 @@ export default definePlugin({
           }
         };
         const EDITOR_INNER_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], .ql-editor";
+        const isOwnToolbarNode = (node: Node): boolean => {
+          const el = node.nodeType === 1 ? (node as Element) : null;
+          return !!el && (el === bar || !!el.classList?.contains("ggpp-ms") || !!el.closest?.(".ggpp-chatbar, .ggpp-ms"));
+        };
         const mo = new MutationObserver((records) => {
           let relevant = false;
           for (const r of records) {
             const target = r.target;
             if (bar.contains(target)) continue;
             const targetEl = target.nodeType === 1 ? (target as Element) : target.parentElement;
-            if (targetEl?.closest?.(EDITOR_INNER_SEL)) continue;
+            if (targetEl?.closest?.(EDITOR_INNER_SEL) || targetEl?.closest?.(".ggpp-ms")) continue;
+            if (r.type === "childList") {
+              const changed = [...Array.from(r.addedNodes), ...Array.from(r.removedNodes)];
+              if (changed.length > 0 && changed.every(isOwnToolbarNode)) continue;
+            }
             relevant = true;
             break;
           }

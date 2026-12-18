@@ -16,6 +16,11 @@ import type { ConnectorIconsApi } from "../connectorIcons";
 import { resolveConnectorIcon, type ConnectorIconLookupContext } from "../connectorIcons/registry";
 import { renderResolvedConnectorIcon } from "../connectorIcons/render";
 import type { ChatBarApi } from "../chatBar";
+import {
+  clearComposerNativeQuote,
+  findComposerNativeQuoteEl,
+  readComposerNativeQuote,
+} from "../betterQueue/quoteHelper";
 import type { CustomInstructionsApi } from "../customInstructions";
 import { isActionableSendButton, type GeminiApi } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
@@ -208,8 +213,8 @@ export async function bindLexicalConnectors({
       () =>
         !!findMentionItemForConnector(root, name, checkVisible) ||
         isAnyMentionPopupVisible(root, checkVisible),
-      380,
-      30,
+      850,
+      25,
     );
 
     let match = findMentionItemForConnector(root, name, checkVisible);
@@ -265,13 +270,23 @@ export async function bindLexicalConnectors({
   dismissPopup();
   const expanded = formatMessageWithConnectors(raw, missing, existingChips);
   const expectedExpanded = normEditorText(expanded);
+  const expectedRaw = normEditorText(raw);
+  const editorMatchesExpanded = () => {
+    const cur = normEditorText(gemini.editorText());
+    if (cur === expectedExpanded) return true;
+    const chipsNow = readEditorChipNames(editor);
+    return (
+      missing.every((c) => hasConnectorMention(cur, c, chipsNow)) &&
+      (!expectedRaw || cur.includes(expectedRaw))
+    );
+  };
   await clearEditor();
   gemini.setEditorText(expanded);
-  const okPaste = await waitUntil(() => normEditorText(gemini.editorText()) === expectedExpanded, 500, 30);
-  if (!okPaste && normEditorText(gemini.editorText()) !== expectedExpanded) {
+  const okPaste = await waitUntil(editorMatchesExpanded, 500, 30);
+  if (!okPaste && !editorMatchesExpanded()) {
     await clearEditor();
     gemini.setEditorText(expanded, false, { skipPaste: true });
-    await waitUntil(() => normEditorText(gemini.editorText()) === expectedExpanded, 400, 30);
+    await waitUntil(editorMatchesExpanded, 400, 30);
   }
   return { usedChips: false, boundCount: 0 };
 }
@@ -611,6 +626,7 @@ export default definePlugin({
 
     let bypass = false;
     let inFlight = false;
+    let sendSeq = 0;
 
     function intercept(e: Event): boolean {
       if (e.defaultPrevented || paused || bypass || inFlight) return false;
@@ -629,6 +645,13 @@ export default definePlugin({
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
+      const mySeq = ++sendSeq;
+      document.documentElement.dataset.ggppRewriting = "1";
+      const compBefore = gemini.composer();
+      const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
+      const quoteBeforeSend = hadNativeQuote ? readComposerNativeQuote(compBefore) : "";
+      const prevUserCount = gemini.qa(gemini.SEL.userQuery).length;
+      const wasGeneratingBefore = gemini.isGenerating();
       const ed = gemini.editor();
       const isLexical =
         !!ed?.hasAttribute?.("data-lexical-editor") ||
@@ -654,6 +677,7 @@ export default definePlugin({
           while (Date.now() < end && !isActionableSendButton(gemini.sendButton())) {
             await sleep(40);
           }
+          delete document.documentElement.dataset.ggppRewriting;
           bypass = true;
           document.documentElement.dataset.ggppAcSending = "1";
           let sent = gemini.send();
@@ -691,8 +715,34 @@ export default definePlugin({
               body: isZhLocale() ? "发送按钮未在超时前就绪，已恢复原文本。" : "Send button did not become ready in time.",
               icon: I.plug,
             });
+          } else {
+            const acceptEnd = Date.now() + 600;
+            while (
+              Date.now() < acceptEnd &&
+              hasEditorText() &&
+              gemini.qa(gemini.SEL.userQuery).length <= prevUserCount &&
+              (wasGeneratingBefore || !gemini.isGenerating())
+            ) {
+              await sleep(30);
+            }
+            gemini.blurComposer?.();
+            if (hadNativeQuote) {
+              const dismissResidualQuote = () => {
+                if (sendSeq !== mySeq || hasEditorText()) return;
+                const compNow = gemini.composer();
+                if (!findComposerNativeQuoteEl(compNow)) return;
+                if (quoteBeforeSend && readComposerNativeQuote(compNow) !== quoteBeforeSend) return;
+                clearComposerNativeQuote(compNow);
+                gemini.blurComposer?.();
+              };
+              await sleep(60);
+              dismissResidualQuote();
+              window.setTimeout(dismissResidualQuote, 240);
+              window.setTimeout(dismissResidualQuote, 600);
+            }
           }
         } finally {
+          delete document.documentElement.dataset.ggppRewriting;
           delete document.documentElement.dataset.ggppAcSending;
           bypass = false;
           inFlight = false;

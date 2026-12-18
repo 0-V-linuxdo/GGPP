@@ -249,7 +249,17 @@ export default definePlugin({
       const ed = gemini.editor();
       if (!ed) return;
       // Gemini blurs the editor on Esc before page scripts see the key, so accept Esc from anywhere while browsing.
-      if (e.key === "Escape" && cursor >= 0 && !modalOpen && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
+      if (
+        e.key === "Escape" &&
+        cursor >= 0 &&
+        !modalOpen &&
+        document.documentElement.dataset.ggppRewriting !== "1" &&
+        !isMentionPopupOpen(document) &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.shiftKey &&
+        !e.altKey
+      ) {
         ctx.log.debug("restore draft via keydown");
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -298,7 +308,14 @@ export default definePlugin({
     // message box losing focus right after Esc) and restore the draft then.
     let escAt = 0;
     const restoreFromEsc = (why: string) => {
-      if (cursor < 0 || modalOpen) return;
+      if (
+        cursor < 0 ||
+        modalOpen ||
+        document.documentElement.dataset.ggppRewriting === "1" ||
+        isMentionPopupOpen(document)
+      ) {
+        return;
+      }
       ctx.log.debug("restore draft via", why);
       restoreDraft();
       gemini.editor()?.focus();
