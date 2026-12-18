@@ -446,7 +446,7 @@ export default definePlugin({
         order: AUTO_CONNECTORS_CHATBAR_ORDER,
         get title() {
           if (paused) {
-            return isZhLocale() ? "自动连接器已暂停（右键恢复）" : "AutoConnectors paused (right-click to resume)";
+            return isZhLocale() ? "自动连接器已暂停\n右键恢复" : "AutoConnectors paused\nRight-click to resume";
           }
           return isZhLocale() ? "自动连接器" : "Auto connectors";
         },

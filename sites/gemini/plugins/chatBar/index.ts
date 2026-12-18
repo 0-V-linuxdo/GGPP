@@ -91,7 +91,7 @@ export default definePlugin({
               ...(usesOwnTooltip
                 ? {}
                 : { "data-ggpp-tooltip": tip, "data-ggpp-tooltip-pos": "above" }),
-              "aria-label": b.title,
+              "aria-label": tip.replace(/\s*\n+\s*/g, " "),
               dataset: { ggppButton: b.id },
               onclick: (e: MouseEvent) => {
                 e.preventDefault();

@@ -1,3 +1,9 @@
+## 0.2.199
+
+- **UI Tooltip & AutoConnectors (Two-Line Wrapping for Long Tooltips)**:
+  - Switch `#ggpp-layer .ggpp-mat-tooltip` to `white-space: pre-line` with a tighter `max-width: min(16rem, calc(100vw - 16px))` so explicit line breaks and long tooltips wrap cleanly instead of stretching into wide single-line pills.
+  - Format the paused `AutoConnectors` tooltip across two balanced lines (`AutoConnectors paused\nRight-click to resume` / `自动连接器已暂停\n右键恢复`) while keeping `aria-label` normalized to a single line in `chatBar`.
+
 ## 0.2.198
 
 - **AutoConnectors, Gemini Adapter, EditMentions, CustomInstructions & BetterQueue (Fix 3x Message Duplication on Neon Island Lexical Composer)**:

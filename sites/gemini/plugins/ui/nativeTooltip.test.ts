@@ -101,6 +101,10 @@ describe("nativeTooltip positioning & placement", () => {
     expect(uiSrc).toContain('tipEl.style.top = "0px";');
     expect(sbSrc).toContain('"data-ggpp-tooltip": "New chat"');
     expect(sbSrc).toContain('"data-ggpp-tooltip-pos": "above"');
+
+    const uiCss = readFileSync(resolve(here, "./ui.css"), "utf8");
+    expect(uiCss).toContain("white-space: pre-line;");
+    expect(uiCss).toContain("max-width: min(16rem, calc(100vw - 16px));");
   });
 });
 
@@ -128,7 +132,7 @@ describe("RecentTopics Google four-color tonal palette", () => {
     expect(cssSrc).toContain("--ggpp-tooltip-fg: #1f1f1f;");
     expect(cssSrc).toContain("color: var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg)) !important;");
     expect(cssSrc).toContain("border-radius: 8px;");
-    expect(cssSrc).toContain("white-space: normal;");
+    expect(cssSrc).toContain("white-space: pre-line;");
     expect(cssSrc).toContain("overflow-wrap: break-word;");
     expect(cssSrc).toContain("transition: opacity 0.08s");
   });

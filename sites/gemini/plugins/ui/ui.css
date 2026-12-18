@@ -320,7 +320,7 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
   pointer-events: none;
   display: block;
   box-sizing: border-box;
-  max-width: min(24rem, calc(100vw - 16px));
+  max-width: min(16rem, calc(100vw - 16px));
   padding: 6px 12px;
   border-radius: 8px;
   background: var(--gem-sys-color--inverse-surface, var(--ggpp-tooltip-bg)) !important;
@@ -328,7 +328,7 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
   font: 400 13px/18px var(--ggpp-font);
   letter-spacing: 0.01em;
   text-align: center;
-  white-space: normal;
+  white-space: pre-line;
   overflow-wrap: break-word;
   box-shadow: 0 2px 6px rgb(0 0 0 / 22%);
   opacity: 0;
