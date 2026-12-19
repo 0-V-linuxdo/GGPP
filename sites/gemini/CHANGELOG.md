@@ -1,3 +1,12 @@
+## 0.2.211
+
+- **Gemini Adapter, AutoConnectors, CustomInstructions & BetterQueue (Deep Fix for Stuck Mention Chip Icons in Composer on Send)**:
+  - Fix `clearLexical()` retry short-circuit in `gemini/index.ts`: escalate to `clearLexical(true)` (`forceFallback`) on the macrotask retry whenever text or mention chips survive `beforeinput("deleteContentBackward")`, running `execCommand("delete")`, `Backspace`/`Delete` keydowns, and collapsed-end `Backspace` pops for atomic mention nodes instead of repeating the same short-circuited `beforeinput`.
+  - Unify mention chip detection across `gemini/index.ts`, `autoConnectors`, `customInstructions`, and `betterQueue` to cover `[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip`.
+  - Fix post-send residual wipe being skipped during live Steer / `wasGeneratingBefore === true` sends in `AutoConnectors`, `CustomInstructions`, and `BetterQueue`, fenced by `userInputSeq` so new user keystrokes are never touched; add a 220ms post-unmask guard in `AutoConnectors` against late Lexical chip reconciliation.
+  - Harden `teardownSilentComposerDom()` to sweep any orphaned `[data-ggpp-silent-mask]` / `[data-ggpp-silent-shell]` nodes and extend the `beginSilentComposer("send")` watchdog to 8000ms for multi-connector rewrites.
+  - Check `clearEditor()` results in `bindLexicalConnectors` with `Backspace` retry on stubborn chips, and use `composerHasTextOrChips()` across `BetterQueue`'s `fillComposerText()` and post-send draft restoration.
+
 ## 0.2.210
 
 - **Gemini Adapter, AutoConnectors, CustomInstructions & BetterQueue (Fix Mention Chip Icons Stuck in Composer After Send)**:

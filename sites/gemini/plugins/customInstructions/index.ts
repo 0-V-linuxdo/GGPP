@@ -90,6 +90,7 @@ export default definePlugin({
     let bypass = false;
     let inFlight = false;
     let sendSeq = 0;
+    let userInputSeq = 0;
     function intercept(e: Event) {
       if (e.defaultPrevented || bypass || inFlight || !e.isTrusted) return false;
       if (document.documentElement.dataset.ggppAcSending === "1") return false;
@@ -102,6 +103,7 @@ export default definePlugin({
       e.stopImmediatePropagation();
       inFlight = true;
       const mySeq = ++sendSeq;
+      const myInputSeq = userInputSeq;
       const endSilent = gemini.beginSilentComposer?.("send");
       const waitPaintFrame = () =>
         new Promise<void>((resolve) => {
@@ -141,7 +143,11 @@ export default definePlugin({
         const curEd = gemini.editor();
         return (
           norm(gemini.editorText()).length > 0 ||
-          Boolean(curEd?.querySelector?.("[data-at-mention-chip], .query-mention-chip"))
+          Boolean(
+            curEd?.querySelector?.(
+              "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip",
+            ),
+          )
         );
       };
       const hasNewSubmittedTurn = () => {
@@ -256,14 +262,14 @@ export default definePlugin({
             while (Date.now() < acceptEnd && hasEditorText()) {
               await sleep(20);
             }
-            if (
-              sendSeq === mySeq &&
-              hasEditorText() &&
-              (hasNewSubmittedTurn() || (!wasGeneratingBefore && gemini.isGenerating()))
-            ) {
-              for (let attempt = 0; attempt < 3 && sendSeq === mySeq && hasEditorText(); attempt++) {
+            if (sendSeq === mySeq && userInputSeq === myInputSeq && hasEditorText()) {
+              for (
+                let attempt = 0;
+                attempt < 3 && sendSeq === mySeq && userInputSeq === myInputSeq && hasEditorText();
+                attempt++
+              ) {
                 gemini.setEditorText("");
-                const wipeEnd = Date.now() + 180;
+                const wipeEnd = Date.now() + 200;
                 while (Date.now() < wipeEnd && hasEditorText()) {
                   await sleep(25);
                 }
@@ -308,6 +314,17 @@ export default definePlugin({
     document.addEventListener(
       "keydown",
       (e) => {
+        if (
+          e.isTrusted &&
+          e.key !== "Enter" &&
+          e.key !== "Shift" &&
+          e.key !== "Control" &&
+          e.key !== "Meta" &&
+          e.key !== "Alt" &&
+          gemini.editor()?.contains(e.target as Node)
+        ) {
+          userInputSeq++;
+        }
         if (
           e.key !== "Enter" ||
           e.shiftKey ||

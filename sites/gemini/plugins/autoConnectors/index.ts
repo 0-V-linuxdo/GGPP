@@ -189,11 +189,23 @@ export async function bindLexicalConnectors({
   };
 
   const isEditorCleared = () =>
-    !normEditorText(gemini.editorText()) && readEditorChipNames(editor).length === 0;
+    !normEditorText(gemini.editorText()) &&
+    readEditorChipNames(editor).length === 0 &&
+    !editor.querySelector?.(EDITOR_CHIP_SEL);
 
   const clearEditor = async (): Promise<boolean> => {
     if (isEditorCleared()) return true;
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (attempt >= 1 && (readEditorChipNames(editor).length > 0 || editor.querySelector?.(EDITOR_CHIP_SEL))) {
+        try {
+          editor.focus?.();
+          editor.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "Backspace", code: "Backspace", keyCode: 8, which: 8, bubbles: true, cancelable: true }),
+          );
+        } catch {
+          /* ignore in minimal test DOM */
+        }
+      }
       gemini.setEditorText("");
       if (await waitUntil(isEditorCleared, 350, 25)) return true;
     }
@@ -298,11 +310,15 @@ export async function bindLexicalConnectors({
       (!expectedRaw || cur.includes(expectedRaw))
     );
   };
-  await clearEditor();
+  if (!(await clearEditor())) {
+    await clearEditor();
+  }
   gemini.setEditorText(expanded);
   const okPaste = await waitUntil(editorMatchesExpanded, 500, 30);
   if (!okPaste && !editorMatchesExpanded()) {
-    await clearEditor();
+    if (!(await clearEditor())) {
+      await clearEditor();
+    }
     gemini.setEditorText(expanded, false, { skipPaste: true });
     await waitUntil(editorMatchesExpanded, 400, 30);
   }
@@ -664,6 +680,7 @@ export default definePlugin({
     let bypass = false;
     let inFlight = false;
     let sendSeq = 0;
+    let userInputSeq = 0;
 
     function intercept(e: Event): boolean {
       if (e.defaultPrevented || paused || bypass || inFlight) return false;
@@ -683,6 +700,7 @@ export default definePlugin({
       e.stopImmediatePropagation();
       inFlight = true;
       const mySeq = ++sendSeq;
+      const myInputSeq = userInputSeq;
       const endSilent = gemini.beginSilentComposer?.("send");
       const waitPaintFrame = () =>
         new Promise<void>((resolve) => {
@@ -716,7 +734,7 @@ export default definePlugin({
         return (
           normEditorText(gemini.editorText()).length > 0 ||
           readEditorChipNames(curEd).length > 0 ||
-          Boolean(curEd?.querySelector?.("[data-at-mention-chip], .query-mention-chip"))
+          Boolean(curEd?.querySelector?.(EDITOR_CHIP_SEL))
         );
       };
       const hasNewSubmittedTurn = () => {
@@ -815,16 +833,25 @@ export default definePlugin({
             while (Date.now() < acceptEnd && hasEditorText()) {
               await sleep(20);
             }
-            // If Gemini accepted and mounted the message in chat yet left residual text/chips in the composer, wipe it cleanly.
+            // If Gemini accepted the send (including live Steer while generating) yet left residual
+            // text or mention chips in the composer, wipe it cleanly as long as the user hasn't typed.
             if (
               sendSeq === mySeq &&
               keyFor() === convKey &&
-              hasEditorText() &&
-              (hasNewSubmittedTurn() || (!wasGeneratingBefore && gemini.isGenerating()))
+              userInputSeq === myInputSeq &&
+              hasEditorText()
             ) {
-              for (let attempt = 0; attempt < 3 && sendSeq === mySeq && keyFor() === convKey && hasEditorText(); attempt++) {
+              for (
+                let attempt = 0;
+                attempt < 3 &&
+                sendSeq === mySeq &&
+                keyFor() === convKey &&
+                userInputSeq === myInputSeq &&
+                hasEditorText();
+                attempt++
+              ) {
                 gemini.setEditorText("");
-                const wipeEnd = Date.now() + 180;
+                const wipeEnd = Date.now() + 200;
                 while (Date.now() < wipeEnd && hasEditorText()) {
                   await sleep(25);
                 }
@@ -848,6 +875,15 @@ export default definePlugin({
             gemini.blurComposer?.();
             await waitPaintFrame();
             endSilent?.();
+            // Guard against late Lexical reconciliation or delayed popup clicks re-inserting a chip after unmasking.
+            window.setTimeout(() => {
+              if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
+              const curEd = gemini.editor();
+              if (curEd && (readEditorChipNames(curEd).length > 0 || curEd.querySelector?.(EDITOR_CHIP_SEL))) {
+                gemini.setEditorText("");
+                gemini.blurComposer?.();
+              }
+            }, 220);
             if (hadNativeQuote) {
               await sleep(60);
               dismissResidualQuote();
@@ -869,6 +905,17 @@ export default definePlugin({
     document.addEventListener(
       "keydown",
       (e) => {
+        if (
+          e.isTrusted &&
+          e.key !== "Enter" &&
+          e.key !== "Shift" &&
+          e.key !== "Control" &&
+          e.key !== "Meta" &&
+          e.key !== "Alt" &&
+          gemini.editor()?.contains(e.target as Node)
+        ) {
+          userInputSeq++;
+        }
         if (
           e.key !== "Enter" ||
           e.shiftKey ||

@@ -141,7 +141,8 @@ function normalizeEditorExtractedText(raw: string): string {
 }
 
 const EDITOR_SR_ONLY_SEL = ".sr-only, .cdk-visually-hidden, .visually-hidden";
-const EDITOR_MENTION_CHIP_SEL = "[data-at-mention-chip], .query-mention-chip";
+const EDITOR_MENTION_CHIP_SEL =
+  "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
 
 function isEditorSrOnly(el: Element): boolean {
   if (
@@ -159,7 +160,11 @@ function isEditorSrOnly(el: Element): boolean {
 }
 
 function isEditorMentionChip(el: Element): boolean {
-  if (el.hasAttribute?.("data-at-mention-chip") || el.classList?.contains("query-mention-chip")) {
+  if (
+    el.hasAttribute?.("data-at-mention-chip") ||
+    el.hasAttribute?.("data-mention-tool-name") ||
+    el.classList?.contains("query-mention-chip")
+  ) {
     return true;
   }
   try {
@@ -611,11 +616,12 @@ export function setEditorElementText(
       !extractEditorText(ed) &&
       !(ed.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
 
-    const clearLexical = () => {
+    const clearLexical = (forceFallback = false) => {
       if (isEmpty()) return;
       // On live Gemini Island UI (Lexical), document.execCommand("delete") is a no-op and can
       // disturb selection, whereas beforeinput("deleteContentBackward") right after selectAll +
-      // selectionchange cleanly clears Lexical's EditorState.
+      // selectionchange cleanly clears Lexical's EditorState. On retry passes (`forceFallback`),
+      // do not short-circuit if Lexical prevented beforeinput yet left text or mention chips behind.
       ed.focus?.();
       selectRange(false, true, false, true);
       const selectionCoversContent =
@@ -624,27 +630,30 @@ export function setEditorElementText(
           (hasChips() || sel.toString().replace(/[\u200b-\u200d\ufeff]/g, "").length > 0));
       const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
       const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
-      let beforeInputHandled = false;
-      try {
-        const evt = InputEventCtor
-          ? new InputEventCtor("beforeinput", {
-              bubbles: true,
-              cancelable: true,
-              inputType: "deleteContentBackward",
-            })
-          : EventCtor
-            ? Object.assign(new EventCtor("beforeinput", { bubbles: true, cancelable: true }), {
-                inputType: "deleteContentBackward",
+      const dispatchBeforeInput = (inputType: string): boolean => {
+        try {
+          const evt = InputEventCtor
+            ? new InputEventCtor("beforeinput", {
+                bubbles: true,
+                cancelable: true,
+                inputType,
               })
-            : null;
-        if (evt) {
-          ed.dispatchEvent(evt);
-          beforeInputHandled = !!evt.defaultPrevented;
+            : EventCtor
+              ? Object.assign(new EventCtor("beforeinput", { bubbles: true, cancelable: true }), {
+                  inputType,
+                })
+              : null;
+          if (evt) {
+            ed.dispatchEvent(evt);
+            return !!evt.defaultPrevented;
+          }
+        } catch {
+          /* ignore */
         }
-      } catch {
-        /* ignore */
-      }
-      if (isEmpty() || (beforeInputHandled && selectionCoversContent)) return;
+        return false;
+      };
+      const beforeInputHandled = dispatchBeforeInput("deleteContentBackward");
+      if (isEmpty() || (!forceFallback && beforeInputHandled && selectionCoversContent)) return;
       selectRange(false, true, false, true);
       try {
         doc?.execCommand?.("delete");
@@ -655,28 +664,46 @@ export function setEditorElementText(
       selectRange(false, true, false, true);
       const KeyboardEventCtor =
         win?.KeyboardEvent ?? (typeof KeyboardEvent !== "undefined" ? KeyboardEvent : null);
-      try {
-        if (KeyboardEventCtor) {
-          ed.dispatchEvent(
-            new KeyboardEventCtor("keydown", {
-              bubbles: true,
-              cancelable: true,
-              key: "Backspace",
-              code: "Backspace",
-            }),
-          );
+      const dispatchKey = (key: string, keyCode: number) => {
+        try {
+          if (KeyboardEventCtor) {
+            ed.dispatchEvent(
+              new KeyboardEventCtor("keydown", {
+                bubbles: true,
+                cancelable: true,
+                key,
+                code: key,
+                keyCode,
+                which: keyCode,
+              }),
+            );
+          }
+        } catch {
+          /* ignore */
         }
-      } catch {
-        /* ignore */
+      };
+      dispatchKey("Backspace", 8);
+      if (isEmpty() || !forceFallback) return;
+      if (hasChips()) {
+        selectRange(false, true, false, true);
+        dispatchBeforeInput("deleteContentForward");
+        dispatchKey("Delete", 46);
+        // Atomic/mention nodes at the end of a paragraph may ignore select-all deletion
+        // when Lexical's internal selection wasn't synced; pop them via collapsed Backspace.
+        for (let i = 0; i < 4 && !isEmpty() && hasChips(); i++) {
+          selectRange(true, false, false, true);
+          dispatchKey("Backspace", 8);
+          if (!isEmpty()) dispatchBeforeInput("deleteContentBackward");
+        }
       }
     };
 
     if (!targetText) {
-      clearLexical();
+      clearLexical(false);
       // When the editor was blurred right before clearing (e.g. pointerdown on Send button),
       // Lexical commits `selectionchange` on a microtask so the first synchronous `beforeinput`
       // can run against a stale/collapsed `_selection`. Re-verify across two microtasks fenced
-      // by `writeEpoch` so subsequent writes or user keystrokes are never touched.
+      // by `writeEpoch`, then escalate to `clearLexical(true)` on a macrotask if chips or text survive.
       if (!isEmpty() && typeof queueMicrotask === "function") {
         queueMicrotask(() => {
           if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) return;
@@ -692,17 +719,17 @@ export function setEditorElementText(
             internalEditorWriteDepth++;
             try {
               ed.focus?.();
-              clearLexical();
+              clearLexical(false);
             } finally {
               internalEditorWriteDepth--;
             }
-            if (hasChips() && typeof setTimeout === "function") {
+            if (!isEmpty() && typeof setTimeout === "function") {
               setTimeout(() => {
                 if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) return;
                 internalEditorWriteDepth++;
                 try {
                   ed.focus?.();
-                  clearLexical();
+                  clearLexical(true);
                 } finally {
                   internalEditorWriteDepth--;
                 }
@@ -719,7 +746,7 @@ export function setEditorElementText(
     if (append) {
       selectRange(true, true, false, false);
     } else if (hadContentBefore) {
-      clearLexical();
+      clearLexical(hasChips());
     } else {
       selectRange(false, true, true, false);
     }
@@ -2455,6 +2482,12 @@ export default definePlugin({
       document.documentElement?.style?.removeProperty("--ggpp-silent-h");
       delete document.documentElement?.dataset?.ggppSilentComposer;
       mask?.remove();
+      for (const stray of Array.from(document.querySelectorAll?.("[data-ggpp-silent-mask]") ?? [])) {
+        stray.remove();
+      }
+      for (const strayShell of Array.from(document.querySelectorAll?.("[data-ggpp-silent-shell]") ?? [])) {
+        if (strayShell !== shell) strayShell.removeAttribute("data-ggpp-silent-shell");
+      }
       if (host?.dataset?.ggppSilentRel === "1") {
         delete host.dataset.ggppSilentRel;
         host.style.removeProperty("position");
@@ -2492,7 +2525,7 @@ export default definePlugin({
           teardownSilentComposerDom();
         }
       };
-      const watchdog = setTimeout(release, 4500);
+      const watchdog = setTimeout(release, mode === "send" ? 8000 : 4500);
       silentTokens.set(tok, watchdog);
 
       if (wasIdle) {

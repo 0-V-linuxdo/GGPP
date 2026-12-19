@@ -327,5 +327,100 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(ihSrc).toContain("const isProgrammaticSendOrBlurActive = () =>");
     expect(ihSrc).toContain('ctx.on("gemini:send", () => capture());');
     expect(ihSrc).toContain("ds?.ggppPostSendBlur === \"1\"");
+    // 6. v0.2.211: forceFallback on surviving chips, orphan silent-mask sweep, Steer-mode residual wipe, full chip selector
+    expect(gemSrc).toContain("clearLexical(true)");
+    expect(gemSrc).toContain('querySelectorAll?.("[data-ggpp-silent-mask]")');
+    expect(acSrc).toContain("userInputSeq === myInputSeq");
+    expect(ciSrc).toContain("userInputSeq === myInputSeq");
+    expect(bqSrc).toContain("if (composerHasTextOrChips())");
+  });
+
+  test("v0.2.211 setEditorElementText escalates to Backspace/Delete fallback when Lexical beforeinput leaves a mention chip behind", async () => {
+    let chipAlive = true;
+    let backspaceCount = 0;
+    const chipEl = {
+      nodeType: 1,
+      tagName: "SPAN",
+      textContent: "Webcodex",
+      getAttribute: (k: string) => (k === "data-mention-tool-name" ? "webcodex" : null),
+      hasAttribute: (k: string) => k === "data-at-mention-chip" || k === "data-mention-tool-name",
+      classList: { contains: () => false },
+      matches: () => true,
+      querySelector: () => null,
+      childNodes: [{ nodeType: 3, textContent: "Webcodex" }],
+    };
+
+    const selObj = {
+      isCollapsed: true,
+      removeAllRanges: () => {},
+      addRange: () => {
+        selObj.isCollapsed = false;
+      },
+      toString: () => (chipAlive ? "Webcodex" : ""),
+    };
+    const doc: any = {
+      documentElement: { dataset: {} },
+      defaultView: null,
+      createRange: () => ({
+        selectNodeContents: () => {},
+        collapse: (toStart: boolean) => {
+          selObj.isCollapsed = true;
+          void toStart;
+        },
+      }),
+      execCommand: () => false,
+      dispatchEvent: () => true,
+    };
+    class FakeKeyboardEvent extends Event {
+      key: string;
+      code: string;
+      constructor(type: string, init: any = {}) {
+        super(type, init);
+        this.key = init.key ?? "";
+        this.code = init.code ?? "";
+      }
+    }
+    doc.defaultView = {
+      document: doc,
+      Event,
+      KeyboardEvent: FakeKeyboardEvent,
+      getSelection: () => selObj,
+    };
+
+    const ed: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      ownerDocument: doc,
+      get textContent() {
+        return chipAlive ? "Webcodex" : "";
+      },
+      get childNodes() {
+        return chipAlive ? [chipEl] : [];
+      },
+      getAttribute: (k: string) => (k === "data-lexical-editor" ? "true" : null),
+      hasAttribute: (k: string) => k === "data-lexical-editor",
+      querySelector: (sel: string) => (chipAlive && sel.includes("data-at-mention-chip") ? chipEl : null),
+      querySelectorAll: () => [],
+      focus: () => {},
+      dispatchEvent: (evt: any) => {
+        if (evt.type === "beforeinput") {
+          // Simulate Lexical calling preventDefault() yet failing to delete the atomic mention chip
+          evt.preventDefault?.();
+          return false;
+        }
+        if (evt.type === "keydown" && evt.key === "Backspace") {
+          backspaceCount++;
+          chipAlive = false;
+          return false;
+        }
+        return true;
+      },
+    };
+
+    setEditorElementText(ed as HTMLElement, "");
+    await new Promise((r) => setTimeout(r, 25));
+    expect(backspaceCount).toBeGreaterThan(0);
+    expect(chipAlive).toBe(false);
+    expect(hasComposerEditorContent(ed as HTMLElement)).toBe(false);
   });
 });

@@ -901,8 +901,8 @@ describe("Island UI Lexical clearing, NBSP/multiline extraction, and userQuery p
     const { fileURLToPath } = await import("node:url");
     const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
     expect(src).toContain("isLexicalEditor()");
-    expect(src).toContain("await until(() => !normEditorText(gemini.editorText()), 500)");
-    expect(src).toContain("await until(() => !normEditorText(gemini.editorText()), 400)");
+    expect(src).toContain("await until(() => !composerHasTextOrChips(), 500)");
+    expect(src).toContain("await until(() => !composerHasTextOrChips(), 400)");
     expect(src).toContain("if (immediate && isReplyingNow())");
     expect(src).toContain("await until(checkAccepted, 1500)");
   });

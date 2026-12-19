@@ -476,7 +476,11 @@ export default definePlugin({
     const composerHasTextOrChips = () => {
       if (normQueueText(gemini.editorText()).length > 0) return true;
       const ed = gemini.editor();
-      return Boolean(ed?.querySelector?.("[data-at-mention-chip], .query-mention-chip"));
+      return Boolean(
+        ed?.querySelector?.(
+          "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip",
+        ),
+      );
     };
 
     let pendingEnqueueClear: Promise<void> | null = null;
@@ -729,12 +733,12 @@ export default definePlugin({
         const isLexicalEditor = () => !!gemini.editor()?.hasAttribute?.("data-lexical-editor");
         const fillComposerText = async () => {
           if (expectedSendText && editorHasExpectedText()) return;
-          if (!expectedSendText && !normEditorText(gemini.editorText())) return;
-          // Clear any existing draft in its own step so Lexical finishes reconciling the
-          // deletion before we dispatch paste (preventing old+new text concatenation).
-          if (normEditorText(gemini.editorText())) {
+          if (!expectedSendText && !composerHasTextOrChips()) return;
+          // Clear any existing draft/chips in its own step so Lexical finishes reconciling the
+          // deletion before we dispatch paste (preventing old+new text or chip concatenation).
+          if (composerHasTextOrChips()) {
             gemini.setEditorText("");
-            await until(() => !normEditorText(gemini.editorText()), 500);
+            await until(() => !composerHasTextOrChips(), 500);
           }
           if (!expectedSendText) return;
           gemini.setEditorText(sendText);
@@ -742,10 +746,10 @@ export default definePlugin({
             if (isLexicalEditor()) await sleep(60);
             return;
           }
-          // Clear any residual/mismatched text before skipPaste fallback so Lexical never double-inserts.
-          if (normEditorText(gemini.editorText())) {
+          // Clear any residual/mismatched text or chips before skipPaste fallback so Lexical never double-inserts.
+          if (composerHasTextOrChips()) {
             gemini.setEditorText("");
-            await until(() => !normEditorText(gemini.editorText()), 400);
+            await until(() => !composerHasTextOrChips(), 400);
           }
           gemini.setEditorText(sendText, false, { skipPaste: true });
           if ((await until(editorHasExpectedText, 400)) && isLexicalEditor()) {
@@ -927,33 +931,29 @@ export default definePlugin({
           draftNorm !== normEditorText(curItem.text);
         // Gemini empties the box asynchronously when it sends (including live Steer); wait for it to clear before restoring the user's draft.
         if (shouldRestoreDraft) {
-          if (key() === ak && !normEditorText(gemini.editorText())) {
+          if (key() === ak && !composerHasTextOrChips()) {
             gemini.setEditorText(draft);
             if (isLexicalEditor()) {
               await until(() => normEditorText(gemini.editorText()) === draftNorm, 260);
             }
           } else {
             void (async () => {
-              await until(() => key() !== ak || !normEditorText(gemini.editorText()), 3000);
+              await until(() => key() !== ak || !composerHasTextOrChips(), 3000);
               await sleep(120);
-              if (!sending && key() === ak && !normEditorText(gemini.editorText())) {
+              if (!sending && key() === ak && !composerHasTextOrChips()) {
                 gemini.setEditorText(draft);
               }
             })();
           }
         } else {
-          const curUsersAfter = contentUsers();
-          const hasMountedNewTurn =
-            curUsersAfter.length > prevCount ||
-            (curUsersAfter.length > 0 && curUsersAfter[curUsersAfter.length - 1] !== prevLastUser);
-          if (key() === ak && composerHasTextOrChips() && hasMountedNewTurn) {
+          if (key() === ak && composerHasTextOrChips()) {
             for (let attempt = 0; attempt < 3 && key() === ak && composerHasTextOrChips(); attempt++) {
               gemini.setEditorText("");
-              await until(() => !composerHasTextOrChips(), 180);
+              await until(() => !composerHasTextOrChips(), 200);
             }
           }
           const collapseEnd = Date.now() + 420;
-          while (Date.now() < collapseEnd && !normEditorText(gemini.editorText()) && gemini.isComposerExpandedEmpty?.()) {
+          while (Date.now() < collapseEnd && !composerHasTextOrChips() && gemini.isComposerExpandedEmpty?.()) {
             await sleep(20);
           }
           gemini.blurComposer?.();
