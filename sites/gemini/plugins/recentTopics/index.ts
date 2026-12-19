@@ -217,18 +217,8 @@ export default definePlugin({
         background: var(--gem-sys-color--surface-container, var(--ggpp-surface)); box-shadow: var(--ggpp-shadow);
         animation: ggpp-fade .09s;
       }
-      .ggpp-rt-shell::before {
-        content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; z-index: 2; pointer-events: none;
-        background: linear-gradient(
-          90deg,
-          #4285f4 0%, #4285f4 25%,
-          #ea4335 25%, #ea4335 50%,
-          #fbbc04 50%, #fbbc04 75%,
-          #34a853 75%, #34a853 100%
-        );
-      }
       .ggpp-rt-panel {
-        display: flex; gap: 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 15px 12px 12px;
+        display: flex; gap: 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 12px;
       }
       .ggpp-rt-card {
         all: unset; position: relative; box-sizing: border-box; flex: none; width: clamp(140px, calc((100vw - 68px) / 5), 208px); padding: 8px;
@@ -249,9 +239,6 @@ export default definePlugin({
       .ggpp-rt-thumb {
         position: relative; aspect-ratio: 16 / 9; border-radius: 10px; padding: 8px; overflow: hidden; display: flex; flex-direction: column; gap: 6px;
         background: var(--rt-thumb); border: 1px solid color-mix(in srgb, var(--acc) 24%, transparent); font-size: 11px; line-height: 14px;
-      }
-      .ggpp-rt-thumb::before {
-        content: ""; position: absolute; inset: 0 0 auto 0; height: 2.5px; background: var(--acc); opacity: 0.9; pointer-events: none;
       }
       .ggpp-rt-u { align-self: flex-end; max-width: 78%; padding: 4px 8px; border-radius: 14px 14px 4px 14px; background: var(--rt-bubble); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .ggpp-rt-m { max-width: 94%; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }

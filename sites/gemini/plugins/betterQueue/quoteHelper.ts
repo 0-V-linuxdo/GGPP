@@ -396,3 +396,211 @@ export function clearComposerNativeQuote(composer: Element | null | undefined): 
 
   return false;
 }
+
+function unwrapDomNode(el: Element | null | undefined): any {
+  if (!el) return null;
+  try {
+    return (el as any).wrappedJSObject ?? el;
+  } catch {
+    return el;
+  }
+}
+
+function getReactFiberFromNode(el: Element | null | undefined): any {
+  const raw = unwrapDomNode(el);
+  if (!raw || typeof raw !== "object") return null;
+  try {
+    for (const k of Object.keys(raw)) {
+      if (k.startsWith("__reactFiber$")) return raw[k];
+    }
+  } catch {
+    /* ignore Xray/sandbox errors */
+  }
+  return null;
+}
+
+function sanitizeQuoteRecord(raw: unknown): import("./store").NativeQuotePayload | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  const text = typeof r.quotedText === "string" ? r.quotedText.trim() : "";
+  if (!text) return null;
+  const optStr = (v: unknown, trim = false) => {
+    if (typeof v !== "string") return undefined;
+    const s = trim ? v.trim() : v;
+    return s.length > 0 ? s : undefined;
+  };
+  const prefixContext = optStr(r.prefixContext, false);
+  const suffixContext = optStr(r.suffixContext, false);
+  const requestId = optStr(r.requestId, true);
+  const conversationId = optStr(r.conversationId, true);
+  const targetBubbleId = optStr(r.targetBubbleId, true);
+  return {
+    quotedText: text,
+    ...(prefixContext ? { prefixContext } : {}),
+    ...(suffixContext ? { suffixContext } : {}),
+    ...(requestId ? { requestId } : {}),
+    ...(conversationId ? { conversationId } : {}),
+    ...(targetBubbleId ? { targetBubbleId } : {}),
+    ...(r.allowMultiple === true ? { allowMultiple: true } : {}),
+  };
+}
+
+/**
+ * Capture structured native quote payload(s) (`quotedText`, `requestId`, `conversationId`,
+ * `prefixContext`, `suffixContext`) from Neon Island's React composer / quote banner fibers,
+ * falling back to `[{ quotedText }]` from DOM text when React fiber state is unavailable.
+ */
+export function readComposerNativeQuotePayloads(
+  composer: Element | null | undefined,
+): import("./store").NativeQuotePayload[] {
+  if (!composer) return [];
+  const collected: import("./store").NativeQuotePayload[] = [];
+  const pushUnique = (cand: unknown) => {
+    const clean = sanitizeQuoteRecord(cand);
+    if (!clean) return;
+    const exists = collected.some(
+      (q) =>
+        q.quotedText === clean.quotedText &&
+        (q.requestId ?? "") === (clean.requestId ?? "") &&
+        (q.conversationId ?? "") === (clean.conversationId ?? ""),
+    );
+    if (!exists && collected.length < 5) collected.push(clean);
+  };
+
+  const roots = collectSearchRoots(composer);
+  const fiberSeeds: Element[] = [];
+  for (const r of roots) {
+    try {
+      const banners = r.querySelectorAll?.("[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner']") ?? [];
+      for (const b of Array.from(banners)) {
+        if (!isHiddenEl(b) && !isOwnGgppWidgetAncestor(b) && !b.closest?.(IGNORED_ANCESTOR_SEL)) {
+          fiberSeeds.push(b);
+        }
+      }
+      const ed = r.querySelector?.("[data-lexical-editor='true'], form");
+      if (ed) fiberSeeds.push(ed);
+    } catch {
+      /* ignore */
+    }
+    fiberSeeds.push(r);
+  }
+
+  for (const seed of fiberSeeds) {
+    let f = getReactFiberFromNode(seed);
+    let step = 0;
+    while (f && step < 75) {
+      try {
+        const props = f.memoizedProps;
+        if (props && typeof props === "object") {
+          const ctxArr = props.highlightToAskContext?.quotedContexts;
+          if (Array.isArray(ctxArr) && ctxArr.length > 0) {
+            for (const item of ctxArr) pushUnique(item);
+            if (collected.length > 0) return collected;
+          }
+          if (Array.isArray(props.quotes) && props.quotes.length > 0) {
+            for (const item of props.quotes) pushUnique(item);
+            if (collected.length > 0) return collected;
+          }
+          if (props.quote && typeof props.quote === "object") {
+            pushUnique(props.quote);
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+      f = f.return;
+      step++;
+    }
+    if (collected.length > 0) return collected;
+  }
+
+  const domText = readComposerNativeQuote(composer);
+  return domText ? [{ quotedText: domText }] : [];
+}
+
+function findIslandQuoteSetter(
+  composer: Element | null | undefined,
+): ((payload: import("./store").NativeQuotePayload) => void) | null {
+  const doc = composer?.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+  const seeds: Array<Element | null | undefined> = [
+    composer?.querySelector?.("[data-lexical-editor='true']"),
+    composer?.closest?.("form") ?? composer?.querySelector?.("form"),
+    composer,
+    doc?.querySelector?.("[data-chat-composer-dock]"),
+    doc?.querySelector?.("[data-chat-island-root], main"),
+  ];
+
+  for (const seed of seeds) {
+    let f = getReactFiberFromNode(seed);
+    let step = 0;
+    while (f && step < 95) {
+      try {
+        const props = f.memoizedProps;
+        const candidates = [props?.value, props, props?.ref?.current];
+        for (const obj of candidates) {
+          if (!obj || typeof obj !== "object") continue;
+          if (typeof obj.quoteIntoComposer === "function") {
+            const target = obj;
+            return (p) => target.quoteIntoComposer(p);
+          }
+          if (typeof obj.stageReplyQuote === "function") {
+            const target = obj;
+            return (p) => target.stageReplyQuote(p);
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+      f = f.return;
+      step++;
+    }
+  }
+  return null;
+}
+
+/**
+ * Programmatically stage native Gemini quote(s) back into Neon Island's composer state
+ * so queued messages submit with genuine `[data-testid="user-submitted-quote"]` metadata
+ * instead of degrading into `> ...` Markdown text. Returns `true` once the native quote
+ * banner is verified in the composer DOM.
+ */
+export async function restoreComposerNativeQuotes(
+  quotes: readonly import("./store").NativeQuotePayload[],
+  composer: Element | null | undefined,
+): Promise<boolean> {
+  const valid = quotes.map((q) => sanitizeQuoteRecord(q)).filter((q): q is import("./store").NativeQuotePayload => q !== null);
+  if (!valid.length || !composer) return false;
+  const setter = findIslandQuoteSetter(composer);
+  if (!setter) return false;
+
+  if (readComposerNativeQuote(composer)) {
+    clearComposerNativeQuote(composer);
+    await new Promise((r) => setTimeout(r, 20));
+  }
+
+  const pageWin =
+    (typeof (globalThis as any).unsafeWindow !== "undefined" ? (globalThis as any).unsafeWindow : null) ??
+    composer.ownerDocument?.defaultView ??
+    null;
+  const cloneFn = typeof (globalThis as any).cloneInto === "function" ? (globalThis as any).cloneInto : null;
+
+  try {
+    const multi = valid.length > 1;
+    for (const q of valid) {
+      const arg = multi ? { ...q, allowMultiple: true } : { ...q };
+      const marshaled = cloneFn && pageWin ? cloneFn(arg, pageWin) : arg;
+      setter(marshaled);
+    }
+  } catch {
+    return false;
+  }
+
+  const deadline = Date.now() + 260;
+  while (Date.now() < deadline) {
+    if (findComposerNativeQuoteEl(composer) || readComposerNativeQuote(composer)) {
+      return true;
+    }
+    await new Promise((r) => setTimeout(r, 16));
+  }
+  return Boolean(findComposerNativeQuoteEl(composer) || readComposerNativeQuote(composer));
+}

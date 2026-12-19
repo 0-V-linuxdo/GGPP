@@ -2,8 +2,10 @@ import { definePlugin } from "../../shims/types";
 import { eventElement, h, icon, isStreamingOrEditorNode, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
+import type { MenusApi } from "../menus";
 import { isMenuPanelOpen, isNestedOverlayMenu } from "../menus/overlayMenu";
 import {
+  countVisibleFiberResponseMenuItems,
   countVisibleResponseMenuItems,
   extractFontIcon,
   extractTestId,
@@ -17,7 +19,9 @@ import {
   isResponseOverflowMenu,
   isStarButtonActive,
   MODEL_FOOTER_RE,
+  MORE_TRIGGER_SEL,
   normalizeResponseMenuLabel,
+  readIslandMoreMenuFiberItems,
   resolveClickableTarget,
   RESPONSE_MENU_ITEMS,
   RESPONSE_PANEL_SEL,
@@ -44,8 +48,11 @@ const CSS = `
 .ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
 .ggpp-rmc-hidden.ggpp-native-sep,
 .ggpp-rmc-moved-inline,
+.ggpp-rmc-empty-trigger,
 :is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden))),
-:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-moved-inline:only-child) {
+:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-moved-inline:only-child),
+:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-empty-trigger:only-child),
+[data-testid="response-more-menu"]:has(.ggpp-rmc-empty-trigger) {
   display: none !important;
 }
 .ggpp-rmc-empty-panel {
@@ -511,7 +518,9 @@ export default definePlugin({
     let scheduled = false;
     let rafId = 0;
     let lastResponseEl: HTMLElement | null = null;
+    let lastMoreTriggerEl: HTMLElement | null = null;
     const panelFirstVisible = new WeakMap<HTMLElement, HTMLElement>();
+    const confirmedEmptyTriggers = new WeakMap<HTMLElement, string>();
 
     // Swallow spurious focusout events ONLY while we are synchronously hiding a focused row
     // inside processPanel (mutating === true). Never intercept real user outside-clicks.
@@ -546,17 +555,66 @@ export default definePlugin({
       return s;
     };
 
+    const NON_RESPONSE_BAR_ANCESTOR_SEL =
+      "user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-turn-actions'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-test-id='conversation'], nav, [role='navigation'], #ggpp-layer, .ggpp-backdrop, .ggpp-modal";
+
+    const resolveResponseOwnerForBar = (bar: HTMLElement): HTMLElement | null => {
+      if (bar.closest(NON_RESPONSE_BAR_ANCESTOR_SEL)) return null;
+      const direct = bar.closest<HTMLElement>(
+        "model-response, [data-test-id='model-response'], [data-testid='model-response']",
+      );
+      if (direct) return direct;
+      if (bar.matches("[data-testid='chat-response-action-bar'], message-actions, .response-actions")) {
+        const turnWrap = bar.closest<HTMLElement>(
+          "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container",
+        );
+        return (
+          turnWrap?.querySelector<HTMLElement>(
+            "model-response, [data-test-id='model-response'], [data-testid='model-response']",
+          ) ?? bar
+        );
+      }
+      return null;
+    };
+
+    const isNoShareLinkChatActive = (): boolean => {
+      const kernel = ctx.tryUse<{ isEnabled?: (id: string) => boolean; values?: (id: string) => Record<string, unknown> }>("kernel");
+      if (!kernel?.isEnabled?.("noShareLink")) return false;
+      const vals = kernel.values?.("noShareLink") ?? {};
+      return vals.hideChatShare !== false;
+    };
+
+    const computeEmptyTriggerSig = (): string => {
+      const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
+      const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
+      const customHidden = typeof ctx.settings.customHidden === "string" ? ctx.settings.customHidden.trim() : "";
+      const keys = Array.from(getEnabledBuiltInKeys()).sort().join(",");
+      const kernel = ctx.tryUse<{ isEnabled?: (id: string) => boolean; values?: (id: string) => Record<string, unknown> }>("kernel");
+      const rmShow = kernel?.isEnabled?.("responseModel") ? Boolean(kernel.values?.("responseModel")?.showInMenu) : false;
+      return `${likeAction}|${starAction}|${keys}|${customHidden}|${isNoShareLinkChatActive() ? 1 : 0}|${rmShow ? 1 : 0}`;
+    };
+
+    const findBarMoreTrigger = (bar: HTMLElement): HTMLElement | null => {
+      const cands = Array.from(bar.querySelectorAll<HTMLElement>(`${MORE_TRIGGER_SEL}, button, [role='button'], gem-icon-button`));
+      for (const el of cands) {
+        if (isResponseMoreTrigger(el)) return resolveClickableTarget(el) ?? el;
+      }
+      return null;
+    };
+
     const recordTrigger = (e: Event) => {
       const target = eventElement(e.target);
-      if (!target || target.closest("#ggpp-layer, .ggpp-backdrop, .ggpp-modal")) return;
+      if (!target || target.closest(NON_RESPONSE_BAR_ANCESTOR_SEL)) return;
       const btn = target.closest<HTMLElement>("button, [role='button'], gem-icon-button");
       if (!btn) return;
+      const bar = btn.closest<HTMLElement>("message-actions, [data-testid='chat-response-action-bar'], .response-actions");
       const owner =
         btn.closest<HTMLElement>("model-response, [data-test-id='model-response'], [data-testid='model-response']") ??
-        btn.closest<HTMLElement>("message-actions, [data-testid='chat-response-action-bar']");
+        (bar ? resolveResponseOwnerForBar(bar) : null);
       if (!owner) return;
       if (!isResponseMoreTrigger(btn)) return;
       lastResponseEl = owner;
+      lastMoreTriggerEl = resolveClickableTarget(btn) ?? btn;
       scheduleScan();
       ctx.setTimeout(scheduleScan, 80);
       ctx.setTimeout(scheduleScan, 200);
@@ -569,8 +627,46 @@ export default definePlugin({
       document.removeEventListener("click", recordTrigger, true);
     });
 
+    function syncMoreTriggerVisibility(bar: HTMLElement, owner: HTMLElement) {
+      const moreBtn = findBarMoreTrigger(bar);
+      if (!moreBtn) return;
+      const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
+      const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
+      const willMoveLike = likeAction === "menu" && Boolean(findLikeButton(bar) ?? findLikeButton(owner));
+      const willMoveStar = starAction === "menu" && Boolean(findStarButton(bar) ?? findStarButton(owner));
+      const menus = ctx.tryUse<MenusApi>("menus");
+      const hasGgppSlotItems = Boolean(
+        menus?.hasVisibleItems?.("message", { trigger: moreBtn, message: owner }),
+      );
+
+      if (willMoveLike || willMoveStar || hasGgppSlotItems) {
+        confirmedEmptyTriggers.delete(moreBtn);
+        moreBtn.classList.remove("ggpp-rmc-empty-trigger");
+        return;
+      }
+
+      const sig = computeEmptyTriggerSig();
+      const fiberItems = readIslandMoreMenuFiberItems(moreBtn);
+      if (fiberItems !== null) {
+        const enabledKeys = getEnabledBuiltInKeys();
+        const customHidden = typeof ctx.settings.customHidden === "string" ? ctx.settings.customHidden : "";
+        const visibleCount = countVisibleFiberResponseMenuItems(fiberItems, enabledKeys, customHidden, {
+          noShareLinkActive: isNoShareLinkChatActive(),
+        });
+        const shouldHide = visibleCount === 0;
+        if (shouldHide) confirmedEmptyTriggers.set(moreBtn, sig);
+        else confirmedEmptyTriggers.delete(moreBtn);
+        moreBtn.classList.toggle("ggpp-rmc-empty-trigger", shouldHide);
+        return;
+      }
+
+      const confirmedSig = confirmedEmptyTriggers.get(moreBtn);
+      moreBtn.classList.toggle("ggpp-rmc-empty-trigger", confirmedSig === sig);
+    }
+
     function syncInlineBar(bar: HTMLElement) {
-      if (!bar.closest("model-response, [data-test-id='model-response'], [data-testid='model-response']")) return;
+      const owner = resolveResponseOwnerForBar(bar);
+      if (!owner) return;
       const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
       const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
       const hideLikeInline = likeAction === "menu" || likeAction === "hide";
@@ -580,6 +676,7 @@ export default definePlugin({
       if (likeBtn) likeBtn.classList.toggle("ggpp-rmc-moved-inline", hideLikeInline);
       const starBtn = findStarButton(bar);
       if (starBtn) starBtn.classList.toggle("ggpp-rmc-moved-inline", hideStarInline);
+      syncMoreTriggerVisibility(bar, owner);
     }
 
     function syncInlineButtons() {
@@ -588,11 +685,17 @@ export default definePlugin({
       const hideLikeInline = likeAction === "menu" || likeAction === "hide";
       const hideStarInline = starAction === "menu" || starAction === "hide";
 
-      // Only hide inline Like & Star inside model-response / message-actions (never user-query or top bar).
-      const actionBars = Array.from(document.querySelectorAll<HTMLElement>("model-response message-actions, model-response .response-actions, [data-test-id='model-response'] [data-testid='chat-response-action-bar'], [data-testid='model-response'] [data-testid='chat-response-action-bar']"));
+      // Only touch response action bars (never user-query, header, or sidebar).
+      const rawBars = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "message-actions, model-response .response-actions, [data-testid='chat-response-action-bar']",
+        ),
+      );
       const activeHidden = new Set<Element>();
 
-      for (const bar of actionBars) {
+      for (const bar of rawBars) {
+        const owner = resolveResponseOwnerForBar(bar);
+        if (!owner) continue;
         if (hideLikeInline) {
           const likeBtn = findLikeButton(bar);
           if (likeBtn) {
@@ -607,6 +710,7 @@ export default definePlugin({
             activeHidden.add(starBtn);
           }
         }
+        syncMoreTriggerVisibility(bar, owner);
       }
 
       document.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-inline").forEach((el) => {
@@ -781,7 +885,17 @@ export default definePlugin({
       // hide the panel before `Used <model> model` (or other GG++ items) are injected.
       const visibleRemaining = countVisibleResponseMenuItems(panel, "ggpp-rmc-hidden");
       const menusReady = panel.getAttribute("data-ggpp-menus-ready") === "1";
-      panel.classList.toggle("ggpp-rmc-empty-panel", menusReady && hiddenByUs > 0 && visibleRemaining === 0);
+      const isEmptyPanel = menusReady && visibleRemaining === 0;
+      panel.classList.toggle("ggpp-rmc-empty-panel", isEmptyPanel);
+      if (menusReady && lastMoreTriggerEl && lastMoreTriggerEl.isConnected) {
+        if (visibleRemaining === 0) {
+          confirmedEmptyTriggers.set(lastMoreTriggerEl, computeEmptyTriggerSig());
+          lastMoreTriggerEl.classList.add("ggpp-rmc-empty-trigger");
+        } else {
+          confirmedEmptyTriggers.delete(lastMoreTriggerEl);
+          lastMoreTriggerEl.classList.remove("ggpp-rmc-empty-trigger");
+        }
+      }
 
       panel.setAttribute("data-ggpp-rmc-ready", "1");
     }
@@ -940,12 +1054,17 @@ export default definePlugin({
       syncInlineButtons();
       scheduleScan();
     });
+    ctx.on("settings:responseModel", () => syncInlineButtons());
+    ctx.on("settings:noShareLink", () => syncInlineButtons());
+    ctx.on("kernel:changed", () => syncInlineButtons());
 
     ctx.cleanup(() => {
       mo.disconnect();
       if (rafId) cancelAnimationFrame(rafId);
       document.querySelectorAll("[data-ggpp-rmc-ready]").forEach((el) => el.removeAttribute("data-ggpp-rmc-ready"));
-      document.querySelectorAll(".ggpp-rmc-empty-panel").forEach((el) => el.classList.remove("ggpp-rmc-empty-panel"));
+      document.querySelectorAll(".ggpp-rmc-empty-panel, .ggpp-rmc-empty-trigger").forEach((el) =>
+        el.classList.remove("ggpp-rmc-empty-panel", "ggpp-rmc-empty-trigger"),
+      );
       document.querySelectorAll(".ggpp-rmc-moved-item").forEach((el) => el.remove());
       document.querySelectorAll<HTMLElement>(".ggpp-rmc-hidden, .ggpp-rmc-moved-inline").forEach((el) => {
         el.classList.remove("ggpp-rmc-hidden", "ggpp-rmc-moved-inline");

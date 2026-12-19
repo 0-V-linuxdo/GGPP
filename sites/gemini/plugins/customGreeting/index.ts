@@ -28,13 +28,13 @@ export function isLegacyOverwrittenGreetingPhrases(phrases: readonly string[]): 
 
 const SR_HEADING_RE = /^(?:conversation with gemini|和\s*gemini\s*的[对對][话話]|与\s*gemini\s*的[对對][话話])$/i;
 const EXCLUDED_HEADING_ANCESTOR_SEL =
-  "[data-sidenav-island-root], side-navigation-content, nav, [role='navigation'], [role='dialog'], #ggpp-layer, [data-chat-composer-dock], input-container";
+  "[data-sidenav-island-root], side-navigation-content, nav, [role='navigation'], [role='dialog'], #ggpp-layer, [data-ggpp-own], [data-chat-composer-dock], input-container, [data-testid='vega-consent-bubble'], [data-test-id='vega-consent-bubble'], [data-vega-card-slot], [data-testid='tool-consent-tombstone'], [data-test-id='tool-consent-tombstone'], [data-test-id='generic-action-card'], [data-testid='generic-action-card'], message-content, [data-model-response-turn-id]";
 
 /** Return true only for a real, visible native home-screen greeting heading (never sr-only or nav/dialog headings). */
 export function isUsableNativeGreeting(el: Element | null | undefined): el is HTMLElement {
   if (!el || !(el instanceof Object)) return false;
   const h = el as HTMLElement;
-  if (h.classList?.contains("ggpp-greeting")) return false;
+  if (h.classList?.contains("ggpp-greeting") || h.hasAttribute?.("data-ggpp-own")) return false;
   if (h.classList?.contains("sr-only") || h.classList?.contains("cdk-visually-hidden")) return false;
   if (h.getAttribute?.("aria-hidden") === "true") return false;
   if (typeof h.closest === "function" && h.closest(EXCLUDED_HEADING_ANCESTOR_SEL)) return false;

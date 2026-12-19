@@ -6,11 +6,23 @@ export interface AttachmentMeta {
   size: number;
 }
 
+export interface NativeQuotePayload {
+  quotedText: string;
+  prefixContext?: string;
+  suffixContext?: string;
+  requestId?: string;
+  conversationId?: string;
+  targetBubbleId?: string;
+  allowMultiple?: boolean;
+}
+
 export interface Item {
   id: string;
   text: string;
   /** Captured Gemini native quote text (from the composer's `↳ ...` quote pill), if any. */
   quote?: string;
+  /** Structured Gemini native quote payload(s) for restoring `[data-testid="composer-quote-banner"]` natively on send. */
+  quoteMeta?: NativeQuotePayload[];
   /** Model name selected when it was queued; empty when unknown. */
   model: string;
   at: number;
@@ -41,6 +53,35 @@ export function normalizeQuote(quote?: unknown): string | undefined {
     .trim()
     .slice(0, MAX_TEXT);
   return cleaned || undefined;
+}
+
+/** Normalize an array of structured native quote payloads for safe JSON persistence. */
+export function normalizeQuoteMeta(meta?: unknown): NativeQuotePayload[] | undefined {
+  if (!Array.isArray(meta)) return undefined;
+  const out: NativeQuotePayload[] = [];
+  for (const entry of meta) {
+    if (!entry || typeof entry !== "object") continue;
+    const raw = entry as Record<string, unknown>;
+    const quotedText = normalizeQuote(raw.quotedText);
+    if (!quotedText) continue;
+    const cleanStr = (v: unknown) => (typeof v === "string" && v.trim() ? v.slice(0, MAX_TEXT) : undefined);
+    const prefixContext = cleanStr(raw.prefixContext);
+    const suffixContext = cleanStr(raw.suffixContext);
+    const requestId = cleanStr(raw.requestId)?.trim();
+    const conversationId = cleanStr(raw.conversationId)?.trim();
+    const targetBubbleId = cleanStr(raw.targetBubbleId)?.trim();
+    out.push({
+      quotedText,
+      ...(prefixContext ? { prefixContext } : {}),
+      ...(suffixContext ? { suffixContext } : {}),
+      ...(requestId ? { requestId } : {}),
+      ...(conversationId ? { conversationId } : {}),
+      ...(targetBubbleId ? { targetBubbleId } : {}),
+      ...(raw.allowMultiple === true ? { allowMultiple: true } : {}),
+    });
+    if (out.length >= 5) break;
+  }
+  return out.length ? out : undefined;
 }
 
 /** Combine a queued message's captured native quote and body text into markdown quote format. */
@@ -174,12 +215,19 @@ export function prune(q: Queues, now: number): Queues {
     for (const i of items) {
       if (!i || typeof i.text !== "string" || now - i.at >= MAX_AGE) continue;
       const quote = normalizeQuote(i.quote);
+      const quoteMeta = normalizeQuoteMeta(i.quoteMeta);
       const validSendAt = isValidSendAt(i.sendAt);
       let cleaned: Item = i;
       if (quote !== undefined) {
         if (quote !== i.quote) cleaned = { ...cleaned, quote };
       } else if ("quote" in cleaned) {
         const { quote: _dropQuote, ...rest } = cleaned;
+        cleaned = rest;
+      }
+      if (quoteMeta !== undefined) {
+        cleaned = { ...cleaned, quoteMeta };
+      } else if ("quoteMeta" in cleaned) {
+        const { quoteMeta: _dropMeta, ...rest } = cleaned;
         cleaned = rest;
       }
       if (!validSendAt && "sendAt" in cleaned) {

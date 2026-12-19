@@ -408,10 +408,11 @@ export function isResponseDividerElement(el: ElementLike): boolean {
   return false;
 }
 
-/** True when an element is currently hidden (by our class, `hidden` attr, inline `display: none`, or a wrapper whose children are all hidden). */
+/** True when an element is currently hidden (by our class, `noShareLink`, `hidden` attr, inline `display: none`, or a wrapper whose children are all hidden). */
 function isElementHidden(el: ElementLike, hiddenClass: string): boolean {
   if (el.hidden) return true;
   if (el.classList?.contains(hiddenClass)) return true;
+  if (el.getAttribute?.("data-ggpp-no-share-link") === "1") return true;
   if (el.style?.display === "none") return true;
   const children = el.children ? Array.from(el.children) : [];
   if (children.length > 0 && children.every((ch) => isElementHidden(ch, hiddenClass))) {
@@ -584,16 +585,123 @@ export function resolveClickableTarget<T extends ElementLike>(el: T | null | und
   return (inner as T) ?? el;
 }
 
+const NON_MORE_ACTION_TESTID_RE =
+  /\b(?:copy|share|export|redo|regenerate|sources|thumb|feedback|collapse|star|listen|tts|speak)\b/i;
+
 /** True when a button inside `model-response` / `message-actions` is the `...` overflow trigger. */
 export function isResponseMoreTrigger(el: ElementLike | null | undefined): boolean {
   if (!el) return false;
   if (el.classList?.contains("ggpp-star-btn") || isLikeButton(el)) return false;
   const testId = extractTestId(el);
-  if (/more[-_]?menu|overflow/i.test(testId)) return true;
-  if (el.getAttribute?.("aria-haspopup") === "menu") return true;
+  if (/(?:^|[-_])(?:more[-_]?menu|response[-_]?more[-_]?button|more[-_]?button|overflow)(?:$|[-_])/i.test(testId) || /more[-_]?menu|overflow/i.test(testId)) {
+    return true;
+  }
+  if (testId && NON_MORE_ACTION_TESTID_RE.test(testId)) return false;
   const fontIcon = extractFontIcon(el);
   if (fontIcon && MORE_ICON_NAMES.has(fontIcon)) return true;
   const aria = `${el.getAttribute?.("aria-label") ?? ""} ${el.getAttribute?.("mattooltip") ?? ""}`.trim();
   if (aria && MORE_LABEL_RE.test(aria)) return true;
+  if (el.getAttribute?.("aria-haspopup") === "menu" && !aria && !fontIcon) return true;
   return false;
+}
+
+export interface FiberResponseMenuItemDescriptor {
+  id?: string;
+  type?: string;
+  label?: string;
+  dataTestId?: string;
+  icon?: string;
+}
+
+/**
+ * Read Neon Island's `items` prop (`wi`) from the `<Menu data-testid="response-more-menu" items={wi}>`
+ * React fiber ancestor wrapping `[data-testid="response-more-button"]`, allowing proactive
+ * zero-content detection before the user ever clicks `⋯`. Returns `null` when unavailable (e.g. legacy Angular).
+ */
+export function readIslandMoreMenuFiberItems(
+  triggerEl: unknown,
+): FiberResponseMenuItemDescriptor[] | null {
+  if (!triggerEl || typeof triggerEl !== "object") return null;
+  let raw: any = triggerEl;
+  try {
+    raw = (triggerEl as any).wrappedJSObject ?? triggerEl;
+  } catch {
+    raw = triggerEl;
+  }
+  let fiber: any = null;
+  try {
+    for (const k of Object.keys(raw)) {
+      if (k.startsWith("__reactFiber$")) {
+        fiber = raw[k];
+        break;
+      }
+    }
+  } catch {
+    return null;
+  }
+  let f = fiber;
+  let step = 0;
+  while (f && step < 24) {
+    try {
+      const props = f.memoizedProps;
+      if (props && typeof props === "object") {
+        if (props["data-testid"] === "chat-response-action-bar") break;
+        if (Array.isArray(props.items)) {
+          const menuTestId = typeof props["data-testid"] === "string" ? props["data-testid"] : "";
+          if (!menuTestId || menuTestId === "response-more-menu" || /more[-_]?menu/i.test(menuTestId)) {
+            return props.items.map((it: any) => ({
+              id: typeof it?.id === "string" ? it.id : undefined,
+              type: typeof it?.type === "string" ? it.type : undefined,
+              label: typeof it?.label === "string" ? it.label : undefined,
+              dataTestId: typeof it?.dataTestId === "string" ? it.dataTestId : undefined,
+              icon: typeof it?.icon === "string" ? it.icon : undefined,
+            }));
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    f = f.return;
+    step++;
+  }
+  return null;
+}
+
+const SHARE_FIBER_ITEM_RE = /\b(?:share|public[-_ ]?link)\b|分享|共享|公[开開][链鏈]接/i;
+
+/**
+ * Count how many native items from `readIslandMoreMenuFiberItems` will remain visible
+ * after applying `responseMenuCleaner` and `noShareLink` rules.
+ */
+export function countVisibleFiberResponseMenuItems(
+  items: readonly FiberResponseMenuItemDescriptor[],
+  enabledBuiltInKeys: ReadonlySet<string>,
+  customHidden: string,
+  opts?: { noShareLinkActive?: boolean },
+): number {
+  let visible = 0;
+  for (const it of items) {
+    if (!it || it.type === "divider") continue;
+    if (it.id === "model-timestamp-header" || it.type === "custom") {
+      if (!enabledBuiltInKeys.has("hideModelFooter")) visible++;
+      continue;
+    }
+    const label = it.label ?? "";
+    const testId = it.dataTestId ?? it.id ?? "";
+    const fontIcon = it.icon ?? "";
+    if (
+      opts?.noShareLinkActive &&
+      (SHARE_FIBER_ITEM_RE.test(label) || SHARE_FIBER_ITEM_RE.test(testId))
+    ) {
+      continue;
+    }
+    const hidden = shouldHideResponseItem(label, enabledBuiltInKeys, customHidden, {
+      testId,
+      fontIcon,
+      includeFooter: true,
+    });
+    if (!hidden) visible++;
+  }
+  return visible;
 }

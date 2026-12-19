@@ -193,7 +193,7 @@ export function staleHint(lang: UsageUiLang): string {
 }
 
 export function hoverFooter(lang: UsageUiLang): string {
-  return lang === "zh" ? "点击查看详情 / 刷新" : "Click for details / refresh";
+  return lang === "zh" ? "点击查看详情并刷新" : "Click for details & refresh";
 }
 
 export function hoverWaiting(lang: UsageUiLang): string {

@@ -6,7 +6,9 @@ import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 import {
   collectPopupSections,
+  extractSearchHintLabel,
   findItemIconSlot,
+  findNativeSearchHintElements,
   findOrphanedDividerIndices,
   isConnectorsSection,
   isLeafIconSlot,
@@ -97,8 +99,22 @@ const CSS = `
   opacity: 0 !important;
   background: transparent !important;
 }
+#at-mentions-v2-panel.ggpp-bm-has-footer {
+  display: flex !important;
+  flex-direction: column !important;
+}
+#at-mentions-v2-panel.ggpp-bm-has-footer > :not(.ggpp-bm-hidden-bar):not(.ggpp-bm-revealed-group):not([aria-live]) {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 0 !important;
+}
+#at-mentions-v2-panel.ggpp-bm-has-footer > .ggpp-bm-revealed-group,
+#at-mentions-v2-panel.ggpp-bm-has-footer > .ggpp-bm-hidden-bar {
+  flex: 0 0 auto !important;
+}
 .ggpp-bm-has-footer .mat-mdc-menu-content,
-.ggpp-bm-has-footer > :not(.ggpp-bm-row):not(.ggpp-bm-sec-hdr):not(.ggpp-bm-sec-toggle):not(.ggpp-bm-hidden-bar):not(.ggpp-bm-revealed-group):not(.ggpp-bm-pinned-group):not(.ggpp-bm-loading-hint) {
+.ggpp-bm-has-footer:not(#at-mentions-v2-panel) > :not(.ggpp-bm-row):not(.ggpp-bm-sec-hdr):not(.ggpp-bm-sec-toggle):not(.ggpp-bm-hidden-bar):not(.ggpp-bm-revealed-group):not(.ggpp-bm-pinned-group):not(.ggpp-bm-loading-hint) {
   padding-bottom: 4px !important;
   margin-bottom: 0 !important;
 }
@@ -157,9 +173,16 @@ const CSS = `
   pointer-events: none;
   transition: opacity 0.12s ease, background 0.1s ease, color 0.1s ease;
 }
+.ggpp-bm-native-search-hint,
+[data-ggpp-bm-native-search-hint="1"] {
+  position: relative !important;
+  pointer-events: auto !important;
+}
 .ggpp-bm-sec-hdr:hover .ggpp-bm-sec-hide-btn,
 [data-ggpp-bm-sec-hdr="1"]:hover .ggpp-bm-sec-hide-btn,
 .ggpp-bm-sec-toggle:hover .ggpp-bm-sec-hide-btn,
+.ggpp-bm-native-search-hint:hover .ggpp-bm-sec-hide-btn,
+[data-ggpp-bm-native-search-hint="1"]:hover .ggpp-bm-sec-hide-btn,
 .ggpp-bm-sec-hide-btn:focus-visible {
   opacity: 1 !important;
   pointer-events: auto !important;
@@ -462,7 +485,12 @@ const CSS = `
 .ggpp-bm-revealed-group {
   margin-top: 4px;
   padding: 4px 0 2px;
+  max-height: 168px;
+  overflow-y: auto;
   border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
+}
+#at-mentions-v2-panel > .ggpp-bm-revealed-group {
+  margin-top: 0;
 }
 .ggpp-bm-revealed-row {
   opacity: 0.72;
@@ -917,6 +945,12 @@ export default definePlugin({
       description: "Completely hide the Styles category (header and all style items) from the @ mention popup.",
       default: false,
     },
+    hideSearchHint: {
+      type: "boolean",
+      label: 'Hide "Type to search" hint',
+      description: 'Hide the "Type to search for more" footer hint in the @ mention popup.',
+      default: false,
+    },
     collapseStylesByDefault: {
       type: "boolean",
       label: "Collapse Styles section by default",
@@ -1071,10 +1105,15 @@ export default definePlugin({
     };
 
     const isMentionPopupOpen = (el: HTMLElement): boolean => {
-      if (el.closest?.("[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']")) {
+      const panelHost = el.closest?.<HTMLElement>("#at-mentions-v2-panel") ?? null;
+      const checkEl =
+        panelHost && (el.classList.contains("ggpp-bm-empty-wrap") || Boolean(el.closest?.(".ggpp-bm-empty-wrap")))
+          ? panelHost
+          : el;
+      if (checkEl.closest?.("[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']")) {
         return false;
       }
-      const popover = el.closest?.(".cdk-overlay-popover") as HTMLElement | null;
+      const popover = checkEl.closest?.(".cdk-overlay-popover") as HTMLElement | null;
       if (popover) {
         try {
           if (!popover.matches(":popover-open")) return false;
@@ -1084,7 +1123,7 @@ export default definePlugin({
       }
       if (typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
         try {
-          const cs = window.getComputedStyle(el);
+          const cs = window.getComputedStyle(checkEl);
           if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) {
             return false;
           }
@@ -1092,7 +1131,7 @@ export default definePlugin({
           /* ignore in stubs without full style engine */
         }
       }
-      return isVisible(el);
+      return isVisible(checkEl);
     };
 
     const resolveLivePopup = (): HTMLElement | null => {
@@ -1247,7 +1286,7 @@ export default definePlugin({
     const onWindowClickCapture = (e: MouseEvent) => {
       if (Date.now() >= suppressRowClickUntil) return;
       const target = eventElement(e.target);
-      if (target?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal, .ggpp-bm-modal")) return;
+      if (target?.closest?.("#ggpp-layer, .ggpp-backdrop, .ggpp-modal, .ggpp-bm-modal, .ggpp-bm-hidden-bar, .ggpp-bm-revealed-group")) return;
       if (e.type === "click") suppressRowClickUntil = 0;
       e.preventDefault();
       e.stopPropagation();
@@ -2095,7 +2134,8 @@ export default definePlugin({
       }
 
       if (row.fixedFooter) {
-        const sig = `footer|${row.key}|${isHidden ? 1 : 0}|${ctx.settings.allowHide ? 1 : 0}`;
+        const isSearchHint = isSearchHintFooterLabel(row.label);
+        const sig = `footer|${row.key}|${isSearchHint ? 1 : 0}|${isHidden ? 1 : 0}|${ctx.settings.allowHide ? 1 : 0}`;
         if (existing && existing.dataset.ggppBmSig === sig) return;
         existing?.remove();
         const actions = h("div", { class: "ggpp-bm-actions", dataset: { ggppBmSig: sig } });
@@ -2106,7 +2146,17 @@ export default definePlugin({
         actions.addEventListener("click", preventFocusLoss);
         actions.append(
           makeActionBtn(I.eyeOff, isHidden ? "Unhide" : "Hide option", isHidden, () => {
-            updateState(toggleHidden(state, row.key));
+            if (isSearchHint) {
+              const nextHide = !isHidden;
+              ctx.setSetting("hideSearchHint", nextHide);
+              if (!nextHide && state.hidden.includes(row.key)) {
+                updateState(toggleHidden(state, row.key));
+              } else {
+                scan();
+              }
+            } else {
+              updateState(toggleHidden(state, row.key));
+            }
           }),
         );
         host.append(actions);
@@ -2247,10 +2297,14 @@ export default definePlugin({
       const hiddenSectionSet = new Set(state.hiddenSections ?? []);
       const pinMode = ctx.settings.pinMode === "top" ? "top" : "section";
       const stylesHidden = !!ctx.settings.hideStylesSection;
+      const searchHintHiddenBySetting = !!ctx.settings.hideSearchHint;
       const stylesCollapsed =
         !isFiltering && (stylesExpandedOverride !== null ? !stylesExpandedOverride : !!ctx.settings.collapseStylesByDefault);
 
       let hiddenCountInPopup = 0;
+      let searchHintHiddenInPopup = false;
+      let hiddenSearchHintLabel = "";
+      const hiddenSearchHintKeys: string[] = [];
       const hiddenSectionsInPopup: { key: string; label: string; isStyles: boolean }[] = [];
       const hiddenRows: MentionRowInfo[] = [];
       const topPinnedRows: MentionRowInfo[] = [];
@@ -2430,10 +2484,20 @@ export default definePlugin({
           row.el.dataset.ggppBmSearchHint = isSearchHint ? "1" : "0";
           row.el.dataset.ggppBmSectionKeys = reorderableKeys.join("\n");
           const isUnconnected = hideUnconnected && !row.fixedFooter && (unconnectedSection || isUnconnectedMentionRow(row.el));
-          const isHidden = hiddenSet.has(row.key);
+          const isHidden = isSearchHint
+            ? searchHintHiddenBySetting || hiddenSet.has(row.key)
+            : hiddenSet.has(row.key);
           if (isHidden && !sectionHidden && !isUnconnected) {
-            hiddenCountInPopup++;
-            hiddenRows.push(row);
+            if (isSearchHint) {
+              searchHintHiddenInPopup = true;
+              if (!hiddenSearchHintLabel) hiddenSearchHintLabel = row.label;
+              if (hiddenSet.has(row.key) && !hiddenSearchHintKeys.includes(row.key)) {
+                hiddenSearchHintKeys.push(row.key);
+              }
+            } else {
+              hiddenCountInPopup++;
+              hiddenRows.push(row);
+            }
           }
           row.el.classList.toggle("ggpp-bm-hidden", isHidden);
           row.el.classList.toggle("ggpp-bm-unconnected", isUnconnected);
@@ -2492,6 +2556,7 @@ export default definePlugin({
         };
         const pinnedSig = `${isDark ? 1 : 0}|${ctx.settings.showControls ? 1 : 0}|${ctx.settings.autoFillMissingIcons ? 1 : 0}|${topPinnedRows.map((r) => `${r.key}:${r.label}:${nativeSrcOfRow(r.el)}:${JSON.stringify(state.icons[r.key] ?? null)}`).join(",")}`;
         if (!existingPinnedGroup || existingPinnedGroup.dataset.ggppBmSig !== pinnedSig) {
+          const topKeys = topPinnedRows.map((r) => r.key);
           const prevProxyClickTarget = activeDefaultEl?.classList.contains("ggpp-bm-proxy-row") ? activeDefaultClickTarget : null;
           existingPinnedGroup?.remove();
           const group = h(
@@ -2585,32 +2650,108 @@ export default definePlugin({
       }
 
       // Render revealed hidden items at the bottom (right above the hidden footer bar) so showing them never shifts the active list.
-      // When inside Island UI `#at-mentions-v2-panel` with a native search-hint sibling below the menu, mount the footer bar
-      // on the panel host after the native hint so it is never wedged between menu rows and the native hint.
+      // When inside Island UI `#at-mentions-v2-panel`, mount the footer bar directly on `#at-mentions-v2-panel`
+      // outside the inner ScrollArea so it always sits at the very bottom below `Type to search for more`
+      // without touching React 19's inner `[role="menu"], searchHint` sibling list.
       const panelHost = popup.closest?.<HTMLElement>("#at-mentions-v2-panel") ?? null;
-      const panelHasNativeHintSibling = Boolean(
-        panelHost &&
-          panelHost !== popup &&
-          Array.from(panelHost.children).some(
-            (child) =>
-              child !== popup &&
-              !child.contains(popup) &&
-              !child.classList?.contains("ggpp-bm-hidden-bar") &&
-              !child.classList?.contains("ggpp-bm-revealed-group") &&
-              isSearchHintFooterLabel((child.textContent ?? "").trim()),
-          ),
-      );
+      const nativeSearchHints = findNativeSearchHintElements(popup, panelHost);
+      for (const hintEl of nativeSearchHints) {
+        const hintLabel = extractSearchHintLabel(hintEl) || "Type to search for more";
+        hintEl.classList.add("ggpp-bm-native-search-hint", "ggpp-bm-search-hint");
+        hintEl.dataset.ggppBmNativeSearchHint = "1";
+        hintEl.dataset.ggppBmSearchHint = "1";
+        const hideHint = searchHintHiddenBySetting;
+        hintEl.classList.toggle("ggpp-bm-hidden", hideHint);
+        hintEl.dataset.ggppBmHidden = hideHint ? "1" : "0";
+        if (hideHint) {
+          searchHintHiddenInPopup = true;
+          if (!hiddenSearchHintLabel) hiddenSearchHintLabel = hintLabel;
+          if (hintEl.dataset.ggppBmWasHidden !== "1") {
+            hintEl.dataset.ggppBmPrevDisplay = hintEl.style.getPropertyValue("display");
+            hintEl.dataset.ggppBmPrevPriority = hintEl.style.getPropertyPriority("display");
+            hintEl.dataset.ggppBmWasHidden = "1";
+          }
+          hintEl.style.setProperty("display", "none", "important");
+          hintEl.hidden = true;
+        } else if (hintEl.dataset.ggppBmWasHidden === "1") {
+          const prevDisp = hintEl.dataset.ggppBmPrevDisplay ?? "";
+          const prevPrio = hintEl.dataset.ggppBmPrevPriority ?? "";
+          delete hintEl.dataset.ggppBmWasHidden;
+          delete hintEl.dataset.ggppBmPrevDisplay;
+          delete hintEl.dataset.ggppBmPrevPriority;
+          if (prevDisp) hintEl.style.setProperty("display", prevDisp, prevPrio);
+          else hintEl.style.removeProperty("display");
+          hintEl.hidden = false;
+        }
+
+        const existingHintHide = hintEl.querySelector<HTMLElement>(":scope > .ggpp-bm-sec-hide-btn");
+        const showHintHide = !hideHint && !!ctx.settings.showControls && !!ctx.settings.allowHide;
+        if (showHintHide) {
+          const zh = isZhLocale();
+          const hideTip = zh ? "隐藏“输入以搜索更多”提示" : 'Hide "Type to search" hint';
+          if (!existingHintHide || existingHintHide.dataset.ggppBmSig !== hideTip) {
+            existingHintHide?.remove();
+            const hintHideBtn = h(
+              "span",
+              {
+                role: "button",
+                tabindex: "0",
+                class: "ggpp-bm-sec-hide-btn",
+                dataset: { ggppBmSig: hideTip },
+                "aria-label": hideTip,
+                "data-ggpp-tooltip": hideTip,
+                "data-ggpp-tooltip-pos": "above",
+              },
+              icon(I.eyeOff, 14),
+            );
+            const triggerHideHint = (e: Event) => {
+              e.preventDefault();
+              e.stopPropagation();
+              e.stopImmediatePropagation?.();
+              ctx.setSetting("hideSearchHint", true);
+              scan();
+            };
+            hintHideBtn.addEventListener("pointerdown", (e: PointerEvent) => {
+              if (e.button !== 0) return;
+              triggerHideHint(e);
+            });
+            hintHideBtn.addEventListener("mousedown", preventFocusLoss);
+            hintHideBtn.addEventListener("click", preventFocusLoss);
+            hintHideBtn.addEventListener("keydown", (e: KeyboardEvent) => {
+              if (e.key === "Enter" || e.key === " ") triggerHideHint(e);
+            });
+            hintEl.append(hintHideBtn);
+          }
+        } else {
+          existingHintHide?.remove();
+        }
+      }
+
+      const panelHasNativeHintSibling = Boolean(panelHost && panelHost !== popup) || nativeSearchHints.length > 0;
       const footerHost = panelHasNativeHintSibling && panelHost ? panelHost : popup;
+      if (footerHost !== popup) {
+        popup.querySelector<HTMLElement>(":scope > .ggpp-bm-revealed-group")?.remove();
+        popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar")?.remove();
+        popup.classList.remove("ggpp-bm-has-footer");
+      }
       const existingRevealed =
         footerHost.querySelector<HTMLElement>(":scope > .ggpp-bm-revealed-group") ??
         popup.querySelector<HTMLElement>(":scope > .ggpp-bm-revealed-group");
       const existingBar =
         footerHost.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar") ??
         popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
-      const hasAnyHidden = hiddenCountInPopup > 0 || hiddenSectionsInPopup.length > 0;
+      const hasAnyHidden = hiddenCountInPopup > 0 || hiddenSectionsInPopup.length > 0 || searchHintHiddenInPopup;
+      const unhideSearchHint = () => {
+        if (ctx.settings.hideSearchHint) ctx.setSetting("hideSearchHint", false);
+        if (hiddenSearchHintKeys.some((k) => state.hidden.includes(k))) {
+          updateState({ ...state, hidden: state.hidden.filter((k) => !hiddenSearchHintKeys.includes(k)) });
+        } else {
+          scan();
+        }
+      };
       if (revealHidden && hasAnyHidden) {
         const isDark = ui.theme() === "dark";
-        const revSig = `${isDark ? 1 : 0}|${hiddenSectionsInPopup.map((s) => s.key).join(",")}|${hiddenRows.map((r) => {
+        const revSig = `${isDark ? 1 : 0}|${searchHintHiddenInPopup ? 1 : 0}:${hiddenSearchHintLabel}|${hiddenSectionsInPopup.map((s) => s.key).join(",")}|${hiddenRows.map((r) => {
           const slot = findItemIconSlot(r.el);
           const img =
             slot?.tagName?.toLowerCase() === "img"
@@ -2712,6 +2853,41 @@ export default definePlugin({
             });
             revGroup.append(secProxy);
           }
+          if (searchHintHiddenInPopup) {
+            const zh = isZhLocale();
+            const hintDisplay = hiddenSearchHintLabel || (zh ? "输入以搜索更多" : "Type to search for more");
+            const hintProxy = h("div", { class: "ggpp-bm-proxy-row ggpp-bm-revealed-row", role: "option" });
+            hintProxy.append(
+              h("span", { class: "ggpp-bm-icon", "aria-hidden": "true" }, icon(I.search, 15)),
+              h("span", { class: "ggpp-bm-proxy-label" }, hintDisplay),
+              h(
+                "button",
+                {
+                  type: "button",
+                  class: "ggpp-bm-unhide-btn",
+                  "aria-label": zh ? `恢复显示 ${hintDisplay}` : `Unhide ${hintDisplay}`,
+                  "data-ggpp-tooltip": zh ? `恢复显示 ${hintDisplay}` : `Unhide ${hintDisplay}`,
+                  "data-ggpp-tooltip-pos": "above",
+                  onpointerdown: preventFocusLoss,
+                  onmousedown: preventFocusLoss,
+                  onclick: (e: MouseEvent) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    unhideSearchHint();
+                  },
+                },
+                icon(I.eyeOff, 14),
+              ),
+            );
+            hintProxy.addEventListener("pointerdown", preventFocusLoss);
+            hintProxy.addEventListener("mousedown", preventFocusLoss);
+            hintProxy.addEventListener("click", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              unhideSearchHint();
+            });
+            revGroup.append(hintProxy);
+          }
           if (existingBar && existingBar.parentElement === footerHost) existingBar.before(revGroup);
           else footerHost.append(revGroup);
         } else if (existingRevealed.parentElement !== footerHost) {
@@ -2729,47 +2905,75 @@ export default definePlugin({
           : hiddenSectionsInPopup.length > 1
             ? `${hiddenSectionsInPopup.length} sections hidden`
             : "";
-      const hiddenSummaryText =
-        hiddenCountInPopup > 0 && hiddenSecSummary
-          ? `${hiddenCountInPopup} hidden · ${hiddenSecSummary}`
-          : hiddenSecSummary || `${hiddenCountInPopup} hidden`;
+      const summaryParts: string[] = [];
+      if (hiddenCountInPopup > 0) summaryParts.push(`${hiddenCountInPopup} hidden`);
+      if (hiddenSecSummary) summaryParts.push(hiddenSecSummary);
+      if (searchHintHiddenInPopup) summaryParts.push("Search hint hidden");
+      const hiddenSummaryText = summaryParts.join(" · ");
       if (hasAnyHidden) {
         if (!existingBar) {
           const countSpan = h("span", { class: "ggpp-bm-hidden-count" }, hiddenSummaryText);
+          let lastTogglePtrAt = 0;
+          const runToggleHidden = (e: Event) => {
+            e.preventDefault();
+            e.stopPropagation();
+            revealHidden = !revealHidden;
+            scan();
+          };
           const toggleBtn = h(
             "button",
             {
               type: "button",
               class: "ggpp-bm-hidden-toggle",
-              onpointerdown: preventFocusLoss,
+              onpointerdown: (e: PointerEvent) => {
+                if (e.button !== 0) return;
+                lastTogglePtrAt = Date.now();
+                runToggleHidden(e);
+              },
               onmousedown: preventFocusLoss,
               onclick: (e: MouseEvent) => {
-                e.preventDefault();
-                e.stopPropagation();
-                revealHidden = !revealHidden;
-                scan();
+                if (Date.now() - lastTogglePtrAt < 450) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  return;
+                }
+                runToggleHidden(e);
               },
             },
             revealHidden ? "Hide again" : "Show",
           );
+          let lastRestorePtrAt = 0;
+          const runRestoreAll = (e: Event) => {
+            e.preventDefault();
+            e.stopPropagation();
+            revealHidden = false;
+            if (ctx.settings.hideStylesSection) ctx.setSetting("hideStylesSection", false);
+            if (ctx.settings.hideSearchHint) ctx.setSetting("hideSearchHint", false);
+            if (state.hidden.length > 0 || (state.hiddenSections?.length ?? 0) > 0) {
+              const { hiddenSections: _drop, ...rest } = state;
+              updateState({ ...rest, hidden: [] });
+            } else {
+              scan();
+            }
+          };
           const restoreBtn = h(
             "button",
             {
               type: "button",
               class: "ggpp-bm-hidden-restore",
-              onpointerdown: preventFocusLoss,
+              onpointerdown: (e: PointerEvent) => {
+                if (e.button !== 0) return;
+                lastRestorePtrAt = Date.now();
+                runRestoreAll(e);
+              },
               onmousedown: preventFocusLoss,
               onclick: (e: MouseEvent) => {
-                e.preventDefault();
-                e.stopPropagation();
-                revealHidden = false;
-                if (ctx.settings.hideStylesSection) ctx.setSetting("hideStylesSection", false);
-                if (state.hidden.length > 0 || (state.hiddenSections?.length ?? 0) > 0) {
-                  const { hiddenSections: _drop, ...rest } = state;
-                  updateState({ ...rest, hidden: [] });
-                } else {
-                  scan();
+                if (Date.now() - lastRestorePtrAt < 450) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  return;
                 }
+                runRestoreAll(e);
               },
             },
             "Restore all",
@@ -2800,40 +3004,30 @@ export default definePlugin({
       }
 
       const hasFooter = hasAnyHidden;
-      popup.classList.toggle("ggpp-bm-has-footer", hasFooter);
-
-      const activeHiddenBar =
-        footerHost.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar") ??
-        popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
-      if (activeHiddenBar) {
-        const hasVisibleAboveBar =
-          Boolean(popup.querySelector(".ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-loading-hint")) ||
-          Array.from(popup.querySelectorAll<HTMLElement>(".ggpp-bm-row, [data-ggpp-bm-row='1']")).some((r) => {
-            if (r.classList.contains("ggpp-bm-fixed-footer")) return false;
-            if (
-              r.hidden ||
-              r.dataset.ggppBmHidden === "1" ||
-              r.classList.contains("ggpp-bm-hidden") ||
-              r.classList.contains("ggpp-bm-unconnected") ||
-              r.classList.contains("ggpp-bm-moved-to-top") ||
-              r.classList.contains("ggpp-bm-section-collapsed") ||
-              r.classList.contains("ggpp-bm-section-hidden")
-            ) {
-              return false;
-            }
-            return Boolean(activeHiddenBar.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_PRECEDING);
-          });
-        activeHiddenBar.classList.toggle("ggpp-bm-hidden-bar--top", !hasVisibleAboveBar);
-      }
+      footerHost.classList.toggle("ggpp-bm-has-footer", hasFooter);
 
       // Reset prior empty-wrap & divider hides before recomputing cleanly (preserve empty section headers just marked above).
-      popup.querySelectorAll<HTMLElement>(".ggpp-bm-empty-wrap:not(.ggpp-bm-sec-hdr), .ggpp-bm-divider-hidden").forEach((el) => {
+      const wrapScope = panelHost ?? popup;
+      if (popup.classList.contains("ggpp-bm-empty-wrap")) {
+        popup.classList.remove("ggpp-bm-empty-wrap");
+        popup.style.removeProperty("display");
+        popup.hidden = false;
+      }
+      wrapScope.querySelectorAll<HTMLElement>(".ggpp-bm-empty-wrap:not(.ggpp-bm-sec-hdr), .ggpp-bm-divider-hidden").forEach((el) => {
         el.classList.remove("ggpp-bm-empty-wrap", "ggpp-bm-divider-hidden");
         el.style.removeProperty("display");
         el.hidden = false;
       });
 
       // Collapse native wrapper containers whose only mention rows are hidden/collapsed (e.g. a Styles items/footer wrapper).
+      const isRowVisible = (r: HTMLElement) =>
+        !r.hidden &&
+        r.dataset.ggppBmHidden !== "1" &&
+        !r.classList.contains("ggpp-bm-hidden") &&
+        !r.classList.contains("ggpp-bm-unconnected") &&
+        !r.classList.contains("ggpp-bm-moved-to-top") &&
+        !r.classList.contains("ggpp-bm-section-collapsed") &&
+        !r.classList.contains("ggpp-bm-section-hidden");
       const candidateWrappers = new Set<HTMLElement>();
       for (const sec of sections) {
         let cur: HTMLElement | null = sec.parent;
@@ -2857,21 +3051,59 @@ export default definePlugin({
         }
         const rowsInWrap = Array.from(wrap.querySelectorAll<HTMLElement>(".ggpp-bm-row, [data-ggpp-bm-row='1']"));
         if (!rowsInWrap.length) continue;
-        const anyVisibleRow = rowsInWrap.some(
-          (r) =>
-            !r.hidden &&
-            r.dataset.ggppBmHidden !== "1" &&
-            !r.classList.contains("ggpp-bm-hidden") &&
-            !r.classList.contains("ggpp-bm-unconnected") &&
-            !r.classList.contains("ggpp-bm-moved-to-top") &&
-            !r.classList.contains("ggpp-bm-section-collapsed") &&
-            !r.classList.contains("ggpp-bm-section-hidden"),
-        );
-        if (!anyVisibleRow) {
+        if (!rowsInWrap.some(isRowVisible)) {
           wrap.classList.add("ggpp-bm-empty-wrap");
           wrap.style.setProperty("display", "none", "important");
           wrap.hidden = true;
         }
+      }
+
+      // When footerHost is `#at-mentions-v2-panel` outside `<div role="menu">` (`popup`), collapse `<div role="menu">`
+      // (and its ScrollArea host if `Type to search for more` is also hidden) when zero visible menu content remains
+      // so no blank padding band appears above `Type to search for more` or `.ggpp-bm-hidden-bar`.
+      if (footerHost !== popup && panelHost) {
+        const hasVisibleInMenu =
+          Boolean(
+            popup.querySelector(
+              ".ggpp-bm-pinned-group, .ggpp-bm-loading-hint, .ggpp-bm-sec-hdr:not(.ggpp-bm-section-hidden):not(.ggpp-bm-empty-wrap), .ggpp-bm-sec-toggle:not(.ggpp-bm-section-hidden):not(.ggpp-bm-empty-wrap)",
+            ),
+          ) || Array.from(popup.querySelectorAll<HTMLElement>(".ggpp-bm-row, [data-ggpp-bm-row='1']")).some(isRowVisible);
+        if (!hasVisibleInMenu) {
+          popup.classList.add("ggpp-bm-empty-wrap");
+          popup.style.setProperty("display", "none", "important");
+          const anyVisibleNativeHint = nativeSearchHints.some(
+            (hintEl) => !hintEl.hidden && hintEl.dataset.ggppBmHidden !== "1" && !hintEl.classList.contains("ggpp-bm-hidden"),
+          );
+          if (!anyVisibleNativeHint && hasFooter) {
+            for (const child of Array.from(panelHost.children) as HTMLElement[]) {
+              if (child.contains(popup) && !child.classList.contains("ggpp-bm-hidden-bar") && !child.classList.contains("ggpp-bm-revealed-group")) {
+                child.classList.add("ggpp-bm-empty-wrap");
+                child.style.setProperty("display", "none", "important");
+              }
+            }
+          }
+        }
+      }
+
+      const activeHiddenBar =
+        footerHost.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar") ??
+        popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
+      if (activeHiddenBar) {
+        const hasVisibleNativeHintAbove = nativeSearchHints.some(
+          (hintEl) =>
+            !hintEl.hidden &&
+            hintEl.dataset.ggppBmHidden !== "1" &&
+            !hintEl.classList.contains("ggpp-bm-hidden") &&
+            Boolean(activeHiddenBar.compareDocumentPosition(hintEl) & Node.DOCUMENT_POSITION_PRECEDING),
+        );
+        const hasVisibleAboveBar =
+          Boolean(wrapScope.querySelector(".ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-loading-hint")) ||
+          hasVisibleNativeHintAbove ||
+          Array.from(popup.querySelectorAll<HTMLElement>(".ggpp-bm-row, [data-ggpp-bm-row='1']")).some((r) => {
+            if (!isRowVisible(r)) return false;
+            return Boolean(activeHiddenBar.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_PRECEDING);
+          });
+        activeHiddenBar.classList.toggle("ggpp-bm-hidden-bar--top", !hasVisibleAboveBar);
       }
 
       // Hide orphaned native dividers (leading, trailing right above empty space/GG++ footer, or consecutive)
@@ -3054,6 +3286,9 @@ export default definePlugin({
         (n as Element).classList?.contains("ggpp-bm-icon") ||
         (n as Element).classList?.contains("ggpp-bm-sec-caret") ||
         (n as Element).classList?.contains("ggpp-bm-sec-count") ||
+        (n as Element).classList?.contains("ggpp-bm-sec-hide-btn") ||
+        (n as Element).classList?.contains("ggpp-bm-hidden-bar") ||
+        (n as Element).classList?.contains("ggpp-bm-revealed-group") ||
         (n as Element).classList?.contains("ggpp-bm-loading-hint") ||
         (n as Element).classList?.contains("ggpp-bm-loading-dot"));
 
@@ -3186,6 +3421,23 @@ export default definePlugin({
       document.querySelectorAll(".ggpp-bm-has-footer, .ggpp-bm-default-active, [data-ggpp-bm-default-active='1']").forEach((el) => {
         el.classList.remove("ggpp-bm-has-footer", "ggpp-bm-default-active");
         delete (el as HTMLElement).dataset.ggppBmDefaultActive;
+      });
+      document.querySelectorAll(".ggpp-bm-native-search-hint, [data-ggpp-bm-native-search-hint='1']").forEach((el) => {
+        const htmlEl = el as HTMLElement;
+        htmlEl.classList.remove("ggpp-bm-native-search-hint", "ggpp-bm-search-hint", "ggpp-bm-hidden");
+        if (htmlEl.dataset.ggppBmWasHidden === "1") {
+          const prevDisp = htmlEl.dataset.ggppBmPrevDisplay ?? "";
+          const prevPrio = htmlEl.dataset.ggppBmPrevPriority ?? "";
+          if (prevDisp) htmlEl.style.setProperty("display", prevDisp, prevPrio);
+          else htmlEl.style.removeProperty("display");
+          htmlEl.hidden = false;
+        }
+        delete htmlEl.dataset.ggppBmWasHidden;
+        delete htmlEl.dataset.ggppBmPrevDisplay;
+        delete htmlEl.dataset.ggppBmPrevPriority;
+        delete htmlEl.dataset.ggppBmNativeSearchHint;
+        delete htmlEl.dataset.ggppBmSearchHint;
+        delete htmlEl.dataset.ggppBmHidden;
       });
       document.querySelectorAll(".ggpp-bm-row, [data-ggpp-bm-row='1']").forEach((el) => {
         el.classList.remove("ggpp-bm-row", "ggpp-bm-hidden", "ggpp-bm-unconnected", "ggpp-bm-moved-to-top", "ggpp-bm-section-collapsed", "ggpp-bm-over", "ggpp-bm-drag", "ggpp-bm-search-hint");

@@ -170,7 +170,7 @@ describe("buildHoverTooltip short body (synthetic fixtures — not live quota)",
         "今日 +0%（本机记录增量）",
         "5小时已用 2% · 重置 14:57",
         "每周已用 1% · 重置 11月25日 1:57",
-        "点击查看详情 / 刷新",
+        "点击查看详情并刷新",
       ].join("\n"),
     );
     expect(s.includes(todayBaselineExplain("zh"))).toBe(false);
@@ -184,7 +184,7 @@ describe("buildHoverTooltip short body (synthetic fixtures — not live quota)",
         "Today +0% (local log delta)",
         "5-hour used 2% · Resets 2:57 PM",
         "Weekly used 1% · Resets Nov 25 at 1:57 AM",
-        "Click for details / refresh",
+        "Click for details & refresh",
       ].join("\n"),
     );
   });

@@ -972,4 +972,66 @@ describe("responseMenuCleaner Island UI fallback item alignment", () => {
     expect(menusSrc).toContain('!n.classList.contains("ggpp-rmc-hidden")');
     expect(menusSrc).toContain('panel.classList.remove("ggpp-rmc-empty-panel")');
   });
+
+  test("proactively detects empty Island response-more-button via React fiber items and rejects copy/share menu buttons", async () => {
+    const {
+      countVisibleFiberResponseMenuItems,
+      countVisibleResponseMenuItems,
+      isResponseMoreTrigger,
+      readIslandMoreMenuFiberItems,
+    } = await import("./rules");
+
+    // Rejects response-copy-button & response-share-export-button even when aria-haspopup="menu"
+    const copyMenuBtn = makeNode("button", {
+      attrs: { "data-testid": "response-copy-button", "aria-haspopup": "menu", "aria-label": "Copy" },
+    });
+    const shareMenuBtn = makeNode("button", {
+      attrs: { "data-testid": "response-share-export-button", "aria-haspopup": "menu", "aria-label": "Share & export" },
+    });
+    const realMoreBtn = makeNode("button", {
+      attrs: { "data-testid": "response-more-button", "aria-haspopup": "menu", "aria-label": "More" },
+    });
+    expect(isResponseMoreTrigger(copyMenuBtn)).toBe(false);
+    expect(isResponseMoreTrigger(shareMenuBtn)).toBe(false);
+    expect(isResponseMoreTrigger(realMoreBtn)).toBe(true);
+
+    // Reads items array from <Menu data-testid="response-more-menu" items={wi}> React fiber ancestor
+    (realMoreBtn as any).__reactFiber$island = {
+      memoizedProps: { "data-testid": "response-more-button" },
+      return: {
+        memoizedProps: {
+          "data-testid": "response-more-menu",
+          items: [
+            { id: "branch-divider", type: "divider" },
+            { id: "report-legal-issue", type: "action", dataTestId: "report-legal-issue-button", label: "Report legal issue", icon: "flag" },
+            { id: "share", type: "action", dataTestId: "share-button", label: "Share", icon: "share" },
+          ],
+        },
+        return: null,
+      },
+    };
+    const fiberItems = readIslandMoreMenuFiberItems(realMoreBtn);
+    expect(fiberItems?.length).toBe(3);
+
+    // Only Report legal hidden -> Share still visible (count = 1)
+    expect(
+      countVisibleFiberResponseMenuItems(fiberItems!, new Set(["hideReportLegal"]), ""),
+    ).toBe(1);
+
+    // Report legal hidden + noShareLink active -> 0 visible items left -> auto-hide ⋯ trigger!
+    expect(
+      countVisibleFiberResponseMenuItems(fiberItems!, new Set(["hideReportLegal"]), "", { noShareLinkActive: true }),
+    ).toBe(0);
+
+    // Also treats [data-ggpp-no-share-link="1"] as hidden in DOM panel item counting
+    const shareDomItem = makeNode("button", {
+      attrs: { role: "menuitem", "data-ggpp-no-share-link": "1" },
+      text: "Share",
+    });
+    const domPanel = makeNode("div", {
+      attrs: { role: "menu" },
+      children: [shareDomItem],
+    });
+    expect(countVisibleResponseMenuItems(domPanel)).toBe(0);
+  });
 });

@@ -1202,3 +1202,68 @@ test("Island UI React className reset preserves hover controls, hidden rows, nav
     expect(isUnconnectedMentionRow(row)).toBe(false);
   }
 });
+
+test("betterMentions places .ggpp-bm-hidden-bar at bottom of #at-mentions-v2-panel and supports hiding Type to search for more", async () => {
+  const { extractSearchHintLabel, findNativeSearchHintElements } = await import("./dom");
+  const fs = require("node:fs");
+  const bmSrc = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+
+  // 1) CSS flex-column layout keeps ScrollArea flexible and pins hidden-bar at the bottom of #at-mentions-v2-panel
+  expect(bmSrc).toContain("#at-mentions-v2-panel.ggpp-bm-has-footer {");
+  expect(bmSrc).toContain("flex-direction: column !important;");
+  expect(bmSrc).toContain("hideSearchHint:");
+  expect(bmSrc).toContain('summaryParts.push("Search hint hidden")');
+  // Open-state check delegates to #at-mentions-v2-panel when <div role="menu"> is collapsed via .ggpp-bm-empty-wrap
+  expect(bmSrc).toContain('panelHost && (el.classList.contains("ggpp-bm-empty-wrap") || Boolean(el.closest?.(".ggpp-bm-empty-wrap")))');
+
+  // 2) Icon-ligature stripping matches Neon Island's <div aria-hidden="true"><div><span>search</span></div><span>Type to search for more</span></div>
+  const mkNode = (tag: string, text?: string, children: any[] = [], attrs: Record<string, string> = {}) => {
+    const el: any = {
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      className: attrs.class ?? "",
+      children,
+      childElementCount: children.length,
+      childNodes: text !== undefined ? [{ nodeType: 3, textContent: text }, ...children] : children,
+      parentElement: null,
+      getAttribute: (k: string) => attrs[k] ?? null,
+      matches: () => false,
+      querySelector: () => null,
+      contains: (other: any) => other === el || children.some((c) => c.contains?.(other)),
+    };
+    for (const c of children) c.parentElement = el;
+    Object.defineProperty(el, "textContent", {
+      get: () => ((text ?? "") + children.map((c) => c.textContent ?? "").join("")).trim(),
+    });
+    return el;
+  };
+
+  const menuPopup = mkNode("div", undefined, [], { role: "menu" });
+  const searchIconWrap = mkNode("div", undefined, [mkNode("span", "search", [], { "aria-hidden": "true" })]);
+  const hintSpanEn = mkNode("span", "Type to search for more");
+  const nativeHintEn = mkNode("div", undefined, [searchIconWrap, hintSpanEn], { "aria-hidden": "true" });
+
+  const viewportGroup = mkNode("div", undefined, [menuPopup, nativeHintEn], { role: "group" });
+  const scrollAreaRoot = mkNode("div", undefined, [viewportGroup], { role: "presentation" });
+  const panelHost = mkNode("div", undefined, [scrollAreaRoot], { id: "at-mentions-v2-panel" });
+
+  expect(extractSearchHintLabel(nativeHintEn)).toBe("Type to search for more");
+  const hints = findNativeSearchHintElements(menuPopup, panelHost);
+  expect(hints).toEqual([nativeHintEn]);
+
+  // Subsequent scans after stamping ggpp-bm-native-search-hint & appending .ggpp-bm-sec-hide-btn still match!
+  nativeHintEn.className = "ggpp-bm-native-search-hint ggpp-bm-search-hint";
+  const hideBtnChild = mkNode("span", undefined, [], { class: "ggpp-bm-sec-hide-btn", role: "button" });
+  nativeHintEn.children.push(hideBtnChild);
+  nativeHintEn.childNodes.push(hideBtnChild);
+  nativeHintEn.childElementCount = nativeHintEn.children.length;
+  expect(extractSearchHintLabel(nativeHintEn)).toBe("Type to search for more");
+  expect(findNativeSearchHintElements(menuPopup, panelHost)).toEqual([nativeHintEn]);
+
+  // Also works for zh-CN & zh-TW search hints with leading "search" icon glyph
+  const nativeHintZh = mkNode("div", undefined, [
+    mkNode("div", undefined, [mkNode("span", "search")]),
+    mkNode("span", "输入文字即可搜索更多内容"),
+  ]);
+  expect(extractSearchHintLabel(nativeHintZh)).toBe("输入文字即可搜索更多内容");
+});

@@ -322,18 +322,20 @@ export function createGgContext(
   settings: any,
 ): PluginContext {
   const log = createLogger(def.id);
-  const store = settings?.store;
+  const getStore = () => U.plugins?.[def.id]?.settings?.store ?? settings?.store;
   registerGgSchema(def);
 
   const readSetting = (prop: string) => {
-    const raw = store ? store[prop] : def.settings?.[prop]?.default;
+    const curStore = getStore();
+    const raw = curStore && curStore[prop] !== undefined ? curStore[prop] : def.settings?.[prop]?.default;
     if (def.settings?.[prop]?.type === "list") return coerceListSetting(raw);
     return raw;
   };
 
   const writeSetting = (prop: string, value: unknown) => {
     const v = def.settings?.[prop]?.type === "list" ? serializeListSetting(value) : value;
-    if (store) store[prop] = v;
+    const curStore = getStore();
+    if (curStore) curStore[prop] = v;
   };
 
   const settingsProxy = new Proxy({} as Record<string, unknown>, {
@@ -345,7 +347,7 @@ export function createGgContext(
       return true;
     },
     ownKeys() {
-      return Reflect.ownKeys(store ?? def.settings ?? {});
+      return Reflect.ownKeys(getStore() ?? def.settings ?? {});
     },
     getOwnPropertyDescriptor(_t, prop) {
       return { configurable: true, enumerable: true, value: readSetting(prop as string) };
@@ -357,11 +359,11 @@ export function createGgContext(
     settings: settingsProxy as any,
     setSetting(key, value) {
       const facade = getKernelFacade();
-      if (facade && U.plugins?.[def.id]?.settings?.store === store) {
+      if (facade && U.plugins?.[def.id]?.settings?.store) {
         facade.setSetting(def.id, key, value);
         return;
       }
-      if (store) writeSetting(key, value);
+      writeSetting(key, value);
       if (facade) {
         facade.emit(`settings:${def.id}`, facade.values(def.id));
         facade.emit("kernel:changed", def.id);

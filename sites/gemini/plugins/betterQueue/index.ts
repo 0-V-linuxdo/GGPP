@@ -34,7 +34,13 @@ import {
   type Item,
   type Queues,
 } from "./store";
-import { clearComposerNativeQuote, findComposerNativeQuoteEl, readComposerNativeQuote } from "./quoteHelper";
+import {
+  clearComposerNativeQuote,
+  findComposerNativeQuoteEl,
+  readComposerNativeQuote,
+  readComposerNativeQuotePayloads,
+  restoreComposerNativeQuotes,
+} from "./quoteHelper";
 import { createAutoSendScheduler } from "./autoSendHelper";
 import { isManualStopEvent } from "./stopPauseHelper";
 
@@ -102,13 +108,14 @@ export function hasQueueSendBeenAccepted(opts: {
   curUsers: readonly unknown[];
   editorCleared: boolean;
   attachmentsCleared?: boolean;
+  quoteCleared?: boolean;
   wasReplying: boolean;
   isReplying: boolean;
 }): boolean {
-  const { prevUserCount, prevLastUser, curUsers, editorCleared, attachmentsCleared, wasReplying, isReplying } = opts;
+  const { prevUserCount, prevLastUser, curUsers, editorCleared, attachmentsCleared, quoteCleared, wasReplying, isReplying } = opts;
   if (curUsers.length > prevUserCount) return true;
   if (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser) return true;
-  if (editorCleared || attachmentsCleared) return true;
+  if (editorCleared || attachmentsCleared || quoteCleared) return true;
   if (!wasReplying && isReplying) return true;
   return false;
 }
@@ -528,6 +535,7 @@ export default definePlugin({
       const k = key();
       const text = gemini.editorText().trim();
       const quote = readComposerNativeQuote(gemini.composer());
+      const quoteMeta = quote ? readComposerNativeQuotePayloads(gemini.composer()) : [];
       const hasAtt = composerHasAttachments();
       if (!k || (!text && !hasAtt && !quote)) return;
       e.preventDefault();
@@ -546,6 +554,7 @@ export default definePlugin({
             id,
             text: text.slice(0, MAX_TEXT),
             ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
+            ...(quoteMeta.length ? { quoteMeta } : {}),
             model: cleanModelName(models()?.current()),
             at: Date.now(),
           },
@@ -573,6 +582,7 @@ export default definePlugin({
             id,
             text: text.slice(0, MAX_TEXT),
             ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
+            ...(quoteMeta.length ? { quoteMeta } : {}),
             model: cleanModelName(models()?.current()),
             at: Date.now(),
             attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
@@ -740,13 +750,11 @@ export default definePlugin({
           return;
         }
         const convKey = resolveKey(k);
-        const rawSendText = formatQuotedSendText(curItem.text, curItem.quote);
-        const withInstructions = rawSendText
-          ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawSendText, convKey) ?? rawSendText)
-          : "";
-        const sendText = withInstructions
-          ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey, []) ?? withInstructions)
-          : "";
+        const quotesToRestore = curItem.quoteMeta?.length
+          ? curItem.quoteMeta
+          : curItem.quote?.trim()
+            ? [{ quotedText: curItem.quote.trim() }]
+            : [];
 
         const normEditorText = (s: string) =>
           s
@@ -755,9 +763,41 @@ export default definePlugin({
             .replace(/[\u200b-\u200d\ufeff]/g, "")
             .replace(/^[ \t]+$/gm, "")
             .trim();
-        const expectedSendText = normEditorText(sendText);
-        const editorHasExpectedText = () => !expectedSendText || normEditorText(gemini.editorText()) === expectedSendText;
         const isLexicalEditor = () => !!gemini.editor()?.hasAttribute?.("data-lexical-editor");
+
+        endSilent = gemini.beginSilentComposer?.("send");
+        // Clear any pre-existing draft/chips before restoring a native quote banner so clearing
+        // the editor never interacts with the newly staged native quote state.
+        if (quotesToRestore.length > 0 && composerHasTextOrChips()) {
+          document.documentElement.dataset.ggppRewriting = "1";
+          try {
+            gemini.setEditorText("");
+            await until(() => !composerHasTextOrChips(), 500);
+          } finally {
+            delete document.documentElement.dataset.ggppRewriting;
+          }
+        }
+
+        let nativeQuoteRestored =
+          quotesToRestore.length > 0 ? await restoreComposerNativeQuotes(quotesToRestore, gemini.composer()) : false;
+        const rollbackRestoredQuote = () => {
+          if (nativeQuoteRestored) {
+            clearComposerNativeQuote(gemini.composer());
+            nativeQuoteRestored = false;
+          }
+        };
+
+        const rawSendText = nativeQuoteRestored ? curItem.text : formatQuotedSendText(curItem.text, curItem.quote);
+        const withInstructions = rawSendText
+          ? (ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawSendText, convKey) ?? rawSendText)
+          : "";
+        const sendText = withInstructions
+          ? (ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.apply(withInstructions, convKey, []) ?? withInstructions)
+          : "";
+
+        const expectedSendText = normEditorText(sendText);
+        const editorHasExpectedText = () =>
+          expectedSendText ? normEditorText(gemini.editorText()) === expectedSendText : !composerHasTextOrChips();
         const fillComposerText = async () => {
           if (expectedSendText && editorHasExpectedText()) return;
           if (!expectedSendText && !composerHasTextOrChips()) return;
@@ -784,7 +824,6 @@ export default definePlugin({
           }
         };
 
-        endSilent = gemini.beginSilentComposer?.("send");
         document.documentElement.dataset.ggppRewriting = "1";
         try {
           await fillComposerText();
@@ -792,6 +831,7 @@ export default definePlugin({
           delete document.documentElement.dataset.ggppRewriting;
         }
         if (files.length && !(await attachFilesToComposer(files))) {
+          rollbackRestoredQuote();
           gemini.setEditorText(draft);
           await waitPaintFrame();
           releaseSilent();
@@ -803,7 +843,10 @@ export default definePlugin({
         if (immediate && isReplyingNow()) {
           // 1) In Task/Agent mode, Gemini exposes an active Steer/Send button once text/files enter the editor.
           const canSteerLive = await until(canClickSend, files.length ? 3000 : 550);
-          if (key() !== resolveKey(k)) return;
+          if (key() !== resolveKey(k)) {
+            rollbackRestoredQuote();
+            return;
+          }
           if (!canSteerLive) {
             // 2) In standard Chat mode, stop the active reply without pausing the queue, then send immediately.
             const stopBtn = visibleStopButton();
@@ -813,10 +856,14 @@ export default definePlugin({
               stopBtn.click();
               await until(() => !visibleStopButton() && !replying(), 5000);
               await sleep(120);
-              if (key() !== resolveKey(k)) return;
+              if (key() !== resolveKey(k)) {
+                rollbackRestoredQuote();
+                return;
+              }
             } else if (!canClickSend()) {
               // Active tool/subagent step where Gemini temporarily hides Stop: promote to #1 without pausing queue.
               const ak = resolveKey(k);
+              rollbackRestoredQuote();
               gemini.setEditorText(draft);
               if (files.length) clearComposerAttachments();
               await waitPaintFrame();
@@ -830,8 +877,14 @@ export default definePlugin({
               switchedModel = await m.pickByName(curWantedModel);
               if (switchedModel) await sleep(250);
             }
-            if (key() !== resolveKey(k)) return;
+            if (key() !== resolveKey(k)) {
+              rollbackRestoredQuote();
+              return;
+            }
             if (!endSilent) endSilent = gemini.beginSilentComposer?.("send");
+            if (nativeQuoteRestored && !readComposerNativeQuote(gemini.composer())) {
+              nativeQuoteRestored = await restoreComposerNativeQuotes(quotesToRestore, gemini.composer());
+            }
             await fillComposerText();
             if (files.length && !composerHasAttachments()) await attachFilesToComposer(files);
           }
@@ -842,6 +895,8 @@ export default definePlugin({
         let clicked = false;
         let hadEditorText = false;
         let hadAttachments = false;
+        let hadNativeQuote = false;
+        let restoredQuoteSnap = "";
         let prevCount = 0;
         let prevLastUser: HTMLElement | null = null;
         let wasReplying = replying();
@@ -854,8 +909,12 @@ export default definePlugin({
           !!gemini.editor()?.matches?.("[data-lexical-editor='true'], [enterkeyhint='send']");
 
         if (isReady || canEnterFallback) {
-          if (key() !== resolveKey(k)) return;
+          if (key() !== resolveKey(k)) {
+            rollbackRestoredQuote();
+            return;
+          }
           if (!list(resolveKey(k)).some((x) => x.id === curItem.id)) {
+            rollbackRestoredQuote();
             gemini.setEditorText(draft);
             if (files.length) clearComposerAttachments();
             return;
@@ -863,6 +922,7 @@ export default definePlugin({
           if (!editorHasExpectedText()) {
             await fillComposerText();
             if (!(await until(ready, 1200))) {
+              rollbackRestoredQuote();
               gemini.setEditorText(draft);
               if (files.length) clearComposerAttachments();
               paused.add(resolveKey(k));
@@ -871,6 +931,7 @@ export default definePlugin({
             }
           }
           if (key() !== resolveKey(k) || !editorHasExpectedText()) {
+            rollbackRestoredQuote();
             return;
           }
           const prevUsers = contentUsers();
@@ -879,6 +940,8 @@ export default definePlugin({
           wasReplying = replying();
           hadEditorText = !!gemini.editorText().trim();
           hadAttachments = files.length > 0 && composerHasAttachments();
+          restoredQuoteSnap = nativeQuoteRestored ? (readComposerNativeQuote(gemini.composer()) ?? "") : "";
+          hadNativeQuote = Boolean(restoredQuoteSnap);
           bypassSendClick = true;
           try {
             clicked = gemini.send();
@@ -910,6 +973,7 @@ export default definePlugin({
             curUsers,
             editorCleared: hadEditorText && !normEditorText(gemini.editorText()),
             attachmentsCleared: hadAttachments && !composerHasAttachments(),
+            quoteCleared: hadNativeQuote && !readComposerNativeQuote(gemini.composer()),
             wasReplying,
             isReplying: replying(),
           });
@@ -938,6 +1002,7 @@ export default definePlugin({
         const ak = resolveKey(k);
         if (!started) {
           if (key() === ak) {
+            rollbackRestoredQuote();
             gemini.setEditorText(draft);
             if (files.length) clearComposerAttachments();
           }
@@ -946,6 +1011,9 @@ export default definePlugin({
           paused.add(ak);
           ui.toast({ title: "Queued message not sent", body: "Gemini didn't accept it. The queue is paused; press Resume to try again.", icon: I.list });
           return;
+        }
+        if (restoredQuoteSnap && readComposerNativeQuote(gemini.composer()) === restoredQuoteSnap) {
+          clearComposerNativeQuote(gemini.composer());
         }
         itemFiles.delete(curItem.id);
         setList(

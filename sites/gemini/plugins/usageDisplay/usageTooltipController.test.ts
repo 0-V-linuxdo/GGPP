@@ -261,4 +261,51 @@ describe("createUsageTooltipController — behavioral (mini DOM)", () => {
     expect(tip.isConnected).toBe(true);
     expect(tip.hidden).toBe(false);
   });
+
+  test("supports custom renderContent + mountContainer for Material 3 hover card and hides immediately on pointerdown", () => {
+    const { btn } = makeBarWithButton(document);
+    const layer = document.createElement("div");
+    layer.id = "ggpp-layer";
+    document.body.appendChild(layer);
+
+    let renderedCount = 0;
+    const ctrl = createUsageTooltipController({
+      shortAriaLabel: "Usage",
+      getMessage: () => "Usage\n5-hour used 48%\nClick for details & refresh",
+      className: "ggpp-ud-hover-card",
+      mountContainer: () => layer as unknown as HTMLElement,
+      renderContent(host) {
+        renderedCount++;
+        const cardTitle = document.createElement("span");
+        cardTitle.className = "ggpp-ud-hc-title";
+        cardTitle.textContent = "Usage";
+        host.textContent = "";
+        host.appendChild(cardTitle as unknown as Node);
+      },
+      panelCssText: "position:fixed;",
+      gapPx: 8,
+      viewportMarginPx: 8,
+      showDelayMs: 0,
+      hideDelayMs: 0,
+      preferredPlacement: "above",
+      interactive: false,
+      document: document as unknown as Document,
+      window: window as unknown as Window & typeof globalThis,
+      clock,
+      MutationObserver: MiniMutationObserver as unknown as typeof MutationObserver,
+    });
+
+    ctrl.attach();
+    btn.dispatchEvent(new MiniEvent("pointerenter"));
+    expect(ctrl.isVisible()).toBe(true);
+    expect(renderedCount).toBe(1);
+    const tip = ctrl.getTipElement();
+    expect(tip?.className).toBe("ggpp-ud-hover-card");
+    expect(layer.children.includes(tip as unknown as MiniElement)).toBe(true);
+
+    // Clicking / pressing pointerdown on the ring button hides the hover card immediately so it doesn't linger behind modal
+    btn.dispatchEvent(new MiniEvent("pointerdown"));
+    expect(ctrl.isVisible()).toBe(false);
+    ctrl.detach();
+  });
 });

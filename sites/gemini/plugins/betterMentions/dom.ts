@@ -4,7 +4,7 @@
  * while remaining unit-testable with lightweight DOM stubs.
  */
 
-import { isFixedFooterLabel, normalizeMentionKey } from "./store";
+import { isFixedFooterLabel, isSearchHintFooterLabel, normalizeMentionKey } from "./store";
 
 export const MENTION_POPUP_SEL = [
   "#at-mentions-v2-panel [role='menu']",
@@ -230,6 +230,93 @@ export function extractItemLabel(row: Element): string {
     if (firstPart) return firstPart;
   }
   return "";
+}
+
+const SEARCH_ICON_LIGATURE_RE = /^(?:search|manage_search|travel_explore)$/i;
+
+/**
+ * Extract the non-icon search-hint footer text from a native non-menuitem hint container
+ * (such as Neon Island's `<div aria-hidden="true"><div><span>search</span></div><span>Type to search for more</span></div>`),
+ * returning the matched hint text when `isSearchHintFooterLabel` holds, or `null` otherwise.
+ */
+export function extractSearchHintLabel(el: Element | null | undefined): string | null {
+  if (!el) return null;
+  const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "";
+  if (
+    cls.includes("ggpp-bm-hidden-bar") ||
+    cls.includes("ggpp-bm-revealed-group") ||
+    cls.includes("ggpp-bm-pinned-group") ||
+    cls.includes("ggpp-bm-loading-hint") ||
+    cls.includes("ggpp-bm-actions")
+  ) {
+    return null;
+  }
+  if (el.matches?.(MENTION_ITEM_SEL) || el.querySelector?.(MENTION_ITEM_SEL)) return null;
+
+  const chunks: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      const t = (node.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (t && !SEARCH_ICON_LIGATURE_RE.test(t)) chunks.push(t);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const childEl = node as Element;
+    const cCls = typeof (childEl as HTMLElement).className === "string" ? (childEl as HTMLElement).className : "";
+    const tag = (childEl.tagName ?? "").toLowerCase();
+    if (
+      tag === "style" ||
+      tag === "script" ||
+      (node !== el && (cCls.includes("ggpp-") || isIconLikeElement(childEl)))
+    ) {
+      return;
+    }
+    if ((childEl as HTMLElement).childElementCount === 0) {
+      const leaf = (childEl.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (SEARCH_ICON_LIGATURE_RE.test(leaf)) return;
+    }
+    for (const c of Array.from(childEl.childNodes ?? [])) walk(c);
+  };
+  walk(el);
+  const joined = chunks.join(" ").replace(/\s+/g, " ").trim();
+  if (joined && isSearchHintFooterLabel(joined)) return joined;
+  for (const chunk of chunks) {
+    if (isSearchHintFooterLabel(chunk)) return chunk;
+  }
+  return null;
+}
+
+/**
+ * Find native non-menuitem search-hint footer elements (e.g. Neon Island's `searchHint` sibling
+ * below `<div role="menu">` inside `#at-mentions-v2-panel`'s ScrollArea viewport).
+ */
+export function findNativeSearchHintElements(
+  popup: HTMLElement,
+  panelHost?: HTMLElement | null,
+): HTMLElement[] {
+  const found: HTMLElement[] = [];
+  const seen = new Set<HTMLElement>();
+  const inspectChildren = (container: HTMLElement) => {
+    for (const child of Array.from(container.children ?? [])) {
+      const html = child as HTMLElement;
+      if (seen.has(html) || html === popup || html.contains?.(popup)) continue;
+      if (extractSearchHintLabel(html) !== null) {
+        seen.add(html);
+        found.push(html);
+      }
+    }
+  };
+
+  inspectChildren(popup);
+  if (panelHost && panelHost !== popup) {
+    let cur: HTMLElement | null = popup.parentElement;
+    while (cur) {
+      inspectChildren(cur);
+      if (cur === panelHost) break;
+      cur = cur.parentElement;
+    }
+  }
+  return found;
 }
 
 /**

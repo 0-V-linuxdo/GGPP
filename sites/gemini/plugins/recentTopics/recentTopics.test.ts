@@ -20,6 +20,6 @@ test("RecentTopics showcases all four Google/Gemini Red-Yellow-Blue-Green colors
   const assigned = assignBalancedTopicTones(collidingKeys).map((t) => t.id);
   expect(assigned[0]).toBe("blue");
   expect(new Set(assigned)).toEqual(new Set(["blue", "red", "yellow", "green"]));
-  expect(src).toContain(".ggpp-rt-shell::before");
-  expect(src).toContain(".ggpp-rt-thumb::before");
+  expect(src).not.toContain(".ggpp-rt-shell::before");
+  expect(src).not.toContain(".ggpp-rt-thumb::before");
 });

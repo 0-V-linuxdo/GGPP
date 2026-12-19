@@ -53,6 +53,7 @@ export interface MenuItem {
 
 export interface MenusApi {
   register(item: MenuItem): () => void;
+  hasVisibleItems?(location: MenuLocation, ctx: Omit<MenuContext, "location">): boolean;
 }
 
 export function classifyMenuTrigger(trigger: HTMLElement, sel: GeminiApi["SEL"]): MenuContext {
@@ -975,6 +976,18 @@ export default definePlugin({
       register(item) {
         items.set(item.id, item);
         return () => items.delete(item.id);
+      },
+      hasVisibleItems(location: MenuLocation, menuCtx: Omit<MenuContext, "location">) {
+        const fullCtx: MenuContext = { location, ...menuCtx };
+        for (const item of items.values()) {
+          if (item.location !== location) continue;
+          try {
+            if (!item.when || item.when(fullCtx)) return true;
+          } catch {
+            /* ignore */
+          }
+        }
+        return false;
       },
     });
   },

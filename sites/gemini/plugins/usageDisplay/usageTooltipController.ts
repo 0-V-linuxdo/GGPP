@@ -60,8 +60,14 @@ export type UsageTooltipClock = {
 export type UsageTooltipControllerConfig = {
   /** Short accessible name for the trigger (not the full tip body). */
   shortAriaLabel: string;
-  /** Latest tip body text (plain text only). */
+  /** Latest tip body text (plain text for aria-describedby, and default body when `renderContent` is omitted). */
   getMessage: () => string;
+  /** Optional structured DOM renderer for rich Material 3 hover cards (no innerHTML). */
+  renderContent?: (host: HTMLElement) => void;
+  /** Optional CSS class name for `tipEl`. */
+  className?: string;
+  /** Optional mount container resolver (defaults to `document.body`). */
+  mountContainer?: () => HTMLElement | null;
   /** Required: full CSS text applied to the tip panel (caller owns visuals). */
   panelCssText: string;
   /** Required: gap trigger→tip (px). */
@@ -211,21 +217,36 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
     hideTimer = null;
   };
 
+  function resolveMountHost(): HTMLElement | null {
+    try {
+      const custom = config.mountContainer?.();
+      if (custom) return custom;
+    } catch {
+      /* fallback to body */
+    }
+    return doc.body;
+  }
+
   function ensureNodes(): boolean {
     if (!doc.body) return false;
+    const host = resolveMountHost();
+    if (!host) return false;
     if (!tipEl) {
       tipEl = doc.createElement("div");
       tipEl.id = tipId;
+      if (config.className) tipEl.className = config.className;
       tipEl.setAttribute("role", "tooltip");
       tipEl.style.cssText = config.panelCssText;
       if (!config.interactive) tipEl.style.pointerEvents = "none";
       tipEl.hidden = true;
       tipEl.style.display = "none";
-      // Plain text only — never innerHTML.
-      tipEl.appendChild(doc.createTextNode(""));
-      doc.body.appendChild(tipEl);
+      if (!config.renderContent) {
+        // Plain text only — never innerHTML.
+        tipEl.appendChild(doc.createTextNode(""));
+      }
+      host.appendChild(tipEl);
     } else if (!tipEl.isConnected) {
-      doc.body.appendChild(tipEl);
+      host.appendChild(tipEl);
     }
     if (!descEl) {
       // Visually-hidden description for aria-describedby (Material AriaDescriber pattern, no Material classes).
@@ -252,9 +273,19 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
       }
       (n as Text).nodeValue = msg;
     };
-    ensureText(tipEl!);
+    if (config.renderContent) {
+      config.renderContent(tipEl!);
+    } else {
+      ensureText(tipEl!);
+    }
     ensureText(descEl!);
   }
+
+  const onTriggerPointerDown = () => {
+    hoverInside = false;
+    focusInside = false;
+    hideNow();
+  };
 
   function patchTrigger(btn: HTMLButtonElement) {
     let st = patched.get(btn);
@@ -265,6 +296,7 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
       // pointerenter on the bar does not see child enters in real browsers; bind the trigger too.
       btn.addEventListener("pointerenter", onPointerEnter);
       btn.addEventListener("pointerleave", onPointerLeave);
+      btn.addEventListener("pointerdown", onTriggerPointerDown);
       btn.addEventListener("focusin", onFocusIn);
       btn.addEventListener("focusout", onFocusOut);
       return;
@@ -276,6 +308,7 @@ export function createUsageTooltipController(config: UsageTooltipControllerConfi
     restoreUsageTipTriggerA11y(st.el, st, descId);
     st.el.removeEventListener("pointerenter", onPointerEnter);
     st.el.removeEventListener("pointerleave", onPointerLeave);
+    st.el.removeEventListener("pointerdown", onTriggerPointerDown);
     st.el.removeEventListener("focusin", onFocusIn);
     st.el.removeEventListener("focusout", onFocusOut);
   }

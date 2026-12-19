@@ -388,4 +388,154 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     expect(src).toContain("#at-mentions-v2-panel");
     expect(UNSAFE_ANCESTOR_SELECTOR).toContain('[data-lexical-editor="true"]');
   });
+
+  test("confirmation card detection resolves connector title across zh-CN, zh-TW, English, and Neon Island consent bubbles", async () => {
+    const {
+      collectConfirmationCards,
+      extractNativeCardTitleText,
+      findConfirmationCardTitleTarget,
+    } = await import("./index");
+    const fs = require("node:fs");
+    const src = fs.readFileSync(new URL("./index.ts", import.meta.url), "utf8");
+
+    // Adaptive dark-mode CSS is properly scoped to dark theme and includes CARD_ICON_CLASS
+    expect(src).toContain('html[data-color-scheme="dark"]');
+    expect(src).toContain('"data-color-scheme", "data-root-style"');
+    expect(src).toContain("CARD_ICON_CLASS");
+
+    const mkEl = (
+      tag: string,
+      opts: {
+        text?: string;
+        attrs?: Record<string, string>;
+        children?: any[];
+      } = {},
+    ) => {
+      const children = opts.children ?? [];
+      const textNode =
+        opts.text !== undefined
+          ? [{ nodeType: 3, textContent: opts.text }]
+          : [];
+      const el: any = {
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        attributes: opts.attrs ?? {},
+        children,
+        childNodes: [...textNode, ...children],
+        parentElement: null,
+        classList: {
+          contains: (cls: string) => (opts.attrs?.class ?? "").split(/\s+/).includes(cls),
+        },
+        getAttribute: (k: string) => opts.attrs?.[k] ?? null,
+        hasAttribute: (k: string) => Object.prototype.hasOwnProperty.call(opts.attrs ?? {}, k),
+        matches: (sel: string) => {
+          if (sel.includes("vega-consent-bubble") && opts.attrs?.["data-testid"] === "vega-consent-bubble") return true;
+          if (sel.includes("generic-action-card") && opts.attrs?.["data-test-id"] === "generic-action-card") return true;
+          return false;
+        },
+        closest: (sel: string) => {
+          let cur: any = el;
+          while (cur) {
+            if (sel.includes("button") && cur.tagName === "BUTTON") return cur;
+            if (sel.startsWith("a") && sel === "a" && cur.tagName === "A") return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+      };
+      for (const c of children) c.parentElement = el;
+      Object.defineProperty(el, "textContent", {
+        get() {
+          return (
+            (opts.text ?? "") +
+            children.map((c: any) => c.textContent ?? "").join(" ")
+          ).trim();
+        },
+      });
+      const walkAll = (rootNode: any): any[] => {
+        const acc: any[] = [];
+        for (const c of rootNode.children ?? []) {
+          acc.push(c, ...walkAll(c));
+        }
+        return acc;
+      };
+      el.contains = (other: any) => other === el || walkAll(el).includes(other);
+      el.querySelectorAll = (sel: string) => {
+        const all = walkAll(el);
+        if (sel.includes("vega-consent-bubble")) {
+          return all.filter((x) => x.matches?.(sel));
+        }
+        if (sel === "button, [role='button']") {
+          return all.filter((x) => x.tagName === "BUTTON" || x.getAttribute("role") === "button");
+        }
+        const tags = new Set(
+          sel
+            .split(",")
+            .map((s) => s.trim().toUpperCase())
+            .filter((s) => /^[A-Z0-9]+$/.test(s)),
+        );
+        return all.filter(
+          (x) =>
+            tags.has(x.tagName) ||
+            (sel.includes("[role='button']") && x.getAttribute("role") === "button"),
+        );
+      };
+      el.querySelector = (sel: string) => {
+        if (sel.includes('data-ggpp-ci-card-title="1"')) {
+          return walkAll(el).find((x) => x.getAttribute("data-ggpp-ci-card-title") === "1") ?? null;
+        }
+        if (sel.startsWith(":scope > img")) {
+          return (el.children ?? []).find((x: any) => x.tagName === "IMG") ?? null;
+        }
+        return null;
+      };
+      return el;
+    };
+
+    // 1) zh-CN MCP permission confirmation card ("Mini Rdc" + "要允许 Gemini 使用“type”吗？" + "查看权限" + 3 buttons)
+    const zhTitle = mkEl("div", { text: "Mini Rdc" });
+    const zhChevron = mkEl("span", { text: "keyboard_arrow_down" });
+    const zhQuestion = mkEl("div", {
+      children: [mkEl("span", { text: "要允许 Gemini 使用“type”吗？" }), zhChevron],
+    });
+    const zhPermLink = mkEl("a", { text: "查看权限" });
+    const zhSubtext = mkEl("div", {
+      children: [mkEl("span", { text: "选择允许 Gemini 在此应用上执行操作，无需再询问。" }), zhPermLink],
+    });
+    const zhBtns = mkEl("div", {
+      children: [
+        mkEl("button", { text: "不允许" }),
+        mkEl("button", { text: "允许一次" }),
+        mkEl("button", { text: "始终允许" }),
+      ],
+    });
+    const zhCard = mkEl("div", { children: [zhTitle, zhQuestion, zhSubtext, zhBtns] });
+    const turnRoot = mkEl("div", { attrs: { "data-testid": "model-response" }, children: [zhCard] });
+
+    const foundZh = collectConfirmationCards(turnRoot as unknown as ParentNode);
+    expect(foundZh.length).toBe(1);
+    expect(foundZh[0].card).toBe(zhCard);
+    expect(foundZh[0].verifiedConsent).toBe(true);
+
+    const targetZh = findConfirmationCardTitleTarget(zhCard, true, ["Mini Rdc", "Webcodex"]);
+    expect(targetZh?.titleEl).toBe(zhTitle);
+    expect(targetZh?.connectorName).toBe("Mini Rdc");
+    expect(targetZh?.nativeLogoImg).toBeNull();
+    expect(extractNativeCardTitleText(zhTitle)).toBe("Mini Rdc");
+
+    // 2) Neon Island vega-consent-bubble (English & Traditional Chinese)
+    const enH2 = mkEl("h2", { text: "Webcodex" });
+    const enCard = mkEl("div", {
+      attrs: { "data-testid": "vega-consent-bubble" },
+      children: [
+        enH2,
+        mkEl("p", { text: 'Allow Gemini to use "read_files"?' }),
+        mkEl("button", { text: "Allow once" }),
+        mkEl("button", { text: "Always allow" }),
+      ],
+    });
+    const targetEn = findConfirmationCardTitleTarget(enCard, true, []);
+    expect(targetEn?.titleEl).toBe(enH2);
+    expect(targetEn?.connectorName).toBe("Webcodex");
+  });
 });

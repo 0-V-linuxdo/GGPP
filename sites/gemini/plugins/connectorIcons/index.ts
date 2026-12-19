@@ -37,14 +37,244 @@ const BADGE_CLASS = "ggpp-ci-badge";
 const CHIP_ICON_CLASS = "ggpp-ci-chip-icon";
 const CHIP_NATIVE_CLASS = "ggpp-ci-chip-native";
 const CHIP_ENHANCED_CLASS = "ggpp-ci-chip-enhanced";
+const CARD_ICON_CLASS = "ggpp-ci-card-icon";
+const CARD_TITLE_CLASS = "ggpp-ci-card-title";
+const CARD_NATIVE_LOGO_HIDDEN_CLASS = "ggpp-ci-card-native-logo-hidden";
 const COMPACT_ROOT_CLASS = "ggpp-ci-compact";
 const ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
 const NATIVE_CHIP_SEL =
   "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
+const EXPLICIT_CONFIRMATION_CARD_SEL =
+  "[data-testid='vega-consent-bubble'], [data-vega-card-slot='consent-card'], [data-testid='tool-consent-tombstone'], [data-test-id='generic-action-card'], tool-confirmation, mcp-tool-confirmation, extension-confirmation";
+const CONSENT_BUTTON_SCOPE_SEL =
+  "model-response button, [data-test-id='model-response'] button, [data-testid='model-response'] button, [data-testid='latest-turn-exchange'] button, [data-vega-turn-key] button, .conversation-container button, article button";
 const EXCLUDED_CHIP_ANCESTOR_SEL =
   "input-container, input-area-v2, [data-chat-composer-dock], #at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, top-bar-actions, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], modular-zero-state";
 const MO_SKIP_ANCESTOR_SEL =
   "input-container, [data-chat-composer-dock], [data-lexical-editor], #ggpp-layer";
+
+const CONSENT_ACTION_BUTTON_RE =
+  /^(?:allow once|always allow|allow for this chat|don['’]t allow|deny|允许一次|始终允许|允许本次对话|不允许|允許一次|始終允許|一律允許|允許本次對話|不允許)$/i;
+const CONSENT_PERMISSIONS_LINK_RE =
+  /^(?:view permissions?|review permissions?|manage permissions?|查看权限|查看權限|檢視權限|管理权限|管理權限)$/i;
+const CONSENT_PROMPT_TEXT_RE =
+  /(?:allow gemini to use|要允许\s*gemini\s*使用|要允許\s*gemini\s*使用|在此应用上执行操作|在此應用程式上執行操作|without asking again|无需再询问|無需再詢問)/i;
+const CARD_UI_NOISE_TEXT_RE =
+  /^(?:keyboard_arrow_down|keyboard_arrow_up|expand_more|expand_less|chevron_right|chevron_left|chevron_down|chevron_up|info|cancel|close|check|check_circle|error|warning|more_vert|more_horiz|open_in_new|lock|shield)$/i;
+
+export function extractNativeCardTitleText(el: Element): string {
+  let out = "";
+  for (const child of Array.from(el.childNodes ?? [])) {
+    if (child.nodeType === 3) {
+      out += child.textContent ?? "";
+    } else if (child.nodeType === 1) {
+      const cEl = child as Element;
+      if (cEl.classList?.contains(CARD_ICON_CLASS) || cEl.hasAttribute?.("data-ggpp-own")) continue;
+      out += cEl.textContent ?? "";
+    }
+  }
+  return out.replace(/\s+/g, " ").trim();
+}
+
+export interface ConfirmationCardCandidate {
+  card: HTMLElement;
+  verifiedConsent: boolean;
+}
+
+export function collectConfirmationCards(root: ParentNode): ConfirmationCardCandidate[] {
+  const cardMap = new Map<HTMLElement, boolean>();
+  const addCard = (el: HTMLElement, verified: boolean) => {
+    if (el.closest?.(EXCLUDED_CHIP_ANCESTOR_SEL) || el.closest?.("#ggpp-layer")) return;
+    cardMap.set(el, Boolean(cardMap.get(el) || verified));
+  };
+
+  for (const el of Array.from(root.querySelectorAll?.<HTMLElement>(EXPLICIT_CONFIRMATION_CARD_SEL) ?? [])) {
+    const isGeneric = el.getAttribute?.("data-test-id") === "generic-action-card";
+    const text = el.textContent ?? "";
+    const verified = !isGeneric || CONSENT_PROMPT_TEXT_RE.test(text);
+    addCard(el, verified);
+  }
+
+  const isDoc = typeof Document !== "undefined" && root instanceof Document;
+  const btnSel = isDoc ? CONSENT_BUTTON_SCOPE_SEL : "button, [role='button']";
+  const buttons = Array.from(root.querySelectorAll?.<HTMLElement>(btnSel) ?? []);
+  for (const btn of buttons) {
+    const btnText = (btn.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (!btnText || btnText.length > 32 || !CONSENT_ACTION_BUTTON_RE.test(btnText)) continue;
+    if (btn.closest?.(EXCLUDED_CHIP_ANCESTOR_SEL) || btn.closest?.("#ggpp-layer")) continue;
+
+    let cur: HTMLElement | null = btn.parentElement;
+    let chosen: HTMLElement | null = null;
+    for (let depth = 0; depth < 8 && cur; depth++, cur = cur.parentElement) {
+      const tag = (cur.tagName ?? "").toLowerCase();
+      if (
+        tag === "body" ||
+        tag === "main" ||
+        tag === "article" ||
+        tag === "model-response" ||
+        tag === "message-content" ||
+        cur.classList?.contains("markdown") ||
+        cur.classList?.contains("markdown-main-panel") ||
+        cur.classList?.contains("conversation-container") ||
+        cur.getAttribute?.("data-testid") === "model-response" ||
+        cur.getAttribute?.("data-test-id") === "model-response" ||
+        cur.getAttribute?.("data-testid") === "latest-turn-exchange" ||
+        cur.hasAttribute?.("data-vega-turn-key")
+      ) {
+        break;
+      }
+      if (cur.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL)) {
+        chosen = cur;
+        break;
+      }
+      const fullText = (cur.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!chosen && fullText.length > btnText.length + 6) {
+        const hasPrompt = CONSENT_PROMPT_TEXT_RE.test(fullText);
+        const innerBtns = Array.from(cur.querySelectorAll?.("button, [role='button']") ?? []);
+        const btnCombinedLen = innerBtns.reduce((acc, b) => acc + ((b.textContent ?? "").trim().length), 0);
+        if (hasPrompt || (innerBtns.length >= 2 && fullText.length > btnCombinedLen + 4)) {
+          chosen = cur;
+        }
+      }
+    }
+    if (chosen) addCard(chosen, true);
+  }
+
+  // Deduplicate nested matches: prefer explicit card roots or innermost complete consent cards.
+  const entries = Array.from(cardMap.entries()).map(([card, verifiedConsent]) => ({ card, verifiedConsent }));
+  return entries.filter(({ card }) => {
+    return !entries.some(
+      (other) =>
+        other.card !== card &&
+        other.verifiedConsent &&
+        card.contains?.(other.card) &&
+        !card.matches?.("[data-testid='tool-consent-tombstone'], [data-test-id='generic-action-card']"),
+    );
+  });
+}
+
+export interface ConfirmationCardTitleTarget {
+  titleEl: HTMLElement;
+  connectorName: string;
+  nativeLogoImg: HTMLImageElement | null;
+  nativeLogoUrl: string | null;
+}
+
+export function findConfirmationCardTitleTarget(
+  card: HTMLElement,
+  verifiedConsent: boolean,
+  knownNames: readonly string[] = [],
+): ConfirmationCardTitleTarget | null {
+  const existing = card.querySelector?.<HTMLElement>(`[data-ggpp-ci-card-title="1"]`) ?? null;
+  if (existing) {
+    const raw = extractNativeCardTitleText(existing) || existing.getAttribute("data-ggpp-ci-name") || "";
+    const connectorName = normalizeConnectorName(raw);
+    if (!connectorName) return null;
+    const headerRow = existing.parentElement;
+    const nativeLogoImg =
+      headerRow?.querySelector?.<HTMLImageElement>(`:scope > img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`) ?? null;
+    const nativeLogoUrl = nativeLogoImg
+      ? sanitizeIconUrl((nativeLogoImg.getAttribute("src") ?? nativeLogoImg.src ?? "").trim())
+      : null;
+    return { titleEl: existing, connectorName, nativeLogoImg, nativeLogoUrl };
+  }
+
+  const allDescendants = Array.from(card.querySelectorAll?.<HTMLElement>("h1, h2, h3, h4, span, div, p, button, [role='button']") ?? []);
+  let firstPromptOrBtn: HTMLElement | null = null;
+  for (const el of allDescendants) {
+    const tag = (el.tagName ?? "").toLowerCase();
+    if (tag === "button" || el.getAttribute?.("role") === "button") {
+      const bt = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (CONSENT_ACTION_BUTTON_RE.test(bt)) {
+        firstPromptOrBtn = el;
+        break;
+      }
+      continue;
+    }
+    const nonChildLeaf = Array.from(el.children ?? []).filter((c) => !c.classList?.contains(CARD_ICON_CLASS)).length === 0;
+    if (nonChildLeaf) {
+      const txt = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (txt && CONSENT_PROMPT_TEXT_RE.test(txt)) {
+        firstPromptOrBtn = el;
+        break;
+      }
+    }
+  }
+
+  const knownLower = new Set(knownNames.map((n) => normalizeConnectorName(n).toLowerCase()).filter(Boolean));
+  const candidates = Array.from(card.querySelectorAll?.<HTMLElement>("h1, h2, h3, h4, span, div, p") ?? []);
+
+  for (const el of candidates) {
+    if (
+      el.hasAttribute?.("data-ggpp-own") ||
+      el.classList?.contains("ggpp-greeting") ||
+      el.closest?.(`button, [role='button'], pre, code, svg, mat-icon, gem-icon, [data-ggpp-own], .ggpp-greeting, .${CARD_ICON_CLASS}, .${BADGE_CLASS}`)
+    ) {
+      continue;
+    }
+    const anchor = el.closest?.("a") as HTMLAnchorElement | null;
+    if (anchor && card.contains?.(anchor)) {
+      const anchorTxt = (anchor.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (CONSENT_PERMISSIONS_LINK_RE.test(anchorTxt)) continue;
+      const parentTxt = (anchor.parentElement?.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (parentTxt.length > anchorTxt.length + 4) continue;
+    }
+    const nonOwnChildren = Array.from(el.children ?? []).filter(
+      (c) => !c.classList?.contains(CARD_ICON_CLASS) && !c.hasAttribute?.("data-ggpp-own"),
+    );
+    if (nonOwnChildren.length > 0) continue;
+
+    if (
+      firstPromptOrBtn &&
+      firstPromptOrBtn !== el &&
+      typeof firstPromptOrBtn.compareDocumentPosition === "function" &&
+      !(firstPromptOrBtn.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING)
+    ) {
+      continue;
+    }
+
+    const raw = extractNativeCardTitleText(el);
+    if (!raw || raw.length > 56 || /[?？。！!；;\n]/.test(raw)) continue;
+    const clean = normalizeConnectorName(raw);
+    if (!clean || clean.length > 56) continue;
+    if (
+      CONSENT_ACTION_BUTTON_RE.test(clean) ||
+      CONSENT_PERMISSIONS_LINK_RE.test(clean) ||
+      CONSENT_PROMPT_TEXT_RE.test(clean) ||
+      CARD_UI_NOISE_TEXT_RE.test(clean) ||
+      /^(?:gemini|allow|choose|select|选择|選擇|要允许|要允許)\b/i.test(clean)
+    ) {
+      continue;
+    }
+
+    if (!verifiedConsent && !knownLower.has(clean.toLowerCase())) {
+      continue;
+    }
+
+    const headerRow = el.parentElement;
+    let nativeLogoImg: HTMLImageElement | null = null;
+    let nativeLogoUrl: string | null = null;
+    if (headerRow) {
+      const img =
+        headerRow.querySelector?.<HTMLImageElement>(`:scope > img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`) ??
+        headerRow.parentElement?.querySelector?.<HTMLImageElement>(
+          `:scope > img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`,
+        ) ??
+        null;
+      if (img && !(img.complete && img.naturalWidth === 0)) {
+        const src = sanitizeIconUrl((img.getAttribute("src") ?? img.src ?? "").trim());
+        if (src) {
+          nativeLogoImg = img;
+          nativeLogoUrl = src;
+        }
+      }
+    }
+
+    return { titleEl: el, connectorName: clean, nativeLogoImg, nativeLogoUrl };
+  }
+
+  return null;
+}
 
 
 const MACHINE_TOOL_ID_RE = /^(?:custom_mcp__[a-z0-9_-]+|[a-z0-9]+(?:_[a-z0-9]+)+)$/i;
@@ -237,9 +467,34 @@ export default definePlugin({
         display: block;
         object-fit: contain;
       }
-      .${BADGE_CLASS} .ggpp-ci-icon img.${ADAPTIVE_CLASS},
-      .${CHIP_ICON_CLASS} img.${ADAPTIVE_CLASS} {
+      :where(body.dark-theme, html.dark-theme, :root[data-ggpp-theme="dark"], html[data-color-scheme="dark"], [data-root-style="dark"])
+        :is(.${BADGE_CLASS} .ggpp-ci-icon, .${CHIP_ICON_CLASS}, .${CARD_ICON_CLASS}) img.${ADAPTIVE_CLASS} {
         filter: invert(1) hue-rotate(180deg);
+      }
+      .${CARD_TITLE_CLASS},
+      [data-ggpp-ci-card-title="1"] {
+        display: inline-flex !important;
+        align-items: center !important;
+        gap: 7px !important;
+      }
+      .${CARD_ICON_CLASS} {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        flex: 0 0 auto;
+        color: var(--ggpp-ci-color, #8ab4f8);
+      }
+      .${CARD_ICON_CLASS} svg,
+      .${CARD_ICON_CLASS} img {
+        width: 18px;
+        height: 18px;
+        display: block;
+        object-fit: contain;
+      }
+      .${CARD_NATIVE_LOGO_HIDDEN_CLASS} {
+        display: none !important;
       }
       .${BADGE_CLASS} .ggpp-ci-label {
         color: var(--gem-sys-color--on-surface, inherit);
@@ -496,6 +751,7 @@ export default definePlugin({
 
     const createdBadges = new Set<HTMLSpanElement>();
     const enhancedChips = new Set<HTMLElement>();
+    const enhancedCardTitles = new Set<HTMLElement>();
     let processedQueryText = new WeakMap<HTMLElement, string>();
 
     const refreshIcons = () => {
@@ -572,6 +828,31 @@ export default definePlugin({
         if (isFallbackPlugIcon(resolved)) chip.setAttribute("data-ggpp-ci-fallback", "1");
         else chip.removeAttribute("data-ggpp-ci-fallback");
       }
+
+      for (const titleEl of Array.from(enhancedCardTitles)) {
+        if (!titleEl.isConnected) {
+          enhancedCardTitles.delete(titleEl);
+          continue;
+        }
+        const name = titleEl.getAttribute("data-ggpp-ci-name") ?? extractNativeCardTitleText(titleEl);
+        if (!name) continue;
+        const resolved = resolveConnectorIcon(name, lookup);
+        const sig = iconSignature(isDark, resolved);
+        if (titleEl.getAttribute("data-ggpp-ci-sig") === sig && titleEl.querySelector(`:scope > .${CARD_ICON_CLASS}`)) {
+          continue;
+        }
+        let iconEl = titleEl.querySelector<HTMLElement>(`:scope > .${CARD_ICON_CLASS}`);
+        if (!iconEl) {
+          iconEl = h("span", { class: CARD_ICON_CLASS, "aria-hidden": "true" });
+          titleEl.prepend(iconEl);
+        }
+        iconEl.style.setProperty("--ggpp-ci-color", resolved.color);
+        iconEl.replaceChildren(
+          renderResolvedConnectorIcon(resolved, { size: 18, adaptiveClass: ADAPTIVE_CLASS }),
+        );
+        titleEl.setAttribute("data-ggpp-ci-source", resolved.source);
+        titleEl.setAttribute("data-ggpp-ci-sig", sig);
+      }
     };
 
     const restoreBadges = () => {
@@ -625,6 +906,22 @@ export default definePlugin({
         }
       }
       enhancedChips.clear();
+    };
+
+    const restoreCards = () => {
+      for (const titleEl of enhancedCardTitles) {
+        if (!titleEl.isConnected) continue;
+        titleEl.querySelectorAll(`:scope > .${CARD_ICON_CLASS}`).forEach((el) => el.remove());
+        titleEl.classList.remove(CARD_TITLE_CLASS);
+        titleEl.removeAttribute("data-ggpp-ci-card-title");
+        titleEl.removeAttribute("data-ggpp-ci-name");
+        titleEl.removeAttribute("data-ggpp-ci-sig");
+        titleEl.removeAttribute("data-ggpp-ci-source");
+      }
+      document.querySelectorAll(`.${CARD_NATIVE_LOGO_HIDDEN_CLASS}`).forEach((el) => {
+        el.classList.remove(CARD_NATIVE_LOGO_HIDDEN_CLASS);
+      });
+      enhancedCardTitles.clear();
     };
 
     const transformUserQuery = (queryEl: HTMLElement) => {
@@ -793,6 +1090,77 @@ export default definePlugin({
       }
     };
 
+    const enhanceConfirmationCardsIn = (root: ParentNode = document) => {
+      if (ctx.settings.enhanceConnectorChips === false) return;
+      const cards = collectConfirmationCards(root);
+      if (!cards.length) return;
+      const lookup = getLookupContext();
+      const isDark = Boolean(lookup.isDark);
+
+      for (const { card, verifiedConsent } of cards) {
+        const target = findConfirmationCardTitleTarget(card, verifiedConsent, knownNames);
+        if (!target) continue;
+        const { titleEl, connectorName, nativeLogoImg, nativeLogoUrl } = target;
+        if (nativeLogoUrl) {
+          recordNativeIcon(connectorName, nativeLogoUrl);
+        }
+        if (verifiedConsent && connectorName) {
+          mergeKnown([connectorName]);
+        }
+
+        const resolved = resolveConnectorIcon(connectorName, lookup);
+        // If Gemini already renders a non-broken native logo next to the card title and the user has NOT
+        // configured a custom icon override in BetterMentions, avoid rendering a duplicate second icon.
+        if (nativeLogoImg && resolved.source !== "custom") {
+          nativeLogoImg.classList.remove(CARD_NATIVE_LOGO_HIDDEN_CLASS);
+          if (titleEl.getAttribute("data-ggpp-ci-card-title") === "1") {
+            titleEl.querySelectorAll(`:scope > .${CARD_ICON_CLASS}`).forEach((el) => el.remove());
+            titleEl.classList.remove(CARD_TITLE_CLASS);
+            titleEl.removeAttribute("data-ggpp-ci-card-title");
+            titleEl.removeAttribute("data-ggpp-ci-name");
+            titleEl.removeAttribute("data-ggpp-ci-sig");
+            titleEl.removeAttribute("data-ggpp-ci-source");
+            enhancedCardTitles.delete(titleEl);
+          }
+          continue;
+        }
+        if (nativeLogoImg && resolved.source === "custom") {
+          nativeLogoImg.classList.add(CARD_NATIVE_LOGO_HIDDEN_CLASS);
+        }
+
+        const sig = iconSignature(isDark, resolved);
+        const existingIcon = titleEl.querySelector<HTMLElement>(`:scope > .${CARD_ICON_CLASS}`);
+        if (
+          titleEl.getAttribute("data-ggpp-ci-card-title") === "1" &&
+          titleEl.getAttribute("data-ggpp-ci-sig") === sig &&
+          existingIcon
+        ) {
+          enhancedCardTitles.add(titleEl);
+          continue;
+        }
+
+        const iconEl =
+          existingIcon ??
+          h("span", {
+            class: CARD_ICON_CLASS,
+            "aria-hidden": "true",
+          });
+        iconEl.style.setProperty("--ggpp-ci-color", resolved.color);
+        iconEl.replaceChildren(
+          renderResolvedConnectorIcon(resolved, { size: 18, adaptiveClass: ADAPTIVE_CLASS }),
+        );
+        if (!existingIcon) {
+          titleEl.prepend(iconEl);
+        }
+        titleEl.classList.add(CARD_TITLE_CLASS);
+        titleEl.setAttribute("data-ggpp-ci-card-title", "1");
+        titleEl.setAttribute("data-ggpp-ci-name", connectorName);
+        titleEl.setAttribute("data-ggpp-ci-source", resolved.source);
+        titleEl.setAttribute("data-ggpp-ci-sig", sig);
+        enhancedCardTitles.add(titleEl);
+      }
+    };
+
     let mutating = false;
     const withMutating = (fn: () => void) => {
       if (mutating) return;
@@ -822,6 +1190,7 @@ export default definePlugin({
             }
             if (ctx.settings.enhanceConnectorChips !== false) {
               enhanceChipsIn(document);
+              enhanceConfirmationCardsIn(document);
             }
             refreshIcons();
           });
@@ -838,6 +1207,7 @@ export default definePlugin({
       }
       if (ctx.settings.enhanceConnectorChips === false) {
         restoreChips();
+        restoreCards();
       }
       sweep();
     };
@@ -926,7 +1296,27 @@ export default definePlugin({
           lastTarget = r.target;
           lastSkip = isStreamingOrEditorNode(r.target);
         }
-        if (lastSkip) continue;
+        if (lastSkip) {
+          // Fast-peek only for newly mounted <button> or explicit confirmation cards inside message-content
+          // (streaming Markdown tokens never add <button>, whereas mid-turn tool consent cards do).
+          const skippedAdded = r.addedNodes;
+          for (let i = 0; i < skippedAdded.length; i++) {
+            const sn = skippedAdded[i];
+            if (sn.nodeType !== 1) continue;
+            const sEl = sn as Element;
+            if (sEl.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
+            if (
+              sEl.tagName === "BUTTON" ||
+              sEl.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL) ||
+              sEl.querySelector?.("button") ||
+              sEl.querySelector?.(EXPLICIT_CONFIRMATION_CARD_SEL)
+            ) {
+              needsScheduled = true;
+              break;
+            }
+          }
+          continue;
+        }
         const t = r.target as Element | null;
         if (t?.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
         const hostQuery = t?.closest?.<HTMLElement>(gemini.SEL.userQuery) ?? null;
@@ -934,7 +1324,11 @@ export default definePlugin({
           syncQueries.add(hostQuery);
           continue;
         }
-        if (t?.closest?.(MENTION_POPUP_SEL) || t?.closest?.(NATIVE_CHIP_SEL)) {
+        if (
+          t?.closest?.(MENTION_POPUP_SEL) ||
+          t?.closest?.(NATIVE_CHIP_SEL) ||
+          t?.closest?.(EXPLICIT_CONFIRMATION_CARD_SEL)
+        ) {
           needsScheduled = true;
           continue;
         }
@@ -943,8 +1337,24 @@ export default definePlugin({
           const n = added[i];
           if (n.nodeType !== 1) continue;
           const el = n as HTMLElement;
-          if (isStreamingOrEditorNode(el) || el.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
-          if (el.classList?.contains(BADGE_CLASS) || el.classList?.contains(CHIP_ICON_CLASS) || el.classList?.contains(CHIP_NATIVE_CLASS)) {
+          if (el.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
+          if (
+            el.classList?.contains(BADGE_CLASS) ||
+            el.classList?.contains(CHIP_ICON_CLASS) ||
+            el.classList?.contains(CHIP_NATIVE_CLASS) ||
+            el.classList?.contains(CARD_ICON_CLASS)
+          ) {
+            continue;
+          }
+          if (isStreamingOrEditorNode(el)) {
+            if (
+              el.tagName === "BUTTON" ||
+              el.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL) ||
+              el.querySelector?.("button") ||
+              el.querySelector?.(EXPLICIT_CONFIRMATION_CARD_SEL)
+            ) {
+              needsScheduled = true;
+            }
             continue;
           }
           if (el.matches?.(gemini.SEL.userQuery)) {
@@ -958,10 +1368,14 @@ export default definePlugin({
               if (parentQ) {
                 syncQueries.add(parentQ);
               } else if (
+                el.tagName === "BUTTON" ||
                 el.matches?.(NATIVE_CHIP_SEL) ||
                 el.matches?.(MENTION_POPUP_SEL) ||
+                el.matches?.(EXPLICIT_CONFIRMATION_CARD_SEL) ||
+                el.querySelector?.("button") ||
                 el.querySelector?.(NATIVE_CHIP_SEL) ||
-                el.querySelector?.(MENTION_POPUP_SEL)
+                el.querySelector?.(MENTION_POPUP_SEL) ||
+                el.querySelector?.(EXPLICIT_CONFIRMATION_CARD_SEL)
               ) {
                 needsScheduled = true;
               }
@@ -985,7 +1399,7 @@ export default definePlugin({
     }
     themeMo.observe(document.documentElement, {
       attributes: true,
-      attributeFilter: ["class", "data-ggpp-theme"],
+      attributeFilter: ["class", "data-ggpp-theme", "data-color-scheme", "data-root-style"],
     });
     const mql = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
     const onSchemeChange = () => refreshIcons();
@@ -1009,6 +1423,7 @@ export default definePlugin({
       document.documentElement.classList.remove(COMPACT_ROOT_CLASS);
       restoreBadges();
       restoreChips();
+      restoreCards();
     });
   },
 });

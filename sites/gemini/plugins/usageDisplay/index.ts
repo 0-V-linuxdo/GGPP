@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { h, svg } from "../../../../src/lib/dom";
+import { h, icon, svg } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { ChatBarApi } from "../chatBar";
 import type { GeminiApi } from "../gemini";
@@ -49,7 +49,10 @@ import {
   detailTermLast,
   detailTermStart,
   weeklyResetCaption,
+  hoverFooter,
   hoverTitle,
+  hoverWaiting,
+  formatSignedDelta,
   type UsageUiLang,
 } from "./usageCopy";
 import { createUsageTooltipController } from "./usageTooltipController";
@@ -382,8 +385,136 @@ export default definePlugin({
     const usageTip = createUsageTooltipController({
       shortAriaLabel: hoverTitle(uiLang()),
       getMessage: tooltip,
+      className: "ggpp-ud-hover-card",
+      mountContainer: () => ui.ensureLayer(),
       panelCssText:
-        "position:fixed;z-index:2147483200;box-sizing:border-box;max-width:min(22rem,calc(100vw - 16px));padding:6px 12px;border-radius:10px;background:var(--gem-sys-color--inverse-surface, var(--ggpp-tooltip-bg, #303030));color:var(--gem-sys-color--inverse-on-surface, var(--ggpp-tooltip-fg, #f2f2f2));box-shadow:0 2px 6px rgb(0 0 0 / 22%);font:500 12px/18px var(--ggpp-font);white-space:pre-wrap;",
+        "position:fixed;z-index:2147483200;box-sizing:border-box;min-width:236px;max-width:min(288px,calc(100vw - 16px));padding:11px 13px 9px;border-radius:14px;background:var(--gem-sys-color--surface-container-high, var(--ggpp-surface-2, #282a2c));color:var(--gem-sys-color--on-surface, var(--ggpp-fg, #e3e3e3));border:1px solid var(--gem-sys-color--outline-variant, var(--ggpp-border, rgb(127 127 127 / 22%)));box-shadow:0 6px 20px rgb(0 0 0 / 28%);font:400 12px/16px var(--ggpp-font);white-space:normal;",
+      renderContent(host) {
+        const lang = uiLang();
+        const now = Date.now();
+        if (!liveVerified || !usage) {
+          host.replaceChildren(
+            h(
+              "div",
+              { class: "ggpp-ud-hc-head" },
+              h("span", { class: "ggpp-ud-hc-title" }, hoverTitle(lang)),
+            ),
+            h("div", { class: "ggpp-ud-hc-wait" }, hoverWaiting(lang)),
+            h(
+              "div",
+              { class: "ggpp-ud-hc-foot" },
+              h("span", { class: "ggpp-ud-hc-foot-ic" }, icon(I.retry, 12)),
+              h("span", { class: "ggpp-ud-hc-foot-txt" }, hoverFooter(lang)),
+            ),
+          );
+          return;
+        }
+
+        const wUsed = live(usage.window, usage.windowResetAt);
+        const kUsed = live(usage.weekly, usage.weeklyResetAt);
+        const wReset = resolveResetDisplayPhrase({
+          epochMs: usage.windowResetAt,
+          rawText: usage.windowReset,
+          nowMs: now,
+          lang,
+        });
+        const kReset = resolveResetDisplayPhrase({
+          epochMs: usage.weeklyResetAt,
+          rawText: usage.weeklyReset,
+          nowMs: now,
+          lang,
+        });
+
+        const toneFor = (pct?: number) =>
+          pct === undefined
+            ? "var(--ggpp-accent, #8ab4f8)"
+            : pct >= 90
+              ? "var(--ggpp-danger, #f28b82)"
+              : pct >= 70
+                ? "var(--ggpp-warn, #fdd663)"
+                : "var(--ggpp-accent, #8ab4f8)";
+
+        const buildQuotaRow = (
+          rowLabel: string,
+          pct: number | undefined,
+          hadVal: boolean,
+          resetText: string | undefined,
+        ) => {
+          const isResetSince = pct === undefined && hadVal;
+          const pctText = isResetSince
+            ? (lang === "zh" ? "已重置" : "Reset")
+            : formatUsagePct(pct);
+          const clampW = pct === undefined ? 0 : Math.max(0, Math.min(100, pct));
+          const tone = toneFor(pct);
+          return h(
+            "div",
+            { class: "ggpp-ud-hc-metric" },
+            h(
+              "div",
+              { class: "ggpp-ud-hc-metric-top" },
+              h("span", { class: "ggpp-ud-hc-metric-lbl" }, rowLabel),
+              h(
+                "span",
+                { class: "ggpp-ud-hc-metric-meta" },
+                resetText ? h("span", { class: "ggpp-ud-hc-reset" }, resetText) : null,
+                h(
+                  "span",
+                  {
+                    class: "ggpp-ud-hc-pct",
+                    style: pct !== undefined && pct >= 70 ? `color:${tone}` : undefined,
+                  },
+                  pctText,
+                ),
+              ),
+            ),
+            h(
+              "div",
+              { class: "ggpp-ud-hc-track" },
+              h("div", {
+                class: "ggpp-ud-hc-fill",
+                style: `width:${clampW}%;background:${tone}`,
+              }),
+            ),
+          );
+        };
+
+        const deltaBadge = ctx.settings.usageStats
+          ? h(
+              "span",
+              { class: "ggpp-ud-hc-badge" },
+              lang === "zh"
+                ? `今日 ${formatSignedDelta(todayDelta())}`
+                : `Today ${formatSignedDelta(todayDelta())}`,
+            )
+          : null;
+
+        const cardNodes: Node[] = [
+          h(
+            "div",
+            { class: "ggpp-ud-hc-head" },
+            h("span", { class: "ggpp-ud-hc-title" }, hoverTitle(lang)),
+            deltaBadge,
+          ),
+          h(
+            "div",
+            { class: "ggpp-ud-hc-list" },
+            buildQuotaRow(lang === "zh" ? "5 小时窗口" : "5-hour window", wUsed, usage.window !== undefined, wReset),
+            buildQuotaRow(lang === "zh" ? "每周额度" : "Weekly limit", kUsed, usage.weekly !== undefined, kReset),
+          ),
+        ];
+        if (stale()) {
+          cardNodes.push(h("div", { class: "ggpp-ud-hc-stale" }, staleHint(lang)));
+        }
+        cardNodes.push(
+          h(
+            "div",
+            { class: "ggpp-ud-hc-foot" },
+            h("span", { class: "ggpp-ud-hc-foot-ic" }, icon(I.retry, 12)),
+            h("span", { class: "ggpp-ud-hc-foot-txt" }, hoverFooter(lang)),
+          ),
+        );
+        host.replaceChildren(...cardNodes);
+      },
       gapPx: 8,
       viewportMarginPx: 8,
       showDelayMs: 40,
@@ -570,6 +701,24 @@ export default definePlugin({
       .ggpp-ud-diag-dl dd { margin: 0; font-family: ui-monospace, monospace; word-break: break-all; }
       .ggpp-ud-diag-actions { display: flex; gap: 8px; flex-wrap: wrap; }
       .ggpp-ud-composer-diag { display: grid; gap: 6px; padding: 8px 0 4px; border-top: 1px solid var(--ggpp-border-soft); }
+      .ggpp-ud-hover-card { backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+      .ggpp-ud-hc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+      .ggpp-ud-hc-title { font-size: 12.5px; font-weight: 600; letter-spacing: 0.01em; color: var(--gem-sys-color--on-surface, var(--ggpp-fg, #e3e3e3)); }
+      .ggpp-ud-hc-badge { font-size: 11px; font-weight: 600; line-height: 16px; padding: 1px 7px; border-radius: 999px; background: var(--ggpp-accent-soft, rgb(138 180 248 / 16%)); color: var(--ggpp-accent, #8ab4f8); font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .ggpp-ud-hc-list { display: grid; gap: 8px; }
+      .ggpp-ud-hc-metric { display: grid; gap: 4px; }
+      .ggpp-ud-hc-metric-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+      .ggpp-ud-hc-metric-lbl { font-size: 12px; font-weight: 500; color: var(--gem-sys-color--on-surface, var(--ggpp-fg, #e3e3e3)); white-space: nowrap; }
+      .ggpp-ud-hc-metric-meta { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+      .ggpp-ud-hc-reset { font-size: 11px; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #9aa0a6)); }
+      .ggpp-ud-hc-pct { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--gem-sys-color--on-surface, var(--ggpp-fg, #e3e3e3)); min-width: 28px; text-align: right; }
+      .ggpp-ud-hc-track { height: 4px; width: 100%; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); overflow: hidden; }
+      .ggpp-ud-hc-fill { height: 100%; border-radius: 999px; transition: width 0.18s ease; }
+      .ggpp-ud-hc-wait, .ggpp-ud-hc-stale { font-size: 11.5px; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #c4c7c5)); margin-top: 2px; }
+      .ggpp-ud-hc-stale { margin-top: 6px; color: var(--ggpp-warn, #fdd663); }
+      .ggpp-ud-hc-foot { display: flex; align-items: center; gap: 5px; margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--gem-sys-color--outline-variant, var(--ggpp-border-soft, rgb(127 127 127 / 18%))); font-size: 11px; line-height: 14px; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #9aa0a6)); }
+      .ggpp-ud-hc-foot-ic { display: inline-flex; align-items: center; justify-content: center; opacity: 0.82; flex: none; }
+      .ggpp-ud-hc-foot-txt { white-space: nowrap; }
     `);
     async function applyUsage(next: Usage, source: string) {
       const stamped = { ...next, accountKey: next.accountKey ?? accountKeyFromPath() };

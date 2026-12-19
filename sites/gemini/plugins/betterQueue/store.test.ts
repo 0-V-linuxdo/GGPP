@@ -346,3 +346,111 @@ test("findNextAutoSendCandidate sends countdown item early only when enabled", (
   expect(findNextAutoSendCandidate([items[0]], now, false)).toBeUndefined();
   expect(findNextAutoSendCandidate([items[0]], now, true)?.id).toBe("a");
 });
+
+test("readComposerNativeQuotePayloads and restoreComposerNativeQuotes preserve & re-stage native Neon Island quotes without > markdown conversion", async () => {
+  const { normalizeQuoteMeta } = await import("./store");
+  const { readComposerNativeQuotePayloads, restoreComposerNativeQuotes } = await import("./quoteHelper");
+  const { hasQueueSendBeenAccepted } = await import("./index");
+
+  const meta = normalizeQuoteMeta([
+    {
+      quotedText: "  Native\u00a0quoted line  ",
+      requestId: " req_123 ",
+      conversationId: " c_abc ",
+      prefixContext: "before ",
+      suffixContext: " after",
+    },
+    { quotedText: "   " },
+  ]);
+  expect(meta).toEqual([
+    {
+      quotedText: "Native quoted line",
+      requestId: "req_123",
+      conversationId: "c_abc",
+      prefixContext: "before ",
+      suffixContext: " after",
+    },
+  ]);
+
+  // Simulate Neon Island composer DOM + React fiber with highlightToAskContext & quoteIntoComposer
+  let stagedQuotes: any[] = [];
+  const bannerEl: any = {
+    tagName: "DIV",
+    hidden: false,
+    style: { display: "" },
+    textContent: "Native quoted line",
+    childNodes: [{ nodeType: 3, textContent: "Native quoted line" }],
+    children: [],
+    getAttribute: (k: string) => (k === "data-testid" ? "composer-quote-banner" : null),
+    closest: () => null,
+    matches: (sel: string) => sel.includes("composer-quote-banner"),
+    querySelectorAll: () => [],
+  };
+
+  const contextProviderFiber = {
+    memoizedProps: {
+      value: {
+        quoteIntoComposer: (q: any) => {
+          stagedQuotes.push(q);
+        },
+      },
+    },
+    return: null,
+  };
+  const composerFiber = {
+    memoizedProps: {
+      highlightToAskContext: {
+        quotedContexts: [
+          {
+            quotedText: "Native quoted line",
+            requestId: "req_123",
+            conversationId: "c_abc",
+          },
+        ],
+      },
+    },
+    return: contextProviderFiber,
+  };
+  const fakeComposer: any = {
+    tagName: "DIV",
+    __reactFiber$test123: composerFiber,
+    parentElement: null,
+    closest: () => null,
+    querySelector: (sel: string) => {
+      if (sel.includes("composer-quote-banner") && stagedQuotes.length > 0) return bannerEl;
+      return null;
+    },
+    querySelectorAll: (sel: string) => {
+      if (sel.includes("composer-quote-banner") && stagedQuotes.length > 0) return [bannerEl];
+      return [];
+    },
+  };
+
+  // Capture while active
+  stagedQuotes = [{ quotedText: "Native quoted line", requestId: "req_123", conversationId: "c_abc" }];
+  const captured = readComposerNativeQuotePayloads(fakeComposer as unknown as Element);
+  expect(captured).toEqual([
+    { quotedText: "Native quoted line", requestId: "req_123", conversationId: "c_abc" },
+  ]);
+
+  // Clear and restore natively via quoteIntoComposer
+  stagedQuotes = [];
+  const restored = await restoreComposerNativeQuotes(captured, fakeComposer as unknown as Element);
+  expect(restored).toBe(true);
+  expect(stagedQuotes).toEqual([
+    { quotedText: "Native quoted line", requestId: "req_123", conversationId: "c_abc" },
+  ]);
+
+  // Quote-only queued send acceptance recognizes quoteCleared
+  expect(
+    hasQueueSendBeenAccepted({
+      prevUserCount: 1,
+      prevLastUser: "u1",
+      curUsers: ["u1"],
+      editorCleared: false,
+      quoteCleared: true,
+      wasReplying: false,
+      isReplying: false,
+    }),
+  ).toBe(true);
+});
