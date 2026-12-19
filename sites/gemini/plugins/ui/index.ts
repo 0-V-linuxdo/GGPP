@@ -239,6 +239,12 @@ export default definePlugin({
         ensureLayer();
         const mo = new MutationObserver(syncTheme);
         mo.observe(body, { attributes: true, attributeFilter: ["class", "style"] });
+        if (document.documentElement) {
+          mo.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["class", "style", "data-color-scheme", "data-root-style"],
+          });
+        }
         return () => {
           mo.disconnect();
           root.remove();

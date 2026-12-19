@@ -20,6 +20,7 @@ interface Entry {
 export interface GoogleTopicTone {
   id: "blue" | "red" | "yellow" | "green";
   lightAccent: string;
+  lightTextAccent: string;
   darkAccent: string;
   lightThumb: string;
   darkThumb: string;
@@ -27,43 +28,47 @@ export interface GoogleTopicTone {
   darkBubble: string;
 }
 
-/** Official Google Workspace / Material 3 four-color tonal palette (Blue, Red, Yellow, Green). */
+/** Official Google / Gemini four-color tonal palette (Blue, Red, Yellow, Green). */
 export const GOOGLE_TOPIC_PALETTE: readonly GoogleTopicTone[] = [
   {
     id: "blue",
-    lightAccent: "#1a73e8",
+    lightAccent: "#4285f4",
+    lightTextAccent: "#1967d2",
     darkAccent: "#8ab4f8",
-    lightThumb: "#e8f0fe",
-    darkThumb: "#1c2838",
-    lightBubble: "#d2e3fc",
-    darkBubble: "#27384f",
+    lightThumb: "#e4eeff",
+    darkThumb: "#1b2b44",
+    lightBubble: "#c6dafc",
+    darkBubble: "#284166",
   },
   {
     id: "red",
-    lightAccent: "#d93025",
+    lightAccent: "#ea4335",
+    lightTextAccent: "#c5221f",
     darkAccent: "#f28b82",
-    lightThumb: "#fce8e6",
-    darkThumb: "#332123",
-    lightBubble: "#fad2cf",
-    darkBubble: "#472d30",
+    lightThumb: "#fde7e5",
+    darkThumb: "#3d2123",
+    lightBubble: "#f9c6c2",
+    darkBubble: "#572e31",
   },
   {
     id: "yellow",
-    lightAccent: "#f9ab00",
+    lightAccent: "#fbbc04",
+    lightTextAccent: "#b06000",
     darkAccent: "#fdd663",
-    lightThumb: "#fef7e0",
-    darkThumb: "#322b1b",
-    lightBubble: "#feefc3",
-    darkBubble: "#463c25",
+    lightThumb: "#fef4d6",
+    darkThumb: "#3b3016",
+    lightBubble: "#fde293",
+    darkBubble: "#54441e",
   },
   {
     id: "green",
-    lightAccent: "#1e8e3e",
+    lightAccent: "#34a853",
+    lightTextAccent: "#188038",
     darkAccent: "#81c995",
-    lightThumb: "#e6f4ea",
-    darkThumb: "#1c2e23",
-    lightBubble: "#ceead6",
-    darkBubble: "#264031",
+    lightThumb: "#e2f5e8",
+    darkThumb: "#1b3626",
+    lightBubble: "#bbe6c7",
+    darkBubble: "#274e37",
   },
 ] as const;
 
@@ -75,6 +80,33 @@ export function pickGoogleTopicTone(key: string): GoogleTopicTone {
   if (key === "home") return GOOGLE_TOPIC_PALETTE[0];
   const hash = [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   return GOOGLE_TOPIC_PALETTE[hash % GOOGLE_TOPIC_PALETTE.length];
+}
+
+/**
+ * Assign tones across visible switcher cards so every 4-card cycle showcases all four
+ * Google/Gemini brand colors (Blue, Red, Yellow, Green) without random hash collisions
+ * collapsing 3-5 cards onto a single color.
+ */
+export function assignBalancedTopicTones(keys: readonly string[]): GoogleTopicTone[] {
+  const n = GOOGLE_TOPIC_PALETTE.length;
+  const usedInCycle = new Set<number>();
+  return keys.map((key) => {
+    if (usedInCycle.size >= n) usedInCycle.clear();
+    const preferredIdx =
+      key === "home"
+        ? 0
+        : [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7) % n;
+    let chosenIdx = preferredIdx;
+    for (let offset = 0; offset < n; offset++) {
+      const idx = (preferredIdx + offset) % n;
+      if (!usedInCycle.has(idx)) {
+        chosenIdx = idx;
+        break;
+      }
+    }
+    usedInCycle.add(chosenIdx);
+    return GOOGLE_TOPIC_PALETTE[chosenIdx];
+  });
 }
 
 export default definePlugin({
@@ -179,34 +211,54 @@ export default definePlugin({
 
     ctx.css(`
       .ggpp-rt-overlay { position: fixed; inset: 0; z-index: 2147483100; display: grid; place-items: center; font-family: var(--ggpp-font); }
-      .ggpp-rt-panel {
-        display: flex; gap: 10px; max-width: calc(100vw - 24px); overflow-x: auto; scrollbar-width: none; padding: 12px;
-        border: 1px solid var(--gem-sys-color--outline-variant, var(--ggpp-border-soft)); border-radius: 20px;
+      .ggpp-rt-shell {
+        position: relative; max-width: calc(100vw - 24px); border-radius: 20px; overflow: hidden;
+        border: 1px solid var(--gem-sys-color--outline-variant, var(--ggpp-border-soft));
         background: var(--gem-sys-color--surface-container, var(--ggpp-surface)); box-shadow: var(--ggpp-shadow);
         animation: ggpp-fade .09s;
       }
-      .ggpp-rt-card {
-        all: unset; box-sizing: border-box; flex: none; width: clamp(140px, calc((100vw - 68px) / 5), 208px); padding: 8px;
-        border: 1.5px solid transparent; border-radius: 14px; cursor: pointer;
-        color: var(--gem-sys-color--on-surface, var(--ggpp-fg));
-        transition: background .12s, border-color .12s, box-shadow .12s;
+      .ggpp-rt-shell::before {
+        content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; z-index: 2; pointer-events: none;
+        background: linear-gradient(
+          90deg,
+          #4285f4 0%, #4285f4 25%,
+          #ea4335 25%, #ea4335 50%,
+          #fbbc04 50%, #fbbc04 75%,
+          #34a853 75%, #34a853 100%
+        );
       }
-      .ggpp-rt-card:hover { background: var(--ggpp-hover); }
+      .ggpp-rt-panel {
+        display: flex; gap: 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 15px 12px 12px;
+      }
+      .ggpp-rt-card {
+        all: unset; position: relative; box-sizing: border-box; flex: none; width: clamp(140px, calc((100vw - 68px) / 5), 208px); padding: 8px;
+        border: 1.5px solid color-mix(in srgb, var(--acc) 32%, transparent); border-radius: 14px; cursor: pointer;
+        background: color-mix(in srgb, var(--acc) 6%, transparent);
+        color: var(--gem-sys-color--on-surface, var(--ggpp-fg));
+        transition: background .12s, border-color .12s, box-shadow .12s, transform .12s;
+      }
+      .ggpp-rt-card:hover {
+        border-color: color-mix(in srgb, var(--acc) 62%, transparent);
+        background: color-mix(in srgb, var(--acc) 12%, transparent);
+      }
       .ggpp-rt-card[aria-selected="true"] {
         border-color: var(--acc);
-        box-shadow: 0 0 0 1px var(--acc);
-        background: color-mix(in srgb, var(--acc) 10%, transparent);
+        box-shadow: 0 0 0 1.5px var(--acc), 0 6px 18px color-mix(in srgb, var(--acc) 24%, transparent);
+        background: color-mix(in srgb, var(--acc) 16%, transparent);
       }
       .ggpp-rt-thumb {
-        aspect-ratio: 16 / 9; border-radius: 10px; padding: 8px; overflow: hidden; display: flex; flex-direction: column; gap: 6px;
-        background: var(--rt-thumb); font-size: 11px; line-height: 14px;
+        position: relative; aspect-ratio: 16 / 9; border-radius: 10px; padding: 8px; overflow: hidden; display: flex; flex-direction: column; gap: 6px;
+        background: var(--rt-thumb); border: 1px solid color-mix(in srgb, var(--acc) 24%, transparent); font-size: 11px; line-height: 14px;
+      }
+      .ggpp-rt-thumb::before {
+        content: ""; position: absolute; inset: 0 0 auto 0; height: 2.5px; background: var(--acc); opacity: 0.9; pointer-events: none;
       }
       .ggpp-rt-u { align-self: flex-end; max-width: 78%; padding: 4px 8px; border-radius: 14px 14px 4px 14px; background: var(--rt-bubble); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
       .ggpp-rt-m { max-width: 94%; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
       .ggpp-rt-thumb[data-theme="light"] .ggpp-rt-u { color: #1f1f1f; }
-      .ggpp-rt-thumb[data-theme="light"] .ggpp-rt-m { color: #444746; }
-      .ggpp-rt-thumb[data-theme="dark"] .ggpp-rt-u { color: #e8eaed; }
-      .ggpp-rt-thumb[data-theme="dark"] .ggpp-rt-m { color: #c4c7c5; }
+      .ggpp-rt-thumb[data-theme="light"] .ggpp-rt-m { color: #3c4043; }
+      .ggpp-rt-thumb[data-theme="dark"] .ggpp-rt-u { color: #f1f3f4; }
+      .ggpp-rt-thumb[data-theme="dark"] .ggpp-rt-m { color: #d2d5d9; }
       .ggpp-rt-thumb.ggpp-rt-empty { align-items: center; justify-content: center; }
       .ggpp-rt-spark {
         width: 30px;
@@ -221,7 +273,11 @@ export default definePlugin({
         display: flex; align-items: center; gap: 6px;
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
-      .ggpp-rt-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--acc); }
+      .ggpp-rt-dot {
+        flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--acc);
+        box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--acc-text, var(--acc)) 34%, transparent);
+      }
+      .ggpp-rt-card[aria-selected="true"] .ggpp-rt-title-text { color: var(--acc-text, var(--acc)); font-weight: 600; }
       .ggpp-rt-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ggpp-rt-none { padding: 16px 24px; color: var(--ggpp-fg-2); }
     `);
@@ -253,9 +309,10 @@ export default definePlugin({
       const shown = entries.filter((e) => e.key !== "home" || ctx.settings.includeHome);
       entries = shown;
       const uiTheme = gemini.theme();
+      const tones = assignBalancedTopicTones(shown.map((e) => e.key));
       const cards = shown.map((e, i) => {
-        const tone = pickGoogleTopicTone(e.key);
-        const cardTheme = (e.user || e.model ? e.theme : undefined) ?? uiTheme;
+        const tone = tones[i] ?? pickGoogleTopicTone(e.key);
+        const cardTheme = uiTheme;
         const isDarkPanel = uiTheme === "dark";
         const isDarkThumb = cardTheme === "dark";
         const labelText = e.key === "home" ? "New chat" : e.title || "Untitled";
@@ -265,8 +322,10 @@ export default definePlugin({
             class: "ggpp-rt-card",
             role: "option",
             type: "button",
+            dataset: { tone: tone.id },
             style: {
               "--acc": isDarkPanel ? tone.darkAccent : tone.lightAccent,
+              "--acc-text": isDarkPanel ? tone.darkAccent : tone.lightTextAccent,
               "--rt-thumb": isDarkThumb ? tone.darkThumb : tone.lightThumb,
               "--rt-bubble": isDarkThumb ? tone.darkBubble : tone.lightBubble,
             },
@@ -320,8 +379,9 @@ export default definePlugin({
         { class: "ggpp-rt-panel", role: "listbox", "aria-label": "Recent conversations" },
         cards.length ? cards : h("div", { class: "ggpp-rt-none" }, "Open a few chats, then hold Ctrl+` to switch."),
       );
-      const overlay = h("div", { class: "ggpp-rt-overlay" }, list);
-      overlay.addEventListener("mousedown", (ev) => !list.contains(ev.target as Node) && close(false));
+      const shell = h("div", { class: "ggpp-rt-shell" }, list);
+      const overlay = h("div", { class: "ggpp-rt-overlay" }, shell);
+      overlay.addEventListener("mousedown", (ev) => !shell.contains(ev.target as Node) && close(false));
       document.body.append(overlay);
       panel = { overlay, cards, index: 0, moved: false, origin: null };
       select(backwards ? cards.length - 1 : Math.min(1, cards.length - 1));

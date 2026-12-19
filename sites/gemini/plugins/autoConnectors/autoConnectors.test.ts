@@ -12,6 +12,8 @@ import autoConnectorsPlugin, {
   isAnyMentionPopupVisible,
   normalizeConnectorList,
   readEditorChipNames,
+  reorderConnectorItems,
+  resolveOrderedConnectorOptions,
 } from "./index";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -781,5 +783,39 @@ describe("autoConnectors Island UI mention chip extraction", () => {
 
     expect(MENTION_POPUP_SEL).toContain(".at-mentions-v2-panel");
     expect(MENTION_ITEM_SEL).toContain(".at-mentions-v2-item");
+  });
+
+  test("reorderConnectorItems & resolveOrderedConnectorOptions support drag-and-drop sorting and chatBar hover icon preview", () => {
+    const items = ["Webcodex", "Ego(lite) MCP", "Tabbit MCP", "Mini Rdc", "Macbook RDC"];
+    // Drag Ego(lite) MCP before Webcodex
+    expect(reorderConnectorItems(items, "Ego(lite) MCP", "Webcodex", false)).toEqual([
+      "Ego(lite) MCP",
+      "Webcodex",
+      "Tabbit MCP",
+      "Mini Rdc",
+      "Macbook RDC",
+    ]);
+    // Drag Webcodex after Mini Rdc
+    expect(reorderConnectorItems(items, "Webcodex", "Mini Rdc", true)).toEqual([
+      "Ego(lite) MCP",
+      "Tabbit MCP",
+      "Mini Rdc",
+      "Webcodex",
+      "Macbook RDC",
+    ]);
+    // Unselected row dragged above selected rows stays at row 0 while checked slots reflect per-chat send order
+    const catalog = ["Mini Rdc", "Webcodex", "Tabbit MCP", "Ego(lite) MCP"];
+    expect(resolveOrderedConnectorOptions(["Ego(lite) MCP", "Webcodex"], catalog)).toEqual([
+      "Mini Rdc",
+      "Ego(lite) MCP",
+      "Tabbit MCP",
+      "Webcodex",
+    ]);
+
+    const acSrc = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(acSrc).toContain("ggpp-ac-drag-handle");
+    expect(acSrc).toContain("ggpp-ac-hover-preview");
+    expect(acSrc).toContain("usesOwnTooltip: () => selectedFor(keyFor()).length > 0");
+    expect(acSrc).toContain(':root[data-ggpp-theme="dark"] .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive');
   });
 });

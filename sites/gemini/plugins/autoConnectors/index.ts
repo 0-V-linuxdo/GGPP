@@ -30,6 +30,7 @@ import {
 } from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
+import { computeNativeTooltipPosition } from "../ui/nativeTooltip";
 
 export interface AutoConnectorsApi {
   getForConversation(conversationKey?: string): string[];
@@ -57,6 +58,55 @@ function isZhLocale(): boolean {
 export function normalizeConnectorList(raw: readonly string[] | null | undefined): string[] {
   if (!Array.isArray(raw)) return [];
   return mergeDiscoveredConnectors([], raw);
+}
+
+/**
+ * Reorder `items` by moving `fromName` before or after `toName` (case-insensitive match).
+ */
+export function reorderConnectorItems(
+  items: readonly string[],
+  fromName: string,
+  toName: string,
+  placeAfter: boolean,
+): string[] {
+  const clean = normalizeConnectorList(items);
+  const fromLower = fromName.trim().toLowerCase();
+  const toLower = toName.trim().toLowerCase();
+  if (!fromLower || !toLower || fromLower === toLower) return clean;
+  const fromIdx = clean.findIndex((c) => c.toLowerCase() === fromLower);
+  const toIdx = clean.findIndex((c) => c.toLowerCase() === toLower);
+  if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return clean;
+  const moved = clean[fromIdx];
+  const without = clean.filter((_, idx) => idx !== fromIdx);
+  const targetIdx = without.findIndex((c) => c.toLowerCase() === toLower);
+  if (targetIdx < 0) return clean;
+  const insertAt = placeAfter ? targetIdx + 1 : targetIdx;
+  without.splice(insertAt, 0, moved);
+  return without;
+}
+
+/**
+ * Build the picker row list preserving `visibleCatalog` custom drag order for all rows while
+ * slotting checked items in the exact per-chat `selected` send order.
+ */
+export function resolveOrderedConnectorOptions(
+  selected: readonly string[],
+  visibleCatalog: readonly string[],
+): string[] {
+  const cleanSelected = normalizeConnectorList(selected);
+  const base = mergeDiscoveredConnectors(visibleCatalog, cleanSelected);
+  if (cleanSelected.length <= 1) return base;
+  const selectedSet = new Set(cleanSelected.map((c) => c.toLowerCase()));
+  const slotIndices: number[] = [];
+  for (let i = 0; i < base.length; i++) {
+    if (selectedSet.has(base[i].toLowerCase())) slotIndices.push(i);
+  }
+  if (slotIndices.length !== cleanSelected.length) return base;
+  const out = [...base];
+  for (let i = 0; i < slotIndices.length; i++) {
+    out[slotIndices[i]] = cleanSelected[i];
+  }
+  return out;
 }
 
 /** Read connector chip labels already inserted inside the composer editor. */
@@ -384,9 +434,112 @@ export default definePlugin({
         background: color-mix(in srgb, var(--ggpp-fg) 6%, transparent);
       }
       .ggpp-ac-option-row {
+        position: relative;
         display: flex;
         align-items: center;
         gap: 10px;
+        user-select: none;
+        touch-action: none;
+      }
+      .ggpp-ac-option-row.is-dragging {
+        opacity: 0.48;
+        background: var(--ggpp-hover);
+      }
+      .ggpp-ac-option-row.is-drop-before::before,
+      .ggpp-ac-option-row.is-drop-after::after {
+        content: "";
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--ggpp-accent, #8ab4f8);
+        pointer-events: none;
+      }
+      .ggpp-ac-option-row.is-drop-before::before {
+        top: -2px;
+      }
+      .ggpp-ac-option-row.is-drop-after::after {
+        bottom: -2px;
+      }
+      .ggpp-ac-drag-handle {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 14px;
+        height: 18px;
+        flex: 0 0 14px;
+        margin-inline-end: -2px;
+        color: var(--ggpp-fg-3);
+        opacity: 0.45;
+        cursor: grab;
+        transition: opacity 0.12s ease, color 0.12s ease;
+      }
+      .ggpp-ac-option-row:hover .ggpp-ac-drag-handle {
+        opacity: 0.9;
+        color: var(--ggpp-fg-2);
+      }
+      .ggpp-ac-option-row.is-dragging .ggpp-ac-drag-handle {
+        cursor: grabbing;
+      }
+      .ggpp-ac-hover-preview {
+        position: fixed;
+        z-index: 2147483200;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 8px;
+        border-radius: 12px;
+        background: var(--gem-sys-color--surface-container-high, var(--ggpp-surface-2, #2b2c2f));
+        color: var(--gem-sys-color--on-surface, var(--ggpp-fg, #e3e3e3));
+        border: 1px solid var(--gem-sys-color--outline-variant, rgb(127 127 127 / 22%));
+        box-shadow: 0 4px 14px rgb(0 0 0 / 26%);
+        pointer-events: none;
+        user-select: none;
+        opacity: 0;
+        transform: translateY(2px);
+        transition: opacity 0.08s ease, transform 0.08s ease;
+      }
+      .ggpp-ac-hover-preview.ggpp-in {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      .ggpp-ac-hover-preview[hidden] {
+        display: none !important;
+      }
+      .ggpp-ac-preview-icons {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .ggpp-ac-hover-preview.is-paused .ggpp-ac-preview-icons {
+        opacity: 0.5;
+      }
+      .ggpp-ac-preview-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        border-radius: 7px;
+        background: color-mix(in srgb, currentColor 8%, transparent);
+        flex: 0 0 24px;
+      }
+      .ggpp-ac-preview-chip img,
+      .ggpp-ac-preview-chip svg {
+        width: 18px;
+        height: 18px;
+        display: block;
+        object-fit: contain;
+      }
+      .ggpp-ac-hover-preview[data-theme="dark"] .ggpp-ac-preview-chip img.ggpp-ci-icon-adaptive {
+        filter: invert(1) hue-rotate(180deg);
+      }
+      .ggpp-ac-preview-paused-tag {
+        font: 500 11px/16px var(--ggpp-font);
+        color: var(--ggpp-fg-2);
+        padding-inline: 2px;
+        white-space: nowrap;
       }
       .ggpp-ac-option-icon {
         display: inline-flex;
@@ -403,7 +556,8 @@ export default definePlugin({
         display: block;
         object-fit: contain;
       }
-      .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive {
+      :root[data-ggpp-theme="dark"] .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive,
+      body.dark-theme .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive {
         filter: invert(1) hue-rotate(180deg);
       }
       .ggpp-ac-remove-btn {
@@ -480,6 +634,185 @@ export default definePlugin({
     const keyFor = () => gemini.route().conversationId ?? "new";
     const selectedFor = (key: string) => normalizeConnectorList(assigned[key]);
 
+    // ---------- hover icon preview above chatBar button ----------
+
+    const previewEl = h("div", {
+      class: "ggpp-ac-hover-preview",
+      role: "tooltip",
+      hidden: true,
+    });
+    ui.ensureLayer().append(previewEl);
+
+    let previewAnchor: HTMLElement | null = null;
+    let previewShowTimer: ReturnType<typeof setTimeout> | undefined;
+    let previewHideTimer: ReturnType<typeof setTimeout> | undefined;
+
+    const clearPreviewTimers = () => {
+      clearTimeout(previewShowTimer);
+      clearTimeout(previewHideTimer);
+      previewShowTimer = undefined;
+      previewHideTimer = undefined;
+    };
+
+    const hideHoverPreview = (immediate = false) => {
+      clearTimeout(previewShowTimer);
+      previewShowTimer = undefined;
+      clearTimeout(previewHideTimer);
+      previewHideTimer = undefined;
+      if (!previewAnchor && previewEl.hidden) return;
+      const finish = () => {
+        previewEl.classList.remove("ggpp-in");
+        previewEl.hidden = true;
+        previewAnchor = null;
+        previewHideTimer = undefined;
+      };
+      if (immediate) finish();
+      else {
+        previewEl.classList.remove("ggpp-in");
+        previewHideTimer = setTimeout(finish, 80);
+      }
+    };
+
+    const renderAndPositionHoverPreview = (target: HTMLElement) => {
+      const selected = selectedFor(keyFor());
+      if (!selected.length || !target.isConnected) {
+        hideHoverPreview(true);
+        return;
+      }
+      const curTheme = gemini.theme();
+      const lookup = getIconLookupContext();
+      previewEl.dataset.theme = curTheme;
+      previewEl.classList.toggle("is-paused", paused);
+      const chips = selected.map((name) =>
+        h(
+          "span",
+          {
+            class: "ggpp-ac-preview-chip",
+            dataset: { connector: name },
+            "aria-label": name,
+          },
+          renderResolvedConnectorIcon(resolveConnectorIcon(name, lookup), { size: 18 }),
+        ),
+      );
+      const children: Node[] = [h("span", { class: "ggpp-ac-preview-icons" }, ...chips)];
+      if (paused) {
+        children.push(
+          h(
+            "span",
+            { class: "ggpp-ac-preview-paused-tag" },
+            isZhLocale() ? "已暂停 · 右键恢复" : "Paused · Right-click",
+          ),
+        );
+      }
+      previewEl.replaceChildren(...children);
+      ui.ensureLayer();
+      previewAnchor = target;
+      previewEl.style.left = "0px";
+      previewEl.style.top = "0px";
+      previewEl.hidden = false;
+      const ar = target.getBoundingClientRect();
+      if (ar.width <= 0 && ar.height <= 0) {
+        hideHoverPreview(true);
+        return;
+      }
+      const pos = computeNativeTooltipPosition({
+        anchor: ar,
+        tooltip: { width: previewEl.offsetWidth || 44, height: previewEl.offsetHeight || 36 },
+        viewport: { width: window.innerWidth || 1280, height: window.innerHeight || 800 },
+        placement: "above",
+      });
+      previewEl.style.left = `${pos.left}px`;
+      previewEl.style.top = `${pos.top}px`;
+      requestAnimationFrame(() => {
+        if (previewAnchor === target) previewEl.classList.add("ggpp-in");
+      });
+    };
+
+    const scheduleHoverPreview = (target: HTMLElement) => {
+      if (!selectedFor(keyFor()).length) {
+        hideHoverPreview(true);
+        return;
+      }
+      clearTimeout(previewHideTimer);
+      previewHideTimer = undefined;
+      if (previewAnchor === target && !previewEl.hidden) {
+        renderAndPositionHoverPreview(target);
+        return;
+      }
+      clearTimeout(previewShowTimer);
+      previewShowTimer = setTimeout(() => {
+        previewShowTimer = undefined;
+        renderAndPositionHoverPreview(target);
+      }, 40);
+    };
+
+    document.addEventListener(
+      "pointerover",
+      (e) => {
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>(
+          '.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"]',
+        );
+        if (btn) scheduleHoverPreview(btn);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener(
+      "pointerout",
+      (e) => {
+        if (!previewAnchor && !previewShowTimer) return;
+        const fromBtn = eventElement(e.target)?.closest?.<HTMLElement>(
+          '.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"]',
+        );
+        if (!fromBtn) return;
+        const rel = (e as PointerEvent).relatedTarget as Node | null;
+        if (rel && fromBtn.contains(rel)) return;
+        hideHoverPreview(false);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener(
+      "focusin",
+      (e) => {
+        const btn = eventElement(e.target)?.closest?.<HTMLElement>(
+          '.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"]',
+        );
+        if (btn) scheduleHoverPreview(btn);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener(
+      "focusout",
+      (e) => {
+        if (!previewAnchor && !previewShowTimer) return;
+        const fromBtn = eventElement(e.target)?.closest?.<HTMLElement>(
+          '.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"]',
+        );
+        if (fromBtn) hideHoverPreview(false);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key === "Escape") hideHoverPreview(true);
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    ctx.on("gemini:route", () => hideHoverPreview(true));
+    window.addEventListener("scroll", () => hideHoverPreview(true), {
+      capture: true,
+      passive: true,
+      signal: ctx.signal,
+    });
+    window.addEventListener("resize", () => hideHoverPreview(true), {
+      passive: true,
+      signal: ctx.signal,
+    });
+    ctx.cleanup(() => {
+      clearPreviewTimers();
+      previewEl.remove();
+    });
+
     // ---------- composer chatBar button (left of usageDisplay) ----------
 
     ctx.cleanup(
@@ -487,6 +820,7 @@ export default definePlugin({
         id: "autoConnectors",
         icon: I.plug,
         order: AUTO_CONNECTORS_CHATBAR_ORDER,
+        usesOwnTooltip: () => selectedFor(keyFor()).length > 0,
         get title() {
           if (paused) {
             return isZhLocale() ? "自动连接器已暂停\n右键恢复" : "AutoConnectors paused\nRight-click to resume";
@@ -504,7 +838,10 @@ export default definePlugin({
             { class: `ggpp-ac-plug-wrap${paused ? " is-paused" : ""}`, dataset: { paused: paused ? "true" : "false" } },
             icon(I.plug, 18),
           ),
-        onClick: () => openPicker(keyFor()),
+        onClick: () => {
+          hideHoverPreview(true);
+          openPicker(keyFor());
+        },
       }),
     );
     syncPausedButtonState();
@@ -519,7 +856,9 @@ export default definePlugin({
         togglePaused();
         try {
           const liveBtn = document.querySelector<HTMLElement>('.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"]');
-          if (liveBtn?.matches?.(":hover") && typeof PointerEvent === "function") {
+          if (liveBtn && selectedFor(keyFor()).length > 0 && (previewAnchor || liveBtn.matches?.(":hover"))) {
+            renderAndPositionHoverPreview(liveBtn);
+          } else if (liveBtn?.matches?.(":hover") && typeof PointerEvent === "function") {
             liveBtn.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
           }
         } catch {
@@ -532,7 +871,10 @@ export default definePlugin({
     const setSelectedFor = (key: string, next: readonly string[]) => {
       const clean = normalizeConnectorList(next);
       if (clean.length) assigned[key] = clean;
-      else delete assigned[key];
+      else {
+        delete assigned[key];
+        hideHoverPreview(true);
+      }
       void saveAssigned();
       bar.refresh();
       syncPausedButtonState();
@@ -554,7 +896,10 @@ export default definePlugin({
     };
 
     const replaceDiscoveredCatalog = (liveInstalled: readonly string[]) => {
-      const next = mergeDiscoveredConnectors(manualCatalog, liveInstalled);
+      const combined = mergeDiscoveredConnectors(manualCatalog, liveInstalled);
+      const allowed = new Set(combined.map((c) => c.toLowerCase()));
+      const preservedOrder = catalog.filter((c) => allowed.has(c.toLowerCase()));
+      const next = mergeDiscoveredConnectors(preservedOrder, combined);
       const same = next.length === catalog.length && next.every((v, i) => v === catalog[i]);
       if (!same) {
         catalog = next;
@@ -1038,6 +1383,7 @@ export default definePlugin({
       );
 
       const footer = h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" } });
+      let activeDragCleanup: (() => void) | null = null;
 
       const draw = () => {
         const selected = selectedFor(key);
@@ -1046,7 +1392,24 @@ export default definePlugin({
         const visibleCatalog = catalog.filter(
           (name) => selectedKeys.has(name.toLowerCase()) || !hiddenKeys.has(name.toLowerCase()),
         );
-        const options = mergeDiscoveredConnectors(selected, visibleCatalog);
+        const options = resolveOrderedConnectorOptions(selected, visibleCatalog);
+
+        const applyRowReorder = (fromName: string, toName: string, placeAfter: boolean) => {
+          const nextOptions = reorderConnectorItems(options, fromName, toName, placeAfter);
+          if (
+            nextOptions.length === options.length &&
+            nextOptions.every((v, idx) => v === options[idx])
+          ) {
+            return;
+          }
+          catalog = mergeDiscoveredConnectors(nextOptions, catalog);
+          void saveCatalog();
+          const nextSelected = nextOptions.filter((n) => selectedKeys.has(n.toLowerCase()));
+          if (nextSelected.length > 0) {
+            setSelectedFor(key, nextSelected);
+          }
+          draw();
+        };
 
         if (!options.length) {
           list.replaceChildren(
@@ -1060,10 +1423,26 @@ export default definePlugin({
           );
         } else {
           const iconLookup = getIconLookupContext();
+          const GRIP_PATHS = [
+            "M9 6h.01",
+            "M15 6h.01",
+            "M9 12h.01",
+            "M15 12h.01",
+            "M9 18h.01",
+            "M15 18h.01",
+          ];
           list.replaceChildren(
             ...options.map((name) => {
               const active = selectedKeys.has(name.toLowerCase());
               const resolvedIcon = resolveConnectorIcon(name, iconLookup);
+              const dragHandle = h(
+                "span",
+                {
+                  class: "ggpp-ac-drag-handle",
+                  "aria-hidden": "true",
+                },
+                icon(GRIP_PATHS, 14),
+              );
               const iconWrap = h(
                 "span",
                 { class: "ggpp-ac-option-icon", "aria-hidden": "true" },
@@ -1089,23 +1468,132 @@ export default definePlugin({
                     icon(I.x, 14),
                   )
                 : null;
-              return h(
+              let suppressNextClick = false;
+              const rowEl = h(
                 "button",
                 {
                   class: "ggpp-menu-item ggpp-ac-option-row",
                   type: "button",
-                  onclick: () => {
+                  dataset: { connectorName: name },
+                  onclick: (ev: MouseEvent) => {
+                    if (suppressNextClick) {
+                      suppressNextClick = false;
+                      ev.preventDefault();
+                      ev.stopPropagation();
+                      return;
+                    }
                     const next = active
                       ? selected.filter((c) => c.toLowerCase() !== name.toLowerCase())
-                      : [...selected, name];
+                      : options.filter(
+                          (c) =>
+                            selectedKeys.has(c.toLowerCase()) ||
+                            c.toLowerCase() === name.toLowerCase(),
+                        );
                     setSelectedFor(key, next);
                     draw();
                   },
                 },
+                dragHandle,
                 iconWrap,
                 h("span", { style: { flex: "1", textAlign: "left" } }, `@${name}`),
                 active ? icon(I.check, 16) : removeBtn,
               );
+
+              rowEl.addEventListener("pointerdown", (downEv: PointerEvent) => {
+                if (downEv.button !== 0 || options.length < 2) return;
+                if (eventElement(downEv.target)?.closest?.(".ggpp-ac-remove-btn")) return;
+                activeDragCleanup?.();
+                const startX = downEv.clientX;
+                const startY = downEv.clientY;
+                let dragging = false;
+                let dropTargetName = "";
+                let dropAfter = false;
+
+                const clearDropMarks = () => {
+                  for (const r of list.querySelectorAll<HTMLElement>(".ggpp-ac-option-row")) {
+                    r.classList.remove("is-drop-before", "is-drop-after");
+                  }
+                };
+
+                const onMove = (moveEv: PointerEvent) => {
+                  if (!dragging) {
+                    if (Math.hypot(moveEv.clientX - startX, moveEv.clientY - startY) < 5) return;
+                    dragging = true;
+                    suppressNextClick = true;
+                    rowEl.classList.add("is-dragging");
+                  }
+                  moveEv.preventDefault();
+                  const listRect = list.getBoundingClientRect();
+                  if (listRect.height > 0 && list.scrollHeight > list.clientHeight) {
+                    const edge = 28;
+                    if (moveEv.clientY < listRect.top + edge) {
+                      list.scrollTop -= Math.ceil(((listRect.top + edge - moveEv.clientY) / edge) * 10);
+                    } else if (moveEv.clientY > listRect.bottom - edge) {
+                      list.scrollTop += Math.ceil(((moveEv.clientY - (listRect.bottom - edge)) / edge) * 10);
+                    }
+                  }
+                  clearDropMarks();
+                  dropTargetName = "";
+                  const rows = Array.from(list.querySelectorAll<HTMLElement>(".ggpp-ac-option-row"));
+                  if (!rows.length) return;
+                  let bestRow: HTMLElement | null = null;
+                  for (const cand of rows) {
+                    const rect = cand.getBoundingClientRect();
+                    if (moveEv.clientY <= rect.bottom) {
+                      bestRow = cand;
+                      dropAfter = moveEv.clientY > rect.top + rect.height / 2;
+                      break;
+                    }
+                  }
+                  if (!bestRow) {
+                    bestRow = rows[rows.length - 1];
+                    dropAfter = true;
+                  }
+                  const candName = bestRow.dataset.connectorName ?? "";
+                  if (candName && candName.toLowerCase() !== name.toLowerCase()) {
+                    dropTargetName = candName;
+                    bestRow.classList.add(dropAfter ? "is-drop-after" : "is-drop-before");
+                  }
+                };
+
+                const cleanupDrag = () => {
+                  window.removeEventListener("pointermove", onMove, true);
+                  window.removeEventListener("pointerup", onUp, true);
+                  window.removeEventListener("pointercancel", onCancel, true);
+                  window.removeEventListener("blur", onCancel);
+                  clearDropMarks();
+                  rowEl.classList.remove("is-dragging");
+                  if (activeDragCleanup === cleanupDrag) activeDragCleanup = null;
+                };
+                activeDragCleanup = cleanupDrag;
+
+                const onUp = () => {
+                  const hadDrag = dragging;
+                  const targetName = dropTargetName;
+                  const after = dropAfter;
+                  cleanupDrag();
+                  if (hadDrag) {
+                    window.setTimeout(() => {
+                      suppressNextClick = false;
+                    }, 80);
+                    if (targetName) {
+                      applyRowReorder(name, targetName, after);
+                    }
+                  }
+                };
+
+                const onCancel = () => {
+                  suppressNextClick = false;
+                  cleanupDrag();
+                };
+
+                window.addEventListener("pointermove", onMove, true);
+                window.addEventListener("pointerup", onUp, true);
+                window.addEventListener("pointercancel", onCancel, true);
+                window.addEventListener("blur", onCancel);
+              });
+
+              return rowEl;
             }),
           );
         }
@@ -1142,6 +1630,9 @@ export default definePlugin({
         icon: I.plug,
         width: 400,
         content: body,
+        onClose: () => {
+          activeDragCleanup?.();
+        },
       });
     }
 

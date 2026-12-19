@@ -17,6 +17,8 @@ export interface ChatBarButton {
   text?: () => string;
   /** Custom icon node (re-rendered on refresh); replaces `icon`. */
   render?: () => Node;
+  /** When true, omits `data-ggpp-tooltip` so the plugin can render its own custom hover preview. */
+  usesOwnTooltip?: boolean | (() => boolean);
 }
 
 export interface ChatBarApi {
@@ -82,7 +84,10 @@ export default definePlugin({
       bar.replaceChildren(
         ...list.map((b) => {
           const tip = typeof b.title === "string" ? b.title : "";
-          const usesOwnTooltip = b.id === "usageDisplay";
+          const usesOwnTooltip =
+            typeof b.usesOwnTooltip === "function"
+              ? b.usesOwnTooltip()
+              : (b.usesOwnTooltip ?? b.id === "usageDisplay");
           const el = h(
             "button",
             {
