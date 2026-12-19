@@ -889,7 +889,16 @@ export default definePlugin({
             editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
           }
         }
-        await new Promise<void>((r) => ctx.setTimeout(r, 40));
+        let retriedClear = false;
+        for (let step = 0; step < 8; step++) {
+          await new Promise<void>((r) => ctx.setTimeout(r, 40));
+          const left = (gemini.editorText?.() ?? editor.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+          if (!left) break;
+          if (!retriedClear && step >= 2 && typeof gemini.setEditorText === "function") {
+            retriedClear = true;
+            gemini.setEditorText("");
+          }
+        }
         return after.length;
       } catch {
         return 0;

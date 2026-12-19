@@ -1,0 +1,331 @@
+import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { bindLexicalConnectors } from "../autoConnectors/index";
+import { hasLiveSteerOrPendingContinuation } from "./generationState";
+import {
+  extractEditorText,
+  hasComposerEditorContent,
+  isInternalEditorWriteActive,
+  setEditorElementText,
+} from "./index";
+
+const PLUGINS_DIR = resolve(import.meta.dir, "..");
+
+describe("v0.2.205 post-send composer clear integrity & cross-plugin draft protection", () => {
+  test("setEditorElementText clears unfocused Lexical editor across deferred selectionchange microtasks and fences later writes", async () => {
+    let lexicalText = "Message clicked via Send button";
+    let lexicalSelectionFull = false;
+    let isFocused = false;
+    const listeners = new Map<string, Array<(e: any) => void>>();
+
+    const doc: any = {
+      documentElement: { dataset: { ggppPostSendBlur: "1" } },
+      defaultView: null,
+      createRange: () => ({
+        selectNodeContents: () => {},
+        collapse: () => {},
+      }),
+      execCommand: () => false,
+      addEventListener: (t: string, fn: (e: any) => void) => {
+        if (!listeners.has(t)) listeners.set(t, []);
+        listeners.get(t)!.push(fn);
+      },
+      dispatchEvent: (evt: any) => {
+        if (evt.type === "selectionchange" && isFocused) {
+          // Real Lexical commits DOM selectionchange into editorState._selection on a microtask!
+          queueMicrotask(() => {
+            lexicalSelectionFull = true;
+          });
+        }
+        for (const fn of listeners.get(evt.type) ?? []) fn(evt);
+        return true;
+      },
+    };
+
+    const selObj = {
+      isCollapsed: true,
+      removeAllRanges: () => {},
+      addRange: () => {
+        selObj.isCollapsed = false;
+      },
+      toString: () => (isFocused ? lexicalText : ""),
+    };
+    doc.defaultView = {
+      document: doc,
+      Event,
+      getSelection: () => selObj,
+    };
+
+    const ed: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      ownerDocument: doc,
+      get textContent() {
+        return lexicalText;
+      },
+      get childNodes() {
+        return lexicalText ? [{ nodeType: 3, textContent: lexicalText }] : [];
+      },
+      getAttribute: (k: string) => (k === "data-lexical-editor" ? "true" : null),
+      hasAttribute: (k: string) => k === "data-lexical-editor",
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      focus: () => {
+        // If ggppPostSendBlur focusin gate tried to blur while !isInternalEditorWriteActive, focus would be lost:
+        if (doc.documentElement.dataset.ggppPostSendBlur === "1" && !isInternalEditorWriteActive()) {
+          isFocused = false;
+          return;
+        }
+        isFocused = true;
+      },
+      dispatchEvent: (evt: any) => {
+        if (evt.type === "beforeinput") {
+          evt.preventDefault?.();
+          const inputType = evt.inputType ?? "";
+          if (inputType === "deleteContentBackward") {
+            // Simulate blurred/uncommitted selection deleting only 1 char on synchronous tick,
+            // and clearing all text once selectionchange microtask has committed!
+            const fullNow = lexicalSelectionFull;
+            queueMicrotask(() => {
+              lexicalText = fullNow ? "" : lexicalText.slice(0, -1);
+            });
+          } else if (inputType === "insertText") {
+            const incoming = evt.data ?? "";
+            const fullNow = lexicalSelectionFull;
+            queueMicrotask(() => {
+              lexicalText = fullNow ? incoming : `${lexicalText}${incoming}`;
+              lexicalSelectionFull = false;
+            });
+          }
+        }
+        return !evt.defaultPrevented;
+      },
+    };
+
+    setEditorElementText(ed as HTMLElement, "");
+    // Flush microtasks (initial delete -> selection re-assert -> verified full delete)
+    for (let i = 0; i < 6; i++) await Promise.resolve();
+    expect(lexicalText).toBe("");
+    expect(hasComposerEditorContent(ed as HTMLElement)).toBe(false);
+
+    // Verify epoch fencing: a subsequent non-empty write immediately after setEditorElementText(ed, "")
+    // cancels ggppPostSendBlur and is NEVER wiped by stale clear microtasks.
+    lexicalText = "Old text";
+    lexicalSelectionFull = false;
+    doc.documentElement.dataset.ggppPostSendBlur = "1";
+    setEditorElementText(ed as HTMLElement, "");
+    setEditorElementText(ed as HTMLElement, "Fresh user draft", false, { skipPaste: true });
+    expect(doc.documentElement.dataset.ggppPostSendBlur).toBeUndefined();
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    expect(lexicalText).toBe("Fresh user draft");
+
+    // Single-call replacement directly on a non-empty unfocused Lexical editor (e.g. InputHistory ArrowUp / restoreDraft)
+    // self-repairs any async-selection concatenation across microtasks so old text never remains!
+    isFocused = false;
+    lexicalSelectionFull = false;
+    setEditorElementText(ed as HTMLElement, "Recalled history prompt", false, { skipPaste: true });
+    for (let i = 0; i < 8; i++) await Promise.resolve();
+    expect(lexicalText).toBe("Recalled history prompt");
+  });
+
+  test("hasComposerEditorContent detects chip-only composer states and Quill append keeps text inside the chip paragraph", () => {
+    const chipNode: any = {
+      nodeType: 1,
+      tagName: "SPAN",
+      textContent: "",
+      childNodes: [],
+      hasAttribute: (k: string) => k === "data-at-mention-chip",
+      getAttribute: (k: string) => (k === "data-at-mention-chip" ? "true" : null),
+      classList: { contains: () => false },
+      querySelector: () => null,
+    };
+    const chipOnlyEditor: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      textContent: "",
+      childNodes: [],
+      querySelector: (sel: string) => (sel.includes("[data-at-mention-chip]") ? chipNode : null),
+    };
+    expect(hasComposerEditorContent(chipOnlyEditor as HTMLElement)).toBe(true);
+
+    // Quill (.ql-editor) append after bound mention chip appends inside existing <p> instead of orphaned sibling <p>
+    const appendedInsideP: any[] = [];
+    const topLevelAppended: any[] = [];
+    const paraEl: any = {
+      nodeType: 1,
+      tagName: "P",
+      childNodes: [chipNode],
+      append: (...nodes: any[]) => {
+        appendedInsideP.push(...nodes);
+        paraEl.childNodes.push(...nodes);
+      },
+    };
+    const quillDoc: any = {
+      createElement: (tag: string) => ({
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        textContent: "",
+        childNodes: [],
+        append(...c: any[]) {
+          this.childNodes.push(...c);
+        },
+      }),
+      createTextNode: (txt: string) => ({ nodeType: 3, textContent: txt }),
+      createRange: () => ({ selectNodeContents: () => {}, collapse: () => {} }),
+      execCommand: () => false,
+    };
+    const quillEditor: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      ownerDocument: quillDoc,
+      childNodes: [paraEl],
+      textContent: "@Webcodex",
+      hasAttribute: () => false,
+      getAttribute: () => null,
+      focus: () => {},
+      querySelector: (sel: string) => (sel.includes("[data-at-mention-chip]") ? chipNode : null),
+      querySelectorAll: (sel: string) => (sel === "p" ? [paraEl] : []),
+      append: (...nodes: any[]) => topLevelAppended.push(...nodes),
+      replaceChildren: () => {
+        throw new Error("must not replaceChildren over existing mention chip");
+      },
+      dispatchEvent: () => true,
+    };
+
+    setEditorElementText(quillEditor as HTMLElement, " Hello Quill", true);
+    expect(topLevelAppended.length).toBe(0);
+    expect(appendedInsideP.some((n) => n.nodeType === 3 && n.textContent === " Hello Quill")).toBe(true);
+    expect(extractEditorText(quillEditor as unknown as Element)).toContain("Hello Quill");
+  });
+
+  test("bindLexicalConnectors falls back cleanly without stray @name residue when 2nd connector fails chip match", async () => {
+    let buf = "Original prompt";
+    let chips: string[] = [];
+    const firstItem = {
+      tagName: "DIV",
+      className: "at-mentions-v2-item",
+      textContent: "ConnectorOne",
+      disabled: false,
+      classList: { contains: () => false },
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: () => null,
+      click: () => {
+        chips.push("ConnectorOne");
+        buf = "";
+      },
+    };
+    let popupOpen = false;
+    const popup = {
+      tagName: "DIV",
+      id: "at-mentions-v2-panel",
+      className: "at-mentions-v2-panel",
+      textContent: "ConnectorOne",
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+      querySelector: () => null,
+      querySelectorAll: () => (popupOpen ? [firstItem] : []),
+    };
+    const root = {
+      querySelectorAll: () => (popupOpen ? [popup] : []),
+    } as unknown as ParentNode;
+
+    const editor: any = {
+      querySelectorAll: () =>
+        chips.map((name) => ({
+          textContent: `@${name}`,
+          getAttribute: (k: string) => (k === "data-mention-name" ? name : null),
+          hasAttribute: (k: string) => k === "data-at-mention-chip",
+          querySelector: () => null,
+        })),
+      dispatchEvent: () => {
+        popupOpen = false;
+        return true;
+      },
+    };
+
+    const gemini = {
+      editorText: () => {
+        const prefix = chips.map((c) => `@${c}`).join(" ");
+        return [prefix, buf].filter(Boolean).join(" ").trim();
+      },
+      setEditorText: (txt: string, append?: boolean) => {
+        if (!txt) {
+          buf = "";
+          chips = [];
+          popupOpen = false;
+          return true;
+        }
+        if (txt.trim() === "@") popupOpen = true;
+        buf = append ? `${buf}${txt}` : txt;
+        return true;
+      },
+    };
+
+    let clock = 0;
+    const res = await bindLexicalConnectors({
+      editor: editor as HTMLElement,
+      raw: "Original prompt",
+      missing: ["ConnectorOne", "OfflineTwo"],
+      existingChips: [],
+      gemini,
+      root,
+      checkVisible: () => popupOpen,
+      sleepFn: async (ms) => {
+        clock += ms;
+      },
+      nowFn: () => clock,
+    });
+
+    expect(res.usedChips).toBe(false);
+    expect(buf).toBe("@ConnectorOne @OfflineTwo\nOriginal prompt");
+  });
+
+  test("hasLiveSteerOrPendingContinuation ignores cloned buttons inside [data-ggpp-silent-mask]", () => {
+    const maskedSubmitBtn = {
+      isConnected: true,
+      disabled: false,
+      closest: (sel: string) => (sel.includes("[data-ggpp-silent-mask]") ? {} : null),
+      getBoundingClientRect: () => ({ width: 36, height: 36 }),
+    };
+    const unfinishedResp = {
+      querySelector: () => null,
+      textContent: "Streaming...",
+    };
+    const root = {
+      querySelectorAll: (sel: string) => {
+        if (sel === "model-response") return [unfinishedResp];
+        if (sel.includes("Steer")) return [maskedSubmitBtn];
+        return [];
+      },
+    };
+    expect(hasLiveSteerOrPendingContinuation(root as unknown as ParentNode)).toBe(false);
+  });
+
+  test("all send/history/queue/probe plugins enforce post-send clear verification and guard against stale draft re-injection", () => {
+    const gemSrc = readFileSync(resolve(PLUGINS_DIR, "gemini/index.ts"), "utf8");
+    const acSrc = readFileSync(resolve(PLUGINS_DIR, "autoConnectors/index.ts"), "utf8");
+    const ciSrc = readFileSync(resolve(PLUGINS_DIR, "customInstructions/index.ts"), "utf8");
+    const bqSrc = readFileSync(resolve(PLUGINS_DIR, "betterQueue/index.ts"), "utf8");
+    const ihSrc = readFileSync(resolve(PLUGINS_DIR, "inputHistory/index.ts"), "utf8");
+
+    // 1. Capture-phase Enter/Send listeners defer blurComposer until composer actually clears
+    expect(gemSrc).toContain("const scheduleBlurWhenComposerClears = () =>");
+    expect(gemSrc).not.toMatch(/onSend\(\);\s*queueMicrotask\(/);
+    // 2. Silent snapshot mask mounts outside React 19's <form> fiber children
+    expect(gemSrc).toContain("const host = dockForm.parentElement instanceof HTMLElement ? dockForm.parentElement : dockForm;");
+    // 3. AutoConnectors & CustomInstructions verify send acceptance, guard rollback, and wipe residual composer text
+    expect(acSrc).toContain("const hasSendBeenAccepted = () =>");
+    expect(acSrc).toContain("hasNewSubmittedTurn()");
+    expect(ciSrc).toContain("const hasSendBeenAccepted = () =>");
+    // 4. BetterQueue awaits pendingEnqueueClear before snapshotting draft and verifies enqueue clear before blurring
+    expect(bqSrc).toContain("clearComposerAfterEnqueue(");
+    expect(bqSrc).toContain("if (pendingEnqueueClear)");
+    expect(bqSrc).toContain("isStaleQueuedResidue");
+    // 5. InputHistory registers Send click on window capture + gemini:send and blocks focusout draft restore during postSendBlur
+    expect(ihSrc).toContain("const isProgrammaticSendOrBlurActive = () =>");
+    expect(ihSrc).toContain('ctx.on("gemini:send", () => capture());');
+    expect(ihSrc).toContain("ds?.ggppPostSendBlur === \"1\"");
+  });
+});

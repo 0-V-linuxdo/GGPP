@@ -499,6 +499,27 @@ export function isActionableSendButton(
  * Instead we drive selection, deletion, and `ClipboardEvent("paste")` (falling
  * back to `execCommand("insertText")` / `beforeinput` only if unhandled).
  */
+let internalEditorWriteDepth = 0;
+const editorWriteEpochs = new WeakMap<HTMLElement, number>();
+
+function bumpEditorWriteEpoch(ed: HTMLElement | null | undefined): number {
+  if (!ed) return 0;
+  const next = (editorWriteEpochs.get(ed) ?? 0) + 1;
+  editorWriteEpochs.set(ed, next);
+  return next;
+}
+
+export function isInternalEditorWriteActive(): boolean {
+  return internalEditorWriteDepth > 0;
+}
+
+export function hasComposerEditorContent(ed: HTMLElement | null | undefined): boolean {
+  if (!ed) return false;
+  if (extractEditorText(ed).trim().length > 0) return true;
+  if ((ed.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim().length > 0) return true;
+  return Boolean(ed.querySelector?.(EDITOR_MENTION_CHIP_SEL));
+}
+
 export function setEditorElementText(
   ed: HTMLElement | null | undefined,
   text: string,
@@ -506,6 +527,9 @@ export function setEditorElementText(
   opts?: { skipPaste?: boolean },
 ): boolean {
   if (!ed) return false;
+  const writeEpoch = bumpEditorWriteEpoch(ed);
+  internalEditorWriteDepth++;
+  try {
   const doc = ed.ownerDocument ?? (typeof document !== "undefined" ? document : null);
   const defaultWin = doc?.defaultView ?? (typeof window !== "undefined" ? window : null);
   const rawUnsafeWin =
@@ -515,6 +539,9 @@ export function setEditorElementText(
   const win = rawUnsafeWin && doc && rawUnsafeWin.document === doc ? rawUnsafeWin : defaultWin;
   const beforeText = extractEditorText(ed);
   const targetText = append && beforeText ? `${beforeText}${text}` : text;
+  if (targetText.trim().length > 0 && doc?.documentElement?.dataset?.ggppPostSendBlur === "1") {
+    delete doc.documentElement.dataset.ggppPostSendBlur;
+  }
   const norm = (s: string) => normalizeEditorExtractedText(s);
   const isLexical =
     ed.getAttribute?.("data-lexical-editor") === "true" ||
@@ -540,7 +567,7 @@ export function setEditorElementText(
         const range = doc.createRange();
         const firstP = collapseInsideEmptyPara ? ed.querySelector?.("p") : null;
         const paras =
-          collapseToEnd && isLexical && typeof ed.querySelectorAll === "function"
+          collapseToEnd && typeof ed.querySelectorAll === "function"
             ? ed.querySelectorAll("p")
             : null;
         const lastP = paras && paras.length > 0 ? paras[paras.length - 1] : null;
@@ -578,15 +605,21 @@ export function setEditorElementText(
   };
 
   if (isLexical) {
+    const hasChips = () => Boolean(ed.querySelector?.(EDITOR_MENTION_CHIP_SEL));
     const isEmpty = () =>
-      !extractEditorText(ed) && !(ed.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+      !hasChips() &&
+      !extractEditorText(ed) &&
+      !(ed.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
 
     const clearLexical = () => {
       if (isEmpty()) return;
       // On live Gemini Island UI (Lexical), document.execCommand("delete") is a no-op and can
       // disturb selection, whereas beforeinput("deleteContentBackward") right after selectAll +
       // selectionchange cleanly clears Lexical's EditorState.
+      ed.focus?.();
       selectRange(false, true, false, true);
+      const selectionCoversContent =
+        !sel || hasChips() || (!sel.isCollapsed && sel.toString().replace(/[\u200b-\u200d\ufeff]/g, "").length > 0);
       const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
       const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
       let beforeInputHandled = false;
@@ -598,7 +631,9 @@ export function setEditorElementText(
               inputType: "deleteContentBackward",
             })
           : EventCtor
-            ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
+            ? Object.assign(new EventCtor("beforeinput", { bubbles: true, cancelable: true }), {
+                inputType: "deleteContentBackward",
+              })
             : null;
         if (evt) {
           ed.dispatchEvent(evt);
@@ -607,7 +642,7 @@ export function setEditorElementText(
       } catch {
         /* ignore */
       }
-      if (isEmpty() || beforeInputHandled) return;
+      if (isEmpty() || (beforeInputHandled && selectionCoversContent)) return;
       selectRange(false, true, false, true);
       try {
         doc?.execCommand?.("delete");
@@ -636,116 +671,197 @@ export function setEditorElementText(
 
     if (!targetText) {
       clearLexical();
+      // When the editor was blurred right before clearing (e.g. pointerdown on Send button),
+      // Lexical commits `selectionchange` on a microtask so the first synchronous `beforeinput`
+      // can run against a stale/collapsed `_selection`. Re-verify across two microtasks fenced
+      // by `writeEpoch` so subsequent writes or user keystrokes are never touched.
+      if (!isEmpty() && typeof queueMicrotask === "function") {
+        queueMicrotask(() => {
+          if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) return;
+          internalEditorWriteDepth++;
+          try {
+            ed.focus?.();
+            selectRange(false, true, false, true);
+          } finally {
+            internalEditorWriteDepth--;
+          }
+          queueMicrotask(() => {
+            if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) return;
+            internalEditorWriteDepth++;
+            try {
+              ed.focus?.();
+              clearLexical();
+            } finally {
+              internalEditorWriteDepth--;
+            }
+          });
+        });
+      }
       return true;
     }
 
+    const hadContentBefore = !append && !isEmpty();
+    const beforeNorm = hadContentBefore ? norm(beforeText) : "";
     if (append) {
       selectRange(true, true, false, false);
-    } else if (!isEmpty()) {
+    } else if (hadContentBefore) {
       clearLexical();
     } else {
       selectRange(false, true, true, false);
     }
 
     const pasteText = text.replace(/\r\n?/g, "\n");
-    let handled = false;
     const ClipboardEventCtor =
       win?.ClipboardEvent ?? (typeof ClipboardEvent !== "undefined" ? ClipboardEvent : null);
     const DataTransferCtor =
       win?.DataTransfer ?? (typeof DataTransfer !== "undefined" ? DataTransfer : null);
-
-    if (!opts?.skipPaste && ClipboardEventCtor) {
-      try {
-        let dt: DataTransfer | undefined;
-        if (DataTransferCtor) {
-          dt = new DataTransferCtor();
-          dt.setData("text/plain", pasteText);
-        }
-        const pasteEvt = new ClipboardEventCtor("paste", {
-          bubbles: true,
-          cancelable: true,
-          ...(dt ? { clipboardData: dt } : {}),
-        });
-        if (dt && !pasteEvt.clipboardData) {
-          try {
-            Object.defineProperty(pasteEvt, "clipboardData", { value: dt, configurable: true });
-          } catch {
-            /* ignore */
-          }
-        }
-        ed.dispatchEvent(pasteEvt);
-        if (pasteEvt.defaultPrevented) {
-          handled = true;
-        }
-      } catch {
-        /* fall through */
-      }
-    }
-
-    // Lexical reconciles DOM updates on a microtask rather than synchronously during dispatchEvent/execCommand.
-    // Never chain execCommand("insertText") -> beforeinput("insertText") -> input("insertText") based on a 0ms
-    // synchronous DOM read, which queues 3 deferred Lexical insertions ("msgmsgmsg"). Prefer beforeinput("insertText")
-    // first (preserves multiline "\n", opens "#at-mentions-v2-panel" on "@", and sets defaultPrevented synchronously).
     const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
     const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
 
-    if (!handled) {
-      try {
-        const evt = InputEventCtor
-          ? new InputEventCtor("beforeinput", {
-              bubbles: true,
-              cancelable: true,
-              inputType: "insertText",
-              data: pasteText,
-            })
-          : EventCtor
-            ? new EventCtor("beforeinput", { bubbles: true, cancelable: true })
-            : null;
-        if (evt) {
-          ed.dispatchEvent(evt);
-          const afterBefore = norm(extractEditorText(ed));
-          const expected = norm(targetText);
-          if (
-            evt.defaultPrevented ||
-            (append ? afterBefore.endsWith(norm(pasteText)) : afterBefore === expected)
-          ) {
+    const dispatchLexicalInsert = () => {
+      let handled = false;
+      if (!opts?.skipPaste && ClipboardEventCtor) {
+        try {
+          let dt: DataTransfer | undefined;
+          if (DataTransferCtor) {
+            dt = new DataTransferCtor();
+            dt.setData("text/plain", pasteText);
+          }
+          const pasteEvt = new ClipboardEventCtor("paste", {
+            bubbles: true,
+            cancelable: true,
+            ...(dt ? { clipboardData: dt } : {}),
+          });
+          if (dt && !pasteEvt.clipboardData) {
+            try {
+              Object.defineProperty(pasteEvt, "clipboardData", { value: dt, configurable: true });
+            } catch {
+              /* ignore */
+            }
+          }
+          ed.dispatchEvent(pasteEvt);
+          if (pasteEvt.defaultPrevented) {
             handled = true;
           }
+        } catch {
+          /* fall through */
         }
-      } catch {
-        /* fall through */
       }
-    }
 
-    if (!handled) {
-      let ok = false;
-      try {
-        ok = !!doc?.execCommand?.("insertText", false, pasteText);
-      } catch {
-        ok = false;
+      // Lexical reconciles DOM updates on a microtask rather than synchronously during dispatchEvent/execCommand.
+      // Never chain execCommand("insertText") -> beforeinput("insertText") -> input("insertText") based on a 0ms
+      // synchronous DOM read, which queues 3 deferred Lexical insertions ("msgmsgmsg"). Prefer beforeinput("insertText")
+      // first (preserves multiline "\n", opens "#at-mentions-v2-panel" on "@", and sets defaultPrevented synchronously).
+      if (!handled) {
+        try {
+          const evt = InputEventCtor
+            ? new InputEventCtor("beforeinput", {
+                bubbles: true,
+                cancelable: true,
+                inputType: "insertText",
+                data: pasteText,
+              })
+            : EventCtor
+              ? Object.assign(new EventCtor("beforeinput", { bubbles: true, cancelable: true }), {
+                  inputType: "insertText",
+                  data: pasteText,
+                })
+              : null;
+          if (evt) {
+            ed.dispatchEvent(evt);
+            const afterBefore = norm(extractEditorText(ed));
+            const expected = norm(targetText);
+            if (
+              evt.defaultPrevented ||
+              (append ? afterBefore.endsWith(norm(pasteText)) : afterBefore === expected)
+            ) {
+              handled = true;
+            }
+          }
+        } catch {
+          /* fall through */
+        }
       }
-      const after = norm(extractEditorText(ed));
-      const expected = norm(targetText);
-      if (ok || (append ? after.endsWith(norm(pasteText)) : after === expected)) {
-        handled = true;
-      }
-    }
 
-    if (!handled) {
-      try {
-        const inp = InputEventCtor
-          ? new InputEventCtor("input", {
-              bubbles: true,
-              inputType: "insertText",
-              data: pasteText,
-            })
-          : EventCtor
-            ? new EventCtor("input", { bubbles: true })
-            : null;
-        if (inp) ed.dispatchEvent(inp);
-      } catch {
-        /* ignore */
+      if (!handled) {
+        let ok = false;
+        try {
+          ok = !!doc?.execCommand?.("insertText", false, pasteText);
+        } catch {
+          ok = false;
+        }
+        const after = norm(extractEditorText(ed));
+        const expected = norm(targetText);
+        if (ok || (append ? after.endsWith(norm(pasteText)) : after === expected)) {
+          handled = true;
+        }
       }
+
+      if (!handled) {
+        try {
+          const inp = InputEventCtor
+            ? new InputEventCtor("input", {
+                bubbles: true,
+                inputType: "insertText",
+                data: pasteText,
+              })
+            : EventCtor
+              ? new EventCtor("input", { bubbles: true })
+              : null;
+          if (inp) ed.dispatchEvent(inp);
+        } catch {
+          /* ignore */
+        }
+      }
+    };
+
+    dispatchLexicalInsert();
+
+    if (hadContentBefore && beforeNorm && typeof queueMicrotask === "function") {
+      const expectedNorm = norm(targetText);
+      const residualPrefix = beforeNorm.length >= 2 ? beforeNorm.slice(0, -1) : beforeNorm;
+      queueMicrotask(() => {
+        queueMicrotask(() => {
+          if (editorWriteEpochs.get(ed) !== writeEpoch) return;
+          const curNorm = norm(extractEditorText(ed));
+          if (curNorm === expectedNorm) return;
+          const hasOldResidue =
+            curNorm.includes(beforeNorm) ||
+            curNorm.includes(residualPrefix) ||
+            (Boolean(expectedNorm) &&
+              curNorm.length > expectedNorm.length &&
+              (curNorm.endsWith(expectedNorm) || curNorm.startsWith(expectedNorm)));
+          if (!hasOldResidue) return;
+          internalEditorWriteDepth++;
+          try {
+            ed.focus?.();
+            selectRange(false, true, false, true);
+          } finally {
+            internalEditorWriteDepth--;
+          }
+          queueMicrotask(() => {
+            if (editorWriteEpochs.get(ed) !== writeEpoch) return;
+            internalEditorWriteDepth++;
+            try {
+              ed.focus?.();
+              clearLexical();
+            } finally {
+              internalEditorWriteDepth--;
+            }
+            queueMicrotask(() => {
+              if (editorWriteEpochs.get(ed) !== writeEpoch) return;
+              internalEditorWriteDepth++;
+              try {
+                ed.focus?.();
+                selectRange(false, true, true, false);
+                dispatchLexicalInsert();
+              } finally {
+                internalEditorWriteDepth--;
+              }
+            });
+          });
+        });
+      });
     }
     return true;
   }
@@ -768,8 +884,14 @@ export function setEditorElementText(
   };
 
   if (!targetText) {
+    selectRange(false, false, false, true);
     const ok = !!doc?.execCommand?.("delete");
-    if (!ok || extractEditorText(ed) || (ed.textContent ?? "").trim()) {
+    if (
+      !ok ||
+      extractEditorText(ed) ||
+      (ed.textContent ?? "").trim() ||
+      ed.querySelector?.(EDITOR_MENTION_CHIP_SEL)
+    ) {
       if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {
         const p = doc.createElement("p");
         p.append(doc.createElement("br"));
@@ -785,24 +907,32 @@ export function setEditorElementText(
     const expected = norm(targetText);
     if (!ok || (append ? !after.endsWith(norm(text)) : after !== expected)) {
       if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {
-        const sourceForParagraphs =
-          append && ed.querySelector?.(EDITOR_MENTION_CHIP_SEL)
-            ? text.replace(/^\r?\n/, "")
-            : targetText;
-        const paragraphs = sourceForParagraphs.replace(/\r\n?/g, "\n").split("\n").map((line) => {
-          const p = doc.createElement("p");
-          if (line) p.textContent = line;
-          else p.append(doc.createElement("br"));
-          return p;
-        });
-        if (append && ed.querySelector?.(EDITOR_MENTION_CHIP_SEL)) {
-          ed.append?.(...paragraphs);
+        const hasChip = append && !!ed.querySelector?.(EDITOR_MENTION_CHIP_SEL);
+        const sourceForParagraphs = hasChip ? text.replace(/^\r?\n/, "") : targetText;
+        const lines = sourceForParagraphs.replace(/\r\n?/g, "\n").split("\n");
+        const existingParas = hasChip && typeof ed.querySelectorAll === "function" ? ed.querySelectorAll("p") : null;
+        const lastPara = existingParas && existingParas.length > 0 ? existingParas[existingParas.length - 1] : null;
+        if (hasChip && lastPara) {
+          lines.forEach((line, idx) => {
+            if (idx > 0) lastPara.append(doc.createElement("br"));
+            if (line) lastPara.append(doc.createTextNode(line));
+          });
         } else {
-          ed.replaceChildren(...paragraphs);
+          const paragraphs = lines.map((line) => {
+            const p = doc.createElement("p");
+            if (line) p.textContent = line;
+            else p.append(doc.createElement("br"));
+            return p;
+          });
+          if (hasChip) {
+            ed.append?.(...paragraphs);
+          } else {
+            ed.replaceChildren(...paragraphs);
+          }
         }
         if (sel && typeof doc.createRange === "function") {
           const endRange = doc.createRange();
-          endRange.selectNodeContents(ed);
+          endRange.selectNodeContents(lastPara ?? ed);
           endRange.collapse(false);
           sel.removeAllRanges();
           sel.addRange(endRange);
@@ -814,6 +944,9 @@ export function setEditorElementText(
     }
   }
   return true;
+  } finally {
+    internalEditorWriteDepth--;
+  }
 }
 
 export type SilentComposerMode = "send" | "probe";
@@ -1038,6 +1171,9 @@ export default definePlugin({
         }
       }
       if (route.conversationId) knownSidebarConvIds.add(route.conversationId);
+      if (activeSilentShell && !activeSilentShell.isConnected) {
+        releaseAllSilentTokens();
+      }
       lastRouteChangeAt = Date.now();
       ctx.emit("gemini:route", { route, prev });
     }
@@ -1138,10 +1274,16 @@ export default definePlugin({
           "aria-disabled",
           "aria-busy",
           "aria-label",
+          "aria-pressed",
+          "aria-expanded",
+          "contenteditable",
+          "data-state",
           "data-test-id",
           "data-testid",
           "fonticon",
           "data-mat-icon-name",
+          "inert",
+          "open",
         ],
       });
       ctx.cleanup(() => {
@@ -1218,7 +1360,7 @@ export default definePlugin({
       }
       const nowMs = Date.now();
       const curHref = typeof location !== "undefined" ? location.href : "";
-      const ttlMs = cachedGenState.active || sawSubagentsInTurn || lastSubagentsRunningAt > 0 ? 180 : 600;
+      const ttlMs = cachedGenState.active || sawSubagentsInTurn || lastSubagentsRunningAt > 0 ? 180 : 220;
       if (!genStateDirty && curHref === cachedGenHref && nowMs - cachedGenAt <= ttlMs) {
         return cachedGenState;
       }
@@ -1902,7 +2044,10 @@ export default definePlugin({
     // Gemini also opens short processSession requests that are not replies (e.g. on page load). Only a
     // request that starts right after you send, or while a reply is on screen, is treated as a reply.
     let sentAt = 0;
-    const onSend = () => (sentAt = Date.now());
+    const onSend = () => {
+      sentAt = Date.now();
+      genStateDirty = true;
+    };
 
     // Clear composer focus right after a prompt is submitted so the box returns to its default
     // unfocused state immediately instead of lingering in focused state for 2-6s (across Gemini's
@@ -1921,7 +2066,13 @@ export default definePlugin({
     let postSendBlurSeq = 0;
     let postSendUserReengaged = false;
     const postSendBlurTimers = new Set<ReturnType<typeof setTimeout>>();
+    const postSendAwaitClearTimers = new Set<ReturnType<typeof setTimeout>>();
+    const clearPostSendAwaitClearTimers = () => {
+      for (const t of postSendAwaitClearTimers) clearTimeout(t);
+      postSendAwaitClearTimers.clear();
+    };
     const clearPostSendBlurTimers = () => {
+      clearPostSendAwaitClearTimers();
       for (const t of postSendBlurTimers) clearTimeout(t);
       postSendBlurTimers.clear();
       delete document.documentElement?.dataset?.ggppPostSendBlur;
@@ -1929,11 +2080,12 @@ export default definePlugin({
     ctx.cleanup(clearPostSendBlurTimers);
 
     const isRewritingBeforeSend = () =>
-      document.documentElement?.dataset?.ggppRewriting === "1";
+      document.documentElement?.dataset?.ggppRewriting === "1" || isInternalEditorWriteActive();
 
     const performComposerBlur = (allowWhileEditorNonEmpty = false) => {
       if (isRewritingBeforeSend()) return;
       const ed = editor();
+      if (ed && !allowWhileEditorNonEmpty && hasComposerEditorContent(ed)) return;
       const comp = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
       const active = document.activeElement as HTMLElement | null;
       if (active && comp?.contains(active) && !active.closest("#ggpp-layer")) {
@@ -1943,7 +2095,6 @@ export default definePlugin({
         }
       }
       if (!ed) return;
-      if (!allowWhileEditorNonEmpty && extractEditorText(ed).trim().length > 0) return;
       try {
         const sel = window.getSelection?.();
         if (
@@ -1986,6 +2137,28 @@ export default definePlugin({
       }
     }
 
+    // Never arm `ggppPostSendBlur` or remove selection/focus synchronously during capture-phase
+    // `Enter` / `Send` click dispatch (before Gemini's target/bubble submit & Lexical clear microtasks
+    // run). Wait until Gemini actually empties the composer before locking out post-send re-focus.
+    const scheduleBlurWhenComposerClears = () => {
+      clearPostSendAwaitClearTimers();
+      const seq = ++postSendBlurSeq;
+      postSendUserReengaged = false;
+      for (const delay of [24, 60, 120, 220, 360, 540, 760]) {
+        const timer = setTimeout(() => {
+          postSendAwaitClearTimers.delete(timer);
+          if (ctx.signal.aborted || seq !== postSendBlurSeq || postSendUserReengaged || isRewritingBeforeSend()) {
+            return;
+          }
+          const ed = editor();
+          if (ed && hasComposerEditorContent(ed)) return;
+          clearPostSendAwaitClearTimers();
+          blurComposer();
+        }, delay);
+        postSendAwaitClearTimers.add(timer);
+      }
+    };
+
     document.addEventListener(
       "focusin",
       (e) => {
@@ -2001,7 +2174,7 @@ export default definePlugin({
         const ed = editor();
         const comp = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         if (!comp?.contains(t)) return;
-        if (ed && extractEditorText(ed).trim().length > 0) return;
+        if (ed && hasComposerEditorContent(ed)) return;
         t.blur?.();
         performComposerBlur(false);
       },
@@ -2011,7 +2184,7 @@ export default definePlugin({
     document.addEventListener(
       "pointerdown",
       (e) => {
-        if (!e.isTrusted || postSendBlurTimers.size === 0) return;
+        if (!e.isTrusted || (postSendBlurTimers.size === 0 && postSendAwaitClearTimers.size === 0)) return;
         const t = eventElement(e.target);
         if (!t || t.closest?.(SEL.sendButton)) return;
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
@@ -2026,18 +2199,21 @@ export default definePlugin({
     document.addEventListener(
       "keydown",
       (e) => {
+        const edNow = editor();
         if (
           e.isTrusted &&
-          postSendBlurTimers.size > 0 &&
           e.key !== "Enter" &&
           e.key !== "Shift" &&
           e.key !== "Control" &&
           e.key !== "Meta" &&
           e.key !== "Alt" &&
-          editor()?.contains(e.target as Node)
+          edNow?.contains(e.target as Node)
         ) {
-          postSendUserReengaged = true;
-          clearPostSendBlurTimers();
+          bumpEditorWriteEpoch(edNow);
+          if (postSendBlurTimers.size > 0 || postSendAwaitClearTimers.size > 0) {
+            postSendUserReengaged = true;
+            clearPostSendBlurTimers();
+          }
         }
         if (
           e.key === "Enter" &&
@@ -2047,15 +2223,11 @@ export default definePlugin({
           !e.metaKey &&
           !e.isComposing &&
           e.keyCode !== 229 &&
-          editor()?.contains(e.target as Node)
+          edNow?.contains(e.target as Node)
         ) {
           onSend();
-          if (!isMentionMenuOpenNow()) {
-            queueMicrotask(() => {
-              if (!ctx.signal.aborted && !isRewritingBeforeSend()) {
-                blurComposer();
-              }
-            });
+          if (!isMentionMenuOpenNow() && !isRewritingBeforeSend()) {
+            scheduleBlurWhenComposerClears();
           }
         }
       },
@@ -2067,11 +2239,9 @@ export default definePlugin({
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEL.sendButton);
         if (btn && isActionableSendButton(btn)) {
           onSend();
-          queueMicrotask(() => {
-            if (!ctx.signal.aborted && !isRewritingBeforeSend()) {
-              blurComposer();
-            }
-          });
+          if (!isRewritingBeforeSend()) {
+            scheduleBlurWhenComposerClears();
+          }
         }
       },
       { capture: true, signal: ctx.signal },
@@ -2234,7 +2404,12 @@ export default definePlugin({
             (c): c is HTMLElement =>
               c instanceof HTMLElement && !c.hasAttribute("data-ggpp-silent-mask") && c.contains(ed),
           ) ?? null;
-        if (shell) return { shell, host: dockForm };
+        if (shell) {
+          // Mount the snapshot mask outside React 19's `<form>` fiber children (while staying
+          // inside `[data-chat-composer-dock]` so StyleX/dock selectors preserve 0px layout shift).
+          const host = dockForm.parentElement instanceof HTMLElement ? dockForm.parentElement : dockForm;
+          return { shell, host };
+        }
       }
       const legacyShell = ed.closest<HTMLElement>("input-area-v2") ?? ed.closest<HTMLElement>(".input-area");
       if (legacyShell?.parentElement) {
@@ -2414,7 +2589,7 @@ export default definePlugin({
         onSend();
         ctx.emit("gemini:send");
         btn.click();
-        blurComposer();
+        scheduleBlurWhenComposerClears();
         return true;
       },
       isGenerating: () => generating || endTimer !== undefined,

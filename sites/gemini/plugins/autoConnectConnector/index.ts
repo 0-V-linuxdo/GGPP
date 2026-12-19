@@ -739,8 +739,17 @@ export default definePlugin({
         recordDiscovered(after);
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         clearMentionProbe(editor, gemini);
+        let retriedClear = false;
+        for (let step = 0; step < 8; step++) {
+          await new Promise<void>((r) => ctx.setTimeout(r, 40));
+          const left = (gemini?.editorText?.() ?? editor.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+          if (!left) break;
+          if (!retriedClear && step >= 2) {
+            retriedClear = true;
+            clearMentionProbe(editor, gemini);
+          }
+        }
         gemini?.blurComposer?.();
-        await new Promise<void>((r) => ctx.setTimeout(r, 40));
         return after.length;
       } catch {
         return immediate.length;

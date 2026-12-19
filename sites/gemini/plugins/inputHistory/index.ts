@@ -243,6 +243,17 @@ export default definePlugin({
       return up ? rect.top - box.top < line * 0.8 : box.bottom - rect.bottom < line * 0.8;
     }
 
+    const isProgrammaticSendOrBlurActive = () => {
+      const ds = document.documentElement?.dataset;
+      return Boolean(
+        ds?.ggppRewriting === "1" ||
+          ds?.ggppAcSending === "1" ||
+          ds?.ggppCiSending === "1" ||
+          ds?.ggppSilentComposer ||
+          ds?.ggppPostSendBlur === "1",
+      );
+    };
+
     function onKey(e: KeyboardEvent) {
       if (e.isComposing || e.keyCode === 229) return;
       if (cursor < 0 && e.key !== "Enter" && e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -253,7 +264,7 @@ export default definePlugin({
         e.key === "Escape" &&
         cursor >= 0 &&
         !modalOpen &&
-        document.documentElement.dataset.ggppRewriting !== "1" &&
+        !isProgrammaticSendOrBlurActive() &&
         !isMentionPopupOpen(document) &&
         !e.ctrlKey &&
         !e.metaKey &&
@@ -276,7 +287,7 @@ export default definePlugin({
       if (cursor >= 0 && Date.now() < settleUntil && /^(Home|End|ArrowLeft|ArrowRight)$/.test(e.key)) userMovedCaret = true;
 
       if (e.key === "Escape" && cursor >= 0 && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
-        if (modalOpen) return;
+        if (modalOpen || isProgrammaticSendOrBlurActive()) return;
         e.preventDefault();
         e.stopPropagation();
         restoreDraft();
@@ -311,7 +322,7 @@ export default definePlugin({
       if (
         cursor < 0 ||
         modalOpen ||
-        document.documentElement.dataset.ggppRewriting === "1" ||
+        isProgrammaticSendOrBlurActive() ||
         isMentionPopupOpen(document)
       ) {
         return;
@@ -339,11 +350,12 @@ export default definePlugin({
     document.addEventListener(
       "focusout",
       (e) => {
-        if (cursor < 0 || !gemini.editor()?.contains(e.target as Node)) return;
+        if (cursor < 0 || isProgrammaticSendOrBlurActive() || !gemini.editor()?.contains(e.target as Node)) return;
         const fe = e as FocusEvent;
         const viaEsc = Date.now() - escAt < 500;
         if (!viaEsc && (fe.relatedTarget || Date.now() - pointerAt < 400)) return;
         setTimeout(() => {
+          if (cursor < 0 || isProgrammaticSendOrBlurActive()) return;
           if (!viaEsc && Date.now() - windowBlurAt < 150) return;
           const active = document.activeElement;
           if (!viaEsc && active && active !== document.body && !gemini.editor()?.contains(active)) return;
@@ -357,7 +369,7 @@ export default definePlugin({
     document.addEventListener(
       "input",
       (e) => {
-        if (cursor < 0 || (e as InputEvent).isComposing) return;
+        if (cursor < 0 || (e as InputEvent).isComposing || isProgrammaticSendOrBlurActive()) return;
         const ed = gemini.editor();
         if (!ed?.contains(e.target as Node)) return;
         if (normalize(gemini.editorText()) !== normalize(shown)) {
@@ -374,8 +386,9 @@ export default definePlugin({
       },
       { capture: true, signal: ctx.signal },
     );
-    // Send button clicks.
-    document.addEventListener(
+    // Send button clicks (register on `window` capture so `AutoConnectors` / `CustomInstructions`
+    // `document` capture `stopImmediatePropagation()` never leaves `cursor >= 0` across send!).
+    window.addEventListener(
       "click",
       (e) => {
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
@@ -383,6 +396,7 @@ export default definePlugin({
       },
       { capture: true, signal: ctx.signal },
     );
+    ctx.on("gemini:send", () => capture());
     ctx.on("gemini:route", () => endBrowsing());
     ctx.on("gemini:response-start", commit);
     ctx.on("gemini:stream-start", commit);

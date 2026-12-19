@@ -465,6 +465,49 @@ export default definePlugin({
 
     // ---------- queueing ----------
 
+    const normQueueText = (s: string) =>
+      s
+        .replace(/\r\n?/g, "\n")
+        .replace(/\u00a0/g, " ")
+        .replace(/[\u200b-\u200d\ufeff]/g, "")
+        .replace(/^[ \t]+$/gm, "")
+        .trim();
+
+    const composerHasTextOrChips = () => {
+      if (normQueueText(gemini.editorText()).length > 0) return true;
+      const ed = gemini.editor();
+      return Boolean(ed?.querySelector?.("[data-at-mention-chip], .query-mention-chip"));
+    };
+
+    let pendingEnqueueClear: Promise<void> | null = null;
+    let lastQueuedTextNorm = "";
+    let lastQueuedAt = 0;
+
+    const clearComposerAfterEnqueue = (blurAfter: boolean) => {
+      gemini.setEditorText("");
+      if (!composerHasTextOrChips()) {
+        if (blurAfter) gemini.blurComposer?.();
+        return;
+      }
+      const task = (async () => {
+        let retried = false;
+        const deadline = Date.now() + 360;
+        while (Date.now() < deadline && composerHasTextOrChips()) {
+          await sleep(25);
+          if (!retried && composerHasTextOrChips() && deadline - Date.now() <= 240) {
+            retried = true;
+            gemini.setEditorText("");
+          }
+        }
+        if (blurAfter && !composerHasTextOrChips()) {
+          gemini.blurComposer?.();
+        }
+      })();
+      pendingEnqueueClear = task.finally(() => {
+        if (pendingEnqueueClear === task) pendingEnqueueClear = null;
+      });
+    };
+
     function enqueueComposerDraft(e: Event, opts: { openCountdown?: boolean } = {}) {
       if (sending) {
         e.preventDefault();
@@ -482,6 +525,8 @@ export default definePlugin({
         ui.toast({ title: "Queue is full", body: `At most ${MAX_ITEMS} messages can wait in one chat.`, icon: I.list });
         return;
       }
+      lastQueuedTextNorm = normQueueText(text);
+      lastQueuedAt = Date.now();
       if (!hasAtt) {
         const id = uid("q");
         setList(k, [
@@ -494,10 +539,13 @@ export default definePlugin({
             at: Date.now(),
           },
         ]);
-        gemini.setEditorText("");
         if (quote) clearComposerNativeQuote(gemini.composer());
-        if (opts.openCountdown) openCountdownModal(k, id);
-        else gemini.blurComposer?.();
+        if (opts.openCountdown) {
+          clearComposerAfterEnqueue(false);
+          openCountdownModal(k, id);
+        } else {
+          clearComposerAfterEnqueue(true);
+        }
         return;
       }
       void (async () => {
@@ -519,12 +567,15 @@ export default definePlugin({
             attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
           },
         ]);
-        gemini.setEditorText("");
         clearComposerAttachments();
         if (quote) clearComposerNativeQuote(gemini.composer());
         stagedFiles = [];
-        if (opts.openCountdown) openCountdownModal(k, id);
-        else gemini.blurComposer?.();
+        if (opts.openCountdown) {
+          clearComposerAfterEnqueue(false);
+          openCountdownModal(k, id);
+        } else {
+          clearComposerAfterEnqueue(true);
+        }
       })();
     }
 
@@ -609,7 +660,18 @@ export default definePlugin({
       stoppedAt = 0;
       paused.delete(resolveKey(k));
       render();
-      const draft = gemini.editorText().trim();
+      if (pendingEnqueueClear) {
+        await pendingEnqueueClear;
+      }
+      const rawDraftSnapshot = gemini.editorText().trim();
+      const rawDraftNorm = normQueueText(rawDraftSnapshot);
+      const isStaleQueuedResidue =
+        Boolean(rawDraftNorm) &&
+        (rawDraftNorm === normQueueText(it.text) ||
+          (Boolean(lastQueuedTextNorm) &&
+            Date.now() - lastQueuedAt < 4000 &&
+            (rawDraftNorm === lastQueuedTextNorm || lastQueuedTextNorm.startsWith(rawDraftNorm))));
+      const draft = isStaleQueuedResidue ? "" : rawDraftSnapshot;
       const m = models();
       const before = cleanModelName(m?.current());
       const wantedModel = cleanModelName(it.model);
@@ -854,28 +916,40 @@ export default definePlugin({
           ak,
           list(ak).filter((x) => x.id !== curItem.id),
         );
-        const clearWaitEnd = Date.now() + 450;
+        const clearWaitEnd = Date.now() + 500;
         while (Date.now() < clearWaitEnd && normEditorText(gemini.editorText())) {
           await sleep(20);
         }
+        const draftNorm = normEditorText(draft);
+        const shouldRestoreDraft =
+          Boolean(draftNorm) &&
+          draftNorm !== expectedSendText &&
+          draftNorm !== normEditorText(curItem.text);
         // Gemini empties the box asynchronously when it sends (including live Steer); wait for it to clear before restoring the user's draft.
-        if (draft && draft !== sendText.trim() && draft !== curItem.text.trim()) {
+        if (shouldRestoreDraft) {
           if (key() === ak && !normEditorText(gemini.editorText())) {
             gemini.setEditorText(draft);
             if (isLexicalEditor()) {
-              const expectedDraft = normEditorText(draft);
-              await until(() => normEditorText(gemini.editorText()) === expectedDraft, 260);
+              await until(() => normEditorText(gemini.editorText()) === draftNorm, 260);
             }
           } else {
             void (async () => {
-              await until(() => key() !== ak || !gemini.editorText().trim(), 3000);
+              await until(() => key() !== ak || !normEditorText(gemini.editorText()), 3000);
               await sleep(120);
-              if (!sending && key() === ak && !gemini.editorText().trim()) {
+              if (!sending && key() === ak && !normEditorText(gemini.editorText())) {
                 gemini.setEditorText(draft);
               }
             })();
           }
         } else {
+          const curUsersAfter = contentUsers();
+          const hasMountedNewTurn =
+            curUsersAfter.length > prevCount ||
+            (curUsersAfter.length > 0 && curUsersAfter[curUsersAfter.length - 1] !== prevLastUser);
+          if (key() === ak && composerHasTextOrChips() && hasMountedNewTurn) {
+            gemini.setEditorText("");
+            await until(() => !composerHasTextOrChips(), 320);
+          }
           const collapseEnd = Date.now() + 420;
           while (Date.now() < collapseEnd && !normEditorText(gemini.editorText()) && gemini.isComposerExpandedEmpty?.()) {
             await sleep(20);

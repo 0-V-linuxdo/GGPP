@@ -120,7 +120,11 @@ export default definePlugin({
       const compBefore = gemini.composer();
       const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
       const quoteBeforeSend = hadNativeQuote ? readComposerNativeQuote(compBefore) : "";
-      const prevUserCount = gemini.qa(gemini.SEL.userQuery).length;
+      const contentUsers = () =>
+        gemini.qa(gemini.SEL.userQuery).filter((u) => gemini.hasUserPromptContent(u));
+      const prevUsers = contentUsers();
+      const prevUserCount = prevUsers.length;
+      const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
       const wasGeneratingBefore = gemini.isGenerating();
       const ed = gemini.editor();
       const isLexical =
@@ -134,6 +138,15 @@ export default definePlugin({
           .replace(/^[ \t]+$/gm, "")
           .trim();
       const hasEditorText = () => norm(gemini.editorText()).length > 0;
+      const hasNewSubmittedTurn = () => {
+        const curUsers = contentUsers();
+        return (
+          curUsers.length > prevUserCount ||
+          (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser)
+        );
+      };
+      const hasSendBeenAccepted = () =>
+        !hasEditorText() || hasNewSubmittedTurn() || (!wasGeneratingBefore && gemini.isGenerating());
       const expectedExpanded = norm(expanded);
       if (!isLexical) {
         gemini.setEditorText(expanded);
@@ -177,8 +190,16 @@ export default definePlugin({
           delete document.documentElement.dataset.ggppRewriting;
           bypass = true;
           document.documentElement.dataset.ggppCiSending = "1";
-          let sent = gemini.send();
-          if (!sent && isLexical && ed) {
+          const clicked = gemini.send();
+          let accepted = false;
+          if (clicked) {
+            const clickAcceptEnd = Date.now() + (isLexical ? 520 : 650);
+            while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
+              await sleep(25);
+            }
+            accepted = hasSendBeenAccepted();
+          }
+          if (!accepted && isLexical && ed) {
             ed.focus?.();
             ed.dispatchEvent(
               new KeyboardEvent("keydown", {
@@ -190,37 +211,55 @@ export default definePlugin({
                 cancelable: true,
               }),
             );
-            const enterEnd = Date.now() + 500;
-            while (Date.now() < enterEnd && hasEditorText() && !gemini.isGenerating()) {
-              await sleep(40);
+            const enterEnd = Date.now() + 1100;
+            while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
+              await sleep(35);
             }
-            sent = !hasEditorText() || gemini.isGenerating();
+            accepted = hasSendBeenAccepted();
           }
           delete document.documentElement.dataset.ggppCiSending;
           bypass = false;
+          const sent = accepted;
           if (!sent) {
-            if (isLexical && hasEditorText()) {
-              gemini.setEditorText("");
-              const clearEnd = Date.now() + 500;
-              while (Date.now() < clearEnd && hasEditorText()) {
-                await sleep(30);
+            if (sendSeq === mySeq && !hasSendBeenAccepted()) {
+              if (hasEditorText()) {
+                gemini.setEditorText("");
+                const clearEnd = Date.now() + 500;
+                while (Date.now() < clearEnd && hasEditorText()) {
+                  await sleep(30);
+                }
               }
-            }
-            gemini.setEditorText(raw);
-            if (isLexical) {
-              const expectedRaw = norm(raw);
-              const restoreEnd = Date.now() + 320;
-              while (Date.now() < restoreEnd && norm(gemini.editorText()) !== expectedRaw) {
-                await sleep(25);
+              if (!hasSendBeenAccepted()) {
+                gemini.setEditorText(raw);
+                if (isLexical) {
+                  const expectedRaw = norm(raw);
+                  const restoreEnd = Date.now() + 320;
+                  while (Date.now() < restoreEnd && norm(gemini.editorText()) !== expectedRaw) {
+                    await sleep(25);
+                  }
+                }
               }
             }
             await waitPaintFrame();
             endSilent?.();
-            ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I.scroll });
+            if (!hasSendBeenAccepted()) {
+              ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I.scroll });
+            }
           } else {
             const acceptEnd = Date.now() + 600;
             while (Date.now() < acceptEnd && hasEditorText()) {
               await sleep(20);
+            }
+            if (
+              sendSeq === mySeq &&
+              hasEditorText() &&
+              (hasNewSubmittedTurn() || (!wasGeneratingBefore && gemini.isGenerating()))
+            ) {
+              gemini.setEditorText("");
+              const wipeEnd = Date.now() + 360;
+              while (Date.now() < wipeEnd && hasEditorText()) {
+                await sleep(25);
+              }
             }
             const dismissResidualQuote = () => {
               if (sendSeq !== mySeq || hasEditorText()) return;
