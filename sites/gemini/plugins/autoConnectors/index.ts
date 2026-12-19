@@ -118,12 +118,25 @@ export function findMentionItemForConnector(
   for (const popup of popups) {
     if (!isOverlayElementVisible(popup, checkVisible) || !isMentionPopup(popup, true)) continue;
     const rows = Array.from(popup.querySelectorAll<HTMLElement>(MENTION_ITEM_SEL));
+    let proxyFallback: HTMLElement | null = null;
     for (const row of rows) {
-      if (row.classList?.contains("ggpp-bm-proxy-row") || row.closest?.(".ggpp-bm-actions")) continue;
+      if (row.closest?.(".ggpp-bm-actions")) continue;
       if ((row as HTMLButtonElement).disabled || row.getAttribute?.("aria-disabled") === "true") continue;
+      if (row.classList?.contains("ggpp-bm-proxy-row")) {
+        if (!proxyFallback) {
+          const proxyLabel = (row.querySelector?.(".ggpp-bm-proxy-label")?.textContent ?? "")
+            .replace(/^@+/, "")
+            .replace(/\s+/g, " ")
+            .trim()
+            .toLowerCase();
+          if (proxyLabel === target) proxyFallback = row;
+        }
+        continue;
+      }
       const label = extractItemLabel(row).replace(/^@+/, "").replace(/\s+/g, " ").trim().toLowerCase();
       if (label === target) return row;
     }
+    if (proxyFallback) return proxyFallback;
   }
   return null;
 }
@@ -585,7 +598,7 @@ export default definePlugin({
         discoverNow();
       }, 300);
     };
-    const MO_SKIP_EDITOR_SEL = "[data-lexical-editor], rich-textarea, .ql-editor";
+    const MO_SKIP_EDITOR_SEL = "[data-ggpp-silent-mask], [data-lexical-editor], rich-textarea, .ql-editor";
     const mo = new MutationObserver((records) => {
       let hasNonEditorMutation = false;
       for (const r of records) {
@@ -646,6 +659,20 @@ export default definePlugin({
       e.stopImmediatePropagation();
       inFlight = true;
       const mySeq = ++sendSeq;
+      const endSilent = gemini.beginSilentComposer?.("send");
+      const waitPaintFrame = () =>
+        new Promise<void>((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            resolve();
+          };
+          if (typeof requestAnimationFrame === "function" && !document.hidden) {
+            requestAnimationFrame(() => finish());
+          }
+          window.setTimeout(finish, 34);
+        });
       document.documentElement.dataset.ggppRewriting = "1";
       const compBefore = gemini.composer();
       const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
@@ -656,13 +683,14 @@ export default definePlugin({
       const isLexical =
         !!ed?.hasAttribute?.("data-lexical-editor") ||
         (ed?.getAttribute?.("data-test-id") === "prompt-input" && !!ed?.closest?.("[data-chat-composer-dock]"));
-      const hasEditorText = () => normEditorText(gemini.editorText()).length > 0;
-      if (!isLexical) {
+      const hasEditorText = () =>
+        normEditorText(gemini.editorText()).length > 0 || readEditorChipNames(gemini.editor()).length > 0;
+      if (!ed) {
         gemini.setEditorText(expanded);
       }
       void (async () => {
         try {
-          if (isLexical && ed) {
+          if (ed) {
             await bindLexicalConnectors({
               editor: ed,
               raw,
@@ -710,6 +738,15 @@ export default definePlugin({
               }
             }
             gemini.setEditorText(rawDraft);
+            if (isLexical) {
+              const expectedDraft = normEditorText(rawDraft);
+              const restoreEnd = Date.now() + 320;
+              while (Date.now() < restoreEnd && normEditorText(gemini.editorText()) !== expectedDraft) {
+                await sleep(25);
+              }
+            }
+            await waitPaintFrame();
+            endSilent?.();
             ui.toast({
               title: isZhLocale() ? "自动附带连接器发送失败" : "Couldn't send with auto connectors",
               body: isZhLocale() ? "发送按钮未在超时前就绪，已恢复原文本。" : "Send button did not become ready in time.",
@@ -717,24 +754,24 @@ export default definePlugin({
             });
           } else {
             const acceptEnd = Date.now() + 600;
-            while (
-              Date.now() < acceptEnd &&
-              hasEditorText() &&
-              gemini.qa(gemini.SEL.userQuery).length <= prevUserCount &&
-              (wasGeneratingBefore || !gemini.isGenerating())
-            ) {
-              await sleep(30);
+            while (Date.now() < acceptEnd && hasEditorText()) {
+              await sleep(20);
+            }
+            const dismissResidualQuote = () => {
+              if (sendSeq !== mySeq || hasEditorText()) return;
+              const compNow = gemini.composer();
+              if (!findComposerNativeQuoteEl(compNow)) return;
+              if (quoteBeforeSend && readComposerNativeQuote(compNow) !== quoteBeforeSend) return;
+              clearComposerNativeQuote(compNow);
+              gemini.blurComposer?.();
+            };
+            if (hadNativeQuote) {
+              dismissResidualQuote();
             }
             gemini.blurComposer?.();
+            await waitPaintFrame();
+            endSilent?.();
             if (hadNativeQuote) {
-              const dismissResidualQuote = () => {
-                if (sendSeq !== mySeq || hasEditorText()) return;
-                const compNow = gemini.composer();
-                if (!findComposerNativeQuoteEl(compNow)) return;
-                if (quoteBeforeSend && readComposerNativeQuote(compNow) !== quoteBeforeSend) return;
-                clearComposerNativeQuote(compNow);
-                gemini.blurComposer?.();
-              };
               await sleep(60);
               dismissResidualQuote();
               window.setTimeout(dismissResidualQuote, 240);
@@ -742,6 +779,7 @@ export default definePlugin({
             }
           }
         } finally {
+          endSilent?.();
           delete document.documentElement.dataset.ggppRewriting;
           delete document.documentElement.dataset.ggppAcSending;
           bypass = false;

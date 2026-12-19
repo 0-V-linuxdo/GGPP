@@ -816,6 +816,7 @@ export default definePlugin({
       }
 
       probing = true;
+      const endSilent = gemini.beginSilentComposer?.("probe");
       try {
         const isLexicalEditor = editor.hasAttribute?.("data-lexical-editor") ?? false;
         editor.focus();
@@ -849,7 +850,9 @@ export default definePlugin({
         const after = harvestNativeMentionPopups();
         if (after.length > 0) persistCatalog(after, true);
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true }));
-        if (isLexicalEditor) {
+        if (isLexicalEditor && typeof gemini.setEditorText === "function") {
+          gemini.setEditorText("");
+        } else if (isLexicalEditor) {
           const selectEditorAll = () => {
             document.execCommand?.("selectAll", false);
             const sel = window.getSelection?.();
@@ -861,38 +864,21 @@ export default definePlugin({
             }
           };
           selectEditorAll();
+          let delHandled = false;
           try {
-            editor.dispatchEvent(
-              new InputEvent("beforeinput", {
-                bubbles: true,
-                cancelable: true,
-                inputType: "deleteContentBackward",
-              }),
-            );
+            const delEvt = new InputEvent("beforeinput", {
+              bubbles: true,
+              cancelable: true,
+              inputType: "deleteContentBackward",
+            });
+            editor.dispatchEvent(delEvt);
+            delHandled = delEvt.defaultPrevented;
           } catch {
-            /* ignore */
+            delHandled = false;
           }
-          if ((editor.textContent ?? "").trim() === "@") {
+          if (!delHandled && (editor.textContent ?? "").trim() === "@") {
             selectEditorAll();
             document.execCommand?.("delete", false);
-          }
-          if ((editor.textContent ?? "").trim() === "@") {
-            selectEditorAll();
-            editor.dispatchEvent(
-              new KeyboardEvent("keydown", { key: "Backspace", code: "Backspace", bubbles: true, cancelable: true }),
-            );
-            try {
-              editor.dispatchEvent(
-                new InputEvent("beforeinput", {
-                  bubbles: true,
-                  cancelable: true,
-                  inputType: "insertReplacementText",
-                  data: "",
-                }),
-              );
-            } catch {
-              /* ignore */
-            }
           }
         } else {
           document.execCommand?.("selectAll", false);
@@ -902,6 +888,7 @@ export default definePlugin({
             editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
           }
         }
+        await new Promise<void>((r) => ctx.setTimeout(r, 40));
         return after.length;
       } catch {
         return 0;
@@ -921,7 +908,10 @@ export default definePlugin({
             /* ignore */
           }
           updateForInput(prevInput, true);
+        } else {
+          gemini.blurComposer?.();
         }
+        endSilent?.();
       }
     };
 

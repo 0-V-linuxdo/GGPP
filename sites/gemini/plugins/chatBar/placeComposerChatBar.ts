@@ -8,10 +8,36 @@
 
 const MODE_BUTTON = "[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']";
 
-type QueryRoot = { querySelector: (sel: string) => Element | null };
+type QueryRoot = {
+  querySelector: (sel: string) => Element | null;
+  querySelectorAll?: (sel: string) => Iterable<Element>;
+};
+
+function isInsideSilentMask(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  return Boolean(
+    (el as HTMLElement).hasAttribute?.("data-ggpp-silent-mask") ||
+      el.closest?.("[data-ggpp-silent-mask]"),
+  );
+}
+
+function queryFirstNonMask<T extends HTMLElement = HTMLElement>(
+  root: QueryRoot | null | undefined,
+  sel: string,
+): T | null {
+  if (!root) return null;
+  if (typeof root.querySelectorAll === "function") {
+    for (const el of Array.from(root.querySelectorAll(sel))) {
+      if (!isInsideSilentMask(el)) return el as T;
+    }
+    return null;
+  }
+  const first = root.querySelector(sel) as T | null;
+  return isInsideSilentMask(first) ? null : first;
+}
 
 function modeHost(root: QueryRoot | null | undefined): HTMLElement | null {
-  const mode = root?.querySelector(MODE_BUTTON) as HTMLElement | null;
+  const mode = queryFirstNonMask(root, MODE_BUTTON);
   if (!mode) return null;
   return (mode.closest("bard-mode-switcher") ?? mode.closest(".model-picker-container") ?? mode) as HTMLElement;
 }
@@ -54,8 +80,8 @@ export function placeComposerChatBar(
   const sendIcon = composer.querySelector<HTMLElement>("gem-icon-button.send-button");
   const sendBtn = sendBox?.querySelector<HTMLElement>("button") ?? sendIcon?.querySelector<HTMLElement>("button");
   let trailing =
-    composer.querySelector<HTMLElement>(".trailing-actions-wrapper") ??
-    composer.querySelector<HTMLElement>("[class*='trailing-actions']") ??
+    queryFirstNonMask(composer, ".trailing-actions-wrapper") ??
+    queryFirstNonMask(composer, "[class*='trailing-actions']") ??
     sendBtn?.parentElement ??
     sendBox ??
     sendIcon ??
@@ -64,7 +90,7 @@ export function placeComposerChatBar(
   // React + StyleX Island composer (`[data-chat-composer-dock] > ... > form > div` 3-col grid: [+, editor, trailing])
   if (!trailing) {
     const form = composer.matches?.("form") ? composer : composer.querySelector<HTMLElement>("form");
-    const grid = form?.querySelector<HTMLElement>(":scope > div") ?? null;
+    const grid = queryFirstNonMask(form, ":scope > div");
     const islandActionBtn = form?.querySelector<HTMLElement>(
       "button[data-test-id='stop-button'], button[type='submit'], button[aria-label='Dictate'], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送']",
     );

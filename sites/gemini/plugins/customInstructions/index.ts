@@ -102,6 +102,20 @@ export default definePlugin({
       e.stopImmediatePropagation();
       inFlight = true;
       const mySeq = ++sendSeq;
+      const endSilent = gemini.beginSilentComposer?.("send");
+      const waitPaintFrame = () =>
+        new Promise<void>((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            resolve();
+          };
+          if (typeof requestAnimationFrame === "function" && !document.hidden) {
+            requestAnimationFrame(() => finish());
+          }
+          window.setTimeout(finish, 34);
+        });
       document.documentElement.dataset.ggppRewriting = "1";
       const compBefore = gemini.composer();
       const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
@@ -193,27 +207,36 @@ export default definePlugin({
               }
             }
             gemini.setEditorText(raw);
+            if (isLexical) {
+              const expectedRaw = norm(raw);
+              const restoreEnd = Date.now() + 320;
+              while (Date.now() < restoreEnd && norm(gemini.editorText()) !== expectedRaw) {
+                await sleep(25);
+              }
+            }
+            await waitPaintFrame();
+            endSilent?.();
             ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I.scroll });
           } else {
             const acceptEnd = Date.now() + 600;
-            while (
-              Date.now() < acceptEnd &&
-              hasEditorText() &&
-              gemini.qa(gemini.SEL.userQuery).length <= prevUserCount &&
-              (wasGeneratingBefore || !gemini.isGenerating())
-            ) {
-              await sleep(30);
+            while (Date.now() < acceptEnd && hasEditorText()) {
+              await sleep(20);
+            }
+            const dismissResidualQuote = () => {
+              if (sendSeq !== mySeq || hasEditorText()) return;
+              const compNow = gemini.composer();
+              if (!findComposerNativeQuoteEl(compNow)) return;
+              if (quoteBeforeSend && readComposerNativeQuote(compNow) !== quoteBeforeSend) return;
+              clearComposerNativeQuote(compNow);
+              gemini.blurComposer?.();
+            };
+            if (hadNativeQuote) {
+              dismissResidualQuote();
             }
             gemini.blurComposer?.();
+            await waitPaintFrame();
+            endSilent?.();
             if (hadNativeQuote) {
-              const dismissResidualQuote = () => {
-                if (sendSeq !== mySeq || hasEditorText()) return;
-                const compNow = gemini.composer();
-                if (!findComposerNativeQuoteEl(compNow)) return;
-                if (quoteBeforeSend && readComposerNativeQuote(compNow) !== quoteBeforeSend) return;
-                clearComposerNativeQuote(compNow);
-                gemini.blurComposer?.();
-              };
               await sleep(60);
               dismissResidualQuote();
               window.setTimeout(dismissResidualQuote, 240);
@@ -221,6 +244,7 @@ export default definePlugin({
             }
           }
         } finally {
+          endSilent?.();
           delete document.documentElement.dataset.ggppRewriting;
           delete document.documentElement.dataset.ggppCiSending;
           bypass = false;

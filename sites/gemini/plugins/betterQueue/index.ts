@@ -614,6 +614,25 @@ export default definePlugin({
       const before = cleanModelName(m?.current());
       const wantedModel = cleanModelName(it.model);
       let switchedModel = false;
+      let endSilent: (() => void) | undefined;
+      const releaseSilent = () => {
+        const fn = endSilent;
+        endSilent = undefined;
+        fn?.();
+      };
+      const waitPaintFrame = () =>
+        new Promise<void>((resolve) => {
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            resolve();
+          };
+          if (typeof requestAnimationFrame === "function" && !document.hidden) {
+            requestAnimationFrame(() => finish());
+          }
+          window.setTimeout(finish, 34);
+        });
       try {
         if (!replying() && m && wantedModel && wantedModel.toLowerCase() !== before.toLowerCase()) {
           switchedModel = await m.pickByName(wantedModel);
@@ -672,9 +691,12 @@ export default definePlugin({
           }
         };
 
+        endSilent = gemini.beginSilentComposer?.("send");
         await fillComposerText();
         if (files.length && !(await attachFilesToComposer(files))) {
           gemini.setEditorText(draft);
+          await waitPaintFrame();
+          releaseSilent();
           paused.add(resolveKey(k));
           ui.toast({ title: "Could not re-attach queued file", body: "The queue is paused; press Resume to retry.", icon: I.list });
           return;
@@ -688,6 +710,7 @@ export default definePlugin({
             // 2) In standard Chat mode, stop the active reply without pausing the queue, then send immediately.
             const stopBtn = visibleStopButton();
             if (stopBtn) {
+              releaseSilent();
               internalStopUntil = Date.now() + 8000;
               stopBtn.click();
               await until(() => !visibleStopButton() && !replying(), 5000);
@@ -698,6 +721,8 @@ export default definePlugin({
               const ak = resolveKey(k);
               gemini.setEditorText(draft);
               if (files.length) clearComposerAttachments();
+              await waitPaintFrame();
+              releaseSilent();
               setList(ak, move(list(ak), curItem.id, 0));
               ui.toast({ title: "Moved to top of queue", body: "Sends automatically as soon as this tool step finishes.", icon: I.list });
               return;
@@ -708,6 +733,7 @@ export default definePlugin({
               if (switchedModel) await sleep(250);
             }
             if (key() !== resolveKey(k)) return;
+            if (!endSilent) endSilent = gemini.beginSilentComposer?.("send");
             await fillComposerText();
             if (files.length && !composerHasAttachments()) await attachFilesToComposer(files);
           }
@@ -817,6 +843,8 @@ export default definePlugin({
             gemini.setEditorText(draft);
             if (files.length) clearComposerAttachments();
           }
+          await waitPaintFrame();
+          releaseSilent();
           paused.add(ak);
           ui.toast({ title: "Queued message not sent", body: "Gemini didn't accept it. The queue is paused; press Resume to try again.", icon: I.list });
           return;
@@ -826,23 +854,38 @@ export default definePlugin({
           ak,
           list(ak).filter((x) => x.id !== curItem.id),
         );
+        const clearWaitEnd = Date.now() + 450;
+        while (Date.now() < clearWaitEnd && normEditorText(gemini.editorText())) {
+          await sleep(20);
+        }
         // Gemini empties the box asynchronously when it sends (including live Steer); wait for it to clear before restoring the user's draft.
         if (draft && draft !== sendText.trim() && draft !== curItem.text.trim()) {
-          void (async () => {
-            await until(() => key() !== ak || !gemini.editorText().trim(), 3000);
-            await sleep(120);
-            if (!sending && key() === ak && !gemini.editorText().trim()) {
-              gemini.setEditorText(draft);
+          if (key() === ak && !normEditorText(gemini.editorText())) {
+            gemini.setEditorText(draft);
+            if (isLexicalEditor()) {
+              const expectedDraft = normEditorText(draft);
+              await until(() => normEditorText(gemini.editorText()) === expectedDraft, 260);
             }
-          })();
+          } else {
+            void (async () => {
+              await until(() => key() !== ak || !gemini.editorText().trim(), 3000);
+              await sleep(120);
+              if (!sending && key() === ak && !gemini.editorText().trim()) {
+                gemini.setEditorText(draft);
+              }
+            })();
+          }
         } else {
           gemini.blurComposer?.();
         }
+        await waitPaintFrame();
+        releaseSilent();
         if (switchedModel && m && cleanModelName(curItem.model) && before && before.toLowerCase() !== cleanModelName(curItem.model).toLowerCase() && key() === ak) await m.pickByName(before);
       } catch (e) {
         ctx.log.error("sending a queued message failed", e);
         paused.add(resolveKey(k));
       } finally {
+        releaseSilent();
         if (internalStopUntil > Date.now()) {
           internalStopUntil = Math.min(internalStopUntil, Date.now() + 2000);
         }

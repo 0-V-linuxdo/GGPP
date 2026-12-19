@@ -47,6 +47,7 @@ const QUOTE_ICON_SEL = [
 ].join(", ");
 
 const IGNORED_ANCESTOR_SEL = [
+  "[data-ggpp-silent-mask]",
   "rich-textarea",
   ".ql-editor",
   "[data-lexical-editor='true']",

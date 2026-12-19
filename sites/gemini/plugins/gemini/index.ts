@@ -785,13 +785,21 @@ export function setEditorElementText(
     const expected = norm(targetText);
     if (!ok || (append ? !after.endsWith(norm(text)) : after !== expected)) {
       if (typeof ed.replaceChildren === "function" && doc && typeof doc.createElement === "function") {
-        const paragraphs = targetText.replace(/\r\n?/g, "\n").split("\n").map((line) => {
+        const sourceForParagraphs =
+          append && ed.querySelector?.(EDITOR_MENTION_CHIP_SEL)
+            ? text.replace(/^\r?\n/, "")
+            : targetText;
+        const paragraphs = sourceForParagraphs.replace(/\r\n?/g, "\n").split("\n").map((line) => {
           const p = doc.createElement("p");
           if (line) p.textContent = line;
           else p.append(doc.createElement("br"));
           return p;
         });
-        ed.replaceChildren(...paragraphs);
+        if (append && ed.querySelector?.(EDITOR_MENTION_CHIP_SEL)) {
+          ed.append?.(...paragraphs);
+        } else {
+          ed.replaceChildren(...paragraphs);
+        }
         if (sel && typeof doc.createRange === "function") {
           const endRange = doc.createRange();
           endRange.selectNodeContents(ed);
@@ -806,6 +814,91 @@ export function setEditorElementText(
     }
   }
   return true;
+}
+
+export type SilentComposerMode = "send" | "probe";
+
+const SILENT_COMPOSER_STYLE_ID = "ggpp-silent-composer-style";
+const SILENT_COMPOSER_CSS = `
+html[data-ggpp-silent-composer] #at-mentions-v2-panel,
+html[data-ggpp-silent-composer] [id^="at-mentions-"],
+html[data-ggpp-silent-composer] at-mentions-menu,
+html[data-ggpp-silent-composer] at-mention-menu,
+html[data-ggpp-silent-composer] mention-menu,
+html[data-ggpp-silent-composer] .at-mentions-menu-redesign-panel,
+html[data-ggpp-silent-composer] .cdk-overlay-pane:has(#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu, .at-mentions-menu-redesign-panel),
+html[data-ggpp-silent-composer] .cdk-overlay-popover:has(#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu),
+html[data-ggpp-silent-composer] [data-base-ui-portal]:has(#at-mentions-v2-panel, [id^="at-mentions-"]),
+html[data-ggpp-silent-composer] [data-floating-ui-portal]:has(#at-mentions-v2-panel, [id^="at-mentions-"]) {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: none !important;
+  animation: none !important;
+}
+
+html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  height: var(--ggpp-silent-h) !important;
+  min-height: var(--ggpp-silent-h) !important;
+  max-height: var(--ggpp-silent-h) !important;
+  overflow: hidden !important;
+  transition: none !important;
+  animation: none !important;
+}
+html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
+[data-ggpp-silent-notrans="1"],
+[data-ggpp-silent-notrans="1"] * {
+  transition: none !important;
+  animation: none !important;
+}
+`;
+
+const SILENT_MASK_STRIP_ATTRS = [
+  "id",
+  "contenteditable",
+  "data-test-id",
+  "data-testid",
+  "data-lexical-editor",
+  "data-at-mention-chip",
+  "data-mention-name",
+  "data-mention-tool-name",
+  "data-ggpp-tooltip",
+  "aria-label",
+  "aria-labelledby",
+  "aria-describedby",
+  "role",
+  "tabindex",
+  "autofocus",
+];
+
+/**
+ * Strip live queryable / interactive attributes from a visual snapshot clone of the composer shell
+ * so no selector (`SEL.editor`, `SEL.sendButton`, `SEL.stop`, `SEL.modeButton`, mention chips, or tooltips)
+ * can match inside `[data-ggpp-silent-mask="1"]`.
+ */
+export function sanitizeSilentComposerMask(mask: HTMLElement): HTMLElement {
+  const cleanNode = (el: Element) => {
+    for (const attr of SILENT_MASK_STRIP_ATTRS) {
+      el.removeAttribute?.(attr);
+    }
+    if ((el.tagName ?? "").toUpperCase() === "BUTTON") {
+      el.setAttribute?.("type", "button");
+      (el as HTMLButtonElement).tabIndex = -1;
+    }
+  };
+  cleanNode(mask);
+  const descendants = typeof mask.querySelectorAll === "function" ? Array.from(mask.querySelectorAll("*")) : [];
+  for (const child of descendants) cleanNode(child);
+  mask.setAttribute?.("data-ggpp-silent-mask", "1");
+  mask.setAttribute?.("data-ggpp-own", "");
+  mask.setAttribute?.("aria-hidden", "true");
+  try {
+    (mask as HTMLElement & { inert?: boolean }).inert = true;
+  } catch {
+    /* ignore in minimal test DOM */
+  }
+  return mask;
 }
 
 export default definePlugin({
@@ -871,6 +964,7 @@ export default definePlugin({
       for (const w of watchers) {
         for (const el of found) {
           if (w.seen.has(el) || w.checked.has(el)) continue;
+          if (el.closest?.("[data-ggpp-silent-mask]")) continue;
           try {
             if (!el.matches(w.selector)) {
               w.checked.add(el);
@@ -946,7 +1040,9 @@ export default definePlugin({
     }
 
     const isMainComposerEditor = (el: HTMLElement) =>
-      !el.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+      !el.closest(
+        "[data-ggpp-silent-mask], user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form",
+      );
 
     function editor() {
       if (cachedEditor?.isConnected && cachedEditor.matches(SEL.editor) && isMainComposerEditor(cachedEditor)) {
@@ -975,8 +1071,10 @@ export default definePlugin({
 
     function isGeneratingState(): { active: boolean; subagentsRunning: boolean } {
       const nowMs = Date.now();
-      const hasStop = qa(SEL.stop).some((el) =>
-        stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
+      const hasStop = qa(SEL.stop).some(
+        (el) =>
+          !el.closest?.("[data-ggpp-silent-mask]") &&
+          stopButtonCountsAsGenerating(isVisible(el), !!el.closest(SEL.immersiveHost ?? SEL.immersiveChip)),
       );
       const subagentsRunning = hasRunningSubagents(document, SEL.modelResponse, {
         turnSel: SEL.conversationTurn,
@@ -1332,9 +1430,9 @@ export default definePlugin({
       }
     };
 
-    const isInsideLexicalEditor = (node: Node | null): boolean => {
+    const isInsideLexicalOrSilentMask = (node: Node | null): boolean => {
       const el = node?.nodeType === 1 ? (node as Element) : node?.parentElement ?? null;
-      return !!el?.closest?.("[data-lexical-editor='true']");
+      return !!el?.closest?.("[data-lexical-editor='true'], [data-ggpp-silent-mask]");
     };
 
     const onMutations = (records: MutationRecord[]) => {
@@ -1342,8 +1440,17 @@ export default definePlugin({
       let hasAttr = false;
       let invalidatedChecked = false;
       for (const r of records) {
-        if (isInsideLexicalEditor(r.target)) continue;
+        if (isInsideLexicalOrSilentMask(r.target)) continue;
         if (r.type === "childList") {
+          const onlyMaskNodes =
+            Array.from(r.addedNodes).every(
+              (n) => n.nodeType === 1 && (n as Element).hasAttribute?.("data-ggpp-silent-mask"),
+            ) &&
+            Array.from(r.removedNodes).every(
+              (n) => n.nodeType === 1 && (n as Element).hasAttribute?.("data-ggpp-silent-mask"),
+            ) &&
+            r.addedNodes.length + r.removedNodes.length > 0;
+          if (onlyMaskNodes) continue;
           hasChildList = true;
         } else if (r.type === "attributes") {
           hasAttr = true;
@@ -1876,6 +1983,133 @@ export default definePlugin({
       }),
     );
 
+    // Visual snapshot freeze (`beginSilentComposer`) for zero-jitter pre-send rewrites & `@` probes.
+    let silentStyleEl: HTMLStyleElement | null = null;
+    const ensureSilentComposerStyle = () => {
+      if (silentStyleEl?.isConnected) return;
+      silentStyleEl = document.getElementById(SILENT_COMPOSER_STYLE_ID) as HTMLStyleElement | null;
+      if (!silentStyleEl && document.head) {
+        silentStyleEl = document.createElement("style");
+        silentStyleEl.id = SILENT_COMPOSER_STYLE_ID;
+        silentStyleEl.textContent = SILENT_COMPOSER_CSS;
+        document.head.append(silentStyleEl);
+      }
+    };
+
+    const findComposerShell = (ed: HTMLElement | null): { shell: HTMLElement; host: HTMLElement } | null => {
+      if (!ed) return null;
+      const dockForm = ed.closest<HTMLElement>("[data-chat-composer-dock] form");
+      if (dockForm) {
+        const shell =
+          Array.from(dockForm.children).find(
+            (c): c is HTMLElement =>
+              c instanceof HTMLElement && !c.hasAttribute("data-ggpp-silent-mask") && c.contains(ed),
+          ) ?? null;
+        if (shell) return { shell, host: dockForm };
+      }
+      const legacyShell = ed.closest<HTMLElement>("input-area-v2") ?? ed.closest<HTMLElement>(".input-area");
+      if (legacyShell?.parentElement) {
+        return { shell: legacyShell, host: legacyShell.parentElement };
+      }
+      return null;
+    };
+
+    const silentTokens = new Map<symbol, ReturnType<typeof setTimeout>>();
+    let activeSilentMask: HTMLElement | null = null;
+    let activeSilentShell: HTMLElement | null = null;
+    let activeSilentHost: HTMLElement | null = null;
+
+    const teardownSilentComposerDom = () => {
+      const mask = activeSilentMask;
+      const shell = activeSilentShell;
+      const host = activeSilentHost;
+      activeSilentMask = null;
+      activeSilentShell = null;
+      activeSilentHost = null;
+
+      if (shell?.isConnected) {
+        shell.setAttribute("data-ggpp-silent-notrans", "1");
+        shell.removeAttribute("data-ggpp-silent-shell");
+        shell.style.removeProperty("--ggpp-silent-h");
+      }
+      delete document.documentElement?.dataset?.ggppSilentComposer;
+      mask?.remove();
+      if (host?.dataset?.ggppSilentRel === "1") {
+        delete host.dataset.ggppSilentRel;
+        host.style.removeProperty("position");
+      }
+      if (shell?.isConnected) {
+        // Force synchronous style/layout flush while transitions remain suppressed so multi-line -> single-line snaps cleanly.
+        void shell.offsetHeight;
+        const clearNoTrans = () => shell.removeAttribute("data-ggpp-silent-notrans");
+        if (!document.hidden) nextFrame(clearNoTrans);
+        setTimeout(clearNoTrans, 50);
+      }
+    };
+
+    const releaseAllSilentTokens = () => {
+      for (const timer of silentTokens.values()) clearTimeout(timer);
+      silentTokens.clear();
+      teardownSilentComposerDom();
+    };
+    ctx.cleanup(() => {
+      releaseAllSilentTokens();
+      silentStyleEl?.remove();
+      silentStyleEl = null;
+    });
+
+    function beginSilentComposer(mode: SilentComposerMode = "send"): () => void {
+      ensureSilentComposerStyle();
+      const wasIdle = silentTokens.size === 0;
+      const tok = Symbol("ggpp-silent-composer");
+      const release = () => {
+        const timer = silentTokens.get(tok);
+        if (timer === undefined) return;
+        clearTimeout(timer);
+        silentTokens.delete(tok);
+        if (silentTokens.size === 0) {
+          teardownSilentComposerDom();
+        }
+      };
+      const watchdog = setTimeout(release, 4500);
+      silentTokens.set(tok, watchdog);
+
+      if (wasIdle) {
+        if (document.documentElement?.dataset) {
+          document.documentElement.dataset.ggppSilentComposer = mode;
+        }
+        const pair = findComposerShell(editor());
+        if (pair) {
+          const { shell, host } = pair;
+          const rect = typeof shell.getBoundingClientRect === "function" ? shell.getBoundingClientRect() : null;
+          const hostRect = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect() : null;
+          if (rect && hostRect && rect.width > 0 && rect.height > 0) {
+            const hostCS = typeof window.getComputedStyle === "function" ? window.getComputedStyle(host) : null;
+            if (hostCS?.position === "static") {
+              host.dataset.ggppSilentRel = "1";
+              host.style.setProperty("position", "relative", "important");
+            }
+            const borderTop = hostCS ? parseFloat(hostCS.borderTopWidth) || 0 : 0;
+            const borderLeft = hostCS ? parseFloat(hostCS.borderLeftWidth) || 0 : 0;
+            const topPx = rect.top - hostRect.top - borderTop;
+            const leftPx = rect.left - hostRect.left - borderLeft;
+            const mask = sanitizeSilentComposerMask(shell.cloneNode(true) as HTMLElement);
+            mask.style.cssText += `;position:absolute !important;top:${topPx}px !important;left:${leftPx}px !important;width:${rect.width}px !important;height:${rect.height}px !important;min-height:${rect.height}px !important;max-height:${rect.height}px !important;margin:0 !important;pointer-events:none !important;user-select:none !important;z-index:3 !important;transition:none !important;animation:none !important;box-sizing:border-box !important;`;
+            shell.style.setProperty("--ggpp-silent-h", `${rect.height}px`);
+            shell.setAttribute("data-ggpp-silent-shell", "1");
+            host.append(mask);
+            activeSilentMask = mask;
+            activeSilentShell = shell;
+            activeSilentHost = host;
+          }
+        }
+      } else if (mode === "send" && document.documentElement?.dataset) {
+        document.documentElement.dataset.ggppSilentComposer = "send";
+      }
+
+      return release;
+    }
+
     ctx.provide("gemini", {
       SEL,
       q,
@@ -1890,13 +2124,16 @@ export default definePlugin({
       editorText: () => extractEditorText(editor()),
       setEditorText,
       blurComposer,
+      beginSilentComposer,
       composer: () => editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer),
       responseId,
       sendButton: () => {
         const isMainSend = (b: HTMLElement) =>
           isVisible(b) &&
           isActionableSendButton(b) &&
-          !b.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+          !b.closest(
+            "[data-ggpp-silent-mask], user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form",
+          );
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         return (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend) ?? null;
       },
@@ -1904,7 +2141,9 @@ export default definePlugin({
         const isMainSend = (b: HTMLElement) =>
           isVisible(b) &&
           isActionableSendButton(b) &&
-          !b.closest("user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form");
+          !b.closest(
+            "[data-ggpp-silent-mask], user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form",
+          );
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         const btn = (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend);
         if (!btn) return false;
@@ -1983,6 +2222,7 @@ export type GeminiApi = {
   editorText(): string;
   setEditorText(text: string, append?: boolean, opts?: { skipPaste?: boolean }): boolean;
   blurComposer(): void;
+  beginSilentComposer(mode?: SilentComposerMode): () => void;
   composer(): HTMLElement | null;
   responseId(modelResponse: HTMLElement): string | null;
   sendButton(): HTMLElement | null;

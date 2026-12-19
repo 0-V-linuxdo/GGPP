@@ -2423,6 +2423,7 @@ export default definePlugin({
           const isPinned = !row.fixedFooter && !isUnconnected && pinnedSet.has(row.key);
           const movedToTop = pinMode === "top" && isPinned && !isHidden && !sectionHidden && !isUnconnected;
           row.el.classList.toggle("ggpp-bm-moved-to-top", movedToTop);
+          row.el.dataset.ggppBmMovedToTop = movedToTop ? "1" : "0";
           if (movedToTop) topPinnedRows.push(row);
 
           // Enforce data-ggpp-bm-hidden + inline display:none !important + hidden so neither Angular Material's

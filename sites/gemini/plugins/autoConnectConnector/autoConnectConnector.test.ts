@@ -370,14 +370,97 @@ describe("autoConnectConnector helpers", () => {
     expect(hit?.kind).toBe("connect");
   });
 
-  test("isBetterMentionsExcludedRow respects data-ggpp-bm-* attributes even when React wipes classes", () => {
+  test("isBetterMentionsExcludedRow respects data-ggpp-bm-* attributes even when React wipes classes, while keeping top-pinned rows discoverable", () => {
     expect(isBetterMentionsExcludedRow({ dataset: { ggppBmHidden: "1" } })).toBe(true);
     expect(isBetterMentionsExcludedRow({ dataset: { ggppBmUnconnected: "1" } })).toBe(true);
     expect(isBetterMentionsExcludedRow({ getAttribute: (k) => (k === "data-ggpp-bm-hidden" ? "1" : null) })).toBe(true);
     expect(isBetterMentionsExcludedRow({ getAttribute: (k) => (k === "data-ggpp-bm-unconnected" ? "1" : null) })).toBe(true);
     expect(isBetterMentionsExcludedRow({ classList: { contains: (c) => c === "ggpp-bm-hidden" } })).toBe(true);
     expect(isBetterMentionsExcludedRow({ classList: { contains: (c) => c === "ggpp-bm-unconnected" } })).toBe(true);
+    // Top-pinned BetterMentions rows hide their original slot (`data-ggpp-bm-hidden="1"`) while stamping `moved-to-top`: never exclude them!
+    expect(
+      isBetterMentionsExcludedRow({
+        dataset: { ggppBmHidden: "1", ggppBmMovedToTop: "1" },
+        classList: { contains: (c) => c === "ggpp-bm-moved-to-top" },
+      }),
+    ).toBe(false);
+    expect(
+      isBetterMentionsExcludedRow({
+        getAttribute: (k) => (k === "data-ggpp-bm-hidden" || k === "data-ggpp-bm-moved-to-top" ? "1" : null),
+      }),
+    ).toBe(false);
     expect(isBetterMentionsExcludedRow({ dataset: {}, getAttribute: () => null, classList: { contains: () => false } })).toBe(false);
     expect(isBetterMentionsExcludedRow(null)).toBe(false);
+  });
+
+  test("isOverlayElementVisible accepts opacity:0 mention popups only while html[data-ggpp-silent-composer] is active", async () => {
+    const { isOverlayElementVisible } = await import("./index");
+    const { isVisible } = await import("../../../../src/lib/dom");
+
+    const prevWin = (globalThis as any).window;
+    const prevDoc = (globalThis as any).document;
+    let silentAttr = false;
+    let styleState = { display: "block", visibility: "visible", opacity: "0" };
+    let closedAncestor = false;
+
+    const mentionPopup: any = {
+      isConnected: true,
+      id: "at-mentions-v2-panel",
+      tagName: "DIV",
+      className: "",
+      textContent: "Connectors Webcodex",
+      getBoundingClientRect: () => ({ width: 280, height: 320 }),
+      getAttribute: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      closest: (sel: string) => {
+        if (closedAncestor && sel.includes("[data-closed]")) return {};
+        if (sel.includes("#at-mentions-v2-panel")) return mentionPopup;
+        return null;
+      },
+    };
+    const nonMentionCard: any = {
+      isConnected: true,
+      id: "",
+      tagName: "DIV",
+      className: "",
+      textContent: "Random tooltip",
+      getBoundingClientRect: () => ({ width: 120, height: 40 }),
+      getAttribute: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      closest: () => null,
+    };
+
+    try {
+      (globalThis as any).document = {
+        documentElement: {
+          hasAttribute: (k: string) => k === "data-ggpp-silent-composer" && silentAttr,
+        },
+      };
+      (globalThis as any).window = {
+        getComputedStyle: () => styleState,
+      };
+
+      // Normal mode (`silentAttr = false`): opacity: 0 is rejected
+      expect(isOverlayElementVisible(mentionPopup, isVisible)).toBe(false);
+
+      // Silent composer mode (`silentAttr = true`): opacity: 0 mention popup is accepted
+      silentAttr = true;
+      expect(isOverlayElementVisible(mentionPopup, isVisible)).toBe(true);
+
+      // Non-mention element with opacity: 0 is still rejected even during silent composer mode
+      expect(isOverlayElementVisible(nonMentionCard, isVisible)).toBe(false);
+
+      // Closed Base UI portal (`[data-closed]`) or `display: none` is still rejected
+      closedAncestor = true;
+      expect(isOverlayElementVisible(mentionPopup, isVisible)).toBe(false);
+      closedAncestor = false;
+      styleState = { display: "none", visibility: "visible", opacity: "0" };
+      expect(isOverlayElementVisible(mentionPopup, isVisible)).toBe(false);
+    } finally {
+      (globalThis as any).window = prevWin;
+      (globalThis as any).document = prevDoc;
+    }
   });
 });

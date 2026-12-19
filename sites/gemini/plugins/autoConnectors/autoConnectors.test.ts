@@ -655,4 +655,123 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(ciSrc).toContain("gemini.blurComposer?.()");
     expect(gemSrc).toContain("function blurComposer()");
   });
+
+  test("sanitizeSilentComposerMask strips live editor, button, chip, and test attributes while stamping [data-ggpp-silent-mask]", async () => {
+    const { sanitizeSilentComposerMask } = await import("../gemini/index");
+
+    const makeEl = (tag: string, initialAttrs: Record<string, string>, children: any[] = []) => {
+      const attrs = new Map<string, string>(Object.entries(initialAttrs));
+      const el: any = {
+        tagName: tag.toUpperCase(),
+        tabIndex: 0,
+        children,
+        getAttribute: (k: string) => attrs.get(k) ?? null,
+        hasAttribute: (k: string) => attrs.has(k),
+        setAttribute: (k: string, v: string) => attrs.set(k, v),
+        removeAttribute: (k: string) => attrs.delete(k),
+        querySelectorAll: () => {
+          const acc: any[] = [];
+          const walk = (list: any[]) => {
+            for (const c of list) {
+              acc.push(c);
+              if (c.children?.length) walk(c.children);
+            }
+          };
+          walk(children);
+          return acc;
+        },
+      };
+      return el;
+    };
+
+    const editorChild = makeEl("div", {
+      id: "prompt-input-1",
+      contenteditable: "true",
+      "data-test-id": "prompt-input",
+      "data-lexical-editor": "true",
+      role: "textbox",
+      "aria-label": "Ask Gemini",
+      class: "x9f619",
+    });
+    const chipChild = makeEl("span", {
+      "data-at-mention-chip": "true",
+      "data-mention-tool-name": "webcodex",
+      "data-mention-name": "Webcodex",
+    });
+    const submitBtn = makeEl("button", {
+      type: "submit",
+      "data-test-id": "send-button",
+      "aria-label": "Send message",
+      "data-ggpp-tooltip": "Send",
+    });
+    const shellClone = makeEl("div", { id: "composer-shell", "data-testid": "composer-pill", class: "pill-cls" }, [
+      editorChild,
+      chipChild,
+      submitBtn,
+    ]);
+
+    sanitizeSilentComposerMask(shellClone);
+
+    expect(shellClone.getAttribute("data-ggpp-silent-mask")).toBe("1");
+    expect(shellClone.getAttribute("aria-hidden")).toBe("true");
+    expect(shellClone.hasAttribute("id")).toBe(false);
+    expect(shellClone.hasAttribute("data-testid")).toBe(false);
+    expect(shellClone.getAttribute("class")).toBe("pill-cls");
+
+    expect(editorChild.hasAttribute("contenteditable")).toBe(false);
+    expect(editorChild.hasAttribute("data-test-id")).toBe(false);
+    expect(editorChild.hasAttribute("data-lexical-editor")).toBe(false);
+    expect(editorChild.hasAttribute("role")).toBe(false);
+    expect(editorChild.getAttribute("class")).toBe("x9f619");
+
+    expect(chipChild.hasAttribute("data-at-mention-chip")).toBe(false);
+    expect(chipChild.hasAttribute("data-mention-tool-name")).toBe(false);
+
+    expect(submitBtn.getAttribute("type")).toBe("button");
+    expect(submitBtn.hasAttribute("data-test-id")).toBe(false);
+    expect(submitBtn.hasAttribute("aria-label")).toBe(false);
+    expect(submitBtn.hasAttribute("data-ggpp-tooltip")).toBe(false);
+    expect(submitBtn.tabIndex).toBe(-1);
+  });
+
+  test("findMentionItemForConnector matches top-pinned BetterMentions connectors via native row or proxy fallback", () => {
+    const proxyRow = {
+      tagName: "DIV",
+      className: "ggpp-bm-proxy-row",
+      classList: { contains: (c: string) => c === "ggpp-bm-proxy-row" },
+      disabled: false,
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: (sel: string) =>
+        sel === ".ggpp-bm-proxy-label" ? { textContent: "Webcodex" } : null,
+    };
+    const popup = {
+      tagName: "DIV",
+      id: "at-mentions-v2-panel",
+      className: "",
+      textContent: "Pinned Webcodex",
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+      querySelector: () => null,
+      querySelectorAll: () => [proxyRow],
+    };
+    const root = { querySelectorAll: () => [popup] } as unknown as ParentNode;
+    expect(findMentionItemForConnector(root, "webcodex", () => true)).toBe(proxyRow as unknown as HTMLElement);
+  });
+
+  test("all 5 programmatic composer flows wrap mutations in gemini.beginSilentComposer to eliminate UI jitter", () => {
+    const acSrc = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    const ciSrc = readFileSync(resolve(HERE, "../customInstructions/index.ts"), "utf8");
+    const bqSrc = readFileSync(resolve(HERE, "../betterQueue/index.ts"), "utf8");
+    const emSrc = readFileSync(resolve(HERE, "../editMentions/index.ts"), "utf8");
+    const accSrc = readFileSync(resolve(HERE, "../autoConnectConnector/index.ts"), "utf8");
+    const gemSrc = readFileSync(resolve(HERE, "../gemini/index.ts"), "utf8");
+
+    expect(gemSrc).toContain("function beginSilentComposer(");
+    expect(acSrc).toContain('gemini.beginSilentComposer?.("send")');
+    expect(ciSrc).toContain('gemini.beginSilentComposer?.("send")');
+    expect(bqSrc).toContain('gemini.beginSilentComposer?.("send")');
+    expect(emSrc).toContain('gemini.beginSilentComposer?.("probe")');
+    expect(accSrc).toContain('gemini?.beginSilentComposer?.("probe")');
+  });
 });

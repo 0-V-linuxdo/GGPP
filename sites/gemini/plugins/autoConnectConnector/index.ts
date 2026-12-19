@@ -51,7 +51,7 @@ const CLOSED_OVERLAY_SEL =
 const MENTION_HOST_OR_POPUP_SEL =
   "#at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu";
 
-const MO_SKIP_EDITOR_SEL = "[data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
+const MO_SKIP_EDITOR_SEL = "[data-ggpp-silent-mask], [data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
 const MO_SKIP_COMPOSER_SEL = "input-container, input-area-v2, [data-chat-composer-dock]";
 
 /**
@@ -79,7 +79,16 @@ export function isOverlayElementVisible(
   ) {
     try {
       const cs = window.getComputedStyle(el);
-      if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) {
+      const allowSilentMentionOpacity =
+        typeof document !== "undefined" &&
+        Boolean(document.documentElement?.hasAttribute?.("data-ggpp-silent-composer")) &&
+        Boolean(el.closest?.(MENTION_HOST_OR_POPUP_SEL) || isMentionPopup(el, true));
+      if (
+        cs &&
+        (cs.display === "none" ||
+          cs.visibility === "hidden" ||
+          (cs.opacity === "0" && !allowSilentMentionOpacity))
+      ) {
         return false;
       }
     } catch {
@@ -287,7 +296,7 @@ export function mergeDiscoveredConnectors(existing: readonly string[], incoming:
 export function isBetterMentionsExcludedRow(
   el:
     | {
-        dataset?: { ggppBmHidden?: string; ggppBmUnconnected?: string };
+        dataset?: { ggppBmHidden?: string; ggppBmUnconnected?: string; ggppBmMovedToTop?: string };
         getAttribute?: (name: string) => string | null;
         classList?: { contains?: (cls: string) => boolean };
       }
@@ -295,6 +304,13 @@ export function isBetterMentionsExcludedRow(
     | undefined,
 ): boolean {
   if (!el) return false;
+  if (
+    el.dataset?.ggppBmMovedToTop === "1" ||
+    el.getAttribute?.("data-ggpp-bm-moved-to-top") === "1" ||
+    !!el.classList?.contains?.("ggpp-bm-moved-to-top")
+  ) {
+    return false;
+  }
   return (
     el.dataset?.ggppBmUnconnected === "1" ||
     el.dataset?.ggppBmHidden === "1" ||
@@ -686,6 +702,7 @@ export default definePlugin({
       // Never disturb an active user draft; only probe when composer is empty.
       if (beforeText.length > 0) return immediate.length;
 
+      const endSilent = gemini?.beginSilentComposer?.("probe");
       try {
         insertMentionProbe(editor, gemini);
         await new Promise<void>((r) => ctx.setTimeout(r, 360));
@@ -693,9 +710,13 @@ export default definePlugin({
         recordDiscovered(after);
         editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         clearMentionProbe(editor, gemini);
+        gemini?.blurComposer?.();
+        await new Promise<void>((r) => ctx.setTimeout(r, 40));
         return after.length;
       } catch {
         return immediate.length;
+      } finally {
+        endSilent?.();
       }
     };
 
