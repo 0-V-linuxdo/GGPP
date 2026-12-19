@@ -495,8 +495,9 @@ export default definePlugin({
         e.stopPropagation();
         togglePaused();
         try {
-          if (btn.matches?.(":hover") && typeof PointerEvent === "function") {
-            btn.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+          const liveBtn = document.querySelector<HTMLElement>('.ggpp-chatbar-btn[data-ggpp-button="autoConnectors"]');
+          if (liveBtn?.matches?.(":hover") && typeof PointerEvent === "function") {
+            liveBtn.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
           }
         } catch {
           /* ignore in non-browser test stubs */
