@@ -233,6 +233,10 @@ export default definePlugin({
             if (hadNativeQuote) {
               dismissResidualQuote();
             }
+            const collapseEnd = Date.now() + 420;
+            while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+              await sleep(20);
+            }
             gemini.blurComposer?.();
             await waitPaintFrame();
             endSilent?.();

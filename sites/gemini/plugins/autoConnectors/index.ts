@@ -268,10 +268,13 @@ export async function bindLexicalConnectors({
     if (!preserveExistingChips && raw.trim()) {
       const expectedRaw = normEditorText(raw);
       if (!normEditorText(gemini.editorText()).includes(expectedRaw)) {
-        gemini.setEditorText(`\n${raw}`, true);
+        const curRawText = editor.textContent ?? gemini.editorText();
+        const sep = !curRawText || /\s$/.test(curRawText) ? "" : " ";
+        const suffix = `${sep}${raw}`;
+        gemini.setEditorText(suffix, true);
         const okAppend = await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 450, 30);
         if (!okAppend && !normEditorText(gemini.editorText()).includes(expectedRaw)) {
-          gemini.setEditorText(`\n${raw}`, true, { skipPaste: true });
+          gemini.setEditorText(suffix, true, { skipPaste: true });
           await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 350, 30);
         }
       }
@@ -449,17 +452,6 @@ export default definePlugin({
       void savePaused();
       bar.refresh();
       syncPausedButtonState();
-      const zh = isZhLocale();
-      ui.toast({
-        title: paused
-          ? (zh ? "自动连接器已暂停" : "AutoConnectors paused")
-          : (zh ? "自动连接器已恢复" : "AutoConnectors resumed"),
-        body: paused
-          ? (zh ? "右键插头按钮可随时恢复。" : "Right-click the plug button to resume.")
-          : (zh ? "发送消息时将自动附带已选连接器。" : "Selected connectors will be attached on send."),
-        icon: I.plug,
-        duration: 2200,
-      });
     };
 
     const keyFor = () => gemini.route().conversationId ?? "new";
@@ -502,6 +494,13 @@ export default definePlugin({
         e.preventDefault();
         e.stopPropagation();
         togglePaused();
+        try {
+          if (btn.matches?.(":hover") && typeof PointerEvent === "function") {
+            btn.dispatchEvent(new PointerEvent("pointerover", { bubbles: true }));
+          }
+        } catch {
+          /* ignore in non-browser test stubs */
+        }
       },
       { capture: true, signal: ctx.signal },
     );
@@ -767,6 +766,10 @@ export default definePlugin({
             };
             if (hadNativeQuote) {
               dismissResidualQuote();
+            }
+            const collapseEnd = Date.now() + 420;
+            while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+              await sleep(20);
             }
             gemini.blurComposer?.();
             await waitPaintFrame();

@@ -757,10 +757,29 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     const gemSrc = readFileSync(resolve(HERE, "../gemini/index.ts"), "utf8");
 
     expect(gemSrc).toContain("function beginSilentComposer(");
+    expect(gemSrc).toContain("function isComposerExpandedEmpty()");
+    expect(gemSrc).toContain('ggppPostSendBlur = "1"');
+    expect(gemSrc).toContain('document.documentElement?.style?.setProperty("--ggpp-silent-h"');
     expect(acSrc).toContain('gemini.beginSilentComposer?.("send")');
     expect(ciSrc).toContain('gemini.beginSilentComposer?.("send")');
     expect(bqSrc).toContain('gemini.beginSilentComposer?.("send")');
     expect(emSrc).toContain('gemini.beginSilentComposer?.("probe")');
     expect(accSrc).toContain('gemini?.beginSilentComposer?.("probe")');
+  });
+
+  test("autoConnectors togglePaused omits redundant state toast while preserving rollback failure toast, and Legacy v2 mention selectors match", async () => {
+    const acSrc = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    const { MENTION_POPUP_SEL, MENTION_ITEM_SEL } = await import("../betterMentions/dom");
+
+    expect(acSrc).not.toContain("AutoConnectors paused\\\",");
+    expect(acSrc).not.toContain("AutoConnectors resumed");
+    expect(acSrc).not.toContain("自动连接器已恢复");
+    // Rollback error toast on !sent remains intact
+    expect(acSrc).toContain("自动附带连接器发送失败");
+    // Tooltip paused copy remains intact
+    expect(acSrc).toContain("自动连接器已暂停\\n右键恢复");
+
+    expect(MENTION_POPUP_SEL).toContain(".at-mentions-v2-panel");
+    expect(MENTION_ITEM_SEL).toContain(".at-mentions-v2-item");
   });
 });

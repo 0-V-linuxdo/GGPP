@@ -876,6 +876,10 @@ export default definePlugin({
             })();
           }
         } else {
+          const collapseEnd = Date.now() + 420;
+          while (Date.now() < collapseEnd && !normEditorText(gemini.editorText()) && gemini.isComposerExpandedEmpty?.()) {
+            await sleep(20);
+          }
           gemini.blurComposer?.();
         }
         await waitPaintFrame();

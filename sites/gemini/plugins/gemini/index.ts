@@ -839,9 +839,9 @@ html[data-ggpp-silent-composer] [data-floating-ui-portal]:has(#at-mentions-v2-pa
 html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] {
   opacity: 0 !important;
   pointer-events: none !important;
-  height: var(--ggpp-silent-h) !important;
-  min-height: var(--ggpp-silent-h) !important;
-  max-height: var(--ggpp-silent-h) !important;
+  height: var(--ggpp-silent-h, 64px) !important;
+  min-height: var(--ggpp-silent-h, 64px) !important;
+  max-height: var(--ggpp-silent-h, 64px) !important;
   overflow: hidden !important;
   transition: none !important;
   animation: none !important;
@@ -851,6 +851,11 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
 [data-ggpp-silent-notrans="1"] * {
   transition: none !important;
   animation: none !important;
+}
+html[data-ggpp-post-send-blur="1"] [data-lexical-editor="true"],
+html[data-ggpp-post-send-blur="1"] [data-test-id="prompt-input"],
+html[data-ggpp-post-send-blur="1"] .ql-editor {
+  caret-color: transparent !important;
 }
 `;
 
@@ -1723,6 +1728,7 @@ export default definePlugin({
     const clearPostSendBlurTimers = () => {
       for (const t of postSendBlurTimers) clearTimeout(t);
       postSendBlurTimers.clear();
+      delete document.documentElement?.dataset?.ggppPostSendBlur;
     };
     ctx.cleanup(clearPostSendBlurTimers);
 
@@ -1762,12 +1768,19 @@ export default definePlugin({
     };
 
     function blurComposer() {
+      ensureSilentComposerStyle();
       clearPostSendBlurTimers();
       const seq = ++postSendBlurSeq;
       postSendUserReengaged = false;
-      for (const delay of [0, 60, 180, 320, 480]) {
+      if (document.documentElement?.dataset) {
+        document.documentElement.dataset.ggppPostSendBlur = "1";
+      }
+      for (const delay of [0, 60, 180, 320, 480, 560]) {
         const timer = setTimeout(() => {
           postSendBlurTimers.delete(timer);
+          if (postSendBlurTimers.size === 0) {
+            delete document.documentElement?.dataset?.ggppPostSendBlur;
+          }
           if (ctx.signal.aborted || seq !== postSendBlurSeq || postSendUserReengaged || isRewritingBeforeSend()) {
             return;
           }
@@ -1776,6 +1789,28 @@ export default definePlugin({
         postSendBlurTimers.add(timer);
       }
     }
+
+    document.addEventListener(
+      "focusin",
+      (e) => {
+        if (
+          document.documentElement?.dataset?.ggppPostSendBlur !== "1" ||
+          postSendUserReengaged ||
+          isRewritingBeforeSend()
+        ) {
+          return;
+        }
+        const t = eventElement(e.target) as HTMLElement | null;
+        if (!t || t.closest?.("#ggpp-layer")) return;
+        const ed = editor();
+        const comp = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+        if (!comp?.contains(t)) return;
+        if (ed && extractEditorText(ed).trim().length > 0) return;
+        t.blur?.();
+        performComposerBlur(false);
+      },
+      { capture: true, signal: ctx.signal },
+    );
 
     document.addEventListener(
       "pointerdown",
@@ -2030,6 +2065,7 @@ export default definePlugin({
         shell.removeAttribute("data-ggpp-silent-shell");
         shell.style.removeProperty("--ggpp-silent-h");
       }
+      document.documentElement?.style?.removeProperty("--ggpp-silent-h");
       delete document.documentElement?.dataset?.ggppSilentComposer;
       mask?.remove();
       if (host?.dataset?.ggppSilentRel === "1") {
@@ -2093,7 +2129,7 @@ export default definePlugin({
             const leftPx = rect.left - hostRect.left - borderLeft;
             const mask = sanitizeSilentComposerMask(shell.cloneNode(true) as HTMLElement);
             mask.style.cssText += `;position:absolute !important;top:${topPx}px !important;left:${leftPx}px !important;width:${rect.width}px !important;height:${rect.height}px !important;min-height:${rect.height}px !important;max-height:${rect.height}px !important;margin:0 !important;pointer-events:none !important;user-select:none !important;z-index:3 !important;transition:none !important;animation:none !important;box-sizing:border-box !important;`;
-            shell.style.setProperty("--ggpp-silent-h", `${rect.height}px`);
+            document.documentElement?.style?.setProperty("--ggpp-silent-h", `${rect.height}px`);
             shell.setAttribute("data-ggpp-silent-shell", "1");
             host.append(mask);
             activeSilentMask = mask;
@@ -2106,6 +2142,39 @@ export default definePlugin({
       }
 
       return release;
+    }
+
+    function isComposerExpandedEmpty(): boolean {
+      const ed = editor();
+      if (!ed || extractEditorText(ed).trim().length > 0) return false;
+      const pair = findComposerShell(ed);
+      if (!pair) return false;
+      const { shell } = pair;
+      if (
+        shell.querySelector(
+          "[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner'], uploader-file-preview, [data-test-id*='file-preview' i], [data-testid*='file-preview' i]",
+        )
+      ) {
+        return false;
+      }
+      if (shell.querySelector(".text-input-field.height-expanded-past-single-line")) {
+        return true;
+      }
+      let cur: HTMLElement | null = ed;
+      while (cur && cur !== shell) {
+        const inlineStyle = cur.getAttribute("style") ?? "";
+        if (/--x-gridColumn\s*:\s*1\s*\/\s*-1/.test(inlineStyle)) return true;
+        if (typeof window.getComputedStyle === "function") {
+          try {
+            const cs = window.getComputedStyle(cur);
+            if (cs.gridColumnStart === "1" && cs.gridColumnEnd === "-1") return true;
+          } catch {
+            /* ignore */
+          }
+        }
+        cur = cur.parentElement;
+      }
+      return false;
     }
 
     ctx.provide("gemini", {
@@ -2123,6 +2192,7 @@ export default definePlugin({
       setEditorText,
       blurComposer,
       beginSilentComposer,
+      isComposerExpandedEmpty,
       composer: () => editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer),
       responseId,
       sendButton: () => {
@@ -2221,6 +2291,7 @@ export type GeminiApi = {
   setEditorText(text: string, append?: boolean, opts?: { skipPaste?: boolean }): boolean;
   blurComposer(): void;
   beginSilentComposer(mode?: SilentComposerMode): () => void;
+  isComposerExpandedEmpty(): boolean;
   composer(): HTMLElement | null;
   responseId(modelResponse: HTMLElement): string | null;
   sendButton(): HTMLElement | null;

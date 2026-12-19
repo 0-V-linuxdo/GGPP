@@ -9,6 +9,9 @@ import { isFixedFooterLabel, normalizeMentionKey } from "./store";
 export const MENTION_POPUP_SEL = [
   "#at-mentions-v2-panel [role='menu']",
   "#at-mentions-v2-panel [role='listbox']",
+  "infinite-scroller#at-mentions-v2-panel",
+  ".at-mentions-v2-panel",
+  ".at-mentions-menu-redesign-panel",
   "at-mentions-menu",
   "at-mention-menu",
   "mention-menu",
@@ -44,6 +47,7 @@ export const MENTION_ITEM_SEL = [
   "gem-menu-item",
   "button.mat-mdc-menu-item",
   "button[id^='at-mentions-v2-item-']",
+  ".at-mentions-v2-item",
   "button.at-mention-item",
   ".at-mention-item",
   ".mention-item",
