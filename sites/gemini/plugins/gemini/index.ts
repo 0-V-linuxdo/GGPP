@@ -619,7 +619,9 @@ export function setEditorElementText(
       ed.focus?.();
       selectRange(false, true, false, true);
       const selectionCoversContent =
-        !sel || hasChips() || (!sel.isCollapsed && sel.toString().replace(/[\u200b-\u200d\ufeff]/g, "").length > 0);
+        !sel ||
+        (!sel.isCollapsed &&
+          (hasChips() || sel.toString().replace(/[\u200b-\u200d\ufeff]/g, "").length > 0));
       const InputEventCtor = win?.InputEvent ?? (typeof InputEvent !== "undefined" ? InputEvent : null);
       const EventCtor = win?.Event ?? (typeof Event !== "undefined" ? Event : null);
       let beforeInputHandled = false;
@@ -693,6 +695,18 @@ export function setEditorElementText(
               clearLexical();
             } finally {
               internalEditorWriteDepth--;
+            }
+            if (hasChips() && typeof setTimeout === "function") {
+              setTimeout(() => {
+                if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) return;
+                internalEditorWriteDepth++;
+                try {
+                  ed.focus?.();
+                  clearLexical();
+                } finally {
+                  internalEditorWriteDepth--;
+                }
+              }, 0);
             }
           });
         });

@@ -917,7 +917,7 @@ export default definePlugin({
           list(ak).filter((x) => x.id !== curItem.id),
         );
         const clearWaitEnd = Date.now() + 500;
-        while (Date.now() < clearWaitEnd && normEditorText(gemini.editorText())) {
+        while (Date.now() < clearWaitEnd && composerHasTextOrChips()) {
           await sleep(20);
         }
         const draftNorm = normEditorText(draft);
@@ -947,8 +947,10 @@ export default definePlugin({
             curUsersAfter.length > prevCount ||
             (curUsersAfter.length > 0 && curUsersAfter[curUsersAfter.length - 1] !== prevLastUser);
           if (key() === ak && composerHasTextOrChips() && hasMountedNewTurn) {
-            gemini.setEditorText("");
-            await until(() => !composerHasTextOrChips(), 320);
+            for (let attempt = 0; attempt < 3 && key() === ak && composerHasTextOrChips(); attempt++) {
+              gemini.setEditorText("");
+              await until(() => !composerHasTextOrChips(), 180);
+            }
           }
           const collapseEnd = Date.now() + 420;
           while (Date.now() < collapseEnd && !normEditorText(gemini.editorText()) && gemini.isComposerExpandedEmpty?.()) {

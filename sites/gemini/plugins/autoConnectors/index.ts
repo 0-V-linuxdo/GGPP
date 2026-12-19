@@ -711,8 +711,14 @@ export default definePlugin({
       const isLexical =
         !!ed?.hasAttribute?.("data-lexical-editor") ||
         (ed?.getAttribute?.("data-test-id") === "prompt-input" && !!ed?.closest?.("[data-chat-composer-dock]"));
-      const hasEditorText = () =>
-        normEditorText(gemini.editorText()).length > 0 || readEditorChipNames(gemini.editor()).length > 0;
+      const hasEditorText = () => {
+        const curEd = gemini.editor();
+        return (
+          normEditorText(gemini.editorText()).length > 0 ||
+          readEditorChipNames(curEd).length > 0 ||
+          Boolean(curEd?.querySelector?.("[data-at-mention-chip], .query-mention-chip"))
+        );
+      };
       const hasNewSubmittedTurn = () => {
         const curUsers = contentUsers();
         return (
@@ -816,10 +822,12 @@ export default definePlugin({
               hasEditorText() &&
               (hasNewSubmittedTurn() || (!wasGeneratingBefore && gemini.isGenerating()))
             ) {
-              gemini.setEditorText("");
-              const wipeEnd = Date.now() + 360;
-              while (Date.now() < wipeEnd && hasEditorText()) {
-                await sleep(25);
+              for (let attempt = 0; attempt < 3 && sendSeq === mySeq && keyFor() === convKey && hasEditorText(); attempt++) {
+                gemini.setEditorText("");
+                const wipeEnd = Date.now() + 180;
+                while (Date.now() < wipeEnd && hasEditorText()) {
+                  await sleep(25);
+                }
               }
             }
             const dismissResidualQuote = () => {
