@@ -377,6 +377,7 @@ export function extractConnectorsFromDom(root: ParentNode = document): string[] 
   }
   const chips = Array.from(root.querySelectorAll<HTMLElement>("[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip"));
   for (const chip of chips) {
+    if (chip.closest?.("[data-ggpp-silent-mask]")) continue;
     const text = extractConnectorChipLabel(chip);
     if (text && text.length <= 60) found.push(text);
   }

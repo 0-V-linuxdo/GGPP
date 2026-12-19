@@ -854,28 +854,14 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
 }
 `;
 
-const SILENT_MASK_STRIP_ATTRS = [
-  "id",
-  "contenteditable",
-  "data-test-id",
-  "data-testid",
-  "data-lexical-editor",
-  "data-at-mention-chip",
-  "data-mention-name",
-  "data-mention-tool-name",
-  "data-ggpp-tooltip",
-  "aria-label",
-  "aria-labelledby",
-  "aria-describedby",
-  "role",
-  "tabindex",
-  "autofocus",
-];
+const SILENT_MASK_STRIP_ATTRS = ["id", "autofocus", "data-ggpp-tooltip"];
 
 /**
- * Strip live queryable / interactive attributes from a visual snapshot clone of the composer shell
- * so no selector (`SEL.editor`, `SEL.sendButton`, `SEL.stop`, `SEL.modeButton`, mention chips, or tooltips)
- * can match inside `[data-ggpp-silent-mask="1"]`.
+ * Prepare an inert visual snapshot clone of the composer shell (`[data-ggpp-silent-mask="1"]`).
+ * Preserves CSS-layout attributes (`data-test-id`, `data-testid`, `contenteditable`, `role`, `type`,
+ * `data-at-mention-chip`) so attribute-targeted Stylesheets compute 0px layout shift inside the mask,
+ * while `inert`, `aria-hidden="true"`, `pointer-events: none`, and `[data-ggpp-silent-mask]` filtering
+ * keep the clone completely invisible to `gemini.q`/`qa`/`watch` and user interaction.
  */
 export function sanitizeSilentComposerMask(mask: HTMLElement): HTMLElement {
   const cleanNode = (el: Element) => {
@@ -883,7 +869,6 @@ export function sanitizeSilentComposerMask(mask: HTMLElement): HTMLElement {
       el.removeAttribute?.(attr);
     }
     if ((el.tagName ?? "").toUpperCase() === "BUTTON") {
-      el.setAttribute?.("type", "button");
       (el as HTMLButtonElement).tabIndex = -1;
     }
   };
@@ -939,10 +924,23 @@ export default definePlugin({
     let cachedEditor: HTMLElement | null = null;
     let cachedScroller: HTMLElement | null = null;
 
-    const q = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) =>
-      root.querySelector<T>(s);
-    const qa = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document) =>
-      [...root.querySelectorAll<T>(s)];
+    const isSilentMaskNode = (el: Element | null | undefined): boolean =>
+      Boolean(
+        el &&
+          ((el as HTMLElement).hasAttribute?.("data-ggpp-silent-mask") ||
+            el.closest?.("[data-ggpp-silent-mask]")),
+      );
+
+    const q = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T | null => {
+      const first = root.querySelector<T>(s);
+      if (!first || !isSilentMaskNode(first)) return first;
+      for (const el of root.querySelectorAll<T>(s)) {
+        if (!isSilentMaskNode(el)) return el;
+      }
+      return null;
+    };
+    const qa = <T extends HTMLElement = HTMLElement>(s: string, root: ParentNode = document): T[] =>
+      [...root.querySelectorAll<T>(s)].filter((el) => !isSilentMaskNode(el));
 
     function runWatchers() {
       if (!watchers.size) return;

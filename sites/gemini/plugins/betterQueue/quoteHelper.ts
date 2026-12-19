@@ -48,13 +48,15 @@ const QUOTE_ICON_SEL = [
 
 const IGNORED_ANCESTOR_SEL = [
   "[data-ggpp-silent-mask]",
+  "[data-ggpp-own]",
   "rich-textarea",
   ".ql-editor",
   "[data-lexical-editor='true']",
   "[data-test-id='prompt-input']",
-  "[class*='ggpp-']",
   ".ggpp-q",
   ".ggpp-q-slot",
+  ".ggpp-chatbar",
+  ".ggpp-ms",
   "#ggpp-layer",
   ".leading-actions-wrapper",
   ".trailing-actions-wrapper",
@@ -138,14 +140,37 @@ function isHiddenEl(el: Element): boolean {
   return false;
 }
 
+const COMPOSER_SHELL_TAGS = new Set(["BODY", "HTML", "MAIN", "APP-ROOT", "INPUT-CONTAINER", "INPUT-AREA-V2", "FORM"]);
+
+function isOwnGgppWidgetAncestor(el: Element): boolean {
+  let cur: Element | null = el;
+  while (cur) {
+    const tag = (cur.tagName ?? "").toUpperCase();
+    if (COMPOSER_SHELL_TAGS.has(tag) || cur.hasAttribute?.("data-chat-composer-dock")) {
+      return false;
+    }
+    const cls = typeof (cur as HTMLElement).className === "string" ? (cur as HTMLElement).className : "";
+    if (
+      /\bggpp-/.test(cls) &&
+      !/\b(?:input-area|text-input-field)\b/.test(cls)
+    ) {
+      return true;
+    }
+    cur = cur.parentElement ?? null;
+  }
+  return false;
+}
+
 function isIgnored(el: Element): boolean {
   if (isHiddenEl(el)) return true;
+  if (isOwnGgppWidgetAncestor(el)) return true;
   if (el.closest?.(IGNORED_ANCESTOR_SEL)) return true;
   return false;
 }
 
 function isIconIgnored(el: Element): boolean {
   if (isVisuallyHiddenStyle(el)) return true;
+  if (isOwnGgppWidgetAncestor(el)) return true;
   if (el.closest?.(IGNORED_ANCESTOR_SEL)) return true;
   return false;
 }
@@ -298,7 +323,7 @@ function findDismissButton(container: Element, opts?: { requireExplicitOrLabel?:
   let unlabeledFallback: HTMLElement | null = null;
   for (const b of Array.from(btns)) {
     if (isHiddenEl(b)) continue;
-    if (b.closest?.(IGNORED_ANCESTOR_SEL)) continue;
+    if (isOwnGgppWidgetAncestor(b) || b.closest?.(IGNORED_ANCESTOR_SEL)) continue;
     const testId = `${b.getAttribute?.("data-testid") ?? ""} ${b.getAttribute?.("data-test-id") ?? ""}`.toLowerCase();
     if (testId.includes("quote") && testId.includes("dismiss")) return b;
     const label = [
@@ -333,7 +358,12 @@ export function clearComposerNativeQuote(composer: Element | null | undefined): 
   for (const root of collectSearchRoots(composer)) {
     try {
       const explicit = root.querySelector?.<HTMLElement>(EXPLICIT_DISMISS_BTN_SEL);
-      if (explicit && !isHiddenEl(explicit) && !explicit.closest?.(IGNORED_ANCESTOR_SEL)) {
+      if (
+        explicit &&
+        !isHiddenEl(explicit) &&
+        !isOwnGgppWidgetAncestor(explicit) &&
+        !explicit.closest?.(IGNORED_ANCESTOR_SEL)
+      ) {
         explicit.click();
         return true;
       }

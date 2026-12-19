@@ -656,7 +656,7 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(gemSrc).toContain("function blurComposer()");
   });
 
-  test("sanitizeSilentComposerMask strips live editor, button, chip, and test attributes while stamping [data-ggpp-silent-mask]", async () => {
+  test("sanitizeSilentComposerMask strips duplicate ids/tooltips while preserving CSS layout attributes and stamping [data-ggpp-silent-mask]", async () => {
     const { sanitizeSilentComposerMask } = await import("../gemini/index");
 
     const makeEl = (tag: string, initialAttrs: Record<string, string>, children: any[] = []) => {
@@ -686,51 +686,40 @@ describe("autoConnectors Island UI mention chip extraction", () => {
 
     const editorChild = makeEl("div", {
       id: "prompt-input-1",
+      autofocus: "",
       contenteditable: "true",
       "data-test-id": "prompt-input",
       "data-lexical-editor": "true",
       role: "textbox",
-      "aria-label": "Ask Gemini",
       class: "x9f619",
     });
-    const chipChild = makeEl("span", {
-      "data-at-mention-chip": "true",
-      "data-mention-tool-name": "webcodex",
-      "data-mention-name": "Webcodex",
-    });
     const submitBtn = makeEl("button", {
+      id: "send-1",
       type: "submit",
       "data-test-id": "send-button",
-      "aria-label": "Send message",
       "data-ggpp-tooltip": "Send",
     });
     const shellClone = makeEl("div", { id: "composer-shell", "data-testid": "composer-pill", class: "pill-cls" }, [
       editorChild,
-      chipChild,
       submitBtn,
     ]);
 
     sanitizeSilentComposerMask(shellClone);
 
     expect(shellClone.getAttribute("data-ggpp-silent-mask")).toBe("1");
+    expect(shellClone.getAttribute("data-ggpp-own")).toBe("");
     expect(shellClone.getAttribute("aria-hidden")).toBe("true");
+    expect(shellClone.inert).toBe(true);
     expect(shellClone.hasAttribute("id")).toBe(false);
-    expect(shellClone.hasAttribute("data-testid")).toBe(false);
-    expect(shellClone.getAttribute("class")).toBe("pill-cls");
-
-    expect(editorChild.hasAttribute("contenteditable")).toBe(false);
-    expect(editorChild.hasAttribute("data-test-id")).toBe(false);
-    expect(editorChild.hasAttribute("data-lexical-editor")).toBe(false);
-    expect(editorChild.hasAttribute("role")).toBe(false);
-    expect(editorChild.getAttribute("class")).toBe("x9f619");
-
-    expect(chipChild.hasAttribute("data-at-mention-chip")).toBe(false);
-    expect(chipChild.hasAttribute("data-mention-tool-name")).toBe(false);
-
-    expect(submitBtn.getAttribute("type")).toBe("button");
-    expect(submitBtn.hasAttribute("data-test-id")).toBe(false);
-    expect(submitBtn.hasAttribute("aria-label")).toBe(false);
+    // Preserves CSS-targeted attributes so [data-test-id='prompt-input'] / [data-testid] layout rules never shift inside mask
+    expect(shellClone.getAttribute("data-testid")).toBe("composer-pill");
+    expect(editorChild.hasAttribute("id")).toBe(false);
+    expect(editorChild.hasAttribute("autofocus")).toBe(false);
+    expect(editorChild.getAttribute("data-test-id")).toBe("prompt-input");
+    expect(editorChild.getAttribute("contenteditable")).toBe("true");
+    expect(submitBtn.hasAttribute("id")).toBe(false);
     expect(submitBtn.hasAttribute("data-ggpp-tooltip")).toBe(false);
+    expect(submitBtn.getAttribute("data-test-id")).toBe("send-button");
     expect(submitBtn.tabIndex).toBe(-1);
   });
 

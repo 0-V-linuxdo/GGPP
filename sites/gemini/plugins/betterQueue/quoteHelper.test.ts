@@ -398,3 +398,34 @@ test("falls back to aria-hidden reply icon span on Island UI when data-testid is
   expect(closeBtn.clicks).toBe(1);
   expect(readComposerNativeQuote(asEl(dock))).toBe("");
 });
+
+test("body/html ggpp-* modifier classes (e.g. body.ggpp-ms-no-chevron) never block native quote detection or dismissal", () => {
+  let banner!: MockEl;
+  const dismissBtn = new MockEl(
+    "button",
+    {
+      attrs: { "data-testid": "composer-quote-banner-dismiss" },
+      onClick: () => banner.remove(),
+    },
+    [new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "close" })],
+  );
+  banner = new MockEl("div", { attrs: { "data-testid": "composer-quote-banner" } }, [
+    new MockEl("span", { attrs: { "aria-hidden": "true" }, text: "reply" }),
+    new MockEl("span", { text: "Quote under body.ggpp-ms-no-chevron" }),
+    dismissBtn,
+  ]);
+  const ggppQueuePill = new MockEl("div", { className: "ggpp-q" }, [
+    new MockEl("span", { text: "Queued item inside GG++ widget" }),
+  ]);
+  const editor = new MockEl("div", { attrs: { "data-test-id": "prompt-input", "data-lexical-editor": "true" } });
+  const dock = new MockEl("div", { attrs: { "data-chat-composer-dock": "" } }, [
+    ggppQueuePill,
+    new MockEl("form", {}, [new MockEl("div", {}, [banner, editor])]),
+  ]);
+  new MockEl("body", { className: "dark-theme ggpp-ms-no-chevron ggpp-ms-compact-menu" }, [dock]);
+
+  expect(readComposerNativeQuote(asEl(dock))).toBe("Quote under body.ggpp-ms-no-chevron");
+  expect(clearComposerNativeQuote(asEl(dock))).toBe(true);
+  expect(dismissBtn.clicks).toBe(1);
+  expect(findComposerNativeQuoteEl(asEl(dock))).toBeNull();
+});

@@ -617,6 +617,7 @@ function harvestRenderedChatMentions(): MentionCatalogEntry[] {
   const entries: MentionCatalogEntry[] = [];
   const seen = new Set<string>();
   for (const el of titles) {
+    if (el.closest?.("[data-ggpp-silent-mask]")) continue;
     const label = extractRenderedMentionChipLabel(el);
     if (!label) continue;
     const key = normalizeMentionKey(label);
