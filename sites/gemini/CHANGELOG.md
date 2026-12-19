@@ -1,3 +1,9 @@
+## 0.2.209
+
+- **ChatListStatus (Fix Missing Replying Spinner on Pinned Neon Island Chats)**:
+  - Recognize Neon Island UI's ligature pin icons (`keep`, `push_pin`, `keep_off`, `pin_off`) inside `isPinChrome()` so `rowHasNativeFlag()` no longer misclassifies a pinned chat's trailing pin glyph as a native flag and suppresses the `.ggpp-cls` replying spinner.
+  - Offset `.ggpp-cls` to `inset-inline-end: 30px` (`padding-inline-end: 52px` on the link) on pinned Neon Island rows (`data-ggpp-cls-pinned="1"`) so the replying spinner renders cleanly beside the pin icon without overlapping it.
+
 ## 0.2.208
 
 - **BetterMentions (Fix Top Divider on Empty Hidden Bar & Prevent False Hiding of Active/Suggested Connectors)**:

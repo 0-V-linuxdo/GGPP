@@ -118,7 +118,19 @@ function classNameOf(el: Element): string {
   return classString(el);
 }
 
+const PIN_LIGATURE_RE = /^(?:push_pin|keep|keep_off|pin_off|pinned)$/i;
+
+function isPinIconHost(el: Element): boolean {
+  if (/\bconversation-pin-icon\b/.test(classNameOf(el))) return true;
+  const name = `${el.getAttribute?.("data-mat-icon-name") || ""} ${el.getAttribute?.("fonticon") || ""}`;
+  if (/\b(?:push_pin|keep|keep_off|pin_off)\b/i.test(name)) return true;
+  if (PIN_LIGATURE_RE.test((el.textContent || "").trim())) return true;
+  const own = `${el.getAttribute?.("aria-label") || ""} ${el.getAttribute?.("title") || ""}`;
+  return PIN_LABEL.test(own);
+}
+
 function isPinChrome(el: Element): boolean {
+  if (isPinIconHost(el)) return true;
   try {
     if (el.closest(PIN_SEL)) return true;
   } catch {
@@ -128,13 +140,16 @@ function isPinChrome(el: Element): boolean {
   return PIN_LABEL.test(label);
 }
 
-function isPinIconHost(el: Element): boolean {
-  if (/\bconversation-pin-icon\b/.test(classNameOf(el))) return true;
-  const name = `${el.getAttribute?.("data-mat-icon-name") || ""} ${el.getAttribute?.("fonticon") || ""}`;
-  if (/\bpush_pin\b|\bkeep\b|\bpin_off\b/i.test(name)) return true;
-  if (/^(?:push_pin|keep|pin_off)$/i.test((el.textContent || "").trim())) return true;
-  const own = `${el.getAttribute?.("aria-label") || ""} ${el.getAttribute?.("title") || ""}`;
-  return PIN_LABEL.test(own);
+function rowHasNativePinIcon(row: Element): boolean {
+  try {
+    for (const el of row.querySelectorAll("mat-icon, .lumi-symbols, .google-symbols, .material-symbols-outlined, .material-symbols-rounded, span[style*='font-variation-settings'], svg, [aria-label]")) {
+      if (el.closest?.(".ggpp-cls")) continue;
+      if (isPinChrome(el) && isShownStatus(el)) return true;
+    }
+  } catch {
+    /* tests */
+  }
+  return false;
 }
 
 function looksLikeGeneratingMark(el: Element): boolean {
@@ -509,6 +524,8 @@ export default definePlugin({
       :is([data-test-id='conversation'], [data-testid='conversation']):has(> .ggpp-cls) a { padding-inline-end: 28px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 8px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 32px; }
+      :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 30px; }
+      :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 52px; }
       ${gemini.SEL.conversationRow}:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }
       [data-ggpp-cls-active="1"]:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon), [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls { display: none !important; }
     `);
@@ -584,10 +601,16 @@ export default definePlugin({
         const { row, s, hide } = plan;
         if (hide || !s) {
           if (row.hasAttribute?.("data-ggpp-cls-active")) row.removeAttribute?.("data-ggpp-cls-active");
+          if (row.hasAttribute?.("data-ggpp-cls-pinned")) row.removeAttribute?.("data-ggpp-cls-pinned");
           plan.mark?.remove();
           continue;
         }
         if (row.getAttribute?.("data-ggpp-cls-active") !== "1") row.setAttribute?.("data-ggpp-cls-active", "1");
+        if (rowHasNativePinIcon(row)) {
+          if (row.getAttribute?.("data-ggpp-cls-pinned") !== "1") row.setAttribute?.("data-ggpp-cls-pinned", "1");
+        } else if (row.hasAttribute?.("data-ggpp-cls-pinned")) {
+          row.removeAttribute?.("data-ggpp-cls-pinned");
+        }
         let mark = plan.mark;
         if (!mark) {
           mark = h("span", { class: "ggpp-cls", "aria-hidden": "true" });
