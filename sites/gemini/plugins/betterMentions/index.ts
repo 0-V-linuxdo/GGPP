@@ -420,6 +420,10 @@ const CSS = `
   font-size: 12px;
   color: var(--ggpp-fg-3, #8e918f);
 }
+.ggpp-bm-hidden-bar:first-child,
+.ggpp-bm-hidden-bar.ggpp-bm-hidden-bar--top {
+  border-top: none;
+}
 .ggpp-bm-hidden-bar button {
   border: none;
   background: transparent;
@@ -2797,6 +2801,30 @@ export default definePlugin({
 
       const hasFooter = hasAnyHidden;
       popup.classList.toggle("ggpp-bm-has-footer", hasFooter);
+
+      const activeHiddenBar =
+        footerHost.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar") ??
+        popup.querySelector<HTMLElement>(":scope > .ggpp-bm-hidden-bar");
+      if (activeHiddenBar) {
+        const hasVisibleAboveBar =
+          Boolean(popup.querySelector(".ggpp-bm-pinned-group, .ggpp-bm-revealed-group, .ggpp-bm-loading-hint")) ||
+          Array.from(popup.querySelectorAll<HTMLElement>(".ggpp-bm-row, [data-ggpp-bm-row='1']")).some((r) => {
+            if (r.classList.contains("ggpp-bm-fixed-footer")) return false;
+            if (
+              r.hidden ||
+              r.dataset.ggppBmHidden === "1" ||
+              r.classList.contains("ggpp-bm-hidden") ||
+              r.classList.contains("ggpp-bm-unconnected") ||
+              r.classList.contains("ggpp-bm-moved-to-top") ||
+              r.classList.contains("ggpp-bm-section-collapsed") ||
+              r.classList.contains("ggpp-bm-section-hidden")
+            ) {
+              return false;
+            }
+            return Boolean(activeHiddenBar.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_PRECEDING);
+          });
+        activeHiddenBar.classList.toggle("ggpp-bm-hidden-bar--top", !hasVisibleAboveBar);
+      }
 
       // Reset prior empty-wrap & divider hides before recomputing cleanly (preserve empty section headers just marked above).
       popup.querySelectorAll<HTMLElement>(".ggpp-bm-empty-wrap:not(.ggpp-bm-sec-hdr), .ggpp-bm-divider-hidden").forEach((el) => {

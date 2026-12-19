@@ -306,7 +306,7 @@ export function isConnectorsSection(sectionKey: string): boolean {
 }
 
 const UNCONNECTED_SECTION_RE =
-  /^(?:available(?:\s+(?:connectors?|apps?|extensions?|tools?))?|more\s+(?:connectors?|apps?|extensions?|tools?)|discover(?:\s+(?:connectors?|apps?|more))?|explore|browse|recommended|suggested|directory|unconnected|not\s+connected|disconnected|uninstalled|not\s+installed|disabled|未[连連]接|未安[装裝]|未[开開][启啟]|未[启啟]用|已停用|已[关關][闭閉]|更多[连連]接器|可[连連]接|探索|[发發][现現]|推[荐薦])$/i;
+  /^(?:available(?:\s+(?:connectors?|apps?|extensions?|tools?))?|more\s+(?:connectors?|apps?|extensions?|tools?)|discover(?:\s+(?:connectors?|apps?|more))?|explore|browse|directory|unconnected|not\s+connected|disconnected|uninstalled|not\s+installed|disabled|未[连連]接|未安[装裝]|未[开開][启啟]|未[启啟]用|已停用|已[关關][闭閉]|更多[连連]接器|可[连連]接|探索|[发發][现現])$/i;
 
 const UNCONNECTED_ACTION_TEXT_RE =
   /^(?:connect|not\s+connected|disconnected|install|not\s+installed|enable|turn\s+on|disabled|off|[连連]接|未[连連]接|安[装裝]|未安[装裝]|[开開][启啟]|未[开開][启啟]|[启啟]用|未[启啟]用|已停用|已[关關][闭閉])$/i;
@@ -315,13 +315,12 @@ const UNCONNECTED_ARIA_SEGMENT_RE =
   /(?:^|[,，·|—\-–]\s*)(?:connect|not\s+connected|disconnected|install|not\s+installed|enable|turn\s+on|disabled|未[连連]接|未安[装裝]|未[开開][启啟]|未[启啟]用|已停用|已[关關][闭閉]|去[连連]接|前往[连連]接|点击[连連]接|點擊[连連]接)(?:\s*$|\s*[,，·|—\-–])/i;
 
 const UNCONNECTED_STATUS_ATTR_RE =
-  /^(?:disconnected|unconnected|not_connected|not-connected|uninstalled|not_installed|not-installed|disabled|inactive|available|off|false)$/i;
+  /^(?:disconnected|unconnected|not_connected|not-connected|uninstalled|not_installed|not-installed|disabled|off)$/i;
 
 const UNCONNECTED_CHILD_SEL = [
   "[data-connected='false']",
   "[data-installed='false']",
   "[data-enabled='false']",
-  "[data-active='false']",
   "[data-test-id*='connect-button' i]",
   "[data-testid*='connect-button' i]",
   "[data-test-id*='unconnected' i]",
@@ -364,8 +363,7 @@ export function isUnconnectedMentionRow(row: Element | null | undefined): boolea
   if (
     row.getAttribute?.("data-connected") === "false" ||
     row.getAttribute?.("data-installed") === "false" ||
-    row.getAttribute?.("data-enabled") === "false" ||
-    row.getAttribute?.("data-active") === "false"
+    row.getAttribute?.("data-enabled") === "false"
   ) {
     return true;
   }
