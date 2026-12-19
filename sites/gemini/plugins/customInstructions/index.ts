@@ -293,6 +293,13 @@ export default definePlugin({
             gemini.blurComposer?.();
             await waitPaintFrame();
             endSilent?.();
+            window.setTimeout(() => {
+              if (sendSeq !== mySeq || userInputSeq !== myInputSeq) return;
+              if (hasEditorText()) {
+                gemini.setEditorText("");
+                gemini.blurComposer?.();
+              }
+            }, 220);
             if (hadNativeQuote) {
               await sleep(60);
               dismissResidualQuote();

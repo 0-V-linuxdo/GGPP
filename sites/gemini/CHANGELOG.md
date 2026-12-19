@@ -1,3 +1,10 @@
+## 0.2.212
+
+- **Gemini Adapter, AutoConnectors & CustomInstructions (Fix Plain-Text Messages Staying in Composer After Send)**:
+  - Add verified post-send residual wipe inside `scheduleBlurWhenComposerClears()` in `gemini/index.ts` for native sends (when no plugin intercepted): once a new user turn mounts or generation starts, if the exact sent plain text (or residual mention chip) is still stuck in the composer and the user has not typed (`editorWriteEpochs` + `postSendUserReengaged` + conversation guards), clear it cleanly via `setEditorElementText(ed, "")` and blur.
+  - Extend `clearLexical(true)` fallback to run `deleteContentForward` / `Delete` / `deleteByCut` for stubborn plain text as well as mention chips.
+  - Broaden the 220ms post-unmask verification guard in `AutoConnectors` and add it to `CustomInstructions` so late-reconciled plain text (not only mention chips) is also cleared if the user hasn't started typing.
+
 ## 0.2.211
 
 - **Gemini Adapter, AutoConnectors, CustomInstructions & BetterQueue (Deep Fix for Stuck Mention Chip Icons in Composer on Send)**:

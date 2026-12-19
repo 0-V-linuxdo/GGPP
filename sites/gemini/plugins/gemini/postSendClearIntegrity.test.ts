@@ -333,6 +333,9 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(acSrc).toContain("userInputSeq === myInputSeq");
     expect(ciSrc).toContain("userInputSeq === myInputSeq");
     expect(bqSrc).toContain("if (composerHasTextOrChips())");
+    // 7. v0.2.212: native plain-text post-send residual wipe in scheduleBlurWhenComposerClears & post-unmask text guard
+    expect(gemSrc).toContain("const sentTextNorm = edAtSend ? normalizeEditorExtractedText(extractEditorText(edAtSend)) : \"\";");
+    expect(gemSrc).toContain("dispatchBeforeInput(\"deleteByCut\")");
   });
 
   test("v0.2.211 setEditorElementText escalates to Backspace/Delete fallback when Lexical beforeinput leaves a mention chip behind", async () => {

@@ -684,10 +684,14 @@ export function setEditorElementText(
       };
       dispatchKey("Backspace", 8);
       if (isEmpty() || !forceFallback) return;
-      if (hasChips()) {
+      selectRange(false, true, false, true);
+      dispatchBeforeInput("deleteContentForward");
+      dispatchKey("Delete", 46);
+      if (!isEmpty()) {
         selectRange(false, true, false, true);
-        dispatchBeforeInput("deleteContentForward");
-        dispatchKey("Delete", 46);
+        dispatchBeforeInput("deleteByCut");
+      }
+      if (hasChips()) {
         // Atomic/mention nodes at the end of a paragraph may ignore select-all deletion
         // when Lexical's internal selection wasn't synced; pop them via collapsed Backspace.
         for (let i = 0; i < 4 && !isEmpty() && hasChips(); i++) {
@@ -2182,21 +2186,63 @@ export default definePlugin({
 
     // Never arm `ggppPostSendBlur` or remove selection/focus synchronously during capture-phase
     // `Enter` / `Send` click dispatch (before Gemini's target/bubble submit & Lexical clear microtasks
-    // run). Wait until Gemini actually empties the composer before locking out post-send re-focus.
+    // run). Wait until Gemini actually empties the composer before locking out post-send re-focus,
+    // and wipe the exact sent plain text or residual chip if Gemini accepted the send yet left it stuck.
     const scheduleBlurWhenComposerClears = () => {
       clearPostSendAwaitClearTimers();
       const seq = ++postSendBlurSeq;
       postSendUserReengaged = false;
-      for (const delay of [24, 60, 120, 220, 360, 540, 760]) {
+      let edAtSend = editor();
+      const sentTextNorm = edAtSend ? normalizeEditorExtractedText(extractEditorText(edAtSend)) : "";
+      const hadContentAtSend = !!edAtSend && hasComposerEditorContent(edAtSend);
+      const sentConvId = conversationId();
+      let sentWriteEpoch = edAtSend ? (editorWriteEpochs.get(edAtSend) ?? 0) : 0;
+      const contentUsers = () => qa(SEL.userQuery).filter((u) => hasUserPromptContent(u));
+      const prevUsers = contentUsers();
+      const prevUserCount = prevUsers.length;
+      const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
+      const wasGeneratingBefore = isGenerating();
+      let wipeAttempts = 0;
+
+      for (const delay of [24, 60, 120, 220, 360, 540, 760, 1100]) {
         const timer = setTimeout(() => {
           postSendAwaitClearTimers.delete(timer);
-          if (ctx.signal.aborted || seq !== postSendBlurSeq || postSendUserReengaged || isRewritingBeforeSend()) {
+          const ds = document.documentElement?.dataset;
+          if (
+            ctx.signal.aborted ||
+            seq !== postSendBlurSeq ||
+            postSendUserReengaged ||
+            isRewritingBeforeSend() ||
+            ds?.ggppAcSending === "1" ||
+            ds?.ggppCiSending === "1"
+          ) {
             return;
           }
           const ed = editor();
-          if (ed && hasComposerEditorContent(ed)) return;
-          clearPostSendAwaitClearTimers();
-          blurComposer();
+          if (!ed || !hasComposerEditorContent(ed)) {
+            clearPostSendAwaitClearTimers();
+            blurComposer();
+            return;
+          }
+          if (delay < 220 || !hadContentAtSend || wipeAttempts >= 3) return;
+          const curConvId = conversationId();
+          if (sentConvId && curConvId && curConvId !== sentConvId) return;
+          const curEpoch = editorWriteEpochs.get(ed) ?? 0;
+          if (ed === edAtSend ? curEpoch !== sentWriteEpoch : curEpoch > 0) return;
+          const curUsers = contentUsers();
+          const hasNewTurn =
+            curUsers.length > prevUserCount ||
+            (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser);
+          const accepted = hasNewTurn || (!wasGeneratingBefore && isGenerating());
+          if (!accepted) return;
+          const curTextNorm = normalizeEditorExtractedText(extractEditorText(ed));
+          const onlyChipsLeft = !curTextNorm && Boolean(ed.querySelector?.(EDITOR_MENTION_CHIP_SEL));
+          if (onlyChipsLeft || (sentTextNorm && curTextNorm === sentTextNorm)) {
+            wipeAttempts++;
+            setEditorElementText(ed, "");
+            edAtSend = ed;
+            sentWriteEpoch = editorWriteEpochs.get(ed) ?? 0;
+          }
         }, delay);
         postSendAwaitClearTimers.add(timer);
       }

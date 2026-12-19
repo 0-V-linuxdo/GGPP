@@ -875,11 +875,10 @@ export default definePlugin({
             gemini.blurComposer?.();
             await waitPaintFrame();
             endSilent?.();
-            // Guard against late Lexical reconciliation or delayed popup clicks re-inserting a chip after unmasking.
+            // Guard against late Lexical reconciliation or delayed popup clicks re-inserting text/chips after unmasking.
             window.setTimeout(() => {
               if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
-              const curEd = gemini.editor();
-              if (curEd && (readEditorChipNames(curEd).length > 0 || curEd.querySelector?.(EDITOR_CHIP_SEL))) {
+              if (hasEditorText()) {
                 gemini.setEditorText("");
                 gemini.blurComposer?.();
               }
