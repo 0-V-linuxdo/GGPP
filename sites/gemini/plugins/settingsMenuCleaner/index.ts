@@ -81,7 +81,7 @@ const CSS = `
 }
 .ggpp-smc-hidden:not(.ggpp-native-item),
 [${SMC_HIDDEN_ATTR}="1"]:not(.ggpp-native-item),
-:is(div, span, li):not([role="menu"]):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content):not(.desktop-settings-menu):not(#ggpp-layer):not([data-ggpp-smc-ready="1"]):has(> :is(.ggpp-smc-hidden, [${SMC_HIDDEN_ATTR}="1"]):not(.ggpp-native-item):only-child) {
+:is(.cdk-overlay-container, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal], .desktop-settings-menu, [role="menu"], gem-menu) :is(div, span, li):not([role="menu"]):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content):not(.desktop-settings-menu):not(#ggpp-layer):not([data-ggpp-smc-ready="1"]):has(> :is(.ggpp-smc-hidden, [${SMC_HIDDEN_ATTR}="1"]):not(.ggpp-native-item):only-child) {
   display: none !important;
 }
 .ggpp-smc-row,
@@ -743,11 +743,13 @@ export default definePlugin({
       ) {
         return true;
       }
-      for (const n of Array.from(r.addedNodes)) {
-        if (nodeMatchesOverlay(n)) return true;
+      const added = r.addedNodes;
+      for (let i = 0; i < added.length; i++) {
+        if (nodeMatchesOverlay(added[i])) return true;
       }
-      for (const n of Array.from(r.removedNodes)) {
-        if (nodeMatchesOverlay(n)) return true;
+      const removed = r.removedNodes;
+      for (let i = 0; i < removed.length; i++) {
+        if (nodeMatchesOverlay(removed[i])) return true;
       }
       return false;
     };
@@ -755,13 +757,26 @@ export default definePlugin({
     const mo = new MutationObserver((records) => {
       if (mutating) return;
       let urgentOverlay = false;
-      for (const r of records) {
-        const target = r.target as Element | null;
-        if (target?.closest?.(SKIP_MUTATION_SEL)) continue;
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let idx = 0; idx < records.length; idx++) {
+        const r = records[idx];
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          const targetEl = r.target as Element | null;
+          lastSkip = Boolean(targetEl?.closest?.(SKIP_MUTATION_SEL));
+        }
+        if (lastSkip) continue;
         let hit = false;
-        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        const added = r.addedNodes;
+        for (let i = 0; i < added.length; i++) {
+          if (!isNoiseNode(added[i])) { hit = true; break; }
+        }
         if (!hit) {
-          for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+          const removed = r.removedNodes;
+          for (let i = 0; i < removed.length; i++) {
+            if (!isNoiseNode(removed[i])) { hit = true; break; }
+          }
         }
         if (hit && isOverlayMutation(r)) {
           urgentOverlay = true;

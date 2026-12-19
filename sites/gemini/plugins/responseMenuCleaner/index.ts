@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
+import { eventElement, h, icon, isStreamingOrEditorNode, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import { isMenuPanelOpen, isNestedOverlayMenu } from "../menus/overlayMenu";
@@ -851,11 +851,13 @@ export default definePlugin({
     const isOverlayMutation = (r: MutationRecord): boolean => {
       const t = r.target as Element | null;
       if (t?.closest?.(OVERLAY_CONTAINER_SEL)) return true;
-      for (const n of Array.from(r.addedNodes)) {
-        if (nodeMatchesOverlay(n)) return true;
+      const added = r.addedNodes;
+      for (let i = 0; i < added.length; i++) {
+        if (nodeMatchesOverlay(added[i])) return true;
       }
-      for (const n of Array.from(r.removedNodes)) {
-        if (nodeMatchesOverlay(n)) return true;
+      const removed = r.removedNodes;
+      for (let i = 0; i < removed.length; i++) {
+        if (nodeMatchesOverlay(removed[i])) return true;
       }
       return false;
     };
@@ -863,7 +865,10 @@ export default definePlugin({
     const mo = new MutationObserver((records) => {
       if (mutating) return;
       let urgentOverlay = false;
-      for (const r of records) {
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let idx = 0; idx < records.length; idx++) {
+        const r = records[idx];
         const target = r.target as Element | null;
         if (r.type === "attributes" && r.attributeName === "data-ggpp-menus-ready") {
           if (target?.matches?.(RESPONSE_PANEL_SEL)) {
@@ -872,6 +877,11 @@ export default definePlugin({
           }
           continue;
         }
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          lastSkip = isStreamingOrEditorNode(r.target);
+        }
+        if (lastSkip) continue;
         if (
           target?.closest?.(SKIP_MUTATION_SEL) &&
           !target.closest?.("[role='menu'], gem-menu, .mat-mdc-menu-panel") &&
@@ -880,9 +890,15 @@ export default definePlugin({
           continue;
         }
         let hit = false;
-        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        const added = r.addedNodes;
+        for (let i = 0; i < added.length; i++) {
+          if (!isNoiseNode(added[i])) { hit = true; break; }
+        }
         if (!hit) {
-          for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+          const removed = r.removedNodes;
+          for (let i = 0; i < removed.length; i++) {
+            if (!isNoiseNode(removed[i])) { hit = true; break; }
+          }
         }
         if (hit && isOverlayMutation(r)) {
           urgentOverlay = true;

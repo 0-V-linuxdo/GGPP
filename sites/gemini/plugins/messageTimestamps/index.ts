@@ -907,6 +907,7 @@ export default definePlugin({
       modelFallback: WeakMap<HTMLElement, FallbackBundle>;
       resolvedKeys: WeakMap<HTMLElement, ResolvedKeyInfo | null>;
       mutatedStamps: boolean;
+      pendingAlignments: Array<{ el: HTMLElement; isUser: boolean; activelyGenerating: boolean }>;
     };
 
     let activeBatch: RelabelBatchContext | null = null;
@@ -1494,8 +1495,100 @@ export default definePlugin({
       return { firstModelT, ghostUserT };
     }
 
-    function label(el: HTMLElement, msgs = rawMessages()) {
-      const isUser = el.matches(gemini.SEL.userQuery);
+    function computeAnchorAlignment(
+      el: HTMLElement,
+      isUser: boolean,
+      activelyGenerating: boolean,
+    ): Array<{ el: HTMLElement; prop: string; val: string }> {
+      const writes: Array<{ el: HTMLElement; prop: string; val: string }> = [];
+      if (!isUser) {
+        const thoughtBtn = el.querySelector<HTMLElement>(
+          "button[aria-expanded], .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='spark-thinking-steps-header']",
+        );
+        const thoughtState = thoughtBtn
+          ? `${thoughtBtn.getAttribute("aria-expanded") ?? ""}:${thoughtBtn.previousElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}`
+          : "none";
+        const hasModelText = el.querySelector(gemini.SEL.modelText) ? "1" : "0";
+        const stateKey = `${activelyGenerating ? "1" : "0"}|${hasModelText}|${thoughtState}`;
+        const width = el.offsetWidth ?? 0;
+        const cached = width > 0 ? anchorCache.get(el) : undefined;
+        if (
+          cached &&
+          cached.width === width &&
+          cached.layoutEpoch === layoutEpoch &&
+          cached.stateKey === stateKey &&
+          cached.start !== null &&
+          cached.start !== undefined &&
+          !activelyGenerating
+        ) {
+          writes.push({ el, prop: "--ggpp-ts-start", val: `${cached.start}px` });
+        } else {
+          const box = el.getBoundingClientRect();
+          const start = resolveModelTimestampStart(el, box.left, {
+            modelText: gemini.SEL.modelText,
+            thoughts: gemini.SEL.thoughts,
+          });
+          if (start !== null) {
+            writes.push({ el, prop: "--ggpp-ts-start", val: `${start}px` });
+          }
+          if (width > 0) {
+            anchorCache.set(el, { width, layoutEpoch, stateKey, start });
+          }
+        }
+      } else {
+        const mediaNodes = el.querySelectorAll<HTMLElement>(
+          "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *, [data-testid='user-submitted-quotes']",
+        );
+        const width = el.offsetWidth ?? 0;
+        const stateKey = `u|${mediaNodes.length}`;
+        const cached = width > 0 ? anchorCache.get(el) : undefined;
+        if (
+          cached &&
+          cached.width === width &&
+          cached.layoutEpoch === layoutEpoch &&
+          cached.stateKey === stateKey &&
+          cached.endPx !== undefined &&
+          cached.topPx !== undefined
+        ) {
+          writes.push(
+            { el, prop: "--ggpp-ts-end", val: `${cached.endPx}px` },
+            { el, prop: "--ggpp-ts-top", val: `${cached.topPx}px` },
+          );
+        } else {
+          const box = el.getBoundingClientRect();
+          const bubble = el.querySelector<HTMLElement>(gemini.SEL.userBubble);
+          let topMost = Number.POSITIVE_INFINITY;
+          let rightMost = Number.NEGATIVE_INFINITY;
+          if (bubble) {
+            const b = bubble.getBoundingClientRect();
+            if (b.width > 0 && b.height > 0) {
+              topMost = b.top;
+              rightMost = b.right;
+            }
+          }
+          for (const media of mediaNodes) {
+            const r = media.getBoundingClientRect();
+            if (r.width <= 0 || r.height <= 0) continue;
+            if (r.top < topMost) topMost = r.top;
+            if (r.right > rightMost) rightMost = r.right;
+          }
+          if (Number.isFinite(topMost) && Number.isFinite(rightMost)) {
+            const { endPx, topPx } = computeUserTimestampOffsets(box, topMost, rightMost);
+            writes.push(
+              { el, prop: "--ggpp-ts-end", val: `${endPx}px` },
+              { el, prop: "--ggpp-ts-top", val: `${topPx}px` },
+            );
+            if (width > 0) {
+              anchorCache.set(el, { width, layoutEpoch, stateKey, endPx, topPx });
+            }
+          }
+        }
+      }
+      return writes;
+    }
+
+    function label(el: HTMLElement, msgs = rawMessages(), explicitRole?: "user" | "model") {
+      const isUser = explicitRole ? explicitRole === "user" : el.matches(gemini.SEL.userQuery);
       if (isUser && !hasUserPromptContent(el)) {
         // Hidden/empty subagent wakeup placeholder: never display a floating ghost timestamp.
         if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
@@ -1740,93 +1833,26 @@ export default definePlugin({
         }
       }
       if (el.dataset.ggppTs !== text) {
-        if (activeBatch && !el.dataset.ggppTs) activeBatch.mutatedStamps = true;
-        preserveBottomPin(
-          gemini.scroller?.(),
-          () => {
-            el.dataset.ggppTs = text;
-          },
-          { thresholdPx: 160, userScrolled: userScrolledSinceRoute },
-        );
+        if (activeBatch) {
+          if (!el.dataset.ggppTs) activeBatch.mutatedStamps = true;
+          el.dataset.ggppTs = text;
+        } else {
+          preserveBottomPin(
+            gemini.scroller?.(),
+            () => {
+              el.dataset.ggppTs = text;
+            },
+            { thresholdPx: 160, userScrolled: userScrolledSinceRoute },
+          );
+        }
       }
       // Line the label up with the visible text column (Gemini centres reply blocks and right-aligns prompts).
-      if (!isUser) {
-        const thoughtBtn = el.querySelector<HTMLElement>(
-          "button[aria-expanded], .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='spark-thinking-steps-header']",
-        );
-        const thoughtState = thoughtBtn
-          ? `${thoughtBtn.getAttribute("aria-expanded") ?? ""}:${thoughtBtn.previousElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}`
-          : "none";
-        const hasModelText = el.querySelector(gemini.SEL.modelText) ? "1" : "0";
-        const stateKey = `${activelyGenerating ? "1" : "0"}|${hasModelText}|${thoughtState}`;
-        const width = el.offsetWidth ?? 0;
-        const cached = width > 0 ? anchorCache.get(el) : undefined;
-        if (
-          cached &&
-          cached.width === width &&
-          cached.layoutEpoch === layoutEpoch &&
-          cached.stateKey === stateKey &&
-          cached.start !== null &&
-          cached.start !== undefined &&
-          !activelyGenerating
-        ) {
-          setStyleVar(el, "--ggpp-ts-start", `${cached.start}px`);
-        } else {
-          const box = el.getBoundingClientRect();
-          const start = resolveModelTimestampStart(el, box.left, {
-            modelText: gemini.SEL.modelText,
-            thoughts: gemini.SEL.thoughts,
-          });
-          if (start !== null) {
-            setStyleVar(el, "--ggpp-ts-start", `${start}px`);
-          }
-          if (width > 0) {
-            anchorCache.set(el, { width, layoutEpoch, stateKey, start });
-          }
-        }
+      if (activeBatch) {
+        activeBatch.pendingAlignments.push({ el, isUser, activelyGenerating });
       } else {
-        const mediaNodes = el.querySelectorAll<HTMLElement>(
-          "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *, [data-testid='user-submitted-quotes']",
-        );
-        const width = el.offsetWidth ?? 0;
-        const stateKey = `u|${mediaNodes.length}`;
-        const cached = width > 0 ? anchorCache.get(el) : undefined;
-        if (
-          cached &&
-          cached.width === width &&
-          cached.layoutEpoch === layoutEpoch &&
-          cached.stateKey === stateKey &&
-          cached.endPx !== undefined &&
-          cached.topPx !== undefined
-        ) {
-          setStyleVar(el, "--ggpp-ts-end", `${cached.endPx}px`);
-          setStyleVar(el, "--ggpp-ts-top", `${cached.topPx}px`);
-        } else {
-          const box = el.getBoundingClientRect();
-          const bubble = el.querySelector<HTMLElement>(gemini.SEL.userBubble);
-          let topMost = Number.POSITIVE_INFINITY;
-          let rightMost = Number.NEGATIVE_INFINITY;
-          if (bubble) {
-            const b = bubble.getBoundingClientRect();
-            if (b.width > 0 && b.height > 0) {
-              topMost = b.top;
-              rightMost = b.right;
-            }
-          }
-          for (const media of mediaNodes) {
-            const r = media.getBoundingClientRect();
-            if (r.width <= 0 || r.height <= 0) continue;
-            if (r.top < topMost) topMost = r.top;
-            if (r.right > rightMost) rightMost = r.right;
-          }
-          if (Number.isFinite(topMost) && Number.isFinite(rightMost)) {
-            const { endPx, topPx } = computeUserTimestampOffsets(box, topMost, rightMost);
-            setStyleVar(el, "--ggpp-ts-end", `${endPx}px`);
-            setStyleVar(el, "--ggpp-ts-top", `${topPx}px`);
-            if (width > 0) {
-              anchorCache.set(el, { width, layoutEpoch, stateKey, endPx, topPx });
-            }
-          }
+        const writes = computeAnchorAlignment(el, isUser, activelyGenerating);
+        for (let i = 0; i < writes.length; i++) {
+          setStyleVar(writes[i].el, writes[i].prop, writes[i].val);
         }
       }
     }
@@ -2080,21 +2106,28 @@ export default definePlugin({
     }
 
     let relabelScheduled = false;
+    let lastSettledSnap = "";
+    let lastSettledEls: HTMLElement[] = [];
+    let lastSettledModelCount = -1;
+
     const relabel = () => {
       relabelScheduled = false;
       preserveBottomPin(
         gemini.scroller?.(),
         () => {
-          refreshKnownSidebarIds();
           const msgs = rawMessages();
           const msgIndex = new Map<HTMLElement, number>();
-          for (let i = 0; i < msgs.length; i++) msgIndex.set(msgs[i].el, i);
+          const allUsers: HTMLElement[] = [];
+          for (let i = 0; i < msgs.length; i++) {
+            msgIndex.set(msgs[i].el, i);
+            if (msgs[i].role === "user") allUsers.push(msgs[i].el);
+          }
           const prevBatch = activeBatch;
           const batch: RelabelBatchContext = {
             cid: gemini.route().conversationId,
             msgs,
             msgIndex,
-            allUsers: gemini.qa(gemini.SEL.userQuery),
+            allUsers,
             allModels: null,
             rawUserText: new WeakMap(),
             cleanUserText: new WeakMap(),
@@ -2104,19 +2137,40 @@ export default definePlugin({
             modelFallback: new WeakMap(),
             resolvedKeys: new WeakMap(),
             mutatedStamps: false,
+            pendingAlignments: [],
           };
           activeBatch = batch;
           try {
             reconcileInflight(msgs);
             reconcileLiveTail(msgs);
-            msgs.forEach((m) => label(m.el, msgs));
+            for (let i = 0; i < msgs.length; i++) {
+              label(msgs[i].el, msgs, msgs[i].role);
+            }
             if (batch.mutatedStamps) {
-              for (const m of msgs) {
+              for (let i = 0; i < msgs.length; i++) {
+                const m = msgs[i];
                 if (!m.el.dataset.ggppTs && (m.role === "model" || hasUserPromptContent(m.el))) {
-                  label(m.el, msgs);
+                  label(m.el, msgs, m.role);
                 }
               }
             }
+            // Phase 2: Batch all geometry reads together before any CSS variable writes (zero forced reflows).
+            if (batch.pendingAlignments.length > 0) {
+              const seenAlign = new Set<HTMLElement>();
+              const styleWrites: Array<{ el: HTMLElement; prop: string; val: string }> = [];
+              for (let i = batch.pendingAlignments.length - 1; i >= 0; i--) {
+                const item = batch.pendingAlignments[i];
+                if (seenAlign.has(item.el)) continue;
+                seenAlign.add(item.el);
+                styleWrites.push(...computeAnchorAlignment(item.el, item.isUser, item.activelyGenerating));
+              }
+              for (let i = 0; i < styleWrites.length; i++) {
+                setStyleVar(styleWrites[i].el, styleWrites[i].prop, styleWrites[i].val);
+              }
+            }
+            lastSettledSnap = `${batch.cid ?? ""}|${layoutEpoch}|${ctx.settings.showDate ? 1 : 0}|${ctx.settings.hideOwnMessages ? 1 : 0}`;
+            lastSettledEls = msgs.map((m) => m.el);
+            lastSettledModelCount = msgs.reduce((n, m) => n + (m.role === "model" ? 1 : 0), 0);
           } finally {
             activeBatch = prevBatch;
           }
@@ -2125,6 +2179,7 @@ export default definePlugin({
       );
     };
     const scheduleRelabel = () => {
+      lastSettledSnap = "";
       if (relabelScheduled) return;
       relabelScheduled = true;
       ctx.setTimeout(relabel, 60);
@@ -2533,7 +2588,40 @@ export default definePlugin({
       ctx.setTimeout(relabel, 1500);
     });
     refreshKnownSidebarIds();
-    ctx.setInterval(relabel, 2000);
+    document.addEventListener(
+      "click",
+      (e) => {
+        const el = eventElement(e.target);
+        if (el?.closest?.(gemini.SEL.modelResponse)) {
+          lastSettledSnap = "";
+        }
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    const idleRelabelTick = () => {
+      if (document.hidden || relabelScheduled) return;
+      const now = Date.now();
+      const cid = gemini.route().conversationId;
+      const bKey = convBucket(cid);
+      const hasInflight =
+        stamps[inflightUserKey(bKey)] !== undefined ||
+        unstampedReplyByConv.has(bKey) ||
+        stamps[inflightModelKey(bKey)] !== undefined ||
+        unstampedEndByConv.has(bKey) ||
+        endStamps[inflightModelEndKey(bKey)] !== undefined;
+      if (!hasInflight && !gemini.isGenerating() && now - routeLoadedAt > 6_000 && !hasRecentSendActivity(now, 15_000)) {
+        const curSnap = `${cid ?? ""}|${layoutEpoch}|${ctx.settings.showDate ? 1 : 0}|${ctx.settings.hideOwnMessages ? 1 : 0}`;
+        if (
+          lastSettledSnap === curSnap &&
+          lastSettledEls.every((el) => el.isConnected) &&
+          gemini.qa(gemini.SEL.modelResponse).length === lastSettledModelCount
+        ) {
+          return;
+        }
+      }
+      relabel();
+    };
+    ctx.setInterval(idleRelabelTick, 2000);
     let resizeRaf = 0;
     const onResize = () => {
       layoutEpoch++;

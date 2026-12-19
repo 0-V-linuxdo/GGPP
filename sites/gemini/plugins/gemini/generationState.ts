@@ -107,11 +107,6 @@ export function textIndicatesActiveThinking(text: string | null | undefined): bo
 }
 
 function isIgnoredOrHiddenNode(el: Element): boolean {
-  try {
-    if (el.closest?.("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-test-id='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
-  } catch {
-    /* ignore stub */
-  }
   if (
     el.getAttribute?.("aria-hidden") === "true" ||
     el.hasAttribute?.("hidden") ||
@@ -126,6 +121,11 @@ function isIgnoredOrHiddenNode(el: Element): boolean {
   ) {
     return true;
   }
+  try {
+    if (el.closest?.("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-test-id='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
+  } catch {
+    /* ignore stub */
+  }
   if (typeof getComputedStyle === "function") {
     if (!isVisible(el)) return true;
     try {
@@ -134,6 +134,17 @@ function isIgnoredOrHiddenNode(el: Element): boolean {
     } catch {
       /* detached / stub */
     }
+  }
+  return false;
+}
+
+function isInsideMarkdownBody(el: Element): boolean {
+  let cur: Element | null = el;
+  while (cur) {
+    const tag = cur.localName || cur.tagName;
+    if (tag === "message-content" || tag === "MESSAGE-CONTENT") return true;
+    if (cur.classList?.contains("markdown") || cur.classList?.contains("model-response-text")) return true;
+    cur = cur.parentElement;
   }
   return false;
 }
@@ -203,6 +214,7 @@ export function hasActiveThinkingOrToolCall(
       "[data-testid='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'] button, model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, [role='button'], span, div",
     )) {
       if (el.childElementCount > 6) continue;
+      if (isInsideMarkdownBody(el)) continue;
       if (!textIndicatesActiveThinking(el.textContent)) continue;
       if (isIgnoredOrHiddenNode(el)) continue;
       return true;
@@ -305,6 +317,7 @@ export function hasRunningSubagents(
 
     for (const el of candidates) {
       if (el.childElementCount > 4) continue;
+      if (isInsideMarkdownBody(el)) continue;
       const text = el.textContent;
       if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
       if (!textIndicatesSubagentsRunning(text)) continue;
@@ -419,6 +432,7 @@ export function hasCompletedSubagentsAwaitingReply(
   }
   for (const el of candidates) {
     if (el.childElementCount > 4) continue;
+    if (isInsideMarkdownBody(el)) continue;
     const text = el.textContent;
     if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
     if (!textIndicatesSubagentsCompleted(text)) continue;

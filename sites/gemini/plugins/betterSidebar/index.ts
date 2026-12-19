@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import {eventElement, h, icon, nextFrame, sleep} from "../../../../src/lib/dom";
+import {eventElement, h, icon, isStreamingOrEditorNode, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
@@ -1012,8 +1012,19 @@ export default definePlugin({
 
       const overlayMenuMo = new MutationObserver((records) => {
         if (mutatingMenu) return;
-        for (const r of records) {
-          for (const n of Array.from(r.addedNodes)) {
+        let lastTarget: Node | null = null;
+        let lastSkip = false;
+        for (let idx = 0; idx < records.length; idx++) {
+          const r = records[idx];
+          const added = r.addedNodes;
+          if (added.length === 0) continue;
+          if (r.target !== lastTarget) {
+            lastTarget = r.target;
+            lastSkip = isStreamingOrEditorNode(r.target);
+          }
+          if (lastSkip) continue;
+          for (let i = 0; i < added.length; i++) {
+            const n = added[i];
             if (n.nodeType !== 1) continue;
             const el = n as HTMLElement;
             const handleMenu = (m: HTMLElement) => {
@@ -1024,7 +1035,9 @@ export default definePlugin({
               }
             };
             if (el.matches?.(MENU_SEL)) handleMenu(el);
-            el.querySelectorAll?.<HTMLElement>(MENU_SEL).forEach(handleMenu);
+            if (el.childElementCount > 0) {
+              el.querySelectorAll?.<HTMLElement>(MENU_SEL).forEach(handleMenu);
+            }
           }
         }
       });

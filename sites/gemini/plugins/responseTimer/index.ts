@@ -413,7 +413,11 @@ export default definePlugin({
       return null;
     };
 
+    const ownIdsCache = new WeakMap<HTMLElement, { sig: string; ids: string[] }>();
     const extractOwnResponseIds = (el: HTMLElement): string[] => {
+      const sig = `${el.id || ""}|${el.getAttribute?.("data-model-response-turn-id") || ""}|${el.getAttribute?.("data-response-id") || ""}|${el.getAttribute?.("data-message-id") || ""}|${el.childElementCount ?? 0}`;
+      const cached = ownIdsCache.get(el);
+      if (cached && cached.sig === sig) return cached.ids;
       const ids: string[] = [];
       const pushId = (raw: string | null | undefined) => {
         if (!raw) return;
@@ -438,20 +442,30 @@ export default definePlugin({
       } catch {
         /* ignore mock without selector support */
       }
+      ownIdsCache.set(el, { sig, ids });
       return ids;
     };
 
-    const extractRespStableKeys = (respEl: HTMLElement | null | undefined): string[] => {
+    const extractRespStableKeys = (
+      respEl: HTMLElement | null | undefined,
+      precomputedTurnModels?: Map<HTMLElement, HTMLElement[]>,
+    ): string[] => {
       if (!respEl) return [];
       const keys: string[] = [];
       const add = (k: string) => {
         if (k && !keys.includes(k)) keys.push(k);
       };
       const turnEl = respEl.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
-      const inTurnModels =
-        turnEl && typeof turnEl.querySelectorAll === "function"
-          ? Array.from(turnEl.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse))
-          : [];
+      let inTurnModels: HTMLElement[] = [];
+      if (turnEl) {
+        const pre = precomputedTurnModels?.get(turnEl);
+        if (pre) {
+          inTurnModels = pre;
+        } else if (typeof turnEl.querySelectorAll === "function") {
+          inTurnModels = Array.from(turnEl.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse));
+          precomputedTurnModels?.set(turnEl, inTurnModels);
+        }
+      }
       const inTurnIdx = Math.max(0, inTurnModels.indexOf(respEl));
       const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
       const multiInTurn = inTurnModels.length > 1;
@@ -466,14 +480,25 @@ export default definePlugin({
 
       // Prioritize respEl's own response IDs before turnEl-derived keys.
       const ownIds = extractOwnResponseIds(respEl);
-      const siblingIds = multiInTurn
-        ? inTurnModels.filter((other) => other !== respEl).flatMap((other) => extractOwnResponseIds(other))
-        : [];
+      let siblingIdSet: Set<string> | null = null;
+      const hasSiblingId = (id: string): boolean => {
+        if (!multiInTurn) return false;
+        if (!siblingIdSet) {
+          siblingIdSet = new Set<string>();
+          for (let i = 0; i < inTurnModels.length; i++) {
+            const other = inTurnModels[i];
+            if (other === respEl) continue;
+            const otherIds = extractOwnResponseIds(other);
+            for (let j = 0; j < otherIds.length; j++) siblingIdSet.add(otherIds[j]);
+          }
+        }
+        return siblingIdSet.has(id);
+      };
       for (const id of ownIds) {
         const hex = normalizeTimerHex(id);
         const isShared =
           multiInTurn &&
-          (siblingIds.includes(id) ||
+          (hasSiblingId(id) ||
             (!!turnTrim && (id === turnTrim || (!!hex && !!turnHex && hex === turnHex))));
         const idSuffix = isShared ? suffix : "";
         if (hex) add(`hex:${hex}${idSuffix}`);
@@ -533,10 +558,14 @@ export default definePlugin({
 
     const isStaleBeforeLatestUser = (node: ParentNode): boolean => {
       if (!gemini.SEL.userQuery) return false;
-      const users = gemini
-        .qa(gemini.SEL.userQuery)
-        .filter((u) => (typeof gemini.hasUserPromptContent === "function" ? gemini.hasUserPromptContent(u) : true));
-      const lastUser = users[users.length - 1];
+      const users = gemini.qa(gemini.SEL.userQuery);
+      let lastUser: HTMLElement | undefined;
+      for (let i = users.length - 1; i >= 0; i--) {
+        if (typeof gemini.hasUserPromptContent !== "function" || gemini.hasUserPromptContent(users[i])) {
+          lastUser = users[i];
+          break;
+        }
+      }
       if (!lastUser || node === lastUser) return false;
       if (typeof (node as Node).contains === "function" && (node as Node).contains(lastUser)) return false;
       if (typeof lastUser.compareDocumentPosition === "function") {
@@ -643,13 +672,19 @@ export default definePlugin({
       }
 
       let backfilledAny = false;
+      const turnModelsCache = new Map<HTMLElement, HTMLElement[]>();
       for (let i = 0; i < responses.length; i++) {
         const resp = responses[i];
         const turn = resp.closest?.<HTMLElement>(gemini.SEL.conversationTurn) ?? resp;
-        const turnModelCount =
-          turn !== resp && typeof turn.querySelectorAll === "function"
-            ? turn.querySelectorAll(gemini.SEL.modelResponse).length
-            : 1;
+        let turnModelCount = 1;
+        if (turn !== resp) {
+          let list = turnModelsCache.get(turn);
+          if (!list && typeof turn.querySelectorAll === "function") {
+            list = Array.from(turn.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse));
+            turnModelsCache.set(turn, list);
+          }
+          turnModelCount = list ? list.length : 1;
+        }
         const multiInTurn = turnModelCount > 1;
         const badgeScope = multiInTurn ? resp : turn;
         const isLast = i === responses.length - 1;
@@ -669,7 +704,7 @@ export default definePlugin({
           continue;
         }
 
-        const stables = extractRespStableKeys(resp);
+        const stables = extractRespStableKeys(resp, turnModelsCache);
         let fallbacksCache: string[] | null = null;
         const getFallbacks = () => (fallbacksCache ??= extractRespFallbackKeys(resp, cKey, responses));
         const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
@@ -1040,7 +1075,33 @@ export default definePlugin({
     );
     ctx.on("gemini:send", markSendStart);
 
-    ctx.on("ggpp:response-duration", () => restoreCompletedBadges());
+    let restoreMicroQueued = false;
+    let delayedRestoreQueued = false;
+    const scheduleCoalescedRestore = (withDelayedFollowUp = false) => {
+      if (!restoreMicroQueued) {
+        restoreMicroQueued = true;
+        queueMicrotask(() => {
+          restoreMicroQueued = false;
+          if (ctx.signal?.aborted) return;
+          restoreCompletedBadges();
+        });
+      }
+      if (withDelayedFollowUp && !delayedRestoreQueued && typeof ctx.setTimeout === "function") {
+        delayedRestoreQueued = true;
+        ctx.setTimeout(() => {
+          delayedRestoreQueued = false;
+          restoreCompletedBadges();
+        }, 140);
+      }
+    };
+
+    ctx.on("ggpp:response-duration", (payload?: { el?: HTMLElement }) => {
+      if (!payload?.el) {
+        restoreCompletedBadges();
+        return;
+      }
+      scheduleCoalescedRestore(false);
+    });
     ctx.on("gemini:response-start", (ev?: ResponseEvent) => startTimer(ev));
     ctx.on("gemini:generating", (on: boolean) => {
       if (on && !active) {
@@ -1145,9 +1206,13 @@ export default definePlugin({
           attachBadge(active, root, runningByConv.has(currentKey));
         }
       }
-      restoreCompletedBadges();
-      if (typeof ctx.setTimeout === "function") {
-        ctx.setTimeout(restoreCompletedBadges, 140);
+      // When 60 historical responses mount together in one watcher pass, coalesce the O(N) sweep
+      // while running synchronously only when at most 2 responses exist (preserving instant single-turn behavior).
+      if (gemini.qa(gemini.SEL.modelResponse).length <= 2) {
+        restoreCompletedBadges();
+        scheduleCoalescedRestore(true);
+      } else {
+        scheduleCoalescedRestore(true);
       }
     };
 

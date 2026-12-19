@@ -599,15 +599,37 @@ export default definePlugin({
       }, 300);
     };
     const MO_SKIP_EDITOR_SEL = "[data-ggpp-silent-mask], [data-lexical-editor], rich-textarea, .ql-editor";
+    const MO_PAUSED_BTN_SCOPE_SEL = "[data-chat-composer-dock], input-container, .ggpp-chatbar";
     const mo = new MutationObserver((records) => {
-      let hasNonEditorMutation = false;
-      for (const r of records) {
-        const t = r.target as Element | null;
-        if (t?.closest?.(MO_SKIP_EDITOR_SEL)) continue;
-        hasNonEditorMutation = true;
-        break;
+      let touchesComposerToolbar = false;
+      let lastTarget: Node | null = null;
+      let lastInToolbar = false;
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          const t = r.target as Element | null;
+          lastInToolbar = Boolean(
+            t && !t.closest?.(MO_SKIP_EDITOR_SEL) && t.closest?.(MO_PAUSED_BTN_SCOPE_SEL),
+          );
+        }
+        if (lastInToolbar) {
+          touchesComposerToolbar = true;
+          break;
+        }
+        const added = r.addedNodes;
+        for (let j = 0; j < added.length; j++) {
+          const n = added[j];
+          if (n.nodeType !== 1) continue;
+          const el = n as Element;
+          if (el.matches?.(MO_PAUSED_BTN_SCOPE_SEL) || el.querySelector?.(".ggpp-chatbar")) {
+            touchesComposerToolbar = true;
+            break;
+          }
+        }
+        if (touchesComposerToolbar) break;
       }
-      if (hasNonEditorMutation) syncPausedButtonState();
+      if (touchesComposerToolbar) syncPausedButtonState();
       if (hasRelevantConnectorMutation(records)) scheduleDiscover();
     });
     if (document.body) mo.observe(document.body, { childList: true, subtree: true });

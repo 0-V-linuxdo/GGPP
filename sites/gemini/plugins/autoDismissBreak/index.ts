@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { clickBreakNudge } from "./dismissBreakNudge";
 
@@ -37,8 +38,22 @@ export default definePlugin({
       if (delayMs) pending = setTimeout(run, delayMs);
       else run();
     };
-    const mo = new MutationObserver(() => {
+    const mo = new MutationObserver((records) => {
       if (document.hidden) return;
+      let relevant = false;
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          lastSkip = isStreamingOrEditorNode(r.target);
+        }
+        if (lastSkip) continue;
+        relevant = true;
+        break;
+      }
+      if (!relevant) return;
       clearTimeout(timer);
       timer = setTimeout(scan, 250);
     });

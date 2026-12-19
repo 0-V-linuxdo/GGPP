@@ -574,23 +574,35 @@ export default definePlugin({
           barDirectlyBeforeHost: mount.host.previousElementSibling === mount.bar,
         });
         if (hideThis && list.length > 0) {
-          mount.host.setAttribute("data-ggpp-ms-hidden", "1");
-          sw.setAttribute("data-ggpp-ms-hidden", "1");
+          if (mount.host.getAttribute("data-ggpp-ms-hidden") !== "1") {
+            mount.host.setAttribute("data-ggpp-ms-hidden", "1");
+          }
+          if (sw.getAttribute("data-ggpp-ms-hidden") !== "1") {
+            sw.setAttribute("data-ggpp-ms-hidden", "1");
+          }
           anyHidden = true;
         } else {
           clearHiddenMark(mount.host);
           clearHiddenMark(sw);
         }
       }
-      document.body.classList.toggle("ggpp-ms-hide", anyHidden);
+      if (document.body.classList.contains("ggpp-ms-hide") !== anyHidden) {
+        document.body.classList.toggle("ggpp-ms-hide", anyHidden);
+      }
     }
 
     /** Cheap update of which chip is active, without rebuilding the chips. */
     function syncActive() {
+      if (document.hidden) return;
       syncMounts();
       for (const chip of document.querySelectorAll<HTMLElement>(".ggpp-ms-chip")) {
         const m = catalog.find((x) => x.id === chip.dataset.mode);
-        if (m) chip.setAttribute("aria-pressed", String(isCurrent(m)));
+        if (m) {
+          const next = String(isCurrent(m));
+          if (chip.getAttribute("aria-pressed") !== next) {
+            chip.setAttribute("aria-pressed", next);
+          }
+        }
       }
     }
     ctx.setInterval(syncActive, 1500);

@@ -169,3 +169,63 @@ export function nextFrame(fn: () => void) {
 }
 
 export const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * Zero-allocation parentElement walk to detect composer editor or silent-mask subtrees
+ * without invoking Blink's CSS selector engine (`el.closest(...)`) on every mutation record.
+ */
+export function isEditorOrSilentMaskNode(node: Node | null | undefined): boolean {
+  let cur: Element | null =
+    node && (node as Node).nodeType === 1
+      ? (node as Element)
+      : (node as Node | null | undefined)?.parentElement ?? null;
+  while (cur) {
+    if (
+      cur.hasAttribute?.("data-ggpp-silent-mask") ||
+      cur.hasAttribute?.("data-lexical-editor") ||
+      cur.classList?.contains("ql-editor")
+    ) {
+      return true;
+    }
+    const tag = cur.localName || cur.tagName;
+    if (tag === "rich-textarea" || tag === "RICH-TEXTAREA") return true;
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
+/**
+ * Zero-allocation parentElement walk to fast-reject high-frequency LLM streaming Markdown
+ * mutations, composer typing mutations, and `#ggpp-layer` UI updates in O(depth).
+ */
+export function isStreamingOrEditorNode(node: Node | null | undefined): boolean {
+  let cur: Element | null =
+    node && (node as Node).nodeType === 1
+      ? (node as Element)
+      : (node as Node | null | undefined)?.parentElement ?? null;
+  while (cur) {
+    if (cur.id === "ggpp-layer") return true;
+    const tag = cur.localName || cur.tagName;
+    if (
+      tag === "message-content" ||
+      tag === "MESSAGE-CONTENT" ||
+      tag === "rich-textarea" ||
+      tag === "RICH-TEXTAREA"
+    ) {
+      return true;
+    }
+    const cl = cur.classList;
+    if (cl && (cl.contains("markdown") || cl.contains("markdown-main-panel") || cl.contains("ql-editor"))) {
+      return true;
+    }
+    if (
+      cur.hasAttribute?.("data-ggpp-silent-mask") ||
+      cur.hasAttribute?.("data-lexical-editor") ||
+      cur.hasAttribute?.("data-ggpp-own")
+    ) {
+      return true;
+    }
+    cur = cur.parentElement;
+  }
+  return false;
+}

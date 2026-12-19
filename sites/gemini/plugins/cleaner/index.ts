@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 
 export const CLEANER_PROMO_ATTR = "data-ggpp-cleaner-promo";
@@ -15,7 +16,7 @@ const RULES = {
     `[data-testid*='upgrade' i]${SAFE_CONTAINER_GUARD}`,
     `[data-testid*='upsell' i]${SAFE_CONTAINER_GUARD}`,
     "top-bar-actions .buttons-container.adv-upsell",
-    `:is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is([data-test-id='desktop-upgrade-tier2-button'], [data-test-id*='upgrade' i], [data-test-id*='upsell' i], [data-testid*='upgrade' i], [data-testid*='upsell' i]):only-child)`,
+    `:is(top-bar-actions, header, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]) :is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is([data-test-id='desktop-upgrade-tier2-button'], [data-test-id*='upgrade' i], [data-test-id*='upsell' i], [data-testid*='upgrade' i], [data-testid*='upsell' i]):only-child)`,
   ],
   hidePromoGreeting: [
     "new-model-promo-greeting:not(:has(.ggpp-greeting))",
@@ -36,7 +37,7 @@ const RULES = {
     "desktop-get-app-button",
     "[data-test-id='desktop-get-app-button']",
     "[data-testid='desktop-get-app-button']",
-    `:is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is(desktop-get-app-button, [data-test-id='desktop-get-app-button'], [data-testid='desktop-get-app-button']):only-child)`,
+    `:is(top-bar-actions, header, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]) :is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is(desktop-get-app-button, [data-test-id='desktop-get-app-button'], [data-testid='desktop-get-app-button']):only-child)`,
   ],
   hideBanners: [
     "remy-access-restricted-banner",
@@ -51,7 +52,7 @@ const RULES = {
     "[role='menu'] :is([role='menuitemradio'], [role='menuitem']):has([data-test-id*='upsell' i], [data-testid*='upsell' i], [fonticon='lock'], [data-mat-icon-name='lock'])",
     "[role='menu'] :is([role='menuitemradio'], [role='menuitem'])[aria-disabled='true']:has([data-test-id*='mode' i], [data-testid*='mode' i], [data-test-id*='model' i], [data-testid*='model' i])",
     `[${CLEANER_LOCKED_MODEL_ATTR}='1']`,
-    `:is(div, span, li):not([role='menu']):not([data-chat-island-root]):not([data-chat-composer-dock]):has(> [${CLEANER_LOCKED_MODEL_ATTR}='1']:only-child)`,
+    `:is(.cdk-overlay-container, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal], [role='menu'], gem-menu, .mat-mdc-menu-panel) :is(div, span, li):not([role='menu']):not([data-chat-island-root]):not([data-chat-composer-dock]):has(> [${CLEANER_LOCKED_MODEL_ATTR}='1']:only-child)`,
   ],
 };
 
@@ -258,14 +259,25 @@ export default definePlugin({
     const mo = new MutationObserver((records) => {
       let menuChanged = false;
       let promoChanged = false;
-      const isHome = watchPromo && !document.querySelector(TURN_SEL);
-      for (const r of records) {
+      let checkedHome = false;
+      let isHome = false;
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let idx = 0; idx < records.length; idx++) {
+        const r = records[idx];
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          lastSkip = isStreamingOrEditorNode(r.target);
+        }
+        if (lastSkip) continue;
         const target = r.target as Element | null;
         if (watchLocked && !menuChanged) {
           if (target?.closest?.(MENU_CONTAINER_SEL)) {
             menuChanged = true;
           } else {
-            for (const n of Array.from(r.addedNodes)) {
+            const added = r.addedNodes;
+            for (let i = 0; i < added.length; i++) {
+              const n = added[i];
               if (n.nodeType !== 1) continue;
               const el = n as Element;
               if (el.matches?.(MENU_CONTAINER_SEL) || el.querySelector?.(MENU_CONTAINER_SEL)) {
@@ -275,21 +287,29 @@ export default definePlugin({
             }
           }
         }
-        if (isHome && !promoChanged) {
-          if (target?.closest?.(HOME_PROMO_SCOPE_SEL)) {
-            promoChanged = true;
-          } else {
-            for (const n of Array.from(r.addedNodes)) {
-              if (n.nodeType !== 1) continue;
-              const el = n as Element;
-              if (el.matches?.(HOME_PROMO_SCOPE_SEL) || el.querySelector?.(HOME_PROMO_SCOPE_SEL)) {
-                promoChanged = true;
-                break;
+        if (watchPromo && !promoChanged) {
+          if (!checkedHome) {
+            checkedHome = true;
+            isHome = !document.querySelector(TURN_SEL);
+          }
+          if (isHome) {
+            if (target?.closest?.(HOME_PROMO_SCOPE_SEL)) {
+              promoChanged = true;
+            } else {
+              const added = r.addedNodes;
+              for (let i = 0; i < added.length; i++) {
+                const n = added[i];
+                if (n.nodeType !== 1) continue;
+                const el = n as Element;
+                if (el.matches?.(HOME_PROMO_SCOPE_SEL) || el.querySelector?.(HOME_PROMO_SCOPE_SEL)) {
+                  promoChanged = true;
+                  break;
+                }
               }
             }
           }
         }
-        if ((!watchLocked || menuChanged) && (!isHome || promoChanged)) break;
+        if ((!watchLocked || menuChanged) && (!watchPromo || !isHome || promoChanged)) break;
       }
       if (menuChanged) markLockedModels(document);
       if (menuChanged || promoChanged) schedule();

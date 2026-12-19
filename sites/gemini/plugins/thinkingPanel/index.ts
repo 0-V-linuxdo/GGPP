@@ -377,10 +377,17 @@ export default definePlugin({
     );
     ctx.setInterval(() => {
       if (!document.hidden && (ctx.settings.cleanBackground !== false || ctx.settings.scrollableHistory !== false) && gemini.isGenerating()) {
-        const turns = gemini.qa(gemini.SEL.conversationTurn);
-        const responses = turns.length ? [] : gemini.qa(gemini.SEL.modelResponse);
-        const target = turns[turns.length - 1] ?? responses[responses.length - 1];
-        if (target) sweep(target);
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        const lastResp = responses[responses.length - 1];
+        if (!lastResp) return;
+        const turn = lastResp.closest<HTMLElement>(gemini.SEL.conversationTurn);
+        const target =
+          turn && turn.querySelectorAll(gemini.SEL.modelResponse).length <= 2
+            ? turn
+            : lastResp;
+        if (target.querySelector('[data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], model-thoughts, thinking-overlay')) {
+          sweep(target);
+        }
       }
     }, 1000);
     ctx.cleanup(clearMarks);

@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { eventElement, h, icon, nextFrame } from "../../../../src/lib/dom";
+import { eventElement, h, icon, isStreamingOrEditorNode, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 import type { MenuEntry, UiApi } from "../ui";
@@ -933,12 +933,25 @@ export default definePlugin({
           attachPanel(panel);
         }
       };
-      for (const r of records) {
-        for (const n of Array.from(r.addedNodes)) {
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let idx = 0; idx < records.length; idx++) {
+        const r = records[idx];
+        const added = r.addedNodes;
+        if (added.length === 0) continue;
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          lastSkip = isStreamingOrEditorNode(r.target);
+        }
+        if (lastSkip) continue;
+        for (let i = 0; i < added.length; i++) {
+          const n = added[i];
           if (n.nodeType !== 1) continue;
           const el = n as HTMLElement;
           if (el.matches?.(PANEL)) handlePanel(el);
-          el.querySelectorAll?.<HTMLElement>(PANEL).forEach(handlePanel);
+          if (el.childElementCount > 0) {
+            el.querySelectorAll?.<HTMLElement>(PANEL).forEach(handlePanel);
+          }
         }
       }
     });

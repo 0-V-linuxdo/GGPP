@@ -53,6 +53,9 @@ const MENTION_HOST_OR_POPUP_SEL =
 
 const MO_SKIP_EDITOR_SEL = "[data-ggpp-silent-mask], [data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
 const MO_SKIP_COMPOSER_SEL = "input-container, input-area-v2, [data-chat-composer-dock]";
+const MO_MARKDOWN_STREAM_SEL = "message-content, .markdown, .markdown-main-panel";
+const CONNECTOR_STREAM_INTEREST_SEL =
+  "button, [role='button'], [role='dialog'], [role='alertdialog'], dialog, mat-dialog-container, [data-at-mention-chip], [data-mention-name], [data-mention-tool-name], .query-mention-chip";
 
 /**
  * Check whether an overlay/card/button element is genuinely open and visible,
@@ -163,7 +166,7 @@ export function extractConnectorChipLabel(chip: Element): string {
  * `#at-mentions-v2-panel` / mention popups even when mounted inside `[data-chat-composer-dock]`.
  */
 export function hasRelevantConnectorMutation(
-  records: Iterable<{ target?: EventTarget | null; addedNodes?: Iterable<Node> | ArrayLike<Node> }>,
+  records: Iterable<{ type?: string; target?: EventTarget | null; addedNodes?: Iterable<Node> | ArrayLike<Node> }>,
 ): boolean {
   for (const r of records) {
     const t = r.target as Element | null;
@@ -171,8 +174,19 @@ export function hasRelevantConnectorMutation(
     if (t?.closest?.(MENTION_HOST_OR_POPUP_SEL) || t?.closest?.(MENTION_POPUP_SEL)) {
       return true;
     }
+    const inMarkdownStream = Boolean(t?.closest?.(MO_MARKDOWN_STREAM_SEL));
+    let sawStreamActionable = false;
     if (r.addedNodes) {
-      for (const node of Array.from(r.addedNodes)) {
+      const list = r.addedNodes as ArrayLike<Node>;
+      const nodes: Iterable<Node> =
+        typeof list.length === "number"
+          ? {
+              *[Symbol.iterator]() {
+                for (let i = 0; i < list.length; i++) yield list[i];
+              },
+            }
+          : (r.addedNodes as Iterable<Node>);
+      for (const node of nodes) {
         if (!node || (node as { nodeType?: number }).nodeType !== 1) continue;
         const el = node as Element;
         if (
@@ -182,7 +196,21 @@ export function hasRelevantConnectorMutation(
         ) {
           return true;
         }
+        if (
+          inMarkdownStream &&
+          (el.matches?.(CONNECTOR_STREAM_INTEREST_SEL) || el.querySelector?.(CONNECTOR_STREAM_INTEREST_SEL))
+        ) {
+          sawStreamActionable = true;
+          break;
+        }
       }
+    }
+    if (inMarkdownStream) {
+      if (sawStreamActionable) return true;
+      if (r.type === "attributes" && t?.matches?.("button, [role='button'], [role='checkbox'], input, [role='dialog'], [role='alertdialog']")) {
+        return true;
+      }
+      continue;
     }
     if (t?.closest?.(MO_SKIP_COMPOSER_SEL)) continue;
     return true;

@@ -1,6 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { coerceListSetting } from "../../runtime";
-import { classString } from "../../../../src/lib/dom";
+import { classString, isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 
 /** Hide the Gemini skills (or Gems) you name from lists and menus. Hiding only; nothing is deleted. */
@@ -81,9 +81,16 @@ export default definePlugin({
     let timer: ReturnType<typeof setTimeout> | undefined;
     const mo = new MutationObserver((records) => {
       let relevant = false;
-      for (const r of records) {
-        const t = r.target as Element | null;
-        if (t?.closest?.(MO_SKIP_SEL)) continue;
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          const t = r.target as Element | null;
+          lastSkip = isStreamingOrEditorNode(r.target) || Boolean(t?.closest?.(MO_SKIP_SEL));
+        }
+        if (lastSkip) continue;
         relevant = true;
         break;
       }

@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 
 export const NO_SHARE_ATTR = "data-ggpp-no-share-link";
@@ -18,7 +19,7 @@ const SHARE_DIRECT_TARGETS = [
 const SHARE_WRAPPER_TARGETS = SHARE_DIRECT_TARGETS.join(", ");
 
 export const NO_SHARE_LINK_CSS = `${SHARE_DIRECT_TARGETS.join(",\n")},
-:is(div, span, li):not([role='menu']):not([data-chat-island-root]):not([data-sidenav-island-root]):not([data-chat-composer-dock]):has(> :is(${SHARE_WRAPPER_TARGETS}):only-child) {
+:is(.cdk-overlay-container, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal], [role='menu'], gem-menu, .mat-mdc-menu-panel) :is(div, span, li):not([role='menu']):not([data-chat-island-root]):not([data-sidenav-island-root]):not([data-chat-composer-dock]):has(> :is(${SHARE_WRAPPER_TARGETS}):only-child) {
   display: none !important;
 }`;
 
@@ -158,13 +159,23 @@ export default definePlugin({
 
     const mo = new MutationObserver((records) => {
       let hasMenu = false;
-      for (const r of records) {
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let idx = 0; idx < records.length; idx++) {
+        const r = records[idx];
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          lastSkip = isStreamingOrEditorNode(r.target);
+        }
+        if (lastSkip) continue;
         const target = r.target as Element | null;
         if (target?.closest?.(MENU_CONTAINER_SEL)) {
           hasMenu = true;
           break;
         }
-        for (const n of Array.from(r.addedNodes)) {
+        const added = r.addedNodes;
+        for (let i = 0; i < added.length; i++) {
+          const n = added[i];
           if (n.nodeType !== 1) continue;
           const el = n as Element;
           if (el.matches?.(MENU_CONTAINER_SEL) || el.querySelector?.(MENU_CONTAINER_SEL)) {

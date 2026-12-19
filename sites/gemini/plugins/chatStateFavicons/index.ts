@@ -499,8 +499,10 @@ export default definePlugin({
     document.addEventListener("input", onInput, { capture: true, signal: ctx.signal });
     document.addEventListener("compositionend", onInput, { capture: true, signal: ctx.signal });
 
+    let headDirty = true;
     const mo = new MutationObserver(() => {
       if (applying) return;
+      headDirty = true;
       if (!link?.isConnected || others().length) {
         current = null;
         update();
@@ -509,14 +511,17 @@ export default definePlugin({
     mo.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "rel"] });
     ctx.cleanup(() => mo.disconnect());
     ctx.setInterval(() => {
+      if (document.hidden && current !== "rotate" && !gemini.isGenerating()) return;
       const state = compute();
       if (state === "rotate") {
         angle = (angle + 45) % 360;
         apply(state, true);
         return;
       }
-      if (document.hidden && state === current) return;
-      if (state !== current) apply(state);
+      if (state !== current || !link?.isConnected || headDirty) {
+        headDirty = false;
+        apply(state);
+      }
     }, 200);
 
     apply(compute(), true);

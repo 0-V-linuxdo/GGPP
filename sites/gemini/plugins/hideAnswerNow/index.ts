@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 
@@ -169,17 +170,41 @@ export default definePlugin({
     scan();
 
     const mo = new MutationObserver((records) => {
-      const generating = gemini.isGenerating();
-      for (const rec of records) {
+      let checkedGen = false;
+      let generating = false;
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let i = 0; i < records.length; i++) {
+        const rec = records[i];
         const target = rec.target;
-        const targetEl = target instanceof Element ? target : target.parentElement;
-        if (targetEl?.closest?.(IGNORED_MUTATION_ANCESTOR_SEL)) continue;
+        if (target !== lastTarget) {
+          lastTarget = target;
+          if (isStreamingOrEditorNode(target)) {
+            lastSkip = true;
+          } else {
+            const targetEl = target instanceof Element ? target : target.parentElement;
+            lastSkip = Boolean(
+              targetEl?.closest?.(IGNORED_MUTATION_ANCESTOR_SEL) ||
+              targetEl?.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query']"),
+            );
+          }
+        }
+        if (lastSkip) continue;
         if (rec.type === "characterData") {
+          const targetEl = target instanceof Element ? target : target.parentElement;
           if (!targetEl?.closest?.(BUTTON_SEL)) continue;
           schedule();
           return;
         }
+        if (!checkedGen) {
+          checkedGen = true;
+          generating = gemini.isGenerating();
+        }
         if (!generating && !mutationAddsButton(rec)) continue;
+        if (generating && !mutationAddsButton(rec)) {
+          const targetEl = target instanceof Element ? target : target.parentElement;
+          if (targetEl?.closest?.("[data-model-response-turn-id]")) continue;
+        }
         schedule();
         return;
       }

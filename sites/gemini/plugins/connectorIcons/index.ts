@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { h } from "../../../../src/lib/dom";
+import { h, isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { preserveBottomPin } from "../gemini/scrollPin";
 import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom, mergeDiscoveredConnectors } from "../autoConnectConnector";
@@ -781,7 +781,15 @@ export default definePlugin({
       if (mutating) return;
       const syncQueries = new Set<HTMLElement>();
       let needsScheduled = false;
-      for (const r of records) {
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let idx = 0; idx < records.length; idx++) {
+        const r = records[idx];
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          lastSkip = isStreamingOrEditorNode(r.target);
+        }
+        if (lastSkip) continue;
         const t = r.target as Element | null;
         if (t?.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
         const hostQuery = t?.closest?.<HTMLElement>(gemini.SEL.userQuery) ?? null;
@@ -793,10 +801,12 @@ export default definePlugin({
           needsScheduled = true;
           continue;
         }
-        for (const n of Array.from(r.addedNodes)) {
+        const added = r.addedNodes;
+        for (let i = 0; i < added.length; i++) {
+          const n = added[i];
           if (n.nodeType !== 1) continue;
           const el = n as HTMLElement;
-          if (el.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
+          if (isStreamingOrEditorNode(el) || el.closest?.(MO_SKIP_ANCESTOR_SEL)) continue;
           if (el.classList?.contains(BADGE_CLASS) || el.classList?.contains(CHIP_ICON_CLASS) || el.classList?.contains(CHIP_NATIVE_CLASS)) {
             continue;
           }

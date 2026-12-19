@@ -1409,14 +1409,20 @@ export default definePlugin({
           });
         };
 
+        let settleDone = false;
         const syncTimerState = () => {
           if (tray.hidden || !composer.isConnected) {
+            settleDone = false;
             if (syncTimer !== null) {
-              clearInterval(syncTimer);
+              clearTimeout(syncTimer);
               syncTimer = null;
             }
-          } else if (syncTimer === null) {
-            syncTimer = window.setInterval(onViewport, 250);
+          } else if (!settleDone && syncTimer === null) {
+            syncTimer = window.setTimeout(() => {
+              syncTimer = null;
+              settleDone = true;
+              onViewport();
+            }, 200);
           }
         };
 
@@ -1523,7 +1529,7 @@ export default definePlugin({
         syncTimerState();
         return () => {
           if (syncTimer !== null) {
-            clearInterval(syncTimer);
+            clearTimeout(syncTimer);
             syncTimer = null;
           }
           if (posRaf) {

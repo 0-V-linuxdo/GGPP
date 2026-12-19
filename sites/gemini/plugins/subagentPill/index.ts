@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { h, icon, isVisible } from "../../../../src/lib/dom";
+import { h, icon, isStreamingOrEditorNode, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 
@@ -950,12 +950,27 @@ export default definePlugin({
     }
 
     const observer = new MutationObserver((records) => {
-      const idle = !gemini.isGenerating() && !activeStatus;
-      for (const rec of records) {
+      let checkedIdle = false;
+      let idle = false;
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let i = 0; i < records.length; i++) {
+        const rec = records[i];
         const target = rec.target;
-        if (target instanceof Node && wrapEl.contains(target)) continue;
-        const targetEl = target instanceof Element ? target : target.parentElement;
-        if (targetEl?.closest?.(IGNORED_MUTATION_ANCESTOR_SEL)) continue;
+        if (target !== lastTarget) {
+          lastTarget = target;
+          if ((target instanceof Node && wrapEl.contains(target)) || isStreamingOrEditorNode(target)) {
+            lastSkip = true;
+          } else {
+            const targetEl = target instanceof Element ? target : target.parentElement;
+            lastSkip = Boolean(targetEl?.closest?.(IGNORED_MUTATION_ANCESTOR_SEL));
+          }
+        }
+        if (lastSkip) continue;
+        if (!checkedIdle) {
+          checkedIdle = true;
+          idle = !activeStatus && !gemini.isGenerating();
+        }
         if (idle && !mutationAddsTurnOrThinking(rec)) continue;
         scheduleRefresh();
         return;

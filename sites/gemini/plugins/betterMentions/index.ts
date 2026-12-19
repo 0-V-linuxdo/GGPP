@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { debounce, eventElement, h, icon, isVisible } from "../../../../src/lib/dom";
+import { debounce, eventElement, h, icon, isStreamingOrEditorNode, isVisible } from "../../../../src/lib/dom";
 import { fetchExternalImageAsDataUrl, isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
@@ -60,7 +60,7 @@ const DOWN_ICON = ["M6 9l6 6 6-6"];
 const CSS = `
 .ggpp-bm-row,
 [data-ggpp-bm-row="1"],
-:has(> .ggpp-bm-actions) {
+:is([role="menuitem"], [role="option"], .at-mentions-v2-item):has(> .ggpp-bm-actions) {
   position: relative !important;
 }
 .ggpp-bm-row.ggpp-bm-hidden,
@@ -84,14 +84,14 @@ const CSS = `
 .ggpp-bm-kbd-nav [data-ggpp-bm-row="1"]:not([data-ggpp-bm-default-active="1"]),
 .ggpp-bm-kbd-nav .ggpp-bm-proxy-row:not(.ggpp-bm-default-active),
 .ggpp-bm-kbd-nav [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]),
-:has(.ggpp-bm-default-active, [data-ggpp-bm-default-active="1"]) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]) {
+:is(#at-mentions-v2-panel, [id^="at-mentions-"], [role="menu"], [role="listbox"]):has(.ggpp-bm-default-active, [data-ggpp-bm-default-active="1"]) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active):not([data-ggpp-bm-default-active="1"]) {
   background: transparent !important;
   box-shadow: none !important;
   outline: none !important;
 }
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active)::before,
 .ggpp-bm-kbd-nav [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active)::before,
-:has(.ggpp-bm-default-active) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active)::before,
+:is(#at-mentions-v2-panel, [id^="at-mentions-"], [role="menu"], [role="listbox"]):has(.ggpp-bm-default-active) [role="menuitem"][data-highlighted]:not(.ggpp-bm-default-active)::before,
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mat-mdc-focus-indicator::before,
 .ggpp-bm-kbd-nav .ggpp-bm-row:not(.ggpp-bm-default-active) .mdc-list-item__ripple::before {
   opacity: 0 !important;
@@ -262,7 +262,7 @@ const CSS = `
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions,
 [data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions,
-:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions,
+:is([role="menuitem"], [role="option"], .at-mentions-v2-item):has(> .ggpp-bm-actions):hover > .ggpp-bm-actions,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions,
 .ggpp-bm-actions:focus-within,
 .ggpp-bm-actions.ggpp-bm-has-pin {
@@ -292,7 +292,7 @@ const CSS = `
 /* Expand into full hover toolbar on row hover / action focus */
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
 [data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
-:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin,
+:is([role="menuitem"], [role="option"], .at-mentions-v2-item):has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin,
 .ggpp-bm-actions.ggpp-bm-has-pin:focus-within {
   right: 8px !important;
@@ -303,14 +303,14 @@ const CSS = `
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
 [data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
-:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
+:is([role="menuitem"], [role="option"], .at-mentions-v2-item):has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-btn,
 .ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-btn {
   display: inline-flex !important;
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
 [data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
-:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
+:is([role="menuitem"], [role="option"], .at-mentions-v2-item):has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn,
 .ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-pin-btn {
   width: 22px;
@@ -319,7 +319,7 @@ const CSS = `
 }
 .ggpp-bm-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
 [data-ggpp-bm-row="1"]:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
-:has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
+:is([role="menuitem"], [role="option"], .at-mentions-v2-item):has(> .ggpp-bm-actions):hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
 .ggpp-bm-proxy-row:hover > .ggpp-bm-actions.ggpp-bm-has-pin .ggpp-bm-pin-btn svg,
 .ggpp-bm-actions.ggpp-bm-has-pin:focus-within .ggpp-bm-pin-btn svg {
   width: 14px;
@@ -3016,11 +3016,13 @@ export default definePlugin({
       if (t?.closest?.(".cdk-overlay-popover")) return false;
       if (t?.closest?.(EDITOR_INPUT_SEL)) return false;
       if (t?.closest?.(OVERLAY_CONTAINER_SEL)) return true;
-      for (const n of Array.from(r.addedNodes)) {
-        if (nodeMatchesOverlay(n)) return true;
+      const added = r.addedNodes;
+      for (let i = 0; i < added.length; i++) {
+        if (nodeMatchesOverlay(added[i])) return true;
       }
-      for (const n of Array.from(r.removedNodes)) {
-        if (nodeMatchesOverlay(n)) return true;
+      const removed = r.removedNodes;
+      for (let i = 0; i < removed.length; i++) {
+        if (nodeMatchesOverlay(removed[i])) return true;
       }
       return false;
     };
@@ -3028,11 +3030,25 @@ export default definePlugin({
     const mo = new MutationObserver((records) => {
       if (mutating) return;
       let urgentOverlay = false;
-      for (const r of records) {
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let idx = 0; idx < records.length; idx++) {
+        const r = records[idx];
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          lastSkip = isStreamingOrEditorNode(r.target);
+        }
+        if (lastSkip) continue;
         let hit = false;
-        for (const n of Array.from(r.addedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+        const added = r.addedNodes;
+        for (let i = 0; i < added.length; i++) {
+          if (!isNoiseNode(added[i])) { hit = true; break; }
+        }
         if (!hit) {
-          for (const n of Array.from(r.removedNodes)) if (!isNoiseNode(n)) { hit = true; break; }
+          const removed = r.removedNodes;
+          for (let i = 0; i < removed.length; i++) {
+            if (!isNoiseNode(removed[i])) { hit = true; break; }
+          }
         }
         if (hit && isMentionOverlayMutation(r)) {
           urgentOverlay = true;

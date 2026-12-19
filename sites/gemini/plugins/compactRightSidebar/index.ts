@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 
@@ -768,10 +769,17 @@ export default definePlugin({
     // mounted or re-rendered outside <header> / <top-bar-actions> during navigation or streaming.
     if (typeof MutationObserver !== "undefined" && document.body) {
       const bodyMo = new MutationObserver((records) => {
-        for (const rec of records) {
+        let lastTarget: Node | null = null;
+        let lastSkip = false;
+        for (let i = 0; i < records.length; i++) {
+          const rec = records[i];
           if (rec.type !== "childList" || (!rec.addedNodes.length && !rec.removedNodes.length)) continue;
-          const target = rec.target instanceof Element ? rec.target : null;
-          if (target?.closest(HOT_MUTATION_SEL)) continue;
+          if (rec.target !== lastTarget) {
+            lastTarget = rec.target;
+            const target = rec.target instanceof Element ? rec.target : null;
+            lastSkip = isStreamingOrEditorNode(rec.target) || Boolean(target?.closest(HOT_MUTATION_SEL));
+          }
+          if (lastSkip) continue;
           scheduleSync();
           return;
         }

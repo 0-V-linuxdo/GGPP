@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 
@@ -274,19 +275,59 @@ export default definePlugin({
   updated: "2026-12-12",
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    ctx.css(NO_STARTERS_CSS);
+    const styleEl = ctx.css(NO_STARTERS_CSS);
+    let rafId = 0;
 
-    const sync = () => markZeroStateRecommendations(document, true);
+    const isZeroStateActive = (): boolean => {
+      const r = gemini.route();
+      if (r.conversationId || !r.isHome) return false;
+      return !document.querySelector(ISLAND_CONVERSATION_SEL);
+    };
+
+    const sync = () => {
+      rafId = 0;
+      const active = isZeroStateActive();
+      if (styleEl) styleEl.media = active ? "all" : "not all";
+      if (!active) return;
+      markZeroStateRecommendations(document, true);
+    };
+
+    const scheduleSync = () => {
+      const r = gemini.route();
+      if (r.conversationId || !r.isHome) {
+        if (styleEl) styleEl.media = "not all";
+        return;
+      }
+      if (rafId) return;
+      if (typeof requestAnimationFrame === "function") {
+        rafId = requestAnimationFrame(sync);
+      } else {
+        sync();
+      }
+    };
+
     ctx.cleanup(
       gemini.watch("modular-zero-state, chat-spark-toggle, [data-chat-island-root]", (host) => {
         sync();
-        const mo = new MutationObserver(sync);
+        const mo = new MutationObserver((records) => {
+          const r = gemini.route();
+          if (r.conversationId || !r.isHome) {
+            if (styleEl) styleEl.media = "not all";
+            return;
+          }
+          for (let i = 0; i < records.length; i++) {
+            if (isStreamingOrEditorNode(records[i].target)) continue;
+            scheduleSync();
+            return;
+          }
+        });
         mo.observe(host, { childList: true, subtree: true });
         return () => mo.disconnect();
       }),
     );
     ctx.on("gemini:route", sync);
     ctx.cleanup(() => {
+      if (rafId && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId);
       for (const el of document.querySelectorAll<HTMLElement>(`[${HIDE_ATTR}]`)) {
         el.removeAttribute(HIDE_ATTR);
       }

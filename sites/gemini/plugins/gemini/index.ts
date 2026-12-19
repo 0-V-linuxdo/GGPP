@@ -1,5 +1,5 @@
 import { definePlugin } from "../../shims/types";
-import { eventElement, isVisible, nextFrame } from "../../../../src/lib/dom";
+import { eventElement, isEditorOrSilentMaskNode, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGenerating } from "./taskLayout";
 import {
   computeSettleDelayMs,
@@ -1071,8 +1071,86 @@ export default definePlugin({
 
     let subagentCompletedSeenAt = 0;
     let lastSubagentsRunningAt = 0;
+    let genStateDirty = true;
+    let cachedGenAt = 0;
+    let cachedGenHref = "";
+    let cachedGenState: { active: boolean; subagentsRunning: boolean } = {
+      active: false,
+      subagentsRunning: false,
+    };
+    let genCacheMo: MutationObserver | null = null;
 
-    function isGeneratingState(): { active: boolean; subagentsRunning: boolean } {
+    const isGgppOwnNode = (node: Node | null | undefined): boolean => {
+      let cur: Element | null =
+        node && node.nodeType === 1 ? (node as Element) : node?.parentElement ?? null;
+      while (cur) {
+        if (cur.id === "ggpp-layer" || cur.hasAttribute?.("data-ggpp-own") || cur.hasAttribute?.("data-ggpp-silent-mask")) {
+          return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    };
+
+    const recordTouchesGenerationSignal = (r: MutationRecord): boolean => {
+      if (isGgppOwnNode(r.target)) return false;
+      if (r.type === "attributes") {
+        const attr = r.attributeName ?? "";
+        if (attr.startsWith("data-ggpp-")) return false;
+        return true;
+      }
+      if (r.type === "childList") {
+        const added = r.addedNodes;
+        const removed = r.removedNodes;
+        if (added.length + removed.length === 0) return false;
+        for (let i = 0; i < added.length; i++) {
+          if (!isGgppOwnNode(added[i])) return true;
+        }
+        for (let i = 0; i < removed.length; i++) {
+          if (!isGgppOwnNode(removed[i])) return true;
+        }
+        return false;
+      }
+      return true;
+    };
+
+    if (typeof MutationObserver === "function" && document.documentElement) {
+      genCacheMo = new MutationObserver((records) => {
+        if (genStateDirty) return;
+        for (let i = 0; i < records.length; i++) {
+          if (recordTouchesGenerationSignal(records[i])) {
+            genStateDirty = true;
+            break;
+          }
+        }
+      });
+      genCacheMo.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: [
+          "class",
+          "style",
+          "hidden",
+          "aria-hidden",
+          "disabled",
+          "aria-disabled",
+          "aria-busy",
+          "aria-label",
+          "data-test-id",
+          "data-testid",
+          "fonticon",
+          "data-mat-icon-name",
+        ],
+      });
+      ctx.cleanup(() => {
+        genCacheMo?.disconnect();
+        genCacheMo = null;
+      });
+    }
+
+    function computeGeneratingState(): { active: boolean; subagentsRunning: boolean } {
       const nowMs = Date.now();
       const hasStop = qa(SEL.stop).some(
         (el) =>
@@ -1125,6 +1203,30 @@ export default definePlugin({
           hasPromptContent: hasUserPromptContent,
         });
       return { active, subagentsRunning: subagentsRunning || completedAwaiting };
+    }
+
+    function isGeneratingState(): { active: boolean; subagentsRunning: boolean } {
+      if (!genCacheMo) return computeGeneratingState();
+      if (!genStateDirty) {
+        const pending = genCacheMo.takeRecords();
+        for (let i = 0; i < pending.length; i++) {
+          if (recordTouchesGenerationSignal(pending[i])) {
+            genStateDirty = true;
+            break;
+          }
+        }
+      }
+      const nowMs = Date.now();
+      const curHref = typeof location !== "undefined" ? location.href : "";
+      const ttlMs = cachedGenState.active || sawSubagentsInTurn || lastSubagentsRunningAt > 0 ? 180 : 600;
+      if (!genStateDirty && curHref === cachedGenHref && nowMs - cachedGenAt <= ttlMs) {
+        return cachedGenState;
+      }
+      genStateDirty = false;
+      cachedGenAt = nowMs;
+      cachedGenHref = curHref;
+      cachedGenState = computeGeneratingState();
+      return cachedGenState;
     }
 
     function isGenerating() {
@@ -1433,40 +1535,134 @@ export default definePlugin({
       }
     };
 
-    const isInsideLexicalOrSilentMask = (node: Node | null): boolean => {
-      const el = node?.nodeType === 1 ? (node as Element) : node?.parentElement ?? null;
-      return !!el?.closest?.("[data-lexical-editor='true'], [data-ggpp-silent-mask]");
+    const INLINE_MARKDOWN_TAGS = new Set([
+      "span",
+      "p",
+      "strong",
+      "em",
+      "b",
+      "i",
+      "u",
+      "s",
+      "code",
+      "li",
+      "ul",
+      "ol",
+      "br",
+      "hr",
+      "h1",
+      "h2",
+      "h3",
+      "h4",
+      "h5",
+      "h6",
+      "blockquote",
+      "table",
+      "thead",
+      "tbody",
+      "tr",
+      "th",
+      "td",
+      "sup",
+      "sub",
+    ]);
+
+    const isInsideSeenMarkdownStream = (node: Node | null): boolean => {
+      let cur: Element | null = node?.nodeType === 1 ? (node as Element) : node?.parentElement ?? null;
+      while (cur) {
+        if (cur.classList?.contains("markdown") || cur.classList?.contains("markdown-main-panel")) {
+          return true;
+        }
+        cur = cur.parentElement;
+      }
+      return false;
+    };
+
+    const isPureInlineMarkdownNode = (node: Node): boolean => {
+      if (node.nodeType === 3 || node.nodeType === 8) return true;
+      if (node.nodeType !== 1) return false;
+      const el = node as Element;
+      const tag = (el.localName || el.tagName || "").toLowerCase();
+      if (!INLINE_MARKDOWN_TAGS.has(tag)) return false;
+      if (el.hasAttribute?.("data-test-id") || el.hasAttribute?.("data-testid") || el.hasAttribute?.("role")) {
+        return false;
+      }
+      const children = el.children;
+      if (!children || children.length === 0) return true;
+      if (children.length > 8) return false;
+      for (let i = 0; i < children.length; i++) {
+        if (!isPureInlineMarkdownNode(children[i])) return false;
+      }
+      return true;
     };
 
     const onMutations = (records: MutationRecord[]) => {
-      let hasChildList = false;
+      let hasStructuralChildList = false;
+      let hasAnyChildList = false;
       let hasAttr = false;
       let invalidatedChecked = false;
-      for (const r of records) {
-        if (isInsideLexicalOrSilentMask(r.target)) continue;
+      let lastTarget: Node | null = null;
+      let lastTargetSkip = false;
+      let lastTargetInMarkdown = false;
+
+      for (let idx = 0; idx < records.length; idx++) {
+        const r = records[idx];
+        const target = r.target;
+        if (target !== lastTarget) {
+          lastTarget = target;
+          lastTargetSkip = isEditorOrSilentMaskNode(target) || isGgppOwnNode(target);
+          lastTargetInMarkdown = !lastTargetSkip && isInsideSeenMarkdownStream(target);
+        }
+        if (lastTargetSkip) continue;
+
         if (r.type === "childList") {
-          const onlyMaskNodes =
-            Array.from(r.addedNodes).every(
-              (n) => n.nodeType === 1 && (n as Element).hasAttribute?.("data-ggpp-silent-mask"),
-            ) &&
-            Array.from(r.removedNodes).every(
-              (n) => n.nodeType === 1 && (n as Element).hasAttribute?.("data-ggpp-silent-mask"),
-            ) &&
-            r.addedNodes.length + r.removedNodes.length > 0;
-          if (onlyMaskNodes) continue;
-          hasChildList = true;
+          const added = r.addedNodes;
+          const removed = r.removedNodes;
+          const total = added.length + removed.length;
+          if (total === 0) continue;
+
+          let hasNonOwn = false;
+          let allInlineStream = lastTargetInMarkdown;
+          for (let i = 0; i < added.length; i++) {
+            const n = added[i];
+            if (n.nodeType === 1 && ((n as Element).hasAttribute?.("data-ggpp-silent-mask") || (n as Element).hasAttribute?.("data-ggpp-own") || (n as Element).id === "ggpp-layer")) {
+              continue;
+            }
+            hasNonOwn = true;
+            if (allInlineStream && !isPureInlineMarkdownNode(n)) {
+              allInlineStream = false;
+            }
+          }
+          for (let i = 0; i < removed.length; i++) {
+            const n = removed[i];
+            if (n.nodeType === 1 && ((n as Element).hasAttribute?.("data-ggpp-silent-mask") || (n as Element).hasAttribute?.("data-ggpp-own") || (n as Element).id === "ggpp-layer")) {
+              continue;
+            }
+            hasNonOwn = true;
+            if (allInlineStream && !isPureInlineMarkdownNode(n)) {
+              allInlineStream = false;
+            }
+          }
+          if (!hasNonOwn) continue;
+          hasAnyChildList = true;
+          if (!allInlineStream) {
+            hasStructuralChildList = true;
+          }
         } else if (r.type === "attributes") {
+          const attr = r.attributeName ?? "";
+          if (attr.startsWith("data-ggpp-")) continue;
           hasAttr = true;
-          if (r.target.nodeType === 1 && watchers.size > 0) {
-            const targetEl = r.target as HTMLElement;
+          if (target.nodeType === 1 && watchers.size > 0 && !lastTargetInMarkdown) {
+            const targetEl = target as HTMLElement;
             for (const w of watchers) {
               if (w.checked.delete(targetEl)) invalidatedChecked = true;
             }
           }
         }
       }
-      if (!hasChildList && !hasAttr) return;
-      schedule(hasChildList || invalidatedChecked);
+      if (!hasAnyChildList && !hasAttr) return;
+      genStateDirty = true;
+      schedule(hasStructuralChildList || invalidatedChecked);
     };
 
     const mo = new MutationObserver(onMutations);

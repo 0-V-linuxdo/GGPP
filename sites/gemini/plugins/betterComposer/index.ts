@@ -1,4 +1,5 @@
 import { definePlugin } from "../../shims/types";
+import { isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
 
@@ -540,6 +541,7 @@ export default definePlugin({
     let stopWatch: (() => void) | null = null;
     let glowRaf = 0;
     let glowMo: MutationObserver | null = null;
+    let glowClearedForActiveConv = false;
 
     const shouldHideGlow = () =>
       ctx.settings.hideBlueBackground !== false || ctx.settings.hideGlowShadow !== false;
@@ -547,6 +549,15 @@ export default definePlugin({
     const runGlowSync = () => {
       glowRaf = 0;
       if (typeof document === "undefined") return;
+      const r = gemini.route();
+      if (r.conversationId || !r.isHome) {
+        if (!glowClearedForActiveConv) {
+          clearGlowMarks(document);
+          glowClearedForActiveConv = true;
+        }
+        return;
+      }
+      glowClearedForActiveConv = false;
       syncIslandAmbientGlow(document, shouldHideGlow());
     };
 
@@ -569,8 +580,9 @@ export default definePlugin({
         hideBlueBackground,
         hideGlowShadow,
       });
+      glowClearedForActiveConv = false;
       if (typeof document !== "undefined") {
-        syncIslandAmbientGlow(document, shouldHideGlow());
+        runGlowSync();
       }
       if (op < 100) {
         if (!stopWatch) {
@@ -590,9 +602,22 @@ export default definePlugin({
     if (typeof document !== "undefined" && typeof MutationObserver !== "undefined" && document.body) {
       glowMo = new MutationObserver((records) => {
         if (!shouldHideGlow()) return;
-        for (const r of records) {
+        const route = gemini.route();
+        if (route.conversationId || !route.isHome) {
+          if (!glowClearedForActiveConv) scheduleGlowSync();
+          return;
+        }
+        let lastTarget: Node | null = null;
+        let lastSkip = false;
+        for (let i = 0; i < records.length; i++) {
+          const r = records[i];
+          if (r.target !== lastTarget) {
+            lastTarget = r.target;
+            lastSkip = isStreamingOrEditorNode(r.target);
+          }
+          if (lastSkip) continue;
           const t = r.target as Element | null;
-          if (t?.closest?.("[data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer, [data-sidenav-island-root], side-navigation-content")) continue;
+          if (t?.closest?.("[data-sidenav-island-root], side-navigation-content")) continue;
           if (r.type === "attributes") {
             if (
               t?.closest?.(ISLAND_GLOW_ROOT_SEL) ||
@@ -604,7 +629,7 @@ export default definePlugin({
             }
             continue;
           }
-          if (t?.closest?.(ISLAND_GLOW_ROOT_SEL) || r.addedNodes.length > 0 || r.removedNodes.length > 0) {
+          if (t?.closest?.(ISLAND_GLOW_ROOT_SEL) || t?.matches?.(ISLAND_SHELL_ANCESTOR_SEL)) {
             scheduleGlowSync();
             break;
           }
@@ -629,7 +654,10 @@ export default definePlugin({
       stopWatch?.();
       stopWatch = null;
     });
-    ctx.on("gemini:route", () => scheduleGlowSync());
+    ctx.on("gemini:route", () => {
+      glowClearedForActiveConv = false;
+      scheduleGlowSync();
+    });
     ctx.on("settings:betterComposer", apply);
     apply();
   },

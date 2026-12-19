@@ -1,6 +1,6 @@
 import { definePlugin } from "../../shims/types";
 import { getKernelFacade } from "../../runtime";
-import { eventElement, h, icon } from "../../../../src/lib/dom";
+import { eventElement, h, icon, isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
@@ -1322,7 +1322,9 @@ export default definePlugin({
       const target = r.target as Element | null;
       if (target?.closest?.("#ggpp-layer")) return false;
       if (target?.closest?.(MENTION_OVERLAY_HINT_SEL)) return true;
-      for (const n of Array.from(r.addedNodes)) {
+      const added = r.addedNodes;
+      for (let i = 0; i < added.length; i++) {
+        const n = added[i];
         if (n.nodeType !== 1) continue;
         const el = n as Element;
         if (el.id === "ggpp-layer" || el.closest?.("#ggpp-layer")) continue;
@@ -1334,8 +1336,17 @@ export default definePlugin({
     };
 
     const mo = new MutationObserver((records) => {
-      for (const r of records) {
-        if (r.addedNodes.length > 0 && isMentionOverlayMutation(r)) {
+      let lastTarget: Node | null = null;
+      let lastSkip = false;
+      for (let i = 0; i < records.length; i++) {
+        const r = records[i];
+        if (r.addedNodes.length === 0) continue;
+        if (r.target !== lastTarget) {
+          lastTarget = r.target;
+          lastSkip = isStreamingOrEditorNode(r.target);
+        }
+        if (lastSkip) continue;
+        if (isMentionOverlayMutation(r)) {
           scheduleHarvest();
           break;
         }

@@ -1,3 +1,4 @@
+import { isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { definePlugin } from "../../shims/types";
 import type { GeminiApi } from "../gemini";
@@ -224,15 +225,21 @@ export default definePlugin({
   dependencies: ["gemini"],
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    ctx.css(HIDE_AGENT_ENTRY_CSS);
+    const styleEl = ctx.css(HIDE_AGENT_ENTRY_CSS);
+
+    const syncStyleScope = (): boolean => {
+      const r = gemini.route();
+      const active = Boolean(r.isHome && !r.conversationId);
+      if (styleEl) styleEl.media = active ? "all" : "not all";
+      return active;
+    };
 
     let rafId: number | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
     const scan = () => {
       rafId = null;
       fallbackTimer = null;
-      const r = gemini.route();
-      if (!r.isHome || r.conversationId) {
+      if (!syncStyleScope()) {
         clearHiddenAgentEntryElements(document);
         return;
       }
@@ -242,6 +249,7 @@ export default definePlugin({
     };
 
     const schedule = () => {
+      syncStyleScope();
       if (rafId !== null || fallbackTimer !== null) return;
       if (typeof requestAnimationFrame === "function") {
         rafId = requestAnimationFrame(scan);
@@ -254,10 +262,12 @@ export default definePlugin({
       gemini.watch(
         "modular-zero-state, zero-state-takeover-greeting, [data-test-id='zero-state-takeover-greeting'], [data-testid='zero-state-takeover-greeting'], [data-chat-island-root]",
         (host) => {
-          schedule();
+          if (syncStyleScope()) schedule();
           const mo = new MutationObserver((records) => {
-            if (!gemini.route().isHome) return;
-            for (const rec of records) {
+            if (!syncStyleScope()) return;
+            for (let i = 0; i < records.length; i++) {
+              const rec = records[i];
+              if (isStreamingOrEditorNode(rec.target)) continue;
               const t = rec.target instanceof Element ? rec.target : rec.target.parentElement;
               if (t?.closest?.(EXCLUDED_ANCESTOR_SEL)) continue;
               schedule();
