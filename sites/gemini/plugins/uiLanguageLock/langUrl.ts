@@ -82,6 +82,9 @@ export function evaluateLanguageLock(input: {
 
   const urlHl = url.searchParams.get("hl");
   const targetUrl = buildLockedLanguageUrl(href, targetLang);
+  if (!normalizeLangTag(renderedLang)) {
+    return { action: "noop", reason: "lang-unknown" };
+  }
   const renderedMatches = matchesUiLanguage(renderedLang, targetLang);
 
   if (renderedMatches) {

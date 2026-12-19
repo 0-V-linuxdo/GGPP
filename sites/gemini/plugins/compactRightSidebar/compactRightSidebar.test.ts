@@ -623,4 +623,42 @@ describe("compactRightSidebar Neon Island plain-div top-right pills", () => {
       else (globalThis as Record<string, unknown>).window = prevWindow;
     }
   });
+
+  test("does NOT replace the Create custom app button inside <header> on /customize/connectors", () => {
+    const prevWindow = (globalThis as Record<string, unknown>).window;
+    (globalThis as Record<string, unknown>).window = { innerWidth: 1440 };
+    try {
+      const customAppBtn = makeEl("button", {
+        attrs: { "aria-label": "建立自訂應用程式", jslog: "358081;track:impression,generic_click" },
+        rect: { top: 124, left: 1190, width: 80, height: 36 },
+        kids: [
+          makeEl("span", { attrs: { "aria-hidden": "true" }, kids: ["add_2"] }),
+          makeEl("span", { kids: ["自訂"] }),
+        ],
+      });
+      const customAppEnBtn = makeEl("button", {
+        attrs: { "aria-label": "Create custom app" },
+        rect: { top: 124, left: 1190, width: 92, height: 36 },
+        kids: [makeEl("span", { kids: ["Custom"] })],
+      });
+      const connectorsHeader = makeEl("header", {
+        kids: [customAppBtn, customAppEnBtn],
+      });
+      const islandPage = makeEl("declared-route-island-page", {
+        kids: [connectorsHeader],
+      });
+      const chatApp = makeEl("chat-app", {
+        className: "side-nav-open lr26 customize-route",
+        kids: [islandPage],
+      });
+
+      expect(findRightSidebarEntryButtons(chatApp as unknown as ParentNode)).toEqual([]);
+      syncRightSidebarButtons(chatApp as unknown as ParentNode);
+      expect(customAppBtn.hasAttribute(RSB_ATTR)).toBe(false);
+      expect(customAppEnBtn.hasAttribute(RSB_ATTR)).toBe(false);
+    } finally {
+      if (prevWindow === undefined) delete (globalThis as Record<string, unknown>).window;
+      else (globalThis as Record<string, unknown>).window = prevWindow;
+    }
+  });
 });

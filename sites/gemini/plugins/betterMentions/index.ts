@@ -1208,13 +1208,30 @@ export default definePlugin({
     };
 
     ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
-      if (key !== "betterMentions:state") return;
-      const prevIconsSig = JSON.stringify(state.icons);
-      state = normalizeMentionState(value);
-      if (JSON.stringify(state.icons) !== prevIconsSig) {
-        notifyIconChange();
+      if (key === "betterMentions:state") {
+        const prevIconsSig = JSON.stringify(state.icons);
+        state = normalizeMentionState(value);
+        if (JSON.stringify(state.icons) !== prevIconsSig) {
+          notifyIconChange();
+        }
+        scheduleScan();
+        return;
       }
-      scheduleScan();
+      if (key === "betterMentions:nativeIcons" && value && typeof value === "object") {
+        let changed = false;
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+          const nk = normalizeMentionKey(k.replace(/^@+/, ""));
+          const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
+          if (nk && safe && nativeIconUrls[nk] !== safe) {
+            nativeIconUrls[nk] = safe;
+            changed = true;
+          }
+        }
+        if (changed) {
+          notifyIconChange();
+          scheduleScan();
+        }
+      }
     });
 
     const preventFocusLoss = (e: Event) => {
@@ -2460,9 +2477,16 @@ export default definePlugin({
       if (pinMode === "top" && topPinnedRows.length > 0) {
         const pinRank = new Map(state.pinned.map((k, i) => [k, i]));
         topPinnedRows.sort((a, b) => (pinRank.get(a.key) ?? 0) - (pinRank.get(b.key) ?? 0));
-        const topKeys = topPinnedRows.map((r) => r.key);
         const isDark = ui.theme() === "dark";
-        const pinnedSig = `${isDark ? 1 : 0}|${ctx.settings.showControls ? 1 : 0}|${ctx.settings.autoFillMissingIcons ? 1 : 0}|${topKeys.map((k) => `${k}:${JSON.stringify(state.icons[k] ?? null)}`).join(",")}`;
+        const nativeSrcOfRow = (rowEl: HTMLElement): string => {
+          const slot = findItemIconSlot(rowEl);
+          const img =
+            slot?.tagName?.toLowerCase() === "img"
+              ? (slot as HTMLImageElement)
+              : slot?.querySelector<HTMLImageElement>("img:not(.ggpp-bm-icon):not([data-ggpp-own])") ?? null;
+          return img?.getAttribute("src") ?? img?.src ?? "";
+        };
+        const pinnedSig = `${isDark ? 1 : 0}|${ctx.settings.showControls ? 1 : 0}|${ctx.settings.autoFillMissingIcons ? 1 : 0}|${topPinnedRows.map((r) => `${r.key}:${r.label}:${nativeSrcOfRow(r.el)}:${JSON.stringify(state.icons[r.key] ?? null)}`).join(",")}`;
         if (!existingPinnedGroup || existingPinnedGroup.dataset.ggppBmSig !== pinnedSig) {
           const prevProxyClickTarget = activeDefaultEl?.classList.contains("ggpp-bm-proxy-row") ? activeDefaultClickTarget : null;
           existingPinnedGroup?.remove();
@@ -2582,7 +2606,15 @@ export default definePlugin({
       const hasAnyHidden = hiddenCountInPopup > 0 || hiddenSectionsInPopup.length > 0;
       if (revealHidden && hasAnyHidden) {
         const isDark = ui.theme() === "dark";
-        const revSig = `${isDark ? 1 : 0}|${hiddenSectionsInPopup.map((s) => s.key).join(",")}|${hiddenRows.map((r) => `${r.key}:${JSON.stringify(state.icons[r.key] ?? null)}`).join(",")}`;
+        const revSig = `${isDark ? 1 : 0}|${hiddenSectionsInPopup.map((s) => s.key).join(",")}|${hiddenRows.map((r) => {
+          const slot = findItemIconSlot(r.el);
+          const img =
+            slot?.tagName?.toLowerCase() === "img"
+              ? (slot as HTMLImageElement)
+              : slot?.querySelector<HTMLImageElement>("img:not(.ggpp-bm-icon):not([data-ggpp-own])") ?? null;
+          const nSrc = img?.getAttribute("src") ?? img?.src ?? "";
+          return `${r.key}:${r.label}:${nSrc}:${JSON.stringify(state.icons[r.key] ?? null)}`;
+        }).join(",")}`;
         if (!existingRevealed || existingRevealed.dataset.ggppBmSig !== revSig) {
           existingRevealed?.remove();
           const revGroup = h("div", {

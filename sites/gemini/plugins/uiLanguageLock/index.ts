@@ -84,10 +84,22 @@ export default definePlugin({
       }
 
       if (decision.action === "sync-url" && decision.targetUrl) {
-        try {
-          history.replaceState(history.state, "", decision.targetUrl);
-        } catch {
-          /* ignore history errors */
+        const syncTarget = decision.targetUrl;
+        const doSync = () => {
+          if (location.href === syncTarget) return;
+          try {
+            const cur = new URL(location.href);
+            const target = new URL(syncTarget);
+            if (cur.origin !== target.origin || cur.pathname !== target.pathname) return;
+            history.replaceState(history.state, "", syncTarget);
+          } catch {
+            /* ignore history errors */
+          }
+        };
+        if (document.readyState === "complete") {
+          doSync();
+        } else {
+          window.addEventListener("load", () => ctx.setTimeout(doSync, 0), { once: true, signal: ctx.signal });
         }
       }
     };

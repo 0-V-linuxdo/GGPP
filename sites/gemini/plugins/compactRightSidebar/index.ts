@@ -95,7 +95,7 @@ const EXCLUDED_CONTROL_SEL = [
 ].join(", ");
 
 const EXCLUDED_ARIA_RE =
-  /^(?:(?:open sidebar|close sidebar|main menu|google account|google apps|share|new chat|temporary chat|more options|conversation actions)\b|打开侧边栏|開啟側邊欄|打開側邊欄|关闭侧边栏|關閉側邊欄|主菜单|主選單|Google\s*账号|Google\s*帳戶|Google\s*应用|Google\s*應用程式|分享|发起新对话|發起新對話|新对话|新對話|临时对话|臨時對話|暫時對話|更多选项|更多選項)/i;
+  /^(?:(?:open sidebar|close sidebar|main menu|google account|google apps|share|new chat|temporary chat|more options|conversation actions|create custom app|custom app|new custom|add custom)\b|打开侧边栏|開啟側邊欄|打開側邊欄|关闭侧边栏|關閉側邊欄|主菜单|主選單|Google\s*账号|Google\s*帳戶|Google\s*应用|Google\s*應用程式|分享|发起新对话|發起新對話|新对话|新對話|临时对话|臨時對話|暫時對話|更多选项|更多選項|建立自訂應用程式|建立自定义应用|创建自定义应用|新增自訂|添加自定义)/i;
 
 const COMPUTER_CONTROL_SEL = [
   "[data-test-id*='computer' i]",
@@ -110,7 +110,7 @@ const COMPUTER_LABEL_RE =
   /^(?:(?:computer|open computer|show computer|view computer|hide computer|sandbox|virtual machine)\b|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦)/i;
 
 const EXCLUDED_PROMO_TEXT_RE =
-  /^(?:(?:upgrade|try gemini|get app|subscribe|google one|get gemini)\b|升级|升級|试用|試用|获取应用|取得應用程式|訂閱)/i;
+  /^(?:(?:upgrade|try gemini|get app|subscribe|google one|get gemini|custom|create custom app)\b|升级|升級|试用|試用|获取应用|取得應用程式|訂閱|自訂|自定义)/i;
 
 const ICON_HOST_SEL = "mat-icon, gem-icon, .google-symbols, .lumi-symbols, .material-icons, span[aria-hidden='true']";
 
@@ -337,8 +337,30 @@ function isSafeTopBarScope(el: Element | null | undefined, extraSel?: string): e
 const CONVERSATION_MENU_BTN_SEL =
   "conversation-actions-icon, [data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button']";
 
-const ISLAND_HEADER_FALLBACK_SEL =
-  "header, [role='banner'], remy-plan-pill, [data-test-id*='plan-pill' i], [data-testid*='plan-pill' i]";
+const PLAN_PILL_HOST_SEL =
+  "remy-plan-pill, [data-test-id*='plan-pill' i], [data-testid*='plan-pill' i]";
+
+const GENERIC_HEADER_FALLBACK_SEL = "header, [role='banner']";
+
+const ISLAND_HEADER_FALLBACK_SEL = `${GENERIC_HEADER_FALLBACK_SEL}, ${PLAN_PILL_HOST_SEL}`;
+
+const NON_CONVERSATION_ROUTE_RE =
+  /^\/(?:u\/\d+\/)?(?:customize|extensions|apps|gems|library|scheduled|usage|settings|activity|mystuff|videos|labs|images|daily-brief)(?:\/|$)/i;
+
+function isNonConversationRoute(root: ParentNode): boolean {
+  try {
+    const doc = (root as Document).nodeType === 9 ? (root as Document) : (root as Element).ownerDocument;
+    const pathname = doc?.defaultView?.location?.pathname ?? (typeof location !== "undefined" ? location.pathname : "");
+    if (pathname && NON_CONVERSATION_ROUTE_RE.test(pathname)) return true;
+    const host = (root as Element).nodeType === 1 ? (root as Element) : doc?.body ?? null;
+    if (host?.matches?.(".customize-route") || host?.querySelector?.("chat-app.customize-route, .customize-route")) {
+      return true;
+    }
+  } catch {
+    /* ignore minimal test DOMs */
+  }
+  return false;
+}
 
 const ISLAND_PAGE_CONTAINER_SEL =
   "[data-chat-island-root], declared-route-island-page, [data-chat-container]";
@@ -421,8 +443,8 @@ export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLE
         }
       }
     }
-    // Neon Island UI fallback: desktop header / banner / remy-plan-pill when conversation-actions-menu-icon-button is absent.
-    for (const h of root.querySelectorAll?.(ISLAND_HEADER_FALLBACK_SEL) ?? []) {
+    // Neon Island UI fallback: explicit plan-pill hosts when conversation-actions-menu-icon-button is absent.
+    for (const h of root.querySelectorAll?.(PLAN_PILL_HOST_SEL) ?? []) {
       if (h.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-chat-composer-dock], input-container")) continue;
       if (isSafeTopBarScope(h, "bard-mode-switcher")) {
         scopes.add(h);
@@ -446,13 +468,21 @@ export function findRightSidebarEntryButtons(root: ParentNode = document): HTMLE
     }
   }
 
-  // Final Island UI fallback for plain-div top-right pills (e.g. "Computer" / "Getting started")
-  // inside [data-chat-island-root], declared-route-island-page, [data-chat-container], or body
-  // when neither <header> nor conversation-actions-menu-icon-button is mounted.
+  // Generic <header> / [role='banner'] and plain-div Island UI top-right pills (e.g. "Computer" / "Getting started"):
+  // never scan generic page headers on non-conversation routes (e.g. /customize/connectors), and always gate
+  // generic header / plain-div candidates through top-right header strip + right-panel signal checks.
+  if (isNonConversationRoute(root)) return out;
+
   try {
     const hasConversation = !!root.querySelector?.(ACTIVE_CONVERSATION_SEL);
     const siblingScopes = new Set<Element>();
     const scanRoots: ParentNode[] = [root];
+    for (const h of root.querySelectorAll?.<HTMLElement>(GENERIC_HEADER_FALLBACK_SEL) ?? []) {
+      if (h.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-chat-composer-dock], input-container")) continue;
+      if (isSafeTopBarScope(h, "bard-mode-switcher") && !scanRoots.includes(h)) {
+        scanRoots.push(h);
+      }
+    }
     for (const islandRoot of root.querySelectorAll?.<HTMLElement>(ISLAND_PAGE_CONTAINER_SEL) ?? []) {
       if (!scanRoots.includes(islandRoot)) scanRoots.push(islandRoot);
     }

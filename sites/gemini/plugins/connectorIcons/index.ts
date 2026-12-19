@@ -49,6 +49,12 @@ const MO_SKIP_ANCESTOR_SEL =
 
 const MACHINE_TOOL_ID_RE = /^(?:custom_mcp__[a-z0-9_-]+|[a-z0-9]+(?:_[a-z0-9]+)+)$/i;
 
+export function extractChipToolId(chip: Element): string {
+  const raw = (chip.getAttribute?.("data-mention-tool-name") ?? "").trim().toLowerCase();
+  if (!raw || raw.length > 120) return "";
+  return MACHINE_TOOL_ID_RE.test(raw) ? raw : "";
+}
+
 /**
  * Extract the human-readable connector display name from a Gemini mention chip.
  * On Gemini Neon Island UI, `data-mention-tool-name` holds an internal machine ID
@@ -329,6 +335,9 @@ export default definePlugin({
     let knownNames: string[] = mergeDiscoveredConnectors(BUILTIN_CONNECTOR_NAMES, learned);
 
     const nativeIcons: Record<string, string> = {};
+    const freshNativeKeys = new Set<string>();
+    const toolAliases: Record<string, string> = {};
+    const toolIcons: Record<string, string> = {};
     try {
       const savedNative = await ctx.data.get<Record<string, unknown>>("nativeIcons", {});
       if (savedNative && typeof savedNative === "object") {
@@ -336,6 +345,24 @@ export default definePlugin({
           const nk = normalizeMentionKey(k.replace(/^@+/, ""));
           const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
           if (nk && safe) nativeIcons[nk] = safe;
+        }
+      }
+      const savedAliases = await ctx.data.get<Record<string, unknown>>("toolAliases", {});
+      if (savedAliases && typeof savedAliases === "object") {
+        for (const [k, v] of Object.entries(savedAliases)) {
+          const tk = String(k ?? "").trim().toLowerCase();
+          const name = typeof v === "string" ? normalizeConnectorName(v) : "";
+          if (tk && name && name.length <= 60 && !MACHINE_TOOL_ID_RE.test(name)) {
+            toolAliases[tk] = name;
+          }
+        }
+      }
+      const savedToolIcons = await ctx.data.get<Record<string, unknown>>("toolIcons", {});
+      if (savedToolIcons && typeof savedToolIcons === "object") {
+        for (const [k, v] of Object.entries(savedToolIcons)) {
+          const tk = String(k ?? "").trim().toLowerCase();
+          const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
+          if (tk && safe) toolIcons[tk] = safe;
         }
       }
     } catch {
@@ -360,17 +387,39 @@ export default definePlugin({
       saveNativeTimer = window.setTimeout(() => {
         saveNativeTimer = null;
         void ctx.data.set("nativeIcons", { ...nativeIcons });
+        void ctx.data.set("toolAliases", { ...toolAliases });
+        void ctx.data.set("toolIcons", { ...toolIcons });
       }, 400);
     };
 
-    const recordNativeIcon = (name: string, rawUrl: string): boolean => {
+    const recordNativeIcon = (name: string, rawUrl: string, markFresh = true): boolean => {
       const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
       const safe = sanitizeIconUrl(rawUrl);
       if (!key || !safe) return false;
+      if (markFresh) freshNativeKeys.add(key);
       if (nativeIcons[key] === safe) return false;
       nativeIcons[key] = safe;
       scheduleSaveNativeIcons();
       return true;
+    };
+
+    const recordToolIdentity = (toolId: string, name: string, rawIconUrl?: string | null): boolean => {
+      let changed = false;
+      if (!toolId) return false;
+      const cleanName = normalizeConnectorName(name);
+      if (cleanName && cleanName.length <= 60 && !MACHINE_TOOL_ID_RE.test(cleanName)) {
+        if (toolAliases[toolId] !== cleanName) {
+          toolAliases[toolId] = cleanName;
+          changed = true;
+        }
+      }
+      const safeUrl = rawIconUrl ? sanitizeIconUrl(rawIconUrl) : null;
+      if (safeUrl && toolIcons[toolId] !== safeUrl) {
+        toolIcons[toolId] = safeUrl;
+        changed = true;
+      }
+      if (changed) scheduleSaveNativeIcons();
+      return changed;
     };
 
     const mergeKnown = (incoming: readonly string[]): boolean => {
@@ -397,9 +446,10 @@ export default definePlugin({
         getCustomIcon: bm?.getCustomIcon ? (name) => bm.getCustomIcon(name) : undefined,
         customIcons: bm?.listCustomIcons ? bm.listCustomIcons() : fallbackMentionState.icons,
         getNativeIconUrl: (name) => {
+          const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
+          if (key && freshNativeKeys.has(key) && nativeIcons[key]) return nativeIcons[key];
           const fromBm = bm?.getNativeIconUrl?.(name);
           if (fromBm) return fromBm;
-          const key = normalizeMentionKey(String(name ?? "").replace(/^@+/, ""));
           return key ? nativeIcons[key] ?? null : null;
         },
         nativeIcons,
@@ -481,9 +531,32 @@ export default definePlugin({
           enhancedChips.delete(chip);
           continue;
         }
-        const name = chip.getAttribute("data-ggpp-ci-name") ?? "";
+        const rawChipName = extractChipDisplayName(chip);
+        const toolId = chip.getAttribute("data-ggpp-ci-tool-id") ?? extractChipToolId(chip);
+        const aliasedName = toolId ? toolAliases[toolId] ?? "" : "";
+        const storedName = chip.getAttribute("data-ggpp-ci-name") ?? "";
+        const name = aliasedName || rawChipName || storedName;
         if (!name) continue;
-        const resolved = resolveConnectorIcon(name, lookup);
+        if (storedName !== name) {
+          chip.setAttribute("data-ggpp-ci-name", name);
+          if (chip.getAttribute("data-ggpp-ci-added-tooltip") === "1") {
+            chip.setAttribute("data-ggpp-tooltip", `@${name}`);
+          }
+        }
+        let resolved = resolveConnectorIcon(name, lookup);
+        if (isFallbackPlugIcon(resolved) && rawChipName && rawChipName !== name) {
+          const alt = resolveConnectorIcon(rawChipName, lookup);
+          if (!isFallbackPlugIcon(alt)) resolved = alt;
+        }
+        if (isFallbackPlugIcon(resolved) && toolId && toolIcons[toolId]) {
+          resolved = {
+            source: "native",
+            kind: "url",
+            url: toolIcons[toolId],
+            adaptive: false,
+            color: resolved.color,
+          };
+        }
         const sig = iconSignature(isDark, resolved);
         if (chip.getAttribute("data-ggpp-ci-sig") === sig) continue;
 
@@ -536,6 +609,7 @@ export default definePlugin({
         chip.classList.remove(CHIP_ENHANCED_CLASS);
         chip.removeAttribute("data-ggpp-ci-chip");
         chip.removeAttribute("data-ggpp-ci-name");
+        chip.removeAttribute("data-ggpp-ci-tool-id");
         chip.removeAttribute("data-ggpp-ci-sig");
         chip.removeAttribute("data-ggpp-ci-source");
         chip.removeAttribute("data-ggpp-ci-fallback");
@@ -609,27 +683,74 @@ export default definePlugin({
       for (const chip of chips) {
         if (isInsideUnsafeAncestor(chip) || chip.closest(`.${BADGE_CLASS}`) || chip.closest(EXCLUDED_CHIP_ANCESTOR_SEL)) continue;
 
+        const clean = extractChipDisplayName(chip);
+        const toolId = extractChipToolId(chip);
+        const nativeScope = chip.querySelector<HTMLElement>(`:scope > .${CHIP_NATIVE_CLASS}`) ?? chip;
+        const nativeImg = nativeScope.querySelector<HTMLImageElement>(
+          `img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`,
+        );
+        let liveIconUrl: string | null = null;
+        if (nativeImg && !(nativeImg.complete && nativeImg.naturalWidth === 0)) {
+          const imgSrc = (nativeImg.getAttribute("src") ?? nativeImg.src ?? "").trim();
+          if (imgSrc) liveIconUrl = sanitizeIconUrl(imgSrc);
+        } else {
+          liveIconUrl = extractCssVarIconUrl(chip, isDark);
+        }
+
         if (chip.getAttribute("data-ggpp-ci-chip") === "1") {
           enhancedChips.add(chip);
+          if (toolId) {
+            chip.setAttribute("data-ggpp-ci-tool-id", toolId);
+            if (liveIconUrl) recordToolIdentity(toolId, toolAliases[toolId] || clean, liveIconUrl);
+          }
+          const effectiveName = (toolId && toolAliases[toolId]) || clean;
+          if (effectiveName) {
+            if (liveIconUrl) recordNativeIcon(effectiveName, liveIconUrl);
+            if (chip.getAttribute("data-ggpp-ci-name") !== effectiveName) {
+              chip.setAttribute("data-ggpp-ci-name", effectiveName);
+              if (chip.getAttribute("data-ggpp-ci-added-tooltip") === "1") {
+                chip.setAttribute("data-ggpp-tooltip", `@${effectiveName}`);
+              }
+            }
+          }
           continue;
         }
 
-        const clean = extractChipDisplayName(chip);
         if (!clean || clean.length > 60) continue;
 
-        // Capture any loaded native <img> icon URL (or Island CSS var icon) before wrapping its children.
-        const nativeImg = chip.querySelector<HTMLImageElement>(
-          `img:not(.${ADAPTIVE_CLASS}):not([data-ggpp-own])`,
-        );
-        if (nativeImg && !(nativeImg.complete && nativeImg.naturalWidth === 0)) {
-          const imgSrc = (nativeImg.getAttribute("src") ?? nativeImg.src ?? "").trim();
-          if (imgSrc) recordNativeIcon(clean, imgSrc);
-        } else {
-          const cssIconUrl = extractCssVarIconUrl(chip, isDark);
-          if (cssIconUrl) recordNativeIcon(clean, cssIconUrl);
+        // If this chip belongs to a known machine toolId, prefer the latest known alias if the chip
+        // is an older message while still updating toolIcons whenever a live native icon is present.
+        const effectiveName = (toolId && toolAliases[toolId]) || clean;
+        if (liveIconUrl) {
+          recordNativeIcon(clean, liveIconUrl);
+          if (effectiveName !== clean) recordNativeIcon(effectiveName, liveIconUrl);
+        }
+        if (toolId) {
+          // Only overwrite toolAliases when we don't have one yet or this chip is in the latest turn
+          // (so scrolling back to an older message never downgrades a renamed connector back to its old name).
+          const inLatestTurn = Boolean(chip.closest?.("[data-testid='latest-turn-exchange']"));
+          if (!toolAliases[toolId] || inLatestTurn) {
+            recordToolIdentity(toolId, clean, liveIconUrl);
+          } else if (liveIconUrl) {
+            recordToolIdentity(toolId, toolAliases[toolId], liveIconUrl);
+          }
         }
 
-        const resolved = resolveConnectorIcon(clean, lookup);
+        const finalName = (toolId && toolAliases[toolId]) || clean;
+        let resolved = resolveConnectorIcon(finalName, lookup);
+        if (isFallbackPlugIcon(resolved) && finalName !== clean) {
+          const alt = resolveConnectorIcon(clean, lookup);
+          if (!isFallbackPlugIcon(alt)) resolved = alt;
+        }
+        if (isFallbackPlugIcon(resolved) && toolId && toolIcons[toolId]) {
+          resolved = {
+            source: "native",
+            kind: "url",
+            url: toolIcons[toolId],
+            adaptive: false,
+            color: resolved.color,
+          };
+        }
         const sig = iconSignature(isDark, resolved);
 
         // Wrap original chip contents into `.ggpp-ci-chip-native` so compact mode hides visible
@@ -652,7 +773,8 @@ export default definePlugin({
         chip.append(iconEl, nativeWrap);
         chip.classList.add(CHIP_ENHANCED_CLASS);
         chip.setAttribute("data-ggpp-ci-chip", "1");
-        chip.setAttribute("data-ggpp-ci-name", clean);
+        chip.setAttribute("data-ggpp-ci-name", finalName);
+        if (toolId) chip.setAttribute("data-ggpp-ci-tool-id", toolId);
         chip.setAttribute("data-ggpp-ci-source", resolved.source);
         chip.setAttribute("data-ggpp-ci-sig", sig);
         if (isFallbackPlugIcon(resolved)) chip.setAttribute("data-ggpp-ci-fallback", "1");
@@ -663,7 +785,7 @@ export default definePlugin({
             chip.setAttribute("data-ggpp-ci-orig-title", existingTitle);
             chip.removeAttribute("title");
           }
-          chip.setAttribute("data-ggpp-tooltip", existingTitle || `@${clean}`);
+          chip.setAttribute("data-ggpp-tooltip", existingTitle || `@${finalName}`);
           chip.setAttribute("data-ggpp-tooltip-pos", "above");
           chip.setAttribute("data-ggpp-ci-added-tooltip", "1");
         }
@@ -754,10 +876,25 @@ export default definePlugin({
       refreshIcons();
     });
     ctx.on("data:changed", ({ key, value }: { key: string; value: unknown }) => {
-      if (key !== "betterMentions:state") return;
-      fallbackMentionState = normalizeMentionState(value);
-      discoverConnectors();
-      refreshIcons();
+      if (key === "betterMentions:state") {
+        fallbackMentionState = normalizeMentionState(value);
+        discoverConnectors();
+        refreshIcons();
+        return;
+      }
+      if (key === "betterMentions:nativeIcons" && value && typeof value === "object") {
+        let changed = false;
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+          const nk = normalizeMentionKey(k.replace(/^@+/, ""));
+          const safe = typeof v === "string" ? sanitizeIconUrl(v) : null;
+          if (nk && safe && nativeIcons[nk] !== safe) {
+            nativeIcons[nk] = safe;
+            freshNativeKeys.add(nk);
+            changed = true;
+          }
+        }
+        if (changed) refreshIcons();
+      }
     });
 
     ctx.provide("connectorIcons", {

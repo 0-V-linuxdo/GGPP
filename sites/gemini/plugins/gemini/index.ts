@@ -1830,19 +1830,21 @@ export default definePlugin({
           schedule(true);
         });
       };
-      history.pushState = function (...args: Parameters<History["pushState"]>) {
+      const wrappedPushState = function (this: History, ...args: Parameters<History["pushState"]>) {
         const ret = origPushState.apply(this, args);
         notifyHistoryRoute();
         return ret;
       };
-      history.replaceState = function (...args: Parameters<History["replaceState"]>) {
+      const wrappedReplaceState = function (this: History, ...args: Parameters<History["replaceState"]>) {
         const ret = origReplaceState.apply(this, args);
         notifyHistoryRoute();
         return ret;
       };
+      history.pushState = wrappedPushState;
+      history.replaceState = wrappedReplaceState;
       ctx.cleanup(() => {
-        if (history.pushState !== origPushState) history.pushState = origPushState;
-        if (history.replaceState !== origReplaceState) history.replaceState = origReplaceState;
+        if (history.pushState === wrappedPushState) history.pushState = origPushState;
+        if (history.replaceState === wrappedReplaceState) history.replaceState = origReplaceState;
       });
     }
     document.addEventListener(
