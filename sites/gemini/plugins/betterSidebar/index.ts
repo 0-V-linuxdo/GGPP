@@ -148,7 +148,8 @@ export function resolveIslandHideTarget(link: HTMLElement, nav: HTMLElement): HT
   return target;
 }
 
-const RECENT_CHATS_NAV_RE = /^(?:recent\s+chats?|最近对话|最近對話)$/i;
+const RECENT_CHATS_NAV_RE = /^(?:recent\s+chats?|最近对话|最近對話|近期对话|近期對話)$/i;
+const NOTEBOOKS_NAV_RE = /^(?:notebooks?|笔记本|筆記本)$/i;
 const CONVERSATION_ROW_SEL = "[data-test-id='conversation'], [data-testid='conversation']";
 
 export function findIslandMoreButton(root: ParentNode): HTMLElement | null {
@@ -169,32 +170,45 @@ export function findIslandMoreButton(root: ParentNode): HTMLElement | null {
   return null;
 }
 
-export function findIslandShortcutNav(islandRoot: ParentNode): HTMLElement | null {
-  let fallback: HTMLElement | null = null;
+/**
+ * Return all Island UI shortcut `<nav>` containers (e.g. primary actions nav holding `Agent` / `New chat`
+ * AND secondary actions nav holding `Library` / `Scheduled` / `Customize` / `More`), excluding the
+ * outer wrapper `<nav>`, recent-chats `<nav>`, and notebooks `<nav>`.
+ */
+export function findIslandShortcutNavs(islandRoot: ParentNode): HTMLElement[] {
+  const navs: HTMLElement[] = [];
   for (const nav of Array.from(islandRoot.querySelectorAll<HTMLElement>("nav"))) {
     const navAria = (nav.getAttribute("aria-label") || "").trim();
-    if (RECENT_CHATS_NAV_RE.test(navAria)) continue;
+    if (RECENT_CHATS_NAV_RE.test(navAria) || NOTEBOOKS_NAV_RE.test(navAria)) continue;
     if (nav.querySelector(CONVERSATION_ROW_SEL)) continue;
+    // Skip outer container <nav> that wraps child <nav> sections.
+    if (Array.from(nav.querySelectorAll("nav")).some((child) => child !== nav)) continue;
     const hasMore = !!findIslandMoreButton(nav);
-    let hasShortcutLink = false;
+    let hasShortcutOrNewChat = false;
     for (const a of Array.from(nav.querySelectorAll<HTMLElement>("a[href]"))) {
-      const key = classifySidebarNavItem({
+      const probe = {
         testId: a.getAttribute("data-test-id") || a.getAttribute("data-testid"),
         href: a.getAttribute("href"),
         icon: readIconName(a),
         label: readLabel(a, a),
-      });
-      if (key) {
-        hasShortcutLink = true;
+      };
+      if (classifySidebarNavItem(probe) || isNewChatSidebarItem(probe)) {
+        hasShortcutOrNewChat = true;
         break;
       }
     }
-    if (hasShortcutLink && hasMore) return nav;
-    if (!fallback && (hasShortcutLink || hasMore || /其他動作選單|其他操作菜单/.test(navAria))) {
-      fallback = nav;
+    if (hasShortcutOrNewChat || hasMore || /主要動作選單|主要操作菜单|其他動作選單|其他操作菜单|primary|secondary/i.test(navAria)) {
+      navs.push(nav);
     }
   }
-  return fallback;
+  return navs;
+}
+
+export function findIslandShortcutNav(islandRoot: ParentNode): HTMLElement | null {
+  const all = findIslandShortcutNavs(islandRoot);
+  if (!all.length) return null;
+  const withMore = all.find((nav) => !!findIslandMoreButton(nav));
+  return withMore ?? all[0];
 }
 
 export function findIslandSectionToggle(root: ParentNode, key: string): HTMLElement | null {
@@ -636,8 +650,8 @@ export default definePlugin({
 
         const islandRoot = document.querySelector<HTMLElement>(ISLAND_SIDENAV_SEL);
         if (islandRoot) {
-          const shortcutNav = findIslandShortcutNav(islandRoot);
-          if (shortcutNav) {
+          const shortcutNavs = findIslandShortcutNavs(islandRoot);
+          for (const shortcutNav of shortcutNavs) {
             for (const link of Array.from(shortcutNav.querySelectorAll<HTMLElement>("a[href]"))) {
               const href = link.getAttribute("href");
               const iconName = readIconName(link);
@@ -646,6 +660,10 @@ export default definePlugin({
               const hideTarget = resolveIslandHideTarget(link, shortcutNav);
               if (isNewChatSidebarItem({ testId, href, icon: iconName, label })) {
                 newChatTargets.add(hideTarget);
+                if (hideTarget !== link && newChatTargets.has(link)) {
+                  newChatTargets.delete(link);
+                  if (link.hasAttribute(FOLD_ATTR)) link.removeAttribute(FOLD_ATTR);
+                }
                 continue;
               }
               const key = classifySidebarNavItem({

@@ -252,9 +252,13 @@ describe("Island UI DOM helpers", () => {
       matches(sel: string) {
         return sel.split(",").some((part) => {
           const s = part.trim();
+          if (s === "nav") return el.tagName === "NAV";
           if (s === "a[href]") return el.tagName === "A" && el.hasAttribute("href");
           if (s === "button") return el.tagName === "BUTTON";
           if (s === "button[aria-expanded]") return el.tagName === "BUTTON" && el.hasAttribute("aria-expanded");
+          if (s === "button[aria-haspopup='menu']" || s === 'button[aria-haspopup="menu"]') return el.tagName === "BUTTON" && el.getAttribute("aria-haspopup") === "menu";
+          if (s === "[data-test-id='conversation']" || s === '[data-test-id="conversation"]') return el.getAttribute("data-test-id") === "conversation";
+          if (s === "[data-testid='conversation']" || s === '[data-testid="conversation"]') return el.getAttribute("data-testid") === "conversation";
           if (s === "[data-sidenav-island-root]") return el.hasAttribute("data-sidenav-island-root");
           if (s === "[role='menu']" || s === '[role="menu"]') return el.getAttribute("role") === "menu";
           if (s === "[aria-hidden='true']") return el.getAttribute("aria-hidden") === "true";
@@ -433,12 +437,48 @@ describe("Island UI DOM helpers", () => {
     expect(docDispatched.some((e) => e.key === "Escape")).toBe(true);
   });
 
-  test("findIslandSectionToggle locates Notebooks toggle button inside [data-sidenav-island-root]", () => {
+  test("findIslandSectionToggle locates Notebooks and All/Chats toggle buttons inside [data-sidenav-island-root]", () => {
     const nbBtn = makeEl("button", { "aria-expanded": "true", "aria-label": "筆記本" }, [makeText("筆記本")]);
+    const allChatsBtn = makeEl("button", { "aria-expanded": "true", "aria-label": "展開或收合「全部」" }, [makeText("全部")]);
     const otherBtn = makeEl("button", { "aria-expanded": "true", "aria-label": "Other" }, [makeText("Other")]);
-    const island = makeEl("div", { "data-sidenav-island-root": "" }, [otherBtn, nbBtn]);
+    const island = makeEl("div", { "data-sidenav-island-root": "" }, [otherBtn, nbBtn, allChatsBtn]);
     const root = makeEl("body", {}, [island]);
 
     expect(findIslandSectionToggle(root as any, "notebooks")).toBe(nbBtn as any);
+    expect(findIslandSectionToggle(root as any, "chats")).toBe(allChatsBtn as any);
+  });
+
+  test("findIslandShortcutNavs discovers BOTH primary actions nav (Agent + New chat) and secondary actions nav (Library + More)", async () => {
+    const { findIslandShortcutNavs } = await import("./index");
+    const agentLink = makeEl("a", { href: "/agent" }, [makeText("Agent")]);
+    const newChatLink = makeEl("a", { href: "/app", "data-test-id": "new-chat-button" }, [makeText("New chat")]);
+    const primaryNav = makeEl("nav", { "aria-label": "主要動作選單" }, [
+      makeEl("div", {}, [agentLink]),
+      makeEl("div", {}, [newChatLink]),
+    ]);
+
+    const libLink = makeEl("a", { href: "/library" }, [makeText("Library")]);
+    const moreBtn = makeEl("button", { "aria-haspopup": "menu", "aria-label": "更多導覽選項" }, [makeText("顯示更多")]);
+    const secondaryNav = makeEl("nav", { "aria-label": "其他動作選單" }, [
+      makeEl("div", {}, [libLink]),
+      moreBtn,
+    ]);
+
+    const notebooksNav = makeEl("nav", { "aria-label": "筆記本" }, [
+      makeEl("a", { href: "/notebooks/create" }, [makeText("新增筆記本")]),
+    ]);
+    const recentNav = makeEl("nav", { "aria-label": "近期對話" }, [
+      makeEl("div", { "data-test-id": "conversation" }, [makeEl("a", { href: "/app/abc12345" }, [makeText("Chat 1")])]),
+    ]);
+    const outerNav = makeEl("nav", { "aria-label": "導覽" }, [primaryNav, secondaryNav, notebooksNav, recentNav]);
+    const island = makeEl("div", { "data-sidenav-island-root": "" }, [outerNav]);
+
+    const navs = findIslandShortcutNavs(island as any);
+    expect(navs).toHaveLength(2);
+    expect(navs).toContain(primaryNav as any);
+    expect(navs).toContain(secondaryNav as any);
+    expect(navs).not.toContain(outerNav as any);
+    expect(navs).not.toContain(notebooksNav as any);
+    expect(navs).not.toContain(recentNav as any);
   });
 });

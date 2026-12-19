@@ -179,7 +179,7 @@ export function isIslandMoreButtonProbe(probe: IslandMoreButtonProbe): boolean {
 
 const NOTEBOOKS_LABEL_RE = /\bnotebooks?\b|筆記本|笔记本/i;
 const NEW_NOTEBOOK_LABEL_RE = /new\s+notebook|新建笔记|新增筆記/i;
-const CHATS_LABEL_RE = /\b(?:recent\s+)?chats?\b|最近对话|最近對話|对话|對話/i;
+const CHATS_LABEL_RE = /\b(?:recent\s+)?chats?\b|\ball\b|最近对话|最近對話|近期对话|近期對話|对话|對話|全部/i;
 const EXPAND_ARROW_RE = /(?:keyboard_arrow_down|keyboard_arrow_right|chevron_right|expand_more|expand_less)/i;
 
 export function isIslandSectionToggleProbe(key: string, probe: IslandSectionToggleProbe): boolean {
