@@ -5,7 +5,14 @@ import type { ModelsApi } from "../betterModeSelect";
 import type { AutoConnectorsApi } from "../autoConnectors";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { CustomInstructionsApi } from "../customInstructions";
-import { cleanModelName, isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import {
+  cleanModelName,
+  collapseIslandComposerPill,
+  isActionableSendButton,
+  type GeminiApi,
+  type ResponseEvent,
+  type Route,
+} from "../gemini";
 import { hasLiveSteerOrPendingContinuation } from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
@@ -610,6 +617,26 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
 
+    const suppressQueueSendPointer = (e: MouseEvent) => {
+      if (
+        !e.isTrusted ||
+        e.button !== 0 ||
+        e.defaultPrevented ||
+        bypassSendClick ||
+        document.documentElement.dataset.ggppAcSending === "1" ||
+        document.documentElement.dataset.ggppCiSending === "1" ||
+        !isReplyingNow()
+      ) {
+        return;
+      }
+      const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
+      if (!btn || !isActionableSendButton(btn)) return;
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener("pointerdown", suppressQueueSendPointer, { capture: true, signal: ctx.signal });
+    window.addEventListener("mousedown", suppressQueueSendPointer, { capture: true, signal: ctx.signal });
+
     window.addEventListener(
       "click",
       (e) => {
@@ -758,7 +785,12 @@ export default definePlugin({
         };
 
         endSilent = gemini.beginSilentComposer?.("send");
-        await fillComposerText();
+        document.documentElement.dataset.ggppRewriting = "1";
+        try {
+          await fillComposerText();
+        } finally {
+          delete document.documentElement.dataset.ggppRewriting;
+        }
         if (files.length && !(await attachFilesToComposer(files))) {
           gemini.setEditorText(draft);
           await waitPaintFrame();
@@ -952,8 +984,12 @@ export default definePlugin({
               await until(() => !composerHasTextOrChips(), 200);
             }
           }
+          if (!composerHasTextOrChips()) {
+            collapseIslandComposerPill(gemini.editor());
+          }
           const collapseEnd = Date.now() + 420;
           while (Date.now() < collapseEnd && !composerHasTextOrChips() && gemini.isComposerExpandedEmpty?.()) {
+            collapseIslandComposerPill(gemini.editor());
             await sleep(20);
           }
           gemini.blurComposer?.();

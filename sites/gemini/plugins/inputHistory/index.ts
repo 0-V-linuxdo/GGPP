@@ -345,7 +345,7 @@ export default definePlugin({
     // Excluded: a click elsewhere, Tab to another control, and the whole window losing focus.
     let pointerAt = 0;
     let windowBlurAt = 0;
-    document.addEventListener("pointerdown", () => (pointerAt = Date.now()), { capture: true, signal: ctx.signal });
+    window.addEventListener("pointerdown", () => (pointerAt = Date.now()), { capture: true, signal: ctx.signal });
     window.addEventListener("blur", (e) => e.target === window && (windowBlurAt = Date.now()), { signal: ctx.signal });
     document.addEventListener(
       "focusout",
@@ -397,7 +397,10 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
     ctx.on("gemini:send", () => capture());
-    ctx.on("gemini:route", () => endBrowsing());
+    ctx.on("gemini:route", () => {
+      draft = "";
+      endBrowsing();
+    });
     ctx.on("gemini:response-start", commit);
     ctx.on("gemini:stream-start", commit);
     ctx.cleanup(

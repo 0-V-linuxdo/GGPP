@@ -22,7 +22,12 @@ import {
   readComposerNativeQuote,
 } from "../betterQueue/quoteHelper";
 import type { CustomInstructionsApi } from "../customInstructions";
-import { isActionableSendButton, type GeminiApi } from "../gemini";
+import {
+  collapseIslandComposerPill,
+  composerHasStagedAttachments,
+  isActionableSendButton,
+  type GeminiApi,
+} from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
 
@@ -682,20 +687,29 @@ export default definePlugin({
     let sendSeq = 0;
     let userInputSeq = 0;
 
-    function intercept(e: Event): boolean {
-      if (e.defaultPrevented || paused || bypass || inFlight) return false;
-      if (document.documentElement.dataset.ggppCiSending === "1") return false;
+    function computePendingRewrite() {
+      if (paused || bypass || inFlight) return null;
+      if (document.documentElement.dataset.ggppCiSending === "1") return null;
       const list = selectedFor(keyFor());
-      if (!list.length) return false;
-      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
+      if (!list.length) return null;
+      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
       const rawDraft = gemini.editorText();
-      if (!rawDraft.trim()) return false;
+      if (!rawDraft.trim()) return null;
       const convKey = keyFor();
       const raw = ctx.tryUse<CustomInstructionsApi>("customInstructions")?.apply(rawDraft, convKey) ?? rawDraft;
       const existingChips = readEditorChipNames(gemini.editor());
       const missing = list.filter((c) => !hasConnectorMention(raw, c, existingChips));
       const expanded = applyConnectors(raw, convKey, existingChips);
-      if (expanded === raw || !missing.length) return false;
+      if (expanded === raw || !missing.length) return null;
+      return { rawDraft, convKey, raw, existingChips, missing, expanded };
+    }
+
+    function intercept(e: Event): boolean {
+      if (e.defaultPrevented || paused || bypass || inFlight) return false;
+      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
+      const plan = computePendingRewrite();
+      if (!plan) return false;
+      const { rawDraft, convKey, raw, existingChips, missing, expanded } = plan;
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
@@ -719,6 +733,7 @@ export default definePlugin({
       const compBefore = gemini.composer();
       const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
       const quoteBeforeSend = hadNativeQuote ? readComposerNativeQuote(compBefore) : "";
+      const hadAttachmentsBefore = composerHasStagedAttachments(compBefore);
       const contentUsers = () =>
         gemini.qa(gemini.SEL.userQuery).filter((u) => gemini.hasUserPromptContent(u));
       const prevUsers = contentUsers();
@@ -744,8 +759,12 @@ export default definePlugin({
           (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser)
         );
       };
+      const hasResidualAttachments = () =>
+        hadAttachmentsBefore && composerHasStagedAttachments(gemini.composer());
       const hasSendBeenAccepted = () =>
-        !hasEditorText() || hasNewSubmittedTurn() || (!wasGeneratingBefore && gemini.isGenerating());
+        (!hasEditorText() && !hasResidualAttachments()) ||
+        hasNewSubmittedTurn() ||
+        (!wasGeneratingBefore && gemini.isGenerating());
       if (!ed) {
         gemini.setEditorText(expanded);
       }
@@ -772,13 +791,16 @@ export default definePlugin({
           const clicked = gemini.send();
           let accepted = false;
           if (clicked) {
-            const clickAcceptEnd = Date.now() + (isLexical ? 520 : 650);
+            const clickAcceptEnd = Date.now() + (isLexical ? 1100 : 650);
             while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
               await sleep(25);
             }
             accepted = hasSendBeenAccepted();
           }
-          if (!accepted && isLexical && ed) {
+          // Only dispatch synthetic Enter fallback if the Send button is still actionable (not already
+          // morphed to Stop or busy awaiting async `resetAfterSend()`), so we never invalidate
+          // Neon Island's deferred `snapshotToken`.
+          if (!accepted && isLexical && ed && (!clicked || isActionableSendButton(gemini.sendButton()))) {
             ed.focus?.();
             ed.dispatchEvent(
               new KeyboardEvent("keydown", {
@@ -829,9 +851,9 @@ export default definePlugin({
               });
             }
           } else {
-            const acceptEnd = Date.now() + 600;
-            while (Date.now() < acceptEnd && hasEditorText()) {
-              await sleep(20);
+            const acceptEnd = Date.now() + 950;
+            while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) {
+              await sleep(25);
             }
             // If Gemini accepted the send (including live Steer while generating) yet left residual
             // text or mention chips in the composer, wipe it cleanly as long as the user hasn't typed.
@@ -868,8 +890,12 @@ export default definePlugin({
             if (hadNativeQuote) {
               dismissResidualQuote();
             }
+            if (!hasEditorText()) {
+              collapseIslandComposerPill(gemini.editor());
+            }
             const collapseEnd = Date.now() + 420;
             while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+              collapseIslandComposerPill(gemini.editor());
               await sleep(20);
             }
             gemini.blurComposer?.();
@@ -930,6 +956,21 @@ export default definePlugin({
       },
       { capture: true, signal: ctx.signal },
     );
+
+    // Block Neon Island's `onSendPointerDown` speculative pre-send on `[data-test-id="send-button"]`
+    // before `click` fires whenever AutoConnectors will intercept and rewrite the prompt; otherwise
+    // `onSendPointerDown` dispatches the unexpanded prompt prematurely, morphs Send into Stop, and
+    // skips `<form onSubmit>` -> `resetAfterSend()` (leaving images, 2-line pill, and persisted drafts).
+    const suppressSpeculativeSendPointer = (e: MouseEvent) => {
+      if (!e.isTrusted || e.button !== 0 || e.defaultPrevented) return;
+      const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
+      if (!btn || !isActionableSendButton(btn)) return;
+      if (!computePendingRewrite()) return;
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
+    document.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+    document.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
 
     document.addEventListener(
       "click",

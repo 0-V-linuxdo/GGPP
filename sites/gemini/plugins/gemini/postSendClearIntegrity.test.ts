@@ -4,10 +4,14 @@ import { resolve } from "node:path";
 import { bindLexicalConnectors } from "../autoConnectors/index";
 import { hasLiveSteerOrPendingContinuation } from "./generationState";
 import {
+  collapseIslandComposerPill,
+  composerHasStagedAttachments,
   extractEditorText,
   hasComposerEditorContent,
   isInternalEditorWriteActive,
+  purgePersistedGeminiChatDraft,
   setEditorElementText,
+  syncEmptyComposerPostSend,
 } from "./index";
 
 const PLUGINS_DIR = resolve(import.meta.dir, "..");
@@ -336,6 +340,124 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     // 7. v0.2.212: native plain-text post-send residual wipe in scheduleBlurWhenComposerClears & post-unmask text guard
     expect(gemSrc).toContain("const sentTextNorm = edAtSend ? normalizeEditorExtractedText(extractEditorText(edAtSend)) : \"\";");
     expect(gemSrc).toContain("dispatchBeforeInput(\"deleteByCut\")");
+    // 8. v0.2.213: pointerdown speculative pre-send suppression, Island clearDraftText + collapsePill + localStorage purge, attachment guard, window pointerdown in inputHistory
+    expect(acSrc).toContain("suppressSpeculativeSendPointer");
+    expect(ciSrc).toContain("suppressSpeculativeSendPointer");
+    expect(bqSrc).toContain("suppressQueueSendPointer");
+    expect(acSrc).toContain("hasResidualAttachments()");
+    expect(ciSrc).toContain("hasResidualAttachments()");
+    expect(ihSrc).toContain('window.addEventListener("pointerdown"');
+    expect(gemSrc).toContain("syncEmptyComposerPostSend(");
+  });
+
+  test("v0.2.213 syncEmptyComposerPostSend & setEditorElementText purge gemini_chat_drafts_*, collapse 2-line pill, and protect staged image attachments during ggppRewriting", () => {
+    let clearDraftCalls = 0;
+    let collapsePillCalls = 0;
+    let hasBlobImage = false;
+    const store = new Map<string, string>([
+      [
+        "gemini_chat_drafts_109517596015109774519",
+        JSON.stringify({
+          c_557e078cb4736ca1: { textQuery: "Webcodex Mini Rdc\n其他:补上对应的主页!", updatedAt: 100 },
+          other_conv: { textQuery: "Keep this draft", updatedAt: 200 },
+        }),
+      ],
+    ]);
+    const fakeLs: any = {
+      get length() {
+        return store.size;
+      },
+      key: (i: number) => Array.from(store.keys())[i] ?? null,
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+    };
+
+    const formEl: any = {
+      __reactFiber$test: {
+        memoizedProps: {
+          ref: {
+            current: {
+              collapsePill: () => {
+                collapsePillCalls++;
+              },
+            },
+          },
+        },
+        return: {
+          memoizedProps: {
+            ref: {
+              current: {
+                clearDraftText: () => {
+                  clearDraftCalls++;
+                },
+              },
+            },
+          },
+          return: null,
+        },
+      },
+      matches: (s: string) => s.includes("form"),
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => {
+        if (hasBlobImage && sel.includes("img[src^='blob:']")) {
+          return [{ closest: () => null }];
+        }
+        return [];
+      },
+    };
+
+    const doc: any = {
+      documentElement: { dataset: {} as Record<string, string> },
+      defaultView: {
+        localStorage: fakeLs,
+        location: { pathname: "/app/557e078cb4736ca1" },
+      },
+    };
+
+    const ed: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      ownerDocument: doc,
+      textContent: "",
+      childNodes: [],
+      getAttribute: (k: string) => (k === "data-lexical-editor" ? "true" : null),
+      hasAttribute: (k: string) => k === "data-lexical-editor",
+      closest: () => formEl,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+
+    // 1. During pre-send ggppRewriting === "1" with a staged blob image, clearDraftText/collapsePill MUST NOT run!
+    doc.documentElement.dataset.ggppRewriting = "1";
+    hasBlobImage = true;
+    expect(composerHasStagedAttachments(formEl)).toBe(true);
+    setEditorElementText(ed as HTMLElement, "");
+    collapseIslandComposerPill(ed as HTMLElement);
+    syncEmptyComposerPostSend(ed as HTMLElement);
+    expect(clearDraftCalls).toBe(0);
+    expect(collapsePillCalls).toBe(0);
+
+    // 2. Post-send once empty and attachments consumed: clears React draft state, collapses pill to 1-line, and purges localStorage for c_557e078cb4736ca1 only!
+    delete doc.documentElement.dataset.ggppRewriting;
+    hasBlobImage = false;
+    syncEmptyComposerPostSend(ed as HTMLElement);
+    expect(clearDraftCalls).toBe(1);
+    expect(collapsePillCalls).toBe(1);
+    const afterJson = JSON.parse(store.get("gemini_chat_drafts_109517596015109774519")!);
+    expect(afterJson.c_557e078cb4736ca1).toBeUndefined();
+    expect(afterJson.other_conv?.textQuery).toBe("Keep this draft");
+
+    // 3. purgePersistedGeminiChatDraft preserves entry.attachments if still present while clearing textQuery
+    store.set(
+      "gemini_chat_drafts_109517596015109774519",
+      JSON.stringify({
+        __new_chat__: { textQuery: "Stale text", attachments: [{ id: "img1" }] },
+      }),
+    );
+    purgePersistedGeminiChatDraft(ed as HTMLElement, "__new_chat__");
+    const newChatEntry = JSON.parse(store.get("gemini_chat_drafts_109517596015109774519")!).__new_chat__;
+    expect(newChatEntry.textQuery).toBe("");
+    expect(newChatEntry.attachments).toHaveLength(1);
   });
 
   test("v0.2.211 setEditorElementText escalates to Backspace/Delete fallback when Lexical beforeinput leaves a mention chip behind", async () => {

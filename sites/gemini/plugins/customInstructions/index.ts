@@ -7,7 +7,12 @@ import {
   findComposerNativeQuoteEl,
   readComposerNativeQuote,
 } from "../betterQueue/quoteHelper";
-import { isActionableSendButton, type GeminiApi } from "../gemini";
+import {
+  collapseIslandComposerPill,
+  composerHasStagedAttachments,
+  isActionableSendButton,
+  type GeminiApi,
+} from "../gemini";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
@@ -91,14 +96,21 @@ export default definePlugin({
     let inFlight = false;
     let sendSeq = 0;
     let userInputSeq = 0;
-    function intercept(e: Event) {
-      if (e.defaultPrevented || bypass || inFlight || !e.isTrusted) return false;
-      if (document.documentElement.dataset.ggppAcSending === "1") return false;
-      if (gemini.isGenerating()) return false;
+    function canInterceptNow(isTrusted: boolean) {
+      if (bypass || inFlight || !isTrusted) return null;
+      if (document.documentElement.dataset.ggppAcSending === "1") return null;
+      if (gemini.isGenerating()) return null;
       const raw = gemini.editorText();
       const text = raw.trim();
       const expanded = applyPreset(text);
-      if (expanded === text) return false;
+      if (expanded === text) return null;
+      return { raw, text, expanded };
+    }
+    function intercept(e: Event) {
+      if (e.defaultPrevented) return false;
+      const plan = canInterceptNow(e.isTrusted);
+      if (!plan) return false;
+      const { raw, expanded } = plan;
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
@@ -122,6 +134,7 @@ export default definePlugin({
       const compBefore = gemini.composer();
       const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
       const quoteBeforeSend = hadNativeQuote ? readComposerNativeQuote(compBefore) : "";
+      const hadAttachmentsBefore = composerHasStagedAttachments(compBefore);
       const contentUsers = () =>
         gemini.qa(gemini.SEL.userQuery).filter((u) => gemini.hasUserPromptContent(u));
       const prevUsers = contentUsers();
@@ -157,8 +170,12 @@ export default definePlugin({
           (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser)
         );
       };
+      const hasResidualAttachments = () =>
+        hadAttachmentsBefore && composerHasStagedAttachments(gemini.composer());
       const hasSendBeenAccepted = () =>
-        !hasEditorText() || hasNewSubmittedTurn() || (!wasGeneratingBefore && gemini.isGenerating());
+        (!hasEditorText() && !hasResidualAttachments()) ||
+        hasNewSubmittedTurn() ||
+        (!wasGeneratingBefore && gemini.isGenerating());
       const expectedExpanded = norm(expanded);
       if (!isLexical) {
         gemini.setEditorText(expanded);
@@ -205,13 +222,13 @@ export default definePlugin({
           const clicked = gemini.send();
           let accepted = false;
           if (clicked) {
-            const clickAcceptEnd = Date.now() + (isLexical ? 520 : 650);
+            const clickAcceptEnd = Date.now() + (isLexical ? 1100 : 650);
             while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
               await sleep(25);
             }
             accepted = hasSendBeenAccepted();
           }
-          if (!accepted && isLexical && ed) {
+          if (!accepted && isLexical && ed && (!clicked || isActionableSendButton(gemini.sendButton()))) {
             ed.focus?.();
             ed.dispatchEvent(
               new KeyboardEvent("keydown", {
@@ -258,9 +275,9 @@ export default definePlugin({
               ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I.scroll });
             }
           } else {
-            const acceptEnd = Date.now() + 600;
-            while (Date.now() < acceptEnd && hasEditorText()) {
-              await sleep(20);
+            const acceptEnd = Date.now() + 950;
+            while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) {
+              await sleep(25);
             }
             if (sendSeq === mySeq && userInputSeq === myInputSeq && hasEditorText()) {
               for (
@@ -286,8 +303,12 @@ export default definePlugin({
             if (hadNativeQuote) {
               dismissResidualQuote();
             }
+            if (!hasEditorText()) {
+              collapseIslandComposerPill(gemini.editor());
+            }
             const collapseEnd = Date.now() + 420;
             while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+              collapseIslandComposerPill(gemini.editor());
               await sleep(20);
             }
             gemini.blurComposer?.();
@@ -348,6 +369,16 @@ export default definePlugin({
       },
       { capture: true, signal: ctx.signal },
     );
+    const suppressSpeculativeSendPointer = (e: MouseEvent) => {
+      if (e.button !== 0 || e.defaultPrevented) return;
+      const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
+      if (!btn || !isActionableSendButton(btn)) return;
+      if (!canInterceptNow(e.isTrusted)) return;
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+    };
+    document.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+    document.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
     document.addEventListener(
       "click",
       (e) => {

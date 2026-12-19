@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.212
+// @version      0.2.213
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,10 +841,10 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__GGPP_PLUGIN_UPDATED__>
-  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797434446e3, autoCollapse: 1797517858e3, autoConnectConnector: 1797683355e3, autoConnectors: 1797703546691, autoDismissBreak: 1797678004e3, autoRetry: 1797434446e3, betterComposer: 1797678004e3, betterLinks: 1797434446e3, betterMentions: 1797698167e3, betterModeSelect: 1797678004e3, betterNavigator: 1797501207e3, betterQueue: 1797702164e3, betterQuotes: 1797517858e3, betterSidebar: 1797697508e3, chatListStatus: 1797698988e3, chatStateFavicons: 1797678004e3, cleaner: 1797678004e3, compactRightSidebar: 1797697e6, completeToast: 1797503611e3, connectorIcons: 1797697e6, customGreeting: 1797501207e3, customInstructions: 1797703546703, customSidebarIdentity: 1797419042e3, diagnostics: 1797301679e3, editMentions: 1797683355e3, exportChat: 1797431405e3, hideAgentEntry: 1797678004e3, hideAnswerNow: 1797678004e3, hideFooterDisclaimer: 179742013e4, incognito: 1797434446e3, inputHistory: 1797683355e3, messageStars: 1797528047e3, messageTimestamps: 1797678004e3, noDictation: 1797429225e3, noShareLink: 1797678004e3, noSidebarIdentity: 1797429225e3, noStarters: 1797678004e3, oneko: 1795067419e3, preferTask: 1797605381e3, quickCss: 1795067419e3, recentTopics: 1797228096e3, responseMenuCleaner: 1797678004e3, responseModel: 1797528047e3, responseNotification: 1797503611e3, responseTimer: 1797678004e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1797678004e3, skillBlocker: 1797678004e3, starry: 1795067419e3, streamerMode: 1797434446e3, subagentPill: 1797678004e3, themes: 1797519371e3, thinkingPanel: 1797678004e3, uiLanguageLock: 1797697e6, usageDisplay: 1797518946e3, userQuotes: 1797517858e3, widerChat: 1797517858e3 };
+  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797434446e3, autoCollapse: 1797517858e3, autoConnectConnector: 1797683355e3, autoConnectors: 1797705801695, autoDismissBreak: 1797678004e3, autoRetry: 1797434446e3, betterComposer: 1797678004e3, betterLinks: 1797434446e3, betterMentions: 1797698167e3, betterModeSelect: 1797678004e3, betterNavigator: 1797501207e3, betterQueue: 1797705692338, betterQuotes: 1797517858e3, betterSidebar: 1797697508e3, chatListStatus: 1797698988e3, chatStateFavicons: 1797678004e3, cleaner: 1797678004e3, compactRightSidebar: 1797697e6, completeToast: 1797503611e3, connectorIcons: 1797697e6, customGreeting: 1797501207e3, customInstructions: 1797705692325, customSidebarIdentity: 1797419042e3, diagnostics: 1797301679e3, editMentions: 1797683355e3, exportChat: 1797431405e3, hideAgentEntry: 1797678004e3, hideAnswerNow: 1797678004e3, hideFooterDisclaimer: 179742013e4, incognito: 1797434446e3, inputHistory: 1797705692352, messageStars: 1797528047e3, messageTimestamps: 1797678004e3, noDictation: 1797429225e3, noShareLink: 1797678004e3, noSidebarIdentity: 1797429225e3, noStarters: 1797678004e3, oneko: 1795067419e3, preferTask: 1797605381e3, quickCss: 1795067419e3, recentTopics: 1797228096e3, responseMenuCleaner: 1797678004e3, responseModel: 1797528047e3, responseNotification: 1797503611e3, responseTimer: 1797678004e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1797678004e3, skillBlocker: 1797678004e3, starry: 1795067419e3, streamerMode: 1797434446e3, subagentPill: 1797678004e3, themes: 1797519371e3, thinkingPanel: 1797678004e3, uiLanguageLock: 1797697e6, usageDisplay: 1797518946e3, userQuotes: 1797517858e3, widerChat: 1797517858e3 };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.212", date: null, notes: ["**Gemini Adapter, AutoConnectors & CustomInstructions (Fix Plain-Text Messages Staying in Composer After Send)**:", 'Add verified post-send residual wipe inside `scheduleBlurWhenComposerClears()` in `gemini/index.ts` for native sends (when no plugin intercepted): once a new user turn mounts or generation starts, if the exact sent plain text (or residual mention chip) is still stuck in the composer and the user has not typed (`editorWriteEpochs` + `postSendUserReengaged` + conversation guards), clear it cleanly via `setEditorElementText(ed, "")` and blur.', "Extend `clearLexical(true)` fallback to run `deleteContentForward` / `Delete` / `deleteByCut` for stubborn plain text as well as mention chips.", "Broaden the 220ms post-unmask verification guard in `AutoConnectors` and add it to `CustomInstructions` so late-reconciled plain text (not only mention chips) is also cleared if the user hasn't started typing."] }, { version: "0.2.211", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions & BetterQueue (Deep Fix for Stuck Mention Chip Icons in Composer on Send)**:", 'Fix `clearLexical()` retry short-circuit in `gemini/index.ts`: escalate to `clearLexical(true)` (`forceFallback`) on the macrotask retry whenever text or mention chips survive `beforeinput("deleteContentBackward")`, running `execCommand("delete")`, `Backspace`/`Delete` keydowns, and collapsed-end `Backspace` pops for atomic mention nodes instead of repeating the same short-circuited `beforeinput`.', "Unify mention chip detection across `gemini/index.ts`, `autoConnectors`, `customInstructions`, and `betterQueue` to cover `[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip`.", "Fix post-send residual wipe being skipped during live Steer / `wasGeneratingBefore === true` sends in `AutoConnectors`, `CustomInstructions`, and `BetterQueue`, fenced by `userInputSeq` so new user keystrokes are never touched; add a 220ms post-unmask guard in `AutoConnectors` against late Lexical chip reconciliation.", 'Harden `teardownSilentComposerDom()` to sweep any orphaned `[data-ggpp-silent-mask]` / `[data-ggpp-silent-shell]` nodes and extend the `beginSilentComposer("send")` watchdog to 8000ms for multi-connector rewrites.', "Check `clearEditor()` results in `bindLexicalConnectors` with `Backspace` retry on stubborn chips, and use `composerHasTextOrChips()` across `BetterQueue`'s `fillComposerText()` and post-send draft restoration."] }, { version: "0.2.210", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions & BetterQueue (Fix Mention Chip Icons Stuck in Composer After Send)**:", 'Fix `clearLexical()` in `gemini/index.ts` so `hasChips()` never treats a collapsed selection (`sel.isCollapsed`) as covering content — preventing `beforeinput("deleteContentBackward")` from short-circuiting before `execCommand("delete")` / `Backspace` fallback runs, and add an epoch-fenced `setTimeout(0)` final retry when chips remain after microtask recovery.', "Detect raw `[data-at-mention-chip], .query-mention-chip` nodes (even icon-only / empty-text chips) in `AutoConnectors`, `CustomInstructions`, and `BetterQueue` post-send clear waits, and retry residual composer wipes up to 3 times until both text and chips are completely cleared."] }, { version: "0.2.209", date: null, notes: ["**ChatListStatus (Fix Missing Replying Spinner on Pinned Neon Island Chats)**:", "Recognize Neon Island UI's ligature pin icons (`keep`, `push_pin`, `keep_off`, `pin_off`) inside `isPinChrome()` so `rowHasNativeFlag()` no longer misclassifies a pinned chat's trailing pin glyph as a native flag and suppresses the `.ggpp-cls` replying spinner.", 'Offset `.ggpp-cls` to `inset-inline-end: 30px` (`padding-inline-end: 52px` on the link) on pinned Neon Island rows (`data-ggpp-cls-pinned="1"`) so the replying spinner renders cleanly beside the pin icon without overlapping it.'] }, { version: "0.2.208", date: null, notes: ["**BetterMentions (Fix Top Divider on Empty Hidden Bar & Prevent False Hiding of Active/Suggested Connectors)**:", "Remove `border-top` from `.ggpp-bm-hidden-bar` when no visible mention items precede it (`.ggpp-bm-hidden-bar--top` / `:first-child`), eliminating the stray top divider line hugging the top edge of the `@` popup.", 'Stop `isUnconnectedMentionRow` and `isUnconnectedSectionHeader` from misclassifying Base UI non-highlighted states (`data-active="false"`, `data-state="inactive"`) or native `Suggested` / `Recommended` connector groups as unconnected connectors.'] }, { version: "0.2.207", date: null, notes: ["**BetterSidebar (Neon Island Multi-Nav Folding & Section Toggle Parity)**: Replace single-nav `findIslandShortcutNav` scanning in `syncSidebar()` with `findIslandShortcutNavs()`, scanning both the Primary actions `<nav>` (`Agent` `/agent`, `New chat` `/app`) and Secondary actions `<nav>` (`Library`, `Scheduled`, `Customize`, `More`) while excluding the outer wrapper, Notebooks, and Recent Chats (`近期對話` / `近期对话`) navs — fixing `Agent` not folding into the `More` menu and ensuring `Hide New chat` hides the exclusive wrapper `<div>` cleanly; also match Neon Island UI's `All` / `全部` chats section toggle in `isIslandSectionToggleProbe`."] }, { version: "0.2.206", date: null, notes: ["**CompactRightSidebar**: Stop scanning generic `<header>` / `[role='banner']` containers on non-conversation routes (such as `/customize/connectors`) and gate generic header candidates through top-right header strip geometry + right-panel signal checks, preventing the `Create custom app` / `建立自訂應用程式` button from being mistakenly replaced with a sidebar toggle icon.", "**ConnectorIcons & BetterMentions**: Re-scan already-enhanced mention chips for updated display names and late-loaded/changed native icons, persist `data-mention-tool-name` (`toolId -> name/icon`) aliases so renamed MCP connectors resolve their latest name and icon across historical chips, prioritize fresh live-captured native icon URLs over stale `betterMentions` cache, sync `betterMentions:nativeIcons` across tabs via `data:changed`, and include `row.label` + native icon `src` in `BetterMentions` pinned/revealed proxy signatures.", "**UILanguageLock, Gemini Adapter & ChatListStatus**: Prevent `UILanguageLock` from firing a premature `location.replace` when `renderedLang` is empty during hard reload and defer `history.replaceState` `?hl=` sync until after `load` completes (with same-path guard); fix `gemini/index.ts` `history.pushState`/`replaceState` cleanup check; and harden `ChatListStatus` hovered trailing menu button reveal CSS."] }, { version: "0.2.205", date: null, notes: ["**Gemini Adapter, AutoConnectors, BetterQueue, CustomInstructions, InputHistory, EditMentions & AutoConnectConnector (Fix Sent Messages Remaining in or Returning to Composer & Harden All Programmatic Clear/Restore Paths)**:", "**Defer Post-Send Blur Until Composer Actually Clears (`gemini/index.ts`)**: Replace capture-phase `queueMicrotask(() => blurComposer())` on `Enter` / `Send` clicks and synchronous `blurComposer()` in `gemini.send()` (which fired at the capture→bubble microtask checkpoint *before* Gemini's React/Lexical/Quill submit & clear handlers ran) with `scheduleBlurWhenComposerClears()`, keeping focus, selection, and `ggppPostSendBlur` completely untouched until Gemini empties the editor (including `@mention` chips via `hasComposerEditorContent`).", '**Mount Silent Snapshot Mask Outside React `<form>` & Clean Up Orphaned Masks (`gemini/index.ts`, `generationState.ts`)**: Mount `[data-ggpp-silent-mask="1"]` on `dockForm.parentElement` inside `[data-chat-composer-dock]` rather than inside React 19\'s `<form>` fiber children, exclude `[data-ggpp-silent-mask]` in `hasLiveSteerOrPendingContinuation`, tear down silent masks immediately if a zero-state shell disconnects on route transition, and mark `genStateDirty = true` on every `onSend()`.', "**Unfocused Lexical Two-Microtask Verified Clear & Quill Inline Chip Append (`gemini/index.ts`)**: Bypass `ggppPostSendBlur` during internal `setEditorElementText` writes (canceling lingering post-send blur on non-empty writes), add epoch-fenced two-microtask `selectionchange` + `deleteContentBackward` recovery when clearing an unfocused Lexical editor (such as after `pointerdown` on the Send button), check mention chips in `isEmpty()`, and collapse/append Quill `.ql-editor` text inside the existing `<p>` containing `@Connector` chips rather than appending orphaned sibling `<p>` elements.", "**Verified Send Acceptance, Residual Text Wipe & Safe Rollback (`autoConnectors`, `customInstructions`)**: Verify acceptance via editor clear, newly mounted `<user-query>`, or `false -> true` generation transition; trigger a one-shot Lexical `Enter` fallback when `btn.click()` fires before React syncs prompt state; wipe any residual text/chips if Gemini mounted the submitted turn in chat without emptying the composer; prevent late-accepted sends from rolling back `rawDraft` into the editor; and fall back cleanly when partial multi-connector chip binding leaves stray `@name` triggers.", '**Eliminate Stale Draft Re-Injection Across `BetterQueue`, `InputHistory`, `EditMentions` & `AutoConnectConnector`**: Verify async Lexical/Quill clearing in `BetterQueue.enqueueComposerDraft` before blurring and await `pendingEnqueueClear` (plus `isStaleQueuedResidue` normalized matching) before `BetterQueue.sendItem` snapshots `draft`; move `InputHistory`\'s Send-button capture listener to `window` + `gemini:send` and block `focusout` / `Escape` `restoreDraft()` whenever `ggppPostSendBlur`, `ggppSilentComposer`, or programmatic send flags are active; and verify main-composer `"@"` probes clear completely before blurring/unmasking in `EditMentions` and `AutoConnectConnector`.'] }, { version: "0.2.204", date: null, notes: ["**Performance & Main-Thread Responsiveness (`gemini`, `betterMentions`, `betterComposer`, `messageTimestamps`, `responseTimer`, `betterQueue`, `chatListStatus`, `chatStateFavicons`, `thinkingPanel`, `hideAgentEntry`, `noStarters`, `settingsMenuCleaner`, `responseMenuCleaner`, `noShareLink`, `cleaner`, `connectorIcons`, `editMentions`, `autoConnectors`, `autoConnectConnector`, `subagentPill`, `menus`, `betterSidebar`, `compactRightSidebar`, `hideAnswerNow`, `autoDismissBreak`, `skillBlocker`, `betterModeSelect`)**:", '**Eliminate Global Blink `:has()` Style Invalidation (`RecalcStyleDuration` down by 92%–97%)**: Anchor all 8 bare universal `:has(...)` rules in `BetterMentions` to `:is([role="menuitem"], [role="option"], .at-mentions-v2-item)` and mention menu containers (`#at-mentions-v2-panel`, `[role="menu"]`, `[role="listbox"]`); scope `:is(div, span, li):has(> ...:only-child)` wrapper rules in `SettingsMenuCleaner`, `NoShareLink`, and `Cleaner` to overlay portals and header/sidenav chrome; gate `ChatListStatus`\'s 26-branch native spinner/dot `:has(...)` rule to active `[data-ggpp-cls-active="1"]` rows; and suspend `HideAgentEntry` and `NoStarters` zero-state `:has()` stylesheets (`styleEl.media = "not all"`) whenever viewing an active conversation.', "**Synchronous-Safe `gemini.isGeneratingState()` Cache & `ResponseTimer` / `MessageTimestamps` Reflow Elimination**: Cache `gemini.isGeneratingState()` with synchronous `MutationObserver.takeRecords()` draining + route/TTL invalidation (collapsing 60+ redundant full-DOM scans per cycle to 1 while preserving zero-lag synchronous DOM test semantics) and fast-skip `.markdown` bodies in `generationState.ts`; memoize `extractOwnResponseIds`, cache turn model lists, reverse-scan `isStaleBeforeLatestUser`, and coalesce `restoreCompletedBadges` in `ResponseTimer` (eliminating $O(N^2)$ mount scans on 60-turn chats); separate `MessageTimestamps.relabel()` into a pure geometry read pass followed by batched CSS variable writes with steady-state idle short-circuiting; drop `BetterQueue`'s redundant `250ms` `getBoundingClientRect` `setInterval` in favor of its existing `ResizeObserver` + scroll/resize hooks; and deduplicate unchanged DOM attribute/class writes in `BetterModeSelect` and `ChatStateFavicons`.", "**Zero-Allocation Streaming & Typing `MutationObserver` Fast-Rejects**: Add `isEditorOrSilentMaskNode` and `isStreamingOrEditorNode` (`parentElement` walks with `lastTarget` batch memoization and indexed `NodeList` loops) across 18 `MutationObserver` listeners, suspend `BetterComposer`'s `glowMo` ambient glow sweeps during active conversations, and ignore plain inline Markdown streaming tokens in `hasRelevantConnectorMutation` (`AutoConnectors` / `AutoConnectConnector`) while still catching inline `Continue` buttons and `@` mention popups immediately."] }, { version: "0.2.203", date: null, notes: ["**AutoConnectors, BetterMentions & Gemini Adapter (Eliminate Remaining Post-Send 2-Row Collapse Bounce, Focus-Ring Strobe, Legacy Quill `@` Timeout, and Switch Toasts)**:", 'Match Legacy Angular UI\'s `<infinite-scroller id="at-mentions-v2-panel" class="at-mentions-v2-panel">` and `.at-mentions-v2-item` rows in `MENTION_POPUP_SEL` / `MENTION_ITEM_SEL` (`betterMentions/dom.ts`), eliminating the `850ms` `@` popup timeout and 2-line plain-text fallback on Legacy Quill (`/u/1/app`).', "Append single-line prompts on the same line after bound `@Connector` chips (`@Connector prompt` instead of forcing `\\n`), keeping single-line prompts at single-row `64px` height throughout send without triggering Neon Island's 2-row `100px` grid or Legacy Quill's `height-expanded-past-single-line` layout.", 'Anchor `--ggpp-silent-h` on `document.documentElement` (immune to React 19 + StyleX inline `shell.style` reconciliation), wait for empty multi-row shells (`gemini.isComposerExpandedEmpty()`) to collapse back to single-row `64px` before lifting `[data-ggpp-silent-mask]`, and replace timer-only post-send blur with a synchronous capture-phase `focusin` gate + `html[data-ggpp-post-send-blur="1"]` caret suppression so Gemini\'s `+140–320ms` `focus()` callback never flashes `:focus-within` or caret between ticks.', "Remove the redundant pause/resume `ui.toast` on `AutoConnectors` right-click / modal resume toggles while refreshing any hovered button tooltip in-place (preserving only the send-failure rollback toast)."] }, { version: "0.2.202", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions, BetterQueue, EditMentions, AutoConnectConnector & BetterMentions (Eliminate Composer Shaking, Height Bouncing, and Mention Popup Flashing)**:", 'Add a shared reference-counted `gemini.beginSilentComposer(mode?: "send" | "probe")` transaction API (`sites/gemini/plugins/gemini/index.ts`): freezes the visible composer shell behind an inert, sub-pixel aligned visual snapshot clone (`[data-ggpp-silent-mask="1"]`), locks the underlying live shell\'s height (`--ggpp-silent-h`) with transitions suppressed across release, and hides transient `@` mention popups (`#at-mentions-v2-panel`, `at-mentions-menu`, CDK/Base UI mention portals) via `opacity: 0 !important; pointer-events: none !important` while keeping layout boxes and programmatic row clicks intact.', 'Wrap `AutoConnectors`, `CustomInstructions`, and `BetterQueue` pre-send composer rewrites in `beginSilentComposer("send")` until Gemini accepts submission and clears the editor (or rollback restores the draft), eliminating multi-step text/placeholder flicker, horizontal ChatBar/toolbar shifts as the Send button mounts/unmounts, `@` popup flashes, and single-row ↔ multi-row height bouncing (`64px -> 148px -> 64px`).', 'Run `AutoConnectors` real `@` chip binding (`[data-at-mention-chip="true"]`) across both Neon Island UI Lexical and Legacy Angular UI Quill editors, preserve existing mention chips when appending paragraphs on Quill, allow silently-masked mention popups in `isOverlayElementVisible`, and keep `BetterMentions` top-pinned connectors (`data-ggpp-bm-moved-to-top="1"` / `.ggpp-bm-proxy-row`) discoverable and clickable.', 'Wrap `EditMentions.syncFromMainComposer` and `AutoConnectConnector.probeConnectorsViaComposer` main-composer `"@"` probes in `beginSilentComposer("probe")`, replace `EditMentions`\'s redundant 4-event synchronous Lexical deletion cascade with single-dispatch `setEditorText("")` / `defaultPrevented` clearing, and scope `quoteHelper` GG++ widget exclusions below `body`/`input-container` so modifier classes like `body.ggpp-ms-no-chevron` never block native quote detection or post-send quote dismissal.'] }, { version: "0.2.201", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions, BetterQueue & ChatBar (Fix Post-Send Composer Focus Lag, Residual Native Quote Banner, and Toolbar Mutation Loop)**:", "Release composer focus cleanly right after submitting a prompt (`gemini.blurComposer()`, coordinated with `ggppRewriting` during pre-send connector/preset injection and cancelled immediately if the user clicks or types in the composer): clears lingering Lexical/Quill selection ranges and blurs `prompt-input` / `send-button` / `stop-button` across Gemini's `+130–320ms` post-submit `focus()` callback and in-place `send-button -> stop-button` morph so the message box returns to its default unfocused state immediately instead of staying focused for several seconds.", "Normalize Neon Island UI `[data-at-mention-chip]` labels in `extractEditorText` (prefixing `@` even when visible chip text omits `@`) and match bound chips in `bindLexicalConnectors` fallback checks so paste-converted chips never trigger a redundant second clear-and-rewrite cycle.", 'Add Neon Island UI native quote selectors (`[data-testid="composer-quote-banner"]`, `[data-testid="composer-quote-banner-dismiss"]`, `aria-hidden="true"` `reply`/`close` ligature spans, and `[data-testid="user-submitted-quote"]` history exclusions) to `quoteHelper.ts`, and automatically dismiss any residual composer quote banner once an `AutoConnectors` or `CustomInstructions` send is accepted.', "Anchor `placeComposerChatBar` before `BetterModeSelect`'s `.ggpp-ms` chip bar (and ignore own toolbar sibling mutations in `chatBar`) to eliminate a 60fps `.ggpp-chatbar` ↔ `.ggpp-ms` DOM reordering loop next to `bard-mode-menu-button`."] }, { version: "0.2.200", date: null, notes: ["**NoStarters (Fix Starter Prompts Reappearing Under `Chat | Task` on Neon Island UI)**:", "Separate `ISLAND_STRUCTURAL_KEEP_SEL` from `ISLAND_KEEP_SEL` in `sites/gemini/plugins/noStarters/index.ts` so the bottom flex spacer containing `[data-zero-state-composer-foot]` (`Chat | Task` toggle) still enters `hideStartersInside()` instead of being skipped by `isProtected(sib, ISLAND_KEEP_SEL)`, hiding sibling zero-state prompt suggestions while keeping the `Chat | Task` toggle and vertical centering intact."] }, { version: "0.2.199", date: null, notes: ["**UI Tooltip & AutoConnectors (Two-Line Wrapping for Long Tooltips)**:", "Switch `#ggpp-layer .ggpp-mat-tooltip` to `white-space: pre-line` with a tighter `max-width: min(16rem, calc(100vw - 16px))` so explicit line breaks and long tooltips wrap cleanly instead of stretching into wide single-line pills.", "Format the paused `AutoConnectors` tooltip across two balanced lines (`AutoConnectors paused\\nRight-click to resume` / `自动连接器已暂停\\n右键恢复`) while keeping `aria-label` normalized to a single line in `chatBar`."] }, { version: "0.2.198", date: null, notes: ["**AutoConnectors, Gemini Adapter, EditMentions, CustomInstructions & BetterQueue (Fix 3x Message Duplication on Neon Island Lexical Composer)**:", 'Eliminate the 3-tier synchronous fallback cascade in `setEditorElementText` (`sites/gemini/plugins/gemini/index.ts`): Neon Island UI\'s Lexical editor (`[data-lexical-editor="true"]`) accepts `execCommand("insertText")`, synthetic `beforeinput("insertText")`, and synthetic `input("insertText")` and commits all three on deferred microtasks (`0ms` synchronous DOM stays unchanged), which previously caused every `{ skipPaste: true }` or non-paste write to queue all 3 insertions sequentially and repeat outgoing messages 3 times (`msgmsgmsg`) while also turning the `"@"` popup trigger into `"@@@"` (breaking mention popup matching).', 'Dispatch `beforeinput("insertText")` first on Lexical editors and stop immediately whenever `evt.defaultPrevented` is `true` (or `execCommand("insertText")` returns `true`), preserving multiline `\\n` breaks and opening `#at-mentions-v2-panel` cleanly with a single `"@"`; resolve Main-World `unsafeWindow` event/DataTransfer constructors when matching `ed.ownerDocument`, collapse `append` selections inside the last `<p>` (with `selectionchange` notification), and broaden `isLexical` to `[data-test-id="prompt-input"]` inside `[data-chat-composer-dock]`.', "Harden `bindLexicalConnectors` (`autoConnectors`) with chip-aware `clearEditor()` retry verification, idempotent append/fallback guards, and `CustomInstructionsApi.apply()` composition (preserving `rawDraft` on rollback); add matching `defaultPrevented` single-dispatch guards in `EditMentions.applyContentEditableCompletion` and `syncFromMainComposer`, verify Lexical reconciliation + `ggppCiSending` bypass in `CustomInstructions`, and honor `ggppAcSending`/`ggppCiSending` on `BetterQueue`'s `window` capture `keydown` listener."] }, { version: "0.2.197", date: null, notes: ["**PreferTask (Reliable New-Chat Task Selection Across Neon Island & Legacy UIs)**:", 'Match Gemini\'s locale-invariant `jslog` VE IDs (`370079;` = Chat, `370080;` = Task) alongside expanded `zh-TW`/`zh-CN` (`對話`/`对话` + `任務`/`任务`) and `assign` labels, strip Material icon ligatures before label matching so verbose `aria-label` attributes never shadow visible tab text, deduplicate nested `[role="tab"] > button` wrappers, and recognize Base UI `[data-active]` / `[data-composite-item-active]` / `[data-state]` selection attributes.', 'Replace the premature one-shot `doneFor = r.href` lock and fixed `150ms`/`300ms` timeouts with a zero-state home-session controller (`normalizeHomeSessionKey`) + scoped `MutationObserver` + post-mount settle window (`1000ms` post-mount / `650ms` post-click, disconnecting completely once settled): survives Gemini\'s `+50–120ms` async zero-state reset back to `Chat` on the same tab button, catches `>300ms` delayed mounts when `[data-chat-composer-dock]` stays persistent across `Conversation -> New chat`, re-applies on same-URL `New chat` clicks and `/gem/* -> /app` returns, respects trusted manual `Chat` clicks and `Meta+.` overrides (even across `?hl=` query rewrites), and detects Legacy Angular Temporary Chat (`fonticon="close"`) as well as Island `[data-test-id="temporary-chat-zero-state"]`.', "Hook `history.pushState`/`replaceState` in `gemini/index.ts` for immediate SPA route notifications and protect `[data-zero-state-composer-foot]` + VE `370079`/`370080` tabs in `NoStarters`.", "**HideAgentEntry (`hideAgentEntry`, New Plugin)**:", 'New Declutter/Appearance plugin (enabled by default) that hides Gemini\'s New-Chat Agent takeover 3D sparkle emblem (`[data-test-id="takeover-squish"]` / `zero-state-takeover-greeting .greeting-squish`) above the greeting and `"Let\'s get started"` Agent CTA button (`[data-test-id="zero-state-takeover-greeting-cta-button"]` / VE `388490` / `.greeting-cta-wrapper`) below the greeting while keeping `CustomGreeting` (`.ggpp-greeting`), native greetings (`<h1>`), the normal `40×40` inline aurora icon, the composer, and the `Chat | Task` toggle intact with balanced `40px` bottom spacing.'] }, { version: "0.2.196", date: null, notes: ["**ChatListStatus & Gemini Generation State (Fix Blue Done Dot While Actively Replying)**:", "Normalize `c_` conversation ID prefixes everywhere in `ChatListStatus` (`normalizeConversationId` / `sameConversationId`, including `data-conversation-id` row fallback) and `gemini/index.ts` (`net:stream-start`, `net:stream-end`, `away`, `requests`, `streams`, `findConversationRow`) so `c_`-prefixed network stream IDs and bare-hex route/link IDs never diverge onto separate keys or trigger premature `gemini:response-elsewhere` completion dots on the active chat.", 'Reconcile the active conversation row directly inside `ChatListStatus.paint()` (forcing `"live"` whenever `gemini.isGenerating()` is true and clearing stale `"done"` dots on visible active chats), broaden Island UI Stop button and active `Thinking it through...` detection (tolerating trailing chevron glyphs/ligatures and elapsed timer tokens like `1m 20s` plus `article > div > div[id]` turn wrappers), and treat a visible native sidebar spinner on the active row as actively generating.', "**ResponseModel & MessageStars (Consistent `[Actions…] → Star → Model Pill` Ordering)**:", "Enforce deterministic inline ordering between `.ggpp-star-btn` and `.ggpp-reply-model` across both plugins (`placeModelBadge` in `ResponseModel` and `insertModelStarButton` / `placeStarOnHost` in `MessageStars`), and prefer `.buttons-container-v2` before `.actions-container-v2` in `ResponseModel` so the model pill always renders consistently after the inline Star button (and before `.spacer` when present) regardless of async mount or network arrival order."] }, { version: "0.2.195", date: null, notes: ["**Full-Repo Hover Tooltip Consistency & Pending-Timer Hardening (`UI`, `Settings`, `ChatBar`, `BetterMentions`, `EditMentions`, `AutoConnectors`, `AutoConnectConnector`, `ConnectorIcons`, `BetterQueue`, `BetterModeSelect`, `SettingsMenuCleaner`, `ResponseModel`, `MessageStars`, `Themes`)**:", 'Track pending `40ms` tooltip timers (`tipPending` + `cancelPendingTip()`) in `ui/index.ts` so quick pointer sweeps cancel cleanly and intra-button child transitions never restart the countdown; clear `data-ggpp-tooltip-pos` on `ui.tooltip(el, "")` and set explicit `"above"` placement on toast dismiss and modal close buttons.', 'Migrate all remaining slow OS `title` attributes across GG++ buttons, chips, badges, and cards to unified `data-ggpp-tooltip` + explicit `data-ggpp-tooltip-pos="above"` (including `Settings` badges/cards/hints, `ChatBar` `usageDisplay` fallback removal, `BetterMentions` presets/section buttons, `EditMentions` sync, `AutoConnectors` remove, `AutoConnectConnector` chips, `ConnectorIcons` inline badges & chips, `BetterQueue` tray buttons/quotes/text, `BetterModeSelect` mode chips, `SettingsMenuCleaner` hide button, `MessageStars` popover snippets/Unstar, `Themes` card titles, and removing `title` re-stamping on `ResponseModel` badges).'] }, { version: "0.2.194", date: null, notes: ["**Unified Near-Instant Hover Tooltips (`UI`, `UsageDisplay`, `Settings`, `BetterMentions`, `SettingsMenuCleaner`, `ResponseModel`, `ChatListStatus`)**: Lower `ui` native tooltip show delay from `280ms` (`40ms` warm) to `40ms` (`0ms` warm) with `80ms` fade/hide transitions and align `UsageDisplay` tooltip delay (`200ms` -> `40ms`, hide `80ms`) so all GG++ button tooltips appear as crisply and consistently as Gemini's native buttons; migrate remaining OS `title` tooltips on GG++ buttons/badges (`UsageDisplay` modal actions, `Settings` reload pill, `BetterMentions`/`SettingsMenuCleaner` unhide buttons, `ResponseModel` badge, `ChatListStatus` indicator) to `data-ggpp-tooltip`."] }, { version: "0.2.193", date: null, notes: ['**ResponseMenuCleaner, Menus & ResponseModel (Always Show Model Footer in `...` Menu)**: Gate `.ggpp-rmc-empty-panel` on `data-ggpp-menus-ready="1"`, re-scan on `data-ggpp-menus-ready` changes, and clear `.ggpp-rmc-empty-panel` when `menus` injects items so `ResponseMenuCleaner` no longer hides the `...` menu before `Used <model> model` (`ggpp-response-model`) is mounted; omit leading `.ggpp-native-sep` dividers and step out of hidden single-child wrappers (`resolveTailInsertAnchor()`) when all native rows are hidden; support Island UI portal `[role="listbox"]` / `responseActions` trigger fallback in `menus` and add DOM/menu-only picker fallback in `ResponseModel` so finished replies always display their model footer.', "**ResponseTimer & MessageTimestamps (Purge Persisted Corrupted `7h...` Durations & Framework IDs)**: Sanitize persisted `durations`, `stamps`, and `endStamps` on load (and `sessionStorage` / `data:changed`), purging out-of-range durations (`> 1h` / `<= 0`) and invalid React/Base UI framework-ID keys (`base-ui-_r_*`, `_r_*`, etc.) back to storage, and remove corrupted existing badges in `restoreCompletedBadges()` so pre-v0.2.192 `7h 34m 55s` artifacts disappear immediately."] }, { version: "0.2.192", date: null, notes: ['**ResponseMenuCleaner (Empty Menu Shell & Matching Precedence)**: Narrow `exportToDocs.fontIcons` to `["docs", "docs_add_on"]`, enforce 3-pass matching precedence (`labelPattern` -> `testIdPattern` -> `fontIcons`), tighten wrapper-collapse CSS with `:not([role^="menuitem"])` and GG++ guards, avoid resetting `row.hidden` on unrelated rows, and hide the empty menu shell (`.ggpp-rmc-empty-panel`) whenever all response menu items are hidden.', '**BetterComposer (Neon Island New Chat Ambient Glow)**: Strip gradients/bloom shadows on zero-state wrapper containers without hiding them (`data-ggpp-bc-bg="1"`), scan deeper pseudo-elements (depth 5), ancestor shells, siblings, `mask-image`, `blur(>=8px)`, and decorative `<img>`/`<video>` layers, preserve marks across re-syncs until conversation turns mount, and observe `class`/`style` attribute mutations.', '**BetterMentions, EditMentions & Cross-Plugin React Reconciliation Hardening**: Mirror GG++ state onto React-untouched `data-ggpp-*="1"` attributes (`BetterMentions`, `AutoConnectConnector`, `SettingsMenuCleaner`, `WiderChat`, `AutoCollapse`, `UserQuotes`, `BetterQuotes`, `BetterSidebar`) so React/Base UI `className` reconciliation on hover/highlight no longer wipes hide/action controls or state classes; also suppress `pointerup`/`mouseup` leaks after `pointerdown` hide clicks in `BetterMentions`.', "**MessageTimestamps & ResponseTimer (Stale Timestamps & Multi-Hour Timer Anomaly)**: Reject React 19 `useId()` / Base UI framework IDs (`base-ui-_r_*`) in `isStableDomId()`/`isStableTimerId()`, query server IDs in strict priority order, prevent occurrence-0 fallback stealing on repeated prompts, add chronological self-healing for model timestamps, expire stale `runningByConv`/`startedAt`/`data-ggpp-duration-ms` entries (`MAX_RUNNING_AGE_MS = 1h`), and clear `runningByConv` on send.", "**ChatListStatus (Neon Island Spinner Alignment)**: Adjust Island UI `.ggpp-cls` trailing offset from `inset-inline-end: 22px` to `8px` (and link `padding-inline-end` from `44px` to `32px`) so GG++'s active-chat spinner aligns horizontally and vertically with Gemini's native sidebar spinner.", "**CompactRightSidebar & MessageStars (Plain-Div Island Top-Right Pills & Star Anchor)**: Discover `Computer`, `Getting started`, and sibling right-panel pills in plain-`<div>` Island UI top-right header strips without tripping on hidden mobile headers, and anchor `MessageStars`'s top-bar Star button to the leftmost visible top-right pill with automatic re-mount on React re-renders.", "**SubagentPill (Multi-Turn Aggregation)**: Aggregate running subagent counts across all active turns in the conversation (raising `MAX_RECENT_SCOPES` from `3` to `12`) while filtering out completed turns.", "**ResponseModel (Subagent-Running Messages)**: Apply the active-turn picker fallback immediately when `responseActions` mounts (including pre-`r_<hex>` responses via `WeakMap`) so messages with running subagents display their model badge before `gemini:generating(false)` fires, while still yielding to server-confirmed metadata.", "**Settings `Recent` Tab (True Most-Recently-Updated Ordering)**: Derive exact build-time plugin update timestamps from git history + uncommitted edits (`__GGPP_PLUGIN_UPDATED__`), preserve full ISO-8601 precision in `KernelFacade`, and sort the `Recent` tab strictly newest-first."] }, { version: "0.2.191", date: null, notes: ['**ResponseMenuCleaner & SettingsMenuCleaner (Neon Island Menu Icon Ligature Stripping)**: Strip `.lumi-symbols`, `.google-symbols`, `[fonticon]`, `[data-mat-icon-name]`, `[style*="font-variation-settings"]`, and `[aria-hidden="true"]` icon nodes in `responseMenuCleaner` `extractItemText()` (and add `[style*="font-variation-settings"]` to `settingsMenuCleaner`) so Island UI rows like `Draft in Gmail` and `Export to Docs` no longer prepend icon ligature text and fail built-in hide rules; trigger follow-up scans on response `...` trigger clicks, allow overlay mutations inside `[data-chat-scrollport]`, set `row.hidden = true`, and collapse single-child wrappers around hidden rows.', "**BetterComposer (Neon Island New Chat Blue Glow)**: Extend `Hide blue ambient glow` (`HIDE_BLUE_BACKGROUND_CSS` + `syncIslandAmbientGlow()`) to Neon Island UI zero-state (`[data-chat-island-root]`, `[data-chat-container]`, `declared-route-island-page`), detecting and hiding decorative blurred/gradient/canvas/pseudo-element ambient glow layers while strictly protecting the greeting, composer, and `Chat | Task` toggle.", '**CompactRightSidebar & MessageStars (Island Top-Right Header Fallback)**: Expand `CompactRightSidebar` discovery to `header`, `[role="banner"]`, `remy-plan-pill`, and Island UI conversation top-right pills (such as `Getting started` / `Computer`) even when `conversation-actions-menu-icon-button` is absent; add a top-bar Star button fallback in `MessageStars` that anchors beside `[data-ggpp-rsb="1"]` / `remy-plan-pill` whenever `conversation-actions-menu-icon-button` is not mounted.'] }, { version: "0.2.190", date: null, notes: ['**Tooltip Placement Alignment (`MessageStars`, `UI`, `BetterSidebar`)**: Switch `MessageStars` action-bar button (`Star`/`Unstar`) tooltip from `"below"` to `"above"` so it aligns with native Gemini action-bar buttons and no longer overlaps the bottom composer (auto-flipping to `"below"` near the top edge); reset `tipEl.style.left`/`top` to `0px` before measuring `offsetWidth`/`offsetHeight` in `ui/index.ts` so prior right-edge tooltips never skew horizontal centering; switch `BetterSidebar` `New chat` (`+`) button from OS `title` to native-styled `data-ggpp-tooltip` (`"above"`).'] }, { version: "0.2.189", date: null, notes: ['**ChatListStatus (Neon Island Icon Conflict)**: Remove `a[href]` exclusion in `rowHasNativeFlag()` so native red flags inside Island UI conversation links are detected; add `.lumi-symbols`, `outlined_flag`, red-tint SVG detection, `rowShowsNativeSpinner()` delegation, `[aria-busy="true"]` / `[data-testid*="flag|spinner|loading|progress"]` CSS `:has()` guards, and nested-icon cache signature invalidation so `.ggpp-cls` never conflicts with native flags or spinners.', "**UsageDisplay (Hover Tooltip Reliability)**: Add document-level capture delegation (`pointerover`/`pointerout`/`focusin`/`focusout`) with Text-node normalization, lazy `document.body` mounting & detached-node re-attachment, sibling-leave filtering inside `.ggpp-chatbar`, duplicate-enter timer preservation, explicit `display: block`/`none` toggling, fallback tooltip colors, `z-index: 2147483200`, and 200ms hover delay so the usage ring tooltip always responds on hover.", "**BetterMentions, AutoConnectors, AutoConnectConnector & EditMentions (Filter Uninstalled / Disabled Connectors)**: Add shared `isUnconnectedMentionRow()` and `isUnconnectedSectionHeader()` detection to hide uninstalled/unconnected/disabled connectors in the `@` popup (`hideUnconnected`, default on) and exclude them from DOM harvesting; reconcile discovered connector catalogs against live unfiltered `@` popups instead of appending forever, respect `BetterMentions` hidden items in `AutoConnectors`, and add one-click removal for stale unselected catalog entries."] }, { version: "0.2.188", date: null, notes: ['**ChatListStatus (Neon Island Alignment)**: Align `.ggpp-cls` status spinner/dot to `inset-inline-end: 22px` on Island UI sidebar rows (`[data-sidenav-island-root], [data-test-id="side-nav"]`) so it lines up vertically with native pin and progress icons, and increase link `padding-inline-end` to `44px` to prevent long titles from overlapping.', "**ResponseModel (Neon Island Fetch & ID Recovery)**: Resolve relative same-origin URLs in `netHook.ts` `wrapFetch()`/`wrapXhr()` so Island UI `batchexecute` (`hNvQHb`/`otAQ7b`) and `StreamGenerate` model metadata are captured again; broaden `responseIdOfElement()` for locale-independent Island turn/response IDs and `data-testid` variants; pre-capture active picker model on `gemini:send` and parse `aria-label` model names; observe `data-test-id`/`data-testid`/`role` changes in `gemini/index.ts` so negative-cached elements re-match dynamically.", '**CompleteToast & ResponseNotification (Prevent Premature Away Alerts)**: Extend `rowShowsNativeSpinner()` in `generationState.ts` to recognize Neon Island sidebar spinners (`.lumi-symbols`/`.google-symbols` ligatures, animated SVG/CSS rings, `[aria-busy="true"]`, `[data-testid*="spinner|loading|progress"]`) and normalize `c_` prefixes in `findSidebarRowForConversation()`; prevent `e.away === true` events from bypassing sidebar spinner checks via the active foreground chat finalized DOM; add sidebar-spinner retry observer to `completeToast`.', "**AutoConnectors & AutoConnectConnector (Neon Lexical Binding)**: Bind real Lexical `@` mention chips via `#at-mentions-v2-panel` selection with verified text fallback and Lexical `Enter` send fallback; ignore closing/hidden Base UI overlays (`[data-closed]`, `[data-ending-style]`, `opacity: 0`) on `Enter`; detect `#at-mentions-v2-panel` mounted inside `[data-chat-composer-dock]` in MOs; deduplicate `.sr-only` double-text on Neon chips; expand reconnect card ancestor depth and `zh-TW` labels."] }, { version: "0.2.187", date: null, notes: ["**Neon / Island UI Parity & P1 Performance Optimization**: Completed remaining Island UI adaptations and eliminated P1 polling/reflow overhead across 22 plugins:", '**BetterModeSelect**: Support Island UI `[role="menuitemradio"]` model menus (`findModelMenuOptions`, stable slug IDs without `data-test-id`, Base UI / Floating UI `silently()` hiding and `Escape` cleanup, and `[data-testid="bard-mode-menu-button"]` CSS parity).', '**BetterMentions & EditMentions**: Ignore closing Base UI mention popups (`[data-closed]`, `[data-ending-style]`, `opacity: 0`), suppress `[data-highlighted]` double-highlights, place `.ggpp-bm-hidden-bar` cleanly in `#at-mentions-v2-panel`; recognize Neon edit-message hosts (`[data-testid="user-query"]`, `[data-testid="latest-turn-exchange"]`, `article[aria-label="Conversation"] [role="region"]`), use Lexical-safe insertion/deletion, yield to native `#at-mentions-v2-panel`, and coalesce input microtasks.', '**BetterSidebar, CompactRightSidebar, ChatListStatus, Menus, CustomGreeting & Gemini Theme**: Fix Island batch-delete (`data-testid` + menu/dialog fallbacks), exclude Chinese recent-chat lists from shortcut scanning, hide batch controls when collapsed, fix dark-theme `compactRightSidebar` icon contrast (`html[data-color-scheme="dark"]` / `:root[data-ggpp-theme="dark"]`), add `gemini.theme()` Island scheme detection and `extractEditorText()` mention-chip dedup, reserve trailing padding for `chatListStatus`, fix `menus` Island settings classification without `<mat-icon>`, and remove 500ms/1500ms/class-attribute polling storms.', "**BetterQueue, Connectors & Instructions**: Batch-read/write `syncPos()` and pause 250ms timer when tray is hidden, add `zh-TW` (`刪除|關閉`) and `.lumi-symbols` support, hoist `.ggpp-q-slot` to dock level, fix Lexical clear-before-rewrite race in `autoConnectors`/`customInstructions`, and filter composer mutations in `connectorIcons`, `autoConnectConnector`, and `skillBlocker`.", "**MessageStars, BetterNavigator, ThinkingPanel, ResponseTimer & Notifications**: rAF-coalesce `syncNavMarks()`, remove 700ms/1000ms idle polling, make `betterNavigator.setMarks()` incremental with `ResizeObserver` + rAF-locked scroll tracking, scope `thinkingPanel` live sweep to the latest active turn with `WeakSet` gradient caching, keep `responseTimer` 100ms tick text-only, and dedupe subagent checks in `responseNotification`/`completeToast`."] }, { version: "0.2.186", date: null, notes: ["**Island UI / Neon P0 Performance Optimization**: Eliminated main-thread jank and typing lag caused by global `MutationObserver` storms and forced synchronous layouts across 13 core modules:", "**Gemini Adapter & GenerationState**: Short-circuit `checkRoute()` before sidebar scanning, gate the 700ms fallback interval to background/active states, filter pure Lexical typing mutations and add `runWatchers()` negative caching, make `gemini.messages().text` a lazy getter, cache `editor()`/`scroller()` fast paths, and stop `hasRunningSubagents` from falling back to full-document `button, span, div` scans.", "**ChatBar & InputHistory**: Remove `document.body` fallback observer on Island desktop, rAF-batch `place()` while ignoring Lexical edits, and fast-path non-navigation keys in `inputHistory` before touching `gemini.editor()`.", "**BetterMentions, BetterModeSelect & Menu Cleaners**: Exclude Lexical typing inside `[data-chat-composer-dock]` from `betterMentions` urgent overlay mutations, check open popup candidates before reading editor caret/rect, remove `betterModeSelect`'s `document.body` full-tree `style` observer on Island UI, and stop `settingsMenuCleaner`, `responseMenuCleaner`, `cleaner`, and `noShareLink` from running 60fps full-document scans on chat/typing mutations.", "**SubagentPill & HideAnswerNow**: Text-prefilter candidates before `getBoundingClientRect`/`getComputedStyle`, cap scans to the last 3 turns, remove `style`/`characterData` body storms, and replace `hideAnswerNow`'s global `:is(div, span):has(...)` CSS with targeted attribute marking.", '**MessageTimestamps & ChatStateFavicons**: Fast-path `markUserScroll` keydown checks, batch-cache `relabel()` clean text/keys to eliminate $O(N^3)$ cloning and redundant `--ggpp-ts-*` style writes, cache `Intl.DateTimeFormat` and anchor measurements, and cache `chatStateFavicons` draft state + 8-frame Canvas PNG DataURLs while reusing a single `<link id="ggpp-favicon">`.'] }, { version: "0.2.185", date: null, notes: ['**CustomGreeting**: Consolidate Classic and Island UI home greeting replacement into a single `syncHomeGreeting()` owner so duplicate greetings can never appear; hide native headings via both `data-ggpp-greet-hidden="1"` and adjacent-sibling CSS (`.ggpp-greeting + :is(h1, h2, [role="heading"], ...)`) so Angular `[class]` / `lm-fade-in-up-animation` updates can never un-hide the native heading (e.g. `"What can I take off your plate?"` or `"Toss me your next task"`), and observe delayed heading hydration on `Chat` ↔ `Task` switches.'] }, { version: "0.2.184", date: null, notes: ["**NoStarters**: On Island UI New Chat, stop hiding the `flex: 1` bottom-half spacer sibling of `[data-chat-composer-dock]` and the `Chat | Task` toggle inside it; descend into the spacer and hide only the starter recommendation list so the New Chat composer stays vertically centered and the `Chat | Task` toggle remains visible."] }, { version: "0.2.183", date: null, notes: ['**ThinkingPanel**: Fix `Thinking it through` display and collapse regression from `v0.2.182` — scope `overflow-y: auto` and `data-ggpp-tp-unclip="1"` strictly to non-collapsed panels (`:not(:has([aria-expanded="false"]))`), strip `data-ggpp-tp-unclip` immediately on `[aria-expanded="false"]`, and remove the blanket `height: auto` override on nested thinking step divs so Island UI accordions expand and collapse cleanly.'] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.213", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions, BetterQueue & InputHistory (Fix Send-Button Image Retention, 2-Line Composer Collapse & Draft Resurrection on Chat Switch)**:", 'Block Neon Island\'s `onSendPointerDown` speculative text-only pre-send (`pointerdown` / `mousedown` capture) whenever `AutoConnectors`, `CustomInstructions`, or `BetterQueue` will intercept `click` on `[data-test-id="send-button"]` — preventing premature stream dispatch that skipped `<form onSubmit>` -> `resetAfterSend()` and left uploaded images, 2-line expanded pill state, and persisted drafts behind.', 'Synchronize Neon Island\'s React composer controller (`clearDraftText()` + `collapsePill()`) and purge stale `gemini_chat_drafts_*` entries in `localStorage` once the composer empties post-send (after `ed.blur()` and upon `teardownSilentComposerDom` unlock), while strictly skipping `clearDraftText()` / `collapsePill()` during pre-send rewrites (`ggppRewriting === "1"`) or when attachments/quotes are staged.', "Detect Neon Island `blob:` / `data:image/` staged attachment previews in `composerHasStagedAttachments()` so `AutoConnectors` and `CustomInstructions` wait for `resetAfterSend()` to consume attachments cleanly without prematurely invalidating Gemini's deferred `snapshotToken`.", "Move `InputHistory`'s `pointerdown` tracking to `window` capture and clear browsing draft state on `gemini:route` navigation."] }, { version: "0.2.212", date: null, notes: ["**Gemini Adapter, AutoConnectors & CustomInstructions (Fix Plain-Text Messages Staying in Composer After Send)**:", 'Add verified post-send residual wipe inside `scheduleBlurWhenComposerClears()` in `gemini/index.ts` for native sends (when no plugin intercepted): once a new user turn mounts or generation starts, if the exact sent plain text (or residual mention chip) is still stuck in the composer and the user has not typed (`editorWriteEpochs` + `postSendUserReengaged` + conversation guards), clear it cleanly via `setEditorElementText(ed, "")` and blur.', "Extend `clearLexical(true)` fallback to run `deleteContentForward` / `Delete` / `deleteByCut` for stubborn plain text as well as mention chips.", "Broaden the 220ms post-unmask verification guard in `AutoConnectors` and add it to `CustomInstructions` so late-reconciled plain text (not only mention chips) is also cleared if the user hasn't started typing."] }, { version: "0.2.211", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions & BetterQueue (Deep Fix for Stuck Mention Chip Icons in Composer on Send)**:", 'Fix `clearLexical()` retry short-circuit in `gemini/index.ts`: escalate to `clearLexical(true)` (`forceFallback`) on the macrotask retry whenever text or mention chips survive `beforeinput("deleteContentBackward")`, running `execCommand("delete")`, `Backspace`/`Delete` keydowns, and collapsed-end `Backspace` pops for atomic mention nodes instead of repeating the same short-circuited `beforeinput`.', "Unify mention chip detection across `gemini/index.ts`, `autoConnectors`, `customInstructions`, and `betterQueue` to cover `[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip`.", "Fix post-send residual wipe being skipped during live Steer / `wasGeneratingBefore === true` sends in `AutoConnectors`, `CustomInstructions`, and `BetterQueue`, fenced by `userInputSeq` so new user keystrokes are never touched; add a 220ms post-unmask guard in `AutoConnectors` against late Lexical chip reconciliation.", 'Harden `teardownSilentComposerDom()` to sweep any orphaned `[data-ggpp-silent-mask]` / `[data-ggpp-silent-shell]` nodes and extend the `beginSilentComposer("send")` watchdog to 8000ms for multi-connector rewrites.', "Check `clearEditor()` results in `bindLexicalConnectors` with `Backspace` retry on stubborn chips, and use `composerHasTextOrChips()` across `BetterQueue`'s `fillComposerText()` and post-send draft restoration."] }, { version: "0.2.210", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions & BetterQueue (Fix Mention Chip Icons Stuck in Composer After Send)**:", 'Fix `clearLexical()` in `gemini/index.ts` so `hasChips()` never treats a collapsed selection (`sel.isCollapsed`) as covering content — preventing `beforeinput("deleteContentBackward")` from short-circuiting before `execCommand("delete")` / `Backspace` fallback runs, and add an epoch-fenced `setTimeout(0)` final retry when chips remain after microtask recovery.', "Detect raw `[data-at-mention-chip], .query-mention-chip` nodes (even icon-only / empty-text chips) in `AutoConnectors`, `CustomInstructions`, and `BetterQueue` post-send clear waits, and retry residual composer wipes up to 3 times until both text and chips are completely cleared."] }, { version: "0.2.209", date: null, notes: ["**ChatListStatus (Fix Missing Replying Spinner on Pinned Neon Island Chats)**:", "Recognize Neon Island UI's ligature pin icons (`keep`, `push_pin`, `keep_off`, `pin_off`) inside `isPinChrome()` so `rowHasNativeFlag()` no longer misclassifies a pinned chat's trailing pin glyph as a native flag and suppresses the `.ggpp-cls` replying spinner.", 'Offset `.ggpp-cls` to `inset-inline-end: 30px` (`padding-inline-end: 52px` on the link) on pinned Neon Island rows (`data-ggpp-cls-pinned="1"`) so the replying spinner renders cleanly beside the pin icon without overlapping it.'] }, { version: "0.2.208", date: null, notes: ["**BetterMentions (Fix Top Divider on Empty Hidden Bar & Prevent False Hiding of Active/Suggested Connectors)**:", "Remove `border-top` from `.ggpp-bm-hidden-bar` when no visible mention items precede it (`.ggpp-bm-hidden-bar--top` / `:first-child`), eliminating the stray top divider line hugging the top edge of the `@` popup.", 'Stop `isUnconnectedMentionRow` and `isUnconnectedSectionHeader` from misclassifying Base UI non-highlighted states (`data-active="false"`, `data-state="inactive"`) or native `Suggested` / `Recommended` connector groups as unconnected connectors.'] }, { version: "0.2.207", date: null, notes: ["**BetterSidebar (Neon Island Multi-Nav Folding & Section Toggle Parity)**: Replace single-nav `findIslandShortcutNav` scanning in `syncSidebar()` with `findIslandShortcutNavs()`, scanning both the Primary actions `<nav>` (`Agent` `/agent`, `New chat` `/app`) and Secondary actions `<nav>` (`Library`, `Scheduled`, `Customize`, `More`) while excluding the outer wrapper, Notebooks, and Recent Chats (`近期對話` / `近期对话`) navs — fixing `Agent` not folding into the `More` menu and ensuring `Hide New chat` hides the exclusive wrapper `<div>` cleanly; also match Neon Island UI's `All` / `全部` chats section toggle in `isIslandSectionToggleProbe`."] }, { version: "0.2.206", date: null, notes: ["**CompactRightSidebar**: Stop scanning generic `<header>` / `[role='banner']` containers on non-conversation routes (such as `/customize/connectors`) and gate generic header candidates through top-right header strip geometry + right-panel signal checks, preventing the `Create custom app` / `建立自訂應用程式` button from being mistakenly replaced with a sidebar toggle icon.", "**ConnectorIcons & BetterMentions**: Re-scan already-enhanced mention chips for updated display names and late-loaded/changed native icons, persist `data-mention-tool-name` (`toolId -> name/icon`) aliases so renamed MCP connectors resolve their latest name and icon across historical chips, prioritize fresh live-captured native icon URLs over stale `betterMentions` cache, sync `betterMentions:nativeIcons` across tabs via `data:changed`, and include `row.label` + native icon `src` in `BetterMentions` pinned/revealed proxy signatures.", "**UILanguageLock, Gemini Adapter & ChatListStatus**: Prevent `UILanguageLock` from firing a premature `location.replace` when `renderedLang` is empty during hard reload and defer `history.replaceState` `?hl=` sync until after `load` completes (with same-path guard); fix `gemini/index.ts` `history.pushState`/`replaceState` cleanup check; and harden `ChatListStatus` hovered trailing menu button reveal CSS."] }, { version: "0.2.205", date: null, notes: ["**Gemini Adapter, AutoConnectors, BetterQueue, CustomInstructions, InputHistory, EditMentions & AutoConnectConnector (Fix Sent Messages Remaining in or Returning to Composer & Harden All Programmatic Clear/Restore Paths)**:", "**Defer Post-Send Blur Until Composer Actually Clears (`gemini/index.ts`)**: Replace capture-phase `queueMicrotask(() => blurComposer())` on `Enter` / `Send` clicks and synchronous `blurComposer()` in `gemini.send()` (which fired at the capture→bubble microtask checkpoint *before* Gemini's React/Lexical/Quill submit & clear handlers ran) with `scheduleBlurWhenComposerClears()`, keeping focus, selection, and `ggppPostSendBlur` completely untouched until Gemini empties the editor (including `@mention` chips via `hasComposerEditorContent`).", '**Mount Silent Snapshot Mask Outside React `<form>` & Clean Up Orphaned Masks (`gemini/index.ts`, `generationState.ts`)**: Mount `[data-ggpp-silent-mask="1"]` on `dockForm.parentElement` inside `[data-chat-composer-dock]` rather than inside React 19\'s `<form>` fiber children, exclude `[data-ggpp-silent-mask]` in `hasLiveSteerOrPendingContinuation`, tear down silent masks immediately if a zero-state shell disconnects on route transition, and mark `genStateDirty = true` on every `onSend()`.', "**Unfocused Lexical Two-Microtask Verified Clear & Quill Inline Chip Append (`gemini/index.ts`)**: Bypass `ggppPostSendBlur` during internal `setEditorElementText` writes (canceling lingering post-send blur on non-empty writes), add epoch-fenced two-microtask `selectionchange` + `deleteContentBackward` recovery when clearing an unfocused Lexical editor (such as after `pointerdown` on the Send button), check mention chips in `isEmpty()`, and collapse/append Quill `.ql-editor` text inside the existing `<p>` containing `@Connector` chips rather than appending orphaned sibling `<p>` elements.", "**Verified Send Acceptance, Residual Text Wipe & Safe Rollback (`autoConnectors`, `customInstructions`)**: Verify acceptance via editor clear, newly mounted `<user-query>`, or `false -> true` generation transition; trigger a one-shot Lexical `Enter` fallback when `btn.click()` fires before React syncs prompt state; wipe any residual text/chips if Gemini mounted the submitted turn in chat without emptying the composer; prevent late-accepted sends from rolling back `rawDraft` into the editor; and fall back cleanly when partial multi-connector chip binding leaves stray `@name` triggers.", '**Eliminate Stale Draft Re-Injection Across `BetterQueue`, `InputHistory`, `EditMentions` & `AutoConnectConnector`**: Verify async Lexical/Quill clearing in `BetterQueue.enqueueComposerDraft` before blurring and await `pendingEnqueueClear` (plus `isStaleQueuedResidue` normalized matching) before `BetterQueue.sendItem` snapshots `draft`; move `InputHistory`\'s Send-button capture listener to `window` + `gemini:send` and block `focusout` / `Escape` `restoreDraft()` whenever `ggppPostSendBlur`, `ggppSilentComposer`, or programmatic send flags are active; and verify main-composer `"@"` probes clear completely before blurring/unmasking in `EditMentions` and `AutoConnectConnector`.'] }, { version: "0.2.204", date: null, notes: ["**Performance & Main-Thread Responsiveness (`gemini`, `betterMentions`, `betterComposer`, `messageTimestamps`, `responseTimer`, `betterQueue`, `chatListStatus`, `chatStateFavicons`, `thinkingPanel`, `hideAgentEntry`, `noStarters`, `settingsMenuCleaner`, `responseMenuCleaner`, `noShareLink`, `cleaner`, `connectorIcons`, `editMentions`, `autoConnectors`, `autoConnectConnector`, `subagentPill`, `menus`, `betterSidebar`, `compactRightSidebar`, `hideAnswerNow`, `autoDismissBreak`, `skillBlocker`, `betterModeSelect`)**:", '**Eliminate Global Blink `:has()` Style Invalidation (`RecalcStyleDuration` down by 92%–97%)**: Anchor all 8 bare universal `:has(...)` rules in `BetterMentions` to `:is([role="menuitem"], [role="option"], .at-mentions-v2-item)` and mention menu containers (`#at-mentions-v2-panel`, `[role="menu"]`, `[role="listbox"]`); scope `:is(div, span, li):has(> ...:only-child)` wrapper rules in `SettingsMenuCleaner`, `NoShareLink`, and `Cleaner` to overlay portals and header/sidenav chrome; gate `ChatListStatus`\'s 26-branch native spinner/dot `:has(...)` rule to active `[data-ggpp-cls-active="1"]` rows; and suspend `HideAgentEntry` and `NoStarters` zero-state `:has()` stylesheets (`styleEl.media = "not all"`) whenever viewing an active conversation.', "**Synchronous-Safe `gemini.isGeneratingState()` Cache & `ResponseTimer` / `MessageTimestamps` Reflow Elimination**: Cache `gemini.isGeneratingState()` with synchronous `MutationObserver.takeRecords()` draining + route/TTL invalidation (collapsing 60+ redundant full-DOM scans per cycle to 1 while preserving zero-lag synchronous DOM test semantics) and fast-skip `.markdown` bodies in `generationState.ts`; memoize `extractOwnResponseIds`, cache turn model lists, reverse-scan `isStaleBeforeLatestUser`, and coalesce `restoreCompletedBadges` in `ResponseTimer` (eliminating $O(N^2)$ mount scans on 60-turn chats); separate `MessageTimestamps.relabel()` into a pure geometry read pass followed by batched CSS variable writes with steady-state idle short-circuiting; drop `BetterQueue`'s redundant `250ms` `getBoundingClientRect` `setInterval` in favor of its existing `ResizeObserver` + scroll/resize hooks; and deduplicate unchanged DOM attribute/class writes in `BetterModeSelect` and `ChatStateFavicons`.", "**Zero-Allocation Streaming & Typing `MutationObserver` Fast-Rejects**: Add `isEditorOrSilentMaskNode` and `isStreamingOrEditorNode` (`parentElement` walks with `lastTarget` batch memoization and indexed `NodeList` loops) across 18 `MutationObserver` listeners, suspend `BetterComposer`'s `glowMo` ambient glow sweeps during active conversations, and ignore plain inline Markdown streaming tokens in `hasRelevantConnectorMutation` (`AutoConnectors` / `AutoConnectConnector`) while still catching inline `Continue` buttons and `@` mention popups immediately."] }, { version: "0.2.203", date: null, notes: ["**AutoConnectors, BetterMentions & Gemini Adapter (Eliminate Remaining Post-Send 2-Row Collapse Bounce, Focus-Ring Strobe, Legacy Quill `@` Timeout, and Switch Toasts)**:", 'Match Legacy Angular UI\'s `<infinite-scroller id="at-mentions-v2-panel" class="at-mentions-v2-panel">` and `.at-mentions-v2-item` rows in `MENTION_POPUP_SEL` / `MENTION_ITEM_SEL` (`betterMentions/dom.ts`), eliminating the `850ms` `@` popup timeout and 2-line plain-text fallback on Legacy Quill (`/u/1/app`).', "Append single-line prompts on the same line after bound `@Connector` chips (`@Connector prompt` instead of forcing `\\n`), keeping single-line prompts at single-row `64px` height throughout send without triggering Neon Island's 2-row `100px` grid or Legacy Quill's `height-expanded-past-single-line` layout.", 'Anchor `--ggpp-silent-h` on `document.documentElement` (immune to React 19 + StyleX inline `shell.style` reconciliation), wait for empty multi-row shells (`gemini.isComposerExpandedEmpty()`) to collapse back to single-row `64px` before lifting `[data-ggpp-silent-mask]`, and replace timer-only post-send blur with a synchronous capture-phase `focusin` gate + `html[data-ggpp-post-send-blur="1"]` caret suppression so Gemini\'s `+140–320ms` `focus()` callback never flashes `:focus-within` or caret between ticks.', "Remove the redundant pause/resume `ui.toast` on `AutoConnectors` right-click / modal resume toggles while refreshing any hovered button tooltip in-place (preserving only the send-failure rollback toast)."] }, { version: "0.2.202", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions, BetterQueue, EditMentions, AutoConnectConnector & BetterMentions (Eliminate Composer Shaking, Height Bouncing, and Mention Popup Flashing)**:", 'Add a shared reference-counted `gemini.beginSilentComposer(mode?: "send" | "probe")` transaction API (`sites/gemini/plugins/gemini/index.ts`): freezes the visible composer shell behind an inert, sub-pixel aligned visual snapshot clone (`[data-ggpp-silent-mask="1"]`), locks the underlying live shell\'s height (`--ggpp-silent-h`) with transitions suppressed across release, and hides transient `@` mention popups (`#at-mentions-v2-panel`, `at-mentions-menu`, CDK/Base UI mention portals) via `opacity: 0 !important; pointer-events: none !important` while keeping layout boxes and programmatic row clicks intact.', 'Wrap `AutoConnectors`, `CustomInstructions`, and `BetterQueue` pre-send composer rewrites in `beginSilentComposer("send")` until Gemini accepts submission and clears the editor (or rollback restores the draft), eliminating multi-step text/placeholder flicker, horizontal ChatBar/toolbar shifts as the Send button mounts/unmounts, `@` popup flashes, and single-row ↔ multi-row height bouncing (`64px -> 148px -> 64px`).', 'Run `AutoConnectors` real `@` chip binding (`[data-at-mention-chip="true"]`) across both Neon Island UI Lexical and Legacy Angular UI Quill editors, preserve existing mention chips when appending paragraphs on Quill, allow silently-masked mention popups in `isOverlayElementVisible`, and keep `BetterMentions` top-pinned connectors (`data-ggpp-bm-moved-to-top="1"` / `.ggpp-bm-proxy-row`) discoverable and clickable.', 'Wrap `EditMentions.syncFromMainComposer` and `AutoConnectConnector.probeConnectorsViaComposer` main-composer `"@"` probes in `beginSilentComposer("probe")`, replace `EditMentions`\'s redundant 4-event synchronous Lexical deletion cascade with single-dispatch `setEditorText("")` / `defaultPrevented` clearing, and scope `quoteHelper` GG++ widget exclusions below `body`/`input-container` so modifier classes like `body.ggpp-ms-no-chevron` never block native quote detection or post-send quote dismissal.'] }, { version: "0.2.201", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions, BetterQueue & ChatBar (Fix Post-Send Composer Focus Lag, Residual Native Quote Banner, and Toolbar Mutation Loop)**:", "Release composer focus cleanly right after submitting a prompt (`gemini.blurComposer()`, coordinated with `ggppRewriting` during pre-send connector/preset injection and cancelled immediately if the user clicks or types in the composer): clears lingering Lexical/Quill selection ranges and blurs `prompt-input` / `send-button` / `stop-button` across Gemini's `+130–320ms` post-submit `focus()` callback and in-place `send-button -> stop-button` morph so the message box returns to its default unfocused state immediately instead of staying focused for several seconds.", "Normalize Neon Island UI `[data-at-mention-chip]` labels in `extractEditorText` (prefixing `@` even when visible chip text omits `@`) and match bound chips in `bindLexicalConnectors` fallback checks so paste-converted chips never trigger a redundant second clear-and-rewrite cycle.", 'Add Neon Island UI native quote selectors (`[data-testid="composer-quote-banner"]`, `[data-testid="composer-quote-banner-dismiss"]`, `aria-hidden="true"` `reply`/`close` ligature spans, and `[data-testid="user-submitted-quote"]` history exclusions) to `quoteHelper.ts`, and automatically dismiss any residual composer quote banner once an `AutoConnectors` or `CustomInstructions` send is accepted.', "Anchor `placeComposerChatBar` before `BetterModeSelect`'s `.ggpp-ms` chip bar (and ignore own toolbar sibling mutations in `chatBar`) to eliminate a 60fps `.ggpp-chatbar` ↔ `.ggpp-ms` DOM reordering loop next to `bard-mode-menu-button`."] }, { version: "0.2.200", date: null, notes: ["**NoStarters (Fix Starter Prompts Reappearing Under `Chat | Task` on Neon Island UI)**:", "Separate `ISLAND_STRUCTURAL_KEEP_SEL` from `ISLAND_KEEP_SEL` in `sites/gemini/plugins/noStarters/index.ts` so the bottom flex spacer containing `[data-zero-state-composer-foot]` (`Chat | Task` toggle) still enters `hideStartersInside()` instead of being skipped by `isProtected(sib, ISLAND_KEEP_SEL)`, hiding sibling zero-state prompt suggestions while keeping the `Chat | Task` toggle and vertical centering intact."] }, { version: "0.2.199", date: null, notes: ["**UI Tooltip & AutoConnectors (Two-Line Wrapping for Long Tooltips)**:", "Switch `#ggpp-layer .ggpp-mat-tooltip` to `white-space: pre-line` with a tighter `max-width: min(16rem, calc(100vw - 16px))` so explicit line breaks and long tooltips wrap cleanly instead of stretching into wide single-line pills.", "Format the paused `AutoConnectors` tooltip across two balanced lines (`AutoConnectors paused\\nRight-click to resume` / `自动连接器已暂停\\n右键恢复`) while keeping `aria-label` normalized to a single line in `chatBar`."] }, { version: "0.2.198", date: null, notes: ["**AutoConnectors, Gemini Adapter, EditMentions, CustomInstructions & BetterQueue (Fix 3x Message Duplication on Neon Island Lexical Composer)**:", 'Eliminate the 3-tier synchronous fallback cascade in `setEditorElementText` (`sites/gemini/plugins/gemini/index.ts`): Neon Island UI\'s Lexical editor (`[data-lexical-editor="true"]`) accepts `execCommand("insertText")`, synthetic `beforeinput("insertText")`, and synthetic `input("insertText")` and commits all three on deferred microtasks (`0ms` synchronous DOM stays unchanged), which previously caused every `{ skipPaste: true }` or non-paste write to queue all 3 insertions sequentially and repeat outgoing messages 3 times (`msgmsgmsg`) while also turning the `"@"` popup trigger into `"@@@"` (breaking mention popup matching).', 'Dispatch `beforeinput("insertText")` first on Lexical editors and stop immediately whenever `evt.defaultPrevented` is `true` (or `execCommand("insertText")` returns `true`), preserving multiline `\\n` breaks and opening `#at-mentions-v2-panel` cleanly with a single `"@"`; resolve Main-World `unsafeWindow` event/DataTransfer constructors when matching `ed.ownerDocument`, collapse `append` selections inside the last `<p>` (with `selectionchange` notification), and broaden `isLexical` to `[data-test-id="prompt-input"]` inside `[data-chat-composer-dock]`.', "Harden `bindLexicalConnectors` (`autoConnectors`) with chip-aware `clearEditor()` retry verification, idempotent append/fallback guards, and `CustomInstructionsApi.apply()` composition (preserving `rawDraft` on rollback); add matching `defaultPrevented` single-dispatch guards in `EditMentions.applyContentEditableCompletion` and `syncFromMainComposer`, verify Lexical reconciliation + `ggppCiSending` bypass in `CustomInstructions`, and honor `ggppAcSending`/`ggppCiSending` on `BetterQueue`'s `window` capture `keydown` listener."] }, { version: "0.2.197", date: null, notes: ["**PreferTask (Reliable New-Chat Task Selection Across Neon Island & Legacy UIs)**:", 'Match Gemini\'s locale-invariant `jslog` VE IDs (`370079;` = Chat, `370080;` = Task) alongside expanded `zh-TW`/`zh-CN` (`對話`/`对话` + `任務`/`任务`) and `assign` labels, strip Material icon ligatures before label matching so verbose `aria-label` attributes never shadow visible tab text, deduplicate nested `[role="tab"] > button` wrappers, and recognize Base UI `[data-active]` / `[data-composite-item-active]` / `[data-state]` selection attributes.', 'Replace the premature one-shot `doneFor = r.href` lock and fixed `150ms`/`300ms` timeouts with a zero-state home-session controller (`normalizeHomeSessionKey`) + scoped `MutationObserver` + post-mount settle window (`1000ms` post-mount / `650ms` post-click, disconnecting completely once settled): survives Gemini\'s `+50–120ms` async zero-state reset back to `Chat` on the same tab button, catches `>300ms` delayed mounts when `[data-chat-composer-dock]` stays persistent across `Conversation -> New chat`, re-applies on same-URL `New chat` clicks and `/gem/* -> /app` returns, respects trusted manual `Chat` clicks and `Meta+.` overrides (even across `?hl=` query rewrites), and detects Legacy Angular Temporary Chat (`fonticon="close"`) as well as Island `[data-test-id="temporary-chat-zero-state"]`.', "Hook `history.pushState`/`replaceState` in `gemini/index.ts` for immediate SPA route notifications and protect `[data-zero-state-composer-foot]` + VE `370079`/`370080` tabs in `NoStarters`.", "**HideAgentEntry (`hideAgentEntry`, New Plugin)**:", 'New Declutter/Appearance plugin (enabled by default) that hides Gemini\'s New-Chat Agent takeover 3D sparkle emblem (`[data-test-id="takeover-squish"]` / `zero-state-takeover-greeting .greeting-squish`) above the greeting and `"Let\'s get started"` Agent CTA button (`[data-test-id="zero-state-takeover-greeting-cta-button"]` / VE `388490` / `.greeting-cta-wrapper`) below the greeting while keeping `CustomGreeting` (`.ggpp-greeting`), native greetings (`<h1>`), the normal `40×40` inline aurora icon, the composer, and the `Chat | Task` toggle intact with balanced `40px` bottom spacing.'] }, { version: "0.2.196", date: null, notes: ["**ChatListStatus & Gemini Generation State (Fix Blue Done Dot While Actively Replying)**:", "Normalize `c_` conversation ID prefixes everywhere in `ChatListStatus` (`normalizeConversationId` / `sameConversationId`, including `data-conversation-id` row fallback) and `gemini/index.ts` (`net:stream-start`, `net:stream-end`, `away`, `requests`, `streams`, `findConversationRow`) so `c_`-prefixed network stream IDs and bare-hex route/link IDs never diverge onto separate keys or trigger premature `gemini:response-elsewhere` completion dots on the active chat.", 'Reconcile the active conversation row directly inside `ChatListStatus.paint()` (forcing `"live"` whenever `gemini.isGenerating()` is true and clearing stale `"done"` dots on visible active chats), broaden Island UI Stop button and active `Thinking it through...` detection (tolerating trailing chevron glyphs/ligatures and elapsed timer tokens like `1m 20s` plus `article > div > div[id]` turn wrappers), and treat a visible native sidebar spinner on the active row as actively generating.', "**ResponseModel & MessageStars (Consistent `[Actions…] → Star → Model Pill` Ordering)**:", "Enforce deterministic inline ordering between `.ggpp-star-btn` and `.ggpp-reply-model` across both plugins (`placeModelBadge` in `ResponseModel` and `insertModelStarButton` / `placeStarOnHost` in `MessageStars`), and prefer `.buttons-container-v2` before `.actions-container-v2` in `ResponseModel` so the model pill always renders consistently after the inline Star button (and before `.spacer` when present) regardless of async mount or network arrival order."] }, { version: "0.2.195", date: null, notes: ["**Full-Repo Hover Tooltip Consistency & Pending-Timer Hardening (`UI`, `Settings`, `ChatBar`, `BetterMentions`, `EditMentions`, `AutoConnectors`, `AutoConnectConnector`, `ConnectorIcons`, `BetterQueue`, `BetterModeSelect`, `SettingsMenuCleaner`, `ResponseModel`, `MessageStars`, `Themes`)**:", 'Track pending `40ms` tooltip timers (`tipPending` + `cancelPendingTip()`) in `ui/index.ts` so quick pointer sweeps cancel cleanly and intra-button child transitions never restart the countdown; clear `data-ggpp-tooltip-pos` on `ui.tooltip(el, "")` and set explicit `"above"` placement on toast dismiss and modal close buttons.', 'Migrate all remaining slow OS `title` attributes across GG++ buttons, chips, badges, and cards to unified `data-ggpp-tooltip` + explicit `data-ggpp-tooltip-pos="above"` (including `Settings` badges/cards/hints, `ChatBar` `usageDisplay` fallback removal, `BetterMentions` presets/section buttons, `EditMentions` sync, `AutoConnectors` remove, `AutoConnectConnector` chips, `ConnectorIcons` inline badges & chips, `BetterQueue` tray buttons/quotes/text, `BetterModeSelect` mode chips, `SettingsMenuCleaner` hide button, `MessageStars` popover snippets/Unstar, `Themes` card titles, and removing `title` re-stamping on `ResponseModel` badges).'] }, { version: "0.2.194", date: null, notes: ["**Unified Near-Instant Hover Tooltips (`UI`, `UsageDisplay`, `Settings`, `BetterMentions`, `SettingsMenuCleaner`, `ResponseModel`, `ChatListStatus`)**: Lower `ui` native tooltip show delay from `280ms` (`40ms` warm) to `40ms` (`0ms` warm) with `80ms` fade/hide transitions and align `UsageDisplay` tooltip delay (`200ms` -> `40ms`, hide `80ms`) so all GG++ button tooltips appear as crisply and consistently as Gemini's native buttons; migrate remaining OS `title` tooltips on GG++ buttons/badges (`UsageDisplay` modal actions, `Settings` reload pill, `BetterMentions`/`SettingsMenuCleaner` unhide buttons, `ResponseModel` badge, `ChatListStatus` indicator) to `data-ggpp-tooltip`."] }, { version: "0.2.193", date: null, notes: ['**ResponseMenuCleaner, Menus & ResponseModel (Always Show Model Footer in `...` Menu)**: Gate `.ggpp-rmc-empty-panel` on `data-ggpp-menus-ready="1"`, re-scan on `data-ggpp-menus-ready` changes, and clear `.ggpp-rmc-empty-panel` when `menus` injects items so `ResponseMenuCleaner` no longer hides the `...` menu before `Used <model> model` (`ggpp-response-model`) is mounted; omit leading `.ggpp-native-sep` dividers and step out of hidden single-child wrappers (`resolveTailInsertAnchor()`) when all native rows are hidden; support Island UI portal `[role="listbox"]` / `responseActions` trigger fallback in `menus` and add DOM/menu-only picker fallback in `ResponseModel` so finished replies always display their model footer.', "**ResponseTimer & MessageTimestamps (Purge Persisted Corrupted `7h...` Durations & Framework IDs)**: Sanitize persisted `durations`, `stamps`, and `endStamps` on load (and `sessionStorage` / `data:changed`), purging out-of-range durations (`> 1h` / `<= 0`) and invalid React/Base UI framework-ID keys (`base-ui-_r_*`, `_r_*`, etc.) back to storage, and remove corrupted existing badges in `restoreCompletedBadges()` so pre-v0.2.192 `7h 34m 55s` artifacts disappear immediately."] }, { version: "0.2.192", date: null, notes: ['**ResponseMenuCleaner (Empty Menu Shell & Matching Precedence)**: Narrow `exportToDocs.fontIcons` to `["docs", "docs_add_on"]`, enforce 3-pass matching precedence (`labelPattern` -> `testIdPattern` -> `fontIcons`), tighten wrapper-collapse CSS with `:not([role^="menuitem"])` and GG++ guards, avoid resetting `row.hidden` on unrelated rows, and hide the empty menu shell (`.ggpp-rmc-empty-panel`) whenever all response menu items are hidden.', '**BetterComposer (Neon Island New Chat Ambient Glow)**: Strip gradients/bloom shadows on zero-state wrapper containers without hiding them (`data-ggpp-bc-bg="1"`), scan deeper pseudo-elements (depth 5), ancestor shells, siblings, `mask-image`, `blur(>=8px)`, and decorative `<img>`/`<video>` layers, preserve marks across re-syncs until conversation turns mount, and observe `class`/`style` attribute mutations.', '**BetterMentions, EditMentions & Cross-Plugin React Reconciliation Hardening**: Mirror GG++ state onto React-untouched `data-ggpp-*="1"` attributes (`BetterMentions`, `AutoConnectConnector`, `SettingsMenuCleaner`, `WiderChat`, `AutoCollapse`, `UserQuotes`, `BetterQuotes`, `BetterSidebar`) so React/Base UI `className` reconciliation on hover/highlight no longer wipes hide/action controls or state classes; also suppress `pointerup`/`mouseup` leaks after `pointerdown` hide clicks in `BetterMentions`.', "**MessageTimestamps & ResponseTimer (Stale Timestamps & Multi-Hour Timer Anomaly)**: Reject React 19 `useId()` / Base UI framework IDs (`base-ui-_r_*`) in `isStableDomId()`/`isStableTimerId()`, query server IDs in strict priority order, prevent occurrence-0 fallback stealing on repeated prompts, add chronological self-healing for model timestamps, expire stale `runningByConv`/`startedAt`/`data-ggpp-duration-ms` entries (`MAX_RUNNING_AGE_MS = 1h`), and clear `runningByConv` on send.", "**ChatListStatus (Neon Island Spinner Alignment)**: Adjust Island UI `.ggpp-cls` trailing offset from `inset-inline-end: 22px` to `8px` (and link `padding-inline-end` from `44px` to `32px`) so GG++'s active-chat spinner aligns horizontally and vertically with Gemini's native sidebar spinner.", "**CompactRightSidebar & MessageStars (Plain-Div Island Top-Right Pills & Star Anchor)**: Discover `Computer`, `Getting started`, and sibling right-panel pills in plain-`<div>` Island UI top-right header strips without tripping on hidden mobile headers, and anchor `MessageStars`'s top-bar Star button to the leftmost visible top-right pill with automatic re-mount on React re-renders.", "**SubagentPill (Multi-Turn Aggregation)**: Aggregate running subagent counts across all active turns in the conversation (raising `MAX_RECENT_SCOPES` from `3` to `12`) while filtering out completed turns.", "**ResponseModel (Subagent-Running Messages)**: Apply the active-turn picker fallback immediately when `responseActions` mounts (including pre-`r_<hex>` responses via `WeakMap`) so messages with running subagents display their model badge before `gemini:generating(false)` fires, while still yielding to server-confirmed metadata.", "**Settings `Recent` Tab (True Most-Recently-Updated Ordering)**: Derive exact build-time plugin update timestamps from git history + uncommitted edits (`__GGPP_PLUGIN_UPDATED__`), preserve full ISO-8601 precision in `KernelFacade`, and sort the `Recent` tab strictly newest-first."] }, { version: "0.2.191", date: null, notes: ['**ResponseMenuCleaner & SettingsMenuCleaner (Neon Island Menu Icon Ligature Stripping)**: Strip `.lumi-symbols`, `.google-symbols`, `[fonticon]`, `[data-mat-icon-name]`, `[style*="font-variation-settings"]`, and `[aria-hidden="true"]` icon nodes in `responseMenuCleaner` `extractItemText()` (and add `[style*="font-variation-settings"]` to `settingsMenuCleaner`) so Island UI rows like `Draft in Gmail` and `Export to Docs` no longer prepend icon ligature text and fail built-in hide rules; trigger follow-up scans on response `...` trigger clicks, allow overlay mutations inside `[data-chat-scrollport]`, set `row.hidden = true`, and collapse single-child wrappers around hidden rows.', "**BetterComposer (Neon Island New Chat Blue Glow)**: Extend `Hide blue ambient glow` (`HIDE_BLUE_BACKGROUND_CSS` + `syncIslandAmbientGlow()`) to Neon Island UI zero-state (`[data-chat-island-root]`, `[data-chat-container]`, `declared-route-island-page`), detecting and hiding decorative blurred/gradient/canvas/pseudo-element ambient glow layers while strictly protecting the greeting, composer, and `Chat | Task` toggle.", '**CompactRightSidebar & MessageStars (Island Top-Right Header Fallback)**: Expand `CompactRightSidebar` discovery to `header`, `[role="banner"]`, `remy-plan-pill`, and Island UI conversation top-right pills (such as `Getting started` / `Computer`) even when `conversation-actions-menu-icon-button` is absent; add a top-bar Star button fallback in `MessageStars` that anchors beside `[data-ggpp-rsb="1"]` / `remy-plan-pill` whenever `conversation-actions-menu-icon-button` is not mounted.'] }, { version: "0.2.190", date: null, notes: ['**Tooltip Placement Alignment (`MessageStars`, `UI`, `BetterSidebar`)**: Switch `MessageStars` action-bar button (`Star`/`Unstar`) tooltip from `"below"` to `"above"` so it aligns with native Gemini action-bar buttons and no longer overlaps the bottom composer (auto-flipping to `"below"` near the top edge); reset `tipEl.style.left`/`top` to `0px` before measuring `offsetWidth`/`offsetHeight` in `ui/index.ts` so prior right-edge tooltips never skew horizontal centering; switch `BetterSidebar` `New chat` (`+`) button from OS `title` to native-styled `data-ggpp-tooltip` (`"above"`).'] }, { version: "0.2.189", date: null, notes: ['**ChatListStatus (Neon Island Icon Conflict)**: Remove `a[href]` exclusion in `rowHasNativeFlag()` so native red flags inside Island UI conversation links are detected; add `.lumi-symbols`, `outlined_flag`, red-tint SVG detection, `rowShowsNativeSpinner()` delegation, `[aria-busy="true"]` / `[data-testid*="flag|spinner|loading|progress"]` CSS `:has()` guards, and nested-icon cache signature invalidation so `.ggpp-cls` never conflicts with native flags or spinners.', "**UsageDisplay (Hover Tooltip Reliability)**: Add document-level capture delegation (`pointerover`/`pointerout`/`focusin`/`focusout`) with Text-node normalization, lazy `document.body` mounting & detached-node re-attachment, sibling-leave filtering inside `.ggpp-chatbar`, duplicate-enter timer preservation, explicit `display: block`/`none` toggling, fallback tooltip colors, `z-index: 2147483200`, and 200ms hover delay so the usage ring tooltip always responds on hover.", "**BetterMentions, AutoConnectors, AutoConnectConnector & EditMentions (Filter Uninstalled / Disabled Connectors)**: Add shared `isUnconnectedMentionRow()` and `isUnconnectedSectionHeader()` detection to hide uninstalled/unconnected/disabled connectors in the `@` popup (`hideUnconnected`, default on) and exclude them from DOM harvesting; reconcile discovered connector catalogs against live unfiltered `@` popups instead of appending forever, respect `BetterMentions` hidden items in `AutoConnectors`, and add one-click removal for stale unselected catalog entries."] }, { version: "0.2.188", date: null, notes: ['**ChatListStatus (Neon Island Alignment)**: Align `.ggpp-cls` status spinner/dot to `inset-inline-end: 22px` on Island UI sidebar rows (`[data-sidenav-island-root], [data-test-id="side-nav"]`) so it lines up vertically with native pin and progress icons, and increase link `padding-inline-end` to `44px` to prevent long titles from overlapping.', "**ResponseModel (Neon Island Fetch & ID Recovery)**: Resolve relative same-origin URLs in `netHook.ts` `wrapFetch()`/`wrapXhr()` so Island UI `batchexecute` (`hNvQHb`/`otAQ7b`) and `StreamGenerate` model metadata are captured again; broaden `responseIdOfElement()` for locale-independent Island turn/response IDs and `data-testid` variants; pre-capture active picker model on `gemini:send` and parse `aria-label` model names; observe `data-test-id`/`data-testid`/`role` changes in `gemini/index.ts` so negative-cached elements re-match dynamically.", '**CompleteToast & ResponseNotification (Prevent Premature Away Alerts)**: Extend `rowShowsNativeSpinner()` in `generationState.ts` to recognize Neon Island sidebar spinners (`.lumi-symbols`/`.google-symbols` ligatures, animated SVG/CSS rings, `[aria-busy="true"]`, `[data-testid*="spinner|loading|progress"]`) and normalize `c_` prefixes in `findSidebarRowForConversation()`; prevent `e.away === true` events from bypassing sidebar spinner checks via the active foreground chat finalized DOM; add sidebar-spinner retry observer to `completeToast`.', "**AutoConnectors & AutoConnectConnector (Neon Lexical Binding)**: Bind real Lexical `@` mention chips via `#at-mentions-v2-panel` selection with verified text fallback and Lexical `Enter` send fallback; ignore closing/hidden Base UI overlays (`[data-closed]`, `[data-ending-style]`, `opacity: 0`) on `Enter`; detect `#at-mentions-v2-panel` mounted inside `[data-chat-composer-dock]` in MOs; deduplicate `.sr-only` double-text on Neon chips; expand reconnect card ancestor depth and `zh-TW` labels."] }, { version: "0.2.187", date: null, notes: ["**Neon / Island UI Parity & P1 Performance Optimization**: Completed remaining Island UI adaptations and eliminated P1 polling/reflow overhead across 22 plugins:", '**BetterModeSelect**: Support Island UI `[role="menuitemradio"]` model menus (`findModelMenuOptions`, stable slug IDs without `data-test-id`, Base UI / Floating UI `silently()` hiding and `Escape` cleanup, and `[data-testid="bard-mode-menu-button"]` CSS parity).', '**BetterMentions & EditMentions**: Ignore closing Base UI mention popups (`[data-closed]`, `[data-ending-style]`, `opacity: 0`), suppress `[data-highlighted]` double-highlights, place `.ggpp-bm-hidden-bar` cleanly in `#at-mentions-v2-panel`; recognize Neon edit-message hosts (`[data-testid="user-query"]`, `[data-testid="latest-turn-exchange"]`, `article[aria-label="Conversation"] [role="region"]`), use Lexical-safe insertion/deletion, yield to native `#at-mentions-v2-panel`, and coalesce input microtasks.', '**BetterSidebar, CompactRightSidebar, ChatListStatus, Menus, CustomGreeting & Gemini Theme**: Fix Island batch-delete (`data-testid` + menu/dialog fallbacks), exclude Chinese recent-chat lists from shortcut scanning, hide batch controls when collapsed, fix dark-theme `compactRightSidebar` icon contrast (`html[data-color-scheme="dark"]` / `:root[data-ggpp-theme="dark"]`), add `gemini.theme()` Island scheme detection and `extractEditorText()` mention-chip dedup, reserve trailing padding for `chatListStatus`, fix `menus` Island settings classification without `<mat-icon>`, and remove 500ms/1500ms/class-attribute polling storms.', "**BetterQueue, Connectors & Instructions**: Batch-read/write `syncPos()` and pause 250ms timer when tray is hidden, add `zh-TW` (`刪除|關閉`) and `.lumi-symbols` support, hoist `.ggpp-q-slot` to dock level, fix Lexical clear-before-rewrite race in `autoConnectors`/`customInstructions`, and filter composer mutations in `connectorIcons`, `autoConnectConnector`, and `skillBlocker`.", "**MessageStars, BetterNavigator, ThinkingPanel, ResponseTimer & Notifications**: rAF-coalesce `syncNavMarks()`, remove 700ms/1000ms idle polling, make `betterNavigator.setMarks()` incremental with `ResizeObserver` + rAF-locked scroll tracking, scope `thinkingPanel` live sweep to the latest active turn with `WeakSet` gradient caching, keep `responseTimer` 100ms tick text-only, and dedupe subagent checks in `responseNotification`/`completeToast`."] }, { version: "0.2.186", date: null, notes: ["**Island UI / Neon P0 Performance Optimization**: Eliminated main-thread jank and typing lag caused by global `MutationObserver` storms and forced synchronous layouts across 13 core modules:", "**Gemini Adapter & GenerationState**: Short-circuit `checkRoute()` before sidebar scanning, gate the 700ms fallback interval to background/active states, filter pure Lexical typing mutations and add `runWatchers()` negative caching, make `gemini.messages().text` a lazy getter, cache `editor()`/`scroller()` fast paths, and stop `hasRunningSubagents` from falling back to full-document `button, span, div` scans.", "**ChatBar & InputHistory**: Remove `document.body` fallback observer on Island desktop, rAF-batch `place()` while ignoring Lexical edits, and fast-path non-navigation keys in `inputHistory` before touching `gemini.editor()`.", "**BetterMentions, BetterModeSelect & Menu Cleaners**: Exclude Lexical typing inside `[data-chat-composer-dock]` from `betterMentions` urgent overlay mutations, check open popup candidates before reading editor caret/rect, remove `betterModeSelect`'s `document.body` full-tree `style` observer on Island UI, and stop `settingsMenuCleaner`, `responseMenuCleaner`, `cleaner`, and `noShareLink` from running 60fps full-document scans on chat/typing mutations.", "**SubagentPill & HideAnswerNow**: Text-prefilter candidates before `getBoundingClientRect`/`getComputedStyle`, cap scans to the last 3 turns, remove `style`/`characterData` body storms, and replace `hideAnswerNow`'s global `:is(div, span):has(...)` CSS with targeted attribute marking.", '**MessageTimestamps & ChatStateFavicons**: Fast-path `markUserScroll` keydown checks, batch-cache `relabel()` clean text/keys to eliminate $O(N^3)$ cloning and redundant `--ggpp-ts-*` style writes, cache `Intl.DateTimeFormat` and anchor measurements, and cache `chatStateFavicons` draft state + 8-frame Canvas PNG DataURLs while reusing a single `<link id="ggpp-favicon">`.'] }, { version: "0.2.185", date: null, notes: ['**CustomGreeting**: Consolidate Classic and Island UI home greeting replacement into a single `syncHomeGreeting()` owner so duplicate greetings can never appear; hide native headings via both `data-ggpp-greet-hidden="1"` and adjacent-sibling CSS (`.ggpp-greeting + :is(h1, h2, [role="heading"], ...)`) so Angular `[class]` / `lm-fade-in-up-animation` updates can never un-hide the native heading (e.g. `"What can I take off your plate?"` or `"Toss me your next task"`), and observe delayed heading hydration on `Chat` ↔ `Task` switches.'] }, { version: "0.2.184", date: null, notes: ["**NoStarters**: On Island UI New Chat, stop hiding the `flex: 1` bottom-half spacer sibling of `[data-chat-composer-dock]` and the `Chat | Task` toggle inside it; descend into the spacer and hide only the starter recommendation list so the New Chat composer stays vertically centered and the `Chat | Task` toggle remains visible."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1741,7 +1741,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.212" : "0.0.0";
+  var VERSION = true ? "0.2.213" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -8595,6 +8595,167 @@ Public License instead of this License.  But first, please read
   }
   var EDITOR_SR_ONLY_SEL = ".sr-only, .cdk-visually-hidden, .visually-hidden";
   var EDITOR_MENTION_CHIP_SEL = "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
+  var COMPOSER_QUOTE_BANNER_SEL = "[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner']";
+  function composerHasQuoteBanner(root2) {
+    if (!root2 || typeof root2.querySelector !== "function") return false;
+    return Boolean(root2.querySelector(COMPOSER_QUOTE_BANNER_SEL));
+  }
+  function composerHasStagedAttachments(root2) {
+    if (!root2 || typeof root2.querySelector !== "function") return false;
+    const el = root2;
+    const scope = (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ?? el;
+    if (typeof scope.querySelector !== "function") return false;
+    if (scope.querySelector("uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .xap-file-upload-preview")) {
+      return true;
+    }
+    if (typeof scope.querySelectorAll === "function") {
+      for (const c3 of Array.from(
+        scope.querySelectorAll(
+          ".file-preview-container, .attachment-preview, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]"
+        )
+      )) {
+        if (c3.closest?.("[data-ggpp-silent-mask], [data-ggpp-own]")) continue;
+        if (c3.children && c3.children.length > 0) return true;
+      }
+      const dock = (typeof scope.matches === "function" && scope.matches("[data-chat-composer-dock]") ? scope : scope.querySelector("[data-chat-composer-dock]")) ?? scope;
+      if (typeof dock.querySelectorAll === "function") {
+        for (const img of Array.from(dock.querySelectorAll("img[src^='blob:'], img[src^='data:image/']"))) {
+          if (img.closest?.(
+            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], button[aria-label*='Avatar' i]"
+          )) {
+            continue;
+          }
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+  function findIslandComposerControllerRefs(ed) {
+    const out = {};
+    if (!ed) return out;
+    const candidates2 = [
+      ed.closest?.("form"),
+      ed,
+      ed.parentElement
+    ];
+    for (const cand of candidates2) {
+      if (!cand || out.clearDraftText && out.collapsePill) continue;
+      let fiberKey = "";
+      try {
+        for (const k4 of Object.keys(cand)) {
+          if (k4.startsWith("__reactFiber$")) {
+            fiberKey = k4;
+            break;
+          }
+        }
+      } catch {
+        continue;
+      }
+      if (!fiberKey) continue;
+      let f3 = cand[fiberKey];
+      let step2 = 0;
+      while (f3 && step2 < 60 && (!out.clearDraftText || !out.collapsePill)) {
+        const refCur = f3.memoizedProps?.ref?.current;
+        if (refCur && typeof refCur === "object" && !(typeof Element !== "undefined" && refCur instanceof Element)) {
+          if (!out.clearDraftText && typeof refCur.clearDraftText === "function") {
+            const targetRef = refCur;
+            out.clearDraftText = () => targetRef.clearDraftText();
+          }
+          if (!out.collapsePill && typeof refCur.collapsePill === "function") {
+            const targetRef = refCur;
+            out.collapsePill = () => targetRef.collapsePill();
+          }
+        }
+        f3 = f3.return;
+        step2++;
+      }
+    }
+    return out;
+  }
+  function purgePersistedGeminiChatDraft(ed, convId) {
+    const win = ed?.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : null);
+    let storage = null;
+    try {
+      storage = win?.localStorage ?? null;
+    } catch {
+      storage = null;
+    }
+    if (!storage) return;
+    const keysToClear = /* @__PURE__ */ new Set();
+    if (convId) {
+      keysToClear.add(convId);
+      keysToClear.add(convId.startsWith("c_") ? convId.slice(2) : `c_${convId}`);
+    } else {
+      const path = win?.location?.pathname ?? "";
+      const m3 = path.match(/\/app\/([^/?#]+)/);
+      if (m3?.[1]) {
+        const rawId = m3[1];
+        keysToClear.add(rawId);
+        keysToClear.add(rawId.startsWith("c_") ? rawId.slice(2) : `c_${rawId}`);
+      } else {
+        keysToClear.add("__new_chat__");
+      }
+    }
+    if (!keysToClear.size) return;
+    try {
+      for (let i3 = 0; i3 < storage.length; i3++) {
+        const lsKey = storage.key(i3);
+        if (!lsKey || !lsKey.startsWith("gemini_chat_drafts_")) continue;
+        const raw2 = storage.getItem(lsKey);
+        if (!raw2) continue;
+        const parsed = JSON.parse(raw2);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+        let mutated = false;
+        for (const dk of keysToClear) {
+          if (Object.prototype.hasOwnProperty.call(parsed, dk)) {
+            const entry = parsed[dk];
+            const hasAttachments = Array.isArray(entry?.attachments) && entry.attachments.length > 0;
+            if (!hasAttachments) {
+              delete parsed[dk];
+              mutated = true;
+            } else if (typeof entry?.textQuery === "string" && entry.textQuery.length > 0) {
+              entry.textQuery = "";
+              mutated = true;
+            }
+          }
+        }
+        if (mutated) {
+          storage.setItem(lsKey, JSON.stringify(parsed));
+        }
+      }
+    } catch {
+    }
+  }
+  function collapseIslandComposerPill(ed) {
+    if (!ed || hasComposerEditorContent(ed)) return;
+    const dock = ed.closest?.("[data-chat-composer-dock], form") ?? ed;
+    if (composerHasStagedAttachments(dock) || composerHasQuoteBanner(dock)) return;
+    try {
+      findIslandComposerControllerRefs(ed).collapsePill?.();
+    } catch {
+    }
+  }
+  function syncEmptyComposerPostSend(ed, convId) {
+    if (!ed || hasComposerEditorContent(ed)) return;
+    const docEl = ed.ownerDocument?.documentElement ?? (typeof document !== "undefined" ? document.documentElement : null);
+    if (docEl?.dataset?.ggppRewriting === "1") return;
+    const dock = ed.closest?.("[data-chat-composer-dock], form") ?? ed;
+    const hasAttach = composerHasStagedAttachments(dock);
+    const hasQuote = composerHasQuoteBanner(dock);
+    const refs = findIslandComposerControllerRefs(ed);
+    if (!hasAttach && !hasQuote) {
+      try {
+        refs.clearDraftText?.();
+      } catch {
+      }
+      try {
+        refs.collapsePill?.();
+      } catch {
+      }
+    }
+    purgePersistedGeminiChatDraft(ed, convId);
+  }
   function isEditorSrOnly(el) {
     if (el.classList?.contains("sr-only") || el.classList?.contains("cdk-visually-hidden") || el.classList?.contains("visually-hidden")) {
       return true;
@@ -8928,7 +9089,8 @@ Public License instead of this License.  But first, please read
       };
       if (isLexical) {
         const hasChips = () => Boolean(ed.querySelector?.(EDITOR_MENTION_CHIP_SEL));
-        const isEmpty2 = () => !hasChips() && !extractEditorText(ed) && !(ed.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+        const hasMultipleParagraphs = () => (ed.querySelectorAll?.("p")?.length ?? 0) > 1;
+        const isEmpty2 = () => !hasChips() && !hasMultipleParagraphs() && !extractEditorText(ed) && !(ed.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
         const clearLexical = (forceFallback = false) => {
           if (isEmpty2()) return;
           ed.focus?.();
@@ -8998,10 +9160,50 @@ Public License instead of this License.  But first, please read
           }
         };
         if (!targetText) {
-          clearLexical(false);
+          const dock = ed.closest?.("[data-chat-composer-dock], form") ?? ed;
+          const canUseNativeClearDraft = () => doc?.documentElement?.dataset?.ggppRewriting !== "1" && !composerHasStagedAttachments(dock) && !composerHasQuoteBanner(dock);
+          let invokedClearDraft = false;
+          const syncIslandClearedDraftAndPill = () => {
+            if (!isEmpty2()) return;
+            const allowNative = canUseNativeClearDraft();
+            const refs = findIslandComposerControllerRefs(ed);
+            if (allowNative && !invokedClearDraft) {
+              invokedClearDraft = true;
+              try {
+                refs.clearDraftText?.();
+              } catch {
+              }
+            }
+            if (doc?.documentElement?.dataset?.ggppRewriting !== "1") {
+              purgePersistedGeminiChatDraft(ed);
+            }
+            if (allowNative) {
+              try {
+                refs.collapsePill?.();
+              } catch {
+              }
+            }
+          };
+          if (canUseNativeClearDraft()) {
+            const initialRefs = findIslandComposerControllerRefs(ed);
+            if (initialRefs.clearDraftText) {
+              invokedClearDraft = true;
+              try {
+                initialRefs.clearDraftText();
+              } catch {
+              }
+            }
+          }
+          if (!isEmpty2()) {
+            clearLexical(false);
+          }
+          syncIslandClearedDraftAndPill();
           if (!isEmpty2() && typeof queueMicrotask === "function") {
             queueMicrotask(() => {
-              if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty2()) return;
+              if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty2()) {
+                if (editorWriteEpochs.get(ed) === writeEpoch) syncIslandClearedDraftAndPill();
+                return;
+              }
               internalEditorWriteDepth++;
               try {
                 ed.focus?.();
@@ -9010,21 +9212,29 @@ Public License instead of this License.  But first, please read
                 internalEditorWriteDepth--;
               }
               queueMicrotask(() => {
-                if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty2()) return;
+                if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty2()) {
+                  if (editorWriteEpochs.get(ed) === writeEpoch) syncIslandClearedDraftAndPill();
+                  return;
+                }
                 internalEditorWriteDepth++;
                 try {
                   ed.focus?.();
                   clearLexical(false);
+                  syncIslandClearedDraftAndPill();
                 } finally {
                   internalEditorWriteDepth--;
                 }
                 if (!isEmpty2() && typeof setTimeout === "function") {
                   setTimeout(() => {
-                    if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty2()) return;
+                    if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty2()) {
+                      if (editorWriteEpochs.get(ed) === writeEpoch) syncIslandClearedDraftAndPill();
+                      return;
+                    }
                     internalEditorWriteDepth++;
                     try {
                       ed.focus?.();
                       clearLexical(true);
+                      syncIslandClearedDraftAndPill();
                     } finally {
                       internalEditorWriteDepth--;
                     }
@@ -10229,6 +10439,9 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
           curActive.blur?.();
         }
         ed.blur?.();
+        if (!allowWhileEditorNonEmpty && !hasComposerEditorContent(ed)) {
+          syncEmptyComposerPostSend(ed);
+        }
       };
       function blurComposer() {
         ensureSilentComposerStyle();
@@ -10238,7 +10451,10 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
         if (document.documentElement?.dataset) {
           document.documentElement.dataset.ggppPostSendBlur = "1";
         }
-        for (const delay of [0, 60, 180, 320, 480, 560]) {
+        if (!isRewritingBeforeSend()) {
+          performComposerBlur(false);
+        }
+        for (const delay of [40, 140, 280, 440, 560]) {
           const timer2 = setTimeout(() => {
             postSendBlurTimers.delete(timer2);
             if (postSendBlurTimers.size === 0) {
@@ -10276,11 +10492,17 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
             }
             const ed = editor();
             if (!ed || !hasComposerEditorContent(ed)) {
+              if (ed) {
+                syncEmptyComposerPostSend(ed, sentConvId);
+              }
               clearPostSendAwaitClearTimers();
               blurComposer();
+              if (ed) {
+                purgePersistedGeminiChatDraft(ed, sentConvId);
+              }
               return;
             }
-            if (delay < 220 || !hadContentAtSend || wipeAttempts >= 3) return;
+            if (delay < 480 || !hadContentAtSend || wipeAttempts >= 3) return;
             const curConvId = conversationId();
             if (sentConvId && curConvId && curConvId !== sentConvId) return;
             const curEpoch = editorWriteEpochs.get(ed) ?? 0;
@@ -10516,6 +10738,7 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
         const mask = activeSilentMask;
         const shell = activeSilentShell;
         const host2 = activeSilentHost;
+        const wasSendSilent = document.documentElement?.dataset?.ggppSilentComposer === "send";
         activeSilentMask = null;
         activeSilentShell = null;
         activeSilentHost = null;
@@ -10539,6 +10762,13 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
         }
         if (shell?.isConnected) {
           void shell.offsetHeight;
+          if (wasSendSilent && !isRewritingBeforeSend()) {
+            const curEd = editor();
+            if (curEd && !hasComposerEditorContent(curEd)) {
+              syncEmptyComposerPostSend(curEd);
+              void shell.offsetHeight;
+            }
+          }
           const clearNoTrans = () => shell.removeAttribute("data-ggpp-silent-notrans");
           if (!document.hidden) nextFrame(clearNoTrans);
           setTimeout(clearNoTrans, 50);
@@ -10605,14 +10835,15 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
       }
       function isComposerExpandedEmpty() {
         const ed = editor();
-        if (!ed || extractEditorText(ed).trim().length > 0) return false;
+        if (!ed || hasComposerEditorContent(ed)) return false;
         const pair = findComposerShell(ed);
         if (!pair) return false;
         const { shell } = pair;
-        if (shell.querySelector(
-          "[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner'], uploader-file-preview, [data-test-id*='file-preview' i], [data-testid*='file-preview' i]"
-        )) {
+        if (composerHasQuoteBanner(shell) || composerHasStagedAttachments(shell)) {
           return false;
+        }
+        if ((ed.querySelectorAll?.("p")?.length ?? 0) > 1) {
+          return true;
         }
         if (shell.querySelector(".text-input-field.height-expanded-past-single-line")) {
           return true;
@@ -11250,20 +11481,28 @@ ${rawText}`;
       let inFlight = false;
       let sendSeq = 0;
       let userInputSeq = 0;
-      function intercept(e3) {
-        if (e3.defaultPrevented || paused || bypass || inFlight) return false;
-        if (document.documentElement.dataset.ggppCiSending === "1") return false;
+      function computePendingRewrite() {
+        if (paused || bypass || inFlight) return null;
+        if (document.documentElement.dataset.ggppCiSending === "1") return null;
         const list2 = selectedFor(keyFor2());
-        if (!list2.length) return false;
-        if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
+        if (!list2.length) return null;
+        if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
         const rawDraft = gemini.editorText();
-        if (!rawDraft.trim()) return false;
+        if (!rawDraft.trim()) return null;
         const convKey = keyFor2();
         const raw2 = ctx.tryUse("customInstructions")?.apply(rawDraft, convKey) ?? rawDraft;
         const existingChips = readEditorChipNames(gemini.editor());
         const missing = list2.filter((c3) => !hasConnectorMention(raw2, c3, existingChips));
         const expanded = applyConnectors(raw2, convKey, existingChips);
-        if (expanded === raw2 || !missing.length) return false;
+        if (expanded === raw2 || !missing.length) return null;
+        return { rawDraft, convKey, raw: raw2, existingChips, missing, expanded };
+      }
+      function intercept(e3) {
+        if (e3.defaultPrevented || paused || bypass || inFlight) return false;
+        if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return false;
+        const plan = computePendingRewrite();
+        if (!plan) return false;
+        const { rawDraft, convKey, raw: raw2, existingChips, missing, expanded } = plan;
         e3.preventDefault();
         e3.stopImmediatePropagation();
         inFlight = true;
@@ -11286,6 +11525,7 @@ ${rawText}`;
         const compBefore = gemini.composer();
         const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
         const quoteBeforeSend = hadNativeQuote ? readComposerNativeQuote(compBefore) : "";
+        const hadAttachmentsBefore = composerHasStagedAttachments(compBefore);
         const contentUsers = () => gemini.qa(gemini.SEL.userQuery).filter((u3) => gemini.hasUserPromptContent(u3));
         const prevUsers = contentUsers();
         const prevUserCount = prevUsers.length;
@@ -11301,7 +11541,8 @@ ${rawText}`;
           const curUsers = contentUsers();
           return curUsers.length > prevUserCount || curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser;
         };
-        const hasSendBeenAccepted = () => !hasEditorText() || hasNewSubmittedTurn() || !wasGeneratingBefore && gemini.isGenerating();
+        const hasResidualAttachments = () => hadAttachmentsBefore && composerHasStagedAttachments(gemini.composer());
+        const hasSendBeenAccepted = () => !hasEditorText() && !hasResidualAttachments() || hasNewSubmittedTurn() || !wasGeneratingBefore && gemini.isGenerating();
         if (!ed) {
           gemini.setEditorText(expanded);
         }
@@ -11327,13 +11568,13 @@ ${rawText}`;
             const clicked2 = gemini.send();
             let accepted = false;
             if (clicked2) {
-              const clickAcceptEnd = Date.now() + (isLexical ? 520 : 650);
+              const clickAcceptEnd = Date.now() + (isLexical ? 1100 : 650);
               while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
                 await sleep(25);
               }
               accepted = hasSendBeenAccepted();
             }
-            if (!accepted && isLexical && ed) {
+            if (!accepted && isLexical && ed && (!clicked2 || isActionableSendButton(gemini.sendButton()))) {
               ed.focus?.();
               ed.dispatchEvent(
                 new KeyboardEvent("keydown", {
@@ -11384,9 +11625,9 @@ ${rawText}`;
                 });
               }
             } else {
-              const acceptEnd = Date.now() + 600;
-              while (Date.now() < acceptEnd && hasEditorText()) {
-                await sleep(20);
+              const acceptEnd = Date.now() + 950;
+              while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) {
+                await sleep(25);
               }
               if (sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText()) {
                 for (let attempt = 0; attempt < 3 && sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText(); attempt++) {
@@ -11408,8 +11649,12 @@ ${rawText}`;
               if (hadNativeQuote) {
                 dismissResidualQuote();
               }
+              if (!hasEditorText()) {
+                collapseIslandComposerPill(gemini.editor());
+              }
               const collapseEnd = Date.now() + 420;
               while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+                collapseIslandComposerPill(gemini.editor());
                 await sleep(20);
               }
               gemini.blurComposer?.();
@@ -11452,6 +11697,16 @@ ${rawText}`;
         },
         { capture: true, signal: ctx.signal }
       );
+      const suppressSpeculativeSendPointer = (e3) => {
+        if (!e3.isTrusted || e3.button !== 0 || e3.defaultPrevented) return;
+        const btn = eventElement(e3.target)?.closest?.(gemini.SEL.sendButton);
+        if (!btn || !isActionableSendButton(btn)) return;
+        if (!computePendingRewrite()) return;
+        e3.stopPropagation();
+        e3.stopImmediatePropagation();
+      };
+      document.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+      document.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
       document.addEventListener(
         "click",
         (e3) => {
@@ -17783,6 +18038,17 @@ ${body}` : quoted;
         },
         { capture: true, signal: ctx.signal }
       );
+      const suppressQueueSendPointer = (e3) => {
+        if (!e3.isTrusted || e3.button !== 0 || e3.defaultPrevented || bypassSendClick || document.documentElement.dataset.ggppAcSending === "1" || document.documentElement.dataset.ggppCiSending === "1" || !isReplyingNow()) {
+          return;
+        }
+        const btn = eventElement(e3.target)?.closest?.(gemini.SEL.sendButton);
+        if (!btn || !isActionableSendButton(btn)) return;
+        e3.stopPropagation();
+        e3.stopImmediatePropagation();
+      };
+      window.addEventListener("pointerdown", suppressQueueSendPointer, { capture: true, signal: ctx.signal });
+      window.addEventListener("mousedown", suppressQueueSendPointer, { capture: true, signal: ctx.signal });
       window.addEventListener(
         "click",
         (e3) => {
@@ -17899,7 +18165,12 @@ ${body}` : quoted;
             }
           };
           endSilent = gemini.beginSilentComposer?.("send");
-          await fillComposerText();
+          document.documentElement.dataset.ggppRewriting = "1";
+          try {
+            await fillComposerText();
+          } finally {
+            delete document.documentElement.dataset.ggppRewriting;
+          }
           if (files.length && !await attachFilesToComposer(files)) {
             gemini.setEditorText(draft);
             await waitPaintFrame();
@@ -18073,8 +18344,12 @@ ${body}` : quoted;
                 await until(() => !composerHasTextOrChips(), 200);
               }
             }
+            if (!composerHasTextOrChips()) {
+              collapseIslandComposerPill(gemini.editor());
+            }
             const collapseEnd = Date.now() + 420;
             while (Date.now() < collapseEnd && !composerHasTextOrChips() && gemini.isComposerExpandedEmpty?.()) {
+              collapseIslandComposerPill(gemini.editor());
               await sleep(20);
             }
             gemini.blurComposer?.();
@@ -23779,14 +24054,21 @@ ${trimmed}`;
       let inFlight = false;
       let sendSeq = 0;
       let userInputSeq = 0;
-      function intercept(e3) {
-        if (e3.defaultPrevented || bypass || inFlight || !e3.isTrusted) return false;
-        if (document.documentElement.dataset.ggppAcSending === "1") return false;
-        if (gemini.isGenerating()) return false;
+      function canInterceptNow(isTrusted) {
+        if (bypass || inFlight || !isTrusted) return null;
+        if (document.documentElement.dataset.ggppAcSending === "1") return null;
+        if (gemini.isGenerating()) return null;
         const raw2 = gemini.editorText();
         const text = raw2.trim();
         const expanded = applyPreset(text);
-        if (expanded === text) return false;
+        if (expanded === text) return null;
+        return { raw: raw2, text, expanded };
+      }
+      function intercept(e3) {
+        if (e3.defaultPrevented) return false;
+        const plan = canInterceptNow(e3.isTrusted);
+        if (!plan) return false;
+        const { raw: raw2, expanded } = plan;
         e3.preventDefault();
         e3.stopImmediatePropagation();
         inFlight = true;
@@ -23809,6 +24091,7 @@ ${trimmed}`;
         const compBefore = gemini.composer();
         const hadNativeQuote = !!findComposerNativeQuoteEl(compBefore);
         const quoteBeforeSend = hadNativeQuote ? readComposerNativeQuote(compBefore) : "";
+        const hadAttachmentsBefore = composerHasStagedAttachments(compBefore);
         const contentUsers = () => gemini.qa(gemini.SEL.userQuery).filter((u3) => gemini.hasUserPromptContent(u3));
         const prevUsers = contentUsers();
         const prevUserCount = prevUsers.length;
@@ -23829,7 +24112,8 @@ ${trimmed}`;
           const curUsers = contentUsers();
           return curUsers.length > prevUserCount || curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser;
         };
-        const hasSendBeenAccepted = () => !hasEditorText() || hasNewSubmittedTurn() || !wasGeneratingBefore && gemini.isGenerating();
+        const hasResidualAttachments = () => hadAttachmentsBefore && composerHasStagedAttachments(gemini.composer());
+        const hasSendBeenAccepted = () => !hasEditorText() && !hasResidualAttachments() || hasNewSubmittedTurn() || !wasGeneratingBefore && gemini.isGenerating();
         const expectedExpanded = norm3(expanded);
         if (!isLexical) {
           gemini.setEditorText(expanded);
@@ -23875,13 +24159,13 @@ ${trimmed}`;
             const clicked2 = gemini.send();
             let accepted = false;
             if (clicked2) {
-              const clickAcceptEnd = Date.now() + (isLexical ? 520 : 650);
+              const clickAcceptEnd = Date.now() + (isLexical ? 1100 : 650);
               while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
                 await sleep(25);
               }
               accepted = hasSendBeenAccepted();
             }
-            if (!accepted && isLexical && ed) {
+            if (!accepted && isLexical && ed && (!clicked2 || isActionableSendButton(gemini.sendButton()))) {
               ed.focus?.();
               ed.dispatchEvent(
                 new KeyboardEvent("keydown", {
@@ -23928,9 +24212,9 @@ ${trimmed}`;
                 ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I3.scroll });
               }
             } else {
-              const acceptEnd = Date.now() + 600;
-              while (Date.now() < acceptEnd && hasEditorText()) {
-                await sleep(20);
+              const acceptEnd = Date.now() + 950;
+              while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) {
+                await sleep(25);
               }
               if (sendSeq === mySeq && userInputSeq === myInputSeq && hasEditorText()) {
                 for (let attempt = 0; attempt < 3 && sendSeq === mySeq && userInputSeq === myInputSeq && hasEditorText(); attempt++) {
@@ -23952,8 +24236,12 @@ ${trimmed}`;
               if (hadNativeQuote) {
                 dismissResidualQuote();
               }
+              if (!hasEditorText()) {
+                collapseIslandComposerPill(gemini.editor());
+              }
               const collapseEnd = Date.now() + 420;
               while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+                collapseIslandComposerPill(gemini.editor());
                 await sleep(20);
               }
               gemini.blurComposer?.();
@@ -23996,6 +24284,16 @@ ${trimmed}`;
         },
         { capture: true, signal: ctx.signal }
       );
+      const suppressSpeculativeSendPointer = (e3) => {
+        if (e3.button !== 0 || e3.defaultPrevented) return;
+        const btn = eventElement(e3.target)?.closest?.(gemini.SEL.sendButton);
+        if (!btn || !isActionableSendButton(btn)) return;
+        if (!canInterceptNow(e3.isTrusted)) return;
+        e3.stopPropagation();
+        e3.stopImmediatePropagation();
+      };
+      document.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+      document.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
       document.addEventListener(
         "click",
         (e3) => {
@@ -26901,7 +27199,7 @@ button[data-testid="skip-thinking-button"],
       );
       let pointerAt = 0;
       let windowBlurAt = 0;
-      document.addEventListener("pointerdown", () => pointerAt = Date.now(), { capture: true, signal: ctx.signal });
+      window.addEventListener("pointerdown", () => pointerAt = Date.now(), { capture: true, signal: ctx.signal });
       window.addEventListener("blur", (e3) => e3.target === window && (windowBlurAt = Date.now()), { signal: ctx.signal });
       document.addEventListener(
         "focusout",
@@ -26949,7 +27247,10 @@ button[data-testid="skip-thinking-button"],
         { capture: true, signal: ctx.signal }
       );
       ctx.on("gemini:send", () => capture());
-      ctx.on("gemini:route", () => endBrowsing());
+      ctx.on("gemini:route", () => {
+        draft = "";
+        endBrowsing();
+      });
       ctx.on("gemini:response-start", commit);
       ctx.on("gemini:stream-start", commit);
       ctx.cleanup(

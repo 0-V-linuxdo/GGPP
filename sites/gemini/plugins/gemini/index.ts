@@ -143,6 +143,204 @@ function normalizeEditorExtractedText(raw: string): string {
 const EDITOR_SR_ONLY_SEL = ".sr-only, .cdk-visually-hidden, .visually-hidden";
 const EDITOR_MENTION_CHIP_SEL =
   "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
+const COMPOSER_ATTACHMENT_PREVIEW_SEL =
+  "uploader-file-preview, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .attachment-preview, .xap-file-upload-preview, [data-test-id*='file-preview' i], [data-test-id*='attachment-preview' i], [data-test-id*='attachment' i], [data-testid*='file-preview' i], [data-testid*='attachment-preview' i], [data-testid*='attachment' i]";
+const COMPOSER_QUOTE_BANNER_SEL =
+  "[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner']";
+
+export function composerHasQuoteBanner(root: ParentNode | Element | null | undefined): boolean {
+  if (!root || typeof (root as ParentNode).querySelector !== "function") return false;
+  return Boolean((root as ParentNode).querySelector(COMPOSER_QUOTE_BANNER_SEL));
+}
+
+export function composerHasStagedAttachments(root: ParentNode | Element | null | undefined): boolean {
+  if (!root || typeof (root as ParentNode).querySelector !== "function") return false;
+  const el = root as Element;
+  const scope =
+    (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ??
+    el;
+  if (typeof scope.querySelector !== "function") return false;
+  if (scope.querySelector("uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .xap-file-upload-preview")) {
+    return true;
+  }
+  if (typeof scope.querySelectorAll === "function") {
+    for (const c of Array.from(
+      scope.querySelectorAll(
+        ".file-preview-container, .attachment-preview, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]",
+      ),
+    )) {
+      if ((c as HTMLElement).closest?.("[data-ggpp-silent-mask], [data-ggpp-own]")) continue;
+      if (c.children && c.children.length > 0) return true;
+    }
+    const dock =
+      (typeof scope.matches === "function" && scope.matches("[data-chat-composer-dock]")
+        ? scope
+        : scope.querySelector("[data-chat-composer-dock]")) ?? scope;
+    if (typeof dock.querySelectorAll === "function") {
+      for (const img of Array.from(dock.querySelectorAll("img[src^='blob:'], img[src^='data:image/']"))) {
+        if (
+          (img as HTMLElement).closest?.(
+            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], button[aria-label*='Avatar' i]",
+          )
+        ) {
+          continue;
+        }
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+interface IslandComposerControllerRefs {
+  clearDraftText?: () => void;
+  collapsePill?: () => void;
+}
+
+/**
+ * Locate Neon Island UI's React composer controller imperative handles (`clearDraftText`, `collapsePill`)
+ * on `<form>` / `[data-lexical-editor="true"]` fiber ancestors when running in page world (`unsafeWindow`).
+ */
+function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandComposerControllerRefs {
+  const out: IslandComposerControllerRefs = {};
+  if (!ed) return out;
+  const candidates: Array<Element | null | undefined> = [
+    ed.closest?.("form"),
+    ed,
+    ed.parentElement,
+  ];
+  for (const cand of candidates) {
+    if (!cand || (out.clearDraftText && out.collapsePill)) continue;
+    let fiberKey = "";
+    try {
+      for (const k of Object.keys(cand)) {
+        if (k.startsWith("__reactFiber$")) {
+          fiberKey = k;
+          break;
+        }
+      }
+    } catch {
+      continue;
+    }
+    if (!fiberKey) continue;
+    let f: any = (cand as any)[fiberKey];
+    let step = 0;
+    while (f && step < 60 && (!out.clearDraftText || !out.collapsePill)) {
+      const refCur = f.memoizedProps?.ref?.current;
+      if (refCur && typeof refCur === "object" && !(typeof Element !== "undefined" && refCur instanceof Element)) {
+        if (!out.clearDraftText && typeof refCur.clearDraftText === "function") {
+          const targetRef = refCur;
+          out.clearDraftText = () => targetRef.clearDraftText();
+        }
+        if (!out.collapsePill && typeof refCur.collapsePill === "function") {
+          const targetRef = refCur;
+          out.collapsePill = () => targetRef.collapsePill();
+        }
+      }
+      f = f.return;
+      step++;
+    }
+  }
+  return out;
+}
+
+/**
+ * Remove stale text draft entries for `convId` (and `__new_chat__` when on `/app`) from Neon Island's
+ * `gemini_chat_drafts_*` localStorage map so switching conversations never resurrects an already-cleared prompt.
+ */
+export function purgePersistedGeminiChatDraft(ed: HTMLElement | null, convId?: string | null): void {
+  const win = ed?.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : null);
+  let storage: Storage | null = null;
+  try {
+    storage = win?.localStorage ?? null;
+  } catch {
+    storage = null;
+  }
+  if (!storage) return;
+  const keysToClear = new Set<string>();
+  if (convId) {
+    keysToClear.add(convId);
+    keysToClear.add(convId.startsWith("c_") ? convId.slice(2) : `c_${convId}`);
+  } else {
+    const path = win?.location?.pathname ?? "";
+    const m = path.match(/\/app\/([^/?#]+)/);
+    if (m?.[1]) {
+      const rawId = m[1];
+      keysToClear.add(rawId);
+      keysToClear.add(rawId.startsWith("c_") ? rawId.slice(2) : `c_${rawId}`);
+    } else {
+      keysToClear.add("__new_chat__");
+    }
+  }
+  if (!keysToClear.size) return;
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const lsKey = storage.key(i);
+      if (!lsKey || !lsKey.startsWith("gemini_chat_drafts_")) continue;
+      const raw = storage.getItem(lsKey);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      let mutated = false;
+      for (const dk of keysToClear) {
+        if (Object.prototype.hasOwnProperty.call(parsed, dk)) {
+          const entry = parsed[dk];
+          const hasAttachments = Array.isArray(entry?.attachments) && entry.attachments.length > 0;
+          if (!hasAttachments) {
+            delete parsed[dk];
+            mutated = true;
+          } else if (typeof entry?.textQuery === "string" && entry.textQuery.length > 0) {
+            entry.textQuery = "";
+            mutated = true;
+          }
+        }
+      }
+      if (mutated) {
+        storage.setItem(lsKey, JSON.stringify(parsed));
+      }
+    }
+  } catch {
+    /* ignore malformed or quota-restricted storage */
+  }
+}
+
+export function collapseIslandComposerPill(ed: HTMLElement | null): void {
+  if (!ed || hasComposerEditorContent(ed)) return;
+  const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], form") ?? ed;
+  if (composerHasStagedAttachments(dock) || composerHasQuoteBanner(dock)) return;
+  try {
+    findIslandComposerControllerRefs(ed).collapsePill?.();
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Synchronize Neon Island's in-memory React draft store (`clearDraftText`), single-line pill state
+ * (`collapsePill`), and `gemini_chat_drafts_*` localStorage once the composer is verified empty post-send.
+ */
+export function syncEmptyComposerPostSend(ed: HTMLElement | null, convId?: string | null): void {
+  if (!ed || hasComposerEditorContent(ed)) return;
+  const docEl = ed.ownerDocument?.documentElement ?? (typeof document !== "undefined" ? document.documentElement : null);
+  if (docEl?.dataset?.ggppRewriting === "1") return;
+  const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], form") ?? ed;
+  const hasAttach = composerHasStagedAttachments(dock);
+  const hasQuote = composerHasQuoteBanner(dock);
+  const refs = findIslandComposerControllerRefs(ed);
+  if (!hasAttach && !hasQuote) {
+    try {
+      refs.clearDraftText?.();
+    } catch {
+      /* ignore */
+    }
+    try {
+      refs.collapsePill?.();
+    } catch {
+      /* ignore */
+    }
+  }
+  purgePersistedGeminiChatDraft(ed, convId);
+}
 
 function isEditorSrOnly(el: Element): boolean {
   if (
@@ -611,8 +809,10 @@ export function setEditorElementText(
 
   if (isLexical) {
     const hasChips = () => Boolean(ed.querySelector?.(EDITOR_MENTION_CHIP_SEL));
+    const hasMultipleParagraphs = () => (ed.querySelectorAll?.("p")?.length ?? 0) > 1;
     const isEmpty = () =>
       !hasChips() &&
+      !hasMultipleParagraphs() &&
       !extractEditorText(ed) &&
       !(ed.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
 
@@ -703,14 +903,63 @@ export function setEditorElementText(
     };
 
     if (!targetText) {
-      clearLexical(false);
+      const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], form") ?? ed;
+      const canUseNativeClearDraft = () =>
+        doc?.documentElement?.dataset?.ggppRewriting !== "1" &&
+        !composerHasStagedAttachments(dock) &&
+        !composerHasQuoteBanner(dock);
+      let invokedClearDraft = false;
+      const syncIslandClearedDraftAndPill = () => {
+        if (!isEmpty()) return;
+        const allowNative = canUseNativeClearDraft();
+        const refs = findIslandComposerControllerRefs(ed);
+        if (allowNative && !invokedClearDraft) {
+          invokedClearDraft = true;
+          try {
+            refs.clearDraftText?.();
+          } catch {
+            /* ignore */
+          }
+        }
+        if (doc?.documentElement?.dataset?.ggppRewriting !== "1") {
+          purgePersistedGeminiChatDraft(ed);
+        }
+        if (allowNative) {
+          try {
+            refs.collapsePill?.();
+          } catch {
+            /* ignore */
+          }
+        }
+      };
+      // Prefer Neon Island's own imperative `clearDraftText()` first on full post-send/idle clears
+      // (never during `ggppRewriting === "1"` or while attachments/quotes are staged): it atomically
+      // resets Lexical valueEpoch, clears `atMentionsController`, and flushes `gemini_chat_drafts_*`.
+      if (canUseNativeClearDraft()) {
+        const initialRefs = findIslandComposerControllerRefs(ed);
+        if (initialRefs.clearDraftText) {
+          invokedClearDraft = true;
+          try {
+            initialRefs.clearDraftText();
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+      if (!isEmpty()) {
+        clearLexical(false);
+      }
+      syncIslandClearedDraftAndPill();
       // When the editor was blurred right before clearing (e.g. pointerdown on Send button),
       // Lexical commits `selectionchange` on a microtask so the first synchronous `beforeinput`
       // can run against a stale/collapsed `_selection`. Re-verify across two microtasks fenced
       // by `writeEpoch`, then escalate to `clearLexical(true)` on a macrotask if chips or text survive.
       if (!isEmpty() && typeof queueMicrotask === "function") {
         queueMicrotask(() => {
-          if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) return;
+          if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) {
+            if (editorWriteEpochs.get(ed) === writeEpoch) syncIslandClearedDraftAndPill();
+            return;
+          }
           internalEditorWriteDepth++;
           try {
             ed.focus?.();
@@ -719,21 +968,29 @@ export function setEditorElementText(
             internalEditorWriteDepth--;
           }
           queueMicrotask(() => {
-            if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) return;
+            if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) {
+              if (editorWriteEpochs.get(ed) === writeEpoch) syncIslandClearedDraftAndPill();
+              return;
+            }
             internalEditorWriteDepth++;
             try {
               ed.focus?.();
               clearLexical(false);
+              syncIslandClearedDraftAndPill();
             } finally {
               internalEditorWriteDepth--;
             }
             if (!isEmpty() && typeof setTimeout === "function") {
               setTimeout(() => {
-                if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) return;
+                if (editorWriteEpochs.get(ed) !== writeEpoch || isEmpty()) {
+                  if (editorWriteEpochs.get(ed) === writeEpoch) syncIslandClearedDraftAndPill();
+                  return;
+                }
                 internalEditorWriteDepth++;
                 try {
                   ed.focus?.();
                   clearLexical(true);
+                  syncIslandClearedDraftAndPill();
                 } finally {
                   internalEditorWriteDepth--;
                 }
@@ -2159,6 +2416,10 @@ export default definePlugin({
         curActive.blur?.();
       }
       ed.blur?.();
+      if (!allowWhileEditorNonEmpty && !hasComposerEditorContent(ed)) {
+        // Run AFTER `ed.blur()` so any `onBlur` draft-save callback cannot re-persist a stale in-memory draft.
+        syncEmptyComposerPostSend(ed);
+      }
     };
 
     function blurComposer() {
@@ -2169,7 +2430,10 @@ export default definePlugin({
       if (document.documentElement?.dataset) {
         document.documentElement.dataset.ggppPostSendBlur = "1";
       }
-      for (const delay of [0, 60, 180, 320, 480, 560]) {
+      if (!isRewritingBeforeSend()) {
+        performComposerBlur(false);
+      }
+      for (const delay of [40, 140, 280, 440, 560]) {
         const timer = setTimeout(() => {
           postSendBlurTimers.delete(timer);
           if (postSendBlurTimers.size === 0) {
@@ -2220,11 +2484,17 @@ export default definePlugin({
           }
           const ed = editor();
           if (!ed || !hasComposerEditorContent(ed)) {
+            if (ed) {
+              syncEmptyComposerPostSend(ed, sentConvId);
+            }
             clearPostSendAwaitClearTimers();
             blurComposer();
+            if (ed) {
+              purgePersistedGeminiChatDraft(ed, sentConvId);
+            }
             return;
           }
-          if (delay < 220 || !hadContentAtSend || wipeAttempts >= 3) return;
+          if (delay < 480 || !hadContentAtSend || wipeAttempts >= 3) return;
           const curConvId = conversationId();
           if (sentConvId && curConvId && curConvId !== sentConvId) return;
           const curEpoch = editorWriteEpochs.get(ed) ?? 0;
@@ -2516,6 +2786,7 @@ export default definePlugin({
       const mask = activeSilentMask;
       const shell = activeSilentShell;
       const host = activeSilentHost;
+      const wasSendSilent = document.documentElement?.dataset?.ggppSilentComposer === "send";
       activeSilentMask = null;
       activeSilentShell = null;
       activeSilentHost = null;
@@ -2539,8 +2810,16 @@ export default definePlugin({
         host.style.removeProperty("position");
       }
       if (shell?.isConnected) {
-        // Force synchronous style/layout flush while transitions remain suppressed so multi-line -> single-line snaps cleanly.
+        // Force synchronous style/layout flush while transitions remain suppressed, then re-assert
+        // 1-line pill collapse once `--ggpp-silent-h` is unlocked so multi-line -> single-line snaps cleanly.
         void shell.offsetHeight;
+        if (wasSendSilent && !isRewritingBeforeSend()) {
+          const curEd = editor();
+          if (curEd && !hasComposerEditorContent(curEd)) {
+            syncEmptyComposerPostSend(curEd);
+            void shell.offsetHeight;
+          }
+        }
         const clearNoTrans = () => shell.removeAttribute("data-ggpp-silent-notrans");
         if (!document.hidden) nextFrame(clearNoTrans);
         setTimeout(clearNoTrans, 50);
@@ -2612,16 +2891,15 @@ export default definePlugin({
 
     function isComposerExpandedEmpty(): boolean {
       const ed = editor();
-      if (!ed || extractEditorText(ed).trim().length > 0) return false;
+      if (!ed || hasComposerEditorContent(ed)) return false;
       const pair = findComposerShell(ed);
       if (!pair) return false;
       const { shell } = pair;
-      if (
-        shell.querySelector(
-          "[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner'], uploader-file-preview, [data-test-id*='file-preview' i], [data-testid*='file-preview' i]",
-        )
-      ) {
+      if (composerHasQuoteBanner(shell) || composerHasStagedAttachments(shell)) {
         return false;
+      }
+      if ((ed.querySelectorAll?.("p")?.length ?? 0) > 1) {
+        return true;
       }
       if (shell.querySelector(".text-input-field.height-expanded-past-single-line")) {
         return true;
