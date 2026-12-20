@@ -119,6 +119,23 @@ export function responseIdOfElement(message: Element | null | undefined): string
 }
 
 const relayCatalogSyncedSources = new WeakMap<object, number>();
+const fiberRelayEnvCache = new WeakMap<object, any>();
+
+function extractRelayEnvFromProps(mp: any): any {
+  if (!mp || typeof mp !== "object") return null;
+  const candidates = [
+    mp.queryRef?.environment,
+    mp.initialQueryRef?.environment,
+    mp.environment,
+    mp.relayEnvironment,
+    mp.value?.environment,
+    mp.value,
+  ];
+  for (const c of candidates) {
+    if (c && typeof c === "object" && typeof c.getStore === "function") return c;
+  }
+  return null;
+}
 
 function unwrapHostElement(el: Element): any {
   try {
@@ -207,21 +224,30 @@ export function extractIslandRelayModelInfo(message: Element | null | undefined)
   let turnRefObj: any = null;
   let turnIdOverride: string | null = null;
   let relayEnv: any = null;
+  const visitedFibers: object[] = [];
 
-  while (cur && depth < 32) {
+  while (cur && depth < 400) {
+    if (typeof cur === "object") {
+      visitedFibers.push(cur);
+      if (!relayEnv && fiberRelayEnvCache.has(cur)) {
+        relayEnv = fiberRelayEnvCache.get(cur);
+      }
+    }
     const mp = cur.memoizedProps;
     if (mp && typeof mp === "object") {
       if (!turnObj && mp.turn && typeof mp.turn === "object") turnObj = mp.turn;
       if (!turnRefObj && mp.turnRef && typeof mp.turnRef === "object") turnRefObj = mp.turnRef;
       if (!turnIdOverride && typeof mp.turnIdOverride === "string") turnIdOverride = mp.turnIdOverride;
-      if (!relayEnv && mp.value && typeof mp.value === "object") {
-        const cand = mp.value.environment ?? (typeof mp.value.getStore === "function" ? mp.value : null);
-        if (cand && typeof cand.getStore === "function") relayEnv = cand;
+      if (!relayEnv) {
+        relayEnv = extractRelayEnvFromProps(mp);
       }
     }
-    if (turnRefObj && relayEnv) break;
+    if (turnRefObj && turnIdOverride && relayEnv) break;
     cur = cur.return;
     depth++;
+  }
+  if (relayEnv) {
+    for (const f of visitedFibers) fiberRelayEnvCache.set(f, relayEnv);
   }
 
   const candidateIds = new Set<string>();
@@ -261,28 +287,32 @@ export function extractIslandRelayModelInfo(message: Element | null | undefined)
     pickStr(turnRefObj?.response?.modelAttributionName);
   modelId = pickHex(turnRefObj?.response?.responseBardModeId) ?? pickHex(turnRefObj?.request?.bardModeId);
 
+  const respDirectStoreId =
+    typeof turnRefObj?.response?.__id === "string" ? turnRefObj.response.__id : "";
   let catalog: Array<[string, string]> = [];
-  if (relayEnv && tid) {
+  if (relayEnv && (tid || respDirectStoreId)) {
     try {
       const source = relayEnv.getStore?.()?.getSource?.();
       if (source && typeof source.get === "function") {
         catalog = syncRelayBardModeCatalog(source);
-        const rec = source.get(tid);
+        const rec = tid ? source.get(tid) : null;
         if (rec && typeof rec === "object") {
           const oxRef = rec.oxygenTurn?.__ref;
           addId(oxRef);
           const ctRec = rec.currentTurnIdentifiers?.__ref ? source.get(rec.currentTurnIdentifiers.__ref) : null;
           addId(ctRec?.requestId);
-          const respRec = rec.response?.__ref ? source.get(rec.response.__ref) : null;
-          const reqRec = rec.request?.__ref ? source.get(rec.request.__ref) : null;
-          if (respRec && typeof respRec === "object") {
-            addId(respRec.selectedResponseId);
-            modelName = modelName ?? pickStr(respRec.modelAttributionName);
-            modelId = modelId ?? pickHex(respRec.responseBardModeId);
-          }
-          if (reqRec && typeof reqRec === "object") {
-            modelId = modelId ?? pickHex(reqRec.bardModeId);
-          }
+        }
+        const respRefId = rec?.response?.__ref || respDirectStoreId;
+        const reqRefId = rec?.request?.__ref || (typeof turnRefObj?.request?.__id === "string" ? turnRefObj.request.__id : "");
+        const respRec = respRefId ? source.get(respRefId) : null;
+        const reqRec = reqRefId ? source.get(reqRefId) : null;
+        if (respRec && typeof respRec === "object") {
+          addId(respRec.selectedResponseId);
+          modelName = modelName ?? pickStr(respRec.modelAttributionName);
+          modelId = modelId ?? pickHex(respRec.responseBardModeId);
+        }
+        if (reqRec && typeof reqRec === "object") {
+          modelId = modelId ?? pickHex(reqRec.bardModeId);
         }
       }
     } catch {

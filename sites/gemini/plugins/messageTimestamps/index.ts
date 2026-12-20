@@ -904,6 +904,7 @@ export default definePlugin({
       return null;
     };
 
+    const tsFiberEnvCache = new WeakMap<object, any>();
     const extractIslandFiberTurnTimestamp = (targetEl: HTMLElement): number | undefined => {
       try {
         const host: any = (targetEl as any).wrappedJSObject ?? targetEl;
@@ -919,7 +920,12 @@ export default definePlugin({
         let d = 0;
         let turnRefId = "";
         let relayEnv: any = null;
-        while (cur && d < 24) {
+        const visited: object[] = [];
+        while (cur && d < 400) {
+          if (typeof cur === "object") {
+            visited.push(cur);
+            if (!relayEnv && tsFiberEnvCache.has(cur)) relayEnv = tsFiberEnvCache.get(cur);
+          }
           const mp = cur.memoizedProps;
           if (mp && typeof mp === "object") {
             const rawIso =
@@ -930,16 +936,35 @@ export default definePlugin({
               const parsed = Date.parse(rawIso);
               if (Number.isFinite(parsed) && parsed > 0) return parsed;
             }
+            if (typeof mp.value?.timestampMs === "number" && Number.isFinite(mp.value.timestampMs) && mp.value.timestampMs > 0) {
+              return mp.value.timestampMs;
+            }
             if (!turnRefId && typeof mp.turnRef?.__id === "string") {
               turnRefId = mp.turnRef.__id;
             }
-            if (!relayEnv && mp.value && typeof mp.value === "object") {
-              const cand = mp.value.environment ?? (typeof mp.value.getStore === "function" ? mp.value : null);
-              if (cand && typeof cand.getStore === "function") relayEnv = cand;
+            if (!relayEnv) {
+              const candidates = [
+                mp.queryRef?.environment,
+                mp.initialQueryRef?.environment,
+                mp.environment,
+                mp.relayEnvironment,
+                mp.value?.environment,
+                mp.value,
+              ];
+              for (const c of candidates) {
+                if (c && typeof c === "object" && typeof c.getStore === "function") {
+                  relayEnv = c;
+                  break;
+                }
+              }
             }
           }
+          if (turnRefId && relayEnv) break;
           cur = cur.return;
           d++;
+        }
+        if (relayEnv) {
+          for (const f of visited) tsFiberEnvCache.set(f, relayEnv);
         }
         if (relayEnv && turnRefId) {
           const rec = relayEnv.getStore?.()?.getSource?.()?.get?.(turnRefId);

@@ -579,6 +579,7 @@ export default definePlugin({
     };
     const relayTrackedLive = new Set<string>();
     const staticChromeCache = new WeakMap<Element, { status: Status; sig: string; hide: boolean }>();
+    const rowFiberEnvCache = new WeakMap<object, any>();
 
     const readIslandRowRelayState = (row: Element): "running" | "waiting" | "failed" | "idle" | null => {
       try {
@@ -596,21 +597,41 @@ export default definePlugin({
         let isPendingProp = false;
         let convRefId = "";
         let relayEnv: any = null;
-        while (cur && depth < 24) {
+        const visited: object[] = [];
+        while (cur && depth < 400) {
+          if (typeof cur === "object") {
+            visited.push(cur);
+            if (!relayEnv && rowFiberEnvCache.has(cur)) relayEnv = rowFiberEnvCache.get(cur);
+          }
           const mp = cur.memoizedProps;
           if (mp && typeof mp === "object") {
             if (mp.isPending === true) isPendingProp = true;
             if (!convRefId && mp.conversation && typeof mp.conversation === "object" && typeof mp.conversation.__id === "string") {
               convRefId = mp.conversation.__id;
             }
-            if (!relayEnv && mp.value && typeof mp.value === "object") {
-              const cand = mp.value.environment ?? (typeof mp.value.getStore === "function" ? mp.value : null);
-              if (cand && typeof cand.getStore === "function") relayEnv = cand;
+            if (!relayEnv) {
+              const candidates = [
+                mp.queryRef?.environment,
+                mp.initialQueryRef?.environment,
+                mp.environment,
+                mp.relayEnvironment,
+                mp.value?.environment,
+                mp.value,
+              ];
+              for (const c of candidates) {
+                if (c && typeof c === "object" && typeof c.getStore === "function") {
+                  relayEnv = c;
+                  break;
+                }
+              }
             }
           }
           if (convRefId && relayEnv) break;
           cur = cur.return;
           depth++;
+        }
+        if (relayEnv) {
+          for (const f of visited) rowFiberEnvCache.set(f, relayEnv);
         }
         if (relayEnv && convRefId) {
           const rec = relayEnv.getStore?.()?.getSource?.()?.get?.(convRefId);

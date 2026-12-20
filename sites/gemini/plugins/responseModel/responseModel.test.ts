@@ -755,5 +755,46 @@ describe("ResponseModel plugin with running subagents", () => {
     expect(histResp.querySelector(".ggpp-reply-model")?.textContent).toBe("3.5 Flash-Lite");
     expect(getReplyModel("r_8899aabbccddeeff")?.modelName).toBe("3.5 Flash-Lite");
     expect(getReplyModel("rc_1122334455667788")?.modelName).toBe("3.5 Flash-Lite");
+
+    // Deep production Neon Island fiber hierarchy (d=46 queryRef.environment / d=260 RelayEnvironmentProvider)
+    clearModelStoreForTest();
+    const deepTurnId = `grf1.${Buffer.from("\x08\x01\x12\x12r_deep112233445566", "binary").toString("base64")}`;
+    const deepRecords: Record<string, any> = {
+      [deepTurnId]: {
+        __typename: "assistant_lamda_ClientConversationTurn",
+        id: deepTurnId,
+        response: { __ref: `client:${deepTurnId}:response` },
+      },
+      [`client:${deepTurnId}:response`]: {
+        __typename: "assistant_lamda_ClientSavedGenerateResponse",
+        selectedResponseId: "rc_878cc1b6e76f0c23",
+        modelAttributionName: "4 Hydrogen",
+        responseBardModeId: "cf41b0e0dd7d53e5",
+      },
+    };
+    const deepEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          getRecordIDs: () => Object.keys(deepRecords),
+          get: (id: string) => deepRecords[id],
+        }),
+      }),
+    };
+    const deepResp = makeIslandResponse({ turnId: "r_deep112233445566", withActionBar: true });
+    const deepBar = deepResp.querySelector("[data-testid='chat-response-action-bar']")!;
+    let rootNode: any = { memoizedProps: { queryRef: { environment: deepEnv } }, return: null };
+    for (let i = 0; i < 65; i++) {
+      rootNode = { memoizedProps: {}, return: rootNode };
+    }
+    (deepBar as any).__reactFiber$deep = {
+      memoizedProps: {},
+      return: {
+        memoizedProps: {
+          turnRef: { __id: deepTurnId, response: { __id: `client:${deepTurnId}:response` } },
+        },
+        return: rootNode,
+      },
+    };
+    expect(extractIslandRelayModelInfo(deepResp as unknown as Element)?.modelName).toBe("4 Hydrogen");
   });
 });
