@@ -1,3 +1,8 @@
+## 0.2.218
+
+- **CollapseConnectors (New Plugin — Auto-Collapse `Installed` & `All` Groups on Connectors Page)**:
+  - Automatically collapse the `Installed (N)` (`ACTIVE`) and `All (N)` (`ALL`) connector sections on `/customize/connectors` while keeping `Custom MCP` (`CUSTOM_APPS`) immediately visible at the top, with zero extra React fiber child nodes (`::after` animated disclosure chevron, keyboard & mouse click-to-toggle headers, per-group settings, automatic temporary expansion while typing in `Search`, and strict isolation from `Discover` and `Skills`).
+
 ## 0.2.217
 
 - **ResponseModel, ChatListStatus & MessageTimestamps (Deep Neon Island Fiber Relay Environment Resolution & Ancestor WeakMap Cache)**:
