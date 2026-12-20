@@ -873,7 +873,85 @@ export default definePlugin({
         if (rHex) return `r_${rHex}`;
       }
 
-      return normalizeCandidate(respEl.id);
+      const directHit = normalizeCandidate(respEl.id);
+      if (directHit) return directHit;
+
+      // Neon Island React fiber fallback (`turnIdOverride` / `currentTurnIdentifiers.requestId`).
+      try {
+        const host: any = (respEl as any).wrappedJSObject ?? respEl;
+        for (const k of Object.keys(host)) {
+          if (!k.startsWith("__reactFiber$") && !k.startsWith("__reactInternalInstance$")) continue;
+          let cur = host[k];
+          let d = 0;
+          while (cur && d < 20) {
+            const mp = cur.memoizedProps;
+            if (mp && typeof mp === "object") {
+              const fiberHit =
+                normalizeCandidate(mp.turnIdOverride) ??
+                normalizeCandidate(mp.turnRef?.currentTurnIdentifiers?.requestId) ??
+                normalizeCandidate(mp.turn?.identity?.requestId) ??
+                normalizeCandidate(mp.turn?.identity?.responseId);
+              if (fiberHit) return fiberHit;
+            }
+            cur = cur.return;
+            d++;
+          }
+          break;
+        }
+      } catch {
+        /* ignore Xray / test stubs */
+      }
+      return null;
+    };
+
+    const extractIslandFiberTurnTimestamp = (targetEl: HTMLElement): number | undefined => {
+      try {
+        const host: any = (targetEl as any).wrappedJSObject ?? targetEl;
+        let fiber: any = null;
+        for (const k of Object.keys(host)) {
+          if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
+            fiber = host[k];
+            break;
+          }
+        }
+        if (!fiber) return undefined;
+        let cur = fiber;
+        let d = 0;
+        let turnRefId = "";
+        let relayEnv: any = null;
+        while (cur && d < 24) {
+          const mp = cur.memoizedProps;
+          if (mp && typeof mp === "object") {
+            const rawIso =
+              (typeof mp.turnRef?.timestamp === "string" && mp.turnRef.timestamp) ||
+              (typeof mp.turn?.timestamp === "string" && mp.turn.timestamp) ||
+              "";
+            if (rawIso) {
+              const parsed = Date.parse(rawIso);
+              if (Number.isFinite(parsed) && parsed > 0) return parsed;
+            }
+            if (!turnRefId && typeof mp.turnRef?.__id === "string") {
+              turnRefId = mp.turnRef.__id;
+            }
+            if (!relayEnv && mp.value && typeof mp.value === "object") {
+              const cand = mp.value.environment ?? (typeof mp.value.getStore === "function" ? mp.value : null);
+              if (cand && typeof cand.getStore === "function") relayEnv = cand;
+            }
+          }
+          cur = cur.return;
+          d++;
+        }
+        if (relayEnv && turnRefId) {
+          const rec = relayEnv.getStore?.()?.getSource?.()?.get?.(turnRefId);
+          if (rec && typeof rec.timestamp === "string") {
+            const parsed = Date.parse(rec.timestamp);
+            if (Number.isFinite(parsed) && parsed > 0) return parsed;
+          }
+        }
+      } catch {
+        /* ignore Xray / test stubs */
+      }
+      return undefined;
     };
 
     type FallbackBundle = {
@@ -1735,6 +1813,9 @@ export default definePlugin({
             persistToInfo(t);
           }
         }
+      }
+      if (!t) {
+        t = extractIslandFiberTurnTimestamp(el);
       }
       if (!t || (ctx.settings.hideOwnMessages && isUser)) {
         if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");

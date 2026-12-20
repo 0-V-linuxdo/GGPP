@@ -1,3 +1,18 @@
+## 0.2.216
+
+- **ResponseModel & NetHook (Neon Island GraphQL / Relay Per-Reply Model Attribution & Persistent Cache)**:
+  - Extend `netHook.ts` to capture Neon Island GraphQL query and streaming endpoints (`/_/BardChatUi/graphql/.../executeQuery`, `ExecuteGraphqlHttp`, `/v1/executeGraphqlStream`), raise stream capture limit to 8 MB with incremental mid-stream and error-path parsing, and extract bare-hex GraphQL conversation IDs (`conversationId`, `oxygen_turn:<cid>:<rid>`) alongside legacy `c_<hex>`.
+  - Add `parseGraphqlModelsPayload()` and multi-alias ID resolution (`r_<hex>`, `rc_<hex>`, `oxygen_turn:<cid>:<hex>`, `grf1.<base64>`) in `parseModelInfo.ts`, plus a bounded persistent `localStorage` LRU cache (`ggpp:responseModel:cache:v1`, 600 confirmed replies / 96 catalog modes).
+  - Add `extractIslandRelayModelInfo()` in `responseModel/index.ts` reading Neon Island React fibers and Relay `RecordSource` (`assistant_lamda_ClientSavedGenerateResponse.modelAttributionName`, `responseBardModeId`, `assistant_lamda_ClientBardModeConfig` catalog, and `turn.thinking.modelName`), hydrating SSR/preloaded/cached historical turns without needing legacy `batchexecute` RPCs and upgrading inferred picker badges automatically.
+- **ChatListStatus & Gemini Adapter (Live Generating Spinner Override Over Stale Red Flags & Instant Sync)**:
+  - Exempt `s === "live"` from static flag/dot/goal-badge suppression (`hide = rowHasNativeGeneratingSpinner(row)` while generating) and suppress stale native `needs-input` red flags (`outlined_flag` / `#ef4444` SVG) and unread dots via `[data-ggpp-cls-live="1"]` / `[data-ggpp-cls-stale-flag="1"]` while active MCP/tool turns are running.
+  - Subscribe `ChatListStatus` directly to `gemini:generating` and `gemini:send`, attach a scoped `MutationObserver` on `gemini.SEL.sidenav`, sync background `clientIsPending` / `CLIENT_CONVERSATION_STATE_RUNNING` from Neon Island Relay fibers, and remove the overbroad trailing-box geometry fallback in `rowHasNativeFlag()`.
+  - Broaden `SEL.stop` (`[data-testid='stop-button']`, `[icon='stop']`, `[fonticon='stop']`) and `SEL.conversationLink` / `findSidebarRowForConversation()` (`[data-conversation-id]`, `/chat/`).
+- **MessageTimestamps, BetterQueue & ResponseTimer (Cross-Plugin GraphQL / Multi-Step Tool Turn Sweep)**:
+  - Add Neon Island React fiber / Relay `turnRef.timestamp` (`extractIslandFiberTurnTimestamp()`) and `turnIdOverride` / `requestId` fallback in `MessageTimestamps` so historical and cross-device conversations display accurate server turn timestamps.
+  - Upgrade `BetterQueue` auto-drain and send checks from DOM-only `replying()` to `isReplyingNow()` so queued items never fire prematurely across multi-step MCP/tool turns or active background reply streams.
+  - Normalize `c_` vs bare-hex conversation IDs in `ResponseTimer` (`bucketOf`, `findSidebarRow`, `gemini:response-elsewhere`) and debounce `gemini:generating(false)` teardown on multi-second / visibly-active turns so inter-step MCP/tool pauses never reset elapsed time.
+
 ## 0.2.215
 
 - **RecentTopics / Chat Switcher (Remove Redundant Top Decorative Bars)**:

@@ -8,7 +8,14 @@ import {
   recordModelCapture,
   resolveModelLabel,
 } from "./parseModelInfo";
-import { extractDomModelInfo, extractPickerModelName, placeModelBadge, responseIdOfElement, responseModelDef } from "./index";
+import {
+  extractDomModelInfo,
+  extractIslandRelayModelInfo,
+  extractPickerModelName,
+  placeModelBadge,
+  responseIdOfElement,
+  responseModelDef,
+} from "./index";
 
 beforeEach(() => {
   clearModelStoreForTest();
@@ -611,5 +618,142 @@ describe("ResponseModel plugin with running subagents", () => {
       "ggpp-reply-model",
       "spacer",
     ]);
+  });
+
+  test("parses Neon Island GraphQL executeQuery & chunked executeGraphqlStream payloads and aliases rc_/oxygen_turn/grf1 IDs", () => {
+    const grf1Id = `grf1.${Buffer.from("\x08\x01\x12\x12r_f7235ebfd94a22c4", "binary").toString("base64")}`;
+    const gqlQueryResp = JSON.stringify({
+      data: {
+        viewer: {
+          bardModeConfigs: [
+            { id: "56fdd199312815e2", fullModeName: "4 Hydrogen", titleForPicker: "Hydrogen" },
+            { id: "cf41b0e0dd7d53e5", fullModeName: "4 Carbon", titleForPicker: "Carbon" },
+          ],
+        },
+        conversation: {
+          turns: {
+            edges: [
+              {
+                node: {
+                  __typename: "assistant_lamda_ClientConversationTurn",
+                  id: grf1Id,
+                  oxygenTurn: { id: "oxygen_turn:557e078cb4736ca1:f7235ebfd94a22c4" },
+                  currentTurnIdentifiers: { conversationId: "557e078cb4736ca1", requestId: "r_f7235ebfd94a22c4" },
+                  response: {
+                    __typename: "assistant_lamda_ClientSavedGenerateResponse",
+                    selectedResponseId: "rc_d30dae196b21d366",
+                    modelAttributionName: "4 Hydrogen",
+                    responseBardModeId: "56fdd199312815e2",
+                  },
+                },
+              },
+            ],
+          },
+        },
+      },
+    });
+
+    const parsed = parseModelsFromResponse(
+      "https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery",
+      gqlQueryResp,
+    );
+    expect(parsed.catalog).toEqual([
+      ["56fdd199312815e2", "4 Hydrogen"],
+      ["cf41b0e0dd7d53e5", "4 Carbon"],
+    ]);
+    recordModelCapture(parsed);
+
+    expect(getReplyModel("r_f7235ebfd94a22c4")?.modelName).toBe("4 Hydrogen");
+    expect(getReplyModel("rc_d30dae196b21d366")?.modelName).toBe("4 Hydrogen");
+    expect(normalizeResponseId("oxygen_turn:557e078cb4736ca1:f7235ebfd94a22c4")).toBe("r_f7235ebfd94a22c4");
+    expect(normalizeResponseId("rc_d30dae196b21d366")).toBe("rc_d30dae196b21d366");
+
+    // Multi-object NDJSON / chunked executeGraphqlStream payload
+    const streamBody =
+      `${JSON.stringify({ data: { streamTurn: { requestId: "r_1234567890abcdef", response: { selectedResponseId: "rc_abcdef1234567890", responseBardModeId: "cf41b0e0dd7d53e5" } } } })}\n` +
+      `${JSON.stringify({ data: { streamTurn: { requestId: "r_1234567890abcdef", response: { selectedResponseId: "rc_abcdef1234567890", modelAttributionName: "3.5 Flash-Lite" } } } })}\n`;
+    const streamParsed = parseModelsFromResponse("https://gemini.google.com/v1/executeGraphqlStream", streamBody);
+    recordModelCapture(streamParsed);
+    expect(getReplyModel("r_1234567890abcdef")?.modelName).toBe("3.5 Flash-Lite");
+    expect(getReplyModel("rc_abcdef1234567890")?.modelName).toBe("3.5 Flash-Lite");
+  });
+
+  test("extractIslandRelayModelInfo hydrates historical SSR/Relay turns and upgrades inferred picker badges without batchexecute", () => {
+    const turnStoreId = `grf1.${Buffer.from("\x08\x01\x12\x12r_8899aabbccddeeff", "binary").toString("base64")}`;
+    const relayRecords: Record<string, any> = {
+      "mode:carbon": {
+        __typename: "assistant_lamda_ClientBardModeConfig",
+        id: "cf41b0e0dd7d53e5",
+        fullModeName: "4 Carbon",
+        titleForPicker: "Carbon",
+      },
+      [turnStoreId]: {
+        __typename: "assistant_lamda_ClientConversationTurn",
+        id: turnStoreId,
+        oxygenTurn: { __ref: "oxygen_turn:032c92c1d85e5dbc:8899aabbccddeeff" },
+        currentTurnIdentifiers: { __ref: "ct:1" },
+        response: { __ref: "resp:1" },
+      },
+      "ct:1": {
+        conversationId: "032c92c1d85e5dbc",
+        requestId: "r_8899aabbccddeeff",
+      },
+      "resp:1": {
+        __typename: "assistant_lamda_ClientSavedGenerateResponse",
+        selectedResponseId: "rc_1122334455667788",
+        modelAttributionName: "3.5 Flash-Lite",
+        responseBardModeId: "cf41b0e0dd7d53e5",
+      },
+    };
+    const relayEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          getRecordIDs: () => Object.keys(relayRecords),
+          get: (id: string) => relayRecords[id],
+        }),
+      }),
+    };
+
+    const userEl = new FakeElement("section", { "data-test-id": "user-query" }, "Hello");
+    const histResp = makeIslandResponse({ turnId: "r_8899aabbccddeeff", withActionBar: true });
+    const bar = histResp.querySelector("[data-testid='chat-response-action-bar']")!;
+
+    // Pre-seed an inferred picker fallback ("4 Neon") to verify Relay truth upgrades it to "3.5 Flash-Lite"
+    recordModelCapture({
+      catalog: [],
+      replies: [{ responseId: "r_8899aabbccddeeff", modelName: "4 Neon", inferred: true }],
+    });
+
+    (bar as any).__reactFiber$test = {
+      memoizedProps: {},
+      return: {
+        memoizedProps: { turnRef: { __id: turnStoreId } },
+        return: {
+          memoizedProps: { turnIdOverride: "r_8899aabbccddeeff" },
+          return: {
+            memoizedProps: { value: { environment: relayEnv } },
+            return: null,
+          },
+        },
+      },
+    };
+
+    const directInfo = extractIslandRelayModelInfo(histResp as unknown as Element);
+    expect(directInfo?.modelName).toBe("3.5 Flash-Lite");
+    expect(directInfo?.inferred).toBe(false);
+
+    bootPlugin({
+      pickerLabel: "4 Neon",
+      isGenerating: () => false,
+      messages: () => [
+        { role: "user", el: userEl },
+        { role: "model", el: histResp },
+      ],
+      responses: () => [histResp],
+    });
+
+    expect(histResp.querySelector(".ggpp-reply-model")?.textContent).toBe("3.5 Flash-Lite");
+    expect(getReplyModel("r_8899aabbccddeeff")?.modelName).toBe("3.5 Flash-Lite");
+    expect(getReplyModel("rc_1122334455667788")?.modelName).toBe("3.5 Flash-Lite");
   });
 });

@@ -23,14 +23,46 @@ export interface ModelCaptureResult {
 export type ModelLabelFormat = "name" | "used" | "slug";
 
 const HEX_ID = /^[0-9a-f]{12,}$/i;
-const RESP_ID = /r_([0-9a-f]{8,})/i;
+const RESP_ID = /(?:^|[^a-z0-9])(r|rc)_([0-9a-f]{8,})/i;
+const LEGACY_CONCAT_RESP_ID = /r_([0-9a-f]{8,})/i;
+const OXYGEN_TURN_ID = /oxygen_turn:[0-9a-f]+:([0-9a-f]{8,})/i;
 const BARE_HEX = /^([0-9a-f]{12,})$/i;
+
+export function extractIdsFromGrf1(raw: string | null | undefined): string[] {
+  if (!raw || typeof raw !== "string") return [];
+  const idx = raw.indexOf("grf1.");
+  if (idx < 0) return [];
+  const token = raw.slice(idx + 5).split(/[^A-Za-z0-9_-]/)[0];
+  if (!token) return [];
+  try {
+    const b64 = token.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+    const decoded = typeof atob === "function" ? atob(padded) : Buffer.from(padded, "base64").toString("latin1");
+    const hits: string[] = [];
+    for (const m of decoded.matchAll(/(?:r|rc)_([0-9a-f]{8,})/gi)) {
+      const id = `${m[0].toLowerCase().startsWith("rc_") ? "rc" : "r"}_${m[1].toLowerCase()}`;
+      if (!hits.includes(id)) hits.push(id);
+    }
+    return hits;
+  } catch {
+    return [];
+  }
+}
 
 export function normalizeResponseId(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const s = String(raw).trim();
+  if (!s) return null;
+  const ox = s.match(OXYGEN_TURN_ID);
+  if (ox) return `r_${ox[1].toLowerCase()}`;
   const m = s.match(RESP_ID);
-  if (m) return `r_${m[1].toLowerCase()}`;
+  if (m) return `${m[1].toLowerCase()}_${m[2].toLowerCase()}`;
+  const legacy = s.match(LEGACY_CONCAT_RESP_ID);
+  if (legacy) return `r_${legacy[1].toLowerCase()}`;
+  if (s.includes("grf1.")) {
+    const grfHit = extractIdsFromGrf1(s)[0];
+    if (grfHit) return grfHit;
+  }
   const b = s.match(BARE_HEX);
   if (b) return `r_${b[1].toLowerCase()}`;
   return null;
@@ -153,6 +185,172 @@ export function parseStreamModels(body: string): ReplyModelInfo[] {
   return out;
 }
 
+export function extractGraphqlJsonObjects(body: string): unknown[] {
+  if (!body || typeof body !== "string") return [];
+  const clean = body.replace(/^\)\]\}'\s*/, "").trim();
+  if (!clean) return [];
+  try {
+    const parsed = JSON.parse(clean);
+    return Array.isArray(parsed) ? parsed : [parsed];
+  } catch {
+    /* fall through to streaming / chunked top-level object scan */
+  }
+  const out: unknown[] = [];
+  let depth = 0;
+  let start = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+    if (ch === "{") {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (ch === "}") {
+      if (depth > 0) {
+        depth--;
+        if (depth === 0 && start >= 0) {
+          const slice = clean.slice(start, i + 1);
+          start = -1;
+          try {
+            out.push(JSON.parse(slice));
+          } catch {
+            /* ignore malformed fragment */
+          }
+        }
+      }
+    }
+  }
+  return out;
+}
+
+export function parseGraphqlModelsPayload(body: string): ModelCaptureResult {
+  const replies: ReplyModelInfo[] = [];
+  const catalog: Array<[string, string]> = [];
+  const seenCatalog = new Set<string>();
+  const roots = extractGraphqlJsonObjects(body);
+  if (!roots.length) return { replies, catalog };
+
+  const pushReplyIds = (ids: Iterable<string>, modelName?: string, modelId?: string, modelSlug?: string) => {
+    if (!modelName && !modelId && !modelSlug) return;
+    for (const rawId of ids) {
+      const rid = normalizeResponseId(rawId);
+      if (!rid) continue;
+      replies.push({ responseId: rid, modelName, modelId, modelSlug });
+    }
+  };
+
+  const stack: unknown[] = [...roots];
+  let steps = 0;
+  while (stack.length && steps < 25_000) {
+    steps++;
+    const cur = stack.pop();
+    if (!cur || typeof cur !== "object") continue;
+    if (Array.isArray(cur)) {
+      for (let i = cur.length - 1; i >= 0; i--) {
+        if (cur[i] && typeof cur[i] === "object") stack.push(cur[i]);
+      }
+      continue;
+    }
+    const obj = cur as Record<string, any>;
+
+    // 1. Catalog entry (`bardModeConfigs` item or `assistant_lamda_ClientBardModeConfig`)
+    if (
+      typeof obj.id === "string" &&
+      HEX_ID.test(obj.id) &&
+      (typeof obj.fullModeName === "string" ||
+        typeof obj.modeName === "string" ||
+        typeof obj.titleForPicker === "string" ||
+        (obj.__typename === "assistant_lamda_ClientBardModeConfig" && typeof obj.title === "string"))
+    ) {
+      const key = obj.id.trim().toLowerCase();
+      const label =
+        cleanShortString(obj.fullModeName) ??
+        cleanShortString(obj.modeName) ??
+        cleanShortString(obj.titleForPicker) ??
+        cleanShortString(obj.title);
+      if (label && !HEX_ID.test(label) && !seenCatalog.has(key)) {
+        seenCatalog.add(key);
+        catalog.push([key, label]);
+      }
+    }
+
+    // 2. Turn object with nested `response` (`assistant_lamda_ClientConversationTurn` / GraphQL turn node)
+    const resp = obj.response && typeof obj.response === "object" && !Array.isArray(obj.response) ? obj.response : null;
+    if (resp) {
+      const modelName = cleanShortString(resp.modelAttributionName) ?? cleanShortString(resp.modelName);
+      const rawBardModeId = [resp.responseBardModeId, obj.request?.bardModeId].find(
+        (v) => typeof v === "string" && HEX_ID.test(v),
+      ) as string | undefined;
+      const modelId = rawBardModeId?.toLowerCase();
+      if (modelName || modelId) {
+        const candidateIds = new Set<string>();
+        const addIf = (v: unknown) => {
+          if (typeof v === "string" && v) {
+            const norm = normalizeResponseId(v);
+            if (norm) candidateIds.add(norm);
+          }
+        };
+        addIf(obj.currentTurnIdentifiers?.requestId);
+        addIf(obj.requestId);
+        addIf(obj.turnId);
+        addIf(obj.oxygenTurn?.id);
+        addIf(obj.oxygenTurn?.oxTurnId);
+        if (typeof obj.id === "string") {
+          for (const gid of extractIdsFromGrf1(obj.id)) candidateIds.add(gid);
+        }
+        addIf(resp.selectedResponseId);
+        if (Array.isArray(resp.modelResponses)) {
+          for (const mr of resp.modelResponses) addIf(mr?.responseId);
+        }
+        pushReplyIds(candidateIds, modelName, modelId);
+      }
+    }
+
+    // 3. Direct response / streaming event object carrying `modelAttributionName` or `responseBardModeId`
+    if (typeof obj.modelAttributionName === "string" || typeof obj.responseBardModeId === "string") {
+      const modelName = cleanShortString(obj.modelAttributionName);
+      const modelId =
+        typeof obj.responseBardModeId === "string" && HEX_ID.test(obj.responseBardModeId)
+          ? obj.responseBardModeId.toLowerCase()
+          : undefined;
+      if (modelName || modelId) {
+        const directIds = new Set<string>();
+        for (const v of [obj.requestId, obj.turnId, obj.selectedResponseId, obj.responseId, obj.id]) {
+          if (typeof v === "string" && v) {
+            const norm = normalizeResponseId(v);
+            if (norm) directIds.add(norm);
+          }
+        }
+        if (Array.isArray(obj.modelResponses)) {
+          for (const mr of obj.modelResponses) {
+            if (typeof mr?.responseId === "string") {
+              const norm = normalizeResponseId(mr.responseId);
+              if (norm) directIds.add(norm);
+            }
+          }
+        }
+        pushReplyIds(directIds, modelName, modelId);
+      }
+    }
+
+    for (const val of Object.values(obj)) {
+      if (val && typeof val === "object") stack.push(val);
+    }
+  }
+
+  return { replies, catalog };
+}
+
 export function parseModelsFromResponse(url: string, body: string): ModelCaptureResult {
   const replies: ReplyModelInfo[] = [];
   const catalog: Array<[string, string]> = [];
@@ -171,6 +369,10 @@ export function parseModelsFromResponse(url: string, body: string): ModelCapture
       else if (rpcid === "otAQ7b") catalog.push(...parseModelCatalogPayload(payload));
     }
     return { replies, catalog };
+  }
+
+  if (/\/graphql\/|ExecuteGraphqlHttp|executeGraphqlStream/i.test(url)) {
+    return parseGraphqlModelsPayload(body);
   }
 
   if (/StreamGenerate|processSession/i.test(url)) {
@@ -192,17 +394,92 @@ export function resolveModelLabel(
   return name;
 }
 
-// Shared module-level cache so captures arriving before SiteReady are never lost.
+// Shared module-level cache (backed by bounded localStorage LRU) so captures survive reloads & SPA cache hits.
+const PERSIST_KEY = "ggpp:responseModel:cache:v1";
+const MAX_PERSISTED_REPLIES = 600;
+const MAX_PERSISTED_CATALOG = 96;
 const replyMap = new Map<string, ReplyModelInfo>();
 const catalogMap = new Map<string, string>();
+let storageHydrated = false;
+let persistTimer: ReturnType<typeof setTimeout> | null = null;
+
+function hydrateModelStoreOnce(): void {
+  if (storageHydrated) return;
+  storageHydrated = true;
+  try {
+    if (typeof localStorage === "undefined" || typeof localStorage?.getItem !== "function") return;
+    const raw = localStorage.getItem(PERSIST_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as {
+      catalog?: Array<[string, string]>;
+      replies?: ReplyModelInfo[];
+    };
+    if (Array.isArray(parsed?.catalog)) {
+      for (const pair of parsed.catalog) {
+        if (Array.isArray(pair) && typeof pair[0] === "string" && typeof pair[1] === "string") {
+          const k = pair[0].toLowerCase();
+          if (!catalogMap.has(k)) catalogMap.set(k, pair[1]);
+        }
+      }
+    }
+    if (Array.isArray(parsed?.replies)) {
+      for (const item of parsed.replies) {
+        const rid = normalizeResponseId(item?.responseId);
+        if (!rid || item?.inferred) continue;
+        if (!replyMap.has(rid)) {
+          replyMap.set(rid, {
+            responseId: rid,
+            modelName: cleanShortString(item.modelName),
+            modelSlug: cleanShortString(item.modelSlug),
+            modelId: typeof item.modelId === "string" ? item.modelId.toLowerCase() : undefined,
+            inferred: false,
+          });
+        }
+      }
+    }
+  } catch {
+    /* ignore storage errors */
+  }
+}
+
+function schedulePersistModelStore(): void {
+  if (persistTimer !== null) return;
+  if (typeof localStorage === "undefined" || typeof localStorage?.setItem !== "function") return;
+  persistTimer = setTimeout(() => {
+    persistTimer = null;
+    try {
+      const confirmedReplies: ReplyModelInfo[] = [];
+      for (const info of replyMap.values()) {
+        if (!info.inferred && (info.modelName || info.modelId || info.modelSlug)) {
+          confirmedReplies.push(info);
+        }
+      }
+      const trimmedReplies =
+        confirmedReplies.length > MAX_PERSISTED_REPLIES
+          ? confirmedReplies.slice(confirmedReplies.length - MAX_PERSISTED_REPLIES)
+          : confirmedReplies;
+      const catalogEntries = [...catalogMap.entries()];
+      const trimmedCatalog =
+        catalogEntries.length > MAX_PERSISTED_CATALOG
+          ? catalogEntries.slice(catalogEntries.length - MAX_PERSISTED_CATALOG)
+          : catalogEntries;
+      localStorage.setItem(PERSIST_KEY, JSON.stringify({ catalog: trimmedCatalog, replies: trimmedReplies }));
+    } catch {
+      /* ignore quota / sandbox errors */
+    }
+  }, 250);
+}
 
 export function recordModelCapture(capture: ModelCaptureResult): boolean {
+  hydrateModelStoreOnce();
   let changed = false;
+  let persistableChanged = false;
   for (const [id, name] of capture.catalog ?? []) {
     const key = id.toLowerCase();
     if (catalogMap.get(key) !== name) {
       catalogMap.set(key, name);
       changed = true;
+      persistableChanged = true;
     }
   }
   for (const item of capture.replies ?? []) {
@@ -225,23 +502,38 @@ export function recordModelCapture(capture: ModelCaptureResult): boolean {
       prev.modelId !== merged.modelId ||
       prev.inferred !== merged.inferred
     ) {
+      if (prev) replyMap.delete(rid);
       replyMap.set(rid, merged);
       changed = true;
+      if (!merged.inferred) persistableChanged = true;
     }
   }
+  if (persistableChanged) schedulePersistModelStore();
   return changed;
 }
 
 export function getReplyModel(responseId: string | null | undefined): ReplyModelInfo | undefined {
+  hydrateModelStoreOnce();
   const rid = normalizeResponseId(responseId);
   return rid ? replyMap.get(rid) : undefined;
 }
 
 export function getModelCatalog(): ReadonlyMap<string, string> {
+  hydrateModelStoreOnce();
   return catalogMap;
 }
 
 export function clearModelStoreForTest() {
+  if (persistTimer !== null) {
+    clearTimeout(persistTimer);
+    persistTimer = null;
+  }
+  storageHydrated = true;
   replyMap.clear();
   catalogMap.clear();
+  try {
+    localStorage?.removeItem?.(PERSIST_KEY);
+  } catch {
+    /* ignore */
+  }
 }

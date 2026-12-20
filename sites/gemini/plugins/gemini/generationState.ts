@@ -803,6 +803,17 @@ export function findSidebarRowForConversation(
   if (!id || rows.length === 0) return null;
   const normId = normalizeConversationId(id);
   for (const row of rows) {
+    try {
+      const directConvId =
+        row.getAttribute?.("data-conversation-id") ||
+        row.querySelector?.("[data-conversation-id]")?.getAttribute?.("data-conversation-id") ||
+        "";
+      if (directConvId && normId && normalizeConversationId(directConvId) === normId) {
+        return row;
+      }
+    } catch {
+      /* stub */
+    }
     let href = "";
     try {
       const link =

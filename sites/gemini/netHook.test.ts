@@ -2,7 +2,12 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { resolveNetHookUrl, resolveNetHookWindow, shouldInspectFetchBody } from "./netHook";
+import {
+  extractConversationIdsFromPayload,
+  resolveNetHookUrl,
+  resolveNetHookWindow,
+  shouldInspectFetchBody,
+} from "./netHook";
 
 test("resolveNetHookWindow returns a global object without throwing in non-DOM test env", () => {
   const w = resolveNetHookWindow();
@@ -40,4 +45,28 @@ test("resolveNetHookUrl resolves relative Island UI batchexecute/StreamGenerate 
   const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "netHook.ts"), "utf8");
   expect(src).toContain("if ((e || requestId || captureModels) && p && typeof p.then === \"function\")");
   expect(src).toContain("const url = resolveNetHookUrl(String(input?.url ?? input));");
+});
+
+test("Neon Island GraphQL endpoints and conversation ID payloads are recognized by netHook", () => {
+  expect(
+    shouldInspectFetchBody(
+      "https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery",
+    ),
+  ).toBe(true);
+  expect(
+    shouldInspectFetchBody(
+      "https://gemini.google.com/$rpc/gdm.geminiapp.hydrofoil.omakase.OmakaseGateway/ExecuteGraphqlHttp",
+    ),
+  ).toBe(true);
+  expect(shouldInspectFetchBody("https://gemini.google.com/v1/executeGraphqlStream", true)).toBe(true);
+
+  expect(
+    extractConversationIdsFromPayload(
+      JSON.stringify({
+        variables: { conversationId: "557e078cb4736ca1" },
+        oxygenTurn: { id: "oxygen_turn:032C92C1D85E5DBC:f7235ebfd94a22c4" },
+        legacy: "c_bc946bac5d3f4239",
+      }),
+    ),
+  ).toEqual(["bc946bac5d3f4239", "557e078cb4736ca1", "032c92c1d85e5dbc"]);
 });

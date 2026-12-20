@@ -737,7 +737,7 @@ export default definePlugin({
           window.setTimeout(finish, 34);
         });
       try {
-        if (!replying() && m && wantedModel && wantedModel.toLowerCase() !== before.toLowerCase()) {
+        if (!isReplyingNow() && m && wantedModel && wantedModel.toLowerCase() !== before.toLowerCase()) {
           switchedModel = await m.pickByName(wantedModel);
           if (switchedModel) await sleep(250);
         }
@@ -891,7 +891,7 @@ export default definePlugin({
         }
 
         const ready = () =>
-          editorHasExpectedText() && (immediate ? canClickSend() : canClickSend() && !replying());
+          editorHasExpectedText() && (immediate ? canClickSend() : canClickSend() && !isReplyingNow());
         let clicked = false;
         let hadEditorText = false;
         let hadAttachments = false;
@@ -899,13 +899,13 @@ export default definePlugin({
         let restoredQuoteSnap = "";
         let prevCount = 0;
         let prevLastUser: HTMLElement | null = null;
-        let wasReplying = replying();
+        let wasReplying = isReplyingNow();
 
         const isReady = await until(ready, files.length ? 15000 : 3500);
         const canEnterFallback =
           !isReady &&
           editorHasExpectedText() &&
-          (immediate || !replying()) &&
+          (immediate || !isReplyingNow()) &&
           !!gemini.editor()?.matches?.("[data-lexical-editor='true'], [enterkeyhint='send']");
 
         if (isReady || canEnterFallback) {
@@ -937,7 +937,7 @@ export default definePlugin({
           const prevUsers = contentUsers();
           prevCount = prevUsers.length;
           prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
-          wasReplying = replying();
+          wasReplying = isReplyingNow();
           hadEditorText = !!gemini.editorText().trim();
           hadAttachments = files.length > 0 && composerHasAttachments();
           restoredQuoteSnap = nativeQuoteRestored ? (readComposerNativeQuote(gemini.composer()) ?? "") : "";
@@ -975,12 +975,12 @@ export default definePlugin({
             attachmentsCleared: hadAttachments && !composerHasAttachments(),
             quoteCleared: hadNativeQuote && !readComposerNativeQuote(gemini.composer()),
             wasReplying,
-            isReplying: replying(),
+            isReplying: isReplyingNow(),
           });
         };
 
         let started = clicked && (await until(checkAccepted, 1500));
-        if (!started && clicked && isLexicalEditor() && editorHasExpectedText() && (immediate || !replying())) {
+        if (!started && clicked && isLexicalEditor() && editorHasExpectedText() && (immediate || !isReplyingNow())) {
           // One-shot Lexical Enter fallback if initial send-button click fired before React synced prompt state.
           const ed = gemini.editor();
           if (ed) {
@@ -1093,7 +1093,7 @@ export default definePlugin({
       const ak = resolveKey(k);
       const allowEarlyCountdown = ctx.settings.sendCountdownOnReplyEnd !== false;
       const first = findNextAutoSendCandidate(list(ak), Date.now(), allowEarlyCountdown);
-      if (!first || paused.has(ak) || replying() || sending) return;
+      if (!first || paused.has(ak) || isReplyingNow() || sending) return;
       if (typeof first.sendAt === "number") {
         setList(ak, setItemCountdown(list(ak), first.id, undefined));
         void sendItem(ak, { ...first, sendAt: undefined });
@@ -1109,7 +1109,7 @@ export default definePlugin({
         !!findNextAutoSendCandidate(list(k), Date.now(), ctx.settings.sendCountdownOnReplyEnd !== false),
       isPaused: (k) => paused.has(k),
       isSending: () => sending,
-      isReplying: replying,
+      isReplying: isReplyingNow,
       pauseKey: (k) => {
         paused.add(k);
         render();
@@ -1406,7 +1406,7 @@ export default definePlugin({
           if (text === null) return;
           setList(k, updateItemText(list(k), it.id, text));
         }),
-        replying() &&
+        isReplyingNow() &&
           items.length > 1 &&
           i > 0 &&
           qIconBtn(["M12 19V8", "M7 13l5-5 5 5", "M5 5h14"], "Move to top (send next)", (e) => {
@@ -1488,7 +1488,7 @@ export default definePlugin({
     function render() {
       const k = key();
       const items = list(k);
-      const busy = replying();
+      const busy = isReplyingNow();
       const stalled = !!k && items.length > 0 && !busy && !sending;
       for (const { tray, slot, syncPos } of trays) {
         const empty = !items.length || !k;
@@ -1528,7 +1528,7 @@ export default definePlugin({
                   paused.delete(k);
                   render();
                   const first = findNextImmediateCandidate(list(k), Date.now()) ?? list(k)[0];
-                  if (first && (!replying() || wasCollapsedBusy)) void sendItem(k, first, { immediate: true });
+                  if (first && (!isReplyingNow() || wasCollapsedBusy)) void sendItem(k, first, { immediate: true });
                   else next(k);
                 },
                 "primary",

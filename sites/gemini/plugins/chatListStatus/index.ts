@@ -185,7 +185,7 @@ function containsGgppMark(el: Element): boolean {
 }
 
 /** Native spinner/flag/dot is a sibling of the pin inside a trailing status slot. */
-function rowHasExtraTrailingStatus(row: Element): boolean {
+function rowHasExtraTrailingStatus(row: Element, ignoreStaticFlagOrDot = false): boolean {
   let trails: Element[] = [];
   try {
     trails = [...row.querySelectorAll(".hovered-trailing-content, .trailing-slot-content, .trailing-content, remy-goal-status-badge")];
@@ -200,6 +200,7 @@ function rowHasExtraTrailingStatus(row: Element): boolean {
       const cls = classNameOf(child);
       if (/\bggpp-sb-check\b|\bggpp-cls\b/.test(cls)) continue;
       if (isPinIconHost(child) && !looksLikeGeneratingMark(child)) continue;
+      if (ignoreStaticFlagOrDot && isStaticFlagOrDotElement(child) && !looksLikeGeneratingMark(child)) continue;
       try {
         if (child.querySelector?.(MENU_SEL) && !looksLikeGeneratingMark(child)) continue;
       } catch {
@@ -289,7 +290,7 @@ function looksLikeTrailingRing(el: Element, hostBox: DOMRect): boolean {
 export function rowHasNativeGeneratingSpinner(row: ParentNode): boolean {
   const host = row as Element;
   if (rowShowsNativeSpinner(host)) return true;
-  if (rowHasExtraTrailingStatus(host)) return true;
+  if (rowHasExtraTrailingStatus(host, true)) return true;
   for (const el of host.querySelectorAll(NATIVE_SIDEBAR_SPINNER_SEL)) {
     if (isShownStatus(el) && !isPinOnlyChrome(el) && !isMenuChrome(el)) return true;
   }
@@ -428,23 +429,45 @@ function hasRedFlagTint(el: Element): boolean {
   return false;
 }
 
+function isExplicitFlagNode(el: Element): boolean {
+  const label = `${el.getAttribute?.("data-mat-icon-name") || ""} ${el.getAttribute?.("fonticon") || ""} ${el.getAttribute?.("aria-label") || ""} ${el.getAttribute?.("title") || ""} ${el.textContent || ""}`.toLowerCase();
+  if (label.includes("flag") || label.includes("旗")) return true;
+  try {
+    if (el.matches?.(NATIVE_SIDEBAR_FLAG_SEL)) return true;
+  } catch {
+    /* stub */
+  }
+  try {
+    const d = [...(el.querySelectorAll?.("path") ?? [])].map((p) => p.getAttribute?.("d") || "").join(" ");
+    if (d && FLAG_PATH.test(d)) return true;
+  } catch {
+    /* stub */
+  }
+  return hasRedFlagTint(el);
+}
+
+function isStaticFlagOrDotElement(el: Element): boolean {
+  if (isExplicitFlagNode(el)) return true;
+  try {
+    if (el.matches?.(NATIVE_SIDEBAR_DOT_SEL)) return true;
+    if (el.querySelector?.(NATIVE_SIDEBAR_FLAG_SEL) || el.querySelector?.(NATIVE_SIDEBAR_DOT_SEL)) return true;
+    for (const sub of el.querySelectorAll?.("svg, mat-icon, .google-symbols, .lumi-symbols, span") ?? []) {
+      if (isExplicitFlagNode(sub)) return true;
+    }
+  } catch {
+    /* stub */
+  }
+  return isSolidDotStyle(el);
+}
+
 export function rowHasNativeFlag(row: ParentNode): boolean {
   const host = row as Element;
   for (const el of host.querySelectorAll(NATIVE_SIDEBAR_FLAG_SEL)) {
     if (isShownStatus(el) && !isPinChrome(el) && !isMenuChrome(el) && !el.closest(".ggpp-cls")) return true;
   }
-  const box = typeof host.getBoundingClientRect === "function" ? host.getBoundingClientRect() : null;
   for (const el of host.querySelectorAll("svg, mat-icon, .google-symbols, .lumi-symbols, span[style*='font-variation-settings']")) {
     if (!isShownStatus(el) || isPinChrome(el) || isMenuChrome(el) || el.closest(".ggpp-cls")) continue;
-    const label = `${el.getAttribute("data-mat-icon-name") || ""} ${el.getAttribute("fonticon") || ""} ${el.getAttribute("aria-label") || ""} ${el.getAttribute("title") || ""} ${el.textContent || ""}`.toLowerCase();
-    if (label.includes("flag") || label.includes("旗")) return true;
-    const d = [...el.querySelectorAll("path")].map((p) => p.getAttribute("d") || "").join(" ");
-    if (FLAG_PATH.test(d)) return true;
-    if (hasRedFlagTint(el)) return true;
-    if (box) {
-      const r = el.getBoundingClientRect();
-      if (r.width >= 10 && r.width <= 28 && r.height >= 10 && r.height <= 28 && r.left > box.right - 88 && r.right <= box.right + 4) return true;
-    }
+    if (isExplicitFlagNode(el)) return true;
   }
   return false;
 }
@@ -527,7 +550,9 @@ export default definePlugin({
       :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 30px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav']) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 52px; }
       ${gemini.SEL.conversationRow}:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }
-      [data-ggpp-cls-active="1"]:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon), [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls { display: none !important; }
+      [data-ggpp-cls-active="1"]:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)) .ggpp-cls { display: none !important; }
+      [data-ggpp-cls-active="1"]:has([data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls:not([data-s="live"]) { display: none !important; }
+      [data-ggpp-cls-live="1"] :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) { display: none !important; }
     `);
 
     const createNativeProgressIcon = () => {
@@ -544,6 +569,7 @@ export default definePlugin({
 
     const rawIdOf = (row: Element) =>
       row.getAttribute?.("data-conversation-id") ||
+      row.querySelector?.("[data-conversation-id]")?.getAttribute?.("data-conversation-id") ||
       row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ||
       null;
     const idOf = (row: Element) => normalizeConversationId(rawIdOf(row));
@@ -551,12 +577,86 @@ export default definePlugin({
       const k = normalizeConversationId(id);
       return k ? status.get(k) : undefined;
     };
+    const relayTrackedLive = new Set<string>();
     const staticChromeCache = new WeakMap<Element, { status: Status; sig: string; hide: boolean }>();
+
+    const readIslandRowRelayState = (row: Element): "running" | "waiting" | "failed" | "idle" | null => {
+      try {
+        const target: any = (row as any).wrappedJSObject ?? row;
+        let fiber: any = null;
+        for (const k of Object.keys(target)) {
+          if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
+            fiber = target[k];
+            break;
+          }
+        }
+        if (!fiber) return null;
+        let cur = fiber;
+        let depth = 0;
+        let isPendingProp = false;
+        let convRefId = "";
+        let relayEnv: any = null;
+        while (cur && depth < 24) {
+          const mp = cur.memoizedProps;
+          if (mp && typeof mp === "object") {
+            if (mp.isPending === true) isPendingProp = true;
+            if (!convRefId && mp.conversation && typeof mp.conversation === "object" && typeof mp.conversation.__id === "string") {
+              convRefId = mp.conversation.__id;
+            }
+            if (!relayEnv && mp.value && typeof mp.value === "object") {
+              const cand = mp.value.environment ?? (typeof mp.value.getStore === "function" ? mp.value : null);
+              if (cand && typeof cand.getStore === "function") relayEnv = cand;
+            }
+          }
+          if (convRefId && relayEnv) break;
+          cur = cur.return;
+          depth++;
+        }
+        if (relayEnv && convRefId) {
+          const rec = relayEnv.getStore?.()?.getSource?.()?.get?.(convRefId);
+          if (rec && typeof rec === "object") {
+            if (rec.clientIsPending === true || rec.conversationState === "CLIENT_CONVERSATION_STATE_RUNNING") {
+              return "running";
+            }
+            if (rec.conversationState === "CLIENT_CONVERSATION_STATE_WAITING_FOR_USER") {
+              return "waiting";
+            }
+            if (rec.conversationState === "CLIENT_CONVERSATION_STATE_FAILED") {
+              return "failed";
+            }
+            return isPendingProp ? "running" : "idle";
+          }
+        }
+        return isPendingProp ? "running" : null;
+      } catch {
+        return null;
+      }
+    };
 
     const chromeSignature = (row: Element): string => {
       const childCount = row.childElementCount ?? 0;
-      const iconCount = row.querySelectorAll("svg, mat-icon, .lumi-symbols, .google-symbols, [role='progressbar'], circular-progress, mat-progress-spinner, mat-spinner").length;
-      return `${childCount}:${iconCount}`;
+      const icons = Array.from(
+        row.querySelectorAll("svg, mat-icon, .lumi-symbols, .google-symbols, [role='progressbar'], circular-progress, mat-progress-spinner, mat-spinner"),
+      );
+      const tags = icons
+        .slice(0, 6)
+        .map(
+          (ic) =>
+            `${ic.tagName}:${ic.getAttribute?.("fonticon") || ic.getAttribute?.("data-mat-icon-name") || ic.getAttribute?.("stroke") || (ic.textContent || "").trim().slice(0, 18)}`,
+        )
+        .join("|");
+      return `${childCount}:${icons.length}:${tags}`;
+    };
+
+    const clearStaleFlagMarks = (row: Element) => {
+      if (row.hasAttribute?.("data-ggpp-cls-live")) row.removeAttribute?.("data-ggpp-cls-live");
+      try {
+        for (const f of row.querySelectorAll?.("[data-ggpp-cls-stale-flag]") ?? []) {
+          f.removeAttribute?.("data-ggpp-cls-stale-flag");
+        }
+      } catch {
+        /* stub */
+      }
     };
 
     function paint() {
@@ -568,12 +668,38 @@ export default definePlugin({
       for (const row of rows) {
         const id = idOf(row);
         let s = id ? status.get(id) : undefined;
-        if (id && id === activeConvKey && activeIsGenerating && s !== "live") {
-          status.set(id, "live");
-          s = "live";
-        } else if (id && id === activeConvKey && !activeIsGenerating && !document.hidden && s === "done") {
-          status.delete(id);
-          s = undefined;
+        if (id && id === activeConvKey) {
+          if (activeIsGenerating && s !== "live") {
+            status.set(id, "live");
+            s = "live";
+          } else if (!activeIsGenerating && s === "live") {
+            status.delete(id);
+            relayTrackedLive.delete(id);
+            s = undefined;
+          } else if (!activeIsGenerating && !document.hidden && s === "done") {
+            status.delete(id);
+            s = undefined;
+          }
+        } else if (id) {
+          const relayState = readIslandRowRelayState(row);
+          if (relayState === "running" && s !== "live") {
+            status.set(id, "live");
+            relayTrackedLive.add(id);
+            s = "live";
+          } else if (s === "live" && relayState === "failed") {
+            relayTrackedLive.delete(id);
+            status.set(id, "error");
+            s = "error";
+          } else if (s === "live" && relayState === "waiting") {
+            // Background chat paused on a tool consent prompt: yield immediately to Gemini's red flag.
+            relayTrackedLive.delete(id);
+            status.delete(id);
+            s = undefined;
+          } else if (s === "live" && relayTrackedLive.has(id) && relayState === "idle" && !rowHasNativeGeneratingSpinner(row)) {
+            relayTrackedLive.delete(id);
+            status.set(id, "done");
+            s = "done";
+          }
         }
         const mark = row.querySelector<HTMLElement>(".ggpp-cls");
         let hide = !s;
@@ -588,8 +714,10 @@ export default definePlugin({
               staticChromeCache.set(row, { status: s, sig, hide });
             }
           } else {
+            // For `s === "live"`, never let a stale red flag (`WAITING_FOR_USER`) or unread dot suppress the live spinner;
+            // only yield when Gemini itself is rendering an active native generating spinner on the row.
             staticChromeCache.delete(row);
-            hide = shouldHideChatListStatus(goalBadgeHasVisibleNativeContent(row)) || rowHasNativeStatusChrome(row);
+            hide = rowHasNativeGeneratingSpinner(row);
           }
         } else {
           staticChromeCache.delete(row);
@@ -602,10 +730,26 @@ export default definePlugin({
         if (hide || !s) {
           if (row.hasAttribute?.("data-ggpp-cls-active")) row.removeAttribute?.("data-ggpp-cls-active");
           if (row.hasAttribute?.("data-ggpp-cls-pinned")) row.removeAttribute?.("data-ggpp-cls-pinned");
+          clearStaleFlagMarks(row);
           plan.mark?.remove();
           continue;
         }
         if (row.getAttribute?.("data-ggpp-cls-active") !== "1") row.setAttribute?.("data-ggpp-cls-active", "1");
+        if (s === "live") {
+          if (row.getAttribute?.("data-ggpp-cls-live") !== "1") row.setAttribute?.("data-ggpp-cls-live", "1");
+          try {
+            for (const el of row.querySelectorAll?.("svg, mat-icon, .google-symbols, .lumi-symbols, span[style*='font-variation-settings']") ?? []) {
+              if (el.closest?.(".ggpp-cls") || isPinChrome(el) || isMenuChrome(el)) continue;
+              if (isExplicitFlagNode(el) && el.getAttribute?.("data-ggpp-cls-stale-flag") !== "1") {
+                el.setAttribute?.("data-ggpp-cls-stale-flag", "1");
+              }
+            }
+          } catch {
+            /* stub */
+          }
+        } else {
+          clearStaleFlagMarks(row);
+        }
         if (rowHasNativePinIcon(row)) {
           if (row.getAttribute?.("data-ggpp-cls-pinned") !== "1") row.setAttribute?.("data-ggpp-cls-pinned", "1");
         } else if (row.hasAttribute?.("data-ggpp-cls-pinned")) {
@@ -731,6 +875,18 @@ export default definePlugin({
       }
       return false;
     };
+    ctx.on("gemini:generating", () => {
+      if (!syncActiveGenerating()) paint();
+    });
+    ctx.on("gemini:send", () => {
+      const curId = gemini.route().conversationId;
+      if (curId) {
+        pendingNewLive = false;
+        set(curId, "live");
+      } else {
+        pendingNewLive = true;
+      }
+    });
     ctx.setInterval(() => {
       if (document.hidden) return;
       if (!syncActiveGenerating() && status.size > 0) paint();
@@ -748,9 +904,36 @@ export default definePlugin({
       { signal: ctx.signal },
     );
     ctx.cleanup(gemini.watch(gemini.SEL.conversationRow, () => schedulePaint()));
+    if (gemini.SEL.sidenav && typeof MutationObserver === "function") {
+      ctx.cleanup(
+        gemini.watch(gemini.SEL.sidenav, (nav) => {
+          const mo = new MutationObserver((records) => {
+            for (const r of records) {
+              const t = r.target as Element | null;
+              if (t?.closest?.(".ggpp-cls")) continue;
+              if (r.type === "attributes") {
+                const attr = r.attributeName ?? "";
+                if (attr.startsWith("data-ggpp-cls")) continue;
+              }
+              schedulePaint();
+              return;
+            }
+          });
+          mo.observe(nav, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["aria-label", "fonticon", "data-mat-icon-name", "stroke", "hidden", "aria-current"],
+          });
+          return () => mo.disconnect();
+        }),
+      );
+    }
     ctx.cleanup(() => {
       document.querySelectorAll(".ggpp-cls").forEach((n) => n.remove());
       document.querySelectorAll("[data-ggpp-cls-active]").forEach((n) => n.removeAttribute("data-ggpp-cls-active"));
+      document.querySelectorAll("[data-ggpp-cls-live]").forEach((n) => n.removeAttribute("data-ggpp-cls-live"));
+      document.querySelectorAll("[data-ggpp-cls-stale-flag]").forEach((n) => n.removeAttribute("data-ggpp-cls-stale-flag"));
     });
   },
 });

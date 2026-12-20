@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { readableText, type GeminiApi } from "../gemini";
 import type { MenusApi } from "../menus";
 import {
+  extractIdsFromGrf1,
   getModelCatalog,
   getReplyModel,
   normalizeResponseId,
@@ -96,7 +97,215 @@ export function responseIdOfElement(message: Element | null | undefined): string
     const rid = normalizeResponseId(siblingTurnId);
     if (rid) return rid;
   }
+  const jslogRaw =
+    message.getAttribute?.("jslog") ??
+    message.closest?.<HTMLElement>("[jslog*='BardVeMetadataKey']")?.getAttribute?.("jslog");
+  if (jslogRaw) {
+    const b64Match = jslogRaw.match(/BardVeMetadataKey:([A-Za-z0-9+/=_-]+)/);
+    if (b64Match?.[1]) {
+      try {
+        const b64 = b64Match[1].replace(/-/g, "+").replace(/_/g, "/");
+        const padded = b64 + "=".repeat((4 - (b64.length % 4)) % 4);
+        const decoded = typeof atob === "function" ? atob(padded) : Buffer.from(padded, "base64").toString("latin1");
+        const hit = decoded.match(/"((?:r|rc)_[0-9a-f]{8,})"/i)?.[1];
+        const rid = normalizeResponseId(hit);
+        if (rid) return rid;
+      } catch {
+        /* ignore malformed jslog */
+      }
+    }
+  }
   return null;
+}
+
+const relayCatalogSyncedSources = new WeakMap<object, number>();
+
+function unwrapHostElement(el: Element): any {
+  try {
+    const wrapped = (el as unknown as { wrappedJSObject?: unknown }).wrappedJSObject;
+    if (wrapped && (typeof wrapped === "object" || typeof wrapped === "function")) return wrapped;
+  } catch {
+    /* ignore Xray errors */
+  }
+  return el;
+}
+
+function getReactFiberFromNode(el: Element | null | undefined): any {
+  if (!el) return null;
+  const host = unwrapHostElement(el);
+  try {
+    for (const k of Object.keys(host)) {
+      if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
+        return host[k] ?? null;
+      }
+    }
+  } catch {
+    /* ignore cross-compartment errors */
+  }
+  return null;
+}
+
+function syncRelayBardModeCatalog(source: any): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  if (!source || typeof source.getRecordIDs !== "function" || typeof source.get !== "function") return out;
+  try {
+    const ids: string[] = source.getRecordIDs();
+    const prevLen = relayCatalogSyncedSources.get(source) ?? -1;
+    if (prevLen === ids.length) return out;
+    relayCatalogSyncedSources.set(source, ids.length);
+    for (const id of ids) {
+      const rec = source.get(id);
+      if (!rec || typeof rec !== "object") continue;
+      if (
+        rec.__typename !== "assistant_lamda_ClientBardModeConfig" &&
+        typeof rec.fullModeName !== "string" &&
+        typeof rec.titleForPicker !== "string"
+      ) {
+        continue;
+      }
+      const modeId = typeof rec.id === "string" ? rec.id.trim().toLowerCase() : "";
+      if (!/^[0-9a-f]{12,}$/i.test(modeId)) continue;
+      const rawName =
+        (typeof rec.fullModeName === "string" && rec.fullModeName.trim()) ||
+        (typeof rec.modeName === "string" && rec.modeName.trim()) ||
+        (typeof rec.titleForPicker === "string" && rec.titleForPicker.trim()) ||
+        (typeof rec.title === "string" && rec.title.trim()) ||
+        "";
+      if (rawName && rawName.length <= 80 && !/^[0-9a-f]{12,}$/i.test(rawName)) {
+        out.push([modeId, rawName]);
+      }
+    }
+  } catch {
+    /* ignore Relay internal access errors */
+  }
+  return out;
+}
+
+/**
+ * Extract authoritative per-turn model attribution directly from Neon Island's React fiber
+ * (`turn.thinking.modelName` / `turnRef` + Relay `RecordSource` `assistant_lamda_ClientSavedGenerateResponse.modelAttributionName`).
+ * Covers SSR-hydrated, GraphQL-loaded, and SPA-cached conversations even when zero legacy `batchexecute` RPCs fired.
+ */
+export function extractIslandRelayModelInfo(message: Element | null | undefined): ReplyModelInfo | null {
+  if (!message) return null;
+  let bar: Element | null = null;
+  try {
+    bar =
+      (typeof (message as HTMLElement).matches === "function" &&
+      (message as HTMLElement).matches("[data-testid='chat-response-action-bar']")
+        ? message
+        : message.querySelector?.("[data-testid='chat-response-action-bar']")) ?? null;
+  } catch {
+    /* minimal test stub */
+  }
+  const startFiber = getReactFiberFromNode(bar) ?? getReactFiberFromNode(message);
+  if (!startFiber) return null;
+
+  let cur = startFiber;
+  let depth = 0;
+  let turnObj: any = null;
+  let turnRefObj: any = null;
+  let turnIdOverride: string | null = null;
+  let relayEnv: any = null;
+
+  while (cur && depth < 32) {
+    const mp = cur.memoizedProps;
+    if (mp && typeof mp === "object") {
+      if (!turnObj && mp.turn && typeof mp.turn === "object") turnObj = mp.turn;
+      if (!turnRefObj && mp.turnRef && typeof mp.turnRef === "object") turnRefObj = mp.turnRef;
+      if (!turnIdOverride && typeof mp.turnIdOverride === "string") turnIdOverride = mp.turnIdOverride;
+      if (!relayEnv && mp.value && typeof mp.value === "object") {
+        const cand = mp.value.environment ?? (typeof mp.value.getStore === "function" ? mp.value : null);
+        if (cand && typeof cand.getStore === "function") relayEnv = cand;
+      }
+    }
+    if (turnRefObj && relayEnv) break;
+    cur = cur.return;
+    depth++;
+  }
+
+  const candidateIds = new Set<string>();
+  const addId = (raw: unknown) => {
+    if (typeof raw !== "string" || !raw) return;
+    const norm = normalizeResponseId(raw);
+    if (norm) candidateIds.add(norm);
+  };
+  addId(responseIdOfElement(message));
+  addId(turnIdOverride);
+  addId(turnObj?.identity?.responseId);
+  addId(turnObj?.identity?.requestId);
+  addId(turnObj?.id);
+  addId(turnRefObj?.currentTurnIdentifiers?.requestId);
+  addId(turnRefObj?.oxygenTurn?.__id);
+  addId(turnRefObj?.response?.selectedResponseId);
+
+  const tid =
+    (typeof turnRefObj?.__id === "string" && turnRefObj.__id) ||
+    (typeof turnRefObj?.id === "string" && turnRefObj.id) ||
+    "";
+  if (tid) {
+    for (const gid of extractIdsFromGrf1(tid)) candidateIds.add(gid);
+  }
+
+  let modelName: string | undefined;
+  let modelId: string | undefined;
+  const pickStr = (v: unknown) => (typeof v === "string" && v.trim() && v.trim().length <= 80 ? v.trim() : undefined);
+  const pickHex = (v: unknown) =>
+    typeof v === "string" && /^[0-9a-f]{12,}$/i.test(v.trim()) ? v.trim().toLowerCase() : undefined;
+
+  modelName =
+    pickStr(turnObj?.thinking?.modelName) ??
+    pickStr(turnObj?.response?.modelAttributionName) ??
+    pickStr(turnObj?.modelAttributionName) ??
+    pickStr(turnObj?.modelName) ??
+    pickStr(turnRefObj?.response?.modelAttributionName);
+  modelId = pickHex(turnRefObj?.response?.responseBardModeId) ?? pickHex(turnRefObj?.request?.bardModeId);
+
+  let catalog: Array<[string, string]> = [];
+  if (relayEnv && tid) {
+    try {
+      const source = relayEnv.getStore?.()?.getSource?.();
+      if (source && typeof source.get === "function") {
+        catalog = syncRelayBardModeCatalog(source);
+        const rec = source.get(tid);
+        if (rec && typeof rec === "object") {
+          const oxRef = rec.oxygenTurn?.__ref;
+          addId(oxRef);
+          const ctRec = rec.currentTurnIdentifiers?.__ref ? source.get(rec.currentTurnIdentifiers.__ref) : null;
+          addId(ctRec?.requestId);
+          const respRec = rec.response?.__ref ? source.get(rec.response.__ref) : null;
+          const reqRec = rec.request?.__ref ? source.get(rec.request.__ref) : null;
+          if (respRec && typeof respRec === "object") {
+            addId(respRec.selectedResponseId);
+            modelName = modelName ?? pickStr(respRec.modelAttributionName);
+            modelId = modelId ?? pickHex(respRec.responseBardModeId);
+          }
+          if (reqRec && typeof reqRec === "object") {
+            modelId = modelId ?? pickHex(reqRec.bardModeId);
+          }
+        }
+      }
+    } catch {
+      /* ignore Relay store read errors */
+    }
+  }
+
+  if (!modelName && !modelId) {
+    if (catalog.length) recordModelCapture({ replies: [], catalog });
+    return null;
+  }
+
+  const primaryId = [...candidateIds][0] ?? "";
+  const replies: ReplyModelInfo[] = [...candidateIds].map((responseId) => ({
+    responseId,
+    modelName,
+    modelId,
+    inferred: false,
+  }));
+  if (replies.length || catalog.length) {
+    recordModelCapture({ replies, catalog });
+  }
+  return (primaryId ? getReplyModel(primaryId) : undefined) ?? { responseId: primaryId, modelName, modelId, inferred: false };
 }
 
 /** Extract model metadata from an already-rendered badge or native data-model-* attributes on the response DOM. */
@@ -310,9 +519,22 @@ export const responseModelDef = {
       const rid = responseIdOfElement(message);
       if (rid) {
         const cached = getReplyModel(rid);
-        if (cached) {
+        if (cached && !cached.inferred) {
           inferredByElement.delete(message);
           return resolveModelLabel(cached, catalog, fmt);
+        }
+      }
+      const relayInfo = extractIslandRelayModelInfo(message);
+      if (relayInfo) {
+        inferredByElement.delete(message);
+        const resolved = resolveModelLabel(relayInfo, getModelCatalog(), fmt);
+        if (resolved) return resolved;
+      }
+      if (rid) {
+        const cached = getReplyModel(rid);
+        if (cached) {
+          inferredByElement.delete(message);
+          return resolveModelLabel(cached, getModelCatalog(), fmt);
         }
         const elFallback = inferredByElement.get(message);
         if (elFallback?.modelName) {
@@ -321,11 +543,11 @@ export const responseModelDef = {
             replies: [{ responseId: rid, modelName: elFallback.modelName, inferred: true }],
             catalog: [],
           });
-          return resolveModelLabel(getReplyModel(rid), catalog, fmt);
+          return resolveModelLabel(getReplyModel(rid), getModelCatalog(), fmt);
         }
       } else {
         const elFallback = inferredByElement.get(message);
-        if (elFallback) return resolveModelLabel(elFallback, catalog, fmt);
+        if (elFallback) return resolveModelLabel(elFallback, getModelCatalog(), fmt);
       }
       const domFallback = extractDomModelInfo(message);
       if (domFallback) return resolveModelLabel(domFallback, catalog, fmt);

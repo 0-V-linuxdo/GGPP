@@ -925,4 +925,176 @@ console.log(JSON.stringify({ whileHiddenDone, whileForegroundGenerating }));
     expect(out.whileHiddenDone).toBe("done");
     expect(out.whileForegroundGenerating).toBe("live");
   });
+
+  test("active generating conversation overrides stale red flag with live spinner and restores flag yield once idle", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.CHAT_LIST_STATUS_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+globalThis.getComputedStyle = () => ({
+  visibility: "visible",
+  display: "block",
+  opacity: "1",
+  animationName: "none",
+  borderRadius: "0px",
+  borderTopWidth: "0px",
+});
+
+function makeEl(tag, cls = "") {
+  const el = {
+    isConnected: true,
+    tagName: tag.toUpperCase(),
+    className: cls,
+    dataset: {},
+    attrs: {},
+    textContent: "",
+    outerHTML: "",
+    children: [],
+    parentElement: null,
+    classList: { contains: (c) => el.className.split(/\s+/).includes(c) },
+    setAttribute(k, v) { el.attrs[k] = String(v); if (k === "class") el.className = String(v); },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    hasAttribute(k) { return el.attrs[k] !== undefined; },
+    removeAttribute(k) { delete el.attrs[k]; },
+    getBoundingClientRect: () => ({ width: 16, height: 16, left: 228, right: 244, top: 12, bottom: 28 }),
+    closest: () => null,
+    get firstChild() { return el.children[0] ?? null; },
+    append(...nodes) { for (const n of nodes) if (n) { n.parentElement = el; el.children.push(n); } },
+    insertBefore(node) { node.parentElement = el; el.children.push(node); },
+    replaceChildren(...nodes) { el.children = []; el.append(...nodes); },
+    remove() {
+      if (el.parentElement) {
+        el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
+        el.parentElement = null;
+      }
+    },
+    querySelector(sel) {
+      if (sel === ".ggpp-cls-icon") return el.children.find((c) => c.className.includes("ggpp-cls-icon")) ?? null;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  return el;
+}
+
+const staleFlagSvg = makeEl("svg");
+staleFlagSvg.setAttribute("stroke", "#ef4444");
+staleFlagSvg.outerHTML = '<svg stroke="#ef4444" viewBox="0 0 24 24"><path d="M5 21V4h9l.4 2H20v10h-7l-.4-2H7v7H5Z"/></svg>';
+
+const markHost = makeEl("div", "hovered-trailing-content");
+const rowAttrs = { "data-conversation-id": "59494382380aff50" };
+const row = {
+  childElementCount: 2,
+  setAttribute(k, v) { rowAttrs[k] = String(v); },
+  getAttribute(k) { return rowAttrs[k] ?? null; },
+  hasAttribute(k) { return rowAttrs[k] !== undefined; },
+  removeAttribute(k) { delete rowAttrs[k]; },
+  getBoundingClientRect: () => ({ width: 260, height: 40, left: 0, right: 260, top: 0, bottom: 40 }),
+  querySelector(sel) {
+    if (sel.includes("a[href")) return { getAttribute: () => "/app/59494382380aff50", href: "https://gemini.google.com/app/59494382380aff50" };
+    if (sel === ".ggpp-cls") return markHost.children.find((c) => c.className.includes("ggpp-cls")) ?? null;
+    if (sel === ".hovered-trailing-content") return markHost;
+    return null;
+  },
+  querySelectorAll(sel) {
+    if (sel === "[data-ggpp-cls-stale-flag]") return staleFlagSvg.hasAttribute("data-ggpp-cls-stale-flag") ? [staleFlagSvg] : [];
+    if (sel.startsWith("svg, mat-icon")) return [staleFlagSvg];
+    return [];
+  },
+};
+
+let generating = false;
+globalThis.document = {
+  hidden: false,
+  createElement: (tag) => makeEl(tag),
+  createTextNode: (t) => String(t),
+  addEventListener() {},
+  querySelectorAll: () => [],
+};
+
+const listeners = new Map();
+const gemini = {
+  SEL: { conversationRow: ".row", conversationLink: "a[href*='/app/']" },
+  route: () => ({ conversationId: "59494382380aff50" }),
+  isGenerating: () => generating,
+  qa: (sel) => (sel === ".row" ? [row] : []),
+  watch: () => () => {},
+};
+const ctx = {
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  setInterval() { return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+// 1. Background completion when tab hidden on a flagged row: static "done" dot yields to native red flag!
+globalThis.document.hidden = true;
+listeners.get("gemini:response-elsewhere")({ conversationId: "59494382380aff50", title: "Zen侧边栏", hidden: true });
+const doneWithFlag = row.querySelector(".ggpp-cls")?.dataset.s ?? null;
+const liveAttrWhenDone = row.getAttribute("data-ggpp-cls-live");
+
+// 2. Active turn starts generating (gemini:generating(true) fires immediately without waiting 500ms):
+//    Live spinner MUST render even though stale red flag is still present, and stale flag is marked!
+globalThis.document.hidden = false;
+generating = true;
+listeners.get("gemini:generating")(true);
+const liveWithFlag = row.querySelector(".ggpp-cls")?.dataset.s ?? null;
+const liveAttrWhenGenerating = row.getAttribute("data-ggpp-cls-live");
+const staleFlagMarked = staleFlagSvg.getAttribute("data-ggpp-cls-stale-flag");
+
+// 3. Generation finishes (gemini:generating(false)): live spinner & stale-flag suppression cleanly clear!
+generating = false;
+listeners.get("gemini:generating")(false);
+const afterStopMark = row.querySelector(".ggpp-cls")?.dataset.s ?? null;
+const liveAttrAfterStop = row.getAttribute("data-ggpp-cls-live");
+const staleFlagAfterStop = staleFlagSvg.getAttribute("data-ggpp-cls-stale-flag");
+
+console.log(JSON.stringify({
+  doneWithFlag,
+  liveAttrWhenDone,
+  liveWithFlag,
+  liveAttrWhenGenerating,
+  staleFlagMarked,
+  afterStopMark,
+  liveAttrAfterStop,
+  staleFlagAfterStop,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, CHAT_LIST_STATUS_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.doneWithFlag).toBeNull();
+    expect(out.liveAttrWhenDone).toBeNull();
+    expect(out.liveWithFlag).toBe("live");
+    expect(out.liveAttrWhenGenerating).toBe("1");
+    expect(out.staleFlagMarked).toBe("1");
+    expect(out.afterStopMark).toBeNull();
+    expect(out.liveAttrAfterStop).toBeNull();
+    expect(out.staleFlagAfterStop).toBeNull();
+  });
 });

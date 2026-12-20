@@ -2,7 +2,13 @@ import { definePlugin } from "../../shims/types";
 import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
-import { rowShowsNativeSpinner } from "../gemini/generationState";
+import {
+  findSidebarRowForConversation,
+  hasActiveThinkingOrToolCall,
+  normalizeConversationId,
+  rowShowsNativeSpinner,
+  sameConversationId,
+} from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 
 export const TIMER_BADGE_CLASS = "ggpp-response-timer";
@@ -305,7 +311,7 @@ export default definePlugin({
 
     const showTenths = () => ctx.settings.showTenths !== false;
     const keepAfterComplete = () => ctx.settings.keepAfterComplete !== false;
-    const bucketOf = (cid: string | null | undefined) => cid || NEW_CONV_BUCKET;
+    const bucketOf = (cid: string | null | undefined) => normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
 
     let active: ActiveTimer | null = null;
     /** Live start times preserved per conversation across chat switches. */
@@ -665,9 +671,9 @@ export default definePlugin({
       const lastResp = responses[responses.length - 1];
 
       // Apply any background completion recorded while viewing another chat to the latest response.
-      if (cid && pendingCompletedByConv.has(cid) && !gemini.isGenerating() && !isStaleBeforeLatestUser(lastResp)) {
-        const pendingMs = pendingCompletedByConv.get(cid)!;
-        pendingCompletedByConv.delete(cid);
+      if (cid && pendingCompletedByConv.has(cKey) && !gemini.isGenerating() && !isStaleBeforeLatestUser(lastResp)) {
+        const pendingMs = pendingCompletedByConv.get(cKey)!;
+        pendingCompletedByConv.delete(cKey);
         recordDurationForElement(lastResp, cKey, pendingMs);
       }
 
@@ -942,11 +948,8 @@ export default definePlugin({
     };
 
     const findSidebarRow = (id: string | null | undefined): Element | null => {
-      if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow || !gemini.SEL?.conversationLink) return null;
-      return (
-        gemini.qa(gemini.SEL.conversationRow).find((r) => r.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.includes(id)) ??
-        null
-      );
+      if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow) return null;
+      return findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), id, gemini.SEL.conversationLink);
     };
 
     const finishTimer = (ev?: ResponseEvent) => {
@@ -1102,43 +1105,91 @@ export default definePlugin({
       }
       scheduleCoalescedRestore(false);
     });
-    ctx.on("gemini:response-start", (ev?: ResponseEvent) => startTimer(ev));
+    let generatingStopDebounce: ReturnType<typeof setTimeout> | undefined;
+    ctx.cleanup(() => clearTimeout(generatingStopDebounce));
+    const isStillVisiblyRunning = (): boolean => {
+      if (gemini.isGenerating()) return true;
+      try {
+        if (gemini.SEL?.stop) {
+          for (const s of gemini.qa(gemini.SEL.stop)) {
+            const r = s.getBoundingClientRect?.();
+            if (r && r.width > 0 && r.height > 0) return true;
+          }
+        }
+        if (
+          typeof document !== "undefined" &&
+          hasActiveThinkingOrToolCall(
+            document,
+            gemini.SEL?.modelResponse ?? "model-response",
+            gemini.SEL?.responseActions ?? "message-actions",
+            gemini.SEL?.error ?? ".error-message",
+          )
+        ) {
+          return true;
+        }
+      } catch {
+        /* ignore test stubs */
+      }
+      return false;
+    };
+
+    ctx.on("gemini:response-start", (ev?: ResponseEvent) => {
+      clearTimeout(generatingStopDebounce);
+      startTimer(ev);
+    });
     ctx.on("gemini:generating", (on: boolean) => {
-      if (on && !active) {
-        startTimer();
-      } else if (!on && active && !gemini.isGenerating()) {
-        // Clear stale live timer if generation stopped without emitting gemini:response-end (e.g. route-mount flicker).
-        runningByConv.delete(active.convKey);
-        detachActiveView();
+      clearTimeout(generatingStopDebounce);
+      if (on) {
+        if (!active) startTimer();
+        return;
+      }
+      if (active) {
+        if (!isStillVisiblyRunning() && Date.now() - active.startAt < 1000) {
+          runningByConv.delete(active.convKey);
+          detachActiveView();
+          return;
+        }
+        // Debounce teardown on multi-second / visibly-active turns so transient multi-step MCP/tool gaps never reset an active timer.
+        generatingStopDebounce = setTimeout(() => {
+          generatingStopDebounce = undefined;
+          if (active && !isStillVisiblyRunning()) {
+            runningByConv.delete(active.convKey);
+            detachActiveView();
+          }
+        }, 260);
       }
     });
-    ctx.on("gemini:response-end", (ev: ResponseEvent) => finishTimer(ev));
+    ctx.on("gemini:response-end", (ev: ResponseEvent) => {
+      clearTimeout(generatingStopDebounce);
+      finishTimer(ev);
+    });
     ctx.on("gemini:response-left", (ev: ResponseEvent) => {
       if (ev?.conversationId && typeof ev.startedAt === "number" && ev.startedAt > 0) {
-        runningByConv.set(ev.conversationId, ev.startedAt);
+        runningByConv.set(bucketOf(ev.conversationId), ev.startedAt);
       }
     });
     ctx.on("gemini:response-elsewhere", (ev: ResponseEvent) => {
       if (!ev?.conversationId) return;
+      const targetKey = bucketOf(ev.conversationId);
       if (
         !ev.error &&
-        ((ev.conversationId === gemini.route().conversationId && gemini.isGenerating()) ||
+        ((sameConversationId(ev.conversationId, gemini.route().conversationId) && gemini.isGenerating()) ||
           rowShowsNativeSpinner(findSidebarRow(ev.conversationId)))
       ) {
         return;
       }
-      const savedStart = runningByConv.get(ev.conversationId);
-      runningByConv.delete(ev.conversationId);
+      const savedStart = runningByConv.get(targetKey);
+      runningByConv.delete(targetKey);
       const dur =
         typeof ev.duration === "number" && ev.duration > 0
           ? ev.duration
           : savedStart
             ? Math.max(0, Date.now() - savedStart)
             : 0;
-      if (isValidDurationMs(dur)) pendingCompletedByConv.set(ev.conversationId, dur);
+      if (isValidDurationMs(dur)) pendingCompletedByConv.set(targetKey, dur);
     });
     ctx.on("gemini:response-lost", (ev: ResponseEvent) => {
-      if (ev?.conversationId) runningByConv.delete(ev.conversationId);
+      if (ev?.conversationId) runningByConv.delete(bucketOf(ev.conversationId));
     });
     ctx.on("gemini:route", (payload?: { route?: Route; prev?: Route }) => {
       const prevId = payload?.prev?.conversationId;

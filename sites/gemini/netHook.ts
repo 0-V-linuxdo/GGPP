@@ -28,8 +28,10 @@ function toPageFn(page: any, fn: any): any {
   return fn;
 }
 
-const REPLY_URL_RE = /\/processSession\b|StreamGenerate/i;
-const MODEL_RPC_URL_RE = /batchexecute|StreamGenerate|\/processSession\b/i;
+const REPLY_URL_RE = /\/processSession\b|StreamGenerate|executeGraphqlStream/i;
+const MODEL_RPC_URL_RE =
+  /batchexecute|StreamGenerate|\/processSession\b|\/graphql\/|ExecuteGraphqlHttp|executeGraphqlStream/i;
+const MAX_MODEL_CAPTURE_BYTES = 8_000_000;
 
 /** Resolve relative request URLs (e.g. `/_/BardChatUi/data/batchexecute`) against the page origin. */
 export function resolveNetHookUrl(raw: string, baseHref?: string): string {
@@ -40,6 +42,25 @@ export function resolveNetHookUrl(raw: string, baseHref?: string): string {
     if (base) return new URL(s, base).href;
   } catch {}
   return s;
+}
+
+const CONV_C_RE = /(?<![a-z0-9_])c_([0-9a-f]{12,})/gi;
+const CONV_GQL_RE =
+  /(?:"conversation(?:Id|_id)"\s*:\s*"(?:c_)?([0-9a-f]{12,})"|oxygen_(?:turn|conversation):(?:c_)?([0-9a-f]{12,})\b)/gi;
+
+/** Extract normalized bare-hex conversation IDs from both legacy `c_<hex>` batchexecute payloads and Neon Island GraphQL payloads. */
+export function extractConversationIdsFromPayload(text: string): string[] {
+  const s = String(text ?? "");
+  if (!s) return [];
+  const out = new Set<string>();
+  for (const m of s.matchAll(CONV_C_RE)) {
+    if (m[1]) out.add(m[1].toLowerCase());
+  }
+  for (const m of s.matchAll(CONV_GQL_RE)) {
+    const hex = m[1] || m[2];
+    if (hex) out.add(hex.toLowerCase());
+  }
+  return [...out];
 }
 
 /** Only tee/read fetch bodies for Gemini reply or model RPC streams — never unrelated Google/signaler/asset streams. */
@@ -64,7 +85,6 @@ export function installNetHook() {
   const REPLY = REPLY_URL_RE;
   const MODEL_RPC = MODEL_RPC_URL_RE;
   const WATCH = /gemini\.google\.com|clients6\.google\.com|googleapis\.com/i;
-  const CONV = /(?<![a-z0-9_])c_([0-9a-f]{12,})/gi;
   let seq = 0;
 
   const emit = (detail: unknown) => {
@@ -80,7 +100,7 @@ export function installNetHook() {
       window.postMessage({ source: "ggpp-net", detail: payload }, location.origin);
     } catch {}
   };
-  const idsIn = (text: string) => [...new Set([...String(text).matchAll(CONV)].map((m) => m[1]))];
+  const idsIn = (text: string) => extractConversationIdsFromPayload(text);
   const short = (url: string) => {
     try {
       const u = new URL(url, location.href);
@@ -191,7 +211,12 @@ export function installNetHook() {
                           e.bytes += value?.byteLength || 0;
                         }
                         const text = value ? decoder.decode(value, { stream: true }) : "";
-                        if (captureModels && captured.length < 2_000_000) captured += text;
+                        if (captureModels && captured.length < MAX_MODEL_CAPTURE_BYTES) {
+                          captured += text;
+                          if (reply && text.includes("modelAttributionName")) {
+                            inspectModels(url, captured);
+                          }
+                        }
                         const ids = idsIn(text);
                         if (ids.length) {
                           if (e) e.ids = [...new Set([...e.ids, ...ids])];
@@ -199,10 +224,11 @@ export function installNetHook() {
                         }
                       }
                       const tail = decoder.decode();
-                      if (tail && captureModels && captured.length < 2_000_000) captured += tail;
+                      if (tail && captureModels && captured.length < MAX_MODEL_CAPTURE_BYTES) captured += tail;
                       if (captureModels && captured) inspectModels(url, captured);
                     } catch {
                       readError = true;
+                      if (captureModels && captured) inspectModels(url, captured);
                     } finally {
                       if (e) e.end = Date.now();
                       if (rid) onReplyEnd(rid, readError);
