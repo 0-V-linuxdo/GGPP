@@ -9,7 +9,10 @@ describe("streamerMode Island UI gems/notebooks privacy blur", () => {
     expect(joined).toContain("project-item-button-gem .title-text");
     expect(joined).toContain("[data-sidenav-island-root] a[href*='/gem/']");
     expect(joined).toContain("[data-sidenav-island-root] a[href*='/gems/']");
+    expect(joined).toContain("[data-sidenav-island-root] a[href*='/skill/']");
+    expect(joined).toContain("[data-sidenav-island-root] a[href*='/notebooks/']");
     expect(joined).toContain("nav[aria-label*='Gem' i]");
+    expect(joined).toContain("nav[aria-label*='Skill' i]");
     expect(joined).toContain("nav[aria-label*='Notebook' i]");
     expect(joined).toContain("nav[aria-label*='筆記本']");
     expect(joined).toContain("nav[aria-label*='笔记本']");

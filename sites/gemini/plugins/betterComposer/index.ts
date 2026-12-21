@@ -524,15 +524,16 @@ export default definePlugin({
     },
     hideBlueBackground: {
       type: "boolean",
-      label: "Hide blue ambient glow",
-      description: "Hide Gemini's home zero-state .blur-bg wash and chat-window lm-glow ::before radial glow.",
+      label: "Hide home ambient glow",
+      description: "Hide Gemini's blue ambient background wash and radial glow on the new-chat home screen.",
       default: true,
     },
     hideGlowShadow: {
       type: "boolean",
       label: "Hide dark bloom shadow",
-      description: "Hide Gemini's zero-state ambient bloom shadow (lm-glow ::after) behind the greeting and composer.",
+      description: "Hide Gemini's dark ambient bloom shadow behind the greeting and composer on legacy layouts.",
       default: true,
+      showIf: () => typeof document === "undefined" || Boolean(document.querySelector("chat-window")),
     },
   },
   start(ctx) {
@@ -543,8 +544,7 @@ export default definePlugin({
     let glowMo: MutationObserver | null = null;
     let glowClearedForActiveConv = false;
 
-    const shouldHideGlow = () =>
-      ctx.settings.hideBlueBackground !== false || ctx.settings.hideGlowShadow !== false;
+    const shouldHideGlow = () => ctx.settings.hideBlueBackground !== false;
 
     const runGlowSync = () => {
       glowRaf = 0;

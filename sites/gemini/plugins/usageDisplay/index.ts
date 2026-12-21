@@ -149,9 +149,16 @@ function fillComposerAppearanceSlot(slot: HTMLElement) {
     return;
   }
   const data = sanitizeComposerAppearanceForView(raw);
+  const isZh = detectUsageUiLang() === "zh";
   const kids: Node[] = [
-    h("div", { class: "ggpp-ud-strong" }, "Composer appearance"),
-    h("p", { class: "ggpp-muted" }, "仅在打开面板时采样，不含聊天内容与链接。"),
+    h("div", { class: "ggpp-ud-strong" }, isZh ? "输入框外观采样" : "Composer appearance"),
+    h(
+      "p",
+      { class: "ggpp-muted" },
+      isZh
+        ? "仅在打开面板时采样，不含聊天内容与链接。"
+        : "Sampled locally when this panel opens; contains no chat content or links.",
+    ),
     h(
       "div",
       { class: "ggpp-ud-diag-dl", role: "group", "aria-label": "composer summary" },
@@ -805,31 +812,40 @@ export default definePlugin({
         // Read-only sample — getUsageDiagnostics does not replay.
         const diag: UsageDiagnostics = getUsageDiagnostics({ chatBarButtonPresent });
         const rows = usageDiagDisplayRows(diag);
+        const isZh = detectUsageUiLang() === "zh";
+        const refreshLabel = isZh ? "刷新用量" : "Refresh usage";
+        const clearLabel = isZh ? "清空历史记录" : "Clear usage history";
+        const diagTitle = isZh ? "用量与界面只读诊断" : "Read-only diagnostics";
+        const diagHint = isZh
+          ? "仅显示本机采样状态；点击「刷新用量」才会重新拉取。"
+          : "Local read-only snapshot; click Refresh usage above to re-query.";
 
         const refreshBtn = h(
           "button",
           {
             class: "ggpp-btn ggpp-btn-primary",
             type: "button",
-            "data-ggpp-tooltip": "刷新用量",
+            "data-ggpp-tooltip": refreshLabel,
             "data-ggpp-tooltip-pos": "above",
-            "aria-label": "刷新用量",
+            "aria-label": refreshLabel,
             disabled: replaying || undefined,
             onclick: () => {
               // Explicit manual refresh only — same mutex path as ring click.
               void refreshFromRpc("settings-refresh");
             },
           },
-          "刷新用量",
+          refreshLabel,
         );
 
         const clear = ui.button(
-          "Clear usage history",
+          clearLabel,
           async () => {
             const ok = await ui.confirm({
-              title: "Clear usage history",
-              body: "Delete all locally recorded daily usage? This cannot be undone.",
-              confirm: "Clear",
+              title: clearLabel,
+              body: isZh
+                ? "确认删除本机记录的每日用量历史？此操作无法撤销。"
+                : "Delete all locally recorded daily usage? This cannot be undone.",
+              confirm: isZh ? "清空" : "Clear",
               danger: true,
             });
             if (!ok) return;
@@ -840,29 +856,23 @@ export default definePlugin({
           "default",
         );
         clear.disabled = !log.length;
-        clear.setAttribute("data-ggpp-tooltip", "Clear usage history");
+        clear.setAttribute("data-ggpp-tooltip", clearLabel);
         clear.setAttribute("data-ggpp-tooltip-pos", "above");
-        clear.setAttribute("aria-label", "Clear usage history");
+        clear.setAttribute("aria-label", clearLabel);
 
         const diagTable = h(
           "div",
           {
             class: "ggpp-ud-diag",
             role: "table",
-            "aria-label": "用量只读诊断",
+            "aria-label": diagTitle,
           },
-          h("div", { class: "ggpp-ud-strong" }, "用量只读诊断"),
-          h(
-            "p",
-            { class: "ggpp-muted" },
-            "仅显示本机状态；点击「刷新用量」才会重新拉取。",
-          ),
+          h("p", { class: "ggpp-muted" }, diagHint),
           h(
             "dl",
             { class: "ggpp-ud-diag-dl" },
             ...rows.flatMap((r) => [h("dt", { dataset: { diagKey: r.key } }, r.label), h("dd", { dataset: { diagKey: r.key } }, r.value)]),
           ),
-          h("div", { class: "ggpp-ud-diag-actions" }, refreshBtn),
         );
 
         // Hook for composer appearance helper (other thread). Present only when export exists — no guessed API.
@@ -872,14 +882,26 @@ export default definePlugin({
         });
         fillComposerAppearanceSlot(composerSlot);
 
+        const diagDetails = h(
+          "details",
+          { class: "ggpp-ud-diag-details", style: "margin-top: 10px;" },
+          h("summary", { class: "ggpp-muted", style: "cursor: pointer; user-select: none;" }, diagTitle),
+          diagTable,
+          composerSlot,
+        );
+
         const hist = h(
           "div",
           { class: "ggpp-ud-toggle" },
-          h("span", { class: "ggpp-muted" }, `${log.length} recorded day(s).`),
-          clear,
+          h(
+            "span",
+            { class: "ggpp-muted" },
+            isZh ? `已记录 ${log.length} 天` : `${log.length} recorded day(s).`,
+          ),
+          h("div", { style: "display: inline-flex; gap: 8px; align-items: center;" }, refreshBtn, clear),
         );
 
-        el.replaceChildren(diagTable, composerSlot, hist);
+        el.replaceChildren(hist, diagDetails);
       };
       diagPanelDraw = draw;
       draw();

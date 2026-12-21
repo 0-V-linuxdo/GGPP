@@ -96,14 +96,22 @@ export function linkifyElement(root: HTMLElement, made?: HTMLAnchorElement[]): n
 export default definePlugin({
   id: "betterLinks",
   name: "BetterLinks",
-  description: "Colour links in replies and make bare domains like example.com clickable.",
+  description: "Customize link and visited-link colors across messages.",
   tags: ["Messages"],
   icon: I.link,
   liveSettings: true,
   updated: "2026-12-21",
   dependencies: ["gemini"],
   settings: {
-    linkifyDomains: { type: "boolean", label: "Linkify domains", description: "Detect bare domains in messages and make them clickable.", default: true },
+    linkifyDomains: {
+      type: "boolean",
+      label: "Linkify bare domains (legacy UI)",
+      description: "Detect bare domains in non-React legacy messages and make them clickable.",
+      default: true,
+      showIf: () =>
+        typeof document === "undefined" ||
+        !document.querySelector("[data-chat-island-root], [data-chat-container], declared-route-island-page"),
+    },
     linkColor: { type: "color", label: "Link color", default: "#4a9eff" },
     enableVisitedColor: { type: "boolean", label: "Visited color", description: "Use a different color for links you already visited.", default: false },
     visitedColor: { type: "color", label: "Visited link color", default: "#9b59b6", showIf: (v) => !!v.enableVisitedColor },

@@ -38,10 +38,11 @@ const CSS = `
 @keyframes ggpp-rmc-reveal-fallback {
   to { opacity: 1; }
 }
-/* Pre-paint cloak on Frame 0 so Angular finishes showPopover()/FocusTrap invisibly without
-   flashing the uncleaned native menu before Frame 1 rAF cleaning completes. */
+/* Pre-paint cloak on Frame 0 so Angular / Neon Island Base UI finishes positioning invisibly
+   without flashing the uncleaned native menu before Frame 1 rAF cleaning completes. */
 .cdk-overlay-popover gem-menu[data-test-id="more-menu-button"]:not([data-ggpp-rmc-ready="1"]),
-.cdk-overlay-popover gem-menu:has(> gem-menu-item[data-test-id="listen-button"], > gem-menu-item[data-test-id="export-to-docs-button"], > gem-menu-item[data-test-id="copy-button"]):not([data-ggpp-rmc-ready="1"]) {
+.cdk-overlay-popover gem-menu:has(> gem-menu-item[data-test-id="listen-button"], > gem-menu-item[data-test-id="export-to-docs-button"], > gem-menu-item[data-test-id="copy-button"]):not([data-ggpp-rmc-ready="1"]),
+:is([data-base-ui-portal], [data-floating-ui-portal]) [role="menu"]:has([data-testid="tts-button"], [data-testid="branch-button"], [data-testid="response-thinking-steps-item"], [data-testid="report-legal-issue-button"]):not([data-ggpp-rmc-ready="1"]) {
   opacity: 0;
   animation: ggpp-rmc-reveal-fallback 0s 120ms forwards;
 }

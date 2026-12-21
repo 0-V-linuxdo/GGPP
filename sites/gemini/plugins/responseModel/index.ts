@@ -692,7 +692,7 @@ export const responseModelDef = {
     showInMenu: {
       type: "boolean",
       label: "Show in More (…) menu",
-      description: "Show 'Used <model> model' at the bottom of each reply's More (…) menu, like Gemini Desktop.",
+      description: "Show 'Used <model> model' at the bottom of each reply's More (…) menu.",
       default: true,
     },
     showInline: {
@@ -714,8 +714,8 @@ export const responseModelDef = {
       default: "name",
       options: [
         { value: "name", label: "Model name (e.g. Carbon · High)" },
-        { value: "used", label: "Desktop style (Used Carbon (High) model)" },
-        { value: "slug", label: "Model ID slug (e.g. gemini-4-carbon · High)" },
+        { value: "used", label: "Full phrase (Used Carbon (High) model)" },
+        { value: "slug", label: "Model ID (e.g. gemini-4-carbon · High)" },
       ],
       showIf: (v) => !!v.showInline,
     },

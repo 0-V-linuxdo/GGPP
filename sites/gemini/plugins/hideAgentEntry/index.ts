@@ -228,7 +228,7 @@ export function clearHiddenAgentEntryElements(root: ParentNode = document): void
 export default definePlugin({
   id: "hideAgentEntry",
   name: "HideAgentEntry",
-  description: "Hide the Agent sparkle emblem and \"Let's get started\" button on the new-chat home screen.",
+  description: "Hide the Agent / Task intro emblem and \"Let's get started\" banner on the new-chat home screen.",
   tags: ["Declutter", "Appearance"],
   icon: I.eyeOff,
   enabledByDefault: true,

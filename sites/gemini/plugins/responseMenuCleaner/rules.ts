@@ -19,11 +19,20 @@ export interface ResponseMenuItemDef {
   testIdPattern?: RegExp;
   /** Optional Material `fonticon` / `data-mat-icon-name` names. */
   fontIcons?: readonly string[];
-  /** True for non-action footer text (e.g. "Used 4 Neon model"). */
+  /** True for non-action footer text (e.g. "Used Carbon (High) model"). */
   isFooter?: boolean;
 }
 
 export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
+  {
+    id: "branch",
+    settingKey: "hideBranch",
+    label: "Hide Create new branch",
+    defaultHidden: false,
+    labelPattern: /^(?:create (?:a )?new branch(?: (?:chat|conversation))?|branch(?: (?:chat|conversation))?|建立新的?分支[对對][话話]|[创創]建新的?分支[对對][话話]|分支[对對][话話])$/i,
+    testIdPattern: /(?:^|[-_])branch[-_]?(?:button|chat|conversation|item)(?:[-_]|$)/i,
+    fontIcons: ["fork_right", "call_split", "alt_route"],
+  },
   {
     id: "listen",
     settingKey: "hideListen",
@@ -39,7 +48,7 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
     label: "Hide Export to Docs",
     defaultHidden: false,
     labelPattern: /^(?:export to (?:google )?docs?|[导導]出到\s*(?:google\s*)?文[档檔]|[汇匯]出至\s*(?:google\s*)?(?:文件|文[档檔]))$/i,
-    testIdPattern: /(?:export[-_]?to[-_]?docs|docs[-_]?export)/i,
+    testIdPattern: /(?:export[-_]?to[-_]?docs|docs[-_]?export|response[-_]?export[-_]?docs)/i,
     fontIcons: ["docs", "docs_add_on"],
   },
   {
@@ -56,7 +65,7 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
     label: "Hide Draft in Gmail",
     defaultHidden: false,
     labelPattern: /^(?:draft in gmail|在\s*gmail\s*中(?:起草|[创創]建草稿|建立草稿|[撰寫]写草稿))$/i,
-    testIdPattern: /(?:draft[-_]?in[-_]?gmail|gmail[-_]?draft)/i,
+    testIdPattern: /(?:draft[-_]?in[-_]?gmail|gmail[-_]?draft|response[-_]?export[-_]?gmail)/i,
     fontIcons: ["mail", "mail_outline", "gmail", "drafts"],
   },
   {
@@ -108,7 +117,7 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
     label: "Hide Show response details",
     defaultHidden: false,
     labelPattern: /^(?:(?:show|view) response details|(?:查看|[检檢][视視])回[复覆][详詳](?:情|[细細][资資]料))$/i,
-    testIdPattern: /(?:response[-_]?details|view[-_]?details|show[-_]?details)/i,
+    testIdPattern: /(?:response[-_]?details|view[-_]?details|show[-_]?details|response[-_]?thinking[-_]?steps)/i,
     fontIcons: ["route"],
   },
   {
@@ -185,7 +194,7 @@ const SETTINGS_REJECT_SIGNALS = [
   /keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]/i,
   /data\s*&\s*privacy|[数數]据[与與和][隐隱]私|資料與隱私權/i,
   /gemini history|活动记录|[历歷]史[记記][录錄]|gemini\s*記錄/i,
-  /your public links|你的公[开開][连連][接結]/i,
+  /(?:your )?public links|shared links|(?:你的)?公[开開][连連][接結]|(?:共享|共用)[链鏈連][接結]/i,
   /messaging channels|[讯訊]息管道|消息渠道/i,
 ];
 
@@ -198,6 +207,7 @@ const CONVERSATION_MENU_REJECT_SIGNALS = [
 ];
 
 const POSITIVE_RESPONSE_TEXT_SIGNALS = [
+  /create (?:a )?new branch(?: (?:chat|conversation))?|建立新的?分支[对對][话話]|[创創]建新的?分支[对對][话話]/i,
   /\blisten\b|朗[读讀]|收[听聽]|[语語]音朗[读讀]/i,
   /export to (?:google )?docs?|[导導]出到\s*(?:google\s*)?文[档檔]|[汇匯]出至\s*(?:google\s*)?(?:文件|文[档檔])/i,
   /export (?:conversation|chat) history|[导導]出[对對][话話][历歷]史|[汇匯]出[对對][话話][纪紀历歷][录錄史]|[导導汇匯]出聊天[记記纪紀][录錄]/i,
@@ -224,10 +234,14 @@ const POSITIVE_RESPONSE_SELECTOR = [
   "[data-testid*='modify-response' i]",
   "[data-test-id*='double-check' i]",
   "[data-testid*='double-check' i]",
+  "[data-test-id='branch-button']",
+  "[data-testid='branch-button']",
+  "[data-test-id='response-thinking-steps-item']",
+  "[data-testid='response-thinking-steps-item']",
   ".response-menu",
 ].join(", ");
 
-const MODEL_PICKER_SELECTOR = "[data-test-id^='bard-mode-option-']";
+const MODEL_PICKER_SELECTOR = "[data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-option-']";
 
 const CONVERSATION_ACTION_SELECTOR = [
   "[data-test-id='pin-button']",

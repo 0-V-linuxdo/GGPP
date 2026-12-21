@@ -320,12 +320,12 @@ export default definePlugin({
     style: {
       type: "select",
       label: "Style",
-      description: "How the state is drawn on the Gemini spark.",
+      description: "How the state is drawn on the Gemini icon.",
       default: "badge",
       options: [
         { value: "badge", label: "Badge + glyph" },
         { value: "dot", label: "Color dot" },
-        { value: "hole", label: "Spark tint" },
+        { value: "hole", label: "Icon tint" },
         { value: "bg", label: "Background tint" },
         { value: "original", label: "Emoji only" },
       ],

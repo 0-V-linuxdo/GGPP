@@ -308,13 +308,15 @@ describe("responseMenuCleaner rules", () => {
       ["查看回复详情", "hideResponseDetails"],
       ["Used 4 Neon model", "hideModelFooter"],
       ["使用了 Gemini 2.5 Pro 模型", "hideModelFooter"],
+      ["Create new branch", "hideBranch"],
+      ["建立新的分支對話", "hideBranch"],
     ];
 
     for (const [label, expectedKey] of cases) {
       const hit = matchBuiltInResponseItem(label);
       expect(hit?.settingKey).toBe(expectedKey);
     }
-    expect(RESPONSE_MENU_ITEMS.length).toBe(11);
+    expect(RESPONSE_MENU_ITEMS.length).toBe(12);
   });
 
   test("falls back to data-test-id and fonticon when label is localized or unrecognized", () => {
@@ -322,7 +324,11 @@ describe("responseMenuCleaner rules", () => {
     expect(matchBuiltInResponseItem("Écouter", { fontIcon: "brand_awareness" })?.settingKey).toBe("hideListen");
     expect(matchBuiltInResponseItem("Signaler", { fontIcon: "flag" })?.settingKey).toBe("hideReportLegal");
     expect(matchBuiltInResponseItem("Unknown", { testId: "export-to-docs-button" })?.settingKey).toBe("hideExportToDocs");
+    expect(matchBuiltInResponseItem("Unknown", { testId: "response-export-docs-item" })?.settingKey).toBe("hideExportToDocs");
     expect(matchBuiltInResponseItem("Unknown", { testId: "draft-in-gmail-btn" })?.settingKey).toBe("hideDraftInGmail");
+    expect(matchBuiltInResponseItem("Unknown", { testId: "response-export-gmail-item" })?.settingKey).toBe("hideDraftInGmail");
+    expect(matchBuiltInResponseItem("Unknown", { testId: "response-thinking-steps-item" })?.settingKey).toBe("hideResponseDetails");
+    expect(matchBuiltInResponseItem("Unknown", { testId: "branch-button" })?.settingKey).toBe("hideBranch");
     expect(matchBuiltInResponseItem("Unknown", { fontIcon: "route" })?.settingKey).toBe("hideResponseDetails");
   });
 
