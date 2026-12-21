@@ -140,9 +140,13 @@ export function definePlugin<S extends SettingsSchema>(def: GgPluginDef<S>) {
     registerGgSchema(def);
     const settings = convertSettings(U, def.settings as SettingsSchema | undefined);
     const startAt =
-      def.required || def.id === "gemini" || def.id === "ui" || def.id === "menus" || def.id === "chatBar" || def.id === "settings"
+      def.startAt === "Init"
         ? U.StartAt.Init
-        : U.StartAt.SiteReady;
+        : def.startAt === "DOMContentLoaded"
+          ? U.StartAt.DOMContentLoaded
+          : def.required || def.id === "gemini" || def.id === "ui" || def.id === "menus" || def.id === "chatBar" || def.id === "settings"
+            ? U.StartAt.Init
+            : U.StartAt.SiteReady;
 
     const resolvedUpdated = resolvePluginUpdated(def.id, def.updated, def.required);
     return U.definePlugin({

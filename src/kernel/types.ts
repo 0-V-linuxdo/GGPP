@@ -138,6 +138,8 @@ export interface PluginDef<S extends SettingsSchema = SettingsSchema> {
   hidden?: boolean;
   /** Turning it on or off only takes full effect after a page reload. */
   requiresRestart?: boolean;
+  /** Lifecycle stage to start the plugin (`"Init"` runs at document-start before SiteReady). */
+  startAt?: "Init" | "DOMContentLoaded" | "SiteReady";
   /** Plugin ids that must be running before this one starts. */
   dependencies?: string[];
   settings?: S;
