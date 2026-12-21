@@ -81,7 +81,7 @@ export function immersiveChromeHideCss(prefix = "body.ggpp-immersive-open"): str
 }
 
 export function immersiveTimestampHideCss(prefix = "body.ggpp-immersive-open"): string {
-  return `${prefix} :is(user-query, [data-test-id="user-query"], model-response, [data-test-id="model-response"])[data-ggpp-ts]::before`;
+  return `${prefix} :is(user-query, [data-test-id="user-query"], [data-testid="user-query"], model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before`;
 }
 
 export function isImmersiveHostTag(tagName: string): boolean {
@@ -90,7 +90,7 @@ export function isImmersiveHostTag(tagName: string): boolean {
 }
 
 export function looksLikeCanvasCloseControl(label: string): boolean {
-  return /^(close|关闭)$/i.test(label.replace(/\s+/g, " ").trim());
+  return /^(close|关闭|關閉)$/i.test(label.replace(/\s+/g, " ").trim());
 }
 
 export type ImmersiveChipSignal = {

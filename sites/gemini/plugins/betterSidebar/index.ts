@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import {eventElement, h, icon, isStreamingOrEditorNode, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
+import { sameConversationId } from "../gemini/generationState";
 import type { UiApi } from "../ui";
 import {
   classifySidebarNavItem,
@@ -48,7 +49,7 @@ const PROMOTE_ATTR = "data-ggpp-sidebar-promoted";
 const HIDE_MORE_ATTR = "data-ggpp-sidebar-more-hidden";
 const OVERFLOW_ITEM_SEL = "gem-nav-list-item[data-test-id='overflow-side-nav-entry-button']";
 const OVERFLOW_BTN_SEL = `${OVERFLOW_ITEM_SEL} button`;
-const ISLAND_SIDENAV_SEL = "[data-sidenav-island-root]";
+const ISLAND_SIDENAV_SEL = "[data-sidenav-island-root], [data-test-id='side-nav']";
 const MENU_SEL = "gem-menu, [role='menu']";
 const ICON_SEL = "mat-icon, .lumi-symbols, .google-symbols, .material-symbols-outlined, .material-symbols-rounded";
 const LIGATURE_RE = /^[a-z][a-z0-9_]+$/;
@@ -514,6 +515,10 @@ export default definePlugin({
         "[data-sidenav-island-root] button[aria-label*='Filter' i]",
         "[data-sidenav-island-root] button[aria-label*='篩選']",
         "[data-sidenav-island-root] button[aria-label*='筛选']",
+        "[data-test-id='side-nav'] button[aria-label='Filter' i]",
+        "[data-test-id='side-nav'] button[aria-label*='Filter' i]",
+        "[data-test-id='side-nav'] button[aria-label*='篩選']",
+        "[data-test-id='side-nav'] button[aria-label*='筛选']",
       ].join(", ");
       ctx.cleanup(
         gemini.watch(ISLAND_FILTER_BTN_SEL, (filterBtn) => {
@@ -1059,8 +1064,9 @@ export default definePlugin({
           }
         }
       });
-      if (document.body) {
-        overlayMenuMo.observe(document.body, { childList: true, subtree: true });
+      const overlayObserveRoot = document.body ?? document.documentElement ?? document;
+      if (overlayObserveRoot) {
+        overlayMenuMo.observe(overlayObserveRoot, { childList: true, subtree: true });
       }
       ctx.cleanup(() => overlayMenuMo.disconnect());
 
@@ -1140,8 +1146,17 @@ export default definePlugin({
       let bar: HTMLElement | null = null;
       let batchSyncRaf = 0;
 
-      const rowId = (row: Element) => row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
-      const rowFor = (id: string) => gemini.qa(gemini.SEL.conversationRow).find((r) => rowId(r) === id) ?? null;
+      const rowId = (row: Element) => {
+        const link = row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink);
+        const href = link?.getAttribute?.("href") ?? link?.href ?? "";
+        const fromHref = href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
+        if (fromHref) return fromHref;
+        const fromAttr = (link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id") ?? "")
+          .trim()
+          .replace(/^c_/i, "");
+        return fromAttr || null;
+      };
+      const rowFor = (id: string) => gemini.qa(gemini.SEL.conversationRow).find((r) => sameConversationId(rowId(r), id)) ?? null;
 
       function sync() {
         const rows = gemini.qa(gemini.SEL.conversationRow);
@@ -1186,9 +1201,9 @@ export default definePlugin({
         const header =
           gemini.q(`${SECTION("chats")} .expandable-section-header-row`) ??
           gemini.q(
-            "[data-sidenav-island-root] nav[aria-label='Recent chats' i], [data-sidenav-island-root] nav[aria-label='最近对话'], [data-sidenav-island-root] nav[aria-label='最近對話'], [data-test-id='side-nav'] nav[aria-label='Recent chats' i], [data-test-id='side-nav'] nav[aria-label='最近对话'], [data-test-id='side-nav'] nav[aria-label='最近對話']",
+            "[data-sidenav-island-root] nav[aria-label='Recent chats' i], [data-sidenav-island-root] nav[aria-label='最近对话'], [data-sidenav-island-root] nav[aria-label='最近對話'], [data-sidenav-island-root] nav[aria-label='近期对话'], [data-sidenav-island-root] nav[aria-label='近期對話'], [data-test-id='side-nav'] nav[aria-label='Recent chats' i], [data-test-id='side-nav'] nav[aria-label='最近对话'], [data-test-id='side-nav'] nav[aria-label='最近對話'], [data-test-id='side-nav'] nav[aria-label='近期对话'], [data-test-id='side-nav'] nav[aria-label='近期對話']",
           ) ??
-          rows[0]?.closest<HTMLElement>("[data-sidenav-island-root] nav") ??
+          rows[0]?.closest<HTMLElement>("[data-sidenav-island-root] nav, [data-test-id='side-nav'] nav") ??
           rows[0]?.parentElement;
         if (header && bar.nextElementSibling !== header) header.before(bar);
       }
@@ -1263,7 +1278,8 @@ export default definePlugin({
           return;
         selected.clear();
         sync();
-        if (ids.includes(gemini.route().conversationId ?? "")) gemini.navigate(gemini.newChatUrl());
+        const activeConvId = gemini.route().conversationId;
+        if (activeConvId && ids.some((x) => sameConversationId(x, activeConvId))) gemini.navigate(gemini.newChatUrl());
         let failed = 0;
         // Gemini has no bulk API here, so drive each row's own Delete, one at a time.
         for (const id of ids) {

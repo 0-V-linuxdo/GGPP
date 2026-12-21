@@ -650,7 +650,7 @@ export default definePlugin({
   name: "AutoConnectConnector",
   description:
     "Auto-reconnect selected connectors when Gemini pauses to confirm a connection.",
-  tags: ["Chat", "Tools"],
+  tags: ["Messages", "Chats"],
   icon: I.link,
   enabledByDefault: false,
   liveSettings: true,

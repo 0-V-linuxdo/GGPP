@@ -13,10 +13,11 @@ const HAS_DOMAIN = new RegExp(DOMAIN.source, "i");
 const HEX = /^#[0-9a-f]{6}$/i;
 
 const LINK_SCOPE =
-  ':is(message-content, [data-model-response-turn-id], [data-test-id="model-response"], user-query, [data-test-id="user-query"])';
+  ':is(message-content, [data-model-response-turn-id], [data-test-id="model-response"], [data-testid="model-response"], user-query, [data-test-id="user-query"], [data-testid="user-query"])';
 
-const ISLAND_REACT_CONTAINER_SEL = "[data-chat-island-root], [data-model-response-turn-id]";
-const ISLAND_MESSAGE_SEL = "[data-test-id='model-response'], [data-test-id='user-query'], [data-testid='user-prompt-content']";
+const ISLAND_REACT_CONTAINER_SEL = "[data-chat-island-root], [data-chat-container], [data-model-response-turn-id]";
+const ISLAND_MESSAGE_SEL =
+  "[data-test-id='model-response'], [data-testid='model-response'], [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content']";
 const LEGACY_ANGULAR_MESSAGE_SEL = "model-response, user-query";
 
 export function betterLinksCss(settings: {
@@ -98,7 +99,8 @@ export default definePlugin({
   description: "Colour links in replies and make bare domains like example.com clickable.",
   tags: ["Messages"],
   icon: I.link,
-  updated: "2026-12-16",
+  liveSettings: true,
+  updated: "2026-12-21",
   dependencies: ["gemini"],
   settings: {
     linkifyDomains: { type: "boolean", label: "Linkify domains", description: "Detect bare domains in messages and make them clickable.", default: true },
@@ -108,7 +110,10 @@ export default definePlugin({
   },
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    ctx.css(betterLinksCss(ctx.settings));
+    const style = ctx.css(betterLinksCss(ctx.settings));
+    ctx.on("settings:betterLinks", () => {
+      style.textContent = betterLinksCss(ctx.settings);
+    });
     if (!ctx.settings.linkifyDomains) return;
 
     const made: HTMLAnchorElement[] = [];

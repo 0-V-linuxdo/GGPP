@@ -243,7 +243,7 @@ export default definePlugin({
   name: "ResponseTimer",
   description:
     "Show a live elapsed timer to the right of Gemini's thinking header while generating a reply.",
-  tags: ["Chat"],
+  tags: ["Messages"],
   icon: I.clock,
   enabledByDefault: true,
   liveSettings: true,
@@ -291,11 +291,11 @@ export default definePlugin({
       }
       body.ggpp-immersive-open .${TIMER_BADGE_CLASS} { display: none !important; }
       @media (max-width: 840px) {
-        :is(model-response, [data-test-id="model-response"]) :is(model-thoughts, thinking-overlay, thought-header, .thoughts-header, .response-header, .model-response-header, [data-testid="chat-turn-thinking"], [data-testid="spark-thinking-steps"]):has(> .${TIMER_BADGE_CLASS}) {
+        :is(model-response, [data-test-id="model-response"], [data-testid="model-response"]) :is(model-thoughts, thinking-overlay, thought-header, .thoughts-header, .response-header, .model-response-header, [data-testid="chat-turn-thinking"], [data-testid="spark-thinking-steps"]):has(> .${TIMER_BADGE_CLASS}) {
           max-width: calc(100% - 18px);
           box-sizing: border-box;
         }
-        :is(model-response, [data-test-id="model-response"]) :is(button, [role="button"]):has(+ .${TIMER_BADGE_CLASS}) {
+        :is(model-response, [data-test-id="model-response"], [data-testid="model-response"]) :is(button, [role="button"]):has(+ .${TIMER_BADGE_CLASS}) {
           min-width: 0;
           max-width: calc(100% - 68px);
         }

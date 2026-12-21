@@ -2,7 +2,25 @@ import { definePlugin } from "../../shims/types";
 import { I } from "../../../../src/lib/icons";
 
 /** Account block at the bottom of Gemini's side navigation (avatar, name, plan). */
-export const ACCOUNT = ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button']))";
+export const ACCOUNT =
+  ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button'], > [data-testid='settings-and-help-button']), [data-sidenav-island-root] div:has(> a[gem-open-account-menu]), bard-sidenav div:has(> a[gem-open-account-menu]))";
+
+export const ACCOUNT_EMAIL_LINK_SEL = [
+  `${ACCOUNT} a[aria-label^='Google Account']`,
+  `${ACCOUNT} a[aria-label^='Google 账号']`,
+  `${ACCOUNT} a[aria-label^='Google 帳戶']`,
+  `${ACCOUNT} a[gem-open-account-menu][aria-label]`,
+  `${ACCOUNT} a[href*='SignOutOptions'][aria-label]`,
+  "a[gem-open-account-menu][aria-label]",
+  "a[href*='SignOutOptions'][aria-label]",
+].join(", ");
+
+const EMAIL_PAREN_RE = /\s*[（(][^()（）\s]+@[^()（）\s]+[）)]/;
+
+export function scrubAccountLinkLabel(label: string): string | null {
+  if (!label || !EMAIL_PAREN_RE.test(label)) return null;
+  return label.replace(EMAIL_PAREN_RE, "");
+}
 
 export default definePlugin({
   id: "noSidebarIdentity",
@@ -11,7 +29,7 @@ export default definePlugin({
   tags: ["Privacy"],
   icon: I.userX,
   enabledByDefault: false,
-  updated: "2026-10-14",
+  updated: "2026-12-21",
   settings: {
     hideName: { type: "boolean", label: "Name", description: "Your name next to the side-panel avatar.", default: true },
     hideEmail: { type: "boolean", label: "Email", description: "Your email in the account link's tooltip and label.", default: true },
@@ -20,7 +38,7 @@ export default definePlugin({
   start(ctx) {
     const r: string[] = [];
     const { hideName, hidePlan } = ctx.settings;
-    const ISLAND_TEXT = `${ACCOUNT} a[gem-open-account-menu] > div:nth-child(2)`;
+    const ISLAND_TEXT = `${ACCOUNT} :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2)`;
     if (hideName) {
       r.push(
         `${ACCOUNT} .mavatar-user-name`,
@@ -33,24 +51,26 @@ export default definePlugin({
     if (hidePlan) r.push(`${ACCOUNT} .mavatar-tier-enterprise-labels`, `${ISLAND_TEXT} > div`);
     if (hideName && hidePlan) r.push(`${ACCOUNT} .mavatar-user-info`, ISLAND_TEXT);
     if (ctx.settings.hideEmail) {
-      // The email only lives in the avatar link's label (read by tooltips and screen readers).
-      const link = () =>
-        document.querySelector<HTMLAnchorElement>(`${ACCOUNT} :is(a[aria-label^='Google Account'], a[gem-open-account-menu][aria-label])`);
+      // The email lives in the avatar link's aria-label (sidebar footer and top-bar Google account menu).
+      const links = () => Array.from(document.querySelectorAll<HTMLAnchorElement>(ACCOUNT_EMAIL_LINK_SEL));
       const scrub = () => {
-        const a = link();
-        const label = a?.getAttribute("aria-label");
-        if (a && label && /\(.+@.+\)/.test(label)) {
-          a.dataset.ggppLabel = label;
-          a.setAttribute("aria-label", label.replace(/\s*\(.+@.+\)/, ""));
+        for (const a of links()) {
+          const label = a.getAttribute("aria-label") ?? "";
+          const next = scrubAccountLinkLabel(label);
+          if (next !== null) {
+            a.dataset.ggppLabel ??= label;
+            a.setAttribute("aria-label", next);
+          }
         }
       };
       scrub();
       ctx.setInterval(scrub, 2000);
       ctx.cleanup(() => {
-        const a = link();
-        if (a?.dataset.ggppLabel) {
-          a.setAttribute("aria-label", a.dataset.ggppLabel);
-          delete a.dataset.ggppLabel;
+        for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-ggpp-label]")) {
+          if (a.dataset.ggppLabel) {
+            a.setAttribute("aria-label", a.dataset.ggppLabel);
+            delete a.dataset.ggppLabel;
+          }
         }
       });
     }

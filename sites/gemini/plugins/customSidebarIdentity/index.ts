@@ -37,9 +37,9 @@ export default definePlugin({
     const name = displayName.trim();
     const rawUrl = /^(https:|data:image\/)/.test(avatarUrl.trim()) ? avatarUrl.trim() : "";
     let url = rawUrl && isCspAllowedGeminiImageUrl(rawUrl) ? rawUrl : "";
-    const AVATAR_BOX = `${gemini.SEL.accountFooter} :is(.mavatar-container, a[gem-open-account-menu] > div:first-child)`;
+    const AVATAR_BOX = `${gemini.SEL.accountFooter} :is(.mavatar-container, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:first-child)`;
     const AVATAR_IMG = `${AVATAR_BOX} img`;
-    const USER_NAME = `${gemini.SEL.accountFooter} :is(.mavatar-user-name, a[gem-open-account-menu] > div:nth-child(2) > span:first-child)`;
+    const USER_NAME = `${gemini.SEL.accountFooter} :is(.mavatar-user-name, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2) > span:first-child)`;
     let disposed = false;
     const syncAvatars = () => {
       if (!url) return;
@@ -76,7 +76,9 @@ export default definePlugin({
       ${AVATAR_BOX} { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
       ${AVATAR_IMG} { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
       side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container,
-      [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX} { width: 32px !important; height: 32px !important; }
+      [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
+      bard-sidenav[data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
+      [data-test-id="side-nav"][data-collapsed="true"] ${AVATAR_BOX} { width: 32px !important; height: 32px !important; }
       ${
         name
           ? `${USER_NAME} { font-size: 0 !important; }

@@ -31,7 +31,11 @@ export function buildAccountLinkSelector(accountFooter: string): string {
   return [
     ...ACCOUNT_LINK_VARIANTS.map((sel) => `${accountFooter} ${sel}`),
     ...ACCOUNT_LINK_VARIANTS.map((sel) => `[data-sidenav-island-root] ${sel}`),
+    ...ACCOUNT_LINK_VARIANTS.map((sel) => `[data-test-id='side-nav'] ${sel}`),
     "[data-sidenav-island-root] a[href*='SignOutOptions']",
+    "[data-test-id='side-nav'] a[href*='SignOutOptions']",
+    "a[gem-open-account-menu][aria-label]",
+    "a[href*='SignOutOptions'][aria-label]",
   ].join(", ");
 }
 
@@ -85,7 +89,7 @@ export default definePlugin({
     };
     ctx.cleanup(
       gemini.watch(
-        `${gemini.SEL.accountFooter}, [data-sidenav-island-root] a[href*='SignOutOptions'], [data-sidenav-island-root] a[gem-open-account-menu]`,
+        `${gemini.SEL.accountFooter}, [data-sidenav-island-root] a[href*='SignOutOptions'], [data-sidenav-island-root] a[gem-open-account-menu], [data-test-id='side-nav'] a[href*='SignOutOptions'], a[gem-open-account-menu]`,
         () => void setTimeout(learn, 500),
       ),
     );

@@ -167,4 +167,10 @@ describe("thinkingPanel", () => {
     expect(unclipThinkingContainers(root, (() => ({})) as unknown as typeof getComputedStyle)).toBe(0);
     expect(inner.getAttribute(UNCLIP_ATTR)).toBeNull();
   });
+
+  it("scopes CSS to historical Neon Island turns (article > div > div[id]) and [data-testid='model-response']", () => {
+    const css = buildThinkingPanelCss({ cleanBackground: true, scrollableHistory: true, expandedMaxHeight: 420 });
+    expect(css).toContain("article > div > div[id]");
+    expect(css).toContain('[data-testid="model-response"]');
+  });
 });

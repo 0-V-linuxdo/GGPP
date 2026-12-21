@@ -6,7 +6,7 @@ import type { GeminiApi } from "../gemini";
 const HIDE_ATTR = "data-ggpp-no-starters";
 
 const ZERO_STATE_ROOT =
-  ":is(modular-zero-state, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-test-id='model-response'])))";
+  ":is(modular-zero-state, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])), [data-chat-container]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])))";
 
 const EXPLICIT_STARTER_ITEMS = [
   "suggestion-block",
@@ -34,7 +34,7 @@ const EXPLICIT_STARTER_SEL = EXPLICIT_STARTER_ITEMS.join(", ");
 const STARTER_ITEM_SEL = [...EXPLICIT_STARTER_ITEMS, `[${HIDE_ATTR}="1"]`].join(", ");
 
 const ISLAND_CONVERSATION_SEL =
-  "user-query, [data-test-id='user-query'], model-response, [data-test-id='model-response'], [data-model-response-turn-id]";
+  "user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-model-response-turn-id]";
 
 const LEGACY_KEEP_SEL =
   "input-container, input-area-v2, [data-chat-composer-dock], [data-zero-state-composer-foot], form, bard-mode-switcher, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], .ggpp-ms, .ggpp-chatbar, .blur-bg, assistant-messages-primary, h1, chat-spark-toggle";
@@ -142,7 +142,7 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
     }
   }
 
-  const islandRoots = root.querySelectorAll<HTMLElement>("[data-chat-island-root]");
+  const islandRoots = root.querySelectorAll<HTMLElement>("[data-chat-island-root], [data-chat-container]");
   for (const islandRoot of islandRoots) {
     const hasConversation = !!islandRoot.querySelector(ISLAND_CONVERSATION_SEL);
     if (!hide || hasConversation) {
@@ -307,7 +307,7 @@ export default definePlugin({
     };
 
     ctx.cleanup(
-      gemini.watch("modular-zero-state, chat-spark-toggle, [data-chat-island-root]", (host) => {
+      gemini.watch("modular-zero-state, chat-spark-toggle, [data-chat-island-root], [data-chat-container]", (host) => {
         sync();
         const mo = new MutationObserver((records) => {
           const r = gemini.route();

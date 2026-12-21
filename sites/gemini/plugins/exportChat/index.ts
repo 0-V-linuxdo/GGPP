@@ -3,6 +3,7 @@ import { download, h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { toMarkdown } from "../../../../src/lib/markdown";
 import { extractModelTriggerName, readableText, type GeminiApi } from "../gemini";
+import { sameConversationId } from "../gemini/generationState";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
 
@@ -151,7 +152,9 @@ a{color:#a8c7fa}img{max-width:100%}pre{white-space:pre-wrap}
         label: "Export…",
         icon: I.download,
         // Only the open conversation is on the page to export.
-        when: (c) => !gemini.isGenerating() && (!c.conversationId || c.conversationId === gemini.route().conversationId),
+        when: (c) =>
+          !gemini.isGenerating() &&
+          (!c.conversationId || sameConversationId(c.conversationId, gemini.route().conversationId)),
         onSelect: dialog,
       }),
     );

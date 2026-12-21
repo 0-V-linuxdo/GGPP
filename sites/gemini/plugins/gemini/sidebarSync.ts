@@ -1,4 +1,5 @@
-const BAD_TITLES = /^(gemini|google gemini|new chat|recent|chats?|history)$/i;
+const BAD_TITLES =
+  /^(gemini|google gemini|new chat|recent|chats?|history|新[对對][话話]|新的[对對][话話]|最近|(?:最近|近期)[对對][话話]|[历歷]史[记記][录錄]|[记記][录錄])$/i;
 
 /**
  * Gemini's sidebar initially loads a page of ~20–30 conversations. When fewer
@@ -39,7 +40,12 @@ export function readSidebarConversations(
   const byId = new Map<string, string>();
   for (const row of rows) {
     const link = row.querySelector<HTMLAnchorElement>(sel.conversationLink);
-    const id = extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href);
+    const id =
+      extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href) ??
+      ((link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id") ?? "")
+        .trim()
+        .replace(/^c_/i, "") ||
+        null);
     if (!id) continue;
     const rawTitle =
       row.querySelector(sel.conversationTitle)?.textContent?.trim() ||

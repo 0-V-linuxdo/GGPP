@@ -406,6 +406,9 @@ describe("immersive hosts and foreign timelines", () => {
   test("hides GG++ timestamps, not native chat-day-timestamp", () => {
     const css = immersiveTimestampHideCss();
     expect(css).toContain("[data-ggpp-ts]");
+    expect(css).toContain('[data-testid="user-query"]');
+    expect(css).toContain('[data-testid="model-response"]');
     expect(css).not.toContain("chat-day-timestamp");
+    expect(looksLikeCanvasCloseControl("關閉")).toBe(true);
   });
 });

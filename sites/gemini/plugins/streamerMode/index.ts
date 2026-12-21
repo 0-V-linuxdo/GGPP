@@ -3,24 +3,36 @@ import { I } from "../../../../src/lib/icons";
 import { ACCOUNT } from "../noSidebarIdentity";
 
 export const AREAS = {
-  avatar: [`${ACCOUNT} .mavatar-container`, `${ACCOUNT} a[gem-open-account-menu] > div:first-child`, ".ggpp-custom-avatar"],
-  name: [`${ACCOUNT} .mavatar-user-info`, `${ACCOUNT} a[gem-open-account-menu] > div:nth-child(2)`, ".ggpp-custom-name"],
+  avatar: [
+    `${ACCOUNT} .mavatar-container`,
+    `${ACCOUNT} :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:first-child`,
+    "a[href*='SignOutOptions'] img.gbii",
+    ".ggpp-custom-avatar",
+  ],
+  name: [
+    `${ACCOUNT} .mavatar-user-info`,
+    `${ACCOUNT} :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2)`,
+    ".ggpp-custom-name",
+  ],
   conversations: [
     "conversations-list .title-text",
     "[data-test-id='conversation'] [data-test-id='conversation-title']",
+    "[data-testid='conversation'] [data-testid='conversation-title']",
     "top-bar-actions .conversation-title",
     "[data-testid='chat-mobile-header'] [data-test-id='conversation-title']",
   ],
   gems: [
-    ":is(side-navigation-content, [data-sidenav-island-root]) :is(.gem-title, .bot-name, project-item-button-gem .title-text)",
+    ":is(side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is(.gem-title, .bot-name, project-item-button-gem .title-text)",
     "[data-sidenav-island-root] a[href*='/gem/']",
     "[data-sidenav-island-root] a[href*='/gems/']",
-    "[data-sidenav-island-root] :is(nav[aria-label*='Gem' i], nav[aria-label*='Notebook' i], nav[aria-label*='筆記本'], nav[aria-label*='笔记本']) :is(a, button)",
+    ":is([data-test-id='side-nav'], bard-sidenav) a[href*='/gem/']",
+    ":is([data-test-id='side-nav'], bard-sidenav) a[href*='/gems/']",
+    ":is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is(nav[aria-label*='Gem' i], nav[aria-label*='Notebook' i], nav[aria-label*='筆記本'], nav[aria-label*='笔记本']) :is(a, button)",
   ],
   greeting: [
     ".greeting-container",
     "h1.greeting-headline",
-    ":is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-test-id='model-response'])) h1:not(.ggpp-greeting)",
+    ":is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])) h1:not(.ggpp-greeting)",
   ],
 };
 

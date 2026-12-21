@@ -74,7 +74,8 @@ export const GOOGLE_TOPIC_PALETTE: readonly GoogleTopicTone[] = [
 
 const TRIGGER_CODES = new Set(["Backquote", "IntlBackslash"]);
 const TRIGGER_CHARS = new Set(["`", "~", "·", "｀", "～"]);
-const BAD_TITLES = /^(gemini|google gemini|new chat|recent|chats?|history)$/i;
+const BAD_TITLES =
+  /^(gemini|google gemini|new chat|recent|chats?|history|新[对對][话話]|新的[对對][话話]|最近|(?:最近|近期)[对對][话話]|[历歷]史[记記][录錄]|[记記][录錄])$/i;
 
 export function pickGoogleTopicTone(key: string): GoogleTopicTone {
   if (key === "home") return GOOGLE_TOPIC_PALETTE[0];

@@ -100,7 +100,7 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
     defaultHidden: false,
     labelPattern: /^(?:share(?:\s*&\s*export)?|分享(?:和[导導]出|[与與][汇匯]出)?|共用(?:和[汇匯]出|[与與][汇匯]出)?)$/i,
     testIdPattern: /(?:^share$|share[-_]?and[-_]?export|share[-_]?response)/i,
-    fontIcons: ["share", "share_2", "ios_share"],
+    fontIcons: ["share", "share_1", "share_2", "ios_share"],
   },
   {
     id: "responseDetails",
@@ -181,17 +181,20 @@ const EXCLUDED_ANCESTOR_SEL = [
 const SETTINGS_REJECT_SIGNALS = [
   /usage limits?|使用限[额額]|用量限制/i,
   /manage subscription|管理[订訂][阅閱]/i,
-  /personal intelligence|[个個]人智能/i,
+  /personal intelligence|[个個]人智能|個人化智慧服務/i,
   /keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]/i,
-  /data\s*&\s*privacy|[数數]据[与與和][隐隱]私/i,
-  /gemini history|活动记录|[历歷]史[记記][录錄]/i,
+  /data\s*&\s*privacy|[数數]据[与與和][隐隱]私|資料與隱私權/i,
+  /gemini history|活动记录|[历歷]史[记記][录錄]|gemini\s*記錄/i,
+  /your public links|你的公[开開][连連][接結]/i,
+  /messaging channels|[讯訊]息管道|消息渠道/i,
 ];
 
 const CONVERSATION_MENU_REJECT_SIGNALS = [
-  /\b(?:pin|unpin)\b|置[顶頂]|取消置[顶頂]/i,
-  /\brename\b|重命名/i,
+  /\b(?:pin|unpin)\b|置[顶頂]|取消置[顶頂]|[钉釘][选選]|取消[钉釘][选選]/i,
+  /\brename\b|重命名|重新命名/i,
   /\bdelete\b|[删刪]除/i,
-  /\bmark as unread\b|[标標][记記]?[为為]未[读讀]/i,
+  /\bmark as unread\b|[标標](?:[记記]|[示誌])?[为為]未[读讀]/i,
+  /\bdownload pdf\b|下[载載]\s*pdf/i,
 ];
 
 const POSITIVE_RESPONSE_TEXT_SIGNALS = [
@@ -231,6 +234,10 @@ const CONVERSATION_ACTION_SELECTOR = [
   "[data-test-id='rename-button']",
   "[data-test-id='delete-button']",
   "[data-test-id*='conversation-actions' i]",
+  "[data-testid='pin-button']",
+  "[data-testid='rename-button']",
+  "[data-testid='delete-button']",
+  "[data-testid*='conversation-actions' i]",
 ].join(", ");
 
 export interface ElementLike {

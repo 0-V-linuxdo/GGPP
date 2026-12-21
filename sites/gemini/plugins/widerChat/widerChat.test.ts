@@ -1,0 +1,20 @@
+import { describe, expect, test } from "bun:test";
+import { buildWiderChatCss } from "./index";
+
+describe("widerChat Neon Island & live CSS generation", () => {
+  test("widens Neon Island intermediate 85% user-bubble wrapper and supports both data-test-id and data-testid", () => {
+    const css = buildWiderChatCss({ width: 84, fullUserBubble: true });
+    expect(css).toContain("max-width: 84rem !important;");
+    expect(css).toContain('[data-test-id="model-response"]');
+    expect(css).toContain('[data-testid="model-response"]');
+    expect(css).toContain("[data-test-id='user-query']");
+    expect(css).toContain("[data-testid='user-query']");
+    expect(css).toContain("div:has(> [data-testid='user-prompt-bubble'])");
+  });
+
+  test("omits user bubble max-width override when fullUserBubble is false and clamps invalid widths", () => {
+    const css = buildWiderChatCss({ width: "bad", fullUserBubble: false });
+    expect(css).toContain("max-width: 64rem !important;");
+    expect(css).not.toContain("user-prompt-bubble");
+  });
+});

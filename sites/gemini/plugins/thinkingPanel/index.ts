@@ -11,7 +11,7 @@ export interface ThinkingPanelOptions {
 const THINKING_HOST_SEL =
   ':is(model-thoughts, thinking-overlay, thought-process, thinking-process, [data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="trajectory" i], [data-test-id*="thought" i], [data-test-id*="thinking" i], [data-testid*="thought" i], [data-testid*="thinking" i])';
 
-const THINKING_SCOPED_HOST_SEL = `:is(model-thoughts, thinking-overlay, [data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], :is(model-response, [data-test-id="model-response"], .conversation-container, [data-testid="latest-turn-exchange"]) ${THINKING_HOST_SEL})`;
+const THINKING_SCOPED_HOST_SEL = `:is(model-thoughts, thinking-overlay, [data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], :is(model-response, [data-test-id="model-response"], [data-testid="model-response"], .conversation-container, [data-testid="latest-turn-exchange"], [data-turn-id], article > div > div[id]) ${THINKING_HOST_SEL})`;
 
 export const CLEAN_BG_ATTR = "data-ggpp-tp-clean";
 export const CLEAN_PSEUDO_ATTR = "data-ggpp-tp-clean-pseudo";
@@ -312,7 +312,7 @@ export default definePlugin({
   name: "ThinkingPanel",
   description:
     "Clean up tool-call/thinking fade backgrounds, enable scrollable tool-call history, and cap max height when manually expanded.",
-  tags: ["Chat", "Appearance"],
+  tags: ["Messages", "Appearance"],
   icon: I.fold,
   enabledByDefault: true,
   liveSettings: true,

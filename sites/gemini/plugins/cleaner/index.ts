@@ -16,7 +16,7 @@ const RULES = {
     `[data-testid*='upgrade' i]${SAFE_CONTAINER_GUARD}`,
     `[data-testid*='upsell' i]${SAFE_CONTAINER_GUARD}`,
     "top-bar-actions .buttons-container.adv-upsell",
-    `:is(top-bar-actions, header, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]) :is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is([data-test-id='desktop-upgrade-tier2-button'], [data-test-id*='upgrade' i], [data-test-id*='upsell' i], [data-testid*='upgrade' i], [data-testid*='upsell' i]):only-child)`,
+    `:is(top-bar-actions, header, [data-header-mode], [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]) :is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is([data-test-id='desktop-upgrade-tier2-button'], [data-test-id*='upgrade' i], [data-test-id*='upsell' i], [data-testid*='upgrade' i], [data-testid*='upsell' i]):only-child)`,
   ],
   hidePromoGreeting: [
     "new-model-promo-greeting:not(:has(.ggpp-greeting))",
@@ -29,7 +29,7 @@ const RULES = {
     `[data-testid*='home-promo' i]${SAFE_CONTAINER_GUARD}`,
     `[data-test-id*='new-model-promo' i]${SAFE_CONTAINER_GUARD}`,
     `[data-testid*='new-model-promo' i]${SAFE_CONTAINER_GUARD}`,
-    `:is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-test-id='model-response'])) :is([data-testid*='promo' i], [data-test-id*='promo' i])${SAFE_CONTAINER_GUARD}`,
+    `:is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])) :is([data-testid*='promo' i], [data-test-id*='promo' i])${SAFE_CONTAINER_GUARD}`,
     `[${CLEANER_PROMO_ATTR}='1']`,
     `:is(div, span)${SAFE_CONTAINER_GUARD}:not([data-chat-island-root]):not([data-chat-container]):has(> [${CLEANER_PROMO_ATTR}='1']:only-child)`,
   ],
@@ -37,7 +37,7 @@ const RULES = {
     "desktop-get-app-button",
     "[data-test-id='desktop-get-app-button']",
     "[data-testid='desktop-get-app-button']",
-    `:is(top-bar-actions, header, [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]) :is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is(desktop-get-app-button, [data-test-id='desktop-get-app-button'], [data-testid='desktop-get-app-button']):only-child)`,
+    `:is(top-bar-actions, header, [data-header-mode], [data-testid='chat-mobile-header'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]) :is(div, span)${SAFE_CONTAINER_GUARD}:has(> :is(desktop-get-app-button, [data-test-id='desktop-get-app-button'], [data-testid='desktop-get-app-button']):only-child)`,
   ],
   hideBanners: [
     "remy-access-restricted-banner",
@@ -64,9 +64,9 @@ const RULES = {
 const MENU_CONTAINER_SEL = "[role='menu'], [role='listbox'], gem-menu, .mat-mdc-menu-panel";
 const MODEL_ITEM_SEL = "[role='menuitemradio'], [role='menuitem'], [data-test-id^='bard-mode-option-']";
 const ISLAND_HOME_ROOT_SEL = "[data-chat-island-root], [data-chat-container]";
-const TURN_SEL = "[data-test-id='user-query'], [data-test-id='model-response'], user-query, model-response";
+const TURN_SEL = "[data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'], user-query, model-response";
 const PROTECTED_DESCENDANT_SEL =
-  ".ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], [data-test-id='user-query'], [data-test-id='model-response'], user-query, model-response";
+  ".ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'], user-query, model-response";
 
 const PROMO_TESTID_RE = /(?:promo|announcement|whats[-_]?new|new[-_]?model[-_]?promo|zero[-_]?state[-_]?promo|home[-_]?promo|upsell|upgrade[-_]?banner)/i;
 const PROMO_CTA_RE = /\b(?:let'?s\s+go|try\s+now|try\s+gemini|get\s+started|upgrade|learn\s+more)\b|立即體?驗|立即体验|開始使用|开始使用|升級|升级/i;
@@ -251,7 +251,8 @@ export default definePlugin({
   tags: ["Declutter"],
   icon: I.brush,
   enabledByDefault: false,
-  updated: "2026-12-16",
+  liveSettings: true,
+  updated: "2026-12-21",
   settings: {
     hideUpgrade: { type: "boolean", label: "Upgrade buttons", description: "The Upgrade / Google AI plan buttons and links.", default: true },
     hidePromoGreeting: { type: "boolean", label: "Home promo", description: "The new-model promo headline and \"Let's go\" button on the home screen.", default: true },
@@ -260,18 +261,24 @@ export default definePlugin({
     hideLockedModels: { type: "boolean", label: "Locked models", description: "Models you cannot use (upgrade gated) in the model picker.", default: true },
   },
   start(ctx) {
-    const settings = ctx.settings as Record<string, unknown>;
-    for (const css of cleanerCss(settings)) ctx.css(css);
-
-    const watchLocked = !!settings.hideLockedModels;
-    const watchPromo = !!settings.hidePromoGreeting;
-    if (!watchLocked && !watchPromo) return;
+    const style = ctx.css(cleanerCss(ctx.settings as Record<string, unknown>).join("\n"));
+    const syncCss = () => {
+      const s = ctx.settings as Record<string, unknown>;
+      style.textContent = cleanerCss(s).join("\n");
+      if (!s.hideLockedModels && !s.hidePromoGreeting) clearCleanerMarks(document);
+      else {
+        if (s.hideLockedModels) markLockedModels(document);
+        if (s.hidePromoGreeting) markIslandPromoGreetings(document);
+      }
+    };
+    ctx.on("settings:cleaner", syncCss);
 
     let rafId: number | null = null;
     const scan = () => {
       rafId = null;
-      if (watchLocked) markLockedModels(document);
-      if (watchPromo) markIslandPromoGreetings(document);
+      const s = ctx.settings as Record<string, unknown>;
+      if (s.hideLockedModels) markLockedModels(document);
+      if (s.hidePromoGreeting) markIslandPromoGreetings(document);
     };
     const schedule = () => {
       if (rafId !== null) return;
@@ -283,6 +290,10 @@ export default definePlugin({
     const HOME_PROMO_SCOPE_SEL = "[data-chat-island-root], modular-zero-state";
 
     const mo = new MutationObserver((records) => {
+      const s = ctx.settings as Record<string, unknown>;
+      const watchLocked = !!s.hideLockedModels;
+      const watchPromo = !!s.hidePromoGreeting;
+      if (!watchLocked && !watchPromo) return;
       let menuChanged = false;
       let promoChanged = false;
       let checkedHome = false;
@@ -340,7 +351,8 @@ export default definePlugin({
       if (menuChanged) markLockedModels(document);
       if (menuChanged || promoChanged) schedule();
     });
-    if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+    const observeRoot = document.body ?? document.documentElement ?? document;
+    if (observeRoot) mo.observe(observeRoot, { childList: true, subtree: true });
 
     ctx.cleanup(() => {
       mo.disconnect();

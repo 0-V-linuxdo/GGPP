@@ -441,7 +441,7 @@ console.log(JSON.stringify({
 
     expect(out.id).toBe("responseTimer");
     expect(out.name).toBe("ResponseTimer");
-    expect(out.tags).toEqual(["Chat"]);
+    expect(out.tags).toEqual(["Messages"]);
     expect(out.icon).toBe("clock");
     expect(out.enabledByDefault).toBe(true);
     expect(out.liveSettings).toBe(true);

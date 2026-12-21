@@ -58,12 +58,12 @@ export const SEL = {
   conversationTitle: ":is(.title-text, [data-test-id='conversation-title'], [data-testid='conversation-title'])",
   conversationLink: ":is(a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/'], a[data-conversation-id])",
   rowMenuButton: ":is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'])",
-  accountFooter: ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button']))",
-  topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'])",
+  accountFooter: ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button'], > [data-testid='settings-and-help-button']), [data-sidenav-island-root] div:has(> a[gem-open-account-menu]))",
+  topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'], [data-header-mode] > div:has([data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'], [data-test-id='g1-dynamic-advanced-upsell-button']))",
   conversationMenuButton: ":is(conversation-actions-icon, [data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'])",
   tempChatButton: ":is(gem-icon-button.temp-chat-button, temp-chat-button, [data-test-id='temp-chat-button'], [data-testid='temp-chat-button'], [data-test-id='temporary-chat-button'], [data-testid='temporary-chat-button'], [data-test-id*='temp-chat' i], [data-testid*='temp-chat' i], [data-test-id*='temporary-chat' i], [data-testid*='temporary-chat' i])",
-  zeroState: ":is(modular-zero-state, zero-state-block-picker, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-test-id='model-response'])), [data-chat-container]:not(:has([data-test-id='user-query'], [data-test-id='model-response'])))",
-  greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline, modular-zero-state assistant-messages-primary h1, modular-zero-state h1:not(.ggpp-greeting), :is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-test-id='model-response'])) h1:not(.ggpp-greeting))",
+  zeroState: ":is(modular-zero-state, zero-state-block-picker, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])), [data-chat-container]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])))",
+  greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline, modular-zero-state assistant-messages-primary h1, modular-zero-state h1:not(.ggpp-greeting), :is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])) h1:not(.ggpp-greeting))",
   overlay: ":is(.cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal])",
   error: ":is(response-container .error-message, .response-error, [data-test-id='error-message'])",
   codeBlock: ":is(code-block, [data-testid='code-block'])",
@@ -1682,7 +1682,9 @@ export default definePlugin({
     }
 
     function title() {
-      const active = q<HTMLAnchorElement>(`${SEL.conversationRow} a[aria-current='page'], ${SEL.conversationRow} a.is-active`);
+      const active = q<HTMLAnchorElement>(
+        `${SEL.conversationRow} a[aria-current='page'], ${SEL.conversationRow} a.is-active, ${SEL.conversationRow}[data-status='active'] a`,
+      );
       const fromRow = textOf(active?.querySelector(SEL.conversationTitle) ?? active);
       if (fromRow) return fromRow;
       const t = document.title.replace(/\s*[-–|]\s*(Google\s+)?Gemini\s*$/i, "").trim();
@@ -2721,7 +2723,12 @@ export default definePlugin({
     ctx.cleanup(
       watch(SEL.conversationRow, (row) => {
         const link = row.querySelector<HTMLAnchorElement>(SEL.conversationLink);
-        const id = extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href);
+        const id =
+          extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href) ??
+          ((link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id") ?? "")
+            .trim()
+            .replace(/^c_/i, "") ||
+            null);
         if (id) knownSidebarConvIds.add(id);
       }),
     );
@@ -2730,7 +2737,10 @@ export default definePlugin({
     // because Gemini keeps `.rail` on `side-navigation-content` even when expanded.
     const syncSidenavCollapsed = (nav: HTMLElement) => {
       const width = typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().width : 0;
-      const collapsed = width > 0 && width <= 120 ? "1" : "0";
+      const attrCollapsed =
+        nav.getAttribute("data-collapsed") === "true" ||
+        !!nav.querySelector?.(":scope > [data-collapsed='true'], [data-test-id='side-nav'][data-collapsed='true']");
+      const collapsed = attrCollapsed || (width > 0 && width <= 120) ? "1" : "0";
       if (nav.getAttribute("data-ggpp-sidenav-collapsed") !== collapsed) {
         nav.setAttribute("data-ggpp-sidenav-collapsed", collapsed);
       }

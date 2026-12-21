@@ -195,4 +195,15 @@ describe("noShareLink Island UI menu detection and CSS rules", () => {
     expect(markShareMenuItems(html as unknown as ParentNode)).toBe(1);
     expect(share2Row.getAttribute(NO_SHARE_ATTR)).toBe("1");
   });
+
+  test("marks Neon Island top conversation menu share_1 ligature even when data-test-id is absent and locale is non-EN/ZH", () => {
+    const share1Row = new FakeEl("div", { role: "menuitem" }, [
+      new FakeEl("span", { "aria-hidden": "true" }, [], "share_1"),
+      new FakeEl("span", {}, [], "Partager la conversation"),
+    ]);
+    const menu = new FakeEl("div", { role: "menu" }, [share1Row]);
+    expect(isShareMenuItem(share1Row as unknown as Element)).toBe(true);
+    expect(markShareMenuItems(menu as unknown as ParentNode)).toBe(1);
+    expect(share1Row.getAttribute(NO_SHARE_ATTR)).toBe("1");
+  });
 });

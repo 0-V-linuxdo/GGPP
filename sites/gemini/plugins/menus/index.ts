@@ -120,10 +120,19 @@ export function classifyMenuTrigger(trigger: HTMLElement, sel: GeminiApi["SEL"])
   }
   const row = trigger.closest<HTMLElement>(sel.conversationRow);
   if (row) {
-    const href = row.querySelector<HTMLAnchorElement>(sel.conversationLink)?.href ?? "";
-    return { location: "conversation", trigger, conversationId: href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null };
+    const link = row.querySelector<HTMLAnchorElement>(sel.conversationLink);
+    const href = link?.getAttribute?.("href") ?? link?.href ?? "";
+    const fromHref = href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
+    const fromAttr =
+      (link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id") ?? "")
+        .trim()
+        .replace(/^c_/i, "") || null;
+    return { location: "conversation", trigger, conversationId: fromHref ?? fromAttr };
   }
-  if (trigger.closest(sel.conversationMenuButton) || /conversation actions/i.test(label)) {
+  if (
+    trigger.closest(sel.conversationMenuButton) ||
+    /conversation actions|對話動作|对话操作|對話選項|对话选项/i.test(label)
+  ) {
     return { location: "conversation", trigger, conversationId: location.pathname.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null };
   }
   if (

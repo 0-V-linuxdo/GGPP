@@ -1071,4 +1071,47 @@ describe("responseMenuCleaner Island UI fallback item alignment", () => {
     expect(classified.location).toBe("message");
     expect(classified.message as unknown).toBe(resp2);
   });
+
+  test("rejects zh-TW conversation actions menu (釘選 + 重新命名 + 下載 PDF + 匯出至文件) and zh-TW Settings menu (個人化智慧服務 / Gemini 記錄)", async () => {
+    const zhTwConvMenu = makeNode("div", {
+      attrs: { role: "menu" },
+      children: [
+        makeNode("div", { attrs: { role: "menuitem" }, text: "share_1分享對話" }),
+        makeNode("div", { attrs: { role: "menuitem" }, text: "push_pin釘選" }),
+        makeNode("div", { attrs: { role: "menuitem" }, text: "edit重新命名" }),
+        makeNode("div", { attrs: { role: "menuitem" }, text: "download下載 PDF" }),
+        makeNode("div", { attrs: { role: "menuitem" }, text: "docs匯出至文件" }),
+      ],
+    });
+    expect(isResponseOverflowMenu(zhTwConvMenu)).toBe(false);
+
+    const zhTwSettingsMenu = makeNode("div", {
+      attrs: { role: "menu" },
+      children: [
+        makeNode("a", { attrs: { role: "menuitem" }, text: "個人化智慧服務" }),
+        makeNode("a", { attrs: { role: "menuitem" }, text: "Gemini 記錄" }),
+      ],
+    });
+    expect(isResponseOverflowMenu(zhTwSettingsMenu)).toBe(false);
+
+    const { classifyMenuTrigger } = await import("../menus/index");
+    const sel = {
+      modelResponse: "[data-test-id='model-response']",
+      userQuery: "[data-test-id='user-query']",
+      responseActions: "[data-testid='chat-response-action-bar']",
+      conversationTurn: "[data-testid='latest-turn-exchange']",
+      conversationRow: "[data-test-id='conversation']",
+      conversationLink: "a[href*='/app/'], a[data-conversation-id]",
+      conversationMenuButton: "[data-test-id='conversation-actions-menu-icon-button']",
+    } as any;
+    const rowTrigger = makeNode("button", { attrs: { "aria-label": "更多動作選項" } });
+    const link = makeNode("a", { attrs: { "data-conversation-id": "c_557e078cb4736ca1" } });
+    makeNode("div", {
+      attrs: { "data-test-id": "conversation", "data-conversation-id": "c_557e078cb4736ca1" },
+      children: [link, rowTrigger],
+    });
+    const rowCtx = classifyMenuTrigger(rowTrigger as unknown as HTMLElement, sel);
+    expect(rowCtx.location).toBe("conversation");
+    expect(rowCtx.conversationId).toBe("557e078cb4736ca1");
+  });
 });

@@ -35,7 +35,7 @@ const EXCLUDED_SHARE_LABEL_RE = /(?:screen\s*share|share\s*screen|螢幕分享|�
 const SHARE_TESTID_RE = /share/i;
 const EXCLUDED_SHARE_TESTID_RE = /(?:unshare|screen[-_]?share)/i;
 
-export const SHARE_ICON_LIGATURES = new Set(["share", "share_2", "ios_share"]);
+export const SHARE_ICON_LIGATURES = new Set(["share", "share_1", "share_2", "ios_share"]);
 
 function normalizeText(value: string | null | undefined): string {
   return String(value ?? "").replace(/\s+/g, " ").trim();
@@ -122,6 +122,9 @@ export function markShareMenuItems(root: ParentNode = document): number {
   if (!root || typeof root.querySelectorAll !== "function") return 0;
   let count = 0;
   const menus = Array.from(root.querySelectorAll(MENU_CONTAINER_SEL));
+  if ((root as Element).matches?.(MENU_CONTAINER_SEL)) {
+    menus.unshift(root as Element);
+  }
   for (const menu of menus) {
     if (isGgppOwned(menu)) continue;
     if (menu.closest?.("#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu")) continue;
