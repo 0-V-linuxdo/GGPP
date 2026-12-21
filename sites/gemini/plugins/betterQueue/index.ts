@@ -9,6 +9,7 @@ import {
   cleanModelName,
   collapseIslandComposerPill,
   isActionableSendButton,
+  stripThinkingLevelSuffix,
   type GeminiApi,
   type ResponseEvent,
   type Route,
@@ -164,7 +165,7 @@ export default definePlugin({
     const sanitizeQueues = (raw: Queues): Queues => {
       const out: Queues = {};
       for (const [k, items] of Object.entries(raw)) {
-        out[k] = items.map((it) => (it.model ? { ...it, model: cleanModelName(it.model) } : it));
+        out[k] = items.map((it) => (it.model ? { ...it, model: stripThinkingLevelSuffix(it.model) } : it));
       }
       return out;
     };
@@ -579,7 +580,7 @@ export default definePlugin({
             text: text.slice(0, MAX_TEXT),
             ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
             ...(quoteMeta.length ? { quoteMeta } : {}),
-            model: cleanModelName(models()?.current()),
+            model: stripThinkingLevelSuffix(models()?.current()),
             at: Date.now(),
           },
         ]);
@@ -607,7 +608,7 @@ export default definePlugin({
             text: text.slice(0, MAX_TEXT),
             ...(quote ? { quote: quote.slice(0, MAX_TEXT) } : {}),
             ...(quoteMeta.length ? { quoteMeta } : {}),
-            model: cleanModelName(models()?.current()),
+            model: stripThinkingLevelSuffix(models()?.current()),
             at: Date.now(),
             attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
           },
@@ -738,8 +739,8 @@ export default definePlugin({
             (rawDraftNorm === lastQueuedTextNorm || lastQueuedTextNorm.startsWith(rawDraftNorm))));
       const draft = isStaleQueuedResidue ? "" : rawDraftSnapshot;
       const m = models();
-      const before = cleanModelName(m?.current());
-      const wantedModel = cleanModelName(it.model);
+      const before = stripThinkingLevelSuffix(m?.current());
+      const wantedModel = stripThinkingLevelSuffix(it.model);
       let switchedModel = false;
       let endSilent: (() => void) | undefined;
       const releaseSilent = () => {
@@ -896,8 +897,8 @@ export default definePlugin({
               ui.toast({ title: "Moved to top of queue", body: "Sends automatically as soon as this tool step finishes.", icon: I.list });
               return;
             }
-            const curWantedModel = cleanModelName(curItem.model);
-            if (!switchedModel && m && curWantedModel && curWantedModel.toLowerCase() !== cleanModelName(m.current()).toLowerCase()) {
+            const curWantedModel = stripThinkingLevelSuffix(curItem.model);
+            if (!switchedModel && m && curWantedModel && curWantedModel.toLowerCase() !== stripThinkingLevelSuffix(m.current()).toLowerCase()) {
               switchedModel = await m.pickByName(curWantedModel);
               if (switchedModel) await sleep(250);
             }

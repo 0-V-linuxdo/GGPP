@@ -9,6 +9,7 @@ import {
   parseModelsFromResponse,
   recordModelCapture,
   resolveModelLabel,
+  stripModelThinkingSuffix,
 } from "./parseModelInfo";
 import {
   FALLBACK_ACTION_BAR_CLASS,
@@ -1237,5 +1238,137 @@ describe("ResponseModel plugin with running subagents", () => {
     expect(md).not.toContain("E = mc2");
     expect(md).toContain("$x^2 + y^2$");
     expect(md).not.toContain("x2+y2");
+  });
+
+  test("eliminates 'Carbon High · High' redundant thinking labels across extractPickerModelName, recordModelCapture, resolveModelLabel, extractDomModelInfo, and persisted cache hydration", () => {
+    // 1. extractPickerModelName strips secondary <bdi> and aria-label thinking suffix
+    const bdiBtn: any = {
+      textContent: "Carbon High keyboard_arrow_down",
+      getAttribute: (k: string) => (k === "aria-label" ? "Selected model: Carbon High" : null),
+      cloneNode: () => ({
+        textContent: "Carbon High",
+        querySelectorAll: (sel: string) =>
+          sel === "bdi" ? [{ textContent: "Carbon" }, { textContent: "High" }] : [],
+      }),
+    };
+    expect(extractPickerModelName(bdiBtn)).toBe("Carbon");
+
+    const ariaZhBtn: any = {
+      textContent: "Carbon 高",
+      getAttribute: (k: string) => (k === "aria-label" ? "所選模型：Carbon 高" : null),
+      cloneNode: () => ({ textContent: "Carbon 高", querySelectorAll: () => [] }),
+    };
+    expect(extractPickerModelName(ariaZhBtn)).toBe("Carbon");
+
+    // 2. recordModelCapture drops inferred 'Carbon High' when server confirms modelId + thinkingLevel without modelName
+    recordModelCapture({
+      catalog: [["95a4c0abcba24364", "Carbon"]],
+      replies: [{ responseId: "r_c0ffee1122334455", modelName: "Carbon High", inferred: true }],
+    });
+    recordModelCapture({
+      catalog: [],
+      replies: [
+        {
+          responseId: "r_c0ffee1122334455",
+          modelId: "95a4c0abcba24364",
+          thinkingLevel: "THINKING_LEVEL_EXTENDED",
+          thinkingLevelLabel: "High",
+          inferred: false,
+        },
+      ],
+    });
+    const upgraded = getReplyModel("r_c0ffee1122334455");
+    expect(upgraded?.inferred).toBe(false);
+    expect(upgraded?.modelName).toBeUndefined();
+    expect(resolveModelLabel(upgraded, getModelCatalog(), "name", true)).toBe("Carbon · High");
+    expect(resolveModelLabel(upgraded, getModelCatalog(), "used", true)).toBe("Used Carbon (High) model");
+
+    // 3. resolveModelLabel deduplicates server modelAttributionName / cross-locale pairs & respects showThinkingLevel=false
+    const cat = getModelCatalog();
+    expect(
+      resolveModelLabel(
+        {
+          responseId: "r_1111222233334444",
+          modelName: "Carbon High",
+          thinkingLevel: "THINKING_LEVEL_EXTENDED",
+          thinkingLevelLabel: "High",
+        },
+        cat,
+        "name",
+        true,
+      ),
+    ).toBe("Carbon · High");
+    expect(
+      resolveModelLabel(
+        {
+          responseId: "r_1111222233334444",
+          modelName: "Carbon High",
+          thinkingLevel: "THINKING_LEVEL_EXTENDED",
+          thinkingLevelLabel: "High",
+        },
+        cat,
+        "used",
+        true,
+      ),
+    ).toBe("Used Carbon (High) model");
+    expect(
+      resolveModelLabel(
+        {
+          responseId: "r_1111222233334444",
+          modelName: "Carbon High",
+          thinkingLevel: "THINKING_LEVEL_EXTENDED",
+          thinkingLevelLabel: "高",
+        },
+        cat,
+        "name",
+        true,
+      ),
+    ).toBe("Carbon · 高");
+    expect(
+      resolveModelLabel(
+        {
+          responseId: "r_1111222233334444",
+          modelName: "Carbon 低",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+        },
+        cat,
+        "name",
+        true,
+      ),
+    ).toBe("Carbon · Standard");
+    expect(
+      resolveModelLabel(
+        {
+          responseId: "r_1111222233334444",
+          modelName: "Carbon · High",
+          thinkingLevel: "THINKING_LEVEL_EXTENDED",
+          thinkingLevelLabel: "High",
+        },
+        cat,
+        "name",
+        false,
+      ),
+    ).toBe("Carbon");
+
+    // 4. extractDomModelInfo unwraps existing badge tooltip / text without double-appending '· High'
+    const fakeBadge: any = {
+      textContent: "Carbon · High",
+      title: "",
+      getAttribute: (k: string) => (k === "data-ggpp-tooltip" ? "Used Carbon (High) model" : null),
+    };
+    const fakeMsg: any = {
+      id: "r_deadbeef12345678",
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: (sel: string) => (sel.includes("ggpp-reply-model") ? fakeBadge : null),
+    };
+    const domExtracted = extractDomModelInfo(fakeMsg as unknown as Element);
+    expect(domExtracted?.modelName).toBe("Carbon");
+    expect(domExtracted?.thinkingLevelLabel).toBe("High");
+    expect(resolveModelLabel(domExtracted, cat, "name", true)).toBe("Carbon · High");
+
+    // 5. stripModelThinkingSuffix keeps standalone model names intact
+    expect(stripModelThinkingSuffix("4 Neon").baseName).toBe("4 Neon");
+    expect(stripModelThinkingSuffix("Thinking").baseName).toBe("Thinking");
   });
 });

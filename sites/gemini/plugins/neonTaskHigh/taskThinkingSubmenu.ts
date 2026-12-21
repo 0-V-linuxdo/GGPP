@@ -266,6 +266,22 @@ function isPrimaryThinkingModelCategory(cat: string, includeCarbon: boolean): bo
   return false;
 }
 
+const BUTTON_THINKING_SUFFIX_RE =
+  /\s+(?:[·•—–-]\s*)?(?:deep\s+think|standard|extended|medium|med|high|low|minimal|標準|标准|極低|极低|深度思考|低|中|高|낮음|중간|높음)$/i;
+
+function sanitizePrimaryPickerText(raw: unknown, secondaryText?: string): string {
+  let text = typeof raw === "string" ? raw.replace(/\s+/g, " ").trim() : "";
+  if (!text) return "";
+  const stripped = text.replace(BUTTON_THINKING_SUFFIX_RE, "").trim();
+  if (stripped) text = stripped;
+  const sec = typeof secondaryText === "string" ? secondaryText.trim() : "";
+  if (sec && text.toLowerCase().endsWith(` ${sec.toLowerCase()}`)) {
+    const withoutSec = text.slice(0, text.length - sec.length).trim();
+    if (withoutSec) text = withoutSec;
+  }
+  return text;
+}
+
 /**
  * Synchronously patches or restores Gemini Neon Island's Relay `RecordSource` so Task mode
  * (`MODE_PICKER_HOST_REMY`) exposes the native "Thinking level" / "思考程度" submenu for
@@ -429,6 +445,7 @@ export function syncRelayTaskThinkingSubmenu(
           (typeof mcRec.description === "string" && mcRec.description.trim()) ||
           "Gemini";
       }
+      primaryBtn = sanitizePrimaryPickerText(primaryBtn) || primaryBtn;
       remyCandidates.push({
         cfgId,
         mcId,
@@ -527,17 +544,26 @@ export function syncRelayTaskThinkingSubmenu(
               const lvl = String(chatTlProxy.getValue("thinkingLevel") ?? "THINKING_LEVEL_STANDARD");
               const title = String(chatTlProxy.getValue("title") ?? "");
               const existingSec = chatTlProxy.getValue("desktopWebPickerButtonSecondaryText");
+              const resolvedSec =
+                typeof existingSec === "string" && existingSec.trim() ? existingSec.trim() : title;
+              const chatPrimary = chatTlProxy.getValue("desktopWebPickerButtonPrimaryText");
+              const resolvedPrimary =
+                sanitizePrimaryPickerText(
+                  typeof chatPrimary === "string" && chatPrimary.trim() ? chatPrimary : cand.primaryButtonText,
+                  resolvedSec,
+                ) || cand.primaryButtonText;
               rec.setValue(lvl, "thinkingLevel");
               rec.setValue(title, "title");
               rec.setValue(chatTlProxy.getValue("description") ?? null, "description");
               rec.setValue(false, "isDisabled");
               rec.setValue(chatTlProxy.getValue("pickerButtonPrimaryText") ?? "Gemini", "pickerButtonPrimaryText");
-              rec.setValue(chatTlProxy.getValue("pickerButtonSecondaryText") ?? cand.primaryButtonText, "pickerButtonSecondaryText");
-              rec.setValue(cand.primaryButtonText, "desktopWebPickerButtonPrimaryText");
               rec.setValue(
-                typeof existingSec === "string" && existingSec.trim() ? existingSec.trim() : title,
-                "desktopWebPickerButtonSecondaryText",
+                sanitizePrimaryPickerText(chatTlProxy.getValue("pickerButtonSecondaryText"), resolvedSec) ||
+                  resolvedPrimary,
+                "pickerButtonSecondaryText",
               );
+              rec.setValue(resolvedPrimary, "desktopWebPickerButtonPrimaryText");
+              rec.setValue(resolvedSec, "desktopWebPickerButtonSecondaryText");
               const rawGates = chatTlProxy.getValue("disabledFeatureGates");
               rec.setValue(toPageData(win, readIndexedStrings(rawGates)), "disabledFeatureGates");
               rec.setValue(chatTlProxy.getValue("routingVariantId") ?? null, "routingVariantId");
@@ -562,13 +588,14 @@ export function syncRelayTaskThinkingSubmenu(
               if (localTplProxy && typeof rec.copyFieldsFrom === "function") {
                 rec.copyFieldsFrom(localTplProxy);
               }
+              const cleanPrimary = sanitizePrimaryPickerText(cand.primaryButtonText, item.title) || cand.primaryButtonText;
               rec.setValue(item.thinkingLevel, "thinkingLevel");
               rec.setValue(item.title, "title");
               rec.setValue(item.description, "description");
               rec.setValue(false, "isDisabled");
               rec.setValue("Gemini", "pickerButtonPrimaryText");
-              rec.setValue(cand.primaryButtonText, "pickerButtonSecondaryText");
-              rec.setValue(cand.primaryButtonText, "desktopWebPickerButtonPrimaryText");
+              rec.setValue(cleanPrimary, "pickerButtonSecondaryText");
+              rec.setValue(cleanPrimary, "desktopWebPickerButtonPrimaryText");
               rec.setValue(item.title, "desktopWebPickerButtonSecondaryText");
               rec.setValue(toPageData(win, []), "disabledFeatureGates");
               rec.setValue(null, "routingVariantId");

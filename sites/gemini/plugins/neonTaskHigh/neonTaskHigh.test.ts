@@ -905,4 +905,97 @@ describe("neonTaskHigh Protobuf & WebChannel codec", () => {
       ),
     ).toBe(false);
   });
+
+  test("taskThinkingSubmenu deduplicates primary picker button text and BetterMentions / Menus ignore model picker & thinking submenus when @ is in editor", async () => {
+    const { isMentionPopup } = await import("../betterMentions/dom");
+    const { isExcludedMenuPanel } = await import("../menus/overlayMenu");
+
+    // 1. Even if a REMY config's primary text already carried 'Carbon High', synthesized submenu options strip it to 'Carbon'
+    const recs = new Map<string, any>([
+      [RELAY_MODE_POLICY_ID, { __id: RELAY_MODE_POLICY_ID, configs: { __refs: ["cfg:c"] } }],
+      [
+        "cfg:c",
+        {
+          __id: "cfg:c",
+          hosts: ["MODE_PICKER_HOST_REMY"],
+          implicitThinkingLevel: "THINKING_LEVEL_STANDARD",
+          modeConfig: { __ref: "mc:c" },
+          thinkingLevelConfigs: { __refs: ["tl:c:0"] },
+        },
+      ],
+      [
+        "mc:c",
+        {
+          __id: "mc:c",
+          modeCategory: "MODE_CATEGORY_ULTRA",
+          title: "Carbon High",
+          isDisabled: false,
+          thinkingLevelMenuDisplayStyle: "THINKING_LEVEL_MENU_DISPLAY_STYLE_FLAT",
+          upsellConfig: null,
+        },
+      ],
+      [
+        "tl:c:0",
+        {
+          __id: "tl:c:0",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+          title: "Low",
+          isDisabled: false,
+          desktopWebPickerButtonPrimaryText: "Carbon High",
+          disabledFeatureGates: [],
+          routingVariantId: null,
+        },
+      ],
+    ]);
+    const mkP = (id: string) => ({
+      getDataID: () => id,
+      getValue: (k: string) => recs.get(id)?.[k],
+      setValue: (v: any, k: string) => {
+        if (recs.get(id)) recs.get(id)[k] = v;
+      },
+      copyFieldsFrom: () => {},
+      setLinkedRecords: (arr: any[], k: string) => {
+        if (recs.get(id)) recs.get(id)[k] = { __refs: arr.map((x) => x.getDataID()) };
+      },
+    });
+    const env = {
+      getStore: () => ({ getSource: () => ({ get: (id: string) => recs.get(id) }) }),
+      commitUpdate: (fn: any) =>
+        fn({
+          get: (id: string) => (recs.has(id) ? mkP(id) : null),
+          create: (id: string, t: string) => {
+            recs.set(id, { __id: id, __typename: t });
+            return mkP(id);
+          },
+          delete: (id: string) => recs.delete(id),
+        }),
+    };
+    syncRelayTaskThinkingSubmenu(env, { enabled: true, defaultTargetLevel: 2, includeCarbon: true });
+    expect(recs.get("cfg:c:thinkingLevelConfigs:ggpp_high").desktopWebPickerButtonPrimaryText).toBe("Carbon");
+    expect(recs.get("cfg:c:thinkingLevelConfigs:ggpp_high").desktopWebPickerButtonSecondaryText).toBe("High");
+
+    // 2. Model picker with restored [role='menuitem'][aria-haspopup='menu'] + [role='menuitemradio'] is NEVER classified as @ mention popup when editorHasAt=true
+    const modelPickerMenu: any = {
+      tagName: "DIV",
+      className: "",
+      textContent: "Carbon\nThinking level\nHigh",
+      getAttribute: () => null,
+      closest: () => null,
+      querySelector: (sel: string) => (sel.includes("menuitemradio") ? {} : null),
+      querySelectorAll: () => [{}],
+    };
+    expect(isMentionPopup(modelPickerMenu, true)).toBe(false);
+
+    const thinkingSubmenuPanel: any = {
+      tagName: "DIV",
+      classList: { contains: () => false },
+      textContent: "Low\nMedium\nHigh",
+      getAttribute: (k: string) => (k === "data-ggpp-thinking-submenu" ? "1" : null),
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    expect(isMentionPopup(thinkingSubmenuPanel, true)).toBe(false);
+    expect(isExcludedMenuPanel(thinkingSubmenuPanel)).toBe(true);
+  });
 });

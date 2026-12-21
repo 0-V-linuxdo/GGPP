@@ -116,6 +116,105 @@ const THINKING_LEVEL_DISPLAY_MAP: Record<string, string> = {
   THINKING_LEVEL_DEEP_THINK: "Deep Think",
 };
 
+const THINKING_TOKEN_TO_ENUM: Record<string, string> = {
+  standard: "THINKING_LEVEL_STANDARD",
+  low: "THINKING_LEVEL_STANDARD",
+  minimal: "THINKING_LEVEL_STANDARD",
+  medium: "THINKING_LEVEL_MEDIUM",
+  med: "THINKING_LEVEL_MEDIUM",
+  high: "THINKING_LEVEL_EXTENDED",
+  extended: "THINKING_LEVEL_EXTENDED",
+  "deep think": "THINKING_LEVEL_DEEP_THINK",
+  低: "THINKING_LEVEL_STANDARD",
+  極低: "THINKING_LEVEL_STANDARD",
+  极低: "THINKING_LEVEL_STANDARD",
+  標準: "THINKING_LEVEL_STANDARD",
+  标准: "THINKING_LEVEL_STANDARD",
+  中: "THINKING_LEVEL_MEDIUM",
+  高: "THINKING_LEVEL_EXTENDED",
+  深度思考: "THINKING_LEVEL_DEEP_THINK",
+  낮음: "THINKING_LEVEL_STANDARD",
+  중간: "THINKING_LEVEL_MEDIUM",
+  높음: "THINKING_LEVEL_EXTENDED",
+};
+
+function thinkingTokenToCanonicalEnum(raw: string | null | undefined): string | undefined {
+  if (!raw) return undefined;
+  const key = raw.trim().toLowerCase().replace(/\s+/g, " ");
+  return THINKING_TOKEN_TO_ENUM[key];
+}
+
+function canonicalThinkingFamily(levelEnum: string | undefined): string | undefined {
+  if (!levelEnum) return undefined;
+  if (levelEnum === "THINKING_LEVEL_LOW") return "THINKING_LEVEL_STANDARD";
+  if (levelEnum === "THINKING_LEVEL_HIGH") return "THINKING_LEVEL_EXTENDED";
+  return levelEnum;
+}
+
+function thinkingEnumsMatch(a: string | undefined, b: string | undefined): boolean {
+  const ca = canonicalThinkingFamily(a);
+  const cb = canonicalThinkingFamily(b);
+  return Boolean(ca && cb && ca === cb);
+}
+
+const FORMATTED_THINKING_SUFFIX_RE = /^(.*?)\s*(?:[·•]\s*([^·•()]+)|\(([^()]+)\))\s*$/;
+const BARE_THINKING_SUFFIX_RE =
+  /^(.*?)\s+(deep\s+think|standard|extended|medium|med|high|low|minimal|標準|标准|極低|极低|深度思考|低|中|高|낮음|중간|높음)$/i;
+
+/**
+ * Strip redundant thinking-level suffixes from a model display name:
+ * 1. Unconditionally unwraps GG++-formatted suffixes (`"Carbon · High"`, `"Carbon (High)"`) when the tail is a thinking token.
+ * 2. Strips bare trailing thinking tokens (`"Carbon High"`, `"4 Carbon High"`, `"Carbon 高"`, `"Carbon 低"`) when
+ *    `stripBareToken` is true (picker button / cache migration) OR when the token matches the reply's `thinkingLevel` / `thinkingLevelLabel`
+ *    (including cross-locale pairs such as `"Carbon High"` + `"高"` or `"Carbon 低"` + `"Standard"`).
+ */
+export function stripModelThinkingSuffix(
+  rawName: string | null | undefined,
+  opts?: { thinkingLevel?: string; thinkingLevelLabel?: string; stripBareToken?: boolean },
+): { baseName: string; extractedLabel?: string } {
+  let name = typeof rawName === "string" ? rawName.replace(/\s+/g, " ").trim() : "";
+  if (!name) return { baseName: "" };
+
+  const targetEnum =
+    normalizeThinkingLevel(opts?.thinkingLevel) ?? thinkingTokenToCanonicalEnum(opts?.thinkingLevelLabel);
+  const exactLabelLower = opts?.thinkingLevelLabel?.trim().toLowerCase();
+  let extractedLabel: string | undefined;
+
+  for (let i = 0; i < 3; i++) {
+    const m = name.match(FORMATTED_THINKING_SUFFIX_RE);
+    if (!m) break;
+    const base = m[1].trim();
+    const tail = (m[2] ?? m[3] ?? "").trim();
+    if (!base || !tail) break;
+    const tailLower = tail.toLowerCase();
+    const isKnown =
+      Boolean(thinkingTokenToCanonicalEnum(tail)) ||
+      (exactLabelLower !== undefined && tailLower === exactLabelLower);
+    if (!isKnown) break;
+    name = base;
+    if (!extractedLabel) extractedLabel = tail;
+  }
+
+  for (let i = 0; i < 2; i++) {
+    const m = name.match(BARE_THINKING_SUFFIX_RE);
+    if (!m) break;
+    const base = m[1].trim();
+    const tail = m[2].trim();
+    if (!base || !tail) break;
+    const tailLower = tail.toLowerCase().replace(/\s+/g, " ");
+    const tailEnum = thinkingTokenToCanonicalEnum(tailLower);
+    const shouldStrip =
+      Boolean(opts?.stripBareToken) ||
+      (exactLabelLower !== undefined && tailLower === exactLabelLower) ||
+      thinkingEnumsMatch(tailEnum, targetEnum);
+    if (!shouldStrip) break;
+    name = base;
+    if (!extractedLabel) extractedLabel = tail;
+  }
+
+  return { baseName: name.trim() || String(rawName ?? "").trim(), extractedLabel };
+}
+
 export function normalizeThinkingLevel(raw: unknown): string | undefined {
   if (typeof raw === "number" && Number.isFinite(raw)) {
     return NUMERIC_THINKING_LEVEL_MAP[String(raw)];
@@ -451,12 +550,24 @@ export function resolveModelLabel(
   showThinkingLevel = true,
 ): string | null {
   if (!info) return null;
-  const name = info.modelName || (info.modelId ? catalog.get(info.modelId.toLowerCase()) : undefined) || info.modelSlug;
-  if (!name) return null;
-  const effort = showThinkingLevel ? formatThinkingLevel(info.thinkingLevel, info.thinkingLevelLabel) : null;
+  const rawName =
+    info.modelName || (info.modelId ? catalog.get(info.modelId.toLowerCase()) : undefined) || info.modelSlug;
+  if (!rawName) return null;
+  const fullEffort = formatThinkingLevel(info.thinkingLevel, info.thinkingLevelLabel);
+  const effort = showThinkingLevel ? fullEffort : null;
+  const { baseName: name } = stripModelThinkingSuffix(rawName, {
+    thinkingLevel: info.thinkingLevel,
+    thinkingLevelLabel: fullEffort ?? info.thinkingLevelLabel,
+    stripBareToken: Boolean(info.thinkingLevel || info.thinkingLevelLabel),
+  });
   if (format === "used") return effort ? `Used ${name} (${effort}) model` : `Used ${name} model`;
   if (format === "slug") {
-    const base = info.modelSlug || name;
+    const base = info.modelSlug
+      ? stripModelThinkingSuffix(info.modelSlug, {
+          thinkingLevel: info.thinkingLevel,
+          thinkingLevelLabel: fullEffort ?? info.thinkingLevelLabel,
+        }).baseName
+      : name;
     return effort ? `${base} · ${effort}` : base;
   }
   return effort ? `${name} · ${effort}` : name;
@@ -474,6 +585,7 @@ let persistTimer: ReturnType<typeof setTimeout> | null = null;
 function hydrateModelStoreOnce(): void {
   if (storageHydrated) return;
   storageHydrated = true;
+  let dirty = false;
   try {
     if (typeof localStorage === "undefined" || typeof localStorage?.getItem !== "function") return;
     const raw = localStorage.getItem(PERSIST_KEY);
@@ -495,13 +607,26 @@ function hydrateModelStoreOnce(): void {
         const rid = normalizeResponseId(item?.responseId);
         if (!rid || item?.inferred) continue;
         if (!replyMap.has(rid)) {
+          const rawModelName = cleanShortString(item.modelName);
+          const normLevel = normalizeThinkingLevel(item.thinkingLevel);
+          const cleanLabel = cleanShortString(item.thinkingLevelLabel, 40);
+          const healedName = rawModelName
+            ? stripModelThinkingSuffix(rawModelName, {
+                thinkingLevel: normLevel,
+                thinkingLevelLabel: cleanLabel,
+                stripBareToken: Boolean(normLevel || cleanLabel),
+              }).baseName
+            : undefined;
+          if (rawModelName && healedName !== rawModelName) {
+            dirty = true;
+          }
           replyMap.set(rid, {
             responseId: rid,
-            modelName: cleanShortString(item.modelName),
+            modelName: healedName,
             modelSlug: cleanShortString(item.modelSlug),
             modelId: typeof item.modelId === "string" ? item.modelId.toLowerCase() : undefined,
-            thinkingLevel: normalizeThinkingLevel(item.thinkingLevel),
-            thinkingLevelLabel: cleanShortString(item.thinkingLevelLabel, 40),
+            thinkingLevel: normLevel,
+            thinkingLevelLabel: cleanLabel,
             inferred: false,
           });
         }
@@ -509,6 +634,9 @@ function hydrateModelStoreOnce(): void {
     }
   } catch {
     /* ignore storage errors */
+  }
+  if (dirty) {
+    schedulePersistModelStore();
   }
 }
 
@@ -558,13 +686,38 @@ export function recordModelCapture(capture: ModelCaptureResult): boolean {
     const prev = replyMap.get(rid);
     // Server-confirmed info always wins over inferred fallback; never overwrite confirmed with inferred.
     if (prev && !prev.inferred && item.inferred) continue;
+    const upgradingFromInferred = Boolean(prev?.inferred && !item.inferred);
+    const hasConfirmedIdentity = Boolean(item.modelName || item.modelId || item.modelSlug);
+    const nextThinkingLevel =
+      normalizeThinkingLevel(item.thinkingLevel) ?? (upgradingFromInferred ? undefined : prev?.thinkingLevel);
+    const nextThinkingLabel =
+      cleanShortString(item.thinkingLevelLabel, 40) ?? (upgradingFromInferred ? undefined : prev?.thinkingLevelLabel);
+    const rawIncomingName = cleanShortString(item.modelName);
+    const sanitizedIncomingName = rawIncomingName
+      ? stripModelThinkingSuffix(rawIncomingName, {
+          thinkingLevel: nextThinkingLevel,
+          thinkingLevelLabel: nextThinkingLabel,
+          stripBareToken: Boolean(item.inferred || nextThinkingLevel || nextThinkingLabel),
+        }).baseName
+      : undefined;
+    const fallbackPrevName =
+      upgradingFromInferred && hasConfirmedIdentity
+        ? undefined
+        : prev?.modelName
+          ? stripModelThinkingSuffix(prev.modelName, {
+              thinkingLevel: nextThinkingLevel,
+              thinkingLevelLabel: nextThinkingLabel,
+              stripBareToken: Boolean(prev.inferred || nextThinkingLevel || nextThinkingLabel),
+            }).baseName
+          : undefined;
+
     const merged: ReplyModelInfo = {
       responseId: rid,
-      modelName: item.modelName ?? prev?.modelName,
-      modelSlug: item.modelSlug ?? prev?.modelSlug,
+      modelName: sanitizedIncomingName ?? fallbackPrevName,
+      modelSlug: item.modelSlug ?? (upgradingFromInferred && hasConfirmedIdentity ? undefined : prev?.modelSlug),
       modelId: item.modelId?.toLowerCase() ?? prev?.modelId,
-      thinkingLevel: normalizeThinkingLevel(item.thinkingLevel) ?? prev?.thinkingLevel,
-      thinkingLevelLabel: cleanShortString(item.thinkingLevelLabel, 40) ?? prev?.thinkingLevelLabel,
+      thinkingLevel: nextThinkingLevel,
+      thinkingLevelLabel: nextThinkingLabel,
       inferred: item.inferred ? (prev ? prev.inferred : true) : false,
     };
     if (

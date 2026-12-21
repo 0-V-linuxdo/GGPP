@@ -62,6 +62,9 @@ const MENTION_SIGNAL_RE =
 const NON_MENTION_CHILD_SEL = [
   ".ggpp-native-item",
   ".ggpp-native-flyout",
+  "[role='menuitemradio']",
+  "[data-test-id^='bard-mode-option-']",
+  "[data-testid^='bard-mode-option-']",
   "[data-test-id='overflow-menu-item']",
   "[data-test-id='delete-button']",
   "[data-test-id='pin-button']",
@@ -129,6 +132,7 @@ export function isMentionPopup(
   const tag = (el.tagName ?? "").toLowerCase();
   const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";
   if (/\bdesktop-settings-menu\b|\bggpp-native-flyout\b|\bsimplified-input-menu\b|\btoolbox-drawer-menu\b|\bbard-mode-list-container\b/.test(cls)) return false;
+  if (el.getAttribute?.("data-ggpp-thinking-submenu") === "1") return false;
   if (el.querySelector?.(NON_MENTION_CHILD_SEL)) return false;
 
   const ariaLabel = el.getAttribute?.("aria-label")?.trim() ?? "";

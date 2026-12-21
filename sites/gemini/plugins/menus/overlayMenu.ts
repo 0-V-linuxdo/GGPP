@@ -24,6 +24,7 @@ export function isExcludedMenuPanel(
   ) {
     return true;
   }
+  if (panel.getAttribute?.("data-ggpp-thinking-submenu") === "1") return true;
   const ariaLabel = panel.getAttribute?.("aria-label")?.trim() ?? "";
   if (/^(?:mentions?|提及)$/i.test(ariaLabel)) return true;
   if (panel.querySelector?.("[id^='at-mentions-v2-']")) return true;

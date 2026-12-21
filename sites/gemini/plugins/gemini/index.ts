@@ -638,15 +638,16 @@ export function cleanModelName(raw: string | null | undefined): string {
 }
 
 const THINKING_SUFFIX_RE =
-  /\s+(?:[·•—–-]\s*)?(?:low|medium|high|standard|extended|deep\s+think|minimal|低|中|高|標準|标准|深度思考|極低|极低)$/i;
+  /\s*(?:[·•—–-]\s*|\(\s*)?(?:deep\s+think|standard|extended|medium|med|high|low|minimal|低|中|高|標準|标准|深度思考|極低|极低|낮음|중간|높음)\s*\)?$/i;
 
 /**
  * Strip a trailing thinking-level badge token from a combined trigger label (e.g. `"Carbon High"` -> `"Carbon"`,
- * `"Neon 低"` -> `"Neon"`, `"氦 高"` -> `"氦"`) while keeping standalone model names intact.
+ * `"Carbon · High"` -> `"Carbon"`, `"Neon 低"` -> `"Neon"`, `"氦 高"` -> `"氦"`) while keeping standalone model names intact.
  */
 export function stripThinkingLevelSuffix(raw: string | null | undefined): string {
   const cleaned = cleanModelName(raw);
   if (!cleaned) return "";
+  if (!/\s|[·•()]/.test(cleaned)) return cleaned;
   const stripped = cleaned.replace(THINKING_SUFFIX_RE, "").trim();
   return stripped || cleaned;
 }

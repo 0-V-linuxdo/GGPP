@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import {h, isEditable, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { cleanModelName, extractModelTriggerName, readableText, type GeminiApi } from "../gemini";
+import { cleanModelName, extractModelTriggerName, readableText, stripThinkingLevelSuffix, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
 /** Pin models from Gemini's model picker as one-click chips next to it; Ctrl+M cycles the pinned ones. */
@@ -506,8 +506,9 @@ export default definePlugin({
     const trigger = () => gemini.q(gemini.SEL.modeButton);
     const currentName = () => extractModelTriggerName(trigger());
     const isCurrent = (m: Mode) => {
-      const cur = currentName().toLowerCase();
-      return !!cur && (m.name.toLowerCase() === cur || m.name.toLowerCase().endsWith(` ${cur}`));
+      const cur = stripThinkingLevelSuffix(currentName()).toLowerCase();
+      const modeName = stripThinkingLevelSuffix(m.name).toLowerCase();
+      return !!cur && (modeName === cur || modeName.endsWith(` ${cur}`));
     };
 
     const knownModesById = new Map<string, Mode>();
@@ -845,11 +846,11 @@ export default definePlugin({
       current: () => catalog.find(isCurrent)?.name ?? currentName(),
       list: () => catalog,
       async pickByName(name: string) {
-        const target = cleanModelName(name);
+        const target = stripThinkingLevelSuffix(name);
         if (!target) return false;
         const m =
-          catalog.find((x) => cleanModelName(x.name) === target) ??
-          catalog.find((x) => cleanModelName(x.name).toLowerCase() === target.toLowerCase());
+          catalog.find((x) => stripThinkingLevelSuffix(x.name) === target) ??
+          catalog.find((x) => stripThinkingLevelSuffix(x.name).toLowerCase() === target.toLowerCase());
         if (!m || isCurrent(m)) return !!m;
         await pick(m.id);
         return true;

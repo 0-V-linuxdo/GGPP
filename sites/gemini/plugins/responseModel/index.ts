@@ -14,6 +14,7 @@ import {
   normalizeThinkingLevel,
   recordModelCapture,
   resolveModelLabel,
+  stripModelThinkingSuffix,
   type ModelCaptureResult,
   type ModelLabelFormat,
   type ReplyModelInfo,
@@ -574,7 +575,13 @@ export function extractDomModelInfo(message: Element | null | undefined): ReplyM
     const titleMatch = titleStr.match(/^used\s+(.+?)\s+model$/i) ?? titleStr.match(/^(?:已使用|使用)\s*(.+?)\s*模型$/);
     const raw = (titleMatch?.[1] ?? badge.textContent ?? "").trim();
     if (raw && raw.length <= 60) {
-      return { responseId: responseIdOfElement(message) ?? "", modelName: raw, inferred: true };
+      const { baseName, extractedLabel } = stripModelThinkingSuffix(raw);
+      return {
+        responseId: responseIdOfElement(message) ?? "",
+        modelName: baseName || raw,
+        ...(extractedLabel ? { thinkingLevelLabel: extractedLabel } : {}),
+        inferred: true,
+      };
     }
   }
   const attrSel = "[data-model-name], [data-model-display-name], [data-model-slug], [data-model-id]";
@@ -624,14 +631,38 @@ const PICKER_ARIA_PATTERNS = [
   /^(?:所選模型|当前模型|目前模型|已选模型|模型)\s*[:：]\s*(.+)$/i,
 ];
 
-/** Extract clean model name from the model picker trigger, stripping Material Symbols ligatures. */
+/** Extract clean model name from the model picker trigger, stripping Material Symbols ligatures and thinking-level badges. */
 export function extractPickerModelName(btn: Element | null | undefined): string | null {
   if (!btn) return null;
   const clean = (s: string) =>
-    s
-      .replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, " ")
-      .replace(/\s+/g, " ")
-      .trim();
+    stripModelThinkingSuffix(
+      s
+        .replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/gi, " ")
+        .replace(/[\u200b-\u200d\ufeff]/g, "")
+        .replace(/\s+/g, " ")
+        .trim(),
+      { stripBareToken: true },
+    ).baseName;
+
+  let clone: Element | null = null;
+  if (typeof btn.cloneNode === "function") {
+    clone = btn.cloneNode(true) as Element;
+    try {
+      clone.querySelectorAll?.(PICKER_ICON_NOISE_SEL).forEach((n) => n.remove());
+    } catch {
+      /* ignore minimal test DOMs */
+    }
+    try {
+      const bdis = clone.querySelectorAll ? Array.from(clone.querySelectorAll("bdi")) : [];
+      if (bdis.length >= 2) {
+        const primaryBdi = clean(bdis[0].textContent ?? "");
+        if (primaryBdi && primaryBdi.length <= 40) return primaryBdi;
+      }
+    } catch {
+      /* ignore minimal test DOMs */
+    }
+  }
+
   const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
   for (const re of PICKER_ARIA_PATTERNS) {
     const m = aria.match(re);
@@ -640,16 +671,8 @@ export function extractPickerModelName(btn: Element | null | undefined): string 
       if (cleanedAria && cleanedAria.length <= 40) return cleanedAria;
     }
   }
-  let raw = "";
-  if (typeof btn.cloneNode === "function") {
-    const clone = btn.cloneNode(true) as Element;
-    try {
-      clone.querySelectorAll?.(PICKER_ICON_NOISE_SEL).forEach((n) => n.remove());
-    } catch {
-      /* ignore minimal test DOMs */
-    }
-    raw = (clone.textContent ?? "").trim();
-  }
+
+  let raw = clone ? (clone.textContent ?? "").trim() : "";
   if (!raw) raw = readableText(btn);
   const cleaned = clean(raw);
   return cleaned && cleaned.length <= 40 ? cleaned : null;
