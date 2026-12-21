@@ -12,7 +12,15 @@ function convert(node: Node, depth: number): string {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
   if (node.nodeType !== Node.ELEMENT_NODE) return "";
   const el = node as HTMLElement;
-  if (SKIP.has(el.tagName) || el.classList.contains("cdk-visually-hidden") || el.getAttribute("aria-hidden") === "true") return "";
+  if (
+    SKIP.has(el.tagName) ||
+    el.classList?.contains?.("cdk-visually-hidden") ||
+    el.classList?.contains?.("sr-only") ||
+    el.classList?.contains?.("visually-hidden") ||
+    el.getAttribute?.("aria-hidden") === "true" ||
+    el.getAttribute?.("data-ggpp-own") !== null
+  )
+    return "";
   const tag = el.tagName;
   switch (tag) {
     case "H1": case "H2": case "H3": case "H4": case "H5": case "H6":
@@ -32,7 +40,12 @@ function convert(node: Node, depth: number): string {
     case "CODE":
       return el.closest("pre") ? (el.textContent ?? "") : `\`${el.textContent ?? ""}\``;
     case "PRE": {
-      const lang = el.closest("code-block")?.querySelector(".code-block-decoration span, .code-block-decoration")?.textContent?.trim().toLowerCase() ?? "";
+      const lang =
+        el
+          .closest?.("code-block, [data-testid='code-block']")
+          ?.querySelector?.(".code-block-decoration span, .code-block-decoration, [data-testid='code-block-language']")
+          ?.textContent?.trim()
+          .toLowerCase() ?? "";
       return `\n\n\`\`\`${/^[\w+#-]{1,20}$/.test(lang) ? lang : ""}\n${(el.textContent ?? "").replace(/\n$/, "")}\n\`\`\`\n\n`;
     }
     case "A": {

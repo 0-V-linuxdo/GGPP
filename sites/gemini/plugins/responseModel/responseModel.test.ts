@@ -11,6 +11,8 @@ import {
   resolveModelLabel,
 } from "./parseModelInfo";
 import {
+  FALLBACK_ACTION_BAR_CLASS,
+  extractCleanReplyCopyText,
   extractDomModelInfo,
   extractIslandRelayModelInfo,
   extractPickerModelName,
@@ -229,6 +231,75 @@ class FakeElement {
   getAttribute(name: string): string | null {
     if (name === "id" && this.id) return this.id;
     return this.attrs.get(name) ?? null;
+  }
+
+  hasAttribute(name: string): boolean {
+    if (name === "id" && this.id) return true;
+    return this.attrs.has(name);
+  }
+
+  removeAttribute(name: string) {
+    this.attrs.delete(name);
+    if (name === "id") this.id = "";
+    if (name === "title") this.title = "";
+  }
+
+  get classList() {
+    const read = () => (this.attrs.get("class") ?? "").split(/\s+/).filter(Boolean);
+    return {
+      contains: (c: string) => read().includes(c),
+      add: (c: string) => {
+        const set = new Set(read());
+        set.add(c);
+        this.setAttribute("class", [...set].join(" "));
+      },
+      remove: (c: string) => {
+        const next = read().filter((x) => x !== c);
+        this.setAttribute("class", next.join(" "));
+      },
+    };
+  }
+
+  addEventListener() {}
+
+  get nextElementSibling(): FakeElement | null {
+    if (!this.parentElement) return null;
+    const idx = this.parentElement.children.indexOf(this);
+    return idx >= 0 ? (this.parentElement.children[idx + 1] ?? null) : null;
+  }
+
+  get previousElementSibling(): FakeElement | null {
+    if (!this.parentElement) return null;
+    const idx = this.parentElement.children.indexOf(this);
+    return idx > 0 ? (this.parentElement.children[idx - 1] ?? null) : null;
+  }
+
+  after(...nodes: FakeElement[]) {
+    if (!this.parentElement) return;
+    const parent = this.parentElement;
+    for (const n of nodes) {
+      if (n.parentElement) {
+        n.parentElement.children = n.parentElement.children.filter((c) => c !== n);
+      }
+      n.parentElement = parent;
+    }
+    const idx = parent.children.indexOf(this);
+    if (idx < 0) parent.children.push(...nodes);
+    else parent.children.splice(idx + 1, 0, ...nodes);
+  }
+
+  before(...nodes: FakeElement[]) {
+    if (!this.parentElement) return;
+    const parent = this.parentElement;
+    for (const n of nodes) {
+      if (n.parentElement) {
+        n.parentElement.children = n.parentElement.children.filter((c) => c !== n);
+      }
+      n.parentElement = parent;
+    }
+    const idx = parent.children.indexOf(this);
+    if (idx < 0) parent.children.unshift(...nodes);
+    else parent.children.splice(idx, 0, ...nodes);
   }
 
   append(...nodes: Array<FakeElement | string>) {
@@ -980,5 +1051,101 @@ describe("ResponseModel plugin with running subagents", () => {
       expect(registeredMenus[0].label({ message: heliumResp })).toBe("Used Helium model");
     }
     expect(heliumScans).toBe(scansAfterMount);
+  });
+
+  test("mounts sibling .ggpp-fallback-action-bar on settled replies when Gemini suppresses native ChatResponseActionBar (_s === false) and hands over cleanly to native bar", () => {
+    clearModelStoreForTest();
+    recordModelCapture({
+      replies: [
+        {
+          responseId: "r_aaaa2222cccc3333",
+          modelName: "4 Neon",
+          thinkingLevel: "THINKING_LEVEL_EXTENDED",
+          inferred: false,
+        },
+        {
+          responseId: "r_dddd4444eeee5555",
+          modelName: "4 Neon",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+          inferred: false,
+        },
+      ],
+      catalog: [],
+    });
+
+    const turnWrap1 = new FakeElement("div", { id: "turn_hex_1" });
+    const resp1 = makeIslandResponse({ turnId: "r_aaaa2222cccc3333", withActionBar: false });
+    resp1.setAttribute("data-turn-status", "settled");
+    turnWrap1.append(resp1);
+
+    const turnWrap2 = new FakeElement("div", { id: "turn_hex_2" });
+    const resp2 = makeIslandResponse({ turnId: "r_dddd4444eeee5555", withActionBar: false });
+    resp2.setAttribute("data-turn-status", "streaming");
+    turnWrap2.append(resp2);
+
+    let generating = true;
+    const { emit } = bootPlugin({
+      isGenerating: () => generating,
+      messages: () => [
+        { role: "model", el: resp1 },
+        { role: "model", el: resp2 },
+      ],
+      responses: () => [resp1, resp2],
+    });
+
+    // Earlier settled turn (resp1) immediately mounts sibling fallback bar even while resp2 is still streaming!
+    const fb1 = resp1.nextElementSibling;
+    expect(fb1).not.toBeNull();
+    expect(fb1?.classList.contains(FALLBACK_ACTION_BAR_CLASS)).toBe(true);
+    expect(fb1?.getAttribute("data-ggpp-own")).toBe("1");
+    expect(fb1?.matches(":is(message-actions, [data-testid='chat-response-action-bar'])")).toBe(false);
+    expect(fb1?.querySelector(".ggpp-fallback-copy-btn")).not.toBeNull();
+    expect(fb1?.querySelector(".ggpp-reply-model")?.textContent).toBe("4 Neon · High");
+    // No foreign nodes injected inside <section data-test-id="model-response">
+    expect(resp1.querySelector(`.${FALLBACK_ACTION_BAR_CLASS}`)).toBeNull();
+
+    // Streaming latest turn (resp2) does NOT mount fallback bar while streaming/generating
+    expect(resp2.nextElementSibling).toBeNull();
+
+    // Once resp2 settles and generation finishes, resp2 gets its fallback bar too
+    resp2.setAttribute("data-turn-status", "settled");
+    generating = false;
+    emit("gemini:generating", false);
+
+    const fb2 = resp2.nextElementSibling;
+    expect(fb2).not.toBeNull();
+    expect(fb2?.classList.contains(FALLBACK_ACTION_BAR_CLASS)).toBe(true);
+    expect(fb2?.querySelector(".ggpp-fallback-copy-btn")).not.toBeNull();
+    expect(fb2?.querySelector(".ggpp-reply-model")?.textContent).toBe("4 Neon · Standard");
+
+    // Simulate MessageStars mounting .ggpp-star-btn on fb2, then Gemini mounting native [data-testid="chat-response-action-bar"]
+    const starBtn = new FakeElement("button", { class: "ggpp-star-btn" });
+    fb2!.querySelector(".ggpp-reply-model")!.before(starBtn);
+
+    const nativeBar = new FakeElement("div", { "data-testid": "chat-response-action-bar" });
+    const nativeInner = new FakeElement("div");
+    nativeInner.append(new FakeElement("button", { "aria-label": "Copy" }));
+    nativeBar.append(nativeInner);
+    resp2.append(nativeBar);
+    emit("net:models", { replies: [], catalog: [] });
+
+    // Fallback bar is automatically torn down, and Star + Model badge transfer cleanly onto nativeInner (even with only 1 native button!)
+    expect(resp2.nextElementSibling).toBeNull();
+    expect(fb2?.parentElement).toBeNull();
+    expect(starBtn.parentElement).toBe(nativeInner);
+    expect(nativeInner.querySelector(".ggpp-reply-model")?.textContent).toBe("4 Neon · Standard");
+
+    // Repeated syncs with 1 native button + .ggpp-star-btn never flip-flop between nativeBar and nativeInner
+    emit("net:models", { replies: [], catalog: [] });
+    expect(nativeInner.querySelector(".ggpp-reply-model")?.parentElement).toBe(nativeInner);
+  });
+
+  test("extractCleanReplyCopyText extracts reply body without subagent status or thinking noise", () => {
+    const resp = makeIslandResponse({
+      turnId: "r_copy111122223333",
+      subagentText: "2 subagents running",
+      withActionBar: false,
+    });
+    expect(extractCleanReplyCopyText(resp as unknown as Element)).toBe("Starting subagent...");
   });
 });

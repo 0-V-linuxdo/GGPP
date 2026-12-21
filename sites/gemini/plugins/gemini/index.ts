@@ -1552,7 +1552,8 @@ export default definePlugin({
       return true;
     };
 
-    if (typeof MutationObserver === "function" && document.documentElement) {
+    const genObserveRoot = document.documentElement ?? document;
+    if (typeof MutationObserver === "function" && genObserveRoot) {
       genCacheMo = new MutationObserver((records) => {
         if (genStateDirty) return;
         for (let i = 0; i < records.length; i++) {
@@ -1562,7 +1563,7 @@ export default definePlugin({
           }
         }
       });
-      genCacheMo.observe(document.documentElement, {
+      genCacheMo.observe(genObserveRoot, {
         childList: true,
         subtree: true,
         characterData: true,
@@ -2110,12 +2111,15 @@ export default definePlugin({
     };
 
     const mo = new MutationObserver(onMutations);
-    mo.observe(document.documentElement, {
-      childList: true,
-      subtree: true,
-      attributes: true,
-      attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled", "data-test-id", "data-testid", "role"],
-    });
+    const observeRoot = document.documentElement ?? document;
+    if (observeRoot) {
+      mo.observe(observeRoot, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled", "data-test-id", "data-testid", "role"],
+      });
+    }
     ctx.cleanup(() => mo.disconnect());
     window.addEventListener("popstate", () => {
       checkRoute();
@@ -2459,7 +2463,7 @@ export default definePlugin({
       let edAtSend = editor();
       const sentTextNorm = edAtSend ? normalizeEditorExtractedText(extractEditorText(edAtSend)) : "";
       const hadContentAtSend = !!edAtSend && hasComposerEditorContent(edAtSend);
-      const sentConvId = conversationId();
+      const sentConvId = parseRoute().conversationId;
       let sentWriteEpoch = edAtSend ? (editorWriteEpochs.get(edAtSend) ?? 0) : 0;
       const contentUsers = () => qa(SEL.userQuery).filter((u) => hasUserPromptContent(u));
       const prevUsers = contentUsers();
@@ -2495,7 +2499,7 @@ export default definePlugin({
             return;
           }
           if (delay < 480 || !hadContentAtSend || wipeAttempts >= 3) return;
-          const curConvId = conversationId();
+          const curConvId = parseRoute().conversationId;
           if (sentConvId && curConvId && curConvId !== sentConvId) return;
           const curEpoch = editorWriteEpochs.get(ed) ?? 0;
           if (ed === edAtSend ? curEpoch !== sentWriteEpoch : curEpoch > 0) return;

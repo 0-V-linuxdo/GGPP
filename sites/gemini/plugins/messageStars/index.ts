@@ -29,6 +29,30 @@ export type StarHostLike = {
   querySelectorAll?(selectors: string): ArrayLike<unknown>;
 };
 
+/** Count non-GG++ action controls so injecting `.ggpp-star-btn` never flips 1-button Island rows between outer & inner hosts. */
+export function countNativeActionControls(
+  container: { querySelectorAll?(selectors: string): ArrayLike<unknown> } | null | undefined,
+): number {
+  if (!container || typeof container.querySelectorAll !== "function") return 0;
+  const list = container.querySelectorAll("button, [role='button']");
+  let count = 0;
+  for (let i = 0; i < list.length; i++) {
+    const btn = list[i] as {
+      classList?: { contains?(c: string): boolean };
+      getAttribute?(k: string): string | null;
+    } | null;
+    const cls = btn?.getAttribute?.("class") ?? "";
+    if (
+      btn?.classList?.contains?.("ggpp-star-btn") ||
+      /\bggpp-(?:star-btn|fallback-copy-btn|rmc-empty-trigger)\b/.test(cls)
+    ) {
+      continue;
+    }
+    count++;
+  }
+  return count;
+}
+
 /** Prefer native button row; else legacy hosts in document order. */
 export function pickModelStarHost<T extends StarHostLike>(row: T): StarHostLike {
   const legacy =
@@ -40,12 +64,43 @@ export function pickModelStarHost<T extends StarHostLike>(row: T): StarHostLike 
     const hasDomChecks = typeof first.matches === "function" && typeof first.querySelectorAll === "function";
     if (
       !hasDomChecks ||
-      (!first.matches!("button, [role='button'], svg") && first.querySelectorAll!("button, [role='button']").length >= 2)
+      (!first.matches!("button, [role='button'], svg") && countNativeActionControls(first) >= 1)
     ) {
       return first;
     }
   }
   return row;
+}
+
+/** Resolve the owning `model-response` for a descendant, turn-wrapper sibling, or `.ggpp-fallback-action-bar` action row. */
+export function resolveModelResponseForActionRow(
+  row: Element | null | undefined,
+  modelResponseSel: string,
+  conversationTurnSel?: string,
+): HTMLElement | null {
+  if (!row) return null;
+  if (row.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query']")) return null;
+  const direct = row.closest?.<HTMLElement>(modelResponseSel);
+  if (direct) return direct;
+  let prev = (row as HTMLElement).previousElementSibling as HTMLElement | null;
+  while (prev) {
+    if (prev.matches?.(modelResponseSel)) return prev;
+    if (prev.matches?.("user-query, [data-test-id='user-query'], [data-testid='user-query']")) return null;
+    prev = prev.previousElementSibling as HTMLElement | null;
+  }
+  const parent = row.parentElement;
+  if (parent) {
+    const inParent = parent.querySelectorAll?.<HTMLElement>(modelResponseSel);
+    if (inParent && inParent.length === 1) return inParent[0] ?? null;
+  }
+  const turnSel =
+    conversationTurnSel || "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container";
+  const turnWrap = row.closest?.<HTMLElement>(turnSel);
+  if (turnWrap) {
+    const inTurn = turnWrap.querySelectorAll?.<HTMLElement>(modelResponseSel);
+    if (inTurn && inTurn.length === 1) return inTurn[0] ?? null;
+  }
+  return null;
 }
 
 /** Remove btn; delete map entry only if it still references this btn. */
@@ -236,11 +291,11 @@ export default definePlugin({
       .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; flex-shrink: 0; align-self: center; width: 32px; height: 32px; border-radius: 9999px; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #8e918f)); transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease; }
       .ggpp-star-glyph { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important; font-size: 20px; width: 20px; height: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; -webkit-font-smoothing: antialiased; user-select: none; }
       .ggpp-star-glyph::before { content: attr(fonticon); }
-      :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
-      :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn,
-      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(230, 230, 230); }
-      :where(body.light-theme, html.light-theme, [data-root-style="light"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn,
-      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
+      :where(.ggpp-fallback-action-bar, [data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
+      :where(body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], :root[data-ggpp-theme="dark"], [data-root-style="dark"]) :where(.ggpp-fallback-action-bar, [data-testid="chat-response-action-bar"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :where(.ggpp-fallback-action-bar, [data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(230, 230, 230); }
+      :where(body.light-theme, html.light-theme, html[data-color-scheme="light"], :root[data-ggpp-theme="light"], [data-root-style="light"]) :where(.ggpp-fallback-action-bar, [data-testid="chat-response-action-bar"]) .ggpp-star-btn,
+      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) :where(.ggpp-fallback-action-bar, [data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
       :where([data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(0, 0, 0, 0.55); }
       :where(body.dark-theme, html.dark-theme, [data-root-style="dark"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn,
       :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :where([data-testid="user-turn-actions"]) .ggpp-star-btn { color: rgba(255, 255, 255, 0.55); }
@@ -416,11 +471,18 @@ export default definePlugin({
       if (navMarksRaf) cancelAnimationFrame(navMarksRaf);
     });
 
-    // Model replies: the action row under each reply. Re-home when the inner button row appears later.
+    const MODEL_ACTION_ROW_WATCH_SEL =
+      'message-actions, message-actions .buttons-container-v2, [data-testid="chat-response-action-bar"], .ggpp-fallback-action-bar';
+
+    // Model replies: the action row under each reply (descendant, turn-wrapper sibling, or `.ggpp-fallback-action-bar`).
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2, ${gemini.SEL.modelResponse} [data-testid="chat-response-action-bar"]`, (row) => {
-        const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse)!;
-        const actions = row.closest("message-actions, [data-testid='chat-response-action-bar']") ?? row;
+      gemini.watch(MODEL_ACTION_ROW_WATCH_SEL, (row) => {
+        const msg = resolveModelResponseForActionRow(row, gemini.SEL.modelResponse, gemini.SEL.conversationTurn);
+        if (!msg) return;
+        const isFallback = row.classList.contains("ggpp-fallback-action-bar");
+        if (isFallback && msg.querySelector(gemini.SEL.responseActions)) return;
+        const actions =
+          row.closest("message-actions, [data-testid='chat-response-action-bar'], .ggpp-fallback-action-bar") ?? row;
         const host = pickModelStarHost(actions) as HTMLElement;
         const btn = mountStar(msg, host, row);
         scheduleSyncNavMarks();
@@ -639,8 +701,17 @@ export default definePlugin({
         if (!msg.isConnected) releaseStarButton(buttons, msg, btn);
       }
       const chips = readChipRects();
-      for (const row of gemini.qa(`${gemini.SEL.modelResponse} message-actions, ${gemini.SEL.modelResponse} message-actions .buttons-container-v2, ${gemini.SEL.modelResponse} [data-testid="chat-response-action-bar"]`)) {
-        const msg = row.closest<HTMLElement>(gemini.SEL.modelResponse);
+      const modelRows = gemini.qa(MODEL_ACTION_ROW_WATCH_SEL);
+      for (const row of modelRows) {
+        if (!row.classList.contains("ggpp-fallback-action-bar")) continue;
+        const msg = resolveModelResponseForActionRow(row, gemini.SEL.modelResponse, gemini.SEL.conversationTurn);
+        if (!msg || msg.querySelector(gemini.SEL.responseActions)) continue;
+        const host = pickModelStarHost(row) as HTMLElement;
+        mountStar(msg, host, row, chips);
+      }
+      for (const row of modelRows) {
+        if (row.classList.contains("ggpp-fallback-action-bar")) continue;
+        const msg = resolveModelResponseForActionRow(row, gemini.SEL.modelResponse, gemini.SEL.conversationTurn);
         if (!msg) continue;
         const actions = row.closest("message-actions, [data-testid='chat-response-action-bar']") ?? row;
         const host = pickModelStarHost(actions) as HTMLElement;

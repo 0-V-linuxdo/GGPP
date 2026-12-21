@@ -548,4 +548,11 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(chipAlive).toBe(false);
     expect(hasComposerEditorContent(ed as HTMLElement)).toBe(false);
   });
+
+  test("gemini/index.ts scheduleBlurWhenComposerClears never references undefined conversationId() identifier", () => {
+    const src = readFileSync(resolve(PLUGINS_DIR, "gemini/index.ts"), "utf8");
+    expect(src).not.toMatch(/\bconversationId\s*\(\s*\)/);
+    expect(src).toContain("const sentConvId = parseRoute().conversationId;");
+    expect(src).toContain("const curConvId = parseRoute().conversationId;");
+  });
 });

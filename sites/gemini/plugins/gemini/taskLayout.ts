@@ -52,7 +52,7 @@ export const IMMERSIVE_HOST_SELECTOR = "immersive-entry-chip, immersive-panel, c
 export const CANVAS_WINDOW_SELECTOR = "chat-window.lm-canvas-styling";
 
 export const STAR_ACTION_ROW_SELECTOR =
-  'message-actions, .luminous-actions-container, .query-content-actions, [data-testid="chat-response-action-bar"], [data-testid="user-turn-actions"]';
+  'message-actions, .luminous-actions-container, .query-content-actions, [data-testid="chat-response-action-bar"], .ggpp-fallback-action-bar, [data-testid="user-turn-actions"]';
 
 /** `uspp-` page names. Split so USPP scopeNames cannot rewrite them to uspp-ggpp-*. */
 function pageUsSel(name: string): string {

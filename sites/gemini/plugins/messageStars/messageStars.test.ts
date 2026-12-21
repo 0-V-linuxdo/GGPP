@@ -5,12 +5,14 @@ import { readFileSync } from "node:fs";
  */
 import { describe, expect, test } from "bun:test";
 import {
+  countNativeActionControls,
   findHeaderStarAnchor,
   insertModelStarButton,
   pickModelStarHost,
   pickUserStarHost,
   placeStarOnHost,
   releaseStarButton,
+  resolveModelResponseForActionRow,
   type StarHostLike,
 } from "./index";
 
@@ -696,5 +698,44 @@ describe("findHeaderStarAnchor Neon Island fallback", () => {
 
     const anchor = findHeaderStarAnchor(body as unknown as ParentNode, sel, { hasConversation: true });
     expect(anchor).toBe(pillWrap as unknown as Element);
+  });
+
+  test("pickModelStarHost stays pinned to 1-native-button Island inner row after .ggpp-star-btn mounts and returns .ggpp-fallback-action-bar directly", () => {
+    const copyBtn = mkEl("button", { attrs: { "aria-label": "Copy" } });
+    const innerRow = mkEl("div", { kids: [copyBtn] });
+    (innerRow as any).firstElementChild = copyBtn;
+    const nativeBar = mkEl("div", { attrs: { "data-testid": "chat-response-action-bar" }, kids: [innerRow] });
+    (nativeBar as any).firstElementChild = innerRow;
+
+    expect(countNativeActionControls(innerRow as unknown as StarHostLike)).toBe(1);
+    expect(pickModelStarHost(nativeBar as unknown as StarHostLike)).toBe(innerRow as unknown as StarHostLike);
+
+    // Injecting .ggpp-star-btn does not inflate native control count or flip host
+    const starBtn = mkEl("button", { attrs: { class: "ggpp-star-btn" } });
+    starBtn.parentElement = innerRow;
+    innerRow.childNodes.push(starBtn);
+    expect(countNativeActionControls(innerRow as unknown as StarHostLike)).toBe(1);
+    expect(pickModelStarHost(nativeBar as unknown as StarHostLike)).toBe(innerRow as unknown as StarHostLike);
+
+    // Fallback action bar has .ggpp-fallback-copy-btn as direct first child -> returns fallback bar itself
+    const fbCopy = mkEl("button", { attrs: { class: "ggpp-fallback-copy-btn" } });
+    const fallbackBar = mkEl("div", { attrs: { class: "ggpp-fallback-action-bar" }, kids: [fbCopy] });
+    (fallbackBar as any).firstElementChild = fbCopy;
+    expect(pickModelStarHost(fallbackBar as unknown as StarHostLike)).toBe(fallbackBar as unknown as StarHostLike);
+  });
+
+  test("resolveModelResponseForActionRow resolves sibling .ggpp-fallback-action-bar and turn-wrapper sibling action bars", () => {
+    const modelResp = mkEl("section", { attrs: { "data-test-id": "model-response" } });
+    const fallbackBar = mkEl("div", { attrs: { class: "ggpp-fallback-action-bar" } });
+    const turnInner = mkEl("div", { kids: [modelResp, fallbackBar] });
+    // Wire previousElementSibling on mkEl test nodes
+    (fallbackBar as any).previousElementSibling = modelResp;
+
+    const resolved = resolveModelResponseForActionRow(
+      fallbackBar as unknown as Element,
+      "[data-test-id='model-response']",
+    );
+    expect(resolved).toBe(modelResp as unknown as HTMLElement);
+    expect(turnInner.childNodes.length).toBe(2);
   });
 });

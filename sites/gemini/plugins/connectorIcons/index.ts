@@ -1397,10 +1397,12 @@ export default definePlugin({
     if (document.body) {
       themeMo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
     }
-    themeMo.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class", "data-ggpp-theme", "data-color-scheme", "data-root-style"],
-    });
+    if (document.documentElement) {
+      themeMo.observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ["class", "data-ggpp-theme", "data-color-scheme", "data-root-style"],
+      });
+    }
     const mql = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
     const onSchemeChange = () => refreshIcons();
     mql?.addEventListener?.("change", onSchemeChange);

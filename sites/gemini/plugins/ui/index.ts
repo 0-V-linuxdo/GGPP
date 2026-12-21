@@ -230,13 +230,16 @@ export default definePlugin({
     ctx.cleanup(() => hideTip(true));
 
     const syncTheme = () => {
-      document.documentElement.dataset.ggppTheme = gemini.theme();
+      if (document.documentElement) {
+        document.documentElement.dataset.ggppTheme = gemini.theme();
+      }
     };
     syncTheme();
     // StartAt.Init may run before <body> exists — defer mount/observe.
     ctx.cleanup(
       whenDocumentBody((body) => {
         ensureLayer();
+        syncTheme();
         const mo = new MutationObserver(syncTheme);
         mo.observe(body, { attributes: true, attributeFilter: ["class", "style"] });
         if (document.documentElement) {
@@ -253,7 +256,9 @@ export default definePlugin({
     );
     matchMedia("(prefers-color-scheme: dark)").addEventListener("change", syncTheme, { signal: ctx.signal });
     ctx.cleanup(() => {
-      delete document.documentElement.dataset.ggppTheme;
+      if (document.documentElement?.dataset) {
+        delete document.documentElement.dataset.ggppTheme;
+      }
     });
 
     function toast(o: ToastOptions) {

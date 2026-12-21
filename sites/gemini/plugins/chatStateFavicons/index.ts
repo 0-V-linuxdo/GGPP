@@ -508,7 +508,10 @@ export default definePlugin({
         update();
       }
     });
-    mo.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "rel"] });
+    const headRoot = document.head ?? document.documentElement ?? document;
+    if (headRoot) {
+      mo.observe(headRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ["href", "rel"] });
+    }
     ctx.cleanup(() => mo.disconnect());
     ctx.setInterval(() => {
       if (document.hidden && current !== "rotate" && !gemini.isGenerating()) return;

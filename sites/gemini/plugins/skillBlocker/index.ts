@@ -98,7 +98,8 @@ export default definePlugin({
       clearTimeout(timer);
       timer = setTimeout(scan, 150);
     });
-    mo.observe(document.body, { childList: true, subtree: true });
+    const blockRoot = document.body ?? document.documentElement ?? document;
+    if (blockRoot) mo.observe(blockRoot, { childList: true, subtree: true });
     scan();
     ctx.cleanup(() => {
       mo.disconnect();

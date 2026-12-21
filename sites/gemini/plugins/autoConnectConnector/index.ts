@@ -908,7 +908,10 @@ export default definePlugin({
     const mo = new MutationObserver((records) => {
       if (hasRelevantConnectorMutation(records)) schedule(150);
     });
-    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "aria-checked", "class"] });
+    const accRoot = document.body ?? document.documentElement ?? document;
+    if (accRoot) {
+      mo.observe(accRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "aria-checked", "class"] });
+    }
 
     ctx.on("settings:autoConnectConnector", () => {
       allowlist = parseConnectorAllowlist(ctx.settings.connectors);

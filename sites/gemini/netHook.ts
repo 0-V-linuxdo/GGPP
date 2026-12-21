@@ -214,7 +214,7 @@ export function installNetHook() {
                         if (captureModels && captured.length < MAX_MODEL_CAPTURE_BYTES) {
                           captured += text;
                           if (reply && text.includes("modelAttributionName")) {
-                            inspectModels(url, captured);
+                            inspectModels(url, text);
                           }
                         }
                         const ids = idsIn(text);

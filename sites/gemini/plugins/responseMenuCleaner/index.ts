@@ -50,8 +50,8 @@ const CSS = `
 .ggpp-rmc-moved-inline,
 .ggpp-rmc-empty-trigger,
 :is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden))),
-:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):has(> .ggpp-rmc-moved-inline:only-child),
-:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):has(> .ggpp-rmc-empty-trigger:only-child),
+:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):not(:has(button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn)):has(> .ggpp-rmc-moved-inline:only-child),
+:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):not(:has(button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn)):has(> .ggpp-rmc-empty-trigger:only-child),
 [data-testid="response-more-menu"]:has(.ggpp-rmc-empty-trigger) {
   display: none !important;
 }
@@ -1043,7 +1043,10 @@ export default definePlugin({
         if (!n || typeof n !== "object") return false;
         const el = (n as Element).nodeType === 3 ? (n as Node).parentElement : (n as HTMLElement);
         if (!el || typeof el.matches !== "function") return false;
-        return Boolean(el.matches(".ggpp-reply-model") || el.closest?.(".ggpp-reply-model"));
+        return Boolean(
+          el.matches(".ggpp-reply-model, .ggpp-star-btn, .ggpp-rmc-moved-item") ||
+            el.closest?.(".ggpp-reply-model, .ggpp-star-btn, .ggpp-rmc-moved-item"),
+        );
       };
       for (const r of records) {
         if (r.type !== "childList") return false;
