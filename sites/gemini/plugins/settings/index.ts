@@ -95,8 +95,33 @@ export default definePlugin({
     let favorites = await ctx.data.get<string[]>("favorites", []);
     let pins = await ctx.data.get<string[]>("pins", []);
     const firstSeen = await ctx.data.get<Record<string, number>>("firstSeen", {});
-    const fresh = Object.keys(firstSeen).length === 0;
+
+    // Remap renamed plugin IDs (`neonTaskHigh` -> `taskThinking`) seamlessly across favorites, pins, and firstSeen.
+    const PLUGIN_ID_RENAMES: ReadonlyArray<readonly [string, string]> = [["neonTaskHigh", "taskThinking"]];
+    let favChanged = false;
+    let pinChanged = false;
     let seenChanged = false;
+    for (const [oldId, newId] of PLUGIN_ID_RENAMES) {
+      if (favorites.includes(oldId)) {
+        favorites = favorites.map((id) => (id === oldId ? newId : id)).filter((id, i, a) => a.indexOf(id) === i);
+        favChanged = true;
+      }
+      if (pins.includes(oldId)) {
+        pins = pins.map((id) => (id === oldId ? newId : id)).filter((id, i, a) => a.indexOf(id) === i);
+        pinChanged = true;
+      }
+      if (firstSeen[oldId]) {
+        if (!firstSeen[newId] || firstSeen[oldId] < firstSeen[newId]) {
+          firstSeen[newId] = firstSeen[oldId];
+        }
+        delete firstSeen[oldId];
+        seenChanged = true;
+      }
+    }
+    if (favChanged) void ctx.data.set("favorites", favorites);
+    if (pinChanged) void ctx.data.set("pins", pins);
+
+    const fresh = Object.keys(firstSeen).length === 0;
     for (const p of kernel.plugins()) {
       if (p.def.required || p.def.hidden || firstSeen[p.def.id]) continue;
       firstSeen[p.def.id] = Date.now();

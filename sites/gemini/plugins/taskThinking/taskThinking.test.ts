@@ -15,7 +15,12 @@ import {
   resolveEffectiveThinkingLevel,
   isEligibleTaskModelDescriptor,
 } from "./codec";
-import { installNeonTaskHighHooks, neonTaskHighDef } from "./index";
+import {
+  installNeonTaskHighHooks,
+  installTaskThinkingHooks,
+  neonTaskHighDef,
+  taskThinkingDef,
+} from "./index";
 import {
   getRelayThinkingPatchEpoch,
   RELAY_AVAILABLE_MODELS_RESOLVER_ID,
@@ -997,5 +1002,228 @@ describe("neonTaskHigh Protobuf & WebChannel codec", () => {
     };
     expect(isMentionPopup(thinkingSubmenuPanel, true)).toBe(false);
     expect(isExcludedMenuPanel(thinkingSubmenuPanel)).toBe(true);
+  });
+
+  test("TaskThinking modernization (v0.2.231): renamed identity, modelScope (including Helium MODE_CATEGORY_FAST), Deep Think fallback, and lossless neonTaskHigh settings migration", async () => {
+    const { bindApi } = await import("../../runtime");
+    const { MIGRATE_TASK_THINKING_FLAG, migrateNeonTaskHighToTaskThinking } = await import("../../migrate");
+
+    // 1. Modernized plugin identity & settings schema
+    expect(taskThinkingDef.id).toBe("taskThinking");
+    expect(taskThinkingDef.name).toBe("TaskThinking");
+    expect(neonTaskHighDef).toBe(taskThinkingDef);
+    expect(installNeonTaskHighHooks).toBe(installTaskThinkingHooks);
+    expect("includeCarbon" in taskThinkingDef.settings).toBe(false);
+    expect("includeGraphqlTaskTransport" in taskThinkingDef.settings).toBe(false);
+    expect(taskThinkingDef.settings.thinkingLevel.options.map((o) => o.value)).toEqual(["2", "4", "1", "3"]);
+    expect(taskThinkingDef.settings.modelScope.options.map((o) => o.value)).toEqual(["pro_ultra", "all", "pro_only"]);
+
+    // 2. Helium (MODE_CATEGORY_FAST = 1) eligibility under modelScope="all" vs "pro_ultra" vs "pro_only"
+    expect(
+      isEligibleTaskModelDescriptor(
+        { requestedModeId: "policy-mode:MODE_PICKER_HOST_REMY:MODE_CATEGORY_FAST", requestedModeCategory: "MODE_CATEGORY_FAST" },
+        { modelScope: "pro_ultra" },
+      ),
+    ).toBe(false);
+    expect(
+      isEligibleTaskModelDescriptor(
+        { requestedModeId: "policy-mode:MODE_PICKER_HOST_REMY:MODE_CATEGORY_FAST", requestedModeCategory: "MODE_CATEGORY_FAST" },
+        { modelScope: "all" },
+      ),
+    ).toBe(true);
+    expect(
+      isEligibleTaskModelDescriptor(
+        { requestedModeId: "95a4c0abcba24364", requestedModeCategory: "MODE_CATEGORY_ULTRA" },
+        { modelScope: "pro_only" },
+      ),
+    ).toBe(false);
+
+    // 3. Relay submenu sync with modelScope="all" + Deep Think (3) fallback to EXTENDED when DEEP_THINK is absent
+    const recs = new Map<string, any>([
+      [RELAY_MODE_POLICY_ID, { __id: RELAY_MODE_POLICY_ID, configs: { __refs: ["cfg:helium", "cfg:carbon_dt", "cfg:chat:carbon_dt"] } }],
+      [
+        "cfg:helium",
+        {
+          __id: "cfg:helium",
+          hosts: ["MODE_PICKER_HOST_REMY"],
+          implicitThinkingLevel: "THINKING_LEVEL_STANDARD",
+          modeConfig: { __ref: "mc:helium" },
+          thinkingLevelConfigs: { __refs: ["tl:h:0"] },
+        },
+      ],
+      [
+        "mc:helium",
+        {
+          __id: "mc:helium",
+          modeCategory: "MODE_CATEGORY_FAST",
+          title: "氦",
+          isDisabled: false,
+          thinkingLevelMenuDisplayStyle: "THINKING_LEVEL_MENU_DISPLAY_STYLE_FLAT",
+          upsellConfig: null,
+        },
+      ],
+      [
+        "tl:h:0",
+        {
+          __id: "tl:h:0",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+          title: "標準",
+          isDisabled: false,
+          desktopWebPickerButtonPrimaryText: "氦",
+          disabledFeatureGates: [],
+          routingVariantId: null,
+        },
+      ],
+      [
+        "cfg:chat:carbon_dt",
+        {
+          __id: "cfg:chat:carbon_dt",
+          hosts: ["MODE_PICKER_HOST_CHAT"],
+          implicitThinkingLevel: null,
+          modeConfig: { __ref: "mc:chat:carbon_dt" },
+          thinkingLevelConfigs: { __refs: ["tl:dt:low", "tl:dt:high", "tl:dt:deep"] },
+        },
+      ],
+      [
+        "mc:chat:carbon_dt",
+        {
+          __id: "mc:chat:carbon_dt",
+          modeCategory: "MODE_CATEGORY_ULTRA",
+          title: "Carbon",
+          isDisabled: false,
+          thinkingLevelMenuDisplayStyle: "THINKING_LEVEL_MENU_DISPLAY_STYLE_EXPANDABLE",
+          thinkingLevelMenuHeaderTitle: "Thinking level",
+          upsellConfig: null,
+        },
+      ],
+      ["tl:dt:low", { __id: "tl:dt:low", thinkingLevel: "THINKING_LEVEL_STANDARD", title: "Low", isDisabled: false, desktopWebPickerButtonPrimaryText: "Carbon", disabledFeatureGates: [], routingVariantId: null }],
+      ["tl:dt:high", { __id: "tl:dt:high", thinkingLevel: "THINKING_LEVEL_EXTENDED", title: "High", isDisabled: false, desktopWebPickerButtonPrimaryText: "Carbon", disabledFeatureGates: [], routingVariantId: null }],
+      ["tl:dt:deep", { __id: "tl:dt:deep", thinkingLevel: "THINKING_LEVEL_DEEP_THINK", title: "Deep Think", isDisabled: false, desktopWebPickerButtonPrimaryText: "Carbon", disabledFeatureGates: [], routingVariantId: "dt_v1" }],
+      [
+        "cfg:carbon_dt",
+        {
+          __id: "cfg:carbon_dt",
+          hosts: ["MODE_PICKER_HOST_REMY"],
+          implicitThinkingLevel: "THINKING_LEVEL_STANDARD",
+          modeConfig: { __ref: "mc:carbon_dt" },
+          thinkingLevelConfigs: { __refs: ["tl:dt:low"] },
+        },
+      ],
+      [
+        "mc:carbon_dt",
+        {
+          __id: "mc:carbon_dt",
+          modeCategory: "MODE_CATEGORY_ULTRA",
+          title: "Carbon",
+          isDisabled: false,
+          thinkingLevelMenuDisplayStyle: "THINKING_LEVEL_MENU_DISPLAY_STYLE_FLAT",
+          upsellConfig: null,
+        },
+      ],
+    ]);
+    const mkP = (id: string) => ({
+      getDataID: () => id,
+      getValue: (k: string) => recs.get(id)?.[k],
+      setValue: (v: any, k: string) => {
+        if (recs.get(id)) recs.get(id)[k] = v;
+      },
+      copyFieldsFrom: (other: any) => {
+        const src = recs.get(other.getDataID());
+        const dst = recs.get(id);
+        if (src && dst) {
+          for (const [k, v] of Object.entries(src)) {
+            if (k !== "__id" && k !== "__typename") dst[k] = v;
+          }
+        }
+      },
+      setLinkedRecords: (arr: any[], k: string) => {
+        if (recs.get(id)) recs.get(id)[k] = { __refs: arr.map((x) => x.getDataID()) };
+      },
+    });
+    const env = {
+      getStore: () => ({ getSource: () => ({ get: (id: string) => recs.get(id) }) }),
+      commitUpdate: (fn: any) =>
+        fn({
+          get: (id: string) => (recs.has(id) ? mkP(id) : null),
+          create: (id: string, t: string) => {
+            recs.set(id, { __id: id, __typename: t });
+            return mkP(id);
+          },
+          delete: (id: string) => recs.delete(id),
+        }),
+    };
+
+    syncRelayTaskThinkingSubmenu(env, {
+      enabled: true,
+      defaultTargetLevel: 3, // Deep Think
+      modelScope: "all",
+    });
+    // Carbon copied Deep Think from CHAT and selected THINKING_LEVEL_DEEP_THINK
+    expect(recs.get("cfg:carbon_dt").implicitThinkingLevel).toBe("THINKING_LEVEL_DEEP_THINK");
+    // Helium only has synthesized [STANDARD, MEDIUM, EXTENDED], so Deep Think (3) fell back cleanly to EXTENDED (High)
+    expect(recs.get("cfg:helium").implicitThinkingLevel).toBe("THINKING_LEVEL_EXTENDED");
+
+    // 4. Lossless migration from legacy `neonTaskHigh` -> `taskThinking`
+    const origLS = (globalThis as any).localStorage;
+    const memLS = new Map<string, string>();
+    (globalThis as any).localStorage = {
+      getItem: (k: string) => (memLS.has(k) ? memLS.get(k)! : null),
+      setItem: (k: string, v: string) => void memLS.set(k, String(v)),
+      removeItem: (k: string) => void memLS.delete(k),
+    };
+    try {
+      const taskThinkingStore: Record<string, any> = {
+        restoreTaskSubmenu: true,
+        overrideMode: "submenu",
+        thinkingLevel: "2",
+        modelScope: "pro_ultra",
+      };
+      const usppSettingsStore: Record<string, any> = {
+        starredPlugins: ["betterQueue", "neonTaskHigh"],
+        pinnedPlugins: ["neonTaskHigh"],
+        knownPlugins: ["gemini", "neonTaskHigh"],
+        pluginsLastSeen: { neonTaskHigh: 1700000000000 },
+      };
+      let taskThinkingEnabled = true;
+      bindApi({
+        exportSettings: () => ({
+          settings: {
+            plugins: {
+              neonTaskHigh: {
+                enabled: false,
+                restoreTaskSubmenu: false,
+                overrideMode: "force",
+                thinkingLevel: "4",
+                includeCarbon: false,
+              },
+            },
+          },
+        }),
+        plugins: {
+          taskThinking: { settings: { store: taskThinkingStore } },
+          Settings: { settings: { store: usppSettingsStore } },
+        },
+        setPluginEnabled: (id: string, on: boolean) => {
+          if (id === "taskThinking") taskThinkingEnabled = on;
+        },
+      } as any);
+
+      const migRes = migrateNeonTaskHighToTaskThinking();
+      expect(migRes).toEqual({ migrated: true, explicitlyDisabled: true });
+      expect(taskThinkingEnabled).toBe(false);
+      expect(taskThinkingStore).toEqual({
+        restoreTaskSubmenu: false,
+        overrideMode: "force",
+        thinkingLevel: "4",
+        modelScope: "pro_only",
+      });
+      expect(usppSettingsStore.starredPlugins).toEqual(["betterQueue", "taskThinking"]);
+      expect(usppSettingsStore.pinnedPlugins).toEqual(["taskThinking"]);
+      expect(usppSettingsStore.knownPlugins).toEqual(["gemini", "taskThinking"]);
+      expect(usppSettingsStore.pluginsLastSeen).toEqual({ taskThinking: 1700000000000 });
+      expect(memLS.get(MIGRATE_TASK_THINKING_FLAG)).toBe("1");
+    } finally {
+      (globalThis as any).localStorage = origLS;
+    }
   });
 });

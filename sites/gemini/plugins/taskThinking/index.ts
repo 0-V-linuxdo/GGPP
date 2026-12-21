@@ -17,21 +17,27 @@ import {
   patchWebChannelBody,
   reencodePatchedBody,
   resolveEffectiveThinkingLevel,
+  resolveTaskModelScope,
   thinkingLevelToEnumName,
+  type TaskModelScope,
   type TaskPatchOptions,
   type ThinkingOverrideMode,
 } from "./codec";
 import { findRelayEnvironmentFromDom, syncRelayTaskThinkingSubmenu } from "./taskThinkingSubmenu";
+import { migrateNeonTaskHighToTaskThinking } from "../../migrate";
 
 declare const exportFunction: undefined | ((fn: any, targetScope: any, options?: any) => any);
 
-const GLOBAL_STATE_KEY = "__GeminiNeonTaskHigh";
-const HOOK_CONTROLLER_KEY = "__ggppNeonTaskHighController";
+const GLOBAL_STATE_KEY = "__GeminiTaskThinking";
+const LEGACY_GLOBAL_STATE_KEY = "__GeminiNeonTaskHigh";
+const HOOK_CONTROLLER_KEY = "__ggppTaskThinkingController";
+const LEGACY_HOOK_CONTROLLER_KEY = "__ggppNeonTaskHighController";
 const BARD_WEB_HOST_KEY = "__bbxboq-bard-web";
 
-export interface NeonTaskHighController {
+export interface TaskThinkingController {
   active: boolean;
   targetLevel: number;
+  modelScope: TaskModelScope;
   includeCarbon: boolean;
   restoreTaskSubmenu: boolean;
   overrideMode: ThinkingOverrideMode;
@@ -40,8 +46,10 @@ export interface NeonTaskHighController {
   headerPatched: number;
   bodyPatched: number;
   ensureBridges?: () => void;
-  syncSubmenu?: () => boolean;
+  syncSubmenu?: (forceDomScan?: boolean) => boolean;
 }
+
+export type NeonTaskHighController = TaskThinkingController;
 
 function toPageFn(page: any, fn: any): any {
   try {
@@ -64,20 +72,32 @@ function parseOverrideModeSetting(raw: unknown): ThinkingOverrideMode {
   return raw === "force" ? "force" : "submenu";
 }
 
-export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
-  const existing = w?.[HOOK_CONTROLLER_KEY] as NeonTaskHighController | undefined;
+function parseModelScopeSetting(raw: unknown, legacyIncludeCarbon?: unknown): TaskModelScope {
+  if (raw === "all" || raw === "pro_only" || raw === "pro_ultra") return raw;
+  if (legacyIncludeCarbon === false) return "pro_only";
+  return "pro_ultra";
+}
+
+export function installTaskThinkingHooks(w: any): TaskThinkingController {
+  const existing = (w?.[HOOK_CONTROLLER_KEY] ?? w?.[LEGACY_HOOK_CONTROLLER_KEY]) as
+    | TaskThinkingController
+    | undefined;
   if (existing) {
     existing.ensureBridges?.();
     existing.syncSubmenu?.();
     return existing;
   }
 
-  // If the user's standalone userscript already ran before GG++, respect its installed state without double-wrapping.
-  const foreignStandalone = Boolean(w?.[GLOBAL_STATE_KEY]?.installed && w?.[GLOBAL_STATE_KEY]?.source !== "ggpp");
+  // If a standalone userscript already ran before GG++, respect its installed state without double-wrapping.
+  const foreignStandalone = Boolean(
+    (w?.[GLOBAL_STATE_KEY]?.installed && w?.[GLOBAL_STATE_KEY]?.source !== "ggpp") ||
+      (w?.[LEGACY_GLOBAL_STATE_KEY]?.installed && w?.[LEGACY_GLOBAL_STATE_KEY]?.source !== "ggpp"),
+  );
 
-  const ctrl: NeonTaskHighController = {
+  const ctrl: TaskThinkingController = {
     active: false,
     targetLevel: DEFAULT_TARGET_THINKING_LEVEL,
+    modelScope: "pro_ultra",
     includeCarbon: true,
     restoreTaskSubmenu: true,
     overrideMode: "submenu",
@@ -87,25 +107,57 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
     bodyPatched: 0,
   };
 
-  const currentPatchOpts = (extra?: Partial<TaskPatchOptions>): TaskPatchOptions => ({
-    includeCarbon: ctrl.includeCarbon,
-    overrideMode: ctrl.overrideMode,
-    relaySubmenuActive: ctrl.relaySubmenuActive,
-    ...extra,
-  });
+  const currentPatchOpts = (extra?: Partial<TaskPatchOptions>): TaskPatchOptions => {
+    const effectiveScope: TaskModelScope =
+      ctrl.modelScope !== "pro_ultra"
+        ? ctrl.modelScope
+        : ctrl.includeCarbon === false
+          ? "pro_only"
+          : "pro_ultra";
+    return {
+      includeCarbon: effectiveScope !== "pro_only",
+      modelScope: effectiveScope,
+      overrideMode: ctrl.overrideMode,
+      relaySubmenuActive: ctrl.relaySubmenuActive,
+      ...extra,
+    };
+  };
 
   let cachedRelayEnv: any = null;
-  const syncSubmenu = (): boolean => {
+  const isLiveRelayEnv = (candidate: any): boolean => {
+    try {
+      return Boolean(
+        candidate &&
+          typeof candidate.getStore === "function" &&
+          typeof candidate.commitUpdate === "function" &&
+          candidate.getStore()?.getSource?.(),
+      );
+    } catch {
+      return false;
+    }
+  };
+
+  const syncSubmenu = (forceDomScan = false): boolean => {
     try {
       const doc = w?.document ?? (typeof document !== "undefined" ? document : null);
-      const env = findRelayEnvironmentFromDom(doc) ?? cachedRelayEnv;
+      let env = !forceDomScan && isLiveRelayEnv(cachedRelayEnv) ? cachedRelayEnv : null;
+      if (!env) {
+        env = findRelayEnvironmentFromDom(doc) ?? (isLiveRelayEnv(cachedRelayEnv) ? cachedRelayEnv : null);
+      }
       if (!env) return false;
       cachedRelayEnv = env;
       const shouldEnable = ctrl.active && ctrl.restoreTaskSubmenu;
+      const effectiveScope: TaskModelScope =
+        ctrl.modelScope !== "pro_ultra"
+          ? ctrl.modelScope
+          : ctrl.includeCarbon === false
+            ? "pro_only"
+            : "pro_ultra";
       const res = syncRelayTaskThinkingSubmenu(env, {
         enabled: shouldEnable,
         defaultTargetLevel: ctrl.targetLevel,
-        includeCarbon: ctrl.includeCarbon,
+        includeCarbon: effectiveScope !== "pro_only",
+        modelScope: effectiveScope,
         unlockAllTaskModels: true,
         windowObj: w,
       });
@@ -119,9 +171,11 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
 
   try {
     Object.defineProperty(w, HOOK_CONTROLLER_KEY, { value: ctrl, configurable: true });
+    Object.defineProperty(w, LEGACY_HOOK_CONTROLLER_KEY, { value: ctrl, configurable: true });
   } catch {
     try {
       w[HOOK_CONTROLLER_KEY] = ctrl;
+      w[LEGACY_HOOK_CONTROLLER_KEY] = ctrl;
     } catch {
       return ctrl;
     }
@@ -132,7 +186,7 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
       const publicState = {
         installed: true,
         source: "ggpp",
-        version: "1.1.0",
+        version: "2.0.0",
         get enabled() {
           return ctrl.active;
         },
@@ -148,6 +202,7 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
         },
       };
       w[GLOBAL_STATE_KEY] = publicState;
+      w[LEGACY_GLOBAL_STATE_KEY] = publicState;
     } catch {
       /* ignore Firefox Xray descriptor limits on debug state */
     }
@@ -566,11 +621,13 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
   return ctrl;
 }
 
-export const neonTaskHighDef = {
-  id: "neonTaskHigh",
-  name: "NeonTaskHigh",
+export const installNeonTaskHighHooks = installTaskThinkingHooks;
+
+export const taskThinkingDef = {
+  id: "taskThinking",
+  name: "TaskThinking",
   description:
-    "Restore the Thinking level submenu in Task mode and upgrade default thinking effort for Neon & Carbon.",
+    "Unlock the Thinking level submenu in Task mode and customize default thinking effort across models.",
   tags: ["Composer", "Developer"] as const,
   icon: I.brain,
   enabledByDefault: true,
@@ -580,64 +637,71 @@ export const neonTaskHighDef = {
   settings: {
     restoreTaskSubmenu: {
       type: "boolean" as const,
-      label: "Restore Task Thinking level submenu",
+      label: "Unlock Task Thinking level submenu",
       description:
-        "Unlock Gemini's native Thinking level submenu in Task mode so you can manually choose Low, Medium, or High.",
+        "Show Gemini's native Thinking level submenu in Task mode for all unlocked models.",
       default: true,
     },
     overrideMode: {
       type: "select" as const,
-      label: "Selection behavior",
+      label: "Effort selection mode",
       description:
-        "Respect manual Thinking level selections from the submenu, or force the target effort on every eligible Task turn.",
+        "Respect manual Thinking level selections from the submenu, or force the target effort on every new Task turn.",
       default: "submenu",
       options: [
-        { value: "submenu", label: "Respect manual submenu choice (use default below initially)" },
-        { value: "force", label: "Always force target effort on eligible Task turns" },
+        { value: "submenu", label: "Submenu (use default effort below until changed)" },
+        { value: "force", label: "Force target effort on every new Task turn" },
       ],
     },
     thinkingLevel: {
       type: "select" as const,
       label: "Default / target effort",
-      description: "Default thinking effort level in Task mode for Neon & Carbon (default High = 2).",
+      description: "Thinking effort applied by default (or forced) in Task mode.",
       default: "2",
       options: [
-        { value: "2", label: "High (Extended — level 2)" },
-        { value: "4", label: "Medium (level 4)" },
-        { value: "1", label: "Low (Standard — level 1)" },
+        { value: "2", label: "High" },
+        { value: "4", label: "Medium" },
+        { value: "1", label: "Low" },
+        { value: "3", label: "Deep Think (falls back to High if unavailable)" },
       ],
     },
-    includeCarbon: {
-      type: "boolean" as const,
-      label: "Include Carbon (Ultra)",
-      description: "Also apply default Task thinking effort to Carbon (MODE_CATEGORY_ULTRA) alongside Neon.",
-      default: true,
-    },
-    includeGraphqlTaskTransport: {
-      type: "boolean" as const,
-      label: "Support Neon Island GraphQL Task stream",
+    modelScope: {
+      type: "select" as const,
+      label: "Default effort model scope",
       description:
-        "Also support Task turns sent over Neon Island GraphQL streams (executeGraphqlStream / executeSubscription) in addition to ProcessSession.",
-      default: true,
+        "Which Task models receive the default/forced effort above (the Thinking level submenu unlocks on all available Task models).",
+      default: "pro_ultra",
+      options: [
+        { value: "pro_ultra", label: "Reasoning models (Neon & Carbon)" },
+        { value: "all", label: "All Task models (Helium, Neon & Carbon)" },
+        { value: "pro_only", label: "Neon (Pro) only" },
+      ],
     },
   },
   start(ctx: any) {
+    // Migrate legacy `neonTaskHigh` settings/disabled-state immediately at StartAt.Init before activating hooks.
+    const migrated = migrateNeonTaskHighToTaskThinking();
+    if (migrated.explicitlyDisabled) {
+      return;
+    }
+
     const w = resolveNetHookWindow();
-    const ctrl = installNeonTaskHighHooks(w);
+    const ctrl = installTaskThinkingHooks(w);
 
     const syncConfig = () => {
       ctrl.targetLevel = parseThinkingLevelSetting(ctx.settings.thinkingLevel);
       ctrl.restoreTaskSubmenu = ctx.settings.restoreTaskSubmenu !== false;
       ctrl.overrideMode = parseOverrideModeSetting(ctx.settings.overrideMode);
-      ctrl.includeCarbon = ctx.settings.includeCarbon !== false;
-      ctrl.includeGraphqlTaskTransport = ctx.settings.includeGraphqlTaskTransport !== false;
+      ctrl.modelScope = parseModelScopeSetting(ctx.settings.modelScope, ctx.settings.includeCarbon);
+      ctrl.includeCarbon = ctrl.modelScope !== "pro_only";
+      ctrl.includeGraphqlTaskTransport = true;
       ctrl.active = true;
       ctrl.ensureBridges?.();
       ctrl.syncSubmenu?.();
     };
 
     syncConfig();
-    ctx.on("settings:neonTaskHigh", syncConfig);
+    ctx.on("settings:taskThinking", syncConfig);
 
     let pollTimer: any = null;
     let domMo: MutationObserver | null = null;
@@ -650,6 +714,22 @@ export const neonTaskHighDef = {
           pollTimer = null;
         }
       }, 100);
+    }
+
+    // Reconcile Relay store right before the user opens the model picker in case ViewerStatus refreshed in-place.
+    const onPickerPointerDown = (ev: Event) => {
+      if (!ctrl.active || !ctrl.restoreTaskSubmenu) return;
+      const t = ev?.target as Element | null;
+      if (
+        t &&
+        typeof t.closest === "function" &&
+        t.closest("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']")
+      ) {
+        ctrl.syncSubmenu?.();
+      }
+    };
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("pointerdown", onPickerPointerDown, true);
     }
 
     const attachDomWatcher = () => {
@@ -679,7 +759,7 @@ export const neonTaskHighDef = {
         scheduled = true;
         setTimeout(() => {
           scheduled = false;
-          if (ctrl.active) ctrl.syncSubmenu?.();
+          if (ctrl.active) ctrl.syncSubmenu?.(true);
         }, 20);
       });
       domMo.observe(target, { childList: true, subtree: true });
@@ -688,7 +768,7 @@ export const neonTaskHighDef = {
     if (!domMo && typeof document !== "undefined" && typeof document.addEventListener === "function") {
       document.addEventListener("DOMContentLoaded", () => {
         attachDomWatcher();
-        ctrl.syncSubmenu?.();
+        ctrl.syncSubmenu?.(true);
       }, { once: true });
     }
 
@@ -696,6 +776,9 @@ export const neonTaskHighDef = {
       if (pollTimer) {
         clearInterval(pollTimer);
         pollTimer = null;
+      }
+      if (typeof document !== "undefined" && typeof document.removeEventListener === "function") {
+        document.removeEventListener("pointerdown", onPickerPointerDown, true);
       }
       domMo?.disconnect();
       domMo = null;
@@ -705,4 +788,6 @@ export const neonTaskHighDef = {
   },
 };
 
-export default definePlugin(neonTaskHighDef as any);
+export const neonTaskHighDef = taskThinkingDef;
+
+export default definePlugin(taskThinkingDef as any);

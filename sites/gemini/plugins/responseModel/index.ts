@@ -5,7 +5,7 @@ import { toMarkdown } from "../../../../src/lib/markdown";
 import { readableText, type GeminiApi } from "../gemini";
 import { sameConversationId } from "../gemini/generationState";
 import type { MenusApi } from "../menus";
-import { getRelayThinkingPatchEpoch } from "../neonTaskHigh/taskThinkingSubmenu";
+import { getRelayThinkingPatchEpoch } from "../taskThinking/taskThinkingSubmenu";
 import {
   extractIdsFromGrf1,
   getModelCatalog,
@@ -713,9 +713,9 @@ export const responseModelDef = {
       description: "How the inline badge formats the model name.",
       default: "name",
       options: [
-        { value: "name", label: "Model name (e.g. 4 Neon)" },
-        { value: "used", label: "Desktop style (Used 4 Neon model)" },
-        { value: "slug", label: "Model ID slug (e.g. gemini-4-neon)" },
+        { value: "name", label: "Model name (e.g. Carbon · High)" },
+        { value: "used", label: "Desktop style (Used Carbon (High) model)" },
+        { value: "slug", label: "Model ID slug (e.g. gemini-4-carbon · High)" },
       ],
       showIf: (v) => !!v.showInline,
     },

@@ -35,10 +35,13 @@ export function bumpRelayThinkingPatchEpoch(source: any): number {
   return next;
 }
 
+import { resolveTaskModelScope, type TaskModelScope } from "./codec";
+
 export interface TaskSubmenuSyncOptions {
   enabled: boolean;
   defaultTargetLevel: number; // 1 = Low (Standard), 2 = High (Extended), 3 = Deep Think, 4 = Medium
-  includeCarbon: boolean;
+  includeCarbon?: boolean;
+  modelScope?: TaskModelScope;
   unlockAllTaskModels?: boolean;
   windowObj?: any;
 }
@@ -260,9 +263,10 @@ function isAutoRouterCategory(cat: string): boolean {
   return cat === "MODE_CATEGORY_AUTO" || cat === "MODE_CATEGORY_FLASH_LITE" || cat === "MODE_CATEGORY_UNSPECIFIED";
 }
 
-function isPrimaryThinkingModelCategory(cat: string, includeCarbon: boolean): boolean {
+function isPrimaryThinkingModelCategory(cat: string, scope: TaskModelScope): boolean {
   if (cat === "MODE_CATEGORY_PRO" || cat === "MODE_CATEGORY_THINKING") return true;
-  if (includeCarbon && cat === "MODE_CATEGORY_ULTRA") return true;
+  if (scope !== "pro_only" && cat === "MODE_CATEGORY_ULTRA") return true;
+  if (scope === "all" && cat === "MODE_CATEGORY_FAST") return true;
   return false;
 }
 
@@ -368,8 +372,9 @@ export function syncRelayTaskThinkingSubmenu(
 
   // ---------------- Enabled path ----------------
   const unlockAll = opts.unlockAllTaskModels !== false;
+  const scope = resolveTaskModelScope(opts, "pro_ultra");
   const targetEnum = levelNumToEnum(opts.defaultTargetLevel);
-  const desiredSig = `${opts.defaultTargetLevel}|${opts.includeCarbon ? 1 : 0}|${unlockAll ? 1 : 0}|${cfgIds.join(",")}`;
+  const desiredSig = `${opts.defaultTargetLevel}|${scope}|${unlockAll ? 1 : 0}|${cfgIds.join(",")}`;
 
   let serverHeaderTitle = "";
   let templateTlId = "";
@@ -427,7 +432,7 @@ export function syncRelayTaskThinkingSubmenu(
       if (!cat || isAutoRouterCategory(cat) || isModeConfigLockedOrUpsell(source, mcRec)) {
         continue;
       }
-      const isPrimaryThinking = isPrimaryThinkingModelCategory(cat, opts.includeCarbon);
+      const isPrimaryThinking = isPrimaryThinkingModelCategory(cat, scope);
       if (!isPrimaryThinking && !unlockAll) {
         continue;
       }
@@ -606,10 +611,13 @@ export function syncRelayTaskThinkingSubmenu(
 
           if (nextTlProxies.length >= 2) {
             cfgProxy.setLinkedRecords(nextTlProxies, "thinkingLevelConfigs");
+            const fallbackBest = availableLevels.includes("THINKING_LEVEL_EXTENDED")
+              ? "THINKING_LEVEL_EXTENDED"
+              : availableLevels[availableLevels.length - 1];
             const nextImplicit = cand.isPrimaryThinking
               ? availableLevels.includes(targetEnum)
                 ? targetEnum
-                : availableLevels[availableLevels.length - 1]
+                : fallbackBest
               : snap.origImplicitThinkingLevel ?? "THINKING_LEVEL_STANDARD";
             cfgProxy.setValue(nextImplicit, "implicitThinkingLevel");
             patchedCount += 1;

@@ -1,26 +1,43 @@
 /**
- * Minimal Protobuf wire, WebChannel, & Neon Island GraphQL codec for upgrading Gemini
- * Task-mode Neon (`797f3d0293f288ad` / `MODE_CATEGORY_PRO`) thinking effort from Low
- * (`1` / `THINKING_LEVEL_STANDARD`) to High (`2` / `THINKING_LEVEL_EXTENDED`), without
- * touching Chat mode, non-Neon models, or attach/resume/subagent continuation packets.
+ * Protobuf wire, WebChannel, & Neon Island GraphQL codec for TaskThinking:
+ * manages Gemini Task-mode (`MODE_PICKER_HOST_REMY` / `FEATURE_MODE_REMY`) thinking effort
+ * across unlocked models (`Helium`, `Neon`, `Carbon`) without touching Chat mode, Auto
+ * router (`cf41b0e0dd7d53e5`), or attach/resume/subagent continuation packets.
  */
 
 export const NEON_MODEL_ID = "797f3d0293f288ad";
 export const AUTO_MODEL_ID = "cf41b0e0dd7d53e5";
+export const HELIUM_MODE_CATEGORY = "MODE_CATEGORY_FAST";
+export const HELIUM_MODE_CATEGORY_ENUM = 1; // 1 = FAST (Helium), 3 = PRO (Neon), 6 = FLASH_LITE (Auto), 8 = ULTRA (Carbon)
 export const NEON_MODE_CATEGORY = "MODE_CATEGORY_PRO";
-export const NEON_MODE_CATEGORY_ENUM = 3; // 1 = FAST (Helium), 3 = PRO (Neon), 6 = FLASH_LITE (Auto), 8 = ULTRA (Carbon)
+export const NEON_MODE_CATEGORY_ENUM = 3;
+export const THINKING_MODE_CATEGORY = "MODE_CATEGORY_THINKING";
 export const CARBON_MODE_CATEGORY = "MODE_CATEGORY_ULTRA";
 export const CARBON_MODE_CATEGORY_ENUM = 8;
 export const DEFAULT_TARGET_THINKING_LEVEL = 2; // 1 = Low (Standard), 2 = High (Extended), 3 = Deep Think, 4 = Medium
 
 export type ThinkingOverrideMode = "submenu" | "force";
+export type TaskModelScope = "pro_ultra" | "all" | "pro_only";
 
 export interface TaskPatchOptions {
   requireExplicitNeonModel?: boolean;
   includeCarbon?: boolean;
+  modelScope?: TaskModelScope;
   overrideMode?: ThinkingOverrideMode;
   relaySubmenuActive?: boolean;
   onPatched?: () => void;
+}
+
+export function resolveTaskModelScope(
+  opts?: { modelScope?: TaskModelScope; includeCarbon?: boolean },
+  defaultScope: TaskModelScope = "pro_only",
+): TaskModelScope {
+  if (opts?.modelScope === "all" || opts?.modelScope === "pro_only" || opts?.modelScope === "pro_ultra") {
+    return opts.modelScope;
+  }
+  if (opts?.includeCarbon === true) return "pro_ultra";
+  if (opts?.includeCarbon === false) return "pro_only";
+  return defaultScope;
 }
 
 const STREAM_GQL_FEATURE_EXT = "(gdm.geminiapp.hydrofoil.inchatpromo.in_chat_promo_run_delta_context)";
@@ -107,7 +124,7 @@ export function resolveEffectiveThinkingLevel(
 
 export function isEligibleTaskModelDescriptor(
   obj: Record<string, any> | null | undefined,
-  opts?: { includeCarbon?: boolean },
+  opts?: { includeCarbon?: boolean; modelScope?: TaskModelScope },
 ): boolean {
   if (!obj || typeof obj !== "object") return false;
   const rawModeId =
@@ -118,6 +135,7 @@ export function isEligibleTaskModelDescriptor(
         : "";
   if (rawModeId === AUTO_MODEL_ID) return false;
 
+  const scope = resolveTaskModelScope(opts);
   const rawCat =
     typeof obj.requestedModeCategory === "string" && obj.requestedModeCategory.trim()
       ? obj.requestedModeCategory.trim()
@@ -129,12 +147,17 @@ export function isEligibleTaskModelDescriptor(
             ? obj.modeCategory
             : "";
 
+  const validModeId = !rawModeId || /^[0-9a-f]{12,}$/.test(rawModeId) || rawModeId.startsWith("policy-mode:");
+
   if (rawCat !== "") {
-    if (rawCat === NEON_MODE_CATEGORY || rawCat === NEON_MODE_CATEGORY_ENUM) {
-      return !rawModeId || /^[0-9a-f]{12,}$/.test(rawModeId);
+    if (rawCat === NEON_MODE_CATEGORY || rawCat === NEON_MODE_CATEGORY_ENUM || rawCat === THINKING_MODE_CATEGORY) {
+      return validModeId;
     }
-    if (opts?.includeCarbon && (rawCat === CARBON_MODE_CATEGORY || rawCat === CARBON_MODE_CATEGORY_ENUM)) {
-      return !rawModeId || /^[0-9a-f]{12,}$/.test(rawModeId);
+    if (scope !== "pro_only" && (rawCat === CARBON_MODE_CATEGORY || rawCat === CARBON_MODE_CATEGORY_ENUM)) {
+      return validModeId;
+    }
+    if (scope === "all" && (rawCat === HELIUM_MODE_CATEGORY || rawCat === HELIUM_MODE_CATEGORY_ENUM)) {
+      return validModeId;
     }
     return false;
   }
@@ -348,8 +371,11 @@ export function patchExt525Base64(
 
   const catField = fields.find((f) => f.fieldNo === 15 && f.wireType === 0 && typeof f.payload === "number");
   const modeCat = typeof catField?.payload === "number" ? catField.payload : undefined;
+  const scope = resolveTaskModelScope(opts);
   const isAllowedCategory = (c: number) =>
-    c === NEON_MODE_CATEGORY_ENUM || (Boolean(opts?.includeCarbon) && c === CARBON_MODE_CATEGORY_ENUM);
+    c === NEON_MODE_CATEGORY_ENUM ||
+    (scope !== "pro_only" && c === CARBON_MODE_CATEGORY_ENUM) ||
+    (scope === "all" && c === HELIUM_MODE_CATEGORY_ENUM);
 
   if (modeCat !== undefined && modeCat !== 0) {
     if (!isAllowedCategory(modeCat)) {

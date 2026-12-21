@@ -260,3 +260,109 @@ export function migrateComposerPluginsToBetterComposer() {
     if (typeof localStorage !== "undefined") localStorage.setItem(MIGRATE_BETTER_COMPOSER_FLAG, "1");
   } catch {}
 }
+
+export const MIGRATE_TASK_THINKING_FLAG = "ggpp:migrated-neonTaskHigh-to-taskThinking-v1";
+
+function remapArrayPluginId(raw: unknown, oldId: string, newId: string): { next: string[]; changed: boolean } {
+  if (!Array.isArray(raw)) return { next: [], changed: false };
+  let changed = false;
+  const out: string[] = [];
+  for (const item of raw) {
+    if (typeof item !== "string") continue;
+    const mapped = item === oldId ? newId : item;
+    if (mapped !== item) changed = true;
+    if (!out.includes(mapped)) out.push(mapped);
+  }
+  return { next: out, changed };
+}
+
+/**
+ * NeonTaskHigh was modernized and renamed to TaskThinking in 0.2.231.
+ * Carry over enabled/disabled state, settings (`includeCarbon: false` -> `modelScope: "pro_only"`),
+ * and Userscript++ starred/pinned/known plugin lists seamlessly once.
+ */
+export function migrateNeonTaskHighToTaskThinking(): { migrated: boolean; explicitlyDisabled: boolean } {
+  try {
+    if (typeof localStorage !== "undefined" && localStorage.getItem(MIGRATE_TASK_THINKING_FLAG) === "1") {
+      const U = getU();
+      return { migrated: false, explicitlyDisabled: storedPluginEnabled(U, "taskThinking") === false };
+    }
+  } catch {}
+
+  const U = getU();
+  if (!U) return { migrated: false, explicitlyDisabled: false };
+
+  let migrated = false;
+  let explicitlyDisabled = false;
+  try {
+    const exported = U.exportSettings?.()?.settings?.plugins;
+    const legacy = U.PlainSettings?.plugins?.neonTaskHigh ?? exported?.neonTaskHigh;
+    const store = U.plugins?.taskThinking?.settings?.store;
+
+    if (legacy && typeof legacy === "object") {
+      migrated = true;
+      if (store && typeof store === "object") {
+        if (typeof legacy.restoreTaskSubmenu === "boolean") {
+          store.restoreTaskSubmenu = legacy.restoreTaskSubmenu;
+        }
+        if (legacy.overrideMode === "submenu" || legacy.overrideMode === "force") {
+          store.overrideMode = legacy.overrideMode;
+        }
+        if (
+          typeof legacy.thinkingLevel === "string" &&
+          ["1", "2", "3", "4"].includes(legacy.thinkingLevel)
+        ) {
+          store.thinkingLevel = legacy.thinkingLevel;
+        } else if (typeof legacy.thinkingLevel === "number" && [1, 2, 3, 4].includes(legacy.thinkingLevel)) {
+          store.thinkingLevel = String(legacy.thinkingLevel);
+        }
+        if (
+          legacy.modelScope === "pro_ultra" ||
+          legacy.modelScope === "all" ||
+          legacy.modelScope === "pro_only"
+        ) {
+          store.modelScope = legacy.modelScope;
+        } else if (legacy.includeCarbon === false) {
+          store.modelScope = "pro_only";
+        }
+      }
+      if (typeof legacy.enabled === "boolean") {
+        explicitlyDisabled = legacy.enabled === false;
+        U.setPluginEnabled?.("taskThinking", legacy.enabled);
+      }
+      try {
+        if (U.Settings?.plugins && "neonTaskHigh" in U.Settings.plugins) {
+          delete U.Settings.plugins.neonTaskHigh;
+        }
+      } catch {}
+    }
+
+    const usppSettingsStore = U.plugins?.Settings?.settings?.store;
+    if (usppSettingsStore && typeof usppSettingsStore === "object") {
+      for (const listKey of ["starredPlugins", "pinnedPlugins", "knownPlugins"] as const) {
+        const res = remapArrayPluginId(usppSettingsStore[listKey], "neonTaskHigh", "taskThinking");
+        if (res.changed) {
+          usppSettingsStore[listKey] = res.next;
+          migrated = true;
+        }
+      }
+      const lastSeen = usppSettingsStore.pluginsLastSeen;
+      if (lastSeen && typeof lastSeen === "object" && "neonTaskHigh" in lastSeen) {
+        const nextSeen = { ...lastSeen };
+        if (nextSeen.taskThinking == null) nextSeen.taskThinking = nextSeen.neonTaskHigh;
+        delete nextSeen.neonTaskHigh;
+        usppSettingsStore.pluginsLastSeen = nextSeen;
+        migrated = true;
+      }
+    }
+  } catch {}
+
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(MIGRATE_TASK_THINKING_FLAG, "1");
+  } catch {}
+
+  return {
+    migrated,
+    explicitlyDisabled: explicitlyDisabled || storedPluginEnabled(U, "taskThinking") === false,
+  };
+}
