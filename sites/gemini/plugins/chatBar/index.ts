@@ -50,7 +50,7 @@ export default definePlugin({
       }
       .ggpp-chatbar-btn > * { pointer-events: none; }
       .ggpp-chatbar-btn:hover, .ggpp-chatbar-btn.ggpp-active { background: rgb(127 127 127 / 14%); }
-      .ggpp-chatbar-btn:focus-visible { outline: 2px solid #0b57d0; }
+      .ggpp-chatbar-btn:focus-visible { outline: 2px solid var(--ggpp-accent, #0b57d0); }
       .ggpp-chatbar-btn span:empty { display: none; }
       /* React + StyleX Island composer dock: expand the trailing grid track to fit .ggpp-chatbar + action button cleanly. */
       [data-chat-composer-dock] form > div:has(.ggpp-chatbar:not(:empty)) {
@@ -69,7 +69,10 @@ export default definePlugin({
         color: var(--ggpp-fg, #1f1f1f);
       }
       :root[data-ggpp-theme="dark"] [data-chat-composer-dock] .ggpp-chatbar-btn,
-      body.dark-theme [data-chat-composer-dock] .ggpp-chatbar-btn {
+      body.dark-theme [data-chat-composer-dock] .ggpp-chatbar-btn,
+      html.dark-theme [data-chat-composer-dock] .ggpp-chatbar-btn,
+      html[data-color-scheme="dark"] [data-chat-composer-dock] .ggpp-chatbar-btn,
+      [data-root-style="dark"] [data-chat-composer-dock] .ggpp-chatbar-btn {
         color: rgb(230, 230, 230);
       }
       @media (max-width: 560px) {

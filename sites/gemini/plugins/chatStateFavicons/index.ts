@@ -514,7 +514,9 @@ export default definePlugin({
       if (document.hidden && current !== "rotate" && !gemini.isGenerating()) return;
       const state = compute();
       if (state === "rotate") {
-        angle = (angle + 45) % 360;
+        if (!(typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)) {
+          angle = (angle + 45) % 360;
+        }
         apply(state, true);
         return;
       }
@@ -522,7 +524,7 @@ export default definePlugin({
         headDirty = false;
         apply(state);
       }
-    }, 200);
+    }, 188);
 
     apply(compute(), true);
     ctx.cleanup(() => restore());

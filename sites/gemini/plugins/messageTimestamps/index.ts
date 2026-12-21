@@ -807,7 +807,7 @@ export default definePlugin({
       :is(user-query, [data-test-id="user-query"], model-response, [data-test-id="model-response"])[data-ggpp-ts]::before {
         content: attr(data-ggpp-ts); display: block; font: 400 11px/16px var(--ggpp-font);
         font-variant-numeric: tabular-nums;
-        color: var(--gem-sys-color--on-surface-variant, #888); opacity: .8; margin-bottom: .125rem;
+        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #444746)); opacity: .8; margin-bottom: .125rem;
       }
       /* Prompts: reserve 18px top headroom inside the host so ::before never protrudes into a clipping ancestor. */
       :is(user-query, [data-test-id="user-query"])[data-ggpp-ts] { position: relative; padding-top: 18px !important; overflow: visible !important; }

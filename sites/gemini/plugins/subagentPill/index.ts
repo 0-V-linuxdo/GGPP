@@ -715,7 +715,7 @@ export default definePlugin({
       .ggpp-subagent-pill:focus-visible {
         transform: translateY(-1px);
         box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
-        border-color: var(--gem-sys-color--primary, #1a73e8);
+        border-color: var(--gem-sys-color--primary, var(--ggpp-accent, #1a73e8));
         outline: none;
       }
       .ggpp-subagent-pill:active {
@@ -734,12 +734,12 @@ export default definePlugin({
         width: 8px;
         height: 8px;
         border-radius: 50%;
-        background: var(--gem-sys-color--primary, #1a73e8);
+        background: var(--gem-sys-color--primary, var(--ggpp-accent, #1a73e8));
         flex-shrink: 0;
         animation: ggpp-subagent-pulse 1.4s ease-in-out infinite;
       }
       .ggpp-subagent-pill-icon {
-        color: var(--gem-sys-color--primary, #1a73e8);
+        color: var(--gem-sys-color--primary, var(--ggpp-accent, #1a73e8));
         flex-shrink: 0;
       }
       .ggpp-subagent-pill-text {

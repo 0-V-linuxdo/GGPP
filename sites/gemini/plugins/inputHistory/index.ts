@@ -180,6 +180,7 @@ export default definePlugin({
       .ggpp-ih-hud button:hover { background: var(--ggpp-hover); color: var(--ggpp-fg); }
       .ggpp-ih-count { font-variant-numeric: tabular-nums; }
       @keyframes ggpp-ih-in { from { opacity: 0; } }
+      @media (prefers-reduced-motion: reduce) { .ggpp-ih-hud { animation: none; } }
       .ggpp-ih-list { display: flex; flex-direction: column; gap: 4px; max-height: 50vh; overflow-y: auto; overflow-x: hidden; }
       .ggpp-ih-row { display: flex; gap: 8px; align-items: flex-start; min-width: 0; padding: 8px 8px 8px 12px; border-radius: 10px; background: var(--ggpp-surface); cursor: pointer; }
       .ggpp-ih-row.ggpp-live { box-shadow: inset 0 0 0 2px var(--ggpp-accent); }

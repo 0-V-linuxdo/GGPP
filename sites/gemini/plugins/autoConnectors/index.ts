@@ -497,12 +497,18 @@ export default definePlugin({
         pointer-events: none;
         user-select: none;
         opacity: 0;
-        transform: translateY(2px);
-        transition: opacity 0.08s ease, transform 0.08s ease;
+        transform: scale(0.94);
+        transition: opacity 0.08s cubic-bezier(0, 0, 0.2, 1), transform 0.08s cubic-bezier(0, 0, 0.2, 1);
       }
       .ggpp-ac-hover-preview.ggpp-in {
         opacity: 1;
-        transform: translateY(0);
+        transform: scale(1);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ggpp-ac-hover-preview {
+          transition: none;
+          transform: none;
+        }
       }
       .ggpp-ac-hover-preview[hidden] {
         display: none !important;
@@ -557,7 +563,10 @@ export default definePlugin({
         object-fit: contain;
       }
       :root[data-ggpp-theme="dark"] .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive,
-      body.dark-theme .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive {
+      body.dark-theme .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive,
+      html.dark-theme .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive,
+      html[data-color-scheme="dark"] .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive,
+      [data-root-style="dark"] .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive {
         filter: invert(1) hue-rotate(180deg);
       }
       .ggpp-ac-remove-btn {

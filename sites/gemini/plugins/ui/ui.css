@@ -342,3 +342,17 @@ select.ggpp-input option { background: var(--ggpp-bg); color: var(--ggpp-fg); }
 #ggpp-layer .ggpp-mat-tooltip[hidden] {
   display: none !important;
 }
+@media (prefers-reduced-motion: reduce) {
+  #ggpp-layer .ggpp-toast,
+  #ggpp-layer .ggpp-backdrop,
+  #ggpp-layer .ggpp-modal,
+  #ggpp-layer .ggpp-menu {
+    animation: none;
+  }
+  #ggpp-layer .ggpp-toast.ggpp-out,
+  #ggpp-layer .ggpp-switch,
+  #ggpp-layer .ggpp-switch::after,
+  #ggpp-layer .ggpp-mat-tooltip {
+    transition: none;
+  }
+}

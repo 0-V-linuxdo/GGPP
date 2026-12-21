@@ -233,7 +233,7 @@ export default definePlugin({
     }
 
     ctx.css(`
-      .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; flex-shrink: 0; align-self: center; width: 32px; height: 32px; border-radius: 9999px; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #8e918f)); }
+      .ggpp-star-btn { all: unset; pointer-events: auto; box-sizing: border-box; display: inline-grid; place-items: center; flex-shrink: 0; align-self: center; width: 32px; height: 32px; border-radius: 9999px; cursor: pointer; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #8e918f)); transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease; }
       .ggpp-star-glyph { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important; font-size: 20px; width: 20px; height: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; -webkit-font-smoothing: antialiased; user-select: none; }
       .ggpp-star-glyph::before { content: attr(fonticon); }
       :where([data-testid="chat-response-action-bar"]) .ggpp-star-btn { color: rgb(31, 31, 31); }
@@ -267,13 +267,16 @@ export default definePlugin({
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }
       .ggpp-star-btn[aria-pressed="true"] svg { fill: currentColor; }
       .ggpp-star-btn[aria-pressed="true"] .ggpp-star-glyph, .ggpp-stars-wrap.ggpp-has .ggpp-star-glyph { font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; }
+      :where(declared-route-island-page, [data-chat-island-root]) .ggpp-stars-wrap.ggpp-has .ggpp-star-glyph { font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 24, "wght" 300; }
       .ggpp-stars-wrap { position: relative; display: inline-flex; align-items: center; pointer-events: auto; }
       .ggpp-stars-wrap.ggpp-has .ggpp-star-btn { color: ${ORANGE}; }
       @media (max-width: 560px) { .ggpp-stars-wrap .ggpp-star-btn { width: 30px; height: 30px; } }
       .ggpp-stars-list {
         position: fixed; z-index: 2147482600; box-sizing: border-box; width: min(18rem, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; overflow-x: hidden; padding: 8px;
         border-radius: 12px; background: var(--ggpp-surface); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow); font: 13px/18px var(--ggpp-font);
+        animation: ggpp-fade 0.12s;
       }
+      @media (prefers-reduced-motion: reduce) { .ggpp-star-btn { transition: none; } .ggpp-stars-list { animation: none; } }
       .ggpp-stars-list[hidden] { display: none; }
       .ggpp-stars-head { display: flex; align-items: center; gap: 6px; padding: 4px 8px 8px; font-weight: 500; color: ${ORANGE}; }
       .ggpp-stars-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px 6px 8px; border-radius: 8px; cursor: pointer; }

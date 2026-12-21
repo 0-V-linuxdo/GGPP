@@ -70,7 +70,7 @@ export default definePlugin({
       .ggpp-nav-tick[data-role="model"]::after { width: .75rem; }
       .ggpp-nav-tick.ggpp-cur::after { width: 1rem; height: 2px; background: var(--ggpp-accent); }
       .ggpp-nav-tick.ggpp-live::after { background: none; border-top: 1px dashed var(--ggpp-fg-2); }
-      .ggpp-nav-tick.ggpp-marked::after { background: #f59e0b; height: 2px; }
+      .ggpp-nav-tick.ggpp-marked::after { background: #ff7a17; height: 2px; }
       .ggpp-nav-tick:focus-visible { outline: 2px solid var(--ggpp-accent); }
       .ggpp-nav-rail::before { content: ""; position: absolute; top: -1rem; bottom: -1rem; left: -0.75rem; width: 0.75rem; pointer-events: none; }
       .ggpp-nav-rail:hover::before, .ggpp-nav-rail:focus-within::before, .ggpp-nav-rail.ggpp-open::before { pointer-events: auto; }

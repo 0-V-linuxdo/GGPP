@@ -482,6 +482,13 @@ const CSS = `
   flex: 0 0 auto;
   animation: ggpp-bm-pulse 1.1s ease-in-out infinite;
 }
+@media (prefers-reduced-motion: reduce) {
+  .ggpp-bm-loading-dot {
+    animation: none;
+    opacity: 0.7;
+    transform: none;
+  }
+}
 .ggpp-bm-revealed-group {
   margin-top: 4px;
   padding: 4px 0 2px;

@@ -165,7 +165,7 @@ const CSS = `
   display: block;
 }
 .ggpp-em-icon-adaptive {
-  filter: invert(1) brightness(1.15);
+  filter: invert(1) hue-rotate(180deg);
 }
 .ggpp-em-empty {
   padding: 14px 12px;

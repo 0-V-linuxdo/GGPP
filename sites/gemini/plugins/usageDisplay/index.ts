@@ -714,6 +714,7 @@ export default definePlugin({
       .ggpp-ud-hc-pct { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--gem-sys-color--on-surface, var(--ggpp-fg, #e3e3e3)); min-width: 28px; text-align: right; }
       .ggpp-ud-hc-track { height: 4px; width: 100%; border-radius: 999px; background: color-mix(in srgb, currentColor 13%, transparent); overflow: hidden; }
       .ggpp-ud-hc-fill { height: 100%; border-radius: 999px; transition: width 0.18s ease; }
+      @media (prefers-reduced-motion: reduce) { .ggpp-ud-hc-fill { transition: none; } }
       .ggpp-ud-hc-wait, .ggpp-ud-hc-stale { font-size: 11.5px; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #c4c7c5)); margin-top: 2px; }
       .ggpp-ud-hc-stale { margin-top: 6px; color: var(--ggpp-warn, #fdd663); }
       .ggpp-ud-hc-foot { display: flex; align-items: center; gap: 5px; margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--gem-sys-color--outline-variant, var(--ggpp-border-soft, rgb(127 127 127 / 18%))); font-size: 11px; line-height: 14px; color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-3, #9aa0a6)); }

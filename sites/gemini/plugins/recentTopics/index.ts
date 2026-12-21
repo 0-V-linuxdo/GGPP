@@ -227,6 +227,10 @@ export default definePlugin({
         color: var(--gem-sys-color--on-surface, var(--ggpp-fg));
         transition: background .12s, border-color .12s, box-shadow .12s, transform .12s;
       }
+      @media (prefers-reduced-motion: reduce) {
+        .ggpp-rt-shell { animation: none; }
+        .ggpp-rt-card { transition: none; }
+      }
       .ggpp-rt-card:hover {
         border-color: color-mix(in srgb, var(--acc) 62%, transparent);
         background: color-mix(in srgb, var(--acc) 12%, transparent);

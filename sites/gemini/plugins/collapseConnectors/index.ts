@@ -214,6 +214,13 @@ export const COLLAPSE_CONNECTORS_CSS = `
     row-gap: 0 !important;
     margin-bottom: 14px !important;
   }
+  @media (prefers-reduced-motion: reduce) {
+    section[data-ggpp-cc-section] > h2,
+    section[data-ggpp-cc-section] > h2 > [data-category-id]::after,
+    section[data-ggpp-cc-section] > h2:not(:has(> [data-category-id]))::after {
+      transition: none;
+    }
+  }
 `;
 
 export const collapseConnectorsDef = {
