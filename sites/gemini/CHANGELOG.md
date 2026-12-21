@@ -1,3 +1,8 @@
+## 0.2.220
+
+- **ChatListStatus (Match Native Sidebar Spinner Rotation Speed)**:
+  - Change `.ggpp-cls[data-s="live"] .ggpp-cls-icon` rotation duration from `1s` to `1.5s` (`animation: ggpp-cls-spin 1.5s linear infinite`) so the active chat's live spinner matches Gemini's native Neon Island sidebar `in-progress` spinner (`speed="slow"`, `--xncek1j: 1.5s`, linear infinite).
+
 ## 0.2.219
 
 - **NeonTaskHigh (New Plugin — Upgrade Task-Mode Neon Thinking Effort from Low to High)**:

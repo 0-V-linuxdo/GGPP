@@ -57,6 +57,8 @@ describe("chatListStatus restore", () => {
     expect(src).not.toContain("right: 36px");
     expect(src).toContain("width: 16px");
     expect(src).toContain("currentColor");
+    expect(src).toContain("animation: ggpp-cls-spin 1.5s linear infinite;");
+    expect(src).not.toContain("animation: ggpp-cls-spin 1s linear infinite;");
     expect(src).toContain('.ggpp-cls[data-s="done"]::after { background: #3186ff; }');
     expect(src).not.toContain('.ggpp-cls[data-s="done"]::after { background: var(--gem-sys-color--on-surface');
     expect(src).not.toMatch(/if \(s === "live" && row\.querySelector\(/);
