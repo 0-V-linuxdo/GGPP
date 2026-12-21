@@ -1148,4 +1148,94 @@ describe("ResponseModel plugin with running subagents", () => {
     });
     expect(extractCleanReplyCopyText(resp as unknown as Element)).toBe("Starting subagent...");
   });
+
+  test("toMarkdown skips Neon Island [data-suppress-highlight-to-ask] code header chrome while preserving language fence and deduplicating [data-math] KaTeX", async () => {
+    const { toMarkdown } = await import("../../../../src/lib/markdown");
+    type MdNode = {
+      nodeType: number;
+      tagName?: string;
+      textContent: string;
+      attrs?: Record<string, string>;
+      parentElement?: MdNode | null;
+      childNodes: MdNode[];
+      children: MdNode[];
+      classList?: { contains: (c: string) => boolean };
+      hasAttribute?: (k: string) => boolean;
+      getAttribute?: (k: string) => string | null;
+      closest?: (sel: string) => MdNode | null;
+      querySelector?: (sel: string) => MdNode | null;
+    };
+    const txt = (s: string): MdNode => ({ nodeType: 3, textContent: s, childNodes: [], children: [] });
+    const matchesMd = (n: MdNode, sel: string): boolean =>
+      n.nodeType === 1 &&
+      sel
+        .split(",")
+        .map((s) => s.trim())
+        .some((part) => {
+          if (part === "[data-suppress-highlight-to-ask] span") {
+            return n.tagName === "SPAN" && Boolean(n.parentElement?.hasAttribute?.("data-suppress-highlight-to-ask"));
+          }
+          if (part.startsWith(".")) {
+            return (n.attrs?.class ?? "").split(/\s+/).includes(part.slice(1));
+          }
+          const eq = part.match(/^\[([a-z0-9-]+)=['"]([^'"]+)['"]\]$/i);
+          if (eq) return n.attrs?.[eq[1]] === eq[2];
+          const has = part.match(/^\[([a-z0-9-]+)\]$/i);
+          if (has) return n.attrs !== undefined && has[1] in n.attrs;
+          return n.tagName?.toLowerCase() === part.toLowerCase();
+        });
+    const el = (tag: string, attrs: Record<string, string> = {}, kids: MdNode[] = []): MdNode => {
+      const node: MdNode = {
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        attrs,
+        childNodes: kids,
+        children: kids.filter((k) => k.nodeType === 1),
+        get textContent() {
+          return this.childNodes.map((c) => c.textContent).join("");
+        },
+        classList: { contains: (c) => (attrs.class ?? "").split(/\s+/).includes(c) },
+        hasAttribute: (k) => k in attrs,
+        getAttribute: (k) => (k in attrs ? attrs[k] : null),
+        closest(sel) {
+          let cur: MdNode | null | undefined = this;
+          while (cur) {
+            if (matchesMd(cur, sel)) return cur;
+            cur = cur.parentElement;
+          }
+          return null;
+        },
+        querySelector(sel) {
+          for (const c of this.children) {
+            if (matchesMd(c, sel)) return c;
+            const hit = c.querySelector?.(sel);
+            if (hit) return hit;
+          }
+          return null;
+        },
+      };
+      for (const k of kids) k.parentElement = node;
+      return node;
+    };
+
+    const codeBlock = el("div", { "data-testid": "code-block" }, [
+      el("div", { "data-suppress-highlight-to-ask": "" }, [el("span", {}, [txt("JavaScript")])]),
+      el("pre", {}, [el("code", {}, [txt("const answer = 42;")])]),
+    ]);
+    const mathBlock = el("div", { class: "math-block", "data-math": "E = mc^2" }, [
+      el("span", { class: "katex-display" }, [txt("E = mc^2 E = mc2")]),
+    ]);
+    const p = el("p", {}, [
+      el("span", { class: "math-inline", "data-math": "x^2 + y^2" }, [txt("x^2 + y^2 x2+y2")]),
+    ]);
+    const root = el("div", {}, [codeBlock, mathBlock, p]);
+
+    const md = toMarkdown(root as unknown as Element);
+    expect(md).toContain("```javascript\nconst answer = 42;\n```");
+    expect(md).not.toContain("JavaScript\n");
+    expect(md).toContain("$$E = mc^2$$");
+    expect(md).not.toContain("E = mc2");
+    expect(md).toContain("$x^2 + y^2$");
+    expect(md).not.toContain("x2+y2");
+  });
 });

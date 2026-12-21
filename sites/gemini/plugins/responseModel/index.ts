@@ -40,7 +40,6 @@ const COPY_STRIP_NOISE_SEL = [
   ".material-icons",
   ".material-symbols-outlined",
   ".material-symbols-rounded",
-  ".code-block-decoration",
   "script",
   "style",
   ".sr-only",
@@ -49,6 +48,21 @@ const COPY_STRIP_NOISE_SEL = [
   "[hidden]",
   "sources-carousel-inline",
   "source-footnote",
+].join(", ");
+
+const RICH_REPLY_CONTENT_SEL = [
+  "img",
+  "video",
+  "audio",
+  "canvas",
+  "iframe",
+  "table",
+  "pre",
+  "immersive-entry-chip",
+  "[data-testid*='immersive' i]",
+  "[data-test-id*='immersive' i]",
+  "[data-testid*='attachment' i]",
+  "[data-testid*='artifact' i]",
 ].join(", ");
 
 function countNativeActionButtons(
@@ -90,25 +104,9 @@ export function extractCleanReplyCopyText(response: Element | null | undefined):
     try {
       const clone = contentRoot.cloneNode(true) as HTMLElement;
       clone.querySelectorAll?.(COPY_STRIP_NOISE_SEL).forEach((n) => n.remove());
-      clone.querySelectorAll?.(".katex-display, .katex").forEach((katexEl) => {
-        if (!katexEl.parentNode) return;
-        const isDisplay = katexEl.classList?.contains?.("katex-display");
-        const tex = katexEl.querySelector?.("annotation[encoding='application/x-tex']")?.textContent?.trim();
-        if (tex) {
-          const doc = clone.ownerDocument ?? (typeof document !== "undefined" ? document : null);
-          const textVal = isDisplay ? `\n\n$$${tex}$$\n\n` : `$${tex}$`;
-          if (doc && typeof doc.createTextNode === "function") {
-            katexEl.replaceWith(doc.createTextNode(textVal));
-          } else {
-            katexEl.textContent = textVal;
-          }
-          return;
-        }
-        katexEl.querySelectorAll?.(".katex-mathml").forEach((m) => m.remove());
-        katexEl.querySelectorAll?.("[aria-hidden='true']").forEach((hEl) => hEl.removeAttribute("aria-hidden"));
-      });
       const md = toMarkdown(clone);
       if (md) return md;
+      clone.querySelectorAll?.(".code-block-decoration, [data-suppress-highlight-to-ask]").forEach((n) => n.remove());
       return (clone.textContent ?? "").trim();
     } catch {
       /* fall back to lightweight extraction for minimal test stubs */
@@ -213,16 +211,19 @@ export function responseIdOfElement(message: Element | null | undefined): string
     if (rid) return rid;
   }
   const turn = message.closest<HTMLElement>(
-    ".conversation-container, [data-testid='latest-turn-exchange'], article",
+    ".conversation-container, [data-testid='latest-turn-exchange'], [data-turn-id], article[aria-label='Conversation'] > div > div[id], article > div > div[id]",
   );
   if (turn && turn !== message) {
-    const siblingTurnId =
-      turn.querySelector<HTMLElement>("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id") ??
-      turn.querySelector<HTMLElement>("[data-response-id]")?.getAttribute?.("data-response-id") ??
-      turn.querySelector<HTMLElement>("[data-message-id]")?.getAttribute?.("data-message-id") ??
-      turn.querySelector<HTMLElement>("message-content[id]")?.id;
-    const rid = normalizeResponseId(siblingTurnId);
-    if (rid) return rid;
+    const turnResponses = turn.querySelectorAll?.("[data-model-response-turn-id], model-response, [data-test-id='model-response'], [data-testid='model-response']");
+    if (!turnResponses || turnResponses.length <= 1) {
+      const siblingTurnId =
+        turn.querySelector<HTMLElement>("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id") ??
+        turn.querySelector<HTMLElement>("[data-response-id]")?.getAttribute?.("data-response-id") ??
+        turn.querySelector<HTMLElement>("[data-message-id]")?.getAttribute?.("data-message-id") ??
+        turn.querySelector<HTMLElement>("message-content[id]")?.id;
+      const rid = normalizeResponseId(siblingTurnId);
+      if (rid) return rid;
+    }
   }
   const jslogRaw =
     message.getAttribute?.("jslog") ??
@@ -544,11 +545,16 @@ export function extractIslandRelayModelInfo(message: Element | null | undefined)
 export function extractDomModelInfo(message: Element | null | undefined): ReplyModelInfo | null {
   if (!message) return null;
   const turn = message.closest?.<HTMLElement>(
-    ".conversation-container, [data-testid='latest-turn-exchange'], article",
+    ".conversation-container, [data-testid='latest-turn-exchange'], [data-turn-id], article[aria-label='Conversation'] > div > div[id], article > div > div[id]",
   );
+  const turnResponses = turn?.querySelectorAll?.("model-response, [data-test-id='model-response'], [data-testid='model-response']");
+  const singleTurn = !turnResponses || turnResponses.length <= 1 ? turn : null;
   const badge =
     message.querySelector?.<HTMLElement>(`.${BADGE_CLASS}`) ??
-    turn?.querySelector?.<HTMLElement>(`.${BADGE_CLASS}`);
+    (message.nextElementSibling?.classList?.contains?.(FALLBACK_ACTION_BAR_CLASS)
+      ? message.nextElementSibling.querySelector?.<HTMLElement>(`.${BADGE_CLASS}`)
+      : null) ??
+    singleTurn?.querySelector?.<HTMLElement>(`.${BADGE_CLASS}`);
   if (badge) {
     const titleStr = (badge.getAttribute?.("data-ggpp-tooltip") || badge.title || badge.getAttribute?.("title") || "").trim();
     const titleMatch = titleStr.match(/^used\s+(.+?)\s+model$/i);
@@ -872,14 +878,15 @@ export const responseModelDef = {
       fb.remove();
     };
 
-    const createFallbackBar = (response: HTMLElement): HTMLElement => {
-      const isZh = /^zh\b/i.test(
+    const createFallbackCopyButton = (response: HTMLElement): HTMLElement => {
+      const lang =
         (typeof document !== "undefined" ? document.documentElement?.lang : "") ||
-          (typeof navigator !== "undefined" ? navigator.language : "") ||
-          "",
-      );
-      const copyLabel = isZh ? "复制回复" : "Copy response";
-      const copiedLabel = isZh ? "已复制" : "Copied";
+        (typeof navigator !== "undefined" ? navigator.language : "") ||
+        "";
+      const isZh = /^zh\b/i.test(lang);
+      const isZhTw = /^zh[-_](?:tw|hk|mo|hant)\b/i.test(lang);
+      const copyLabel = isZh ? (isZhTw ? "複製回覆" : "复制回复") : "Copy response";
+      const copiedLabel = isZh ? (isZhTw ? "已複製" : "已复制") : "Copied";
       const glyph = h("span", {
         class: "ggpp-fallback-copy-glyph notranslate lumi-symbols",
         "aria-hidden": "true",
@@ -917,6 +924,10 @@ export const responseModelDef = {
         },
         glyph,
       );
+      return copyBtn;
+    };
+
+    const createFallbackBar = (response: HTMLElement, includeCopyBtn = true): HTMLElement => {
       const rid = responseIdOfElement(response);
       const bar = h(
         "div",
@@ -926,7 +937,7 @@ export const responseModelDef = {
           "data-ggpp-fallback-action-bar": "1",
           ...(rid ? { "data-ggpp-for-response": rid } : {}),
         },
-        copyBtn,
+        ...(includeCopyBtn ? [createFallbackCopyButton(response)] : []),
       );
       return bar;
     };
@@ -953,12 +964,22 @@ export const responseModelDef = {
         turnStatus !== null
           ? turnStatus === "settled"
           : response.tagName?.toLowerCase() === "model-response" && !gemini.isGenerating?.();
-      if (!isSettledTurn || !extractCleanReplyCopyText(response)) {
+      const hasCopyText = Boolean(extractCleanReplyCopyText(response));
+      const hasRichContent = !hasCopyText && Boolean(response.querySelector?.(RICH_REPLY_CONTENT_SEL));
+      if (!isSettledTurn || (!hasCopyText && !hasRichContent)) {
         removeFallbackBar(response);
         return null;
       }
 
       const existingFb = getFallbackBarForResponse(response);
+      if (existingFb && turnStatus === "settled") {
+        if (hasCopyText && !existingFb.querySelector?.(".ggpp-fallback-copy-btn")) {
+          existingFb.prepend(createFallbackCopyButton(response));
+        }
+        clearFallbackTimer(response);
+        return existingFb;
+      }
+
       const msgs = gemini.messages?.() ?? [];
       const lastMsg = msgs[msgs.length - 1];
       const isLatestTranscriptMessage = !lastMsg || (lastMsg.el as unknown) === response;
@@ -969,6 +990,9 @@ export const responseModelDef = {
       }
 
       if (existingFb) {
+        if (hasCopyText && !existingFb.querySelector?.(".ggpp-fallback-copy-btn")) {
+          existingFb.prepend(createFallbackCopyButton(response));
+        }
         clearFallbackTimer(response);
         return existingFb;
       }
@@ -991,7 +1015,7 @@ export const responseModelDef = {
       }
 
       clearFallbackTimer(response);
-      const bar = createFallbackBar(response);
+      const bar = createFallbackBar(response, hasCopyText);
       if (typeof (response as any).after === "function") {
         (response as any).after(bar);
       } else {
@@ -1063,7 +1087,7 @@ export const responseModelDef = {
       forMenu = false,
     ): ReplyModelInfo | null => {
       if (!message) return null;
-      const showThinking = ctx.settings.showThinkingLevel !== false;
+      const showThinking = Boolean(ctx.settings.showThinkingLevel ?? true);
       const rid = responseIdOfElement(message);
       const isSettled =
         (!gemini.isGenerating?.() && Boolean(findActionBarForResponse(message))) ||
@@ -1155,7 +1179,7 @@ export const responseModelDef = {
     ): string | null => {
       const info = resolveInfoFor(message, allowInfer, forMenu);
       if (!info) return null;
-      const showThinking = ctx.settings.showThinkingLevel !== false;
+      const showThinking = Boolean(ctx.settings.showThinkingLevel ?? true);
       return resolveModelLabel(info, getModelCatalog(), fmt, showThinking);
     };
 
@@ -1218,7 +1242,7 @@ export const responseModelDef = {
         return;
       }
       const fmt = (ctx.settings.format as ModelLabelFormat) || "name";
-      const showThinking = ctx.settings.showThinkingLevel !== false;
+      const showThinking = Boolean(ctx.settings.showThinkingLevel ?? true);
       const info = resolveInfoFor(response, true, false);
       const catalog = getModelCatalog();
       const text = resolveModelLabel(info, catalog, fmt, showThinking);
@@ -1325,6 +1349,18 @@ export const responseModelDef = {
         if (!bar?.matches?.(gemini.SEL.responseActions)) return;
         const owner = resolveOwnerResponseForBar(bar);
         if (owner) syncOne(owner, bar);
+        return () => {
+          const target =
+            owner && owner.isConnected !== false ? owner : resolveOwnerResponseForBar(bar);
+          const scheduleFn = typeof ctx.setTimeout === "function" ? ctx.setTimeout.bind(ctx) : setTimeout;
+          if (target) {
+            scheduleFn(() => {
+              if (target.isConnected !== false) syncOne(target);
+            }, 0);
+          } else {
+            scheduleFn(() => syncAll(), 0);
+          }
+        };
       }),
     );
 

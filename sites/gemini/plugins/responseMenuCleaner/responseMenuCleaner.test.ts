@@ -302,6 +302,10 @@ describe("responseMenuCleaner rules", () => {
       ["Share", "hideShare"],
       ["分享", "hideShare"],
       ["分享和导出", "hideShare"],
+      ["Show response details", "hideResponseDetails"],
+      ["View response details", "hideResponseDetails"],
+      ["查看回覆詳細資料", "hideResponseDetails"],
+      ["查看回复详情", "hideResponseDetails"],
       ["Used 4 Neon model", "hideModelFooter"],
       ["使用了 Gemini 2.5 Pro 模型", "hideModelFooter"],
     ];
@@ -310,7 +314,7 @@ describe("responseMenuCleaner rules", () => {
       const hit = matchBuiltInResponseItem(label);
       expect(hit?.settingKey).toBe(expectedKey);
     }
-    expect(RESPONSE_MENU_ITEMS.length).toBe(10);
+    expect(RESPONSE_MENU_ITEMS.length).toBe(11);
   });
 
   test("falls back to data-test-id and fonticon when label is localized or unrecognized", () => {
@@ -319,6 +323,7 @@ describe("responseMenuCleaner rules", () => {
     expect(matchBuiltInResponseItem("Signaler", { fontIcon: "flag" })?.settingKey).toBe("hideReportLegal");
     expect(matchBuiltInResponseItem("Unknown", { testId: "export-to-docs-button" })?.settingKey).toBe("hideExportToDocs");
     expect(matchBuiltInResponseItem("Unknown", { testId: "draft-in-gmail-btn" })?.settingKey).toBe("hideDraftInGmail");
+    expect(matchBuiltInResponseItem("Unknown", { fontIcon: "route" })?.settingKey).toBe("hideResponseDetails");
   });
 
   test("isResponseOverflowMenu identifies Gemini response overflow menu and strictly rejects other popups", () => {
@@ -1033,5 +1038,37 @@ describe("responseMenuCleaner Island UI fallback item alignment", () => {
       children: [shareDomItem],
     });
     expect(countVisibleResponseMenuItems(domPanel)).toBe(0);
+  });
+
+  test("classifyMenuTrigger isolates multi-turn localized <article aria-label='對話'> without bleeding Turn 1 into Turn 2", async () => {
+    const { classifyMenuTrigger } = await import("../menus/index");
+    const sel = {
+      modelResponse: "model-response, [data-test-id='model-response'], [data-testid='model-response']",
+      userQuery: "user-query, [data-test-id='user-query'], [data-testid='user-query']",
+      responseActions: "message-actions, [data-testid='chat-response-action-bar']",
+      conversationTurn:
+        ".conversation-container, [data-testid='latest-turn-exchange'], [data-turn-id]",
+      conversationRow: "[data-test-id='conversation']",
+      conversationLink: "a[href*='/app/']",
+      conversationMenuButton: "[data-test-id='actions-menu-button']",
+    } as any;
+
+    const resp1 = makeNode("section", { attrs: { "data-test-id": "model-response" } });
+    const bar1 = makeNode("div", { attrs: { "data-testid": "chat-response-action-bar" } });
+    (bar1 as any).previousElementSibling = resp1;
+    const turn1 = makeNode("div", { attrs: { id: "6dc679370153fcc6" }, children: [resp1, bar1] });
+
+    const resp2 = makeNode("section", { attrs: { "data-test-id": "model-response" } });
+    const more2 = makeNode("button", { attrs: { "data-testid": "response-more-button", "aria-label": "更多" } });
+    const bar2 = makeNode("div", { attrs: { "data-testid": "chat-response-action-bar" }, children: [more2] });
+    (bar2 as any).previousElementSibling = resp2;
+    const turn2 = makeNode("div", { attrs: { id: "7ed890123456abcd" }, children: [resp2, bar2] });
+
+    const listWrap = makeNode("div", { children: [turn1, turn2] });
+    makeNode("article", { attrs: { "aria-label": "對話" }, children: [listWrap] });
+
+    const classified = classifyMenuTrigger(more2 as unknown as HTMLElement, sel);
+    expect(classified.location).toBe("message");
+    expect(classified.message as unknown).toBe(resp2);
   });
 });

@@ -10,6 +10,7 @@ import {
   hasLiveSteerOrPendingContinuation,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
+  responseHasFinalChrome,
   rowShowsNativeSpinner,
   sameConversationId,
   SUBAGENT_SETTLE_MS,
@@ -28,7 +29,7 @@ export const SEL = {
   main: ":is(bard-sidenav-content, main.chat-app, [role='main'], [data-chat-container])",
   chatWindow: ":is(chat-window, [data-chat-island-root], [data-chat-container])",
   scroller: ":is(infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, [data-chat-scrollport])",
-  conversationTurn: ":is(.conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id])",
+  conversationTurn: ":is(.conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id], article > div > div[id])",
   userQuery: ":is(user-query, [data-test-id='user-query'], [data-testid='user-query'], [role='region']:not(user-query *, [data-test-id='user-query'] *, [data-testid='user-query'] *):not(:has([data-test-id='user-query'], [data-testid='user-query'])):has([data-testid='user-prompt-content'], [data-testid='user-prompt-bubble']))",
   userText: ":is(.query-text, [data-testid='user-prompt-content'])",
   userLine: ":is(.query-text-line, .query-bullet-item, [data-testid='user-prompt-content'] > :is(p, div))",
@@ -1781,11 +1782,8 @@ export default definePlugin({
       });
       const armedAlreadyFinalized =
         !!armedLast &&
-        !!(
-          armedLast.querySelector(SEL.responseActions) ||
-          armedLast.querySelector(SEL.error) ||
-          armedLast.querySelector(".info-content")
-        ) &&
+        (responseHasFinalChrome(armedLast, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
+          armedLast.getAttribute?.("data-turn-status") === "settled") &&
         (!sawSubagentsInTurn || armedLast !== subagentLaunchResp) &&
         !armedCompletedAwaiting &&
         !armedRowSpinner;
@@ -2187,7 +2185,9 @@ export default definePlugin({
         q(SEL.messageContent, el)?.id ||
         q("[id*='r_']", el)?.id ||
         el.closest<HTMLElement>(".conversation-container[id]")?.id ||
-        el.closest<HTMLElement>("[data-testid='latest-turn-exchange'][id], article[aria-label='Conversation'] > div > div[id]")?.id ||
+        el.closest<HTMLElement>(
+          "[data-testid='latest-turn-exchange'][id], article[aria-label='Conversation'] > div > div[id], article > div > div[id]",
+        )?.id ||
         "";
       const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "").trim();
       return cleaned || null;

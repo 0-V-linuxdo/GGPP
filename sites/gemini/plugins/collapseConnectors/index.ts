@@ -380,7 +380,7 @@ export const collapseConnectorsDef = {
     };
 
     const targetOf = (ev: Event): HTMLElement | null => {
-      const hit = eventElement(ev);
+      const hit = eventElement(ev?.target);
       if (hit) return hit;
       const raw = ev?.target as HTMLElement | null;
       return raw && typeof raw.closest === "function" ? raw : null;

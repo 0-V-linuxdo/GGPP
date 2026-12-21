@@ -12,6 +12,7 @@ import {
   hasCompletedSubagentsAwaitingReply,
   hasLiveSteerOrPendingContinuation,
   hasRunningSubagents,
+  responseHasFinalChrome,
   rowShowsNativeSpinner,
   sameConversationId,
   SUBAGENT_SETTLE_MS,
@@ -1040,5 +1041,69 @@ describe("v0.2.178 sweep: false-match and stale-state regression guards", () => 
     expect(textIndicatesActiveThinking("正在思考 > 12.4s")).toBe(true);
     expect(textIndicatesActiveThinking("Finished thinking")).toBe(false);
     expect(textIndicatesActiveThinking("Thought for 1m 20s")).toBe(false);
+  });
+
+  it("hasLiveSteerOrPendingContinuation ignores enabled Send button when typing after a settled _s === false reply, while still detecting explicit Steer buttons", () => {
+    const makeResp = (status: string) =>
+      ({
+        getAttribute: (k: string) => (k === "data-turn-status" ? status : null),
+        querySelector: () => null,
+        nextElementSibling: {
+          hasAttribute: (k: string) => k === "data-ggpp-own",
+          matches: () => false,
+          querySelector: () => null,
+        },
+        closest: () => null,
+      }) as unknown as HTMLElement;
+
+    const settledNoBarResp = makeResp("settled");
+
+    // Fallback action bar ([data-ggpp-own="1"]) is NOT native final chrome
+    expect(
+      responseHasFinalChrome(settledNoBarResp, ":is(message-actions, [data-testid='chat-response-action-bar'])"),
+    ).toBe(false);
+
+    const sendBtnEnabled = {
+      disabled: false,
+      textContent: "",
+      getAttribute: (k: string) => (k === "aria-label" ? "傳送訊息" : k === "data-test-id" ? "send-button" : null),
+      hasAttribute: () => false,
+      matches: () => false,
+      closest: () => null,
+      querySelector: () => null,
+    };
+    const steerBtnEnabled = {
+      disabled: false,
+      textContent: "引導",
+      getAttribute: (k: string) => (k === "aria-label" ? "引導回覆" : null),
+      hasAttribute: () => false,
+      matches: () => false,
+      closest: () => null,
+      querySelector: () => null,
+    };
+
+    const makeRoot = (resp: HTMLElement, btns: unknown[]) =>
+      ({
+        querySelectorAll: (sel: string) => {
+          if (sel === "[data-test-id='model-response']") return [resp];
+          if (sel.includes("send-button-container") || sel.includes("data-chat-composer-dock")) return btns;
+          return [];
+        },
+      }) as unknown as ParentNode;
+
+    const opts = {
+      modelSel: "[data-test-id='model-response']",
+      actionsSel: ":is(message-actions, [data-testid='chat-response-action-bar'])",
+    };
+
+    // Typing in idle composer enables Send ("傳送訊息"): must NOT flip isGenerating() to true on settled turn!
+    expect(hasLiveSteerOrPendingContinuation(makeRoot(settledNoBarResp, [sendBtnEnabled]), opts)).toBe(false);
+
+    // Explicit Steer control still counts as active continuation
+    expect(hasLiveSteerOrPendingContinuation(makeRoot(settledNoBarResp, [steerBtnEnabled]), opts)).toBe(true);
+
+    // Streaming turn (data-turn-status="streaming") with enabled submit button still counts
+    const streamingResp = makeResp("streaming");
+    expect(hasLiveSteerOrPendingContinuation(makeRoot(streamingResp, [sendBtnEnabled]), opts)).toBe(true);
   });
 });

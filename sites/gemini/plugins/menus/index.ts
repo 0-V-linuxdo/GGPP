@@ -82,13 +82,39 @@ export function classifyMenuTrigger(trigger: HTMLElement, sel: GeminiApi["SEL"])
   }
   const actionsBar = trigger.closest<HTMLElement>(sel.responseActions);
   if (actionsBar) {
-    const turn = actionsBar.closest<HTMLElement>(
-      ".conversation-container, [data-testid='latest-turn-exchange'], article",
-    );
+    let siblingResp: HTMLElement | null = null;
+    let prev = actionsBar.previousElementSibling as HTMLElement | null;
+    while (prev) {
+      if (prev.matches?.(sel.modelResponse)) {
+        siblingResp = prev;
+        break;
+      }
+      if (prev.matches?.(sel.userQuery)) break;
+      prev = prev.previousElementSibling as HTMLElement | null;
+    }
+    const turnSel =
+      sel.conversationTurn ||
+      ".conversation-container, [data-testid='latest-turn-exchange'], [data-turn-id], article[aria-label='Conversation'] > div > div[id], article > div > div[id]";
+    const turn = actionsBar.closest<HTMLElement>(turnSel);
+    const turnResponses = turn?.querySelectorAll?.<HTMLElement>(sel.modelResponse);
+    const singleTurnResp =
+      turnResponses && turnResponses.length === 1
+        ? turnResponses[0]
+        : !turnResponses
+          ? turn?.querySelector<HTMLElement>(sel.modelResponse) ?? null
+          : null;
+    const parentResponses = actionsBar.parentElement?.querySelectorAll?.<HTMLElement>(sel.modelResponse);
+    const singleParentResp =
+      parentResponses && parentResponses.length === 1
+        ? parentResponses[0]
+        : !parentResponses
+          ? actionsBar.parentElement?.querySelector<HTMLElement>(sel.modelResponse) ?? null
+          : null;
     const resolvedMsg =
       actionsBar.closest<HTMLElement>(sel.modelResponse) ??
-      turn?.querySelector<HTMLElement>(sel.modelResponse) ??
-      actionsBar.parentElement?.querySelector<HTMLElement>(sel.modelResponse) ??
+      siblingResp ??
+      singleTurnResp ??
+      singleParentResp ??
       actionsBar;
     return { location: "message", trigger, message: resolvedMsg };
   }

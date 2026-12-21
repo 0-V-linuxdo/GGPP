@@ -9,18 +9,41 @@ function inline(node: Node): string {
 }
 
 function convert(node: Node, depth: number): string {
-  if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
-  if (node.nodeType !== Node.ELEMENT_NODE) return "";
+  if (node.nodeType === 3) return node.textContent ?? "";
+  if (node.nodeType !== 1) return "";
   const el = node as HTMLElement;
   if (
     SKIP.has(el.tagName) ||
     el.classList?.contains?.("cdk-visually-hidden") ||
     el.classList?.contains?.("sr-only") ||
     el.classList?.contains?.("visually-hidden") ||
+    el.classList?.contains?.("code-block-decoration") ||
+    el.hasAttribute?.("data-suppress-highlight-to-ask") ||
     el.getAttribute?.("aria-hidden") === "true" ||
     el.getAttribute?.("data-ggpp-own") !== null
   )
     return "";
+  const hasDataMath = el.getAttribute?.("data-math") !== null;
+  const isMathBlock =
+    el.classList?.contains?.("math-block") ||
+    el.classList?.contains?.("katex-display") ||
+    (hasDataMath && Boolean(el.querySelector?.(".katex-display")));
+  if (
+    isMathBlock ||
+    hasDataMath ||
+    el.classList?.contains?.("math-inline") ||
+    el.classList?.contains?.("katex")
+  ) {
+    const tex = (
+      el.getAttribute?.("data-math") ??
+      el.querySelector?.("annotation[encoding='application/x-tex']")?.textContent ??
+      el.querySelector?.(".katex-html")?.textContent ??
+      ""
+    ).trim();
+    if (tex) {
+      return isMathBlock ? `\n\n$$${tex}$$\n\n` : `$${tex}$`;
+    }
+  }
   const tag = el.tagName;
   switch (tag) {
     case "H1": case "H2": case "H3": case "H4": case "H5": case "H6":
@@ -43,7 +66,9 @@ function convert(node: Node, depth: number): string {
       const lang =
         el
           .closest?.("code-block, [data-testid='code-block']")
-          ?.querySelector?.(".code-block-decoration span, .code-block-decoration, [data-testid='code-block-language']")
+          ?.querySelector?.(
+            ".code-block-decoration span, .code-block-decoration, [data-testid='code-block-language'], [data-suppress-highlight-to-ask] span",
+          )
           ?.textContent?.trim()
           .toLowerCase() ?? "";
       return `\n\n\`\`\`${/^[\w+#-]{1,20}$/.test(lang) ? lang : ""}\n${(el.textContent ?? "").replace(/\n$/, "")}\n\`\`\`\n\n`;

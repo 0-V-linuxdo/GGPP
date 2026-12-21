@@ -92,6 +92,7 @@ const EXCLUDED_CONTROL_SEL = [
   "zero-state-block-picker",
   "[data-testid='chat-split-transcript-column']",
   "article[aria-label='Conversation']",
+  "article:has([data-test-id='user-query'], [data-test-id='model-response'])",
 ].join(", ");
 
 const EXCLUDED_ARIA_RE =
@@ -317,6 +318,7 @@ const SCOPE_DISQUALIFIER_SEL = [
   "modular-zero-state",
   "zero-state-block-picker",
   "article[aria-label='Conversation']",
+  "article:has([data-test-id='user-query'], [data-test-id='model-response'])",
 ].join(", ");
 
 function isSafeTopBarScope(el: Element | null | undefined, extraSel?: string): el is Element {

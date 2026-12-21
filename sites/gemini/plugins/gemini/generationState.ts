@@ -166,6 +166,73 @@ function isProgressElement(el: Element): boolean {
   return false;
 }
 
+const TURN_WRAP_FALLBACK_SEL =
+  ".conversation-container, [data-testid='latest-turn-exchange'], [data-turn-id], article > div > div[id]";
+const USER_QUERY_ANCESTOR_SEL = "user-query, [data-test-id='user-query'], [data-testid='user-query']";
+
+/**
+ * True when `resp` has mounted final completion chrome (`message-actions` / `[data-testid="chat-response-action-bar"]`,
+ * error banner, or `.info-content`), whether inside `resp` or as a Neon Island turn-wrapper sibling
+ * (strictly excluding GG++'s `.ggpp-fallback-action-bar` / `[data-ggpp-own]` and `user-query` action bars).
+ */
+export function responseHasFinalChrome(
+  resp: Element | null | undefined,
+  actionsSel = "message-actions",
+  errorSel = ".error-message",
+  turnSel?: string,
+): boolean {
+  if (!resp || typeof resp.querySelector !== "function") return false;
+  try {
+    if (
+      (actionsSel && resp.querySelector(actionsSel)) ||
+      (errorSel && resp.querySelector(errorSel)) ||
+      resp.querySelector(".info-content")
+    ) {
+      return true;
+    }
+    if (!actionsSel) return false;
+    let sib = (resp as HTMLElement).nextElementSibling as HTMLElement | null;
+    while (sib) {
+      if (
+        sib.matches?.("model-response, [data-test-id='model-response'], [data-testid='model-response']") ||
+        sib.matches?.(USER_QUERY_ANCESTOR_SEL)
+      ) {
+        break;
+      }
+      if (!sib.hasAttribute?.("data-ggpp-own") && !sib.classList?.contains?.("ggpp-fallback-action-bar")) {
+        if (sib.matches?.(actionsSel)) return true;
+        const nested = sib.querySelector?.(actionsSel) ?? null;
+        if (nested && !(nested as HTMLElement).closest?.(USER_QUERY_ANCESTOR_SEL)) return true;
+      }
+      sib = sib.nextElementSibling as HTMLElement | null;
+    }
+    const turnWrap =
+      (typeof (resp as HTMLElement).closest === "function"
+        ? (resp as HTMLElement).closest(turnSel || TURN_WRAP_FALLBACK_SEL)
+        : null) ?? (resp as HTMLElement).parentElement;
+    if (turnWrap && turnWrap !== resp && typeof turnWrap.querySelector === "function") {
+      const siblingModels =
+        typeof turnWrap.querySelectorAll === "function"
+          ? turnWrap.querySelectorAll("model-response, [data-test-id='model-response'], [data-testid='model-response']")
+          : null;
+      if (!siblingModels || siblingModels.length <= 1) {
+        const bar = turnWrap.querySelector(actionsSel);
+        if (
+          bar &&
+          !(bar as HTMLElement).hasAttribute?.("data-ggpp-own") &&
+          !(bar as HTMLElement).classList?.contains?.("ggpp-fallback-action-bar") &&
+          !(bar as HTMLElement).closest?.(USER_QUERY_ANCESTOR_SEL)
+        ) {
+          return true;
+        }
+      }
+    }
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 /**
  * Detect when the latest `model-response` is still actively thinking or awaiting
  * an in-flight tool/connector call (e.g. "Thinking it through..." with no
@@ -188,12 +255,8 @@ export function hasActiveThinkingOrToolCall(
   }
   if (!lastResp) return false;
 
-  try {
-    if (lastResp.querySelector(responseActionsSel) || lastResp.querySelector(errorSel) || lastResp.querySelector(".info-content")) {
-      return false;
-    }
-  } catch {
-    /* ignore selector fallback */
+  if (responseHasFinalChrome(lastResp, responseActionsSel, errorSel)) {
+    return false;
   }
 
   const turnScope: ParentNode =
@@ -447,7 +510,7 @@ export function hasCompletedSubagentsAwaitingReply(
     if (lastResp.querySelector(errorSel) || lastResp.querySelector(".info-content")) {
       return false;
     }
-    hasFinalChrome = Boolean(lastResp.querySelector(actionsSel));
+    hasFinalChrome = responseHasFinalChrome(lastResp, actionsSel, "", turnSel);
   } catch {
     hasFinalChrome = false;
   }
@@ -496,17 +559,15 @@ export function hasLiveSteerOrPendingContinuation(
   try {
     const responses = [...root.querySelectorAll<HTMLElement>(modelSel)];
     const lastResp = responses[responses.length - 1] ?? null;
-    const lastRespDone =
-      !!lastResp &&
-      !!(
-        lastResp.querySelector(actionsSel) ||
-        lastResp.querySelector(errorSel) ||
-        lastResp.querySelector(".info-content")
-      );
+    const lastRespDone = responseHasFinalChrome(lastResp, actionsSel, errorSel, turnSel);
 
     if (lastResp && !lastRespDone) {
+      const turnStatus = (lastResp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+      const isExplicitlySettled =
+        turnStatus === "settled" || turnStatus === "failed" || turnStatus === "cancelled";
+
       for (const steer of root.querySelectorAll<HTMLElement>(
-        ":is([data-test-id='send-button-container'], .send-button-container, [data-chat-composer-dock]) :is(button[aria-label*='Steer' i], [data-test-id*='steer' i] button, [data-test-id*='steer' i], gem-icon-button.send-button.has-input, gem-icon-button.send-button.submit, button[type='submit'], button[data-test-id='send-button'], button[data-testid='send-button'], button[aria-label*='Submit' i], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'])",
+        ":is([data-test-id='send-button-container'], .send-button-container, [data-chat-composer-dock]) :is(button[aria-label*='Steer' i], [data-test-id*='steer' i] button, [data-test-id*='steer' i], [data-testid*='steer' i], gem-icon-button.send-button.has-input, gem-icon-button.send-button.submit, button[type='submit'], button[data-test-id='send-button'], button[data-testid='send-button'], button[aria-label*='Submit' i], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'])",
       )) {
         if (
           steer.closest?.("[data-ggpp-silent-mask]") ||
@@ -519,6 +580,16 @@ export function hasLiveSteerOrPendingContinuation(
           /^(?:stop\b|停止)/i.test((steer.getAttribute?.("aria-label") ?? "").trim())
         ) {
           continue;
+        }
+        // When Neon Island explicitly marked the latest turn `data-turn-status="settled"` (e.g. `_s === false`
+        // omitted ChatResponseActionBar), typing in the idle composer enables the normal `Send` button —
+        // only an explicit `Steer` control indicates a live mid-turn steer!
+        if (isExplicitlySettled) {
+          const steerHint = `${steer.getAttribute?.("aria-label") ?? ""} ${steer.getAttribute?.("data-test-id") ?? ""} ${steer.getAttribute?.("data-testid") ?? ""}`;
+          const isExplicitSteer =
+            /\bsteer\b|引导|引導/i.test(steerHint) ||
+            Boolean(steer.closest?.("[data-test-id*='steer' i], [data-testid*='steer' i]"));
+          if (!isExplicitSteer) continue;
         }
         if (typeof getComputedStyle === "function" && !isVisible(steer)) continue;
         return true;
@@ -534,11 +605,7 @@ export function hasLiveSteerOrPendingContinuation(
           const turnModels = [...lastTurn.querySelectorAll<HTMLElement>(modelSel)];
           if (turnModels.length === 0) return true;
           const tailModel = turnModels[turnModels.length - 1];
-          const tailDone = !!(
-            tailModel.querySelector(actionsSel) ||
-            tailModel.querySelector(errorSel) ||
-            tailModel.querySelector(".info-content")
-          );
+          const tailDone = responseHasFinalChrome(tailModel, actionsSel, errorSel, turnSel);
           if (!tailDone) return true;
         }
       }
@@ -582,15 +649,9 @@ export function computeSettleDelayMs(opts: {
 
   let lastHasFinalChrome = false;
   if (lastResp) {
-    try {
-      lastHasFinalChrome = Boolean(
-        lastResp.querySelector(responseActionsSel) ||
-        lastResp.querySelector(errorSel) ||
-        lastResp.querySelector(".info-content"),
-      );
-    } catch {
-      lastHasFinalChrome = false;
-    }
+    lastHasFinalChrome =
+      responseHasFinalChrome(lastResp, responseActionsSel, errorSel) ||
+      lastResp.getAttribute?.("data-turn-status") === "settled";
   }
 
   if (sawSubagentsInTurn) {

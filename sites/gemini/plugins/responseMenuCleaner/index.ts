@@ -179,6 +179,17 @@ function isZhMenu(panel: Element): boolean {
   return false;
 }
 
+function isTraditionalZhMenu(panel: Element): boolean {
+  if (/[讀匯報檢視詳細資料開啟傳送複製讚對話紀錄試檔案題與]/.test(panel.textContent ?? "")) {
+    return true;
+  }
+  if (typeof document !== "undefined") {
+    const lang = (document.documentElement?.lang ?? "").toLowerCase();
+    if (/^zh[-_](?:tw|hk|mo|hant)\b/.test(lang)) return true;
+  }
+  return false;
+}
+
 export interface MovedActionSpec {
   kind: "like" | "star";
   label: string;
@@ -518,6 +529,7 @@ export default definePlugin({
     let scheduled = false;
     let rafId = 0;
     let lastResponseEl: HTMLElement | null = null;
+    let lastActionBarEl: HTMLElement | null = null;
     let lastMoreTriggerEl: HTMLElement | null = null;
     const panelFirstVisible = new WeakMap<HTMLElement, HTMLElement>();
     const confirmedEmptyTriggers = new WeakMap<HTMLElement, string>();
@@ -558,23 +570,71 @@ export default definePlugin({
     const NON_RESPONSE_BAR_ANCESTOR_SEL =
       "user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-turn-actions'], side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-test-id='conversation'], nav, [role='navigation'], #ggpp-layer, .ggpp-backdrop, .ggpp-modal";
 
+    const MODEL_RESPONSE_SEL =
+      "model-response, [data-test-id='model-response'], [data-testid='model-response']";
+
     const resolveResponseOwnerForBar = (bar: HTMLElement): HTMLElement | null => {
       if (bar.closest(NON_RESPONSE_BAR_ANCESTOR_SEL)) return null;
-      const direct = bar.closest<HTMLElement>(
-        "model-response, [data-test-id='model-response'], [data-testid='model-response']",
-      );
+      const direct = bar.closest<HTMLElement>(MODEL_RESPONSE_SEL);
       if (direct) return direct;
-      if (bar.matches("[data-testid='chat-response-action-bar'], message-actions, .response-actions")) {
-        const turnWrap = bar.closest<HTMLElement>(
-          "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container",
-        );
-        return (
-          turnWrap?.querySelector<HTMLElement>(
-            "model-response, [data-test-id='model-response'], [data-testid='model-response']",
-          ) ?? bar
-        );
+      if (
+        bar.matches(
+          "[data-testid='chat-response-action-bar'], message-actions, .response-actions, .ggpp-fallback-action-bar",
+        )
+      ) {
+        let prev = bar.previousElementSibling as HTMLElement | null;
+        while (prev) {
+          if (prev.matches?.(MODEL_RESPONSE_SEL)) return prev;
+          if (prev.matches?.("user-query, [data-test-id='user-query'], [data-testid='user-query']")) {
+            return null;
+          }
+          prev = prev.previousElementSibling as HTMLElement | null;
+        }
+        const turnSel =
+          gemini.SEL.conversationTurn ||
+          "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container, article[aria-label='Conversation'] > div > div[id], article > div > div[id]";
+        const turnWrap = bar.closest<HTMLElement>(turnSel);
+        if (!turnWrap) return null;
+        const allInTurn = turnWrap.querySelectorAll<HTMLElement>(MODEL_RESPONSE_SEL);
+        if (allInTurn.length > 1) return null;
+        return allInTurn[0] ?? null;
       }
       return null;
+    };
+
+    const findActionBarForOwner = (owner: HTMLElement): HTMLElement | null => {
+      const inner = owner.querySelector<HTMLElement>(
+        "[data-testid='chat-response-action-bar'], message-actions, .response-actions",
+      );
+      if (inner) return inner;
+      let sib = owner.nextElementSibling as HTMLElement | null;
+      while (sib) {
+        if (
+          sib.matches?.(MODEL_RESPONSE_SEL) ||
+          sib.matches?.("user-query, [data-test-id='user-query'], [data-testid='user-query']")
+        ) {
+          break;
+        }
+        if (sib.matches?.("[data-testid='chat-response-action-bar'], message-actions, .response-actions")) {
+          return sib;
+        }
+        const nested = sib.querySelector?.<HTMLElement>(
+          "[data-testid='chat-response-action-bar'], message-actions, .response-actions",
+        );
+        if (nested && !nested.closest?.(NON_RESPONSE_BAR_ANCESTOR_SEL)) return nested;
+        sib = sib.nextElementSibling as HTMLElement | null;
+      }
+      const turnSel =
+        gemini.SEL.conversationTurn ||
+        "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container, article[aria-label='Conversation'] > div > div[id], article > div > div[id]";
+      const turnWrap = owner.closest<HTMLElement>(turnSel);
+      if (!turnWrap) return null;
+      const allInTurn = turnWrap.querySelectorAll<HTMLElement>(MODEL_RESPONSE_SEL);
+      if (allInTurn.length > 1) return null;
+      const bar = turnWrap.querySelector<HTMLElement>(
+        "[data-testid='chat-response-action-bar'], message-actions, .response-actions",
+      );
+      return bar && !bar.closest(NON_RESPONSE_BAR_ANCESTOR_SEL) ? bar : null;
     };
 
     const isNoShareLinkChatActive = (): boolean => {
@@ -614,6 +674,7 @@ export default definePlugin({
       if (!owner) return;
       if (!isResponseMoreTrigger(btn)) return;
       lastResponseEl = owner;
+      lastActionBarEl = bar ?? null;
       lastMoreTriggerEl = resolveClickableTarget(btn) ?? btn;
       scheduleScan();
       ctx.setTimeout(scheduleScan, 80);
@@ -667,28 +728,27 @@ export default definePlugin({
     function syncInlineBar(bar: HTMLElement) {
       const owner = resolveResponseOwnerForBar(bar);
       if (!owner) return;
+      const isFallbackBar = bar.classList.contains("ggpp-fallback-action-bar");
       const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
       const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
-      const hideLikeInline = likeAction === "menu" || likeAction === "hide";
-      const hideStarInline = starAction === "menu" || starAction === "hide";
+      const hideLikeInline = isFallbackBar ? likeAction === "hide" : likeAction === "menu" || likeAction === "hide";
+      const hideStarInline = isFallbackBar ? starAction === "hide" : starAction === "menu" || starAction === "hide";
 
       const likeBtn = findLikeButton(bar);
       if (likeBtn) likeBtn.classList.toggle("ggpp-rmc-moved-inline", hideLikeInline);
       const starBtn = findStarButton(bar);
       if (starBtn) starBtn.classList.toggle("ggpp-rmc-moved-inline", hideStarInline);
-      syncMoreTriggerVisibility(bar, owner);
+      if (!isFallbackBar) syncMoreTriggerVisibility(bar, owner);
     }
 
     function syncInlineButtons() {
       const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
       const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
-      const hideLikeInline = likeAction === "menu" || likeAction === "hide";
-      const hideStarInline = starAction === "menu" || starAction === "hide";
 
       // Only touch response action bars (never user-query, header, or sidebar).
       const rawBars = Array.from(
         document.querySelectorAll<HTMLElement>(
-          "message-actions, model-response .response-actions, [data-testid='chat-response-action-bar']",
+          "message-actions, model-response .response-actions, [data-testid='chat-response-action-bar'], .ggpp-fallback-action-bar",
         ),
       );
       const activeHidden = new Set<Element>();
@@ -696,6 +756,9 @@ export default definePlugin({
       for (const bar of rawBars) {
         const owner = resolveResponseOwnerForBar(bar);
         if (!owner) continue;
+        const isFallbackBar = bar.classList.contains("ggpp-fallback-action-bar");
+        const hideLikeInline = isFallbackBar ? likeAction === "hide" : likeAction === "menu" || likeAction === "hide";
+        const hideStarInline = isFallbackBar ? starAction === "hide" : starAction === "menu" || starAction === "hide";
         if (hideLikeInline) {
           const likeBtn = findLikeButton(bar);
           if (likeBtn) {
@@ -710,7 +773,7 @@ export default definePlugin({
             activeHidden.add(starBtn);
           }
         }
-        syncMoreTriggerVisibility(bar, owner);
+        if (!isFallbackBar) syncMoreTriggerVisibility(bar, owner);
       }
 
       document.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-inline").forEach((el) => {
@@ -823,20 +886,34 @@ export default definePlugin({
 
       // 3. Inject / sync moved Like & Star buttons when enabled and owning response is known.
       const owner = lastResponseEl && lastResponseEl.isConnected ? lastResponseEl : null;
+      const activeBar =
+        (lastActionBarEl && lastActionBarEl.isConnected ? lastActionBarEl : null) ??
+        (owner ? findActionBarForOwner(owner) : null);
       const movedSpecs: MovedActionSpec[] = [];
       const zh = isZhMenu(panel);
+      const zhHant = zh && isTraditionalZhMenu(panel);
 
       const likeAction = resolveInlineButtonAction(ctx.settings.likeAction, (ctx.settings as Record<string, unknown>).moveLikeToMenu);
       const starAction = resolveInlineButtonAction(ctx.settings.starAction, (ctx.settings as Record<string, unknown>).moveStarToMenu);
 
       if (owner && likeAction === "menu") {
-        const likeBtn = findLikeButton(owner);
+        const likeBtn = findLikeButton(activeBar) ?? findLikeButton(owner);
         const clickable = resolveClickableTarget(likeBtn);
         if (likeBtn && clickable) {
           const active = isLikeButtonActive(likeBtn);
           movedSpecs.push({
             kind: "like",
-            label: zh ? (active ? "已赞" : "赞") : (active ? "Liked" : "Good response"),
+            label: zh
+              ? zhHant
+                ? active
+                  ? "已讚"
+                  : "讚"
+                : active
+                  ? "已赞"
+                  : "赞"
+              : active
+                ? "Liked"
+                : "Good response",
             active,
             onTrigger: () => {
               clickable.click();
@@ -847,7 +924,7 @@ export default definePlugin({
       }
 
       if (owner && starAction === "menu") {
-        const starBtn = findStarButton(owner);
+        const starBtn = findStarButton(activeBar) ?? findStarButton(owner);
         const clickable = resolveClickableTarget(starBtn);
         if (starBtn && clickable) {
           const active = isStarButtonActive(starBtn);
@@ -1064,7 +1141,7 @@ export default definePlugin({
     };
 
     ctx.cleanup(
-      gemini.watch(gemini.SEL.responseActions, (bar) => {
+      gemini.watch(`${gemini.SEL.responseActions}, .ggpp-fallback-action-bar`, (bar) => {
         syncInlineBar(bar);
         const barMo = new MutationObserver((records) => {
           if (isModelBadgeOnlyMutation(records)) return;

@@ -7,6 +7,7 @@ import {
   findSidebarRowForConversation,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
+  responseHasFinalChrome,
   rowShowsNativeSpinner,
   sameConversationId,
 } from "../gemini/generationState";
@@ -334,9 +335,8 @@ export default definePlugin({
       const actionsSel = gemini.SEL.responseActions;
       const errorSel = gemini.SEL.error;
       return Boolean(
-        (actionsSel && last.querySelector(actionsSel)) ||
-        (errorSel && last.querySelector(errorSel)) ||
-        last.querySelector(".info-content"),
+        responseHasFinalChrome(last, actionsSel, errorSel, gemini.SEL.conversationTurn) ||
+        last.getAttribute?.("data-turn-status") === "settled",
       );
     };
 

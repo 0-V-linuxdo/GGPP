@@ -64,6 +64,7 @@ const EDIT_HOST_ANCESTOR_SEL = [
   "[data-testid='user-prompt-bubble']",
   "[data-testid='latest-turn-exchange']",
   "article[aria-label='Conversation'] [role='region']",
+  "article > div > div[id] [role='region']",
   "user-query-content",
   ".edit-rich-textarea",
   ".edit-container",

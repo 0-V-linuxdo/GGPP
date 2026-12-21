@@ -103,6 +103,15 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
     fontIcons: ["share"],
   },
   {
+    id: "responseDetails",
+    settingKey: "hideResponseDetails",
+    label: "Hide Show response details",
+    defaultHidden: false,
+    labelPattern: /^(?:(?:show|view) response details|(?:查看|[检檢][视視])回[复覆][详詳](?:情|[细細][资資]料))$/i,
+    testIdPattern: /(?:response[-_]?details|view[-_]?details|show[-_]?details)/i,
+    fontIcons: ["route"],
+  },
+  {
     id: "modelFooter",
     settingKey: "hideModelFooter",
     label: "Hide model footer (Used ... model)",
