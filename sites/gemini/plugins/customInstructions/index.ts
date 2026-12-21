@@ -13,6 +13,7 @@ import {
   isActionableSendButton,
   type GeminiApi,
 } from "../gemini";
+import { normalizeConversationId } from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { MenusApi } from "../menus";
 import type { UiApi } from "../ui";
@@ -42,6 +43,7 @@ export default definePlugin({
   tags: ["Chats", "Composer"],
   icon: I.scroll,
   updated: "2026-10-14",
+  liveSettings: true,
   dependencies: ["gemini", "menus", "ui", "chatBar"],
   settings: {
     scope: {
@@ -62,22 +64,32 @@ export default definePlugin({
     const save = () => Promise.all([ctx.data.set("presets", presets), ctx.data.set("assigned", assigned)]);
 
     /** Key "new" holds the preset for the next new chat; it moves to the real id once Gemini assigns one. */
-    const keyFor = () => gemini.route().conversationId ?? "new";
-    const presetFor = (key: string) => presets.find((p) => p.id === assigned[key]);
+    const keyFor = () => {
+      const raw = gemini.route().conversationId;
+      return normalizeConversationId(raw) ?? raw ?? "new";
+    };
+    const presetFor = (key: string) => {
+      const pid = assigned[key] ?? (key !== "new" ? assigned[`c_${key}`] : undefined);
+      return presets.find((p) => p.id === pid);
+    };
     const knownSidebarIds = new Set<string>();
     const refreshSidebarIds = () => {
-      for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) knownSidebarIds.add(id);
+      for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) {
+        const norm = normalizeConversationId(id);
+        if (norm) knownSidebarIds.add(norm);
+      }
     };
     refreshSidebarIds();
 
     ctx.on("gemini:route", ({ route, prev }) => {
-      if (prev.conversationId === null && route.conversationId && assigned.new && !knownSidebarIds.has(route.conversationId)) {
-        assigned[route.conversationId] = assigned.new;
+      const normConvId = normalizeConversationId(route.conversationId);
+      if (prev.conversationId === null && normConvId && assigned.new && !knownSidebarIds.has(normConvId)) {
+        assigned[normConvId] = assigned.new;
         delete assigned.new;
         void save();
       }
       refreshSidebarIds();
-      if (route.conversationId) knownSidebarIds.add(route.conversationId);
+      if (normConvId) knownSidebarIds.add(normConvId);
     });
 
     function applyPreset(rawText: string, k = keyFor()): string {

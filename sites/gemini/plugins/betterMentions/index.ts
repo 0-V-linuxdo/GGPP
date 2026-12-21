@@ -2787,13 +2787,14 @@ export default definePlugin({
               proxy.append(iconNode);
             }
             proxy.append(h("span", { class: "ggpp-bm-proxy-label" }, row.label));
+            const unhideLabel = isZhLocale() ? `取消隐藏 ${row.label}` : `Unhide ${row.label}`;
             const unhideBtn = h(
               "button",
               {
                 type: "button",
                 class: "ggpp-bm-unhide-btn",
-                "aria-label": `Unhide ${row.label}`,
-                "data-ggpp-tooltip": `Unhide ${row.label}`,
+                "aria-label": unhideLabel,
+                "data-ggpp-tooltip": unhideLabel,
                 "data-ggpp-tooltip-pos": "above",
                 onpointerdown: preventFocusLoss,
                 onmousedown: preventFocusLoss,
@@ -3299,7 +3300,7 @@ export default definePlugin({
         (n as Element).classList?.contains("ggpp-bm-loading-hint") ||
         (n as Element).classList?.contains("ggpp-bm-loading-dot"));
 
-    const EDITOR_INPUT_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], .ql-editor, rich-textarea";
+    const EDITOR_INPUT_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], [data-testid='prompt-input'], .ql-editor, rich-textarea";
     const OVERLAY_CONTAINER_SEL =
       "#at-mentions-v2-panel, [id^='at-mentions-'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal], at-mentions-menu, at-mention-menu, mention-menu, [role='listbox'], [role='menu']";
     const OVERLAY_NODE_SEL =

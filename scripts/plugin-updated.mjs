@@ -14,7 +14,7 @@ export function isPluginRuntimeFile(relPath) {
 /** Extract plugin id & required flag from a plugin index.ts source file. */
 export function inspectPluginSource(source, fallbackId) {
   const defIdx = source.indexOf("definePlugin(");
-  const slice = defIdx >= 0 ? source.slice(defIdx, defIdx + 1500) : source;
+  const slice = defIdx >= 0 ? source.slice(defIdx, defIdx + 4000) : source;
   const id = slice.match(/\bid\s*:\s*["']([^"']+)["']/)?.[1] || fallbackId;
   const required = /\brequired\s*:\s*true\b/.test(slice);
   return { id, required };

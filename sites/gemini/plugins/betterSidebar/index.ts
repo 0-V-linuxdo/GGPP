@@ -2,7 +2,7 @@ import { definePlugin } from "../../shims/types";
 import {eventElement, h, icon, isStreamingOrEditorNode, nextFrame, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi } from "../gemini";
-import { sameConversationId } from "../gemini/generationState";
+import { normalizeConversationId, sameConversationId } from "../gemini/generationState";
 import type { UiApi } from "../ui";
 import {
   classifySidebarNavItem,
@@ -120,7 +120,7 @@ function readLabel(item: HTMLElement, trigger: HTMLElement): string {
   if (fromTitle) return fromTitle;
   const fromAria = trigger.getAttribute("aria-label")?.trim() || item.getAttribute("title")?.trim();
   if (fromAria) return fromAria;
-  const fromClean = extractCleanLabel(trigger);
+  const fromClean = extractCleanLabel(trigger) || extractCleanLabel(item);
   if (fromClean) return fromClean;
   return (item.textContent || "").replace(/\s+/g, " ").trim();
 }
@@ -162,7 +162,7 @@ export function findIslandMoreButton(root: ParentNode): HTMLElement | null {
         ariaHasPopup: btn.getAttribute("aria-haspopup"),
         ariaLabel: btn.getAttribute("aria-label"),
         icon: readIconName(btn),
-        text: btn.textContent,
+        text: extractCleanLabel(btn) || btn.textContent,
       })
     ) {
       return btn;
@@ -231,7 +231,7 @@ export function findIslandSectionToggle(root: ParentNode, key: string): HTMLElem
         ariaExpanded: btn.getAttribute("aria-expanded"),
         ariaLabel: btn.getAttribute("aria-label"),
         icon: iconName,
-        text: btn.textContent,
+        text: extractCleanLabel(btn) || btn.textContent,
         hasArrowIcon,
       })
     ) {
@@ -653,8 +653,7 @@ export default definePlugin({
           }
         }
 
-        const islandRoot = document.querySelector<HTMLElement>(ISLAND_SIDENAV_SEL);
-        if (islandRoot) {
+        for (const islandRoot of Array.from(document.querySelectorAll<HTMLElement>(ISLAND_SIDENAV_SEL))) {
           const shortcutNavs = findIslandShortcutNavs(islandRoot);
           for (const shortcutNav of shortcutNavs) {
             for (const link of Array.from(shortcutNav.querySelectorAll<HTMLElement>("a[href]"))) {
@@ -1150,10 +1149,10 @@ export default definePlugin({
         const link = row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink);
         const href = link?.getAttribute?.("href") ?? link?.href ?? "";
         const fromHref = href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
-        if (fromHref) return fromHref;
-        const fromAttr = (link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id") ?? "")
-          .trim()
-          .replace(/^c_/i, "");
+        if (fromHref) return normalizeConversationId(fromHref) ?? fromHref;
+        const fromAttr = normalizeConversationId(
+          link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id"),
+        );
         return fromAttr || null;
       };
       const rowFor = (id: string) => gemini.qa(gemini.SEL.conversationRow).find((r) => sameConversationId(rowId(r), id)) ?? null;
@@ -1216,7 +1215,8 @@ export default definePlugin({
         });
       }
 
-      function toggle(id: string) {
+      function toggle(rawId: string) {
+        const id = normalizeConversationId(rawId) ?? rawId;
         if (selected.has(id)) selected.delete(id);
         else selected.add(id);
         sync();

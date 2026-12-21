@@ -171,7 +171,13 @@ export function markZeroStateRecommendations(root: ParentNode, hide: boolean): v
       let taskBtn: HTMLElement | null = null;
       for (const b of buttons) {
         const jslog = (b.getAttribute("jslog") ?? "").trim();
-        const txt = (b.textContent ?? "").replace(/\s+/g, " ").trim();
+        let rawTxt = b.textContent ?? "";
+        if (typeof b.cloneNode === "function" && b.querySelector?.("[aria-hidden='true'], [style*='font-variation-settings'], mat-icon, gem-icon, svg")) {
+          const clone = b.cloneNode(true) as HTMLElement;
+          clone.querySelectorAll?.("[aria-hidden='true'], [style*='font-variation-settings'], mat-icon, gem-icon, svg").forEach((n) => n.remove());
+          rawTxt = clone.textContent ?? "";
+        }
+        const txt = rawTxt.replace(/\s+/g, " ").trim();
         if (!chatBtn && (jslog.startsWith("370079;") || MODE_TOGGLE_CHAT_RE.test(txt))) chatBtn = b;
         else if (!taskBtn && (jslog.startsWith("370080;") || MODE_TOGGLE_TASK_RE.test(txt))) taskBtn = b;
       }

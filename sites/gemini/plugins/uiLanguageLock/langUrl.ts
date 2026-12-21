@@ -1,7 +1,8 @@
-export type UiLanguage = "zh-CN" | "en";
+export type UiLanguage = "zh-CN" | "zh-TW" | "en";
 
 export const UI_LANGUAGE_OPTIONS = [
   { value: "zh-CN", label: "中文 (简体 / zh-CN)" },
+  { value: "zh-TW", label: "中文 (繁體 / zh-TW)" },
   { value: "en", label: "English (en)" },
 ] as const;
 
@@ -29,6 +30,15 @@ export function normalizeLangTag(tag: string | null | undefined): string {
 export function normalizeUiLanguage(raw: unknown): UiLanguage {
   const norm = normalizeLangTag(typeof raw === "string" ? raw : "");
   if (norm === "en" || norm.startsWith("en-")) return "en";
+  if (
+    norm === "zh-tw" ||
+    norm === "zh-hk" ||
+    norm === "zh-mo" ||
+    norm === "zh-hant" ||
+    norm.startsWith("zh-hant-")
+  ) {
+    return "zh-TW";
+  }
   return DEFAULT_UI_LANGUAGE;
 }
 
@@ -37,6 +47,15 @@ export function matchesUiLanguage(actualLang: string | null | undefined, target:
   if (!norm) return false;
   if (target === "en") {
     return norm === "en" || norm.startsWith("en-");
+  }
+  if (target === "zh-TW") {
+    return (
+      norm === "zh-tw" ||
+      norm === "zh-hk" ||
+      norm === "zh-mo" ||
+      norm === "zh-hant" ||
+      norm.startsWith("zh-hant-")
+    );
   }
   return (
     norm === "zh" ||

@@ -169,6 +169,7 @@ export default definePlugin({
           doc.querySelector("top-bar-actions")?.parentElement ??
           doc.querySelector("bard-mode-switcher")?.parentElement ??
           doc.querySelector("[data-testid='chat-mobile-header']")?.parentElement ??
+          doc.querySelector(gemini.SEL.topBar) ??
           doc.querySelector(gemini.SEL.modeButton)?.parentElement ??
           null;
         if (headerWatch && headerWatch !== doc.body && headerWatch !== composer && !composer.contains(headerWatch)) {

@@ -14,6 +14,7 @@ const STOP_BASE_FALLBACK_SEL = [
   '[data-testid="stop-button"]',
   'button[aria-label*="Stop" i]',
   'button[aria-label*="停止"]',
+  'button[aria-label*="中止"]',
 ].join(", ");
 
 /**
@@ -78,14 +79,14 @@ export function isManualStopTarget(
   const btn = safeClosest(el, "button");
   if (btn) {
     if (safeClosest(el, STOP_ICON_SEL) || safeQuerySelector(btn, STOP_ICON_SEL)) return true;
-    const lumiIcons = btn.querySelectorAll?.<HTMLElement>(".lumi-symbols");
+    const lumiIcons = btn.querySelectorAll?.<HTMLElement>(".lumi-symbols, span[aria-hidden='true']");
     if (lumiIcons) {
       for (const ic of Array.from(lumiIcons)) {
         if (STOP_LUMI_TEXT_RE.test((ic.textContent ?? "").trim())) return true;
       }
     }
     const aria = btn.getAttribute?.("aria-label") ?? "";
-    if (/\bstop\b/i.test(aria) || aria.includes("停止")) return true;
+    if (/\bstop\b/i.test(aria) || aria.includes("停止") || aria.includes("中止")) return true;
   }
 
   return false;

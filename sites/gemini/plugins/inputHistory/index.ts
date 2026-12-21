@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { eventElement, h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { isActionableSendButton, type GeminiApi } from "../gemini";
+import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { UiApi } from "../ui";
 
 /**
@@ -13,6 +14,7 @@ const DEDUPE_MS = 2000;
 const SETTLE_MS = 120;
 
 const MENTION_POPUP_OPEN_SEL = "#at-mentions-v2-panel, at-mentions-menu, at-mention-menu, mention-menu";
+const CLOSED_PORTAL_ANCESTOR_SEL = "[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']";
 
 /** Normalize composer text across Quill and Island UI Lexical (`\u00a0` blank lines / NBSP runs). */
 export const normalizeHistoryText = (t: string) =>
@@ -28,17 +30,24 @@ const normalize = normalizeHistoryText;
 /** True while Gemini's `@` mention popup is visibly open so ArrowUp/ArrowDown navigate the popup. */
 export function isMentionPopupOpen(root: ParentNode = document): boolean {
   if (!root || typeof root.querySelectorAll !== "function") return false;
-  const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_OPEN_SEL));
-  for (const el of popups) {
-    if (el.hidden || el.getAttribute("aria-hidden") === "true") continue;
-    if (el.style?.display === "none" || el.style?.visibility === "hidden") continue;
+  const isNodeVisiblyOpen = (el: HTMLElement): boolean => {
+    if (el.hidden || el.getAttribute("aria-hidden") === "true") return false;
+    if (el.closest?.(CLOSED_PORTAL_ANCESTOR_SEL)) return false;
+    if (el.style?.display === "none" || el.style?.visibility === "hidden") return false;
     try {
       const cs = typeof getComputedStyle === "function" ? getComputedStyle(el) : null;
-      if (cs && (cs.display === "none" || cs.visibility === "hidden")) continue;
+      if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) return false;
     } catch {
       /* ignore in minimal test DOM */
     }
     return true;
+  };
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_OPEN_SEL))) {
+    if (isNodeVisiblyOpen(el)) return true;
+  }
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL))) {
+    if (!isNodeVisiblyOpen(el)) continue;
+    if (isMentionPopup(el, true)) return true;
   }
   return false;
 }

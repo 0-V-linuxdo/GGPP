@@ -3,6 +3,7 @@ import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { toMarkdown } from "../../../../src/lib/markdown";
 import { readableText, type GeminiApi } from "../gemini";
+import { sameConversationId } from "../gemini/generationState";
 import type { MenusApi } from "../menus";
 import {
   extractIdsFromGrf1,
@@ -46,6 +47,8 @@ const COPY_STRIP_NOISE_SEL = [
   ".cdk-visually-hidden",
   ".visually-hidden",
   "[hidden]",
+  "[aria-hidden='true']",
+  "[style*='font-variation-settings']",
   "sources-carousel-inline",
   "source-footnote",
 ].join(", ");
@@ -557,7 +560,7 @@ export function extractDomModelInfo(message: Element | null | undefined): ReplyM
     singleTurn?.querySelector?.<HTMLElement>(`.${BADGE_CLASS}`);
   if (badge) {
     const titleStr = (badge.getAttribute?.("data-ggpp-tooltip") || badge.title || badge.getAttribute?.("title") || "").trim();
-    const titleMatch = titleStr.match(/^used\s+(.+?)\s+model$/i);
+    const titleMatch = titleStr.match(/^used\s+(.+?)\s+model$/i) ?? titleStr.match(/^(?:已使用|使用)\s*(.+?)\s*模型$/);
     const raw = (titleMatch?.[1] ?? badge.textContent ?? "").trim();
     if (raw && raw.length <= 60) {
       return { responseId: responseIdOfElement(message) ?? "", modelName: raw, inferred: true };
@@ -1059,7 +1062,9 @@ export const responseModelDef = {
     const currentInferredPickerModel = (): string | null => {
       const curConvId = gemini.route().conversationId;
       const sameConv =
-        activePickerConvId === curConvId || (activePickerConvId === null && !!curConvId);
+        activePickerConvId === curConvId ||
+        sameConversationId(activePickerConvId, curConvId) ||
+        (activePickerConvId === null && !!curConvId);
       if (activePickerModel && sameConv) return activePickerModel;
       if (gemini.isGenerating?.()) return readPickerModel();
       return null;
@@ -1289,7 +1294,9 @@ export const responseModelDef = {
       }
       const curConvId = gemini.route().conversationId;
       const sameConv =
-        activePickerConvId === curConvId || (activePickerConvId === null && !!curConvId);
+        activePickerConvId === curConvId ||
+        sameConversationId(activePickerConvId, curConvId) ||
+        (activePickerConvId === null && !!curConvId);
       if (activePickerModel && sameConv) {
         for (const el of latestTurnModelResponses()) {
           recordInferredForResponse(el, activePickerModel);

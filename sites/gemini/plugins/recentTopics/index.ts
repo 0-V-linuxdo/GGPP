@@ -3,6 +3,7 @@ import { h } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { preview, truncate } from "../../../../src/lib/text";
 import type { GeminiApi } from "../gemini";
+import { normalizeConversationId, sameConversationId } from "../gemini/generationState";
 import { readSidebarConversations, reconcileCachedConversations } from "../gemini/sidebarSync";
 
 /** Ctrl + ` switcher between recently opened chats, with a mini preview of each. */
@@ -117,6 +118,7 @@ export default definePlugin({
   tags: ["Navigation"],
   icon: I.grid,
   enabledByDefault: true,
+  liveSettings: true,
   updated: "2026-10-14",
   dependencies: ["gemini"],
   settings: {
@@ -131,7 +133,7 @@ export default definePlugin({
   },
   async start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    const max = Number(ctx.settings.maxRecent);
+    const maxRecent = () => Math.max(3, Number(ctx.settings.maxRecent) || 5);
     let entries = await ctx.data.get<Entry[]>("recent", []);
     // Chats opened in other tabs count as recent too.
     ctx.on("data:changed", ({ key, value }: { key: string; value: Entry[] }) => {
@@ -154,7 +156,10 @@ export default definePlugin({
       void save();
     }
 
-    const keyOf = () => gemini.route().conversationId ?? (gemini.route().isHome ? "home" : null);
+    const keyOf = () => {
+      const r = gemini.route();
+      return normalizeConversationId(r.conversationId) ?? r.conversationId ?? (r.isHome ? "home" : null);
+    };
 
     function snapshot(e: Entry) {
       const msgs = gemini.messages();
@@ -170,11 +175,14 @@ export default definePlugin({
     function record() {
       const key = keyOf();
       if (!key || (key === "home" && !ctx.settings.includeHome)) return;
-      const prev = entries.find((e) => e.key === key);
+      const prev = entries.find((e) => e.key === key || (key !== "home" && e.key !== "home" && sameConversationId(e.key, key)));
       const title = key === "home" ? "New chat" : gemini.title();
       const entry: Entry = { ...prev, key, at: Date.now(), title: !BAD_TITLES.test(title) ? title : (prev?.title ?? "Untitled") };
       if (key !== "home") snapshot(entry);
-      entries = [entry, ...entries.filter((e) => e.key !== key)].slice(0, max);
+      entries = [
+        entry,
+        ...entries.filter((e) => e.key !== key && !(key !== "home" && e.key !== "home" && sameConversationId(e.key, key))),
+      ].slice(0, maxRecent());
       void save();
     }
 
@@ -289,9 +297,11 @@ export default definePlugin({
       const target = commit ? entries[panel.index] : undefined;
       panel.overlay.remove();
       panel = null;
-      if (!target || target.key === keyOf()) return;
+      const curKey = keyOf();
+      if (!target || target.key === curKey || (target.key !== "home" && curKey !== "home" && sameConversationId(target.key, curKey))) return;
       const base = gemini.newChatUrl();
-      gemini.navigate(target.key === "home" ? base : `${base}/${target.key}`);
+      const cleanKey = target.key === "home" ? "home" : (normalizeConversationId(target.key) ?? target.key);
+      gemini.navigate(cleanKey === "home" ? base : `${base}/${cleanKey}`);
     }
     ctx.cleanup(() => close(false));
 

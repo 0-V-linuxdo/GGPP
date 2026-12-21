@@ -114,12 +114,23 @@ export function isAgentEntryElement(el: Element | null | undefined): boolean {
   }
 
   const jslog = (el.getAttribute("jslog") ?? "").trim();
-  if (jslog.startsWith(AGENT_CTA_VE_JSLOG_PREFIX)) return true;
+  if (jslog.startsWith(AGENT_CTA_VE_JSLOG_PREFIX) || jslog.startsWith("372092;")) return true;
 
   if (el.tagName?.toUpperCase() === "A") {
     const href = (el.getAttribute("href") ?? "").trim();
     if (/^(?:\/u\/\d+)?\/agent(?:[/?#]|$)/i.test(href)) return true;
   }
+
+  const cleanTextOf = (node: Element): string => {
+    const ICON_NOISE =
+      "mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded";
+    if (typeof node.cloneNode === "function" && node.querySelector?.(ICON_NOISE)) {
+      const clone = node.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll?.(ICON_NOISE).forEach((n) => n.remove());
+      return normalizeLabel(clone.textContent);
+    }
+    return normalizeLabel(node.textContent);
+  };
 
   if (el.matches("button, [role='button'], a[href]")) {
     const inTakeover = !!el.closest?.(
@@ -127,12 +138,12 @@ export function isAgentEntryElement(el: Element | null | undefined): boolean {
     );
     const hasTouchGuard = el.hasAttribute?.("data-takeover-touch-guard");
     if (inTakeover || hasTouchGuard) {
-      const label = normalizeLabel(el.textContent) || normalizeLabel(el.getAttribute("aria-label"));
+      const label = cleanTextOf(el) || normalizeLabel(el.getAttribute("aria-label"));
       if (hasTouchGuard || (label && AGENT_CTA_LABEL_RE.test(label))) return true;
     }
     const inZeroState = !!el.closest?.("modular-zero-state, [data-chat-island-root], [data-chat-container]");
     if (inZeroState) {
-      const label = normalizeLabel(el.textContent) || normalizeLabel(el.getAttribute("aria-label"));
+      const label = cleanTextOf(el) || normalizeLabel(el.getAttribute("aria-label"));
       if (label && AGENT_CTA_LABEL_RE.test(label)) return true;
     }
   }

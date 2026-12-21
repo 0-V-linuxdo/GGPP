@@ -13,6 +13,8 @@ const IGNORED_TEXT_ANCESTOR_SEL = [
   ".sr-only",
   ".visually-hidden",
   "[hidden]",
+  "[aria-hidden='true']",
+  "[style*='font-variation-settings']",
   "script",
   "style",
   "svg",
@@ -72,7 +74,7 @@ function snapToLeadingHeaderControl(
   let left = textRect.left;
   let snapped = false;
   try {
-    const btn = parent.closest?.("button, [role='button'], .thoughts-header-button, [data-test-id='thoughts-header-button']");
+    const btn = parent.closest?.("button, [role='button'], .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='spark-thinking-steps-header']");
     if (btn && btn !== hostEl && typeof btn.getBoundingClientRect === "function") {
       const br = btn.getBoundingClientRect();
       const gap = textRect.left - br.left;

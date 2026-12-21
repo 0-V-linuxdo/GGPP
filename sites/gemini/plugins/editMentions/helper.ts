@@ -51,6 +51,7 @@ const EXCLUDED_INPUT_ANCESTOR_SEL = [
   "[data-test-id='input-area']",
   "[data-chat-composer-dock]",
   "[data-test-id='prompt-input']",
+  "[data-testid='prompt-input']",
   "side-navigation-content",
   "bard-sidenav",
   "[data-sidenav-island-root]",

@@ -810,11 +810,15 @@ export function isMissingIconSlot(slot: Element | null | undefined): boolean {
     return false;
   }
 
-  // Check for <mat-icon> / <gem-icon>
+  // Check for <mat-icon> / <gem-icon> / Material Symbol ligature spans
+  const LIGATURE_ICON_SEL =
+    "mat-icon, gem-icon, .lumi-symbols, .google-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, span[aria-hidden='true'], [style*='font-variation-settings']";
   const iconEl =
-    slot.tagName?.toLowerCase() === "mat-icon" || slot.tagName?.toLowerCase() === "gem-icon"
+    slot.tagName?.toLowerCase() === "mat-icon" ||
+    slot.tagName?.toLowerCase() === "gem-icon" ||
+    slot.getAttribute?.("aria-hidden") === "true"
       ? slot
-      : firstNative("mat-icon, gem-icon");
+      : firstNative(LIGATURE_ICON_SEL);
   if (iconEl) {
     const glyph = (
       iconEl.getAttribute?.("fonticon") ??

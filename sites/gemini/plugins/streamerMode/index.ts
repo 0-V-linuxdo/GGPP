@@ -7,6 +7,7 @@ export const AREAS = {
     `${ACCOUNT} .mavatar-container`,
     `${ACCOUNT} :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:first-child`,
     "a[href*='SignOutOptions'] img.gbii",
+    "a.gb_C[href*='SignOutOptions'] img",
     ".ggpp-custom-avatar",
   ],
   name: [
@@ -20,6 +21,7 @@ export const AREAS = {
     "[data-testid='conversation'] [data-testid='conversation-title']",
     "top-bar-actions .conversation-title",
     "[data-testid='chat-mobile-header'] [data-test-id='conversation-title']",
+    "[data-header-mode] :is([data-test-id='conversation-title'], [data-testid='conversation-title'])",
   ],
   gems: [
     ":is(side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is(.gem-title, .bot-name, project-item-button-gem .title-text)",

@@ -149,12 +149,19 @@ export function shouldHideSettingsItem(
 export function isSettingsSectionHeader(el: {
   matches?: (sel: string) => boolean;
   querySelector?: (sel: string) => unknown;
+  cloneNode?: (deep?: boolean) => Node;
   textContent?: string | null;
   className?: unknown;
 }): boolean {
   if (el.matches?.(SETTINGS_ROW_SEL)) return false;
   if (el.querySelector?.(SETTINGS_ROW_SEL)) return false;
-  const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+  let rawText = el.textContent ?? "";
+  if (typeof el.cloneNode === "function" && el.querySelector?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings']")) {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings']").forEach((n) => n.remove());
+    rawText = clone.textContent ?? "";
+  }
+  const text = rawText.replace(/\s+/g, " ").trim();
   if (!text || text.length > 40) return false;
   if (SECTION_HEADER_RE.test(text)) return true;
   const cls = typeof el.className === "string" ? el.className.toLowerCase() : "";

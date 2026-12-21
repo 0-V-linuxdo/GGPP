@@ -38,7 +38,13 @@ export function isUsableNativeGreeting(el: Element | null | undefined): el is HT
   if (h.classList?.contains("sr-only") || h.classList?.contains("cdk-visually-hidden")) return false;
   if (h.getAttribute?.("aria-hidden") === "true") return false;
   if (typeof h.closest === "function" && h.closest(EXCLUDED_HEADING_ANCESTOR_SEL)) return false;
-  const txt = (h.textContent ?? "").replace(/\s+/g, " ").trim();
+  let rawTxt = h.textContent ?? "";
+  if (typeof h.cloneNode === "function" && h.querySelector?.("[aria-hidden='true'], [style*='font-variation-settings'], mat-icon, gem-icon, svg")) {
+    const clone = h.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.("[aria-hidden='true'], [style*='font-variation-settings'], mat-icon, gem-icon, svg").forEach((n) => n.remove());
+    rawTxt = clone.textContent ?? "";
+  }
+  const txt = rawTxt.replace(/\s+/g, " ").trim();
   if (!txt || SR_HEADING_RE.test(txt)) return false;
   if (
     typeof h.getBoundingClientRect === "function" &&
@@ -349,7 +355,7 @@ export default definePlugin({
     };
 
     ctx.cleanup(
-      gemini.watch(`${gemini.SEL.greeting}, main :is(h1, h2, [role='heading']):not(.ggpp-greeting)`, (el) => {
+      gemini.watch(`${gemini.SEL.greeting}, main :is(h1, h2, [role='heading']):not(.ggpp-greeting), [data-chat-island-root] :is(h1, h2, [role='heading']):not(.ggpp-greeting), [data-chat-container] :is(h1, h2, [role='heading']):not(.ggpp-greeting)`, (el) => {
         syncHomeGreeting();
         if (el.classList.contains("ggpp-greeting")) return;
         // Observe delayed text/class hydration (e.g. Angular lm-fade-in-up-animation or Chat<->Task switch)
@@ -380,9 +386,20 @@ export default definePlugin({
       "click",
       (e) => {
         if (!gemini.route().isHome) return;
-        const btn = (e.target instanceof Element ? e.target : null)?.closest("button, [role='button']");
+        const btn = (e.target instanceof Element ? e.target : null)?.closest("button, [role='button'], [role='tab']");
         if (!btn) return;
-        if (/^(?:chat|task|tasks|assign|聊天|任务|任務)$/i.test((btn.textContent ?? "").trim())) {
+        const jslog = (btn.getAttribute("jslog") ?? "").trim();
+        let rawBtnText = btn.textContent ?? "";
+        if (typeof btn.cloneNode === "function" && btn.querySelector?.("[aria-hidden='true'], [style*='font-variation-settings'], mat-icon, gem-icon, svg")) {
+          const clone = btn.cloneNode(true) as HTMLElement;
+          clone.querySelectorAll?.("[aria-hidden='true'], [style*='font-variation-settings'], mat-icon, gem-icon, svg").forEach((n) => n.remove());
+          rawBtnText = clone.textContent ?? "";
+        }
+        if (
+          jslog.startsWith("370079;") ||
+          jslog.startsWith("370080;") ||
+          /^(?:chat|task|tasks|assign|聊天|對話|对话|任务|任務)$/i.test(rawBtnText.replace(/\s+/g, " ").trim())
+        ) {
           ctx.setTimeout(syncHomeGreeting, 60);
           ctx.setTimeout(syncHomeGreeting, 250);
         }

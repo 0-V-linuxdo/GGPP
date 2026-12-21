@@ -75,13 +75,27 @@ function extractShareIconName(el: Element): string {
 }
 
 function extractMenuItemText(el: Element): string {
+  if (typeof el.cloneNode === "function" && el.querySelector?.(ICON_SEL)) {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.(ICON_SEL).forEach((n) => n.remove());
+    const cleaned = normalizeText(clone.textContent);
+    if (cleaned) return cleaned;
+  }
   let raw = normalizeText(el.textContent);
   if (!raw) return "";
   const icons = el.querySelectorAll ? Array.from(el.querySelectorAll(ICON_SEL)) : [];
   for (const iconEl of icons) {
     const iconText = normalizeText(iconEl.textContent);
-    if (iconText && /^[a-z0-9_]+$/.test(iconText)) {
-      raw = normalizeText(raw.replace(iconText, " "));
+    if (iconText && /^[a-z0-9_]+$/i.test(iconText)) {
+      if (raw.toLowerCase().startsWith(iconText.toLowerCase())) {
+        const rest = raw.slice(iconText.length);
+        if (!rest || !/^[a-z]/i.test(rest)) {
+          raw = normalizeText(rest);
+          continue;
+        }
+      }
+      const escaped = iconText.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      raw = normalizeText(raw.replace(new RegExp(`\\b${escaped}\\b`, "gi"), " "));
     }
   }
   return raw;

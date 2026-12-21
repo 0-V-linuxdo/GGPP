@@ -23,11 +23,17 @@ export default definePlugin({
     const canvas = document.createElement("canvas");
     canvas.className = "ggpp-starry";
     canvas.setAttribute("data-ggpp-own", "");
-    document.body.prepend(canvas);
+    const mountCanvas = () => (document.body ?? document.documentElement)?.prepend(canvas);
+    mountCanvas();
+    if (!document.body) {
+      document.addEventListener("DOMContentLoaded", mountCanvas, { once: true, signal: ctx.signal });
+    }
     ctx.cleanup(() => canvas.remove());
+    const DARK_ACTIVE_SEL =
+      ':root[data-ggpp-theme="dark"], html.dark-theme, html[data-color-scheme="dark"], body.dark-theme, body:has([data-root-style="dark"])';
     ctx.css(`
       .ggpp-starry { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 0; mix-blend-mode: screen; }
-      ${ctx.settings.darkOnly ? `:root:not([data-ggpp-theme="dark"]) .ggpp-starry { display: none; }` : ""}
+      ${ctx.settings.darkOnly ? `.ggpp-starry { display: none; } :is(${DARK_ACTIVE_SEL}) .ggpp-starry, :is(body.dark-theme).ggpp-starry { display: block; }` : ""}
       @media (prefers-reduced-motion: reduce) { .ggpp-starry { opacity: .6; } }
     `);
     const g2 = canvas.getContext("2d")!;

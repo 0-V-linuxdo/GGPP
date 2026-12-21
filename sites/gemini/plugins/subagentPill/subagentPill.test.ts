@@ -1084,4 +1084,14 @@ describe("subagentPill false-positive regressions", () => {
 
     expect(findActiveSubagentStatus(root as unknown as ParentNode)).toBeNull();
   });
+
+  it("parses and formats Traditional Chinese (zh-TW / zh-HK) subagent running and completed status", () => {
+    expect(parseSubagentRunningText("3 個子代理執行中")).toEqual({ running: 3 });
+    expect(parseSubagentRunningText("正在執行 2 個子代理")).toEqual({ running: 2 });
+    expect(isSubagentCompletedText("所有子代理已完成")).toBe(true);
+    expect(isSubagentCompletedText("3 個子代理已結束")).toBe(true);
+    expect(formatSubagentPillLabel({ running: 3 }, true, true)).toBe("3 個子代理執行中");
+    expect(formatSubagentPillLabel({ running: 2, total: 4 }, true, true)).toBe("2/4 個子代理執行中");
+    expect(formatSubagentPillLabel({ running: 2 }, true, false)).toBe("2 个子代理运行中");
+  });
 });

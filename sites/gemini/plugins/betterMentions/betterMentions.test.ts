@@ -1266,4 +1266,12 @@ test("betterMentions places .ggpp-bm-hidden-bar at bottom of #at-mentions-v2-pan
     mkNode("span", "输入文字即可搜索更多内容"),
   ]);
   expect(extractSearchHintLabel(nativeHintZh)).toBe("输入文字即可搜索更多内容");
+
+  // 3) Neon Island bare <span aria-hidden="true"> placeholder ligatures (e.g. check_box_outline_blank / extension) are detected as missing icon slots
+  const neonPlaceholderSlot = mkNode("span", "check_box_outline_blank", [], { "aria-hidden": "true" });
+  neonPlaceholderSlot.querySelectorAll = () => [];
+  const neonCustomLigatureSlot = mkNode("span", "terminal", [], { "aria-hidden": "true" });
+  neonCustomLigatureSlot.querySelectorAll = () => [];
+  expect(isMissingIconSlot(neonPlaceholderSlot)).toBe(true);
+  expect(isMissingIconSlot(neonCustomLigatureSlot)).toBe(false);
 });

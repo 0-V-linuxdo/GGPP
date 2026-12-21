@@ -30,6 +30,7 @@ export default definePlugin({
   tags: ["Navigation"],
   icon: I.scroll,
   enabledByDefault: true,
+  liveSettings: true,
   updated: "2026-12-08",
   dependencies: ["gemini"],
   settings: {
@@ -48,7 +49,6 @@ export default definePlugin({
   },
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    const { showAssistant, jumpEffect } = ctx.settings;
     let items: Message[] = [];
     let current = -1;
     let currentEl: HTMLElement | null = null;
@@ -123,7 +123,7 @@ export default definePlugin({
 
     function collect(): Message[] {
       const all = gemini.messages();
-      items = filterNavMessages(all, { showAssistant, generating: gemini.isGenerating() });
+      items = filterNavMessages(all, { showAssistant: ctx.settings.showAssistant, generating: gemini.isGenerating() });
       return all;
     }
 
@@ -334,11 +334,11 @@ export default definePlugin({
     }
 
     function flash(el: HTMLElement) {
-      if (jumpEffect === "none") return;
+      if (ctx.settings.jumpEffect === "none") return;
       const target = el.querySelector<HTMLElement>(".user-query-bubble-with-background, [data-testid='user-prompt-bubble'], .markdown-main-panel, [data-model-response-turn-id]") ?? el;
       target.classList.add("ggpp-nav-flash");
       const ms = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1000 : 2000;
-      setTimeout(() => target.classList.remove("ggpp-nav-flash"), ms);
+      ctx.setTimeout(() => target.classList.remove("ggpp-nav-flash"), ms);
     }
 
     function jump(el: HTMLElement) {
@@ -360,8 +360,8 @@ export default definePlugin({
       };
       go();
       // Images and lazy content can shift layout right after the jump.
-      setTimeout(go, 120);
-      setTimeout(go, 400);
+      ctx.setTimeout(go, 120);
+      ctx.setTimeout(go, 400);
       flash(el);
     }
     const jumpIndex = (i: number) => items[i] && jump(items[i].el);
@@ -395,7 +395,7 @@ export default definePlugin({
     const scheduleRender = () => {
       if (pendingRender) return;
       pendingRender = true;
-      setTimeout(() => {
+      ctx.setTimeout(() => {
         pendingRender = false;
         render();
         track();
@@ -405,7 +405,8 @@ export default definePlugin({
       document.documentElement.classList.remove("ggpp-immersive-open");
       document.body?.classList.remove("ggpp-immersive-open");
     });
-    ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => (scheduleRender(), scheduleRender)));
+    ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}, ${gemini.SEL.conversationTurn}, ${IMMERSIVE_HOST_SELECTOR}, ${CANVAS_WINDOW_SELECTOR}, ${FOREIGN_TIMELINE_SELECTOR}`, () => { scheduleRender(); return scheduleRender; }));
+    ctx.on("settings:betterNavigator", scheduleRender);
     ctx.on("gemini:route", () => {
       current = -1;
       currentEl = null;
@@ -413,7 +414,7 @@ export default definePlugin({
       scheduleRender();
     });
     ctx.on("gemini:generating", scheduleRender);
-    ctx.on("gemini:response-end", () => setTimeout(() => { render(); track(); }, 300));
+    ctx.on("gemini:response-end", () => ctx.setTimeout(() => { render(); track(); }, 300));
     let trackRaf = false;
     const scheduleTrack = () => {
       if (trackRaf) return;

@@ -38,6 +38,7 @@ export default definePlugin({
     let themes = await ctx.data.get<Theme[]>("themes", []);
     const styles = new Map<string, HTMLStyleElement>();
     const save = () => ctx.data.set("themes", themes);
+    let alive = true;
 
     async function apply(t: Theme) {
       let style = styles.get(t.id);
@@ -54,14 +55,17 @@ export default definePlugin({
       else if (t.url) {
         try {
           const css = await fetchText(t.url);
-          if (themes.find((x) => x.id === t.id)?.enabled) style.textContent = css;
+          if (alive && themes.find((x) => x.id === t.id)?.enabled) style.textContent = css;
         } catch (e) {
           ctx.log.warn(`Failed to load theme "${t.name}"`, e);
         }
       }
     }
     themes.forEach((t) => void apply(t));
-    ctx.cleanup(() => styles.clear());
+    ctx.cleanup(() => {
+      alive = false;
+      styles.clear();
+    });
 
     function remove(t: Theme) {
       styles.get(t.id)?.remove();
@@ -134,7 +138,7 @@ export default definePlugin({
       });
       function submit() {
         const m2 = meta(css);
-        if (existing) Object.assign(existing, { name: name.value.trim(), css, description: m2.description });
+        if (existing) Object.assign(existing, { name: name.value.trim(), author: m2.author || existing.author, css, description: m2.description });
         else themes.push({ id: uid("local"), name: name.value.trim(), author: m2.author || "Local", description: m2.description, enabled: false, css });
         void save();
         if (existing) void apply(existing);

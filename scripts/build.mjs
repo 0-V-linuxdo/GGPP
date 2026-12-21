@@ -103,8 +103,8 @@ function main() {
     const alt = existsSync(built) ? built : join(OUT, "GGPP.user.js");
     if (existsSync(alt)) {
       cpSync(alt, join(root, "dist", "GGPP.user.js"));
-      // Prefer prod name
-      if (existsSync(join(OUT, "GGPP.user.js"))) cpSync(join(OUT, "GGPP.user.js"), join(root, "dist", "GGPP.user.js"));
+      // Prefer prod name when building prod
+      if (!isDev && existsSync(join(OUT, "GGPP.user.js"))) cpSync(join(OUT, "GGPP.user.js"), join(root, "dist", "GGPP.user.js"));
     }
     console.log(`GG++ userscript → ${OUT} (and dist/GGPP.user.js)`);
   } finally {

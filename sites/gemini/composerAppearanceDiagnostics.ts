@@ -393,7 +393,7 @@ export function collectComposerAppearanceDiagnostics(
             return (
               box.querySelector?.(SEL_VOICE_CONTAINER) ??
               box.querySelector?.(SEL_VOICE_CONTROL) ??
-              box.querySelector?.("button[aria-label='Dictate']") ??
+              box.querySelector?.("button[aria-label*='Dictate' i], button[aria-label*='Microphone' i], button[aria-label*='语音'], button[aria-label*='語音'], button[aria-label*='听写'], button[aria-label*='聽寫'], button[aria-label*='麦克风'], button[aria-label*='麥克風']") ??
               null
             );
           case "buttonsWrapper":
@@ -407,7 +407,7 @@ export function collectComposerAppearanceDiagnostics(
             if (mark) return mark;
             const wrap = box.querySelector?.(SEL_SEND_CONTAINER) ?? null;
             if (wrap?.querySelector?.(SEL_STOP_MARK)) return wrap;
-            return box.querySelector?.("button[data-test-id='stop-button']") ?? null;
+            return box.querySelector?.("button[data-test-id='stop-button'], button[data-testid='stop-button']") ?? null;
           }
           case "submit": {
             const wrap = box.querySelector?.(SEL_SEND_CONTAINER) ?? null;

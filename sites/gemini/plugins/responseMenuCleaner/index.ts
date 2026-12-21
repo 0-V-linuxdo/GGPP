@@ -667,7 +667,7 @@ export default definePlugin({
       if (!target || target.closest(NON_RESPONSE_BAR_ANCESTOR_SEL)) return;
       const btn = target.closest<HTMLElement>("button, [role='button'], gem-icon-button");
       if (!btn) return;
-      const bar = btn.closest<HTMLElement>("message-actions, [data-testid='chat-response-action-bar'], .response-actions");
+      const bar = btn.closest<HTMLElement>("message-actions, [data-testid='chat-response-action-bar'], .ggpp-fallback-action-bar, .response-actions");
       const owner =
         btn.closest<HTMLElement>("model-response, [data-test-id='model-response'], [data-testid='model-response']") ??
         (bar ? resolveResponseOwnerForBar(bar) : null);
@@ -874,7 +874,13 @@ export default definePlugin({
         if (rowSet.has(child) || child.classList.contains("ggpp-rmc-moved-item") || isResponseDividerElement(child)) {
           continue;
         }
-        const text = normalizeResponseMenuLabel(child.textContent ?? "");
+        let rawFooter = child.textContent ?? "";
+        if (typeof child.cloneNode === "function" && child.querySelector?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings']")) {
+          const clone = child.cloneNode(true) as HTMLElement;
+          clone.querySelectorAll?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings']").forEach((n) => n.remove());
+          rawFooter = clone.textContent ?? "";
+        }
+        const text = normalizeResponseMenuLabel(rawFooter);
         if (!text || !MODEL_FOOTER_RE.test(text)) continue;
         const hidden = shouldHideResponseItem(text, enabledKeys, customHidden, {
           testId: extractTestId(child),
@@ -1106,8 +1112,9 @@ export default definePlugin({
       }
     });
 
-    if (document.body) {
-      mo.observe(document.body, {
+    const rmcObserveRoot = document.body ?? document.documentElement;
+    if (rmcObserveRoot) {
+      mo.observe(rmcObserveRoot, {
         childList: true,
         subtree: true,
         attributes: true,

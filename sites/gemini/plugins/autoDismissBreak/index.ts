@@ -12,6 +12,7 @@ export default definePlugin({
   tags: ["Declutter"],
   icon: I.clock,
   enabledByDefault: true,
+  liveSettings: true,
   updated: "2026-12-03",
   settings: {
     delay: {

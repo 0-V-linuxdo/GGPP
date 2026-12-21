@@ -248,7 +248,12 @@ export default definePlugin({
     // Voyager HL: Google /u/N path slot only — NOT Firefox Multi-Account Container id.
     // GM storage (ctx.data) may be shared across containers in one profile; never show a
     // persisted reading as live truth until this page session verifies via capture/replay/DOM.
-    const slotOf = () => location.pathname.match(/^\/u\/(\d+)/)?.[1] ?? "0";
+    const slotOf = () => {
+      const fromPath = location.pathname.match(/^\/u\/(\d+)/)?.[1];
+      if (fromPath !== undefined) return fromPath;
+      const authuser = new URLSearchParams(location.search).get("authuser")?.trim() ?? "";
+      return /^\d+$/.test(authuser) ? authuser : "0";
+    };
     const usageKey = () => `usage:${slotOf()}`;
     const belongsHere = (u: Usage | null | undefined) =>
       !u || !u.accountKey || u.accountKey === accountKeyFromPath();
@@ -327,8 +332,8 @@ export default definePlugin({
         ...(stale() ? [staleHint(lang)] : []),
       ];
     };
-    // Daily log of the weekly limit, kept per Google account slot (/u/N).
-    const statsKey = () => `stats:${location.pathname.match(/^\/u\/(\d+)/)?.[1] ?? "0"}`;
+    // Daily log of the weekly limit, kept per Google account slot (/u/N or ?authuser=N).
+    const statsKey = () => `stats:${slotOf()}`;
     let log = await ctx.data.get<Log>(statsKey(), []);
     const todayDelta = (): number | undefined => {
       if (!ctx.settings.usageStats) return undefined;
@@ -942,6 +947,7 @@ export default definePlugin({
       void key;
     });
 
+    ctx.on("gemini:route", () => void onAccountMaybeChanged());
     document.addEventListener("visibilitychange", () => !document.hidden && void refresh(), { signal: ctx.signal });
     ctx.setInterval(() => {
       void onAccountMaybeChanged();

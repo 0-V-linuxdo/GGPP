@@ -29,6 +29,7 @@ export const TEMP_CHAT_SCOPE_SEL = [
   "[data-test-id='side-nav']",
   "top-bar-actions",
   "[data-testid='chat-mobile-header']",
+  "[data-header-mode] > div > div:has(+ :is([data-testid='chat-split-layout'], [data-test-id='chat-split-layout']))",
   "[data-chat-island-root]",
   "header",
 ].join(", ");
@@ -117,7 +118,13 @@ function extractCandidateLabels(el: Element): string[] {
     const v = normalizeText(el.getAttribute?.(attr));
     if (v) out.push(v);
   }
-  const text = normalizeText(el.textContent);
+  let rawText = el.textContent;
+  if (typeof el.cloneNode === "function" && el.querySelector?.(ICON_SEL)) {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.(ICON_SEL).forEach((n) => n.remove());
+    rawText = clone.textContent;
+  }
+  const text = normalizeText(rawText);
   if (text) out.push(text);
   return out;
 }
@@ -195,13 +202,38 @@ export default definePlugin({
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     let doneFor = "";
+    let attemptsForHref = "";
+    let attempts = 0;
     const tryEnable = () => {
       const r = gemini.route();
       if (!r.isHome || doneFor === r.href) return;
       const btn = findTempChatButton(document);
       if (!btn) return;
-      doneFor = r.href;
-      if (!isTempChatAlreadyOn(btn, document)) btn.click();
+      if (isTempChatAlreadyOn(btn, document)) {
+        doneFor = r.href;
+        return;
+      }
+      if (attemptsForHref !== r.href) {
+        attemptsForHref = r.href;
+        attempts = 0;
+      }
+      if (attempts >= 3) {
+        doneFor = r.href;
+        return;
+      }
+      attempts++;
+      btn.click();
+      if (isTempChatAlreadyOn(btn, document)) {
+        doneFor = r.href;
+      } else {
+        ctx.setTimeout(() => {
+          if (gemini.route().href !== r.href) return;
+          const curBtn = findTempChatButton(document);
+          if (curBtn && isTempChatAlreadyOn(curBtn, document)) {
+            doneFor = r.href;
+          }
+        }, 200);
+      }
     };
     ctx.cleanup(gemini.watch(TEMP_CHAT_WATCH_SEL, () => void ctx.setTimeout(tryEnable, 150)));
     ctx.setTimeout(tryEnable, 150);

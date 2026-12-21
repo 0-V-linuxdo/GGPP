@@ -1,3 +1,5 @@
+import { normalizeConversationId, sameConversationId } from "./generationState";
+
 const BAD_TITLES =
   /^(gemini|google gemini|new chat|recent|chats?|history|新[对對][话話]|新的[对對][话話]|最近|(?:最近|近期)[对對][话話]|[历歷]史[记記][录錄]|[记記][录錄])$/i;
 
@@ -28,7 +30,7 @@ export interface SidebarSelectorSet {
 export function extractConversationIdFromHref(href: string | null | undefined): string | null {
   if (!href) return null;
   const m = String(href).match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i);
-  return m ? m[1] : null;
+  return m ? normalizeConversationId(m[1]) : null;
 }
 
 export function readSidebarConversations(
@@ -42,10 +44,9 @@ export function readSidebarConversations(
     const link = row.querySelector<HTMLAnchorElement>(sel.conversationLink);
     const id =
       extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href) ??
-      ((link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id") ?? "")
-        .trim()
-        .replace(/^c_/i, "") ||
-        null);
+      normalizeConversationId(
+        link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id"),
+      );
     if (!id) continue;
     const rawTitle =
       row.querySelector(sel.conversationTitle)?.textContent?.trim() ||
@@ -75,7 +76,8 @@ export function reconcileCachedConversations<T extends { title: string }>(
   } = opts;
 
   for (const id of snapshot.byId.keys()) {
-    seenIds.add(id);
+    const norm = normalizeConversationId(id) ?? id;
+    seenIds.add(norm);
   }
 
   // Only prune when the sidebar is mounted and either we have the full unpaginated
@@ -92,8 +94,9 @@ export function reconcileCachedConversations<T extends { title: string }>(
       out.push(item);
       continue;
     }
+    const normId = normalizeConversationId(id) ?? id;
 
-    const sidebarTitle = snapshot.byId.get(id);
+    const sidebarTitle = snapshot.byId.get(normId) ?? snapshot.byId.get(id);
     if (sidebarTitle !== undefined) {
       if (sidebarTitle && !BAD_TITLES.test(sidebarTitle) && sidebarTitle !== item.title) {
         out.push({ ...item, title: sidebarTitle });
@@ -107,10 +110,11 @@ export function reconcileCachedConversations<T extends { title: string }>(
     // Missing from sidebar: prune if confirmed removed and not the active open chat.
     const confirmedRemoved =
       snapshot.hasSidenav &&
-      id !== currentConversationId &&
-      (seenIds.has(id) || canPruneUnseen);
+      !sameConversationId(normId, currentConversationId) &&
+      (seenIds.has(normId) || seenIds.has(id) || canPruneUnseen);
 
     if (confirmedRemoved) {
+      seenIds.delete(normId);
       seenIds.delete(id);
       changed = true;
       continue;

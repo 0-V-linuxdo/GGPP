@@ -38,7 +38,8 @@ export default definePlugin({
     const rawUrl = /^(https:|data:image\/)/.test(avatarUrl.trim()) ? avatarUrl.trim() : "";
     let url = rawUrl && isCspAllowedGeminiImageUrl(rawUrl) ? rawUrl : "";
     const AVATAR_BOX = `${gemini.SEL.accountFooter} :is(.mavatar-container, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:first-child)`;
-    const AVATAR_IMG = `${AVATAR_BOX} img`;
+    const TOPBAR_AVATAR_IMG = `a.gb_C[href*='SignOutOptions'] img, a[href*='SignOutOptions'] img.gbii`;
+    const AVATAR_IMG = `${AVATAR_BOX} img, ${TOPBAR_AVATAR_IMG}`;
     const USER_NAME = `${gemini.SEL.accountFooter} :is(.mavatar-user-name, :is(a[gem-open-account-menu], a[href*='SignOutOptions']) > div:nth-child(2) > span:first-child)`;
     let disposed = false;
     const syncAvatars = () => {
@@ -74,7 +75,8 @@ export default definePlugin({
 
     ctx.css(`
       ${AVATAR_BOX} { width: ${avatarSize}px !important; height: ${avatarSize}px !important; }
-      ${AVATAR_IMG} { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
+      ${AVATAR_BOX} img { width: 100% !important; height: 100% !important; object-fit: cover; border-radius: 50%; }
+      ${TOPBAR_AVATAR_IMG} { object-fit: cover; border-radius: 50%; }
       side-navigation-content[data-ggpp-sidenav-collapsed="1"] sidenav-mavatar-footer .mavatar-container,
       [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
       bard-sidenav[data-ggpp-sidenav-collapsed="1"] ${AVATAR_BOX},
@@ -96,18 +98,16 @@ export default definePlugin({
         };
         img.classList.add("ggpp-custom-avatar");
         swap();
-        img.addEventListener(
-          "error",
-          () => {
-            img.dataset.ggppFailed = "1";
-            (img as HTMLImageElement).src = original;
-          },
-          { once: true },
-        );
+        const onError = () => {
+          img.dataset.ggppFailed = "1";
+          (img as HTMLImageElement).src = original;
+        };
+        img.addEventListener("error", onError, { once: true });
         const mo = new MutationObserver(swap);
         mo.observe(img, { attributes: true, attributeFilter: ["src"] });
         return () => {
           mo.disconnect();
+          img.removeEventListener("error", onError);
           img.classList.remove("ggpp-custom-avatar");
           (img as HTMLImageElement).src = original;
         };

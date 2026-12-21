@@ -40,12 +40,12 @@ test("cleaner emits no CSS when all toggles are off", () => {
 
 test("cleaner collapses guarded single-child wrappers for upgrade, get-app, and empty promo greeting", () => {
   const upgradeCss = cleanerCss({ ...on, hidePromoGreeting: false, hideGetApp: false, hideBanners: false, hideLockedModels: false })[0];
-  expect(upgradeCss).toContain(":is(div, span):not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'])):has(> :is(");
+  expect(upgradeCss).toContain(":is(div, span):not(:is(user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-header-mode])):not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'])):has(> :is(");
   expect(upgradeCss).toContain("[data-test-id='desktop-upgrade-tier2-button']");
   expect(upgradeCss).toContain(":only-child)");
 
   const getAppCss = cleanerCss({ ...on, hideUpgrade: false, hidePromoGreeting: false, hideBanners: false, hideLockedModels: false })[0];
-  expect(getAppCss).toContain(":is(div, span):not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'])):has(> :is(desktop-get-app-button,");
+  expect(getAppCss).toContain(":is(div, span):not(:is(user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-header-mode])):not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'])):has(> :is(desktop-get-app-button,");
   expect(getAppCss).toContain(":only-child)");
 
   const promoCss = cleanerCss({ ...on, hideUpgrade: false, hideGetApp: false, hideBanners: false, hideLockedModels: false })[0];

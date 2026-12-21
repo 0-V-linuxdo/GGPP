@@ -10,6 +10,7 @@ import {
   hasLiveSteerOrPendingContinuation,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
+  normalizeConversationId,
   responseHasFinalChrome,
   rowShowsNativeSpinner,
   sameConversationId,
@@ -45,21 +46,21 @@ export const SEL = {
   responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'])",
   composer: ":is(input-container, [data-chat-composer-dock])",
   inputArea: ":is(input-area-v2 .input-area, input-area-v2, [data-chat-composer-dock] form)",
-  editor: ":is(rich-textarea:not(.edit-rich-textarea) .ql-editor[contenteditable='true'], [data-chat-composer-dock] [data-test-id='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-lexical-editor='true'][contenteditable='true'])",
+  editor: ":is(rich-textarea:not(.edit-rich-textarea) .ql-editor[contenteditable='true'], [data-chat-composer-dock] [data-test-id='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-testid='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-lexical-editor='true'][contenteditable='true'])",
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: ":is([data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'])",
   sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
   stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, [data-test-id='stop-button'], [data-testid='stop-button'], button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], [data-chat-composer-dock] button[aria-label^='Stop' i], [data-chat-composer-dock] button[aria-label*='Stop' i]:not([class*='ggpp-']), [data-chat-composer-dock] [role='button'][aria-label^='Stop' i], [data-chat-composer-dock] button:has([fonticon='stop'], [data-mat-icon-name='stop']), button[aria-label*='停止']:not([class*='ggpp-']), button[aria-label*='中止']:not([class*='ggpp-']))",
-  mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'], [data-chat-composer-dock] button[aria-label*='Microphone' i], [data-chat-composer-dock] button[aria-label*='语音输入'], [data-chat-composer-dock] button[aria-label*='語音輸入'], [data-chat-composer-dock] button:has([fonticon='mic'], [data-mat-icon-name='mic']))",
+  mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'], [data-chat-composer-dock] button[aria-label*='Dictate' i], [data-chat-composer-dock] button[aria-label*='Microphone' i], [data-chat-composer-dock] button[aria-label*='语音输入'], [data-chat-composer-dock] button[aria-label*='語音輸入'], [data-chat-composer-dock] button[aria-label*='听写'], [data-chat-composer-dock] button[aria-label*='聽寫'], [data-chat-composer-dock] button[aria-label*='麦克风'], [data-chat-composer-dock] button[aria-label*='麥克風'], [data-chat-composer-dock] button:has([fonticon='mic'], [data-mat-icon-name='mic']))",
   sidenav: ":is(side-navigation-content, [data-sidenav-island-root], bard-sidenav)",
-  sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], [data-testid='side-nav-close-button'], [data-test-id='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), [data-testid='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), button[aria-label='Open sidebar'], button[aria-label='Main menu'], button[aria-label='開啟側欄'], button[aria-label='關閉側欄'], button[aria-label='打开侧边栏'], button[aria-label='关闭侧边栏'], button[aria-label='打开侧栏'], button[aria-label='关闭侧栏'], button[aria-label='主選單'], button[aria-label='主菜单'])",
+  sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], [data-testid='side-nav-close-button'], [data-test-id='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), [data-testid='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), button[aria-label='Open sidebar'], button[aria-label='Main menu'], button[aria-label='開啟側欄'], button[aria-label='關閉側欄'], button[aria-label='收合側欄'], button[aria-label='展開側欄'], button[aria-label='打开侧边栏'], button[aria-label='关闭侧边栏'], button[aria-label='收起侧边栏'], button[aria-label='展开侧边栏'], button[aria-label='打开侧栏'], button[aria-label='关闭侧栏'], button[aria-label='主選單'], button[aria-label='主菜单'])",
   conversationRow: ":is(gem-nav-list-item[data-test-id='conversation'], [data-test-id='conversation'], [data-testid='conversation'])",
   conversationTitle: ":is(.title-text, [data-test-id='conversation-title'], [data-testid='conversation-title'])",
   conversationLink: ":is(a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/'], a[data-conversation-id])",
   rowMenuButton: ":is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'])",
   accountFooter: ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button'], > [data-testid='settings-and-help-button']), [data-sidenav-island-root] div:has(> a[gem-open-account-menu]))",
-  topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'], [data-header-mode] > div:has([data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'], [data-test-id='g1-dynamic-advanced-upsell-button']))",
+  topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'], [data-header-mode] > div > div:has(+ :is([data-testid='chat-split-layout'], [data-test-id='chat-split-layout'])), [data-header-mode] > div:not(:has([data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-chat-composer-dock])):has([data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'], [data-test-id='g1-dynamic-advanced-upsell-button'], [data-test-id='temp-chat-button'], [data-testid='temp-chat-button']))",
   conversationMenuButton: ":is(conversation-actions-icon, [data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'])",
   tempChatButton: ":is(gem-icon-button.temp-chat-button, temp-chat-button, [data-test-id='temp-chat-button'], [data-testid='temp-chat-button'], [data-test-id='temporary-chat-button'], [data-testid='temporary-chat-button'], [data-test-id*='temp-chat' i], [data-testid*='temp-chat' i], [data-test-id*='temporary-chat' i], [data-testid*='temporary-chat' i])",
   zeroState: ":is(modular-zero-state, zero-state-block-picker, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])), [data-chat-container]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])))",
@@ -118,7 +119,7 @@ function parseRoute(): Route {
   return {
     href: location.href,
     path,
-    conversationId: m ? m[1] : null,
+    conversationId: m ? normalizeConversationId(m[1]) : null,
     isHome: /^\/(app|gem\/[^/]+)?\/?$/.test(path),
   };
 }
@@ -173,7 +174,18 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
       ),
     )) {
       if ((c as HTMLElement).closest?.("[data-ggpp-silent-mask], [data-ggpp-own]")) continue;
-      if (c.children && c.children.length > 0) return true;
+      const tag = (c.tagName || "").toLowerCase();
+      if (tag === "button" || tag === "input" || c.getAttribute?.("role") === "button") continue;
+      if (!c.children || c.children.length === 0) continue;
+      const tid = `${c.getAttribute?.("data-test-id") ?? ""} ${c.getAttribute?.("data-testid") ?? ""}`;
+      if (/attachment/i.test(tid) && !/preview|chip|card|item|list/i.test(tid)) {
+        const onlyAddTrigger =
+          c.children.length === 1 &&
+          c.firstElementChild?.tagName?.toLowerCase() === "button" &&
+          !c.querySelector?.("img, video, audio, .file-preview-container, [data-test-id*='preview' i], [data-testid*='preview' i]");
+        if (onlyAddTrigger) continue;
+      }
+      return true;
     }
     const dock =
       (typeof scope.matches === "function" && scope.matches("[data-chat-composer-dock]")
@@ -570,14 +582,16 @@ export function extractCleanUserNodeText(el: Element | null | undefined, extraRe
 export function readableText(el: Element | null | undefined): string {
   const inner = (el as HTMLElement | null)?.innerText?.trim();
   if (inner) return inner;
+  const NOISE_SEL =
+    "script, style, mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [class*='ggpp-'], [id^='ggpp-']";
   if (
     el &&
     typeof el.cloneNode === "function" &&
     typeof (el as ParentNode).querySelector === "function" &&
-    (el as ParentNode).querySelector("script, style, [class*='ggpp-'], [id^='ggpp-']")
+    (el as ParentNode).querySelector(NOISE_SEL)
   ) {
     const clone = el.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll?.("script, style, [class*='ggpp-'], [id^='ggpp-']").forEach((n) => n.remove());
+    clone.querySelectorAll?.(NOISE_SEL).forEach((n) => n.remove());
     return clone.textContent?.trim() ?? "";
   }
   return el?.textContent?.trim() || "";
@@ -664,7 +678,7 @@ export function elementHasUserPromptContent(
     return true;
   }
   for (const c of userEl.querySelectorAll(
-    ".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i]",
+    ".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]",
   )) {
     if ((c.children?.length ?? 0) > 0) return true;
   }
@@ -691,8 +705,10 @@ export function isActionableSendButton(
   if (btn.matches?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']")) return false;
   if (btn.closest?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']")) return false;
   if (btn.querySelector?.("[fonticon='stop'], [data-mat-icon-name='stop']")) return false;
+  const hiddenGlyph = btn.querySelector?.(".lumi-symbols, span[aria-hidden='true']") as { textContent?: string | null } | null;
+  if (hiddenGlyph && /^stop(?:_circle|_rounded)?$/i.test((hiddenGlyph.textContent ?? "").trim())) return false;
   const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
-  if (/^(?:stop\b|停止)/i.test(aria)) return false;
+  if (/^(?:stop\b|停止|中止)/i.test(aria)) return false;
   return true;
 }
 
@@ -1357,7 +1373,10 @@ export default definePlugin({
     const knownSidebarConvIds = new Set<string>();
     const refreshKnownSidebarIds = () => {
       try {
-        for (const id of readSidebarConversations(document, SEL).byId.keys()) knownSidebarConvIds.add(id);
+        for (const id of readSidebarConversations(document, SEL).byId.keys()) {
+          const norm = normalizeConversationId(id);
+          if (norm) knownSidebarConvIds.add(norm);
+        }
       } catch {
         /* ignore in minimal test DOM */
       }
@@ -1442,17 +1461,18 @@ export default definePlugin({
       const prev = route;
       route = parseRoute();
       // A brand-new chat gets its id while the first reply streams (never when clicking an existing sidebar chat from /app).
+      const normRouteConvId = normalizeConversationId(route.conversationId);
       const isNewPromotion =
         prev.conversationId === null &&
-        !!route.conversationId &&
-        !knownSidebarConvIds.has(route.conversationId);
+        !!normRouteConvId &&
+        !knownSidebarConvIds.has(normRouteConvId);
       if (generating && generatingIn === null && isNewPromotion && isGenerating()) {
         generatingIn = route.conversationId;
         if (route.conversationId && generatingSince > 0) {
           startedAtByConv.set(route.conversationId, generatingSince);
         }
-      } else if (generating && prev.conversationId !== route.conversationId) {
-        if (generatingIn !== null && route.conversationId !== generatingIn) {
+      } else if (generating && !sameConversationId(prev.conversationId, route.conversationId)) {
+        if (generatingIn !== null && !sameConversationId(route.conversationId, generatingIn)) {
           leave();
           if (!isGenerating()) {
             clearTimeout(endTimer);
@@ -1475,7 +1495,7 @@ export default definePlugin({
           ctx.emit("gemini:generating", false);
         }
       }
-      if (route.conversationId) knownSidebarConvIds.add(route.conversationId);
+      if (normRouteConvId) knownSidebarConvIds.add(normRouteConvId);
       if (activeSilentShell && !activeSilentShell.isConnected) {
         releaseAllSilentTokens();
       }
@@ -2017,7 +2037,11 @@ export default definePlugin({
     const isInsideSeenMarkdownStream = (node: Node | null): boolean => {
       let cur: Element | null = node?.nodeType === 1 ? (node as Element) : node?.parentElement ?? null;
       while (cur) {
-        if (cur.classList?.contains("markdown") || cur.classList?.contains("markdown-main-panel")) {
+        if (
+          cur.classList?.contains("markdown") ||
+          cur.classList?.contains("markdown-main-panel") ||
+          cur.hasAttribute?.("data-model-response-turn-id")
+        ) {
           return true;
         }
         cur = cur.parentElement;
@@ -2504,7 +2528,7 @@ export default definePlugin({
           }
           if (delay < 480 || !hadContentAtSend || wipeAttempts >= 3) return;
           const curConvId = parseRoute().conversationId;
-          if (sentConvId && curConvId && curConvId !== sentConvId) return;
+          if (sentConvId && curConvId && !sameConversationId(curConvId, sentConvId)) return;
           const curEpoch = editorWriteEpochs.get(ed) ?? 0;
           if (ed === edAtSend ? curEpoch !== sentWriteEpoch : curEpoch > 0) return;
           const curUsers = contentUsers();
@@ -2725,10 +2749,9 @@ export default definePlugin({
         const link = row.querySelector<HTMLAnchorElement>(SEL.conversationLink);
         const id =
           extractConversationIdFromHref(link?.getAttribute("href") ?? link?.href) ??
-          ((link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id") ?? "")
-            .trim()
-            .replace(/^c_/i, "") ||
-            null);
+          normalizeConversationId(
+            link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id"),
+          );
         if (id) knownSidebarConvIds.add(id);
       }),
     );
@@ -3030,7 +3053,7 @@ export default definePlugin({
         });
         if (link) return link.click();
         if (/^(\/u\/\d+)?\/app\/?$/.test(target.pathname)) {
-          const newChat = q("[data-test-id='new-chat-button'] a, [data-test-id='new-chat-button'] button, [data-test-id='new-chat-button']");
+          const newChat = q("[data-test-id='new-chat-button'] a, [data-test-id='new-chat-button'] button, [data-test-id='new-chat-button'], [data-testid='new-chat-button']");
           if (newChat) return newChat.click();
         }
         location.assign(target.href);

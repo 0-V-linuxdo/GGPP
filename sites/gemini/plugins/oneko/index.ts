@@ -11,6 +11,7 @@ export default definePlugin({
   tags: ["Appearance"],
   icon: I.cat,
   updated: "2026-10-14",
+  liveSettings: true,
   settings: {
     speed: { type: "number", label: "Speed", default: 10, min: 4, max: 24, slider: true, unit: "px" },
   },
@@ -18,7 +19,11 @@ export default definePlugin({
     const cat = h("div", { id: "ggpp-oneko", "aria-hidden": "true" }, "🐈");
     const zz = h("span", { class: "ggpp-oneko-z" }, "💤");
     cat.append(zz);
-    document.body.append(cat);
+    const mountCat = () => (document.body ?? document.documentElement)?.append(cat);
+    mountCat();
+    if (!document.body) {
+      document.addEventListener("DOMContentLoaded", mountCat, { once: true, signal: ctx.signal });
+    }
     ctx.cleanup(() => cat.remove());
     ctx.css(`
       #ggpp-oneko { position: fixed; left: 0; top: 0; z-index: 2147482000; pointer-events: none; font-size: 26px; line-height: 1; width: 32px; height: 32px; text-align: center; image-rendering: pixelated; transition: transform .05s linear; }

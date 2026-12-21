@@ -49,6 +49,22 @@ const CHROME_LABELS = [
   "允許",
   "繼續",
   "思考完成",
+  "已完成思考",
+  "完成思考",
+  "思考過程",
+  "思考过程",
+  "顯示思路",
+  "隱藏思路",
+  "显示思路",
+  "隐藏思路",
+  "顯示思考",
+  "隱藏思考",
+  "显示思考",
+  "隐藏思考",
+  "展開思考",
+  "收合思考",
+  "展开思考",
+  "收起思考",
   "思考中",
   "等待你的输入",
   "等待您的输入",
@@ -212,7 +228,7 @@ export function isTopLevelMessageEl(el: NavEl | null | undefined): boolean {
   const parent = (el.parentElement ?? el.parentNode) as NavEl | null | undefined;
   if (parent && typeof parent.closest === "function") {
     try {
-      return !parent.closest("user-query, model-response, [data-test-id='user-query'], [data-test-id='model-response']");
+      return !parent.closest("user-query, model-response, [data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response']");
     } catch {
       /* parent walk */
     }
@@ -223,8 +239,9 @@ export function isTopLevelMessageEl(el: NavEl | null | undefined): boolean {
     seen.add(node);
     const tag = String(node.tagName || node.localName || "").toLowerCase();
     if (tag === "user-query" || tag === "model-response") return false;
-    const testId = typeof (node as { getAttribute?: (k: string) => string | null }).getAttribute === "function"
-      ? (node as { getAttribute: (k: string) => string | null }).getAttribute("data-test-id")
+    const getAttr = (node as { getAttribute?: (k: string) => string | null }).getAttribute;
+    const testId = typeof getAttr === "function"
+      ? (getAttr.call(node, "data-test-id") ?? getAttr.call(node, "data-testid"))
       : null;
     if (testId === "user-query" || testId === "model-response") return false;
     node = (node.parentElement ?? node.parentNode) as NavEl | null | undefined;

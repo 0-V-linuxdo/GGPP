@@ -290,12 +290,14 @@ export default definePlugin({
   async start(ctx) {
     ctx.css(CSS);
 
-    let quickHidden: string[] = Array.isArray(await ctx.data.get<string[]>("quickHidden", []))
-      ? (await ctx.data.get<string[]>("quickHidden", [])).map((s) => normalizeSettingsItemLabel(String(s)).toLowerCase()).filter(Boolean)
+    const initialQuickHidden = await ctx.data.get<string[]>("quickHidden", []);
+    let quickHidden: string[] = Array.isArray(initialQuickHidden)
+      ? initialQuickHidden.map((s) => normalizeSettingsItemLabel(String(s)).toLowerCase()).filter(Boolean)
       : [];
     let revealHidden = false;
     let mutating = false;
     let scheduled = false;
+    let scanRaf: number | null = null;
 
     const persistQuick = debounce(() => {
       void ctx.data.set("quickHidden", quickHidden);
@@ -720,7 +722,10 @@ export default definePlugin({
     function scheduleScan() {
       if (scheduled) return;
       scheduled = true;
-      requestAnimationFrame(scan);
+      scanRaf = requestAnimationFrame(() => {
+        scanRaf = null;
+        scan();
+      });
     }
 
     const isNoiseNode = (n: Node) =>
@@ -792,8 +797,9 @@ export default definePlugin({
         scheduleScan();
       }
     });
-    if (document.body) {
-      mo.observe(document.body, { childList: true, subtree: true });
+    const smcObserveRoot = document.body ?? document.documentElement;
+    if (smcObserveRoot) {
+      mo.observe(smcObserveRoot, { childList: true, subtree: true });
     }
     scheduleScan();
 
@@ -801,6 +807,10 @@ export default definePlugin({
 
     ctx.cleanup(() => {
       mo.disconnect();
+      if (scanRaf !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(scanRaf);
+        scanRaf = null;
+      }
       document.querySelectorAll(".ggpp-smc-hide-btn, .ggpp-smc-revealed-group, .ggpp-smc-footer").forEach((el) => el.remove());
       document
         .querySelectorAll(`.ggpp-smc-hidden, .ggpp-smc-row, .ggpp-smc-has-trail, [${SMC_HIDDEN_ATTR}], [${SMC_ROW_ATTR}], [${SMC_HAS_TRAIL_ATTR}], [data-ggpp-smc-ready]`)

@@ -206,4 +206,26 @@ describe("noShareLink Island UI menu detection and CSS rules", () => {
     expect(markShareMenuItems(menu as unknown as ParentNode)).toBe(1);
     expect(share1Row.getAttribute(NO_SHARE_ATTR)).toBe("1");
   });
+
+  test("strips leading ligatures without corrupting English words starting with 'Share' (e.g. Shared / Unshare)", () => {
+    const sharedLinksRow = new FakeEl("div", { role: "menuitem" }, [
+      new FakeEl("span", { "aria-hidden": "true" }, [], "link"),
+      new FakeEl("span", {}, [], "Shared links"),
+    ]);
+    const unshareRow = new FakeEl("div", { role: "menuitem" }, [
+      new FakeEl("span", { "aria-hidden": "true" }, [], "link_off"),
+      new FakeEl("span", {}, [], "Unshare"),
+    ]);
+    const concatCjkShareRow = new FakeEl(
+      "div",
+      { role: "menuitem" },
+      [new FakeEl("span", { "aria-hidden": "true" }, [], "share_1")],
+      "share_1分享對話",
+    );
+    const menu = new FakeEl("div", { role: "menu" }, [sharedLinksRow, unshareRow, concatCjkShareRow]);
+    expect(isShareMenuItem(sharedLinksRow as unknown as Element)).toBe(false);
+    expect(isShareMenuItem(unshareRow as unknown as Element)).toBe(false);
+    expect(isShareMenuItem(concatCjkShareRow as unknown as Element)).toBe(true);
+    expect(markShareMenuItems(menu as unknown as ParentNode)).toBe(1);
+  });
 });

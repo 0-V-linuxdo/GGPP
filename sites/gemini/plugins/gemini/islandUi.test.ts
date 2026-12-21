@@ -11,14 +11,33 @@ class FakeEl {
   parentElement: FakeEl | null = null;
   classList: { contains: (c: string) => boolean };
   isConnected = true;
-  textContent = "";
+  _text = "";
 
-  constructor(tag: string, attrs: Record<string, string> = {}, children: FakeEl[] = []) {
+  constructor(tag: string, attrs: Record<string, string> = {}, children: FakeEl[] = [], text = "") {
     this.tagName = tag.toUpperCase();
     this.attrs = { ...attrs };
+    this._text = text;
     const classes = new Set((attrs.class ?? "").split(/\s+/).filter(Boolean));
     this.classList = { contains: (c: string) => classes.has(c) };
     for (const ch of children) this.append(ch);
+  }
+
+  get textContent(): string {
+    return this._text + this.children.map((c) => c.textContent).join("");
+  }
+
+  set textContent(v: string) {
+    this._text = v;
+    this.children = [];
+  }
+
+  cloneNode(deep = false): FakeEl {
+    return new FakeEl(
+      this.tagName.toLowerCase(),
+      { ...this.attrs },
+      deep ? this.children.map((c) => c.cloneNode(true)) : [],
+      this._text,
+    );
   }
 
   get firstElementChild(): FakeEl | null {
@@ -193,5 +212,31 @@ describe("Gemini Neon React + StyleX Island UI adaptation", () => {
     expect(modeBtn.previousElementSibling).toBe(msBar);
     placeComposerChatBar(chatBar as unknown as HTMLElement, dock as unknown as HTMLElement, null);
     expect(trailing.children).toEqual([chatBar, msBar, modeBtn]);
+  });
+
+  test("SEL.topBar targets Neon Island 48px overlay header bar without matching full-viewport chat-split-layout wrapper", () => {
+    expect(SEL.topBar).toContain("[data-header-mode] > div > div:has(+ :is([data-testid='chat-split-layout'], [data-test-id='chat-split-layout']))");
+    expect(SEL.topBar).toContain(":not(:has([data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-chat-composer-dock]))");
+  });
+
+  test("isActionableSendButton rejects zh-TW 中止 and Neon Island bare <span aria-hidden='true'>stop</span> ligature buttons", () => {
+    const abortBtn = new FakeEl("button", { "aria-label": "中止回應" });
+    const bareLigatureStop = new FakeEl("button", { type: "button" }, [
+      new FakeEl("span", { "aria-hidden": "true" }, [], "stop"),
+    ]);
+    expect(isActionableSendButton(abortBtn)).toBe(false);
+    expect(isActionableSendButton(bareLigatureStop)).toBe(false);
+  });
+
+  test("findThinkingAnchor strips Neon Island bare <span aria-hidden='true'> icon ligatures on localized zh-TW header buttons", () => {
+    const zhTwHeaderBtn = new FakeEl("button", { type: "button" }, [
+      new FakeEl("span", { "aria-hidden": "true" }, [], "expand_more"),
+      new FakeEl("span", {}, [], "顯示思路"),
+    ]);
+    const resp = new FakeEl("section", { "data-testid": "model-response" }, [
+      new FakeEl("div", {}, [zhTwHeaderBtn]),
+    ]);
+    const host = findThinkingAnchor(resp as unknown as HTMLElement);
+    expect(host?.el).toBe(zhTwHeaderBtn as unknown as HTMLElement);
   });
 });

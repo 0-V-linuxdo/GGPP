@@ -216,6 +216,7 @@ const GGPP_ANCESTOR_STOP_TAGS = new Set([
   "HTML",
   "CHAT-APP",
   "CHAT-WINDOW",
+  "DECLARED-ROUTE-ISLAND-PAGE",
   "BARD-SIDENAV-CONTENT",
   "BARD-SIDENAV-CONTAINER",
 ]);
@@ -371,7 +372,7 @@ const ACTIVE_CONVERSATION_SEL =
   "user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-testid='latest-turn-exchange'], [data-testid='user-prompt-content'], [data-model-response-turn-id]";
 
 const KNOWN_RIGHT_PANEL_LABEL_RE =
-  /^(?:getting started|open side panel|close side panel|side panel|computer|open computer|show computer|view computer|hide computer|sandbox|virtual machine|plan|files|tasks|progress|workspace|activity|artifacts|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦|开始使用|開始使用|快速入门|快速入門|打开侧边面板|開啟側邊面板|侧边面板|側邊面板|计划|計劃|文件|檔案|任务|任務|进度|進度|工作区|工作區)$/i;
+  /^(?:getting started|open side panel|close side panel|side panel|computer|open computer|show computer|view computer|hide computer|sandbox|virtual machine|plan|files|tasks|progress|workspace|activity|artifacts|canvas|sources|电脑|電腦|计算机|計算機|打开电脑|開啟電腦|打開電腦|查看电脑|檢視電腦|查看電腦|隐藏电脑|隱藏電腦|开始使用|開始使用|快速入门|快速入門|打开侧边面板|開啟側邊面板|侧边面板|側邊面板|计划|計劃|文件|檔案|任务|任務|进度|進度|工作区|工作區|画布|畫布|来源|來源)$/i;
 
 function matchesKnownRightPanelLabel(btn: Element): boolean {
   const text = extractButtonVisibleText(btn);

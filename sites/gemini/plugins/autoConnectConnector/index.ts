@@ -53,7 +53,7 @@ const MENTION_HOST_OR_POPUP_SEL =
 
 const MO_SKIP_EDITOR_SEL = "[data-ggpp-silent-mask], [data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
 const MO_SKIP_COMPOSER_SEL = "input-container, input-area-v2, [data-chat-composer-dock]";
-const MO_MARKDOWN_STREAM_SEL = "message-content, .markdown, .markdown-main-panel";
+const MO_MARKDOWN_STREAM_SEL = "message-content, .markdown, .markdown-main-panel, [data-model-response-turn-id]";
 const CONNECTOR_STREAM_INTEREST_SEL =
   "button, [role='button'], [role='dialog'], [role='alertdialog'], dialog, mat-dialog-container, [data-at-mention-chip], [data-mention-name], [data-mention-tool-name], .query-mention-chip";
 
@@ -154,8 +154,8 @@ export function extractConnectorChipLabel(chip: Element): string {
 
   return (
     visibleFromChildren ||
-    dedupe(chip.textContent) ||
-    dedupe(chip.getAttribute?.("data-mention-name")) ||
+    dedupe(chip.textContent ?? "") ||
+    dedupe(chip.getAttribute?.("data-mention-name") ?? "") ||
     clean(chip.getAttribute?.("data-mention-tool-name"))
   );
 }

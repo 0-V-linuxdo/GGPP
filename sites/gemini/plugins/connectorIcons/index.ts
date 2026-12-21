@@ -1393,7 +1393,14 @@ export default definePlugin({
     }
 
     // Re-render icons automatically when Gemini switches between light and dark theme.
-    const themeMo = new MutationObserver(() => refreshIcons());
+    let lastObservedTheme = gemini.theme();
+    const syncThemeIcons = () => {
+      const nextTheme = gemini.theme();
+      if (nextTheme === lastObservedTheme) return;
+      lastObservedTheme = nextTheme;
+      refreshIcons();
+    };
+    const themeMo = new MutationObserver(syncThemeIcons);
     if (document.body) {
       themeMo.observe(document.body, { attributes: true, attributeFilter: ["class"] });
     }
@@ -1404,7 +1411,7 @@ export default definePlugin({
       });
     }
     const mql = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-    const onSchemeChange = () => refreshIcons();
+    const onSchemeChange = () => syncThemeIcons();
     mql?.addEventListener?.("change", onSchemeChange);
 
     ctx.cleanup(() => {

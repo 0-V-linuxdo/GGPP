@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { readableText, type GeminiApi, type ResponseEvent } from "../gemini";
+import { normalizeConversationId, sameConversationId } from "../gemini/generationState";
 import type { UiApi } from "../ui";
 
 /** Retry a reply that ended in an error, using Gemini's own retry control. */
@@ -41,6 +42,7 @@ export default definePlugin({
   tags: ["Messages"],
   icon: I.retry,
   updated: "2026-10-14",
+  liveSettings: true,
   dependencies: ["gemini", "ui"],
   settings: {
     maxRetries: { type: "number", label: "Maximum retries", description: "Maximum consecutive retries per conversation.", default: 3, min: 1, max: 10 },
@@ -55,9 +57,9 @@ export default definePlugin({
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       const curConvId = gemini.route().conversationId;
-      const sameActiveChat = curConvId === e.conversationId || e.conversationId === null;
+      const sameActiveChat = sameConversationId(curConvId, e.conversationId) || curConvId === e.conversationId || e.conversationId === null;
       if (sameActiveChat && gemini.isGenerating()) return;
-      const key = e.conversationId ?? "new";
+      const key = normalizeConversationId(e.conversationId) ?? e.conversationId ?? "new";
       if (!e.error) {
         counts.delete(key);
         return;
@@ -75,6 +77,7 @@ export default definePlugin({
       timer = setTimeout(() => {
         const curConvId = gemini.route().conversationId;
         const sameChat =
+          sameConversationId(curConvId, e.conversationId) ||
           curConvId === e.conversationId ||
           (e.conversationId === null && !!curConvId && gemini.qa(gemini.SEL.modelResponse).length <= 2);
         if (gemini.isGenerating() || !sameChat || !!gemini.editorText().trim()) return;

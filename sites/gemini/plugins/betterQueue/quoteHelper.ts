@@ -53,6 +53,7 @@ const IGNORED_ANCESTOR_SEL = [
   ".ql-editor",
   "[data-lexical-editor='true']",
   "[data-test-id='prompt-input']",
+  "[data-testid='prompt-input']",
   ".ggpp-q",
   ".ggpp-q-slot",
   ".ggpp-chatbar",
@@ -91,7 +92,7 @@ const CHROME_REMOVE_SEL = [
   "[data-mat-icon-name]",
 ].join(", ");
 
-const EDITOR_WRAPPER_SEL = "rich-textarea, .ql-editor, input-area-v2, [data-lexical-editor='true'], [data-test-id='prompt-input']";
+const EDITOR_WRAPPER_SEL = "rich-textarea, .ql-editor, input-area-v2, [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input']";
 const TOP_LEVEL_TAGS = new Set(["BODY", "HTML", "MAIN", "APP-ROOT"]);
 const QUOTE_ICON_RE = /^(?:subdirectory_arrow_right|format_quote|reply)$/i;
 const CLOSE_LIGATURE_RE = /^(?:close|clear|cancel)$/i;

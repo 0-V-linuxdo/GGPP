@@ -18,7 +18,12 @@ interface Account {
   seen: number;
 }
 
-const slotOf = () => Number(location.pathname.match(/^\/u\/(\d+)/)?.[1] ?? 0);
+const slotOf = () => {
+  const fromPath = location.pathname.match(/^\/u\/(\d+)/)?.[1];
+  if (fromPath !== undefined) return Number(fromPath);
+  const authuser = new URLSearchParams(location.search).get("authuser")?.trim() ?? "";
+  return /^\d+$/.test(authuser) ? Number(authuser) : 0;
+};
 
 const ACCOUNT_LINK_VARIANTS = [
   "a[aria-label^='Google Account']",
@@ -74,11 +79,20 @@ export default definePlugin({
     const ui = ctx.use<UiApi>("ui");
     let accounts = await ctx.data.get<Account[]>("accounts", []);
 
-    // Learn the account shown at this slot from the side panel's account link.
+    // Learn the account shown at this slot from the side panel's and top-bar's account links.
     const accountLinkSelector = buildAccountLinkSelector(gemini.SEL.accountFooter);
     const learn = () => {
-      const link = gemini.q<HTMLAnchorElement>(accountLinkSelector);
-      const info = extractAccountFromLink(link);
+      const links = gemini.qa<HTMLAnchorElement>(accountLinkSelector);
+      let info: { name: string; email: string; avatar: string } | null = null;
+      for (const link of links) {
+        const candidate = extractAccountFromLink(link);
+        if (!candidate) continue;
+        if (!info) {
+          info = { ...candidate };
+        } else if (!info.avatar && candidate.avatar && candidate.email.toLowerCase() === info.email.toLowerCase()) {
+          info.avatar = candidate.avatar;
+        }
+      }
       if (!info) return;
       const slot = slotOf();
       const next: Account = { slot, name: info.name, email: info.email, avatar: info.avatar, seen: Date.now() };
@@ -89,14 +103,17 @@ export default definePlugin({
     };
     ctx.cleanup(
       gemini.watch(
-        `${gemini.SEL.accountFooter}, [data-sidenav-island-root] a[href*='SignOutOptions'], [data-sidenav-island-root] a[gem-open-account-menu], [data-test-id='side-nav'] a[href*='SignOutOptions'], a[gem-open-account-menu]`,
-        () => void setTimeout(learn, 500),
+        `${gemini.SEL.accountFooter}, [data-sidenav-island-root] a[href*='SignOutOptions'], [data-sidenav-island-root] a[gem-open-account-menu], [data-test-id='side-nav'] a[href*='SignOutOptions'], a[gem-open-account-menu], a.gb_C[href*='SignOutOptions'], a[href*='SignOutOptions'][aria-label]`,
+        () => void ctx.setTimeout(learn, 500),
       ),
     );
 
     const go = (slot: number) => {
       const rest = location.pathname.replace(/^\/u\/\d+/, "").replace(/^\/app\/.*/, "/app");
-      location.assign(`/u/${slot}${rest || "/app"}`);
+      const params = new URLSearchParams(location.search);
+      params.delete("authuser");
+      const query = params.toString();
+      location.assign(`/u/${slot}${rest || "/app"}${query ? `?${query}` : ""}${location.hash || ""}`);
     };
 
     function open() {

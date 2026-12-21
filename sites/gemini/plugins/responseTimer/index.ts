@@ -50,7 +50,7 @@ export const THINKING_HEADER_SELECTORS = [
 ] as const;
 
 export const THINKING_LABEL_RE =
-  /^(?:thinking|thought|show thinking|hide thinking|finished thinking|思考|正在思考|思考过程|思考中|推理)/i;
+  /^(?:thinking|thought|show thinking|hide thinking|finished thinking|思考|正在思考|思考过程|思考過程|思考中|推理|显示思路|隐藏思路|顯示思路|隱藏思路|显示思考|隐藏思考|顯示思考|隱藏思考|已完成思考|完成思考|思考完成)/i;
 
 export const FALLBACK_HEADER_SELECTORS = [
   ".response-header",
@@ -103,9 +103,17 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
     try {
       const anchorExcludeSel =
         "user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, pre, code, blockquote, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer";
+      const iconNoiseSel =
+        "mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded";
       for (const el of root.querySelectorAll<HTMLElement>("button, [role='button']")) {
         if (el.closest?.(anchorExcludeSel)) continue;
-        const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+        let rawText = el.textContent ?? "";
+        if (typeof el.cloneNode === "function" && el.querySelector?.(iconNoiseSel)) {
+          const clone = el.cloneNode(true) as HTMLElement;
+          clone.querySelectorAll?.(iconNoiseSel).forEach((n) => n.remove());
+          rawText = clone.textContent ?? "";
+        }
+        const text = rawText.replace(/\s+/g, " ").trim();
         if (text && text.length <= 80 && THINKING_LABEL_RE.test(text)) {
           return { el, mode: "after", isThinking: true };
         }
@@ -954,7 +962,7 @@ export default definePlugin({
 
     const finishTimer = (ev?: ResponseEvent) => {
       const currentKey = bucketOf(gemini.route().conversationId);
-      const evKey = ev?.conversationId ? ev.conversationId : currentKey;
+      const evKey = ev?.conversationId ? bucketOf(ev.conversationId) : currentKey;
       if (!ev?.error && !ev?.interrupted && evKey === currentKey && gemini.isGenerating()) {
         if (!active) {
           startTimer({
@@ -973,7 +981,7 @@ export default definePlugin({
 
       if (!active) {
         if (ev?.conversationId && isValidDurationMs(ev.duration)) {
-          pendingCompletedByConv.set(ev.conversationId, ev.duration);
+          pendingCompletedByConv.set(bucketOf(ev.conversationId), ev.duration);
         }
         return;
       }
@@ -1070,7 +1078,7 @@ export default definePlugin({
       (e: MouseEvent) => {
         const t = eventElement(e.target);
         const btn = t?.closest?.<HTMLElement>(
-          `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送']`,
+          `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交']`,
         );
         if (btn && !btn.className?.toString().includes("ggpp-") && isActionableSendButton(btn)) markSendStart();
       },
@@ -1193,7 +1201,8 @@ export default definePlugin({
     });
     ctx.on("gemini:route", (payload?: { route?: Route; prev?: Route }) => {
       const prevId = payload?.prev?.conversationId;
-      const nextId = payload?.route?.conversationId ?? gemini.route().conversationId;
+      const rawNextId = payload?.route?.conversationId ?? gemini.route().conversationId;
+      const nextId = rawNextId ? bucketOf(rawNextId) : null;
 
       // Brand-new chat created from /app adopts its server-assigned conversationId without losing its timer.
       if (prevId === null && nextId && !knownSidebarIds.has(nextId)) {

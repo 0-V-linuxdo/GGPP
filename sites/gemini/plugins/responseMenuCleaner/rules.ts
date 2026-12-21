@@ -278,7 +278,12 @@ export function extractFontIcon(el: ElementLike): string {
   if (direct) return direct.trim().toLowerCase();
   const iconEl = el.querySelector?.("[fonticon], [data-mat-icon-name]");
   const val = iconEl?.getAttribute?.("fonticon") || iconEl?.getAttribute?.("data-mat-icon-name");
-  return val ? val.trim().toLowerCase() : "";
+  if (val) return val.trim().toLowerCase();
+  const ligatureEl = el.querySelector?.(
+    ".lumi-symbols, .google-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, span[aria-hidden='true'], [style*='font-variation-settings']",
+  );
+  const lig = (ligatureEl?.textContent ?? "").trim().toLowerCase();
+  return /^[a-z][a-z0-9_]{1,40}$/.test(lig) ? lig : "";
 }
 
 /** Never allow hiding GG++'s own injected items or moved proxy items. */
@@ -463,7 +468,14 @@ export function countVisibleResponseMenuItems(
   const children = contentRoot.children ? Array.from(contentRoot.children) : [];
   for (const child of children) {
     if (isElementHidden(child, hiddenClass) || isResponseDividerElement(child)) continue;
-    const text = normalizeResponseMenuLabel(child.textContent ?? "");
+    let rawChild = child.textContent ?? "";
+    const cloneable = child as unknown as { cloneNode?: (deep?: boolean) => HTMLElement; querySelector?: (s: string) => unknown };
+    if (typeof cloneable.cloneNode === "function" && cloneable.querySelector?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings']")) {
+      const clone = cloneable.cloneNode(true);
+      clone.querySelectorAll?.("mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings']").forEach((n) => n.remove());
+      rawChild = clone.textContent ?? "";
+    }
+    const text = normalizeResponseMenuLabel(rawChild);
     if (text && MODEL_FOOTER_RE.test(text)) visible++;
   }
   return visible;

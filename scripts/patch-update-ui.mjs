@@ -32,6 +32,19 @@ export function getUpdateUiStrings(lang) {
       (typeof navigator !== "undefined" && navigator.language) ??
       "en",
   ).trim();
+  const zhHant = /^zh-(?:tw|hk|mo|hant)\b/i.test(raw);
+  if (zhHant) {
+    return {
+      updatedTitle: (name) => `${name} 已更新`,
+      updatedFrom: (from) => `已從 v${from} 更新。`,
+      moreChanges: (n) => `另有 ${n} 項更新`,
+      idleHint: "懸停可暫停",
+      pausedHint: "已暫停自動關閉",
+      viewDetails: "查看詳情 →",
+      changelogTitle: (from) => `v${from} 之後的更新內容`,
+      closeLabel: "關閉",
+    };
+  }
   const zh = /^zh\b/i.test(raw);
   if (zh) {
     return {
@@ -83,6 +96,17 @@ const UPDATE_I18N_HELPER = `function getUpdateUiStrings() {
         (typeof navigator !== "undefined" && navigator.language) ||
         "en"
     ).trim();
+    if (/^zh-(?:tw|hk|mo|hant)\\b/i.test(raw)) {
+        return {
+            updatedTitle: name => \`\${name} 已更新\`,
+            updatedFrom: from => \`已從 v\${from} 更新。\`,
+            moreChanges: n => \`另有 \${n} 項更新\`,
+            idleHint: "懸停可暫停",
+            pausedHint: "已暫停自動關閉",
+            viewDetails: "查看詳情 →",
+            changelogTitle: from => \`v\${from} 之後的更新內容\`,
+        };
+    }
     if (/^zh\\b/i.test(raw)) {
         return {
             updatedTitle: name => \`\${name} 已更新\`,
@@ -175,7 +199,8 @@ const NOTIFY_HOST_OLD = `function NotifyHost() {
 const NOTIFY_HOST_NEW = `function NotifyHost() {
     useSubscription(subscribeNotifications);
     if (!shown.length) return null;
-    const isZh = typeof document !== "undefined" && /^zh\\b/i.test(String(document.documentElement?.lang || navigator?.language || ""));
+    const rawLang = typeof document !== "undefined" ? String(document.documentElement?.lang || navigator?.language || "") : "";
+    const closeAria = /^zh-(?:tw|hk|mo|hant)\\b/i.test(rawLang) ? "關閉" : /^zh\\b/i.test(rawLang) ? "关闭" : "Close";
     return h("div", { className: "uspp-notify-stack" }, shown.map(n => h("div", {
         key: n.id, className: "uspp-notify", "data-type": n.type, role: "status",
         "data-clickable": n.onClick ? "" : undefined,
@@ -187,7 +212,7 @@ const NOTIFY_HOST_NEW = `function NotifyHost() {
     h("div", { className: "uspp-notify-head" },
         n.icon && h("div", { className: "uspp-notify-icon" }, typeof n.icon === "function" ? h(n.icon, { size: 5 }) : n.icon),
         h("div", { className: "uspp-notify-title" }, n.title),
-        h("button", { type: "button", className: "uspp-btn uspp-btn-icon uspp-notify-close", "aria-label": isZh ? "关闭" : "Close", onClick: e => { e.stopPropagation(); n.close ? n.close() : (shown = shown.filter(x => x !== n), emit()); } }, h(CloseIcon, { size: 3.5 }))),
+        h("button", { type: "button", className: "uspp-btn uspp-btn-icon uspp-notify-close", "aria-label": closeAria, onClick: e => { e.stopPropagation(); n.close ? n.close() : (shown = shown.filter(x => x !== n), emit()); } }, h(CloseIcon, { size: 3.5 }))),
     n.body && h("div", { className: "uspp-notify-body" }, n.body),
     n.duration > 0 && h("div", { className: "uspp-notify-progress", style: { animationDuration: \`\${n.duration}ms\` } }))));
 }`;

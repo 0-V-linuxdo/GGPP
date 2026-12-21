@@ -28,6 +28,7 @@ import {
   isActionableSendButton,
   type GeminiApi,
 } from "../gemini";
+import { normalizeConversationId } from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
 import { computeNativeTooltipPosition } from "../ui/nativeTooltip";
@@ -640,8 +641,12 @@ export default definePlugin({
       syncPausedButtonState();
     };
 
-    const keyFor = () => gemini.route().conversationId ?? "new";
-    const selectedFor = (key: string) => normalizeConnectorList(assigned[key]);
+    const keyFor = () => {
+      const raw = gemini.route().conversationId;
+      return normalizeConversationId(raw) ?? raw ?? "new";
+    };
+    const selectedFor = (key: string) =>
+      normalizeConnectorList(assigned[key] ?? (key !== "new" ? assigned[`c_${key}`] : undefined));
 
     // ---------- hover icon preview above chatBar button ----------
 
@@ -709,7 +714,11 @@ export default definePlugin({
           h(
             "span",
             { class: "ggpp-ac-preview-paused-tag" },
-            isZhLocale() ? "已暂停 · 右键恢复" : "Paused · Right-click",
+            isZhLocale()
+              ? /^(?:zh-(?:tw|hk|mo|hant))/i.test(document.documentElement?.lang || navigator.language || "")
+                ? "已暫停 · 右鍵恢復"
+                : "已暂停 · 右键恢复"
+              : "Paused · Right-click",
           ),
         );
       }
@@ -944,24 +953,28 @@ export default definePlugin({
 
     const knownSidebarIds = new Set<string>();
     const refreshSidebarIds = () => {
-      for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) knownSidebarIds.add(id);
+      for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) {
+        const norm = normalizeConversationId(id);
+        if (norm) knownSidebarIds.add(norm);
+      }
     };
     refreshSidebarIds();
     discoverNow();
 
     ctx.on("gemini:route", ({ route, prev }) => {
+      const normConvId = normalizeConversationId(route.conversationId);
       if (
         prev.conversationId === null &&
-        route.conversationId &&
+        normConvId &&
         assigned.new?.length &&
-        !knownSidebarIds.has(route.conversationId)
+        !knownSidebarIds.has(normConvId)
       ) {
-        assigned[route.conversationId] = normalizeConnectorList(assigned.new);
+        assigned[normConvId] = normalizeConnectorList(assigned.new);
         delete assigned.new;
         void saveAssigned();
       }
       refreshSidebarIds();
-      if (route.conversationId) knownSidebarIds.add(route.conversationId);
+      if (normConvId) knownSidebarIds.add(normConvId);
       discoverNow();
       bar.refresh();
       syncPausedButtonState();
@@ -1097,7 +1110,8 @@ export default definePlugin({
       const ed = gemini.editor();
       const isLexical =
         !!ed?.hasAttribute?.("data-lexical-editor") ||
-        (ed?.getAttribute?.("data-test-id") === "prompt-input" && !!ed?.closest?.("[data-chat-composer-dock]"));
+        ((ed?.getAttribute?.("data-test-id") === "prompt-input" || ed?.getAttribute?.("data-testid") === "prompt-input") &&
+          !!ed?.closest?.("[data-chat-composer-dock]"));
       const hasEditorText = () => {
         const curEd = gemini.editor();
         return (

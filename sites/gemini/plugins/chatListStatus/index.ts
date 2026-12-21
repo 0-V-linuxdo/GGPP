@@ -302,7 +302,7 @@ export function rowHasNativeGeneratingSpinner(row: ParentNode): boolean {
   for (const el of host.querySelectorAll(NATIVE_SIDEBAR_SPINNER_SEL)) {
     if (isShownStatus(el) && !isPinOnlyChrome(el) && !isMenuChrome(el)) return true;
   }
-  for (const el of host.querySelectorAll("svg, mat-icon, .google-symbols, .lumi-symbols, [class*='spinner' i], [class*='loading' i]")) {
+  for (const el of host.querySelectorAll("svg, mat-icon, .google-symbols, .lumi-symbols, .material-symbols-outlined, .material-symbols-rounded, span[style*='font-variation-settings'], [class*='spinner' i], [class*='loading' i]")) {
     if (!isShownStatus(el) || isPinOnlyChrome(el) || isMenuChrome(el)) continue;
     if (looksLikeNamedSpinner(el)) return true;
   }
@@ -580,7 +580,7 @@ export default definePlugin({
     const rawIdOf = (row: Element) =>
       row.getAttribute?.("data-conversation-id") ||
       row.querySelector?.("[data-conversation-id]")?.getAttribute?.("data-conversation-id") ||
-      row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ||
+      row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href?.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ||
       null;
     const idOf = (row: Element) => normalizeConversationId(rawIdOf(row));
     const statusOf = (id: string | null | undefined): Status | undefined => {
@@ -672,7 +672,7 @@ export default definePlugin({
     const chromeSignature = (row: Element): string => {
       const childCount = row.childElementCount ?? 0;
       const icons = Array.from(
-        row.querySelectorAll("svg, mat-icon, .lumi-symbols, .google-symbols, [role='progressbar'], circular-progress, mat-progress-spinner, mat-spinner"),
+        row.querySelectorAll("svg, mat-icon, .lumi-symbols, .google-symbols, .material-symbols-outlined, .material-symbols-rounded, span[style*='font-variation-settings'], [role='progressbar'], circular-progress, mat-progress-spinner, mat-spinner"),
       );
       const tags = icons
         .slice(0, 6)
@@ -967,7 +967,7 @@ export default definePlugin({
             childList: true,
             subtree: true,
             attributes: true,
-            attributeFilter: ["aria-label", "fonticon", "data-mat-icon-name", "stroke", "hidden", "aria-current"],
+            attributeFilter: ["aria-label", "fonticon", "data-mat-icon-name", "stroke", "hidden", "aria-current", "style", "data-status", "data-conversation-id"],
           });
           return () => mo.disconnect();
         }),

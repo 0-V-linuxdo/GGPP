@@ -11,10 +11,36 @@ interface MockEntry {
 }
 
 describe("sidebarSync", () => {
-  test("extractConversationIdFromHref handles /app, /u/1/app, /gem, and query strings", () => {
+  test("extractConversationIdFromHref handles /app, /u/1/app, /gem, /chat, c_ prefixes, and query strings", () => {
     expect(extractConversationIdFromHref("https://gemini.google.com/app/abcdef123456?hl=zh-CN")).toBe("abcdef123456");
+    expect(extractConversationIdFromHref("https://gemini.google.com/app/c_557e078cb4736ca1")).toBe("557e078cb4736ca1");
+    expect(extractConversationIdFromHref("/u/1/chat/c_abcdef1234567890")).toBe("abcdef1234567890");
     expect(extractConversationIdFromHref("/u/1/gem/my-gem/12345678abcd")).toBe("12345678abcd");
     expect(extractConversationIdFromHref("/app")).toBeNull();
+  });
+
+  test("reconcileCachedConversations normalizes c_<hex> vs <hex> across cached items, seenIds, and currentConversationId", () => {
+    const entries: MockEntry[] = [
+      { key: "c_557e078cb4736ca1", title: "Old Title" },
+      { key: "c_deadbeef12345678", title: "Active Unsynced" },
+    ];
+    const snapshot: SidebarConversationSnapshot = {
+      hasSidenav: true,
+      rowCount: 2,
+      byId: new Map([["557e078cb4736ca1", "Updated Neon Title"]]),
+    };
+    const seen = new Set<string>(["c_557e078cb4736ca1"]);
+    const res = reconcileCachedConversations(entries, {
+      getId: (e) => e.key,
+      snapshot,
+      seenIds: seen,
+      currentConversationId: "deadbeef12345678",
+    });
+    expect(res.changed).toBe(true);
+    expect(res.items).toEqual([
+      { key: "c_557e078cb4736ca1", title: "Updated Neon Title" },
+      { key: "c_deadbeef12345678", title: "Active Unsynced" },
+    ]);
   });
 
   test("updates renamed titles and prunes deleted chats when full sidebar fits below threshold", () => {

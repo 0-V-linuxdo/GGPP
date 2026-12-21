@@ -35,13 +35,20 @@ describe("parseInlineMarkdown", () => {
 });
 
 describe("getUpdateUiStrings", () => {
-  test("returns Chinese strings for zh locales", () => {
+  test("returns Simplified Chinese strings for zh-CN locales and Traditional Chinese strings for zh-TW / zh-HK", () => {
     const t = getUpdateUiStrings("zh-CN");
     expect(t.updatedTitle("GG++")).toBe("GG++ 已更新");
     expect(t.idleHint).toBe("悬停可暂停");
     expect(t.pausedHint).toBe("已暂停自动关闭");
     expect(t.viewDetails).toBe("查看详情 →");
     expect(t.moreChanges(2)).toBe("另有 2 项更新");
+
+    const tw = getUpdateUiStrings("zh-TW");
+    expect(tw.updatedTitle("GG++")).toBe("GG++ 已更新");
+    expect(tw.idleHint).toBe("懸停可暫停");
+    expect(tw.pausedHint).toBe("已暫停自動關閉");
+    expect(tw.viewDetails).toBe("查看詳情 →");
+    expect(tw.moreChanges(2)).toBe("另有 2 項更新");
   });
 
   test("returns English strings for en and non-zh locales", () => {

@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { truncate } from "../../../../src/lib/text";
 import type { NavigatorApi } from "../betterNavigator";
 import type { GeminiApi } from "../gemini";
+import { normalizeConversationId, sameConversationId } from "../gemini/generationState";
 import { readSidebarConversations, reconcileCachedConversations } from "../gemini/sidebarSync";
 import { STAR_ACTION_ROW_SELECTOR, shouldHideModelStar } from "../gemini/taskLayout";
 import { findRightSidebarEntryButtons } from "../compactRightSidebar";
@@ -343,19 +344,19 @@ export default definePlugin({
       .ggpp-stars-empty { padding: 8px; color: var(--ggpp-fg-2); }
     `);
 
-    const conv = () => gemini.route().conversationId;
+    const conv = () => normalizeConversationId(gemini.route().conversationId);
     const idOf = (el: HTMLElement): string | null => {
       if (el.matches(gemini.SEL.modelResponse)) return gemini.responseId(el);
       const turn = el.closest<HTMLElement>(gemini.SEL.conversationTurn);
       return turn?.id ? `${turn.id}:u` : null;
     };
-    const isStarred = (mid: string) => stars.some((s) => s.conversationId === conv() && s.messageId === mid);
+    const isStarred = (mid: string) => stars.some((s) => sameConversationId(s.conversationId, conv()) && s.messageId === mid);
 
     function toggle(el: HTMLElement) {
       const c = conv();
       const mid = idOf(el);
       if (!c || !mid) return;
-      if (isStarred(mid)) stars = stars.filter((s) => !(s.conversationId === c && s.messageId === mid));
+      if (isStarred(mid)) stars = stars.filter((s) => !(sameConversationId(s.conversationId, c) && s.messageId === mid));
       else {
         const role = el.matches(gemini.SEL.modelResponse) ? "model" : "user";
         stars.push({
@@ -518,7 +519,7 @@ export default definePlugin({
     let hoverTimer: ReturnType<typeof setTimeout> | undefined;
 
     function renderList() {
-      const mine = stars.filter((s) => s.conversationId === conv());
+      const mine = stars.filter((s) => sameConversationId(s.conversationId, conv()));
       const order = gemini.messages().map((m) => idOf(m.el));
       mine.sort((a, b) => {
         const ia = order.indexOf(a.messageId);
@@ -680,7 +681,7 @@ export default definePlugin({
     }
 
     function syncHeader() {
-      wrap?.classList.toggle("ggpp-has", stars.some((s) => s.conversationId === conv()));
+      wrap?.classList.toggle("ggpp-has", stars.some((s) => sameConversationId(s.conversationId, conv())));
     }
 
     function syncNavMarks() {

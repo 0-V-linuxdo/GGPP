@@ -14,6 +14,7 @@ import {
   type Route,
 } from "../gemini";
 import { hasLiveSteerOrPendingContinuation } from "../gemini/generationState";
+import { normalizeConversationId } from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
 import {
@@ -172,7 +173,10 @@ export default definePlugin({
     const paused = new Set<string>();
     const knownSidebarIds = new Set<string>();
     const refreshSidebarIds = () => {
-      for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) knownSidebarIds.add(id);
+      for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) {
+        const norm = normalizeConversationId(id);
+        if (norm) knownSidebarIds.add(norm);
+      }
     };
     refreshSidebarIds();
     let adoptedNewKey: string | null = null;
@@ -199,9 +203,9 @@ export default definePlugin({
       for (const id of itemFiles.keys()) if (!liveIds.has(id)) itemFiles.delete(id);
     };
 
-    const keyOf = (r: Route) => r.conversationId ?? (r.isHome ? "new" : null);
+    const keyOf = (r: Route) => normalizeConversationId(r.conversationId) ?? r.conversationId ?? (r.isHome ? "new" : null);
     const key = () => keyOf(gemini.route());
-    const list = (k = key()) => (k ? (queues[k] ?? []) : []);
+    const list = (k = key()) => (k ? (queues[k] ?? queues[`c_${k}`] ?? []) : []);
     const setList = (k: string, items: Item[]) => {
       if (items.length) queues = { ...queues, [k]: items };
       else {
@@ -269,7 +273,18 @@ export default definePlugin({
       if (!comp) return false;
       if (comp.querySelector("uploader-file-preview, user-query-file-preview, .uploaded-file-preview")) return true;
       for (const c of comp.querySelectorAll(".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]")) {
-        if (c.children.length > 0) return true;
+        const tag = (c.tagName || "").toLowerCase();
+        if (tag === "button" || tag === "input" || c.getAttribute("role") === "button") continue;
+        if (c.children.length === 0) continue;
+        const tid = `${c.getAttribute("data-test-id") ?? ""} ${c.getAttribute("data-testid") ?? ""}`;
+        if (/attachment/i.test(tid) && !/preview|chip|card|item|list/i.test(tid)) {
+          const onlyAddTrigger =
+            c.children.length === 1 &&
+            c.firstElementChild?.tagName?.toLowerCase() === "button" &&
+            !c.querySelector("img, video, audio, .file-preview-container, [data-test-id*='preview' i], [data-testid*='preview' i]");
+          if (onlyAddTrigger) continue;
+        }
+        return true;
       }
       if (findIslandPreviewImages(comp).length > 0) return true;
       return false;
@@ -396,15 +411,24 @@ export default definePlugin({
       const btns = comp.querySelectorAll<HTMLButtonElement>(
         "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
       );
-      const REMOVE_RE = /remove|delete|cancel|close|clear|移除|删除|刪除|取消|关闭|關閉/i;
+      const REMOVE_RE = /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉/i;
+      const EXCLUDE_ACTION_RE = /send|submit|dictate|microphone|mic|add|upload|attach|plus|发送|傳送|提交|语音|語音|添加|新增|上传|上傳|附件|開啟輸入選單|打开输入菜单/i;
       for (const b of btns) {
-        const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""}`.toLowerCase();
-        if (!label.trim() || REMOVE_RE.test(label)) {
+        if (b.closest("[data-ggpp-own], .ggpp-chatbar")) continue;
+        if (b.type === "submit") continue;
+        const bTid = `${b.getAttribute("data-test-id") ?? ""} ${b.getAttribute("data-testid") ?? ""}`;
+        const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""} ${bTid}`.toLowerCase();
+        if (EXCLUDE_ACTION_RE.test(label)) continue;
+        const inExplicitPreview = Boolean(
+          b.closest(
+            "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='file-preview' i], [data-testid*='file-preview' i]",
+          ),
+        );
+        if (REMOVE_RE.test(label) || (!label.trim() && inExplicitPreview)) {
           clicked.add(b);
           b.click();
         }
       }
-      const EXCLUDE_ACTION_RE = /send|submit|dictate|microphone|mic|add|upload|attach|发送|提交|语音|添加|上传/i;
       for (const img of findIslandPreviewImages(comp)) {
         let cur: HTMLElement | null = img.parentElement;
         let depth = 0;
@@ -1158,20 +1182,21 @@ export default definePlugin({
 
     ctx.on("gemini:route", ({ route, prev }: { route: Route; prev: Route }) => {
       let adoptedFromNew = false;
+      const normConvId = normalizeConversationId(route.conversationId);
       if (
         prev.conversationId === null &&
-        route.conversationId &&
+        normConvId &&
         queues.new?.length &&
-        !knownSidebarIds.has(route.conversationId)
+        !knownSidebarIds.has(normConvId)
       ) {
-        queues = adopt(queues, route.conversationId);
-        adoptedNewKey = route.conversationId;
+        queues = adopt(queues, normConvId);
+        adoptedNewKey = normConvId;
         adoptedFromNew = true;
-        if (paused.delete("new")) paused.add(route.conversationId);
+        if (paused.delete("new")) paused.add(normConvId);
         save();
       }
       refreshSidebarIds();
-      if (route.conversationId) knownSidebarIds.add(route.conversationId);
+      if (normConvId) knownSidebarIds.add(normConvId);
       render();
       autoSend.onRouteChange(keyOf(route), { adoptedFromNew });
     });

@@ -25,6 +25,7 @@ export default definePlugin({
   tags: ["Notifications"],
   icon: I.check,
   enabledByDefault: true,
+  liveSettings: true,
   updated: "2026-10-14",
   dependencies: ["gemini", "ui"],
   settings: {
@@ -127,13 +128,14 @@ export default definePlugin({
     const seenReplies = new Set<string>();
     const claimReply = (e: ResponseEvent) => {
       const textSample = (e.text ?? "").trim().slice(0, 48);
+      const normCid = e.conversationId ? e.conversationId.trim().replace(/^c_/i, "").toLowerCase() : null;
       const key =
         e.responseId ??
-        (e.conversationId
+        (normCid
           ? textSample
-            ? `${e.conversationId}:${textSample}`
+            ? `${normCid}:${textSample}`
             : e.startedAt
-              ? `${e.conversationId}:t:${e.startedAt}`
+              ? `${normCid}:t:${e.startedAt}`
               : null
           : null);
       if (!key) return true;

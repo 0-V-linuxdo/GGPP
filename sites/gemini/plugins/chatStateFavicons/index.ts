@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
+import { sameConversationId } from "../gemini/generationState";
 
 /** Tab icon that shows the current chat's state: generating, done, draft ready or error. */
 
@@ -458,7 +459,8 @@ export default definePlugin({
       update();
     });
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
-      if (e.conversationId !== gemini.route().conversationId) return;
+      const routeConvId = gemini.route().conversationId;
+      if (e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
       cachedHasDraft = readHasDraft();
       if (gemini.isGenerating()) {
         apply(compute());
@@ -472,7 +474,7 @@ export default definePlugin({
     ctx.on("settings:chatStateFavicons", () => apply(compute(), true));
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
-      if (id === conversation) return;
+      if (id === conversation || sameConversationId(id, conversation)) return;
       if (conversation === null && id !== null && gemini.isGenerating()) {
         conversation = id;
         update();
@@ -491,7 +493,8 @@ export default definePlugin({
       if (!isEditorTarget(e.target)) return;
       const target = e.target as { nodeType?: number; parentElement?: Element | null; value?: unknown; textContent?: string | null };
       const el = target.nodeType === 1 ? target : target.parentElement;
-      const rawText = typeof el?.value === "string" ? el.value : (el?.textContent ?? "");
+      const elVal = (el as { value?: unknown } | null)?.value;
+      const rawText = typeof elVal === "string" ? elVal : (el?.textContent ?? "");
       cachedHasDraft = !!rawText.replace(/\u200b/g, "").trim();
       typedSinceSwitch = true;
       update();

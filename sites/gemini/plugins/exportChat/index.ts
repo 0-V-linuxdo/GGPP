@@ -33,6 +33,7 @@ export default definePlugin({
   tags: ["Chats"],
   icon: I.download,
   updated: "2026-10-14",
+  liveSettings: true,
   dependencies: ["gemini", "menus", "ui"],
   settings: {
     includeThinking: { type: "boolean", label: "Include thinking", description: "Include the thinking steps when Gemini shows them.", default: true },
@@ -50,11 +51,22 @@ export default definePlugin({
           m.el.querySelector<HTMLElement>(gemini.SEL.thoughts) ??
           turn?.querySelector<HTMLElement>(gemini.SEL.thoughts) ??
           null;
+        const extractThinkingText = (el: HTMLElement | null): string | undefined => {
+          if (!el) return undefined;
+          const HEADER_NOISE_SEL =
+            "summary, button, [role='button'], [data-testid='spark-thinking-steps-header'], [data-test-id='thoughts-header-button'], .thoughts-header-button";
+          if (typeof el.cloneNode === "function" && el.querySelector?.(HEADER_NOISE_SEL)) {
+            const clone = el.cloneNode(true) as HTMLElement;
+            clone.querySelectorAll?.(HEADER_NOISE_SEL).forEach((n) => n.remove());
+            return readableText(clone) || undefined;
+          }
+          return readableText(el) || undefined;
+        };
         return {
           role: "model",
           text: m.text,
           markdown: body ? toMarkdown(body) : m.text,
-          thinking: ctx.settings.includeThinking ? readableText(thoughts) || undefined : undefined,
+          thinking: ctx.settings.includeThinking ? extractThinkingText(thoughts) : undefined,
           images: [...(body?.querySelectorAll<HTMLImageElement>("img") ?? [])].map((i) => i.src).filter(safeUrl),
         };
       });

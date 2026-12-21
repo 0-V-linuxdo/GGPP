@@ -8,6 +8,7 @@ import {
   hasActiveThinkingOrToolCall,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
+  normalizeConversationId,
   responseHasFinalChrome,
   rowShowsNativeSpinner,
   sameConversationId,
@@ -23,6 +24,7 @@ export default definePlugin({
   tags: ["Notifications"],
   icon: I.bell,
   updated: "2026-10-14",
+  liveSettings: true,
   dependencies: ["gemini", "ui"],
   settings: {
     sound: { type: "boolean", label: "Sound", description: "Play a notification sound.", default: true },
@@ -114,10 +116,17 @@ export default definePlugin({
 
     function notify(e: ResponseEvent) {
       if (!ctx.settings.browserNotification || !("Notification" in window) || Notification.permission !== "granted") return;
+      const lang = (document.documentElement?.lang || navigator.language || "").toLowerCase();
+      const fallbackBody = /^zh-(?:tw|hk|mo|hant)/.test(lang)
+        ? "回覆已完成。"
+        : lang.startsWith("zh")
+          ? "回复已完成。"
+          : "Response complete.";
+      const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId ?? "new";
       const n = new Notification(e.title && e.title !== "Gemini" ? e.title : "Gemini", {
-        body: preview(e.text ?? "", 140) || "Response complete.",
+        body: preview(e.text ?? "", 140) || fallbackBody,
         icon: "https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png",
-        tag: `ggpp-${e.conversationId ?? "new"}`,
+        tag: `ggpp-${normCid}`,
       });
       n.onclick = () => {
         window.focus();
@@ -136,11 +145,12 @@ export default definePlugin({
 
     const pendingRetries = new Map<string, ReturnType<typeof setTimeout>>();
     const clearPendingRetry = (convId: string | null | undefined) => {
-      if (!convId) return;
-      const t = pendingRetries.get(convId);
+      const key = normalizeConversationId(convId) ?? convId;
+      if (!key) return;
+      const t = pendingRetries.get(key);
       if (t !== undefined) {
         clearTimeout(t);
-        pendingRetries.delete(convId);
+        pendingRetries.delete(key);
       }
     };
     ctx.cleanup(() => {
@@ -267,7 +277,8 @@ export default definePlugin({
       observedRetryRows = new WeakSet<Node>();
     });
 
-    const scheduleSpinnerRetry = (convId: string, deliver: () => boolean, attempt = 0) => {
+    const scheduleSpinnerRetry = (rawConvId: string, deliver: () => boolean, attempt = 0) => {
+      const convId = normalizeConversationId(rawConvId) ?? rawConvId;
       clearPendingRetry(convId);
       if (attempt >= 50) {
         pendingDeliverers.delete(convId);
@@ -341,11 +352,12 @@ export default definePlugin({
         return false;
       }
       clearPendingRetry(e.conversationId);
+      const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId;
       const textSample = trimmedText.slice(0, 64);
-      const turnKey = e.conversationId && e.startedAt ? `${e.conversationId}:t:${e.startedAt}` : null;
+      const turnKey = normCid && e.startedAt ? `${normCid}:t:${e.startedAt}` : null;
       const key =
         e.responseId ??
-        `${e.conversationId ?? "new"}:${textSample || (e.startedAt ? `t:${e.startedAt}` : String(Date.now()))}`;
+        `${normCid ?? "new"}:${textSample || (e.startedAt ? `t:${e.startedAt}` : String(Date.now()))}`;
       if (notified.has(key) || (turnKey && notified.has(turnKey))) return true;
       if (notified.size >= 80) {
         const oldest = notified.values().next().value;
@@ -370,9 +382,10 @@ export default definePlugin({
         return false;
       }
       clearPendingRetry(e.conversationId);
+      const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId;
       const key =
         e.responseId ??
-        `${e.conversationId}:${e.startedAt ? `t:${e.startedAt}` : "elsewhere"}`;
+        `${normCid}:${e.startedAt ? `t:${e.startedAt}` : "elsewhere"}`;
       if (notified.has(key)) return true;
       if (notified.size >= 80) {
         const oldest = notified.values().next().value;

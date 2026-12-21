@@ -68,14 +68,14 @@ const EN_ALL_COMPLETED_RE = /^(?:(?:all\s+)?subagents?\s+(?:completed|complete|f
 
 const ZH_SLASH_RE = /^(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)$/;
 const ZH_OF_RE = /^(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:正在[运運]行|[运運]行中|正在執行|執行中)$/;
-const ZH_COUNT_RE = /^(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)$/;
+const ZH_COUNT_RE = /^(?:(\d+)\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|(?:正在[运運]行|正在[执執]行)\s*(\d+)\s*[个個]?子代理(?:程式|人)?)$/;
 const EN_PARALLEL_BG_RE = /^(?:running\s+tasks?\s+in\s+parallel|working\s+in\s+the\s+background|background\s+tasks?\s+(?:running|in\s+progress))$/i;
-const ZH_BARE_SUBAGENT_RE = /^子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)$/;
+const ZH_BARE_SUBAGENT_RE = /^(?:子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|(?:正在[运運]行|正在[执執]行)子代理(?:程式|人)?)$/;
 const ZH_PARALLEL_BG_RE = /^(?:正在并行运行任务|正在並行執行任務|并行执行中|並行執行中|后台任务(?:正在运行|运行中)|背景任務(?:正在執行|執行中)|正在后台处理|正在背景處理)$/;
 
-const ZH_COMPLETED_SLASH_RE = /^(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:已完成|完成)$/;
-const ZH_COMPLETED_OF_RE = /^(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:已完成|完成)$/;
-const ZH_ALL_COMPLETED_RE = /^(?:(?:所有|全部)?子(?:代理|任务|任務)(?:程式|人)?(?:已|全部)?完成|0+(?:\s*\/\s*\d+)?\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|\d+\s*[个個]?子代理(?:程式|人)?中有\s*0+\s*[个個]?(?:正在[运運]行|[运運]行中|正在執行|執行中))$/;
+const ZH_COMPLETED_SLASH_RE = /^(\d+)\s*\/\s*(\d+)\s*[个個]?子代理(?:程式|人)?(?:已完成|完成|已[结結]束)$/;
+const ZH_COMPLETED_OF_RE = /^(\d+)\s*[个個]?子代理(?:程式|人)?中有\s*(\d+)\s*[个個]?(?:已完成|完成|已[结結]束)$/;
+const ZH_ALL_COMPLETED_RE = /^(?:(?:所有|全部)?子(?:代理|任务|任務)(?:程式|人)?(?:已|全部)?(?:完成|[结結]束)|[1-9]\d*\s*[个個]?子代理(?:程式|人)?(?:已完成|已[结結]束)|0+(?:\s*\/\s*\d+)?\s*[个個]?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|\d+\s*[个個]?子代理(?:程式|人)?中有\s*0+\s*[个個]?(?:正在[运運]行|[运運]行中|正在執行|執行中))$/;
 
 const SUBAGENT_CANDIDATE_SEL = [
   "model-thoughts",
@@ -160,7 +160,7 @@ const EXCLUDED_ANCESTOR_SEL = [
   ".visually-hidden",
 ].join(", ");
 
-const DEFAULT_ACTIONS_SEL = "message-actions, [data-testid='chat-response-action-bar']";
+const DEFAULT_ACTIONS_SEL = "message-actions, [data-testid='chat-response-action-bar'], .ggpp-fallback-action-bar";
 const DEFAULT_ERROR_SEL = ".error-message, .response-error, [data-test-id='error-message']";
 
 const PROGRESS_SPINNER_SEL = [
@@ -176,7 +176,7 @@ const PROGRESS_SPINNER_SEL = [
 ].join(", ");
 
 const ICON_NOISE_SEL =
-  "mat-icon, gem-icon, svg, .google-symbols, .lumi-symbols, .material-symbols-outlined, .material-icons";
+  "mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-symbols-outlined, .material-symbols-rounded, .material-icons";
 
 function normalizeStatusText(text: string | null | undefined): string {
   return String(text ?? "")
@@ -280,7 +280,7 @@ export function parseSubagentRunningText(
 
   m = ZH_COUNT_RE.exec(s);
   if (m) {
-    const running = Number.parseInt(m[1], 10);
+    const running = Number.parseInt(m[1] ?? m[2], 10);
     if (!Number.isFinite(running) || running <= 0) return null;
     return { running };
   }
@@ -572,13 +572,14 @@ export function findActiveSubagentStatus(
     : { running: totalRunning, sourceEl: newestSourceEl };
 }
 
-/** Format the pill label in English or Simplified Chinese. */
-export function formatSubagentPillLabel(info: SubagentRunningInfo, isZh: boolean): string {
+/** Format the pill label in English, Simplified Chinese, or Traditional Chinese. */
+export function formatSubagentPillLabel(info: SubagentRunningInfo, isZh: boolean, isZhHant = false): string {
   if (isZh) {
+    const suffix = isZhHant ? "個子代理執行中" : "个子代理运行中";
     if (info.total !== undefined) {
-      return `${info.running}/${info.total} 个子代理运行中`;
+      return `${info.running}/${info.total} ${suffix}`;
     }
-    return `${info.running} 个子代理运行中`;
+    return `${info.running} ${suffix}`;
   }
   if (info.total !== undefined) {
     return `${info.running}/${info.total} subagents running`;
@@ -601,6 +602,11 @@ export function formatSubagentPillCompactLabel(
 function detectIsZh(): boolean {
   const lang = (document.documentElement?.lang || navigator.language || "").toLowerCase();
   return lang.startsWith("zh");
+}
+
+function detectIsZhHant(): boolean {
+  const lang = (document.documentElement?.lang || navigator.language || "").toLowerCase();
+  return /^zh-(?:tw|hk|mo|hant)/.test(lang);
 }
 
 export interface PillMountTarget {
@@ -777,9 +783,10 @@ export default definePlugin({
 
     function applyLabel(status: ActiveSubagentStatus) {
       const zh = detectIsZh();
+      const zhHant = zh && detectIsZhHant();
       const label = collapsed
         ? formatSubagentPillCompactLabel(status, zh)
-        : formatSubagentPillLabel(status, zh);
+        : formatSubagentPillLabel(status, zh, zhHant);
       buttonEl.classList.toggle("ggpp-compact", collapsed);
       buttonEl.setAttribute("aria-expanded", String(!collapsed));
       if (label !== lastLabel) {
@@ -976,8 +983,9 @@ export default definePlugin({
         return;
       }
     });
-    if (document.body) {
-      observer.observe(document.body, {
+    const observeTarget = document.body ?? document.documentElement;
+    if (observeTarget) {
+      observer.observe(observeTarget, {
         childList: true,
         subtree: true,
         characterData: true,

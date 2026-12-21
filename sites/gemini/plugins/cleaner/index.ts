@@ -6,7 +6,7 @@ export const CLEANER_PROMO_ATTR = "data-ggpp-cleaner-promo";
 export const CLEANER_LOCKED_MODEL_ATTR = "data-ggpp-cleaner-locked-model";
 
 const SAFE_CONTAINER_GUARD =
-  ":not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button']))";
+  ":not(:is(user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-header-mode])):not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response']))";
 
 const RULES = {
   hideUpgrade: [

@@ -7,12 +7,13 @@
 
 const HOST_TAG = "DIGITAL-WELLBEING-NUDGE";
 const GGPP_UI = "#ggpp-layer, #ggpp-settings, .ggpp-modal, .ggpp-ct, .ggpp-settings";
-const MESSAGE_CONTENT_SEL = "model-response, user-query, [data-test-id='model-response'], [data-test-id='user-query']";
-const HOURGLASS_RE = /^(?:hourglass_empty|hourglass)/i;
-const DIALOG_HOST_SEL = '[role="dialog"], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover';
+const MESSAGE_CONTENT_SEL =
+  "model-response, user-query, [data-test-id='model-response'], [data-testid='model-response'], [data-test-id='user-query'], [data-testid='user-query']";
+const HOURGLASS_RE = /^(?:hourglass_empty|hourglass_top|hourglass_bottom|hourglass)$/i;
+const DIALOG_HOST_SEL = '[role="dialog"], [role="alertdialog"], dialog, mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal]';
 const BREAK_COPY_RE =
-  /try a short break|you['’]?ve been chatting with gemini for a while|take breaks when you['’]?re talking to an ai|试试休息一下|稍作休息|已经和\s*gemini\s*聊了一段时间|已經和\s*gemini\s*聊了一陣子/i;
-const DISMISS_BTN_LABEL_RE = /^(?:got it|知道了|我知道了|好的|ok)$/i;
+  /try a short break|you['’]?ve been chatting with gemini for a while|take breaks when you['’]?re talking to an ai|试试休息一下|試試休息一下|稍作休息|短暫休息|短暂休息|休息一下|已经和\s*gemini\s*聊了一段时间|已經和\s*gemini\s*聊了一陣子/i;
+const DISMISS_BTN_LABEL_RE = /^(?:got it|知道了|我知道了|好的|確定|确定|瞭解了|了解了|了解|明白|ok)$/i;
 
 function classTokens(el: Element): string[] {
   const raw = (el as HTMLElement).className;
@@ -52,7 +53,17 @@ function isHourglass(el: Element): boolean {
     el.getAttribute("data-mat-icon-name") ||
     ""
   ).trim();
-  return HOURGLASS_RE.test(icon);
+  if (HOURGLASS_RE.test(icon)) return true;
+  if (
+    el.getAttribute("aria-hidden") === "true" ||
+    hasClass(el, "lumi-symbols") ||
+    hasClass(el, "google-symbols") ||
+    hasClass(el, "material-symbols-outlined") ||
+    hasClass(el, "material-symbols-rounded")
+  ) {
+    return HOURGLASS_RE.test((el.textContent || "").trim());
+  }
+  return false;
 }
 
 function inMessageContent(el: Element): boolean {
@@ -64,7 +75,21 @@ function inMessageContent(el: Element): boolean {
 }
 
 function buttonLabel(el: Element): string {
-  return ((el.textContent || el.getAttribute("aria-label") || el.getAttribute("text") || "") as string)
+  let rawText = el.textContent || "";
+  if (
+    typeof el.cloneNode === "function" &&
+    typeof el.querySelector === "function" &&
+    el.querySelector("mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .lumi-symbols, .google-symbols, .material-symbols-outlined, .material-symbols-rounded")
+  ) {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone
+      .querySelectorAll?.(
+        "mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .lumi-symbols, .google-symbols, .material-symbols-outlined, .material-symbols-rounded",
+      )
+      .forEach((n) => n.remove());
+    rawText = clone.textContent || "";
+  }
+  return ((rawText || el.getAttribute("aria-label") || el.getAttribute("text") || "") as string)
     .replace(/\s+/g, " ")
     .trim();
 }

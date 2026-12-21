@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { elementHasUserPromptContent, isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { normalizeConversationId, sameConversationId } from "../gemini/generationState";
 import { preserveBottomPin } from "../gemini/scrollPin";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import { immersiveTimestampHideCss } from "../gemini/taskLayout";
@@ -603,7 +604,7 @@ export function isSameOrAdoptedConversation(
   fromId: string | null,
   currentId: string | null,
 ): boolean {
-  return fromId === currentId || (fromId === null && currentId !== null);
+  return fromId === currentId || sameConversationId(fromId, currentId) || (fromId === null && currentId !== null);
 }
 
 /**
@@ -804,16 +805,16 @@ export default definePlugin({
 
     // Drawn from an attribute on the message host, so Gemini re-rendering the message content can't wipe it.
     ctx.css(`
-      :is(user-query, [data-test-id="user-query"], model-response, [data-test-id="model-response"])[data-ggpp-ts]::before {
+      :is(user-query, [data-test-id="user-query"], [data-testid="user-query"], model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before {
         content: attr(data-ggpp-ts); display: block; font: 400 11px/16px var(--ggpp-font);
         font-variant-numeric: tabular-nums;
         color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #444746)); opacity: .8; margin-bottom: .125rem;
       }
       /* Prompts: reserve 18px top headroom inside the host so ::before never protrudes into a clipping ancestor. */
-      :is(user-query, [data-test-id="user-query"])[data-ggpp-ts] { position: relative; padding-top: 18px !important; overflow: visible !important; }
-      :is(user-query, [data-test-id="user-query"])[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, 0px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
-      :is(model-response, [data-test-id="model-response"])[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); white-space: nowrap; }
-      @media print { :is(user-query, [data-test-id="user-query"], model-response, [data-test-id="model-response"])[data-ggpp-ts]::before { display: none; } }
+      :is(user-query, [data-test-id="user-query"], [data-testid="user-query"])[data-ggpp-ts] { position: relative; padding-top: 18px !important; overflow: visible !important; }
+      :is(user-query, [data-test-id="user-query"], [data-testid="user-query"])[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, 0px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
+      :is(model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); white-space: nowrap; }
+      @media print { :is(user-query, [data-test-id="user-query"], [data-testid="user-query"], model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before { display: none; } }
       ${immersiveTimestampHideCss()} { display: none !important; }
     `);
 
@@ -1968,12 +1969,15 @@ export default definePlugin({
     const refreshKnownSidebarIds = () => {
       try {
         const snap = readSidebarConversations(document, gemini.SEL);
-        for (const id of snap.byId.keys()) knownSidebarConvIds.add(id);
+        for (const id of snap.byId.keys()) {
+          const norm = normalizeConversationId(id);
+          if (norm) knownSidebarConvIds.add(norm);
+        }
       } catch {
         /* ignore test stubs */
       }
     };
-    const convBucket = (cid: string | null | undefined) => cid || NEW_CONV_BUCKET;
+    const convBucket = (cid: string | null | undefined) => normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
     const inflightUserKey = (bKey: string) => `${bKey}:__inflight_u__`;
     const inflightModelKey = (bKey: string) => `${bKey}:__inflight_m__`;
     const inflightModelEndKey = (bKey: string) => `${bKey}:__inflight_me__`;
@@ -2386,14 +2390,19 @@ export default definePlugin({
     const SEND_OR_STEER_BTN_SEL = [
       gemini.SEL.sendButton,
       "[data-test-id='send-button-container'] button",
+      "[data-testid='send-button-container'] button",
       "[data-test-id*='send' i] button",
+      "[data-testid*='send' i] button",
       "[data-test-id*='steer' i] button",
+      "[data-testid*='steer' i] button",
       "button.send-button",
       "button.submit",
       "button[aria-label*='Send' i]",
       "button[aria-label*='Submit' i]",
       "button[aria-label*='Steer' i]",
       "button[aria-label*='发送']",
+      "button[aria-label*='傳送']",
+      "button[aria-label*='提交']",
     ].join(", ");
     document.addEventListener(
       "keydown",
@@ -2451,20 +2460,21 @@ export default definePlugin({
     ctx.on("gemini:response-left", (e: ResponseEvent) => {
       if (e?.conversationId) {
         const start = typeof e.startedAt === "number" && e.startedAt > 0 ? e.startedAt : replyStart;
-        if (start > 0) setInflight(e.conversationId, undefined, start);
+        if (start > 0) setInflight(convBucket(e.conversationId), undefined, start);
       }
       replyStart = 0;
     });
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
       if (!e?.conversationId) return;
+      const bKey = convBucket(e.conversationId);
       if (typeof e.startedAt === "number" && e.startedAt > 0) {
-        setInflight(e.conversationId, undefined, e.startedAt);
+        setInflight(bKey, undefined, e.startedAt);
       }
       const endAt =
         typeof e.startedAt === "number" && e.startedAt > 0 && typeof e.duration === "number" && e.duration > 0
           ? e.startedAt + e.duration
           : Date.now();
-      setInflightEnd(e.conversationId, endAt);
+      setInflightEnd(bKey, endAt);
     });
     // Ids settle while the reply streams, so stamp at the end using the real start and end times.
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
@@ -2489,7 +2499,7 @@ export default definePlugin({
 
       const applyEnd = () => {
         const currentCid = gemini.route().conversationId;
-        if (targetCid && currentCid && targetCid !== currentCid) return;
+        if (targetCid && currentCid && !sameConversationId(targetCid, currentCid)) return;
         const msgs = rawMessages();
         const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
         const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m) => m.role === "model"));
@@ -2642,7 +2652,8 @@ export default definePlugin({
     );
     // Re-apply after navigation and layout changes (and in case Gemini replaced a host).
     ctx.on("gemini:route", ({ route, prev }: { route?: Route; prev?: Route } = {}) => {
-      const nextId = route?.conversationId ?? null;
+      const rawNextId = route?.conversationId ?? null;
+      const nextId = normalizeConversationId(rawNextId) ?? rawNextId;
       const isAdoptedNewChat =
         prev?.conversationId === null &&
         !!nextId &&
@@ -2681,7 +2692,7 @@ export default definePlugin({
         knownSidebarConvIds.add(nextId);
       } else {
         routeLoadedAt = Date.now();
-        if (prev?.conversationId !== nextId) {
+        if (!sameConversationId(prev?.conversationId, nextId) && prev?.conversationId !== nextId) {
           replyStart = 0;
           lastKnownBottomUserEl = null;
           lastUserElAtSend = null;

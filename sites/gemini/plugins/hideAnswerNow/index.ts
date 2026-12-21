@@ -43,6 +43,18 @@ function normalizeLabel(text: string | null | undefined): string {
   return String(text ?? "").replace(/\s+/g, " ").trim();
 }
 
+const ANSWER_NOW_ICON_NOISE_SEL =
+  "mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded";
+
+function extractCleanButtonText(el: Element): string {
+  if (typeof el.cloneNode === "function" && el.querySelector?.(ANSWER_NOW_ICON_NOISE_SEL)) {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.(ANSWER_NOW_ICON_NOISE_SEL).forEach((n) => n.remove());
+    return normalizeLabel(clone.textContent);
+  }
+  return normalizeLabel(el.textContent);
+}
+
 /** Check whether an interactive button element is Gemini's floating "Answer now" / "立即回复" button. */
 export function isAnswerNowButton(el: Element | null | undefined): boolean {
   if (!el || typeof el.matches !== "function") return false;
@@ -54,7 +66,7 @@ export function isAnswerNowButton(el: Element | null | undefined): boolean {
   const testId = (el.getAttribute("data-test-id") ?? el.getAttribute("data-testid") ?? "").trim().toLowerCase();
   if (testId === "answer-now-button" || testId === "skip-thinking-button") return true;
 
-  const text = normalizeLabel(el.textContent);
+  const text = extractCleanButtonText(el);
   if (text && ANSWER_NOW_RE.test(text)) return true;
 
   const aria = normalizeLabel(el.getAttribute("aria-label"));
@@ -63,7 +75,7 @@ export function isAnswerNowButton(el: Element | null | undefined): boolean {
   return false;
 }
 
-function isGuardedSingleChildWrapper(parent: Element | null | undefined): parent is HTMLElement {
+function isGuardedSingleChildWrapper(parent: Element | null | undefined): boolean {
   if (!parent) return false;
   const tag = parent.tagName?.toUpperCase();
   if (tag !== "DIV" && tag !== "SPAN") return false;
@@ -95,7 +107,7 @@ export function hideAnswerNowButtons(root: ParentNode = document): number {
       if (btn.getAttribute(ANSWER_NOW_ATTR) !== "1") {
         btn.setAttribute(ANSWER_NOW_ATTR, "1");
       }
-      if (isGuardedSingleChildWrapper(parent)) {
+      if (parent && isGuardedSingleChildWrapper(parent)) {
         if (parent.getAttribute(ANSWER_NOW_WRAP_ATTR) !== "1") {
           parent.setAttribute(ANSWER_NOW_WRAP_ATTR, "1");
         }
@@ -209,7 +221,8 @@ export default definePlugin({
         return;
       }
     });
-    if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+    const observeRoot = document.body ?? document.documentElement;
+    if (observeRoot) mo.observe(observeRoot, { childList: true, subtree: true });
 
     ctx.on("gemini:route", schedule);
     ctx.on("gemini:response-start", schedule);

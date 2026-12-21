@@ -991,8 +991,9 @@ export default definePlugin({
         }
       }
     });
-    if (document.body) {
-      syncOverlayMo.observe(document.body, { childList: true, subtree: true });
+    const overlayObserveRoot = document.body ?? document.documentElement;
+    if (overlayObserveRoot) {
+      syncOverlayMo.observe(overlayObserveRoot, { childList: true, subtree: true });
     }
     ctx.cleanup(() => syncOverlayMo.disconnect());
 
