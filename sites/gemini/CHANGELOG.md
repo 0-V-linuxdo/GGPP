@@ -1,3 +1,12 @@
+## 0.2.223
+
+- **NeonTaskHigh (Fix Live Neon Island GraphQL Task Effort Upgrade `Neon · Low` -> `Neon · High`)**:
+  - Support Gemini Neon Island's active GraphQL Task transports (`/v1/executeGraphqlStream` multiplexed Bidi WebChannel `initialRequest.sessionStart.bard.requestTemplate` + `start.variablesJson`, `executeSubscription`, `ExecuteGraphqlHttp`, and `window["__bbxboq-bard-web"]` `googleApiBridge` / `webChannelBridge`), including `Uint8Array` / `ArrayBuffer` request bodies alongside legacy `ProcessSession` and `StreamGraphqlConversation`.
+  - Match Neon via `MODE_CATEGORY_PRO` (`3`) or `797f3d0293f288ad` instead of `MODE_CATEGORY_ULTRA` (`8` = Carbon), parse `x-goog-ext-525001261-bin` `field 5` (`modeId`) and `field 15` (`modeCategory`), and never modify `x-goog-ext-525001261-bin` on shared GraphQL endpoints unless confirmed Task mode (`FEATURE_MODE_REMY`) on a primary user turn (skipping Chat mode, Carbon/Helium/Auto, and `RECONNECT_TO_EXISTING_TURN` / `resumeToken` / `resumeTurn` / `mutatingOpResponse` continuations).
+- **ResponseModel, MessageStars & ResponseMenuCleaner (Fix Reply Action Bar Intermittently Missing After `v0.2.222`)**:
+  - Eliminate the `v0.2.222` cache-miss loop where settled replies without a `thinkingLevel` (`THINKING_LEVEL_UNSPECIFIED`, Helium, Auto, or pre-`v0.2.222` cached turns) repeatedly walked 400 React fibers and scanned all Relay `RecordSource` records on every `syncOne`, `net:models`, and `ResponseMenuCleaner` `barMo` callback; resolve model metadata in a single pass per `syncOne`, watch `responseActions` directly (including turn-wrapper sibling bars), filter self-mutations, and use Xray-safe indexed array reads for `thinkingLevelConfigs.__refs` in Firefox/Zen.
+  - Broaden `[data-testid="chat-response-action-bar"]` visibility CSS in `ResponseModel` and `MessageStars` with `pointer-events: auto !important` (overriding Neon Island's non-hovered `yu.hidden` `opacity: 0; pointer-events: none` even outside `[data-test-id="model-response"]`) and guard `ResponseMenuCleaner`'s `:only-child` wrapper hide rule so it never hides the primary action row container.
+
 ## 0.2.222
 
 - **ResponseModel (Show Per-Reply Thinking Level)**:

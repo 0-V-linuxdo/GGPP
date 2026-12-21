@@ -124,45 +124,13 @@ describe("neonTaskHigh Protobuf & WebChannel codec", () => {
     expect(readInnerField81(b64ToBytes(extracted))).toBe(2);
   });
 
-  test("patchStreamGraphqlWebChannelBody upgrades Neon Task JSON frames while ignoring Chat mode, non-Neon models, and watch/resume frames", () => {
-    const makeBody = (frame: unknown) =>
+  test("patchStreamGraphqlWebChannelBody upgrades Neon Task JSON frames (executeGraphqlStream, executeSubscription, & legacy StreamGraphqlConversation) while ignoring Chat mode, Carbon/Helium/Auto, and reconnect/resume frames", () => {
+    const makeLegacyBody = (frame: unknown) =>
       `count=1&ofs=0&req0___data__=${encodeURIComponent(JSON.stringify({ frame }))}`;
 
-    // Neon (MODE_CATEGORY_ULTRA) + Task (FEATURE_MODE_REMY) -> upgraded from THINKING_LEVEL_STANDARD to THINKING_LEVEL_EXTENDED
-    const neonTaskBody = makeBody({
+    // 1. Legacy StreamGraphqlConversation: Neon (MODE_CATEGORY_PRO) + Task (FEATURE_MODE_REMY) -> upgraded
+    const neonTaskLegacy = makeLegacyBody({
       textInput: { text: "Architect this" },
-      extensions: {
-        "(gdm.geminiapp.hydrofoil.inchatpromo.in_chat_promo_run_delta_context)": {
-          featureModes: ["FEATURE_MODE_REMY"],
-        },
-        "(gdm.geminiapp.hydrofoil.entitlements.requested_mode)": {
-          modeCategory: "MODE_CATEGORY_ULTRA",
-          thinkingLevel: "THINKING_LEVEL_STANDARD",
-        },
-      },
-    });
-    const patched = patchStreamGraphqlWebChannelBody(neonTaskBody, 2);
-    expect(patched).not.toBe(neonTaskBody);
-    const decodedFrame = JSON.parse(decodeURIComponent(patched.split("req0___data__=")[1])).frame;
-    expect(decodedFrame.extensions["(gdm.geminiapp.hydrofoil.entitlements.requested_mode)"].thinkingLevel).toBe(
-      "THINKING_LEVEL_EXTENDED",
-    );
-
-    // Chat mode (no FEATURE_MODE_REMY) -> untouched
-    const neonChatBody = makeBody({
-      textInput: { text: "Hi" },
-      extensions: {
-        "(gdm.geminiapp.hydrofoil.entitlements.requested_mode)": {
-          modeCategory: "MODE_CATEGORY_ULTRA",
-          thinkingLevel: "THINKING_LEVEL_STANDARD",
-        },
-      },
-    });
-    expect(patchStreamGraphqlWebChannelBody(neonChatBody, 2)).toBe(neonChatBody);
-
-    // Non-Neon Pro model in Task mode -> untouched
-    const proTaskBody = makeBody({
-      textInput: { text: "Hi" },
       extensions: {
         "(gdm.geminiapp.hydrofoil.inchatpromo.in_chat_promo_run_delta_context)": {
           featureModes: ["FEATURE_MODE_REMY"],
@@ -173,22 +141,281 @@ describe("neonTaskHigh Protobuf & WebChannel codec", () => {
         },
       },
     });
-    expect(patchStreamGraphqlWebChannelBody(proTaskBody, 2)).toBe(proTaskBody);
+    const patchedLegacy = patchStreamGraphqlWebChannelBody(neonTaskLegacy, 2);
+    expect(patchedLegacy).not.toBe(neonTaskLegacy);
+    const decodedFrame = JSON.parse(decodeURIComponent(patchedLegacy.split("req0___data__=")[1])).frame;
+    expect(decodedFrame.extensions["(gdm.geminiapp.hydrofoil.entitlements.requested_mode)"].thinkingLevel).toBe(
+      "THINKING_LEVEL_EXTENDED",
+    );
 
-    // Watch / resume subagent frame (no textInput / userInput) -> untouched
-    const watchBody = makeBody({
-      watchTurn: { conversationId: "557e078cb4736ca1" },
-      extensions: {
-        "(gdm.geminiapp.hydrofoil.inchatpromo.in_chat_promo_run_delta_context)": {
-          featureModes: ["FEATURE_MODE_REMY"],
+    // 2. Live Neon Island /v1/executeGraphqlStream batched Frame A (initialRequest.requestTemplate) + Frame B (start.variablesJson)
+    const frameA = {
+      sessionRequest: {
+        initialRequest: {
+          clientSessionTimeUsec: "0",
+          sessionStart: {
+            bard: {
+              interactionMode: "BARD_INTERACTION_MODE_CLASSIC",
+              requestTemplate: {
+                userSelectedFeatureMode: "FEATURE_MODE_REMY",
+                requestedModeId: "",
+                requestedModeCategory: "MODE_CATEGORY_PRO",
+                requestedThinkingLevel: "THINKING_LEVEL_STANDARD",
+              },
+            },
+          },
         },
-        "(gdm.geminiapp.hydrofoil.entitlements.requested_mode)": {
-          modeCategory: "MODE_CATEGORY_ULTRA",
-          thinkingLevel: "THINKING_LEVEL_STANDARD",
+      },
+    };
+    const frameB = {
+      start: {
+        subscriptionId: "1",
+        persistedQueryId: "pq_123",
+        operationName: "StreamGenerate",
+        variablesJson: JSON.stringify({
+          input: {
+            clientTurnId: "turn_1",
+            request: {
+              userSelectedFeatureMode: "FEATURE_MODE_REMY",
+              requestedModeId: "",
+              requestedModeCategory: "MODE_CATEGORY_PRO",
+              requestedThinkingLevel: "THINKING_LEVEL_STANDARD",
+              query: { text: "Audit and fix concurrently" },
+            },
+          },
+        }),
+      },
+    };
+    const bidiBody = `count=2&ofs=0&req0___data__=${encodeURIComponent(JSON.stringify(frameA))}&req1___data__=${encodeURIComponent(JSON.stringify(frameB))}`;
+    let patchHits = 0;
+    const patchedBidi = patchStreamGraphqlWebChannelBody(bidiBody, 2, () => patchHits++);
+    expect(patchHits).toBe(2);
+    const outA = JSON.parse(decodeURIComponent(patchedBidi.match(/req0___data__=([^&]+)/)![1]));
+    const outB = JSON.parse(decodeURIComponent(patchedBidi.match(/req1___data__=([^&]+)/)![1]));
+    expect(outA.sessionRequest.initialRequest.sessionStart.bard.requestTemplate.requestedThinkingLevel).toBe(
+      "THINKING_LEVEL_EXTENDED",
+    );
+    expect(JSON.parse(outB.start.variablesJson).input.request.requestedThinkingLevel).toBe("THINKING_LEVEL_EXTENDED");
+
+    // 3. HTTP POST JSON executeSubscription fallback
+    const httpSubBody = JSON.stringify({
+      querySignature: "sig_1",
+      variables: {
+        input: {
+          request: {
+            userSelectedFeatureMode: "FEATURE_MODE_REMY",
+            requestedModeId: NEON_MODEL_ID,
+            requestedThinkingLevel: "THINKING_LEVEL_STANDARD",
+            query: { text: "Plan architecture" },
+          },
         },
       },
     });
-    expect(patchStreamGraphqlWebChannelBody(watchBody, 2)).toBe(watchBody);
+    const patchedHttpSub = patchStreamGraphqlWebChannelBody(httpSubBody, 2);
+    expect(JSON.parse(patchedHttpSub).variables.input.request.requestedThinkingLevel).toBe("THINKING_LEVEL_EXTENDED");
+
+    // 4. Chat mode on Neon (FEATURE_MODE_UNSPECIFIED or missing) -> NEVER modified!
+    const neonChatBidi = `count=1&ofs=0&req0___data__=${encodeURIComponent(
+      JSON.stringify({
+        start: {
+          subscriptionId: "1",
+          variablesJson: JSON.stringify({
+            input: {
+              request: {
+                userSelectedFeatureMode: "FEATURE_MODE_UNSPECIFIED",
+                requestedModeCategory: "MODE_CATEGORY_PRO",
+                requestedThinkingLevel: "THINKING_LEVEL_STANDARD",
+                query: { text: "Hello" },
+              },
+            },
+          }),
+        },
+      }),
+    )}`;
+    expect(patchStreamGraphqlWebChannelBody(neonChatBidi, 2)).toBe(neonChatBidi);
+
+    // 5. Carbon (MODE_CATEGORY_ULTRA), Helium (MODE_CATEGORY_FAST), and Auto (cf41b0e0dd7d53e5 / MODE_CATEGORY_FLASH_LITE) in Task mode -> NEVER modified!
+    for (const nonNeon of [
+      { requestedModeId: "", requestedModeCategory: "MODE_CATEGORY_ULTRA" },
+      { requestedModeId: "", requestedModeCategory: "MODE_CATEGORY_FAST" },
+      { requestedModeId: "cf41b0e0dd7d53e5", requestedModeCategory: "MODE_CATEGORY_FLASH_LITE" },
+    ]) {
+      const nonNeonBody = JSON.stringify({
+        variables: {
+          input: {
+            request: {
+              ...nonNeon,
+              userSelectedFeatureMode: "FEATURE_MODE_REMY",
+              requestedThinkingLevel: "THINKING_LEVEL_STANDARD",
+              query: { text: "Hi" },
+            },
+          },
+        },
+      });
+      expect(patchStreamGraphqlWebChannelBody(nonNeonBody, 2)).toBe(nonNeonBody);
+    }
+
+    // 6. Reconnect / resume / mutatingOp continuation frames -> NEVER modified!
+    for (const contExtra of [
+      { reconnectType: "RECONNECT_TO_EXISTING_TURN" },
+      { conversationContinuationIdentifiers: { resumeTurn: true } },
+      { mutatingOpResponse: { id: "op_1" } },
+    ]) {
+      const reconnectBody = JSON.stringify({
+        variables: {
+          input: {
+            request: {
+              userSelectedFeatureMode: "FEATURE_MODE_REMY",
+              requestedModeCategory: "MODE_CATEGORY_PRO",
+              requestedThinkingLevel: "THINKING_LEVEL_STANDARD",
+              query: { text: "Resume" },
+              ...contExtra,
+            },
+          },
+        },
+      });
+      expect(patchStreamGraphqlWebChannelBody(reconnectBody, 2)).toBe(reconnectBody);
+    }
+  });
+
+  test("Neon Island __bbxboq-bard-web bridges and /v1/executeGraphqlStream transport upgrade Task Neon without touching Chat Neon headers", async () => {
+    // Build realistic Neon Island x-goog-ext-525001261-bin (field 1 = 1 varint, field 15 = 3 MODE_CATEGORY_PRO, field 16 = 1 STANDARD)
+    const neonIslandExt525 = bytesToB64(
+      concatUint8([encodeFieldVarint(1, 1), encodeFieldVarint(15, 3), encodeFieldVarint(16, 1)]),
+    );
+    const carbonIslandExt525 = bytesToB64(
+      concatUint8([encodeFieldVarint(1, 1), encodeFieldVarint(15, 8), encodeFieldVarint(16, 1)]),
+    );
+    expect(patchExt525Base64(neonIslandExt525, 2, { requireExplicitNeonModel: true }).modified).toBe(true);
+    expect(patchExt525Base64(carbonIslandExt525, 2).modified).toBe(false);
+
+    let capturedBidiArg: any = null;
+    const sentWcMessages: Array<{ sid: string; msg: string }> = [];
+    let lastFetchInit: any = null;
+
+    const fakeWin: any = {
+      Object,
+      Headers,
+      Request,
+      URLSearchParams,
+      ["__bbxboq-bard-web"]: {
+        googleApiBridge: {
+          getBardBidiSessionMetadata(opts: any) {
+            capturedBidiArg = opts;
+            return Promise.resolve({ headers: { "x-goog-ext-525001261-bin": neonIslandExt525 } });
+          },
+        },
+        webChannelBridge: {
+          openSession(_cfg: any) {
+            return Promise.resolve("sess_42");
+          },
+          sendMessage(sid: string, msg: string) {
+            sentWcMessages.push({ sid, msg });
+            return Promise.resolve();
+          },
+        },
+      },
+      fetch(_url: string, init?: any) {
+        lastFetchInit = init;
+        return Promise.resolve({ ok: true });
+      },
+    };
+
+    const ctrl = installNeonTaskHighHooks(fakeWin);
+    ctrl.active = true;
+    ctrl.targetLevel = 2;
+
+    const bbx = fakeWin["__bbxboq-bard-web"];
+    // Primary Task Neon call to getBardBidiSessionMetadata -> upgraded to THINKING_LEVEL_EXTENDED without mutating caller's seed object
+    const callerSeed = {
+      modeId: "",
+      modeCategory: "MODE_CATEGORY_PRO",
+      thinkingLevel: "THINKING_LEVEL_STANDARD",
+      userSelectedFeatureMode: "FEATURE_MODE_REMY",
+    };
+    await bbx.googleApiBridge.getBardBidiSessionMetadata(callerSeed);
+    expect(callerSeed.thinkingLevel).toBe("THINKING_LEVEL_STANDARD");
+    expect(capturedBidiArg.thinkingLevel).toBe("THINKING_LEVEL_EXTENDED");
+
+    // Chat Neon call to getBardBidiSessionMetadata -> untouched!
+    await bbx.googleApiBridge.getBardBidiSessionMetadata({
+      modeId: "",
+      modeCategory: "MODE_CATEGORY_PRO",
+      thinkingLevel: "THINKING_LEVEL_STANDARD",
+      userSelectedFeatureMode: "FEATURE_MODE_UNSPECIFIED",
+    });
+    expect(capturedBidiArg.thinkingLevel).toBe("THINKING_LEVEL_STANDARD");
+
+    // WebChannel openSession + sendMessage on /v1/executeGraphqlStream
+    const sid = await bbx.webChannelBridge.openSession({ path: "/v1/executeGraphqlStream" });
+    await bbx.webChannelBridge.sendMessage(
+      sid,
+      JSON.stringify({
+        start: {
+          subscriptionId: "1",
+          variablesJson: JSON.stringify({
+            input: {
+              request: {
+                userSelectedFeatureMode: "FEATURE_MODE_REMY",
+                requestedModeCategory: "MODE_CATEGORY_PRO",
+                requestedThinkingLevel: "THINKING_LEVEL_STANDARD",
+                query: { text: "Solve" },
+              },
+            },
+          }),
+        },
+      }),
+    );
+    expect(
+      JSON.parse(JSON.parse(sentWcMessages[0].msg).start.variablesJson).input.request.requestedThinkingLevel,
+    ).toBe("THINKING_LEVEL_EXTENDED");
+
+    // Shared /v1/executeGraphqlStream fetch in Chat mode MUST NOT touch x-goog-ext-525001261-bin header!
+    const chatFetchBody = JSON.stringify({
+      variables: {
+        input: {
+          request: {
+            userSelectedFeatureMode: "FEATURE_MODE_UNSPECIFIED",
+            requestedModeCategory: "MODE_CATEGORY_PRO",
+            requestedThinkingLevel: "THINKING_LEVEL_STANDARD",
+            query: { text: "Chat only" },
+          },
+        },
+      },
+    });
+    await fakeWin.fetch("https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeSubscription", {
+      method: "POST",
+      headers: { "x-goog-ext-525001261-bin": neonIslandExt525 },
+      body: chatFetchBody,
+    });
+    expect(lastFetchInit.headers["x-goog-ext-525001261-bin"]).toBe(neonIslandExt525);
+
+    // Shared executeSubscription fetch in Task mode upgrades BOTH body (even Uint8Array) AND x-goog-ext-525001261-bin header!
+    const taskFetchBodyBytes = te.encode(
+      JSON.stringify({
+        variables: {
+          input: {
+            request: {
+              userSelectedFeatureMode: "FEATURE_MODE_REMY",
+              requestedModeCategory: "MODE_CATEGORY_PRO",
+              requestedThinkingLevel: "THINKING_LEVEL_STANDARD",
+              query: { text: "Task turn" },
+            },
+          },
+        },
+      }),
+    );
+    await fakeWin.fetch("https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeSubscription", {
+      method: "POST",
+      headers: { "x-goog-ext-525001261-bin": neonIslandExt525 },
+      body: taskFetchBodyBytes,
+    });
+    const patchedFetchHdr = (lastFetchInit.headers as Headers).get("x-goog-ext-525001261-bin")!;
+    expect(parseWireFields(b64ToBytes(patchedFetchHdr)).find((f) => f.fieldNo === 16)?.payload).toBe(2);
+    expect(lastFetchInit.body).toBeInstanceOf(Uint8Array);
+    expect(
+      JSON.parse(new TextDecoder().decode(lastFetchInit.body)).variables.input.request.requestedThinkingLevel,
+    ).toBe("THINKING_LEVEL_EXTENDED");
   });
 
   test("XHR and synchronous fetch transport hooks patch ProcessSession while enabled and pass through untouched when plugin stops", async () => {

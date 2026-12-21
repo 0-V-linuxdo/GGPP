@@ -168,11 +168,14 @@ function syncRelayBardModeCatalog(source: any): Array<[string, string]> {
   const out: Array<[string, string]> = [];
   if (!source || typeof source.getRecordIDs !== "function" || typeof source.get !== "function") return out;
   try {
-    const ids: string[] = source.getRecordIDs();
+    const ids = source.getRecordIDs();
+    const idsLen = typeof ids?.length === "number" ? ids.length : 0;
     const prevLen = relayCatalogSyncedSources.get(source) ?? -1;
-    if (prevLen === ids.length) return out;
-    relayCatalogSyncedSources.set(source, ids.length);
-    for (const id of ids) {
+    if (prevLen === idsLen) return out;
+    relayCatalogSyncedSources.set(source, idsLen);
+    for (let i = 0; i < idsLen; i++) {
+      const id = ids[i];
+      if (typeof id !== "string") continue;
       const rec = source.get(id);
       if (!rec || typeof rec !== "object") continue;
       if (
@@ -203,18 +206,25 @@ function syncRelayBardModeCatalog(source: any): Array<[string, string]> {
 function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined, thinkingLevel: string | undefined): string | undefined {
   if (!source || !thinkingLevel || typeof source.getRecordIDs !== "function" || typeof source.get !== "function") return undefined;
   try {
-    const ids: string[] = source.getRecordIDs();
+    const ids = source.getRecordIDs();
+    const idsLen = typeof ids?.length === "number" ? ids.length : 0;
     let cached = relayThinkingTitlesCache.get(source);
-    if (!cached || cached.len !== ids.length) {
+    if (!cached || cached.len !== idsLen) {
       const byModeAndLevel = new Map<string, string>();
-      for (const id of ids) {
+      for (let i = 0; i < idsLen; i++) {
+        const id = ids[i];
+        if (typeof id !== "string") continue;
         const rec = source.get(id);
         if (!rec || typeof rec !== "object") continue;
         if (rec.__typename !== "assistant_lamda_ClientGeminiModePolicy_Configs") continue;
         const modeRec = rec.modeConfig?.__ref ? source.get(rec.modeConfig.__ref) : null;
         const cat = typeof modeRec?.modeCategory === "string" ? modeRec.modeCategory.trim().toUpperCase() : "";
-        const tlRefs: string[] = Array.isArray(rec.thinkingLevelConfigs?.__refs) ? rec.thinkingLevelConfigs.__refs : [];
-        for (const ref of tlRefs) {
+        // Use indexed length check instead of Array.isArray so Firefox/Zen Xray-waived Arrays work cleanly.
+        const rawRefs = rec.thinkingLevelConfigs?.__refs;
+        const refsLen = typeof rawRefs?.length === "number" ? rawRefs.length : 0;
+        for (let j = 0; j < refsLen; j++) {
+          const ref = rawRefs[j];
+          if (typeof ref !== "string") continue;
           const tlRec = source.get(ref);
           if (!tlRec || typeof tlRec !== "object") continue;
           const lvl = normalizeThinkingLevel(tlRec.thinkingLevel);
@@ -225,7 +235,7 @@ function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined
           }
         }
       }
-      cached = { len: ids.length, byModeAndLevel };
+      cached = { len: idsLen, byModeAndLevel };
       relayThinkingTitlesCache.set(source, cached);
     }
     if (modeCategory) {
@@ -563,10 +573,10 @@ export const responseModelDef = {
       model-response message-actions.hide-action-bar,
       .message-actions-hover-boundary message-actions.hide-action-bar,
       .message-actions-hover-boundary .hide-action-bar,
-      [data-test-id="model-response"] [data-testid="chat-response-action-bar"],
-      [data-testid="model-response"] [data-testid="chat-response-action-bar"] {
+      [data-testid="chat-response-action-bar"]:not([data-test-id="user-query"] *, [data-testid="user-query"] *) {
         opacity: 1 !important;
         visibility: visible !important;
+        pointer-events: auto !important;
       }
     `);
 
@@ -575,7 +585,36 @@ export const responseModelDef = {
     let activePickerModel: string | null = null;
     let activePickerConvId: string | null = null;
     const inferredByElement = new WeakMap<Element, ReplyModelInfo>();
+    // Prevent unbounded 400-fiber + Relay scans on replies where thinkingLevel is permanently absent/unspecified.
+    const settledRelayCheckedRids = new Set<string>();
+    const relayLookupAtByElement = new WeakMap<Element, number>();
     const readPickerModel = () => extractPickerModelName(gemini.q(gemini.SEL.modeButton));
+
+    const findActionBarForResponse = (response: Element): HTMLElement | null => {
+      const inner = response.querySelector?.<HTMLElement>(gemini.SEL.responseActions) ?? null;
+      if (inner) return inner;
+      const turnWrap = response.closest?.<HTMLElement>(
+        "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container",
+      );
+      if (!turnWrap || turnWrap === response) return null;
+      const siblingResponses = turnWrap.querySelectorAll?.(gemini.SEL.modelResponse);
+      if (siblingResponses && siblingResponses.length > 1) return null;
+      const bar = turnWrap.querySelector?.<HTMLElement>(gemini.SEL.responseActions) ?? null;
+      if (bar && bar.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query']")) {
+        return null;
+      }
+      return bar;
+    };
+
+    const resolveOwnerResponseForBar = (bar: HTMLElement): HTMLElement | null => {
+      if (bar.closest?.("user-query, [data-test-id='user-query'], [data-testid='user-query']")) return null;
+      const direct = bar.closest?.<HTMLElement>(gemini.SEL.modelResponse);
+      if (direct) return direct;
+      const turnWrap = bar.closest?.<HTMLElement>(
+        "[data-testid='latest-turn-exchange'], [data-turn-id], .conversation-container",
+      );
+      return turnWrap?.querySelector?.<HTMLElement>(gemini.SEL.modelResponse) ?? null;
+    };
 
     const latestTurnModelResponses = (): HTMLElement[] => {
       const msgs = gemini.messages();
@@ -610,34 +649,61 @@ export const responseModelDef = {
       return info;
     };
 
-    const labelFor = (
+    const resolveInfoFor = (
       message: Element | null | undefined,
-      fmt: ModelLabelFormat,
       allowInfer = false,
       forMenu = false,
-    ): string | null => {
+    ): ReplyModelInfo | null => {
       if (!message) return null;
       const showThinking = ctx.settings.showThinkingLevel !== false;
-      const catalog = getModelCatalog();
       const rid = responseIdOfElement(message);
+      const isSettled = !gemini.isGenerating?.() && Boolean(findActionBarForResponse(message));
+
       if (rid) {
         const cached = getReplyModel(rid);
-        if (cached && !cached.inferred && (!showThinking || cached.thinkingLevel)) {
+        if (cached && !cached.inferred) {
           inferredByElement.delete(message);
-          return resolveModelLabel(cached, catalog, fmt, showThinking);
+          if (!showThinking || cached.thinkingLevel || settledRelayCheckedRids.has(rid)) {
+            return cached;
+          }
+          // Backfill missing thinkingLevel from Relay at most once when settled (and throttled while streaming).
+          const now = Date.now();
+          const lastAttempt = relayLookupAtByElement.get(message) ?? 0;
+          if (!isSettled && lastAttempt > 0 && now - lastAttempt < 800) {
+            return cached;
+          }
+          relayLookupAtByElement.set(message, now);
+          const backfilled = extractIslandRelayModelInfo(message);
+          if (isSettled) {
+            if (settledRelayCheckedRids.size > 1024) settledRelayCheckedRids.clear();
+            settledRelayCheckedRids.add(rid);
+          }
+          return getReplyModel(rid) ?? backfilled ?? cached;
         }
       }
-      const relayInfo = extractIslandRelayModelInfo(message);
+
+      const now = Date.now();
+      const lastAttempt = relayLookupAtByElement.get(message) ?? 0;
+      let relayInfo: ReplyModelInfo | null = null;
+      if (lastAttempt === 0 || isSettled || now - lastAttempt >= 400) {
+        relayLookupAtByElement.set(message, now);
+        relayInfo = extractIslandRelayModelInfo(message);
+      }
       if (relayInfo) {
         inferredByElement.delete(message);
-        const resolved = resolveModelLabel(relayInfo, getModelCatalog(), fmt, showThinking);
-        if (resolved) return resolved;
+        const resolvedRid = rid ?? normalizeResponseId(relayInfo.responseId);
+        if (isSettled && resolvedRid) {
+          if (settledRelayCheckedRids.size > 1024) settledRelayCheckedRids.clear();
+          settledRelayCheckedRids.add(resolvedRid);
+        }
+        return relayInfo;
       }
+
       if (rid) {
         const cached = getReplyModel(rid);
         if (cached) {
           inferredByElement.delete(message);
-          return resolveModelLabel(cached, getModelCatalog(), fmt, showThinking);
+          return cached;
         }
         const elFallback = inferredByElement.get(message);
         if (elFallback?.modelName) {
@@ -646,19 +712,18 @@ export const responseModelDef = {
             replies: [{ responseId: rid, modelName: elFallback.modelName, inferred: true }],
             catalog: [],
           });
-          return resolveModelLabel(getReplyModel(rid), getModelCatalog(), fmt, showThinking);
+          return getReplyModel(rid) ?? elFallback;
         }
       } else {
         const elFallback = inferredByElement.get(message);
-        if (elFallback) return resolveModelLabel(elFallback, getModelCatalog(), fmt, showThinking);
+        if (elFallback) return elFallback;
       }
       const domFallback = extractDomModelInfo(message);
-      if (domFallback) return resolveModelLabel(domFallback, catalog, fmt, showThinking);
+      if (domFallback) return domFallback;
       if (!allowInfer) return null;
       const pickerModel = currentInferredPickerModel();
       if (pickerModel && latestTurnModelResponses().includes(message as HTMLElement)) {
-        const info = recordInferredForResponse(message, pickerModel);
-        return resolveModelLabel(info, catalog, fmt, showThinking);
+        return recordInferredForResponse(message, pickerModel);
       }
       // When opening a finished reply's (...) menu on Island UI where net:models has no
       // cached entry (e.g. SSR-hydrated chat or uncaptured RPC), fall back to the active
@@ -666,25 +731,82 @@ export const responseModelDef = {
       if (forMenu) {
         const fallbackPicker = readPickerModel();
         if (fallbackPicker) {
-          return resolveModelLabel({ responseId: rid ?? "", modelName: fallbackPicker, inferred: true }, catalog, fmt, showThinking);
+          return { responseId: rid ?? "", modelName: fallbackPicker, inferred: true };
         }
       }
       return null;
     };
 
-    const syncOne = (response: HTMLElement) => {
-      const existing = response.querySelector<HTMLElement>(`.${BADGE_CLASS}`);
+    const labelFor = (
+      message: Element | null | undefined,
+      fmt: ModelLabelFormat,
+      allowInfer = false,
+      forMenu = false,
+    ): string | null => {
+      const info = resolveInfoFor(message, allowInfer, forMenu);
+      if (!info) return null;
+      const showThinking = ctx.settings.showThinkingLevel !== false;
+      return resolveModelLabel(info, getModelCatalog(), fmt, showThinking);
+    };
+
+    const isOwnBadgeOrPluginNode = (node: Node | null | undefined): boolean => {
+      if (!node || typeof node !== "object") return false;
+      const el =
+        (node as Element).nodeType === 3
+          ? (node as Node).parentElement
+          : (node as HTMLElement);
+      if (!el || typeof el.matches !== "function") return false;
+      if (
+        el.matches(`.${BADGE_CLASS}, .ggpp-star-btn, .ggpp-rmc-moved-item`) ||
+        el.closest?.(`.${BADGE_CLASS}, .ggpp-star-btn, .ggpp-rmc-moved-item`)
+      ) {
+        return true;
+      }
+      return false;
+    };
+
+    const isSelfOnlyMutationBatch = (records: MutationRecord[]): boolean => {
+      if (!records.length) return false;
+      for (const r of records) {
+        if (r.type === "attributes") return false;
+        if (r.type === "characterData") {
+          if (!isOwnBadgeOrPluginNode(r.target)) return false;
+          continue;
+        }
+        if (r.type === "childList") {
+          if (isOwnBadgeOrPluginNode(r.target)) continue;
+          const total = r.addedNodes.length + r.removedNodes.length;
+          if (total === 0) return false;
+          for (let i = 0; i < r.addedNodes.length; i++) {
+            if (!isOwnBadgeOrPluginNode(r.addedNodes[i])) return false;
+          }
+          for (let i = 0; i < r.removedNodes.length; i++) {
+            if (!isOwnBadgeOrPluginNode(r.removedNodes[i])) return false;
+          }
+        }
+      }
+      return true;
+    };
+
+    const syncOne = (response: HTMLElement, explicitBar?: HTMLElement | null) => {
+      const actions = explicitBar ?? findActionBarForResponse(response);
+      const existing =
+        response.querySelector<HTMLElement>(`.${BADGE_CLASS}`) ??
+        actions?.querySelector<HTMLElement>(`.${BADGE_CLASS}`) ??
+        null;
       if (!ctx.settings.showInline) {
         existing?.remove();
         return;
       }
-      const actions = response.querySelector<HTMLElement>(gemini.SEL.responseActions);
       if (!actions) {
         existing?.remove();
         return;
       }
       const fmt = (ctx.settings.format as ModelLabelFormat) || "name";
-      const text = labelFor(response, fmt, true);
+      const showThinking = ctx.settings.showThinkingLevel !== false;
+      const info = resolveInfoFor(response, true, false);
+      const catalog = getModelCatalog();
+      const text = resolveModelLabel(info, catalog, fmt, showThinking);
       if (!text) {
         existing?.remove();
         return;
@@ -704,7 +826,7 @@ export const responseModelDef = {
         islandHost ??
         actions;
       if (!host) return;
-      const usedTitle = labelFor(response, "used", true) ?? text;
+      const usedTitle = resolveModelLabel(info, catalog, "used", showThinking) ?? text;
       if (existing) {
         if (existing.textContent !== text) existing.textContent = text;
         if (existing.hasAttribute?.("title")) existing.removeAttribute?.("title");
@@ -764,7 +886,8 @@ export const responseModelDef = {
       gemini.watch(gemini.SEL.modelResponse, (response) => {
         syncOne(response);
         let timer: ReturnType<typeof setTimeout> | undefined;
-        const mo = new MutationObserver(() => {
+        const mo = new MutationObserver((records) => {
+          if (isSelfOnlyMutationBatch(records)) return;
           if (timer !== undefined) return;
           timer = setTimeout(() => {
             timer = undefined;
@@ -781,8 +904,17 @@ export const responseModelDef = {
           clearTimeout(timer);
           mo.disconnect();
           inferredByElement.delete(response);
+          relayLookupAtByElement.delete(response);
           response.querySelector(`.${BADGE_CLASS}`)?.remove();
         };
+      }),
+    );
+
+    ctx.cleanup(
+      gemini.watch(gemini.SEL.responseActions, (bar) => {
+        if (!bar?.matches?.(gemini.SEL.responseActions)) return;
+        const owner = resolveOwnerResponseForBar(bar);
+        if (owner) syncOne(owner, bar);
       }),
     );
 

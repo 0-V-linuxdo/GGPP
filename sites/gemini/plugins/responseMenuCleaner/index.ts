@@ -50,8 +50,8 @@ const CSS = `
 .ggpp-rmc-moved-inline,
 .ggpp-rmc-empty-trigger,
 :is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden))),
-:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-moved-inline:only-child),
-:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):has(> .ggpp-rmc-empty-trigger:only-child),
+:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):has(> .ggpp-rmc-moved-inline:only-child),
+:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):has(> .ggpp-rmc-empty-trigger:only-child),
 [data-testid="response-more-menu"]:has(.ggpp-rmc-empty-trigger) {
   display: none !important;
 }
@@ -1037,10 +1037,36 @@ export default definePlugin({
         attributeFilter: ["data-ggpp-menus-ready"],
       });
     }
+    const isModelBadgeOnlyMutation = (records: MutationRecord[]): boolean => {
+      if (!records.length) return false;
+      const isBadgeNode = (n: Node | null | undefined): boolean => {
+        if (!n || typeof n !== "object") return false;
+        const el = (n as Element).nodeType === 3 ? (n as Node).parentElement : (n as HTMLElement);
+        if (!el || typeof el.matches !== "function") return false;
+        return Boolean(el.matches(".ggpp-reply-model") || el.closest?.(".ggpp-reply-model"));
+      };
+      for (const r of records) {
+        if (r.type !== "childList") return false;
+        if (isBadgeNode(r.target)) continue;
+        const total = r.addedNodes.length + r.removedNodes.length;
+        if (total === 0) return false;
+        for (let i = 0; i < r.addedNodes.length; i++) {
+          if (!isBadgeNode(r.addedNodes[i])) return false;
+        }
+        for (let i = 0; i < r.removedNodes.length; i++) {
+          if (!isBadgeNode(r.removedNodes[i])) return false;
+        }
+      }
+      return true;
+    };
+
     ctx.cleanup(
       gemini.watch(gemini.SEL.responseActions, (bar) => {
         syncInlineBar(bar);
-        const barMo = new MutationObserver(() => syncInlineBar(bar));
+        const barMo = new MutationObserver((records) => {
+          if (isModelBadgeOnlyMutation(records)) return;
+          syncInlineBar(bar);
+        });
         barMo.observe(bar, { childList: true, subtree: true });
         return () => barMo.disconnect();
       }),

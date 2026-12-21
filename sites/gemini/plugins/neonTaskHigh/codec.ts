@@ -1,17 +1,20 @@
 /**
- * Minimal Protobuf wire & Closure WebChannel codec for upgrading Gemini Task-mode
- * Neon (`797f3d0293f288ad`) thinking effort from Low (`1` / `THINKING_LEVEL_STANDARD`)
- * to High (`2` / `THINKING_LEVEL_EXTENDED`), without touching Chat mode, non-Neon
- * models, or attach/resume subagent packets.
+ * Minimal Protobuf wire, WebChannel, & Neon Island GraphQL codec for upgrading Gemini
+ * Task-mode Neon (`797f3d0293f288ad` / `MODE_CATEGORY_PRO`) thinking effort from Low
+ * (`1` / `THINKING_LEVEL_STANDARD`) to High (`2` / `THINKING_LEVEL_EXTENDED`), without
+ * touching Chat mode, non-Neon models, or attach/resume/subagent continuation packets.
  */
 
 export const NEON_MODEL_ID = "797f3d0293f288ad";
+export const NEON_MODE_CATEGORY = "MODE_CATEGORY_PRO";
+export const NEON_MODE_CATEGORY_ENUM = 3; // 1 = FAST (Helium), 3 = PRO (Neon), 6 = FLASH_LITE (Auto), 8 = ULTRA (Carbon)
 export const DEFAULT_TARGET_THINKING_LEVEL = 2; // 1 = Low (Standard), 2 = High (Extended), 3 = Deep Think, 4 = Medium
 
 const STREAM_GQL_FEATURE_EXT = "(gdm.geminiapp.hydrofoil.inchatpromo.in_chat_promo_run_delta_context)";
 const STREAM_GQL_MODE_EXT = "(gdm.geminiapp.hydrofoil.entitlements.requested_mode)";
 
 const td = new TextDecoder();
+const te = new TextEncoder();
 
 export interface WireField {
   fieldNo: number;
@@ -21,22 +24,96 @@ export interface WireField {
 }
 
 export function isTaskFeatureMode(fm: unknown): boolean {
-  return fm === 40 || fm === 41 || fm === 58;
+  return fm === 40 || fm === 41 || fm === 58 || fm === "FEATURE_MODE_REMY";
 }
 
 export function isProcessSessionUrl(urlStr: unknown): boolean {
   return typeof urlStr === "string" && urlStr.toLowerCase().includes("processsession");
 }
 
-export function isStreamGraphqlConversationUrl(urlStr: unknown): boolean {
-  return typeof urlStr === "string" && urlStr.toLowerCase().includes("streamgraphqlconversation");
+/**
+ * Matches Neon Island GraphQL Task streaming & subscription endpoints:
+ * - `/v1/executeGraphqlStream` (multiplexed Bidi WebChannel)
+ * - `/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeSubscription`
+ * - `/$rpc/gdm.geminiapp.hydrofoil.omakase.OmakaseGateway/ExecuteGraphqlHttp`
+ * - legacy `StreamGraphqlConversation`
+ */
+export function isGraphqlTaskTransportUrl(urlStr: unknown): boolean {
+  if (typeof urlStr !== "string" || !urlStr) return false;
+  const lower = urlStr.toLowerCase();
+  return (
+    lower.includes("executegraphqlstream") ||
+    lower.includes("executesubscription") ||
+    lower.includes("executegraphqlhttp") ||
+    lower.includes("streamgraphqlconversation")
+  );
 }
+
+export const isStreamGraphqlConversationUrl = isGraphqlTaskTransportUrl;
 
 export function thinkingLevelToEnumName(level: number): string {
   if (level === 1) return "THINKING_LEVEL_STANDARD";
   if (level === 3) return "THINKING_LEVEL_DEEP_THINK";
   if (level === 4) return "THINKING_LEVEL_MEDIUM";
   return "THINKING_LEVEL_EXTENDED";
+}
+
+/**
+ * Returns true strictly when a mode/request descriptor targets Neon:
+ * - `modeId` / `requestedModeId` === `797f3d0293f288ad`, OR
+ * - no explicit `modeId` / `requestedModeId` AND `modeCategory` / `requestedModeCategory` === `MODE_CATEGORY_PRO` (`3`).
+ * Never matches Carbon (`MODE_CATEGORY_ULTRA`), Helium (`MODE_CATEGORY_FAST`), or Auto (`cf41b0e0dd7d53e5` / `MODE_CATEGORY_FLASH_LITE`).
+ */
+export function isNeonModeDescriptor(obj: Record<string, any> | null | undefined): boolean {
+  if (!obj || typeof obj !== "object") return false;
+  const rawModeId =
+    typeof obj.requestedModeId === "string"
+      ? obj.requestedModeId.trim()
+      : typeof obj.modeId === "string"
+        ? obj.modeId.trim()
+        : "";
+  if (rawModeId) {
+    return rawModeId.toLowerCase() === NEON_MODEL_ID;
+  }
+  const rawCat =
+    typeof obj.requestedModeCategory === "string" && obj.requestedModeCategory.trim()
+      ? obj.requestedModeCategory.trim()
+      : typeof obj.modeCategory === "string" && obj.modeCategory.trim()
+        ? obj.modeCategory.trim()
+        : typeof obj.requestedModeCategory === "number"
+          ? obj.requestedModeCategory
+          : typeof obj.modeCategory === "number"
+            ? obj.modeCategory
+            : "";
+  return rawCat === NEON_MODE_CATEGORY || rawCat === NEON_MODE_CATEGORY_ENUM;
+}
+
+export function isTaskModeDescriptor(obj: Record<string, any> | null | undefined): boolean {
+  if (!obj || typeof obj !== "object") return false;
+  if (isTaskFeatureMode(obj.userSelectedFeatureMode) || isTaskFeatureMode(obj.featureMode)) {
+    return true;
+  }
+  if (Array.isArray(obj.featureModes) && obj.featureModes.includes("FEATURE_MODE_REMY")) {
+    return true;
+  }
+  return false;
+}
+
+export function isContinuationOrReconnectDescriptor(obj: Record<string, any> | null | undefined): boolean {
+  if (!obj || typeof obj !== "object") return false;
+  if (obj.resumeToken || obj.sessionContinuationToken) return true;
+  if (
+    typeof obj.reconnectType === "string" &&
+    obj.reconnectType !== "" &&
+    obj.reconnectType !== "RECONNECT_TYPE_UNSPECIFIED" &&
+    obj.reconnectType !== "NONE"
+  ) {
+    return true;
+  }
+  if (obj.conversationContinuationIdentifiers?.resumeTurn) return true;
+  if (obj.mutatingOpResponse || obj.mutatingOpResult) return true;
+  if (obj.watchTurn || obj.cancelTurn) return true;
+  return false;
 }
 
 export function readVarint(buf: Uint8Array, pos: number): { val: number; pos: number } {
@@ -158,8 +235,10 @@ export function bytesToB64(bytes: Uint8Array): string {
 
 /**
  * Patch `x-goog-ext-525001261-bin` base64 protobuf metadata (`field 16 = targetLevel`).
- * Skips whenever `field 1` explicitly carries a non-Neon model ID (`!== 797f3d0293f288ad`).
- * When `requireExplicitNeonModel` is true (used on shared GraphQL endpoints), requires `field 1 === 797f3d0293f288ad`.
+ * Supports both legacy ProcessSession layout (`field 1` len-delim modelId) and Neon Island
+ * `BardApplicationMetadata` layout (`field 1 = 1` varint, `field 5` len-delim modeId,
+ * `field 15` varint modeCategory where `3 = MODE_CATEGORY_PRO` Neon, `field 16` varint thinkingLevel).
+ * Skips whenever `field 1` or `field 5` carries a non-Neon model ID or `field 15` carries a non-Neon category (`!== 3`).
  */
 export function patchExt525Base64(
   b64: string,
@@ -169,12 +248,28 @@ export function patchExt525Base64(
   const raw = b64ToBytes(b64);
   const fields = parseWireFields(raw);
 
-  const modelField = fields.find((f) => f.fieldNo === 1 && f.wireType === 2 && f.payload instanceof Uint8Array);
-  const modelId = modelField && modelField.payload instanceof Uint8Array ? td.decode(modelField.payload).trim() : "";
-  if (modelId && modelId !== NEON_MODEL_ID) {
+  const decodeAsciiField = (fno: number): string => {
+    const hit = fields.find((f) => f.fieldNo === fno && f.wireType === 2 && f.payload instanceof Uint8Array);
+    if (!hit || !(hit.payload instanceof Uint8Array)) return "";
+    const s = td.decode(hit.payload).trim();
+    return /^[\x20-\x7e]+$/.test(s) ? s.toLowerCase() : "";
+  };
+
+  const modelId1 = decodeAsciiField(1);
+  const modelId5 = decodeAsciiField(5);
+  const explicitModelId = modelId5 || modelId1;
+  if (explicitModelId && explicitModelId !== NEON_MODEL_ID) {
     return { modified: false, b64 };
   }
-  if (opts?.requireExplicitNeonModel && modelId !== NEON_MODEL_ID) {
+
+  const catField = fields.find((f) => f.fieldNo === 15 && f.wireType === 0 && typeof f.payload === "number");
+  const modeCat = typeof catField?.payload === "number" ? catField.payload : undefined;
+  if (modeCat !== undefined && modeCat !== 0 && modeCat !== NEON_MODE_CATEGORY_ENUM) {
+    return { modified: false, b64 };
+  }
+
+  const hasExplicitNeon = explicitModelId === NEON_MODEL_ID || (!explicitModelId && modeCat === NEON_MODE_CATEGORY_ENUM);
+  if (opts?.requireExplicitNeonModel && !hasExplicitNeon) {
     return { modified: false, b64 };
   }
 
@@ -329,54 +424,265 @@ export function patchWebChannelBody(
   );
 }
 
+function applyThinkingLevelField(target: Record<string, any>, targetEnum: string): boolean {
+  if ("requestedThinkingLevel" in target || !("thinkingLevel" in target)) {
+    if (target.requestedThinkingLevel === targetEnum) return false;
+    target.requestedThinkingLevel = targetEnum;
+    return true;
+  }
+  if (target.thinkingLevel === targetEnum) return false;
+  target.thinkingLevel = targetEnum;
+  return true;
+}
+
+function patchRequestOrTemplateObject(
+  req: Record<string, any> | null | undefined,
+  targetEnum: string,
+  requirePrimaryTurnInput: boolean,
+): boolean {
+  if (!req || typeof req !== "object") return false;
+  if (isContinuationOrReconnectDescriptor(req)) return false;
+  if (requirePrimaryTurnInput) {
+    const hasPrompt = Boolean(req.query || req.prompt || req.textInput || req.userInput);
+    if (!hasPrompt) return false;
+  }
+  if (!isTaskModeDescriptor(req)) return false;
+  if (!isNeonModeDescriptor(req)) return false;
+  return applyThinkingLevelField(req, targetEnum);
+}
+
+function patchGraphqlInputContainer(input: Record<string, any> | null | undefined, targetEnum: string): boolean {
+  if (!input || typeof input !== "object") return false;
+  if (isContinuationOrReconnectDescriptor(input)) return false;
+  return patchRequestOrTemplateObject(input.request, targetEnum, true);
+}
+
 /**
- * Patch Neon Island's JSON Oxygen WebChannel (`StreamGraphqlConversation`) `reqN___data__=` frames
- * when sending a primary user turn (`textInput` / `userInput`) in Task mode (`FEATURE_MODE_REMY`)
- * on Neon (`modeId === 797f3d0293f288ad` or `modeCategory === MODE_CATEGORY_ULTRA`), leaving Chat mode,
- * non-Neon models, and watch/resume/cancel frames untouched.
+ * Patch a single JSON payload string used by Neon Island GraphQL Task streams or subscriptions:
+ * 1. `/v1/executeGraphqlStream` Frame A: `{ sessionRequest: { initialRequest: { sessionStart: { bard: { requestTemplate } } } } }`
+ * 2. `/v1/executeGraphqlStream` Frame B: `{ start: { variablesJson: "{\"input\":{\"request\":...}}" } }` or `start.variables`
+ * 3. `executeSubscription` / `ExecuteGraphqlHttp` POST JSON: `{ variables: { input: { request } } }` or `{ variablesJson: "..." }`
+ * 4. Legacy `StreamGraphqlConversation` frame: `{ frame: { textInput/userInput, extensions: { ... } } }`
+ */
+export function patchGraphqlJsonPayloadString(
+  jsonStr: string,
+  targetLevel: number = DEFAULT_TARGET_THINKING_LEVEL,
+  onPatched?: () => void,
+): { modified: boolean; json: string; isConfirmedNeonTask: boolean } {
+  if (typeof jsonStr !== "string") return { modified: false, json: jsonStr, isConfirmedNeonTask: false };
+  const trimmed = jsonStr.trimStart();
+  if (!trimmed.startsWith("{")) return { modified: false, json: jsonStr, isConfirmedNeonTask: false };
+
+  let parsed: any;
+  try {
+    parsed = JSON.parse(jsonStr);
+  } catch {
+    return { modified: false, json: jsonStr, isConfirmedNeonTask: false };
+  }
+  if (!parsed || typeof parsed !== "object") {
+    return { modified: false, json: jsonStr, isConfirmedNeonTask: false };
+  }
+
+  const targetEnum = thinkingLevelToEnumName(targetLevel);
+  let modified = false;
+  let isConfirmedNeonTask = false;
+
+  // 1. Bidi WebChannel initialRequest.sessionStart.bard.requestTemplate
+  const tpl = parsed?.sessionRequest?.initialRequest?.sessionStart?.bard?.requestTemplate;
+  if (tpl && typeof tpl === "object") {
+    if (!isContinuationOrReconnectDescriptor(tpl) && isTaskModeDescriptor(tpl) && isNeonModeDescriptor(tpl)) {
+      isConfirmedNeonTask = true;
+      if (patchRequestOrTemplateObject(tpl, targetEnum, false)) {
+        modified = true;
+      }
+    }
+  }
+
+  // 2. Bidi WebChannel multiplexed `start` operation (`start.variablesJson` or `start.variables`)
+  const startOp = parsed?.start;
+  if (startOp && typeof startOp === "object") {
+    if (typeof startOp.variablesJson === "string" && startOp.variablesJson.trimStart().startsWith("{")) {
+      try {
+        const innerVars = JSON.parse(startOp.variablesJson);
+        const req = innerVars?.input?.request;
+        if (
+          !isContinuationOrReconnectDescriptor(innerVars?.input) &&
+          req &&
+          !isContinuationOrReconnectDescriptor(req) &&
+          Boolean(req.query || req.prompt || req.textInput || req.userInput) &&
+          isTaskModeDescriptor(req) &&
+          isNeonModeDescriptor(req)
+        ) {
+          isConfirmedNeonTask = true;
+          if (patchGraphqlInputContainer(innerVars.input, targetEnum)) {
+            startOp.variablesJson = JSON.stringify(innerVars);
+            modified = true;
+          }
+        }
+      } catch {
+        /* ignore malformed inner variablesJson */
+      }
+    } else if (startOp.variables?.input && typeof startOp.variables.input === "object") {
+      const req = startOp.variables.input.request;
+      if (
+        !isContinuationOrReconnectDescriptor(startOp.variables.input) &&
+        req &&
+        !isContinuationOrReconnectDescriptor(req) &&
+        Boolean(req.query || req.prompt || req.textInput || req.userInput) &&
+        isTaskModeDescriptor(req) &&
+        isNeonModeDescriptor(req)
+      ) {
+        isConfirmedNeonTask = true;
+        if (patchGraphqlInputContainer(startOp.variables.input, targetEnum)) {
+          modified = true;
+        }
+      }
+    }
+  }
+
+  // 3. HTTP POST JSON (`executeSubscription` `variables.input.request` or `ExecuteGraphqlHttp` `variablesJson`)
+  if (typeof parsed.variablesJson === "string" && parsed.variablesJson.trimStart().startsWith("{")) {
+    try {
+      const innerVars = JSON.parse(parsed.variablesJson);
+      const req = innerVars?.input?.request;
+      if (
+        !isContinuationOrReconnectDescriptor(innerVars?.input) &&
+        req &&
+        !isContinuationOrReconnectDescriptor(req) &&
+        Boolean(req.query || req.prompt || req.textInput || req.userInput) &&
+        isTaskModeDescriptor(req) &&
+        isNeonModeDescriptor(req)
+      ) {
+        isConfirmedNeonTask = true;
+        if (patchGraphqlInputContainer(innerVars.input, targetEnum)) {
+          parsed.variablesJson = JSON.stringify(innerVars);
+          modified = true;
+        }
+      }
+    } catch {
+      /* ignore malformed variablesJson */
+    }
+  } else if (parsed.variables?.input && typeof parsed.variables.input === "object") {
+    const req = parsed.variables.input.request;
+    if (
+      !isContinuationOrReconnectDescriptor(parsed.variables.input) &&
+      req &&
+      !isContinuationOrReconnectDescriptor(req) &&
+      Boolean(req.query || req.prompt || req.textInput || req.userInput) &&
+      isTaskModeDescriptor(req) &&
+      isNeonModeDescriptor(req)
+    ) {
+      isConfirmedNeonTask = true;
+      if (patchGraphqlInputContainer(parsed.variables.input, targetEnum)) {
+        modified = true;
+      }
+    }
+  }
+
+  // 4. Legacy `StreamGraphqlConversation` `{ frame: { textInput/userInput, extensions: { ... } } }`
+  const frame = parsed?.frame;
+  if (frame && typeof frame === "object" && (frame.textInput || frame.userInput) && !isContinuationOrReconnectDescriptor(frame)) {
+    const exts = frame.extensions;
+    if (exts && typeof exts === "object") {
+      const featCtx = exts[STREAM_GQL_FEATURE_EXT];
+      const reqMode = exts[STREAM_GQL_MODE_EXT];
+      if (isTaskModeDescriptor(featCtx) && isNeonModeDescriptor(reqMode)) {
+        isConfirmedNeonTask = true;
+        if (reqMode.thinkingLevel !== targetEnum) {
+          reqMode.thinkingLevel = targetEnum;
+          modified = true;
+        }
+      }
+    }
+  }
+
+  if (!modified) {
+    return { modified: false, json: jsonStr, isConfirmedNeonTask };
+  }
+  onPatched?.();
+  return { modified: true, json: JSON.stringify(parsed), isConfirmedNeonTask };
+}
+
+/**
+ * Patch Neon Island's WebChannel (`reqN___data__=`) or direct JSON GraphQL bodies when sending
+ * a primary user turn in Task mode (`FEATURE_MODE_REMY`) on Neon (`797f3d0293f288ad` / `MODE_CATEGORY_PRO`),
+ * leaving Chat mode, non-Neon models, and watch/resume/reconnect/subagent frames untouched.
  */
 export function patchStreamGraphqlWebChannelBody(
   bodyStr: string,
   targetLevel: number = DEFAULT_TARGET_THINKING_LEVEL,
   onPatched?: () => void,
+  onConfirmedNeonTask?: () => void,
 ): string {
-  if (typeof bodyStr !== "string" || !bodyStr.includes("___data__=")) {
-    return bodyStr;
+  if (typeof bodyStr !== "string" || !bodyStr) return bodyStr;
+  if (bodyStr.includes("___data__=")) {
+    return bodyStr.replace(
+      /(^|&)(req\d+___data__=)([^&]+)/g,
+      (full, prefix: string, key: string, encodedVal: string) => {
+        try {
+          const decoded = decodeURIComponent(encodedVal);
+          const res = patchGraphqlJsonPayloadString(decoded, targetLevel, onPatched);
+          if (res.isConfirmedNeonTask) onConfirmedNeonTask?.();
+          if (res.modified) {
+            return `${prefix}${key}${encodeURIComponent(res.json)}`;
+          }
+        } catch {
+          /* ignore malformed frame */
+        }
+        return full;
+      },
+    );
   }
-  const targetEnum = thinkingLevelToEnumName(targetLevel);
-  return bodyStr.replace(
-    /(^|&)(req\d+___data__=)([^&]+)/g,
-    (full, prefix: string, key: string, encodedVal: string) => {
-      try {
-        const decoded = decodeURIComponent(encodedVal);
-        if (!decoded.startsWith("{")) return full;
-        const parsed = JSON.parse(decoded);
-        const frame = parsed?.frame;
-        if (!frame || typeof frame !== "object") return full;
-        // Skip attach/resume/cancel/watch frames that do not submit user input
-        if (!frame.textInput && !frame.userInput) return full;
+  if (bodyStr.trimStart().startsWith("{")) {
+    const res = patchGraphqlJsonPayloadString(bodyStr, targetLevel, onPatched);
+    if (res.isConfirmedNeonTask) onConfirmedNeonTask?.();
+    return res.modified ? res.json : bodyStr;
+  }
+  return bodyStr;
+}
 
-        const exts = frame.extensions;
-        if (!exts || typeof exts !== "object") return full;
-        const featCtx = exts[STREAM_GQL_FEATURE_EXT];
-        const featureModes = Array.isArray(featCtx?.featureModes) ? featCtx.featureModes : [];
-        if (!featureModes.includes("FEATURE_MODE_REMY")) return full;
+export function decodeRequestBodyToText(
+  body: unknown,
+  URLSearchParamsCtor?: typeof URLSearchParams,
+): { text: string | null; kind: "string" | "params" | "uint8" | "arraybuffer" | "view" | "other" } {
+  if (typeof body === "string") return { text: body, kind: "string" };
+  const Params = URLSearchParamsCtor ?? (typeof URLSearchParams === "function" ? URLSearchParams : undefined);
+  if (Params && body instanceof Params) return { text: body.toString(), kind: "params" };
+  if (body instanceof Uint8Array) {
+    try {
+      return { text: td.decode(body), kind: "uint8" };
+    } catch {
+      return { text: null, kind: "other" };
+    }
+  }
+  if (typeof ArrayBuffer === "function" && body instanceof ArrayBuffer) {
+    try {
+      return { text: td.decode(new Uint8Array(body)), kind: "arraybuffer" };
+    } catch {
+      return { text: null, kind: "other" };
+    }
+  }
+  if (typeof ArrayBuffer === "function" && ArrayBuffer.isView(body)) {
+    try {
+      return {
+        text: td.decode(new Uint8Array(body.buffer, body.byteOffset, body.byteLength)),
+        kind: "view",
+      };
+    } catch {
+      return { text: null, kind: "other" };
+    }
+  }
+  return { text: null, kind: "other" };
+}
 
-        const reqMode = exts[STREAM_GQL_MODE_EXT];
-        if (!reqMode || typeof reqMode !== "object") return full;
-        const isNeon =
-          reqMode.modeId === NEON_MODEL_ID ||
-          (!reqMode.modeId && reqMode.modeCategory === "MODE_CATEGORY_ULTRA");
-        if (!isNeon) return full;
-
-        if (reqMode.thinkingLevel === targetEnum) return full;
-        reqMode.thinkingLevel = targetEnum;
-        onPatched?.();
-        return `${prefix}${key}${encodeURIComponent(JSON.stringify(parsed))}`;
-      } catch {
-        /* ignore malformed frame */
-      }
-      return full;
-    },
-  );
+export function reencodePatchedBody(
+  patchedText: string,
+  kind: "string" | "params" | "uint8" | "arraybuffer" | "view" | "other",
+): string | Uint8Array | ArrayBuffer {
+  if (kind === "uint8" || kind === "view") return te.encode(patchedText);
+  if (kind === "arraybuffer") {
+    const bytes = te.encode(patchedText);
+    return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  }
+  return patchedText;
 }

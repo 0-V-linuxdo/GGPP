@@ -897,5 +897,88 @@ describe("ResponseModel plugin with running subagents", () => {
     expect(extracted?.thinkingLevel).toBe("THINKING_LEVEL_STANDARD");
     expect(extracted?.thinkingLevelLabel).toBe("低");
     expect(resolveModelLabel(extracted, getModelCatalog(), "name", true)).toBe("4 Neon · 低");
+
+    // Cross-compartment Xray-waived array-like __refs (Array.isArray === false) still resolves localized thinking title
+    clearModelStoreForTest();
+    const xrayRefs = Object.assign(Object.create(null), {
+      0: "client:root:viewer:status:geminiModePolicy:configs:3:thinkingLevelConfigs:0",
+      length: 1,
+    });
+    expect(Array.isArray(xrayRefs)).toBe(false);
+    records["client:root:viewer:status:geminiModePolicy:configs:3"].thinkingLevelConfigs = { __refs: xrayRefs };
+    let recordScanCalls = 0;
+    const countedEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          getRecordIDs: () => {
+            recordScanCalls += 1;
+            return Object.keys(records);
+          },
+          get: (id: string) => records[id],
+        }),
+      }),
+    };
+    (bar as any).__reactFiber$tl.return.return.memoizedProps.value.environment = countedEnv;
+    const xrayExtracted = extractIslandRelayModelInfo(resp as unknown as Element);
+    expect(xrayExtracted?.thinkingLevelLabel).toBe("低");
+
+    // Settled reply with unspecified/missing thinkingLevel (e.g. Helium / Auto / pre-v0.2.222 cache)
+    // checks Relay at most ONCE on settle instead of re-scanning Relay on every syncAll() or menu query!
+    clearModelStoreForTest();
+    recordModelCapture({
+      replies: [{ responseId: "r_9999000011112222", modelName: "Helium", inferred: false }],
+      catalog: [],
+    });
+    const heliumTurnId = `grf1.${Buffer.from("\x08\x01\x12\x12r_9999000011112222", "binary").toString("base64")}`;
+    const heliumRecords: Record<string, any> = {
+      [heliumTurnId]: {
+        __typename: "assistant_lamda_ClientConversationTurn",
+        id: heliumTurnId,
+        response: { __ref: `client:${heliumTurnId}:response` },
+      },
+      [`client:${heliumTurnId}:response`]: {
+        __typename: "assistant_lamda_ClientSavedGenerateResponse",
+        selectedResponseId: "rc_9999000011112222",
+        modelAttributionName: "Helium",
+        thinkingLevel: "THINKING_LEVEL_UNSPECIFIED",
+      },
+    };
+    let heliumScans = 0;
+    const heliumEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          getRecordIDs: () => {
+            heliumScans += 1;
+            return Object.keys(heliumRecords);
+          },
+          get: (id: string) => heliumRecords[id],
+        }),
+      }),
+    };
+    const heliumResp = makeIslandResponse({ turnId: "r_9999000011112222", withActionBar: true });
+    const heliumBar = heliumResp.querySelector("[data-testid='chat-response-action-bar']")!;
+    (heliumBar as any).__reactFiber$hel = {
+      memoizedProps: {},
+      return: {
+        memoizedProps: { turnRef: { __id: heliumTurnId } },
+        return: { memoizedProps: { value: { environment: heliumEnv } }, return: null },
+      },
+    };
+    const { emit, registeredMenus } = bootPlugin({
+      isGenerating: () => false,
+      messages: () => [{ role: "model", el: heliumResp }],
+      responses: () => [heliumResp],
+    });
+    const scansAfterMount = heliumScans;
+    expect(scansAfterMount).toBeLessThanOrEqual(1);
+    expect(heliumResp.querySelector(".ggpp-reply-model")?.textContent).toBe("Helium");
+
+    // Triggering multiple net:models syncAll() passes and More (...) menu checks performs ZERO extra Relay scans!
+    for (let i = 0; i < 5; i++) {
+      emit("net:models", { replies: [], catalog: [] });
+      expect(registeredMenus[0].when({ message: heliumResp })).toBe(true);
+      expect(registeredMenus[0].label({ message: heliumResp })).toBe("Used Helium model");
+    }
+    expect(heliumScans).toBe(scansAfterMount);
   });
 });

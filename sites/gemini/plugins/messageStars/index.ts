@@ -256,9 +256,10 @@ export default definePlugin({
       model-response message-actions.hide-action-bar,
       .message-actions-hover-boundary message-actions.hide-action-bar,
       .message-actions-hover-boundary .hide-action-bar,
-      [data-test-id="model-response"] [data-testid="chat-response-action-bar"] {
+      [data-testid="chat-response-action-bar"]:not([data-test-id="user-query"] *, [data-testid="user-query"] *) {
         opacity: 1 !important;
         visibility: visible !important;
+        pointer-events: auto !important;
       }
       user-query .ggpp-star-btn, [data-test-id="user-query"] .ggpp-star-btn { opacity: 0; pointer-events: none; }
       user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, [data-test-id="user-query"]:hover [data-testid="user-turn-actions"] .ggpp-star-btn, [data-test-id="user-query"]:focus-within [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; }
