@@ -1,3 +1,13 @@
+## 0.2.222
+
+- **ResponseModel (Show Per-Reply Thinking Level)**:
+  - Parse `thinkingLevel` from Gemini Neon Island GraphQL responses and Relay `RecordSource` (`assistant_lamda_ClientSavedGenerateResponse.thinkingLevel`), resolving localized model-specific labels via `assistant_lamda_ClientGeminiModePolicy` / `assistant_lamda_ClientThinkingLevelConfig` with clean fallbacks (`Standard`, `Low`, `Medium`, `High`, `Deep Think`).
+  - Persist `thinkingLevel` and `thinkingLevelLabel` in `ggpp:responseModel:cache:v1` (backward-compatible with existing cached entries) and backfill missing thinking levels from Relay on cached turns.
+  - Add a `Show thinking level` setting (enabled by default) appending `· <level>` on inline pills and `(<level>)` on tooltips and More `(…)` menu items.
+- **ChatListStatus (Fix Stale Live Spinner Overlapping Native Unread Blue Dot)**:
+  - Reconcile background rows stuck in `live` whenever Gemini renders a native unread/completed blue dot without a native spinner, or whenever Relay reports `idle` (removing the `relayTrackedLive`-only gate that left non-Relay `live` states latched).
+  - Scope `isPending` fiber inspection to the row's own conversation fiber instead of inheriting unrelated ancestor `isPending` props, and pass element bounds to `isSolidDotStyle()` in `isStaticFlagOrDotElement()`.
+
 ## 0.2.221
 
 - **Native Motion, Icon & Theme Parity Sweep**:

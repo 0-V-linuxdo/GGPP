@@ -8,6 +8,7 @@ import {
   getModelCatalog,
   getReplyModel,
   normalizeResponseId,
+  normalizeThinkingLevel,
   recordModelCapture,
   resolveModelLabel,
   type ModelCaptureResult,
@@ -119,6 +120,7 @@ export function responseIdOfElement(message: Element | null | undefined): string
 }
 
 const relayCatalogSyncedSources = new WeakMap<object, number>();
+const relayThinkingTitlesCache = new WeakMap<object, { len: number; byModeAndLevel: Map<string, string> }>();
 const fiberRelayEnvCache = new WeakMap<object, any>();
 
 function extractRelayEnvFromProps(mp: any): any {
@@ -198,6 +200,43 @@ function syncRelayBardModeCatalog(source: any): Array<[string, string]> {
   return out;
 }
 
+function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined, thinkingLevel: string | undefined): string | undefined {
+  if (!source || !thinkingLevel || typeof source.getRecordIDs !== "function" || typeof source.get !== "function") return undefined;
+  try {
+    const ids: string[] = source.getRecordIDs();
+    let cached = relayThinkingTitlesCache.get(source);
+    if (!cached || cached.len !== ids.length) {
+      const byModeAndLevel = new Map<string, string>();
+      for (const id of ids) {
+        const rec = source.get(id);
+        if (!rec || typeof rec !== "object") continue;
+        if (rec.__typename !== "assistant_lamda_ClientGeminiModePolicy_Configs") continue;
+        const modeRec = rec.modeConfig?.__ref ? source.get(rec.modeConfig.__ref) : null;
+        const cat = typeof modeRec?.modeCategory === "string" ? modeRec.modeCategory.trim().toUpperCase() : "";
+        const tlRefs: string[] = Array.isArray(rec.thinkingLevelConfigs?.__refs) ? rec.thinkingLevelConfigs.__refs : [];
+        for (const ref of tlRefs) {
+          const tlRec = source.get(ref);
+          if (!tlRec || typeof tlRec !== "object") continue;
+          const lvl = normalizeThinkingLevel(tlRec.thinkingLevel);
+          const title = typeof tlRec.title === "string" ? tlRec.title.trim() : "";
+          if (!lvl || !title || title.length > 40) continue;
+          if (cat && !byModeAndLevel.has(`${cat}:${lvl}`)) {
+            byModeAndLevel.set(`${cat}:${lvl}`, title);
+          }
+        }
+      }
+      cached = { len: ids.length, byModeAndLevel };
+      relayThinkingTitlesCache.set(source, cached);
+    }
+    if (modeCategory) {
+      return cached.byModeAndLevel.get(`${modeCategory.trim().toUpperCase()}:${thinkingLevel}`);
+    }
+  } catch {
+    /* ignore Relay internal access errors */
+  }
+  return undefined;
+}
+
 /**
  * Extract authoritative per-turn model attribution directly from Neon Island's React fiber
  * (`turn.thinking.modelName` / `turnRef` + Relay `RecordSource` `assistant_lamda_ClientSavedGenerateResponse.modelAttributionName`).
@@ -275,6 +314,9 @@ export function extractIslandRelayModelInfo(message: Element | null | undefined)
 
   let modelName: string | undefined;
   let modelId: string | undefined;
+  let thinkingLevel: string | undefined;
+  let thinkingLevelLabel: string | undefined;
+  let resolvedModeCategory: string | undefined;
   const pickStr = (v: unknown) => (typeof v === "string" && v.trim() && v.trim().length <= 80 ? v.trim() : undefined);
   const pickHex = (v: unknown) =>
     typeof v === "string" && /^[0-9a-f]{12,}$/i.test(v.trim()) ? v.trim().toLowerCase() : undefined;
@@ -286,6 +328,13 @@ export function extractIslandRelayModelInfo(message: Element | null | undefined)
     pickStr(turnObj?.modelName) ??
     pickStr(turnRefObj?.response?.modelAttributionName);
   modelId = pickHex(turnRefObj?.response?.responseBardModeId) ?? pickHex(turnRefObj?.request?.bardModeId);
+  thinkingLevel =
+    normalizeThinkingLevel(turnObj?.thinking?.thinkingLevel) ??
+    normalizeThinkingLevel(turnObj?.response?.thinkingLevel) ??
+    normalizeThinkingLevel(turnRefObj?.response?.thinkingLevel) ??
+    normalizeThinkingLevel(turnRefObj?.request?.thinkingLevel);
+  resolvedModeCategory =
+    pickStr(turnObj?.response?.resolvedModeCategory) ?? pickStr(turnRefObj?.response?.resolvedModeCategory);
 
   const respDirectStoreId =
     typeof turnRefObj?.response?.__id === "string" ? turnRefObj.response.__id : "";
@@ -310,9 +359,15 @@ export function extractIslandRelayModelInfo(message: Element | null | undefined)
           addId(respRec.selectedResponseId);
           modelName = modelName ?? pickStr(respRec.modelAttributionName);
           modelId = modelId ?? pickHex(respRec.responseBardModeId);
+          thinkingLevel = thinkingLevel ?? normalizeThinkingLevel(respRec.thinkingLevel ?? respRec.appliedThinkingLevel);
+          resolvedModeCategory = resolvedModeCategory ?? pickStr(respRec.resolvedModeCategory);
         }
         if (reqRec && typeof reqRec === "object") {
           modelId = modelId ?? pickHex(reqRec.bardModeId);
+          thinkingLevel = thinkingLevel ?? normalizeThinkingLevel(reqRec.thinkingLevel);
+        }
+        if (thinkingLevel) {
+          thinkingLevelLabel = resolveRelayThinkingTitle(source, resolvedModeCategory, thinkingLevel);
         }
       }
     } catch {
@@ -330,12 +385,23 @@ export function extractIslandRelayModelInfo(message: Element | null | undefined)
     responseId,
     modelName,
     modelId,
+    thinkingLevel,
+    thinkingLevelLabel,
     inferred: false,
   }));
   if (replies.length || catalog.length) {
     recordModelCapture({ replies, catalog });
   }
-  return (primaryId ? getReplyModel(primaryId) : undefined) ?? { responseId: primaryId, modelName, modelId, inferred: false };
+  return (
+    (primaryId ? getReplyModel(primaryId) : undefined) ?? {
+      responseId: primaryId,
+      modelName,
+      modelId,
+      thinkingLevel,
+      thinkingLevelLabel,
+      inferred: false,
+    }
+  );
 }
 
 /** Extract model metadata from an already-rendered badge or native data-model-* attributes on the response DOM. */
@@ -456,6 +522,12 @@ export const responseModelDef = {
       description: "Display a subtle model badge next to each reply's action buttons.",
       default: true,
     },
+    showThinkingLevel: {
+      type: "boolean",
+      label: "Show thinking level",
+      description: "Append the reply's thinking level (e.g. Standard, Low, Medium, High, Deep Think) when reported by Gemini.",
+      default: true,
+    },
     format: {
       type: "select",
       label: "Inline label format",
@@ -545,26 +617,27 @@ export const responseModelDef = {
       forMenu = false,
     ): string | null => {
       if (!message) return null;
+      const showThinking = ctx.settings.showThinkingLevel !== false;
       const catalog = getModelCatalog();
       const rid = responseIdOfElement(message);
       if (rid) {
         const cached = getReplyModel(rid);
-        if (cached && !cached.inferred) {
+        if (cached && !cached.inferred && (!showThinking || cached.thinkingLevel)) {
           inferredByElement.delete(message);
-          return resolveModelLabel(cached, catalog, fmt);
+          return resolveModelLabel(cached, catalog, fmt, showThinking);
         }
       }
       const relayInfo = extractIslandRelayModelInfo(message);
       if (relayInfo) {
         inferredByElement.delete(message);
-        const resolved = resolveModelLabel(relayInfo, getModelCatalog(), fmt);
+        const resolved = resolveModelLabel(relayInfo, getModelCatalog(), fmt, showThinking);
         if (resolved) return resolved;
       }
       if (rid) {
         const cached = getReplyModel(rid);
         if (cached) {
           inferredByElement.delete(message);
-          return resolveModelLabel(cached, getModelCatalog(), fmt);
+          return resolveModelLabel(cached, getModelCatalog(), fmt, showThinking);
         }
         const elFallback = inferredByElement.get(message);
         if (elFallback?.modelName) {
@@ -573,19 +646,19 @@ export const responseModelDef = {
             replies: [{ responseId: rid, modelName: elFallback.modelName, inferred: true }],
             catalog: [],
           });
-          return resolveModelLabel(getReplyModel(rid), getModelCatalog(), fmt);
+          return resolveModelLabel(getReplyModel(rid), getModelCatalog(), fmt, showThinking);
         }
       } else {
         const elFallback = inferredByElement.get(message);
-        if (elFallback) return resolveModelLabel(elFallback, getModelCatalog(), fmt);
+        if (elFallback) return resolveModelLabel(elFallback, getModelCatalog(), fmt, showThinking);
       }
       const domFallback = extractDomModelInfo(message);
-      if (domFallback) return resolveModelLabel(domFallback, catalog, fmt);
+      if (domFallback) return resolveModelLabel(domFallback, catalog, fmt, showThinking);
       if (!allowInfer) return null;
       const pickerModel = currentInferredPickerModel();
       if (pickerModel && latestTurnModelResponses().includes(message as HTMLElement)) {
         const info = recordInferredForResponse(message, pickerModel);
-        return resolveModelLabel(info, catalog, fmt);
+        return resolveModelLabel(info, catalog, fmt, showThinking);
       }
       // When opening a finished reply's (...) menu on Island UI where net:models has no
       // cached entry (e.g. SSR-hydrated chat or uncaptured RPC), fall back to the active
@@ -593,7 +666,7 @@ export const responseModelDef = {
       if (forMenu) {
         const fallbackPicker = readPickerModel();
         if (fallbackPicker) {
-          return resolveModelLabel({ responseId: rid ?? "", modelName: fallbackPicker, inferred: true }, catalog, fmt);
+          return resolveModelLabel({ responseId: rid ?? "", modelName: fallbackPicker, inferred: true }, catalog, fmt, showThinking);
         }
       }
       return null;

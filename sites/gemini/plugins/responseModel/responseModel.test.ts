@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import {
   clearModelStoreForTest,
+  formatThinkingLevel,
   getModelCatalog,
   getReplyModel,
   normalizeResponseId,
+  normalizeThinkingLevel,
   parseModelsFromResponse,
   recordModelCapture,
   resolveModelLabel,
@@ -796,5 +798,104 @@ describe("ResponseModel plugin with running subagents", () => {
       },
     };
     expect(extractIslandRelayModelInfo(deepResp as unknown as Element)?.modelName).toBe("4 Hydrogen");
+  });
+
+  test("extracts, formats, caches, and toggles thinkingLevel from GraphQL and Neon Island Relay records", () => {
+    expect(normalizeThinkingLevel("THINKING_LEVEL_STANDARD")).toBe("THINKING_LEVEL_STANDARD");
+    expect(normalizeThinkingLevel(2)).toBe("THINKING_LEVEL_EXTENDED");
+    expect(normalizeThinkingLevel("4")).toBe("THINKING_LEVEL_MEDIUM");
+    expect(normalizeThinkingLevel("THINKING_LEVEL_UNSPECIFIED")).toBeUndefined();
+
+    expect(formatThinkingLevel("THINKING_LEVEL_STANDARD")).toBe("Standard");
+    expect(formatThinkingLevel("THINKING_LEVEL_MEDIUM")).toBe("Medium");
+    expect(formatThinkingLevel("THINKING_LEVEL_EXTENDED")).toBe("High");
+    expect(formatThinkingLevel("THINKING_LEVEL_DEEP_THINK")).toBe("Deep Think");
+    expect(formatThinkingLevel("THINKING_LEVEL_STANDARD", "低")).toBe("低");
+    expect(formatThinkingLevel("THINKING_LEVEL_UNSPECIFIED")).toBeNull();
+
+    // GraphQL executeQuery turn carrying thinkingLevel
+    const gqlBody = JSON.stringify({
+      data: {
+        turn: {
+          currentTurnIdentifiers: { requestId: "r_aaaa1111bbbb2222" },
+          response: {
+            selectedResponseId: "rc_aaaa1111bbbb2222",
+            modelAttributionName: "4 Neon",
+            responseBardModeId: "797f3d0293f288ad",
+            thinkingLevel: "THINKING_LEVEL_EXTENDED",
+          },
+        },
+      },
+    });
+    const parsed = parseModelsFromResponse(
+      "https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery",
+      gqlBody,
+    );
+    expect(parsed.replies[0]?.thinkingLevel).toBe("THINKING_LEVEL_EXTENDED");
+    recordModelCapture(parsed);
+
+    const info = getReplyModel("r_aaaa1111bbbb2222");
+    expect(resolveModelLabel(info, getModelCatalog(), "name", true)).toBe("4 Neon · High");
+    expect(resolveModelLabel(info, getModelCatalog(), "used", true)).toBe("Used 4 Neon (High) model");
+    expect(resolveModelLabel(info, getModelCatalog(), "slug", true)).toBe("4 Neon · High");
+    expect(resolveModelLabel(info, getModelCatalog(), "name", false)).toBe("4 Neon");
+    expect(resolveModelLabel(info, getModelCatalog(), "used", false)).toBe("Used 4 Neon model");
+
+    // Relay RecordSource with ClientGeminiModePolicy localized thinkingLevel title
+    clearModelStoreForTest();
+    const turnId = `grf1.${Buffer.from("\x08\x01\x12\x12r_5555666677778888", "binary").toString("base64")}`;
+    const records: Record<string, any> = {
+      "client:root:viewer:status:geminiModePolicy:configs:3": {
+        __typename: "assistant_lamda_ClientGeminiModePolicy_Configs",
+        modeConfig: { __ref: "client:root:viewer:status:geminiModePolicy:configs:3:modeConfig" },
+        thinkingLevelConfigs: { __refs: ["client:root:viewer:status:geminiModePolicy:configs:3:thinkingLevelConfigs:0"] },
+      },
+      "client:root:viewer:status:geminiModePolicy:configs:3:modeConfig": {
+        __typename: "assistant_lamda_ClientGeminiModeConfig",
+        modeCategory: "MODE_CATEGORY_PRO",
+      },
+      "client:root:viewer:status:geminiModePolicy:configs:3:thinkingLevelConfigs:0": {
+        __typename: "assistant_lamda_ClientThinkingLevelConfig",
+        thinkingLevel: "THINKING_LEVEL_STANDARD",
+        title: "低",
+      },
+      [turnId]: {
+        __typename: "assistant_lamda_ClientConversationTurn",
+        id: turnId,
+        response: { __ref: `client:${turnId}:response` },
+      },
+      [`client:${turnId}:response`]: {
+        __typename: "assistant_lamda_ClientSavedGenerateResponse",
+        selectedResponseId: "rc_5555666677778888",
+        modelAttributionName: "4 Neon",
+        responseBardModeId: "797f3d0293f288ad",
+        resolvedModeCategory: "MODE_CATEGORY_PRO",
+        thinkingLevel: "THINKING_LEVEL_STANDARD",
+      },
+    };
+    const relayEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          getRecordIDs: () => Object.keys(records),
+          get: (id: string) => records[id],
+        }),
+      }),
+    };
+    const resp = makeIslandResponse({ turnId: "r_5555666677778888", withActionBar: true });
+    const bar = resp.querySelector("[data-testid='chat-response-action-bar']")!;
+    (bar as any).__reactFiber$tl = {
+      memoizedProps: {},
+      return: {
+        memoizedProps: { turnRef: { __id: turnId } },
+        return: {
+          memoizedProps: { value: { environment: relayEnv } },
+          return: null,
+        },
+      },
+    };
+    const extracted = extractIslandRelayModelInfo(resp as unknown as Element);
+    expect(extracted?.thinkingLevel).toBe("THINKING_LEVEL_STANDARD");
+    expect(extracted?.thinkingLevelLabel).toBe("低");
+    expect(resolveModelLabel(extracted, getModelCatalog(), "name", true)).toBe("4 Neon · 低");
   });
 });

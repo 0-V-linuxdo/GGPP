@@ -11,6 +11,8 @@ export interface ReplyModelInfo {
   modelName?: string;
   modelSlug?: string;
   modelId?: string;
+  thinkingLevel?: string;
+  thinkingLevelLabel?: string;
   /** True when inferred from the active picker rather than confirmed by server RPC. */
   inferred?: boolean;
 }
@@ -96,6 +98,57 @@ function cleanShortString(v: unknown, maxLen = 80): string | undefined {
   const s = v.trim();
   if (!s || s.length > maxLen) return undefined;
   return s;
+}
+
+const NUMERIC_THINKING_LEVEL_MAP: Record<string, string> = {
+  "1": "THINKING_LEVEL_STANDARD",
+  "2": "THINKING_LEVEL_EXTENDED",
+  "3": "THINKING_LEVEL_DEEP_THINK",
+  "4": "THINKING_LEVEL_MEDIUM",
+};
+
+const THINKING_LEVEL_DISPLAY_MAP: Record<string, string> = {
+  THINKING_LEVEL_STANDARD: "Standard",
+  THINKING_LEVEL_LOW: "Low",
+  THINKING_LEVEL_MEDIUM: "Medium",
+  THINKING_LEVEL_EXTENDED: "High",
+  THINKING_LEVEL_HIGH: "High",
+  THINKING_LEVEL_DEEP_THINK: "Deep Think",
+};
+
+export function normalizeThinkingLevel(raw: unknown): string | undefined {
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    return NUMERIC_THINKING_LEVEL_MAP[String(raw)];
+  }
+  if (typeof raw !== "string") return undefined;
+  const s = raw.trim();
+  if (!s || s.length > 64) return undefined;
+  if (NUMERIC_THINKING_LEVEL_MAP[s]) return NUMERIC_THINKING_LEVEL_MAP[s];
+  const upper = s.toUpperCase();
+  if (upper === "0" || upper === "THINKING_LEVEL_UNSPECIFIED" || upper === "UNSPECIFIED") return undefined;
+  if (upper.startsWith("THINKING_LEVEL_")) return upper;
+  if (upper === "STANDARD" || upper === "LOW" || upper === "MEDIUM" || upper === "EXTENDED" || upper === "HIGH" || upper === "DEEP_THINK") {
+    return `THINKING_LEVEL_${upper}`;
+  }
+  return undefined;
+}
+
+export function formatThinkingLevel(level?: string, overrideLabel?: string): string | null {
+  const override = cleanShortString(overrideLabel, 40);
+  if (override) return override;
+  const norm = normalizeThinkingLevel(level);
+  if (!norm) return null;
+  if (THINKING_LEVEL_DISPLAY_MAP[norm]) return THINKING_LEVEL_DISPLAY_MAP[norm];
+  if (norm.startsWith("THINKING_LEVEL_")) {
+    const tail = norm.slice("THINKING_LEVEL_".length).trim();
+    if (!tail || tail === "UNSPECIFIED") return null;
+    return tail
+      .split("_")
+      .filter(Boolean)
+      .map((w) => w.charAt(0) + w.slice(1).toLowerCase())
+      .join(" ");
+  }
+  return null;
 }
 
 export function parseModelCatalogPayload(payload: unknown): Array<[string, string]> {
@@ -240,12 +293,18 @@ export function parseGraphqlModelsPayload(body: string): ModelCaptureResult {
   const roots = extractGraphqlJsonObjects(body);
   if (!roots.length) return { replies, catalog };
 
-  const pushReplyIds = (ids: Iterable<string>, modelName?: string, modelId?: string, modelSlug?: string) => {
+  const pushReplyIds = (
+    ids: Iterable<string>,
+    modelName?: string,
+    modelId?: string,
+    modelSlug?: string,
+    thinkingLevel?: string,
+  ) => {
     if (!modelName && !modelId && !modelSlug) return;
     for (const rawId of ids) {
       const rid = normalizeResponseId(rawId);
       if (!rid) continue;
-      replies.push({ responseId: rid, modelName, modelId, modelSlug });
+      replies.push({ responseId: rid, modelName, modelId, modelSlug, thinkingLevel });
     }
   };
 
@@ -292,6 +351,9 @@ export function parseGraphqlModelsPayload(body: string): ModelCaptureResult {
         (v) => typeof v === "string" && HEX_ID.test(v),
       ) as string | undefined;
       const modelId = rawBardModeId?.toLowerCase();
+      const thinkingLevel = normalizeThinkingLevel(
+        resp.thinkingLevel ?? resp.appliedThinkingLevel ?? obj.request?.thinkingLevel,
+      );
       if (modelName || modelId) {
         const candidateIds = new Set<string>();
         const addIf = (v: unknown) => {
@@ -312,7 +374,7 @@ export function parseGraphqlModelsPayload(body: string): ModelCaptureResult {
         if (Array.isArray(resp.modelResponses)) {
           for (const mr of resp.modelResponses) addIf(mr?.responseId);
         }
-        pushReplyIds(candidateIds, modelName, modelId);
+        pushReplyIds(candidateIds, modelName, modelId, undefined, thinkingLevel);
       }
     }
 
@@ -323,6 +385,7 @@ export function parseGraphqlModelsPayload(body: string): ModelCaptureResult {
         typeof obj.responseBardModeId === "string" && HEX_ID.test(obj.responseBardModeId)
           ? obj.responseBardModeId.toLowerCase()
           : undefined;
+      const thinkingLevel = normalizeThinkingLevel(obj.thinkingLevel ?? obj.appliedThinkingLevel);
       if (modelName || modelId) {
         const directIds = new Set<string>();
         for (const v of [obj.requestId, obj.turnId, obj.selectedResponseId, obj.responseId, obj.id]) {
@@ -339,7 +402,7 @@ export function parseGraphqlModelsPayload(body: string): ModelCaptureResult {
             }
           }
         }
-        pushReplyIds(directIds, modelName, modelId);
+        pushReplyIds(directIds, modelName, modelId, undefined, thinkingLevel);
       }
     }
 
@@ -385,13 +448,18 @@ export function resolveModelLabel(
   info: ReplyModelInfo | null | undefined,
   catalog: ReadonlyMap<string, string>,
   format: ModelLabelFormat = "name",
+  showThinkingLevel = true,
 ): string | null {
   if (!info) return null;
   const name = info.modelName || (info.modelId ? catalog.get(info.modelId.toLowerCase()) : undefined) || info.modelSlug;
   if (!name) return null;
-  if (format === "used") return `Used ${name} model`;
-  if (format === "slug") return info.modelSlug || name;
-  return name;
+  const effort = showThinkingLevel ? formatThinkingLevel(info.thinkingLevel, info.thinkingLevelLabel) : null;
+  if (format === "used") return effort ? `Used ${name} (${effort}) model` : `Used ${name} model`;
+  if (format === "slug") {
+    const base = info.modelSlug || name;
+    return effort ? `${base} · ${effort}` : base;
+  }
+  return effort ? `${name} · ${effort}` : name;
 }
 
 // Shared module-level cache (backed by bounded localStorage LRU) so captures survive reloads & SPA cache hits.
@@ -432,6 +500,8 @@ function hydrateModelStoreOnce(): void {
             modelName: cleanShortString(item.modelName),
             modelSlug: cleanShortString(item.modelSlug),
             modelId: typeof item.modelId === "string" ? item.modelId.toLowerCase() : undefined,
+            thinkingLevel: normalizeThinkingLevel(item.thinkingLevel),
+            thinkingLevelLabel: cleanShortString(item.thinkingLevelLabel, 40),
             inferred: false,
           });
         }
@@ -493,6 +563,8 @@ export function recordModelCapture(capture: ModelCaptureResult): boolean {
       modelName: item.modelName ?? prev?.modelName,
       modelSlug: item.modelSlug ?? prev?.modelSlug,
       modelId: item.modelId?.toLowerCase() ?? prev?.modelId,
+      thinkingLevel: normalizeThinkingLevel(item.thinkingLevel) ?? prev?.thinkingLevel,
+      thinkingLevelLabel: cleanShortString(item.thinkingLevelLabel, 40) ?? prev?.thinkingLevelLabel,
       inferred: item.inferred ? (prev ? prev.inferred : true) : false,
     };
     if (
@@ -500,6 +572,8 @@ export function recordModelCapture(capture: ModelCaptureResult): boolean {
       prev.modelName !== merged.modelName ||
       prev.modelSlug !== merged.modelSlug ||
       prev.modelId !== merged.modelId ||
+      prev.thinkingLevel !== merged.thinkingLevel ||
+      prev.thinkingLevelLabel !== merged.thinkingLevelLabel ||
       prev.inferred !== merged.inferred
     ) {
       if (prev) replyMap.delete(rid);

@@ -1100,4 +1100,201 @@ console.log(JSON.stringify({
     expect(out.liveAttrAfterStop).toBeNull();
     expect(out.staleFlagAfterStop).toBeNull();
   });
+
+  test("reconciles stale background live spinner when native unread blue dot appears or Relay returns idle", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const target = process.env.CHAT_LIST_STATUS_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+function makeEl(tag, extra = {}) {
+  const attrs = { ...(extra.attrs || {}) };
+  const children = [];
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: extra.className || "",
+    textContent: "",
+    isConnected: true,
+    dataset: {},
+    style: {},
+    children,
+    parentElement: null,
+    classList: { contains: (c) => el.className.split(/\s+/).includes(c) },
+    setAttribute(k, v) { attrs[k] = String(v); if (k === "class") el.className = String(v); },
+    getAttribute(k) { return attrs[k] ?? null; },
+    hasAttribute(k) { return attrs[k] !== undefined; },
+    removeAttribute(k) { delete attrs[k]; },
+    matches(sel) {
+      if (sel.includes("unread")) return el.className.includes("unread");
+      return false;
+    },
+    closest() { return null; },
+    getBoundingClientRect: () => extra.box || { width: 8, height: 8, left: 244, right: 252, top: 16, bottom: 24 },
+    getClientRects: () => [extra.box || { width: 8, height: 8, left: 244, right: 252, top: 16, bottom: 24 }],
+    append(...nodes) {
+      for (const n of nodes) {
+        if (typeof n === "object" && n) {
+          n.parentElement = el;
+          children.push(n);
+        }
+      }
+    },
+    insertBefore(n, ref) {
+      if (n.parentElement) n.remove();
+      n.parentElement = el;
+      const idx = ref ? children.indexOf(ref) : -1;
+      if (idx >= 0) children.splice(idx, 0, n);
+      else children.push(n);
+      return n;
+    },
+    replaceChildren(...nodes) {
+      children.length = 0;
+      el.append(...nodes);
+    },
+    remove() {
+      if (!el.parentElement) return;
+      const idx = el.parentElement.children.indexOf(el);
+      if (idx >= 0) el.parentElement.children.splice(idx, 1);
+      el.parentElement = null;
+    },
+    querySelector(sel) {
+      if (sel === ".ggpp-cls") return children.find((c) => c.className.includes("ggpp-cls")) ?? null;
+      return null;
+    },
+    querySelectorAll() { return []; },
+  };
+  return el;
+}
+
+let showNativeBlueDot = false;
+let relayConvState = "CLIENT_CONVERSATION_STATE_RUNNING";
+const blueDot = makeEl("span", {
+  className: "x1a2b3c",
+  box: { width: 8, height: 8, left: 244, right: 252, top: 16, bottom: 24 },
+});
+
+globalThis.getComputedStyle = (el) => {
+  if (el === blueDot) {
+    return {
+      display: "block",
+      visibility: "visible",
+      opacity: "1",
+      borderRadius: "50%",
+      backgroundColor: "rgb(49, 134, 255)",
+      color: "rgb(49, 134, 255)",
+    };
+  }
+  return { display: "block", visibility: "visible", opacity: "1", borderRadius: "0px", backgroundColor: "transparent", color: "inherit" };
+};
+
+const markHost = makeEl("div", { className: "hovered-trailing-content", box: { width: 24, height: 24, left: 236, right: 260, top: 8, bottom: 32 } });
+const rowAttrs = { "data-conversation-id": "bbbb222233334444" };
+const relayEnv = {
+  getStore: () => ({
+    getSource: () => ({
+      get: (id) => (id === "conv_b" ? { clientIsPending: false, conversationState: relayConvState } : null),
+    }),
+  }),
+};
+const rowB = {
+  childElementCount: 2,
+  setAttribute(k, v) { rowAttrs[k] = String(v); },
+  getAttribute(k) { return rowAttrs[k] ?? null; },
+  hasAttribute(k) { return rowAttrs[k] !== undefined; },
+  removeAttribute(k) { delete rowAttrs[k]; },
+  getBoundingClientRect: () => ({ width: 260, height: 40, left: 0, right: 260, top: 0, bottom: 40 }),
+  querySelector(sel) {
+    if (sel.includes("a[href")) return { getAttribute: () => "/app/bbbb222233334444", href: "https://gemini.google.com/app/bbbb222233334444" };
+    if (sel === ".ggpp-cls") return markHost.children.find((c) => c.className.includes("ggpp-cls")) ?? null;
+    if (sel === ".hovered-trailing-content") return markHost;
+    return null;
+  },
+  querySelectorAll(sel) {
+    if (showNativeBlueDot && (sel === "span, div, i" || sel.includes("span"))) return [blueDot];
+    return [];
+  },
+  __reactFiber$row: {
+    memoizedProps: { conversation: { __id: "conv_b" } },
+    return: { memoizedProps: { value: { environment: relayEnv } }, return: null },
+  },
+};
+
+globalThis.document = {
+  hidden: false,
+  createElement: (tag) => makeEl(tag),
+  createTextNode: (t) => String(t),
+  addEventListener() {},
+  querySelectorAll: () => [],
+};
+
+const listeners = new Map();
+const gemini = {
+  SEL: { conversationRow: ".row", conversationLink: "a[href*='/app/']" },
+  route: () => ({ conversationId: "aaaa111122223333" }),
+  isGenerating: () => false,
+  qa: (sel) => (sel === ".row" ? [rowB] : []),
+  watch: () => () => {},
+};
+const ctx = {
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  setInterval() { return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+
+// 1. Background chat marked live by non-Relay event (response-left)
+listeners.get("gemini:response-left")({ conversationId: "bbbb222233334444" });
+const liveBeforeFinish = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// 2. Reply finishes and native StyleX blue unread dot appears (even if Relay state is still stale RUNNING!)
+showNativeBlueDot = true;
+listeners.get("gemini:generating")(false);
+const markWhenBlueDotShown = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+const liveAttrWhenBlueDotShown = rowB.getAttribute("data-ggpp-cls-live");
+
+// 3. Another non-Relay live chat without native dot: once Relay transitions to idle, live -> done!
+showNativeBlueDot = false;
+listeners.get("gemini:response-left")({ conversationId: "bbbb222233334444" });
+relayConvState = "CLIENT_CONVERSATION_STATE_IDLE";
+listeners.get("gemini:generating")(false);
+const stateAfterRelayIdle = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+console.log(JSON.stringify({
+  liveBeforeFinish,
+  markWhenBlueDotShown,
+  liveAttrWhenBlueDotShown,
+  stateAfterRelayIdle,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, CHAT_LIST_STATUS_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.liveBeforeFinish).toBe("live");
+    expect(out.markWhenBlueDotShown).toBeNull();
+    expect(out.liveAttrWhenBlueDotShown).toBeNull();
+    expect(out.stateAfterRelayIdle).toBe("done");
+  });
 });

@@ -457,7 +457,9 @@ function isStaticFlagOrDotElement(el: Element): boolean {
   } catch {
     /* stub */
   }
-  return isSolidDotStyle(el);
+  const r = el.getBoundingClientRect?.();
+  const sz = r && r.width > 0 && r.height > 0 ? Math.min(r.width, r.height) : undefined;
+  return isSolidDotStyle(el, sz);
 }
 
 export function rowHasNativeFlag(row: ParentNode): boolean {
@@ -605,9 +607,14 @@ export default definePlugin({
           }
           const mp = cur.memoizedProps;
           if (mp && typeof mp === "object") {
-            if (mp.isPending === true) isPendingProp = true;
             if (!convRefId && mp.conversation && typeof mp.conversation === "object" && typeof mp.conversation.__id === "string") {
               convRefId = mp.conversation.__id;
+            }
+            if (
+              mp.isPending === true &&
+              (depth <= 8 || (convRefId && mp.conversation && typeof mp.conversation === "object" && mp.conversation.__id === convRefId))
+            ) {
+              isPendingProp = true;
             }
             if (!relayEnv) {
               const candidates = [
@@ -703,7 +710,15 @@ export default definePlugin({
           }
         } else if (id) {
           const relayState = readIslandRowRelayState(row);
-          if (relayState === "running" && s !== "live") {
+          const hasNativeSpinner = rowHasNativeGeneratingSpinner(row);
+          const hasNativeDot = !hasNativeSpinner && rowHasNativeDot(row);
+          if (hasNativeDot && s === "live") {
+            // Gemini already rendered a native unread/completed dot without a native spinner:
+            // reconcile stale live state immediately so GG++ never wraps a spinner around the dot.
+            relayTrackedLive.delete(id);
+            status.set(id, "done");
+            s = "done";
+          } else if (relayState === "running" && !hasNativeDot && s !== "live") {
             status.set(id, "live");
             relayTrackedLive.add(id);
             s = "live";
@@ -716,7 +731,7 @@ export default definePlugin({
             relayTrackedLive.delete(id);
             status.delete(id);
             s = undefined;
-          } else if (s === "live" && relayTrackedLive.has(id) && relayState === "idle" && !rowHasNativeGeneratingSpinner(row)) {
+          } else if (s === "live" && relayState === "idle" && !hasNativeSpinner) {
             relayTrackedLive.delete(id);
             status.set(id, "done");
             s = "done";
