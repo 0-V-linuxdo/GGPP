@@ -75,7 +75,7 @@ const CSS = `
   to { opacity: 1; }
 }
 .cdk-overlay-popover .desktop-settings-menu:not([data-ggpp-smc-ready="1"]),
-:is(.cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal]) :is(.mat-mdc-menu-panel, [role="menu"], gem-menu):has([data-test-id="settings-and-help-button"], [data-test-id="theme-toggle"], [data-test-id="activity-link"], [data-test-id="extensions-link"]):not([data-ggpp-smc-ready="1"]) {
+:is(.cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal]) :is(.mat-mdc-menu-panel, [role="menu"], gem-menu):has([data-test-id="settings-and-help-button"], [data-test-id="theme-toggle"], [data-test-id="activity-link"], [data-test-id="extensions-link"], [data-test-id="desktop-theme-menu-button"], [data-testid="desktop-theme-menu-button"], [data-test-id="desktop-bard-activity-control"], [data-testid="desktop-bard-activity-control"], [data-test-id="desktop-usage-metrics-button"], [data-testid="desktop-usage-metrics-button"]):not([data-ggpp-smc-ready="1"]) {
   opacity: 0;
   animation: ggpp-smc-reveal-fallback 0s 120ms forwards;
 }
@@ -249,8 +249,10 @@ export function extractRowText(row: Element): string {
 function rowHasTrailingIndicator(row: Element): boolean {
   if (row.getAttribute("aria-haspopup") === "menu") return true;
   if (row.classList?.contains("mat-mdc-menu-item-submenu-trigger")) return true;
-  if (row.querySelector?.("[class*='shortcut' i], [fonticon='chevron_right'], [data-mat-icon-name='chevron_right']")) return true;
-  return /(?:⌘|Ctrl\+)/.test(row.textContent ?? "");
+  if (row.querySelector?.("[class*='shortcut' i], [fonticon='chevron_right'], [data-mat-icon-name='chevron_right'], [fonticon='keyboard_arrow_right'], [data-mat-icon-name='keyboard_arrow_right'], [fonticon='arrow_outward'], [data-mat-icon-name='arrow_outward']")) return true;
+  const rawText = row.textContent ?? "";
+  if (/(?:keyboard_arrow_right|chevron_right|arrow_outward|open_in_new)\b/i.test(rawText)) return true;
+  return /(?:⌘|Ctrl\+)/.test(rawText);
 }
 
 export default definePlugin({
@@ -323,8 +325,8 @@ export default definePlugin({
       return s;
     };
 
-    const hideLabel = (label: string) => {
-      const def = matchBuiltInSettingsItem(label);
+    const hideLabel = (label: string, testId?: string | null) => {
+      const def = matchBuiltInSettingsItem(label, { testId });
       if (def) {
         ctx.setSetting(def.key, true);
         scheduleScan();
@@ -404,10 +406,11 @@ export default definePlugin({
       const rowHiddenMap = new Map<HTMLElement, boolean>();
       const parents = new Set<HTMLElement>();
       let hiddenCount = 0;
-      const hiddenRows: { el: HTMLElement; label: string }[] = [];
+      const hiddenRows: { el: HTMLElement; label: string; testId: string | null }[] = [];
 
       for (const row of rows) {
         const label = extractRowText(row);
+        const testId = row.getAttribute("data-test-id") ?? row.getAttribute("data-testid");
         if (!label || isProtectedGgppRow(row, label)) {
           row.classList.remove("ggpp-smc-hidden", "ggpp-smc-row", "ggpp-smc-has-trail");
           row.removeAttribute(SMC_HIDDEN_ATTR);
@@ -419,10 +422,10 @@ export default definePlugin({
           continue;
         }
 
-        const hidden = shouldHideSettingsItem(label, enabledKeys, customLower);
+        const hidden = shouldHideSettingsItem(label, enabledKeys, customLower, { testId });
         if (hidden) {
           hiddenCount++;
-          hiddenRows.push({ el: row, label });
+          hiddenRows.push({ el: row, label, testId });
         }
         setSmcHidden(row, hidden);
         rowHiddenMap.set(row, hidden);
@@ -454,7 +457,7 @@ export default definePlugin({
             );
             const runHideAction = () => {
               if (hidden) {
-                const def = matchBuiltInSettingsItem(label);
+                const def = matchBuiltInSettingsItem(label, { testId });
                 if (def && ctx.settings[def.key]) ctx.setSetting(def.key, false);
                 const lower = normalizeSettingsItemLabel(label).toLowerCase();
                 if (quickHidden.includes(lower)) {
@@ -463,7 +466,7 @@ export default definePlugin({
                 }
                 scan();
               } else {
-                hideLabel(label);
+                hideLabel(label, testId);
               }
             };
             let lastPointerTriggerAt = 0;
@@ -587,7 +590,7 @@ export default definePlugin({
                 onclick: (e: MouseEvent) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  const def = matchBuiltInSettingsItem(item.label);
+                  const def = matchBuiltInSettingsItem(item.label, { testId: item.testId });
                   if (def && ctx.settings[def.key]) ctx.setSetting(def.key, false);
                   const lower = normalizeSettingsItemLabel(item.label).toLowerCase();
                   if (quickHidden.includes(lower)) {

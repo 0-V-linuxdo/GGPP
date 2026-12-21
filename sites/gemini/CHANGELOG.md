@@ -1,3 +1,18 @@
+## 0.2.226
+
+- **BetterModeSelect & Cleaner (Neon Island Locked Upsell Filtering & Task-Mode Reversed Model Name Parsing)**:
+  - Filter out Neon Island upgrade-gated model options (`bard-mode-option-upsell_*`, `aria-haspopup="dialog"`, `Locked. Upgrade to unlock` descriptions, and `lock` icon ligatures) in `isOptionLocked()` so pinned chips and `Ctrl+M` never trigger Google One subscription modals, and add direct self-attribute CSS (`[data-test-id^="bard-mode-option-"][data-test-id*="upsell" i]`) to `Cleaner` for 0ms paint-time hiding.
+  - Add `extractModelOptionMeta()` supporting Neon Island Task-mode policy options (`bard-mode-option-policy-mode:*`, where tier description and `New` / `全新` badge precede the trailing model name such as `氦` / `Helium`) alongside Chat-mode options (`Auto` / `自動` on line 0), fixing pinned chip labels and active-chip `aria-pressed="true"` highlighting in Task mode.
+- **SettingsMenuCleaner (Locale-Agnostic `data-test-id` Matching, `zh-TW` Labels, `Open agent on start`, FOUC Pre-Hide & Trailing `>` / `↗` Overlap Fix)**:
+  - Add `hideOpenAgentOnStart` (`open-agent-on-start-toggle`), add `testIdPattern` across all 20 built-in Settings items (`desktop-usage-metrics-button`, `personal-intelligence-button`, `desktop-channels-settings-button`, `import-hub-settings-button`, `toggle-shared-links-button`, `send-feedback-button`, `desktop-bard-activity-control`, etc.), and expand `zh-TW` label & signal regexes (`個人化智慧服務`, `訊息管道`, `將個人化記憶匯入 Gemini`, `你的公開連結`, `提供意見`, `Gemini 記錄`).
+  - Detect Neon Island `keyboard_arrow_right` / `arrow_outward` ligatures in `rowHasTrailingIndicator()` so `.ggpp-smc-hide-btn` sits at `right: 34px` without overlapping `>` or `↗`, and include Neon Island `desktop-theme-menu-button` / `desktop-bard-activity-control` in FOUC pre-hide CSS.
+- **NoShareLink, Incognito & Cleaner (Fix `body.ggpp-*` Ancestor False-Positive Disabling All 3 Plugins When `BetterModeSelect` Is Active)**:
+  - Fix `isGgppOwned()` in `NoShareLink`, `Incognito`, and `Cleaner` where `el.closest("[class*='ggpp-']")` matched `BetterModeSelect`'s `<body class="ggpp-ms-no-chevron ggpp-ms-compact-menu">` (or `html.ggpp-*` / `ggpp-rmc-*` / `ggpp-smc-*` state classes on native menus), causing `isGgppOwned()` to return `true` for every native element on the page and completely bypassing `NoShareLink` (`markShareMenuItems`), `Incognito` (`findTempChatButton`), and `Cleaner` (`markIslandPromoGreetings` / `markLockedModels`). Also attach `NoShareLink`'s `MutationObserver` to `document.body ?? document.documentElement ?? document` so early `document-start` startup never drops menu observation.
+- **NoShareLink, ResponseMenuCleaner, ChatListStatus, Incognito, ChatBar & Gemini Core (Neon Island Icons & `zh-TW` Localization Sweep)**:
+  - Support Neon Island's `"share_2"` Luminous Symbol icon and `.lumi-symbols` across `NoShareLink` and `ResponseMenuCleaner`.
+  - Expand `ChatListStatus` pin, row-menu, unread-dot, and `<bard-sidenav>` selectors for `zh-TW` (`釘選` / `取消釘選` / `已釘選`, `更多動作選項`, `未讀`, `[data-testid="actions-menu-button"]`).
+  - Expand `SEL.sidenavToggle` (`side-nav-sparkle-button`, `開啟側欄` / `關閉側欄`), `SEL.mic` & `placeComposerChatBar` (`語音輸入` / `语音输入` / `mic` icon), `Incognito` (`gemini_chat_temp` ligature, `.lumi-symbols`, `bard-sidenav`), and `INTERRUPT` / `ERROR_TEXT` Traditional Chinese regexes (`你已讓系統停止`, `出了點問題`, `發生錯誤`, `我遇到錯誤`, etc., enabling `AutoRetry` and error/interrupted status indicators in `zh-TW` / `zh-HK`).
+
 ## 0.2.225
 
 - **Gemini Core, ResponseModel, BetterQueue, CompleteToast & ResponseNotification (Fix Idle Composer Typing Falsely Triggering `isGenerating() === true` After `_s === false` / Turn-Sibling Replies)**:

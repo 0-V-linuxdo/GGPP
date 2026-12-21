@@ -47,8 +47,13 @@ const RULES = {
     ".promo-banner",
   ],
   hideLockedModels: [
+    "[data-test-id^='bard-mode-option-'][data-test-id*='upsell' i]",
+    "[data-testid^='bard-mode-option-'][data-testid*='upsell' i]",
+    "[data-test-id^='bard-mode-option-'][aria-haspopup='dialog']",
+    "[data-testid^='bard-mode-option-'][aria-haspopup='dialog']",
     "[data-test-id^='bard-mode-option-']:has([data-test-id*='upsell' i], [fonticon='lock'])",
     "[data-test-id^='bard-mode-option-'][aria-disabled='true']",
+    "[data-testid^='bard-mode-option-'][aria-disabled='true']",
     "[role='menu'] :is([role='menuitemradio'], [role='menuitem']):has([data-test-id*='upsell' i], [data-testid*='upsell' i], [fonticon='lock'], [data-mat-icon-name='lock'])",
     "[role='menu'] :is([role='menuitemradio'], [role='menuitem'])[aria-disabled='true']:has([data-test-id*='mode' i], [data-testid*='mode' i], [data-test-id*='model' i], [data-testid*='model' i])",
     `[${CLEANER_LOCKED_MODEL_ATTR}='1']`,
@@ -71,10 +76,24 @@ function normalizeText(value: string | null | undefined): string {
   return String(value ?? "").replace(/\s+/g, " ").trim();
 }
 
+const GGPP_OWNED_CONTAINER_SEL =
+  "#ggpp-layer, [data-ggpp-own], .ggpp-modal, .ggpp-backdrop, .ggpp-menu, .ggpp-native-flyout, .ggpp-native-item, .ggpp-rmc-moved-item";
+
 function isGgppOwned(el: Element): boolean {
+  const tag = (el.tagName ?? "").toLowerCase();
+  if (tag === "html" || tag === "body") return false;
   const cls = typeof el.className === "string" ? el.className : "";
-  if (/\bggpp-/.test(cls)) return true;
-  return !!el.closest?.("#ggpp-layer, [class*='ggpp-']");
+  if (/\bggpp-(?!rmc-|smc-row\b|smc-has-trail\b)/.test(cls)) return true;
+  if (el.closest?.(GGPP_OWNED_CONTAINER_SEL)) return true;
+  let cur = el.parentElement;
+  while (cur) {
+    const t = (cur.tagName ?? "").toLowerCase();
+    if (t === "body" || t === "html") break;
+    const c = typeof cur.className === "string" ? cur.className : "";
+    if (/\bggpp-(?!rmc-|smc-)/.test(c)) return true;
+    cur = cur.parentElement;
+  }
+  return false;
 }
 
 /** Detect legacy `[fonticon="lock"]` or Island UI Material Symbols `<span>lock</span>`. */
@@ -105,11 +124,18 @@ export function isLockedModelMenuItem(el: Element | null | undefined): boolean {
   if (!el.matches(MODEL_ITEM_SEL)) return false;
 
   const testId = (el.getAttribute?.("data-test-id") ?? el.getAttribute?.("data-testid") ?? "").trim().toLowerCase();
-  const hasUpsell = !!el.querySelector?.("[data-test-id*='upsell' i], [data-testid*='upsell' i]");
+  const hasUpsell =
+    testId.includes("upsell") ||
+    !!el.querySelector?.("[data-test-id*='upsell' i], [data-testid*='upsell' i]");
   const lockedIcon = hasLockIcon(el);
 
   if (testId.startsWith("bard-mode-option-")) {
-    return lockedIcon || hasUpsell || el.getAttribute?.("aria-disabled") === "true";
+    return (
+      lockedIcon ||
+      hasUpsell ||
+      el.getAttribute?.("aria-disabled") === "true" ||
+      el.getAttribute?.("aria-haspopup") === "dialog"
+    );
   }
 
   if (el.matches("[role='menuitemradio']")) {

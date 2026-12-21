@@ -12,28 +12,31 @@ export interface SettingsMenuItemDef {
   section: "Account" | "Preferences" | "Data & privacy";
   /** Matches the item's normalized visible label across EN / ZH / common variants. */
   pattern: RegExp;
+  /** Optional `data-test-id` / `data-testid` pattern for locale-agnostic matching. */
+  testIdPattern?: RegExp;
 }
 
 export const SETTINGS_MENU_ITEMS: readonly SettingsMenuItemDef[] = [
-  { key: "hideUsageLimits", label: "Hide Usage limits", section: "Account", pattern: /^(?:usage limits?|使用限[额額]|用量限制)$/i },
-  { key: "hideManageSubscription", label: "Hide Manage subscription", section: "Account", pattern: /^(?:manage subscription|subscription|管理[订訂][阅閱])$/i },
-  { key: "hidePersonalIntelligence", label: "Hide Personal Intelligence", section: "Preferences", pattern: /^(?:personal intelligence|[个個]人智能|个性化智能|個人智慧)$/i },
-  { key: "hideAvatar", label: "Hide Avatar", section: "Preferences", pattern: /^(?:avatar|[头頭]像)$/i },
-  { key: "hideGems", label: "Hide Gems", section: "Preferences", pattern: /^(?:gems?|gem\s*管理器)$/i },
-  { key: "hideTheme", label: "Hide Theme", section: "Preferences", pattern: /^(?:theme|appearance|主[题題]|外[观觀])$/i },
-  { key: "hideTaskSettings", label: "Hide Task settings", section: "Preferences", pattern: /^(?:task settings?|任[务務][设設][置定])$/i },
-  { key: "hideBrowser", label: "Hide Browser", section: "Preferences", pattern: /^(?:browser|[浏瀏][览覽]器)$/i },
-  { key: "hideChannels", label: "Hide Channels", section: "Preferences", pattern: /^(?:channels?|[频頻]道)$/i },
-  { key: "hideCartAndOrders", label: "Hide Cart and orders", section: "Preferences", pattern: /^(?:cart and orders?|[购購]物[车車][与與和][订訂][单單])$/i },
-  { key: "hideMediaWatermark", label: "Hide Media watermark", section: "Preferences", pattern: /^(?:media watermark|媒体水印|媒體浮水印)$/i },
-  { key: "hideDeveloperMode", label: "Hide Developer Mode", section: "Preferences", pattern: /^(?:developer mode|[开開][发發]者模式)$/i },
-  { key: "hideKeyboardShortcuts", label: "Hide Keyboard shortcuts", section: "Preferences", pattern: /^(?:keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]|鍵盤快速鍵)$/i },
-  { key: "hideImportMemory", label: "Hide Import memory to Gemini", section: "Data & privacy", pattern: /^(?:import memory(?: to gemini)?|[导導]入[记記][忆憶](?:到\s*gemini)?)$/i },
-  { key: "hidePublicLinks", label: "Hide Your public links", section: "Data & privacy", pattern: /^(?:your public links?|public links?|你的公[开開][链鏈]接|公[开開][链鏈]接)$/i },
-  { key: "hideSendFeedback", label: "Hide Send feedback", section: "Data & privacy", pattern: /^(?:send feedback|feedback|[发發]送反[馈饋]|意[见見]反[馈饋]|傳送意見回饋)$/i },
-  { key: "hideHelp", label: "Hide Help", section: "Data & privacy", pattern: /^(?:help|[帮幫]助|[说說]明)$/i },
-  { key: "hideLocation", label: "Hide Location", section: "Data & privacy", pattern: /^(?:location|位置|地点|地點)$/i },
-  { key: "hideGeminiHistory", label: "Hide Gemini History", section: "Data & privacy", pattern: /^(?:gemini history|activity|gemini\s*活动记录|gemini\s*[历歷]史[记記][录錄]|活[动動][记記][录錄])$/i },
+  { key: "hideUsageLimits", label: "Hide Usage limits", section: "Account", pattern: /^(?:usage limits?|使用限[额額]|用量限制)$/i, testIdPattern: /(?:usage[-_]?metrics|usage[-_]?limits)/i },
+  { key: "hideManageSubscription", label: "Hide Manage subscription", section: "Account", pattern: /^(?:manage subscription|subscription|upgrade(?:\s+to\s+google\s+ai.+|\s+plan)?|管理[订訂][阅閱]|升[级級](?:至|到)\s*google\s*ai.+)$/i, testIdPattern: /(?:manage[-_]?subscription|settings[-_]?upgrade[-_]?intervention)/i },
+  { key: "hideOpenAgentOnStart", label: "Hide Open agent on start", section: "Preferences", pattern: /^(?:open agent on start|[启啟][动動][时時][开開][启啟](?:代理(?:程式)?|智能[体體]|agent))$/i, testIdPattern: /open[-_]?agent[-_]?on[-_]?start/i },
+  { key: "hidePersonalIntelligence", label: "Hide Personal Intelligence", section: "Preferences", pattern: /^(?:personal intelligence|[个個]人化?(?:智能|智慧)(?:服[务務])?)$/i, testIdPattern: /personal[-_]?intelligence/i },
+  { key: "hideAvatar", label: "Hide Avatar", section: "Preferences", pattern: /^(?:avatar|[头頭]像|虛擬替身)$/i, testIdPattern: /(?:^|[-_])avatar(?:[-_]|$)/i },
+  { key: "hideGems", label: "Hide Gems", section: "Preferences", pattern: /^(?:gems?|gem\s*管理器)$/i, testIdPattern: /gems[-_]?manager/i },
+  { key: "hideTheme", label: "Hide Theme", section: "Preferences", pattern: /^(?:theme|appearance|主[题題]|外[观觀])$/i, testIdPattern: /(?:desktop[-_]?)?theme[-_]?(?:menu|toggle)/i },
+  { key: "hideTaskSettings", label: "Hide Task settings", section: "Preferences", pattern: /^(?:task settings?|任[务務][设設][置定])$/i, testIdPattern: /(?:remote[-_]?browser[-_]?data|task[-_]?settings)/i },
+  { key: "hideBrowser", label: "Hide Browser", section: "Preferences", pattern: /^(?:browser|[浏瀏][览覽]器)$/i, testIdPattern: /desktop[-_]?browser[-_]?settings/i },
+  { key: "hideChannels", label: "Hide Channels", section: "Preferences", pattern: /^(?:channels?|(?:[讯訊]息|消息)?(?:[频頻]道|管道))$/i, testIdPattern: /channels[-_]?settings/i },
+  { key: "hideCartAndOrders", label: "Hide Cart and orders", section: "Preferences", pattern: /^(?:cart and orders?|[购購]物[车車][与與和][订訂][单單])$/i, testIdPattern: /cart[-_]?and[-_]?orders/i },
+  { key: "hideMediaWatermark", label: "Hide Media watermark", section: "Preferences", pattern: /^(?:media watermark|媒体水印|媒體浮水印)$/i, testIdPattern: /(?:^|[-_])watermark(?:[-_]|$)/i },
+  { key: "hideDeveloperMode", label: "Hide Developer Mode", section: "Preferences", pattern: /^(?:developer mode|[开開][发發]者模式|[开開][发發]人員模式)$/i, testIdPattern: /developer[-_]?mode/i },
+  { key: "hideKeyboardShortcuts", label: "Hide Keyboard shortcuts", section: "Preferences", pattern: /^(?:keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]|鍵盤快速鍵)$/i, testIdPattern: /keyboard[-_]?shortcuts/i },
+  { key: "hideImportMemory", label: "Hide Import memory to Gemini", section: "Data & privacy", pattern: /^(?:import memory(?: to gemini)?|[导導]入[记記][忆憶](?:到\s*gemini)?|[将將][个個]人化?[记記][忆憶][汇匯导導]入\s*gemini)$/i, testIdPattern: /(?:import[-_]?hub|import[-_]?memory)/i },
+  { key: "hidePublicLinks", label: "Hide Your public links", section: "Data & privacy", pattern: /^(?:your public links?|public links?|(?:你的)?公[开開][链鏈連][接結])$/i, testIdPattern: /(?:shared[-_]?links|public[-_]?links)/i },
+  { key: "hideSendFeedback", label: "Hide Send feedback", section: "Data & privacy", pattern: /^(?:send feedback|feedback|[发發]送反[馈饋]|意[见見]反[馈饋]|傳送意見回饋|提供意[见見])$/i, testIdPattern: /send[-_]?feedback/i },
+  { key: "hideHelp", label: "Hide Help", section: "Data & privacy", pattern: /^(?:help|[帮幫]助|[说說]明)$/i, testIdPattern: /(?:^|[-_])help[-_]?button$/i },
+  { key: "hideLocation", label: "Hide Location", section: "Data & privacy", pattern: /^(?:location|位置|地点|地點)$/i, testIdPattern: /location[-_]?menu/i },
+  { key: "hideGeminiHistory", label: "Hide Gemini History", section: "Data & privacy", pattern: /^(?:gemini history|activity|gemini\s*(?:活[动動][记記][录錄]|[历歷]史[记記][录錄]|[记記纪紀][录錄])|活[动動][记記][录錄])$/i, testIdPattern: /(?:bard[-_]?activity[-_]?control|activity[-_]?link|gemini[-_]?history)/i },
 ];
 
 export const SETTINGS_PANEL_SEL =
@@ -47,11 +50,11 @@ const SECTION_HEADER_RE = /^(?:preferences|data\s*&\s*privacy|account|偏好[设
 const SETTINGS_MENU_SIGNALS = [
   /usage limits?|使用限[额額]|用量限制/i,
   /manage subscription|管理[订訂][阅閱]/i,
-  /personal intelligence|[个個]人智能|個人智慧/i,
+  /personal intelligence|[个個]人化?(?:智能|智慧)/i,
   /keyboard shortcuts?|[键鍵][盘盤]快捷[键鍵]|鍵盤快速鍵/i,
-  /your public links?|公[开開][链鏈]接/i,
-  /send feedback|[发發]送反[馈饋]|傳送意見回饋/i,
-  /gemini history|活动记录|[历歷]史[记記][录錄]/i,
+  /your public links?|公[开開][链鏈連][接結]/i,
+  /send feedback|[发發]送反[馈饋]|傳送意見回饋|提供意[见見]/i,
+  /gemini history|活动记录|[历歷]史[记記][录錄]|gemini\s*[记記纪紀][录錄]/i,
   /data\s*&\s*privacy|[数數]据[与與和][隐隱]私|資料[与與和]隱私權?/i,
   /preferences|偏好[设設][置定]/i,
   /task settings?|任[务務][设設][置定]/i,
@@ -104,12 +107,22 @@ export function isSettingsMenuPanel(panel: {
   return false;
 }
 
-/** Match a normalized row label against the built-in catalog. */
-export function matchBuiltInSettingsItem(label: string): SettingsMenuItemDef | null {
+/** Match a normalized row label (or optional `data-test-id`) against the built-in catalog. */
+export function matchBuiltInSettingsItem(
+  label: string,
+  opts?: { testId?: string | null },
+): SettingsMenuItemDef | null {
   const clean = normalizeSettingsItemLabel(label);
-  if (!clean) return null;
-  for (const def of SETTINGS_MENU_ITEMS) {
-    if (def.pattern.test(clean)) return def;
+  if (clean) {
+    for (const def of SETTINGS_MENU_ITEMS) {
+      if (def.pattern.test(clean)) return def;
+    }
+  }
+  const testId = (opts?.testId ?? "").trim();
+  if (testId) {
+    for (const def of SETTINGS_MENU_ITEMS) {
+      if (def.testIdPattern?.test(testId)) return def;
+    }
   }
   return null;
 }
@@ -119,12 +132,15 @@ export function shouldHideSettingsItem(
   label: string,
   enabledBuiltInKeys: ReadonlySet<string>,
   customHiddenLower: ReadonlySet<string>,
+  opts?: { testId?: string | null },
 ): boolean {
   const clean = normalizeSettingsItemLabel(label);
-  if (!clean || /^gg\+\+$/i.test(clean)) return false;
-  const lower = clean.toLowerCase();
-  if (customHiddenLower.has(lower)) return true;
-  const def = matchBuiltInSettingsItem(clean);
+  if (/^gg\+\+$/i.test(clean)) return false;
+  if (clean) {
+    const lower = clean.toLowerCase();
+    if (customHiddenLower.has(lower)) return true;
+  }
+  const def = matchBuiltInSettingsItem(clean, opts);
   if (def && enabledBuiltInKeys.has(def.key)) return true;
   return false;
 }

@@ -282,4 +282,57 @@ describe("betterModeSelect Island UI menuitemradio & safe ID", () => {
     expect(css).toContain('body.ggpp-ms-no-chevron [data-testid="bard-mode-menu-button"] [data-ggpp-ms-chevron="1"]');
     expect(css).toContain('body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"])');
   });
+
+  test("isOptionLocked rejects Neon Island bard-mode-option-upsell_* rows and extractModelOptionMeta parses reversed Task-mode policy options", async () => {
+    const { extractModelOptionMeta, isOptionLocked } = await import("./index");
+    const upsellEl: any = {
+      textContent: "lock\n深入分析\nNeon",
+      innerText: "lock\n深入分析\nNeon",
+      dataset: { testId: "bard-mode-option-upsell_MODE_CATEGORY_PRO" },
+      disabled: false,
+      getAttribute: (k: string) => {
+        if (k === "data-test-id") return "bard-mode-option-upsell_MODE_CATEGORY_PRO";
+        if (k === "aria-haspopup") return "dialog";
+        if (k === "aria-description") return "Locked. Upgrade to unlock";
+        return null;
+      },
+      hasAttribute: () => false,
+    };
+    expect(isOptionLocked(upsellEl)).toBe(true);
+
+    const taskFastEl: any = {
+      textContent: "check_small\n全天候貼心協助\n全新\n氦",
+      innerText: "check_small\n全天候貼心協助\n全新\n氦",
+      dataset: { testId: "bard-mode-option-policy-mode:MODE_PICKER_HOST_REMY:MODE_CATEGORY_FAST" },
+      disabled: false,
+      getAttribute: (k: string) => {
+        if (k === "data-test-id") return "bard-mode-option-policy-mode:MODE_PICKER_HOST_REMY:MODE_CATEGORY_FAST";
+        if (k === "aria-checked") return "true";
+        return null;
+      },
+      hasAttribute: () => false,
+    };
+    expect(isOptionLocked(taskFastEl)).toBe(false);
+    expect(extractModelOptionMeta(taskFastEl, "氦")).toEqual({
+      name: "氦",
+      hint: "全天候貼心協助",
+    });
+
+    const chatAutoEl: any = {
+      textContent: "check_small\n自動\n根據需求調整回覆",
+      innerText: "check_small\n自動\n根據需求調整回覆",
+      dataset: { testId: "bard-mode-option-cf41b0e0dd7d53e5" },
+      disabled: false,
+      getAttribute: (k: string) => {
+        if (k === "data-test-id") return "bard-mode-option-cf41b0e0dd7d53e5";
+        if (k === "aria-checked") return "true";
+        return null;
+      },
+      hasAttribute: () => false,
+    };
+    expect(extractModelOptionMeta(chatAutoEl, "自動")).toEqual({
+      name: "自動",
+      hint: "根據需求調整回覆",
+    });
+  });
 });

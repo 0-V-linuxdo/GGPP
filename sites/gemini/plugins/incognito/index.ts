@@ -24,15 +24,18 @@ export const TEMP_CHAT_DIRECT_SEL = [
 
 export const TEMP_CHAT_SCOPE_SEL = [
   "side-navigation-content",
+  "bard-sidenav",
   "[data-sidenav-island-root]",
   "[data-test-id='side-nav']",
   "top-bar-actions",
   "[data-testid='chat-mobile-header']",
+  "[data-chat-island-root]",
   "header",
 ].join(", ");
 
 const TEMP_CHAT_WATCH_SEL = [
   "temp-chat-button",
+  "bard-sidenav",
   "[data-sidenav-island-root]",
   "[data-test-id='side-nav']",
   "top-bar-actions",
@@ -47,7 +50,7 @@ const TEMP_CHAT_WATCH_SEL = [
 
 const INTERACTIVE_SEL = "button, a, [role='button']";
 const ICON_SEL =
-  "[fonticon], [data-mat-icon-name], .material-symbols-outlined, .material-symbols-rounded, .google-symbols, .material-icons, mat-icon, span[aria-hidden='true']";
+  "[fonticon], [data-mat-icon-name], .material-symbols-outlined, .material-symbols-rounded, .google-symbols, .lumi-symbols, .material-icons, mat-icon, span[aria-hidden='true']";
 
 export const TEMP_CHAT_LABEL_RE =
   /\b(?:temporary\s+chat|incognito(?:\s+chat)?)\b|臨時對話|临时对话|無痕對話|无痕对话|無痕|无痕/i;
@@ -55,6 +58,7 @@ export const TEMP_CHAT_LABEL_RE =
 export const TEMP_CHAT_TESTID_RE = /(?:temp[-_]?chat|temporary[-_]?chat|incognito)/i;
 
 export const TEMP_CHAT_ICON_LIGATURES = new Set([
+  "gemini_chat_temp",
   "chat_dashed",
   "mode_comment_dashed",
   "temp_chat",
@@ -68,10 +72,24 @@ function normalizeText(value: string | null | undefined): string {
   return String(value ?? "").replace(/\s+/g, " ").trim();
 }
 
+const GGPP_OWNED_CONTAINER_SEL =
+  "#ggpp-layer, [data-ggpp-own], .ggpp-modal, .ggpp-backdrop, .ggpp-menu, .ggpp-native-flyout, .ggpp-native-item";
+
 function isGgppOwned(el: Element): boolean {
+  const tag = (el.tagName ?? "").toLowerCase();
+  if (tag === "html" || tag === "body") return false;
   const cls = typeof el.className === "string" ? el.className : "";
   if (/\bggpp-/.test(cls)) return true;
-  return !!el.closest?.("#ggpp-layer, [class*='ggpp-']");
+  if (el.closest?.(GGPP_OWNED_CONTAINER_SEL)) return true;
+  let cur = el.parentElement;
+  while (cur) {
+    const t = (cur.tagName ?? "").toLowerCase();
+    if (t === "body" || t === "html") break;
+    const c = typeof cur.className === "string" ? cur.className : "";
+    if (/\bggpp-/.test(c)) return true;
+    cur = cur.parentElement;
+  }
+  return false;
 }
 
 function resolveInteractiveTarget(el: Element): HTMLElement | null {

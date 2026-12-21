@@ -14,32 +14,44 @@ describe("settingsMenuCleaner rules", () => {
     const cases: [string, string][] = [
       ["Usage limits", "hideUsageLimits"],
       ["使用限额", "hideUsageLimits"],
+      ["用量限制", "hideUsageLimits"],
       ["Manage subscription", "hideManageSubscription"],
+      ["Open agent on start", "hideOpenAgentOnStart"],
       ["Personal Intelligence", "hidePersonalIntelligence"],
+      ["個人化智慧服務", "hidePersonalIntelligence"],
       ["Avatar", "hideAvatar"],
       ["Gems", "hideGems"],
       ["Theme", "hideTheme"],
       ["Task settings", "hideTaskSettings"],
       ["Browser", "hideBrowser"],
       ["Channels", "hideChannels"],
+      ["訊息管道", "hideChannels"],
       ["Cart and orders", "hideCartAndOrders"],
       ["Media watermark", "hideMediaWatermark"],
       ["Developer Mode", "hideDeveloperMode"],
       ["Keyboard shortcuts ⌘/", "hideKeyboardShortcuts"],
       ["Import memory to Gemini", "hideImportMemory"],
+      ["將個人化記憶匯入 Gemini", "hideImportMemory"],
       ["Your public links", "hidePublicLinks"],
+      ["你的公開連結", "hidePublicLinks"],
       ["Send feedback", "hideSendFeedback"],
+      ["提供意見", "hideSendFeedback"],
       ["Help", "hideHelp"],
       ["Location", "hideLocation"],
       ["位置", "hideLocation"],
       ["Gemini History", "hideGeminiHistory"],
+      ["Gemini 記錄", "hideGeminiHistory"],
     ];
 
     for (const [label, expectedKey] of cases) {
       const hit = matchBuiltInSettingsItem(label);
       expect(hit?.key).toBe(expectedKey);
     }
-    expect(SETTINGS_MENU_ITEMS.length).toBe(19);
+    expect(SETTINGS_MENU_ITEMS.length).toBe(20);
+    // Locale-agnostic data-test-id fallback for non-EN/ZH locales
+    expect(matchBuiltInSettingsItem("Activité", { testId: "desktop-bard-activity-control" })?.key).toBe("hideGeminiHistory");
+    expect(matchBuiltInSettingsItem("Canaux", { testId: "desktop-channels-settings-button" })?.key).toBe("hideChannels");
+    expect(matchBuiltInSettingsItem("Ouvrir l'agent", { testId: "open-agent-on-start-toggle" })?.key).toBe("hideOpenAgentOnStart");
   });
 
   test("normalizeSettingsItemLabel strips keyboard shortcut suffixes", () => {

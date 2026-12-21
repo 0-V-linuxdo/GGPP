@@ -26,7 +26,7 @@ export const NO_SHARE_LINK_CSS = `${SHARE_DIRECT_TARGETS.join(",\n")},
 const MENU_CONTAINER_SEL = "[role='menu'], gem-menu, .mat-mdc-menu-panel";
 const MENU_ITEM_SEL = "[role='menuitem'], [role='menuitemcheckbox'], [role='menuitemradio'], gem-menu-item, button, a";
 const ICON_SEL =
-  "[fonticon], [data-mat-icon-name], .material-symbols-outlined, .material-symbols-rounded, .google-symbols, .material-icons, mat-icon, span[aria-hidden='true']";
+  "[fonticon], [data-mat-icon-name], .material-symbols-outlined, .material-symbols-rounded, .google-symbols, .lumi-symbols, .material-icons, mat-icon, span[aria-hidden='true']";
 
 export const SHARE_LABEL_RE =
   /^(?:share(?:\s+(?:&\s+export|and\s+export|conversation|chat|link|public\s+link))?|create\s+(?:a\s+)?public\s+link|分享(?:對話|对话|聊天|連結|链接|(?:與|与|和|並|并)(?:匯出|导出))?|共用(?:對話|对话|聊天|連結|链接|(?:與|与|和|並|并)(?:匯出|导出))?|(?:建立|创建|產生|生成)公開連結|(?:建立|创建|产生|生成)公开链接)$/i;
@@ -35,16 +35,30 @@ const EXCLUDED_SHARE_LABEL_RE = /(?:screen\s*share|share\s*screen|螢幕分享|�
 const SHARE_TESTID_RE = /share/i;
 const EXCLUDED_SHARE_TESTID_RE = /(?:unshare|screen[-_]?share)/i;
 
-export const SHARE_ICON_LIGATURES = new Set(["share", "ios_share"]);
+export const SHARE_ICON_LIGATURES = new Set(["share", "share_2", "ios_share"]);
 
 function normalizeText(value: string | null | undefined): string {
   return String(value ?? "").replace(/\s+/g, " ").trim();
 }
 
+const GGPP_OWNED_CONTAINER_SEL =
+  "#ggpp-layer, [data-ggpp-own], .ggpp-modal, .ggpp-backdrop, .ggpp-menu, .ggpp-native-flyout, .ggpp-native-item, .ggpp-rmc-moved-item, .ggpp-smc-footer, .ggpp-smc-revealed-group";
+
 function isGgppOwned(el: Element): boolean {
+  const tag = (el.tagName ?? "").toLowerCase();
+  if (tag === "html" || tag === "body") return false;
   const cls = typeof el.className === "string" ? el.className : "";
-  if (/\bggpp-/.test(cls)) return true;
-  return !!el.closest?.("#ggpp-layer, .ggpp-native-item, .ggpp-rmc-moved-item, [class*='ggpp-']");
+  if (/\bggpp-(?!rmc-|smc-row\b|smc-has-trail\b)/.test(cls)) return true;
+  if (el.closest?.(GGPP_OWNED_CONTAINER_SEL)) return true;
+  let cur = el.parentElement;
+  while (cur) {
+    const t = (cur.tagName ?? "").toLowerCase();
+    if (t === "body" || t === "html") break;
+    const c = typeof cur.className === "string" ? cur.className : "";
+    if (/\bggpp-(?!rmc-|smc-)/.test(c)) return true;
+    cur = cur.parentElement;
+  }
+  return false;
 }
 
 function extractShareIconName(el: Element): string {
@@ -190,7 +204,8 @@ export default definePlugin({
         schedule();
       }
     });
-    if (document.body) mo.observe(document.body, { childList: true, subtree: true });
+    const observeRoot = document.body ?? document.documentElement ?? document;
+    mo.observe(observeRoot, { childList: true, subtree: true });
 
     ctx.cleanup(() => {
       mo.disconnect();

@@ -181,4 +181,18 @@ describe("noShareLink Island UI menu detection and CSS rules", () => {
       FakeEl.prototype.matches = origMatches;
     }
   });
+
+  test("marks share_2共用 inside <body class='ggpp-ms-no-chevron ggpp-ms-compact-menu'> without false isGgppOwned skip", () => {
+    const share2Row = new FakeEl("div", { role: "menuitem" }, [
+      new FakeEl("span", { "aria-hidden": "true" }, [], "share_2"),
+      new FakeEl("span", {}, [], "共用"),
+    ]);
+    const menu = new FakeEl("div", { role: "menu" }, [share2Row]);
+    const portal = new FakeEl("div", { "data-base-ui-portal": "" }, [menu]);
+    const body = new FakeEl("body", { class: "ggpp-ms-no-chevron ggpp-ms-compact-menu" }, [portal]);
+    const html = new FakeEl("html", { lang: "zh-TW" }, [body]);
+
+    expect(markShareMenuItems(html as unknown as ParentNode)).toBe(1);
+    expect(share2Row.getAttribute(NO_SHARE_ATTR)).toBe("1");
+  });
 });

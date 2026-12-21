@@ -51,9 +51,9 @@ export const SEL = {
   modeButton: ":is([data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'])",
   sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
   stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, [data-test-id='stop-button'], [data-testid='stop-button'], button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], [data-chat-composer-dock] button[aria-label^='Stop' i], [data-chat-composer-dock] button[aria-label*='Stop' i]:not([class*='ggpp-']), [data-chat-composer-dock] [role='button'][aria-label^='Stop' i], [data-chat-composer-dock] button:has([fonticon='stop'], [data-mat-icon-name='stop']), button[aria-label*='停止']:not([class*='ggpp-']), button[aria-label*='中止']:not([class*='ggpp-']))",
-  mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'])",
-  sidenav: ":is(side-navigation-content, [data-sidenav-island-root])",
-  sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], button[aria-label='Open sidebar'], button[aria-label='Main menu'])",
+  mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'], [data-chat-composer-dock] button[aria-label*='Microphone' i], [data-chat-composer-dock] button[aria-label*='语音输入'], [data-chat-composer-dock] button[aria-label*='語音輸入'], [data-chat-composer-dock] button:has([fonticon='mic'], [data-mat-icon-name='mic']))",
+  sidenav: ":is(side-navigation-content, [data-sidenav-island-root], bard-sidenav)",
+  sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], [data-testid='side-nav-close-button'], [data-test-id='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), [data-testid='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), button[aria-label='Open sidebar'], button[aria-label='Main menu'], button[aria-label='開啟側欄'], button[aria-label='關閉側欄'], button[aria-label='打开侧边栏'], button[aria-label='关闭侧边栏'], button[aria-label='打开侧栏'], button[aria-label='关闭侧栏'], button[aria-label='主選單'], button[aria-label='主菜单'])",
   conversationRow: ":is(gem-nav-list-item[data-test-id='conversation'], [data-test-id='conversation'], [data-testid='conversation'])",
   conversationTitle: ":is(.title-text, [data-test-id='conversation-title'], [data-testid='conversation-title'])",
   conversationLink: ":is(a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/'], a[data-conversation-id])",
@@ -77,9 +77,11 @@ export const SEL = {
 
 export type Role = "user" | "model";
 
-const INTERRUPT = /you stopped this response|response (was )?stopped|你已让系统停止|已停止(生成|回答)/i;
+const INTERRUPT =
+  /you stopped this response|response (was )?stopped|你已[让讓]系[统統]停止|你已停止[这這][则則]回[复覆應]|已停止(?:生成|產生|回答|回[复覆應])/i;
 /** Gemini reports failed replies as ordinary reply text, e.g. "I encountered an error doing what you asked. Could you try again?" */
-const ERROR_TEXT = /^(something went wrong|an error occurred|i encountered an error|出了点问题|发生错误|我遇到了错误|出错了)/i;
+const ERROR_TEXT =
+  /^(something went wrong|an error occurred|i encountered an error|出了[点點][问問][题題]|(?:系[统統])?[发發]生[错錯][误誤]|我遇到(?:了)?[错錯][误誤]|出[错錯]了)/i;
 
 export interface ResponseEvent {
   conversationId: string | null;

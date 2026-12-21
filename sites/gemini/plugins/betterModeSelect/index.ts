@@ -24,11 +24,100 @@ const OPTION = "[data-test-id^='bard-mode-option-'], [data-testid^='bard-mode-op
 const CLOSED_OVERLAY_SEL = "[hidden], [aria-hidden='true'], [data-closed], [data-ending-style], [data-state='closed']";
 const NON_MODEL_MENU_SEL = "#ggpp-layer, #at-mentions-v2-panel, [id^='at-mentions-'], .simplified-input-menu, .toolbox-drawer-menu";
 
-function isOptionLocked(el: HTMLElement): boolean {
+const MODEL_OPTION_BADGE_LINE_RE = /^(?:new|beta|preview|experimental|全新|新|測試版|测试版|預覽版|预览版)$/i;
+const MODEL_OPTION_LOCKED_DESC_RE = /\b(?:locked|upgrade\s+to\s+unlock)\b|已鎖定|已锁定|升級即可解鎖|升级即可解锁/i;
+
+export function isOptionLocked(el: HTMLElement): boolean {
   if ((el as HTMLButtonElement).disabled) return true;
   if (el.getAttribute?.("aria-disabled") === "true") return true;
-  if (el.hasAttribute?.("disabled") || el.hasAttribute?.("data-disabled") || el.hasAttribute?.("data-locked")) return true;
+  if (
+    el.hasAttribute?.("disabled") ||
+    el.hasAttribute?.("data-disabled") ||
+    el.hasAttribute?.("data-locked") ||
+    el.getAttribute?.("data-ggpp-cleaner-locked-model") === "1"
+  ) {
+    return true;
+  }
+  const rawTestId = (
+    el.dataset?.testId ??
+    el.getAttribute?.("data-test-id") ??
+    el.getAttribute?.("data-testid") ??
+    ""
+  ).toLowerCase();
+  if (rawTestId.includes("upsell")) return true;
+  if (rawTestId.startsWith("bard-mode-option-") && el.getAttribute?.("aria-haspopup") === "dialog") {
+    return true;
+  }
+  const ariaDesc = `${el.getAttribute?.("aria-description") ?? ""} ${el.getAttribute?.("aria-label") ?? ""}`;
+  if (MODEL_OPTION_LOCKED_DESC_RE.test(ariaDesc)) return true;
+  if (
+    el.querySelector?.(
+      "[data-test-id*='upsell' i], [data-testid*='upsell' i], [fonticon='lock'], [data-mat-icon-name='lock'], [fonticon='lock_outline'], [data-mat-icon-name='lock_outline']",
+    )
+  ) {
+    return true;
+  }
+  if (typeof el.querySelectorAll === "function") {
+    for (const node of Array.from(el.querySelectorAll("span, i, mat-icon, gem-icon"))) {
+      if (typeof node.childElementCount === "number" && node.childElementCount > 0) continue;
+      const t = (node.textContent ?? "").trim().toLowerCase();
+      if (t === "lock" || t === "lock_outline") return true;
+    }
+  }
   return false;
+}
+
+/**
+ * Extract `{ name, hint }` from a model picker option across Chat mode (`name` on line 0,
+ * `hint` below) and Neon Island Task/Remy policy mode (`bard-mode-option-policy-mode:*`,
+ * where line 0 is tier description, optional `New`/`全新` pill is mid-row, and the actual
+ * model name is on the trailing line).
+ */
+export function extractModelOptionMeta(
+  el: HTMLElement,
+  activeTriggerName = "",
+): { name: string; hint: string } {
+  const rawLines = readableText(el)
+    .split("\n")
+    .map((l) => cleanModelName(l))
+    .filter(Boolean);
+  const filtered =
+    rawLines.length >= 3
+      ? rawLines.filter((l, idx) => idx === 0 || idx === rawLines.length - 1 || !MODEL_OPTION_BADGE_LINE_RE.test(l))
+      : rawLines.length === 2 && MODEL_OPTION_BADGE_LINE_RE.test(rawLines[1])
+        ? [rawLines[0]]
+        : rawLines;
+  if (!filtered.length) return { name: "", hint: "" };
+  if (filtered.length === 1) return { name: filtered[0], hint: "" };
+
+  const rawTestId = (
+    el.dataset?.testId ??
+    el.getAttribute?.("data-test-id") ??
+    el.getAttribute?.("data-testid") ??
+    ""
+  ).toLowerCase();
+  const activeLower = cleanModelName(activeTriggerName).toLowerCase();
+  const isChecked =
+    el.getAttribute?.("aria-checked") === "true" || el.getAttribute?.("aria-selected") === "true";
+  const lastLine = filtered[filtered.length - 1];
+  const firstLine = filtered[0];
+  const trailingIsModelName =
+    rawTestId.includes("policy-mode:") ||
+    (isChecked &&
+      Boolean(activeLower) &&
+      lastLine.toLowerCase() === activeLower &&
+      firstLine.toLowerCase() !== activeLower);
+
+  if (trailingIsModelName) {
+    return {
+      name: lastLine,
+      hint: filtered.slice(0, -1).filter((l) => !MODEL_OPTION_BADGE_LINE_RE.test(l)).join(" "),
+    };
+  }
+  return {
+    name: firstLine,
+    hint: filtered.slice(1).filter((l) => !MODEL_OPTION_BADGE_LINE_RE.test(l)).join(" "),
+  };
 }
 
 function isMenuContainerClosed(menu: HTMLElement): boolean {
@@ -60,7 +149,7 @@ export function getModelOptionId(el: HTMLElement, cleanedName = ""): string {
     const stripped = rawTestId.replace(/^bard-mode-option-/, "").trim();
     if (stripped) return stripped;
   }
-  const fallbackName = cleanedName || cleanModelName(readableText(el).split("\n")[0] ?? "");
+  const fallbackName = cleanedName || extractModelOptionMeta(el).name;
   const slug = fallbackName
     .toLowerCase()
     .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
@@ -386,14 +475,15 @@ export default definePlugin({
     function learn(items: HTMLElement[]) {
       const seen = new Set<string>();
       const found: Mode[] = [];
+      const curTrigger = currentName();
       for (const el of items) {
-        const lines = readableText(el).split("\n").map((l) => cleanModelName(l)).filter(Boolean);
-        const name = lines[0] ?? "";
+        if (isOptionLocked(el)) continue;
+        const { name, hint } = extractModelOptionMeta(el, curTrigger);
         if (!name) continue;
         const id = getModelOptionId(el, name);
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        found.push({ id, name, hint: lines.slice(1).join(" ") });
+        found.push({ id, name, hint });
       }
       if (!found.length || JSON.stringify(found) === JSON.stringify(catalog)) return;
       catalog = found;
@@ -531,9 +621,10 @@ export default definePlugin({
       await silently(async () => {
         const items = await waitOptions();
         learn(items);
+        const curTrigger = currentName();
         items
           .find((el) => {
-            const name = cleanModelName(readableText(el).split("\n")[0] ?? "");
+            const { name } = extractModelOptionMeta(el, curTrigger);
             return getModelOptionId(el, name) === id;
           })
           ?.click();

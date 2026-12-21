@@ -100,7 +100,7 @@ export const RESPONSE_MENU_ITEMS: readonly ResponseMenuItemDef[] = [
     defaultHidden: false,
     labelPattern: /^(?:share(?:\s*&\s*export)?|分享(?:和[导導]出|[与與][汇匯]出)?|共用(?:和[汇匯]出|[与與][汇匯]出)?)$/i,
     testIdPattern: /(?:^share$|share[-_]?and[-_]?export|share[-_]?response)/i,
-    fontIcons: ["share"],
+    fontIcons: ["share", "share_2", "ios_share"],
   },
   {
     id: "responseDetails",

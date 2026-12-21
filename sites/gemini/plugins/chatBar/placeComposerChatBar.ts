@@ -92,7 +92,7 @@ export function placeComposerChatBar(
     const form = composer.matches?.("form") ? composer : composer.querySelector<HTMLElement>("form");
     const grid = queryFirstNonMask(form, ":scope > div");
     const islandActionBtn = form?.querySelector<HTMLElement>(
-      "button[data-test-id='stop-button'], button[type='submit'], button[aria-label='Dictate'], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送']",
+      "button[data-test-id='stop-button'], button[data-testid='stop-button'], button[type='submit'], button[aria-label='Dictate'], button[aria-label*='Microphone' i], button[aria-label*='语音输入'], button[aria-label*='語音輸入'], button:has([fonticon='mic'], [data-mat-icon-name='mic']), button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送']",
     );
     if (islandActionBtn && grid && grid.contains(islandActionBtn)) {
       let cur: HTMLElement | null = islandActionBtn;
