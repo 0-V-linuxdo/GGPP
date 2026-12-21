@@ -1,3 +1,12 @@
+## 0.2.229
+
+- **NeonTaskHigh (Restore Task-Mode Thinking Level Submenu, Manual Effort Selection & Carbon `MODE_CATEGORY_ULTRA` Support)**:
+  - Lift Gemini Neon Island's Task-mode (`MODE_PICKER_HOST_REMY`) thinking-level restriction by unlocking `THINKING_LEVEL_MENU_DISPLAY_STYLE_EXPANDABLE` and localized `"思考程度"` / `"Thinking level"` `ClientThinkingLevelConfig` options (`Low`, `Medium`, `High`, and server-provided tiers such as `Deep Think`) directly in Relay `RecordSource` with all required `availableModels_status` fields (`routingVariantId`) and `$r:availableModels` resolver cache invalidation (`__resolverValueMayBeInvalid`), plus full snapshot rollback when toggled off.
+  - Add seamless submenu coexistence (`overrideMode: "submenu"` default vs `"force"`): set configurable default Task thinking effort (`implicitThinkingLevel`, default `High`) for `Neon` (`MODE_CATEGORY_PRO`) and `Carbon` (`MODE_CATEGORY_ULTRA`, including opaque 16-hex `requestedModeId` descriptors) while respecting manual user selections (`Low`, `Medium`, `High`, `Deep Think`) from the submenu without clobbering them on the wire.
+- **BetterModeSelect, Gemini Core, Cleaner & ResponseModel (Thinking Submenu & `<bdi>` Trigger Badge Compatibility)**:
+  - Guard `BetterModeSelect` (`isThinkingLevelMenuOption`, `isThinkingLevelSubmenu`, `:not([data-ggpp-thinking-submenu="1"])` compact-menu CSS, and non-destructive `pins` resolution across Chat/Task hosts) so submenu radios (`Low` / `Medium` / `High`) are never learned as models or squashed, extract `<bdi>[0]` primary model names + strip thinking suffixes in `extractModelTriggerName()` so pinned chips stay highlighted when the trigger displays `<bdi>Carbon</bdi> <bdi>High</bdi>`, and exclude `[aria-haspopup="menu"]` submenu rows in `Cleaner.isLockedModelMenuItem()`.
+  - Fix `ResponseModel` skipping localized Relay `thinkingLevelLabel` backfill when `thinkingLevel` was captured early without a localized label (`Carbon · Standard` vs `Carbon · Low` / `Carbon · High`), and invalidate `relayThinkingTitlesCache` on Relay thinking-config patch epochs with multi-option config precedence.
+
 ## 0.2.228
 
 - **Gemini Core, CompactRightSidebar, Cleaner & Incognito (Fix Neon Island `[data-header-mode]` Overlay Header Scope & Post-Click Verification)**:

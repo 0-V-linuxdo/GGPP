@@ -12,8 +12,16 @@ import {
   patchProtobufMessage,
   patchStreamGraphqlWebChannelBody,
   patchWebChannelBody,
+  resolveEffectiveThinkingLevel,
+  isEligibleTaskModelDescriptor,
 } from "./codec";
 import { installNeonTaskHighHooks, neonTaskHighDef } from "./index";
+import {
+  getRelayThinkingPatchEpoch,
+  RELAY_AVAILABLE_MODELS_RESOLVER_ID,
+  RELAY_MODE_POLICY_ID,
+  syncRelayTaskThinkingSubmenu,
+} from "./taskThinkingSubmenu";
 
 const te = new TextEncoder();
 
@@ -495,5 +503,406 @@ describe("neonTaskHigh Protobuf & WebChannel codec", () => {
       body: rawWebChannel,
     });
     expect(lastFetchArgs[1].body).toBe(rawWebChannel);
+  });
+
+  test("syncRelayTaskThinkingSubmenu unlocks Task-mode Thinking level submenu (copying CHAT options or synthesizing Low/Medium/High with routingVariantId), invalidates $r:availableModels, and rolls back cleanly", () => {
+    const records = new Map<string, any>([
+      [
+        RELAY_MODE_POLICY_ID,
+        {
+          __id: RELAY_MODE_POLICY_ID,
+          __typename: "assistant_lamda_ClientGeminiModePolicy",
+          configs: {
+            __refs: [
+              "cfg:chat:neon",
+              "cfg:remy:neon",
+              "cfg:remy:carbon",
+              "cfg:remy:helium",
+              "cfg:remy:locked_pro",
+            ],
+          },
+        },
+      ],
+      [
+        "cfg:chat:neon",
+        {
+          __id: "cfg:chat:neon",
+          __typename: "assistant_lamda_ClientGeminiModePolicy_Configs",
+          hosts: ["MODE_PICKER_HOST_CHAT"],
+          implicitThinkingLevel: null,
+          modeConfig: { __ref: "mc:chat:neon" },
+          thinkingLevelConfigs: { __refs: ["tl:chat:neon:low", "tl:chat:neon:med", "tl:chat:neon:high"] },
+        },
+      ],
+      [
+        "mc:chat:neon",
+        {
+          __id: "mc:chat:neon",
+          modeCategory: "MODE_CATEGORY_PRO",
+          modeVariantId: null,
+          id: "",
+          title: "Neon",
+          isDisabled: false,
+          thinkingLevelMenuDisplayStyle: "THINKING_LEVEL_MENU_DISPLAY_STYLE_EXPANDABLE",
+          thinkingLevelMenuHeaderTitle: "思考程度",
+          upsellConfig: null,
+        },
+      ],
+      [
+        "tl:chat:neon:low",
+        {
+          __id: "tl:chat:neon:low",
+          __typename: "assistant_lamda_ClientThinkingLevelConfig",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+          title: "低",
+          description: "快速回覆",
+          isDisabled: false,
+          pickerButtonPrimaryText: "Gemini",
+          pickerButtonSecondaryText: "Neon",
+          desktopWebPickerButtonPrimaryText: "Neon",
+          desktopWebPickerButtonSecondaryText: "低",
+          disabledFeatureGates: [],
+          routingVariantId: null,
+        },
+      ],
+      [
+        "tl:chat:neon:med",
+        {
+          __id: "tl:chat:neon:med",
+          __typename: "assistant_lamda_ClientThinkingLevelConfig",
+          thinkingLevel: "THINKING_LEVEL_MEDIUM",
+          title: "中",
+          description: "均衡思考",
+          isDisabled: false,
+          pickerButtonPrimaryText: "Gemini",
+          pickerButtonSecondaryText: "Neon",
+          desktopWebPickerButtonPrimaryText: "Neon",
+          desktopWebPickerButtonSecondaryText: "中",
+          disabledFeatureGates: [],
+          routingVariantId: null,
+        },
+      ],
+      [
+        "tl:chat:neon:high",
+        {
+          __id: "tl:chat:neon:high",
+          __typename: "assistant_lamda_ClientThinkingLevelConfig",
+          thinkingLevel: "THINKING_LEVEL_EXTENDED",
+          title: "高",
+          description: "深度推理",
+          isDisabled: false,
+          pickerButtonPrimaryText: "Gemini",
+          pickerButtonSecondaryText: "Neon",
+          desktopWebPickerButtonPrimaryText: "Neon",
+          desktopWebPickerButtonSecondaryText: "高",
+          disabledFeatureGates: ["CAN_USE_TEMP_CHAT"],
+          routingVariantId: null,
+        },
+      ],
+      [
+        "cfg:remy:neon",
+        {
+          __id: "cfg:remy:neon",
+          __typename: "assistant_lamda_ClientGeminiModePolicy_Configs",
+          hosts: ["MODE_PICKER_HOST_REMY"],
+          implicitThinkingLevel: "THINKING_LEVEL_STANDARD",
+          modeConfig: { __ref: "mc:remy:neon" },
+          thinkingLevelConfigs: { __refs: ["tl:remy:neon:0"] },
+        },
+      ],
+      [
+        "mc:remy:neon",
+        {
+          __id: "mc:remy:neon",
+          modeCategory: "MODE_CATEGORY_PRO",
+          modeVariantId: null,
+          id: "",
+          title: "Neon",
+          isDisabled: false,
+          thinkingLevelMenuDisplayStyle: "THINKING_LEVEL_MENU_DISPLAY_STYLE_FLAT",
+          thinkingLevelMenuHeaderTitle: null,
+          upsellConfig: null,
+        },
+      ],
+      [
+        "tl:remy:neon:0",
+        {
+          __id: "tl:remy:neon:0",
+          __typename: "assistant_lamda_ClientThinkingLevelConfig",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+          title: "低",
+          description: "快速回覆",
+          isDisabled: false,
+          pickerButtonPrimaryText: "Gemini",
+          pickerButtonSecondaryText: "Neon",
+          desktopWebPickerButtonPrimaryText: "Neon",
+          desktopWebPickerButtonSecondaryText: null,
+          disabledFeatureGates: [],
+          routingVariantId: null,
+        },
+      ],
+      [
+        "cfg:remy:carbon",
+        {
+          __id: "cfg:remy:carbon",
+          __typename: "assistant_lamda_ClientGeminiModePolicy_Configs",
+          hosts: ["MODE_PICKER_HOST_REMY"],
+          implicitThinkingLevel: "THINKING_LEVEL_STANDARD",
+          modeConfig: { __ref: "mc:remy:carbon" },
+          thinkingLevelConfigs: { __refs: ["tl:remy:carbon:0"] },
+        },
+      ],
+      [
+        "mc:remy:carbon",
+        {
+          __id: "mc:remy:carbon",
+          modeCategory: "MODE_CATEGORY_ULTRA",
+          modeVariantId: null,
+          id: "95a4c0abcba24364",
+          title: "Carbon",
+          isDisabled: false,
+          thinkingLevelMenuDisplayStyle: "THINKING_LEVEL_MENU_DISPLAY_STYLE_FLAT",
+          thinkingLevelMenuHeaderTitle: null,
+          upsellConfig: null,
+        },
+      ],
+      [
+        "tl:remy:carbon:0",
+        {
+          __id: "tl:remy:carbon:0",
+          __typename: "assistant_lamda_ClientThinkingLevelConfig",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+          title: "Low",
+          description: "Standard",
+          isDisabled: false,
+          pickerButtonPrimaryText: "Gemini",
+          pickerButtonSecondaryText: "Carbon",
+          desktopWebPickerButtonPrimaryText: "Carbon",
+          desktopWebPickerButtonSecondaryText: null,
+          disabledFeatureGates: [],
+          routingVariantId: null,
+        },
+      ],
+      [
+        "cfg:remy:helium",
+        {
+          __id: "cfg:remy:helium",
+          __typename: "assistant_lamda_ClientGeminiModePolicy_Configs",
+          hosts: ["MODE_PICKER_HOST_REMY"],
+          implicitThinkingLevel: "THINKING_LEVEL_STANDARD",
+          modeConfig: { __ref: "mc:remy:helium" },
+          thinkingLevelConfigs: { __refs: ["tl:remy:helium:0"] },
+        },
+      ],
+      [
+        "mc:remy:helium",
+        {
+          __id: "mc:remy:helium",
+          modeCategory: "MODE_CATEGORY_FAST",
+          modeVariantId: null,
+          id: "",
+          title: "氦",
+          isDisabled: false,
+          thinkingLevelMenuDisplayStyle: "THINKING_LEVEL_MENU_DISPLAY_STYLE_FLAT",
+          thinkingLevelMenuHeaderTitle: null,
+          upsellConfig: null,
+        },
+      ],
+      [
+        "tl:remy:helium:0",
+        {
+          __id: "tl:remy:helium:0",
+          __typename: "assistant_lamda_ClientThinkingLevelConfig",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+          title: "標準",
+          description: "日常協助",
+          isDisabled: false,
+          pickerButtonPrimaryText: "Gemini",
+          pickerButtonSecondaryText: "氦",
+          desktopWebPickerButtonPrimaryText: "氦",
+          desktopWebPickerButtonSecondaryText: null,
+          disabledFeatureGates: [],
+          routingVariantId: null,
+        },
+      ],
+      [
+        "cfg:remy:locked_pro",
+        {
+          __id: "cfg:remy:locked_pro",
+          __typename: "assistant_lamda_ClientGeminiModePolicy_Configs",
+          hosts: ["MODE_PICKER_HOST_REMY"],
+          implicitThinkingLevel: "THINKING_LEVEL_STANDARD",
+          modeConfig: { __ref: "mc:remy:locked_pro" },
+          thinkingLevelConfigs: { __refs: [] },
+        },
+      ],
+      [
+        "mc:remy:locked_pro",
+        {
+          __id: "mc:remy:locked_pro",
+          modeCategory: "MODE_CATEGORY_PRO",
+          modeVariantId: "locked",
+          id: "",
+          title: "Locked Pro",
+          isDisabled: false,
+          thinkingLevelMenuDisplayStyle: "THINKING_LEVEL_MENU_DISPLAY_STYLE_FLAT",
+          thinkingLevelMenuHeaderTitle: null,
+          upsellConfig: { __ref: "upsell:1" },
+        },
+      ],
+      ["upsell:1", { __id: "upsell:1", _isPresent: true }],
+      [
+        RELAY_AVAILABLE_MODELS_RESOLVER_ID,
+        {
+          __id: RELAY_AVAILABLE_MODELS_RESOLVER_ID,
+          __typename: "__RELAY_RESOLVER__",
+          __resolverValueMayBeInvalid: false,
+        },
+      ],
+    ]);
+
+    const source = {
+      get: (id: string) => records.get(id),
+      getRecordIDs: () => Array.from(records.keys()),
+    };
+    const makeProxy = (id: string) => ({
+      getDataID: () => id,
+      getValue: (k: string) => records.get(id)?.[k],
+      setValue: (v: any, k: string) => {
+        const r = records.get(id);
+        if (r) r[k] = v;
+      },
+      copyFieldsFrom: (other: any) => {
+        const srcRec = records.get(other.getDataID());
+        const dstRec = records.get(id);
+        if (srcRec && dstRec) {
+          for (const [k, v] of Object.entries(srcRec)) {
+            if (k !== "__id" && k !== "__typename") dstRec[k] = v;
+          }
+        }
+      },
+      setLinkedRecords: (arr: any[], k: string) => {
+        const r = records.get(id);
+        if (r) r[k] = { __refs: arr.map((p) => p.getDataID()) };
+      },
+    });
+    let commitCalls = 0;
+    const fakeEnv = {
+      getStore: () => ({ getSource: () => source }),
+      commitUpdate: (fn: any) => {
+        commitCalls += 1;
+        fn({
+          get: (id: string) => (records.has(id) ? makeProxy(id) : null),
+          create: (id: string, typeName: string) => {
+            records.set(id, { __id: id, __typename: typeName });
+            return makeProxy(id);
+          },
+          delete: (id: string) => {
+            records.delete(id);
+          },
+        });
+      },
+    };
+
+    const res = syncRelayTaskThinkingSubmenu(fakeEnv, {
+      enabled: true,
+      defaultTargetLevel: 2,
+      includeCarbon: true,
+      windowObj: { document: { documentElement: { lang: "zh-TW" } } },
+    });
+    expect(res).toEqual({ patchedConfigs: 3, active: true });
+    expect(commitCalls).toBe(1);
+    expect(getRelayThinkingPatchEpoch(source)).toBe(1);
+    expect(records.get(RELAY_AVAILABLE_MODELS_RESOLVER_ID).__resolverValueMayBeInvalid).toBe(true);
+
+    // Neon REMY copied CHAT options & upgraded implicitThinkingLevel to EXTENDED
+    expect(records.get("mc:remy:neon").thinkingLevelMenuDisplayStyle).toBe("THINKING_LEVEL_MENU_DISPLAY_STYLE_EXPANDABLE");
+    expect(records.get("mc:remy:neon").thinkingLevelMenuHeaderTitle).toBe("思考程度");
+    expect(records.get("cfg:remy:neon").implicitThinkingLevel).toBe("THINKING_LEVEL_EXTENDED");
+    expect(records.get("cfg:remy:neon").thinkingLevelConfigs.__refs).toHaveLength(3);
+
+    // Carbon REMY synthesized 3 localized options with routingVariantId: null & upgraded implicitThinkingLevel to EXTENDED
+    expect(records.get("mc:remy:carbon").thinkingLevelMenuDisplayStyle).toBe("THINKING_LEVEL_MENU_DISPLAY_STYLE_EXPANDABLE");
+    expect(records.get("cfg:remy:carbon").implicitThinkingLevel).toBe("THINKING_LEVEL_EXTENDED");
+    const carbonHigh = records.get("cfg:remy:carbon:thinkingLevelConfigs:ggpp_high");
+    expect(carbonHigh.thinkingLevel).toBe("THINKING_LEVEL_EXTENDED");
+    expect(carbonHigh.desktopWebPickerButtonPrimaryText).toBe("Carbon");
+    expect(carbonHigh.desktopWebPickerButtonSecondaryText).toBe("高");
+    expect(carbonHigh.routingVariantId).toBeNull();
+
+    // Helium REMY unlocked submenu while preserving FAST native implicitThinkingLevel (STANDARD)
+    expect(records.get("mc:remy:helium").thinkingLevelMenuDisplayStyle).toBe("THINKING_LEVEL_MENU_DISPLAY_STYLE_EXPANDABLE");
+    expect(records.get("cfg:remy:helium").implicitThinkingLevel).toBe("THINKING_LEVEL_STANDARD");
+    expect(records.get("cfg:remy:helium").thinkingLevelConfigs.__refs).toHaveLength(3);
+
+    // Locked upsell config was untouched
+    expect(records.get("mc:remy:locked_pro").thinkingLevelMenuDisplayStyle).toBe("THINKING_LEVEL_MENU_DISPLAY_STYLE_FLAT");
+
+    // Idempotent second sync makes zero extra commitUpdate calls
+    syncRelayTaskThinkingSubmenu(fakeEnv, {
+      enabled: true,
+      defaultTargetLevel: 2,
+      includeCarbon: true,
+      windowObj: { document: { documentElement: { lang: "zh-TW" } } },
+    });
+    expect(commitCalls).toBe(1);
+
+    // Disabling rolls back every mutated field & deletes synthesized records
+    const offRes = syncRelayTaskThinkingSubmenu(fakeEnv, {
+      enabled: false,
+      defaultTargetLevel: 2,
+      includeCarbon: true,
+    });
+    expect(offRes).toEqual({ patchedConfigs: 0, active: false });
+    expect(records.get("mc:remy:neon").thinkingLevelMenuDisplayStyle).toBe("THINKING_LEVEL_MENU_DISPLAY_STYLE_FLAT");
+    expect(records.get("mc:remy:neon").thinkingLevelMenuHeaderTitle).toBeNull();
+    expect(records.get("cfg:remy:neon").implicitThinkingLevel).toBe("THINKING_LEVEL_STANDARD");
+    expect(records.get("cfg:remy:neon").thinkingLevelConfigs.__refs).toEqual(["tl:remy:neon:0"]);
+    expect(records.has("cfg:remy:carbon:thinkingLevelConfigs:ggpp_high")).toBe(false);
+  });
+
+  test("submenu coexistence & Carbon eligibility: respects manual Low/Medium/High choices when Relay submenu is active and supports Carbon MODE_CATEGORY_ULTRA with opaque hex modeId", () => {
+    // Manual Low (1) is respected when overrideMode="submenu" and relaySubmenuActive=true!
+    expect(
+      resolveEffectiveThinkingLevel("THINKING_LEVEL_STANDARD", 2, {
+        overrideMode: "submenu",
+        relaySubmenuActive: true,
+      }),
+    ).toBeNull();
+    // Missing / unspecified thinking level still fills default targetLevel (2)
+    expect(
+      resolveEffectiveThinkingLevel(undefined, 2, {
+        overrideMode: "submenu",
+        relaySubmenuActive: true,
+      }),
+    ).toBe(2);
+    // Pre-Relay fallback upgrades Standard (1) -> 2 while preserving manual Medium (4)
+    expect(
+      resolveEffectiveThinkingLevel("THINKING_LEVEL_MEDIUM", 2, {
+        overrideMode: "submenu",
+        relaySubmenuActive: false,
+      }),
+    ).toBeNull();
+    expect(
+      resolveEffectiveThinkingLevel("THINKING_LEVEL_STANDARD", 2, {
+        overrideMode: "submenu",
+        relaySubmenuActive: false,
+      }),
+    ).toBe(2);
+
+    // Carbon with opaque 16-hex requestedModeId + MODE_CATEGORY_ULTRA matches when includeCarbon=true
+    expect(
+      isEligibleTaskModelDescriptor(
+        { requestedModeId: "95a4c0abcba24364", requestedModeCategory: "MODE_CATEGORY_ULTRA" },
+        { includeCarbon: true },
+      ),
+    ).toBe(true);
+    // Auto cf41b0e0dd7d53e5 is always rejected
+    expect(
+      isEligibleTaskModelDescriptor(
+        { requestedModeId: "cf41b0e0dd7d53e5", requestedModeCategory: "MODE_CATEGORY_FLASH_LITE" },
+        { includeCarbon: true },
+      ),
+    ).toBe(false);
   });
 });

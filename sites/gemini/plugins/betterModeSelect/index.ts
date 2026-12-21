@@ -26,6 +26,43 @@ const NON_MODEL_MENU_SEL = "#ggpp-layer, #at-mentions-v2-panel, [id^='at-mention
 
 const MODEL_OPTION_BADGE_LINE_RE = /^(?:new|beta|preview|experimental|全新|新|測試版|测试版|預覽版|预览版)$/i;
 const MODEL_OPTION_LOCKED_DESC_RE = /\b(?:locked|upgrade\s+to\s+unlock)\b|已鎖定|已锁定|升級即可解鎖|升级即可解锁/i;
+const THINKING_LEVEL_OPTION_NAME_RE =
+  /^(?:low|medium|high|standard|extended|deep\s*think|minimal|低|中|高|標準|标准|深度思考|極低|极低)$/i;
+const THINKING_SUBMENU_HEADER_RE =
+  /^(?:thinking\s+level|thinking\s+effort|思考程度|思考级别|思考級別|思考レベル|사고\s*수준)$/i;
+
+export function isThinkingLevelMenuOption(el: HTMLElement | null | undefined): boolean {
+  if (!el) return false;
+  const rawTestId = (
+    el.dataset?.testId ??
+    el.getAttribute?.("data-test-id") ??
+    el.getAttribute?.("data-testid") ??
+    ""
+  ).toLowerCase();
+  if (rawTestId.startsWith("bard-mode-option-")) return false;
+  if (el.getAttribute?.("aria-haspopup") === "menu") return true;
+  if (rawTestId.includes("thinking-level") || rawTestId.includes("thinking_level")) return true;
+
+  const lines = readableText(el)
+    .split("\n")
+    .map((l) => cleanModelName(l))
+    .filter(Boolean);
+  if (!lines.length) return false;
+  if (THINKING_SUBMENU_HEADER_RE.test(lines[0])) return true;
+  return THINKING_LEVEL_OPTION_NAME_RE.test(lines[0]);
+}
+
+export function isThinkingLevelSubmenu(menu: HTMLElement | null | undefined): boolean {
+  if (!menu || typeof menu.querySelectorAll !== "function") return false;
+  if (typeof menu.querySelector === "function" && menu.querySelector(OPTION)) {
+    return false;
+  }
+  const radios = Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitemradio']"));
+  if (radios.length > 0 && radios.every((el) => isThinkingLevelMenuOption(el))) {
+    return true;
+  }
+  return false;
+}
 
 export function isOptionLocked(el: HTMLElement): boolean {
   if ((el as HTMLButtonElement).disabled) return true;
@@ -169,7 +206,7 @@ export function findModelMenuOptions(
   if (!root || typeof root.querySelectorAll !== "function") return [];
 
   const legacy = Array.from(root.querySelectorAll<HTMLElement>(OPTION)).filter(
-    (el) => !isOptionLocked(el) && !el.closest?.(CLOSED_OVERLAY_SEL),
+    (el) => !isOptionLocked(el) && !isThinkingLevelMenuOption(el) && !el.closest?.(CLOSED_OVERLAY_SEL),
   );
   if (legacy.length > 0) return legacy;
 
@@ -223,12 +260,13 @@ export function findModelMenuOptions(
   }
 
   for (const menu of candidateMenus) {
+    if (isThinkingLevelSubmenu(menu)) continue;
     const radios = Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitemradio']")).filter(
-      (el) => !isOptionLocked(el),
+      (el) => !isOptionLocked(el) && !isThinkingLevelMenuOption(el),
     );
     if (radios.length > 0) return radios;
     const items = Array.from(menu.querySelectorAll<HTMLElement>("[role='menuitem']")).filter(
-      (el) => !isOptionLocked(el),
+      (el) => !isOptionLocked(el) && !isThinkingLevelMenuOption(el),
     );
     if (items.length > 0) return items;
   }
@@ -419,8 +457,8 @@ export default definePlugin({
       body.ggpp-ms-compact-menu .cdk-overlay-popover:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu [role="menu"]:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu [role="menu"]:has([data-testid^="bard-mode-option-"]),
-      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]),
-      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]) {
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]):not([data-ggpp-thinking-submenu="1"]),
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]):not([data-ggpp-thinking-submenu="1"]) {
         min-width: 0 !important; width: auto !important;
       }
       body.ggpp-ms-compact-menu .cdk-overlay-pane:has([data-test-id^="bard-mode-option-"]) > .container,
@@ -429,8 +467,8 @@ export default definePlugin({
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu [role="menu"]:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu [role="menu"]:has([data-testid^="bard-mode-option-"]),
-      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]),
-      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]),
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]):not([data-ggpp-thinking-submenu="1"]),
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]):not([data-ggpp-thinking-submenu="1"]),
       body.ggpp-ms-compact-menu .mat-mdc-menu-panel:has([data-test-id^="bard-mode-option-"]),
       body.ggpp-ms-compact-menu .mat-mdc-menu-content:has([data-test-id^="bard-mode-option-"]) {
         min-width: 0 !important; width: max-content !important;
@@ -438,8 +476,8 @@ export default definePlugin({
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item,
       body.ggpp-ms-compact-menu [data-test-id^="bard-mode-option-"],
       body.ggpp-ms-compact-menu [data-testid^="bard-mode-option-"],
-      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]) [role="menuitemradio"],
-      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]) [role="menuitemradio"] {
+      body.ggpp-ms-compact-menu [data-base-ui-portal] [role="menu"]:has([role="menuitemradio"]):not([data-ggpp-thinking-submenu="1"]) [role="menuitemradio"],
+      body.ggpp-ms-compact-menu [data-floating-ui-portal] [role="menu"]:has([role="menuitemradio"]):not([data-ggpp-thinking-submenu="1"]) [role="menuitemradio"] {
         min-width: 0 !important; padding-inline-end: 0 !important; margin-inline-end: 0 !important;
       }
       body.ggpp-ms-compact-menu gem-menu:has([data-test-id^="bard-mode-option-"]) gem-menu-item-content,
@@ -472,22 +510,46 @@ export default definePlugin({
       return !!cur && (m.name.toLowerCase() === cur || m.name.toLowerCase().endsWith(` ${cur}`));
     };
 
+    const knownModesById = new Map<string, Mode>();
+    for (const m of catalog) knownModesById.set(m.id, m);
+
+    const resolvePinnedModes = (): Mode[] => {
+      const out: Mode[] = [];
+      const usedIds = new Set<string>();
+      for (const p of pins) {
+        let match = catalog.find((m) => m.id === p);
+        if (!match) {
+          const remembered = knownModesById.get(p);
+          if (remembered) {
+            const remLower = cleanModelName(remembered.name).toLowerCase();
+            match = catalog.find((m) => cleanModelName(m.name).toLowerCase() === remLower);
+          }
+        }
+        if (match && !usedIds.has(match.id)) {
+          usedIds.add(match.id);
+          out.push(match);
+        }
+      }
+      return out;
+    };
+
     function learn(items: HTMLElement[]) {
       const seen = new Set<string>();
       const found: Mode[] = [];
       const curTrigger = currentName();
       for (const el of items) {
-        if (isOptionLocked(el)) continue;
+        if (isOptionLocked(el) || isThinkingLevelMenuOption(el)) continue;
         const { name, hint } = extractModelOptionMeta(el, curTrigger);
         if (!name) continue;
         const id = getModelOptionId(el, name);
         if (!id || seen.has(id)) continue;
         seen.add(id);
-        found.push({ id, name, hint });
+        const mode = { id, name, hint };
+        found.push(mode);
+        knownModesById.set(id, mode);
       }
       if (!found.length || JSON.stringify(found) === JSON.stringify(catalog)) return;
       catalog = found;
-      pins = pins.filter((p) => catalog.some((m) => m.id === p));
       void ctx.data.set("catalog", catalog);
       render();
     }
@@ -558,6 +620,12 @@ export default definePlugin({
     // Learn the catalog and re-verify alignment once options settle.
     ctx.cleanup(
       gemini.watch(`${OPTION}, [role="menu"] [role="menuitemradio"]`, (el) => {
+        const parentMenu = el.closest<HTMLElement>("[role='menu']");
+        if (parentMenu && isThinkingLevelSubmenu(parentMenu)) {
+          parentMenu.setAttribute("data-ggpp-thinking-submenu", "1");
+          return;
+        }
+        if (isThinkingLevelMenuOption(el)) return;
         if (el.closest(".cdk-overlay-container")) observeOverlay();
         alignModelMenu(el);
         void nextFrame(() => {
@@ -622,12 +690,19 @@ export default definePlugin({
         const items = await waitOptions();
         learn(items);
         const curTrigger = currentName();
-        items
-          .find((el) => {
+        const fallbackNameLower = cleanModelName(knownModesById.get(id)?.name ?? "").toLowerCase();
+        const matched =
+          items.find((el) => {
             const { name } = extractModelOptionMeta(el, curTrigger);
             return getModelOptionId(el, name) === id;
-          })
-          ?.click();
+          }) ??
+          (fallbackNameLower
+            ? items.find((el) => {
+                const { name } = extractModelOptionMeta(el, curTrigger);
+                return cleanModelName(name).toLowerCase() === fallbackNameLower;
+              })
+            : undefined);
+        matched?.click();
       });
       setTimeout(render, 300);
     }
@@ -640,7 +715,7 @@ export default definePlugin({
 
     /** Ensure every tracked switcher still has its chip bar mounted directly before it and accurate hide state. */
     function syncMounts() {
-      const list = pins.map((p) => catalog.find((m) => m.id === p)).filter((m): m is Mode => !!m);
+      const list = resolvePinnedModes();
       let anyHidden = false;
       for (const [sw, mount] of Array.from(mounts.entries())) {
         if (!sw.isConnected) {
@@ -699,7 +774,7 @@ export default definePlugin({
     ctx.setInterval(syncActive, 1500);
 
     function render() {
-      const list = pins.map((p) => catalog.find((m) => m.id === p)).filter((m): m is Mode => !!m);
+      const list = resolvePinnedModes();
       document.body.classList.toggle("ggpp-ms-no-chevron", ctx.settings.hideTriggerChevron);
       markTriggerChevrons(trigger());
       document.body.classList.toggle("ggpp-ms-compact-menu", ctx.settings.compactMenuWidth);
@@ -787,7 +862,7 @@ export default definePlugin({
       (e) => {
         if (!ctx.settings.shortcut || e.key.toLowerCase() !== "m" || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
         if (isEditable(e.target) && !gemini.editor()?.contains(e.target as Node)) return;
-        const list = pins.map((p) => catalog.find((m) => m.id === p)).filter((m): m is Mode => !!m);
+        const list = resolvePinnedModes();
         if (list.length < 2 || !trigger()) return;
         e.preventDefault();
         e.stopPropagation();

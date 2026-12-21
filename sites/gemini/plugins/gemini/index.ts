@@ -637,29 +637,52 @@ export function cleanModelName(raw: string | null | undefined): string {
     .trim();
 }
 
+const THINKING_SUFFIX_RE =
+  /\s+(?:[·•—–-]\s*)?(?:low|medium|high|standard|extended|deep\s+think|minimal|低|中|高|標準|标准|深度思考|極低|极低)$/i;
+
+/**
+ * Strip a trailing thinking-level badge token from a combined trigger label (e.g. `"Carbon High"` -> `"Carbon"`,
+ * `"Neon 低"` -> `"Neon"`, `"氦 高"` -> `"氦"`) while keeping standalone model names intact.
+ */
+export function stripThinkingLevelSuffix(raw: string | null | undefined): string {
+  const cleaned = cleanModelName(raw);
+  if (!cleaned) return "";
+  const stripped = cleaned.replace(THINKING_SUFFIX_RE, "").trim();
+  return stripped || cleaned;
+}
+
 /** Extract clean model name from Gemini's model picker trigger across Classic and Island UI. */
 export function extractModelTriggerName(btn: Element | null | undefined): string {
   if (!btn) return "";
-  const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
-  for (const re of MODEL_ARIA_PATTERNS) {
-    const m = aria.match(re);
-    if (m?.[1]) {
-      const cleaned = cleanModelName(m[1]);
-      if (cleaned) return cleaned;
-    }
-  }
-  let raw = "";
+  let clone: Element | null = null;
   if (typeof btn.cloneNode === "function") {
-    const clone = btn.cloneNode(true) as Element;
+    clone = btn.cloneNode(true) as Element;
     try {
       clone.querySelectorAll?.(MODEL_ICON_NOISE_SEL).forEach((n) => n.remove());
     } catch {
       /* ignore minimal test DOMs */
     }
-    raw = (clone.textContent ?? "").trim();
+    try {
+      const bdis = clone.querySelectorAll ? Array.from(clone.querySelectorAll("bdi")) : [];
+      if (bdis.length >= 2) {
+        const primaryBdi = cleanModelName(bdis[0].textContent);
+        if (primaryBdi) return primaryBdi;
+      }
+    } catch {
+      /* ignore minimal test DOMs */
+    }
   }
+  const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
+  for (const re of MODEL_ARIA_PATTERNS) {
+    const m = aria.match(re);
+    if (m?.[1]) {
+      const cleaned = stripThinkingLevelSuffix(m[1]);
+      if (cleaned) return cleaned;
+    }
+  }
+  let raw = clone ? (clone.textContent ?? "").trim() : "";
   if (!raw) raw = readableText(btn);
-  return cleanModelName(raw);
+  return stripThinkingLevelSuffix(raw);
 }
 
 export function elementHasUserPromptContent(

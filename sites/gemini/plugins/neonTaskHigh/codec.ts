@@ -6,9 +6,22 @@
  */
 
 export const NEON_MODEL_ID = "797f3d0293f288ad";
+export const AUTO_MODEL_ID = "cf41b0e0dd7d53e5";
 export const NEON_MODE_CATEGORY = "MODE_CATEGORY_PRO";
 export const NEON_MODE_CATEGORY_ENUM = 3; // 1 = FAST (Helium), 3 = PRO (Neon), 6 = FLASH_LITE (Auto), 8 = ULTRA (Carbon)
+export const CARBON_MODE_CATEGORY = "MODE_CATEGORY_ULTRA";
+export const CARBON_MODE_CATEGORY_ENUM = 8;
 export const DEFAULT_TARGET_THINKING_LEVEL = 2; // 1 = Low (Standard), 2 = High (Extended), 3 = Deep Think, 4 = Medium
+
+export type ThinkingOverrideMode = "submenu" | "force";
+
+export interface TaskPatchOptions {
+  requireExplicitNeonModel?: boolean;
+  includeCarbon?: boolean;
+  overrideMode?: ThinkingOverrideMode;
+  relaySubmenuActive?: boolean;
+  onPatched?: () => void;
+}
 
 const STREAM_GQL_FEATURE_EXT = "(gdm.geminiapp.hydrofoil.inchatpromo.in_chat_promo_run_delta_context)";
 const STREAM_GQL_MODE_EXT = "(gdm.geminiapp.hydrofoil.entitlements.requested_mode)";
@@ -56,6 +69,77 @@ export function thinkingLevelToEnumName(level: number): string {
   if (level === 3) return "THINKING_LEVEL_DEEP_THINK";
   if (level === 4) return "THINKING_LEVEL_MEDIUM";
   return "THINKING_LEVEL_EXTENDED";
+}
+
+export function parseThinkingLevelValue(raw: unknown): number | undefined {
+  if (typeof raw === "number" && (raw === 1 || raw === 2 || raw === 3 || raw === 4)) {
+    return raw;
+  }
+  if (typeof raw === "string") {
+    const u = raw.trim().toUpperCase();
+    if (u === "1" || u === "THINKING_LEVEL_STANDARD") return 1;
+    if (u === "2" || u === "THINKING_LEVEL_EXTENDED") return 2;
+    if (u === "3" || u === "THINKING_LEVEL_DEEP_THINK") return 3;
+    if (u === "4" || u === "THINKING_LEVEL_MEDIUM") return 4;
+  }
+  return undefined;
+}
+
+export function resolveEffectiveThinkingLevel(
+  currentRaw: unknown,
+  targetLevel: number,
+  opts?: TaskPatchOptions,
+): number | null {
+  const cur = parseThinkingLevelValue(currentRaw);
+  const mode = opts?.overrideMode ?? "force";
+  if (mode === "force") {
+    return cur === targetLevel ? null : targetLevel;
+  }
+  if (opts?.relaySubmenuActive) {
+    if (cur !== undefined) return null;
+    return targetLevel;
+  }
+  if (cur === 2 || cur === 3 || cur === 4) {
+    return null;
+  }
+  return cur === targetLevel ? null : targetLevel;
+}
+
+export function isEligibleTaskModelDescriptor(
+  obj: Record<string, any> | null | undefined,
+  opts?: { includeCarbon?: boolean },
+): boolean {
+  if (!obj || typeof obj !== "object") return false;
+  const rawModeId =
+    typeof obj.requestedModeId === "string"
+      ? obj.requestedModeId.trim().toLowerCase()
+      : typeof obj.modeId === "string"
+        ? obj.modeId.trim().toLowerCase()
+        : "";
+  if (rawModeId === AUTO_MODEL_ID) return false;
+
+  const rawCat =
+    typeof obj.requestedModeCategory === "string" && obj.requestedModeCategory.trim()
+      ? obj.requestedModeCategory.trim()
+      : typeof obj.modeCategory === "string" && obj.modeCategory.trim()
+        ? obj.modeCategory.trim()
+        : typeof obj.requestedModeCategory === "number"
+          ? obj.requestedModeCategory
+          : typeof obj.modeCategory === "number"
+            ? obj.modeCategory
+            : "";
+
+  if (rawCat !== "") {
+    if (rawCat === NEON_MODE_CATEGORY || rawCat === NEON_MODE_CATEGORY_ENUM) {
+      return !rawModeId || /^[0-9a-f]{12,}$/.test(rawModeId);
+    }
+    if (opts?.includeCarbon && (rawCat === CARBON_MODE_CATEGORY || rawCat === CARBON_MODE_CATEGORY_ENUM)) {
+      return !rawModeId || /^[0-9a-f]{12,}$/.test(rawModeId);
+    }
+    return false;
+  }
+
+  return rawModeId === NEON_MODEL_ID;
 }
 
 /**
@@ -243,7 +327,7 @@ export function bytesToB64(bytes: Uint8Array): string {
 export function patchExt525Base64(
   b64: string,
   targetLevel: number = DEFAULT_TARGET_THINKING_LEVEL,
-  opts?: { requireExplicitNeonModel?: boolean },
+  opts?: TaskPatchOptions,
 ): { modified: boolean; b64: string } {
   const raw = b64ToBytes(b64);
   const fields = parseWireFields(raw);
@@ -258,18 +342,36 @@ export function patchExt525Base64(
   const modelId1 = decodeAsciiField(1);
   const modelId5 = decodeAsciiField(5);
   const explicitModelId = modelId5 || modelId1;
-  if (explicitModelId && explicitModelId !== NEON_MODEL_ID) {
+  if (explicitModelId === AUTO_MODEL_ID) {
     return { modified: false, b64 };
   }
 
   const catField = fields.find((f) => f.fieldNo === 15 && f.wireType === 0 && typeof f.payload === "number");
   const modeCat = typeof catField?.payload === "number" ? catField.payload : undefined;
-  if (modeCat !== undefined && modeCat !== 0 && modeCat !== NEON_MODE_CATEGORY_ENUM) {
+  const isAllowedCategory = (c: number) =>
+    c === NEON_MODE_CATEGORY_ENUM || (Boolean(opts?.includeCarbon) && c === CARBON_MODE_CATEGORY_ENUM);
+
+  if (modeCat !== undefined && modeCat !== 0) {
+    if (!isAllowedCategory(modeCat)) {
+      return { modified: false, b64 };
+    }
+    if (explicitModelId && explicitModelId !== NEON_MODEL_ID && !/^[0-9a-f]{12,}$/.test(explicitModelId)) {
+      return { modified: false, b64 };
+    }
+  } else if (explicitModelId && explicitModelId !== NEON_MODEL_ID) {
     return { modified: false, b64 };
   }
 
-  const hasExplicitNeon = explicitModelId === NEON_MODEL_ID || (!explicitModelId && modeCat === NEON_MODE_CATEGORY_ENUM);
-  if (opts?.requireExplicitNeonModel && !hasExplicitNeon) {
+  const hasExplicitEligibleModel =
+    explicitModelId === NEON_MODEL_ID ||
+    (modeCat !== undefined && isAllowedCategory(modeCat));
+  if (opts?.requireExplicitNeonModel && !hasExplicitEligibleModel) {
+    return { modified: false, b64 };
+  }
+
+  const existingField16 = fields.find((f) => f.fieldNo === 16 && f.wireType === 0);
+  const effectiveLevel = resolveEffectiveThinkingLevel(existingField16?.payload, targetLevel, opts);
+  if (effectiveLevel === null) {
     return { modified: false, b64 };
   }
 
@@ -279,16 +381,16 @@ export function patchExt525Base64(
 
   for (const f of fields) {
     if (f.fieldNo === 16 && f.wireType === 0) {
-      chunks.push(encodeFieldVarint(16, targetLevel));
+      chunks.push(encodeFieldVarint(16, effectiveLevel));
       replaced16 = true;
-      if (f.payload !== targetLevel) modified = true;
+      if (f.payload !== effectiveLevel) modified = true;
     } else {
       chunks.push(f.raw);
     }
   }
 
   if (!replaced16) {
-    chunks.push(encodeFieldVarint(16, targetLevel));
+    chunks.push(encodeFieldVarint(16, effectiveLevel));
     modified = true;
   }
 
@@ -298,7 +400,7 @@ export function patchExt525Base64(
 export function patchProcessSessionUrl(
   urlStr: string,
   targetLevel: number = DEFAULT_TARGET_THINKING_LEVEL,
-  opts?: { requireExplicitNeonModel?: boolean; onPatched?: () => void },
+  opts?: TaskPatchOptions,
 ): string {
   if (typeof urlStr !== "string" || !urlStr.toLowerCase().includes("x-goog-ext-525001261-bin")) {
     return urlStr;
@@ -327,6 +429,7 @@ export function patchProcessSessionUrl(
 export function patchProtobufMessage(
   rawBytes: Uint8Array,
   targetLevel: number = DEFAULT_TARGET_THINKING_LEVEL,
+  opts?: TaskPatchOptions,
 ): { modified: boolean; bytes: Uint8Array } {
   function descend(buf: Uint8Array, path: number[]): { modified: boolean; bytes: Uint8Array } {
     const fields = parseWireFields(buf);
@@ -343,14 +446,18 @@ export function patchProtobufMessage(
           const field50 = innerFields.find((x) => x.fieldNo === 50 && x.wireType === 0);
           const field81 = innerFields.find((x) => x.fieldNo === 81 && x.wireType === 0);
 
-          // Skip attach/resume continuation packets (carries field 60 without prompt field 1 or field 81)
           if (hasField60 && !hasField1 && !field81) {
             outChunks.push(f.raw);
             continue;
           }
 
-          // Strictly intercept Task mode only (feature_mode = 40 / 41 / 58)
           if (!field50 || !isTaskFeatureMode(field50.payload)) {
+            outChunks.push(f.raw);
+            continue;
+          }
+
+          const effectiveLevel = resolveEffectiveThinkingLevel(field81?.payload, targetLevel, opts);
+          if (effectiveLevel === null) {
             outChunks.push(f.raw);
             continue;
           }
@@ -360,15 +467,15 @@ export function patchProtobufMessage(
           const innerChunks: Uint8Array[] = [];
           for (const inf of innerFields) {
             if (inf.fieldNo === 81 && inf.wireType === 0) {
-              innerChunks.push(encodeFieldVarint(81, targetLevel));
+              innerChunks.push(encodeFieldVarint(81, effectiveLevel));
               replaced81 = true;
-              if (inf.payload !== targetLevel) innerChanged = true;
+              if (inf.payload !== effectiveLevel) innerChanged = true;
             } else {
               innerChunks.push(inf.raw);
             }
           }
           if (!replaced81) {
-            innerChunks.push(encodeFieldVarint(81, targetLevel));
+            innerChunks.push(encodeFieldVarint(81, effectiveLevel));
             innerChanged = true;
           }
 
@@ -402,6 +509,7 @@ export function patchWebChannelBody(
   bodyStr: string,
   targetLevel: number = DEFAULT_TARGET_THINKING_LEVEL,
   onPatched?: () => void,
+  opts?: TaskPatchOptions,
 ): string {
   if (typeof bodyStr !== "string" || !bodyStr.includes("___data__=")) {
     return bodyStr;
@@ -411,7 +519,7 @@ export function patchWebChannelBody(
     (full, prefix: string, key: string, encodedVal: string) => {
       try {
         const rawBytes = b64ToBytes(decodeURIComponent(encodedVal));
-        const res = patchProtobufMessage(rawBytes, targetLevel);
+        const res = patchProtobufMessage(rawBytes, targetLevel, opts);
         if (res.modified) {
           onPatched?.();
           return `${prefix}${key}${encodeURIComponent(bytesToB64(res.bytes))}`;
@@ -424,7 +532,18 @@ export function patchWebChannelBody(
   );
 }
 
-function applyThinkingLevelField(target: Record<string, any>, targetEnum: string): boolean {
+function applyThinkingLevelField(
+  target: Record<string, any>,
+  targetLevel: number,
+  opts?: TaskPatchOptions,
+): boolean {
+  const curRaw =
+    "requestedThinkingLevel" in target || !("thinkingLevel" in target)
+      ? target.requestedThinkingLevel
+      : target.thinkingLevel;
+  const effectiveNum = resolveEffectiveThinkingLevel(curRaw, targetLevel, opts);
+  if (effectiveNum === null) return false;
+  const targetEnum = thinkingLevelToEnumName(effectiveNum);
   if ("requestedThinkingLevel" in target || !("thinkingLevel" in target)) {
     if (target.requestedThinkingLevel === targetEnum) return false;
     target.requestedThinkingLevel = targetEnum;
@@ -437,8 +556,9 @@ function applyThinkingLevelField(target: Record<string, any>, targetEnum: string
 
 function patchRequestOrTemplateObject(
   req: Record<string, any> | null | undefined,
-  targetEnum: string,
+  targetLevel: number,
   requirePrimaryTurnInput: boolean,
+  opts?: TaskPatchOptions,
 ): boolean {
   if (!req || typeof req !== "object") return false;
   if (isContinuationOrReconnectDescriptor(req)) return false;
@@ -447,14 +567,18 @@ function patchRequestOrTemplateObject(
     if (!hasPrompt) return false;
   }
   if (!isTaskModeDescriptor(req)) return false;
-  if (!isNeonModeDescriptor(req)) return false;
-  return applyThinkingLevelField(req, targetEnum);
+  if (!isEligibleTaskModelDescriptor(req, opts)) return false;
+  return applyThinkingLevelField(req, targetLevel, opts);
 }
 
-function patchGraphqlInputContainer(input: Record<string, any> | null | undefined, targetEnum: string): boolean {
+function patchGraphqlInputContainer(
+  input: Record<string, any> | null | undefined,
+  targetLevel: number,
+  opts?: TaskPatchOptions,
+): boolean {
   if (!input || typeof input !== "object") return false;
   if (isContinuationOrReconnectDescriptor(input)) return false;
-  return patchRequestOrTemplateObject(input.request, targetEnum, true);
+  return patchRequestOrTemplateObject(input.request, targetLevel, true, opts);
 }
 
 /**
@@ -468,7 +592,8 @@ export function patchGraphqlJsonPayloadString(
   jsonStr: string,
   targetLevel: number = DEFAULT_TARGET_THINKING_LEVEL,
   onPatched?: () => void,
-): { modified: boolean; json: string; isConfirmedNeonTask: boolean } {
+  opts?: TaskPatchOptions,
+): { modified: boolean; json: string; isConfirmedNeonTask: boolean; resolvedLevel?: number } {
   if (typeof jsonStr !== "string") return { modified: false, json: jsonStr, isConfirmedNeonTask: false };
   const trimmed = jsonStr.trimStart();
   if (!trimmed.startsWith("{")) return { modified: false, json: jsonStr, isConfirmedNeonTask: false };
@@ -483,22 +608,21 @@ export function patchGraphqlJsonPayloadString(
     return { modified: false, json: jsonStr, isConfirmedNeonTask: false };
   }
 
-  const targetEnum = thinkingLevelToEnumName(targetLevel);
   let modified = false;
   let isConfirmedNeonTask = false;
+  let resolvedLevel: number | undefined;
 
-  // 1. Bidi WebChannel initialRequest.sessionStart.bard.requestTemplate
   const tpl = parsed?.sessionRequest?.initialRequest?.sessionStart?.bard?.requestTemplate;
   if (tpl && typeof tpl === "object") {
-    if (!isContinuationOrReconnectDescriptor(tpl) && isTaskModeDescriptor(tpl) && isNeonModeDescriptor(tpl)) {
+    if (!isContinuationOrReconnectDescriptor(tpl) && isTaskModeDescriptor(tpl) && isEligibleTaskModelDescriptor(tpl, opts)) {
       isConfirmedNeonTask = true;
-      if (patchRequestOrTemplateObject(tpl, targetEnum, false)) {
+      if (patchRequestOrTemplateObject(tpl, targetLevel, false, opts)) {
         modified = true;
       }
+      resolvedLevel = parseThinkingLevelValue(tpl.requestedThinkingLevel ?? tpl.thinkingLevel);
     }
   }
 
-  // 2. Bidi WebChannel multiplexed `start` operation (`start.variablesJson` or `start.variables`)
   const startOp = parsed?.start;
   if (startOp && typeof startOp === "object") {
     if (typeof startOp.variablesJson === "string" && startOp.variablesJson.trimStart().startsWith("{")) {
@@ -511,13 +635,14 @@ export function patchGraphqlJsonPayloadString(
           !isContinuationOrReconnectDescriptor(req) &&
           Boolean(req.query || req.prompt || req.textInput || req.userInput) &&
           isTaskModeDescriptor(req) &&
-          isNeonModeDescriptor(req)
+          isEligibleTaskModelDescriptor(req, opts)
         ) {
           isConfirmedNeonTask = true;
-          if (patchGraphqlInputContainer(innerVars.input, targetEnum)) {
+          if (patchGraphqlInputContainer(innerVars.input, targetLevel, opts)) {
             startOp.variablesJson = JSON.stringify(innerVars);
             modified = true;
           }
+          resolvedLevel = parseThinkingLevelValue(req.requestedThinkingLevel ?? req.thinkingLevel);
         }
       } catch {
         /* ignore malformed inner variablesJson */
@@ -530,17 +655,17 @@ export function patchGraphqlJsonPayloadString(
         !isContinuationOrReconnectDescriptor(req) &&
         Boolean(req.query || req.prompt || req.textInput || req.userInput) &&
         isTaskModeDescriptor(req) &&
-        isNeonModeDescriptor(req)
+        isEligibleTaskModelDescriptor(req, opts)
       ) {
         isConfirmedNeonTask = true;
-        if (patchGraphqlInputContainer(startOp.variables.input, targetEnum)) {
+        if (patchGraphqlInputContainer(startOp.variables.input, targetLevel, opts)) {
           modified = true;
         }
+        resolvedLevel = parseThinkingLevelValue(req.requestedThinkingLevel ?? req.thinkingLevel);
       }
     }
   }
 
-  // 3. HTTP POST JSON (`executeSubscription` `variables.input.request` or `ExecuteGraphqlHttp` `variablesJson`)
   if (typeof parsed.variablesJson === "string" && parsed.variablesJson.trimStart().startsWith("{")) {
     try {
       const innerVars = JSON.parse(parsed.variablesJson);
@@ -551,13 +676,14 @@ export function patchGraphqlJsonPayloadString(
         !isContinuationOrReconnectDescriptor(req) &&
         Boolean(req.query || req.prompt || req.textInput || req.userInput) &&
         isTaskModeDescriptor(req) &&
-        isNeonModeDescriptor(req)
+        isEligibleTaskModelDescriptor(req, opts)
       ) {
         isConfirmedNeonTask = true;
-        if (patchGraphqlInputContainer(innerVars.input, targetEnum)) {
+        if (patchGraphqlInputContainer(innerVars.input, targetLevel, opts)) {
           parsed.variablesJson = JSON.stringify(innerVars);
           modified = true;
         }
+        resolvedLevel = parseThinkingLevelValue(req.requestedThinkingLevel ?? req.thinkingLevel);
       }
     } catch {
       /* ignore malformed variablesJson */
@@ -570,49 +696,50 @@ export function patchGraphqlJsonPayloadString(
       !isContinuationOrReconnectDescriptor(req) &&
       Boolean(req.query || req.prompt || req.textInput || req.userInput) &&
       isTaskModeDescriptor(req) &&
-      isNeonModeDescriptor(req)
+      isEligibleTaskModelDescriptor(req, opts)
     ) {
       isConfirmedNeonTask = true;
-      if (patchGraphqlInputContainer(parsed.variables.input, targetEnum)) {
+      if (patchGraphqlInputContainer(parsed.variables.input, targetLevel, opts)) {
         modified = true;
       }
+      resolvedLevel = parseThinkingLevelValue(req.requestedThinkingLevel ?? req.thinkingLevel);
     }
   }
 
-  // 4. Legacy `StreamGraphqlConversation` `{ frame: { textInput/userInput, extensions: { ... } } }`
   const frame = parsed?.frame;
   if (frame && typeof frame === "object" && (frame.textInput || frame.userInput) && !isContinuationOrReconnectDescriptor(frame)) {
     const exts = frame.extensions;
     if (exts && typeof exts === "object") {
       const featCtx = exts[STREAM_GQL_FEATURE_EXT];
       const reqMode = exts[STREAM_GQL_MODE_EXT];
-      if (isTaskModeDescriptor(featCtx) && isNeonModeDescriptor(reqMode)) {
+      if (isTaskModeDescriptor(featCtx) && isEligibleTaskModelDescriptor(reqMode, opts)) {
         isConfirmedNeonTask = true;
-        if (reqMode.thinkingLevel !== targetEnum) {
-          reqMode.thinkingLevel = targetEnum;
-          modified = true;
+        const nextNum = resolveEffectiveThinkingLevel(reqMode.thinkingLevel, targetLevel, opts);
+        if (nextNum !== null) {
+          const nextEnum = thinkingLevelToEnumName(nextNum);
+          if (reqMode.thinkingLevel !== nextEnum) {
+            reqMode.thinkingLevel = nextEnum;
+            modified = true;
+          }
         }
+        resolvedLevel = parseThinkingLevelValue(reqMode.thinkingLevel);
       }
     }
   }
 
   if (!modified) {
-    return { modified: false, json: jsonStr, isConfirmedNeonTask };
+    return { modified: false, json: jsonStr, isConfirmedNeonTask, resolvedLevel };
   }
   onPatched?.();
-  return { modified: true, json: JSON.stringify(parsed), isConfirmedNeonTask };
+  return { modified: true, json: JSON.stringify(parsed), isConfirmedNeonTask, resolvedLevel };
 }
 
-/**
- * Patch Neon Island's WebChannel (`reqN___data__=`) or direct JSON GraphQL bodies when sending
- * a primary user turn in Task mode (`FEATURE_MODE_REMY`) on Neon (`797f3d0293f288ad` / `MODE_CATEGORY_PRO`),
- * leaving Chat mode, non-Neon models, and watch/resume/reconnect/subagent frames untouched.
- */
 export function patchStreamGraphqlWebChannelBody(
   bodyStr: string,
   targetLevel: number = DEFAULT_TARGET_THINKING_LEVEL,
   onPatched?: () => void,
-  onConfirmedNeonTask?: () => void,
+  onConfirmedNeonTask?: (resolvedLevel?: number) => void,
+  opts?: TaskPatchOptions,
 ): string {
   if (typeof bodyStr !== "string" || !bodyStr) return bodyStr;
   if (bodyStr.includes("___data__=")) {
@@ -621,8 +748,8 @@ export function patchStreamGraphqlWebChannelBody(
       (full, prefix: string, key: string, encodedVal: string) => {
         try {
           const decoded = decodeURIComponent(encodedVal);
-          const res = patchGraphqlJsonPayloadString(decoded, targetLevel, onPatched);
-          if (res.isConfirmedNeonTask) onConfirmedNeonTask?.();
+          const res = patchGraphqlJsonPayloadString(decoded, targetLevel, onPatched, opts);
+          if (res.isConfirmedNeonTask) onConfirmedNeonTask?.(res.resolvedLevel);
           if (res.modified) {
             return `${prefix}${key}${encodeURIComponent(res.json)}`;
           }
@@ -634,8 +761,8 @@ export function patchStreamGraphqlWebChannelBody(
     );
   }
   if (bodyStr.trimStart().startsWith("{")) {
-    const res = patchGraphqlJsonPayloadString(bodyStr, targetLevel, onPatched);
-    if (res.isConfirmedNeonTask) onConfirmedNeonTask?.();
+    const res = patchGraphqlJsonPayloadString(bodyStr, targetLevel, onPatched, opts);
+    if (res.isConfirmedNeonTask) onConfirmedNeonTask?.(res.resolvedLevel);
     return res.modified ? res.json : bodyStr;
   }
   return bodyStr;

@@ -335,4 +335,59 @@ describe("betterModeSelect Island UI menuitemradio & safe ID", () => {
       hint: "根據需求調整回覆",
     });
   });
+
+  test("ignores Thinking level submenu options & submenus in BetterModeSelect and strips <bdi> thinking badge suffix in extractModelTriggerName", async () => {
+    const { findModelMenuOptions, isThinkingLevelMenuOption, isThinkingLevelSubmenu } = await import("./index");
+    const { extractModelTriggerName } = await import("../gemini");
+
+    const mkSubOpt = (text: string, haspopup?: string): any => ({
+      textContent: text,
+      innerText: text,
+      dataset: {},
+      disabled: false,
+      getAttribute: (k: string) => (k === "aria-haspopup" ? haspopup ?? null : null),
+      hasAttribute: () => false,
+      closest: () => null,
+    });
+
+    const subTrigger = mkSubOpt("思考程度\n低\nkeyboard_arrow_right", "menu");
+    const optLow = mkSubOpt("check_small\n低\n適合快速處理日常任務");
+    const optMed = mkSubOpt("中\n平衡思考深度與回應速度");
+    const optHigh = mkSubOpt("高\n深入推理複雜多步驟任務");
+
+    expect(isThinkingLevelMenuOption(subTrigger)).toBe(true);
+    expect(isThinkingLevelMenuOption(optLow)).toBe(true);
+    expect(isThinkingLevelMenuOption(optMed)).toBe(true);
+    expect(isThinkingLevelMenuOption(optHigh)).toBe(true);
+
+    const subMenu: any = {
+      hidden: false,
+      matches: (s: string) => s.includes("[role='menu']"),
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel.includes("menuitemradio") ? [optLow, optMed, optHigh] : []),
+    };
+    expect(isThinkingLevelSubmenu(subMenu)).toBe(true);
+
+    const fakeRootOnlySubmenu: any = {
+      querySelectorAll: (sel: string) => (sel.includes("[role='menu']") ? [subMenu] : []),
+      querySelector: () => ({
+        getAttribute: (k: string) => (k === "aria-expanded" ? "true" : null),
+        hasAttribute: () => true,
+      }),
+    };
+    expect(findModelMenuOptions(fakeRootOnlySubmenu)).toEqual([]);
+
+    // Trigger button with `<bdi>Carbon</bdi> <bdi>High</bdi>` + `aria-label="所選模型：Carbon 高"` returns pure `"Carbon"`
+    const triggerWithBdi: any = {
+      textContent: "Carbon High keyboard_arrow_down",
+      getAttribute: (k: string) => (k === "aria-label" ? "所選模型：Carbon 高" : null),
+      cloneNode: () => ({
+        textContent: "Carbon High",
+        querySelectorAll: (sel: string) =>
+          sel === "bdi" ? [{ textContent: "Carbon" }, { textContent: "High" }] : [],
+      }),
+    };
+    expect(extractModelTriggerName(triggerWithBdi)).toBe("Carbon");
+  });
 });

@@ -122,6 +122,7 @@ export function isLockedModelMenuItem(el: Element | null | undefined): boolean {
   if (!el || typeof el.matches !== "function") return false;
   if (isGgppOwned(el)) return false;
   if (!el.matches(MODEL_ITEM_SEL)) return false;
+  if (el.getAttribute?.("aria-haspopup") === "menu") return false;
 
   const testId = (el.getAttribute?.("data-test-id") ?? el.getAttribute?.("data-testid") ?? "").trim().toLowerCase();
   const hasUpsell =

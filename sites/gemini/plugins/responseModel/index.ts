@@ -5,6 +5,7 @@ import { toMarkdown } from "../../../../src/lib/markdown";
 import { readableText, type GeminiApi } from "../gemini";
 import { sameConversationId } from "../gemini/generationState";
 import type { MenusApi } from "../menus";
+import { getRelayThinkingPatchEpoch } from "../neonTaskHigh/taskThinkingSubmenu";
 import {
   extractIdsFromGrf1,
   getModelCatalog,
@@ -250,7 +251,10 @@ export function responseIdOfElement(message: Element | null | undefined): string
 }
 
 const relayCatalogSyncedSources = new WeakMap<object, number>();
-const relayThinkingTitlesCache = new WeakMap<object, { len: number; byModeAndLevel: Map<string, string> }>();
+const relayThinkingTitlesCache = new WeakMap<
+  object,
+  { len: number; epoch: number; byModeAndLevel: Map<string, string> }
+>();
 const fiberRelayEnvCache = new WeakMap<object, any>();
 
 function extractRelayEnvFromProps(mp: any): any {
@@ -338,9 +342,11 @@ function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined
   try {
     const ids = source.getRecordIDs();
     const idsLen = typeof ids?.length === "number" ? ids.length : 0;
+    const epoch = getRelayThinkingPatchEpoch(source);
     let cached = relayThinkingTitlesCache.get(source);
-    if (!cached || cached.len !== idsLen) {
+    if (!cached || cached.len !== idsLen || cached.epoch !== epoch) {
       const byModeAndLevel = new Map<string, string>();
+      const priorityByModeAndLevel = new Map<string, number>();
       for (let i = 0; i < idsLen; i++) {
         const id = ids[i];
         if (typeof id !== "string") continue;
@@ -349,9 +355,11 @@ function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined
         if (rec.__typename !== "assistant_lamda_ClientGeminiModePolicy_Configs") continue;
         const modeRec = rec.modeConfig?.__ref ? source.get(rec.modeConfig.__ref) : null;
         const cat = typeof modeRec?.modeCategory === "string" ? modeRec.modeCategory.trim().toUpperCase() : "";
+        if (!cat) continue;
         // Use indexed length check instead of Array.isArray so Firefox/Zen Xray-waived Arrays work cleanly.
         const rawRefs = rec.thinkingLevelConfigs?.__refs;
         const refsLen = typeof rawRefs?.length === "number" ? rawRefs.length : 0;
+        const priority = refsLen >= 2 ? 2 : 1;
         for (let j = 0; j < refsLen; j++) {
           const ref = rawRefs[j];
           if (typeof ref !== "string") continue;
@@ -360,12 +368,15 @@ function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined
           const lvl = normalizeThinkingLevel(tlRec.thinkingLevel);
           const title = typeof tlRec.title === "string" ? tlRec.title.trim() : "";
           if (!lvl || !title || title.length > 40) continue;
-          if (cat && !byModeAndLevel.has(`${cat}:${lvl}`)) {
-            byModeAndLevel.set(`${cat}:${lvl}`, title);
+          const mapKey = `${cat}:${lvl}`;
+          const prevPrio = priorityByModeAndLevel.get(mapKey) ?? 0;
+          if (priority > prevPrio) {
+            byModeAndLevel.set(mapKey, title);
+            priorityByModeAndLevel.set(mapKey, priority);
           }
         }
       }
-      cached = { len: idsLen, byModeAndLevel };
+      cached = { len: idsLen, epoch, byModeAndLevel };
       relayThinkingTitlesCache.set(source, cached);
     }
     if (modeCategory) {
@@ -1102,7 +1113,7 @@ export const responseModelDef = {
         const cached = getReplyModel(rid);
         if (cached && !cached.inferred) {
           inferredByElement.delete(message);
-          if (!showThinking || cached.thinkingLevel || settledRelayCheckedRids.has(rid)) {
+          if (!showThinking || (cached.thinkingLevel && cached.thinkingLevelLabel) || settledRelayCheckedRids.has(rid)) {
             return cached;
           }
           // Backfill missing thinkingLevel from Relay at most once when settled (and throttled while streaming).

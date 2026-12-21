@@ -6,8 +6,8 @@ import {
   decodeRequestBodyToText,
   DEFAULT_TARGET_THINKING_LEVEL,
   isContinuationOrReconnectDescriptor,
+  isEligibleTaskModelDescriptor,
   isGraphqlTaskTransportUrl,
-  isNeonModeDescriptor,
   isProcessSessionUrl,
   isTaskModeDescriptor,
   patchExt525Base64,
@@ -16,8 +16,12 @@ import {
   patchStreamGraphqlWebChannelBody,
   patchWebChannelBody,
   reencodePatchedBody,
+  resolveEffectiveThinkingLevel,
   thinkingLevelToEnumName,
+  type TaskPatchOptions,
+  type ThinkingOverrideMode,
 } from "./codec";
+import { findRelayEnvironmentFromDom, syncRelayTaskThinkingSubmenu } from "./taskThinkingSubmenu";
 
 declare const exportFunction: undefined | ((fn: any, targetScope: any, options?: any) => any);
 
@@ -28,10 +32,15 @@ const BARD_WEB_HOST_KEY = "__bbxboq-bard-web";
 export interface NeonTaskHighController {
   active: boolean;
   targetLevel: number;
+  includeCarbon: boolean;
+  restoreTaskSubmenu: boolean;
+  overrideMode: ThinkingOverrideMode;
+  relaySubmenuActive: boolean;
   includeGraphqlTaskTransport: boolean;
   headerPatched: number;
   bodyPatched: number;
   ensureBridges?: () => void;
+  syncSubmenu?: () => boolean;
 }
 
 function toPageFn(page: any, fn: any): any {
@@ -51,10 +60,15 @@ function parseThinkingLevelSetting(raw: unknown): number {
   return DEFAULT_TARGET_THINKING_LEVEL;
 }
 
+function parseOverrideModeSetting(raw: unknown): ThinkingOverrideMode {
+  return raw === "force" ? "force" : "submenu";
+}
+
 export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
   const existing = w?.[HOOK_CONTROLLER_KEY] as NeonTaskHighController | undefined;
   if (existing) {
     existing.ensureBridges?.();
+    existing.syncSubmenu?.();
     return existing;
   }
 
@@ -64,10 +78,44 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
   const ctrl: NeonTaskHighController = {
     active: false,
     targetLevel: DEFAULT_TARGET_THINKING_LEVEL,
+    includeCarbon: true,
+    restoreTaskSubmenu: true,
+    overrideMode: "submenu",
+    relaySubmenuActive: false,
     includeGraphqlTaskTransport: true,
     headerPatched: 0,
     bodyPatched: 0,
   };
+
+  const currentPatchOpts = (extra?: Partial<TaskPatchOptions>): TaskPatchOptions => ({
+    includeCarbon: ctrl.includeCarbon,
+    overrideMode: ctrl.overrideMode,
+    relaySubmenuActive: ctrl.relaySubmenuActive,
+    ...extra,
+  });
+
+  let cachedRelayEnv: any = null;
+  const syncSubmenu = (): boolean => {
+    try {
+      const doc = w?.document ?? (typeof document !== "undefined" ? document : null);
+      const env = findRelayEnvironmentFromDom(doc) ?? cachedRelayEnv;
+      if (!env) return false;
+      cachedRelayEnv = env;
+      const shouldEnable = ctrl.active && ctrl.restoreTaskSubmenu;
+      const res = syncRelayTaskThinkingSubmenu(env, {
+        enabled: shouldEnable,
+        defaultTargetLevel: ctrl.targetLevel,
+        includeCarbon: ctrl.includeCarbon,
+        unlockAllTaskModels: true,
+        windowObj: w,
+      });
+      ctrl.relaySubmenuActive = shouldEnable && res.active;
+      return res.active;
+    } catch {
+      return false;
+    }
+  };
+  ctrl.syncSubmenu = syncSubmenu;
 
   try {
     Object.defineProperty(w, HOOK_CONTROLLER_KEY, { value: ctrl, configurable: true });
@@ -132,6 +180,8 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
           const origFn = apiBridge[methodName];
           if (typeof origFn !== "function") continue;
           apiBridge[methodName] = toPageFn(w, function (this: any, opts: any, ...rest: any[]) {
+            syncSubmenu();
+            const pOpts = currentPatchOpts();
             if (
               ctrl.active &&
               ctrl.includeGraphqlTaskTransport &&
@@ -139,18 +189,21 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
               typeof opts === "object" &&
               !isContinuationOrReconnectDescriptor(opts) &&
               isTaskModeDescriptor(opts) &&
-              isNeonModeDescriptor(opts)
+              isEligibleTaskModelDescriptor(opts, pOpts)
             ) {
               try {
-                const targetEnum = thinkingLevelToEnumName(ctrl.targetLevel);
                 const curLevel = opts.requestedThinkingLevel ?? opts.thinkingLevel;
-                if (curLevel !== targetEnum) {
-                  const PageObject = w?.Object ?? Object;
-                  const cloned = PageObject.assign(new PageObject(), opts);
-                  if ("requestedThinkingLevel" in opts) cloned.requestedThinkingLevel = targetEnum;
-                  else cloned.thinkingLevel = targetEnum;
-                  ctrl.headerPatched += 1;
-                  return origFn.call(this ?? apiBridge, cloned, ...rest);
+                const nextNum = resolveEffectiveThinkingLevel(curLevel, ctrl.targetLevel, pOpts);
+                if (nextNum !== null) {
+                  const targetEnum = thinkingLevelToEnumName(nextNum);
+                  if (curLevel !== targetEnum) {
+                    const PageObject = w?.Object ?? Object;
+                    const cloned = PageObject.assign(new PageObject(), opts);
+                    if ("requestedThinkingLevel" in opts) cloned.requestedThinkingLevel = targetEnum;
+                    else cloned.thinkingLevel = targetEnum;
+                    ctrl.headerPatched += 1;
+                    return origFn.call(this ?? apiBridge, cloned, ...rest);
+                  }
                 }
               } catch {
                 /* fall back to original options */
@@ -188,12 +241,18 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
         if (typeof origSendMsg === "function") {
           wcBridge.sendMessage = toPageFn(w, function (this: any, sessionId: any, message: any, ...rest: any[]) {
             if (ctrl.active && ctrl.includeGraphqlTaskTransport && typeof message === "string") {
+              syncSubmenu();
               const trackedPath = sessionId != null ? graphqlSessionPaths.get(String(sessionId)) : undefined;
               if (!trackedPath || isGraphqlTaskTransportUrl(trackedPath)) {
                 try {
-                  const patched = patchGraphqlJsonPayloadString(message, ctrl.targetLevel, () => {
-                    ctrl.bodyPatched += 1;
-                  });
+                  const patched = patchGraphqlJsonPayloadString(
+                    message,
+                    ctrl.targetLevel,
+                    () => {
+                      ctrl.bodyPatched += 1;
+                    },
+                    currentPatchOpts(),
+                  );
                   if (patched.modified) {
                     return origSendMsg.call(this ?? wcBridge, sessionId, patched.json, ...rest);
                   }
@@ -246,11 +305,15 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
         const kind = matchesTargetUrl(rawUrlStr);
         // Never blindly patch x-goog-ext-525001261-bin on shared GraphQL URLs before verifying Task mode in the body/bridge
         if (kind === "process") {
-          const patched = patchProcessSessionUrl(rawUrlStr, ctrl.targetLevel, {
-            onPatched: () => {
-              ctrl.headerPatched += 1;
-            },
-          });
+          const patched = patchProcessSessionUrl(
+            rawUrlStr,
+            ctrl.targetLevel,
+            currentPatchOpts({
+              onPatched: () => {
+                ctrl.headerPatched += 1;
+              },
+            }),
+          );
           if (patched !== rawUrlStr) {
             finalUrl = patched;
           }
@@ -278,7 +341,7 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
           const kind = matchesTargetUrl(trackedUrl);
           if (kind === "process") {
             try {
-              const res = patchExt525Base64(value, ctrl.targetLevel);
+              const res = patchExt525Base64(value, ctrl.targetLevel, currentPatchOpts());
               if (res.modified) {
                 ctrl.headerPatched += 1;
                 return origSetHeader.call(this, name, res.b64);
@@ -304,10 +367,13 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
       const pendingHdr = xhrPendingExtHeader.get(this);
       if (pendingHdr) xhrPendingExtHeader.delete(this);
       let confirmedGraphqlNeonTask = false;
+      let resolvedGraphqlLevel: number | undefined;
       let nextBody = body;
       let bodyModified = false;
+      const pOpts = currentPatchOpts();
 
       if (ctrl.active && body != null) {
+        syncSubmenu();
         const trackedUrl = xhrUrlMap.get(this) || "";
         const kind = matchesTargetUrl(trackedUrl);
         if (kind) {
@@ -316,18 +382,25 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
             if (typeof decoded.text === "string" && decoded.text.length > 0) {
               const patchedText =
                 kind === "process"
-                  ? patchWebChannelBody(decoded.text, ctrl.targetLevel, () => {
-                      ctrl.bodyPatched += 1;
-                    })
+                  ? patchWebChannelBody(
+                      decoded.text,
+                      ctrl.targetLevel,
+                      () => {
+                        ctrl.bodyPatched += 1;
+                      },
+                      pOpts,
+                    )
                   : patchStreamGraphqlWebChannelBody(
                       decoded.text,
                       ctrl.targetLevel,
                       () => {
                         ctrl.bodyPatched += 1;
                       },
-                      () => {
+                      (lvl) => {
                         confirmedGraphqlNeonTask = true;
+                        resolvedGraphqlLevel = lvl;
                       },
+                      pOpts,
                     );
               if (patchedText !== decoded.text) {
                 nextBody = reencodePatchedBody(patchedText, decoded.kind);
@@ -344,7 +417,12 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
         let finalHdrVal = pendingHdr.value;
         if (ctrl.active && confirmedGraphqlNeonTask) {
           try {
-            const res = patchExt525Base64(pendingHdr.value, ctrl.targetLevel, { requireExplicitNeonModel: true });
+            const hdrTarget = resolvedGraphqlLevel ?? ctrl.targetLevel;
+            const res = patchExt525Base64(
+              pendingHdr.value,
+              hdrTarget,
+              currentPatchOpts({ requireExplicitNeonModel: true }),
+            );
             if (res.modified) {
               ctrl.headerPatched += 1;
               finalHdrVal = res.b64;
@@ -380,27 +458,37 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
                 : "";
         const kind = matchesTargetUrl(reqUrl);
         if (kind) {
+          syncSubmenu();
+          const pOpts = currentPatchOpts();
           let nextInput = input;
           let nextInit = init;
           let touched = false;
           let confirmedGraphqlNeonTask = false;
+          let resolvedGraphqlLevel: number | undefined;
 
           const decoded = decodeRequestBodyToText(nextInit?.body, w.URLSearchParams ?? URLSearchParams);
           if (typeof decoded.text === "string" && decoded.text.length > 0) {
             const patchedBodyText =
               kind === "process"
-                ? patchWebChannelBody(decoded.text, ctrl.targetLevel, () => {
-                    ctrl.bodyPatched += 1;
-                  })
+                ? patchWebChannelBody(
+                    decoded.text,
+                    ctrl.targetLevel,
+                    () => {
+                      ctrl.bodyPatched += 1;
+                    },
+                    pOpts,
+                  )
                 : patchStreamGraphqlWebChannelBody(
                     decoded.text,
                     ctrl.targetLevel,
                     () => {
                       ctrl.bodyPatched += 1;
                     },
-                    () => {
+                    (lvl) => {
                       confirmedGraphqlNeonTask = true;
+                      resolvedGraphqlLevel = lvl;
                     },
+                    pOpts,
                   );
             if (patchedBodyText !== decoded.text) {
               nextInit = { ...nextInit, body: reencodePatchedBody(patchedBodyText, decoded.kind) };
@@ -408,16 +496,21 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
             }
           }
 
+          const hdrTarget = resolvedGraphqlLevel ?? ctrl.targetLevel;
           if (
             reqUrl.toLowerCase().includes("x-goog-ext-525001261-bin") &&
             (kind === "process" || confirmedGraphqlNeonTask)
           ) {
-            const patchedUrl = patchProcessSessionUrl(reqUrl, ctrl.targetLevel, {
-              requireExplicitNeonModel: kind === "graphql",
-              onPatched: () => {
-                ctrl.headerPatched += 1;
-              },
-            });
+            const patchedUrl = patchProcessSessionUrl(
+              reqUrl,
+              hdrTarget,
+              currentPatchOpts({
+                requireExplicitNeonModel: kind === "graphql",
+                onPatched: () => {
+                  ctrl.headerPatched += 1;
+                },
+              }),
+            );
             if (patchedUrl !== reqUrl) {
               if (typeof input === "string" || typeof input?.href === "string") {
                 nextInput = patchedUrl;
@@ -443,9 +536,13 @@ export function installNeonTaskHighHooks(w: any): NeonTaskHighController {
             const hdrs = new HeadersCtor(rawHeadersSource);
             const rawExt = hdrs.get("x-goog-ext-525001261-bin");
             if (rawExt) {
-              const res = patchExt525Base64(rawExt, ctrl.targetLevel, {
-                requireExplicitNeonModel: kind === "graphql",
-              });
+              const res = patchExt525Base64(
+                rawExt,
+                hdrTarget,
+                currentPatchOpts({
+                  requireExplicitNeonModel: kind === "graphql",
+                }),
+              );
               if (res.modified) {
                 ctrl.headerPatched += 1;
                 hdrs.set("x-goog-ext-525001261-bin", res.b64);
@@ -473,18 +570,36 @@ export const neonTaskHighDef = {
   id: "neonTaskHigh",
   name: "NeonTaskHigh",
   description:
-    "Upgrade Neon's thinking effort from Low to High in Task mode without affecting Chat mode or subagent connections.",
+    "Restore the Thinking level submenu in Task mode and upgrade default thinking effort for Neon & Carbon.",
   tags: ["Composer", "Developer"] as const,
   icon: I.brain,
   enabledByDefault: true,
   startAt: "Init" as const,
   liveSettings: true,
-  updated: "2026-12-20",
+  updated: "2026-12-21",
   settings: {
+    restoreTaskSubmenu: {
+      type: "boolean" as const,
+      label: "Restore Task Thinking level submenu",
+      description:
+        "Unlock Gemini's native Thinking level submenu in Task mode so you can manually choose Low, Medium, or High.",
+      default: true,
+    },
+    overrideMode: {
+      type: "select" as const,
+      label: "Selection behavior",
+      description:
+        "Respect manual Thinking level selections from the submenu, or force the target effort on every eligible Task turn.",
+      default: "submenu",
+      options: [
+        { value: "submenu", label: "Respect manual submenu choice (use default below initially)" },
+        { value: "force", label: "Always force target effort on eligible Task turns" },
+      ],
+    },
     thinkingLevel: {
       type: "select" as const,
-      label: "Target effort level",
-      description: "Thinking effort level injected for Neon in Task mode (default High = 2).",
+      label: "Default / target effort",
+      description: "Default thinking effort level in Task mode for Neon & Carbon (default High = 2).",
       default: "2",
       options: [
         { value: "2", label: "High (Extended — level 2)" },
@@ -492,11 +607,17 @@ export const neonTaskHighDef = {
         { value: "1", label: "Low (Standard — level 1)" },
       ],
     },
+    includeCarbon: {
+      type: "boolean" as const,
+      label: "Include Carbon (Ultra)",
+      description: "Also apply default Task thinking effort to Carbon (MODE_CATEGORY_ULTRA) alongside Neon.",
+      default: true,
+    },
     includeGraphqlTaskTransport: {
       type: "boolean" as const,
       label: "Support Neon Island GraphQL Task stream",
       description:
-        "Also upgrade Neon Task turns sent over Neon Island GraphQL streams (executeGraphqlStream / executeSubscription) in addition to ProcessSession.",
+        "Also support Task turns sent over Neon Island GraphQL streams (executeGraphqlStream / executeSubscription) in addition to ProcessSession.",
       default: true,
     },
   },
@@ -506,16 +627,80 @@ export const neonTaskHighDef = {
 
     const syncConfig = () => {
       ctrl.targetLevel = parseThinkingLevelSetting(ctx.settings.thinkingLevel);
+      ctrl.restoreTaskSubmenu = ctx.settings.restoreTaskSubmenu !== false;
+      ctrl.overrideMode = parseOverrideModeSetting(ctx.settings.overrideMode);
+      ctrl.includeCarbon = ctx.settings.includeCarbon !== false;
       ctrl.includeGraphqlTaskTransport = ctx.settings.includeGraphqlTaskTransport !== false;
       ctrl.active = true;
       ctrl.ensureBridges?.();
+      ctrl.syncSubmenu?.();
     };
 
     syncConfig();
     ctx.on("settings:neonTaskHigh", syncConfig);
 
+    let pollTimer: any = null;
+    let domMo: MutationObserver | null = null;
+    if (typeof setInterval === "function") {
+      let ticks = 0;
+      pollTimer = setInterval(() => {
+        ticks += 1;
+        if (ctrl.syncSubmenu?.() || ticks >= 160) {
+          clearInterval(pollTimer);
+          pollTimer = null;
+        }
+      }, 100);
+    }
+
+    const attachDomWatcher = () => {
+      if (domMo || typeof MutationObserver !== "function" || typeof document === "undefined") return;
+      const target = document.body ?? document.documentElement;
+      if (!target) return;
+      let scheduled = false;
+      domMo = new MutationObserver((records) => {
+        if (scheduled || !ctrl.active || !ctrl.restoreTaskSubmenu) return;
+        let sawPickerOrDock = false;
+        for (const r of records) {
+          for (let i = 0; i < r.addedNodes.length; i++) {
+            const n = r.addedNodes[i] as Element;
+            if (n && n.nodeType === 1) {
+              if (
+                n.matches?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock]") ||
+                n.querySelector?.("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-chat-composer-dock]")
+              ) {
+                sawPickerOrDock = true;
+                break;
+              }
+            }
+          }
+          if (sawPickerOrDock) break;
+        }
+        if (!sawPickerOrDock) return;
+        scheduled = true;
+        setTimeout(() => {
+          scheduled = false;
+          if (ctrl.active) ctrl.syncSubmenu?.();
+        }, 20);
+      });
+      domMo.observe(target, { childList: true, subtree: true });
+    };
+    attachDomWatcher();
+    if (!domMo && typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener("DOMContentLoaded", () => {
+        attachDomWatcher();
+        ctrl.syncSubmenu?.();
+      }, { once: true });
+    }
+
     ctx.cleanup(() => {
+      if (pollTimer) {
+        clearInterval(pollTimer);
+        pollTimer = null;
+      }
+      domMo?.disconnect();
+      domMo = null;
       ctrl.active = false;
+      ctrl.syncSubmenu?.();
     });
   },
 };

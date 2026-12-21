@@ -260,4 +260,18 @@ describe("cleaner Island UI hideLockedModels & hidePromoGreeting", () => {
     } as unknown as Element;
     expect(isLockedModelMenuItem(lockedMentionItem)).toBe(false);
   });
+
+  test("isLockedModelMenuItem never hides Thinking level submenu triggers with aria-haspopup='menu'", () => {
+    const submenuTrigger = new FakeEl(
+      "div",
+      { role: "menuitem", "aria-haspopup": "menu" },
+      [new FakeEl("span", {}, [], "思考程度"), new FakeEl("span", {}, [], "lock")],
+    );
+    const modelMenu = new FakeEl("div", { role: "menu" }, [
+      new FakeEl("div", { role: "menuitemradio", "data-test-id": "bard-mode-option-neon" }, [], "Neon"),
+      submenuTrigger,
+    ]);
+    expect(isLockedModelMenuItem(submenuTrigger as unknown as Element)).toBe(false);
+    expect(markLockedModels(modelMenu as unknown as ParentNode)).toBe(0);
+  });
 });
