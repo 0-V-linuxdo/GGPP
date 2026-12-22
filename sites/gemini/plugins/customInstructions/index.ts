@@ -23,6 +23,7 @@ import {
   composerHasPendingAttachmentUpload,
   composerHasStagedAttachments,
   isActionableSendButton,
+  isMainComposerSendButton,
   type GeminiApi,
 } from "../gemini";
 import { normalizeConversationId } from "../gemini/generationState";
@@ -506,7 +507,7 @@ export default definePlugin({
       if (!e.isTrusted || e.defaultPrevented) return;
       if ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) return;
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
-      if (!btn || !isActionableSendButton(btn)) return;
+      if (!btn || !isMainComposerSendButton(btn)) return;
       if (!inFlight && document.documentElement.dataset.ggppCiSending !== "1" && !canInterceptNow(e.isTrusted)) return;
       e.stopPropagation();
       e.stopImmediatePropagation();
@@ -518,7 +519,7 @@ export default definePlugin({
       "click",
       (e) => {
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
-        if (btn && isActionableSendButton(btn)) intercept(e);
+        if (btn && isMainComposerSendButton(btn)) intercept(e);
       },
       { capture: true, signal: ctx.signal },
     );

@@ -122,7 +122,7 @@ function isIgnoredOrHiddenNode(el: Element): boolean {
     return true;
   }
   try {
-    if (el.closest?.("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-test-id='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
+    if (el.closest?.("[data-ggpp-own], .ggpp-subagent-pill-wrap, .ggpp-subagent-pill, .ggpp-response-timer, #ggpp-layer, .ggpp-cls, .ggpp-queue, .ggpp-queue-tray, user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, .thoughts-content, .thought-content, .thinking-content, .model-thoughts-content, message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], [data-testid='user-turn-actions'], [data-test-id='user-turn-actions'], pre, code, blockquote, input-container, input-area-v2, [data-chat-composer-dock], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], rich-textarea, textarea, side-navigation-content, [data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], [data-test-id='conversation'], [data-testid='conversation'], nav, [role='navigation'], [role='menu'], [role='dialog'], .cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal]")) return true;
   } catch {
     /* ignore stub */
   }
@@ -167,7 +167,7 @@ function isProgressElement(el: Element): boolean {
 }
 
 const TURN_WRAP_FALLBACK_SEL =
-  ".conversation-container, [data-testid='latest-turn-exchange'], [data-turn-id], article > div > div[id]";
+  ".conversation-container, [data-testid='latest-turn-exchange'], [data-test-id='latest-turn-exchange'], [data-turn-id], article > div > div[id]";
 const USER_QUERY_ANCESTOR_SEL = "user-query, [data-test-id='user-query'], [data-testid='user-query']";
 
 /**
@@ -262,19 +262,19 @@ export function hasActiveThinkingOrToolCall(
   const turnScope: ParentNode =
     (typeof (lastResp as HTMLElement).closest === "function"
       ? (lastResp as HTMLElement).closest(
-          ".conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id], article > div > div[id]",
+          ".conversation-container, [data-testid='latest-turn-exchange'], [data-test-id='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id], article > div > div[id]",
         )
       : null) ?? lastResp;
 
   try {
     for (const sp of turnScope.querySelectorAll(
-      "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner, [data-testid='spark-thinking-steps'] progress, [data-testid='spark-thinking-steps'] [role='progressbar'], [data-testid='spark-thinking-steps'] circular-progress, [data-testid='chat-turn-thinking'] progress, [data-testid='chat-turn-thinking'] [role='progressbar'], [data-testid='chat-turn-thinking'] circular-progress",
+      "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner, [data-testid='spark-thinking-steps'] progress, [data-testid='spark-thinking-steps'] [role='progressbar'], [data-testid='spark-thinking-steps'] circular-progress, [data-test-id='spark-thinking-steps'] progress, [data-test-id='spark-thinking-steps'] [role='progressbar'], [data-test-id='spark-thinking-steps'] circular-progress, [data-testid='chat-turn-thinking'] progress, [data-testid='chat-turn-thinking'] [role='progressbar'], [data-testid='chat-turn-thinking'] circular-progress, [data-test-id='chat-turn-thinking'] progress, [data-test-id='chat-turn-thinking'] [role='progressbar'], [data-test-id='chat-turn-thinking'] circular-progress",
     )) {
       if (isIgnoredOrHiddenNode(sp)) continue;
       return true;
     }
     for (const el of turnScope.querySelectorAll(
-      "[data-testid='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'] button, model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, [role='button'], span, div",
+      "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'] button, [data-test-id='chat-turn-thinking'] button, model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, [role='button'], span, div",
     )) {
       if (el.childElementCount > 6) continue;
       if (isInsideMarkdownBody(el)) continue;
@@ -290,7 +290,7 @@ export function hasActiveThinkingOrToolCall(
 }
 
 const SUBAGENT_CANDIDATE_SEL =
-  "model-thoughts, [data-test-id*='subagent' i], [class*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='status' i], button, span, div";
+  "model-thoughts, [data-test-id*='subagent' i], [data-testid*='subagent' i], [class*='subagent' i], [class*='thought' i], [class*='thinking' i], [class*='status' i], button, span, div";
 
 const SUBAGENT_TEXT_HINT_RE = /subagent|parallel|background|子代理|子任务|子任務|并行|並行|后台|背景/i;
 
@@ -300,6 +300,11 @@ const SUBAGENT_SPINNER_SEL = [
   "[data-test-id*='subagent' i] circular-progress",
   "[data-test-id*='subagent' i] mat-progress-spinner",
   "[data-test-id*='subagent' i] mat-spinner",
+  "[data-testid*='subagent' i] progress",
+  "[data-testid*='subagent' i] [role='progressbar']",
+  "[data-testid*='subagent' i] circular-progress",
+  "[data-testid*='subagent' i] mat-progress-spinner",
+  "[data-testid*='subagent' i] mat-spinner",
   "[class*='subagent' i] progress",
   "[class*='subagent' i] [role='progressbar']",
   "[class*='subagent' i] circular-progress",
@@ -567,7 +572,7 @@ export function hasLiveSteerOrPendingContinuation(
         turnStatus === "settled" || turnStatus === "failed" || turnStatus === "cancelled";
 
       for (const steer of root.querySelectorAll<HTMLElement>(
-        ":is([data-test-id='send-button-container'], .send-button-container, [data-chat-composer-dock]) :is(button[aria-label*='Steer' i], [data-test-id*='steer' i] button, [data-test-id*='steer' i], [data-testid*='steer' i], gem-icon-button.send-button.has-input, gem-icon-button.send-button.submit, button[type='submit'], button[data-test-id='send-button'], button[data-testid='send-button'], button[aria-label*='Submit' i], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'])",
+        ":is([data-test-id='send-button-container'], [data-testid='send-button-container'], .send-button-container, [data-chat-composer-dock]) :is(button[aria-label*='Steer' i], button[aria-label*='引导'], button[aria-label*='引導'], [data-test-id*='steer' i] button, [data-test-id*='steer' i], [data-testid*='steer' i], gem-icon-button.send-button.has-input, gem-icon-button.send-button.submit, button[type='submit'], button[data-test-id='send-button'], button[data-testid='send-button'], button[aria-label*='Submit' i], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'])",
       )) {
         if (
           steer.closest?.("[data-ggpp-silent-mask]") ||
@@ -577,7 +582,7 @@ export function hasLiveSteerOrPendingContinuation(
           steer.matches?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']") ||
           steer.closest?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']") ||
           steer.querySelector?.("[fonticon='stop'], [data-mat-icon-name='stop']") ||
-          /^(?:stop\b|停止)/i.test((steer.getAttribute?.("aria-label") ?? "").trim())
+          /^(?:stop\b|停止|中止)/i.test((steer.getAttribute?.("aria-label") ?? "").trim())
         ) {
           continue;
         }

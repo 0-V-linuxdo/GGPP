@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { isMainComposerSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
 import {
   findSidebarRowForConversation,
   hasActiveThinkingOrToolCall,
@@ -1078,9 +1078,9 @@ export default definePlugin({
       (e: MouseEvent) => {
         const t = eventElement(e.target);
         const btn = t?.closest?.<HTMLElement>(
-          `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交']`,
+          `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='Steer' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'], button[aria-label*='引导'], button[aria-label*='引導']`,
         );
-        if (btn && !btn.className?.toString().includes("ggpp-") && isActionableSendButton(btn)) markSendStart();
+        if (btn && !btn.className?.toString().includes("ggpp-") && isMainComposerSendButton(btn)) markSendStart();
       },
       { capture: true, signal: ctx.signal },
     );

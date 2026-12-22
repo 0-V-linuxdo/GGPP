@@ -76,7 +76,7 @@ export function placeComposerChatBar(
     return;
   }
 
-  const sendBox = composer.querySelector<HTMLElement>("[data-test-id='send-button-container']");
+  const sendBox = composer.querySelector<HTMLElement>("[data-test-id='send-button-container'], [data-testid='send-button-container']");
   const sendIcon = composer.querySelector<HTMLElement>("gem-icon-button.send-button");
   const sendBtn = sendBox?.querySelector<HTMLElement>("button") ?? sendIcon?.querySelector<HTMLElement>("button");
   let trailing =
@@ -92,7 +92,7 @@ export function placeComposerChatBar(
     const form = composer.matches?.("form") ? composer : composer.querySelector<HTMLElement>("form");
     const grid = queryFirstNonMask(form, ":scope > div");
     const islandActionBtn = form?.querySelector<HTMLElement>(
-      "button[data-test-id='stop-button'], button[data-testid='stop-button'], button[type='submit'], button[aria-label='Dictate'], button[aria-label*='Microphone' i], button[aria-label*='语音输入'], button[aria-label*='語音輸入'], button:has([fonticon='mic'], [data-mat-icon-name='mic']), button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送']",
+      "button[data-test-id='stop-button'], button[data-testid='stop-button'], button[type='submit'], button[aria-label='Dictate'], button[aria-label*='Microphone' i], button[aria-label*='语音输入'], button[aria-label*='語音輸入'], button[aria-label*='听写'], button[aria-label*='聽寫'], button[aria-label*='麦克风'], button[aria-label*='麥克風'], button:has([fonticon='mic'], [data-mat-icon-name='mic']), button[aria-label*='Send' i], button[aria-label*='Submit' i], button[aria-label*='Steer' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'], button[aria-label*='引导'], button[aria-label*='引導']",
     );
     if (islandActionBtn && grid && grid.contains(islandActionBtn)) {
       let cur: HTMLElement | null = islandActionBtn;

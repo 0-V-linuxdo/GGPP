@@ -65,7 +65,9 @@ const IGNORED_ANCESTOR_SEL = [
   "[data-test-id='user-query']",
   "[data-testid='user-query']",
   "[data-testid='user-submitted-quote']",
+  "[data-test-id='user-submitted-quote']",
   "[data-testid='user-submitted-quotes']",
+  "[data-test-id='user-submitted-quotes']",
   "model-response",
   "[data-test-id='model-response']",
   "[data-testid='model-response']",
@@ -96,8 +98,8 @@ const EDITOR_WRAPPER_SEL = "rich-textarea, .ql-editor, input-area-v2, [data-lexi
 const TOP_LEVEL_TAGS = new Set(["BODY", "HTML", "MAIN", "APP-ROOT"]);
 const QUOTE_ICON_RE = /^(?:subdirectory_arrow_right|format_quote|reply)$/i;
 const CLOSE_LIGATURE_RE = /^(?:close|clear|cancel)$/i;
-const DISMISS_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|×|✕|✖|移除|删除|刪除|取消|关闭|關閉/i;
-const NON_DISMISS_ACTION_RE = /\b(?:send|submit|steer|dictate|mic|microphone|upload|attach|plus|menu)\b|发送|傳送|提交|語音|语音|開啟輸入選單|打开输入菜单/i;
+const DISMISS_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|×|✕|✖|移除|删除|刪除|取消|关闭|關閉|清除|清空|舍弃|捨棄/i;
+const NON_DISMISS_ACTION_RE = /\b(?:send|submit|steer|stop|dictate|mic|microphone|upload|attach|plus|menu)\b|发送|傳送|提交|引导|引導|停止|中止|語音|语音|听写|聽寫|麦克风|麥克風|開啟輸入選單|打开输入菜单/i;
 
 /** Strip icon ligature names, UI arrows, NBSP/zero-width noise, and extra whitespace from native quote text. */
 export function cleanNativeQuoteText(raw: string): string {
@@ -384,9 +386,10 @@ export function clearComposerNativeQuote(composer: Element | null | undefined): 
 
   let parent = el.parentElement;
   for (let depth = 0; parent && depth < 3; depth++, parent = parent.parentElement) {
-    if (parent === composer || (parent.tagName ?? "").toUpperCase() === "INPUT-CONTAINER") break;
+    if (parent === composer) break;
     if (isIgnored(parent)) break;
-    const sharesEditor = !!parent.querySelector?.(EDITOR_WRAPPER_SEL);
+    const isInputContainer = (parent.tagName ?? "").toUpperCase() === "INPUT-CONTAINER";
+    const sharesEditor = isInputContainer || !!parent.querySelector?.(EDITOR_WRAPPER_SEL);
     const siblingBtn = findDismissButton(parent, { requireExplicitOrLabel: sharesEditor });
     if (siblingBtn) {
       siblingBtn.click();

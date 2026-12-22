@@ -9,9 +9,9 @@ export interface ThinkingPanelOptions {
 }
 
 const THINKING_HOST_SEL =
-  ':is(model-thoughts, thinking-overlay, thought-process, thinking-process, [data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="trajectory" i], [data-test-id*="thought" i], [data-test-id*="thinking" i], [data-testid*="thought" i], [data-testid*="thinking" i])';
+  ':is(model-thoughts, thinking-overlay, thought-process, thinking-process, [data-testid="spark-thinking-steps"], [data-test-id="spark-thinking-steps"], [data-testid="chat-turn-thinking"], [data-test-id="chat-turn-thinking"], [class*="thought" i], [class*="thinking" i], [class*="tool-call" i], [class*="trajectory" i], [data-test-id*="thought" i], [data-test-id*="thinking" i], [data-testid*="thought" i], [data-testid*="thinking" i])';
 
-const THINKING_SCOPED_HOST_SEL = `:is(model-thoughts, thinking-overlay, [data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], :is(model-response, [data-test-id="model-response"], [data-testid="model-response"], .conversation-container, [data-testid="latest-turn-exchange"], [data-turn-id], article > div > div[id]) ${THINKING_HOST_SEL})`;
+const THINKING_SCOPED_HOST_SEL = `:is(model-thoughts, thinking-overlay, [data-testid="spark-thinking-steps"], [data-test-id="spark-thinking-steps"], [data-testid="chat-turn-thinking"], [data-test-id="chat-turn-thinking"], :is(model-response, [data-test-id="model-response"], [data-testid="model-response"], .conversation-container, [data-testid="latest-turn-exchange"], [data-test-id="latest-turn-exchange"], [data-turn-id], article > div > div[id]) ${THINKING_HOST_SEL})`;
 
 export const CLEAN_BG_ATTR = "data-ggpp-tp-clean";
 export const CLEAN_PSEUDO_ATTR = "data-ggpp-tp-clean-pseudo";
@@ -271,7 +271,7 @@ export function unclipThinkingContainers(
   if (!root || typeof root.querySelectorAll !== "function" || typeof getStyle !== "function") return 0;
   let marked = 0;
   const hosts = root.querySelectorAll<HTMLElement>(
-    '[data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], model-thoughts, thinking-overlay',
+    '[data-testid="spark-thinking-steps"], [data-test-id="spark-thinking-steps"], [data-testid="chat-turn-thinking"], [data-test-id="chat-turn-thinking"], model-thoughts, thinking-overlay',
   );
   for (const host of hosts) {
     const isCollapsed =
@@ -401,7 +401,7 @@ export default definePlugin({
           turn && turn.querySelectorAll(gemini.SEL.modelResponse).length <= 2
             ? turn
             : lastResp;
-        if (target.querySelector('[data-testid="spark-thinking-steps"], [data-testid="chat-turn-thinking"], model-thoughts, thinking-overlay')) {
+        if (target.querySelector('[data-testid="spark-thinking-steps"], [data-test-id="spark-thinking-steps"], [data-testid="chat-turn-thinking"], [data-test-id="chat-turn-thinking"], model-thoughts, thinking-overlay')) {
           sweep(target);
         }
       }

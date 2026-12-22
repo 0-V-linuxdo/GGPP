@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { elementHasUserPromptContent, isActionableSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
+import { elementHasUserPromptContent, isMainComposerSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
 import { normalizeConversationId, sameConversationId } from "../gemini/generationState";
 import { preserveBottomPin } from "../gemini/scrollPin";
 import { readSidebarConversations } from "../gemini/sidebarSync";
@@ -2403,6 +2403,8 @@ export default definePlugin({
       "button[aria-label*='发送']",
       "button[aria-label*='傳送']",
       "button[aria-label*='提交']",
+      "button[aria-label*='引导']",
+      "button[aria-label*='引導']",
     ].join(", ");
     document.addEventListener(
       "keydown",
@@ -2426,7 +2428,7 @@ export default definePlugin({
       "click",
       (e) => {
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEND_OR_STEER_BTN_SEL);
-        if (btn && !btn.className?.toString().includes("ggpp-") && isActionableSendButton(btn)) onSend();
+        if (btn && !btn.className?.toString().includes("ggpp-") && isMainComposerSendButton(btn)) onSend();
       },
       { capture: true, signal: ctx.signal },
     );

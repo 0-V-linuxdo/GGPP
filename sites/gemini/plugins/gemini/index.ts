@@ -18,6 +18,7 @@ import {
   type AwayEntry,
 } from "./generationState";
 import { extractConversationIdFromHref, readSidebarConversations } from "./sidebarSync";
+import { clearComposerNativeQuote } from "../betterQueue/quoteHelper";
 
 /**
  * Page adapter: the only plugin that knows Gemini's DOM. Other plugins ask it
@@ -30,11 +31,11 @@ export const SEL = {
   main: ":is(bard-sidenav-content, main.chat-app, [role='main'], [data-chat-container])",
   chatWindow: ":is(chat-window, [data-chat-island-root], [data-chat-container])",
   scroller: ":is(infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, [data-chat-scrollport])",
-  conversationTurn: ":is(.conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id], article > div > div[id])",
-  userQuery: ":is(user-query, [data-test-id='user-query'], [data-testid='user-query'], [role='region']:not(bard-sidenav):not(side-navigation-content):not([data-sidenav-island-root]):not([data-test-id='side-nav']):not([data-testid='side-nav']):not([data-chat-container]):not([data-chat-island-root]):not([data-chat-scrollport]):not([lcpregion]):not(user-query *, [data-test-id='user-query'] *, [data-testid='user-query'] *):not(:has([data-test-id='user-query'], [data-testid='user-query'])):has([data-testid='user-prompt-content'], [data-testid='user-prompt-bubble']))",
-  userText: ":is(.query-text, [data-testid='user-prompt-content'])",
-  userLine: ":is(.query-text-line, .query-bullet-item, [data-testid='user-prompt-content'] > :is(p, div))",
-  userBubble: ":is(.user-query-bubble-with-background, [data-testid='user-prompt-bubble'])",
+  conversationTurn: ":is(.conversation-container, [data-testid='latest-turn-exchange'], [data-test-id='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id], article > div > div[id])",
+  userQuery: ":is(user-query, [data-test-id='user-query'], [data-testid='user-query'], [role='region']:not(bard-sidenav):not(side-navigation-content):not([data-sidenav-island-root]):not([data-test-id='side-nav']):not([data-testid='side-nav']):not([data-chat-container]):not([data-chat-island-root]):not([data-chat-scrollport]):not([lcpregion]):not(user-query *, [data-test-id='user-query'] *, [data-testid='user-query'] *):not(:has([data-test-id='user-query'], [data-testid='user-query'])):has([data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble']))",
+  userText: ":is(.query-text, [data-testid='user-prompt-content'], [data-test-id='user-prompt-content'])",
+  userLine: ":is(.query-text-line, .query-bullet-item, [data-testid='user-prompt-content'] > :is(p, div), [data-test-id='user-prompt-content'] > :is(p, div))",
+  userBubble: ":is(.user-query-bubble-with-background, [data-testid='user-prompt-bubble'], [data-test-id='user-prompt-bubble'])",
   modelResponse: ":is(model-response, [data-test-id='model-response'], [data-testid='model-response'])",
   sparkToggle: "chat-spark-toggle",
   sparkTask: "chat-spark-toggle gem-segmented-button[data-value='40']",
@@ -42,16 +43,16 @@ export const SEL = {
   sparkChat: "chat-spark-toggle gem-segmented-button[data-value='0']",
   modelText: ":is(message-content .markdown-main-panel, message-content .markdown, [data-model-response-turn-id])",
   messageContent: ":is(message-content, [data-model-response-turn-id])",
-  thoughts: ":is(thinking-overlay, model-thoughts, [data-testid='spark-thinking-steps'])",
-  responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'])",
+  thoughts: ":is(thinking-overlay, model-thoughts, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'])",
+  responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'])",
   composer: ":is(input-container, [data-chat-composer-dock])",
   inputArea: ":is(input-area-v2 .input-area, input-area-v2, [data-chat-composer-dock] form)",
   editor: ":is(rich-textarea:not(.edit-rich-textarea) .ql-editor[contenteditable='true'], [data-chat-composer-dock] [data-test-id='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-testid='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-lexical-editor='true'][contenteditable='true'])",
   leadingActions: ".leading-actions-wrapper",
   trailingActions: ".trailing-actions-wrapper",
   modeButton: ":is([data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'])",
-  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
-  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, [data-test-id='stop-button'], [data-testid='stop-button'], button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], [data-chat-composer-dock] button[aria-label^='Stop' i], [data-chat-composer-dock] button[aria-label*='Stop' i]:not([class*='ggpp-']), [data-chat-composer-dock] [role='button'][aria-label^='Stop' i], [data-chat-composer-dock] button:has([fonticon='stop'], [data-mat-icon-name='stop']), button[aria-label*='停止']:not([class*='ggpp-']), button[aria-label*='中止']:not([class*='ggpp-']))",
+  sendButton: ":is([data-test-id='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-testid='send-button-container'] :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), .send-button-container :is(gem-icon-button.send-button button, button:not([class*='ggpp-'])), [data-chat-composer-dock] button[type='submit']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Send' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Submit' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='Steer' i]:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='发送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='傳送']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='提交']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引导']:not([class*='ggpp-']), [data-chat-composer-dock] button[aria-label*='引導']:not([class*='ggpp-']), [data-test-id='send-button']:not([class*='ggpp-']), [data-testid='send-button']:not([class*='ggpp-']))",
+  stop: ":is([data-test-id='send-button-container'] gem-icon-button.send-button.stop, [data-testid='send-button-container'] gem-icon-button.send-button.stop, .send-button-container gem-icon-button.send-button.stop, [data-test-id='stop-button'], [data-testid='stop-button'], button[data-test-id='stop-button'], button[data-testid='stop-button'], button[aria-label='Stop response'], button[aria-label='Stop generating' i], [data-chat-composer-dock] button[aria-label='Stop' i], [data-chat-composer-dock] button[aria-label^='Stop' i], [data-chat-composer-dock] button[aria-label*='Stop' i]:not([class*='ggpp-']), [data-chat-composer-dock] [role='button'][aria-label^='Stop' i], [data-chat-composer-dock] button:has([fonticon='stop'], [data-mat-icon-name='stop']), button[aria-label*='停止']:not([class*='ggpp-']), button[aria-label*='中止']:not([class*='ggpp-']))",
   mic: ":is(speech-dictation-mic-button, [data-chat-composer-dock] button[aria-label='Dictate'], [data-chat-composer-dock] button[aria-label*='Dictate' i], [data-chat-composer-dock] button[aria-label*='Microphone' i], [data-chat-composer-dock] button[aria-label*='语音输入'], [data-chat-composer-dock] button[aria-label*='語音輸入'], [data-chat-composer-dock] button[aria-label*='听写'], [data-chat-composer-dock] button[aria-label*='聽寫'], [data-chat-composer-dock] button[aria-label*='麦克风'], [data-chat-composer-dock] button[aria-label*='麥克風'], [data-chat-composer-dock] button:has([fonticon='mic'], [data-mat-icon-name='mic']))",
   sidenav: ":is(side-navigation-content, [data-sidenav-island-root], bard-sidenav)",
   sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], [data-testid='side-nav-close-button'], [data-test-id='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), [data-testid='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), button[aria-label='Open sidebar'], button[aria-label='Main menu'], button[aria-label='開啟側欄'], button[aria-label='關閉側欄'], button[aria-label='收合側欄'], button[aria-label='展開側欄'], button[aria-label='打开侧边栏'], button[aria-label='关闭侧边栏'], button[aria-label='收起侧边栏'], button[aria-label='展开侧边栏'], button[aria-label='打开侧栏'], button[aria-label='关闭侧栏'], button[aria-label='主選單'], button[aria-label='主菜单'])",
@@ -59,15 +60,15 @@ export const SEL = {
   conversationTitle: ":is(.title-text, [data-test-id='conversation-title'], [data-testid='conversation-title'])",
   conversationLink: ":is(a[href*='/app/']:not([href*='/app/download']), a[href*='/gem/'], a[href*='/chat/'], a[data-conversation-id]):not([href*='SignOutOptions']):not([href*='accounts.google.com'])",
   rowMenuButton: ":is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'])",
-  accountFooter: ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button'], > [data-testid='settings-and-help-button']), [data-sidenav-island-root] div:has(> a[gem-open-account-menu]))",
-  topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'], [data-header-mode] > div > div:has(+ :is([data-testid='chat-split-layout'], [data-test-id='chat-split-layout'])), [data-header-mode] > div:not(:has([data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-chat-composer-dock])):has([data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'], [data-test-id='g1-dynamic-advanced-upsell-button'], [data-test-id='temp-chat-button'], [data-testid='temp-chat-button']))",
+  accountFooter: ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button'], > [data-testid='settings-and-help-button']), [data-testid='side-nav'] div:has(> [data-test-id='settings-and-help-button'], > [data-testid='settings-and-help-button']), [data-sidenav-island-root] div:has(> a[gem-open-account-menu]))",
+  topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'], [data-test-id='chat-mobile-header'], [data-header-mode] > div > div:has(+ :is([data-testid='chat-split-layout'], [data-test-id='chat-split-layout'])), [data-header-mode] > div:not(:has([data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-chat-composer-dock])):has([data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'], [data-test-id='g1-dynamic-advanced-upsell-button'], [data-testid='g1-dynamic-advanced-upsell-button'], [data-test-id='temp-chat-button'], [data-testid='temp-chat-button']))",
   conversationMenuButton: ":is(conversation-actions-icon, [data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'])",
   tempChatButton: ":is(gem-icon-button.temp-chat-button, temp-chat-button, [data-test-id='temp-chat-button'], [data-testid='temp-chat-button'], [data-test-id='temporary-chat-button'], [data-testid='temporary-chat-button'], [data-test-id*='temp-chat' i], [data-testid*='temp-chat' i], [data-test-id*='temporary-chat' i], [data-testid*='temporary-chat' i])",
   zeroState: ":is(modular-zero-state, zero-state-block-picker, [data-chat-island-root]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])), [data-chat-container]:not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])))",
   greeting: ":is(.greeting-container h1.greeting-headline, h1.greeting-headline, modular-zero-state assistant-messages-primary h1, modular-zero-state h1:not(.ggpp-greeting), :is([data-chat-island-root], [data-chat-container]):not(:has([data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'])) h1:not(.ggpp-greeting))",
   overlay: ":is(.cdk-overlay-container, [data-base-ui-portal], [data-floating-ui-portal])",
-  error: ":is(response-container .error-message, .response-error, [data-test-id='error-message'])",
-  codeBlock: ":is(code-block, [data-testid='code-block'])",
+  error: ":is(response-container .error-message, .response-error, [data-test-id='error-message'], [data-testid='error-message'])",
+  codeBlock: ":is(code-block, [data-testid='code-block'], [data-test-id='code-block'])",
   immersiveChip: "immersive-entry-chip",
   immersiveHost: IMMERSIVE_HOST_SELECTOR,
   inlinePreview: "inline-preview",
@@ -150,11 +151,21 @@ const EDITOR_MENTION_CHIP_SEL =
 const COMPOSER_ATTACHMENT_PREVIEW_SEL =
   "uploader-file-preview, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .attachment-preview, .xap-file-upload-preview, [data-test-id*='file-preview' i], [data-test-id*='attachment-preview' i], [data-test-id*='attachment' i], [data-testid*='file-preview' i], [data-testid*='attachment-preview' i], [data-testid*='attachment' i]";
 const COMPOSER_QUOTE_BANNER_SEL =
-  "[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner']";
+  "[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner'], quoted-text, selection-quote, reply-preview, [data-testid*='quote-banner' i], [data-test-id*='quote-banner' i], [data-testid*='composer-quote' i], [data-test-id*='composer-quote' i]";
+const COMPOSER_QUOTE_IGNORE_ANCESTOR_SEL =
+  "[data-ggpp-silent-mask], [data-ggpp-own], .ggpp-chatbar, #ggpp-layer, user-query, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-submitted-quote'], [data-test-id='user-submitted-quote'], [data-testid='user-submitted-quotes'], [data-test-id='user-submitted-quotes'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-chat-scrollport], infinite-scroller, chat-history";
 
 export function composerHasQuoteBanner(root: ParentNode | Element | null | undefined): boolean {
   if (!root || typeof (root as ParentNode).querySelector !== "function") return false;
-  return Boolean((root as ParentNode).querySelector(COMPOSER_QUOTE_BANNER_SEL));
+  if (typeof (root as ParentNode).querySelectorAll !== "function") {
+    return Boolean((root as ParentNode).querySelector(COMPOSER_QUOTE_BANNER_SEL));
+  }
+  for (const qEl of Array.from((root as ParentNode).querySelectorAll(COMPOSER_QUOTE_BANNER_SEL))) {
+    if ((qEl as HTMLElement).hidden === true || qEl.getAttribute?.("aria-hidden") === "true") continue;
+    if ((qEl as HTMLElement).closest?.(COMPOSER_QUOTE_IGNORE_ANCESTOR_SEL)) continue;
+    return true;
+  }
+  return false;
 }
 
 export function composerHasStagedAttachments(root: ParentNode | Element | null | undefined): boolean {
@@ -212,6 +223,46 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
   return false;
 }
 
+function findIslandComposerUploadPending(scope: Element): boolean {
+  const candidates: Array<Element | null | undefined> = [
+    typeof scope.matches === "function" && scope.matches("form") ? scope : scope.querySelector?.("form"),
+    scope.querySelector?.("[data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input']"),
+    scope,
+  ];
+  for (const rawCand of candidates) {
+    if (!rawCand) continue;
+    let cand: any = rawCand;
+    try {
+      if (cand.wrappedJSObject) cand = cand.wrappedJSObject;
+    } catch {
+      /* ignore Xray errors */
+    }
+    let fiberKey = "";
+    try {
+      for (const k of Object.keys(cand)) {
+        if (k.startsWith("__reactFiber$")) {
+          fiberKey = k;
+          break;
+        }
+      }
+    } catch {
+      continue;
+    }
+    if (!fiberKey) continue;
+    let f: any = cand[fiberKey];
+    let step = 0;
+    while (f && step < 60) {
+      const props = f.memoizedProps;
+      if (props && (props.uploadsPending === true || props.isPendingUploadSubmit === true)) {
+        return true;
+      }
+      f = f.return;
+      step++;
+    }
+  }
+  return false;
+}
+
 export function composerHasPendingAttachmentUpload(root: ParentNode | Element | null | undefined): boolean {
   if (!root || typeof (root as ParentNode).querySelectorAll !== "function") return false;
   const el = root as Element;
@@ -219,6 +270,7 @@ export function composerHasPendingAttachmentUpload(root: ParentNode | Element | 
     (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ??
     el;
   if (typeof scope.querySelectorAll !== "function") return false;
+  if (findIslandComposerUploadPending(scope)) return true;
   for (const ind of Array.from(
     scope.querySelectorAll(
       "[role='progressbar'], [aria-busy='true'], mat-progress-spinner, [data-testid*='progress' i], [data-test-id*='progress' i], [data-testid*='uploading' i], [data-test-id*='uploading' i]",
@@ -286,6 +338,10 @@ function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandCompose
           out.resetAfterSend = () => targetRef.resetAfterSend();
         }
       }
+      if (!out.collapsePill && typeof f.memoizedProps?.onPillExpandedChange === "function") {
+        const setPill = f.memoizedProps.onPillExpandedChange;
+        out.collapsePill = () => setPill(false);
+      }
       f = f.return;
       step++;
     }
@@ -294,9 +350,9 @@ function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandCompose
 }
 
 const ATTACHMENT_REMOVE_LABEL_RE =
-  /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉/i;
+  /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉|清除|清空|舍弃|捨棄/i;
 const ATTACHMENT_EXCLUDE_ACTION_RE =
-  /send|submit|dictate|microphone|mic|add|upload|attach|plus|发送|傳送|提交|语音|語音|添加|新增|上传|上傳|附件|開啟輸入選單|打开输入菜单/i;
+  /send|submit|steer|stop|dictate|microphone|mic|add|upload|attach|plus|发送|傳送|提交|引导|引導|停止|中止|语音|語音|听写|聽寫|麦克风|麥克風|添加|新增|上传|上傳|附件|開啟輸入選單|打开输入菜单/i;
 
 /**
  * Clear residual staged file/image attachments from Gemini's composer across both Neon Island
@@ -322,18 +378,18 @@ export function clearComposerStagedAttachments(
       /* ignore */
     }
     if (!composerHasStagedAttachments(scope)) {
-      purgePersistedGeminiChatDraft(ed);
+      purgePersistedGeminiChatDraft(ed, undefined, { clearAttachments: true });
       return true;
     }
   }
 
-  const clicked = new Set<HTMLButtonElement>();
-  const tryClickRemoveButton = (b: HTMLButtonElement, inExplicitPreview: boolean): boolean => {
+  const clicked = new Set<HTMLElement>();
+  const tryClickRemoveButton = (b: HTMLElement, inExplicitPreview: boolean): boolean => {
     if (clicked.has(b)) return false;
     if (b.closest?.("[data-ggpp-own], .ggpp-chatbar, [data-ggpp-silent-mask]")) return false;
-    if (b.type === "submit") return false;
+    if ((b as HTMLButtonElement).type === "submit") return false;
     const bTid = `${b.getAttribute?.("data-test-id") ?? ""} ${b.getAttribute?.("data-testid") ?? ""}`;
-    const label = `${b.getAttribute?.("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""} ${bTid}`
+    const label = `${b.getAttribute?.("aria-label") ?? ""} ${(b as HTMLElement).title ?? ""} ${b.textContent ?? ""} ${bTid}`
       .replace(/\s+/g, " ")
       .trim()
       .toLowerCase();
@@ -348,8 +404,8 @@ export function clearComposerStagedAttachments(
 
   // 1. Direct buttons inside preview elements
   for (const b of Array.from(
-    scope.querySelectorAll<HTMLButtonElement>(
-      "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, .xap-file-upload-preview button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
+    scope.querySelectorAll<HTMLElement>(
+      "uploader-file-preview button, uploader-file-preview [role='button'], user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, .xap-file-upload-preview button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
     ),
   )) {
     const inExplicit = Boolean(
@@ -383,7 +439,7 @@ export function clearComposerStagedAttachments(
         break;
       }
       let hit = false;
-      for (const b of Array.from(cur.querySelectorAll<HTMLButtonElement>("button"))) {
+      for (const b of Array.from(cur.querySelectorAll<HTMLElement>("button, [role='button']"))) {
         if (tryClickRemoveButton(b, cur.tagName === "LI")) {
           hit = true;
         }
@@ -400,14 +456,23 @@ export function clearComposerStagedAttachments(
     }
   }
 
-  return !composerHasStagedAttachments(scope);
+  const allCleared = !composerHasStagedAttachments(scope);
+  if (allCleared && ed) {
+    purgePersistedGeminiChatDraft(ed, undefined, { clearAttachments: true });
+  }
+  return allCleared;
 }
 
 /**
  * Remove stale text draft entries for `convId` (and `__new_chat__` when on `/app`) from Neon Island's
- * `gemini_chat_drafts_*` localStorage map so switching conversations never resurrects an already-cleared prompt.
+ * `gemini_chat_drafts_*` localStorage map so switching conversations never resurrects an already-cleared prompt
+ * (or already-sent attachments when `opts?.clearAttachments` is true).
  */
-export function purgePersistedGeminiChatDraft(ed: HTMLElement | null, convId?: string | null): void {
+export function purgePersistedGeminiChatDraft(
+  ed: HTMLElement | null,
+  convId?: string | null,
+  opts?: { clearAttachments?: boolean },
+): void {
   const win = ed?.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : null);
   let storage: Storage | null = null;
   try {
@@ -445,7 +510,7 @@ export function purgePersistedGeminiChatDraft(ed: HTMLElement | null, convId?: s
         if (Object.prototype.hasOwnProperty.call(parsed, dk)) {
           const entry = parsed[dk];
           const hasAttachments = Array.isArray(entry?.attachments) && entry.attachments.length > 0;
-          if (!hasAttachments) {
+          if (!hasAttachments || opts?.clearAttachments) {
             delete parsed[dk];
             mutated = true;
           } else if (typeof entry?.textQuery === "string" && entry.textQuery.length > 0) {
@@ -498,7 +563,7 @@ export function syncEmptyComposerPostSend(ed: HTMLElement | null, convId?: strin
       /* ignore */
     }
   }
-  purgePersistedGeminiChatDraft(ed, convId);
+  purgePersistedGeminiChatDraft(ed, convId, { clearAttachments: !hasAttach });
 }
 
 function isEditorSrOnly(el: Element): boolean {
@@ -962,6 +1027,52 @@ export function isActionableSendButton(
   if (hiddenGlyph && /^stop(?:_circle|_rounded)?$/i.test((hiddenGlyph.textContent ?? "").trim())) return false;
   const aria = (btn.getAttribute?.("aria-label") ?? "").trim();
   if (/^(?:stop\b|停止|中止)/i.test(aria)) return false;
+  return true;
+}
+
+export const NON_MAIN_COMPOSER_ANCESTOR_SEL = [
+  "[data-ggpp-silent-mask]",
+  "user-query",
+  "user-query-content",
+  "[data-test-id='user-query']",
+  "[data-testid='user-query']",
+  "[data-testid='user-prompt-bubble']",
+  "[data-test-id='user-prompt-bubble']",
+  "[data-testid='user-prompt-content']",
+  "[data-test-id='user-prompt-content']",
+  ".user-query-container",
+  ".query-edit-container",
+  ".edit-rich-textarea",
+  ".edit-container",
+  ".edit-form",
+  "model-response",
+  "[data-test-id='model-response']",
+  "[data-testid='model-response']",
+  "[data-chat-scrollport]",
+  "infinite-scroller",
+  "#chat-history",
+  ".chat-history-scroll-container",
+].join(", ");
+
+/**
+ * True only when `btn` is an actionable Send/Steer button belonging to the main bottom/home composer
+ * rather than an inline turn-edit Update/Send button inside conversation history or an inert silent mask.
+ */
+export function isMainComposerSendButton(
+  btn:
+    | {
+        disabled?: boolean;
+        matches?: (sel: string) => boolean;
+        closest?: (sel: string) => unknown;
+        querySelector?: (sel: string) => unknown;
+        hasAttribute?: (name: string) => boolean;
+        getAttribute?: (name: string) => string | null;
+      }
+    | null
+    | undefined,
+): boolean {
+  if (!isActionableSendButton(btn)) return false;
+  if (btn?.closest?.(NON_MAIN_COMPOSER_ANCESTOR_SEL)) return false;
   return true;
 }
 
@@ -1756,10 +1867,7 @@ export default definePlugin({
       ctx.emit("gemini:route", { route, prev });
     }
 
-    const isMainComposerEditor = (el: HTMLElement) =>
-      !el.closest(
-        "[data-ggpp-silent-mask], user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form",
-      );
+    const isMainComposerEditor = (el: HTMLElement) => !el.closest(NON_MAIN_COMPOSER_ANCESTOR_SEL);
 
     function editor() {
       if (cachedEditor?.isConnected && cachedEditor.matches(SEL.editor) && isMainComposerEditor(cachedEditor)) {
@@ -2510,7 +2618,7 @@ export default definePlugin({
         q("[id*='r_']", el)?.id ||
         el.closest<HTMLElement>(".conversation-container[id]")?.id ||
         el.closest<HTMLElement>(
-          "[data-testid='latest-turn-exchange'][id], article[aria-label='Conversation'] > div > div[id], article > div > div[id]",
+          "[data-testid='latest-turn-exchange'][id], [data-test-id='latest-turn-exchange'][id], article[aria-label='Conversation'] > div > div[id], article > div > div[id]",
         )?.id ||
         "";
       const cleaned = raw.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "").trim();
@@ -2789,6 +2897,7 @@ export default definePlugin({
       const hadContentAtSend = !!edAtSend && hasComposerEditorContent(edAtSend);
       const compAtSend = edAtSend?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
       const hadAttachmentsAtSend = composerHasStagedAttachments(compAtSend);
+      const hadQuoteAtSend = composerHasQuoteBanner(compAtSend);
       const sentConvId = parseRoute().conversationId;
       let sentWriteEpoch = edAtSend ? (editorWriteEpochs.get(edAtSend) ?? 0) : 0;
       const contentUsers = () => qa(SEL.userQuery).filter((u) => hasUserPromptContent(u));
@@ -2797,9 +2906,10 @@ export default definePlugin({
       const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
       const wasGeneratingBefore = isGenerating();
       let wipeAttempts = 0;
-      const scheduleDelays = hadAttachmentsAtSend
-        ? [24, 60, 120, 220, 360, 540, 760, 1100, 1650, 2300, 3100]
-        : [24, 60, 120, 220, 360, 540, 760, 1100];
+      const scheduleDelays =
+        hadAttachmentsAtSend || hadQuoteAtSend
+          ? [24, 60, 120, 220, 360, 540, 760, 1100, 1650, 2300, 3100]
+          : [24, 60, 120, 220, 360, 540, 760, 1100];
 
       for (const delay of scheduleDelays) {
         const timer = setTimeout(() => {
@@ -2818,6 +2928,7 @@ export default definePlugin({
           const ed = editor();
           const compNow = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
           const stillHasAttachments = hadAttachmentsAtSend && composerHasStagedAttachments(compNow);
+          const stillHasQuote = hadQuoteAtSend && composerHasQuoteBanner(compNow);
           const curUsers = contentUsers();
           const hasNewTurn =
             curUsers.length > prevUserCount ||
@@ -2841,13 +2952,23 @@ export default definePlugin({
                 }
               }
             }
+            if (stillHasQuote) {
+              if (delay < 2200) return;
+              if (!accepted) return;
+              const curConvId = parseRoute().conversationId;
+              if (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) {
+                clearComposerNativeQuote(compNow);
+              }
+            }
             if (ed) {
               syncEmptyComposerPostSend(ed, sentConvId);
             }
             clearPostSendAwaitClearTimers();
             blurComposer();
             if (ed) {
-              purgePersistedGeminiChatDraft(ed, sentConvId);
+              purgePersistedGeminiChatDraft(ed, sentConvId, {
+                clearAttachments: !composerHasStagedAttachments(compNow),
+              });
             }
             return;
           }
@@ -2869,6 +2990,9 @@ export default definePlugin({
             wipeAttempts++;
             if (stillHasAttachments) {
               clearComposerStagedAttachments(compNow, ed);
+            }
+            if (stillHasQuote) {
+              clearComposerNativeQuote(compNow);
             }
             if (hasComposerEditorContent(ed)) {
               setEditorElementText(ed, "");
@@ -2908,7 +3032,8 @@ export default definePlugin({
       (e) => {
         if (!e.isTrusted || (postSendBlurTimers.size === 0 && postSendAwaitClearTimers.size === 0)) return;
         const t = eventElement(e.target);
-        if (!t || t.closest?.(SEL.sendButton)) return;
+        const sendCand = t?.closest?.<HTMLElement>(SEL.sendButton);
+        if (!t || (sendCand && isMainComposerSendButton(sendCand))) return;
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         if (comp?.contains(t)) {
           postSendUserReengaged = true;
@@ -2959,7 +3084,7 @@ export default definePlugin({
       "click",
       (e) => {
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(SEL.sendButton);
-        if (btn && isActionableSendButton(btn)) {
+        if (btn && isMainComposerSendButton(btn)) {
           onSend();
           if (!isRewritingBeforeSend()) {
             scheduleBlurWhenComposerClears();
@@ -3310,22 +3435,12 @@ export default definePlugin({
       composer: () => editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer),
       responseId,
       sendButton: () => {
-        const isMainSend = (b: HTMLElement) =>
-          isVisible(b) &&
-          isActionableSendButton(b) &&
-          !b.closest(
-            "[data-ggpp-silent-mask], user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form",
-          );
+        const isMainSend = (b: HTMLElement) => isVisible(b) && isMainComposerSendButton(b);
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         return (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend) ?? null;
       },
       send() {
-        const isMainSend = (b: HTMLElement) =>
-          isVisible(b) &&
-          isActionableSendButton(b) &&
-          !b.closest(
-            "[data-ggpp-silent-mask], user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], .edit-rich-textarea, .edit-container, .edit-form",
-          );
+        const isMainSend = (b: HTMLElement) => isVisible(b) && isMainComposerSendButton(b);
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         const btn = (comp ? qa(SEL.sendButton, comp).find(isMainSend) : undefined) ?? qa(SEL.sendButton).find(isMainSend);
         if (!btn) return false;

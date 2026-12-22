@@ -760,4 +760,78 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     // Even though the inert [data-ggpp-silent-mask] clone still holds maskTile, real composer reports false!
     expect(composerHasStagedAttachments(dock)).toBe(false);
   });
+
+  test("v0.2.244: isMainComposerSendButton rejects inline turn-edit Send buttons, purgePersistedGeminiChatDraft clears sent attachments, and uploadsPending React prop is detected", async () => {
+    const {
+      isMainComposerSendButton,
+      purgePersistedGeminiChatDraft,
+      composerHasPendingAttachmentUpload,
+    } = await import("./index");
+
+    const mkBtn = (inTurnEdit: boolean, isStop = false): any => ({
+      disabled: false,
+      hasAttribute: () => false,
+      getAttribute: (k: string) => (k === "aria-label" ? (isStop ? "停止生成" : "Send message") : null),
+      matches: () => false,
+      querySelector: () => null,
+      closest: (sel: string) =>
+        inTurnEdit && (sel.includes("[data-testid='user-prompt-bubble']") || sel.includes("[data-chat-scrollport]"))
+          ? {}
+          : null,
+    });
+
+    expect(isMainComposerSendButton(mkBtn(false))).toBe(true);
+    expect(isMainComposerSendButton(mkBtn(true))).toBe(false);
+    expect(isMainComposerSendButton(mkBtn(false, true))).toBe(false);
+
+    // React fiber `uploadsPending` / `isPendingUploadSubmit` detection even when DOM spinner is absent
+    const formWithPendingUpload: any = {
+      closest: () => null,
+      matches: (s: string) => s === "form",
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      __reactFiber$mock: {
+        memoizedProps: { uploadsPending: false, isPendingUploadSubmit: true },
+        return: null,
+      },
+    };
+    expect(composerHasPendingAttachmentUpload(formWithPendingUpload)).toBe(true);
+    formWithPendingUpload.__reactFiber$mock.memoizedProps.isPendingUploadSubmit = false;
+    expect(composerHasPendingAttachmentUpload(formWithPendingUpload)).toBe(false);
+
+    // purgePersistedGeminiChatDraft deletes sent attachments only when clearAttachments: true
+    const store = new Map<string, string>([
+      [
+        "gemini_chat_drafts_1",
+        JSON.stringify({
+          c_99aa88bb77cc66dd: {
+            textQuery: "hello",
+            attachments: [{ id: "attachment-1", fileName: "shot.png" }],
+          },
+        }),
+      ],
+    ]);
+    const fakeLs: any = {
+      get length() {
+        return store.size;
+      },
+      key: (i: number) => Array.from(store.keys())[i] ?? null,
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+    };
+    const ed: any = {
+      ownerDocument: { defaultView: { localStorage: fakeLs, location: { pathname: "/app/99aa88bb77cc66dd" } } },
+    };
+
+    // Without clearAttachments, attachments are preserved while textQuery is cleared
+    purgePersistedGeminiChatDraft(ed);
+    let parsed = JSON.parse(store.get("gemini_chat_drafts_1")!);
+    expect(parsed.c_99aa88bb77cc66dd?.textQuery).toBe("");
+    expect(parsed.c_99aa88bb77cc66dd?.attachments?.length).toBe(1);
+
+    // With clearAttachments: true (verified empty post-send), the entire entry including stale attachments is purged
+    purgePersistedGeminiChatDraft(ed, undefined, { clearAttachments: true });
+    parsed = JSON.parse(store.get("gemini_chat_drafts_1")!);
+    expect(parsed.c_99aa88bb77cc66dd).toBeUndefined();
+  });
 });

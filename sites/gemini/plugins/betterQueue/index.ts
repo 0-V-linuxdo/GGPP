@@ -12,6 +12,7 @@ import {
   composerHasPendingAttachmentUpload,
   composerHasStagedAttachments,
   isActionableSendButton,
+  isMainComposerSendButton,
   stripThinkingLevelSuffix,
   type GeminiApi,
   type ResponseEvent,
@@ -581,6 +582,7 @@ export default definePlugin({
           bypassEnterKey ||
           document.documentElement.dataset.ggppAcSending === "1" ||
           document.documentElement.dataset.ggppCiSending === "1" ||
+          document.documentElement.dataset.ggppRewriting === "1" ||
           e.key !== "Enter" ||
           e.shiftKey ||
           e.ctrlKey ||
@@ -601,25 +603,27 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
 
-    const suppressQueueSendPointer = (e: MouseEvent) => {
+    const suppressQueueSendPointer = (e: Event) => {
       if (
         !e.isTrusted ||
-        e.button !== 0 ||
+        ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) ||
         e.defaultPrevented ||
         bypassSendClick ||
         document.documentElement.dataset.ggppAcSending === "1" ||
         document.documentElement.dataset.ggppCiSending === "1" ||
+        document.documentElement.dataset.ggppRewriting === "1" ||
         !isReplyingNow()
       ) {
         return;
       }
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
-      if (!btn || !isActionableSendButton(btn)) return;
+      if (!btn || !isMainComposerSendButton(btn)) return;
       e.stopPropagation();
       e.stopImmediatePropagation();
     };
     window.addEventListener("pointerdown", suppressQueueSendPointer, { capture: true, signal: ctx.signal });
     window.addEventListener("mousedown", suppressQueueSendPointer, { capture: true, signal: ctx.signal });
+    window.addEventListener("touchstart", suppressQueueSendPointer, { capture: true, signal: ctx.signal });
 
     window.addEventListener(
       "click",
@@ -628,12 +632,13 @@ export default definePlugin({
           bypassSendClick ||
           document.documentElement.dataset.ggppAcSending === "1" ||
           document.documentElement.dataset.ggppCiSending === "1" ||
+          document.documentElement.dataset.ggppRewriting === "1" ||
           !isReplyingNow()
         ) {
           return;
         }
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
-        if (!btn || !isActionableSendButton(btn)) return;
+        if (!btn || !isMainComposerSendButton(btn)) return;
         enqueueComposerDraft(e);
       },
       { capture: true, signal: ctx.signal },
@@ -838,8 +843,8 @@ export default definePlugin({
               // Active tool/subagent step where Gemini temporarily hides Stop: promote to #1 without pausing queue.
               const ak = resolveKey(k);
               rollbackRestoredQuote();
-              gemini.setEditorText(draft);
               if (files.length) clearComposerAttachments();
+              gemini.setEditorText(draft, false, composerHasAttachments() ? { skipPaste: true } : undefined);
               await waitPaintFrame();
               releaseSilent();
               setList(ak, move(list(ak), curItem.id, 0));
@@ -889,16 +894,16 @@ export default definePlugin({
           }
           if (!list(resolveKey(k)).some((x) => x.id === curItem.id)) {
             rollbackRestoredQuote();
-            gemini.setEditorText(draft);
             if (files.length) clearComposerAttachments();
+            gemini.setEditorText(draft, false, composerHasAttachments() ? { skipPaste: true } : undefined);
             return;
           }
           if (!editorHasExpectedText()) {
             await fillComposerText();
             if (!(await until(ready, 1200))) {
               rollbackRestoredQuote();
-              gemini.setEditorText(draft);
               if (files.length) clearComposerAttachments();
+              gemini.setEditorText(draft, false, composerHasAttachments() ? { skipPaste: true } : undefined);
               paused.add(resolveKey(k));
               ui.toast({ title: "Queued message not sent", body: "Send button did not stay ready. Press Resume to try again.", icon: I.list });
               return;
@@ -988,8 +993,8 @@ export default definePlugin({
         if (!started) {
           if (key() === ak) {
             rollbackRestoredQuote();
-            gemini.setEditorText(draft);
             if (files.length) clearComposerAttachments();
+            gemini.setEditorText(draft, false, composerHasAttachments() ? { skipPaste: true } : undefined);
           }
           await waitPaintFrame();
           releaseSilent();

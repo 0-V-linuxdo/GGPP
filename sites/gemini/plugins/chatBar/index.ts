@@ -142,7 +142,7 @@ export default definePlugin({
             place();
           }
         };
-        const EDITOR_INNER_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], .ql-editor";
+        const EDITOR_INNER_SEL = "[data-lexical-editor], [data-test-id='prompt-input'], [data-testid='prompt-input'], .ql-editor";
         const isOwnToolbarNode = (node: Node): boolean => {
           const el = node.nodeType === 1 ? (node as Element) : null;
           return !!el && (el === bar || !!el.classList?.contains("ggpp-ms") || !!el.closest?.(".ggpp-chatbar, .ggpp-ms"));
@@ -168,7 +168,7 @@ export default definePlugin({
         const headerWatch =
           doc.querySelector("top-bar-actions")?.parentElement ??
           doc.querySelector("bard-mode-switcher")?.parentElement ??
-          doc.querySelector("[data-testid='chat-mobile-header']")?.parentElement ??
+          doc.querySelector("[data-testid='chat-mobile-header'], [data-test-id='chat-mobile-header']")?.parentElement ??
           doc.querySelector(gemini.SEL.topBar) ??
           doc.querySelector(gemini.SEL.modeButton)?.parentElement ??
           null;

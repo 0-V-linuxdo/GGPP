@@ -122,7 +122,9 @@ const PREVIEW_DOM_NOISE_SEL = [
   ".code-block-decoration",
   "message-actions",
   "[data-testid='chat-response-action-bar']",
+  "[data-test-id='chat-response-action-bar']",
   "[data-testid='user-turn-actions']",
+  "[data-test-id='user-turn-actions']",
   ".luminous-actions-container",
   ".query-content-actions",
   ".sr-only",
@@ -133,7 +135,7 @@ const PREVIEW_DOM_NOISE_SEL = [
 ].join(", ");
 
 const MODEL_BODY_THOUGHT_NOISE_SEL =
-  "thinking-overlay, model-thoughts, .model-thoughts, [data-testid='spark-thinking-steps'], [data-test-id*='thought' i], [data-testid*='thought' i]";
+  "thinking-overlay, model-thoughts, .model-thoughts, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-test-id*='thought' i], [data-testid*='thought' i]";
 
 /**
  * Strip leaked Material/Lumi icon ligatures (e.g. `keyboardarrowdown`, `expand_more`),

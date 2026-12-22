@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { eventElement, h, icon } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { isActionableSendButton, type GeminiApi } from "../gemini";
+import { composerHasStagedAttachments, isMainComposerSendButton, type GeminiApi } from "../gemini";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { UiApi } from "../ui";
 
@@ -207,7 +207,11 @@ export default definePlugin({
     function show(index: number, caretAtStart: boolean) {
       cursor = index;
       shown = list[index];
-      gemini.setEditorText(shown);
+      gemini.setEditorText(
+        shown,
+        false,
+        composerHasStagedAttachments(gemini.composer?.()) ? { skipPaste: true } : undefined,
+      );
       settleUntil = Date.now() + SETTLE_MS;
       userMovedCaret = false;
       setTimeout(() => {
@@ -232,7 +236,11 @@ export default definePlugin({
     }
 
     function restoreDraft() {
-      gemini.setEditorText(draft);
+      gemini.setEditorText(
+        draft,
+        false,
+        composerHasStagedAttachments(gemini.composer?.()) ? { skipPaste: true } : undefined,
+      );
       endBrowsing();
     }
 
@@ -402,7 +410,7 @@ export default definePlugin({
       "click",
       (e) => {
         const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
-        if (btn && isActionableSendButton(btn)) capture();
+        if (btn && isMainComposerSendButton(btn)) capture();
       },
       { capture: true, signal: ctx.signal },
     );
