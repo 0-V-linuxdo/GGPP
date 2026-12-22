@@ -539,17 +539,20 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     expect(targetEn?.connectorName).toBe("Webcodex");
   });
 
-  test("coalesceSplitConnectorRowsIn merges split 2+1 connector paragraphs onto one row without reparenting React DOM", async () => {
+  test("coalesceSplitConnectorRowsIn merges split 2+1 connector paragraphs and enforces default standalone icon row", async () => {
     const { clearCoalescedConnectorRowsIn, coalesceSplitConnectorRowsIn } = await import("./index");
 
     type FakeNode = {
       nodeType: number;
       tagName?: string;
+      className?: string;
       textContent?: string;
       attrs?: Record<string, string>;
       classes?: Set<string>;
       children?: FakeNode[];
       childNodes?: FakeNode[];
+      parentNode?: FakeNode | null;
+      ownerDocument?: { createElement: (tag: string) => FakeNode };
       previousSibling?: FakeNode | null;
       nextSibling?: FakeNode | null;
       getAttribute?: (k: string) => string | null;
@@ -559,6 +562,23 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
       classList?: { contains: (c: string) => boolean };
       matches?: (sel: string) => boolean;
       querySelectorAll?: (sel: string) => FakeNode[];
+      after?: (newNode: FakeNode) => void;
+      insertBefore?: (newNode: FakeNode, refNode: FakeNode | null) => FakeNode;
+      remove?: () => void;
+    };
+
+    const syncChildLinks = (parent: FakeNode) => {
+      const list = parent.childNodes ?? [];
+      for (let i = 0; i < list.length; i++) {
+        list[i].parentNode = parent;
+        list[i].previousSibling = i > 0 ? list[i - 1] : null;
+        list[i].nextSibling = i + 1 < list.length ? list[i + 1] : null;
+      }
+      parent.children = list.filter((n) => n.nodeType === 1);
+    };
+
+    const fakeDoc = {
+      createElement: (tag: string) => mkElem(tag),
     };
 
     const mkText = (text: string): FakeNode => ({ nodeType: 3, textContent: text });
@@ -568,12 +588,7 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     ): FakeNode => {
       const attrs: Record<string, string> = { ...(opts.attrs ?? {}) };
       const classes = new Set<string>(opts.classes ?? []);
-      const childNodes = opts.childNodes ?? [];
-      for (let i = 0; i < childNodes.length; i++) {
-        childNodes[i].previousSibling = i > 0 ? childNodes[i - 1] : null;
-        childNodes[i].nextSibling = i + 1 < childNodes.length ? childNodes[i + 1] : null;
-      }
-      const children = childNodes.filter((n) => n.nodeType === 1);
+      const childNodes = [...(opts.childNodes ?? [])];
       const walk = (n: FakeNode): FakeNode[] => {
         const out: FakeNode[] = [];
         for (const c of n.children ?? []) out.push(c, ...walk(c));
@@ -584,10 +599,19 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
         tagName: tag.toUpperCase(),
         attrs,
         classes,
-        children,
+        children: [],
         childNodes,
+        parentNode: null,
+        ownerDocument: fakeDoc,
+        set className(v: string) {
+          classes.clear();
+          for (const part of String(v ?? "").split(/\s+/).filter(Boolean)) classes.add(part);
+        },
+        get className() {
+          return Array.from(classes).join(" ");
+        },
         get textContent() {
-          return childNodes.map((c) => c.textContent ?? "").join("");
+          return (node.childNodes ?? []).map((c) => c.textContent ?? "").join("");
         },
         getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
         setAttribute: (k, v) => {
@@ -605,15 +629,41 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
           }
           return false;
         },
+        insertBefore: (newNode, refNode) => {
+          if (newNode.parentNode) newNode.remove?.();
+          const list = node.childNodes ?? [];
+          const idx = refNode ? list.indexOf(refNode) : -1;
+          if (idx >= 0) list.splice(idx, 0, newNode);
+          else list.push(newNode);
+          syncChildLinks(node);
+          return newNode;
+        },
+        after: (newNode) => {
+          const parent = node.parentNode;
+          if (!parent) return;
+          parent.insertBefore?.(newNode, node.nextSibling ?? null);
+        },
+        remove: () => {
+          const parent = node.parentNode;
+          if (!parent || !parent.childNodes) return;
+          const idx = parent.childNodes.indexOf(node);
+          if (idx >= 0) parent.childNodes.splice(idx, 1);
+          node.parentNode = null;
+          node.previousSibling = null;
+          node.nextSibling = null;
+          syncChildLinks(parent);
+        },
         querySelectorAll: (sel) => {
           const all = walk(node);
           if (sel === "br") return all.filter((x) => x.tagName === "BR");
           if (sel.includes("user-prompt-content")) return all.filter((x) => x.matches?.(sel));
           if (sel === "[data-ggpp-ci-row]") return all.filter((x) => x.hasAttribute?.("data-ggpp-ci-row"));
           if (sel === "[data-ggpp-ci-br-collapse]") return all.filter((x) => x.hasAttribute?.("data-ggpp-ci-br-collapse"));
+          if (sel === "[data-ggpp-ci-row-break]") return all.filter((x) => x.hasAttribute?.("data-ggpp-ci-row-break"));
           return [];
         },
       };
+      syncChildLinks(node);
       return node;
     };
 
@@ -629,9 +679,11 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
         childNodes: [mkText(`@${name}`)],
       });
 
-    // 1) Exact screenshot layout: <p>[Webcodex] [Mini Rdc]</p><p>[Ego(lite) MCP] 改用ego 来做测试/验收!</p>
+    // 1) Exact 2+1 layout: <p>[Webcodex] [Mini Rdc]</p><p>[Ego(lite) MCP] 改用ego 来做测试/验收!</p>
+    // Default standaloneRow=true puts all 3 icons on Row 1 and inserts exactly 1 row-break after [Ego(lite) MCP]
+    const egoChip1 = chip("Ego(lite) MCP");
     const pRow1 = mkElem("p", { childNodes: [chip("Webcodex"), mkText(" "), badge("Mini Rdc")] });
-    const pRow2 = mkElem("p", { childNodes: [chip("Ego(lite) MCP"), mkText(" 改用ego 来做测试/验收!")] });
+    const pRow2 = mkElem("p", { childNodes: [egoChip1, mkText(" 改用ego 来做测试/验收!")] });
     const promptContent1 = mkElem("div", {
       attrs: { "data-testid": "user-prompt-content" },
       childNodes: [pRow1, pRow2],
@@ -641,8 +693,28 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     coalesceSplitConnectorRowsIn(bubble1 as unknown as ParentNode);
     expect(pRow1.getAttribute?.("data-ggpp-ci-row")).toBe("cont");
     expect(pRow2.getAttribute?.("data-ggpp-ci-row")).toBe("join");
+    expect(pRow1.querySelectorAll?.("[data-ggpp-ci-row-break]").length).toBe(0);
+    expect(pRow2.querySelectorAll?.("[data-ggpp-ci-row-break]").length).toBe(1);
+    expect(egoChip1.nextSibling?.getAttribute?.("data-ggpp-ci-row-break")).toBe("1");
 
-    // 2) Three connector-only <p> blocks followed by a plain prose <p> block
+    // 1b) Single-<p> inline prompt: <p>[Webcodex] [Ego(lite) MCP] 观察结果: 有的和文字之间没有换行!</p>
+    const inlineEgo = chip("Ego(lite) MCP");
+    const inlineP = mkElem("p", {
+      childNodes: [chip("Webcodex"), mkText(" "), inlineEgo, mkText(" 观察结果: 有的和文字之间没有换行!")],
+    });
+    const inlineContent = mkElem("div", {
+      attrs: { "data-testid": "user-prompt-content" },
+      childNodes: [inlineP],
+    });
+    coalesceSplitConnectorRowsIn(inlineContent as unknown as ParentNode);
+    expect(inlineP.querySelectorAll?.("[data-ggpp-ci-row-break]").length).toBe(1);
+    expect(inlineEgo.nextSibling?.getAttribute?.("data-ggpp-ci-row-break")).toBe("1");
+
+    // Toggling standaloneRow=false removes the injected row-break while keeping multi-paragraph coalescing intact
+    coalesceSplitConnectorRowsIn(inlineContent as unknown as ParentNode, undefined, false);
+    expect(inlineP.querySelectorAll?.("[data-ggpp-ci-row-break]").length).toBe(0);
+
+    // 2) Three connector-only <p> blocks followed by a plain prose <p> block -> no extra break (zero double blank line)
     const c1 = mkElem("p", { childNodes: [chip("Webcodex")] });
     const c2 = mkElem("p", { childNodes: [badge("Mini Rdc")] });
     const c3 = mkElem("p", { childNodes: [chip("Ego(lite) MCP")] });
@@ -656,8 +728,9 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     expect(c2.getAttribute?.("data-ggpp-ci-row")).toBe("cont");
     expect(c3.getAttribute?.("data-ggpp-ci-row")).toBe("join");
     expect(proseP.getAttribute?.("data-ggpp-ci-row")).toBeNull();
+    expect(promptContent2.querySelectorAll?.("[data-ggpp-ci-row-break]").length).toBe(0);
 
-    // 3) <br> between connectors collapses while <br> before prose stays untouched
+    // 3) <br> between connectors collapses while <br> before prose stays untouched (and adds no duplicate break)
     const brBetween = mkElem("br");
     const brBeforeProse = mkElem("br");
     const singleP = mkElem("p", {
@@ -670,17 +743,20 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     coalesceSplitConnectorRowsIn(promptContent3 as unknown as ParentNode);
     expect(brBetween.getAttribute?.("data-ggpp-ci-br-collapse")).toBe("1");
     expect(brBeforeProse.getAttribute?.("data-ggpp-ci-br-collapse")).toBeNull();
+    expect(promptContent3.querySelectorAll?.("[data-ggpp-ci-row-break]").length).toBe(0);
 
-    // 4) Cleanup strips all attributes reversibly
+    // 4) Cleanup strips all attributes and injected row-break spans reversibly
     clearCoalescedConnectorRowsIn(bubble1 as unknown as ParentNode);
     clearCoalescedConnectorRowsIn(promptContent3 as unknown as ParentNode);
     expect(pRow1.getAttribute?.("data-ggpp-ci-row")).toBeNull();
     expect(pRow2.getAttribute?.("data-ggpp-ci-row")).toBeNull();
+    expect(pRow2.querySelectorAll?.("[data-ggpp-ci-row-break]").length).toBe(0);
     expect(brBetween.getAttribute?.("data-ggpp-ci-br-collapse")).toBeNull();
 
     // 5) Shared data-mention-tool-name values never overwrite distinct human-readable chip labels
     const ciSrc = readFileSync(resolve(import.meta.dir, "index.ts"), "utf8");
     expect(ciSrc).toContain("const hasDistinctRawName = Boolean(rawChipName && !MACHINE_TOOL_ID_RE.test(rawChipName));");
     expect(ciSrc).toContain("const hasDistinctClean = Boolean(clean && !MACHINE_TOOL_ID_RE.test(clean));");
+    expect(ciSrc).toContain("standaloneRow:");
   });
 });

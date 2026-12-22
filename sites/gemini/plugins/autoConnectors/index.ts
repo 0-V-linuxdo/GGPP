@@ -232,7 +232,6 @@ export function formatMessageWithConnectors(
   const list = normalizeConnectorList(connectors);
   if (!list.length) return rawText;
   const missing = list.filter((c) => !hasConnectorMention(rawText, c, existingChips));
-  if (!missing.length) return rawText;
 
   const knownPool = normalizeConnectorList([
     ...list,
@@ -244,11 +243,12 @@ export function formatMessageWithConnectors(
   if (lead.leadingMentions.length > 0) {
     const headerMentions = normalizeConnectorList([...missing, ...lead.leadingMentions]);
     const header = headerMentions.map((c) => `@${c}`).join(" ");
-    if (!lead.body.trim()) return header;
-    const sep = lead.trailingSep.includes("\n") ? "\n" : " ";
-    return `${header}${sep}${lead.body}`;
+    const cleanBody = lead.body.replace(/^[ \t]+/, "");
+    if (!cleanBody.trim()) return missing.length ? header : rawText;
+    return `${header}\n${cleanBody}`;
   }
 
+  if (!missing.length) return rawText;
   const prefix = missing.map((c) => `@${c}`).join(" ");
   if (!rawText.trim()) return prefix;
   return `${prefix}\n${rawText}`;
@@ -397,8 +397,8 @@ export async function bindLexicalConnectors({
   const targetChips = rebindLeadingExistingChips
     ? normalizeConnectorList([...missing, ...lead.leadingMentions])
     : normalizeConnectorList(missing);
-  const bodyToAppend = rebindLeadingExistingChips ? lead.body : raw;
-  const useNewlineBeforeBody = rebindLeadingExistingChips && lead.trailingSep.includes("\n");
+  const rawBodyToAppend = rebindLeadingExistingChips ? lead.body : raw;
+  const bodyToAppend = rawBodyToAppend.replace(/^[ \t]+/, "");
 
   if (!preserveExistingChips) {
     await clearEditor();
@@ -462,16 +462,12 @@ export async function bindLexicalConnectors({
       const textBeforeAppend = normEditorText(gemini.editorText());
       const hasBodyAppended = () => {
         const cur = normEditorText(gemini.editorText());
-        return cur !== textBeforeAppend && cur.includes(expectedBody);
+        if (cur === textBeforeAppend || !cur.includes(expectedBody)) return false;
+        const paraCount = editor.querySelectorAll?.("p")?.length ?? 0;
+        return cur.includes(`\n${expectedBody}`) || paraCount >= 2;
       };
       if (!hasBodyAppended() && (!normEditorText(gemini.editorText()).includes(expectedBody) || rebindLeadingExistingChips)) {
-        const curRawText = editor.textContent ?? gemini.editorText();
-        const sep = useNewlineBeforeBody
-          ? "\n"
-          : !curRawText || /\s$/.test(curRawText)
-            ? ""
-            : " ";
-        const suffix = `${sep}${bodyToAppend}`;
+        const suffix = `\n${bodyToAppend}`;
         gemini.setEditorText(suffix, true);
         const okAppend = await waitUntil(hasBodyAppended, 450, 30);
         if (!okAppend && !hasBodyAppended()) {

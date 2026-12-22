@@ -41,6 +41,7 @@ const CARD_ICON_CLASS = "ggpp-ci-card-icon";
 const CARD_TITLE_CLASS = "ggpp-ci-card-title";
 const CARD_NATIVE_LOGO_HIDDEN_CLASS = "ggpp-ci-card-native-logo-hidden";
 const COMPACT_ROOT_CLASS = "ggpp-ci-compact";
+const STANDALONE_ROW_ROOT_CLASS = "ggpp-ci-standalone-row";
 const ADAPTIVE_CLASS = "ggpp-ci-icon-adaptive";
 const NATIVE_CHIP_SEL =
   "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip";
@@ -66,29 +67,48 @@ const DEFAULT_USER_TEXT_SEL =
   ":is([data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], .query-text)";
 const COALESCED_ROW_ATTR = "data-ggpp-ci-row";
 const COLLAPSED_BR_ATTR = "data-ggpp-ci-br-collapse";
+const ROW_BREAK_CLASS = "ggpp-ci-row-break";
+const ROW_BREAK_ATTR = "data-ggpp-ci-row-break";
+const ROW_BREAK_TRIM_SPACE_ATTR = "data-ggpp-ci-trim-space";
+
+function isRowBreakElement(el: Element | null | undefined): boolean {
+  if (!el) return false;
+  return Boolean(el.classList?.contains(ROW_BREAK_CLASS) || el.hasAttribute?.(ROW_BREAK_ATTR));
+}
 
 function isConnectorDisplayElement(el: Element): boolean {
-  if (!el) return false;
+  if (!el || isRowBreakElement(el)) return false;
   if (el.classList?.contains(BADGE_CLASS) || el.classList?.contains(CHIP_ENHANCED_CLASS)) return true;
   return Boolean(el.matches?.(NATIVE_CHIP_SEL));
 }
 
-function collectBlockInlineItems(block: Element): Array<"connector" | "other"> {
-  const items: Array<"connector" | "other"> = [];
+type InlineBlockToken =
+  | { kind: "connector"; el: Element }
+  | { kind: "br"; el: Element }
+  | { kind: "other"; node: Node };
+
+function collectBlockInlineTokens(block: Element): InlineBlockToken[] {
+  const tokens: InlineBlockToken[] = [];
   const walk = (parent: Node) => {
     for (const child of Array.from(parent.childNodes ?? [])) {
       if (child.nodeType === 3) {
-        if ((child.textContent ?? "").trim()) items.push("other");
+        if ((child.textContent ?? "").trim()) tokens.push({ kind: "other", node: child });
         continue;
       }
       if (child.nodeType !== 1) continue;
       const cEl = child as Element;
+      if (isRowBreakElement(cEl)) continue;
       if (isConnectorDisplayElement(cEl)) {
-        items.push("connector");
+        tokens.push({ kind: "connector", el: cEl });
         continue;
       }
       const tag = (cEl.tagName ?? "").toUpperCase();
-      if (tag === "BR") continue;
+      if (tag === "BR") {
+        if (cEl.getAttribute?.(COLLAPSED_BR_ATTR) !== "1") {
+          tokens.push({ kind: "br", el: cEl });
+        }
+        continue;
+      }
       if (
         tag === "CODE" ||
         tag === "PRE" ||
@@ -99,37 +119,130 @@ function collectBlockInlineItems(block: Element): Array<"connector" | "other"> {
         tag === "OL" ||
         tag === "BLOCKQUOTE"
       ) {
-        items.push("other");
+        tokens.push({ kind: "other", node: cEl });
         continue;
       }
-      const beforeLen = items.length;
+      const beforeLen = tokens.length;
       walk(cEl);
-      if (items.length === beforeLen && (cEl.textContent ?? "").trim()) {
-        items.push("other");
+      if (tokens.length === beforeLen && (cEl.textContent ?? "").trim()) {
+        tokens.push({ kind: "other", node: cEl });
       }
     }
   };
   walk(block);
-  return items;
+  return tokens;
 }
 
 function classifyUserPromptBlock(block: Element): "only" | "lead" | "plain" {
-  const items = collectBlockInlineItems(block);
+  const items = collectBlockInlineTokens(block).filter((t) => t.kind !== "br");
   if (!items.length) return "plain";
-  if (items.every((k) => k === "connector")) return "only";
-  if (items[0] === "connector") return "lead";
+  if (items.every((t) => t.kind === "connector")) return "only";
+  if (items[0].kind === "connector") return "lead";
   return "plain";
+}
+
+function inspectLeadingConnectorRun(block: Element): {
+  lastConnector: Element | null;
+  leadCount: number;
+  hasTrailingContent: boolean;
+  nextIsNativeBreak: boolean;
+} {
+  const tokens = collectBlockInlineTokens(block);
+  let leadCount = 0;
+  let lastConnector: Element | null = null;
+  while (leadCount < tokens.length && tokens[leadCount].kind === "connector") {
+    lastConnector = (tokens[leadCount] as { kind: "connector"; el: Element }).el;
+    leadCount++;
+  }
+  if (!leadCount || !lastConnector) {
+    return { lastConnector: null, leadCount: 0, hasTrailingContent: false, nextIsNativeBreak: false };
+  }
+  const rest = tokens.slice(leadCount);
+  const hasTrailingContent = rest.some((t) => t.kind === "other");
+  const nextIsNativeBreak = rest[0]?.kind === "br";
+  return { lastConnector, leadCount, hasTrailingContent, nextIsNativeBreak };
+}
+
+function createStandaloneRowBreakNode(anchor: Element): HTMLElement | null {
+  const doc =
+    (anchor as HTMLElement).ownerDocument ??
+    (typeof document !== "undefined" ? document : null);
+  if (!doc || typeof doc.createElement !== "function") return null;
+  const span = doc.createElement("span");
+  span.className = ROW_BREAK_CLASS;
+  span.setAttribute(ROW_BREAK_ATTR, "1");
+  span.setAttribute("data-ggpp-own", "1");
+  span.setAttribute("aria-hidden", "true");
+  return span;
+}
+
+function clearStandaloneBreaksInBlock(block: ParentNode): void {
+  const breaks = Array.from(block.querySelectorAll?.(`[${ROW_BREAK_ATTR}]`) ?? []);
+  for (const brk of breaks) {
+    (brk as HTMLElement).remove?.();
+  }
+}
+
+function syncStandaloneBreakInBlock(block: Element, shouldBreak: boolean): void {
+  if (!shouldBreak) {
+    clearStandaloneBreaksInBlock(block);
+    return;
+  }
+  const info = inspectLeadingConnectorRun(block);
+  if (!info.lastConnector || !info.hasTrailingContent || info.nextIsNativeBreak) {
+    clearStandaloneBreaksInBlock(block);
+    return;
+  }
+  const anchor = info.lastConnector;
+  const syncTrimAttr = (brkEl: Element) => {
+    const afterBrk = brkEl.nextSibling;
+    const hasLeadAsciiSpace =
+      afterBrk?.nodeType === 3 && /^[ \t]/.test(afterBrk.textContent ?? "");
+    if (hasLeadAsciiSpace) {
+      if (brkEl.getAttribute(ROW_BREAK_TRIM_SPACE_ATTR) !== "1") {
+        brkEl.setAttribute(ROW_BREAK_TRIM_SPACE_ATTR, "1");
+      }
+    } else if (brkEl.hasAttribute?.(ROW_BREAK_TRIM_SPACE_ATTR)) {
+      brkEl.removeAttribute(ROW_BREAK_TRIM_SPACE_ATTR);
+    }
+  };
+  const nextSib = anchor.nextSibling as Element | null;
+  if (nextSib && nextSib.nodeType === 1 && isRowBreakElement(nextSib)) {
+    const allBreaks = Array.from(block.querySelectorAll?.(`[${ROW_BREAK_ATTR}]`) ?? []);
+    for (const brk of allBreaks) {
+      if (brk !== nextSib) (brk as HTMLElement).remove?.();
+    }
+    syncTrimAttr(nextSib);
+    return;
+  }
+  clearStandaloneBreaksInBlock(block);
+  const breakEl = createStandaloneRowBreakNode(anchor);
+  if (!breakEl) return;
+  if (typeof (anchor as HTMLElement).after === "function") {
+    (anchor as HTMLElement).after(breakEl);
+  } else if (anchor.parentNode) {
+    anchor.parentNode.insertBefore(breakEl, anchor.nextSibling);
+  }
+  syncTrimAttr(breakEl);
 }
 
 function collapseConnectorLineBreaksIn(container: ParentNode): void {
   const brs = Array.from(container.querySelectorAll?.<HTMLElement>("br") ?? []);
   for (const br of brs) {
     let prev: Node | null = br.previousSibling;
-    while (prev && prev.nodeType === 3 && !(prev.textContent ?? "").trim()) {
+    while (
+      prev &&
+      ((prev.nodeType === 3 && !(prev.textContent ?? "").trim()) ||
+        (prev.nodeType === 1 && isRowBreakElement(prev as Element)))
+    ) {
       prev = prev.previousSibling;
     }
     let next: Node | null = br.nextSibling;
-    while (next && next.nodeType === 3 && !(next.textContent ?? "").trim()) {
+    while (
+      next &&
+      ((next.nodeType === 3 && !(next.textContent ?? "").trim()) ||
+        (next.nodeType === 1 && isRowBreakElement(next as Element)))
+    ) {
       next = next.nextSibling;
     }
     const betweenConnectors =
@@ -149,12 +262,13 @@ function collapseConnectorLineBreaksIn(container: ParentNode): void {
 
 /**
  * Coalesce split leading `@Connector` rows inside sent user-prompt bubbles without reparenting
- * React 19 DOM nodes (using reversible `data-ggpp-ci-row="cont" | "join"` attributes on `<p>`/`<div>`
- * blocks and `data-ggpp-ci-br-collapse="1"` on `<br>` between connector badges/chips).
+ * React 19 DOM nodes, and (by default when `standaloneRow` is true) place the leading connector
+ * icon row on its own standalone top line above the message text.
  */
 export function coalesceSplitConnectorRowsIn(
   root: ParentNode,
   userTextSel: string = DEFAULT_USER_TEXT_SEL,
+  standaloneRow = true,
 ): void {
   if (!root) return;
   const rootEl = root as Element;
@@ -172,7 +286,10 @@ export function coalesceSplitConnectorRowsIn(
       const tag = (el.tagName ?? "").toUpperCase();
       return tag === "P" || tag === "DIV";
     });
-    if (!blocks.length) continue;
+    if (!blocks.length) {
+      syncStandaloneBreakInBlock(container, standaloneRow);
+      continue;
+    }
 
     const kinds = blocks.map((b) => classifyUserPromptBlock(b));
     const desired = new Array<"" | "cont" | "join">(blocks.length).fill("");
@@ -192,6 +309,29 @@ export function coalesceSplitConnectorRowsIn(
         blocks[i].removeAttribute(COALESCED_ROW_ATTR);
       }
     }
+
+    let breakBlockIdx = -1;
+    if (standaloneRow) {
+      let leadRunEnd = 0;
+      while (leadRunEnd < blocks.length && kinds[leadRunEnd] === "only") {
+        leadRunEnd++;
+      }
+      if (leadRunEnd < blocks.length && kinds[leadRunEnd] === "lead") {
+        const info = inspectLeadingConnectorRun(blocks[leadRunEnd]);
+        const isItemizedConnectorList =
+          leadRunEnd === 0 &&
+          blocks.length >= 2 &&
+          kinds[1] === "lead" &&
+          info.leadCount === 1;
+        if (!isItemizedConnectorList && info.lastConnector && info.hasTrailingContent && !info.nextIsNativeBreak) {
+          breakBlockIdx = leadRunEnd;
+        }
+      }
+    }
+
+    for (let i = 0; i < blocks.length; i++) {
+      syncStandaloneBreakInBlock(blocks[i], i === breakBlockIdx);
+    }
   }
 }
 
@@ -199,6 +339,7 @@ export function clearCoalescedConnectorRowsIn(root: ParentNode = document): void
   if (!root || typeof root.querySelectorAll !== "function") return;
   root.querySelectorAll(`[${COALESCED_ROW_ATTR}]`).forEach((el) => el.removeAttribute(COALESCED_ROW_ATTR));
   root.querySelectorAll(`[${COLLAPSED_BR_ATTR}]`).forEach((el) => el.removeAttribute(COLLAPSED_BR_ATTR));
+  root.querySelectorAll(`[${ROW_BREAK_ATTR}]`).forEach((el) => (el as HTMLElement).remove?.());
 }
 
 export function extractNativeCardTitleText(el: Element): string {
@@ -548,6 +689,13 @@ export default definePlugin({
         "Show icon-only pills with the full connector name on hover. Turn off to also show the connector label.",
       default: true,
     },
+    standaloneRow: {
+      type: "boolean",
+      label: "Standalone connector icon row",
+      description:
+        "Place leading connector icons on their own top line above the message text.",
+      default: true,
+    },
     replaceInMessages: {
       type: "boolean",
       label: "Replace @mentions in messages",
@@ -738,6 +886,21 @@ export default definePlugin({
       }
       :is([data-testid="user-prompt-content"], [data-test-id="user-prompt-content"], .query-text) br[${COLLAPSED_BR_ATTR}="1"] {
         display: none !important;
+      }
+      .${ROW_BREAK_CLASS} {
+        display: none;
+        user-select: none;
+        pointer-events: none;
+      }
+      html.${STANDALONE_ROW_ROOT_CLASS} .${ROW_BREAK_CLASS} {
+        display: inline;
+      }
+      html.${STANDALONE_ROW_ROOT_CLASS} .${ROW_BREAK_CLASS}[${ROW_BREAK_TRIM_SPACE_ATTR}="1"] {
+        margin-inline-end: -0.26em;
+      }
+      html.${STANDALONE_ROW_ROOT_CLASS} .${ROW_BREAK_CLASS}::before {
+        content: "\\A";
+        white-space: pre;
       }
     `);
 
@@ -1337,7 +1500,7 @@ export default definePlugin({
         if (ctx.settings.replaceInMessages !== false) transformUserQuery(q);
         if (ctx.settings.enhanceConnectorChips !== false) enhanceChipsIn(q);
         if (ctx.settings.replaceInMessages !== false || ctx.settings.enhanceConnectorChips !== false) {
-          coalesceSplitConnectorRowsIn(q, gemini.SEL.userText);
+          coalesceSplitConnectorRowsIn(q, gemini.SEL.userText, ctx.settings.standaloneRow !== false);
         }
       });
     };
@@ -1356,8 +1519,9 @@ export default definePlugin({
               enhanceConfirmationCardsIn(document);
             }
             if (ctx.settings.replaceInMessages !== false || ctx.settings.enhanceConnectorChips !== false) {
+              const standalone = ctx.settings.standaloneRow !== false;
               for (const q of gemini.qa(gemini.SEL.userQuery)) {
-                coalesceSplitConnectorRowsIn(q, gemini.SEL.userText);
+                coalesceSplitConnectorRowsIn(q, gemini.SEL.userText, standalone);
               }
             } else {
               clearCoalescedConnectorRowsIn(document);
@@ -1371,7 +1535,9 @@ export default definePlugin({
 
     const applySettings = () => {
       const compact = ctx.settings.compactMode !== false;
+      const standaloneRow = ctx.settings.standaloneRow !== false;
       document.documentElement.classList.toggle(COMPACT_ROOT_CLASS, compact);
+      document.documentElement.classList.toggle(STANDALONE_ROW_ROOT_CLASS, standaloneRow);
       if (ctx.settings.replaceInMessages === false) {
         restoreBadges();
       }
@@ -1512,7 +1678,9 @@ export default definePlugin({
             el.classList?.contains(BADGE_CLASS) ||
             el.classList?.contains(CHIP_ICON_CLASS) ||
             el.classList?.contains(CHIP_NATIVE_CLASS) ||
-            el.classList?.contains(CARD_ICON_CLASS)
+            el.classList?.contains(CARD_ICON_CLASS) ||
+            el.classList?.contains(ROW_BREAK_CLASS) ||
+            el.hasAttribute?.("data-ggpp-own")
           ) {
             continue;
           }
@@ -1600,6 +1768,7 @@ export default definePlugin({
         saveNativeTimer = null;
       }
       document.documentElement.classList.remove(COMPACT_ROOT_CLASS);
+      document.documentElement.classList.remove(STANDALONE_ROW_ROOT_CLASS);
       clearCoalescedConnectorRowsIn(document);
       restoreBadges();
       restoreChips();

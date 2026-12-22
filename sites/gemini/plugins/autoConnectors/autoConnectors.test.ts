@@ -39,12 +39,15 @@ describe("autoConnectors helpers", () => {
     expect(hasConnectorMention("please check @Mini Rdc", "Mini Rdc")).toBe(true);
   });
 
-  test("formatMessageWithConnectors prepends only missing connectors and coalesces leading @Connector mentions onto line 1", () => {
+  test("formatMessageWithConnectors prepends missing connectors and places leading @Connector icons on their own standalone top row", () => {
     expect(formatMessageWithConnectors("fix the bug", ["Webcodex", "Mini Rdc"])).toBe(
       "@Webcodex @Mini Rdc\nfix the bug",
     );
     expect(formatMessageWithConnectors("@Webcodex fix the bug", ["Webcodex", "Mini Rdc"])).toBe(
-      "@Mini Rdc @Webcodex fix the bug",
+      "@Mini Rdc @Webcodex\nfix the bug",
+    );
+    expect(formatMessageWithConnectors("@Webcodex fix the bug", ["Webcodex"])).toBe(
+      "@Webcodex\nfix the bug",
     );
     expect(
       formatMessageWithConnectors(
@@ -53,7 +56,7 @@ describe("autoConnectors helpers", () => {
         [],
         ["Ego(lite) MCP"],
       ),
-    ).toBe("@Webcodex @Mini Rdc @Ego(lite) MCP 改用ego 来做测试/验收!");
+    ).toBe("@Webcodex @Mini Rdc @Ego(lite) MCP\n改用ego 来做测试/验收!");
     expect(
       formatMessageWithConnectors(
         "@Ego(lite) MCP\n改用ego 来做测试/验收!",
@@ -69,6 +72,8 @@ describe("autoConnectors helpers", () => {
       trailingSep: " ",
       body: "改用ego",
     });
+    expect(formatMessageWithConnectors("@Webcodex", ["Webcodex"])).toBe("@Webcodex");
+    expect(formatMessageWithConnectors("请用 @Webcodex 检查", ["Webcodex"])).toBe("请用 @Webcodex 检查");
     expect(formatMessageWithConnectors("fix the bug", ["Webcodex"], ["Webcodex"])).toBe("fix the bug");
     expect(formatMessageWithConnectors("fix the bug", [])).toBe("fix the bug");
   });
@@ -930,7 +935,7 @@ describe("autoConnectors Island UI mention chip extraction", () => {
 
     expect(res).toEqual({ usedChips: true, boundCount: 3 });
     expect(readEditorChipNames(editor)).toEqual(["Webcodex", "Mini Rdc", "Ego(lite) MCP"]);
-    expect(editorText).toBe("@Webcodex @Mini Rdc @Ego(lite) MCP 改用ego 来做测试/验收!");
+    expect(editorText).toBe("@Webcodex @Mini Rdc @Ego(lite) MCP \n改用ego 来做测试/验收!");
     expect(editorText).not.toContain("\n@Ego(lite) MCP");
   });
 });
