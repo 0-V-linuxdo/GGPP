@@ -6,7 +6,7 @@ export const CLEANER_PROMO_ATTR = "data-ggpp-cleaner-promo";
 export const CLEANER_LOCKED_MODEL_ATTR = "data-ggpp-cleaner-locked-model";
 
 const SAFE_CONTAINER_GUARD =
-  ":not(:is(user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-header-mode])):not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response']))";
+  ":not(:is(user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-header-mode], chat-spark-toggle, [role='tablist'], [role='tab'])):not(:has(.ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], chat-spark-toggle, [role='tablist'], [role='tab'], [data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], user-query, [data-test-id='user-query'], [data-testid='user-query'], model-response, [data-test-id='model-response'], [data-testid='model-response']))";
 
 const RULES = {
   hideUpgrade: [
@@ -66,7 +66,7 @@ const MODEL_ITEM_SEL = "[role='menuitemradio'], [role='menuitem'], [data-test-id
 const ISLAND_HOME_ROOT_SEL = "[data-chat-island-root], [data-chat-container]";
 const TURN_SEL = "[data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'], user-query, model-response";
 const PROTECTED_DESCENDANT_SEL =
-  ".ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], [data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'], user-query, model-response";
+  ".ggpp-greeting, [data-chat-composer-dock], input-container, [data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button'], chat-spark-toggle, [role='tablist'], [role='tab'], [data-test-id='user-query'], [data-testid='user-query'], [data-test-id='model-response'], [data-testid='model-response'], user-query, model-response";
 
 const PROMO_TESTID_RE = /(?:promo|announcement|whats[-_]?new|new[-_]?model[-_]?promo|zero[-_]?state[-_]?promo|home[-_]?promo|upsell|upgrade[-_]?banner)/i;
 const PROMO_CTA_RE = /\b(?:let'?s\s+go|try\s+now|try\s+gemini|get\s+started|upgrade|learn\s+more)\b|立即體?驗|立即体验|開始使用|开始使用|升級|升级/i;

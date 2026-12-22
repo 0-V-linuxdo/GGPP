@@ -29,8 +29,14 @@ describe("slimScrollbar plugin", () => {
     expect(cssAll).toContain("width: 7px !important;");
     expect(cssAll).toContain("border: 2px solid transparent !important;");
     expect(cssAll).toContain("margin-inline-start: auto !important;");
-    expect(cssAll).toContain("@supports selector(::-webkit-scrollbar)");
     expect(cssAll).toContain("html:not(.base-ui-disable-scrollbar)");
+    // Never uses bare [data-orientation="..."] > [data-orientation="..."] which collides with Base UI Tabs (Chat | Task),
+    // and never forces scrollbar-width: auto !important onto StyleX scrollbar-width: none containers
+    expect(cssAll).not.toContain('[data-orientation="horizontal"]:has(> [data-orientation="horizontal"])');
+    expect(cssAll).not.toContain('[data-orientation="vertical"]:has(> [data-orientation="vertical"])');
+    expect(cssAll).not.toContain("scrollbar-width: auto !important;");
+    expect(cssAll).toContain(":not([role]):not([data-activation-direction])");
+    expect(cssAll).toContain(":not([role]):only-child:empty");
     // Excludes hidden scrollbars (.base-ui-disable-scrollbar, .ggpp-cats, .ggpp-ct-stack, .ggpp-rt-panel) while slimming #ggpp-layer modals
     expect(cssAll).toContain(":not(.base-ui-disable-scrollbar)");
     expect(cssAll).not.toContain(":not(#ggpp-layer)");

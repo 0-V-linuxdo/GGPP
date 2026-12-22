@@ -259,17 +259,17 @@
 }
 .ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }
 .ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
-:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has([data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) .ggpp-sidenav-settings {
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has(> [data-collapsed="true"], [data-test-id="side-nav"][data-collapsed="true"], [data-testid="side-nav"][data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) .ggpp-sidenav-settings {
   width: 36px;
   height: 36px;
 }
-:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has([data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) nav:has(+ div :is([data-test-id="settings-and-help-button"], [data-testid="settings-and-help-button"], .ggpp-sidenav-settings)) {
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has(> [data-collapsed="true"], [data-test-id="side-nav"][data-collapsed="true"], [data-testid="side-nav"][data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) nav:has(+ div :is([data-test-id="settings-and-help-button"], [data-testid="settings-and-help-button"], .ggpp-sidenav-settings)) {
   padding-bottom: 0 !important;
 }
-:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has([data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) nav:has(+ div :is([data-test-id="settings-and-help-button"], [data-testid="settings-and-help-button"], .ggpp-sidenav-settings)) .base-ui-disable-scrollbar {
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has(> [data-collapsed="true"], [data-test-id="side-nav"][data-collapsed="true"], [data-testid="side-nav"][data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) nav:has(+ div :is([data-test-id="settings-and-help-button"], [data-testid="settings-and-help-button"], .ggpp-sidenav-settings)) .base-ui-disable-scrollbar {
   --lumi-scroll-scrim-size: 8px !important;
 }
-:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has([data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) nav + div:has(:is([data-test-id="settings-and-help-button"], [data-testid="settings-and-help-button"], .ggpp-sidenav-settings)) {
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has(> [data-collapsed="true"], [data-test-id="side-nav"][data-collapsed="true"], [data-testid="side-nav"][data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) nav + div:has(:is([data-test-id="settings-and-help-button"], [data-testid="settings-and-help-button"], .ggpp-sidenav-settings)) {
   padding-top: 2px !important;
   padding-bottom: 6px !important;
   min-height: 0 !important;

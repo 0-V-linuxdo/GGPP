@@ -183,6 +183,6 @@ describe("placeSidenavSettingsEntry", () => {
     expect(css).toContain("--lumi-scroll-scrim-size: 8px !important;");
     expect(css).toContain("padding-top: 2px !important;");
     expect(css).toContain("min-height: 0 !important;");
-    expect(css).toContain(":not(:has([data-collapsed=\"true\"], [data-ggpp-sidenav-collapsed=\"1\"]))");
+    expect(css).toContain(':not(:has(> [data-collapsed="true"], [data-test-id="side-nav"][data-collapsed="true"]');
   });
 });
