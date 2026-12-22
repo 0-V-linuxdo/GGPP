@@ -14,6 +14,7 @@ import autoConnectorsPlugin, {
   readEditorChipNames,
   reorderConnectorItems,
   resolveOrderedConnectorOptions,
+  splitLeadingConnectorMentions,
 } from "./index";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -30,18 +31,44 @@ describe("autoConnectors helpers", () => {
   test("hasConnectorMention detects existing inline mentions and chip names case-insensitively", () => {
     expect(hasConnectorMention("@Webcodex please check", "Webcodex")).toBe(true);
     expect(hasConnectorMention("please check @webcodex!", "Webcodex")).toBe(true);
+    expect(hasConnectorMention("@Webcodex改用ego", "Webcodex")).toBe(true);
+    expect(hasConnectorMention("foo@gmail.com @gmail.com", "Gmail")).toBe(false);
+    expect(hasConnectorMention("@Ego(lite) MCP", "Ego")).toBe(false);
     expect(hasConnectorMention("please check Webcodex", "Webcodex")).toBe(false);
     expect(hasConnectorMention("please check", "Webcodex", ["webcodex"])).toBe(true);
     expect(hasConnectorMention("please check @Mini Rdc", "Mini Rdc")).toBe(true);
   });
 
-  test("formatMessageWithConnectors prepends only missing connectors and keeps message intact", () => {
+  test("formatMessageWithConnectors prepends only missing connectors and coalesces leading @Connector mentions onto line 1", () => {
     expect(formatMessageWithConnectors("fix the bug", ["Webcodex", "Mini Rdc"])).toBe(
       "@Webcodex @Mini Rdc\nfix the bug",
     );
     expect(formatMessageWithConnectors("@Webcodex fix the bug", ["Webcodex", "Mini Rdc"])).toBe(
-      "@Mini Rdc\n@Webcodex fix the bug",
+      "@Mini Rdc @Webcodex fix the bug",
     );
+    expect(
+      formatMessageWithConnectors(
+        "@Ego(lite) MCP 改用ego 来做测试/验收!",
+        ["Webcodex", "Mini Rdc"],
+        [],
+        ["Ego(lite) MCP"],
+      ),
+    ).toBe("@Webcodex @Mini Rdc @Ego(lite) MCP 改用ego 来做测试/验收!");
+    expect(
+      formatMessageWithConnectors(
+        "@Ego(lite) MCP\n改用ego 来做测试/验收!",
+        ["Webcodex", "Mini Rdc"],
+        [],
+        ["Ego(lite) MCP"],
+      ),
+    ).toBe("@Webcodex @Mini Rdc @Ego(lite) MCP\n改用ego 来做测试/验收!");
+    expect(
+      splitLeadingConnectorMentions("@Webcodex\n@Ego(lite) MCP 改用ego", ["Webcodex", "Ego(lite) MCP"]),
+    ).toEqual({
+      leadingMentions: ["Webcodex", "Ego(lite) MCP"],
+      trailingSep: " ",
+      body: "改用ego",
+    });
     expect(formatMessageWithConnectors("fix the bug", ["Webcodex"], ["Webcodex"])).toBe("fix the bug");
     expect(formatMessageWithConnectors("fix the bug", [])).toBe("fix the bug");
   });
@@ -817,5 +844,93 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(acSrc).toContain("ggpp-ac-hover-preview");
     expect(acSrc).toContain("usesOwnTooltip: () => selectedFor(keyFor()).length > 0");
     expect(acSrc).toContain(':root[data-ggpp-theme="dark"] .ggpp-ac-option-icon img.ggpp-ci-icon-adaptive');
+  });
+
+  test("bindLexicalConnectors rebinds leading existingChips onto row 1 before body instead of splitting into 2+1 connector rows", async () => {
+    let editorText = "@Ego(lite) MCP 改用ego 来做测试/验收!";
+    let popupOpen = false;
+    let chips: Array<{ textContent: string; getAttribute: (n: string) => string | null; querySelector: () => null }> = [
+      {
+        textContent: "Ego(lite) MCP",
+        getAttribute: (n: string) => (n === "data-at-mention-chip" ? "true" : null),
+        querySelector: () => null,
+      },
+    ];
+
+    const makeMenuBtn = (label: string) => ({
+      tagName: "BUTTON",
+      className: "",
+      classList: { contains: () => false },
+      textContent: label,
+      disabled: false,
+      getAttribute: (n: string) => (n === "aria-label" ? label : null),
+      closest: () => null,
+      querySelector: () => null,
+      click() {
+        chips.push({
+          textContent: label,
+          getAttribute: (n: string) => (n === "data-at-mention-chip" ? "true" : null),
+          querySelector: () => null,
+        });
+        editorText = `${chips.map((c) => `@${c.textContent}`).join(" ")} `;
+        popupOpen = false;
+      },
+    });
+
+    const popup = {
+      tagName: "DIV",
+      id: "at-mentions-v2-panel",
+      className: "",
+      textContent: "Connectors Webcodex Mini Rdc Ego(lite) MCP",
+      getAttribute: () => null,
+      closest: (sel: string) => (sel.includes("#at-mentions-v2-panel") ? {} : null),
+      querySelector: () => null,
+      querySelectorAll: () => [makeMenuBtn("Webcodex"), makeMenuBtn("Mini Rdc"), makeMenuBtn("Ego(lite) MCP")],
+    };
+
+    const root = {
+      querySelectorAll: () => (popupOpen ? [popup] : []),
+    } as unknown as ParentNode;
+
+    const editor = {
+      get textContent() {
+        return editorText;
+      },
+      querySelector: () => (chips.length > 0 ? chips[0] : null),
+      querySelectorAll: () => chips,
+      dispatchEvent: () => true,
+    } as unknown as HTMLElement;
+
+    const gemini = {
+      editorText: () => editorText,
+      setEditorText(text: string, append?: boolean, opts?: { skipPaste?: boolean }) {
+        if (!text && !append) {
+          editorText = "";
+          chips = [];
+          popupOpen = false;
+          return true;
+        }
+        editorText = append ? `${editorText}${text}` : text;
+        if (text.includes("@") && opts?.skipPaste) popupOpen = true;
+        return true;
+      },
+    };
+
+    const res = await bindLexicalConnectors({
+      editor,
+      raw: "@Ego(lite) MCP 改用ego 来做测试/验收!",
+      missing: ["Webcodex", "Mini Rdc"],
+      existingChips: ["Ego(lite) MCP"],
+      knownConnectors: ["Webcodex", "Mini Rdc", "Ego(lite) MCP"],
+      gemini,
+      root,
+      checkVisible: () => true,
+      sleepFn: async () => {},
+    });
+
+    expect(res).toEqual({ usedChips: true, boundCount: 3 });
+    expect(readEditorChipNames(editor)).toEqual(["Webcodex", "Mini Rdc", "Ego(lite) MCP"]);
+    expect(editorText).toBe("@Webcodex @Mini Rdc @Ego(lite) MCP 改用ego 来做测试/验收!");
+    expect(editorText).not.toContain("\n@Ego(lite) MCP");
   });
 });

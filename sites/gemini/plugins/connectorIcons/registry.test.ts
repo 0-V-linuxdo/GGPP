@@ -538,4 +538,149 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     expect(targetEn?.titleEl).toBe(enH2);
     expect(targetEn?.connectorName).toBe("Webcodex");
   });
+
+  test("coalesceSplitConnectorRowsIn merges split 2+1 connector paragraphs onto one row without reparenting React DOM", async () => {
+    const { clearCoalescedConnectorRowsIn, coalesceSplitConnectorRowsIn } = await import("./index");
+
+    type FakeNode = {
+      nodeType: number;
+      tagName?: string;
+      textContent?: string;
+      attrs?: Record<string, string>;
+      classes?: Set<string>;
+      children?: FakeNode[];
+      childNodes?: FakeNode[];
+      previousSibling?: FakeNode | null;
+      nextSibling?: FakeNode | null;
+      getAttribute?: (k: string) => string | null;
+      setAttribute?: (k: string, v: string) => void;
+      removeAttribute?: (k: string) => void;
+      hasAttribute?: (k: string) => boolean;
+      classList?: { contains: (c: string) => boolean };
+      matches?: (sel: string) => boolean;
+      querySelectorAll?: (sel: string) => FakeNode[];
+    };
+
+    const mkText = (text: string): FakeNode => ({ nodeType: 3, textContent: text });
+    const mkElem = (
+      tag: string,
+      opts: { attrs?: Record<string, string>; classes?: string[]; childNodes?: FakeNode[] } = {},
+    ): FakeNode => {
+      const attrs: Record<string, string> = { ...(opts.attrs ?? {}) };
+      const classes = new Set<string>(opts.classes ?? []);
+      const childNodes = opts.childNodes ?? [];
+      for (let i = 0; i < childNodes.length; i++) {
+        childNodes[i].previousSibling = i > 0 ? childNodes[i - 1] : null;
+        childNodes[i].nextSibling = i + 1 < childNodes.length ? childNodes[i + 1] : null;
+      }
+      const children = childNodes.filter((n) => n.nodeType === 1);
+      const walk = (n: FakeNode): FakeNode[] => {
+        const out: FakeNode[] = [];
+        for (const c of n.children ?? []) out.push(c, ...walk(c));
+        return out;
+      };
+      const node: FakeNode = {
+        nodeType: 1,
+        tagName: tag.toUpperCase(),
+        attrs,
+        classes,
+        children,
+        childNodes,
+        get textContent() {
+          return childNodes.map((c) => c.textContent ?? "").join("");
+        },
+        getAttribute: (k) => (Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null),
+        setAttribute: (k, v) => {
+          attrs[k] = v;
+        },
+        removeAttribute: (k) => {
+          delete attrs[k];
+        },
+        hasAttribute: (k) => Object.prototype.hasOwnProperty.call(attrs, k),
+        classList: { contains: (c) => classes.has(c) },
+        matches: (sel) => {
+          if (sel.includes("user-prompt-content") && attrs["data-testid"] === "user-prompt-content") return true;
+          if (sel.includes("[data-at-mention-chip]") && Object.prototype.hasOwnProperty.call(attrs, "data-at-mention-chip")) {
+            return true;
+          }
+          return false;
+        },
+        querySelectorAll: (sel) => {
+          const all = walk(node);
+          if (sel === "br") return all.filter((x) => x.tagName === "BR");
+          if (sel.includes("user-prompt-content")) return all.filter((x) => x.matches?.(sel));
+          if (sel === "[data-ggpp-ci-row]") return all.filter((x) => x.hasAttribute?.("data-ggpp-ci-row"));
+          if (sel === "[data-ggpp-ci-br-collapse]") return all.filter((x) => x.hasAttribute?.("data-ggpp-ci-br-collapse"));
+          return [];
+        },
+      };
+      return node;
+    };
+
+    const chip = (name: string) =>
+      mkElem("span", {
+        attrs: { "data-at-mention-chip": "true" },
+        classes: ["ggpp-ci-chip-enhanced"],
+        childNodes: [mkText(name)],
+      });
+    const badge = (name: string) =>
+      mkElem("span", {
+        classes: ["ggpp-ci-badge"],
+        childNodes: [mkText(`@${name}`)],
+      });
+
+    // 1) Exact screenshot layout: <p>[Webcodex] [Mini Rdc]</p><p>[Ego(lite) MCP] 改用ego 来做测试/验收!</p>
+    const pRow1 = mkElem("p", { childNodes: [chip("Webcodex"), mkText(" "), badge("Mini Rdc")] });
+    const pRow2 = mkElem("p", { childNodes: [chip("Ego(lite) MCP"), mkText(" 改用ego 来做测试/验收!")] });
+    const promptContent1 = mkElem("div", {
+      attrs: { "data-testid": "user-prompt-content" },
+      childNodes: [pRow1, pRow2],
+    });
+    const bubble1 = mkElem("section", { childNodes: [promptContent1] });
+
+    coalesceSplitConnectorRowsIn(bubble1 as unknown as ParentNode);
+    expect(pRow1.getAttribute?.("data-ggpp-ci-row")).toBe("cont");
+    expect(pRow2.getAttribute?.("data-ggpp-ci-row")).toBe("join");
+
+    // 2) Three connector-only <p> blocks followed by a plain prose <p> block
+    const c1 = mkElem("p", { childNodes: [chip("Webcodex")] });
+    const c2 = mkElem("p", { childNodes: [badge("Mini Rdc")] });
+    const c3 = mkElem("p", { childNodes: [chip("Ego(lite) MCP")] });
+    const proseP = mkElem("p", { childNodes: [mkText("仔细检查,是否存在类似的问题?")] });
+    const promptContent2 = mkElem("div", {
+      attrs: { "data-testid": "user-prompt-content" },
+      childNodes: [c1, c2, c3, proseP],
+    });
+    coalesceSplitConnectorRowsIn(promptContent2 as unknown as ParentNode);
+    expect(c1.getAttribute?.("data-ggpp-ci-row")).toBe("cont");
+    expect(c2.getAttribute?.("data-ggpp-ci-row")).toBe("cont");
+    expect(c3.getAttribute?.("data-ggpp-ci-row")).toBe("join");
+    expect(proseP.getAttribute?.("data-ggpp-ci-row")).toBeNull();
+
+    // 3) <br> between connectors collapses while <br> before prose stays untouched
+    const brBetween = mkElem("br");
+    const brBeforeProse = mkElem("br");
+    const singleP = mkElem("p", {
+      childNodes: [chip("Webcodex"), brBetween, chip("Ego(lite) MCP"), brBeforeProse, mkText("正常排版!")],
+    });
+    const promptContent3 = mkElem("div", {
+      attrs: { "data-testid": "user-prompt-content" },
+      childNodes: [singleP],
+    });
+    coalesceSplitConnectorRowsIn(promptContent3 as unknown as ParentNode);
+    expect(brBetween.getAttribute?.("data-ggpp-ci-br-collapse")).toBe("1");
+    expect(brBeforeProse.getAttribute?.("data-ggpp-ci-br-collapse")).toBeNull();
+
+    // 4) Cleanup strips all attributes reversibly
+    clearCoalescedConnectorRowsIn(bubble1 as unknown as ParentNode);
+    clearCoalescedConnectorRowsIn(promptContent3 as unknown as ParentNode);
+    expect(pRow1.getAttribute?.("data-ggpp-ci-row")).toBeNull();
+    expect(pRow2.getAttribute?.("data-ggpp-ci-row")).toBeNull();
+    expect(brBetween.getAttribute?.("data-ggpp-ci-br-collapse")).toBeNull();
+
+    // 5) Shared data-mention-tool-name values never overwrite distinct human-readable chip labels
+    const ciSrc = readFileSync(resolve(import.meta.dir, "index.ts"), "utf8");
+    expect(ciSrc).toContain("const hasDistinctRawName = Boolean(rawChipName && !MACHINE_TOOL_ID_RE.test(rawChipName));");
+    expect(ciSrc).toContain("const hasDistinctClean = Boolean(clean && !MACHINE_TOOL_ID_RE.test(clean));");
+  });
 });

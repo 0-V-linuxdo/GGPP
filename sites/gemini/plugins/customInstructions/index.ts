@@ -1,7 +1,15 @@
 import { definePlugin } from "../../shims/types";
 import {eventElement, h, icon, uid, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
+import { extractConnectorsFromDom } from "../autoConnectConnector";
+import {
+  readEditorChipNames,
+  splitLeadingConnectorMentions,
+  type AutoConnectorsApi,
+} from "../autoConnectors";
 import type { ChatBarApi } from "../chatBar";
+import type { ConnectorIconsApi } from "../connectorIcons";
+import { BUILTIN_CONNECTOR_NAMES } from "../connectorIcons/registry";
 import {
   clearComposerNativeQuote,
   findComposerNativeQuoteEl,
@@ -99,6 +107,23 @@ export default definePlugin({
       if (ctx.settings.scope === "first" && gemini.messages().some((m) => m.role === "user")) return rawText;
       const trimmed = rawText.trim();
       if (!trimmed || trimmed.startsWith(prefix)) return rawText;
+      if (trimmed.startsWith("@")) {
+        const known = [
+          ...(ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.getForConversation(k) ?? []),
+          ...readEditorChipNames(gemini.editor()),
+          ...Object.keys(ctx.tryUse<ConnectorIconsApi>("connectorIcons")?.listNativeIcons?.() ?? {}),
+          ...extractConnectorsFromDom(document),
+          ...BUILTIN_CONNECTOR_NAMES,
+        ];
+        const lead = splitLeadingConnectorMentions(trimmed, known);
+        if (lead.leadingMentions.length > 0) {
+          const header = lead.leadingMentions.map((c) => `@${c}`).join(" ");
+          const bodyTrimmed = lead.body.trim();
+          if (!bodyTrimmed) return `${header}\n${prefix}`;
+          if (bodyTrimmed.startsWith(prefix)) return rawText;
+          return `${header}\n${prefix}\n\n---\n\n${bodyTrimmed}`;
+        }
+      }
       return `${prefix}\n\n---\n\n${trimmed}`;
     }
 

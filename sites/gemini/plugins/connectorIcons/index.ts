@@ -62,6 +62,145 @@ const CONSENT_PROMPT_TEXT_RE =
 const CARD_UI_NOISE_TEXT_RE =
   /^(?:keyboard_arrow_down|keyboard_arrow_up|expand_more|expand_less|chevron_right|chevron_left|chevron_down|chevron_up|info|cancel|close|check|check_circle|error|warning|more_vert|more_horiz|open_in_new|lock|shield)$/i;
 
+const DEFAULT_USER_TEXT_SEL =
+  ":is([data-testid='user-prompt-content'], [data-test-id='user-prompt-content'], .query-text)";
+const COALESCED_ROW_ATTR = "data-ggpp-ci-row";
+const COLLAPSED_BR_ATTR = "data-ggpp-ci-br-collapse";
+
+function isConnectorDisplayElement(el: Element): boolean {
+  if (!el) return false;
+  if (el.classList?.contains(BADGE_CLASS) || el.classList?.contains(CHIP_ENHANCED_CLASS)) return true;
+  return Boolean(el.matches?.(NATIVE_CHIP_SEL));
+}
+
+function collectBlockInlineItems(block: Element): Array<"connector" | "other"> {
+  const items: Array<"connector" | "other"> = [];
+  const walk = (parent: Node) => {
+    for (const child of Array.from(parent.childNodes ?? [])) {
+      if (child.nodeType === 3) {
+        if ((child.textContent ?? "").trim()) items.push("other");
+        continue;
+      }
+      if (child.nodeType !== 1) continue;
+      const cEl = child as Element;
+      if (isConnectorDisplayElement(cEl)) {
+        items.push("connector");
+        continue;
+      }
+      const tag = (cEl.tagName ?? "").toUpperCase();
+      if (tag === "BR") continue;
+      if (
+        tag === "CODE" ||
+        tag === "PRE" ||
+        tag === "IMG" ||
+        tag === "SVG" ||
+        tag === "TABLE" ||
+        tag === "UL" ||
+        tag === "OL" ||
+        tag === "BLOCKQUOTE"
+      ) {
+        items.push("other");
+        continue;
+      }
+      const beforeLen = items.length;
+      walk(cEl);
+      if (items.length === beforeLen && (cEl.textContent ?? "").trim()) {
+        items.push("other");
+      }
+    }
+  };
+  walk(block);
+  return items;
+}
+
+function classifyUserPromptBlock(block: Element): "only" | "lead" | "plain" {
+  const items = collectBlockInlineItems(block);
+  if (!items.length) return "plain";
+  if (items.every((k) => k === "connector")) return "only";
+  if (items[0] === "connector") return "lead";
+  return "plain";
+}
+
+function collapseConnectorLineBreaksIn(container: ParentNode): void {
+  const brs = Array.from(container.querySelectorAll?.<HTMLElement>("br") ?? []);
+  for (const br of brs) {
+    let prev: Node | null = br.previousSibling;
+    while (prev && prev.nodeType === 3 && !(prev.textContent ?? "").trim()) {
+      prev = prev.previousSibling;
+    }
+    let next: Node | null = br.nextSibling;
+    while (next && next.nodeType === 3 && !(next.textContent ?? "").trim()) {
+      next = next.nextSibling;
+    }
+    const betweenConnectors =
+      prev?.nodeType === 1 &&
+      next?.nodeType === 1 &&
+      isConnectorDisplayElement(prev as Element) &&
+      isConnectorDisplayElement(next as Element);
+    if (betweenConnectors) {
+      if (br.getAttribute(COLLAPSED_BR_ATTR) !== "1") {
+        br.setAttribute(COLLAPSED_BR_ATTR, "1");
+      }
+    } else if (br.hasAttribute?.(COLLAPSED_BR_ATTR)) {
+      br.removeAttribute(COLLAPSED_BR_ATTR);
+    }
+  }
+}
+
+/**
+ * Coalesce split leading `@Connector` rows inside sent user-prompt bubbles without reparenting
+ * React 19 DOM nodes (using reversible `data-ggpp-ci-row="cont" | "join"` attributes on `<p>`/`<div>`
+ * blocks and `data-ggpp-ci-br-collapse="1"` on `<br>` between connector badges/chips).
+ */
+export function coalesceSplitConnectorRowsIn(
+  root: ParentNode,
+  userTextSel: string = DEFAULT_USER_TEXT_SEL,
+): void {
+  if (!root) return;
+  const rootEl = root as Element;
+  const matched = Array.from(root.querySelectorAll?.<HTMLElement>(userTextSel) ?? []);
+  const containers: HTMLElement[] =
+    matched.length > 0
+      ? matched
+      : typeof rootEl.matches === "function" && rootEl.matches(userTextSel)
+        ? [root as HTMLElement]
+        : [];
+
+  for (const container of containers) {
+    collapseConnectorLineBreaksIn(container);
+    const blocks = Array.from(container.children ?? []).filter((el): el is HTMLElement => {
+      const tag = (el.tagName ?? "").toUpperCase();
+      return tag === "P" || tag === "DIV";
+    });
+    if (!blocks.length) continue;
+
+    const kinds = blocks.map((b) => classifyUserPromptBlock(b));
+    const desired = new Array<"" | "cont" | "join">(blocks.length).fill("");
+    for (let i = 0; i + 1 < blocks.length; i++) {
+      if (kinds[i] === "only" && (kinds[i + 1] === "only" || kinds[i + 1] === "lead")) {
+        desired[i] = "cont";
+        desired[i + 1] = "join";
+      }
+    }
+
+    for (let i = 0; i < blocks.length; i++) {
+      const want = desired[i];
+      const cur = blocks[i].getAttribute(COALESCED_ROW_ATTR) ?? "";
+      if (want) {
+        if (cur !== want) blocks[i].setAttribute(COALESCED_ROW_ATTR, want);
+      } else if (cur) {
+        blocks[i].removeAttribute(COALESCED_ROW_ATTR);
+      }
+    }
+  }
+}
+
+export function clearCoalescedConnectorRowsIn(root: ParentNode = document): void {
+  if (!root || typeof root.querySelectorAll !== "function") return;
+  root.querySelectorAll(`[${COALESCED_ROW_ATTR}]`).forEach((el) => el.removeAttribute(COALESCED_ROW_ATTR));
+  root.querySelectorAll(`[${COLLAPSED_BR_ATTR}]`).forEach((el) => el.removeAttribute(COLLAPSED_BR_ATTR));
+}
+
 export function extractNativeCardTitleText(el: Element): string {
   let out = "";
   for (const child of Array.from(el.childNodes ?? [])) {
@@ -520,7 +659,10 @@ export default definePlugin({
       }
       html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS}:not([data-ggpp-ci-fallback="1"]) {
         padding: 2px 4px;
+        margin: 0 2px;
         gap: 0;
+        line-height: 1;
+        vertical-align: -0.2em;
       }
       html.${COMPACT_ROOT_CLASS} .${BADGE_CLASS}:not([data-ggpp-ci-fallback="1"]) .ggpp-ci-label {
         display: none;
@@ -534,7 +676,7 @@ export default definePlugin({
         margin-right: 4px;
         color: var(--ggpp-ci-color, #8ab4f8);
         flex: 0 0 auto;
-        vertical-align: -0.18em;
+        vertical-align: -0.2em;
       }
       .${CHIP_ICON_CLASS} svg,
       .${CHIP_ICON_CLASS} img {
@@ -547,7 +689,7 @@ export default definePlugin({
         position: relative;
         display: inline-flex;
         align-items: center;
-        vertical-align: -0.18em;
+        vertical-align: -0.2em;
       }
       .${CHIP_ENHANCED_CLASS} .${CHIP_NATIVE_CLASS} {
         display: inline-flex;
@@ -560,8 +702,10 @@ export default definePlugin({
       }
       html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS}:not([data-ggpp-ci-fallback="1"]) {
         gap: 0;
-        padding-left: 3px;
-        padding-right: 3px;
+        padding: 2px 3px;
+        margin: 0 2px;
+        line-height: 1;
+        vertical-align: -0.2em;
       }
       html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS}:not([data-ggpp-ci-fallback="1"]) .${CHIP_ICON_CLASS} {
         margin-right: 0;
@@ -580,6 +724,20 @@ export default definePlugin({
         opacity: 0;
         pointer-events: none;
         font-size: 1px;
+      }
+      :is([data-testid="user-prompt-content"], [data-test-id="user-prompt-content"], .query-text):has(> [${COALESCED_ROW_ATTR}]) {
+        display: block !important;
+      }
+      :is([data-testid="user-prompt-content"], [data-test-id="user-prompt-content"], .query-text) > :is(p, div)[${COALESCED_ROW_ATTR}="cont"],
+      :is([data-testid="user-prompt-content"], [data-test-id="user-prompt-content"], .query-text) > :is(p, div)[${COALESCED_ROW_ATTR}="join"] {
+        display: inline !important;
+        margin: 0 !important;
+      }
+      :is([data-testid="user-prompt-content"], [data-test-id="user-prompt-content"], .query-text) > :is(p, div)[${COALESCED_ROW_ATTR}="cont"]::after {
+        content: " ";
+      }
+      :is([data-testid="user-prompt-content"], [data-test-id="user-prompt-content"], .query-text) br[${COLLAPSED_BR_ATTR}="1"] {
+        display: none !important;
       }
     `);
 
@@ -791,7 +949,8 @@ export default definePlugin({
         const toolId = chip.getAttribute("data-ggpp-ci-tool-id") ?? extractChipToolId(chip);
         const aliasedName = toolId ? toolAliases[toolId] ?? "" : "";
         const storedName = chip.getAttribute("data-ggpp-ci-name") ?? "";
-        const name = aliasedName || rawChipName || storedName;
+        const hasDistinctRawName = Boolean(rawChipName && !MACHINE_TOOL_ID_RE.test(rawChipName));
+        const name = (hasDistinctRawName ? rawChipName : "") || aliasedName || rawChipName || storedName;
         if (!name) continue;
         if (storedName !== name) {
           chip.setAttribute("data-ggpp-ci-name", name);
@@ -996,11 +1155,14 @@ export default definePlugin({
 
         if (chip.getAttribute("data-ggpp-ci-chip") === "1") {
           enhancedChips.add(chip);
+          const hasDistinctClean = Boolean(clean && !MACHINE_TOOL_ID_RE.test(clean));
           if (toolId) {
             chip.setAttribute("data-ggpp-ci-tool-id", toolId);
-            if (liveIconUrl) recordToolIdentity(toolId, toolAliases[toolId] || clean, liveIconUrl);
+            if (liveIconUrl && (!toolAliases[toolId] || toolAliases[toolId].toLowerCase() === clean.toLowerCase())) {
+              recordToolIdentity(toolId, toolAliases[toolId] || clean, liveIconUrl);
+            }
           }
-          const effectiveName = (toolId && toolAliases[toolId]) || clean;
+          const effectiveName = (hasDistinctClean ? clean : "") || (toolId && toolAliases[toolId]) || clean;
           if (effectiveName) {
             if (liveIconUrl) recordNativeIcon(effectiveName, liveIconUrl);
             if (chip.getAttribute("data-ggpp-ci-name") !== effectiveName) {
@@ -1015,25 +1177,23 @@ export default definePlugin({
 
         if (!clean || clean.length > 60) continue;
 
-        // If this chip belongs to a known machine toolId, prefer the latest known alias if the chip
-        // is an older message while still updating toolIcons whenever a live native icon is present.
-        const effectiveName = (toolId && toolAliases[toolId]) || clean;
+        const hasDistinctClean = Boolean(clean && !MACHINE_TOOL_ID_RE.test(clean));
+        const effectiveName = (hasDistinctClean ? clean : "") || (toolId && toolAliases[toolId]) || clean;
         if (liveIconUrl) {
           recordNativeIcon(clean, liveIconUrl);
           if (effectiveName !== clean) recordNativeIcon(effectiveName, liveIconUrl);
         }
         if (toolId) {
-          // Only overwrite toolAliases when we don't have one yet or this chip is in the latest turn
-          // (so scrolling back to an older message never downgrades a renamed connector back to its old name).
+          // Only record a 1-to-1 toolId alias when toolId is a unique connector ID (not shared across distinct labels).
           const inLatestTurn = Boolean(chip.closest?.("[data-testid='latest-turn-exchange']"));
-          if (!toolAliases[toolId] || inLatestTurn) {
+          if (!toolAliases[toolId] || (inLatestTurn && toolAliases[toolId].toLowerCase() === clean.toLowerCase())) {
             recordToolIdentity(toolId, clean, liveIconUrl);
-          } else if (liveIconUrl) {
+          } else if (liveIconUrl && toolAliases[toolId].toLowerCase() === clean.toLowerCase()) {
             recordToolIdentity(toolId, toolAliases[toolId], liveIconUrl);
           }
         }
 
-        const finalName = (toolId && toolAliases[toolId]) || clean;
+        const finalName = (hasDistinctClean ? clean : "") || (toolId && toolAliases[toolId]) || clean;
         let resolved = resolveConnectorIcon(finalName, lookup);
         if (isFallbackPlugIcon(resolved) && finalName !== clean) {
           const alt = resolveConnectorIcon(clean, lookup);
@@ -1176,6 +1336,9 @@ export default definePlugin({
       withMutating(() => {
         if (ctx.settings.replaceInMessages !== false) transformUserQuery(q);
         if (ctx.settings.enhanceConnectorChips !== false) enhanceChipsIn(q);
+        if (ctx.settings.replaceInMessages !== false || ctx.settings.enhanceConnectorChips !== false) {
+          coalesceSplitConnectorRowsIn(q, gemini.SEL.userText);
+        }
       });
     };
 
@@ -1191,6 +1354,13 @@ export default definePlugin({
             if (ctx.settings.enhanceConnectorChips !== false) {
               enhanceChipsIn(document);
               enhanceConfirmationCardsIn(document);
+            }
+            if (ctx.settings.replaceInMessages !== false || ctx.settings.enhanceConnectorChips !== false) {
+              for (const q of gemini.qa(gemini.SEL.userQuery)) {
+                coalesceSplitConnectorRowsIn(q, gemini.SEL.userText);
+              }
+            } else {
+              clearCoalescedConnectorRowsIn(document);
             }
             refreshIcons();
           });
@@ -1430,6 +1600,7 @@ export default definePlugin({
         saveNativeTimer = null;
       }
       document.documentElement.classList.remove(COMPACT_ROOT_CLASS);
+      clearCoalescedConnectorRowsIn(document);
       restoreBadges();
       restoreChips();
       restoreCards();

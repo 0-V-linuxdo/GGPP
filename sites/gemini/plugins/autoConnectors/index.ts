@@ -13,7 +13,11 @@ import type { BetterMentionsApi } from "../betterMentions";
 import { extractItemLabel, isMentionPopup, MENTION_ITEM_SEL, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import { emptyMentionState, normalizeMentionState, type MentionState } from "../betterMentions/store";
 import type { ConnectorIconsApi } from "../connectorIcons";
-import { resolveConnectorIcon, type ConnectorIconLookupContext } from "../connectorIcons/registry";
+import {
+  BUILTIN_CONNECTOR_NAMES,
+  resolveConnectorIcon,
+  type ConnectorIconLookupContext,
+} from "../connectorIcons/registry";
 import { renderResolvedConnectorIcon } from "../connectorIcons/render";
 import type { ChatBarApi } from "../chatBar";
 import {
@@ -134,8 +138,88 @@ export function hasConnectorMention(
   if (existingChips.some((c) => c.replace(/^@+/, "").replace(/\s+/g, " ").trim().toLowerCase() === key)) {
     return true;
   }
-  const re = new RegExp(`(?:^|[\\s(\\[{"'«“‘（【])@${escapeRegExp(clean)}(?=$|[\\s,.;:!?()\\[\\]{}<>/"'，。！？；：、】）])`, "i");
+  const re = new RegExp(
+    `(?:^|[\\s(\\[{"'«“‘（【])@${escapeRegExp(clean)}(?=$|\\.(?![A-Za-z0-9-])|[\\s,;:!?)\\]{}<>/"'，。！？；：、】）]|[\\u3040-\\u30ff\\u3400-\\u9fff\\uac00-\\ud7af])`,
+    "i",
+  );
   return re.test(rawText);
+}
+
+export interface SplitLeadingConnectorMentionsResult {
+  leadingMentions: string[];
+  trailingSep: string;
+  body: string;
+}
+
+const LEAD_HORIZ_WS_RE = /^[ \t\u00a0\u200b-\u200d\ufeff]*/;
+const LEAD_INTER_SEP_RE = /^[\s\u00a0\u200b-\u200d\ufeff]*/;
+const LEAD_BOUNDARY_CHAR_RE = /^[\s,;:!?)[\]{}<>/"'，。！？；：、】）\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]$/;
+const DOMAIN_CONT_CHAR_RE = /^[A-Za-z0-9-]$/;
+
+/**
+ * Extract any contiguous run of leading `@Connector` mentions from the start of `rawText`
+ * (even when separated by spaces or newlines) so prepended auto-connectors coalesce onto
+ * the same single header row instead of stranding a 3rd `@Connector` on row 2.
+ */
+export function splitLeadingConnectorMentions(
+  rawText: string,
+  knownConnectors: readonly string[] = [],
+): SplitLeadingConnectorMentionsResult {
+  const empty: SplitLeadingConnectorMentionsResult = {
+    leadingMentions: [],
+    trailingSep: "",
+    body: rawText,
+  };
+  if (!rawText) return empty;
+  const leadWs = LEAD_HORIZ_WS_RE.exec(rawText)?.[0] ?? "";
+  let cursor = leadWs.length;
+  if (cursor >= rawText.length || rawText[cursor] !== "@") return empty;
+
+  const candidates = normalizeConnectorList([...knownConnectors, ...BUILTIN_CONNECTOR_NAMES]).sort(
+    (a, b) => b.length - a.length,
+  );
+  if (!candidates.length) return empty;
+
+  const lowerText = rawText.toLowerCase();
+  const leadingMentions: string[] = [];
+  let trailingSep = "";
+  let bodyStart = cursor;
+
+  while (cursor < rawText.length && rawText[cursor] === "@") {
+    const afterAt = cursor + 1;
+    let matchedEnd = -1;
+    for (const cand of candidates) {
+      const endIdx = afterAt + cand.length;
+      if (endIdx > rawText.length) continue;
+      if (lowerText.slice(afterAt, endIdx) !== cand.toLowerCase()) continue;
+      const nextChar = endIdx < rawText.length ? rawText[endIdx] : "";
+      if (nextChar) {
+        if (nextChar === ".") {
+          if (endIdx + 1 < rawText.length && DOMAIN_CONT_CHAR_RE.test(rawText[endIdx + 1])) {
+            continue;
+          }
+        } else if (!LEAD_BOUNDARY_CHAR_RE.test(nextChar)) {
+          continue;
+        }
+      }
+      matchedEnd = endIdx;
+      break;
+    }
+    if (matchedEnd < 0) break;
+
+    leadingMentions.push(rawText.slice(afterAt, matchedEnd).replace(/\s+/g, " ").trim());
+    const sep = LEAD_INTER_SEP_RE.exec(rawText.slice(matchedEnd))?.[0] ?? "";
+    trailingSep = sep;
+    bodyStart = matchedEnd + sep.length;
+    cursor = bodyStart;
+  }
+
+  if (!leadingMentions.length) return empty;
+  return {
+    leadingMentions: normalizeConnectorList(leadingMentions),
+    trailingSep,
+    body: rawText.slice(bodyStart),
+  };
 }
 
 /** Prepend missing `@Connector` mentions to `rawText` while preserving the user's message and avoiding duplicates. */
@@ -143,11 +227,28 @@ export function formatMessageWithConnectors(
   rawText: string,
   connectors: readonly string[],
   existingChips: readonly string[] = [],
+  extraKnownConnectors: readonly string[] = [],
 ): string {
   const list = normalizeConnectorList(connectors);
   if (!list.length) return rawText;
   const missing = list.filter((c) => !hasConnectorMention(rawText, c, existingChips));
   if (!missing.length) return rawText;
+
+  const knownPool = normalizeConnectorList([
+    ...list,
+    ...existingChips,
+    ...extraKnownConnectors,
+    ...BUILTIN_CONNECTOR_NAMES,
+  ]);
+  const lead = splitLeadingConnectorMentions(rawText, knownPool);
+  if (lead.leadingMentions.length > 0) {
+    const headerMentions = normalizeConnectorList([...missing, ...lead.leadingMentions]);
+    const header = headerMentions.map((c) => `@${c}`).join(" ");
+    if (!lead.body.trim()) return header;
+    const sep = lead.trailingSep.includes("\n") ? "\n" : " ";
+    return `${header}${sep}${lead.body}`;
+  }
+
   const prefix = missing.map((c) => `@${c}`).join(" ");
   if (!rawText.trim()) return prefix;
   return `${prefix}\n${rawText}`;
@@ -211,6 +312,7 @@ export interface LexicalBindOptions {
   raw: string;
   missing: readonly string[];
   existingChips: readonly string[];
+  knownConnectors?: readonly string[];
   gemini: Pick<GeminiApi, "editorText" | "setEditorText">;
   root?: ParentNode;
   checkVisible?: (el: Element) => boolean;
@@ -228,6 +330,7 @@ export async function bindLexicalConnectors({
   raw,
   missing,
   existingChips,
+  knownConnectors = [],
   gemini,
   root = document,
   checkVisible = isVisible,
@@ -277,14 +380,33 @@ export async function bindLexicalConnectors({
     }
   };
 
-  const preserveExistingChips = existingChips.length > 0;
+  const knownPool = normalizeConnectorList([
+    ...missing,
+    ...existingChips,
+    ...knownConnectors,
+    ...BUILTIN_CONNECTOR_NAMES,
+  ]);
+  const lead = splitLeadingConnectorMentions(raw, knownPool);
+  const leadLowerSet = new Set(lead.leadingMentions.map((m) => m.toLowerCase()));
+  const hasExistingChips = existingChips.length > 0;
+  const rebindLeadingExistingChips =
+    hasExistingChips &&
+    lead.leadingMentions.length > 0 &&
+    existingChips.every((c) => leadLowerSet.has(c.toLowerCase()));
+  const preserveExistingChips = hasExistingChips && !rebindLeadingExistingChips;
+  const targetChips = rebindLeadingExistingChips
+    ? normalizeConnectorList([...missing, ...lead.leadingMentions])
+    : normalizeConnectorList(missing);
+  const bodyToAppend = rebindLeadingExistingChips ? lead.body : raw;
+  const useNewlineBeforeBody = rebindLeadingExistingChips && lead.trailingSep.includes("\n");
+
   if (!preserveExistingChips) {
     await clearEditor();
   }
 
   let boundCount = 0;
   let hadFailedTrigger = false;
-  for (const name of missing) {
+  for (const name of targetChips) {
     const curText = gemini.editorText();
     const shouldAppend = preserveExistingChips || boundCount > 0 || normEditorText(curText).length > 0;
     const trigger = shouldAppend && curText.length > 0 && !/\s$/.test(curText) ? " @" : "@";
@@ -333,19 +455,28 @@ export async function bindLexicalConnectors({
     break;
   }
 
-  if (boundCount === missing.length && boundCount > 0 && !hadFailedTrigger) {
+  if (boundCount === targetChips.length && boundCount > 0 && !hadFailedTrigger) {
     dismissPopup();
-    if (!preserveExistingChips && raw.trim()) {
-      const expectedRaw = normEditorText(raw);
-      if (!normEditorText(gemini.editorText()).includes(expectedRaw)) {
+    if (!preserveExistingChips && bodyToAppend.trim()) {
+      const expectedBody = normEditorText(bodyToAppend);
+      const textBeforeAppend = normEditorText(gemini.editorText());
+      const hasBodyAppended = () => {
+        const cur = normEditorText(gemini.editorText());
+        return cur !== textBeforeAppend && cur.includes(expectedBody);
+      };
+      if (!hasBodyAppended() && (!normEditorText(gemini.editorText()).includes(expectedBody) || rebindLeadingExistingChips)) {
         const curRawText = editor.textContent ?? gemini.editorText();
-        const sep = !curRawText || /\s$/.test(curRawText) ? "" : " ";
-        const suffix = `${sep}${raw}`;
+        const sep = useNewlineBeforeBody
+          ? "\n"
+          : !curRawText || /\s$/.test(curRawText)
+            ? ""
+            : " ";
+        const suffix = `${sep}${bodyToAppend}`;
         gemini.setEditorText(suffix, true);
-        const okAppend = await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 450, 30);
-        if (!okAppend && !normEditorText(gemini.editorText()).includes(expectedRaw)) {
+        const okAppend = await waitUntil(hasBodyAppended, 450, 30);
+        if (!okAppend && !hasBodyAppended()) {
           gemini.setEditorText(suffix, true, { skipPaste: true });
-          await waitUntil(() => normEditorText(gemini.editorText()).includes(expectedRaw), 350, 30);
+          await waitUntil(hasBodyAppended, 350, 30);
         }
       }
     }
@@ -354,16 +485,18 @@ export async function bindLexicalConnectors({
 
   // Fallback: no popup matched (e.g. custom/offline connector) -> verified plain-text Lexical write.
   dismissPopup();
-  const expanded = formatMessageWithConnectors(raw, missing, existingChips);
+  const unserializedExisting = existingChips.filter((c) => !hasConnectorMention(raw, c));
+  const fallbackConnectors = normalizeConnectorList([...missing, ...unserializedExisting]);
+  const expanded = formatMessageWithConnectors(raw, fallbackConnectors, [], knownPool);
   const expectedExpanded = normEditorText(expanded);
-  const expectedRaw = normEditorText(raw);
+  const expectedBody = normEditorText(lead.leadingMentions.length > 0 ? lead.body : raw);
   const editorMatchesExpanded = () => {
     const cur = normEditorText(gemini.editorText());
     if (cur === expectedExpanded) return true;
     const chipsNow = readEditorChipNames(editor);
     return (
-      missing.every((c) => hasConnectorMention(cur, c, chipsNow)) &&
-      (!expectedRaw || cur.includes(expectedRaw))
+      fallbackConnectors.every((c) => hasConnectorMention(cur, c, chipsNow)) &&
+      (!expectedBody || cur.includes(expectedBody))
     );
   };
   if (!(await clearEditor())) {
@@ -489,6 +622,8 @@ export default definePlugin({
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        width: max-content;
+        max-width: calc(100vw - 16px);
         padding: 6px 8px;
         border-radius: 12px;
         background: var(--gem-sys-color--surface-container-high, var(--ggpp-surface-2, #2b2c2f));
@@ -517,6 +652,7 @@ export default definePlugin({
       .ggpp-ac-preview-icons {
         display: inline-flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 5px;
       }
       .ggpp-ac-hover-preview.is-paused .ggpp-ac-preview-icons {
@@ -1033,6 +1169,18 @@ export default definePlugin({
 
     // ---------- send-time @connector injection ----------
 
+    const getKnownConnectorPool = (extra: readonly string[] = []): string[] => {
+      const nativeKeys = Object.keys(
+        ctx.tryUse<ConnectorIconsApi>("connectorIcons")?.listNativeIcons?.() ?? {},
+      );
+      return mergeDiscoveredConnectors(catalog, [
+        ...manualCatalog,
+        ...extra,
+        ...nativeKeys,
+        ...BUILTIN_CONNECTOR_NAMES,
+      ]);
+    };
+
     function applyConnectors(
       rawText: string,
       conversationKey = keyFor(),
@@ -1041,7 +1189,12 @@ export default definePlugin({
       if (paused) return rawText;
       const list = selectedFor(conversationKey);
       if (!list.length) return rawText;
-      return formatMessageWithConnectors(rawText, list, existingChips);
+      return formatMessageWithConnectors(
+        rawText,
+        list,
+        existingChips,
+        getKnownConnectorPool([...list, ...existingChips]),
+      );
     }
 
     ctx.provide("autoConnectors", {
@@ -1144,6 +1297,7 @@ export default definePlugin({
               raw,
               missing,
               existingChips,
+              knownConnectors: getKnownConnectorPool([...selectedFor(convKey), ...existingChips]),
               gemini,
             });
           }
