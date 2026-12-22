@@ -725,11 +725,11 @@ function isTransparentCssColor(color: string): boolean {
 }
 
 function isExcludedSidebarChrome(el: Element): boolean {
-  if (el.closest?.(".ggpp-cls")) return true;
+  if (el.closest?.(".ggpp-cls, .ggpp-cls-menu-btn")) return true;
   try {
     if (
       el.closest?.(
-        "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .conversation-pin-icon, .title-text, [data-test-id='conversation-title'], [data-testid='conversation-title']",
+        "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .ggpp-cls-menu-btn, .conversation-pin-icon, .title-text, [data-test-id='conversation-title'], [data-testid='conversation-title']",
       )
     ) {
       return true;
@@ -768,23 +768,56 @@ function isExcludedSidebarChrome(el: Element): boolean {
   return false;
 }
 
+function isHoverConcealedSidebarBadge(el: Element): boolean {
+  try {
+    const slot = el.closest?.("[style*='--x-width']");
+    if (!slot) return false;
+    const row = slot.closest?.("[data-test-id='conversation'], [data-testid='conversation']");
+    if (
+      !row ||
+      !row.matches?.(
+        ":hover, :focus-within, :has(:is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn)[aria-expanded='true'])",
+      )
+    ) {
+      return false;
+    }
+    return Boolean(
+      row.querySelector?.(
+        "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn",
+      ),
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isSidebarElementVisible(el: Element): boolean {
   if (el.hasAttribute?.("hidden") || (el as HTMLElement).hidden === true) return false;
   const inlineStyle = (el as HTMLElement).style;
+  if (inlineStyle && inlineStyle.display === "none") return false;
+  const hoverConcealed = isHoverConcealedSidebarBadge(el);
   if (
+    !hoverConcealed &&
     inlineStyle &&
-    (inlineStyle.display === "none" || inlineStyle.visibility === "hidden" || inlineStyle.opacity === "0")
+    (inlineStyle.visibility === "hidden" || inlineStyle.opacity === "0")
   ) {
     return false;
   }
   if (typeof getComputedStyle === "function") {
-    if (!isVisible(el)) return false;
     try {
       const s = getComputedStyle(el);
-      if (s.display === "none" || s.visibility === "hidden" || s.opacity === "0") return false;
+      if (s.display === "none") return false;
+      if (s.visibility === "hidden" || s.opacity === "0") {
+        if (hoverConcealed) {
+          const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+          return !r || (r.width > 0 && r.height > 0);
+        }
+        return false;
+      }
     } catch {
       /* detached / stub */
     }
+    if (!isVisible(el)) return false;
   }
   return true;
 }

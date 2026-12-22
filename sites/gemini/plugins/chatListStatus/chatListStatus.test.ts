@@ -589,7 +589,7 @@ describe("placeStatusMark", () => {
       ".hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { opacity: 0; }",
     );
     expect(src).toContain(
-      "gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { display: inline-flex; opacity: 1 !important; visibility: visible !important; }",
+      "gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; }",
     );
   });
 
@@ -1302,11 +1302,327 @@ console.log(JSON.stringify({
     expect(out.stateAfterRelayIdle).toBe("done");
   });
 
-  test("CSS reveals stationary-hovered 3-dot actions-menu-button on expanded sidenav while protecting .ggpp-sb-check, inline rename, and collapsed 52px rail", () => {
+  test("CSS reveals stationary-hovered 3-dot actions-menu-button and .ggpp-cls-menu-btn (including pending/streaming rows) while hiding overlapping right-slot badges and protecting .ggpp-sb-check, inline rename, and collapsed 52px rail", () => {
     const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
     expect(src).toContain("[data-test-id='actions-menu-button']");
+    expect(src).toContain(".ggpp-cls-menu-btn");
+    expect(src).not.toContain(":not([data-pending='true'])");
+    expect(src).not.toContain("[data-sidenav-island-root] > *");
+    expect(src).toContain("[style*='--x-width'] > :where(:not(button):not(:has(button)))");
+    expect(src).toContain("visibility: hidden !important; pointer-events: none !important;");
     expect(src).toContain(":not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))");
     expect(src).toContain(":is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1'])");
     expect(src).toContain("getResolvedStatus");
+  });
+
+  test("mounts fallback .ggpp-cls-menu-btn when Neon Island unmounts actions-menu-button during clientIsPending streaming, dispatches native ConversationActionDialogsHost actions, and yields once native actions-menu-button remounts", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const target = process.env.CHAT_LIST_STATUS_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin: (p) => p,
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => [String(name)] }),
+}));
+
+function makeDomNode(tag, attrsInit = {}) {
+  const attrs = { ...attrsInit };
+  const children = [];
+  const listeners = new Map();
+  const node = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    className: attrs.class || "",
+    textContent: "",
+    isConnected: true,
+    dataset: {},
+    style: {},
+    children,
+    parentElement: null,
+    classList: { contains: (c) => String(node.className || "").split(/\\s+/).includes(c) },
+    setAttribute(k, v) {
+      attrs[k] = String(v);
+      if (k === "class") node.className = String(v);
+    },
+    getAttribute(k) { return attrs[k] ?? null; },
+    hasAttribute(k) { return attrs[k] !== undefined; },
+    removeAttribute(k) { delete attrs[k]; },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, []);
+      listeners.get(type).push(fn);
+    },
+    click() {
+      const fns = listeners.get("click") || [];
+      for (const fn of fns) fn({ type: "click", target: node, preventDefault() {}, stopPropagation() {} });
+    },
+    matches(sel) {
+      if (sel.includes(".ggpp-cls-menu-btn") && node.classList.contains("ggpp-cls-menu-btn")) return true;
+      if (sel.includes(".ggpp-cls") && node.classList.contains("ggpp-cls")) return true;
+      return false;
+    },
+    closest(sel) {
+      let cur = node;
+      while (cur) {
+        if (sel.includes(".ggpp-cls-menu-btn") && cur.classList?.contains("ggpp-cls-menu-btn")) return cur;
+        if (sel.includes(".ggpp-cls") && cur.classList?.contains("ggpp-cls")) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    },
+    getBoundingClientRect: () => ({ width: 24, height: 24, left: 232, right: 256, top: 4, bottom: 28 }),
+    getClientRects: () => [{ width: 24, height: 24, left: 232, right: 256, top: 4, bottom: 28 }],
+    append(...nodes) {
+      for (const n of nodes) {
+        if (typeof n === "string") {
+          node.textContent += n;
+        } else if (n && typeof n === "object") {
+          if (n.parentElement) n.remove?.();
+          n.parentElement = node;
+          children.push(n);
+        }
+      }
+    },
+    insertBefore(n, ref) {
+      if (n.parentElement) n.remove?.();
+      n.parentElement = node;
+      const idx = ref ? children.indexOf(ref) : -1;
+      if (idx >= 0) children.splice(idx, 0, n);
+      else children.push(n);
+      return n;
+    },
+    replaceChildren(...nodes) {
+      for (const c of children) c.parentElement = null;
+      children.length = 0;
+      node.textContent = "";
+      node.append(...nodes);
+    },
+    remove() {
+      if (!node.parentElement) return;
+      const idx = node.parentElement.children.indexOf(node);
+      if (idx >= 0) node.parentElement.children.splice(idx, 1);
+      node.parentElement = null;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const visit = (cur) => {
+        for (const c of cur.children || []) {
+          if (matchesSimple(c, sel)) out.push(c);
+          visit(c);
+        }
+      };
+      visit(node);
+      return out;
+    },
+    querySelector(sel) {
+      return node.querySelectorAll(sel)[0] ?? null;
+    },
+  };
+  return node;
+}
+
+function matchesSimple(el, sel) {
+  if (sel === ".ggpp-cls") return el.classList?.contains("ggpp-cls");
+  if (sel === ".ggpp-cls-menu-btn") return el.classList?.contains("ggpp-cls-menu-btn");
+  if (sel === ".ggpp-cls-icon") return el.classList?.contains("ggpp-cls-icon");
+  if (sel.includes("[style*='--x-insetInlineEnd'] > [style*='--x-width']")) {
+    return (el.getAttribute("style") || "").includes("--x-width") && (el.parentElement?.getAttribute("style") || "").includes("--x-insetInlineEnd");
+  }
+  if (sel.includes("actions-menu-button") && (el.getAttribute("data-test-id") === "actions-menu-button" || el.getAttribute("data-testid") === "actions-menu-button")) {
+    return true;
+  }
+  if (sel.includes("conversation-title") && el.getAttribute("data-test-id") === "conversation-title") return true;
+  if (sel === "[data-conversation-id]" && el.hasAttribute("data-conversation-id")) return true;
+  if (sel.includes("a[data-conversation-id]") && el.tagName === "A" && el.hasAttribute("data-conversation-id")) return true;
+  if (sel === "[role='menuitem']") return el.getAttribute("role") === "menuitem";
+  if (sel === "[role='menu']") return el.getAttribute("role") === "menu";
+  return false;
+}
+
+globalThis.getComputedStyle = () => ({
+  display: "flex",
+  visibility: "visible",
+  opacity: "1",
+  borderRadius: "0px",
+  backgroundColor: "transparent",
+  color: "inherit",
+});
+
+const body = makeDomNode("body");
+globalThis.document = {
+  hidden: false,
+  body,
+  documentElement: { getAttribute: (k) => (k === "lang" ? "zh-CN" : null) },
+  createElement: (tag) => makeDomNode(tag),
+  createElementNS: (_ns, tag) => makeDomNode(tag),
+  createTextNode: (t) => String(t),
+  addEventListener() {},
+  querySelector: (sel) => body.querySelector(sel),
+  querySelectorAll: (sel) => body.querySelectorAll(sel),
+};
+
+const dialogCalls = [];
+const dialogsLauncher = {
+  openShareDialog: (p) => dialogCalls.push(["share", p.conversationId, p.displayTitle]),
+  openRenameDialog: (p) => dialogCalls.push(["rename", p.conversationId, p.displayTitle]),
+  openNotebookDialog: (p) => dialogCalls.push(["notebook", p.conversationId]),
+  openDeleteDialog: (p) => dialogCalls.push(["delete", p.conversationId, p.displayTitle]),
+};
+
+let pendingA = true;
+let pendingB = true;
+const relayEnv = {
+  getStore: () => ({
+    getSource: () => ({
+      get: (id) => {
+        if (id === "conv_a") return { conversationId: "c_1111222233334444", title: "Zen Browser 侧边栏", pinned: false, clientIsPending: pendingA, conversationState: "CLIENT_CONVERSATION_STATE_RUNNING" };
+        if (id === "conv_b") return { conversationId: "c_5555666677778888", title: "汇喜订单 流程梳理", pinned: false, clientIsPending: pendingB, conversationState: null };
+        return null;
+      },
+    }),
+  }),
+};
+
+// Row A: Bug 1 state (clientIsPending: true + RUNNING -> has --x-width slot, no native actions-menu-button)
+const rowA = makeDomNode("div", { "data-test-id": "conversation" });
+const linkA = makeDomNode("a", { "data-conversation-id": "c_1111222233334444", href: "/app/1111222233334444" });
+const titleA = makeDomNode("span", { "data-test-id": "conversation-title" });
+titleA.textContent = "Zen Browser 侧边栏";
+linkA.append(titleA);
+const insetA = makeDomNode("div", { style: "--x-insetInlineEnd: 4px;" });
+const slotA = makeDomNode("div", { style: "--x-width: 24px;" });
+insetA.append(slotA);
+rowA.append(linkA, insetA);
+rowA.__reactFiber$test = {
+  memoizedProps: { badgeLabel: "In progress" },
+  return: {
+    memoizedProps: { conversation: { __id: "conv_a", conversationId: "c_1111222233334444" }, notebooks: [{ id: "nb1" }] },
+    dependencies: {
+      firstContext: {
+        memoizedValue: { environment: relayEnv },
+        next: { memoizedValue: dialogsLauncher, next: null },
+      },
+    },
+    return: null,
+  },
+};
+
+// Row B: Bug 2 state (clientIsPending: true + conversationState: null -> no --x-width slot, no native actions-menu-button, only .ggpp-cls)
+const rowB = makeDomNode("div", { "data-test-id": "conversation" });
+const linkB = makeDomNode("a", { "data-conversation-id": "c_5555666677778888", href: "/app/5555666677778888" });
+const titleB = makeDomNode("span", { "data-test-id": "conversation-title" });
+titleB.textContent = "汇喜订单 流程梳理";
+linkB.append(titleB);
+rowB.append(linkB);
+rowB.__reactFiber$test = {
+  memoizedProps: {},
+  return: {
+    memoizedProps: { conversation: { __id: "conv_b", conversationId: "c_5555666677778888" }, notebooks: [] },
+    dependencies: {
+      firstContext: {
+        memoizedValue: { environment: relayEnv },
+        next: { memoizedValue: dialogsLauncher, next: null },
+      },
+    },
+    return: null,
+  },
+};
+body.append(rowA, rowB);
+
+const events = new Map();
+const gemini = {
+  SEL: {
+    conversationRow: "[data-test-id='conversation']",
+    conversationLink: "a[data-conversation-id]",
+    conversationTitle: "[data-test-id='conversation-title']",
+    conversationMenuButton: "[data-test-id='conversation-actions-menu-icon-button']",
+  },
+  route: () => ({ conversationId: "1111222233334444" }),
+  isGenerating: () => true,
+  qa: () => [rowA, rowB],
+  q: () => null,
+  watch: () => () => {},
+};
+const ctx = {
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  setInterval() { return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { events.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+mod.default.start(ctx);
+events.get("gemini:generating")(true);
+
+const btnA = rowA.querySelector(".ggpp-cls-menu-btn");
+const btnAInSlot = btnA?.parentElement === slotA;
+const btnB = rowB.querySelector(".ggpp-cls-menu-btn");
+const btnBOnRow = btnB?.parentElement === rowB;
+const rowBClsState = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// Click fallback 3-dot button on Row A -> opens menu -> click Rename
+btnA.click();
+const expandedWhileOpen = btnA.getAttribute("aria-expanded");
+const menuItems = body.querySelectorAll("[role='menuitem']");
+const menuLabels = menuItems.map((m) => m.textContent);
+const renameItem = menuItems.find((m) => m.textContent === "重命名");
+renameItem.click();
+const expandedAfterClick = btnA.getAttribute("aria-expanded");
+
+// Click fallback 3-dot button on Row B -> click Delete
+btnB.click();
+const deleteItemB = body.querySelectorAll("[role='menuitem']").find((m) => m.textContent === "删除");
+deleteItemB.click();
+
+// Now simulate stream completion: Neon Island remounts native actions-menu-button on Row A
+pendingA = false;
+const nativeBtnA = makeDomNode("button", { "data-test-id": "actions-menu-button", "aria-haspopup": "menu" });
+slotA.append(nativeBtnA);
+events.get("gemini:generating")(false);
+const btnAAfterNativeRemount = rowA.querySelector(".ggpp-cls-menu-btn");
+
+console.log(JSON.stringify({
+  btnAInSlot,
+  btnAAria: btnA?.getAttribute("aria-label"),
+  btnBOnRow,
+  rowBClsState,
+  expandedWhileOpen,
+  menuLabels,
+  expandedAfterClick,
+  dialogCalls,
+  btnAAfterNativeRemountExists: Boolean(btnAAfterNativeRemount),
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, CHAT_LIST_STATUS_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.btnAInSlot).toBe(true);
+    expect(out.btnAAria).toBe("“Zen Browser 侧边栏”的更多选项");
+    expect(out.btnBOnRow).toBe(true);
+    expect(out.rowBClsState).toBe("live");
+    expect(out.expandedWhileOpen).toBe("true");
+    expect(out.menuLabels).toEqual(["分享对话", "重命名", "添加到笔记本", "删除"]);
+    expect(out.expandedAfterClick).toBe("false");
+    expect(out.dialogCalls).toEqual([
+      ["rename", "c_1111222233334444", "Zen Browser 侧边栏"],
+      ["delete", "c_5555666677778888", "汇喜订单 流程梳理"],
+    ]);
+    expect(out.btnAAfterNativeRemountExists).toBe(false);
   });
 });

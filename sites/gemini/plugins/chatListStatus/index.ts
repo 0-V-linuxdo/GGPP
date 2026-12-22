@@ -1,7 +1,8 @@
 import { definePlugin } from "../../shims/types";
-import { classString, h, isVisible, nextFrame } from "../../../../src/lib/dom";
+import { classString, eventElement, h, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
+import type { MenuEntry, UiApi } from "../ui";
 import {
   findSidebarRowForConversation,
   normalizeConversationId,
@@ -100,7 +101,7 @@ const PIN_SEL = [
 ].join(", ");
 const PIN_LABEL = /(?:^|[^a-z])(?:un)?pin(?:ned|ning)?(?:\b|$)|(?:取消|已)?(?:置[顶頂]|[钉釘][选選])/i;
 const MENU_SEL =
-  "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], [aria-label*='More options' i], [aria-label*='More action' i], [aria-label*='更多选项'], [aria-label*='更多選項'], [aria-label*='更多動作選項'], [aria-label*='更多操作']";
+  "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .ggpp-cls-menu-btn, [aria-label*='More options' i], [aria-label*='More action' i], [aria-label*='更多选项'], [aria-label*='更多選項'], [aria-label*='更多動作選項'], [aria-label*='更多操作']";
 const FLAG_PATH = /M14\.4\s*6|M14\s+6l-1-2H5v17|M5 21V4h9|M14\.05\s*4\.5/i;
 const SPINNER_NAME = /progress_activity|autorenew|(?:^|\s)sync(?:\s|$)|spinner|loading/i;
 const TRAILING_RING_SEL = [
@@ -157,7 +158,7 @@ function isPinChrome(el: Element): boolean {
 function rowHasNativePinIcon(row: Element): boolean {
   try {
     for (const el of row.querySelectorAll("mat-icon, .lumi-symbols, .google-symbols, .material-symbols-outlined, .material-symbols-rounded, span[style*='font-variation-settings'], svg, [aria-label]")) {
-      if (el.closest?.(".ggpp-cls")) continue;
+      if (el.closest?.(".ggpp-cls, .ggpp-cls-menu-btn")) continue;
       if (isPinChrome(el) && isShownStatus(el)) return true;
     }
   } catch {
@@ -167,11 +168,11 @@ function rowHasNativePinIcon(row: Element): boolean {
 }
 
 function looksLikeGeneratingMark(el: Element): boolean {
-  if (el.closest?.(".ggpp-cls")) return false;
+  if (el.closest?.(".ggpp-cls, .ggpp-cls-menu-btn")) return false;
   if (looksLikeNamedSpinner(el) || isCircularSpinStyle(el)) return true;
   try {
     const circles = el.querySelectorAll?.("circle");
-    if (circles && [...circles].some((c) => !c.closest?.(".ggpp-cls"))) return true;
+    if (circles && [...circles].some((c) => !c.closest?.(".ggpp-cls, .ggpp-cls-menu-btn"))) return true;
   } catch {
     /* tests */
   }
@@ -190,7 +191,7 @@ function isTrailingWrapper(el: Element): boolean {
 }
 
 function containsGgppMark(el: Element): boolean {
-  if (el.closest?.(".ggpp-cls")) return true;
+  if (el.closest?.(".ggpp-cls, .ggpp-cls-menu-btn")) return true;
   try {
     return !!el.querySelector?.(".ggpp-cls");
   } catch {
@@ -226,15 +227,45 @@ function rowHasExtraTrailingStatus(row: Element, ignoreStaticFlagOrDot = false):
   return false;
 }
 
+function isHoverConcealedRightSlotBadge(el: Element): boolean {
+  try {
+    const slot = el.closest?.("[style*='--x-width']");
+    if (!slot) return false;
+    const row = slot.closest?.("[data-test-id='conversation'], [data-testid='conversation']");
+    if (
+      !row ||
+      !row.matches?.(
+        ":hover, :focus-within, :has(:is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn)[aria-expanded='true'])",
+      )
+    ) {
+      return false;
+    }
+    return Boolean(
+      row.querySelector?.(
+        "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn",
+      ),
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isShownStatus(el: Element): boolean {
-  if (!isVisible(el) || el.closest(".ggpp-cls")) return false;
+  if (el.closest?.(".ggpp-cls, .ggpp-cls-menu-btn")) return false;
   try {
     const s = getComputedStyle(el);
-    if (s.visibility === "hidden" || s.display === "none" || s.opacity === "0") return false;
+    if (s.display === "none") return false;
+    if (s.visibility === "hidden" || s.opacity === "0") {
+      if (isHoverConcealedRightSlotBadge(el)) {
+        const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+        return !r || (r.width > 0 && r.height > 0);
+      }
+      return false;
+    }
   } catch {
     /* tests / detached */
   }
-  return true;
+  return isVisible(el);
 }
 
 function isTransparentColor(color: string): boolean {
@@ -537,17 +568,38 @@ export default definePlugin({
   dependencies: ["gemini"],
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
+    let ui: UiApi | null = null;
+    try {
+      const candidate = ctx.use<UiApi>("ui");
+      if (candidate && typeof candidate.menu === "function") ui = candidate;
+    } catch {
+      ui = null;
+    }
     const status = new Map<string, Status>();
+
+    const ROW_MENU_BTN_CSS =
+      "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .ggpp-cls-menu-btn, [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']";
+    const ROW_HOST_CSS =
+      "[data-test-id='conversation'], [data-testid='conversation'], gem-nav-list-item[data-test-id='conversation'], :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) :is(div, li):not(:has([data-test-id='conversation'], [data-testid='conversation'])):has(> [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu'], > [style*='--x-insetInlineEnd'] > [style*='--x-width'] > .ggpp-cls-menu-btn, > .ggpp-cls-menu-btn)";
+    const ROW_ENGAGED_PSEUDO_CSS = `:is(:hover, :focus-within, :has(:where(${ROW_MENU_BTN_CSS})[aria-expanded='true']))`;
+    const COLLAPSED_SIDENAV_CSS =
+      ":is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], side-navigation-content, bard-sidenav):is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1'])";
 
     ctx.css(`
       ${gemini.SEL.conversationRow} { position: relative; }
       .ggpp-cls { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; width: 16px; height: 16px; margin: 0; padding: 0; line-height: 1; border-radius: 50%; pointer-events: none; vertical-align: middle; align-self: center; color: var(--gem-sys-color--on-surface, currentColor); }
+      ${gemini.SEL.conversationRow}:not(:has(${ROW_MENU_BTN_CSS})) .ggpp-cls { pointer-events: auto; }
       .ggpp-cls[data-s="live"] { background: transparent; border: none; }
       .ggpp-cls[data-s="live"] .ggpp-cls-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols" !important; font-size: 16px; width: 16px; height: 16px; line-height: 16px; display: inline-flex; align-items: center; justify-content: center; color: currentColor; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 16, "wght" 330; -webkit-font-smoothing: antialiased; animation: ggpp-cls-spin 1.5s linear infinite; }
       .ggpp-cls[data-s="live"] .ggpp-cls-icon::before { content: attr(fonticon); }
       .ggpp-cls[data-s="done"]::after, .ggpp-cls[data-s="error"]::after { content: ""; display: block; width: 8px; height: 8px; border-radius: 50%; }
       .ggpp-cls[data-s="done"]::after { background: #3186ff; }
       .ggpp-cls[data-s="error"]::after { background: #ef4444; }
+      .ggpp-cls-menu-btn { appearance: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0; padding: 0; border: none; border-radius: 9999px; background: transparent; color: var(--gem-sys-color--on-surface, currentColor); cursor: pointer; opacity: 0; visibility: hidden; pointer-events: none; z-index: 2; transition: opacity 120ms ease, background-color 120ms ease; }
+      [style*='--x-width'] > .ggpp-cls-menu-btn { position: absolute; inset: 0; width: 100%; height: 100%; }
+      :is([data-test-id='conversation'], [data-testid='conversation'], gem-nav-list-item[data-test-id='conversation']) > .ggpp-cls-menu-btn { position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); }
+      .ggpp-cls-menu-btn:is(:hover, :focus-visible, [aria-expanded='true']) { background-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 10%, transparent); }
+      .ggpp-cls-menu-btn svg { width: 16px; height: 16px; flex: none; pointer-events: none; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-icon { animation: none; } }
       remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; align-self: center !important; flex: none !important; min-width: 16px; height: 16px; min-height: 0 !important; line-height: 1 !important; opacity: 1 !important; visibility: visible !important; }
@@ -556,26 +608,27 @@ export default definePlugin({
       ${gemini.SEL.conversationRow}:not(:hover):not(:focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon),
       gem-nav-list-item[data-test-id='conversation']:not(:hover):not(:focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls):not(.conversation-pin-icon) { display: none !important; }
       ${gemini.SEL.conversationRow}:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls),
-      gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { display: inline-flex; opacity: 1 !important; visibility: visible !important; }
+      gem-nav-list-item[data-test-id='conversation']:is(:hover, :focus-within) .hovered-trailing-content:has(> .ggpp-cls) > :not(.ggpp-cls) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; }
       [data-test-id='conversation'] > .ggpp-cls,
       [data-testid='conversation'] > .ggpp-cls,
       gem-nav-list-item[data-test-id='conversation'] > .ggpp-cls { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); }
       :is([data-test-id='conversation'], [data-testid='conversation']):has(> .ggpp-cls) a { padding-inline-end: 28px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 8px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 32px; }
+      :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls-menu-btn)${ROW_ENGAGED_PSEUDO_CSS} a { padding-inline-end: 32px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 30px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 52px; }
       ${gemini.SEL.conversationRow}:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu']):is(:hover, :focus-within, :has([aria-expanded='true'])) > .ggpp-cls { display: none !important; }
-      :where([data-test-id='conversation'], [data-testid='conversation'], :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) div:has(> [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu'])):not([data-pending='true']):not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true'])):is(:hover, :focus-within, :has([aria-expanded='true'])) :where([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']):not([hidden]) { opacity: 0.78 !important; visibility: visible !important; pointer-events: auto !important; }
-      :where([data-test-id='conversation'], [data-testid='conversation'], :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) div:has(> [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu'])):not([data-pending='true']):not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true'])) :where([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']):not([hidden]):is(:hover, :focus-visible, [aria-expanded='true']) { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
-      :where([data-test-id='conversation'], [data-testid='conversation'], :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) div:has(> [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu'])):not([data-pending='true']):not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true'])):has(:where([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], [style*='--x-width'] > button[aria-haspopup='menu']):not([hidden])):is(:hover, :focus-within, :has([aria-expanded='true'])) :where([style*='--x-insetInlineEnd'], [style*='--x-width']) > [aria-hidden='true']:not(button):not(:has(button)) { opacity: 0 !important; pointer-events: none !important; }
-      :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], side-navigation-content, bard-sidenav, [data-sidenav-island-root] > *, bard-sidenav > *):is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1']):not([data-ggpp-never='1']):not([data-ggpp-never='2']):not([data-ggpp-never='3']):not([data-ggpp-never='4']) :where([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']) { opacity: 0 !important; pointer-events: none !important; }
-      :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], side-navigation-content, bard-sidenav, [data-sidenav-island-root] > *, bard-sidenav > *):is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1']) .ggpp-cls { display: none !important; opacity: 0 !important; pointer-events: none !important; }
-      :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], side-navigation-content, bard-sidenav, [data-sidenav-island-root] > *, bard-sidenav > *):is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1']) :is([data-test-id='conversation'], [data-testid='conversation']):has(> .ggpp-cls) a { padding-inline-end: 0 !important; }
-      ${gemini.SEL.conversationRow}:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu']):is(:hover, :focus-within, :has([aria-expanded='true'])) :is(remy-goal-status-badge, .hovered-trailing-content) .ggpp-cls { display: none !important; }
+      :where(${ROW_HOST_CSS}):where(:not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))):where(${ROW_ENGAGED_PSEUDO_CSS}) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])) { display: inline-flex !important; opacity: 0.78 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
+      :where(${ROW_HOST_CSS}):where(:not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])):where(:hover, :focus-visible, [aria-expanded='true']) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
+      :where(${ROW_HOST_CSS}):where(:not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))):where(:has(:where(${ROW_MENU_BTN_CSS}):not([hidden]))):where(${ROW_ENGAGED_PSEUDO_CSS}) [style*='--x-width'] > :where(:not(button):not(:has(button))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+      ${COLLAPSED_SIDENAV_CSS} :where(${ROW_MENU_BTN_CSS}) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+      ${COLLAPSED_SIDENAV_CSS} .ggpp-cls { display: none !important; opacity: 0 !important; pointer-events: none !important; }
+      ${COLLAPSED_SIDENAV_CSS} :is([data-test-id='conversation'], [data-testid='conversation']):has(> .ggpp-cls, > .ggpp-cls-menu-btn) a { padding-inline-end: 0 !important; }
+      ${gemini.SEL.conversationRow}:has(${ROW_MENU_BTN_CSS})${ROW_ENGAGED_PSEUDO_CSS} :is(remy-goal-status-badge, .hovered-trailing-content) .ggpp-cls { display: none !important; opacity: 0 !important; pointer-events: none !important; }
       [data-ggpp-cls-active="1"]:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)) .ggpp-cls { display: none !important; }
       [data-ggpp-cls-active="1"]:has([data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i]:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='旗']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='未讀']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls:not([data-s="live"]) { display: none !important; }
-      [data-ggpp-cls-live="1"] :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'])):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a) { display: none !important; }
+      [data-ggpp-cls-live="1"] :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn)):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a) { display: none !important; }
     `);
 
     const createNativeProgressIcon = () => {
@@ -712,6 +765,25 @@ export default definePlugin({
               }
             }
           }
+          if (!relayEnv && cur.dependencies?.firstContext) {
+            let dep = cur.dependencies.firstContext;
+            let dGuard = 0;
+            while (dep && dGuard < 24) {
+              const val = dep.memoizedValue;
+              if (val && typeof val === "object") {
+                if (typeof val.environment?.getStore === "function") {
+                  relayEnv = val.environment;
+                  break;
+                }
+                if (typeof val.getStore === "function") {
+                  relayEnv = val;
+                  break;
+                }
+              }
+              dep = dep.next;
+              dGuard++;
+            }
+          }
           if (!relayEnv && cur.memoizedState && typeof cur.memoizedState === "object") {
             let hook = cur.memoizedState;
             let hGuard = 0;
@@ -757,7 +829,7 @@ export default definePlugin({
       const childCount = row.childElementCount ?? 0;
       const icons = Array.from(
         row.querySelectorAll("svg, mat-icon, .lumi-symbols, .google-symbols, .material-symbols-outlined, .material-symbols-rounded, span[style*='font-variation-settings'], [role='progressbar'], circular-progress, mat-progress-spinner, mat-spinner"),
-      );
+      ).filter((ic) => !ic.closest?.(".ggpp-cls, .ggpp-cls-menu-btn"));
       const tags = icons
         .slice(0, 6)
         .map(
@@ -766,6 +838,406 @@ export default definePlugin({
         )
         .join("|");
       return `${childCount}:${icons.length}:${tags}`;
+    };
+
+    const fallbackMenuRows = new Set<HTMLElement>();
+    let activeFallbackMenuClose: (() => void) | null = null;
+    let activeFallbackMenuBtn: HTMLElement | null = null;
+
+    const createMoreVertIcon = (): Element => {
+      if (typeof document !== "undefined" && typeof document.createElementNS === "function") {
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", "0 0 24 24");
+        svg.setAttribute("width", "16");
+        svg.setAttribute("height", "16");
+        svg.setAttribute("fill", "currentColor");
+        svg.setAttribute("aria-hidden", "true");
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute(
+          "d",
+          "M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
+        );
+        svg.append(path);
+        return svg;
+      }
+      return h("span", { class: "ggpp-cls-more-dots", "aria-hidden": "true" });
+    };
+
+    const detectMenuLocale = (): "zh-TW" | "zh-CN" | "en" => {
+      try {
+        const lang = (document.documentElement?.getAttribute?.("lang") ?? "").toLowerCase();
+        if (lang.includes("tw") || lang.includes("hk") || lang.includes("hant")) return "zh-TW";
+        if (lang.startsWith("zh")) return "zh-CN";
+        const sampleAria =
+          document
+            .querySelector?.("[data-test-id='actions-menu-button'][aria-label], [data-testid='actions-menu-button'][aria-label]")
+            ?.getAttribute?.("aria-label") ?? "";
+        if (/動作選項|更多選項/.test(sampleAria)) return "zh-TW";
+        if (/更多选项|更多操作/.test(sampleAria)) return "zh-CN";
+      } catch {
+        /* stub */
+      }
+      return "en";
+    };
+
+    const getMenuLabels = () => {
+      const loc = detectMenuLocale();
+      if (loc === "zh-TW") {
+        return {
+          select: "選取",
+          share: "分享對話",
+          rename: "重新命名",
+          notebook: "新增至筆記本",
+          delete: "刪除",
+          moreFor: (t: string) => (t ? `「${t}」的更多動作選項` : "更多動作選項"),
+        };
+      }
+      if (loc === "zh-CN") {
+        return {
+          select: "选择",
+          share: "分享对话",
+          rename: "重命名",
+          notebook: "添加到笔记本",
+          delete: "删除",
+          moreFor: (t: string) => (t ? `“${t}”的更多选项` : "更多选项"),
+        };
+      }
+      return {
+        select: "Select",
+        share: "Share conversation",
+        rename: "Rename",
+        notebook: "Add to notebook",
+        delete: "Delete",
+        moreFor: (t: string) => (t ? `More options for ${t}` : "More options"),
+      };
+    };
+
+    const extractRowActionBindings = (row: Element, normId: string) => {
+      let rowProps: any = null;
+      let badgeLabel = "";
+      let dialogsLauncher: any = null;
+      let selectionCtx: any = null;
+      let relayEnv: any = null;
+      let convRefId = "";
+      try {
+        const target: any = (row as any).wrappedJSObject ?? row;
+        let fiber: any = null;
+        for (const k of Object.keys(target)) {
+          if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
+            fiber = target[k];
+            break;
+          }
+        }
+        let cur = fiber;
+        let depth = 0;
+        while (cur && depth < 35) {
+          const mp = cur.memoizedProps;
+          if (mp && typeof mp === "object") {
+            if (!badgeLabel && typeof mp.badgeLabel === "string" && mp.badgeLabel.trim()) {
+              badgeLabel = mp.badgeLabel.trim();
+            }
+            if (!rowProps && mp.conversation && typeof mp.conversation === "object") {
+              rowProps = mp;
+              if (typeof mp.conversation.__id === "string") convRefId = mp.conversation.__id;
+            }
+            if (!relayEnv && mp.value && typeof mp.value === "object") {
+              if (typeof mp.value.openRenameDialog === "function" || typeof mp.value.openDeleteDialog === "function") {
+                dialogsLauncher = dialogsLauncher ?? mp.value;
+              }
+              if (typeof mp.value.enter === "function" && "isSelectionMode" in mp.value) {
+                selectionCtx = selectionCtx ?? mp.value;
+              }
+              if (typeof mp.value.environment?.getStore === "function") {
+                relayEnv = mp.value.environment;
+              } else if (typeof mp.value.getStore === "function") {
+                relayEnv = mp.value;
+              }
+            }
+          }
+          let dep = cur.dependencies?.firstContext;
+          let dGuard = 0;
+          while (dep && dGuard < 24) {
+            const val = dep.memoizedValue;
+            if (val && typeof val === "object") {
+              if (
+                !dialogsLauncher &&
+                (typeof val.openRenameDialog === "function" || typeof val.openDeleteDialog === "function")
+              ) {
+                dialogsLauncher = val;
+              }
+              if (!selectionCtx && typeof val.enter === "function" && "isSelectionMode" in val) {
+                selectionCtx = val;
+              }
+              if (!relayEnv) {
+                if (typeof val.environment?.getStore === "function") relayEnv = val.environment;
+                else if (typeof val.getStore === "function") relayEnv = val;
+              }
+            }
+            dep = dep.next;
+            dGuard++;
+          }
+          cur = cur.return;
+          depth++;
+        }
+      } catch {
+        /* ignore cross-realm errors */
+      }
+      const env = relayEnv ?? lastRelayEnv;
+      if (env && !lastRelayEnv) lastRelayEnv = env;
+      let rec: any = null;
+      if (env) {
+        try {
+          const source = env.getStore?.()?.getSource?.();
+          rec =
+            (convRefId ? source?.get?.(convRefId) : null) ??
+            source?.get?.(`client:assistant_lamda_ClientConversation:c_${normId}`) ??
+            source?.get?.(`client:assistant_lamda_ClientConversation:${normId}`) ??
+            null;
+        } catch {
+          rec = null;
+        }
+      }
+      return { rowProps, badgeLabel, dialogsLauncher, selectionCtx, rec };
+    };
+
+    const dismissConcealedRowBadgeTooltip = (row: Element) => {
+      try {
+        const hasMenuBtn = Boolean(
+          row.querySelector?.(
+            "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn",
+          ),
+        );
+        if (!hasMenuBtn) return;
+        const triggers = Array.from(
+          row.querySelectorAll?.<HTMLElement>("[style*='--x-width'] [data-base-ui-tooltip-trigger]:not(a):not(button)") ?? [],
+        );
+        const { badgeLabel } = extractRowActionBindings(row, idOf(row) ?? "");
+        for (const trig of triggers) {
+          const descId = trig.getAttribute?.("aria-describedby")?.trim();
+          if (descId && typeof document.getElementById === "function") {
+            for (const token of descId.split(/\s+/)) {
+              const popup = token ? document.getElementById(token) : null;
+              if (popup) {
+                (popup as HTMLElement).style.display = "none";
+                (popup as HTMLElement).style.pointerEvents = "none";
+              }
+            }
+          }
+        }
+        if (badgeLabel) {
+          for (const tip of document.querySelectorAll?.<HTMLElement>(
+            "[data-base-ui-portal] [role='tooltip'], [data-floating-ui-portal] [role='tooltip'], [data-base-ui-portal] [data-open], [data-floating-ui-portal] [data-open]",
+          ) ?? []) {
+            if ((tip.textContent ?? "").trim() === badgeLabel) {
+              tip.style.display = "none";
+              tip.style.pointerEvents = "none";
+            }
+          }
+        }
+      } catch {
+        /* stub */
+      }
+    };
+
+    const openFallbackRowActionsMenu = (row: HTMLElement, btn: HTMLElement, normId: string) => {
+      if (activeFallbackMenuClose) {
+        const wasSame = activeFallbackMenuBtn === btn;
+        activeFallbackMenuClose();
+        activeFallbackMenuClose = null;
+        activeFallbackMenuBtn = null;
+        if (wasSame) return;
+      }
+      const { rowProps, dialogsLauncher, selectionCtx, rec } = extractRowActionBindings(row, normId);
+      const rawConvAttr = rawIdOf(row) ?? "";
+      const fullConvId =
+        (typeof rowProps?.conversation?.conversationId === "string" && rowProps.conversation.conversationId) ||
+        (typeof rec?.conversationId === "string" && rec.conversationId) ||
+        (rawConvAttr.startsWith("c_") ? rawConvAttr : `c_${normId}`);
+      const domTitle = (row.querySelector?.(gemini.SEL.conversationTitle)?.textContent ?? "").replace(/\s+/g, " ").trim();
+      const rawTitle = (typeof rec?.title === "string" && rec.title.trim()) || domTitle;
+      const displayTitle = domTitle || rawTitle || "Chat";
+      const notebooks = Array.isArray(rowProps?.notebooks) ? rowProps.notebooks : [];
+      const targetPayload = {
+        conversationId: fullConvId,
+        rawTitle,
+        displayTitle,
+        isPinned: Boolean(rec?.pinned),
+        notebookId: undefined,
+        notebooks,
+        disableDefaultDeleteRedirect: Boolean(rowProps?.disableDefaultDeleteRedirect),
+        confirmBeforeDelete: rowProps?.confirmBeforeDelete,
+        onDeleteConfirmed: rowProps?.onDeleteConfirmed,
+        onDeleted: rowProps?.onDeleted,
+      };
+      const L = getMenuLabels();
+      const entries: MenuEntry[] = [];
+
+      const sbCheck = row.querySelector?.<HTMLInputElement>(".ggpp-sb-check");
+      if (sbCheck) {
+        entries.push({
+          label: L.select,
+          icon: I.check,
+          onClick: () => sbCheck.click(),
+        });
+      } else if (selectionCtx && !selectionCtx.isSelectionMode && typeof selectionCtx.enter === "function") {
+        entries.push({
+          label: L.select,
+          icon: I.check,
+          onClick: () => selectionCtx.enter(fullConvId),
+        });
+      }
+
+      if (typeof dialogsLauncher?.openShareDialog === "function" && !rec?.isImportedFromExternalSource) {
+        entries.push({
+          label: L.share,
+          icon: I.share,
+          onClick: () => dialogsLauncher.openShareDialog(targetPayload),
+        });
+      }
+      if (typeof dialogsLauncher?.openRenameDialog === "function") {
+        entries.push({
+          label: L.rename,
+          icon: I.edit,
+          onClick: () => dialogsLauncher.openRenameDialog(targetPayload),
+        });
+      }
+      if (
+        typeof dialogsLauncher?.openNotebookDialog === "function" &&
+        notebooks.length > 0 &&
+        !rec?.isAgentChat &&
+        !rec?.projectId
+      ) {
+        entries.push({
+          label: L.notebook,
+          icon: I.layers,
+          onClick: () => dialogsLauncher.openNotebookDialog(targetPayload),
+        });
+      }
+      if (typeof dialogsLauncher?.openDeleteDialog === "function") {
+        entries.push({
+          label: L.delete,
+          icon: I.trash,
+          danger: true,
+          onClick: () => dialogsLauncher.openDeleteDialog(targetPayload),
+        });
+      }
+
+      if (entries.length === 0) {
+        if (sameConversationId(normId, gemini.route().conversationId)) {
+          const topMenu =
+            gemini.q?.<HTMLElement>(`${gemini.SEL.conversationMenuButton} button, ${gemini.SEL.conversationMenuButton}`) ?? null;
+          topMenu?.click?.();
+        }
+        return;
+      }
+
+      btn.setAttribute("aria-expanded", "true");
+      activeFallbackMenuBtn = btn;
+
+      if (ui && typeof ui.menu === "function") {
+        activeFallbackMenuClose = ui.menu(btn, entries, {
+          side: "below",
+          onClose: () => {
+            btn.setAttribute("aria-expanded", "false");
+            if (activeFallbackMenuBtn === btn) {
+              activeFallbackMenuBtn = null;
+              activeFallbackMenuClose = null;
+            }
+          },
+        });
+        return;
+      }
+
+      // Lightweight standalone fallback menu (used when UiApi is stubbed in tests)
+      const menuEl = h("div", { class: "ggpp-menu ggpp-cls-fallback-menu", role: "menu" });
+      const closeStandalone = () => {
+        menuEl.remove();
+        btn.setAttribute("aria-expanded", "false");
+        if (activeFallbackMenuBtn === btn) {
+          activeFallbackMenuBtn = null;
+          activeFallbackMenuClose = null;
+        }
+      };
+      for (const item of entries) {
+        if (!("label" in item) || typeof item.onClick !== "function") continue;
+        const itemBtn = h("button", {
+          type: "button",
+          role: "menuitem",
+          class: item.danger ? "ggpp-menu-item ggpp-danger" : "ggpp-menu-item",
+          onclick: (ev: Event) => {
+            ev.preventDefault?.();
+            ev.stopPropagation?.();
+            const fn = item.onClick;
+            closeStandalone();
+            fn();
+          },
+        });
+        itemBtn.textContent = item.label;
+        menuEl.append(itemBtn);
+      }
+      (document.body ?? row).append?.(menuEl);
+      activeFallbackMenuClose = closeStandalone;
+    };
+
+    const syncRowFallbackMenuButton = (row: HTMLElement, normId: string | null) => {
+      if (typeof row.querySelector !== "function" || typeof row.append !== "function") return;
+      const existing = row.querySelector<HTMLElement>(".ggpp-cls-menu-btn");
+      const hasLegacyTrail = Boolean(row.querySelector(".hovered-trailing-content"));
+      const isLegacyTag = (row.tagName ?? "").toUpperCase() === "GEM-NAV-LIST-ITEM";
+      const nativeMenuBtn = row.querySelector(
+        "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu']:not(.ggpp-cls-menu-btn)",
+      );
+      const inSelectOrEdit = Boolean(
+        row.querySelector(
+          "[data-test-id='conversation-select-indicator'], [data-testid='conversation-select-indicator'], input:not(.ggpp-sb-check), textarea, [contenteditable='true']",
+        ),
+      );
+      if (!normId || normId === "home" || hasLegacyTrail || isLegacyTag || nativeMenuBtn || inSelectOrEdit) {
+        if (existing) {
+          if (activeFallbackMenuBtn === existing && activeFallbackMenuClose) activeFallbackMenuClose();
+          existing.remove();
+        }
+        fallbackMenuRows.delete(row);
+        return;
+      }
+
+      const titleText = (row.querySelector(gemini.SEL.conversationTitle)?.textContent ?? "").replace(/\s+/g, " ").trim();
+      const ariaLabel = getMenuLabels().moreFor(titleText);
+      const hostSlot = row.querySelector<HTMLElement>("[style*='--x-insetInlineEnd'] > [style*='--x-width']") ?? row;
+
+      let btn = existing;
+      if (!btn) {
+        btn = h("button", {
+          type: "button",
+          class: "ggpp-cls-menu-btn",
+          "aria-haspopup": "menu",
+          "aria-expanded": "false",
+          "aria-label": ariaLabel,
+        });
+        btn.append(createMoreVertIcon());
+        const stop = (ev: Event) => {
+          ev.stopPropagation?.();
+        };
+        btn.addEventListener?.("pointerdown", stop);
+        btn.addEventListener?.("mousedown", stop);
+        btn.addEventListener?.("click", (ev: Event) => {
+          ev.preventDefault?.();
+          ev.stopPropagation?.();
+          const curId = idOf(row);
+          if (curId) openFallbackRowActionsMenu(row, btn!, curId);
+        });
+      } else if (btn.getAttribute("aria-label") !== ariaLabel) {
+        btn.setAttribute("aria-label", ariaLabel);
+      }
+
+      if (btn.parentElement !== hostSlot) {
+        hostSlot.append(btn);
+      }
+      fallbackMenuRows.add(row);
+      if (row.matches?.(":hover")) {
+        dismissConcealedRowBadgeTooltip(row);
+      }
     };
 
     const clearStaleFlagMarks = (row: Element) => {
@@ -862,6 +1334,7 @@ export default definePlugin({
       // Write phase: apply all DOM mutations in a single batch.
       for (const plan of plans) {
         const { row, s, hide } = plan;
+        syncRowFallbackMenuButton(row, idOf(row));
         if (hide || !s) {
           if (row.hasAttribute?.("data-ggpp-cls-active")) row.removeAttribute?.("data-ggpp-cls-active");
           if (row.hasAttribute?.("data-ggpp-cls-pinned")) row.removeAttribute?.("data-ggpp-cls-pinned");
@@ -1089,11 +1562,28 @@ export default definePlugin({
         pendingNewLive = true;
       }
     });
+    let idlePollTick = 0;
     ctx.setInterval(() => {
       if (document.hidden) return;
-      if (!syncActiveGenerating() && status.size > 0) paint();
+      idlePollTick = (idlePollTick + 1) % 3;
+      if (!syncActiveGenerating() && (idlePollTick === 0 || fallbackMenuRows.size > 0 || status.size > 0)) paint();
     }, 500);
     syncActiveGenerating();
+    const onRowHoverGuard = (ev: Event) => {
+      const el = eventElement(ev.target);
+      const row = el?.closest?.(gemini.SEL.conversationRow);
+      if (!row) return;
+      if (
+        row.closest?.(
+          ":is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], side-navigation-content, bard-sidenav):is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1'])",
+        )
+      ) {
+        return;
+      }
+      dismissConcealedRowBadgeTooltip(row);
+    };
+    document.addEventListener("pointerover", onRowHoverGuard, { passive: true, signal: ctx.signal });
+    document.addEventListener("mouseover", onRowHoverGuard, { passive: true, signal: ctx.signal });
     document.addEventListener(
       "visibilitychange",
       () => {
@@ -1109,10 +1599,19 @@ export default definePlugin({
     if (gemini.SEL.sidenav && typeof MutationObserver === "function") {
       ctx.cleanup(
         gemini.watch(gemini.SEL.sidenav, (nav) => {
+          const isOwnStatusNode = (n: Node | null | undefined): boolean => {
+            if (!n || n.nodeType !== 1) return false;
+            const e = n as Element;
+            return Boolean(e.matches?.(".ggpp-cls, .ggpp-cls-menu-btn") || e.closest?.(".ggpp-cls, .ggpp-cls-menu-btn"));
+          };
           const mo = new MutationObserver((records) => {
             for (const r of records) {
               const t = r.target as Element | null;
-              if (t?.closest?.(".ggpp-cls")) continue;
+              if (t?.closest?.(".ggpp-cls, .ggpp-cls-menu-btn")) continue;
+              if (r.type === "childList") {
+                const changed = [...Array.from(r.addedNodes), ...Array.from(r.removedNodes)];
+                if (changed.length > 0 && changed.every(isOwnStatusNode)) continue;
+              }
               if (r.type === "attributes") {
                 const attr = r.attributeName ?? "";
                 if (attr.startsWith("data-ggpp-cls")) continue;
@@ -1132,7 +1631,9 @@ export default definePlugin({
       );
     }
     ctx.cleanup(() => {
-      document.querySelectorAll(".ggpp-cls").forEach((n) => n.remove());
+      if (activeFallbackMenuClose) activeFallbackMenuClose();
+      fallbackMenuRows.clear();
+      document.querySelectorAll(".ggpp-cls, .ggpp-cls-menu-btn, .ggpp-cls-fallback-menu").forEach((n) => n.remove());
       document.querySelectorAll("[data-ggpp-cls-active]").forEach((n) => n.removeAttribute("data-ggpp-cls-active"));
       document.querySelectorAll("[data-ggpp-cls-live]").forEach((n) => n.removeAttribute("data-ggpp-cls-live"));
       document.querySelectorAll("[data-ggpp-cls-stale-flag]").forEach((n) => n.removeAttribute("data-ggpp-cls-stale-flag"));
