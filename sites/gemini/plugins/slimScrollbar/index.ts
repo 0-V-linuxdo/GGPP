@@ -22,7 +22,7 @@ const BASE_UI_H_TRACK_SEL =
   ':is([data-id$="-scrollbar"][data-orientation="horizontal"], [role="scrollbar"][data-orientation="horizontal"], [data-orientation="horizontal"]:has(> [data-orientation="horizontal"]))';
 
 const NATIVE_SCROLLBAR_EXCLUDE_SEL =
-  ":not(.base-ui-disable-scrollbar):not(.gds-sidenav-list):not(#ggpp-layer):not(#ggpp-layer *):not(.ggpp-cats):not(.ggpp-ct-stack):not(.ggpp-rt-panel):not(.uspp-tabs)";
+  ":not(.base-ui-disable-scrollbar):not(.gds-sidenav-list):not(.ggpp-cats):not(.ggpp-ct-stack):not(.ggpp-rt-panel):not(.uspp-tabs)";
 
 export function normalizeScrollbarWidth(raw: unknown): number {
   const n = Number(raw);
@@ -46,8 +46,8 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
   const baseUiScopePrefix = scope === "sidebar" ? `${SIDENAV_ROOT_SEL} ` : "";
   const nativeTargetSel =
     scope === "sidebar"
-      ? `${SIDENAV_ROOT_SEL}${NATIVE_SCROLLBAR_EXCLUDE_SEL}, ${SIDENAV_ROOT_SEL} *${NATIVE_SCROLLBAR_EXCLUDE_SEL}`
-      : `body${NATIVE_SCROLLBAR_EXCLUDE_SEL}, body *${NATIVE_SCROLLBAR_EXCLUDE_SEL}`;
+      ? `${SIDENAV_ROOT_SEL}${NATIVE_SCROLLBAR_EXCLUDE_SEL}, ${SIDENAV_ROOT_SEL} *${NATIVE_SCROLLBAR_EXCLUDE_SEL}, #ggpp-layer *${NATIVE_SCROLLBAR_EXCLUDE_SEL}`
+      : `html${NATIVE_SCROLLBAR_EXCLUDE_SEL}, body${NATIVE_SCROLLBAR_EXCLUDE_SEL}, body *${NATIVE_SCROLLBAR_EXCLUDE_SEL}`;
 
   const autoHideCss = autoHide
     ? `
@@ -55,20 +55,22 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
       ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL}:not(:hover):not(:active):not([data-hovering]):not([data-scrolling]) > :is([data-orientation="horizontal"], [data-id$="-thumb"]) {
         opacity: 0 !important;
       }
-      ${SIDENAV_ROOT_SEL}:hover ${BASE_UI_V_TRACK_SEL} > :is([data-orientation="vertical"], [data-id$="-thumb"]) {
+      ${SIDENAV_ROOT_SEL}:hover ${BASE_UI_V_TRACK_SEL} > :is([data-orientation="vertical"], [data-id$="-thumb"]),
+      ${baseUiScopePrefix}:has(> .base-ui-disable-scrollbar):hover > ${BASE_UI_V_TRACK_SEL} > :is([data-orientation="vertical"], [data-id$="-thumb"]),
+      ${baseUiScopePrefix}:has(> .base-ui-disable-scrollbar):hover > ${BASE_UI_H_TRACK_SEL} > :is([data-orientation="horizontal"], [data-id$="-thumb"]) {
         opacity: 1 !important;
       }
       ${
         scope === "all"
           ? `
-      :is([data-chat-scrollport], infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, code-block, [data-testid="code-block"], pre):hover ${BASE_UI_V_TRACK_SEL} > :is([data-orientation="vertical"], [data-id$="-thumb"]),
-      :is([data-chat-scrollport], infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, code-block, [data-testid="code-block"], pre):hover ${BASE_UI_H_TRACK_SEL} > :is([data-orientation="horizontal"], [data-id$="-thumb"]) {
+      :is([data-chat-scrollport], infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, code-block, [data-testid="code-block"], pre, [data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, #at-mentions-v2-panel, [role="menu"], [role="listbox"], [role="dialog"], mat-dialog-container, input-container, input-area-v2, [data-chat-composer-dock]):hover ${BASE_UI_V_TRACK_SEL} > :is([data-orientation="vertical"], [data-id$="-thumb"]),
+      :is([data-chat-scrollport], infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, code-block, [data-testid="code-block"], pre, [data-base-ui-portal], [data-floating-ui-portal], .cdk-overlay-container, #at-mentions-v2-panel, [role="menu"], [role="listbox"], [role="dialog"], mat-dialog-container, input-container, input-area-v2, [data-chat-composer-dock]):hover ${BASE_UI_H_TRACK_SEL} > :is([data-orientation="horizontal"], [data-id$="-thumb"]) {
         opacity: 1 !important;
       }
       `
           : ""
       }
-      :is(${nativeTargetSel}):not(:hover)::-webkit-scrollbar-thumb {
+      :is(${nativeTargetSel}):not(:hover):not(:active)::-webkit-scrollbar-thumb {
         background-color: transparent !important;
       }
     `
@@ -85,7 +87,7 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
     }
 
     /* Neon Island Base UI custom ScrollArea vertical & horizontal scrollbars */
-    ${baseUiScopePrefix}${BASE_UI_V_TRACK_SEL}:not(#ggpp-layer *) {
+    ${baseUiScopePrefix}${BASE_UI_V_TRACK_SEL} {
       width: ${trackW}px !important;
       min-width: 0 !important;
       padding-inline: 2px !important;
@@ -93,22 +95,25 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
       background: transparent !important;
       justify-content: flex-end !important;
     }
-    ${baseUiScopePrefix}${BASE_UI_V_TRACK_SEL}:not(#ggpp-layer *) > :is([data-orientation="vertical"], [data-id$="-thumb"]) {
+    ${baseUiScopePrefix}${BASE_UI_V_TRACK_SEL} > :is([data-orientation="vertical"], [data-id$="-thumb"]) {
       width: ${w}px !important;
       min-width: ${w}px !important;
       max-width: ${w}px !important;
+      margin-inline-start: auto !important;
+      margin-inline-end: 0 !important;
+      align-self: flex-end !important;
       border-radius: 9999px !important;
       background-color: var(--ggpp-slim-sb-thumb) !important;
       transition: width 120ms ease, background-color 140ms ease, opacity 140ms ease !important;
     }
-    ${baseUiScopePrefix}${BASE_UI_V_TRACK_SEL}:not(#ggpp-layer *):is(:hover, :active, [data-hovering], [data-scrolling]) > :is([data-orientation="vertical"], [data-id$="-thumb"]) {
+    ${baseUiScopePrefix}${BASE_UI_V_TRACK_SEL}:is(:hover, :active, [data-hovering], [data-scrolling]) > :is([data-orientation="vertical"], [data-id$="-thumb"]) {
       width: ${hoverW}px !important;
       min-width: ${hoverW}px !important;
       max-width: ${hoverW}px !important;
       background-color: var(--ggpp-slim-sb-thumb-active) !important;
     }
 
-    ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL}:not(#ggpp-layer *) {
+    ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL} {
       height: ${trackW}px !important;
       min-height: 0 !important;
       padding-block: 2px !important;
@@ -116,19 +121,30 @@ export function buildSlimScrollbarCss(opts: SlimScrollbarOptions = {}): string {
       background: transparent !important;
       align-items: flex-end !important;
     }
-    ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL}:not(#ggpp-layer *) > :is([data-orientation="horizontal"], [data-id$="-thumb"]) {
+    ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL} > :is([data-orientation="horizontal"], [data-id$="-thumb"]) {
       height: ${w}px !important;
       min-height: ${w}px !important;
       max-height: ${w}px !important;
+      margin-top: auto !important;
+      margin-bottom: 0 !important;
+      align-self: flex-end !important;
       border-radius: 9999px !important;
       background-color: var(--ggpp-slim-sb-thumb) !important;
       transition: height 120ms ease, background-color 140ms ease, opacity 140ms ease !important;
     }
-    ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL}:not(#ggpp-layer *):is(:hover, :active, [data-hovering], [data-scrolling]) > :is([data-orientation="horizontal"], [data-id$="-thumb"]) {
+    ${baseUiScopePrefix}${BASE_UI_H_TRACK_SEL}:is(:hover, :active, [data-hovering], [data-scrolling]) > :is([data-orientation="horizontal"], [data-id$="-thumb"]) {
       height: ${hoverW}px !important;
       min-height: ${hoverW}px !important;
       max-height: ${hoverW}px !important;
       background-color: var(--ggpp-slim-sb-thumb-active) !important;
+    }
+
+    /* Reset Chromium 121+ scrollbar-width/color on targeted native containers so ::-webkit-scrollbar applies */
+    @supports selector(::-webkit-scrollbar) {
+      :is(${nativeTargetSel}) {
+        scrollbar-width: auto !important;
+        scrollbar-color: auto !important;
+      }
     }
 
     /* Native WebKit/Blink scrollbars (Legacy sidebar, chat scrollport, code blocks, dialogs) */

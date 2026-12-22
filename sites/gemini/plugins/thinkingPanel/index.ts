@@ -122,8 +122,24 @@ export function buildThinkingPanelCss(opts: ThinkingPanelOptions): string {
       [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child) {
         overflow-y: auto !important;
         overscroll-behavior: contain;
-        scrollbar-width: thin;
-        scrollbar-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 24%, transparent) transparent;
+      }
+      @supports not selector(::-webkit-scrollbar) {
+        ${THINKING_SCOPED_HOST_SEL} :is(
+          .thoughts-content,
+          .thoughts-container,
+          .thought-content,
+          .thinking-content,
+          .thoughts-preview,
+          .thoughts-content-expanded,
+          .mat-expansion-panel-body,
+          [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
+          [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child)
+        ),
+        [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])) > :not(:first-child),
+        [data-testid="chat-turn-thinking"]:not(:has([aria-expanded="false"])) > :not(:first-child) {
+          scrollbar-width: thin;
+          scrollbar-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 24%, transparent) transparent;
+        }
       }
       :is(
         [data-testid="spark-thinking-steps"]:not(:has([aria-expanded="false"])),

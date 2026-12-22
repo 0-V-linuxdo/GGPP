@@ -73,11 +73,11 @@ export default definePlugin({
         width: min(22rem, calc(100vw - 1.5rem));
         max-height: calc(100vh - 4.5rem);
         display: flex; flex-direction: column; gap: 8px;
-        overflow-y: auto; scrollbar-width: none; pointer-events: none;
+        overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: none;
       }
       .ggpp-ct-stack::-webkit-scrollbar { display: none; }
       .ggpp-ct-clear-row {
-        pointer-events: auto; align-self: flex-end;
+        pointer-events: auto; align-self: flex-end; position: sticky; top: 0; z-index: 2; flex: none;
       }
       .ggpp-ct-clear-btn {
         all: unset; cursor: pointer; padding: 3px 10px; border-radius: 999px;

@@ -3,6 +3,7 @@ import {eventElement, h, icon, uid, sleep} from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom } from "../autoConnectConnector";
 import {
+  bindLexicalConnectors,
   readEditorChipNames,
   splitLeadingConnectorMentions,
   type AutoConnectorsApi,
@@ -221,30 +222,49 @@ export default definePlugin({
       void (async () => {
         try {
           if (isLexical) {
-            if (hasEditorText()) {
-              gemini.setEditorText("");
-              const clearEnd = Date.now() + 500;
-              while (Date.now() < clearEnd && hasEditorText()) {
-                await sleep(30);
-              }
-            }
-            gemini.setEditorText(expanded);
-            const pasteEnd = Date.now() + 500;
-            while (Date.now() < pasteEnd && norm(gemini.editorText()) !== expectedExpanded) {
-              await sleep(30);
-            }
-            if (norm(gemini.editorText()) !== expectedExpanded) {
+            const existingChips = readEditorChipNames(ed);
+            if (existingChips.length > 0 && ed) {
+              const known = [
+                ...(ctx.tryUse<AutoConnectorsApi>("autoConnectors")?.getForConversation(keyFor()) ?? []),
+                ...existingChips,
+                ...Object.keys(ctx.tryUse<ConnectorIconsApi>("connectorIcons")?.listNativeIcons?.() ?? {}),
+                ...extractConnectorsFromDom(document),
+                ...BUILTIN_CONNECTOR_NAMES,
+              ];
+              await bindLexicalConnectors({
+                editor: ed,
+                raw: expanded,
+                missing: [],
+                existingChips,
+                knownConnectors: known,
+                gemini,
+              });
+            } else {
               if (hasEditorText()) {
                 gemini.setEditorText("");
-                const clearRetryEnd = Date.now() + 400;
-                while (Date.now() < clearRetryEnd && hasEditorText()) {
+                const clearEnd = Date.now() + 500;
+                while (Date.now() < clearEnd && hasEditorText()) {
                   await sleep(30);
                 }
               }
-              gemini.setEditorText(expanded, false, { skipPaste: true });
-              const biEnd = Date.now() + 400;
-              while (Date.now() < biEnd && norm(gemini.editorText()) !== expectedExpanded) {
+              gemini.setEditorText(expanded);
+              const pasteEnd = Date.now() + 500;
+              while (Date.now() < pasteEnd && norm(gemini.editorText()) !== expectedExpanded) {
                 await sleep(30);
+              }
+              if (norm(gemini.editorText()) !== expectedExpanded) {
+                if (hasEditorText()) {
+                  gemini.setEditorText("");
+                  const clearRetryEnd = Date.now() + 400;
+                  while (Date.now() < clearRetryEnd && hasEditorText()) {
+                    await sleep(30);
+                  }
+                }
+                gemini.setEditorText(expanded, false, { skipPaste: true });
+                const biEnd = Date.now() + 400;
+                while (Date.now() < biEnd && norm(gemini.editorText()) !== expectedExpanded) {
+                  await sleep(30);
+                }
               }
             }
           }

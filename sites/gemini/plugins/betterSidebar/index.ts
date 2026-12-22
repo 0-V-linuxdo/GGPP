@@ -424,15 +424,16 @@ export default definePlugin({
           ? `@media (min-width: 48rem) {
         ${gemini.SEL.sidenav} .expandable-section-header-actions,
         :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { opacity: 0; transition: opacity .15s; }
+        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { pointer-events: none; }
         ${gemini.SEL.sidenav} expandable-section:is(:hover, :focus-within) .expandable-section-header-actions,
         ${gemini.SEL.sidenav} .expandable-section-header-actions:has([aria-expanded='true']),
         :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, section):has(> :is(div, span) > .ggpp-sb-plus):is(:hover, :focus-within) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])),
-        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])):is(:hover, :focus-within, :has([aria-expanded='true'])) { opacity: 1; }
+        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])):is(:hover, :focus-within, :has([aria-expanded='true'])) { opacity: 1; pointer-events: auto; }
       }
       @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions, :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { transition: none; } }`
           : ""
       }
-      .ggpp-sb-plus { all: unset; pointer-events: auto; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: inherit; }
+      .ggpp-sb-plus { all: unset; pointer-events: inherit; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: inherit; }
       .ggpp-sb-plus > * { pointer-events: none; }
       .ggpp-sb-plus:hover { background: rgb(127 127 127 / 16%); }
       .ggpp-sb-check {
@@ -440,7 +441,7 @@ export default definePlugin({
         accent-color: var(--ggpp-accent); cursor: pointer; opacity: 0; pointer-events: none;
       }
       ${gemini.SEL.conversationRow} { position: relative; }
-      ${gemini.SEL.conversationRow}:hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check, [data-ggpp-sb-selecting="1"] .ggpp-sb-check { opacity: 1; pointer-events: auto; }
+      ${gemini.SEL.conversationRow}:not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true'])):hover .ggpp-sb-check, .ggpp-sb-check:checked, .ggpp-sb-selecting .ggpp-sb-check, [data-ggpp-sb-selecting="1"] .ggpp-sb-check { opacity: 1; pointer-events: auto; }
       ${gemini.SEL.conversationRow}:is(.ggpp-sb-selected, [data-ggpp-sb-selected="1"]) > a { background: color-mix(in srgb, var(--ggpp-accent) 14%, transparent) !important; }
       .ggpp-sb-bar {
         display: flex; align-items: center; gap: 6px; margin: 4px 8px; padding: 6px 6px 6px 12px; border-radius: 18px;
@@ -448,9 +449,9 @@ export default definePlugin({
       }
       .ggpp-sb-bar span { flex: 1; }
       .ggpp-sb-bar .ggpp-btn { height: 28px; padding: 0 12px; font-size: 12px; }
-      [data-ggpp-sidenav-collapsed="1"] .ggpp-sb-check,
-      [data-ggpp-sidenav-collapsed="1"] .ggpp-sb-bar,
-      [data-ggpp-sidenav-collapsed="1"] .ggpp-sb-plus { display: none !important; }
+      :is([data-ggpp-sidenav-collapsed="1"], [data-collapsed="true"]) .ggpp-sb-check,
+      :is([data-ggpp-sidenav-collapsed="1"], [data-collapsed="true"]) .ggpp-sb-bar,
+      :is([data-ggpp-sidenav-collapsed="1"], [data-collapsed="true"]) .ggpp-sb-plus { display: none !important; }
       ${gemini.SEL.sidenav} [${FOLD_ATTR}="1"],
       ${gemini.SEL.sidenav} :is(div, li):has(> [${FOLD_ATTR}="1"]:only-child),
       gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }

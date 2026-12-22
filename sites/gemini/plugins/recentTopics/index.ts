@@ -100,7 +100,10 @@ const TRAILING_STANDALONE_TOOL_ICON_RE =
   /(?:\s+|\b)(?:build|terminal|search|code|public|language|description|folder|check_circle)(?:\.{3}|…)?$/i;
 
 const PREVIEW_DOM_NOISE_SEL = [
-  "[class*='ggpp-']",
+  "[class*='ggpp-']:not(.ggpp-ci-badge):not(.ggpp-ci-sr):not(.ggpp-ci-chip-enhanced):not(.ggpp-ci-chip-native)",
+  ".ggpp-ci-badge .ggpp-ci-label",
+  ".ggpp-ci-badge .ggpp-ci-icon",
+  ".ggpp-ci-chip-icon",
   "[id^='ggpp-']",
   "[data-ggpp-own]",
   "mat-icon",
@@ -369,6 +372,7 @@ export default definePlugin({
       .ggpp-rt-panel {
         display: flex; gap: 10px; max-width: 100%; overflow-x: auto; scrollbar-width: none; padding: 12px;
       }
+      .ggpp-rt-panel::-webkit-scrollbar { display: none; }
       .ggpp-rt-card {
         all: unset; position: relative; box-sizing: border-box; flex: none; width: clamp(140px, calc((100vw - 68px) / 5), 208px); padding: 8px;
         border: 1.5px solid color-mix(in srgb, var(--acc) 32%, transparent); border-radius: 14px; cursor: pointer;

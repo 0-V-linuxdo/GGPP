@@ -28,9 +28,12 @@ describe("slimScrollbar plugin", () => {
     // Targets native ::-webkit-scrollbar with 2px transparent border around 3px content-box pill (7px box)
     expect(cssAll).toContain("width: 7px !important;");
     expect(cssAll).toContain("border: 2px solid transparent !important;");
-    // Excludes hidden scrollbars (.base-ui-disable-scrollbar, #ggpp-layer, .ggpp-cats)
+    expect(cssAll).toContain("margin-inline-start: auto !important;");
+    expect(cssAll).toContain("@supports selector(::-webkit-scrollbar)");
+    expect(cssAll).toContain("html:not(.base-ui-disable-scrollbar)");
+    // Excludes hidden scrollbars (.base-ui-disable-scrollbar, .ggpp-cats, .ggpp-ct-stack, .ggpp-rt-panel) while slimming #ggpp-layer modals
     expect(cssAll).toContain(":not(.base-ui-disable-scrollbar)");
-    expect(cssAll).toContain(":not(#ggpp-layer)");
+    expect(cssAll).not.toContain(":not(#ggpp-layer)");
     expect(cssAll).toContain(":not(.ggpp-cats)");
     // Covers all 5 dark-mode root selectors and collapsed 52px rail suppression
     expect(cssAll).toContain('html[data-color-scheme="dark"]');
@@ -40,6 +43,8 @@ describe("slimScrollbar plugin", () => {
     const cssSidebarOnly = buildSlimScrollbarCss({ width: 4, scope: "sidebar", autoHide: true });
     expect(cssSidebarOnly).toContain("width: 4px !important;");
     expect(cssSidebarOnly).not.toContain("body:not(.base-ui-disable-scrollbar)");
+    expect(cssSidebarOnly).toContain("#ggpp-layer *:not(.base-ui-disable-scrollbar)");
+    expect(cssSidebarOnly).toContain(":has(> .base-ui-disable-scrollbar):hover");
     expect(cssSidebarOnly).toContain("opacity: 0 !important;");
   });
 

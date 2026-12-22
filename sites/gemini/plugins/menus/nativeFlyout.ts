@@ -92,6 +92,9 @@ export const NATIVE_FLYOUT_CSS = `
   align-items: center;
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"]:hover,
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"].cdk-mouse-focused,

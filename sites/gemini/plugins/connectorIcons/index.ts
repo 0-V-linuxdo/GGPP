@@ -850,8 +850,9 @@ export default definePlugin({
       }
       html.${COMPACT_ROOT_CLASS} .${CHIP_ENHANCED_CLASS}:not([data-ggpp-ci-fallback="1"]) {
         gap: 0;
-        padding: 2px 3px;
+        padding: 2px 4px;
         margin: 0 2px;
+        border-radius: 6px;
         line-height: 1;
         vertical-align: -0.2em;
       }
@@ -882,7 +883,7 @@ export default definePlugin({
         margin: 0 !important;
       }
       :is([data-testid="user-prompt-content"], [data-test-id="user-prompt-content"], .query-text) > :is(p, div)[${COALESCED_ROW_ATTR}="cont"]::after {
-        content: " ";
+        content: "";
       }
       :is([data-testid="user-prompt-content"], [data-test-id="user-prompt-content"], .query-text) br[${COLLAPSED_BR_ATTR}="1"] {
         display: none !important;

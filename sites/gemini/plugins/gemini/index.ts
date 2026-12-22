@@ -2370,7 +2370,7 @@ export default definePlugin({
         if (typeof el.cloneNode === "function") {
           return extractCleanUserNodeText(
             el,
-            "script, style, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, [class*='ggpp-']:not(.ggpp-ci-badge):not(.ggpp-ci-sr), [id^='ggpp-']",
+            "script, style, message-actions, .luminous-actions-container, .query-content-actions, button, svg, mat-icon, gem-icon, [class*='ggpp-']:not(.ggpp-ci-badge):not(.ggpp-ci-sr):not(.ggpp-ci-chip-enhanced):not(.ggpp-ci-chip-native), [id^='ggpp-']",
           );
         }
         return textOf(el);
