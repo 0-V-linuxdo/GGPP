@@ -223,35 +223,120 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
   return false;
 }
 
-function findIslandComposerUploadPending(scope: Element): boolean {
-  const candidates: Array<Element | null | undefined> = [
-    typeof scope.matches === "function" && scope.matches("form") ? scope : scope.querySelector?.("form"),
-    scope.querySelector?.("[data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input']"),
-    scope,
-  ];
-  for (const rawCand of candidates) {
+declare const unsafeWindow: (Window & typeof globalThis) | undefined;
+declare const cloneInto:
+  | undefined
+  | (<T>(obj: T, targetScope: object, options?: { cloneFunctions?: boolean }) => T);
+
+function resolveIslandPageWindow(ed?: Element | null): any {
+  const docWin = ed?.ownerDocument?.defaultView as any;
+  try {
+    if (docWin?.wrappedJSObject) return docWin.wrappedJSObject;
+  } catch {
+    /* ignore Xray errors */
+  }
+  try {
+    if (docWin && typeof unsafeWindow === "undefined") return docWin;
+  } catch {
+    /* ignore */
+  }
+  try {
+    if (typeof unsafeWindow !== "undefined" && unsafeWindow) {
+      if (!docWin || docWin === (typeof window !== "undefined" ? window : null) || docWin === unsafeWindow) {
+        return unsafeWindow;
+      }
+      return docWin;
+    }
+  } catch {
+    /* ignore */
+  }
+  return docWin ?? (typeof window !== "undefined" ? window : null);
+}
+
+function invokeIslandPageFn(pageWin: any, receiver: any, fn: any, args: unknown[] = []): unknown {
+  if (typeof fn !== "function") return undefined;
+  try {
+    if (pageWin && typeof pageWin.Reflect?.apply === "function" && typeof pageWin.Array === "function") {
+      const pageArgs = new pageWin.Array();
+      for (const a of args) pageArgs.push(a);
+      return pageWin.Reflect.apply(fn, receiver, pageArgs);
+    }
+  } catch {
+    /* fall through to direct apply */
+  }
+  return fn.apply(receiver, args);
+}
+
+function collectIslandFiberTargets(
+  rawCandidates: Array<Element | null | undefined>,
+  pageWin?: any,
+): any[] {
+  const seen = new Set<any>();
+  const out: any[] = [];
+  const pushTarget = (t: any) => {
+    if (!t || (typeof t !== "object" && typeof t !== "function") || seen.has(t)) return;
+    seen.add(t);
+    out.push(t);
+  };
+  for (const rawCand of rawCandidates) {
     if (!rawCand) continue;
-    let cand: any = rawCand;
     try {
-      if (cand.wrappedJSObject) cand = cand.wrappedJSObject;
+      if ((rawCand as any).wrappedJSObject) pushTarget((rawCand as any).wrappedJSObject);
     } catch {
       /* ignore Xray errors */
     }
-    let fiberKey = "";
-    try {
-      for (const k of Object.keys(cand)) {
-        if (k.startsWith("__reactFiber$")) {
-          fiberKey = k;
-          break;
+    pushTarget(rawCand);
+  }
+  try {
+    const pageDoc = pageWin?.document;
+    const firstOwner = rawCandidates.find(Boolean)?.ownerDocument;
+    if (pageDoc && firstOwner && pageDoc !== firstOwner && typeof pageDoc.querySelector === "function") {
+      const pageEd = pageDoc.querySelector(
+        "[data-chat-composer-dock] [data-test-id='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-testid='prompt-input'][contenteditable='true'], [data-chat-composer-dock] [data-lexical-editor='true'][contenteditable='true']",
+      );
+      if (pageEd) {
+        try {
+          if (pageEd.wrappedJSObject) pushTarget(pageEd.wrappedJSObject);
+        } catch {
+          /* ignore */
         }
+        pushTarget(pageEd.closest?.("form"));
+        pushTarget(pageEd);
+        pushTarget(pageEd.parentElement);
       }
-    } catch {
-      continue;
     }
-    if (!fiberKey) continue;
-    let f: any = cand[fiberKey];
+  } catch {
+    /* ignore cross-compartment document lookup errors */
+  }
+  return out;
+}
+
+function getReactFiberFromElement(cand: any): any {
+  if (!cand) return null;
+  try {
+    for (const k of Object.keys(cand)) {
+      if (k.startsWith("__reactFiber$")) return cand[k];
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function findIslandComposerUploadPending(scope: Element): boolean {
+  const pageWin = resolveIslandPageWindow(scope);
+  const targets = collectIslandFiberTargets(
+    [
+      typeof scope.matches === "function" && scope.matches("form") ? scope : scope.querySelector?.("form"),
+      scope.querySelector?.("[data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input']"),
+      scope,
+    ],
+    pageWin,
+  );
+  for (const cand of targets) {
+    let f: any = getReactFiberFromElement(cand);
     let step = 0;
-    while (f && step < 60) {
+    while (f && step < 70) {
       const props = f.memoizedProps;
       if (props && (props.uploadsPending === true || props.isPendingUploadSubmit === true)) {
         return true;
@@ -286,61 +371,113 @@ interface IslandComposerControllerRefs {
   clearDraftText?: () => void;
   collapsePill?: () => void;
   resetAfterSend?: () => void;
+  notifyUserInput?: () => void;
 }
 
 /**
- * Locate Neon Island UI's React composer controller imperative handles (`clearDraftText`, `collapsePill`, `resetAfterSend`)
- * on `<form>` / `[data-lexical-editor="true"]` fiber ancestors when running in page world (`unsafeWindow` / `wrappedJSObject`).
+ * Locate Neon Island UI's React composer controller imperative handles (`clearDraftText`, `collapsePill`,
+ * `resetAfterSend`) and `useDraftPersistence.notifyUserInput` across page-world / Xray / isolated-sandbox fibers.
  */
 function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandComposerControllerRefs {
   const out: IslandComposerControllerRefs = {};
   if (!ed) return out;
-  const candidates: Array<Element | null | undefined> = [
-    ed.closest?.("form"),
-    ed,
-    ed.parentElement,
-  ];
-  for (const rawCand of candidates) {
-    if (!rawCand || (out.clearDraftText && out.collapsePill && out.resetAfterSend)) continue;
-    let cand: any = rawCand;
-    try {
-      if (cand.wrappedJSObject) cand = cand.wrappedJSObject;
-    } catch {
-      /* ignore Xray errors */
+  const pageWin = resolveIslandPageWindow(ed);
+  const targets = collectIslandFiberTargets([ed.closest?.("form"), ed, ed.parentElement], pageWin);
+  const inspectHandleObj = (refCur: any) => {
+    if (!refCur || typeof refCur !== "object" || (typeof Element !== "undefined" && refCur instanceof Element)) {
+      return;
     }
-    let fiberKey = "";
-    try {
-      for (const k of Object.keys(cand)) {
-        if (k.startsWith("__reactFiber$")) {
-          fiberKey = k;
-          break;
+    if (!out.clearDraftText && typeof refCur.clearDraftText === "function") {
+      const targetRef = refCur;
+      out.clearDraftText = () => {
+        try {
+          out.notifyUserInput?.();
+        } catch {
+          /* ignore */
         }
-      }
-    } catch {
-      continue;
+        invokeIslandPageFn(pageWin, targetRef, targetRef.clearDraftText, []);
+      };
     }
-    if (!fiberKey) continue;
-    let f: any = cand[fiberKey];
+    if (!out.collapsePill && typeof refCur.collapsePill === "function") {
+      const targetRef = refCur;
+      out.collapsePill = () => {
+        invokeIslandPageFn(pageWin, targetRef, targetRef.collapsePill, []);
+      };
+    }
+    if (!out.resetAfterSend && typeof refCur.resetAfterSend === "function") {
+      const targetRef = refCur;
+      out.resetAfterSend = () => {
+        invokeIslandPageFn(pageWin, targetRef, targetRef.resetAfterSend, []);
+      };
+    }
+    if (
+      !out.notifyUserInput &&
+      typeof refCur.notifyUserInput === "function" &&
+      typeof refCur.handlePromptSubmitted === "function"
+    ) {
+      const targetPersistence = refCur;
+      out.notifyUserInput = () => {
+        invokeIslandPageFn(pageWin, targetPersistence, targetPersistence.notifyUserInput, []);
+      };
+    }
+  };
+
+  for (const cand of targets) {
+    if (out.clearDraftText && out.collapsePill && out.resetAfterSend && out.notifyUserInput) break;
+    let f: any = getReactFiberFromElement(cand);
     let step = 0;
-    while (f && step < 60 && (!out.clearDraftText || !out.collapsePill || !out.resetAfterSend)) {
-      const refCur = f.memoizedProps?.ref?.current;
-      if (refCur && typeof refCur === "object" && !(typeof Element !== "undefined" && refCur instanceof Element)) {
-        if (!out.clearDraftText && typeof refCur.clearDraftText === "function") {
-          const targetRef = refCur;
-          out.clearDraftText = () => targetRef.clearDraftText();
-        }
-        if (!out.collapsePill && typeof refCur.collapsePill === "function") {
-          const targetRef = refCur;
-          out.collapsePill = () => targetRef.collapsePill();
-        }
-        if (!out.resetAfterSend && typeof refCur.resetAfterSend === "function") {
-          const targetRef = refCur;
-          out.resetAfterSend = () => targetRef.resetAfterSend();
-        }
+    while (
+      f &&
+      step < 80 &&
+      (!out.clearDraftText || !out.collapsePill || !out.resetAfterSend || !out.notifyUserInput)
+    ) {
+      try {
+        if (f.ref && typeof f.ref === "object") inspectHandleObj(f.ref.current);
+      } catch {
+        /* ignore */
       }
-      if (!out.collapsePill && typeof f.memoizedProps?.onPillExpandedChange === "function") {
-        const setPill = f.memoizedProps.onPillExpandedChange;
-        out.collapsePill = () => setPill(false);
+      try {
+        inspectHandleObj(f.memoizedProps?.ref?.current);
+      } catch {
+        /* ignore */
+      }
+      try {
+        if (!out.collapsePill && typeof f.memoizedProps?.onPillExpandedChange === "function") {
+          const setPill = f.memoizedProps.onPillExpandedChange;
+          out.collapsePill = () => {
+            invokeIslandPageFn(pageWin, undefined, setPill, [false]);
+          };
+        }
+      } catch {
+        /* ignore */
+      }
+      try {
+        let h = f.memoizedState;
+        let hi = 0;
+        while (h && hi < 90 && (!out.clearDraftText || !out.notifyUserInput)) {
+          const ms = h.memoizedState;
+          if (ms && typeof ms === "object") {
+            if (ms.current && typeof ms.current === "object") inspectHandleObj(ms.current);
+            inspectHandleObj(ms);
+          }
+          h = h.next;
+          hi++;
+        }
+      } catch {
+        /* ignore */
+      }
+      try {
+        const mc = f.updateQueue?.memoCache?.data;
+        if (!out.notifyUserInput && Array.isArray(mc)) {
+          for (const slot of mc) {
+            if (!Array.isArray(slot)) continue;
+            for (const item of slot) {
+              if (item && typeof item === "object") inspectHandleObj(item);
+            }
+          }
+        }
+      } catch {
+        /* ignore */
       }
       f = f.return;
       step++;
@@ -463,10 +600,225 @@ export function clearComposerStagedAttachments(
   return allCleared;
 }
 
+const GEMINI_DRAFT_DELETED_EVENT = "gemini-chat-draft-conversation-deleted";
+const DRAFT_KEY_CANDIDATE_RE = /^(?:c_[0-9a-f]{8,}|[0-9a-f]{12,}|__new_chat__(?::.+)?)$/i;
+
+function draftEntryHasStagedFiles(entry: any): boolean {
+  if (!entry || typeof entry !== "object") return false;
+  return (
+    (Array.isArray(entry.attachments) && entry.attachments.length > 0) ||
+    (Array.isArray(entry.selectedFiles) && entry.selectedFiles.length > 0)
+  );
+}
+
+function addNormalizedDraftKeys(keys: Set<string>, rawKey: string, pathname = ""): void {
+  const trimmed = rawKey.trim();
+  if (!trimmed) return;
+  if (trimmed === "new" || trimmed === "__new_chat__") {
+    keys.add("__new_chat__");
+    const cleanPath = pathname.replace(/^\/u\/\d+/, "");
+    const gemNew = cleanPath.match(/^\/gem\/([^/?#]+)\/?$/i);
+    if (gemNew?.[1]) keys.add(`__new_chat__:bot:${gemNew[1]}`);
+    return;
+  }
+  if (trimmed.startsWith("__new_chat__:")) {
+    keys.add(trimmed);
+    keys.add("__new_chat__");
+    return;
+  }
+  const cleanId = trimmed.startsWith("c_c_") ? trimmed.slice(2) : trimmed;
+  keys.add(cleanId);
+  keys.add(cleanId.startsWith("c_") ? cleanId.slice(2) : `c_${cleanId}`);
+}
+
+function deriveRouteDraftKeys(pathname: string): Set<string> {
+  const out = new Set<string>();
+  const path = (pathname || "").replace(/^\/u\/\d+/, "");
+  const m = path.match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i);
+  if (m?.[1]) {
+    addNormalizedDraftKeys(out, m[1], path);
+  } else if (path === "" || path === "/" || path === "/app" || path === "/app/") {
+    out.add("__new_chat__");
+  } else {
+    const gemRoot = path.match(/^\/gem\/([^/?#]+)\/?$/i);
+    if (gemRoot?.[1]) {
+      out.add(`__new_chat__:bot:${gemRoot[1]}`);
+      out.add("__new_chat__");
+    }
+  }
+  return out;
+}
+
+function isMapLike(v: any): boolean {
+  return Boolean(
+    v && typeof v === "object" && typeof v.get === "function" &&
+      typeof v.delete === "function" && typeof v.has === "function" &&
+      typeof v.size === "number" && typeof v.set === "function",
+  );
+}
+
+function isSetLike(v: any): boolean {
+  return Boolean(
+    v && typeof v === "object" && typeof v.add === "function" &&
+      typeof v.delete === "function" && typeof v.has === "function" &&
+      typeof v.size === "number" && typeof v.get !== "function",
+  );
+}
+
+function isIslandDraftStoreObject(v: any): boolean {
+  return Boolean(
+    v && typeof v === "object" && typeof v.clearDraft === "function" &&
+      typeof v.getDraft === "function" && ("draftsCache" in v || typeof v.flushToStorage === "function"),
+  );
+}
+
+function dispatchPageDraftDeletedEvent(pageWin: any, draftKey: string): void {
+  if (!pageWin || typeof pageWin.dispatchEvent !== "function") return;
+  try {
+    const EventCtor = pageWin.CustomEvent ?? (typeof CustomEvent !== "undefined" ? CustomEvent : null);
+    if (!EventCtor) return;
+    let init: any = { detail: draftKey };
+    try {
+      if (typeof cloneInto === "function" && pageWin !== (typeof window !== "undefined" ? window : null)) {
+        init = cloneInto({ detail: draftKey }, pageWin);
+      }
+    } catch {}
+    pageWin.dispatchEvent(new EventCtor(GEMINI_DRAFT_DELETED_EVENT, init));
+  } catch {}
+}
+
+function dispatchPageDraftStorageInvalidation(pageWin: any, lsKey: string, nextValue: string): void {
+  if (!pageWin || typeof pageWin.dispatchEvent !== "function") return;
+  try {
+    const StorageEventCtor = pageWin.StorageEvent ?? (typeof StorageEvent !== "undefined" ? StorageEvent : null);
+    if (!StorageEventCtor) return;
+    let init: any = { key: lsKey, newValue: nextValue };
+    try {
+      if (typeof cloneInto === "function" && pageWin !== (typeof window !== "undefined" ? window : null)) {
+        init = cloneInto({ key: lsKey, newValue: nextValue }, pageWin);
+      }
+    } catch {}
+    pageWin.dispatchEvent(new StorageEventCtor("storage", init));
+  } catch {}
+}
+
+function purgeIslandInMemoryDraftCaches(
+  ed: HTMLElement | null,
+  pageWin: any,
+  keysToClear: Set<string>,
+  activeRouteKeys: Set<string>,
+  explicitConvTarget: boolean,
+  clearAttachments: boolean,
+): { sawDraftStore: boolean; preservedFilesOnKey: Set<string> } {
+  const preservedFilesOnKey = new Set<string>();
+  let sawDraftStore = false;
+  if (!ed && !pageWin?.document) return { sawDraftStore, preservedFilesOnKey };
+  const targets = collectIslandFiberTargets(ed ? [ed.closest?.("form"), ed, ed.parentElement] : [], pageWin);
+  const visitedStores = new Set<any>();
+  const visitedMaps = new Set<any>();
+  const visitedSets = new Set<any>();
+
+  const scrubMapEntry = (mapObj: any, dk: string) => {
+    try {
+      if (!invokeIslandPageFn(pageWin, mapObj, mapObj.has, [dk])) return;
+      const entry = invokeIslandPageFn(pageWin, mapObj, mapObj.get, [dk]) as any;
+      if (draftEntryHasStagedFiles(entry) && !clearAttachments) {
+        preservedFilesOnKey.add(dk);
+        if (typeof entry.textQuery === "string") entry.textQuery = "";
+        if ("toolMentions" in entry) delete entry.toolMentions;
+      } else {
+        invokeIslandPageFn(pageWin, mapObj, mapObj.delete, [dk]);
+      }
+    } catch {}
+  };
+
+  const handleDraftStore = (storeObj: any) => {
+    if (!storeObj || visitedStores.has(storeObj)) return;
+    visitedStores.add(storeObj);
+    sawDraftStore = true;
+    for (const dk of keysToClear) {
+      try {
+        const cm = isMapLike(storeObj.draftsCache) ? storeObj.draftsCache : null;
+        const entry =
+          (cm ? invokeIslandPageFn(pageWin, cm, cm.get, [dk]) : undefined) ??
+          invokeIslandPageFn(pageWin, storeObj, storeObj.getDraft, [dk]);
+        if (draftEntryHasStagedFiles(entry) && !clearAttachments) {
+          preservedFilesOnKey.add(dk);
+          if (entry && typeof entry === "object") {
+            if (typeof (entry as any).textQuery === "string") (entry as any).textQuery = "";
+            if ("toolMentions" in (entry as any)) delete (entry as any).toolMentions;
+          }
+        } else {
+          invokeIslandPageFn(pageWin, storeObj, storeObj.clearDraft, [dk]);
+          if (cm) invokeIslandPageFn(pageWin, cm, cm.delete, [dk]);
+          if (isSetLike(storeObj.deletedKeys)) invokeIslandPageFn(pageWin, storeObj.deletedKeys, storeObj.deletedKeys.add, [dk]);
+        }
+      } catch {}
+    }
+    try {
+      if (typeof storeObj.flushToStorage === "function") invokeIslandPageFn(pageWin, storeObj, storeObj.flushToStorage, []);
+    } catch {}
+  };
+
+  for (const cand of targets) {
+    let f: any = getReactFiberFromElement(cand);
+    for (let step = 0; f && step < 80; step++, f = f.return) {
+      try {
+        const mc = f.updateQueue?.memoCache?.data;
+        if (Array.isArray(mc)) {
+          for (const slot of mc) {
+            if (!Array.isArray(slot)) continue;
+            const stList = slot.filter(isIslandDraftStoreObject);
+            const mpList = slot.filter(isMapLike);
+            const setList = slot.filter(isSetLike);
+            const act = slot.find((x: any) => typeof x === "string" && DRAFT_KEY_CANDIDATE_RE.test(x.trim()))?.trim() ?? "";
+            if (stList.length > 0 || (mpList.length > 0 && setList.length > 0 && act)) {
+              if (act) {
+                activeRouteKeys.add(act);
+                if (!explicitConvTarget) addNormalizedDraftKeys(keysToClear, act);
+              }
+              for (const st of stList) handleDraftStore(st);
+              for (const mp of mpList) {
+                if (visitedMaps.has(mp)) continue;
+                visitedMaps.add(mp);
+                for (const dk of keysToClear) scrubMapEntry(mp, dk);
+              }
+              if (clearAttachments) {
+                for (const s of setList) {
+                  if (visitedSets.has(s)) continue;
+                  visitedSets.add(s);
+                  for (const dk of keysToClear) {
+                    if (act && dk !== act && !activeRouteKeys.has(dk)) {
+                      try { invokeIslandPageFn(pageWin, s, s.add, [dk]); } catch {}
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      } catch {}
+      try {
+        for (let h = f.memoizedState, hi = 0; h && hi < 260; hi++, h = h.next) {
+          const ms = h.memoizedState;
+          if (isIslandDraftStoreObject(ms)) handleDraftStore(ms);
+          else if (ms && typeof ms === "object" && "current" in ms) {
+            const c = ms.current;
+            if (isIslandDraftStoreObject(c)) handleDraftStore(c);
+            else if (c && typeof c === "object" && typeof c.key === "string" && keysToClear.has(c.key) && ("toolMentions" in c || "textQuery" in c)) {
+              ms.current = null;
+            }
+          }
+        }
+      } catch {}
+    }
+  }
+  return { sawDraftStore, preservedFilesOnKey };
+}
+
 /**
- * Remove stale text draft entries for `convId` (and `__new_chat__` when on `/app`) from Neon Island's
- * `gemini_chat_drafts_*` localStorage map so switching conversations never resurrects an already-cleared prompt
- * (or already-sent attachments when `opts?.clearAttachments` is true).
+ * Remove stale text/mention draft entries for `convId` (and `__new_chat__` when on `/app`) from both Neon Island's
+ * in-memory caches (`Rr.draftsCache` & `useDraftPersistence` `ge.current`) and `gemini_chat_drafts_*` localStorage.
  */
 export function purgePersistedGeminiChatDraft(
   ed: HTMLElement | null,
@@ -474,57 +826,77 @@ export function purgePersistedGeminiChatDraft(
   opts?: { clearAttachments?: boolean },
 ): void {
   const win = ed?.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : null);
+  const pageWin = resolveIslandPageWindow(ed) ?? win;
+  const pathname = pageWin?.location?.pathname ?? win?.location?.pathname ?? "";
+  const activeRouteKeys = deriveRouteDraftKeys(pathname);
+  const keysToClear = new Set<string>();
+  const explicitConvTarget = Boolean(convId && convId.trim());
+  if (explicitConvTarget && convId) {
+    addNormalizedDraftKeys(keysToClear, convId, pathname);
+  } else {
+    for (const k of activeRouteKeys) keysToClear.add(k);
+  }
+
+  const clearAttachments = Boolean(opts?.clearAttachments);
+  const { sawDraftStore, preservedFilesOnKey } = purgeIslandInMemoryDraftCaches(
+    ed,
+    pageWin,
+    keysToClear,
+    activeRouteKeys,
+    explicitConvTarget,
+    clearAttachments,
+  );
+  if (!keysToClear.size) return;
+
   let storage: Storage | null = null;
   try {
-    storage = win?.localStorage ?? null;
+    storage = win?.localStorage ?? pageWin?.localStorage ?? null;
   } catch {
     storage = null;
   }
-  if (!storage) return;
-  const keysToClear = new Set<string>();
-  if (convId) {
-    keysToClear.add(convId);
-    keysToClear.add(convId.startsWith("c_") ? convId.slice(2) : `c_${convId}`);
-  } else {
-    const path = (win?.location?.pathname ?? "").replace(/^\/u\/\d+/, "");
-    const m = path.match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i);
-    if (m?.[1]) {
-      const rawId = m[1];
-      keysToClear.add(rawId);
-      keysToClear.add(rawId.startsWith("c_") ? rawId.slice(2) : `c_${rawId}`);
-    } else if (path === "" || path === "/" || path === "/app" || path === "/app/") {
-      keysToClear.add("__new_chat__");
-    }
-  }
-  if (!keysToClear.size) return;
-  try {
-    for (let i = 0; i < storage.length; i++) {
-      const lsKey = storage.key(i);
-      if (!lsKey || !lsKey.startsWith("gemini_chat_drafts_")) continue;
-      const raw = storage.getItem(lsKey);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
-      let mutated = false;
-      for (const dk of keysToClear) {
-        if (Object.prototype.hasOwnProperty.call(parsed, dk)) {
-          const entry = parsed[dk];
-          const hasAttachments = Array.isArray(entry?.attachments) && entry.attachments.length > 0;
-          if (!hasAttachments || opts?.clearAttachments) {
-            delete parsed[dk];
-            mutated = true;
-          } else if (typeof entry?.textQuery === "string" && entry.textQuery.length > 0) {
-            entry.textQuery = "";
-            mutated = true;
+  if (storage) {
+    try {
+      for (let i = 0; i < storage.length; i++) {
+        const lsKey = storage.key(i);
+        if (!lsKey || !lsKey.startsWith("gemini_chat_drafts_")) continue;
+        const raw = storage.getItem(lsKey);
+        if (!raw) continue;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+        let mutated = false;
+        for (const dk of keysToClear) {
+          if (Object.prototype.hasOwnProperty.call(parsed, dk)) {
+            const entry = parsed[dk];
+            const hasFiles = draftEntryHasStagedFiles(entry);
+            if (!hasFiles || clearAttachments) {
+              delete parsed[dk];
+              mutated = true;
+            } else {
+              preservedFilesOnKey.add(dk);
+              if (typeof entry?.textQuery === "string" && entry.textQuery.length > 0) {
+                entry.textQuery = "";
+                mutated = true;
+              }
+              if (entry && typeof entry === "object" && "toolMentions" in entry) {
+                delete entry.toolMentions;
+                mutated = true;
+              }
+            }
           }
         }
+        const nextRaw = mutated ? JSON.stringify(parsed) : raw;
+        if (mutated) storage.setItem(lsKey, nextRaw);
+        if (mutated || !sawDraftStore) dispatchPageDraftStorageInvalidation(pageWin, lsKey, nextRaw);
       }
-      if (mutated) {
-        storage.setItem(lsKey, JSON.stringify(parsed));
-      }
+    } catch {}
+  }
+
+  if (activeRouteKeys.size > 0) {
+    for (const dk of keysToClear) {
+      if (activeRouteKeys.has(dk) || preservedFilesOnKey.has(dk)) continue;
+      if (!dk.startsWith("c_") && !dk.startsWith("__new_chat__")) continue;
+      dispatchPageDraftDeletedEvent(pageWin, dk);
     }
-  } catch {
-    /* ignore malformed or quota-restricted storage */
   }
 }
 
@@ -2784,8 +3156,10 @@ export default definePlugin({
     // Gemini also opens short processSession requests that are not replies (e.g. on page load). Only a
     // request that starts right after you send, or while a reply is on screen, is treated as a reply.
     let sentAt = 0;
+    let lastSentConvId: string | null = null;
     const onSend = () => {
       sentAt = Date.now();
+      lastSentConvId = parseRoute().conversationId ?? "__new_chat__";
       genStateDirty = true;
     };
 
@@ -2822,8 +3196,13 @@ export default definePlugin({
     const isRewritingBeforeSend = () =>
       document.documentElement?.dataset?.ggppRewriting === "1" || isInternalEditorWriteActive();
 
-    const performComposerBlur = (allowWhileEditorNonEmpty = false) => {
-      if (isRewritingBeforeSend()) return;
+    const isRouteMatchingTarget = (t?: string | null): boolean => {
+      if (t === undefined) return true;
+      const c = parseRoute().conversationId;
+      return (!t || t === "new" || t === "__new_chat__") ? c === null : Boolean(c && sameConversationId(c, t));
+    };
+    const performComposerBlur = (allowWhileEditorNonEmpty = false, targetConvId?: string | null) => {
+      if (isRewritingBeforeSend() || !isRouteMatchingTarget(targetConvId)) return;
       const ed = editor();
       if (ed && !allowWhileEditorNonEmpty && hasComposerEditorContent(ed)) return;
       const comp = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
@@ -2853,12 +3232,16 @@ export default definePlugin({
       }
       ed.blur?.();
       if (!allowWhileEditorNonEmpty && !hasComposerEditorContent(ed)) {
-        // Run AFTER `ed.blur()` so any `onBlur` draft-save callback cannot re-persist a stale in-memory draft.
-        syncEmptyComposerPostSend(ed);
+        syncEmptyComposerPostSend(ed, targetConvId);
       }
     };
 
     function blurComposer() {
+      blurComposerForRoute();
+    }
+
+    function blurComposerForRoute(targetConvId?: string | null) {
+      const locked = targetConvId !== undefined ? targetConvId : (parseRoute().conversationId ?? "__new_chat__");
       ensureSilentComposerStyle();
       clearPostSendBlurTimers();
       const seq = ++postSendBlurSeq;
@@ -2866,19 +3249,15 @@ export default definePlugin({
       if (document.documentElement?.dataset) {
         document.documentElement.dataset.ggppPostSendBlur = "1";
       }
-      if (!isRewritingBeforeSend()) {
-        performComposerBlur(false);
-      }
+      if (!isRewritingBeforeSend()) performComposerBlur(false, locked);
       for (const delay of [40, 140, 280, 440, 560]) {
         const timer = setTimeout(() => {
           postSendBlurTimers.delete(timer);
           if (postSendBlurTimers.size === 0) {
             delete document.documentElement?.dataset?.ggppPostSendBlur;
           }
-          if (ctx.signal.aborted || seq !== postSendBlurSeq || postSendUserReengaged || isRewritingBeforeSend()) {
-            return;
-          }
-          performComposerBlur(false);
+          if (ctx.signal.aborted || seq !== postSendBlurSeq || postSendUserReengaged || isRewritingBeforeSend() || !isRouteMatchingTarget(locked)) return;
+          performComposerBlur(false, locked);
         }, delay);
         postSendBlurTimers.add(timer);
       }
@@ -2935,41 +3314,70 @@ export default definePlugin({
             (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser);
           const accepted = hasNewTurn || (!wasGeneratingBefore && isGenerating());
 
+          const curConvId = parseRoute().conversationId;
+          const sentDraftKey = sentConvId ?? "__new_chat__";
+          const onSameRoute = !sentConvId ? curConvId === null : Boolean(curConvId && sameConversationId(curConvId, sentConvId));
+          const promotedFromNew = !sentConvId && curConvId !== null && accepted;
+          const schedulePostDebounceDraftSweep = (promotedId?: string | null) => {
+            for (const extraDelay of [380, 900]) {
+              const st = setTimeout(() => {
+                if (ctx.signal.aborted || isRewritingBeforeSend()) return;
+                const dsNow = document.documentElement?.dataset;
+                if (dsNow?.ggppAcSending === "1" || dsNow?.ggppCiSending === "1") return;
+                const nowId = parseRoute().conversationId;
+                const curEd = editor();
+                const curComp = curEd?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+                const stillOrigin = !sentConvId ? nowId === null : Boolean(nowId && sameConversationId(nowId, sentConvId));
+                if (stillOrigin) {
+                  if (seq !== postSendBlurSeq || postSendUserReengaged || (curEd && hasComposerEditorContent(curEd)) || composerHasStagedAttachments(curComp)) return;
+                  syncEmptyComposerPostSend(curEd, sentDraftKey);
+                } else {
+                  purgePersistedGeminiChatDraft(curEd ?? edAtSend, sentDraftKey, { clearAttachments: true });
+                }
+                if (promotedId) {
+                  const onProm = Boolean(nowId && sameConversationId(nowId, promotedId));
+                  if (onProm) {
+                    if (seq !== postSendBlurSeq || postSendUserReengaged || (curEd && hasComposerEditorContent(curEd)) || composerHasStagedAttachments(curComp)) return;
+                    syncEmptyComposerPostSend(curEd, promotedId);
+                  } else {
+                    purgePersistedGeminiChatDraft(curEd ?? edAtSend, promotedId, { clearAttachments: true });
+                  }
+                }
+              }, extraDelay);
+              ctx.cleanup(() => clearTimeout(st));
+            }
+          };
+
+          if (!onSameRoute && !promotedFromNew) {
+            if (accepted || !edAtSend?.isConnected || !hasComposerEditorContent(edAtSend)) {
+              clearPostSendAwaitClearTimers();
+              purgePersistedGeminiChatDraft(ed ?? edAtSend, sentDraftKey, { clearAttachments: true });
+              schedulePostDebounceDraftSweep(null);
+            }
+            return;
+          }
+
           if (!ed || !hasComposerEditorContent(ed)) {
             if (stillHasAttachments) {
-              // Wait for Neon Island's deferred attachment `resetAfterSend()` before blurring or touching state.
-              if (delay < 2200 || composerHasPendingAttachmentUpload(compNow)) {
-                return;
-              }
-              if (!accepted) {
-                return;
-              }
-              const curConvId = parseRoute().conversationId;
+              if (delay < 2200 || composerHasPendingAttachmentUpload(compNow)) return;
+              if (!accepted) return;
               if (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) {
                 const cleared = clearComposerStagedAttachments(compNow, ed);
-                if (!cleared && delay < 3100) {
-                  return;
-                }
+                if (!cleared && delay < 3100) return;
               }
             }
             if (stillHasQuote) {
-              if (delay < 2200) return;
-              if (!accepted) return;
-              const curConvId = parseRoute().conversationId;
-              if (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) {
-                clearComposerNativeQuote(compNow);
-              }
+              if (delay < 2200 || !accepted) return;
+              if (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) clearComposerNativeQuote(compNow);
             }
-            if (ed) {
-              syncEmptyComposerPostSend(ed, sentConvId);
-            }
+            const activeKey = promotedFromNew && curConvId ? curConvId : sentDraftKey;
+            if (ed) syncEmptyComposerPostSend(ed, activeKey);
             clearPostSendAwaitClearTimers();
-            blurComposer();
-            if (ed) {
-              purgePersistedGeminiChatDraft(ed, sentConvId, {
-                clearAttachments: !composerHasStagedAttachments(compNow),
-              });
-            }
+            blurComposerForRoute(promotedFromNew ? curConvId : sentDraftKey);
+            const clearAtt = !composerHasStagedAttachments(compNow);
+            purgePersistedGeminiChatDraft(ed ?? edAtSend, sentDraftKey, { clearAttachments: clearAtt });
+            if (promotedFromNew && curConvId) purgePersistedGeminiChatDraft(ed ?? edAtSend, curConvId, { clearAttachments: clearAtt });
+            schedulePostDebounceDraftSweep(promotedFromNew ? curConvId : null);
             return;
           }
           if (delay < 480 || !hadContentAtSend || wipeAttempts >= 3) return;
@@ -2979,7 +3387,6 @@ export default definePlugin({
           if (stillHasAttachments && (delay < 2200 || composerHasPendingAttachmentUpload(compNow))) {
             return;
           }
-          const curConvId = parseRoute().conversationId;
           if (sentConvId && curConvId && !sameConversationId(curConvId, sentConvId)) return;
           const curEpoch = editorWriteEpochs.get(ed) ?? 0;
           if (ed === edAtSend ? curEpoch !== sentWriteEpoch : curEpoch > 0) return;
@@ -3310,9 +3717,10 @@ export default definePlugin({
         void shell.offsetHeight;
         if (wasSendSilent && !isRewritingBeforeSend()) {
           const curEd = editor();
-          if (curEd && !hasComposerEditorContent(curEd)) {
-            syncEmptyComposerPostSend(curEd);
-            void shell.offsetHeight;
+          if (isRouteMatchingTarget(lastSentConvId ?? undefined)) {
+            if (curEd && !hasComposerEditorContent(curEd)) { syncEmptyComposerPostSend(curEd, lastSentConvId); void shell.offsetHeight; }
+          } else if (lastSentConvId && Date.now() - sentAt < 10_000) {
+            purgePersistedGeminiChatDraft(curEd, lastSentConvId, { clearAttachments: true });
           }
         }
         const clearNoTrans = () => shell.removeAttribute("data-ggpp-silent-notrans");

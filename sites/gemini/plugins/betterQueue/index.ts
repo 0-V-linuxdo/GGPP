@@ -13,7 +13,9 @@ import {
   composerHasStagedAttachments,
   isActionableSendButton,
   isMainComposerSendButton,
+  purgePersistedGeminiChatDraft,
   stripThinkingLevelSuffix,
+  syncEmptyComposerPostSend,
   type GeminiApi,
   type ResponseEvent,
   type Route,
@@ -474,9 +476,12 @@ export default definePlugin({
     let lastQueuedAt = 0;
 
     const clearComposerAfterEnqueue = (blurAfter: boolean) => {
+      const ek = key();
       gemini.setEditorText("");
       if (!composerHasTextOrChips()) {
+        if (!composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ek);
         if (blurAfter) gemini.blurComposer?.();
+        setTimeout(() => { if (!sending) { if (key() === ek) { if (!composerHasTextOrChips() && !composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ek); } else purgePersistedGeminiChatDraft(gemini.editor(), ek, { clearAttachments: true }); } }, 380);
         return;
       }
       const task = (async () => {
@@ -1056,7 +1061,11 @@ export default definePlugin({
             collapseIslandComposerPill(gemini.editor());
             await sleep(20);
           }
-          gemini.blurComposer?.();
+          if (key() === ak) {
+            if (!composerHasTextOrChips() && !composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ak);
+            gemini.blurComposer?.();
+          } else purgePersistedGeminiChatDraft(gemini.editor(), ak, { clearAttachments: true });
+          setTimeout(() => { if (!sending) { if (key() === ak) { if (!composerHasTextOrChips() && !composerHasAttachments()) syncEmptyComposerPostSend(gemini.editor(), ak); } else purgePersistedGeminiChatDraft(gemini.editor(), ak, { clearAttachments: true }); } }, 380);
         }
         await waitPaintFrame();
         releaseSilent();

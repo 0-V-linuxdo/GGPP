@@ -834,4 +834,50 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     parsed = JSON.parse(store.get("gemini_chat_drafts_1")!);
     expect(parsed.c_99aa88bb77cc66dd).toBeUndefined();
   });
+
+  test("v0.2.246: purges Neon Island Rr.draftsCache + ge.current Map, honors f.ref & wrappedJSObject, scrubs selectedFiles/toolMentions, and fires conversation-deleted only for background keys", async () => {
+    const { purgePersistedGeminiChatDraft, syncEmptyComposerPostSend } = await import("./index");
+    const ls = new Map([["gemini_chat_drafts_1", JSON.stringify({
+      c_557e078cb4736ca1: { textQuery: "@Webcodex Sent", toolMentions: [{ toolName: "Webcodex" }], updatedAt: 1 },
+      c_032c92c1d85e5dbc: { textQuery: "Keep Chat B", updatedAt: 2 },
+    })]]);
+    const fakeLs: any = { get length() { return ls.size; }, key: (k: number) => [...ls.keys()][k] ?? null, getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => ls.set(k, v) };
+    const calls: string[] = [], deleted: string[] = [], deletedKeys = new Set<string>();
+    const draftsCache = new Map<string, any>([["c_557e078cb4736ca1", { textQuery: "Sent", updatedAt: 1 }], ["c_032c92c1d85e5dbc", { textQuery: "Keep Chat B", updatedAt: 2 }]]);
+    let flushes = 0;
+    const rr = { draftsCache, deletedKeys, getDraft: (k: string) => draftsCache.get(k), clearDraft: (k: string) => { draftsCache.delete(k); deletedKeys.add(k); }, flushToStorage: () => { flushes++; } };
+    const setK = new Set<string>(), ge = new Map<string, any>([["c_557e078cb4736ca1", { textQuery: "Sent" }], ["c_032c92c1d85e5dbc", { textQuery: "Keep Chat B" }]]);
+    const deRef = { current: { key: "c_557e078cb4736ca1", textQuery: "Sent", toolMentions: [{}] } as any };
+    const pageWin: any = { localStorage: fakeLs, location: { pathname: "/app/557e078cb4736ca1" }, CustomEvent: class { type: string; detail: any; constructor(t: string, o?: any) { this.type = t; this.detail = o?.detail; } }, dispatchEvent: (e: any) => { if (e?.type === "gemini-chat-draft-conversation-deleted") deleted.push(e.detail); return true; } };
+    const slot: any[] = ["c_557e078cb4736ca1", setK, ge, rr, { notifyUserInput: () => calls.push("notify"), handlePromptSubmitted: () => {} }];
+    const waivedForm: any = { __reactFiber$1: { ref: { current: { clearDraftText: () => calls.push("clear"), collapsePill: () => calls.push("collapse") } }, memoizedProps: {}, return: { memoizedState: { memoizedState: deRef, next: null }, updateQueue: { memoCache: { data: [slot] } }, return: null } } };
+    const xrayForm: any = { wrappedJSObject: waivedForm, matches: (q: string) => q.includes("form"), querySelector: () => null, querySelectorAll: () => [] };
+    const ed: any = { nodeType: 1, tagName: "DIV", ownerDocument: { documentElement: { dataset: {} }, defaultView: { wrappedJSObject: pageWin, localStorage: fakeLs, location: pageWin.location } }, textContent: "", childNodes: [], getAttribute: (k: string) => k === "data-test-id" ? "prompt-input" : null, hasAttribute: () => false, closest: () => xrayForm, querySelector: () => null, querySelectorAll: () => [] };
+
+    syncEmptyComposerPostSend(ed, "557e078cb4736ca1");
+    expect(calls).toEqual(["notify", "clear", "collapse"]);
+    expect(draftsCache.has("c_557e078cb4736ca1")).toBe(false);
+    expect(ge.has("c_557e078cb4736ca1")).toBe(false);
+    expect(ge.get("c_032c92c1d85e5dbc")?.textQuery).toBe("Keep Chat B");
+    expect(deRef.current).toBeNull();
+    expect(flushes).toBeGreaterThan(0);
+    expect(deleted).toEqual([]);
+
+    pageWin.location.pathname = "/app/032c92c1d85e5dbc";
+    slot[0] = "c_032c92c1d85e5dbc";
+    ge.set("c_557e078cb4736ca1", { textQuery: "Stale" });
+    purgePersistedGeminiChatDraft(ed, "557e078cb4736ca1", { clearAttachments: true });
+    expect(ge.has("c_557e078cb4736ca1")).toBe(false);
+    expect(setK.has("c_557e078cb4736ca1")).toBe(true);
+    expect(deleted).toContain("c_557e078cb4736ca1");
+
+    ls.set("gemini_chat_drafts_1", JSON.stringify({ __new_chat__: { textQuery: "T", toolMentions: [{}], selectedFiles: [{ id: "1" }] } }));
+    pageWin.location.pathname = "/app";
+    slot[0] = "__new_chat__";
+    purgePersistedGeminiChatDraft(ed, "new", { clearAttachments: false });
+    const nc = JSON.parse(ls.get("gemini_chat_drafts_1")!).__new_chat__;
+    expect(nc.textQuery).toBe("");
+    expect(nc.toolMentions).toBeUndefined();
+    expect(nc.selectedFiles).toHaveLength(1);
+  });
 });

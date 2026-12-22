@@ -35,6 +35,8 @@ import {
   composerHasStagedAttachments,
   isActionableSendButton,
   isMainComposerSendButton,
+  purgePersistedGeminiChatDraft,
+  syncEmptyComposerPostSend,
   type GeminiApi,
 } from "../gemini";
 import { normalizeConversationId } from "../gemini/generationState";
@@ -400,6 +402,7 @@ export interface LexicalBindOptions {
   checkVisible?: (el: Element) => boolean;
   sleepFn?: (ms: number) => Promise<void>;
   nowFn?: () => number;
+  shouldAbort?: () => boolean;
 }
 
 /**
@@ -418,12 +421,15 @@ export async function bindLexicalConnectors({
   checkVisible = isVisible,
   sleepFn = sleep,
   nowFn = Date.now,
+  shouldAbort,
 }: LexicalBindOptions): Promise<{ usedChips: boolean; boundCount: number }> {
   const waitUntil = async (pred: () => boolean, timeoutMs: number, intervalMs = 30): Promise<boolean> => {
     if (pred()) return true;
     const deadline = nowFn() + timeoutMs;
     while (nowFn() < deadline) {
+      if (shouldAbort?.()) return false;
       await sleepFn(intervalMs);
+      if (shouldAbort?.()) return false;
       if (pred()) return true;
     }
     return pred();
@@ -488,7 +494,9 @@ export async function bindLexicalConnectors({
 
   let boundCount = 0;
   let hadFailedTrigger = false;
+  if (shouldAbort?.()) { dismissPopup(); return { usedChips: false, boundCount: 0 }; }
   for (const name of targetChips) {
+    if (shouldAbort?.()) { dismissPopup(); return { usedChips: false, boundCount }; }
     const curText = gemini.editorText();
     const shouldAppend = preserveExistingChips || boundCount > 0 || normEditorText(curText).length > 0;
     const trigger = shouldAppend && curText.length > 0 && !/\s$/.test(curText) ? " @" : "@";
@@ -510,6 +518,7 @@ export async function bindLexicalConnectors({
       match = findMentionItemForConnector(root, name, checkVisible);
     }
 
+    if (shouldAbort?.()) { dismissPopup(); return { usedChips: false, boundCount }; }
     if (match) {
       match.click();
       const targetLower = name.toLowerCase();
@@ -537,6 +546,7 @@ export async function bindLexicalConnectors({
     break;
   }
 
+  if (shouldAbort?.()) { dismissPopup(); return { usedChips: false, boundCount }; }
   const hasStagedFiles = composerHasStagedAttachments(editor);
   if (boundCount === targetChips.length && boundCount > 0 && !hadFailedTrigger) {
     dismissPopup();
@@ -581,6 +591,7 @@ export async function bindLexicalConnectors({
   if (!(await clearEditor())) {
     await clearEditor();
   }
+  if (shouldAbort?.()) return { usedChips: false, boundCount };
   gemini.setEditorText(expanded, false, hasStagedFiles ? { skipPaste: true } : undefined);
   const okPaste = await waitUntil(editorMatchesExpanded, 500, 30);
   if (!okPaste && !editorMatchesExpanded()) {
@@ -1495,6 +1506,7 @@ export default definePlugin({
               existingChips,
               knownConnectors: getKnownConnectorPool([...selectedFor(convKey), ...existingChips]),
               gemini,
+              shouldAbort: () => sendSeq !== mySeq || keyFor() !== convKey,
             });
           }
           // Let Quill's MutationObserver and Angular's FormControl ingest the updated text before clicking Send.
@@ -1504,6 +1516,7 @@ export default definePlugin({
             await sleep(40);
           }
           delete document.documentElement.dataset.ggppRewriting;
+          if (sendSeq !== mySeq || keyFor() !== convKey) { purgePersistedGeminiChatDraft(gemini.editor() ?? ed, convKey, { clearAttachments: false }); endSilent?.(); return; }
           bypass = true;
           document.documentElement.dataset.ggppAcSending = "1";
           const clicked = gemini.send();
@@ -1655,9 +1668,26 @@ export default definePlugin({
               collapseIslandComposerPill(gemini.editor());
               await sleep(20);
             }
-            gemini.blurComposer?.();
+            const curKeyAfter = keyFor();
+            const isSameOrPromoted = () => { const nk = keyFor(); return nk === convKey || (convKey === "new" && nk === curKeyAfter && nk !== "new"); };
+            const syncSent = () => {
+              const cEd = gemini.editor() ?? ed;
+              if (isSameOrPromoted()) {
+                if (userInputSeq === myInputSeq && !hasEditorText()) {
+                  syncEmptyComposerPostSend(cEd, keyFor());
+                  if (convKey === "new" && keyFor() !== "new") purgePersistedGeminiChatDraft(cEd, "__new_chat__", { clearAttachments: true });
+                }
+              } else {
+                purgePersistedGeminiChatDraft(cEd, convKey, { clearAttachments: true });
+                if (convKey === "new" && curKeyAfter !== "new") purgePersistedGeminiChatDraft(cEd, curKeyAfter, { clearAttachments: true });
+              }
+            };
+            if (isSameOrPromoted()) gemini.blurComposer?.();
+            syncSent();
             await waitPaintFrame();
             endSilent?.();
+            syncSent();
+            window.setTimeout(() => { if (sendSeq === mySeq && (!isSameOrPromoted() || (userInputSeq === myInputSeq && !hasEditorText() && !hasResidualAttachments()))) syncSent(); }, 460);
             // Guard against late Lexical reconciliation or stuck attachment tiles after unmasking.
             window.setTimeout(() => {
               if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;

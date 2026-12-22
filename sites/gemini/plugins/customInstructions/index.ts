@@ -24,6 +24,8 @@ import {
   composerHasStagedAttachments,
   isActionableSendButton,
   isMainComposerSendButton,
+  purgePersistedGeminiChatDraft,
+  syncEmptyComposerPostSend,
   type GeminiApi,
 } from "../gemini";
 import { normalizeConversationId } from "../gemini/generationState";
@@ -250,6 +252,7 @@ export default definePlugin({
                 existingChips,
                 knownConnectors: known,
                 gemini,
+                shouldAbort: () => sendSeq !== mySeq || keyFor() !== convKey,
               });
             } else {
               if (hasEditorText()) {
@@ -286,6 +289,7 @@ export default definePlugin({
             await sleep(40);
           }
           delete document.documentElement.dataset.ggppRewriting;
+          if (sendSeq !== mySeq || keyFor() !== convKey) { purgePersistedGeminiChatDraft(gemini.editor() ?? ed, convKey, { clearAttachments: false }); endSilent?.(); return; }
           bypass = true;
           document.documentElement.dataset.ggppCiSending = "1";
           const clicked = gemini.send();
@@ -415,9 +419,26 @@ export default definePlugin({
               collapseIslandComposerPill(gemini.editor());
               await sleep(20);
             }
-            gemini.blurComposer?.();
+            const curKeyAfter = keyFor();
+            const isSameOrPromoted = () => { const nk = keyFor(); return nk === convKey || (convKey === "new" && nk === curKeyAfter && nk !== "new"); };
+            const syncSent = () => {
+              const cEd = gemini.editor() ?? ed;
+              if (isSameOrPromoted()) {
+                if (userInputSeq === myInputSeq && !hasEditorText()) {
+                  syncEmptyComposerPostSend(cEd, keyFor());
+                  if (convKey === "new" && keyFor() !== "new") purgePersistedGeminiChatDraft(cEd, "__new_chat__", { clearAttachments: true });
+                }
+              } else {
+                purgePersistedGeminiChatDraft(cEd, convKey, { clearAttachments: true });
+                if (convKey === "new" && curKeyAfter !== "new") purgePersistedGeminiChatDraft(cEd, curKeyAfter, { clearAttachments: true });
+              }
+            };
+            if (isSameOrPromoted()) gemini.blurComposer?.();
+            syncSent();
             await waitPaintFrame();
             endSilent?.();
+            syncSent();
+            window.setTimeout(() => { if (sendSeq === mySeq && (!isSameOrPromoted() || (userInputSeq === myInputSeq && !hasEditorText() && !hasResidualAttachments()))) syncSent(); }, 460);
             window.setTimeout(() => {
               if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
               if (hadAttachmentsBefore) dismissResidualAttachments();
