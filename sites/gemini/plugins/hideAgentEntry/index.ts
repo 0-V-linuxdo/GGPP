@@ -291,7 +291,16 @@ export default definePlugin({
       ),
     );
 
-    ctx.on("gemini:route", schedule);
+    const scheduleWithSettle = () => {
+      schedule();
+      for (const ms of [140, 450]) {
+        ctx.setTimeout(() => {
+          if (gemini.route().isHome) schedule();
+        }, ms);
+      }
+    };
+    ctx.on("gemini:route", scheduleWithSettle);
+    ctx.on("gemini:new-chat", scheduleWithSettle);
     scan();
 
     ctx.cleanup(() => {

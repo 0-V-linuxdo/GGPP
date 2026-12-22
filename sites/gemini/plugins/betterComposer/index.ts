@@ -654,10 +654,17 @@ export default definePlugin({
       stopWatch?.();
       stopWatch = null;
     });
-    ctx.on("gemini:route", () => {
+    const resetAndScheduleGlow = () => {
       glowClearedForActiveConv = false;
       scheduleGlowSync();
-    });
+      for (const ms of [150, 450]) {
+        ctx.setTimeout(() => {
+          if (gemini.route().isHome) scheduleGlowSync();
+        }, ms);
+      }
+    };
+    ctx.on("gemini:route", resetAndScheduleGlow);
+    ctx.on("gemini:new-chat", resetAndScheduleGlow);
     ctx.on("settings:betterComposer", apply);
     apply();
   },

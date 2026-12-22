@@ -31,7 +31,7 @@ export const SEL = {
   chatWindow: ":is(chat-window, [data-chat-island-root], [data-chat-container])",
   scroller: ":is(infinite-scroller.chat-history, #chat-history, .chat-history-scroll-container, [data-chat-scrollport])",
   conversationTurn: ":is(.conversation-container, [data-testid='latest-turn-exchange'], article[aria-label='Conversation'] > div > div[id], article > div > div[id])",
-  userQuery: ":is(user-query, [data-test-id='user-query'], [data-testid='user-query'], [role='region']:not(user-query *, [data-test-id='user-query'] *, [data-testid='user-query'] *):not(:has([data-test-id='user-query'], [data-testid='user-query'])):has([data-testid='user-prompt-content'], [data-testid='user-prompt-bubble']))",
+  userQuery: ":is(user-query, [data-test-id='user-query'], [data-testid='user-query'], [role='region']:not(bard-sidenav):not(side-navigation-content):not([data-sidenav-island-root]):not([data-test-id='side-nav']):not([data-testid='side-nav']):not([data-chat-container]):not([data-chat-island-root]):not([data-chat-scrollport]):not([lcpregion]):not(user-query *, [data-test-id='user-query'] *, [data-testid='user-query'] *):not(:has([data-test-id='user-query'], [data-testid='user-query'])):has([data-testid='user-prompt-content'], [data-testid='user-prompt-bubble']))",
   userText: ":is(.query-text, [data-testid='user-prompt-content'])",
   userLine: ":is(.query-text-line, .query-bullet-item, [data-testid='user-prompt-content'] > :is(p, div))",
   userBubble: ":is(.user-query-bubble-with-background, [data-testid='user-prompt-bubble'])",
@@ -2256,21 +2256,25 @@ export default definePlugin({
       });
     }
     ctx.cleanup(() => mo.disconnect());
+    const notifyHistoryRoute = () => {
+      if (ctx.signal.aborted) return;
+      queueMicrotask(() => {
+        if (ctx.signal.aborted) return;
+        checkRoute();
+        schedule(true);
+      });
+    };
     window.addEventListener("popstate", () => {
       checkRoute();
       schedule(true);
     }, { signal: ctx.signal });
+    const navApi = (window as unknown as { navigation?: EventTarget }).navigation;
+    if (navApi && typeof navApi.addEventListener === "function") {
+      navApi.addEventListener("currententrychange", notifyHistoryRoute, { signal: ctx.signal });
+    }
     if (typeof history !== "undefined" && typeof history.pushState === "function") {
       const origPushState = history.pushState;
       const origReplaceState = history.replaceState;
-      const notifyHistoryRoute = () => {
-        if (ctx.signal.aborted) return;
-        queueMicrotask(() => {
-          if (ctx.signal.aborted) return;
-          checkRoute();
-          schedule(true);
-        });
-      };
       const wrappedPushState = function (this: History, ...args: Parameters<History["pushState"]>) {
         const ret = origPushState.apply(this, args);
         notifyHistoryRoute();
@@ -2288,6 +2292,45 @@ export default definePlugin({
         if (history.replaceState === wrappedReplaceState) history.replaceState = origReplaceState;
       });
     }
+    let lastNewChatEmitAt = 0;
+    const emitNewChatIfHome = () => {
+      const now = Date.now();
+      if (lastNewChatEmitAt > 0 && now - lastNewChatEmitAt < 30) return;
+      lastNewChatEmitAt = now;
+      queueMicrotask(() => {
+        if (ctx.signal.aborted) return;
+        checkRoute();
+        schedule(true);
+        ctx.emit("gemini:new-chat", { route });
+      });
+    };
+    document.addEventListener(
+      "click",
+      (e) => {
+        const me = e as MouseEvent;
+        if ((typeof me.button === "number" && me.button !== 0) || me.metaKey || me.ctrlKey || me.shiftKey || me.altKey) return;
+        const t = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null;
+        if (!t) return;
+        if (
+          t.closest?.(
+            "[data-test-id='new-chat-button'], [data-testid='new-chat-button'], .ggpp-sb-plus, a[href='/app'], a[href^='/app?'], a[href*='/u/'][href$='/app'], a[href*='/u/'][href*='/app?']",
+          )
+        ) {
+          emitNewChatIfHome();
+        }
+      },
+      { capture: true, signal: ctx.signal },
+    );
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (!e.isTrusted) return;
+        if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && (e.key === "o" || e.key === "O" || e.code === "KeyO")) {
+          emitNewChatIfHome();
+        }
+      },
+      { capture: true, signal: ctx.signal },
+    );
     document.addEventListener(
       "visibilitychange",
       () => {
@@ -3141,16 +3184,19 @@ export default definePlugin({
       },
       navigate(url: string) {
         const target = new URL(url, location.href);
-        if (target.href === location.href) {
-          if (/^(\/u\/\d+)?\/app\/?$/.test(target.pathname) && q(`${SEL.userQuery}, ${SEL.modelResponse}`)) {
-            const newChat = q("[data-test-id='new-chat-button'] a, [data-test-id='new-chat-button'] button, [data-test-id='new-chat-button'], [data-testid='new-chat-button']");
-            if (newChat) newChat.click();
-          }
-          return;
-        }
-        // Let Gemini's router handle it when an in-app link exists (ignore query params like ?hl=).
         const normPath = (p: string) => p.replace(/\/+$/, "");
         const targetPath = normPath(target.pathname);
+        const curPath = normPath(location.pathname);
+        const isAppRoot = /^(\/u\/\d+)?\/app$/.test(targetPath);
+        if (isAppRoot) {
+          const newChat = q("[data-test-id='new-chat-button'] a, [data-test-id='new-chat-button'] button, [data-test-id='new-chat-button'], [data-testid='new-chat-button']");
+          if (newChat) {
+            newChat.click();
+            emitNewChatIfHome();
+            return;
+          }
+        }
+        // Let Gemini's router handle it when an in-app link exists (ignore query params like ?hl=).
         const link = qa<HTMLAnchorElement>("a[href]").find((l) => {
           if (l.href === target.href) return true;
           try {
@@ -3161,10 +3207,6 @@ export default definePlugin({
           }
         });
         if (link) return link.click();
-        if (/^(\/u\/\d+)?\/app\/?$/.test(target.pathname)) {
-          const newChat = q("[data-test-id='new-chat-button'] a, [data-test-id='new-chat-button'] button, [data-test-id='new-chat-button'], [data-testid='new-chat-button']");
-          if (newChat) return newChat.click();
-        }
         location.assign(target.href);
       },
     });

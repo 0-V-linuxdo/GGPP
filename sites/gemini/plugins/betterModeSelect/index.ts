@@ -832,7 +832,14 @@ export default definePlugin({
     ctx.on("gemini:send", () => void nextFrame(syncActive));
     ctx.on("gemini:response-start", () => void nextFrame(syncActive));
     ctx.on("gemini:response-end", () => void nextFrame(syncActive));
-    ctx.on("gemini:route", () => void nextFrame(syncActive));
+    const syncActiveWithSettle = () => {
+      void nextFrame(syncActive);
+      for (const ms of [180, 480]) {
+        ctx.setTimeout(() => syncActive(), ms);
+      }
+    };
+    ctx.on("gemini:route", syncActiveWithSettle);
+    ctx.on("gemini:new-chat", syncActiveWithSettle);
     ctx.cleanup(() => document.body.classList.remove("ggpp-ms-hide", "ggpp-ms-silent", "ggpp-ms-no-chevron", "ggpp-ms-compact-menu"));
     ctx.on("settings:betterModeSelect", render);
     render();

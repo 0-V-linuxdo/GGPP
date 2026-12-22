@@ -421,4 +421,270 @@ describe("PreferTask runtime lifecycle & async revert resilience", () => {
     ac.abort();
     for (const c of cleanups) c();
   });
+
+  test("reliably selects Task across 5+ repeated New Chat entries with >500ms delayed turn unmounts, silent @ probes, outgoing drafts, Meta+Shift+O, and .ggpp-sb-plus", async () => {
+    const observers = new Set<{ cb: (recs: any[]) => void; active: boolean }>();
+
+    class FakeMO {
+      entry: { cb: (recs: any[]) => void; active: boolean };
+      constructor(cb: (recs: any[]) => void) {
+        this.entry = { cb, active: false };
+      }
+      observe() {
+        this.entry.active = true;
+        observers.add(this.entry);
+      }
+      disconnect() {
+        this.entry.active = false;
+        observers.delete(this.entry);
+      }
+      takeRecords() {
+        return [];
+      }
+    }
+
+    const docListeners = new Map<string, Set<(e: any) => void>>();
+    const lexicalEditor = makeEl("div", { "data-lexical-editor": "true", contenteditable: "true" });
+    const composerDock = makeEl("div", { "data-chat-composer-dock": "" }, lexicalEditor);
+    const islandRoot = makeEl("div", { "data-chat-island-root": "" }, composerDock);
+    const docRoot = makeEl("html", {}, makeEl("body", {}, islandRoot));
+
+    const watchers: Array<{ sel: string; fn: (el: any) => void; seen: Set<any> }> = [];
+    const runWatchers = () => {
+      for (const w of watchers) {
+        for (const el of docRoot.querySelectorAll(w.sel)) {
+          if (!w.seen.has(el)) {
+            w.seen.add(el);
+            w.fn(el);
+          }
+        }
+        for (const s of [...w.seen]) {
+          if (!s.isConnected) w.seen.delete(s);
+        }
+      }
+    };
+
+    docRoot.bindMutate((target, type, attributeName) => {
+      const rec = { target, type, attributeName };
+      for (const obs of [...observers]) {
+        if (obs.active) queueMicrotask(() => obs.active && obs.cb([rec]));
+      }
+      queueMicrotask(runWatchers);
+    });
+
+    (globalThis as any).Element = LiveEl;
+    (globalThis as any).HTMLElement = LiveEl;
+    (globalThis as any).MutationObserver = FakeMO;
+    (globalThis as any).getComputedStyle = () => ({ display: "flex", visibility: "visible", opacity: "1" });
+    (globalThis as any).document = {
+      documentElement: docRoot,
+      body: docRoot.kids[0],
+      querySelector: (s: string) => docRoot.querySelector(s),
+      querySelectorAll: (s: string) => docRoot.querySelectorAll(s),
+      addEventListener: (type: string, fn: (e: any) => void, opts?: any) => {
+        if (!docListeners.has(type)) docListeners.set(type, new Set());
+        docListeners.get(type)!.add(fn);
+        opts?.signal?.addEventListener?.("abort", () => docListeners.get(type)?.delete(fn));
+      },
+    };
+
+    // Pure Neon Island Base UI Tabs structure (no [data-zero-state-composer-foot] wrapper)
+    const makeNeonTablistToggle = () => {
+      const chatTab = makeEl(
+        "button",
+        { role: "tab", "aria-selected": "true", "data-active": "", jslog: "370079;track:impression,generic_click" },
+        makeEl("span", {}, "對話"),
+      );
+      const taskTab = makeEl(
+        "button",
+        { role: "tab", "aria-selected": "false", jslog: "370080;track:impression,generic_click" },
+        makeEl("span", {}, "任務"),
+      );
+      const selectMode = (mode: "chat" | "task") => {
+        if (mode === "task") {
+          chatTab.setAttribute("aria-selected", "false");
+          chatTab.removeAttribute("data-active");
+          taskTab.setAttribute("aria-selected", "true");
+          taskTab.setAttribute("data-active", "");
+        } else {
+          taskTab.setAttribute("aria-selected", "false");
+          taskTab.removeAttribute("data-active");
+          chatTab.setAttribute("aria-selected", "true");
+          chatTab.setAttribute("data-active", "");
+        }
+      };
+      chatTab.onClick = () => queueMicrotask(() => selectMode("chat"));
+      taskTab.onClick = () => queueMicrotask(() => selectMode("task"));
+      const tablist = makeEl(
+        "div",
+        { role: "tablist", "data-orientation": "horizontal", "data-activation-direction": "none" },
+        chatTab,
+        taskTab,
+      );
+      return { tablist, chatTab, taskTab, selectMode };
+    };
+
+    let currentRoute = {
+      href: "https://gemini.google.com/app",
+      path: "/app",
+      conversationId: null as string | null,
+      isHome: true,
+    };
+    let editorDraft = "";
+    const eventHandlers = new Map<string, Set<(payload: any) => void>>();
+    const cleanups: Array<() => void> = [];
+    const ac = new AbortController();
+
+    const emitEvent = (ev: string, payload?: any) => {
+      for (const fn of eventHandlers.get(ev) ?? []) fn(payload);
+    };
+
+    const geminiMock = {
+      SEL: {
+        sparkToggle: "chat-spark-toggle",
+        sparkTask: "chat-spark-toggle gem-segmented-button[data-value='40']",
+        sparkTaskButton: "chat-spark-toggle gem-segmented-button[data-value='40'] button",
+        sparkChat: "chat-spark-toggle gem-segmented-button[data-value='0']",
+        userQuery: "user-query, [data-test-id='user-query']",
+        modelResponse: "model-response, [data-test-id='model-response']",
+      },
+      q: (s: string, root: any = docRoot) => root.querySelector(s),
+      qa: (s: string, root: any = docRoot) => root.querySelectorAll(s),
+      watch: (sel: string, fn: (el: any) => void) => {
+        const w = { sel, fn, seen: new Set<any>() };
+        watchers.push(w);
+        runWatchers();
+        return () => {
+          const i = watchers.indexOf(w);
+          if (i >= 0) watchers.splice(i, 1);
+        };
+      },
+      route: () => currentRoute,
+      editorText: () => editorDraft,
+      isGenerating: () => false,
+    };
+
+    const ctxMock: any = {
+      signal: ac.signal,
+      use: (id: string) => (id === "gemini" ? geminiMock : null),
+      on: (ev: string, fn: any) => {
+        if (!eventHandlers.has(ev)) eventHandlers.set(ev, new Set());
+        eventHandlers.get(ev)!.add(fn);
+      },
+      cleanup: (fn: () => void) => cleanups.push(fn),
+      setTimeout: (fn: () => void, ms: number) => {
+        const t = setTimeout(fn, ms);
+        cleanups.push(() => clearTimeout(t));
+      },
+    };
+
+    const t0 = makeNeonTablistToggle();
+    islandRoot.appendChild(t0.tablist);
+    startPreferTask(ctxMock);
+    await sleep(30);
+    expect(t0.taskTab.getAttribute("aria-selected")).toBe("true");
+
+    // Simulate 4 consecutive rounds of: enter conversation (with turns) -> return to /app where React 19 startTransition
+    // keeps outgoing turns mounted for >500ms (>320ms!) AND runs a silent "@" mention probe on Visit #2 and an outgoing draft on Visit #3.
+    let activeToggle = t0;
+    for (let round = 1; round <= 4; round++) {
+      activeToggle.tablist.remove();
+      const userTurn = makeEl("div", { "data-test-id": "user-query" }, `Prompt ${round}`);
+      const modelTurn = makeEl("div", { "data-test-id": "model-response" }, `Reply ${round}`);
+      islandRoot.appendChild(userTurn);
+      islandRoot.appendChild(modelTurn);
+
+      const prevHome = { ...currentRoute };
+      currentRoute = {
+        href: `https://gemini.google.com/app/conv_${round}`,
+        path: `/app/conv_${round}`,
+        conversationId: `conv_${round}`,
+        isHome: false,
+      };
+      emitEvent("gemini:route", { route: currentRoute, prev: prevHome });
+      await sleep(25);
+
+      if (round === 2) {
+        // Silent "@" mention discovery probe active when entering New Chat!
+        docRoot.setAttribute("data-ggpp-silent-composer", "probe");
+        editorDraft = "@";
+      } else if (round === 3) {
+        // Outgoing conversation's unsent draft lingering in persistent Lexical dock for 90ms after pushState!
+        editorDraft = "unsent draft from conv_3";
+      }
+
+      const prevConv = { ...currentRoute };
+      currentRoute = {
+        href: "https://gemini.google.com/app",
+        path: "/app",
+        conversationId: null,
+        isHome: true,
+      };
+      emitEvent("gemini:route", { route: currentRoute, prev: prevConv });
+
+      if (round === 2) {
+        await sleep(70);
+        editorDraft = "";
+        docRoot.removeAttribute("data-ggpp-silent-composer");
+      } else if (round === 3) {
+        await sleep(90);
+        editorDraft = "";
+        lexicalEditor.setAttribute("data-draft-cleared", "1");
+      }
+
+      // Outgoing turns remain mounted until >500ms after history.pushState('/app')!
+      await sleep(460);
+      userTurn.remove();
+      modelTurn.remove();
+      activeToggle = makeNeonTablistToggle();
+      islandRoot.appendChild(activeToggle.tablist);
+
+      await sleep(110);
+      expect(activeToggle.taskTab.getAttribute("aria-selected")).toBe("true");
+    }
+
+    // Round 5: User overrides to Chat, then presses Cmd+Shift+O (Meta+Shift+O) while staying on /app -> re-selects Task!
+    for (const fn of docListeners.get("pointerdown") ?? []) {
+      fn({ isTrusted: true, button: 0, target: activeToggle.chatTab });
+    }
+    activeToggle.selectMode("chat");
+    expect(activeToggle.taskTab.getAttribute("aria-selected")).toBe("false");
+
+    for (const fn of docListeners.get("keydown") ?? []) {
+      fn({ isTrusted: true, metaKey: true, ctrlKey: false, shiftKey: true, altKey: false, key: "O", code: "KeyO" });
+    }
+    await sleep(60);
+    expect(activeToggle.taskTab.getAttribute("aria-selected")).toBe("true");
+
+    // Round 6: User overrides to Chat, then clicks BetterSidebar `.ggpp-sb-plus` (programmatic / plugin click) -> re-selects Task!
+    for (const fn of docListeners.get("pointerdown") ?? []) {
+      fn({ isTrusted: true, button: 0, target: activeToggle.chatTab });
+    }
+    activeToggle.selectMode("chat");
+    expect(activeToggle.taskTab.getAttribute("aria-selected")).toBe("false");
+
+    const sbPlus = makeEl("button", { class: "ggpp-sb-plus" }, "+");
+    for (const fn of docListeners.get("click") ?? []) {
+      fn({ isTrusted: false, button: 0, target: sbPlus });
+    }
+    await sleep(60);
+    expect(activeToggle.taskTab.getAttribute("aria-selected")).toBe("true");
+
+    // Round 7: Active user typing inside composer locks userOverrode so Task does NOT flip underneath typing.
+    activeToggle.tablist.remove();
+    const tTyping = makeNeonTablistToggle();
+    emitEvent("gemini:new-chat", { route: currentRoute });
+    await sleep(10);
+    editorDraft = "typing prompt now";
+    for (const fn of docListeners.get("input") ?? []) {
+      fn({ isTrusted: true, target: lexicalEditor });
+    }
+    islandRoot.appendChild(tTyping.tablist);
+    await sleep(80);
+    expect(tTyping.taskTab.clickCount).toBe(0);
+    expect(tTyping.chatTab.getAttribute("aria-selected")).toBe("true");
+
+    ac.abort();
+    for (const c of cleanups) c();
+  });
 });

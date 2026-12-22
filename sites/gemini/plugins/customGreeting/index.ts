@@ -378,7 +378,7 @@ export default definePlugin({
         };
       }),
     );
-    ctx.cleanup(gemini.watch(gemini.SEL.editor, () => syncHomeGreeting()));
+    ctx.cleanup(gemini.watch(`${gemini.SEL.editor}, [role='tablist']`, () => syncHomeGreeting()));
     ctx.cleanup(gemini.watch(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`, () => syncHomeGreeting()));
     ctx.on("gemini:send", () => syncHomeGreeting());
     ctx.on("gemini:response-start", () => syncHomeGreeting());
@@ -411,11 +411,24 @@ export default definePlugin({
     if (index < 0 || ctx.settings.mode === "refresh") next();
     syncHomeGreeting();
     ctx.setTimeout(syncHomeGreeting, 400);
+    const scheduleHomeGreetingSettle = () => {
+      syncHomeGreeting();
+      for (const ms of [120, 300, 650, 1100]) {
+        ctx.setTimeout(() => {
+          if (gemini.route().isHome) syncHomeGreeting();
+        }, ms);
+      }
+    };
     ctx.on("gemini:route", ({ route, prev }) => {
       if (ctx.settings.mode === "refresh" && route.isHome && !prev.isHome) next();
       else paint();
-      syncHomeGreeting();
-      if (route.isHome) ctx.setTimeout(syncHomeGreeting, 300);
+      if (route.isHome) scheduleHomeGreetingSettle();
+      else syncHomeGreeting();
+    });
+    ctx.on("gemini:new-chat", () => {
+      if (ctx.settings.mode === "refresh") next();
+      else paint();
+      scheduleHomeGreetingSettle();
     });
     if (ctx.settings.mode === "interval" && phrases.length > 1) {
       ctx.setInterval(() => gemini.route().isHome && !document.hidden && next(), ctx.settings.intervalSec * 1000);

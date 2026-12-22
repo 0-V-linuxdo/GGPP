@@ -80,7 +80,12 @@ export default definePlugin({
           sameConversationId(curConvId, e.conversationId) ||
           curConvId === e.conversationId ||
           (e.conversationId === null && !!curConvId && gemini.qa(gemini.SEL.modelResponse).length <= 2);
-        if (gemini.isGenerating() || !sameChat || !!gemini.editorText().trim()) return;
+        const silentProbe =
+          typeof document !== "undefined" &&
+          (Boolean(document.documentElement?.hasAttribute?.("data-ggpp-silent-composer")) ||
+            document.documentElement?.getAttribute?.("data-ggpp-rewriting") === "1");
+        const hasUserDraft = !silentProbe && !!gemini.editorText().replace(/\u200b/g, "").trim();
+        if (gemini.isGenerating() || !sameChat || hasUserDraft) return;
         const last = gemini.qa(gemini.SEL.modelResponse).pop();
         const turn = last?.closest<HTMLElement>(gemini.SEL.conversationTurn);
         // Never fall back to document-wide `qa(RETRY).pop()`, which clicks an earlier turn's Redo button and wipes later history.

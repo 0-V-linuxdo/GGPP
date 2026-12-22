@@ -346,7 +346,11 @@ export default definePlugin({
     let applying = false;
     const original: { el: HTMLLinkElement; href: string; rel: string; type: string; sizes: string }[] = [];
 
-    const readHasDraft = () => !!gemini.editorText().replace(/\u200b/g, "").trim();
+    const isSilentComposer = () =>
+      typeof document !== "undefined" &&
+      (Boolean(document.documentElement?.hasAttribute?.("data-ggpp-silent-composer")) ||
+        document.documentElement?.getAttribute?.("data-ggpp-rewriting") === "1");
+    const readHasDraft = () => !isSilentComposer() && !!gemini.editorText().replace(/\u200b/g, "").trim();
     let cachedHasDraft = readHasDraft();
 
     const EDITOR_CONTAINER_SEL = "[data-chat-composer-dock], input-container, rich-textarea, [contenteditable='true'], textarea";
@@ -489,8 +493,17 @@ export default definePlugin({
       angle = 0;
       update();
     });
+    ctx.on("gemini:new-chat", () => {
+      typedSinceSwitch = false;
+      cachedHasDraft = readHasDraft();
+      justFinished = false;
+      lastError = false;
+      interrupted = false;
+      angle = 0;
+      update();
+    });
     const onInput = (e: Event) => {
-      if (!isEditorTarget(e.target)) return;
+      if (isSilentComposer() || !isEditorTarget(e.target)) return;
       const target = e.target as { nodeType?: number; parentElement?: Element | null; value?: unknown; textContent?: string | null };
       const el = target.nodeType === 1 ? target : target.parentElement;
       const elVal = (el as { value?: unknown } | null)?.value;

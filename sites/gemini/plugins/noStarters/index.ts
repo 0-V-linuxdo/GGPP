@@ -313,7 +313,7 @@ export default definePlugin({
     };
 
     ctx.cleanup(
-      gemini.watch("modular-zero-state, chat-spark-toggle, [data-chat-island-root], [data-chat-container]", (host) => {
+      gemini.watch("modular-zero-state, chat-spark-toggle, [role='tablist'], [data-chat-island-root], [data-chat-container]", (host) => {
         sync();
         const mo = new MutationObserver((records) => {
           const r = gemini.route();
@@ -331,7 +331,16 @@ export default definePlugin({
         return () => mo.disconnect();
       }),
     );
-    ctx.on("gemini:route", sync);
+    const syncWithSettle = () => {
+      sync();
+      for (const ms of [140, 450]) {
+        ctx.setTimeout(() => {
+          if (gemini.route().isHome) scheduleSync();
+        }, ms);
+      }
+    };
+    ctx.on("gemini:route", syncWithSettle);
+    ctx.on("gemini:new-chat", syncWithSettle);
     ctx.cleanup(() => {
       if (rafId && typeof cancelAnimationFrame === "function") cancelAnimationFrame(rafId);
       for (const el of document.querySelectorAll<HTMLElement>(`[${HIDE_ATTR}]`)) {

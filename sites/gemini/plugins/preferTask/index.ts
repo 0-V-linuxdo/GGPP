@@ -40,6 +40,7 @@ export const TEMP_ON_SELECTOR = [
 const NEW_CHAT_TRIGGER_SEL = [
   "[data-test-id='new-chat-button']",
   "[data-testid='new-chat-button']",
+  ".ggpp-sb-plus",
   ".ggpp-bs-plus",
   "a[href='/app']",
   "a[href^='/app?']",
@@ -57,11 +58,13 @@ const TEMP_CHAT_TRIGGER_SEL = [
   "[data-testid*='temporary-chat' i]",
 ].join(", ");
 
-const SESSION_MAX_WATCH_MS = 4000;
+const SESSION_MAX_WATCH_MS = 8000;
 const POST_MOUNT_SETTLE_MS = 1000;
 const POST_CLICK_SETTLE_MS = 650;
 const MIN_CLICK_INTERVAL_MS = 90;
 const MAX_AUTO_CLICKS_PER_SESSION = 5;
+const NEW_CHAT_RESET_DEDUPE_MS = 30;
+const SESSION_BOOT_TICKS_MS = [120, 320, 700, 1400] as const;
 
 /** True when Temporary Chat is currently active on either Island UI or Legacy Angular UI. */
 export function isTempChatActive(root: ParentNode = document): boolean {
@@ -108,16 +111,28 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
     let lastAutoClickAt = 0;
     let autoClicksInSession = 0;
     let sessionSettled = false;
+    let settledToggleEl: HTMLElement | null = null;
     let userOverrode = false;
+    let userTypedInSession = false;
     let clickingProgrammatically = false;
     let hadTurnsOnHome = false;
     let wasTempChatOn = isTempChatActive(document);
+    let lastNewChatResetAt = 0;
 
     let scopedMo: MutationObserver | null = null;
     let scopedMoRoot: Node | null = null;
     let settleTimer: ReturnType<typeof setTimeout> | null = null;
     let expireTimer: ReturnType<typeof setTimeout> | null = null;
     let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const isSilentComposerActive = (): boolean => {
+      const html = typeof document !== "undefined" ? document.documentElement : null;
+      if (!html) return false;
+      return (
+        html.hasAttribute("data-ggpp-silent-composer") ||
+        html.getAttribute("data-ggpp-rewriting") === "1"
+      );
+    };
 
     const clearSessionTimers = () => {
       if (settleTimer !== null) {
@@ -190,7 +205,10 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
     const ensureScopedObserver = () => {
       if (ctx.signal.aborted || sessionSettled || userOverrode) return;
       const rootNode = searchRoot() as Node;
-      if (scopedMo && scopedMoRoot === rootNode) return;
+      const rootConnected =
+        rootNode === (typeof document !== "undefined" ? document : null) ||
+        (rootNode as { isConnected?: boolean } | null)?.isConnected !== false;
+      if (scopedMo && scopedMoRoot === rootNode && rootConnected) return;
       if (scopedMo) {
         scopedMo.disconnect();
         scopedMo = null;
@@ -204,7 +222,15 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
         }
         for (const rec of records) {
           const t = rec.target instanceof Element ? rec.target : rec.target.parentElement;
-          if (t?.closest?.("#ggpp-layer, [data-lexical-editor='true'], [data-sidenav-island-root], side-navigation-content")) {
+          if (t?.closest?.("#ggpp-layer, [data-sidenav-island-root], side-navigation-content")) {
+            continue;
+          }
+          if (t?.closest?.("[data-lexical-editor='true']")) {
+            // Re-evaluate if an outgoing route draft or silent probe just cleared from the persistent editor.
+            if (!userTypedInSession && !isSilentComposerActive()) {
+              scheduleTryEnable(40);
+              return;
+            }
             continue;
           }
           scheduleTryEnable(32);
@@ -240,7 +266,9 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       lastAutoClickAt = 0;
       autoClicksInSession = 0;
       sessionSettled = false;
+      settledToggleEl = null;
       userOverrode = false;
+      userTypedInSession = false;
       hadTurnsOnHome = false;
       wasTempChatOn = isTempChatActive(document);
       stopWatching();
@@ -255,12 +283,21 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       }, SESSION_MAX_WATCH_MS);
 
       tryEnable();
+      for (const delayMs of SESSION_BOOT_TICKS_MS) {
+        ctx.setTimeout(() => {
+          if (sessionEpoch === epochAtStart && !sessionSettled && !userOverrode) tryEnable();
+        }, delayMs);
+      }
+    };
+
+    const triggerNewChatSession = () => {
+      const now = Date.now();
+      if (lastNewChatResetAt > 0 && now - lastNewChatResetAt < NEW_CHAT_RESET_DEDUPE_MS) return;
+      lastNewChatResetAt = now;
+      ctx.setTimeout(() => beginSession(), 0);
       ctx.setTimeout(() => {
-        if (sessionEpoch === epochAtStart) tryEnable();
-      }, 120);
-      ctx.setTimeout(() => {
-        if (sessionEpoch === epochAtStart) tryEnable();
-      }, 320);
+        if (!sessionSettled && !userOverrode) tryEnable();
+      }, 80);
     };
 
     const tryEnable = () => {
@@ -296,14 +333,33 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       const hasTurns = hasConversationTurns();
       if (hadTurnsOnHome && !hasTurns) {
         hadTurnsOnHome = false;
-        beginSession();
-        return;
+        // If we had already settled on an earlier unrouted conversation and turns just cleared into zero-state, start fresh.
+        if (sessionSettled || firstToggleSeenAt > 0 || autoClicksInSession > 0) {
+          beginSession();
+          return;
+        }
       }
       hadTurnsOnHome = hasTurns;
       if (hasTurns) {
-        sessionSettled = true;
-        stopWatching();
+        // Only settle if turns appeared AFTER we already interacted with or saw the zero-state toggle (e.g. user sent a message on /app).
+        // When entering /app from /app/<id>, history.pushState fires before React 19 startTransition unmounts outgoing turns (>320ms on heavy chats);
+        // keep watching until outgoing turns unmount instead of prematurely locking sessionSettled = true!
+        if (firstToggleSeenAt > 0 || autoClicksInSession > 0) {
+          sessionSettled = true;
+          stopWatching();
+          return;
+        }
+        ensureScopedObserver();
         return;
+      }
+
+      if (sessionSettled && settledToggleEl && !settledToggleEl.isConnected && !userOverrode) {
+        // Previous zero-state toggle unmounted while staying on /app (e.g. internal New Chat reset); reopen session for the newly mounted toggle.
+        sessionSettled = false;
+        settledToggleEl = null;
+        firstToggleSeenAt = 0;
+        lastAutoClickAt = 0;
+        autoClicksInSession = 0;
       }
 
       if (sessionSettled || userOverrode) {
@@ -311,11 +367,26 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
         return;
       }
 
-      // If the user has already started typing a draft before Task mode settled, never flip modes underneath them.
-      const editorHasText = gemini.editorText().trim().length > 0;
+      // Defer while GG++ is running a silent "@" mention discovery probe so the transient "@" never locks userOverrode.
+      if (isSilentComposerActive()) {
+        ensureScopedObserver();
+        scheduleTryEnable(80);
+        return;
+      }
+
+      // Never click while text is in the editor. Only lock userOverrode permanently if the user actively typed/pasted
+      // during this home session; outgoing route drafts in the persistent Lexical dock may clear 30-150ms after pushState.
+      const editorHasText = gemini.editorText().replace(/\u200b/g, "").trim().length > 0;
       if (editorHasText) {
-        userOverrode = true;
-        stopWatching();
+        if (userTypedInSession) {
+          userOverrode = true;
+          stopWatching();
+          return;
+        }
+        ensureScopedObserver();
+        if (now - sessionStartedAt < 1800) {
+          scheduleTryEnable(120);
+        }
         return;
       }
 
@@ -340,6 +411,7 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       if (taskAlreadySelected) {
         if (settleDeadline === 0 || now >= settleDeadline) {
           sessionSettled = true;
+          settledToggleEl = btn;
           stopWatching();
           return;
         }
@@ -401,23 +473,7 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       }, POST_CLICK_SETTLE_MS + 20);
     };
 
-    const handleUserPointerOrClick = (e: Event) => {
-      if (!e.isTrusted || clickingProgrammatically) return;
-      const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null;
-      if (!target) return;
-
-      if (isNewChatTriggerElement(target)) {
-        // Defer one tick so route/DOM updates from the click begin, then open a fresh home session even if href stayed /app.
-        ctx.setTimeout(() => beginSession(), 0);
-        return;
-      }
-
-      if (target.closest?.(TEMP_CHAT_TRIGGER_SEL)) {
-        ctx.setTimeout(() => tryEnable(), 80);
-        ctx.setTimeout(() => tryEnable(), 260);
-        return;
-      }
-
+    const handleModeToggleOverride = (target: Element) => {
       const r = gemini.route();
       if (!r.isHome || r.conversationId) return;
 
@@ -429,7 +485,7 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       if (
         (currentChatBtn && (btn === currentChatBtn || currentChatBtn.contains(btn))) ||
         jslog.startsWith(CHAT_VE_JSLOG_PREFIX) ||
-        (btn.closest?.("chat-spark-toggle, [data-zero-state-composer-foot]") && TASK_TOGGLE_CHAT.test(taskToggleName(btn)))
+        (btn.closest?.("chat-spark-toggle, [data-zero-state-composer-foot], [role='tablist']") && TASK_TOGGLE_CHAT.test(taskToggleName(btn)))
       ) {
         userOverrode = true;
         stopWatching();
@@ -439,16 +495,71 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       if (
         (currentTaskBtn && (btn === currentTaskBtn || currentTaskBtn.contains(btn))) ||
         jslog.startsWith(TASK_VE_JSLOG_PREFIX) ||
-        (btn.closest?.("chat-spark-toggle, [data-zero-state-composer-foot]") && TASK_TOGGLE_TASK.test(taskToggleName(btn)))
+        (btn.closest?.("chat-spark-toggle, [data-zero-state-composer-foot], [role='tablist']") && TASK_TOGGLE_TASK.test(taskToggleName(btn)))
       ) {
         // User explicitly selected Task; let it settle without marking override against Task.
         sessionSettled = true;
+        settledToggleEl = currentTaskBtn ?? btn;
         stopWatching();
+      }
+    };
+
+    const handleUserPointerDown = (e: Event) => {
+      if (!e.isTrusted || clickingProgrammatically) return;
+      const me = e as MouseEvent;
+      if (typeof me.button === "number" && me.button !== 0) return;
+      const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null;
+      if (!target || isNewChatTriggerElement(target) || target.closest?.(TEMP_CHAT_TRIGGER_SEL)) return;
+      handleModeToggleOverride(target);
+    };
+
+    const handleClick = (e: Event) => {
+      if (clickingProgrammatically) return;
+      const me = e as MouseEvent;
+      if (typeof me.button === "number" && me.button !== 0) return;
+      if (me.metaKey || me.ctrlKey || me.shiftKey || me.altKey) return;
+      const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null;
+      if (!target) return;
+
+      // Accept both trusted user clicks and programmatic clicks from GG++ navigation helpers (e.g. BetterSidebar '+', RecentTopics 'New chat').
+      if (isNewChatTriggerElement(target)) {
+        triggerNewChatSession();
+        return;
+      }
+
+      if (!e.isTrusted) return;
+
+      if (target.closest?.(TEMP_CHAT_TRIGGER_SEL)) {
+        ctx.setTimeout(() => tryEnable(), 80);
+        ctx.setTimeout(() => tryEnable(), 260);
+        return;
+      }
+
+      handleModeToggleOverride(target);
+    };
+
+    const handleComposerUserEdit = (e: Event) => {
+      if (!e.isTrusted || clickingProgrammatically || isSilentComposerActive()) return;
+      const r = gemini.route();
+      if (!r.isHome || r.conversationId) return;
+      const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null;
+      if (!target) return;
+      if (
+        target.closest?.(
+          "[data-chat-composer-dock], input-container, rich-textarea, [data-lexical-editor='true'], [contenteditable='true'], textarea",
+        )
+      ) {
+        userTypedInSession = true;
       }
     };
 
     const handleUserKeyDown = (e: KeyboardEvent) => {
       if (!e.isTrusted) return;
+      // Native Gemini binds Cmd+Shift+O / Ctrl+Shift+O (aria-keyshortcuts="Meta+Shift+O") to New Chat, including same-URL /app resets.
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && (e.key === "o" || e.key === "O" || e.code === "KeyO")) {
+        triggerNewChatSession();
+        return;
+      }
       // Native Gemini Island UI binds Meta+. (or Ctrl+.) on Chat/Task tabs.
       if ((e.metaKey || e.ctrlKey) && e.key === ".") {
         const r = gemini.route();
@@ -459,26 +570,47 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
         return;
       }
       if (e.key === "Enter" || e.key === " ") {
-        handleUserPointerOrClick(e);
+        handleClick(e);
       }
     };
 
-    document.addEventListener("pointerdown", handleUserPointerOrClick, { capture: true, signal: ctx.signal });
-    document.addEventListener("click", handleUserPointerOrClick, { capture: true, signal: ctx.signal });
+    document.addEventListener("pointerdown", handleUserPointerDown, { capture: true, signal: ctx.signal });
+    document.addEventListener("click", handleClick, { capture: true, signal: ctx.signal });
     document.addEventListener("keydown", handleUserKeyDown, { capture: true, signal: ctx.signal });
+    document.addEventListener("input", handleComposerUserEdit, { capture: true, signal: ctx.signal });
+    document.addEventListener("paste", handleComposerUserEdit, { capture: true, signal: ctx.signal });
+    document.addEventListener("compositionstart", handleComposerUserEdit, { capture: true, signal: ctx.signal });
+
+    const DYNAMIC_TOGGLE_WATCH_SEL = `${gemini.SEL.sparkToggle}, [data-zero-state-composer-foot], [role='tablist'], button[jslog^='${TASK_VE_JSLOG_PREFIX}'], [role='tab'][jslog^='${TASK_VE_JSLOG_PREFIX}']`;
 
     ctx.cleanup(
       gemini.watch(
-        `${gemini.SEL.sparkToggle}, [data-zero-state-composer-foot], input-container, modular-zero-state, [data-chat-composer-dock], [data-chat-island-root]`,
-        () => {
+        `${DYNAMIC_TOGGLE_WATCH_SEL}, input-container, modular-zero-state, [data-chat-composer-dock], [data-chat-island-root]`,
+        (el) => {
           const r = gemini.route();
-          if (r.isHome && !r.conversationId && !sessionSettled && !userOverrode) {
+          if (!r.isHome || r.conversationId) return;
+          if (
+            sessionSettled &&
+            !userOverrode &&
+            settledToggleEl &&
+            !settledToggleEl.isConnected &&
+            el !== settledToggleEl &&
+            Boolean(el.matches?.(DYNAMIC_TOGGLE_WATCH_SEL))
+          ) {
+            beginSession();
+            return;
+          }
+          if (!sessionSettled && !userOverrode) {
             ensureScopedObserver();
-            scheduleTryEnable(40);
+            scheduleTryEnable(32);
           }
         },
       ),
     );
+
+    ctx.on("gemini:new-chat", () => {
+      triggerNewChatSession();
+    });
 
     ctx.on("gemini:route", ({ route, prev }) => {
       if (!route.isHome || route.conversationId) {
@@ -492,7 +624,8 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       if (!prevHome || prevKey !== nextKey) {
         beginSession();
       } else if (!sessionSettled && !userOverrode) {
-        scheduleTryEnable(40);
+        ensureScopedObserver();
+        scheduleTryEnable(32);
       }
     });
 
@@ -507,7 +640,7 @@ export default definePlugin({
   tags: ["Composer"],
   icon: I.sparkles,
   enabledByDefault: true,
-  updated: "2026-12-18",
+  updated: "2026-12-22",
   dependencies: ["gemini"],
   start: startPreferTask,
 });
