@@ -120,6 +120,21 @@ const SVG_SPOTIFY = wrapSvg(
 const SVG_WHATSAPP = wrapSvg(
   '<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z"/>',
 );
+const SVG_GOOGLE_CHAT = wrapSvg(
+  '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H9l-5 4V5.5z"/><path d="M8.5 9.5c1 1.1 2.2 1.6 3.5 1.6s2.5-.5 3.5-1.6"/>',
+);
+const SVG_MEET = wrapSvg(
+  '<rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="16 10 22 7 22 17 16 14 16 10"/>',
+);
+const SVG_CONTACTS = wrapSvg(
+  '<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+);
+const SVG_NOTEBOOK = wrapSvg(
+  '<path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><line x1="8" y1="3" x2="8" y2="21"/><line x1="12" y1="8" x2="16" y2="8"/><line x1="12" y1="12" x2="16" y2="12"/>',
+);
+const SVG_VERIFY_AI = wrapSvg(
+  '<path d="M12 2 4 5v6c0 5.3 3.4 9.8 8 11 4.6-1.2 8-5.7 8-11V5l-8-3z"/><path d="m9 12 2 2 4-4"/>',
+);
 const SVG_FOLDER = wrapSvg(
   '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>',
 );
@@ -135,8 +150,12 @@ interface KnownEntry {
 const KNOWN_ENTRIES: KnownEntry[] = [
   // Google Workspace & Gemini built-in connectors
   {
+    spec: { id: "google-chat", label: "Google Chat", svg: SVG_GOOGLE_CHAT, color: "#00ac47" },
+    aliases: ["Google 聊天", "Google 對話"],
+  },
+  {
     spec: { id: "google-drive", label: "Google Drive", svg: SVG_DRIVE, color: "#1a73e8" },
-    aliases: ["Drive", "Google 云端硬盘", "云端硬盘"],
+    aliases: ["Drive", "Google 云端硬盘", "云端硬盘", "Google 雲端硬碟", "雲端硬碟"],
   },
   {
     spec: { id: "gmail", label: "Gmail", svg: SVG_MAIL, color: "#ea4335" },
@@ -144,19 +163,19 @@ const KNOWN_ENTRIES: KnownEntry[] = [
   },
   {
     spec: { id: "google-docs", label: "Google Docs", svg: SVG_DOC, color: "#4285f4" },
-    aliases: ["Docs", "Google 文档", "文档"],
+    aliases: ["Docs", "Google 文档", "文档", "Google 文件"],
   },
   {
     spec: { id: "google-sheets", label: "Google Sheets", svg: SVG_SHEETS, color: "#0f9d58" },
-    aliases: ["Sheets", "Google 表格"],
+    aliases: ["Sheets", "Google 表格", "Google 試算表", "試算表"],
   },
   {
     spec: { id: "google-slides", label: "Google Slides", svg: SVG_SLIDES, color: "#f4b400" },
-    aliases: ["Slides", "Google 幻灯片"],
+    aliases: ["Slides", "Google 幻灯片", "幻灯片", "Google 簡報", "簡報"],
   },
   {
     spec: { id: "google-calendar", label: "Google Calendar", svg: SVG_CALENDAR, color: "#1a73e8" },
-    aliases: ["Calendar", "Google 日历", "日历"],
+    aliases: ["Calendar", "Google 日历", "日历", "Google 日曆", "日曆"],
   },
   {
     spec: { id: "google-keep", label: "Google Keep", svg: SVG_KEEP, color: "#fbbc04" },
@@ -168,7 +187,7 @@ const KNOWN_ENTRIES: KnownEntry[] = [
   },
   {
     spec: { id: "google-photos", label: "Google Photos", svg: SVG_PHOTOS, color: "#34a853" },
-    aliases: ["Photos", "Google 相册"],
+    aliases: ["Photos", "Google 相册", "相册", "Google 相簿", "相簿"],
   },
   {
     spec: { id: "youtube-music", label: "YouTube Music", svg: SVG_MUSIC, color: "#ff0033" },
@@ -179,19 +198,38 @@ const KNOWN_ENTRIES: KnownEntry[] = [
   },
   {
     spec: { id: "google-maps", label: "Google Maps", svg: SVG_MAP_PIN, color: "#34a853" },
-    aliases: ["Maps", "Google 地图"],
+    aliases: ["Maps", "Google 地图", "地图", "Google 地圖", "地圖"],
   },
   {
     spec: { id: "google-flights", label: "Google Flights", svg: SVG_PLANE, color: "#1a73e8" },
-    aliases: ["Flights", "Google 机票"],
+    aliases: ["Flights", "Google 机票", "机票", "Google 航班", "航班"],
   },
   {
     spec: { id: "google-hotels", label: "Google Hotels", svg: SVG_HOTEL, color: "#0b8043" },
-    aliases: ["Hotels", "Google 酒店"],
+    aliases: ["Hotels", "Google 酒店", "酒店", "Google 飯店", "飯店"],
   },
   {
     spec: { id: "google-workspace", label: "Google Workspace", svg: SVG_WORKSPACE, color: "#4285f4" },
     aliases: ["Workspace"],
+  },
+  {
+    spec: { id: "google-meet", label: "Google Meet", svg: SVG_MEET, color: "#00897b" },
+  },
+  {
+    spec: { id: "google-forms", label: "Google Forms", svg: SVG_DOC, color: "#673ab7" },
+    aliases: ["Google 表单", "Google 表單"],
+  },
+  {
+    spec: { id: "google-contacts", label: "Google Contacts", svg: SVG_CONTACTS, color: "#1a73e8" },
+    aliases: ["Google 通讯录", "Google 聯絡人"],
+  },
+  {
+    spec: { id: "gemini-notebook", label: "Gemini Notebook", svg: SVG_NOTEBOOK, color: "#4285f4" },
+    aliases: ["NotebookLM"],
+  },
+  {
+    spec: { id: "verify-ai", label: "Verify AI", svg: SVG_VERIFY_AI, color: "#1a73e8" },
+    aliases: ["SynthID"],
   },
   // Common & MCP connectors
   {
@@ -241,6 +279,103 @@ for (const entry of KNOWN_ENTRIES) {
 
 /** Default known connector names (canonical + aliases) for mention detection. */
 export const BUILTIN_CONNECTOR_NAMES: readonly string[] = Object.freeze(BUILTIN_NAME_LIST);
+
+/**
+ * Exact branded names (EN / zh-CN / zh-TW) of built-in 1P Google Workspace & Gemini
+ * recommended apps/tools surfaced at the top of `#at-mentions-v2-panel`.
+ * Intentionally excludes bare generic single-word nouns (e.g. "Chat", "Docs", "Tasks")
+ * and substring patterns so user-configured 3P MCP connectors are never falsely matched.
+ */
+export const BUILTIN_GOOGLE_RECOMMENDED_NAMES: readonly string[] = Object.freeze([
+  "Google Chat",
+  "Google 聊天",
+  "Google 對話",
+  "Google Slides",
+  "Google 幻灯片",
+  "Google 簡報",
+  "Google Docs",
+  "Google 文档",
+  "Google 文件",
+  "Google Sheets",
+  "Google 表格",
+  "Google 試算表",
+  "Google Drive",
+  "Google 云端硬盘",
+  "Google 雲端硬碟",
+  "Gmail",
+  "Google Mail",
+  "Google Calendar",
+  "Google 日历",
+  "Google 日曆",
+  "Google Keep",
+  "Google Tasks",
+  "Google Photos",
+  "Google 相册",
+  "Google 相簿",
+  "Google Maps",
+  "Google 地图",
+  "Google 地圖",
+  "Google Flights",
+  "Google 机票",
+  "Google 航班",
+  "Google Hotels",
+  "Google 酒店",
+  "Google 飯店",
+  "Google Workspace",
+  "Google Meet",
+  "Google Forms",
+  "Google 表单",
+  "Google 表單",
+  "Google Sites",
+  "Google 协作平台",
+  "Google 協作平台",
+  "Google Contacts",
+  "Google 通讯录",
+  "Google 聯絡人",
+  "Google Translate",
+  "Google 翻译",
+  "Google 翻譯",
+  "Google Scholar",
+  "Google 学术搜索",
+  "Google 學術搜尋",
+  "Google Finance",
+  "Google 财经",
+  "Google 財經",
+  "Google Shopping",
+  "Google 购物",
+  "Google 購物",
+  "Google News",
+  "Google 新闻",
+  "Google 新聞",
+  "Google Earth",
+  "Google 地球",
+  "Google Voice",
+  "Google One",
+  "Google Play",
+  "Google Store",
+  "YouTube",
+  "YouTube Music",
+  "YT Music",
+  "Gemini Notebook",
+  "NotebookLM",
+  "Verify AI",
+  "SynthID",
+]);
+
+const RECOMMENDED_GOOGLE_KEY_SET: ReadonlySet<string> = new Set(
+  BUILTIN_GOOGLE_RECOMMENDED_NAMES.map((n) => n.replace(/\s+/g, " ").trim().toLowerCase()),
+);
+
+/** True when `rawName` is a built-in 1P Google Workspace or Gemini recommended app/tool. */
+export function isRecommendedGoogleConnector(rawName: string | null | undefined): boolean {
+  const clean = String(rawName ?? "")
+    .replace(/^@+/, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+  if (!clean) return false;
+  return RECOMMENDED_GOOGLE_KEY_SET.has(clean);
+}
 
 interface HeuristicRule {
   id: string;

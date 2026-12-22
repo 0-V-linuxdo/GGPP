@@ -6,6 +6,7 @@ import { I } from "../../../../src/lib/icons";
 import autoConnectorsPlugin, {
   AUTO_CONNECTORS_CHATBAR_ORDER,
   bindLexicalConnectors,
+  filterVisibleConnectorCatalog,
   findMentionItemForConnector,
   formatMessageWithConnectors,
   hasConnectorMention,
@@ -937,5 +938,47 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     expect(readEditorChipNames(editor)).toEqual(["Webcodex", "Mini Rdc", "Ego(lite) MCP"]);
     expect(editorText).toBe("@Webcodex @Mini Rdc @Ego(lite) MCP \n改用ego 来做测试/验收!");
     expect(editorText).not.toContain("\n@Ego(lite) MCP");
+  });
+
+  test("filterVisibleConnectorCatalog hides top Google recommended apps by default while preserving selected, manually added, and custom MCP connectors", () => {
+    const catalog = ["Google Chat", "Google Slides", "Gemini Notebook", "Verify AI", "Webcodex", "Mini Rdc", "Ego(lite) MCP"];
+
+    // Default hideRecommended=true hides top Google/Gemini built-ins while keeping custom MCPs
+    const filteredDefault = filterVisibleConnectorCatalog({
+      catalog,
+      selected: ["Webcodex", "Ego(lite) MCP"],
+      hideRecommended: true,
+    });
+    expect(filteredDefault.visibleCatalog).toEqual(["Webcodex", "Mini Rdc", "Ego(lite) MCP"]);
+    expect(filteredDefault.hiddenRecommended).toEqual(["Google Chat", "Google Slides", "Gemini Notebook", "Verify AI"]);
+    expect(filteredDefault.hiddenManual).toEqual([]);
+
+    // Toggling hideRecommended=false shows built-ins again while keeping manually dismissed (×) items hidden
+    const filteredShown = filterVisibleConnectorCatalog({
+      catalog,
+      selected: ["Webcodex"],
+      hiddenCatalog: ["Google Slides", "Mini Rdc"],
+      hideRecommended: false,
+    });
+    expect(filteredShown.visibleCatalog).toEqual(["Google Chat", "Gemini Notebook", "Verify AI", "Webcodex", "Ego(lite) MCP"]);
+    expect(filteredShown.hiddenRecommended).toEqual([]);
+    expect(filteredShown.hiddenManual).toEqual(["Google Slides", "Mini Rdc"]);
+
+    // Explicitly selected or manually added Google connector stays visible even when hideRecommended=true
+    const filteredExplicit = filterVisibleConnectorCatalog({
+      catalog,
+      selected: ["Google Chat"],
+      manualCatalog: ["Google Slides"],
+      betterMentionsHidden: ["Verify AI"],
+      hideRecommended: true,
+    });
+    expect(filteredExplicit.visibleCatalog).toEqual([
+      "Google Chat",
+      "Google Slides",
+      "Webcodex",
+      "Mini Rdc",
+      "Ego(lite) MCP",
+    ]);
+    expect(filteredExplicit.hiddenRecommended).toEqual(["Gemini Notebook"]);
   });
 });

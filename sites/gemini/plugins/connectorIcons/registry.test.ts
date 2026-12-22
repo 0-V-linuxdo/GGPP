@@ -4,8 +4,10 @@ import { resolve } from "node:path";
 import type { CustomIconSpec } from "../betterMentions/store";
 import {
   BUILTIN_CONNECTOR_NAMES,
+  BUILTIN_GOOGLE_RECOMMENDED_NAMES,
   getConnectorIcon,
   isInsideUnsafeAncestor,
+  isRecommendedGoogleConnector,
   normalizeConnectorName,
   resolveConnectorIcon,
   tokenizeConnectorMentions,
@@ -116,6 +118,10 @@ describe("getConnectorIcon", () => {
       ["Mini Rdc", "mini-rdc"],
       ["Macbook RDC", "macbook-rdc"],
       ["Google Drive", "google-drive"],
+      ["Google Chat", "google-chat"],
+      ["Google Meet", "google-meet"],
+      ["Gemini Notebook", "gemini-notebook"],
+      ["Verify AI", "verify-ai"],
       ["Gmail", "gmail"],
       ["Google Docs", "google-docs"],
       ["Google Calendar", "google-calendar"],
@@ -758,5 +764,52 @@ describe("connectorIcons Island UI chip name & fallback-plug label guard", () =>
     expect(ciSrc).toContain("const hasDistinctRawName = Boolean(rawChipName && !MACHINE_TOOL_ID_RE.test(rawChipName));");
     expect(ciSrc).toContain("const hasDistinctClean = Boolean(clean && !MACHINE_TOOL_ID_RE.test(clean));");
     expect(ciSrc).toContain("standaloneRow:");
+  });
+
+  test("isRecommendedGoogleConnector matches built-in 1P Google & Gemini apps across EN/zh-CN/zh-TW without matching custom 3P MCP connectors", () => {
+    expect(BUILTIN_GOOGLE_RECOMMENDED_NAMES.length).toBeGreaterThan(20);
+    for (const builtin of [
+      "Google Chat",
+      "@Google Chat",
+      "Google Slides",
+      "Google 幻灯片",
+      "Google 簡報",
+      "Google Docs",
+      "Google 文档",
+      "Google 文件",
+      "Google Sheets",
+      "Google 試算表",
+      "Google Drive",
+      "Google 云端硬盘",
+      "Google 雲端硬碟",
+      "Gmail",
+      "YouTube",
+      "YouTube Music",
+      "Gemini Notebook",
+      "NotebookLM",
+      "Verify AI",
+      "SynthID",
+    ]) {
+      expect(isRecommendedGoogleConnector(builtin)).toBe(true);
+    }
+
+    for (const customMcp of [
+      "Webcodex",
+      "Mini Rdc",
+      "Ego(lite) MCP",
+      "Macbook RDC",
+      "Google Cloud MCP",
+      "Chat",
+      "Chat MCP",
+      "Docs",
+      "Tasks",
+      "GitHub",
+      "Slack",
+      "Linear",
+      "Notion",
+      "",
+    ]) {
+      expect(isRecommendedGoogleConnector(customMcp)).toBe(false);
+    }
   });
 });

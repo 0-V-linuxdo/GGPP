@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { debounce, eventElement, h, icon, isStreamingOrEditorNode, isVisible } from "../../../../src/lib/dom";
 import { fetchExternalImageAsDataUrl, isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
 import { I } from "../../../../src/lib/icons";
+import { isRecommendedGoogleConnector } from "../connectorIcons/registry";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 import {
@@ -987,6 +988,13 @@ export default definePlugin({
       label: "Hide uninstalled / unconnected connectors",
       description: "Automatically hide connectors that are not installed or enabled in the @ popup.",
       default: true,
+    },
+    hideRecommended: {
+      type: "boolean",
+      label: "Hide built-in Google recommendations",
+      description:
+        "Hide built-in Google Workspace & Gemini recommended apps (e.g. Google Chat, Google Slides, Gemini Notebook, Verify AI) in the @ popup unless pinned or actively searched.",
+      default: false,
     },
     showControls: {
       type: "boolean",
@@ -2338,6 +2346,7 @@ export default definePlugin({
       for (const sec of sections) {
         const isStyles = isStylesSection(sec.sectionKey);
         const hideUnconnected = ctx.settings.hideUnconnected !== false;
+        const hideRecommended = Boolean(ctx.settings.hideRecommended) && !isFiltering;
         const unconnectedSection = hideUnconnected && !isFiltering && isUnconnectedSectionHeader(sec.sectionLabel);
         const sectionHidden = (isStyles && stylesHidden) || hiddenSectionSet.has(sec.sectionKey) || unconnectedSection;
         if (sectionHidden && !unconnectedSection && !hiddenSectionsInPopup.some((x) => x.key === sec.sectionKey)) {
@@ -2480,7 +2489,19 @@ export default definePlugin({
           }
         }
 
-        const reorderable = sorted.filter((r) => !r.fixedFooter && !hiddenSet.has(r.key) && !(hideUnconnected && isUnconnectedMentionRow(r.el)));
+        const isHiddenRecommendedRow = (r: MentionRowInfo) =>
+          hideRecommended &&
+          !r.fixedFooter &&
+          !pinnedSet.has(r.key) &&
+          !isSearchHintFooterLabel(r.label) &&
+          isRecommendedGoogleConnector(r.label);
+        const reorderable = sorted.filter(
+          (r) =>
+            !r.fixedFooter &&
+            !hiddenSet.has(r.key) &&
+            !isHiddenRecommendedRow(r) &&
+            !(hideUnconnected && isUnconnectedMentionRow(r.el)),
+        );
         const reorderableKeys = reorderable.map((r) => r.key);
 
         for (const row of sorted) {
@@ -2493,7 +2514,7 @@ export default definePlugin({
           const isUnconnected = hideUnconnected && !row.fixedFooter && (unconnectedSection || isUnconnectedMentionRow(row.el));
           const isHidden = isSearchHint
             ? searchHintHiddenBySetting || hiddenSet.has(row.key)
-            : hiddenSet.has(row.key);
+            : hiddenSet.has(row.key) || isHiddenRecommendedRow(row);
           if (isHidden && !sectionHidden && !isUnconnected) {
             if (isSearchHint) {
               searchHintHiddenInPopup = true;

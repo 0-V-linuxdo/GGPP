@@ -15,6 +15,7 @@ import { emptyMentionState, normalizeMentionState, type MentionState } from "../
 import type { ConnectorIconsApi } from "../connectorIcons";
 import {
   BUILTIN_CONNECTOR_NAMES,
+  isRecommendedGoogleConnector,
   resolveConnectorIcon,
   type ConnectorIconLookupContext,
 } from "../connectorIcons/registry";
@@ -51,12 +52,20 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function isZhLocale(): boolean {
-  const lang =
+function currentLangTag(): string {
+  return (
     (typeof document !== "undefined" ? document.documentElement?.getAttribute("lang") || document.documentElement?.lang : "") ||
     (typeof navigator !== "undefined" ? navigator.language : "") ||
-    "";
-  return /^zh/i.test(lang.trim());
+    ""
+  ).trim();
+}
+
+function isZhLocale(): boolean {
+  return /^zh/i.test(currentLangTag());
+}
+
+function isZhTwLocale(): boolean {
+  return /^(?:zh-(?:tw|hk|mo|hant))/i.test(currentLangTag());
 }
 
 /** Normalize a list of connector names: strip leading `@`, collapse whitespace, deduplicate case-insensitively. */
@@ -88,6 +97,75 @@ export function reorderConnectorItems(
   const insertAt = placeAfter ? targetIdx + 1 : targetIdx;
   without.splice(insertAt, 0, moved);
   return without;
+}
+
+export interface FilterConnectorCatalogOptions {
+  catalog: readonly string[];
+  selected?: readonly string[];
+  manualCatalog?: readonly string[];
+  hiddenCatalog?: readonly string[];
+  betterMentionsHidden?: readonly string[];
+  hideRecommended?: boolean;
+}
+
+export interface FilteredConnectorCatalogResult {
+  visibleCatalog: string[];
+  hiddenRecommended: string[];
+  hiddenManual: string[];
+}
+
+/**
+ * Filter `catalog` for the AutoConnectors picker modal:
+ * - Always keeps items currently `selected` in the active conversation.
+ * - Excludes items manually dismissed via `×` (`hiddenCatalog`) and tracks them in `hiddenManual`.
+ * - Excludes items hidden in `BetterMentions` (`betterMentionsHidden`).
+ * - When `hideRecommended` is enabled, hides built-in 1P Google Workspace / Gemini recommended
+ *   apps (e.g. `@Google Chat`, `@Google Slides`, `@Gemini Notebook`, `@Verify AI`) unless selected
+ *   or explicitly added by the user (`manualCatalog`), tracking them in `hiddenRecommended`.
+ */
+export function filterVisibleConnectorCatalog({
+  catalog,
+  selected = [],
+  manualCatalog = [],
+  hiddenCatalog = [],
+  betterMentionsHidden = [],
+  hideRecommended = true,
+}: FilterConnectorCatalogOptions): FilteredConnectorCatalogResult {
+  const cleanCatalog = normalizeConnectorList(catalog);
+  const selectedKeys = new Set(normalizeConnectorList(selected).map((c) => c.toLowerCase()));
+  const manualKeys = new Set(normalizeConnectorList(manualCatalog).map((c) => c.toLowerCase()));
+  const acHiddenKeys = new Set(normalizeConnectorList(hiddenCatalog).map((c) => c.toLowerCase()));
+  const bmHiddenKeys = new Set(
+    (betterMentionsHidden ?? [])
+      .map((k) => String(k ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim().toLowerCase())
+      .filter(Boolean),
+  );
+
+  const visibleCatalog: string[] = [];
+  const hiddenRecommended: string[] = [];
+  const hiddenManual: string[] = [];
+
+  for (const name of cleanCatalog) {
+    const key = name.toLowerCase();
+    if (selectedKeys.has(key)) {
+      visibleCatalog.push(name);
+      continue;
+    }
+    if (acHiddenKeys.has(key)) {
+      hiddenManual.push(name);
+      continue;
+    }
+    if (bmHiddenKeys.has(key)) {
+      continue;
+    }
+    if (hideRecommended && !manualKeys.has(key) && isRecommendedGoogleConnector(name)) {
+      hiddenRecommended.push(name);
+      continue;
+    }
+    visibleCatalog.push(name);
+  }
+
+  return { visibleCatalog, hiddenRecommended, hiddenManual };
 }
 
 /**
@@ -517,8 +595,18 @@ export default definePlugin({
   tags: ["Composer", "Chats"],
   icon: I.plug,
   enabledByDefault: true,
-  updated: "2026-12-15",
+  liveSettings: true,
+  updated: "2026-12-21",
   dependencies: ["gemini", "chatBar", "ui"],
+  settings: {
+    hideRecommended: {
+      type: "boolean",
+      label: "Hide Google & built-in recommendations",
+      description:
+        "Hide built-in Google Workspace & Gemini recommended apps (e.g. Google Chat, Google Slides, Gemini Notebook, Verify AI) unless selected or manually added.",
+      default: true,
+    },
+  },
 
   async start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
@@ -722,12 +810,44 @@ export default definePlugin({
         background: var(--ggpp-hover);
         color: var(--ggpp-fg);
       }
+      .ggpp-ac-footer-actions {
+        display: inline-flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 4px;
+        margin-inline-start: auto;
+      }
+      .ggpp-ac-filter-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 26px;
+        padding: 0 9px;
+        border-radius: 999px;
+        border: 1px solid color-mix(in srgb, var(--ggpp-fg) 14%, transparent);
+        background: transparent;
+        color: var(--ggpp-fg-2);
+        font: 500 12px/1 var(--ggpp-font);
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+      }
+      .ggpp-ac-filter-chip:hover {
+        background: var(--ggpp-hover);
+        color: var(--ggpp-fg);
+        border-color: color-mix(in srgb, var(--ggpp-fg) 22%, transparent);
+      }
     `);
 
     let assigned = await ctx.data.get<Record<string, string[]>>("assigned", {});
     let catalog = normalizeConnectorList(await ctx.data.get<string[]>("catalog", []));
     let manualCatalog = normalizeConnectorList(await ctx.data.get<string[]>("manualCatalog", []));
+    let hiddenCatalog = normalizeConnectorList(await ctx.data.get<string[]>("hiddenCatalog", []));
     let paused = !!(await ctx.data.get<boolean>("paused", false));
+    let activePickerRedraw: (() => void) | null = null;
+    ctx.on("settings:autoConnectors", () => {
+      activePickerRedraw?.();
+    });
     let fallbackMentionState: MentionState = emptyMentionState();
     try {
       const rawBm = await ctx.data.global?.get<unknown>("betterMentions:state", null);
@@ -756,6 +876,7 @@ export default definePlugin({
     const saveAssigned = () => ctx.data.set("assigned", assigned);
     const saveCatalog = () => ctx.data.set("catalog", catalog);
     const saveManualCatalog = () => ctx.data.set("manualCatalog", manualCatalog);
+    const saveHiddenCatalog = () => ctx.data.set("hiddenCatalog", hiddenCatalog);
     const savePaused = () => ctx.data.set("paused", paused);
 
     const syncPausedButtonState = () => {
@@ -1059,16 +1180,39 @@ export default definePlugin({
 
     const removeCatalogItem = (name: string) => {
       const target = name.trim().toLowerCase();
-      const nextCat = catalog.filter((c) => c.toLowerCase() !== target);
-      if (nextCat.length !== catalog.length) {
-        catalog = nextCat;
-        void saveCatalog();
-      }
-      const nextManual = manualCatalog.filter((c) => c.toLowerCase() !== target);
-      if (nextManual.length !== manualCatalog.length) {
-        manualCatalog = nextManual;
+      if (!target) return;
+      const wasManual = manualCatalog.some((c) => c.toLowerCase() === target);
+      if (wasManual) {
+        manualCatalog = manualCatalog.filter((c) => c.toLowerCase() !== target);
         void saveManualCatalog();
+        const nextCat = catalog.filter((c) => c.toLowerCase() !== target);
+        if (nextCat.length !== catalog.length) {
+          catalog = nextCat;
+          void saveCatalog();
+        }
+        return;
       }
+      const nextHidden = mergeDiscoveredConnectors(hiddenCatalog, [name]);
+      if (nextHidden.length !== hiddenCatalog.length) {
+        hiddenCatalog = nextHidden;
+        void saveHiddenCatalog();
+      }
+    };
+
+    const unhideCatalogItem = (name: string) => {
+      const target = name.trim().toLowerCase();
+      if (!target) return;
+      const nextHidden = hiddenCatalog.filter((c) => c.toLowerCase() !== target);
+      if (nextHidden.length !== hiddenCatalog.length) {
+        hiddenCatalog = nextHidden;
+        void saveHiddenCatalog();
+      }
+    };
+
+    const restoreHiddenCatalogItems = () => {
+      if (!hiddenCatalog.length) return;
+      hiddenCatalog = [];
+      void saveHiddenCatalog();
     };
 
     const discoverNow = () => {
@@ -1532,6 +1676,7 @@ export default definePlugin({
       const addFromInput = () => {
         const clean = input.value.replace(/^@+/, "").replace(/\s+/g, " ").trim();
         if (!clean) return;
+        unhideCatalogItem(clean);
         mergeCatalog([clean], true);
         const cur = selectedFor(key);
         if (!cur.some((c) => c.toLowerCase() === clean.toLowerCase())) {
@@ -1555,17 +1700,39 @@ export default definePlugin({
         ui.button(zh ? "添加" : "Add", addFromInput, "primary"),
       );
 
-      const footer = h("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" } });
+      const footer = h("div", {
+        style: {
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          flexWrap: "wrap",
+          gap: "8px",
+        },
+      });
       let activeDragCleanup: (() => void) | null = null;
 
       const draw = () => {
+        const zhTw = isZhTwLocale();
         const selected = selectedFor(key);
         const selectedKeys = new Set(selected.map((c) => c.toLowerCase()));
-        const hiddenKeys = new Set(fallbackMentionState.hidden.map((k) => k.trim().toLowerCase()));
-        const visibleCatalog = catalog.filter(
-          (name) => selectedKeys.has(name.toLowerCase()) || !hiddenKeys.has(name.toLowerCase()),
-        );
+        const manualKeys = new Set(manualCatalog.map((c) => c.toLowerCase()));
+        const bmState = ctx.tryUse<BetterMentionsApi>("betterMentions")?.getState?.() ?? fallbackMentionState;
+        const hideRec = ctx.settings.hideRecommended !== false;
+        const { visibleCatalog, hiddenRecommended, hiddenManual } = filterVisibleConnectorCatalog({
+          catalog,
+          selected,
+          manualCatalog,
+          hiddenCatalog,
+          betterMentionsHidden: bmState.hidden,
+          hideRecommended: hideRec,
+        });
         const options = resolveOrderedConnectorOptions(selected, visibleCatalog);
+        const hasVisibleUnselectedRecommended =
+          !hideRec &&
+          visibleCatalog.some((name) => {
+            const lower = name.toLowerCase();
+            return !selectedKeys.has(lower) && !manualKeys.has(lower) && isRecommendedGoogleConnector(name);
+          });
 
         const applyRowReorder = (fromName: string, toName: string, placeAfter: boolean) => {
           const nextOptions = reorderConnectorItems(options, fromName, toName, placeAfter);
@@ -1585,13 +1752,24 @@ export default definePlugin({
         };
 
         if (!options.length) {
+          const hiddenTotal = hiddenRecommended.length + hiddenManual.length;
+          const emptyMsg =
+            hiddenTotal > 0
+              ? zh
+                ? zhTw
+                  ? `已隱藏 ${hiddenTotal} 個內建推薦或移除的連接器。可點擊下方按鈕顯示，或在上方手動新增。`
+                  : `已隐藏 ${hiddenTotal} 个内置推荐或移除的连接器。可点击下方按钮显示，或在上方手动添加。`
+                : `${hiddenTotal} built-in or hidden connector${hiddenTotal === 1 ? "" : "s"} hidden. Use the button below to show, or add one above.`
+              : zh
+                ? zhTw
+                  ? "暫未發現連接器。可在輸入框輸入 @ 開啟清單自動識別，或在上方手動新增。"
+                  : "暂未发现连接器。可在输入框输入 @ 打开列表自动识别，或在上方手动添加。"
+                : "No connectors discovered yet. Type @ in the composer to auto-detect, or add one above.";
           list.replaceChildren(
             h(
               "p",
               { class: "ggpp-muted", style: { margin: "4px 0" } },
-              zh
-                ? "暂未发现连接器。可在输入框输入 @ 打开列表自动识别，或在上方手动添加。"
-                : "No connectors discovered yet. Type @ in the composer to auto-detect, or add one above.",
+              emptyMsg,
             ),
           );
         } else {
@@ -1628,9 +1806,17 @@ export default definePlugin({
                       class: "ggpp-ac-remove-btn",
                       role: "button",
                       tabindex: -1,
-                      "data-ggpp-tooltip": zh ? "从列表移除" : "Remove from list",
+                      "data-ggpp-tooltip": zh
+                        ? zhTw
+                          ? "隱藏此連接器"
+                          : "隐藏此连接器"
+                        : "Hide from list",
                       "data-ggpp-tooltip-pos": "above",
-                      "aria-label": zh ? `从列表移除 ${name}` : `Remove ${name} from list`,
+                      "aria-label": zh
+                        ? zhTw
+                          ? `隱藏 ${name}`
+                          : `隐藏 ${name}`
+                        : `Hide ${name} from list`,
                       onclick: (ev: MouseEvent) => {
                         ev.preventDefault();
                         ev.stopPropagation();
@@ -1776,14 +1962,87 @@ export default definePlugin({
             "span",
             { class: "ggpp-field-desc", style: { margin: "0" } },
             zh
-              ? `仅对当前对话生效（已选 ${selected.length} 个）`
+              ? zhTw
+                ? `僅對目前對話生效（已選 ${selected.length} 個）`
+                : `仅对当前对话生效（已选 ${selected.length} 个）`
               : `Current chat only (${selected.length} selected)`,
           ),
         ];
+        const actionNodes: Node[] = [];
+        if (hiddenRecommended.length > 0 || hasVisibleUnselectedRecommended) {
+          const recBtnLabel = hideRec
+            ? zh
+              ? zhTw
+                ? `顯示推薦 (${hiddenRecommended.length})`
+                : `显示推荐 (${hiddenRecommended.length})`
+              : `Show Google (${hiddenRecommended.length})`
+            : zh
+              ? zhTw
+                ? "隱藏推薦"
+                : "隐藏推荐"
+              : "Hide Google";
+          const recBtnTip = hideRec
+            ? zh
+              ? zhTw
+                ? "顯示已隱藏的 Google 內建推薦連接器"
+                : "显示已隐藏的 Google 内置推荐连接器"
+              : "Show hidden built-in Google recommendations"
+            : zh
+              ? zhTw
+                ? "隱藏頂部 Google 內建推薦連接器"
+                : "隐藏顶部 Google 内置推荐连接器"
+              : "Hide top built-in Google recommendations";
+          actionNodes.push(
+            h(
+              "button",
+              {
+                class: "ggpp-ac-filter-chip",
+                type: "button",
+                dataset: { action: "toggle-recommended" },
+                "data-ggpp-tooltip": recBtnTip,
+                "data-ggpp-tooltip-pos": "above",
+                onclick: () => {
+                  ctx.setSetting("hideRecommended", !hideRec);
+                  draw();
+                },
+              },
+              recBtnLabel,
+            ),
+          );
+        }
+        if (hiddenManual.length > 0) {
+          const restoreLabel = zh
+            ? zhTw
+              ? `恢復 (${hiddenManual.length})`
+              : `恢复 (${hiddenManual.length})`
+            : `Restore (${hiddenManual.length})`;
+          const restoreTip = zh
+            ? zhTw
+              ? "恢復手動隱藏的連接器"
+              : "恢复手动隐藏的连接器"
+            : "Restore manually hidden connectors";
+          actionNodes.push(
+            h(
+              "button",
+              {
+                class: "ggpp-ac-filter-chip",
+                type: "button",
+                dataset: { action: "restore-hidden" },
+                "data-ggpp-tooltip": restoreTip,
+                "data-ggpp-tooltip-pos": "above",
+                onclick: () => {
+                  restoreHiddenCatalogItems();
+                  draw();
+                },
+              },
+              restoreLabel,
+            ),
+          );
+        }
         if (selected.length > 0) {
-          footerNodes.push(
+          actionNodes.push(
             ui.button(
-              zh ? "清空" : "Clear",
+              zh ? (zhTw ? "清除" : "清空") : "Clear",
               () => {
                 setSelectedFor(key, []);
                 draw();
@@ -1792,18 +2051,23 @@ export default definePlugin({
             ),
           );
         }
+        if (actionNodes.length > 0) {
+          footerNodes.push(h("div", { class: "ggpp-ac-footer-actions" }, ...actionNodes));
+        }
         footer.replaceChildren(...footerNodes);
       };
 
+      activePickerRedraw = draw;
       draw();
       body.append(addRow, list, footer);
 
       ui.modal({
-        title: zh ? "当前对话自动连接器" : "Auto connectors for this chat",
+        title: zh ? (isZhTwLocale() ? "目前對話自動連接器" : "当前对话自动连接器") : "Auto connectors for this chat",
         icon: I.plug,
         width: 400,
         content: body,
         onClose: () => {
+          if (activePickerRedraw === draw) activePickerRedraw = null;
           activeDragCleanup?.();
         },
       });

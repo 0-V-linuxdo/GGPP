@@ -36,6 +36,16 @@ export const TAGS: Tag[] = [
 
 function convertSettings(U: UsppLike, schema: SettingsSchema | undefined) {
   if (!schema || !Object.keys(schema).length) return undefined;
+  const Opt = U?.OptionType ?? {
+    STRING: 0,
+    NUMBER: 1,
+    BIGINT: 2,
+    BOOLEAN: 3,
+    SELECT: 4,
+    SLIDER: 5,
+    COMPONENT: 6,
+    CUSTOM: 7,
+  };
   const def: Record<string, any> = {};
   for (const [key, s] of Object.entries(schema)) {
     const base: Record<string, any> = {
@@ -48,17 +58,17 @@ function convertSettings(U: UsppLike, schema: SettingsSchema | undefined) {
     }
     switch ((s as any).type) {
       case "boolean":
-        base.type = U.OptionType.BOOLEAN;
+        base.type = Opt.BOOLEAN;
         break;
       case "number":
-        base.type = (s as any).slider ? U.OptionType.SLIDER : U.OptionType.NUMBER;
+        base.type = (s as any).slider ? Opt.SLIDER : Opt.NUMBER;
         if ((s as any).min != null) base.min = (s as any).min;
         if ((s as any).max != null) base.max = (s as any).max;
         if ((s as any).step != null) base.step = (s as any).step;
         if ((s as any).unit) base.units = (s as any).unit;
         break;
       case "select":
-        base.type = U.OptionType.SELECT;
+        base.type = Opt.SELECT;
         base.options = ((s as any).options || []).map((o: any) => ({
           label: o.label,
           value: o.value,
@@ -67,7 +77,7 @@ function convertSettings(U: UsppLike, schema: SettingsSchema | undefined) {
         break;
       case "list":
         // USPP has no LIST option; store as multiline STRING. ggList marks it for KernelFacade.
-        base.type = U.OptionType.STRING;
+        base.type = Opt.STRING;
         base.multiline = true;
         base.ggList = true;
         if ((s as any).placeholder) base.placeholder = (s as any).placeholder;
@@ -75,14 +85,14 @@ function convertSettings(U: UsppLike, schema: SettingsSchema | undefined) {
         break;
       case "string":
       default:
-        base.type = U.OptionType.STRING;
+        base.type = Opt.STRING;
         if ((s as any).placeholder) base.placeholder = (s as any).placeholder;
         if ((s as any).multiline) base.multiline = true;
         break;
     }
     def[key] = base;
   }
-  return U.definePluginSettings(def);
+  return typeof U?.definePluginSettings === "function" ? U.definePluginSettings(def) : { def };
 }
 
 const DAY_MS = 86_400_000;
