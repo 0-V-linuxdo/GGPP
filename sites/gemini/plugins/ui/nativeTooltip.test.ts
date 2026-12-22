@@ -50,6 +50,27 @@ describe("nativeTooltip positioning & placement", () => {
     } as unknown as Element;
     expect(resolvePreferredPlacement(islandHeaderBtn, null)).toBe("below");
 
+    // Current Neon Island <bard-sidenav> / [data-test-id="side-nav"][data-collapsed="true"] & [data-header-mode] top bar
+    const collapsedSideNavEl = {
+      getAttribute: (name: string) => (name === "data-collapsed" ? "true" : null),
+      getBoundingClientRect: () => ({ width: 52 }),
+    };
+    const neonCollapsedRailBtn = {
+      closest: (sel: string) => (sel.includes("[data-test-id='side-nav']") ? collapsedSideNavEl : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(neonCollapsedRailBtn, "above")).toBe("right");
+
+    const neonOverlayTopBarBtn = {
+      closest: (sel: string) => (sel === "[data-header-mode]" ? {} : null),
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(neonOverlayTopBarBtn, null)).toBe("below");
+
+    const neonComposerBtnInsideHeaderMode = {
+      closest: (sel: string) =>
+        sel === "[data-header-mode]" || sel.includes("[data-chat-composer-dock]") ? {} : null,
+    } as unknown as Element;
+    expect(resolvePreferredPlacement(neonComposerBtnInsideHeaderMode, null)).toBe("above");
+
     const footerBtn = {
       closest: () => null,
     } as unknown as Element;

@@ -64,6 +64,9 @@ export const NATIVE_FLYOUT_CSS = `
   padding: 8px 0;
   display: block;
 }
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} > .mat-mdc-menu-content:has(.ggpp-native-inner-row) {
+  padding: 8px;
+}
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"],
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mat-mdc-menu-item,
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item.mdc-list-item {
@@ -92,6 +95,7 @@ export const NATIVE_FLYOUT_CSS = `
 }
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"]:hover,
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"].cdk-mouse-focused,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"][data-highlighted],
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item[role="menuitem"][aria-expanded="true"] {
   background-color: var(--mat-menu-item-hover-state-layer-color, color-mix(in srgb, currentColor 8%, transparent));
 }
@@ -116,6 +120,9 @@ export const NATIVE_FLYOUT_CSS = `
   font-size: 20px;
   line-height: 20px;
   color: var(--mat-menu-item-icon-color, currentColor);
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-inner-row > :is(.gem-menu-item-icon, .ggpp-native-icon, gem-icon):not(.gem-menu-item-trailing-icon) {
+  margin-inline-end: 0;
 }
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon {
   display: inline-grid;
@@ -206,7 +213,14 @@ function readToken(cs: CSSStyleDeclaration, name: string): string {
 
 /** Copy Gemini menu surface tokens so a #ggpp-layer flyout matches Help/Theme. */
 export function nativeFlyoutChrome(cs: CSSStyleDeclaration): NativeFlyoutChrome {
-  const radius = parseFloat(cs.borderRadius) > 0 ? cs.borderRadius : "var(--mat-menu-container-shape, 16px)";
+  const rawRadius = String(cs.borderRadius ?? "").trim();
+  const parsedRadius = parseFloat(rawRadius);
+  const radius =
+    parsedRadius > 0
+      ? parsedRadius > 20 && /^\d+(?:\.\d+)?px$/i.test(rawRadius)
+        ? "20px"
+        : rawRadius
+      : "var(--mat-menu-container-shape, 16px)";
   const shadow = cs.boxShadow && cs.boxShadow !== "none" ? cs.boxShadow : "var(--mat-menu-container-elevation-shadow, var(--ggpp-shadow))";
   const background = isOpaqueColor(cs.backgroundColor)
     ? cs.backgroundColor

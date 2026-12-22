@@ -142,7 +142,7 @@ export default definePlugin({
       !fresh && !p.def.required && Date.now() - (firstSeen[p.def.id] ?? 0) < NEW_DAYS * DAY;
     const hasVisibleSettings = (p: PluginInfo) => {
       if (kernel.service(`panel:${p.def.id}`)) return true;
-      const values = kernel.values(p.def.id);
+      const values = kernel.values(p.def.id) ?? {};
       return Object.values(p.def.settings ?? {}).some((s) => !s.showIf || s.showIf(values));
     };
 
@@ -180,7 +180,7 @@ export default definePlugin({
       const list = h("div", { class: "ggpp-fields" });
       const hasShowIf = Object.values(schema).some((d) => d.showIf);
       const visibleEntries = (values: Record<string, unknown>) =>
-        Object.entries(schema).filter(([, s]) => !s.showIf || s.showIf(values));
+        Object.entries(schema).filter(([, s]) => !s.showIf || s.showIf(values ?? {}));
       let visibleKeys = "";
       const render = () => {
         const values = kernel.values(id);

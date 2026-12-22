@@ -642,10 +642,28 @@ export default definePlugin({
         }
       };
 
+      const headerRetryTimers: Array<ReturnType<typeof setTimeout>> = [];
+      const clearHeaderRetryTimers = () => {
+        while (headerRetryTimers.length) {
+          clearTimeout(headerRetryTimers.pop()!);
+        }
+      };
+      const scheduleHeaderMountRetries = () => {
+        clearHeaderRetryTimers();
+        for (const delay of [24, 90, 200]) {
+          headerRetryTimers.push(
+            setTimeout(() => {
+              if (!wrap?.isConnected) syncHeaderMount();
+            }, delay),
+          );
+        }
+      };
+
       ctx.cleanup(
         gemini.watch(gemini.SEL.conversationMenuButton, (more) => {
           if (more.closest(`${gemini.SEL.userQuery}, ${gemini.SEL.modelResponse}`)) return;
           syncHeaderMount();
+          if (!wrap?.isConnected) scheduleHeaderMountRetries();
           return () => {
             syncHeaderMount();
           };
@@ -658,6 +676,7 @@ export default definePlugin({
       ctx.cleanup(
         gemini.watch("[data-ggpp-rsb='1'], [data-ggpp-rsb-wrap='1'], remy-plan-pill, [data-chat-island-root], declared-route-island-page", () => {
           syncHeaderMount();
+          if (!wrap?.isConnected) scheduleHeaderMountRetries();
           return () => {
             syncHeaderMount();
           };
@@ -665,6 +684,7 @@ export default definePlugin({
       );
 
       ctx.cleanup(() => {
+        clearHeaderRetryTimers();
         wrap?.remove();
         wrap = null;
       });
@@ -739,6 +759,8 @@ export default definePlugin({
     ctx.on("gemini:route", () => {
       closeList();
       syncHeaderMount();
+      setTimeout(syncHeaderMount, 60);
+      setTimeout(syncHeaderMount, 160);
       setTimeout(refresh, 300);
       setTimeout(syncHeaderMount, 900);
     });

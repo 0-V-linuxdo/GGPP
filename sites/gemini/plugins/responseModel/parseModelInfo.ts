@@ -157,6 +157,28 @@ function thinkingEnumsMatch(a: string | undefined, b: string | undefined): boole
   return Boolean(ca && cb && ca === cb);
 }
 
+const FLASH_LITE_NAME_RE = /\bflash[- ]?lite\b/i;
+
+/**
+ * Gemini's backend populates the default proto enum `THINKING_LEVEL_STANDARD` (`1`) on saved
+ * `MODE_CATEGORY_FLASH_LITE` (`Auto` / `3.5 Flash-Lite`) responses even though `Flash-Lite` exposes
+ * zero `thinkingLevelConfigs`. Suppress that proto-default `Standard` noise while preserving non-default
+ * tiers if Google ever adds explicit thinking levels to a Lite variant.
+ */
+export function isNonThinkingStandardSuppression(opts: {
+  modelName?: string | null;
+  modelSlug?: string | null;
+  resolvedModeCategory?: string | null;
+  thinkingLevel?: unknown;
+}): boolean {
+  if (normalizeThinkingLevel(opts.thinkingLevel) !== "THINKING_LEVEL_STANDARD") return false;
+  const cat = typeof opts.resolvedModeCategory === "string" ? opts.resolvedModeCategory.trim().toUpperCase() : "";
+  if (cat === "MODE_CATEGORY_FLASH_LITE") return true;
+  if (typeof opts.modelName === "string" && FLASH_LITE_NAME_RE.test(opts.modelName)) return true;
+  if (typeof opts.modelSlug === "string" && FLASH_LITE_NAME_RE.test(opts.modelSlug)) return true;
+  return false;
+}
+
 const FORMATTED_THINKING_SUFFIX_RE = /^(.*?)\s*(?:[·•]\s*([^·•()]+)|\(([^()]+)\))\s*$/;
 const BARE_THINKING_SUFFIX_RE =
   /^(.*?)\s+(deep\s+think|standard|extended|medium|med|high|low|minimal|標準|标准|極低|极低|深度思考|低|中|高|낮음|중간|높음)$/i;
@@ -450,9 +472,16 @@ export function parseGraphqlModelsPayload(body: string): ModelCaptureResult {
         (v) => typeof v === "string" && HEX_ID.test(v),
       ) as string | undefined;
       const modelId = rawBardModeId?.toLowerCase();
-      const thinkingLevel = normalizeThinkingLevel(
+      const rawThinkingLevel = normalizeThinkingLevel(
         resp.thinkingLevel ?? resp.appliedThinkingLevel ?? obj.request?.thinkingLevel,
       );
+      const thinkingLevel = isNonThinkingStandardSuppression({
+        modelName,
+        resolvedModeCategory: cleanShortString(resp.resolvedModeCategory),
+        thinkingLevel: rawThinkingLevel,
+      })
+        ? undefined
+        : rawThinkingLevel;
       if (modelName || modelId) {
         const candidateIds = new Set<string>();
         const addIf = (v: unknown) => {
@@ -484,7 +513,14 @@ export function parseGraphqlModelsPayload(body: string): ModelCaptureResult {
         typeof obj.responseBardModeId === "string" && HEX_ID.test(obj.responseBardModeId)
           ? obj.responseBardModeId.toLowerCase()
           : undefined;
-      const thinkingLevel = normalizeThinkingLevel(obj.thinkingLevel ?? obj.appliedThinkingLevel);
+      const rawThinkingLevel = normalizeThinkingLevel(obj.thinkingLevel ?? obj.appliedThinkingLevel);
+      const thinkingLevel = isNonThinkingStandardSuppression({
+        modelName,
+        resolvedModeCategory: cleanShortString(obj.resolvedModeCategory),
+        thinkingLevel: rawThinkingLevel,
+      })
+        ? undefined
+        : rawThinkingLevel;
       if (modelName || modelId) {
         const directIds = new Set<string>();
         for (const v of [obj.requestId, obj.turnId, obj.selectedResponseId, obj.responseId, obj.id]) {
@@ -553,12 +589,19 @@ export function resolveModelLabel(
   const rawName =
     info.modelName || (info.modelId ? catalog.get(info.modelId.toLowerCase()) : undefined) || info.modelSlug;
   if (!rawName) return null;
-  const fullEffort = formatThinkingLevel(info.thinkingLevel, info.thinkingLevelLabel);
+  const suppressStandard = isNonThinkingStandardSuppression({
+    modelName: rawName,
+    modelSlug: info.modelSlug,
+    thinkingLevel: info.thinkingLevel,
+  });
+  const effectiveLevel = suppressStandard ? undefined : info.thinkingLevel;
+  const effectiveLabel = suppressStandard ? undefined : info.thinkingLevelLabel;
+  const fullEffort = formatThinkingLevel(effectiveLevel, effectiveLabel);
   const effort = showThinkingLevel ? fullEffort : null;
   const { baseName: name } = stripModelThinkingSuffix(rawName, {
-    thinkingLevel: info.thinkingLevel,
-    thinkingLevelLabel: fullEffort ?? info.thinkingLevelLabel,
-    stripBareToken: Boolean(info.thinkingLevel || info.thinkingLevelLabel),
+    thinkingLevel: effectiveLevel,
+    thinkingLevelLabel: fullEffort ?? effectiveLabel,
+    stripBareToken: Boolean(effectiveLevel || effectiveLabel),
   });
   if (format === "used") return effort ? `Used ${name} (${effort}) model` : `Used ${name} model`;
   if (format === "slug") {
@@ -608,8 +651,19 @@ function hydrateModelStoreOnce(): void {
         if (!rid || item?.inferred) continue;
         if (!replyMap.has(rid)) {
           const rawModelName = cleanShortString(item.modelName);
-          const normLevel = normalizeThinkingLevel(item.thinkingLevel);
-          const cleanLabel = cleanShortString(item.thinkingLevelLabel, 40);
+          const rawModelSlug = cleanShortString(item.modelSlug);
+          const rawNormLevel = normalizeThinkingLevel(item.thinkingLevel);
+          const rawCleanLabel = cleanShortString(item.thinkingLevelLabel, 40);
+          const suppressStandard = isNonThinkingStandardSuppression({
+            modelName: rawModelName,
+            modelSlug: rawModelSlug,
+            thinkingLevel: rawNormLevel,
+          });
+          const normLevel = suppressStandard ? undefined : rawNormLevel;
+          const cleanLabel = suppressStandard ? undefined : rawCleanLabel;
+          if (suppressStandard && (rawNormLevel || rawCleanLabel)) {
+            dirty = true;
+          }
           const healedName = rawModelName
             ? stripModelThinkingSuffix(rawModelName, {
                 thinkingLevel: normLevel,
@@ -623,7 +677,7 @@ function hydrateModelStoreOnce(): void {
           replyMap.set(rid, {
             responseId: rid,
             modelName: healedName,
-            modelSlug: cleanShortString(item.modelSlug),
+            modelSlug: rawModelSlug,
             modelId: typeof item.modelId === "string" ? item.modelId.toLowerCase() : undefined,
             thinkingLevel: normLevel,
             thinkingLevelLabel: cleanLabel,
@@ -711,13 +765,21 @@ export function recordModelCapture(capture: ModelCaptureResult): boolean {
             }).baseName
           : undefined;
 
+    const resolvedName = sanitizedIncomingName ?? fallbackPrevName;
+    const resolvedSlug = item.modelSlug ?? (upgradingFromInferred && hasConfirmedIdentity ? undefined : prev?.modelSlug);
+    const suppressMergedStandard = isNonThinkingStandardSuppression({
+      modelName: resolvedName,
+      modelSlug: resolvedSlug,
+      thinkingLevel: nextThinkingLevel,
+    });
+
     const merged: ReplyModelInfo = {
       responseId: rid,
-      modelName: sanitizedIncomingName ?? fallbackPrevName,
-      modelSlug: item.modelSlug ?? (upgradingFromInferred && hasConfirmedIdentity ? undefined : prev?.modelSlug),
+      modelName: resolvedName,
+      modelSlug: resolvedSlug,
       modelId: item.modelId?.toLowerCase() ?? prev?.modelId,
-      thinkingLevel: nextThinkingLevel,
-      thinkingLevelLabel: nextThinkingLabel,
+      thinkingLevel: suppressMergedStandard ? undefined : nextThinkingLevel,
+      thinkingLevelLabel: suppressMergedStandard ? undefined : nextThinkingLabel,
       inferred: item.inferred ? (prev ? prev.inferred : true) : false,
     };
     if (

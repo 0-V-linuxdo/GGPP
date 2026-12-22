@@ -1371,4 +1371,130 @@ describe("ResponseModel plugin with running subagents", () => {
     expect(stripModelThinkingSuffix("4 Neon").baseName).toBe("4 Neon");
     expect(stripModelThinkingSuffix("Thinking").baseName).toBe("Thinking");
   });
+
+  test("suppresses proto-default THINKING_LEVEL_STANDARD on non-thinking Flash-Lite and falls back to localized Relay thinking titles when modeCategory is absent", () => {
+    clearModelStoreForTest();
+    const cat = new Map<string, string>();
+
+    // 1. resolveModelLabel & recordModelCapture suppress Standard on 3.5 Flash-Lite
+    expect(
+      resolveModelLabel(
+        {
+          responseId: "r_flashlite11112222",
+          modelName: "3.5 Flash-Lite",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+          thinkingLevelLabel: "Standard",
+        },
+        cat,
+        "name",
+        true,
+      ),
+    ).toBe("3.5 Flash-Lite");
+    expect(
+      resolveModelLabel(
+        {
+          responseId: "r_flashlite11112222",
+          modelName: "3.5 Flash-Lite",
+          thinkingLevel: "THINKING_LEVEL_STANDARD",
+        },
+        cat,
+        "used",
+        true,
+      ),
+    ).toBe("Used 3.5 Flash-Lite model");
+
+    // 2. GraphQL turn with MODE_CATEGORY_FLASH_LITE + THINKING_LEVEL_STANDARD omits bogus thinkingLevel
+    const gqlLite = parseModelsFromResponse(
+      "https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery",
+      JSON.stringify({
+        data: {
+          turn: {
+            currentTurnIdentifiers: { requestId: "r_aabbccdd11223344" },
+            response: {
+              selectedResponseId: "rc_aabbccdd11223344",
+              modelAttributionName: "3.5 Flash-Lite",
+              resolvedModeCategory: "MODE_CATEGORY_FLASH_LITE",
+              thinkingLevel: "THINKING_LEVEL_STANDARD",
+            },
+          },
+        },
+      }),
+    );
+    expect(gqlLite.replies[0]?.modelName).toBe("3.5 Flash-Lite");
+    expect(gqlLite.replies[0]?.thinkingLevel).toBeUndefined();
+
+    // 3. Relay extraction suppresses Standard on MODE_CATEGORY_FLASH_LITE and localizes historical turns lacking resolvedModeCategory
+    const liteTurnId = `grf1.${Buffer.from("\x08\x01\x12\x12r_eeff001122334455", "binary").toString("base64")}`;
+    const histTurnId = `grf1.${Buffer.from("\x08\x01\x12\x12r_9988776655443322", "binary").toString("base64")}`;
+    const relayRecords: Record<string, any> = {
+      "cfg:fast": {
+        __typename: "assistant_lamda_ClientGeminiModePolicy_Configs",
+        modeConfig: { __ref: "mc:fast" },
+        thinkingLevelConfigs: { __refs: ["tl:std", "tl:med", "tl:ext"] },
+      },
+      "mc:fast": { __typename: "assistant_lamda_ClientBardModeConfig", modeCategory: "MODE_CATEGORY_FAST" },
+      "tl:std": { thinkingLevel: "THINKING_LEVEL_STANDARD", title: "低" },
+      "tl:med": { thinkingLevel: "THINKING_LEVEL_MEDIUM", title: "中" },
+      "tl:ext": { thinkingLevel: "THINKING_LEVEL_EXTENDED", title: "高" },
+      "cfg:ultra": {
+        __typename: "assistant_lamda_ClientGeminiModePolicy_Configs",
+        modeConfig: { __ref: "mc:ultra" },
+        thinkingLevelConfigs: { __refs: ["tl:ultra_std"] },
+      },
+      "mc:ultra": { __typename: "assistant_lamda_ClientBardModeConfig", modeCategory: "MODE_CATEGORY_ULTRA" },
+      "tl:ultra_std": { thinkingLevel: "THINKING_LEVEL_STANDARD", title: "標準" },
+      [liteTurnId]: {
+        __typename: "assistant_lamda_ClientConversationTurn",
+        id: liteTurnId,
+        response: { __ref: `client:${liteTurnId}:response` },
+      },
+      [`client:${liteTurnId}:response`]: {
+        __typename: "assistant_lamda_ClientSavedGenerateResponse",
+        selectedResponseId: "rc_eeff001122334455",
+        modelAttributionName: "3.5 Flash-Lite",
+        resolvedModeCategory: "MODE_CATEGORY_FLASH_LITE",
+        thinkingLevel: "THINKING_LEVEL_STANDARD",
+      },
+      [histTurnId]: {
+        __typename: "assistant_lamda_ClientConversationTurn",
+        id: histTurnId,
+        response: { __ref: `client:${histTurnId}:response` },
+      },
+      [`client:${histTurnId}:response`]: {
+        __typename: "assistant_lamda_ClientSavedGenerateResponse",
+        selectedResponseId: "rc_9988776655443322",
+        modelAttributionName: "4 Hydrogen",
+        thinkingLevel: "THINKING_LEVEL_STANDARD",
+      },
+    };
+    const env = {
+      getStore: () => ({
+        getSource: () => ({
+          getRecordIDs: () => Object.keys(relayRecords),
+          get: (id: string) => relayRecords[id],
+        }),
+      }),
+    };
+
+    const liteEl = makeIslandResponse({ turnId: "r_eeff001122334455", withActionBar: true });
+    (liteEl.querySelector("[data-testid='chat-response-action-bar']") as any).__reactFiber$test = {
+      memoizedProps: { turnRef: { __id: liteTurnId, response: { __id: `client:${liteTurnId}:response` } }, environment: env },
+      return: null,
+    };
+    const liteInfo = extractIslandRelayModelInfo(liteEl as unknown as Element);
+    expect(liteInfo?.modelName).toBe("3.5 Flash-Lite");
+    expect(liteInfo?.thinkingLevel).toBeUndefined();
+    expect(resolveModelLabel(liteInfo, cat, "name", true)).toBe("3.5 Flash-Lite");
+
+    const histEl = makeIslandResponse({ turnId: "r_9988776655443322", withActionBar: true });
+    (histEl.querySelector("[data-testid='chat-response-action-bar']") as any).__reactFiber$test = {
+      memoizedProps: { turnRef: { __id: histTurnId, response: { __id: `client:${histTurnId}:response` } }, environment: env },
+      return: null,
+    };
+    const histInfo = extractIslandRelayModelInfo(histEl as unknown as Element);
+    expect(histInfo?.modelName).toBe("4 Hydrogen");
+    expect(histInfo?.thinkingLevel).toBe("THINKING_LEVEL_STANDARD");
+    expect(histInfo?.thinkingLevelLabel).toBe("低");
+    expect(resolveModelLabel(histInfo, cat, "name", true)).toBe("4 Hydrogen · 低");
+  });
 });

@@ -31,11 +31,13 @@ export const AREAS = {
     "[data-sidenav-island-root] a[href*='/skills/']",
     "[data-sidenav-island-root] a[href*='/notebook/']",
     "[data-sidenav-island-root] a[href*='/notebooks/']",
-    ":is([data-test-id='side-nav'], bard-sidenav) a[href*='/gem/']",
-    ":is([data-test-id='side-nav'], bard-sidenav) a[href*='/gems/']",
-    ":is([data-test-id='side-nav'], bard-sidenav) a[href*='/skill/']",
-    ":is([data-test-id='side-nav'], bard-sidenav) a[href*='/skills/']",
-    ":is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is(nav[aria-label*='Gem' i], nav[aria-label*='Skill' i], nav[aria-label*='技能'], nav[aria-label*='Notebook' i], nav[aria-label*='筆記本'], nav[aria-label*='笔记本']) :is(a, button)",
+    ":is([data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) a[href*='/gem/']:not([href$='/create']):not([href*='/create?']):not([href$='/view']):not([href*='/view?'])",
+    ":is([data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) a[href*='/gems/']:not([href$='/create']):not([href*='/create?']):not([href$='/view']):not([href*='/view?'])",
+    ":is([data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) a[href*='/skill/']:not([href$='/create']):not([href*='/create?']):not([href$='/view']):not([href*='/view?'])",
+    ":is([data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) a[href*='/skills/']:not([href$='/create']):not([href*='/create?']):not([href$='/view']):not([href*='/view?'])",
+    ":is([data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) a[href*='/notebook/']:not([href$='/create']):not([href*='/create?']):not([href$='/view']):not([href*='/view?'])",
+    ":is([data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) a[href*='/notebooks/']:not([href$='/create']):not([href*='/create?']):not([href$='/view']):not([href*='/view?'])",
+    ":is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) :is(nav[aria-label*='Gem' i], nav[aria-label*='Skill' i], nav[aria-label*='技能'], nav[aria-label*='Notebook' i], nav[aria-label*='筆記本'], nav[aria-label*='笔记本']) :is(a, button):not([href$='/create']):not([href*='/create?']):not([href$='/view']):not([href*='/view?']):not(.ggpp-sb-plus)",
   ],
   greeting: [
     ".greeting-container",
@@ -48,8 +50,11 @@ export function buildStreamerCss(settings: Record<keyof typeof AREAS, boolean> &
   const sel = (Object.keys(AREAS) as (keyof typeof AREAS)[]).filter((k) => settings[k]).flatMap((k) => AREAS[k]);
   if (!sel.length) return "";
   const list = sel.join(",\n");
+  const staticGemsExempt = settings.gems
+    ? `\n      :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) :is(a[href$='/create'], a[href*='/create?'], a[href$='/view'], a[href*='/view?'], .ggpp-sb-plus) { filter: none !important; }`
+    : "";
   return `
-      ${list} { filter: blur(${settings.strength}px) !important; transition: filter .2s ease; }
+      ${list} { filter: blur(${settings.strength}px) !important; transition: filter .2s ease; }${staticGemsExempt}
       :is(${sel.map((s) => `${s}:hover`).join(", ")}) { filter: none !important; }
       @media (prefers-reduced-motion: reduce) { ${list} { transition: none !important; } }
     `;

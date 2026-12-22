@@ -421,7 +421,7 @@ export default definePlugin({
         slot.setAttribute("size", "small");
         return;
       }
-      const svgIcon = icon(iconPaths ?? I.puzzle, 18, { "stroke-width": "1.7" });
+      const svgIcon = icon(iconPaths ?? I.puzzle, 20, { "stroke-width": "1.7" });
       const wrap = h("span", { class: "ggpp-native-icon" }, svgIcon);
       if (host) {
         wrap.classList.add("gem-menu-item-icon");
@@ -908,7 +908,8 @@ export default definePlugin({
       .ggpp-native-item mat-icon.lumi-symbols[fonticon]:empty::before,
       .ggpp-native-item .mat-icon.lumi-symbols[fonticon]:empty::before { content: attr(fonticon); }
       :where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel)) .ggpp-native-item[role="menuitem"]:is(:hover, .active, [data-highlighted], [aria-expanded="true"]) { background-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 8%, transparent); }
-      .ggpp-native-inner-row { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 12px !important; width: 100% !important; min-height: 36px; box-sizing: border-box; }
+      .ggpp-native-inner-row { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 8px !important; width: 100% !important; min-height: 20px; box-sizing: border-box; }
+      .ggpp-native-item.ggpp-native-inner-row { min-height: 36px; }
       .ggpp-native-inner-row > .ggpp-native-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ggpp-native-inner-row > .gem-menu-item-trailing-icon { margin-inline-start: auto !important; flex: none !important; }
       .ggpp-native-info { display: block; align-self: stretch; box-sizing: border-box; padding: 6px 16px 4px; font: 400 13px/18px var(--ggpp-font, "Google Sans Text", Roboto, system-ui, sans-serif); color: currentColor; opacity: 0.56; cursor: default !important; pointer-events: none; user-select: none; white-space: nowrap; }

@@ -515,4 +515,14 @@ describe("Island UI DOM helpers", () => {
     expect(cloned.getAttribute("data-highlighted")).toBeNull();
     expect(cloned.getAttribute("data-ve-uid")).toBeNull();
   });
+
+  test("titleRowHover CSS covers current Neon Island [data-test-id='side-nav'] and bard-sidenav alongside [data-sidenav-island-root]", async () => {
+    const { readFileSync } = await import("node:fs");
+    const { dirname, join } = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
+    expect(src).toContain(
+      ':is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { opacity: 0; transition: opacity .15s; }',
+    );
+  });
 });

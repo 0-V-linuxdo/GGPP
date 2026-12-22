@@ -31,6 +31,8 @@ describe("streamerMode Island UI gems/notebooks privacy blur", () => {
     expect(cssOn).toContain("[data-sidenav-island-root] a[href*='/gem/']:hover");
     expect(cssOn).toContain("[data-sidenav-island-root] a[href*='/gems/']:hover");
     expect(cssOn).toContain("nav[aria-label*='筆記本']");
+    expect(cssOn).toContain("a[href$='/create']");
+    expect(cssOn).toContain(".ggpp-sb-plus) { filter: none !important; }");
 
     const cssOff = buildStreamerCss({
       avatar: false,

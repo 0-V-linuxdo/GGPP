@@ -26,7 +26,7 @@ export const SETTINGS_MENU_ITEMS: readonly SettingsMenuItemDef[] = [
   { key: "hideTheme", label: "Hide Theme", section: "Preferences", pattern: /^(?:theme|appearance|主[题題]|外[观觀])$/i, testIdPattern: /(?:desktop[-_]?)?theme[-_]?(?:menu|toggle)/i },
   { key: "hideTaskSettings", label: "Hide Task settings", section: "Preferences", pattern: /^(?:task settings?|任[务務][设設][置定])$/i, testIdPattern: /(?:remote[-_]?browser[-_]?data|task[-_]?settings)/i },
   { key: "hideBrowser", label: "Hide Browser", section: "Preferences", pattern: /^(?:browser|[浏瀏][览覽]器)$/i, testIdPattern: /desktop[-_]?browser[-_]?settings/i },
-  { key: "hideChannels", label: "Hide Channels", section: "Preferences", pattern: /^(?:channels?|(?:[讯訊]息|消息)?(?:[频頻]道|管道))$/i, testIdPattern: /channels[-_]?settings/i },
+  { key: "hideChannels", label: "Hide Channels", section: "Preferences", pattern: /^(?:(?:messaging\s+)?channels?|(?:[讯訊]息|消息)?(?:[频頻]道|管道|渠道))$/i, testIdPattern: /channels[-_]?settings/i },
   { key: "hideCartAndOrders", label: "Hide Cart and orders", section: "Preferences", pattern: /^(?:cart and orders?|[购購]物[车車][与與和][订訂][单單])$/i, testIdPattern: /cart[-_]?and[-_]?orders/i },
   { key: "hideMediaWatermark", label: "Hide Media watermark", section: "Preferences", pattern: /^(?:media watermark|媒体水印|媒體浮水印)$/i, testIdPattern: /(?:^|[-_])watermark(?:[-_]|$)/i },
   { key: "hideDeveloperMode", label: "Hide Developer Mode", section: "Preferences", pattern: /^(?:developer mode|[开開][发發]者模式|[开開][发發]人員模式)$/i, testIdPattern: /developer[-_]?mode/i },

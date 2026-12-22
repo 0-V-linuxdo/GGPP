@@ -14,6 +14,9 @@ export function isCollapsedSidenav(nav: Element | null | undefined): boolean {
   const attr = nav.getAttribute?.("data-ggpp-sidenav-collapsed");
   if (attr === "1") return true;
   if (attr === "0") return false;
+  const nativeCollapsed = nav.getAttribute?.("data-collapsed");
+  if (nativeCollapsed === "true") return true;
+  if (nativeCollapsed === "false") return false;
   const width = typeof nav.getBoundingClientRect === "function" ? nav.getBoundingClientRect().width : 0;
   return width > 0 && width <= 120;
 }
@@ -22,11 +25,24 @@ export function resolvePreferredPlacement(
   anchor: Element,
   explicit?: string | null,
 ): TooltipPlacement {
-  if (isCollapsedSidenav(anchor.closest?.("side-navigation-content, [data-sidenav-island-root]"))) return "right";
+  if (
+    isCollapsedSidenav(anchor.closest?.("[data-test-id='side-nav'], [data-testid='side-nav']")) ||
+    isCollapsedSidenav(anchor.closest?.("side-navigation-content, [data-sidenav-island-root], bard-sidenav"))
+  ) {
+    return "right";
+  }
   if (explicit === "above" || explicit === "below" || explicit === "right" || explicit === "left") {
     return explicit;
   }
   if (anchor.closest?.("top-bar-actions, [data-testid='chat-mobile-header']")) return "below";
+  if (
+    anchor.closest?.("[data-header-mode]") &&
+    !anchor.closest?.(
+      "[data-chat-scrollport], [data-chat-composer-dock], [data-chat-island-root], [data-chat-container], side-navigation-content, [data-sidenav-island-root], bard-sidenav, [data-test-id='side-nav'], [data-testid='side-nav']",
+    )
+  ) {
+    return "below";
+  }
   return "above";
 }
 

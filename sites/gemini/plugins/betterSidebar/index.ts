@@ -423,13 +423,13 @@ export default definePlugin({
         s.titleRowHover
           ? `@media (min-width: 48rem) {
         ${gemini.SEL.sidenav} .expandable-section-header-actions,
-        [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus):not(:has(button[aria-expanded])) { opacity: 0; transition: opacity .15s; }
+        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { opacity: 0; transition: opacity .15s; }
         ${gemini.SEL.sidenav} expandable-section:is(:hover, :focus-within) .expandable-section-header-actions,
         ${gemini.SEL.sidenav} .expandable-section-header-actions:has([aria-expanded='true']),
-        [data-sidenav-island-root] :is(div, section):has(> :is(div, span) > .ggpp-sb-plus):is(:hover, :focus-within) :is(div, span):has(> .ggpp-sb-plus):not(:has(button[aria-expanded])),
-        [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus):not(:has(button[aria-expanded])):is(:hover, :focus-within, :has([aria-expanded='true'])) { opacity: 1; }
+        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, section):has(> :is(div, span) > .ggpp-sb-plus):is(:hover, :focus-within) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])),
+        :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])):is(:hover, :focus-within, :has([aria-expanded='true'])) { opacity: 1; }
       }
-      @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions, [data-sidenav-island-root] :is(div, span):has(> .ggpp-sb-plus):not(:has(button[aria-expanded])) { transition: none; } }`
+      @media (prefers-reduced-motion: reduce) { ${gemini.SEL.sidenav} .expandable-section-header-actions, :is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav) :is(div, span):has(> .ggpp-sb-plus):not(:has(> button[aria-controls])) { transition: none; } }`
           : ""
       }
       .ggpp-sb-plus { all: unset; pointer-events: auto; display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; color: inherit; }

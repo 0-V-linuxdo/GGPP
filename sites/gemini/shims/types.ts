@@ -44,7 +44,7 @@ function convertSettings(U: UsppLike, schema: SettingsSchema | undefined) {
     };
     if ((s as any).restartNeeded) base.restartNeeded = true;
     if ((s as any).showIf) {
-      base.disabled = (cfg: Record<string, unknown>) => !(s as any).showIf(cfg);
+      base.disabled = (cfg?: Record<string, unknown>) => !(s as any).showIf(cfg ?? {});
     }
     switch ((s as any).type) {
       case "boolean":

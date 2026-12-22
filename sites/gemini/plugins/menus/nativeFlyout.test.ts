@@ -213,4 +213,21 @@ test("GG++ flyouts stay a compact Help/Theme nested list: no 1px seps, Lumi for 
   expect(js).toContain("padding: 0 8px");
   expect(js).toContain("border-radius: 9999px");
   expect(NATIVE_NESTED_ITEM_DENSITY["--mat-menu-item-container-height"]).toBe("36px");
+
+  // Caps oversized root Settings panel radii (e.g. 28px) to 20px on compact flyouts while preserving 16px
+  const oversized = nativeFlyoutChrome(
+    fakeCs(
+      {
+        backgroundColor: "rgb(30, 31, 32)",
+        color: "rgb(227, 227, 227)",
+        borderRadius: "28px",
+        boxShadow: "0 4px 8px rgb(0 0 0 / 30%)",
+      },
+      false,
+    ),
+  );
+  expect(oversized.borderRadius).toBe("20px");
+  expect(index).toContain("gap: 8px !important; width: 100% !important; min-height: 20px;");
+  expect(index).toContain(".ggpp-native-item.ggpp-native-inner-row { min-height: 36px; }");
+  expect(helper).toContain("margin-inline-end: 0;");
 });

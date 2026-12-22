@@ -10,6 +10,7 @@ import {
   extractIdsFromGrf1,
   getModelCatalog,
   getReplyModel,
+  isNonThinkingStandardSuppression,
   normalizeResponseId,
   normalizeThinkingLevel,
   recordModelCapture,
@@ -254,7 +255,7 @@ export function responseIdOfElement(message: Element | null | undefined): string
 const relayCatalogSyncedSources = new WeakMap<object, number>();
 const relayThinkingTitlesCache = new WeakMap<
   object,
-  { len: number; epoch: number; byModeAndLevel: Map<string, string> }
+  { len: number; epoch: number; byModeAndLevel: Map<string, string>; byLevelFallback: Map<string, string> }
 >();
 const fiberRelayEnvCache = new WeakMap<object, any>();
 
@@ -340,6 +341,8 @@ function syncRelayBardModeCatalog(source: any): Array<[string, string]> {
 
 function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined, thinkingLevel: string | undefined): string | undefined {
   if (!source || !thinkingLevel || typeof source.getRecordIDs !== "function" || typeof source.get !== "function") return undefined;
+  const normCat = modeCategory ? modeCategory.trim().toUpperCase() : "";
+  if (normCat === "MODE_CATEGORY_FLASH_LITE" && thinkingLevel === "THINKING_LEVEL_STANDARD") return undefined;
   try {
     const ids = source.getRecordIDs();
     const idsLen = typeof ids?.length === "number" ? ids.length : 0;
@@ -348,6 +351,8 @@ function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined
     if (!cached || cached.len !== idsLen || cached.epoch !== epoch) {
       const byModeAndLevel = new Map<string, string>();
       const priorityByModeAndLevel = new Map<string, number>();
+      const byLevelFallback = new Map<string, string>();
+      const priorityByLevelFallback = new Map<string, number>();
       for (let i = 0; i < idsLen; i++) {
         const id = ids[i];
         if (typeof id !== "string") continue;
@@ -361,6 +366,8 @@ function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined
         const rawRefs = rec.thinkingLevelConfigs?.__refs;
         const refsLen = typeof rawRefs?.length === "number" ? rawRefs.length : 0;
         const priority = refsLen >= 2 ? 2 : 1;
+        const fallbackPriority =
+          refsLen >= 3 ? 4 : refsLen === 2 ? 3 : cat === "MODE_CATEGORY_PRO" || cat === "MODE_CATEGORY_FAST" ? 2 : 1;
         for (let j = 0; j < refsLen; j++) {
           const ref = rawRefs[j];
           if (typeof ref !== "string") continue;
@@ -375,14 +382,20 @@ function resolveRelayThinkingTitle(source: any, modeCategory: string | undefined
             byModeAndLevel.set(mapKey, title);
             priorityByModeAndLevel.set(mapKey, priority);
           }
+          const prevFallbackPrio = priorityByLevelFallback.get(lvl) ?? 0;
+          if (fallbackPriority > prevFallbackPrio) {
+            byLevelFallback.set(lvl, title);
+            priorityByLevelFallback.set(lvl, fallbackPriority);
+          }
         }
       }
-      cached = { len: idsLen, epoch, byModeAndLevel };
+      cached = { len: idsLen, epoch, byModeAndLevel, byLevelFallback };
       relayThinkingTitlesCache.set(source, cached);
     }
-    if (modeCategory) {
-      return cached.byModeAndLevel.get(`${modeCategory.trim().toUpperCase()}:${thinkingLevel}`);
+    if (normCat) {
+      return cached.byModeAndLevel.get(`${normCat}:${thinkingLevel}`) ?? cached.byLevelFallback.get(thinkingLevel);
     }
+    return cached.byLevelFallback.get(thinkingLevel);
   } catch {
     /* ignore Relay internal access errors */
   }
@@ -518,13 +531,33 @@ export function extractIslandRelayModelInfo(message: Element | null | undefined)
           modelId = modelId ?? pickHex(reqRec.bardModeId);
           thinkingLevel = thinkingLevel ?? normalizeThinkingLevel(reqRec.thinkingLevel);
         }
-        if (thinkingLevel) {
+        if (
+          isNonThinkingStandardSuppression({
+            modelName,
+            resolvedModeCategory,
+            thinkingLevel,
+          })
+        ) {
+          thinkingLevel = undefined;
+          thinkingLevelLabel = undefined;
+        } else if (thinkingLevel) {
           thinkingLevelLabel = resolveRelayThinkingTitle(source, resolvedModeCategory, thinkingLevel);
         }
       }
     } catch {
       /* ignore Relay store read errors */
     }
+  }
+
+  if (
+    isNonThinkingStandardSuppression({
+      modelName,
+      resolvedModeCategory,
+      thinkingLevel,
+    })
+  ) {
+    thinkingLevel = undefined;
+    thinkingLevelLabel = undefined;
   }
 
   if (!modelName && !modelId) {
