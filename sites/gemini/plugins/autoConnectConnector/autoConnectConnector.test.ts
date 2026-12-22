@@ -463,4 +463,100 @@ describe("autoConnectConnector helpers", () => {
       (globalThis as any).document = prevDoc;
     }
   });
+
+  test("extractEnabledConnectorsFromRelayStore harvests all enabledTools across Chat & Task surfaces while strictly excluding disabledTools", async () => {
+    const { extractEnabledConnectorsFromRelayStore } = await import("./index");
+
+    const records: Record<string, any> = {
+      "resp:chat": {
+        __id: "resp:chat",
+        __typename: "assistant_lamda_GetMentionableToolsResponse",
+        enabledTools: { __refs: ["tool:1", "tool:2", "tool:3"] },
+        disabledTools: { __refs: ["tool:disabled1"] },
+      },
+      "resp:remy": {
+        __id: "resp:remy",
+        __typename: "assistant_lamda_GetMentionableToolsResponse",
+        enabledTools: { __refs: ["tool:1", "tool:4", "tool:5", "tool:6", "tool:7", "tool:8"] },
+        disabledTools: { __refs: ["tool:disabled2"] },
+      },
+      "tool:1": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "Gemini Notebook",
+        logoUri: "https://www.gstatic.com/images/branding/productlogos/gemini_notebook/v2/192px.svg",
+        logoUriDarkMode: "",
+      },
+      "tool:2": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "Verify AI",
+        logoUri: "https://www.gstatic.com/lamda/images/tools/synth_id_light.svg",
+        logoUriDarkMode: "https://www.gstatic.com/lamda/images/tools/synth_id_dark.svg",
+      },
+      "tool:3": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "Webcodex",
+        logoUri: "https://example.com/webcodex.svg",
+      },
+      "tool:4": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "Mini Rdc",
+      },
+      "tool:5": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "Ego(lite) MCP",
+      },
+      "tool:6": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "Tabbit MCP",
+      },
+      "tool:7": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "GitHub MCP",
+      },
+      "tool:8": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "",
+        toolMention: { __ref: "tm:8" },
+      },
+      "tm:8": {
+        __typename: "assistant_lamda_ToolMention",
+        toolName: "custom_linear_mcp",
+        appName: "Linear MCP",
+      },
+      "tool:disabled1": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "Uninstalled App",
+      },
+      "tool:disabled2": {
+        __typename: "assistant_lamda_GetMentionableToolsResponse_MentionableTool",
+        displayText: "Google Ads",
+      },
+    };
+
+    const fakeSource = {
+      getRecordIDs: () => Object.keys(records),
+      get: (id: string) => records[id] ?? null,
+    };
+
+    const res = extractEnabledConnectorsFromRelayStore(null, fakeSource);
+    expect(res.connectors).toEqual([
+      "Gemini Notebook",
+      "Verify AI",
+      "Webcodex",
+      "Mini Rdc",
+      "Ego(lite) MCP",
+      "Tabbit MCP",
+      "GitHub MCP",
+      "Linear MCP",
+    ]);
+    expect(res.connectors).not.toContain("Uninstalled App");
+    expect(res.connectors).not.toContain("Google Ads");
+    expect(res.icons["verify ai"]).toEqual({
+      light: "https://www.gstatic.com/lamda/images/tools/synth_id_light.svg",
+      dark: "https://www.gstatic.com/lamda/images/tools/synth_id_dark.svg",
+    });
+    expect(res.icons["webcodex"]).toEqual({
+      light: "https://example.com/webcodex.svg",
+    });
+  });
 });

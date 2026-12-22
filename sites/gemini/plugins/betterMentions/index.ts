@@ -495,6 +495,7 @@ const CSS = `
   padding: 4px 0 2px;
   max-height: 168px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   border-top: 1px solid var(--ggpp-border-soft, rgb(255 255 255 / 10%));
 }
 #at-mentions-v2-panel > .ggpp-bm-revealed-group {
@@ -707,6 +708,7 @@ const CSS = `
   gap: 6px;
   max-height: 168px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .ggpp-bm-lib-item {
   position: relative;

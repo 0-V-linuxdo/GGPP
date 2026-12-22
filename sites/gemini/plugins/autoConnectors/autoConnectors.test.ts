@@ -981,4 +981,27 @@ describe("autoConnectors Island UI mention chip extraction", () => {
     ]);
     expect(filteredExplicit.hiddenRecommended).toEqual(["Gemini Notebook"]);
   });
+
+  test("AutoConnectors picker list prevents flex-shrink row collapse, enables touch pan-y scrolling, and avoids pruning truncated @ popups", () => {
+    const acSrc = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    const uiCss = readFileSync(resolve(HERE, "../ui/ui.css"), "utf8");
+
+    // Shared .ggpp-menu-item must never shrink below 40px inside flex-column scroll containers
+    expect(uiCss).toMatch(/\.ggpp-menu-item\s*\{[^}]*flex-shrink:\s*0;/);
+    expect(uiCss).toMatch(/\.ggpp-menu-item\s*\{[^}]*min-height:\s*40px;/);
+    expect(uiCss).toMatch(/\.ggpp-modal-body\s*\{[^}]*min-height:\s*0;/);
+    expect(uiCss).toMatch(/\.ggpp-modal-body\s*\{[^}]*overscroll-behavior:\s*contain;/);
+
+    // .ggpp-ac-list and .ggpp-ac-option-row preserve 40px rows and vertical pan scrolling
+    expect(acSrc).toContain("ggpp-ac-list");
+    expect(acSrc).toMatch(/\.ggpp-ac-list\s*\{[^}]*overflow-y:\s*auto;/);
+    expect(acSrc).toMatch(/\.ggpp-ac-list\s*\{[^}]*overscroll-behavior:\s*contain;/);
+    expect(acSrc).toMatch(/\.ggpp-ac-option-row\s*\{[^}]*flex:\s*0\s+0\s+auto;/);
+    expect(acSrc).toMatch(/\.ggpp-ac-option-row\s*\{[^}]*touch-action:\s*pan-y;/);
+    expect(acSrc).toMatch(/\.ggpp-ac-drag-handle\s*\{[^}]*touch-action:\s*none;/);
+
+    // Truncated #at-mentions-v2-panel popups merge rather than wiping previously discovered / Relay-discovered connectors
+    expect(acSrc).toContain("extractEnabledConnectorsFromRelayStore");
+    expect(acSrc).toContain("popupSnap.isTruncatedPopup");
+  });
 });

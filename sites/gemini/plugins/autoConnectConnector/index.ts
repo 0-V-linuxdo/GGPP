@@ -349,36 +349,193 @@ export function isBetterMentionsExcludedRow(
   );
 }
 
+const MENTION_SEARCH_HINT_RE =
+  /type to search for more|search for more|輸入文字即可搜尋更多|输入文字即可搜索更多/i;
+
+export interface RelayDiscoveredConnectorsResult {
+  connectors: string[];
+  icons: Record<string, { light: string; dark?: string }>;
+}
+
+function unwrapRelayHost(el: any): any {
+  if (!el) return null;
+  try {
+    const wrapped = el.wrappedJSObject;
+    if (wrapped && (typeof wrapped === "object" || typeof wrapped === "function")) return wrapped;
+  } catch {
+    /* ignore Xray wrapper errors */
+  }
+  return el;
+}
+
+function extractRelayRecordSourceFromEnv(cand: any): { getRecordIDs: () => string[]; get: (id: string) => any } | null {
+  if (!cand || typeof cand !== "object") return null;
+  const env = typeof cand.getStore === "function" ? cand : cand.environment;
+  if (!env || typeof env.getStore !== "function") return null;
+  try {
+    const src = env.getStore()?.getSource?.();
+    if (src && typeof src.getRecordIDs === "function" && typeof src.get === "function") {
+      return src;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+function findRelayRecordSource(root: ParentNode | null | undefined): { getRecordIDs: () => string[]; get: (id: string) => any } | null {
+  const doc = root ?? (typeof document !== "undefined" ? document : null);
+  if (!doc || typeof doc.querySelector !== "function") return null;
+  const seeds = [
+    doc.querySelector("#at-mentions-v2-panel"),
+    doc.querySelector("[data-chat-composer-dock]"),
+    doc.querySelector("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']"),
+    doc.querySelector("[data-chat-island-root]"),
+  ].filter(Boolean) as Element[];
+
+  const visited = new Set<any>();
+  for (const seed of seeds) {
+    const nodes = [seed, ...(typeof seed.querySelectorAll === "function" ? Array.from(seed.querySelectorAll("*")).slice(0, 16) : [])];
+    for (const rawNode of nodes) {
+      const host = unwrapRelayHost(rawNode);
+      let fiber: any = null;
+      try {
+        for (const k of Object.keys(host)) {
+          if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
+            fiber = host[k];
+            break;
+          }
+        }
+      } catch {
+        continue;
+      }
+      let cur = fiber;
+      for (let d = 0; cur && d < 60; d++, cur = cur.return) {
+        if (visited.has(cur)) break;
+        visited.add(cur);
+        const mp = cur.memoizedProps;
+        if (mp && typeof mp === "object") {
+          for (const cand of [mp, mp.environment, mp.relayEnvironment, mp.queryRef?.environment, mp.initialQueryRef?.environment, mp.value]) {
+            const src = extractRelayRecordSourceFromEnv(cand);
+            if (src) return src;
+          }
+        }
+        let dep = cur.dependencies?.firstContext;
+        for (let ci = 0; dep && ci < 12; ci++, dep = dep.next) {
+          const src = extractRelayRecordSourceFromEnv(dep.memoizedValue);
+          if (src) return src;
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/**
+ * Read ALL enabled connectors across Gemini Neon Island's Chat & Task surfaces directly from the
+ * Relay Store (`assistant_lamda_GetMentionableToolsResponse.enabledTools`), bypassing the `@` popup's
+ * 6-item `"Type to search for more"` DOM truncation cap while strictly excluding `disabledTools`.
+ */
+export function extractEnabledConnectorsFromRelayStore(
+  root: ParentNode | null | undefined = typeof document !== "undefined" ? document : null,
+  relaySourceOverride?: { getRecordIDs?: () => string[]; get?: (id: string) => any } | null,
+): RelayDiscoveredConnectorsResult {
+  const source =
+    relaySourceOverride &&
+    typeof relaySourceOverride.getRecordIDs === "function" &&
+    typeof relaySourceOverride.get === "function"
+      ? (relaySourceOverride as { getRecordIDs: () => string[]; get: (id: string) => any })
+      : findRelayRecordSource(root);
+  if (!source) return { connectors: [], icons: {} };
+
+  const found: string[] = [];
+  const icons: Record<string, { light: string; dark?: string }> = {};
+  try {
+    const ids = source.getRecordIDs();
+    for (const id of ids) {
+      const rec = source.get(id);
+      if (!rec || rec.__typename !== "assistant_lamda_GetMentionableToolsResponse") continue;
+      const refs: unknown = rec.enabledTools?.__refs;
+      if (!Array.isArray(refs)) continue;
+      for (const refId of refs) {
+        if (typeof refId !== "string") continue;
+        const item = source.get(refId);
+        if (!item || typeof item !== "object") continue;
+        let label = typeof item.displayText === "string" ? item.displayText.trim() : "";
+        if (!label) {
+          const tmRef = item.toolMention?.__ref;
+          const tm = typeof tmRef === "string" ? source.get(tmRef) : item.toolMention;
+          if (typeof tm?.appName === "string" && tm.appName.trim()) {
+            label = tm.appName.trim();
+          }
+        }
+        const clean = label.replace(/^@+/, "").replace(/\s+/g, " ").trim();
+        if (!clean || clean.length > 80) continue;
+        found.push(clean);
+
+        const light = typeof item.logoUri === "string" && /^https?:\/\//i.test(item.logoUri.trim()) ? item.logoUri.trim() : "";
+        const dark =
+          typeof item.logoUriDarkMode === "string" && /^https?:\/\//i.test(item.logoUriDarkMode.trim())
+            ? item.logoUriDarkMode.trim()
+            : undefined;
+        if (light) {
+          const key = clean.toLowerCase();
+          if (!icons[key]) {
+            icons[key] = dark ? { light, dark } : { light };
+          }
+        }
+      }
+    }
+  } catch {
+    /* ignore Relay traversal errors */
+  }
+  return { connectors: mergeDiscoveredConnectors([], found), icons };
+}
+
 /**
  * Inspect currently open `@` mention popups and return only installed/enabled connector names,
  * filtering out unconnected/uninstalled/disabled rows and sections.
+ * `isTruncatedPopup` is true when Gemini caps the rendered DOM list (e.g. `#at-mentions-v2-panel`
+ * with `"Type to search for more"`), signaling callers NOT to prune previously discovered connectors.
  */
 export function extractInstalledConnectorsFromMentionPopups(
   root: ParentNode = document,
   checkVisible: (el: Element) => boolean = isVisible,
-): { hasOpenConnectorsPopup: boolean; connectors: string[] } {
+): { hasOpenConnectorsPopup: boolean; isTruncatedPopup: boolean; connectors: string[] } {
   if (!root || typeof root.querySelectorAll !== "function") {
-    return { hasOpenConnectorsPopup: false, connectors: [] };
+    return { hasOpenConnectorsPopup: false, isTruncatedPopup: false, connectors: [] };
   }
   const found: string[] = [];
   let hasOpenConnectorsPopup = false;
+  let isTruncatedPopup = false;
   const popups = Array.from(root.querySelectorAll<HTMLElement>(MENTION_POPUP_SEL));
   for (const popup of popups) {
     if (!isOverlayElementVisible(popup, checkVisible) || !isMentionPopup(popup, false)) continue;
+    if (
+      popup.id === "at-mentions-v2-panel" ||
+      Boolean(popup.closest?.("#at-mentions-v2-panel")) ||
+      MENTION_SEARCH_HINT_RE.test(popup.textContent ?? "")
+    ) {
+      isTruncatedPopup = true;
+    }
     const sections = collectPopupSections(popup);
     for (const sec of sections) {
       if (isUnconnectedSectionHeader(sec.sectionLabel)) continue;
       if (!CONNECTOR_SECTION_RE.test(sec.sectionKey) && !CONNECTOR_SECTION_RE.test(sec.sectionLabel)) continue;
       hasOpenConnectorsPopup = true;
       for (const item of sec.items) {
-        if (item.fixedFooter || !item.label) continue;
+        if (item.fixedFooter) {
+          if (MENTION_SEARCH_HINT_RE.test(item.label ?? "")) isTruncatedPopup = true;
+          continue;
+        }
+        if (!item.label) continue;
         if (isBetterMentionsExcludedRow(item.el)) continue;
         if (isUnconnectedMentionRow(item.el)) continue;
         found.push(item.label);
       }
     }
   }
-  return { hasOpenConnectorsPopup, connectors: mergeDiscoveredConnectors([], found) };
+  return { hasOpenConnectorsPopup, isTruncatedPopup, connectors: mergeDiscoveredConnectors([], found) };
 }
 
 /**
@@ -700,17 +857,21 @@ export default definePlugin({
     };
 
     const syncDiscoveredFromDom = () => {
+      const relaySnap = extractEnabledConnectorsFromRelayStore(document);
+      if (relaySnap.connectors.length > 0) {
+        recordDiscovered(relaySnap.connectors, false);
+      }
       const gemini = ctx.tryUse<GeminiApi>("gemini");
       const editorText = (gemini?.editorText?.() ?? "").trim();
       const isFiltering = /(?:^|\s)@[^\s@]+$/.test(editorText);
       const popupSnap = extractInstalledConnectorsFromMentionPopups(document);
       if (popupSnap.hasOpenConnectorsPopup && popupSnap.connectors.length > 0 && !isFiltering) {
-        recordDiscovered(popupSnap.connectors, true);
-        return popupSnap.connectors;
+        recordDiscovered(popupSnap.connectors, !popupSnap.isTruncatedPopup && relaySnap.connectors.length === 0);
+        return mergeDiscoveredConnectors(relaySnap.connectors, popupSnap.connectors);
       }
       const domFound = extractConnectorsFromDom(document);
       if (domFound.length) recordDiscovered(domFound, false);
-      return domFound;
+      return mergeDiscoveredConnectors(relaySnap.connectors, domFound);
     };
 
     const toggleConnector = (name: string) => {

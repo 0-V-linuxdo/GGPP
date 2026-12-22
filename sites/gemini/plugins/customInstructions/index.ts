@@ -448,7 +448,17 @@ export default definePlugin({
     // ---------- assigning ----------
 
     function chooser(key: string) {
-      const list = h("div", { style: { display: "flex", flexDirection: "column", gap: "4px" } });
+      const list = h("div", {
+        style: {
+          display: "flex",
+          flexDirection: "column",
+          gap: "4px",
+          maxHeight: "min(360px, calc(100vh - 200px))",
+          minHeight: "0",
+          overflowY: "auto",
+          overscrollBehavior: "contain",
+        },
+      });
       const draw = () =>
         list.replaceChildren(
           ...[{ id: "", name: "None" } as Preset, ...presets].map((p) =>

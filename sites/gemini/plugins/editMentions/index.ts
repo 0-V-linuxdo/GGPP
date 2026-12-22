@@ -2,6 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { getKernelFacade } from "../../runtime";
 import { eventElement, h, icon, isStreamingOrEditorNode } from "../../../../src/lib/dom";
 import { isCspAllowedGeminiImageUrl } from "../../../../src/lib/externalImage";
+import { extractEnabledConnectorsFromRelayStore } from "../autoConnectConnector";
 import type { GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 import {
@@ -101,6 +102,7 @@ const CSS = `
   color: inherit;
   width: 100%;
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 10px;
   padding: 8px 10px;
@@ -674,6 +676,22 @@ export default definePlugin({
     };
 
     const seedFromAmbientSources = () => {
+      const relaySnap = extractEnabledConnectorsFromRelayStore(document);
+      if (relaySnap.connectors.length > 0) {
+        persistCatalog(
+          relaySnap.connectors.map((label) => {
+            const ic = relaySnap.icons[label.toLowerCase()];
+            const iconUrl = ic?.light && isCspAllowedGeminiImageUrl(ic.light) ? ic.light : undefined;
+            return {
+              key: normalizeMentionKey(label),
+              label: label.trim(),
+              sectionKey: "connectors",
+              sectionLabel: "Connectors",
+              ...(iconUrl ? { iconUrl } : {}),
+            };
+          }),
+        );
+      }
       const discovered = ctx.tryUse<{ getDiscovered?: () => string[] }>("autoConnectConnector")?.getDiscovered?.() ?? [];
       if (discovered.length > 0) {
         persistCatalog(

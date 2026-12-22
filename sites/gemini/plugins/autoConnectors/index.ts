@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import {
   extractConnectorChipLabel,
   extractConnectorsFromDom,
+  extractEnabledConnectorsFromRelayStore,
   extractInstalledConnectorsFromMentionPopups,
   hasRelevantConnectorMutation,
   isOverlayElementVisible,
@@ -651,13 +652,33 @@ export default definePlugin({
         color: var(--ggpp-fg-2);
         background: color-mix(in srgb, var(--ggpp-fg) 6%, transparent);
       }
+      .ggpp-ac-list {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        max-height: min(320px, calc(100vh - 240px));
+        min-height: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+        padding-inline-end: 2px;
+      }
+      .ggpp-ac-list::-webkit-scrollbar-thumb {
+        background-color: var(--ggpp-slim-sb-thumb, color-mix(in srgb, var(--ggpp-fg) 22%, transparent)) !important;
+      }
+      .ggpp-ac-list:hover::-webkit-scrollbar-thumb,
+      .ggpp-ac-list:active::-webkit-scrollbar-thumb {
+        background-color: var(--ggpp-slim-sb-thumb-active, color-mix(in srgb, var(--ggpp-fg) 42%, transparent)) !important;
+      }
       .ggpp-ac-option-row {
         position: relative;
         display: flex;
+        flex: 0 0 auto;
+        min-height: 40px;
         align-items: center;
         gap: 10px;
         user-select: none;
-        touch-action: none;
+        touch-action: pan-y;
       }
       .ggpp-ac-option-row.is-dragging {
         opacity: 0.48;
@@ -691,6 +712,7 @@ export default definePlugin({
         color: var(--ggpp-fg-3);
         opacity: 0.45;
         cursor: grab;
+        touch-action: none;
         transition: opacity 0.12s ease, color 0.12s ease;
       }
       .ggpp-ac-option-row:hover .ggpp-ac-drag-handle {
@@ -861,15 +883,24 @@ export default definePlugin({
       }
     });
 
+    const relayIconCache = new Map<string, { light: string; dark?: string }>();
+
     const getIconLookupContext = (): ConnectorIconLookupContext => {
       const bm = ctx.tryUse<BetterMentionsApi>("betterMentions");
       const ci = ctx.tryUse<ConnectorIconsApi>("connectorIcons");
+      const isDark = gemini.theme() === "dark";
       return {
         getCustomIcon: bm?.getCustomIcon ? (n) => bm.getCustomIcon(n) : undefined,
         customIcons: bm?.listCustomIcons ? bm.listCustomIcons() : fallbackMentionState.icons,
-        getNativeIconUrl: (n) => bm?.getNativeIconUrl?.(n) ?? ci?.getNativeIconUrl?.(n) ?? null,
+        getNativeIconUrl: (n) => {
+          const direct = bm?.getNativeIconUrl?.(n) ?? ci?.getNativeIconUrl?.(n) ?? null;
+          if (direct) return direct;
+          const cached = relayIconCache.get(String(n ?? "").replace(/^@+/, "").trim().toLowerCase());
+          if (!cached) return null;
+          return (isDark && cached.dark) ? cached.dark : cached.light;
+        },
         nativeIcons: ci?.listNativeIcons?.() ?? bm?.listNativeIcons?.() ?? undefined,
-        isDark: gemini.theme() === "dark",
+        isDark,
       };
     };
 
@@ -1216,11 +1247,27 @@ export default definePlugin({
     };
 
     const discoverNow = () => {
+      const relaySnap = extractEnabledConnectorsFromRelayStore(document);
+      for (const [k, v] of Object.entries(relaySnap.icons)) {
+        relayIconCache.set(k, v);
+      }
+      if (relaySnap.connectors.length > 0) {
+        mergeCatalog(relaySnap.connectors);
+      }
+      const accDiscovered =
+        ctx.tryUse<{ getDiscovered?: () => string[] }>("autoConnectConnector")?.getDiscovered?.() ?? [];
+      if (accDiscovered.length > 0) {
+        mergeCatalog(accDiscovered);
+      }
       const edText = (gemini.editorText() ?? "").trim();
       const isFiltering = /(?:^|\s)@[^\s@]+$/.test(edText);
       const popupSnap = extractInstalledConnectorsFromMentionPopups(document);
       if (popupSnap.hasOpenConnectorsPopup && popupSnap.connectors.length > 0 && !isFiltering) {
-        replaceDiscoveredCatalog(popupSnap.connectors);
+        if (popupSnap.isTruncatedPopup || relaySnap.connectors.length > 0) {
+          mergeCatalog(popupSnap.connectors);
+        } else {
+          replaceDiscoveredCatalog(popupSnap.connectors);
+        }
         return;
       }
       const found = extractConnectorsFromDom(document);
@@ -1648,7 +1695,7 @@ export default definePlugin({
     function openPicker(key: string) {
       discoverNow();
       const zh = isZhLocale();
-      const body = h("div", { style: { display: "flex", flexDirection: "column", gap: "10px" } });
+      const body = h("div", { style: { display: "flex", flexDirection: "column", gap: "10px", minHeight: "0" } });
       if (paused) {
         const banner = h(
           "div",
@@ -1665,7 +1712,7 @@ export default definePlugin({
         );
         body.append(banner);
       }
-      const list = h("div", { style: { display: "flex", flexDirection: "column", gap: "4px", maxHeight: "260px", overflowY: "auto" } });
+      const list = h("div", { class: "ggpp-ac-list" });
       const input = h("input", {
         class: "ggpp-input",
         type: "text",
@@ -1861,6 +1908,9 @@ export default definePlugin({
               rowEl.addEventListener("pointerdown", (downEv: PointerEvent) => {
                 if (downEv.button !== 0 || options.length < 2) return;
                 if (eventElement(downEv.target)?.closest?.(".ggpp-ac-remove-btn")) return;
+                if (downEv.pointerType === "touch" && !eventElement(downEv.target)?.closest?.(".ggpp-ac-drag-handle")) {
+                  return;
+                }
                 activeDragCleanup?.();
                 const startX = downEv.clientX;
                 const startY = downEv.clientY;

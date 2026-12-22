@@ -51,6 +51,7 @@ export const NATIVE_FLYOUT_CSS = `
   max-height: 60vh;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior: contain;
   box-sizing: border-box;
   --mat-menu-item-container-height: 36px;
   --mdc-list-list-item-one-line-container-height: 36px;
