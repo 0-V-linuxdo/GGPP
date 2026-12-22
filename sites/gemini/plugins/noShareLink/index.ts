@@ -13,6 +13,7 @@ const SHARE_DIRECT_TARGETS = [
   "[role='menu'] [role='menuitem'][data-test-id*='share' i]",
   "[role='menu'] :is(button, a)[data-testid*='share' i]",
   "[role='menu'] :is(button, a)[data-test-id*='share' i]",
+  "[role='menu'] [role='menuitem'][jslog^='211965;']",
   `[${NO_SHARE_ATTR}='1']`,
 ];
 
@@ -111,6 +112,10 @@ export function isShareMenuItem(el: Element | null | undefined): boolean {
 
   const testId = (el.getAttribute?.("data-test-id") ?? el.getAttribute?.("data-testid") ?? "").trim();
   if (testId && SHARE_TESTID_RE.test(testId) && !EXCLUDED_SHARE_TESTID_RE.test(testId)) {
+    return true;
+  }
+  const jslog = (el.getAttribute?.("jslog") ?? "").trim();
+  if (jslog.startsWith("211965;")) {
     return true;
   }
 

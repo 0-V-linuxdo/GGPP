@@ -9,7 +9,7 @@ import type { UiApi } from "../ui";
 
 /** Export the open conversation as JSON, Markdown, plain text or HTML, from the conversation menu. */
 
-interface Turn {
+export interface Turn {
   role: "user" | "model";
   text: string;
   markdown: string;
@@ -25,6 +25,40 @@ const fileName = (title: string) =>
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const safeUrl = (u: string) => /^(https?:|mailto:)/i.test(u);
+
+const THINKING_NOISE_SEL =
+  "summary, button, [role='button'], [data-testid='spark-thinking-steps-header'], [data-test-id='thoughts-header-button'], .thoughts-header-button, script, style, mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [class*='ggpp-'], [id^='ggpp-'], [data-ggpp-own]";
+
+export function extractThinkingNodeText(el: HTMLElement | null | undefined): string | undefined {
+  if (!el) return undefined;
+  if (typeof el.cloneNode === "function") {
+    const clone = el.cloneNode(true) as HTMLElement;
+    clone.querySelectorAll?.(THINKING_NOISE_SEL).forEach((n) => n.remove());
+    return readableText(clone) || undefined;
+  }
+  return readableText(el) || undefined;
+}
+
+export function formatMarkdownExport(title: string, turns: readonly Turn[]): string {
+  const who = (t: Turn) => (t.role === "user" ? "You" : "Gemini");
+  return [
+    `# ${title}`,
+    "",
+    ...turns.flatMap((t) => {
+      const extraImages = t.images.filter((u) => !t.markdown.includes(u));
+      return [
+        `## ${who(t)}`,
+        "",
+        ...(t.thinking ? ["<details><summary>Thinking</summary>", "", t.thinking, "", "</details>", ""] : []),
+        t.markdown,
+        "",
+        ...(extraImages.length ? [...extraImages.map((u) => `![image](${u})`), ""] : []),
+        "---",
+        "",
+      ];
+    }),
+  ].join("\n");
+}
 
 export default definePlugin({
   id: "exportChat",
@@ -51,22 +85,11 @@ export default definePlugin({
           m.el.querySelector<HTMLElement>(gemini.SEL.thoughts) ??
           turn?.querySelector<HTMLElement>(gemini.SEL.thoughts) ??
           null;
-        const extractThinkingText = (el: HTMLElement | null): string | undefined => {
-          if (!el) return undefined;
-          const HEADER_NOISE_SEL =
-            "summary, button, [role='button'], [data-testid='spark-thinking-steps-header'], [data-test-id='thoughts-header-button'], .thoughts-header-button";
-          if (typeof el.cloneNode === "function" && el.querySelector?.(HEADER_NOISE_SEL)) {
-            const clone = el.cloneNode(true) as HTMLElement;
-            clone.querySelectorAll?.(HEADER_NOISE_SEL).forEach((n) => n.remove());
-            return readableText(clone) || undefined;
-          }
-          return readableText(el) || undefined;
-        };
         return {
           role: "model",
           text: m.text,
           markdown: body ? toMarkdown(body) : m.text,
-          thinking: ctx.settings.includeThinking ? extractThinkingText(thoughts) : undefined,
+          thinking: ctx.settings.includeThinking ? extractThinkingNodeText(thoughts) : undefined,
           images: [...(body?.querySelectorAll<HTMLImageElement>("img") ?? [])].map((i) => i.src).filter(safeUrl),
         };
       });
@@ -83,20 +106,7 @@ export default definePlugin({
             2,
           );
         case "md":
-          return [
-            `# ${title}`,
-            "",
-            ...turns.flatMap((t) => [
-              `## ${who(t)}`,
-              "",
-              ...(t.thinking ? ["<details><summary>Thinking</summary>", "", t.thinking, "", "</details>", ""] : []),
-              t.markdown,
-              "",
-              ...t.images.map((u) => `![image](${u})`),
-              "---",
-              "",
-            ]),
-          ].join("\n");
+          return formatMarkdownExport(title, turns);
         case "txt":
           return [
             title,

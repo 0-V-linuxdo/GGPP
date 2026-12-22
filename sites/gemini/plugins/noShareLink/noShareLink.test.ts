@@ -228,4 +228,15 @@ describe("noShareLink Island UI menu detection and CSS rules", () => {
     expect(isShareMenuItem(concatCjkShareRow as unknown as Element)).toBe(true);
     expect(markShareMenuItems(menu as unknown as ParentNode)).toBe(1);
   });
+
+  test("NO_SHARE_LINK_CSS and isShareMenuItem hide Neon Island jslog='211965;...' Share rows at Frame 0", () => {
+    expect(NO_SHARE_LINK_CSS).toContain("[role='menu'] [role='menuitem'][jslog^='211965;']");
+    const jslogOnlyRow = new FakeEl("div", {
+      role: "menuitem",
+      jslog: "211965;track:impression,generic_click",
+    });
+    const menu = new FakeEl("div", { role: "menu" }, [jslogOnlyRow]);
+    expect(isShareMenuItem(jslogOnlyRow as unknown as Element)).toBe(true);
+    expect(markShareMenuItems(menu as unknown as ParentNode)).toBe(1);
+  });
 });

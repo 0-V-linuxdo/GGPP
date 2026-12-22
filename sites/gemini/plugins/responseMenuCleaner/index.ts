@@ -89,8 +89,8 @@ const CSS = `
   border-radius: 8px;
   color: var(--ggpp-fg, #1f1f1f);
 }
-:where(:root[data-ggpp-theme="dark"], body.dark-theme) :where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content)) .ggpp-rmc-moved-item.ggpp-rmc-fallback:not(.ggpp-rmc-active),
-:where(:root[data-ggpp-theme="dark"], body.dark-theme) .ggpp-rmc-moved-item.ggpp-rmc-fallback.ggpp-rmc-island:not(.ggpp-rmc-active) {
+:where(:root[data-ggpp-theme="dark"], body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], [data-root-style="dark"]) :where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel):not(.mat-mdc-menu-content)) .ggpp-rmc-moved-item.ggpp-rmc-fallback:not(.ggpp-rmc-active),
+:where(:root[data-ggpp-theme="dark"], body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], [data-root-style="dark"]) .ggpp-rmc-moved-item.ggpp-rmc-fallback.ggpp-rmc-island:not(.ggpp-rmc-active) {
   color: rgb(230, 230, 230);
 }
 .ggpp-rmc-moved-item.ggpp-rmc-fallback:hover,

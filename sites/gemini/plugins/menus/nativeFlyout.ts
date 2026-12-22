@@ -155,6 +155,13 @@ export const NATIVE_FLYOUT_CSS = `
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} mat-icon.lumi-symbols,
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .mat-icon.lumi-symbols {
   font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "lumi-symbols" !important;
+  font-feature-settings: "liga";
+  font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 340;
+  -webkit-font-smoothing: antialiased;
+}
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} mat-icon.lumi-symbols[fonticon]:empty::before,
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .mat-icon.lumi-symbols[fonticon]:empty::before {
+  content: attr(fonticon);
 }
 .ggpp-native-heading {
   padding: 8px 16px 4px;

@@ -859,7 +859,7 @@ export function sameConversationId(a: string | null | undefined, b: string | nul
 export function findSidebarRowForConversation(
   rows: readonly Element[],
   id: string | null | undefined,
-  linkSel = ":is(a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/'])",
+  linkSel = ":is(a[href*='/app/']:not([href*='/app/download']), a[href*='/gem/'], a[href*='/chat/']):not([href*='SignOutOptions']):not([href*='accounts.google.com'])",
 ): Element | null {
   if (!id || rows.length === 0) return null;
   const normId = normalizeConversationId(id);
@@ -879,7 +879,7 @@ export function findSidebarRowForConversation(
     try {
       const link =
         row.querySelector?.<HTMLAnchorElement>(linkSel) ??
-        row.querySelector?.<HTMLAnchorElement>("a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/']") ??
+        row.querySelector?.<HTMLAnchorElement>("a[href*='/app/']:not([href*='/app/download']):not([href*='SignOutOptions']):not([href*='accounts.google.com']), a[href*='/gem/']:not([href*='SignOutOptions']):not([href*='accounts.google.com']), a[href*='/chat/']:not([href*='SignOutOptions']):not([href*='accounts.google.com'])") ??
         null;
       href = link?.getAttribute?.("href") || link?.href || "";
     } catch {

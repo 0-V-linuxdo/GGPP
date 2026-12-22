@@ -17,6 +17,12 @@ describe("sidebarSync", () => {
     expect(extractConversationIdFromHref("/u/1/chat/c_abcdef1234567890")).toBe("abcdef1234567890");
     expect(extractConversationIdFromHref("/u/1/gem/my-gem/12345678abcd")).toBe("12345678abcd");
     expect(extractConversationIdFromHref("/app")).toBeNull();
+    expect(extractConversationIdFromHref("/app/download?entry_point=top_bar_desktop_button")).toBeNull();
+    expect(
+      extractConversationIdFromHref(
+        "https://accounts.google.com/SignOutOptions?hl=zh-TW&continue=https://gemini.google.com/app/557e078cb4736ca1",
+      ),
+    ).toBeNull();
   });
 
   test("reconcileCachedConversations normalizes c_<hex> vs <hex> across cached items, seenIds, and currentConversationId", () => {

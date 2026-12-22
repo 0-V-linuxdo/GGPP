@@ -286,6 +286,7 @@ export function buildIslandMenuItem(
   clone.removeAttribute("id");
   clone.removeAttribute("data-active");
   clone.removeAttribute("data-highlighted");
+  clone.removeAttribute("data-ve-uid");
   clone.removeAttribute("aria-current");
   clone.removeAttribute("aria-selected");
   clone.removeAttribute("data-selected");
@@ -306,8 +307,17 @@ export function buildIslandMenuItem(
 
   const link = clone.tagName.toLowerCase() === "a" ? (clone as HTMLAnchorElement) : clone.querySelector<HTMLAnchorElement>("a");
   if (link) {
-    if (entry.href) link.setAttribute("href", entry.href);
-    else link.removeAttribute("href");
+    if (entry.href) {
+      link.setAttribute("href", entry.href);
+      if (!/^https?:\/\//i.test(entry.href)) {
+        link.removeAttribute("target");
+        link.removeAttribute("rel");
+      }
+    } else {
+      link.removeAttribute("href");
+      link.removeAttribute("target");
+      link.removeAttribute("rel");
+    }
   }
 
   let tplIcon = findIconElement(clone);
@@ -445,7 +455,12 @@ export default definePlugin({
       ${gemini.SEL.sidenav} :is(div, li):has(> [${FOLD_ATTR}="1"]:only-child),
       gem-nav-list-item[${FOLD_ATTR}="1"] { display: none !important; }
       @keyframes ggpp-bs-reveal-fallback { to { opacity: 1; } }
-      .cdk-overlay-popover gem-menu:has(> gem-menu-item.overflow-menu-item):not([data-ggpp-bs-ready="1"]) {
+      .cdk-overlay-popover gem-menu:has(> gem-menu-item.overflow-menu-item):not([data-ggpp-bs-ready="1"])${
+        s.foldShortcuts
+          ? `,
+      :is([data-base-ui-portal], [data-floating-ui-portal]) [role="menu"]:has(> a[href="/labs"], > a[href^="/labs?"]):not([data-ggpp-bs-ready="1"])`
+          : ""
+      } {
         opacity: 0;
         animation: ggpp-bs-reveal-fallback 0s 120ms forwards;
       }
@@ -842,6 +857,7 @@ export default definePlugin({
             for (const el of menu.querySelectorAll<HTMLElement>(`[${HIDE_MORE_ATTR}]`)) el.removeAttribute(HIDE_MORE_ATTR);
           } finally {
             mutatingMenu = false;
+            menu.setAttribute("data-ggpp-bs-ready", "1");
           }
           return;
         }
@@ -869,7 +885,10 @@ export default definePlugin({
           nativeItems.find((el) => el.tagName.toLowerCase() === "a" && !el.hasAttribute(HIDE_MORE_ATTR)) ??
           nativeItems.find((el) => !el.hasAttribute(HIDE_MORE_ATTR)) ??
           nativeItems[0];
-        if (!template) return;
+        if (!template) {
+          menu.setAttribute("data-ggpp-bs-ready", "1");
+          return;
+        }
 
         const visibleNativeItems = nativeItems.filter((el) => !el.hasAttribute(HIDE_MORE_ATTR));
         const existingKeys = new Set(
@@ -899,7 +918,10 @@ export default definePlugin({
         const currentInjected = [...menu.querySelectorAll<HTMLElement>(`[${INJECT_ATTR}]`)];
         const currentKeys = currentInjected.map((el) => el.getAttribute(INJECT_ATTR) ?? "").join(",");
         const desiredKeys = desired.map((e) => e.key).join(",");
-        if (currentKeys === desiredKeys) return;
+        if (currentKeys === desiredKeys) {
+          menu.setAttribute("data-ggpp-bs-ready", "1");
+          return;
+        }
 
         mutatingMenu = true;
         try {
@@ -935,6 +957,7 @@ export default definePlugin({
             for (const el of menu.querySelectorAll<HTMLElement>(`[${HIDE_MORE_ATTR}]`)) el.removeAttribute(HIDE_MORE_ATTR);
           } finally {
             mutatingMenu = false;
+            menu.setAttribute("data-ggpp-bs-ready", "1");
           }
           return;
         }
@@ -983,7 +1006,10 @@ export default definePlugin({
         const currentInjected = [...menu.querySelectorAll<HTMLElement>(`[${INJECT_ATTR}]`)];
         const currentKeys = currentInjected.map((el) => el.getAttribute(INJECT_ATTR) ?? "").join(",");
         const desiredKeys = desired.map((e) => e.key).join(",");
-        if (currentKeys === desiredKeys) return;
+        if (currentKeys === desiredKeys) {
+          menu.setAttribute("data-ggpp-bs-ready", "1");
+          return;
+        }
 
         mutatingMenu = true;
         try {
@@ -1225,17 +1251,24 @@ export default definePlugin({
       const DELETE_MENU_RE = /^(?:delete|remove|删除|刪除|削除|삭제|eliminar|supprimer|löschen)\b/i;
       const CONFIRM_DELETE_RE = /^(?:delete|confirm|yes,?\s*delete|删除|刪除|确认|確認|确定|確定|削除|삭제|eliminar|supprimer|löschen)\b/i;
 
+      const CLOSED_PORTAL_GUARD_SEL =
+        "[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed'], [data-visible='false']";
+
       const findDeleteMenuItem = (): HTMLElement | null => {
-        const direct = document.querySelector<HTMLElement>(
-          "gem-menu-item[data-test-id='delete-button'], [role='menuitem'][data-test-id='delete-button'], gem-menu-item[data-testid='delete-button'], [role='menuitem'][data-testid='delete-button'], [data-testid='delete-button']",
-        );
-        if (direct) return direct;
+        for (const el of Array.from(
+          document.querySelectorAll<HTMLElement>(
+            "gem-menu-item[data-test-id='delete-button'], [role='menuitem'][data-test-id='delete-button'], gem-menu-item[data-testid='delete-button'], [role='menuitem'][data-testid='delete-button'], [data-test-id='delete-button'], [data-testid='delete-button']",
+          ),
+        )) {
+          if (!el.closest?.(CLOSED_PORTAL_GUARD_SEL)) return el;
+        }
         for (const menu of Array.from(document.querySelectorAll<HTMLElement>("[role='menu'], gem-menu"))) {
           if (
             menu.getAttribute("aria-hidden") === "true" ||
             menu.getAttribute("data-visible") === "false" ||
             menu.hasAttribute("hidden") ||
-            menu.hasAttribute("data-closed")
+            menu.hasAttribute("data-closed") ||
+            menu.closest?.(CLOSED_PORTAL_GUARD_SEL)
           ) {
             continue;
           }
@@ -1251,10 +1284,13 @@ export default definePlugin({
       };
 
       const findConfirmButton = (): HTMLElement | null => {
-        const direct = document.querySelector<HTMLElement>("[data-test-id='confirm-button'], [data-testid='confirm-button']");
-        if (direct) return direct;
+        for (const el of Array.from(
+          document.querySelectorAll<HTMLElement>("[data-test-id='confirm-button'], [data-testid='confirm-button']"),
+        )) {
+          if (!el.closest?.(CLOSED_PORTAL_GUARD_SEL)) return el;
+        }
         for (const dlg of Array.from(document.querySelectorAll<HTMLElement>("[role='alertdialog'], [role='dialog']"))) {
-          if (dlg.getAttribute("aria-hidden") === "true" || dlg.hasAttribute("hidden")) continue;
+          if (dlg.getAttribute("aria-hidden") === "true" || dlg.hasAttribute("hidden") || dlg.closest?.(CLOSED_PORTAL_GUARD_SEL)) continue;
           for (const btn of Array.from(dlg.querySelectorAll<HTMLElement>("button, [role='button']"))) {
             const txt = extractCleanLabel(btn) || (btn.textContent ?? "").trim();
             const aria = (btn.getAttribute("aria-label") ?? "").trim();

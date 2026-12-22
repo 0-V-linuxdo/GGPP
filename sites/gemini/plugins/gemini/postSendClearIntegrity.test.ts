@@ -555,4 +555,46 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(src).toContain("const sentConvId = parseRoute().conversationId;");
     expect(src).toContain("const curConvId = parseRoute().conversationId;");
   });
+
+  test("SEL.conversationLink and purgePersistedGeminiChatDraft exclude /app/download while supporting /u/<N>/app/<hex> and /gem/<slug>/<hex>", async () => {
+    const { SEL, purgePersistedGeminiChatDraft } = await import("./index");
+    expect(SEL.conversationLink).toContain(":not([href*='/app/download'])");
+
+    const store = new Map<string, string>([
+      [
+        "gemini_chat_drafts_1",
+        JSON.stringify({
+          download: { textQuery: "must not touch" },
+          c_download: { textQuery: "must not touch" },
+          __new_chat__: { textQuery: "must not touch on /app/download" },
+          "557e078cb4736ca1": { textQuery: "clear me" },
+          c_557e078cb4736ca1: { textQuery: "clear me too" },
+        }),
+      ],
+    ]);
+    const fakeLs: any = {
+      get length() {
+        return store.size;
+      },
+      key: (i: number) => Array.from(store.keys())[i] ?? null,
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+    };
+    const mkEd = (pathname: string): any => ({
+      ownerDocument: { defaultView: { localStorage: fakeLs, location: { pathname } } },
+    });
+
+    // Visiting /app/download must NOT purge "download" or "__new_chat__"
+    purgePersistedGeminiChatDraft(mkEd("/app/download"));
+    let parsed = JSON.parse(store.get("gemini_chat_drafts_1")!);
+    expect(parsed.download?.textQuery).toBe("must not touch");
+    expect(parsed.__new_chat__?.textQuery).toBe("must not touch on /app/download");
+
+    // Multi-account /u/2/app/557e078cb4736ca1 purges both bare and c_-prefixed keys
+    purgePersistedGeminiChatDraft(mkEd("/u/2/app/557e078cb4736ca1"));
+    parsed = JSON.parse(store.get("gemini_chat_drafts_1")!);
+    expect(parsed["557e078cb4736ca1"]).toBeUndefined();
+    expect(parsed.c_557e078cb4736ca1).toBeUndefined();
+    expect(parsed.download?.textQuery).toBe("must not touch");
+  });
 });

@@ -389,5 +389,34 @@ describe("betterModeSelect Island UI menuitemradio & safe ID", () => {
       }),
     };
     expect(extractModelTriggerName(triggerWithBdi)).toBe("Carbon");
+
+    // Trailing or leading "New" / "全新" badge never becomes the extracted model name
+    const { extractModelOptionMeta } = await import("./index");
+    const taskTrailingBadgeEl: any = {
+      textContent: "check_small\n全天候貼心協助\n氦\n全新",
+      innerText: "check_small\n全天候貼心協助\n氦\n全新",
+      dataset: { testId: "bard-mode-option-policy-mode:MODE_PICKER_HOST_REMY:MODE_CATEGORY_FAST" },
+      disabled: false,
+      getAttribute: (k: string) =>
+        k === "data-test-id" ? "bard-mode-option-policy-mode:MODE_PICKER_HOST_REMY:MODE_CATEGORY_FAST" : null,
+      hasAttribute: () => false,
+    };
+    expect(extractModelOptionMeta(taskTrailingBadgeEl, "")).toEqual({
+      name: "氦",
+      hint: "全天候貼心協助",
+    });
+
+    const chatLeadingBadgeEl: any = {
+      textContent: "New\nHelium\nEveryday help",
+      innerText: "New\nHelium\nEveryday help",
+      dataset: { testId: "bard-mode-option-fast" },
+      disabled: false,
+      getAttribute: (k: string) => (k === "data-test-id" ? "bard-mode-option-fast" : null),
+      hasAttribute: () => false,
+    };
+    expect(extractModelOptionMeta(chatLeadingBadgeEl, "")).toEqual({
+      name: "Helium",
+      hint: "Everyday help",
+    });
   });
 });

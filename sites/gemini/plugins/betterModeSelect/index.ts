@@ -118,12 +118,8 @@ export function extractModelOptionMeta(
     .split("\n")
     .map((l) => cleanModelName(l))
     .filter(Boolean);
-  const filtered =
-    rawLines.length >= 3
-      ? rawLines.filter((l, idx) => idx === 0 || idx === rawLines.length - 1 || !MODEL_OPTION_BADGE_LINE_RE.test(l))
-      : rawLines.length === 2 && MODEL_OPTION_BADGE_LINE_RE.test(rawLines[1])
-        ? [rawLines[0]]
-        : rawLines;
+  const nonBadgeLines = rawLines.filter((l) => !MODEL_OPTION_BADGE_LINE_RE.test(l));
+  const filtered = nonBadgeLines.length > 0 ? nonBadgeLines : rawLines;
   if (!filtered.length) return { name: "", hint: "" };
   if (filtered.length === 1) return { name: filtered[0], hint: "" };
 

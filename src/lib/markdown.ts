@@ -1,6 +1,34 @@
 /** Rendered Gemini markdown (DOM) back to Markdown text. Covers what replies actually use. */
 
-const SKIP = new Set(["BUTTON", "MAT-ICON", "GEM-ICON", "SVG", "STYLE", "SCRIPT", "SOURCES-CAROUSEL-INLINE", "SOURCE-FOOTNOTE"]);
+const SKIP = new Set([
+  "BUTTON",
+  "MAT-ICON",
+  "GEM-ICON",
+  "SVG",
+  "STYLE",
+  "SCRIPT",
+  "SOURCES-CAROUSEL-INLINE",
+  "SOURCE-FOOTNOTE",
+  "THINKING-OVERLAY",
+  "MODEL-THOUGHTS",
+  "MESSAGE-ACTIONS",
+]);
+
+const SKIP_TEST_IDS = new Set([
+  "spark-thinking-steps",
+  "spark-thinking-steps-header",
+  "chat-turn-thinking",
+  "subagent-status",
+  "chat-response-action-bar",
+]);
+
+function isGgppInjectedElement(el: HTMLElement): boolean {
+  if (el.getAttribute?.("data-ggpp-own") !== null) return true;
+  const id = el.getAttribute?.("id") ?? "";
+  if (id.startsWith("ggpp-")) return true;
+  const cls = typeof el.className === "string" ? el.className : (el.getAttribute?.("class") ?? "");
+  return /\bggpp-/.test(cls);
+}
 
 function inline(node: Node): string {
   let out = "";
@@ -12,15 +40,17 @@ function convert(node: Node, depth: number): string {
   if (node.nodeType === 3) return node.textContent ?? "";
   if (node.nodeType !== 1) return "";
   const el = node as HTMLElement;
+  const testId = el.getAttribute?.("data-testid") ?? el.getAttribute?.("data-test-id") ?? "";
   if (
     SKIP.has(el.tagName) ||
+    (testId && SKIP_TEST_IDS.has(testId)) ||
     el.classList?.contains?.("cdk-visually-hidden") ||
     el.classList?.contains?.("sr-only") ||
     el.classList?.contains?.("visually-hidden") ||
     el.classList?.contains?.("code-block-decoration") ||
     el.hasAttribute?.("data-suppress-highlight-to-ask") ||
     el.getAttribute?.("aria-hidden") === "true" ||
-    el.getAttribute?.("data-ggpp-own") !== null
+    isGgppInjectedElement(el)
   )
     return "";
   const hasDataMath = el.getAttribute?.("data-math") !== null;
@@ -65,9 +95,9 @@ function convert(node: Node, depth: number): string {
     case "PRE": {
       const lang =
         el
-          .closest?.("code-block, [data-testid='code-block']")
+          .closest?.("code-block, [data-testid='code-block'], [data-test-id='code-block']")
           ?.querySelector?.(
-            ".code-block-decoration span, .code-block-decoration, [data-testid='code-block-language'], [data-suppress-highlight-to-ask] span",
+            ".code-block-decoration span, .code-block-decoration, [data-testid='code-block-language'], [data-test-id='code-block-language'], [data-suppress-highlight-to-ask] span, [data-suppress-highlight-to-ask]",
           )
           ?.textContent?.trim()
           .toLowerCase() ?? "";
@@ -94,7 +124,9 @@ function convert(node: Node, depth: number): string {
       return `\n\n${lines.join("\n")}\n\n`;
     }
     case "TABLE": {
-      const rows = [...el.querySelectorAll("tr")].map((tr) => [...tr.children].map((c) => inline(c).trim().replace(/\|/g, "\\|")));
+      const rows = [...el.querySelectorAll("tr")].map((tr) =>
+        [...tr.children].map((c) => inline(c).trim().replace(/\|/g, "\\|").replace(/\s*\n+\s*/g, "<br>")),
+      );
       if (!rows.length) return "";
       const head = `| ${rows[0].join(" | ")} |\n| ${rows[0].map(() => "---").join(" | ")} |`;
       return `\n\n${[head, ...rows.slice(1).map((r) => `| ${r.join(" | ")} |`)].join("\n")}\n\n`;

@@ -122,7 +122,7 @@ export function classifyMenuTrigger(trigger: HTMLElement, sel: GeminiApi["SEL"])
   if (row) {
     const link = row.querySelector<HTMLAnchorElement>(sel.conversationLink);
     const href = link?.getAttribute?.("href") ?? link?.href ?? "";
-    const fromHref = href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null;
+    const fromHref = href.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1]?.replace(/^c_/i, "") ?? null;
     const fromAttr =
       (link?.getAttribute?.("data-conversation-id") ?? row.getAttribute?.("data-conversation-id") ?? "")
         .trim()
@@ -133,7 +133,16 @@ export function classifyMenuTrigger(trigger: HTMLElement, sel: GeminiApi["SEL"])
     trigger.closest(sel.conversationMenuButton) ||
     /conversation actions|對話動作|对话操作|對話選項|对话选项/i.test(label)
   ) {
-    return { location: "conversation", trigger, conversationId: location.pathname.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ?? null };
+    const fromPath = location.pathname.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1]?.replace(/^c_/i, "") ?? null;
+    const fromTriggerAttr =
+      (
+        trigger.getAttribute?.("data-conversation-id") ??
+        trigger.closest?.("[data-conversation-id]")?.getAttribute?.("data-conversation-id") ??
+        ""
+      )
+        .trim()
+        .replace(/^c_/i, "") || null;
+    return { location: "conversation", trigger, conversationId: fromPath ?? fromTriggerAttr };
   }
   if (
     trigger.matches("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']") ||
@@ -174,6 +183,9 @@ export function resolveTailInsertAnchor(panel: HTMLElement, tail: HTMLElement): 
 
 const STRIP_ATTRS = [
   "data-test-id",
+  "data-testid",
+  "data-highlighted",
+  "data-ve-uid",
   "href",
   "id",
   "value",
@@ -242,6 +254,8 @@ export default definePlugin({
       el.classList.toggle("cdk-focused", on);
       el.classList.toggle("cdk-mouse-focused", on);
       el.classList.toggle("active", on);
+      if (on) el.setAttribute("data-highlighted", "");
+      else el.removeAttribute("data-highlighted");
       if (el.hasAttribute("data-active") || el.querySelector("[data-active]")) {
         el.setAttribute("data-active", on ? "true" : "false");
         el.querySelectorAll("[data-active]").forEach((n) => n.setAttribute("data-active", on ? "true" : "false"));
@@ -351,7 +365,7 @@ export default definePlugin({
       el.className = "mat-icon notranslate lm-icon-m lumi-symbols mat-ligature-font";
       el.setAttribute("aria-hidden", "true");
       el.style.cssText =
-        "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;display:inline-block;font-size:20px;line-height:20px;";
+        "position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;display:inline-block;font-size:20px;line-height:20px;font-family:'Luminous Symbols','Google Symbols','Material Symbols Outlined','lumi-symbols';font-feature-settings:'liga';";
       el.textContent = name;
       document.documentElement.append(el);
       const w = el.getBoundingClientRect().width;
@@ -870,7 +884,7 @@ export default definePlugin({
       const moved = [...panel.querySelectorAll<HTMLElement>(".ggpp-rmc-moved-item")];
       const rawTail = moved.length ? moved[moved.length - 1] : native[native.length - 1];
       const tail = resolveTailInsertAnchor(panel, rawTail);
-      if (anchor) anchor.before(...nodes);
+      if (anchor) resolveTailInsertAnchor(panel, anchor).before(...nodes);
       else if (visibleNative.length > 0 || moved.length > 0) tail.after(h("div", { class: "ggpp-native-item ggpp-native-sep", role: "separator" }), ...nodes);
       else tail.after(...nodes);
       if (nodes.length > 0 && panel.classList.contains("ggpp-rmc-empty-panel")) {
@@ -887,6 +901,13 @@ export default definePlugin({
       .ggpp-native-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
       .ggpp-native-icon-pad { width: 20px; height: 20px; flex: none; margin-inline-end: 12px; }
       .ggpp-native-item { cursor: pointer; }
+      .ggpp-native-item gem-icon.gem-menu-item-icon { display: inline-grid; place-items: center; width: 20px; height: 20px; min-width: 20px; min-height: 20px; flex: none; color: var(--mat-menu-item-icon-color, currentColor); }
+      .ggpp-native-item gem-icon.gem-menu-item-icon > mat-icon { width: 20px; height: 20px; font-size: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; }
+      .ggpp-native-item mat-icon.lumi-symbols,
+      .ggpp-native-item .mat-icon.lumi-symbols { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols" !important; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 340; -webkit-font-smoothing: antialiased; }
+      .ggpp-native-item mat-icon.lumi-symbols[fonticon]:empty::before,
+      .ggpp-native-item .mat-icon.lumi-symbols[fonticon]:empty::before { content: attr(fonticon); }
+      :where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel)) .ggpp-native-item[role="menuitem"]:is(:hover, .active, [data-highlighted], [aria-expanded="true"]) { background-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 8%, transparent); }
       .ggpp-native-inner-row { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 12px !important; width: 100% !important; min-height: 36px; box-sizing: border-box; }
       .ggpp-native-inner-row > .ggpp-native-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ggpp-native-inner-row > .gem-menu-item-trailing-icon { margin-inline-start: auto !important; flex: none !important; }

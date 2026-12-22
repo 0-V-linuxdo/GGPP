@@ -57,7 +57,7 @@ export const SEL = {
   sidenavToggle: ":is(side-navigation-content button[aria-label='Close sidebar'], [data-test-id='side-nav-close-button'], [data-testid='side-nav-close-button'], [data-test-id='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), [data-testid='side-nav-sparkle-button']:not([aria-label*='Gemini' i]):not([aria-label*='New' i]):not([aria-label*='新']), button[aria-label='Open sidebar'], button[aria-label='Main menu'], button[aria-label='開啟側欄'], button[aria-label='關閉側欄'], button[aria-label='收合側欄'], button[aria-label='展開側欄'], button[aria-label='打开侧边栏'], button[aria-label='关闭侧边栏'], button[aria-label='收起侧边栏'], button[aria-label='展开侧边栏'], button[aria-label='打开侧栏'], button[aria-label='关闭侧栏'], button[aria-label='主選單'], button[aria-label='主菜单'])",
   conversationRow: ":is(gem-nav-list-item[data-test-id='conversation'], [data-test-id='conversation'], [data-testid='conversation'])",
   conversationTitle: ":is(.title-text, [data-test-id='conversation-title'], [data-testid='conversation-title'])",
-  conversationLink: ":is(a[href*='/app/'], a[href*='/gem/'], a[href*='/chat/'], a[data-conversation-id])",
+  conversationLink: ":is(a[href*='/app/']:not([href*='/app/download']), a[href*='/gem/'], a[href*='/chat/'], a[data-conversation-id]):not([href*='SignOutOptions']):not([href*='accounts.google.com'])",
   rowMenuButton: ":is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'])",
   accountFooter: ":is(sidenav-mavatar-footer, [data-test-id='side-nav'] div:has(> [data-test-id='settings-and-help-button'], > [data-testid='settings-and-help-button']), [data-sidenav-island-root] div:has(> a[gem-open-account-menu]))",
   topBar: ":is(top-bar-actions, [data-testid='chat-mobile-header'], [data-header-mode] > div > div:has(+ :is([data-testid='chat-split-layout'], [data-test-id='chat-split-layout'])), [data-header-mode] > div:not(:has([data-testid='chat-split-layout'], [data-test-id='chat-split-layout'], [data-chat-composer-dock])):has([data-test-id='conversation-actions-menu-icon-button'], [data-testid='conversation-actions-menu-icon-button'], [data-test-id='g1-dynamic-advanced-upsell-button'], [data-test-id='temp-chat-button'], [data-testid='temp-chat-button']))",
@@ -277,13 +277,13 @@ export function purgePersistedGeminiChatDraft(ed: HTMLElement | null, convId?: s
     keysToClear.add(convId);
     keysToClear.add(convId.startsWith("c_") ? convId.slice(2) : `c_${convId}`);
   } else {
-    const path = win?.location?.pathname ?? "";
-    const m = path.match(/\/app\/([^/?#]+)/);
+    const path = (win?.location?.pathname ?? "").replace(/^\/u\/\d+/, "");
+    const m = path.match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i);
     if (m?.[1]) {
       const rawId = m[1];
       keysToClear.add(rawId);
       keysToClear.add(rawId.startsWith("c_") ? rawId.slice(2) : `c_${rawId}`);
-    } else {
+    } else if (path === "" || path === "/" || path === "/app" || path === "/app/") {
       keysToClear.add("__new_chat__");
     }
   }

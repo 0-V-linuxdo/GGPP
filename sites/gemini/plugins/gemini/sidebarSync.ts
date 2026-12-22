@@ -29,7 +29,19 @@ export interface SidebarSelectorSet {
 
 export function extractConversationIdFromHref(href: string | null | undefined): string | null {
   if (!href) return null;
-  const m = String(href).match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i);
+  const raw = String(href).trim();
+  if (!raw || raw.includes("SignOutOptions")) return null;
+  let pathOnly = raw.split(/[?#]/)[0] ?? "";
+  if (/^https?:\/\//i.test(pathOnly)) {
+    try {
+      const u = new URL(pathOnly);
+      if (u.hostname !== "gemini.google.com") return null;
+      pathOnly = u.pathname;
+    } catch {
+      return null;
+    }
+  }
+  const m = pathOnly.match(/\/(?:app|gem\/[^/]+|chat)\/((?:c_)?[0-9a-f]{8,})(?:\/|$)/i);
   return m ? normalizeConversationId(m[1]) : null;
 }
 

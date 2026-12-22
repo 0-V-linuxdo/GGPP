@@ -481,4 +481,38 @@ describe("Island UI DOM helpers", () => {
     expect(navs).not.toContain(notebooksNav as any);
     expect(navs).not.toContain(recentNav as any);
   });
+
+  test("buildIslandMenuItem strips target, rel, data-highlighted, and data-ve-uid when cloning /labs into an in-app shortcut", async () => {
+    const { buildIslandMenuItem } = await import("./index");
+    const labsTemplate = makeEl(
+      "a",
+      {
+        role: "menuitem",
+        href: "/labs",
+        target: "_blank",
+        rel: "noopener noreferrer",
+        id: "base-ui-_r_1_",
+        "data-highlighted": "",
+        "data-ve-uid": "uid123",
+      },
+      [
+        makeEl("span", { "aria-hidden": "true" }, [makeText("google_labs")]),
+        makeEl("span", {}, [makeText("Labs")]),
+      ],
+    );
+    const triggerEl = makeEl("a", { href: "/agent" }, [makeText("Agent")]);
+    const cloned = buildIslandMenuItem(labsTemplate as any, {
+      key: "agent",
+      label: "Agent",
+      icon: "smart_toy",
+      href: "/agent",
+      triggerEl: triggerEl as any,
+    });
+    expect(cloned.getAttribute("href")).toBe("/agent");
+    expect(cloned.getAttribute("target")).toBeNull();
+    expect(cloned.getAttribute("rel")).toBeNull();
+    expect(cloned.getAttribute("id")).toBeNull();
+    expect(cloned.getAttribute("data-highlighted")).toBeNull();
+    expect(cloned.getAttribute("data-ve-uid")).toBeNull();
+  });
 });
