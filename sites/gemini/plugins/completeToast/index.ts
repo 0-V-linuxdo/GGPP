@@ -7,10 +7,12 @@ import {
   findSidebarRowForConversation,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
+  normalizeConversationId,
   responseHasFinalChrome,
   rowShowsNativeSpinner,
   sameConversationId,
 } from "../gemini/generationState";
+import { sanitizeTopicPreviewText } from "../recentTopics";
 
 /**
  * A toast when a reply finishes somewhere you are not looking: in a chat you
@@ -29,7 +31,12 @@ export default definePlugin({
   updated: "2026-10-14",
   dependencies: ["gemini", "ui"],
   settings: {
-    keepUntilDismissed: { type: "boolean", label: "Keep until dismissed", description: "Don't auto-close the toast. Dismiss with ×, or by opening the chat.", default: false },
+    keepUntilDismissed: {
+      type: "boolean",
+      label: "Keep until dismissed",
+      description: "Don't auto-close the toast. Dismiss manually with × or by jumping to the chat.",
+      default: true,
+    },
     duration: {
       type: "number",
       label: "Duration",
@@ -46,11 +53,41 @@ export default definePlugin({
   },
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    let card: { el: HTMLElement; id: string | null; timer?: ReturnType<typeof setTimeout>; remaining: number; started: number } | null = null;
+    interface ToastCard {
+      key: string;
+      el: HTMLElement;
+      id: string | null;
+      normId: string | null;
+      timer?: ReturnType<typeof setTimeout>;
+      remaining: number;
+      started: number;
+      hovered: boolean;
+    }
+    const cards = new Map<string, ToastCard>();
+    const stack = h("div", { class: "ggpp-ct-stack" });
+    let clearAllBar: HTMLElement | null = null;
 
     ctx.css(`
+      .ggpp-ct-stack {
+        position: fixed; top: 3.5rem; right: 1rem; z-index: 2147482500;
+        width: min(22rem, calc(100vw - 1.5rem));
+        max-height: calc(100vh - 4.5rem);
+        display: flex; flex-direction: column; gap: 8px;
+        overflow-y: auto; scrollbar-width: none; pointer-events: none;
+      }
+      .ggpp-ct-stack::-webkit-scrollbar { display: none; }
+      .ggpp-ct-clear-row {
+        pointer-events: auto; align-self: flex-end;
+      }
+      .ggpp-ct-clear-btn {
+        all: unset; cursor: pointer; padding: 3px 10px; border-radius: 999px;
+        font: 500 11px/16px var(--ggpp-font);
+        background: var(--ggpp-surface); color: var(--ggpp-fg-2);
+        border: 1px solid var(--ggpp-border-soft); box-shadow: var(--ggpp-shadow);
+      }
+      .ggpp-ct-clear-btn:hover { color: var(--ggpp-fg); background: var(--ggpp-surface-2, var(--ggpp-surface)); }
       .ggpp-ct {
-        position: fixed; top: 3.5rem; right: 1rem; z-index: 2147482500; width: min(22rem, calc(100vw - 1.5rem));
+        pointer-events: auto; width: 100%; box-sizing: border-box; flex: none;
         display: flex; align-items: stretch; border: 1px solid var(--ggpp-border-soft); border-radius: .75rem;
         background: var(--ggpp-bg); color: var(--ggpp-fg); box-shadow: var(--ggpp-shadow); font-family: var(--ggpp-font);
         animation: ggpp-ct-in .18s ease-out;
@@ -67,62 +104,202 @@ export default definePlugin({
       @media (prefers-reduced-motion: reduce) { .ggpp-ct { animation: none; } }
     `);
 
-    function hide() {
-      if (!card) return;
-      clearTimeout(card.timer);
-      card.el.remove();
-      card = null;
-    }
-    ctx.cleanup(hide);
+    const cardKeyOf = (id: string | null | undefined): string =>
+      normalizeConversationId(id) ?? (id && id.trim() ? id.trim() : "__current__");
 
-    function arm() {
-      if (!card) return;
-      clearTimeout(card.timer);
-      if (ctx.settings.keepUntilDismissed) return;
-      card.started = Date.now();
-      card.timer = setTimeout(hide, card.remaining);
-    }
-
-    function show(id: string | null, title: string, text: string) {
-      const body = (ctx.settings.showPreview && preview(text)) || "Response ready";
-      const name = truncate(title.replace(/\s+/g, " ").trim(), 48) || "Chat";
-      if (card && card.id === id) {
-        card.el.querySelector(".ggpp-ct-title")!.textContent = name;
-        card.el.querySelector(".ggpp-ct-body")!.textContent = body;
+    function syncStackChrome() {
+      if (cards.size === 0) {
+        clearAllBar?.remove();
+        clearAllBar = null;
+        if (stack.parentElement) stack.remove();
         return;
       }
-      hide();
+      if (!stack.parentElement && document.body) {
+        document.body.append(stack);
+      }
+      if (cards.size >= 2) {
+        if (!clearAllBar) {
+          const lang = (typeof document !== "undefined" ? document.documentElement?.lang || "" : "").toLowerCase();
+          const clearLabel = /^zh[-_](?:tw|hk|mo|hant)/.test(lang)
+            ? "全部關閉"
+            : lang.startsWith("zh")
+              ? "全部关闭"
+              : "Dismiss all";
+          clearAllBar = h(
+            "div",
+            { class: "ggpp-ct-clear-row" },
+            h(
+              "button",
+              {
+                class: "ggpp-ct-clear-btn",
+                type: "button",
+                onclick: (ev: Event) => {
+                  ev.stopPropagation();
+                  hideAll();
+                },
+              },
+              clearLabel,
+            ),
+          );
+          if (typeof stack.prepend === "function") stack.prepend(clearAllBar);
+          else stack.append(clearAllBar);
+        }
+      } else if (clearAllBar) {
+        clearAllBar.remove();
+        clearAllBar = null;
+      }
+    }
+
+    function dismissCard(key: string) {
+      const c = cards.get(key);
+      if (!c) return;
+      clearTimeout(c.timer);
+      cards.delete(key);
+      c.el.remove();
+      syncStackChrome();
+    }
+
+    function dismissForConversation(id: string | null | undefined, includeNullCard = false) {
+      if (id) {
+        const key = cardKeyOf(id);
+        if (cards.has(key)) dismissCard(key);
+        for (const [k, c] of [...cards]) {
+          if (c.id && sameConversationId(c.id, id)) dismissCard(k);
+        }
+      }
+      if (includeNullCard && cards.has("__current__")) {
+        dismissCard("__current__");
+      }
+    }
+
+    function hideAll() {
+      for (const c of cards.values()) {
+        clearTimeout(c.timer);
+        c.el.remove();
+      }
+      cards.clear();
+      syncStackChrome();
+    }
+    ctx.cleanup(hideAll);
+
+    function armCard(c: ToastCard) {
+      clearTimeout(c.timer);
+      c.timer = undefined;
+      if (ctx.settings.keepUntilDismissed || c.hovered) return;
+      c.started = Date.now();
+      c.timer = setTimeout(() => dismissCard(c.key), Math.max(250, c.remaining));
+    }
+
+    ctx.on?.("settings:completeToast", () => {
+      const persistent = Boolean(ctx.settings.keepUntilDismissed);
+      const durMs = Math.max(1, Number(ctx.settings.duration) || 6) * 1000;
+      for (const c of cards.values()) {
+        c.el.setAttribute("data-persistent", String(persistent));
+        if (persistent) {
+          clearTimeout(c.timer);
+          c.timer = undefined;
+        } else {
+          if (c.remaining <= 0) c.remaining = durMs;
+          armCard(c);
+        }
+      }
+    });
+
+    function show(id: string | null, title: string, text: string) {
+      const cleanedPreview = ctx.settings.showPreview
+        ? sanitizeTopicPreviewText(text, 120) || preview(text)
+        : "";
+      const body = cleanedPreview || "Response ready";
+      const name = truncate(title.replace(/\s+/g, " ").trim(), 48) || "Chat";
+      const normId = normalizeConversationId(id);
+      const key = cardKeyOf(id);
+      const durMs = Math.max(1, Number(ctx.settings.duration) || 6) * 1000;
+
+      const existing = cards.get(key);
+      if (existing) {
+        existing.id = id;
+        existing.normId = normId;
+        const titleEl = existing.el.querySelector(".ggpp-ct-title");
+        const bodyEl = existing.el.querySelector(".ggpp-ct-body");
+        if (titleEl) titleEl.textContent = name;
+        if (bodyEl) bodyEl.textContent = body;
+        existing.remaining = durMs;
+        armCard(existing);
+        return;
+      }
+
+      // In timed mode only, cap stack at 3 so short-lived toasts don't overflow; in persistent mode NEVER auto-evict!
+      if (!ctx.settings.keepUntilDismissed && cards.size >= 3) {
+        const oldestKey = cards.keys().next().value;
+        if (oldestKey !== undefined) dismissCard(oldestKey);
+      }
+
       const el = h(
         "div",
-        { class: "ggpp-ct", role: "status", "aria-live": "polite" },
+        {
+          class: "ggpp-ct",
+          role: "status",
+          "aria-live": "polite",
+          "data-persistent": String(Boolean(ctx.settings.keepUntilDismissed)),
+          ...(normId ? { "data-conversation-id": normId } : {}),
+        },
         h(
           "button",
           {
             class: "ggpp-ct-main",
             type: "button",
             onclick: () => {
-              hide();
-              if (id) gemini.navigate(`${gemini.newChatUrl()}/${id}`);
+              const targetId = normId ?? (id ? id.trim() : null);
+              dismissCard(key);
+              if (targetId) gemini.navigate(`${gemini.newChatUrl()}/${targetId}`);
             },
           },
           icon(I.check, 16),
           h("span", { class: "ggpp-ct-text" }, h("div", { class: "ggpp-ct-title" }, name), h("div", { class: "ggpp-ct-body" }, body)),
         ),
-        h("button", { class: "ggpp-ct-x", type: "button", "aria-label": "Dismiss", onclick: hide }, icon(I.x, 14)),
+        h(
+          "button",
+          {
+            class: "ggpp-ct-x",
+            type: "button",
+            "aria-label": "Dismiss",
+            onclick: (ev: Event) => {
+              ev?.stopPropagation?.();
+              dismissCard(key);
+            },
+          },
+          icon(I.x, 14),
+        ),
       );
+
+      const entry: ToastCard = {
+        key,
+        el,
+        id,
+        normId,
+        remaining: durMs,
+        started: Date.now(),
+        hovered: false,
+      };
+
       el.addEventListener("mouseenter", () => {
-        if (!card?.timer) return;
-        clearTimeout(card.timer);
-        card.remaining -= Date.now() - card.started;
+        entry.hovered = true;
+        if (!entry.timer) return;
+        clearTimeout(entry.timer);
+        entry.timer = undefined;
+        entry.remaining -= Date.now() - entry.started;
       });
       el.addEventListener("mouseleave", () => {
-        if (!card || ctx.settings.keepUntilDismissed) return;
-        if (card.remaining <= 0) hide();
-        else arm();
+        entry.hovered = false;
+        if (!cards.has(key) || ctx.settings.keepUntilDismissed) return;
+        if (entry.remaining <= 0) dismissCard(key);
+        else armCard(entry);
       });
-      document.body.append(el);
-      card = { el, id, remaining: ctx.settings.duration * 1000, started: Date.now() };
-      arm();
+
+      cards.set(key, entry);
+      stack.append(el);
+      syncStackChrome();
+      armCard(entry);
     }
 
     const seenReplies = new Set<string>();
@@ -385,28 +562,33 @@ export default definePlugin({
     ctx.on("gemini:response-start", (e?: ResponseEvent) => {
       const id = e?.conversationId ?? gemini.route().conversationId;
       clearPendingRetry(id);
-      if (!card) return;
-      if (sameConversationId(card.id, id) || (card.id === null && sameConversationId(id, gemini.route().conversationId))) hide();
+      if (!cards.size) return;
+      dismissForConversation(id, Boolean(id && sameConversationId(id, gemini.route().conversationId)));
     });
 
     ctx.on("gemini:generating", (on: boolean) => {
       if (!on) return;
-      clearPendingRetry(gemini.route().conversationId);
-      if (!card) return;
-      if (sameConversationId(card.id, gemini.route().conversationId) || card.id === null) hide();
+      const curId = gemini.route().conversationId;
+      clearPendingRetry(curId);
+      if (!cards.size) return;
+      dismissForConversation(curId, true);
     });
 
     ctx.on("gemini:stream-start", (e?: ResponseEvent) => {
       clearPendingRetry(e?.conversationId);
-      if (card && e?.conversationId && sameConversationId(card.id, e.conversationId)) hide();
+      if (cards.size && e?.conversationId) dismissForConversation(e.conversationId);
     });
 
     document.addEventListener(
       "visibilitychange",
       () => {
-        if (!document.hidden && card && !card.timer && !ctx.settings.keepUntilDismissed) {
-          if (card.remaining <= 0) hide();
-          else arm();
+        if (!document.hidden && cards.size && !ctx.settings.keepUntilDismissed) {
+          for (const c of [...cards.values()]) {
+            if (!c.timer && !c.hovered) {
+              if (c.remaining <= 0) dismissCard(c.key);
+              else armCard(c);
+            }
+          }
         }
       },
       { signal: ctx.signal },
@@ -415,7 +597,7 @@ export default definePlugin({
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
       clearPendingRetry(id);
-      if (card && sameConversationId(card.id, id)) hide();
+      if (cards.size && id) dismissForConversation(id);
     });
   },
 });

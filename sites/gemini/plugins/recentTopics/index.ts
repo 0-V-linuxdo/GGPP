@@ -1,12 +1,24 @@
 import { definePlugin } from "../../shims/types";
-import { h } from "../../../../src/lib/dom";
+import { h, isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { preview, truncate } from "../../../../src/lib/text";
 import type { GeminiApi } from "../gemini";
-import { normalizeConversationId, sameConversationId } from "../gemini/generationState";
+import type { ChatListStatusApi } from "../chatListStatus";
+import {
+  rowHasNativeDot,
+  rowHasNativeFlag,
+  rowHasNativeGeneratingSpinner,
+} from "../chatListStatus";
+import {
+  findSidebarRowForConversation,
+  normalizeConversationId,
+  sameConversationId,
+} from "../gemini/generationState";
 import { readSidebarConversations, reconcileCachedConversations } from "../gemini/sidebarSync";
 
 /** Ctrl + ` switcher between recently opened chats, with a mini preview of each. */
+
+export type TopicReplyStatus = "live" | "flag" | "error" | "done" | "idle";
 
 interface Entry {
   /** Conversation id, or "home" for the new-chat page. */
@@ -78,6 +90,106 @@ const TRIGGER_CHARS = new Set(["`", "~", "·", "｀", "～"]);
 const BAD_TITLES =
   /^(gemini|google gemini|new chat|recent|chats?|history|新[对對][话話]|新的[对對][话話]|最近|(?:最近|近期)[对對][话話]|[历歷]史[记記][录錄]|[记記][录錄])$/i;
 
+const LEAKED_ICON_LIGATURE_RE =
+  /\b(?:keyboard_?arrow_?(?:down|up|left|right)|expand_?(?:more|less)|chevron_?(?:right|left|up|down)|progress_?activity|content_?copy|thumb_?(?:up|down)(?:_?off_?alt)?|more_?(?:vert|horiz)|push_?pin|auto_?awesome|volume_?up|open_?in_?new|edit_?square|restart_?alt)\b/gi;
+
+const LEADING_THINKING_CHROME_RE =
+  /^(?:(?:thinking(?:\s+it\s+through)?|show\s+thinking|thought\s+process|思考过程|思考過程|正在思考|显示思路|顯示思路|思路)(?:\s*(?:\.{2,}|…))?\s*)(?:\d+(?:\.\d+)?s\b\s*)?/i;
+
+const TRAILING_STANDALONE_TOOL_ICON_RE =
+  /(?:\s+|\b)(?:build|terminal|search|code|public|language|description|folder|check_circle)(?:\.{3}|…)?$/i;
+
+const PREVIEW_DOM_NOISE_SEL = [
+  "[class*='ggpp-']",
+  "[id^='ggpp-']",
+  "[data-ggpp-own]",
+  "mat-icon",
+  "gem-icon",
+  "svg",
+  "[fonticon]",
+  "[data-mat-icon-name]",
+  ".lumi-symbols",
+  ".google-symbols",
+  ".material-icons",
+  ".material-symbols-outlined",
+  ".material-symbols-rounded",
+  "[style*='font-variation-settings']",
+  "[aria-hidden='true']",
+  "[data-suppress-highlight-to-ask]",
+  ".code-block-decoration",
+  "message-actions",
+  "[data-testid='chat-response-action-bar']",
+  "[data-testid='user-turn-actions']",
+  ".luminous-actions-container",
+  ".query-content-actions",
+  ".sr-only",
+  ".cdk-visually-hidden",
+  ".visually-hidden",
+  "script",
+  "style",
+].join(", ");
+
+const MODEL_BODY_THOUGHT_NOISE_SEL =
+  "thinking-overlay, model-thoughts, .model-thoughts, [data-testid='spark-thinking-steps'], [data-test-id*='thought' i], [data-testid*='thought' i]";
+
+/**
+ * Strip leaked Material/Lumi icon ligatures (e.g. `keyboardarrowdown`, `expand_more`),
+ * GG++ thinking timers (`3.9s`), and leading thinking toggle headers from card preview text.
+ */
+export function sanitizeTopicPreviewText(raw: string | null | undefined, maxLen = 140): string {
+  if (!raw) return "";
+  let s = raw
+    .replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(LEAKED_ICON_LIGATURE_RE, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!s) return "";
+
+  const strippedHeader = s.replace(LEADING_THINKING_CHROME_RE, "").replace(/^\d+(?:\.\d+)?s\s+/, "").trim();
+  if (strippedHeader) {
+    s = strippedHeader;
+  } else {
+    // Only a thinking header was present (no reply text yet): strip trailing raw timer token like `10.3s`.
+    s = s.replace(/\s+\d+(?:\.\d+)?s$/i, "").trim();
+  }
+
+  s = s.replace(/^\d+(?:\.\d+)?s(?:\s+|$)/, "").replace(TRAILING_STANDALONE_TOOL_ICON_RE, "").replace(/\s+/g, " ").trim();
+  if (!s) return "";
+  return maxLen <= 80 ? truncate(s, maxLen) : preview(s, maxLen);
+}
+
+export function extractCleanMessagePreview(
+  el: Element | null | undefined,
+  fallbackText: string,
+  role: "user" | "model",
+): string {
+  const maxLen = role === "user" ? 72 : 140;
+  if (el && typeof el.cloneNode === "function" && typeof el.querySelector === "function") {
+    try {
+      if (role === "model") {
+        const bodyRoot =
+          el.querySelector("[data-model-response-turn-id]") ??
+          el.querySelector("message-content .markdown-main-panel") ??
+          el.querySelector("message-content .markdown") ??
+          el.querySelector("message-content");
+        if (bodyRoot && typeof bodyRoot.cloneNode === "function") {
+          const bodyClone = bodyRoot.cloneNode(true) as HTMLElement;
+          bodyClone.querySelectorAll?.(`${PREVIEW_DOM_NOISE_SEL}, ${MODEL_BODY_THOUGHT_NOISE_SEL}`).forEach((n) => n.remove());
+          const bodyClean = sanitizeTopicPreviewText(bodyClone.textContent ?? "", maxLen);
+          if (bodyClean) return bodyClean;
+        }
+      }
+      const clone = el.cloneNode(true) as HTMLElement;
+      clone.querySelectorAll?.(PREVIEW_DOM_NOISE_SEL).forEach((n) => n.remove());
+      const cleaned = sanitizeTopicPreviewText(clone.textContent ?? "", maxLen);
+      if (cleaned) return cleaned;
+    } catch {
+      /* fall through to string sanitizer */
+    }
+  }
+  return sanitizeTopicPreviewText(fallbackText, maxLen);
+}
+
 export function pickGoogleTopicTone(key: string): GoogleTopicTone {
   if (key === "home") return GOOGLE_TOPIC_PALETTE[0];
   const hash = [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -134,10 +246,37 @@ export default definePlugin({
   async start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     const maxRecent = () => Math.max(3, Number(ctx.settings.maxRecent) || 5);
+    const sanitizeEntriesInPlace = (list: Entry[]): boolean => {
+      let dirty = false;
+      for (const item of list) {
+        if (item.user) {
+          const cu = sanitizeTopicPreviewText(item.user, 72);
+          if (cu !== item.user) {
+            item.user = cu || undefined;
+            dirty = true;
+          }
+        }
+        if (item.model) {
+          const cm = sanitizeTopicPreviewText(item.model, 140);
+          if (cm !== item.model) {
+            item.model = cm || undefined;
+            dirty = true;
+          }
+        }
+      }
+      return dirty;
+    };
+
     let entries = await ctx.data.get<Entry[]>("recent", []);
+    if (sanitizeEntriesInPlace(entries)) {
+      void ctx.data.set("recent", entries);
+    }
     // Chats opened in other tabs count as recent too.
     ctx.on("data:changed", ({ key, value }: { key: string; value: Entry[] }) => {
-      if (key === "recentTopics:recent" && Array.isArray(value) && !panel) entries = value;
+      if (key === "recentTopics:recent" && Array.isArray(value) && !panel) {
+        sanitizeEntriesInPlace(value);
+        entries = value;
+      }
     });
     const save = () => ctx.data.set("recent", entries);
     const seenSidebarIds = new Set<string>();
@@ -165,9 +304,10 @@ export default definePlugin({
       const msgs = gemini.messages();
       const lastUser = msgs.findLastIndex((m) => m.role === "user");
       if (lastUser < 0) return;
+      const userMsg = msgs[lastUser];
       const reply = msgs.slice(lastUser + 1).find((m) => m.role === "model");
-      e.user = truncate(msgs[lastUser].text.replace(/\s+/g, " ").trim(), 72);
-      const model = reply ? preview(reply.text, 140) : "";
+      e.user = extractCleanMessagePreview(userMsg.el, userMsg.text, "user");
+      const model = reply ? extractCleanMessagePreview(reply.el, reply.text, "model") : "";
       if (model || !e.model) e.model = model;
       e.theme = gemini.theme();
     }
@@ -273,17 +413,183 @@ export default definePlugin({
         display: flex; align-items: center; gap: 6px;
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
       }
-      .ggpp-rt-dot {
-        flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--acc);
-        box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--acc-text, var(--acc)) 34%, transparent);
+      .ggpp-rt-status {
+        flex: none; display: inline-flex; align-items: center; justify-content: center;
+        width: 14px; height: 14px; line-height: 1;
+      }
+      .ggpp-rt-status[data-status="idle"] { display: none; }
+      .ggpp-rt-status svg { width: 13px; height: 13px; display: block; overflow: visible; }
+      .ggpp-rt-status[data-status="live"] { color: #1f1f1f; }
+      .ggpp-rt-overlay[data-theme="dark"] .ggpp-rt-status[data-status="live"] { color: #e8eaed; }
+      .ggpp-rt-status[data-status="live"] svg { animation: ggpp-rt-spin 0.85s linear infinite; }
+      .ggpp-rt-status[data-status="flag"] {
+        color: #d93025;
+        filter: drop-shadow(0 0 0.75px rgba(255, 255, 255, 0.7));
+      }
+      .ggpp-rt-overlay[data-theme="dark"] .ggpp-rt-status[data-status="flag"] {
+        color: #ff897d;
+        filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.65));
+      }
+      .ggpp-rt-status[data-status="error"] { color: #b3261e; }
+      .ggpp-rt-overlay[data-theme="dark"] .ggpp-rt-status[data-status="error"] { color: #fbbf24; }
+      .ggpp-rt-status-dot {
+        display: block; width: 8px; height: 8px; border-radius: 50%;
+        background: #1a73e8;
+        box-shadow: 0 0 0 1.5px rgba(26, 115, 232, 0.22);
+      }
+      .ggpp-rt-overlay[data-theme="dark"] .ggpp-rt-status-dot {
+        background: #8ab4f8;
+        box-shadow: 0 0 0 1.5px rgba(138, 180, 248, 0.28);
+      }
+      @keyframes ggpp-rt-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .ggpp-rt-status[data-status="live"] svg { animation: none; }
       }
       .ggpp-rt-card[aria-selected="true"] .ggpp-rt-title-text { color: var(--acc-text, var(--acc)); font-weight: 600; }
       .ggpp-rt-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ggpp-rt-none { padding: 16px 24px; color: var(--ggpp-fg-2); }
     `);
 
-    let panel: { overlay: HTMLElement; cards: HTMLElement[]; index: number; moved: boolean; origin: [number, number] | null } | null = null;
+    const SVG_NS = "http://www.w3.org/2000/svg";
+    const buildStatusGraphic = (status: TopicReplyStatus): Node | null => {
+      if (status === "idle") return null;
+      if (status === "done") {
+        return h("span", { class: "ggpp-rt-status-dot" });
+      }
+      const svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("viewBox", "0 0 16 16");
+      svg.setAttribute("aria-hidden", "true");
+      if (status === "live") {
+        const track = document.createElementNS(SVG_NS, "circle");
+        track.setAttribute("cx", "8");
+        track.setAttribute("cy", "8");
+        track.setAttribute("r", "5.75");
+        track.setAttribute("fill", "none");
+        track.setAttribute("stroke", "currentColor");
+        track.setAttribute("stroke-opacity", "0.24");
+        track.setAttribute("stroke-width", "2");
+        const arc = document.createElementNS(SVG_NS, "path");
+        arc.setAttribute("d", "M8 2.25A5.75 5.75 0 0 1 13.75 8");
+        arc.setAttribute("fill", "none");
+        arc.setAttribute("stroke", "currentColor");
+        arc.setAttribute("stroke-width", "2");
+        arc.setAttribute("stroke-linecap", "round");
+        svg.append(track, arc);
+        return svg;
+      }
+      if (status === "flag") {
+        const pole = document.createElementNS(SVG_NS, "path");
+        pole.setAttribute("d", "M3.5 2.2v11.6");
+        pole.setAttribute("fill", "none");
+        pole.setAttribute("stroke", "currentColor");
+        pole.setAttribute("stroke-width", "1.7");
+        pole.setAttribute("stroke-linecap", "round");
+        const banner = document.createElementNS(SVG_NS, "path");
+        banner.setAttribute("d", "M3.8 2.6h8.2l-1.95 2.85L12 8.3H3.8z");
+        banner.setAttribute("fill", "currentColor");
+        banner.setAttribute("stroke", "currentColor");
+        banner.setAttribute("stroke-width", "0.7");
+        banner.setAttribute("stroke-linejoin", "round");
+        svg.append(pole, banner);
+        return svg;
+      }
+      // status === "error"
+      const ring = document.createElementNS(SVG_NS, "circle");
+      ring.setAttribute("cx", "8");
+      ring.setAttribute("cy", "8");
+      ring.setAttribute("r", "6");
+      ring.setAttribute("fill", "none");
+      ring.setAttribute("stroke", "currentColor");
+      ring.setAttribute("stroke-width", "1.75");
+      const bang = document.createElementNS(SVG_NS, "path");
+      bang.setAttribute("d", "M8 4.8v3.6M8 11.1h.01");
+      bang.setAttribute("fill", "none");
+      bang.setAttribute("stroke", "currentColor");
+      bang.setAttribute("stroke-width", "1.9");
+      bang.setAttribute("stroke-linecap", "round");
+      svg.append(ring, bang);
+      return svg;
+    };
+
+    const STATUS_LABELS: Record<TopicReplyStatus, string> = {
+      live: "Replying…",
+      flag: "Waiting for your input",
+      error: "Ended with an error",
+      done: "New unread reply",
+      idle: "",
+    };
+
+    const applyStatusToBadge = (badge: HTMLElement, next: TopicReplyStatus) => {
+      if (badge.dataset.status === next) return;
+      badge.dataset.status = next;
+      const g = buildStatusGraphic(next);
+      if (g) badge.replaceChildren(g);
+      else badge.replaceChildren();
+      const label = STATUS_LABELS[next];
+      if (label) badge.setAttribute("title", label);
+      else badge.removeAttribute("title");
+    };
+
+    const resolveTopicStatus = (key: string): TopicReplyStatus => {
+      if (!key || key === "home") return "idle";
+      const cls = ctx.tryUse<ChatListStatusApi>("chatListStatus");
+      if (cls?.getResolvedStatus) {
+        return cls.getResolvedStatus(key);
+      }
+      // Fallback when ChatListStatus plugin is disabled by the user:
+      const normKey = normalizeConversationId(key);
+      if (!normKey) return "idle";
+      const activeKey = normalizeConversationId(gemini.route().conversationId);
+      if (activeKey && normKey === activeKey) {
+        const consent = document.querySelector<HTMLElement>(
+          "vega-consent-bubble, [data-testid*='consent-card' i], [data-test-id*='consent-card' i], [data-testid*='tool-confirmation' i], [data-test-id*='tool-confirmation' i]",
+        );
+        if (consent && isVisible(consent)) return "flag";
+        if (gemini.isGenerating()) return "live";
+      }
+      const row = findSidebarRowForConversation(
+        gemini.qa(gemini.SEL.conversationRow),
+        normKey,
+        gemini.SEL.conversationLink,
+      );
+      if (row) {
+        if (rowHasNativeGeneratingSpinner(row)) return "live";
+        if (rowHasNativeFlag(row)) return "flag";
+        if (!activeKey || normKey !== activeKey) {
+          if (rowHasNativeDot(row)) return "done";
+        }
+      }
+      return "idle";
+    };
+
+    let panel: {
+      overlay: HTMLElement;
+      cards: HTMLElement[];
+      keys: string[];
+      statuses: HTMLElement[];
+      pollTimer: ReturnType<typeof setInterval> | null;
+      index: number;
+      moved: boolean;
+      origin: [number, number] | null;
+    } | null = null;
     let ctrlDown = false;
+
+    const refreshOpenPanelStatuses = () => {
+      if (!panel) return;
+      for (let i = 0; i < panel.keys.length; i++) {
+        const badge = panel.statuses[i];
+        if (!badge) continue;
+        const st = resolveTopicStatus(panel.keys[i]);
+        applyStatusToBadge(badge, st);
+        panel.cards[i]?.setAttribute("data-reply-status", st);
+      }
+    };
+
+    ctx.on("chatListStatus:changed", refreshOpenPanelStatuses);
+    ctx.on("gemini:generating", refreshOpenPanelStatuses);
+    ctx.on("gemini:response-start", refreshOpenPanelStatuses);
+    ctx.on("gemini:response-end", refreshOpenPanelStatuses);
+    ctx.on("gemini:response-elsewhere", refreshOpenPanelStatuses);
 
     function select(i: number) {
       if (!panel || !panel.cards.length) return;
@@ -294,6 +600,7 @@ export default definePlugin({
 
     function close(commit: boolean) {
       if (!panel) return;
+      if (panel.pollTimer !== null) clearInterval(panel.pollTimer);
       const target = commit ? entries[panel.index] : undefined;
       panel.overlay.remove();
       panel = null;
@@ -308,23 +615,30 @@ export default definePlugin({
     function open(backwards: boolean) {
       record();
       syncWithSidebar();
+      if (sanitizeEntriesInPlace(entries)) void save();
       const shown = entries.filter((e) => e.key !== "home" || ctx.settings.includeHome);
       entries = shown;
       const uiTheme = gemini.theme();
       const tones = assignBalancedTopicTones(shown.map((e) => e.key));
+      const statuses: HTMLElement[] = [];
+      const keys = shown.map((e) => e.key);
       const cards = shown.map((e, i) => {
         const tone = tones[i] ?? pickGoogleTopicTone(e.key);
         const cardTheme = uiTheme;
         const isDarkPanel = uiTheme === "dark";
         const isDarkThumb = cardTheme === "dark";
         const labelText = e.key === "home" ? "New chat" : e.title || "Untitled";
+        const replyStatus = resolveTopicStatus(e.key);
+        const statusBadge = h("span", { class: "ggpp-rt-status", "aria-hidden": "true" });
+        applyStatusToBadge(statusBadge, replyStatus);
+        statuses.push(statusBadge);
         return h(
           "button",
           {
             class: "ggpp-rt-card",
             role: "option",
             type: "button",
-            dataset: { tone: tone.id },
+            dataset: { tone: tone.id, replyStatus },
             style: {
               "--acc": isDarkPanel ? tone.darkAccent : tone.lightAccent,
               "--acc-text": isDarkPanel ? tone.darkAccent : tone.lightTextAccent,
@@ -371,7 +685,7 @@ export default definePlugin({
           h(
             "div",
             { class: "ggpp-rt-title" },
-            h("span", { class: "ggpp-rt-dot", "aria-hidden": "true" }),
+            statusBadge,
             h("span", { class: "ggpp-rt-title-text" }, labelText),
           ),
         );
@@ -382,10 +696,11 @@ export default definePlugin({
         cards.length ? cards : h("div", { class: "ggpp-rt-none" }, "Open a few chats, then hold Ctrl+` to switch."),
       );
       const shell = h("div", { class: "ggpp-rt-shell" }, list);
-      const overlay = h("div", { class: "ggpp-rt-overlay" }, shell);
+      const overlay = h("div", { class: "ggpp-rt-overlay", dataset: { theme: uiTheme } }, shell);
       overlay.addEventListener("mousedown", (ev) => !shell.contains(ev.target as Node) && close(false));
       document.body.append(overlay);
-      panel = { overlay, cards, index: 0, moved: false, origin: null };
+      const pollTimer = setInterval(refreshOpenPanelStatuses, 350);
+      panel = { overlay, cards, keys, statuses, pollTimer, index: 0, moved: false, origin: null };
       select(backwards ? cards.length - 1 : Math.min(1, cards.length - 1));
     }
 

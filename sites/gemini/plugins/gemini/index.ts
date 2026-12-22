@@ -579,22 +579,107 @@ export function extractCleanUserNodeText(el: Element | null | undefined, extraRe
   return (clone.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
 }
 
+const READABLE_TEXT_NOISE_SEL =
+  "script, style, mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, .code-block-decoration, [data-suppress-highlight-to-ask], message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], [class*='ggpp-'], [id^='ggpp-'], [data-ggpp-own]";
+
+const READABLE_BLOCK_TAGS = new Set([
+  "ADDRESS",
+  "ARTICLE",
+  "ASIDE",
+  "BLOCKQUOTE",
+  "DIV",
+  "DL",
+  "DT",
+  "DD",
+  "FIELDSET",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "FORM",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEADER",
+  "HR",
+  "LI",
+  "MAIN",
+  "NAV",
+  "OL",
+  "P",
+  "PRE",
+  "SECTION",
+  "TABLE",
+  "TR",
+  "UL",
+]);
+
+function isHiddenForReadableText(node: Element): boolean {
+  if ((node as HTMLElement).hidden === true || node.hasAttribute?.("hidden")) return true;
+  const inlineStyle = node.getAttribute?.("style") ?? "";
+  if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(inlineStyle)) return true;
+  if (typeof getComputedStyle === "function" && (node as Node).isConnected) {
+    try {
+      const cs = getComputedStyle(node);
+      if (cs.display === "none" || cs.visibility === "hidden") return true;
+    } catch {
+      /* ignore non-DOM stubs */
+    }
+  }
+  return false;
+}
+
+function collectCleanVisibleText(root: Element): string {
+  let out = "";
+  const appendBreak = () => {
+    if (out && !out.endsWith("\n")) out += "\n";
+  };
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      out += node.textContent ?? "";
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const el = node as Element;
+    if (el !== root) {
+      if (el.matches?.(READABLE_TEXT_NOISE_SEL)) return;
+      if (isHiddenForReadableText(el)) return;
+    }
+    const tag = el.tagName?.toUpperCase?.() ?? "";
+    if (tag === "BR") {
+      out += "\n";
+      return;
+    }
+    const isBlock = el !== root && READABLE_BLOCK_TAGS.has(tag);
+    if (isBlock) appendBreak();
+    const kids = el.childNodes;
+    if (kids && typeof kids.length === "number") {
+      for (let i = 0; i < kids.length; i++) walk(kids[i]);
+    }
+    if (isBlock) appendBreak();
+  };
+  walk(root);
+  return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
 export function readableText(el: Element | null | undefined): string {
+  if (!el) return "";
+  const hasNoise =
+    typeof (el as ParentNode).querySelector === "function" &&
+    Boolean((el as ParentNode).querySelector(READABLE_TEXT_NOISE_SEL));
+  if (hasNoise && (el as Node).childNodes && (el as Node).childNodes.length > 0) {
+    return collectCleanVisibleText(el);
+  }
   const inner = (el as HTMLElement | null)?.innerText?.trim();
   if (inner) return inner;
-  const NOISE_SEL =
-    "script, style, mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, [class*='ggpp-'], [id^='ggpp-']";
-  if (
-    el &&
-    typeof el.cloneNode === "function" &&
-    typeof (el as ParentNode).querySelector === "function" &&
-    (el as ParentNode).querySelector(NOISE_SEL)
-  ) {
+  if (typeof el.cloneNode === "function" && hasNoise) {
     const clone = el.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll?.(NOISE_SEL).forEach((n) => n.remove());
+    clone.querySelectorAll?.(READABLE_TEXT_NOISE_SEL).forEach((n) => n.remove());
     return clone.textContent?.trim() ?? "";
   }
-  return el?.textContent?.trim() || "";
+  return el.textContent?.trim() || "";
 }
 
 /**

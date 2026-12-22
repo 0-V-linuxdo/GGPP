@@ -261,7 +261,17 @@ class FakeElement {
     };
   }
 
-  addEventListener() {}
+  private eventHandlers = new Map<string, Array<(e: any) => void>>();
+  addEventListener(type: string, fn: (e: any) => void) {
+    const list = this.eventHandlers.get(type) ?? [];
+    list.push(fn);
+    this.eventHandlers.set(type, list);
+  }
+  click() {
+    for (const fn of this.eventHandlers.get("click") ?? []) {
+      fn({ stopPropagation() {}, preventDefault() {} });
+    }
+  }
 
   get nextElementSibling(): FakeElement | null {
     if (!this.parentElement) return null;
@@ -423,6 +433,7 @@ describe("ResponseModel plugin with running subagents", () => {
     convId?: string | null;
     pickerLabel?: string;
     isGenerating?: () => boolean;
+    kernel?: { isEnabled?: (id: string) => boolean; values?: (id: string) => Record<string, unknown> };
     messages: () => Array<{ role: "user" | "model"; el: FakeElement }>;
     responses: () => FakeElement[];
   }) {
@@ -463,6 +474,7 @@ describe("ResponseModel plugin with running subagents", () => {
       settings: { showInline: true, showInMenu: true, format: "name" },
       css: () => {},
       use: (name: string) => (name === "gemini" ? geminiMock : menusMock),
+      tryUse: (name: string) => (name === "kernel" ? opts.kernel : undefined),
       on: (ev: string, fn: (...args: any[]) => void) => {
         const list = listeners.get(ev) ?? [];
         list.push(fn);
@@ -1100,6 +1112,8 @@ describe("ResponseModel plugin with running subagents", () => {
     expect(fb1?.classList.contains(FALLBACK_ACTION_BAR_CLASS)).toBe(true);
     expect(fb1?.getAttribute("data-ggpp-own")).toBe("1");
     expect(fb1?.matches(":is(message-actions, [data-testid='chat-response-action-bar'])")).toBe(false);
+    expect(fb1?.querySelector(".ggpp-fallback-dislike-btn")).not.toBeNull();
+    expect((fb1?.querySelector(".ggpp-fallback-like-btn") as any)?.hidden).toBe(true);
     expect(fb1?.querySelector(".ggpp-fallback-copy-btn")).not.toBeNull();
     expect(fb1?.querySelector(".ggpp-reply-model")?.textContent).toBe("4 Neon · High");
     // No foreign nodes injected inside <section data-test-id="model-response">
@@ -1496,5 +1510,59 @@ describe("ResponseModel plugin with running subagents", () => {
     expect(histInfo?.thinkingLevel).toBe("THINKING_LEVEL_STANDARD");
     expect(histInfo?.thinkingLevelLabel).toBe("低");
     expect(resolveModelLabel(histInfo, cat, "name", true)).toBe("4 Hydrogen · 低");
+  });
+
+  test("fallback action bar renders Thumbs Down (倒赞) before Copy, coordinates Thumbs Up visibility with ResponseMenuCleaner.likeAction, and toggles mutually-exclusive aria-pressed", () => {
+    const turnWrap = new FakeElement("div", { id: "turn_fb_votes" });
+    const resp = makeIslandResponse({ turnId: "r_7777888899990000", withActionBar: false });
+    resp.setAttribute("data-turn-status", "settled");
+    turnWrap.append(resp);
+
+    let rmcEnabled = true;
+    let likeAction = "menu";
+    const { emit } = bootPlugin({
+      isGenerating: () => false,
+      kernel: {
+        isEnabled: (id) => (id === "responseMenuCleaner" ? rmcEnabled : true),
+        values: (id) => (id === "responseMenuCleaner" ? { likeAction } : {}),
+      },
+      messages: () => [{ role: "model", el: resp }],
+      responses: () => [resp],
+    });
+
+    const fb = resp.nextElementSibling!;
+    expect(fb).not.toBeNull();
+    const likeBtn = fb.querySelector(".ggpp-fallback-like-btn") as any;
+    const dislikeBtn = fb.querySelector(".ggpp-fallback-dislike-btn") as any;
+    const copyBtn = fb.querySelector(".ggpp-fallback-copy-btn") as any;
+    expect(likeBtn).not.toBeNull();
+    expect(dislikeBtn).not.toBeNull();
+    expect(copyBtn).not.toBeNull();
+
+    // Order is strictly: [Like] [Dislike (倒赞)] [Copy]
+    const kids = Array.from(fb.children);
+    expect(kids.indexOf(likeBtn)).toBeLessThan(kids.indexOf(dislikeBtn));
+    expect(kids.indexOf(dislikeBtn)).toBeLessThan(kids.indexOf(copyBtn));
+
+    // Default ResponseMenuCleaner likeAction === "menu": Like hidden inline, Dislike (倒赞) visible inline!
+    expect(likeBtn.hidden).toBe(true);
+    expect(Boolean(dislikeBtn.hidden)).toBe(false);
+
+    // Switching ResponseMenuCleaner likeAction -> "keep" reveals Like inline live!
+    likeAction = "keep";
+    emit("settings:responseMenuCleaner", { likeAction: "keep" });
+    expect(likeBtn.hidden).toBe(false);
+
+    // Mutually-exclusive feedback toggle state
+    dislikeBtn.click();
+    expect(dislikeBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(likeBtn.getAttribute("aria-pressed")).toBe("false");
+
+    likeBtn.click();
+    expect(likeBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(dislikeBtn.getAttribute("aria-pressed")).toBe("false");
+
+    likeBtn.click();
+    expect(likeBtn.getAttribute("aria-pressed")).toBe("false");
   });
 });

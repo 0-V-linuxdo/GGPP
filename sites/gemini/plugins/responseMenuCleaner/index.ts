@@ -49,11 +49,11 @@ const CSS = `
 .ggpp-rmc-hidden:not(.ggpp-native-item):not(.ggpp-rmc-moved-item),
 .ggpp-rmc-hidden.ggpp-native-sep,
 .ggpp-rmc-moved-inline,
-.ggpp-rmc-empty-trigger,
+.ggpp-rmc-empty-trigger:not([aria-expanded="true"]),
 :is([role="menu"], .mat-mdc-menu-content, gem-menu) > :is(div, li):not([role^="menuitem"]):not(.ggpp-native-item):not(.ggpp-rmc-moved-item):has(> .ggpp-rmc-hidden):not(:has(> :not(.ggpp-rmc-hidden))),
 :is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):not(:has(button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn)):has(> .ggpp-rmc-moved-inline:only-child),
-:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):not(:has(button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn)):has(> .ggpp-rmc-empty-trigger:only-child),
-[data-testid="response-more-menu"]:has(.ggpp-rmc-empty-trigger) {
+:is([data-testid="chat-response-action-bar"], message-actions) :is(div, span):not([data-testid="chat-response-action-bar"] > div):not(.buttons-container-v2):not(.actions-container-v2):not(.response-actions):not(:has(button:not(.ggpp-rmc-moved-inline):not(.ggpp-rmc-empty-trigger), .ggpp-reply-model, .ggpp-star-btn)):has(> .ggpp-rmc-empty-trigger:not([aria-expanded="true"]):only-child),
+[data-testid="response-more-menu"]:has(.ggpp-rmc-empty-trigger:not([aria-expanded="true"])) {
   display: none !important;
 }
 .ggpp-rmc-empty-panel {

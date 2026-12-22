@@ -45,7 +45,8 @@ export function countNativeActionControls(
     const cls = btn?.getAttribute?.("class") ?? "";
     if (
       btn?.classList?.contains?.("ggpp-star-btn") ||
-      /\bggpp-(?:star-btn|fallback-copy-btn|rmc-empty-trigger)\b/.test(cls)
+      (btn as { hasAttribute?(k: string): boolean } | null)?.hasAttribute?.("data-ggpp-own") ||
+      /\bggpp-(?:star-btn|fallback-(?:copy|like|dislike|feedback)-btn|rmc-empty-trigger)\b/.test(cls)
     ) {
       continue;
     }
@@ -318,7 +319,8 @@ export default definePlugin({
         pointer-events: auto !important;
       }
       user-query .ggpp-star-btn, [data-test-id="user-query"] .ggpp-star-btn, [data-testid="user-query"] .ggpp-star-btn { opacity: 0; pointer-events: none; }
-      user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, :is([data-test-id="user-query"], [data-testid="user-query"]):hover [data-testid="user-turn-actions"] .ggpp-star-btn, :is([data-test-id="user-query"], [data-testid="user-query"]):focus-within [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; }
+      :is([data-test-id="user-query"], [data-testid="user-query"]):not(:has(textarea, [contenteditable="true"])):is(:hover, :focus-within, :has([aria-expanded="true"])) [data-testid="user-turn-actions"]:not([hidden]) { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
+      user-query:hover .luminous-actions-container .ggpp-star-btn, user-query:focus-within .luminous-actions-container .ggpp-star-btn, user-query:hover .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, user-query:focus-within .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, :is([data-test-id="user-query"], [data-testid="user-query"]):is(:hover, :focus-within, :has([aria-expanded="true"])) [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; }
       @media (hover: none) { user-query .luminous-actions-container .ggpp-star-btn, user-query .query-content-actions:not(:has(.luminous-actions-container)) .ggpp-star-btn, :is([data-test-id="user-query"], [data-testid="user-query"]) [data-testid="user-turn-actions"] .ggpp-star-btn { opacity: 1; pointer-events: auto; } }
       .ggpp-star-btn:hover, .ggpp-star-btn:focus-visible { color: var(--gem-sys-color--on-surface, var(--ggpp-fg, currentColor)); background: var(--ggpp-hover, rgb(127 127 127 / 14%)); }
       .ggpp-star-btn[aria-pressed="true"] { color: ${ORANGE}; background: color-mix(in srgb, ${ORANGE} 14%, transparent); }

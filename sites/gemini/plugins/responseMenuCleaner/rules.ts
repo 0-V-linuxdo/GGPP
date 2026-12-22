@@ -147,10 +147,14 @@ export const LIKE_BUTTON_SEL = [
   "[data-testid='response-thumbs-up-button']",
   "[data-test-id*='good-response' i]",
   "button[aria-label*='Good response' i]",
-  "button[aria-label*='喜欢']",
-  "button[aria-label*='喜歡']",
-  "button[aria-label*='赞']",
-  "button[aria-label*='讚']",
+  "button[aria-label*='喜欢']:not([aria-label*='不喜欢'])",
+  "button[aria-label*='喜歡']:not([aria-label*='不喜歡'])",
+  "button[aria-label='赞']",
+  "button[aria-label='点赞']",
+  "button[aria-label='讚']",
+  "button[aria-label='點讚']",
+  "button[aria-label='答得好']",
+  "button[aria-label='好回答']",
 ].join(", ");
 
 export const STAR_BUTTON_SEL = "button.ggpp-star-btn, .ggpp-star-btn";
@@ -567,14 +571,19 @@ export function findOrphanedDividers<T extends ElementLike>(
 export function isLikeButton(el: ElementLike | null | undefined): boolean {
   if (!el) return false;
   const tag = (el.tagName ?? "").toLowerCase();
+  if (tag === "thumb-down-button") return false;
   if (tag === "thumb-up-button") return true;
   const cls = typeof el.className === "string" ? el.className : "";
+  if (/\bthumb-down-button\b/i.test(cls)) return false;
   if (/\bthumb-up-button\b/i.test(cls)) return true;
   const testId = extractTestId(el);
-  if (/thumb[-_]?up|good[-_]?response/i.test(testId)) return true;
-  const aria = `${el.getAttribute?.("aria-label") ?? ""} ${el.getAttribute?.("mattooltip") ?? ""}`.trim();
-  if (aria && LIKE_LABEL_RE.test(aria)) return true;
+  if (/thumb[s]?[-_]?down|bad[-_]?response|dislike/i.test(testId)) return false;
+  if (/thumb[s]?[-_]?up|good[-_]?response/i.test(testId)) return true;
   const fontIcon = extractFontIcon(el);
+  if (fontIcon && /thumb_down/i.test(fontIcon)) return false;
+  const aria = `${el.getAttribute?.("aria-label") ?? ""} ${el.getAttribute?.("mattooltip") ?? ""}`.trim();
+  if (aria && /(?:bad response|dislike|倒[赞讚]|不[赞讚]|不喜[欢歡]|有待加[强強]|回[应應复覆]不好|差[评評])/i.test(aria)) return false;
+  if (aria && LIKE_LABEL_RE.test(aria)) return true;
   if (fontIcon && LIKE_ICON_NAMES.has(fontIcon)) return true;
   return false;
 }

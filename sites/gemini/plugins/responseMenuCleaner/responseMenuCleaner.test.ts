@@ -512,6 +512,20 @@ describe("responseMenuCleaner Like & Star move-to-menu helpers", () => {
     expect(resolveClickableTarget(likeWrapper)).toBe(innerLikeBtn);
     expect(isLikeButtonActive(likeWrapper)).toBe(false);
 
+    // Thumbs-down / Bad response buttons across zh-CN, zh-TW, and English must NEVER match isLikeButton or findLikeButton!
+    for (const bad of [
+      makeNode("button", {
+        attrs: { "aria-label": "Bad response" },
+        children: [makeNode("span", { attrs: { fonticon: "thumb_down" } })],
+      }),
+      makeNode("button", { attrs: { "aria-label": "回应不好" } }),
+      makeNode("button", { attrs: { "aria-label": "不喜欢" } }),
+      makeNode("button", { attrs: { "aria-label": "有待加強" } }),
+      makeNode("button", { className: "ggpp-fallback-dislike-btn", attrs: { "aria-label": "回应不好" } }),
+    ]) {
+      expect(isLikeButton(bad)).toBe(false);
+    }
+
     innerLikeBtn.setAttribute("aria-pressed", "true");
     expect(isLikeButtonActive(likeWrapper)).toBe(true);
 

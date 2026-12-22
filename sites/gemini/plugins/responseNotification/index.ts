@@ -14,6 +14,7 @@ import {
   sameConversationId,
 } from "../gemini/generationState";
 import type { UiApi } from "../ui";
+import { sanitizeTopicPreviewText } from "../recentTopics";
 
 /** A chime and/or a system notification when Gemini finishes a reply. */
 
@@ -38,6 +39,13 @@ export default definePlugin({
     },
     volume: { type: "number", label: "Volume", default: 50, min: 0, max: 100, slider: true, unit: "%", showIf: (v) => !!v.sound },
     browserNotification: { type: "boolean", label: "System notification", description: "Show a browser notification.", default: true },
+    requireInteraction: {
+      type: "boolean",
+      label: "Keep until dismissed",
+      description: "Keep system notifications open until clicked or dismissed (where supported by browser/OS).",
+      default: false,
+      showIf: (v) => !!v.browserNotification,
+    },
     onlyWhenHidden: { type: "boolean", label: "Only when hidden", description: "Only notify when the tab is in the background.", default: true },
   },
   start(ctx) {
@@ -122,14 +130,20 @@ export default definePlugin({
         : lang.startsWith("zh")
           ? "回复已完成。"
           : "Response complete.";
-      const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId ?? "new";
+      const cleanCid = normalizeConversationId(e.conversationId);
+      const normCid = cleanCid ?? e.conversationId ?? "new";
+      const cleanBody = sanitizeTopicPreviewText(e.text ?? "", 140) || preview(e.text ?? "", 140) || fallbackBody;
       const n = new Notification(e.title && e.title !== "Gemini" ? e.title : "Gemini", {
-        body: preview(e.text ?? "", 140) || fallbackBody,
+        body: cleanBody,
         icon: "https://www.gstatic.com/lamda/images/gemini_sparkle_4g_512_lt_f94943af3be039176192d.png",
         tag: `ggpp-${normCid}`,
+        ...(ctx.settings.requireInteraction ? { requireInteraction: true } : {}),
       });
       n.onclick = () => {
         window.focus();
+        if (cleanCid && !sameConversationId(cleanCid, gemini.route().conversationId)) {
+          gemini.navigate(`${gemini.newChatUrl()}/${cleanCid}`);
+        }
         n.close();
       };
     }

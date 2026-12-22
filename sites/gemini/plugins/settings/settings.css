@@ -259,12 +259,33 @@
 }
 .ggpp-sidenav-settings:hover { background: rgb(127 127 127 / 14%); }
 .ggpp-sidenav-settings:focus-visible { outline: 2px solid #0b57d0; outline-offset: 2px; }
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has([data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) .ggpp-sidenav-settings {
+  width: 36px;
+  height: 36px;
+}
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has([data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) nav:has(+ div :is([data-test-id="settings-and-help-button"], [data-testid="settings-and-help-button"], .ggpp-sidenav-settings)) {
+  padding-bottom: 0 !important;
+}
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has([data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) nav:has(+ div :is([data-test-id="settings-and-help-button"], [data-testid="settings-and-help-button"], .ggpp-sidenav-settings)) .base-ui-disable-scrollbar {
+  --lumi-scroll-scrim-size: 8px !important;
+}
+:is([data-sidenav-island-root], [data-test-id="side-nav"], [data-testid="side-nav"], bard-sidenav):not([data-collapsed="true"]):not([data-ggpp-sidenav-collapsed="1"]):not(:has([data-collapsed="true"], [data-ggpp-sidenav-collapsed="1"])) nav + div:has(:is([data-test-id="settings-and-help-button"], [data-testid="settings-and-help-button"], .ggpp-sidenav-settings)) {
+  padding-top: 2px !important;
+  padding-bottom: 6px !important;
+  min-height: 0 !important;
+}
 .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { display: inline-flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 2px; }
 [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings),
+bard-sidenav[data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings),
+[data-test-id="side-nav"][data-collapsed="true"] .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings),
 side-navigation-content[data-ggpp-sidenav-collapsed="1"] .mavatar-settings-button-wrapper:has(.ggpp-sidenav-settings) { flex-direction: column; gap: 2px; }
 side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings,
+bard-sidenav[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings,
+[data-test-id="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings,
 [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings { width: 32px; height: 32px; }
 side-navigation-content[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark,
+bard-sidenav[data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark,
+[data-test-id="side-nav"][data-collapsed="true"] .ggpp-sidenav-settings .ggpp-brand-mark,
 [data-sidenav-island-root][data-ggpp-sidenav-collapsed="1"] .ggpp-sidenav-settings .ggpp-brand-mark { width: 16px; height: 16px; }
 /* Prevent 1px unmasked text bleed past Gemini's sticky sidebar fade gradients at fractional DPR (e.g. Firefox). */
 [data-sidenav-island-root] .bottom-gradient,

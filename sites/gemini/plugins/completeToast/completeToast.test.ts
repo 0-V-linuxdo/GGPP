@@ -400,4 +400,180 @@ console.log(JSON.stringify({
     expect(out.countAfterEndSpinning).toBe(0);
     expect(out.countAfterSpinnerCleared).toBe(1);
   });
+
+  test("defaults to persistent keepUntilDismissed=true, stacks multiple background chats without evicting, normalizes c_ jump URLs, and closes individually on manual × or route jump", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.COMPLETE_TOAST_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: () => ["M0 0"] }),
+}));
+
+class FakeNode {}
+globalThis.Node = FakeNode;
+function makeEl(tag, attrs = {}, children = []) {
+  const handlers = new Map();
+  const el = Object.assign(new FakeNode(), {
+    tagName: tag.toUpperCase(),
+    className: attrs.class || "",
+    textContent: "",
+    children: [],
+    parentElement: null,
+    isConnected: false,
+    attrs: { ...attrs },
+    addEventListener(ev, fn) {
+      const list = handlers.get(ev) || [];
+      list.push(fn);
+      handlers.set(ev, list);
+    },
+    click() {
+      for (const fn of handlers.get("click") || []) fn({ stopPropagation() {}, preventDefault() {} });
+    },
+    setAttribute(k, v) { el.attrs[k] = v; if (k === "class") el.className = v; },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    closest() { return null; },
+    prepend(...nodes) {
+      for (const n of nodes.reverse()) {
+        if (n && typeof n !== "string") { n.parentElement = el; n.isConnected = true; el.children.unshift(n); }
+      }
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (typeof n === "string") el.textContent += n;
+        else if (n) { n.parentElement = el; n.isConnected = true; el.children.push(n); }
+      }
+    },
+    remove() {
+      el.isConnected = false;
+      if (el.parentElement) {
+        el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
+        el.parentElement = null;
+      }
+    },
+    querySelector(sel) {
+      const cls = sel.startsWith(".") ? sel.slice(1) : "";
+      for (const c of el.children) {
+        if (cls && c.className.split(/\s+/).includes(cls)) return c;
+        const found = c.querySelector?.(sel);
+        if (found) return found;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      const cls = sel.startsWith(".") ? sel.slice(1) : "";
+      const out = [];
+      const walk = (node) => {
+        for (const c of node.children || []) {
+          if (cls && c.className.split(/\s+/).includes(cls)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(el);
+      return out;
+    },
+  });
+  el.append(...children);
+  return el;
+}
+
+const body = makeEl("body");
+globalThis.document = {
+  hidden: false,
+  documentElement: { lang: "zh-CN" },
+  body,
+  addEventListener() {},
+  createElement(tag) { return makeEl(tag); },
+  createElementNS(_ns, tag) { return makeEl(tag); },
+  createTextNode(t) { return String(t); },
+};
+globalThis.window = { setTimeout, clearTimeout };
+
+let routeId = "active00001111";
+const navigated = [];
+const listeners = new Map();
+const gemini = {
+  SEL: { conversationRow: ".row", conversationLink: "a" },
+  route: () => ({ conversationId: routeId }),
+  isGenerating: () => false,
+  newChatUrl: () => "https://gemini.google.com/app",
+  navigate(url) { navigated.push(url); },
+  qa: () => [],
+};
+
+const mod = await import(pathToFileURL(target).href);
+const defaultPersistent = mod.default.settings.keepUntilDismissed.default;
+
+const ctx = {
+  settings: { keepUntilDismissed: defaultPersistent, duration: 1, showPreview: true, whenHidden: true },
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+mod.default.start(ctx);
+
+// Chat A and Chat B finish in background -> BOTH stack without evicting Chat A!
+listeners.get("gemini:response-elsewhere")({
+  conversationId: "c_aaaa111122223333",
+  title: "Chat A",
+  hidden: false,
+  responseId: "r_a1",
+});
+listeners.get("gemini:response-elsewhere")({
+  conversationId: "c_bbbb444455556666",
+  title: "Chat B",
+  hidden: false,
+  responseId: "r_b1",
+});
+const stack = body.querySelector(".ggpp-ct-stack");
+const stackedCount = stack ? stack.querySelectorAll(".ggpp-ct").length : 0;
+const hasClearAll = Boolean(stack?.querySelector(".ggpp-ct-clear-btn"));
+
+// Click Chat A main button -> jumps to normalized /app/aaaa111122223333 (no c_ prefix) and closes only Chat A!
+const cardsBefore = stack.querySelectorAll(".ggpp-ct");
+cardsBefore[0].querySelector(".ggpp-ct-main").click();
+const countAfterClickJump = stack.querySelectorAll(".ggpp-ct").length;
+
+// Navigating via route to Chat B -> closes Chat B and removes stack cleanly!
+routeId = "bbbb444455556666";
+listeners.get("gemini:route")();
+const bodyChildrenAfterRoute = body.children.length;
+
+console.log(JSON.stringify({
+  defaultPersistent,
+  stackedCount,
+  hasClearAll,
+  navigated,
+  countAfterClickJump,
+  bodyChildrenAfterRoute,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, COMPLETE_TOAST_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.defaultPersistent).toBe(true);
+    expect(out.stackedCount).toBe(2);
+    expect(out.hasClearAll).toBe(true);
+    expect(out.navigated).toEqual(["https://gemini.google.com/app/aaaa111122223333"]);
+    expect(out.countAfterClickJump).toBe(1);
+    expect(out.bodyChildrenAfterRoute).toBe(0);
+  });
 });

@@ -12,7 +12,13 @@ import { shouldHideChatListStatus } from "../gemini/taskLayout";
 
 /** Status marks on side panel chats: replying, finished while you were away, or error. */
 
-type Status = "live" | "done" | "error";
+export type ChatStatus = "live" | "done" | "error";
+type Status = ChatStatus;
+
+export interface ChatListStatusApi {
+  /** Return the resolved status for a conversation (`live`, `flag`, `error`, `done`, or `idle`). */
+  getResolvedStatus(conversationId: string | null | undefined): "live" | "flag" | "error" | "done" | "idle";
+}
 
 /** Native sidenav generating indicators; skip our mark when one is actually visible. */
 export const NATIVE_SIDEBAR_SPINNER_SEL = [
@@ -559,10 +565,14 @@ export default definePlugin({
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 32px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 30px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 52px; }
-      ${gemini.SEL.conversationRow}:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }
+      ${gemini.SEL.conversationRow}:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu']):is(:hover, :focus-within, :has([aria-expanded='true'])) > .ggpp-cls { display: none !important; }
+      :where([data-test-id='conversation'], [data-testid='conversation'], :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) div:has(> [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu'])):not([data-pending='true']):not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true'])):is(:hover, :focus-within, :has([aria-expanded='true'])) :where([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']):not([hidden]) { opacity: 0.78 !important; visibility: visible !important; pointer-events: auto !important; }
+      :where([data-test-id='conversation'], [data-testid='conversation'], :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) div:has(> [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu'])):not([data-pending='true']):not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true'])) :where([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']):not([hidden]):is(:hover, :focus-visible, [aria-expanded='true']) { opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; }
+      :where([data-test-id='conversation'], [data-testid='conversation'], :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) div:has(> [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu'])):not([data-pending='true']):not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true'])):has(:where([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], [style*='--x-width'] > button[aria-haspopup='menu']):not([hidden])):is(:hover, :focus-within, :has([aria-expanded='true'])) :where([style*='--x-insetInlineEnd'], [style*='--x-width']) > [aria-hidden='true']:not(button):not(:has(button)) { opacity: 0 !important; pointer-events: none !important; }
+      :is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1']):not([data-ggpp-never='1']):not([data-ggpp-never='2']):not([data-ggpp-never='3']):not([data-ggpp-never='4']) :where([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']) { opacity: 0 !important; pointer-events: none !important; }
       [data-ggpp-cls-active="1"]:has(circular-progress, [role='progressbar'], mat-progress-spinner, mat-spinner, [aria-busy='true'], [data-test-id*='spinner' i], [data-testid*='spinner' i], [data-test-id*='loading' i], [data-testid*='loading' i], [data-test-id*='progress' i], [data-testid*='progress' i], [data-mat-icon-name='progress_activity']:not(.ggpp-cls-icon), [fonticon='progress_activity']:not(.ggpp-cls-icon)) .ggpp-cls { display: none !important; }
-      [data-ggpp-cls-active="1"]:has([data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls:not([data-s="live"]) { display: none !important; }
-      [data-ggpp-cls-live="1"] :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) { display: none !important; }
+      [data-ggpp-cls-active="1"]:has([data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i]:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='旗']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [aria-label*='未讀']:not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']), [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)) .ggpp-cls:not([data-s="live"]) { display: none !important; }
+      [data-ggpp-cls-live="1"] :is([data-ggpp-cls-stale-flag="1"], [data-mat-icon-name='flag'], [data-mat-icon-name='outlined_flag'], [fonticon='flag'], [fonticon='outlined_flag'], [data-test-id*='flag' i], [data-testid*='flag' i], [aria-label*='flag' i], [aria-label*='旗'], [class*='unread' i]:not(.ggpp-cls), [data-test-id*='unread' i], [data-testid*='unread' i], [aria-label*='未读'], [aria-label*='未讀'], [class*='status-dot' i]:not(.ggpp-cls), [class*='unread-dot' i]:not(.ggpp-cls), [class*='notification-dot' i]:not(.ggpp-cls), [class*='indicator-dot' i]:not(.ggpp-cls)):not([data-test-id='actions-menu-button']):not([data-testid='actions-menu-button']):not([aria-haspopup='menu']):not(:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'])):not([data-test-id='conversation-title']):not([data-testid='conversation-title']):not(a) { display: none !important; }
     `);
 
     const createNativeProgressIcon = () => {
@@ -588,10 +598,68 @@ export default definePlugin({
       return k ? status.get(k) : undefined;
     };
     const relayTrackedLive = new Set<string>();
+    const seenFlags = new Set<string>();
     const staticChromeCache = new WeakMap<Element, { status: Status; sig: string; hide: boolean }>();
     const rowFiberEnvCache = new WeakMap<object, any>();
+    let lastRelayEnv: any = null;
 
-    const readIslandRowRelayState = (row: Element): "running" | "waiting" | "failed" | "idle" | null => {
+    const classifyRelayConversationRecord = (
+      rec: any,
+      source?: any,
+      isPendingProp = false,
+    ): "running" | "waiting" | "failed" | "unread" | "idle" | null => {
+      if (!rec || typeof rec !== "object") return isPendingProp ? "running" : null;
+      const state = rec.conversationState ?? rec.clientConversationState;
+      if (rec.clientIsPending === true || state === "CLIENT_CONVERSATION_STATE_RUNNING") {
+        return "running";
+      }
+      if (state === "CLIENT_CONVERSATION_STATE_WAITING_FOR_USER") {
+        return "waiting";
+      }
+      if (state === "CLIENT_CONVERSATION_STATE_FAILED") {
+        return "failed";
+      }
+      if (isPendingProp) return "running";
+      if (rec.isUnread === true || rec.unread === true || rec.hasUnreadReply === true) {
+        return "unread";
+      }
+      const uMeta = rec.unreadMetadata;
+      const uRec =
+        uMeta && typeof uMeta === "object" && typeof uMeta.__ref === "string" && source
+          ? source.get?.(uMeta.__ref)
+          : uMeta;
+      if (
+        uRec &&
+        typeof uRec === "object" &&
+        (uRec.isUnread === true ||
+          uRec.unread === true ||
+          uRec.hasUnread === true ||
+          (typeof uRec.unreadCount === "number" && uRec.unreadCount > 0))
+      ) {
+        return "unread";
+      }
+      return "idle";
+    };
+
+    const readRelayConversationStateById = (
+      normId: string,
+    ): "running" | "waiting" | "failed" | "unread" | "idle" | null => {
+      if (!normId || !lastRelayEnv) return null;
+      try {
+        const source = lastRelayEnv.getStore?.()?.getSource?.();
+        if (!source || typeof source.get !== "function") return null;
+        const rec =
+          source.get(`client:assistant_lamda_ClientConversation:c_${normId}`) ??
+          source.get(`client:assistant_lamda_ClientConversation:${normId}`) ??
+          source.get(`c_${normId}`) ??
+          source.get(normId);
+        return rec ? classifyRelayConversationRecord(rec, source, false) : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const readIslandRowRelayState = (row: Element): "running" | "waiting" | "failed" | "unread" | "idle" | null => {
       try {
         const target: any = (row as any).wrappedJSObject ?? row;
         let fiber: any = null;
@@ -641,26 +709,39 @@ export default definePlugin({
               }
             }
           }
+          if (!relayEnv && cur.memoizedState && typeof cur.memoizedState === "object") {
+            let hook = cur.memoizedState;
+            let hGuard = 0;
+            while (hook && hGuard < 32) {
+              const ms = hook.memoizedState;
+              if (ms && typeof ms === "object") {
+                if (typeof ms.getStore === "function") {
+                  relayEnv = ms;
+                  break;
+                }
+                if (Array.isArray(ms) && ms[0] && typeof ms[0].getStore === "function") {
+                  relayEnv = ms[0];
+                  break;
+                }
+              }
+              hook = hook.next;
+              hGuard++;
+            }
+          }
           if (convRefId && relayEnv) break;
           cur = cur.return;
           depth++;
         }
         if (relayEnv) {
+          lastRelayEnv = relayEnv;
           for (const f of visited) rowFiberEnvCache.set(f, relayEnv);
         }
-        if (relayEnv && convRefId) {
-          const rec = relayEnv.getStore?.()?.getSource?.()?.get?.(convRefId);
+        const env = relayEnv ?? lastRelayEnv;
+        if (env && convRefId) {
+          const source = env.getStore?.()?.getSource?.();
+          const rec = source?.get?.(convRefId);
           if (rec && typeof rec === "object") {
-            if (rec.clientIsPending === true || rec.conversationState === "CLIENT_CONVERSATION_STATE_RUNNING") {
-              return "running";
-            }
-            if (rec.conversationState === "CLIENT_CONVERSATION_STATE_WAITING_FOR_USER") {
-              return "waiting";
-            }
-            if (rec.conversationState === "CLIENT_CONVERSATION_STATE_FAILED") {
-              return "failed";
-            }
-            return isPendingProp ? "running" : "idle";
+            return classifyRelayConversationRecord(rec, source, isPendingProp);
           }
         }
         return isPendingProp ? "running" : null;
@@ -705,6 +786,9 @@ export default definePlugin({
         const id = idOf(row);
         let s = id ? status.get(id) : undefined;
         if (id && id === activeConvKey) {
+          const fgRelay = readIslandRowRelayState(row);
+          if (fgRelay === "waiting" || (!activeIsGenerating && rowHasNativeFlag(row))) seenFlags.add(id);
+          else seenFlags.delete(id);
           if (activeIsGenerating && s !== "live") {
             status.set(id, "live");
             s = "live";
@@ -720,6 +804,9 @@ export default definePlugin({
           const relayState = readIslandRowRelayState(row);
           const hasNativeSpinner = rowHasNativeGeneratingSpinner(row);
           const hasNativeDot = !hasNativeSpinner && rowHasNativeDot(row);
+          const hasFlag = relayState === "waiting" || (!hasNativeSpinner && s !== "live" && rowHasNativeFlag(row));
+          if (hasFlag) seenFlags.add(id);
+          else seenFlags.delete(id);
           if (hasNativeDot && s === "live") {
             // Gemini already rendered a native unread/completed dot without a native spinner:
             // reconcile stale live state immediately so GG++ never wraps a spinner around the dot.
@@ -738,8 +825,9 @@ export default definePlugin({
             // Background chat paused on a tool consent prompt: yield immediately to Gemini's red flag.
             relayTrackedLive.delete(id);
             status.delete(id);
+            seenFlags.add(id);
             s = undefined;
-          } else if (s === "live" && relayState === "idle" && !hasNativeSpinner) {
+          } else if (s === "live" && (relayState === "idle" || relayState === "unread") && !hasNativeSpinner) {
             relayTrackedLive.delete(id);
             status.set(id, "done");
             s = "done";
@@ -833,10 +921,77 @@ export default definePlugin({
     const set = (id: string | null | undefined, s: Status | null) => {
       const k = normalizeConversationId(id);
       if (!k) return;
+      const prev = status.get(k);
       if (s) status.set(k, s);
       else status.delete(k);
       paint();
+      if (prev !== (s ?? undefined)) {
+        if (s === "live" || s === "done" || s === "error") seenFlags.delete(k);
+        ctx.emit?.("chatListStatus:changed", { conversationId: k, status: s });
+      }
     };
+
+    const hasForegroundPendingConsent = (): boolean => {
+      if (typeof document === "undefined") return false;
+      try {
+        const cards = document.querySelectorAll<HTMLElement>(
+          "vega-consent-bubble, [data-testid*='consent-card' i], [data-test-id*='consent-card' i], [data-testid*='tool-confirmation' i], [data-test-id*='tool-confirmation' i]",
+        );
+        for (const card of cards) {
+          if (isVisible(card)) return true;
+        }
+      } catch {
+        /* ignore */
+      }
+      return false;
+    };
+
+    const getResolvedStatus = (rawId: string | null | undefined): "live" | "flag" | "error" | "done" | "idle" => {
+      const k = normalizeConversationId(rawId);
+      if (!k || k === "home") return "idle";
+      const activeKey = normalizeConversationId(gemini.route().conversationId);
+      const tracked = status.get(k);
+      const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), k, gemini.SEL.conversationLink);
+      const relayState = (row ? readIslandRowRelayState(row) : null) ?? readRelayConversationStateById(k);
+
+      if (activeKey && k === activeKey) {
+        if (hasForegroundPendingConsent()) return "flag";
+        if (gemini.isGenerating() || relayState === "running" || (row && rowHasNativeGeneratingSpinner(row))) {
+          return "live";
+        }
+        if (relayState === "waiting" || (row && rowHasNativeFlag(row))) {
+          seenFlags.add(k);
+          return "flag";
+        }
+        seenFlags.delete(k);
+        if (tracked === "error" || relayState === "failed") return "error";
+        return "idle";
+      }
+
+      if (relayState === "waiting") {
+        seenFlags.add(k);
+        return "flag";
+      }
+      if (relayState === "running" || (row && rowHasNativeGeneratingSpinner(row)) || tracked === "live") {
+        seenFlags.delete(k);
+        return "live";
+      }
+      if (row) {
+        if (rowHasNativeFlag(row)) {
+          seenFlags.add(k);
+          return "flag";
+        }
+        seenFlags.delete(k);
+        if (tracked === "error" || relayState === "failed") return "error";
+        if (tracked === "done" || relayState === "unread" || rowHasNativeDot(row)) return "done";
+        return "idle";
+      }
+      if (seenFlags.has(k)) return "flag";
+      if (tracked === "error" || relayState === "failed") return "error";
+      if (tracked === "done" || relayState === "unread") return "done";
+      return "idle";
+    };
+    ctx.provide?.("chatListStatus", { getResolvedStatus } satisfies ChatListStatusApi);
 
     let pendingNewLive = false;
     ctx.on("gemini:response-start", (e: ResponseEvent) => {

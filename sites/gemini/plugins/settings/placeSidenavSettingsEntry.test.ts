@@ -1,4 +1,7 @@
 import { expect, test, describe } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { findSidenavSettingsGear, placeSidenavSettingsEntry } from "./placeSidenavSettingsEntry";
 
 type Attrs = Record<string, string>;
@@ -171,5 +174,15 @@ describe("placeSidenavSettingsEntry", () => {
     const btn = el("button", { className: "ggpp-sidenav-settings" });
     placeSidenavSettingsEntry(btn as unknown as HTMLElement, footer as unknown as HTMLElement);
     expect(wrap.kids[0]).toBe(btn);
+  });
+
+  test("settings.css compacts expanded Neon Island sidebar footer top whitespace and aligns .ggpp-sidenav-settings to 36px while protecting collapsed 52px rail", () => {
+    const here = dirname(fileURLToPath(import.meta.url));
+    const css = readFileSync(resolve(here, "settings.css"), "utf8");
+    expect(css).toContain("padding-bottom: 0 !important;");
+    expect(css).toContain("--lumi-scroll-scrim-size: 8px !important;");
+    expect(css).toContain("padding-top: 2px !important;");
+    expect(css).toContain("min-height: 0 !important;");
+    expect(css).toContain(":not(:has([data-collapsed=\"true\"], [data-ggpp-sidenav-collapsed=\"1\"]))");
   });
 });

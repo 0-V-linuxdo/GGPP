@@ -608,7 +608,9 @@ describe("placeStatusMark", () => {
       ":is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation']):not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 32px; }",
     );
     expect(src).not.toContain("inset-inline-end: 22px");
-    expect(src).toContain("${gemini.SEL.conversationRow}:is(:hover, :focus-within) > .ggpp-cls { display: none !important; }");
+    expect(src).toContain(
+      "${gemini.SEL.conversationRow}:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu']):is(:hover, :focus-within, :has([aria-expanded='true'])) > .ggpp-cls { display: none !important; }",
+    );
     expect(src).toContain("[aria-label*='釘選']");
     expect(src).toContain("[aria-label*='更多動作選項']");
   });
@@ -1298,5 +1300,13 @@ console.log(JSON.stringify({
     expect(out.markWhenBlueDotShown).toBeNull();
     expect(out.liveAttrWhenBlueDotShown).toBeNull();
     expect(out.stateAfterRelayIdle).toBe("done");
+  });
+
+  test("CSS reveals stationary-hovered 3-dot actions-menu-button on expanded sidenav while protecting .ggpp-sb-check, inline rename, and collapsed 52px rail", () => {
+    const src = readFileSync(resolve(HERE, "index.ts"), "utf8");
+    expect(src).toContain("[data-test-id='actions-menu-button']");
+    expect(src).toContain(":not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))");
+    expect(src).toContain(":is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1'])");
+    expect(src).toContain("getResolvedStatus");
   });
 });

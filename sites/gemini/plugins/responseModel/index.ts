@@ -85,7 +85,8 @@ function countNativeActionButtons(
     const cls = btn?.getAttribute?.("class") ?? "";
     if (
       btn?.classList?.contains?.("ggpp-star-btn") ||
-      /\bggpp-(?:star-btn|fallback-copy-btn|rmc-empty-trigger)\b/.test(cls)
+      (btn as { hasAttribute?(k: string): boolean } | null)?.hasAttribute?.("data-ggpp-own") ||
+      /\bggpp-(?:star-btn|fallback-(?:copy|like|dislike|feedback)-btn|rmc-empty-trigger)\b/.test(cls)
     ) {
       continue;
     }
@@ -795,7 +796,8 @@ export const responseModelDef = {
         visibility: visible;
         pointer-events: auto;
       }
-      .ggpp-fallback-copy-btn {
+      .ggpp-fallback-copy-btn,
+      .ggpp-fallback-feedback-btn {
         all: unset;
         pointer-events: auto;
         box-sizing: border-box;
@@ -810,20 +812,35 @@ export const responseModelDef = {
         color: rgb(31, 31, 31);
         transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
       }
-      :where(body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], :root[data-ggpp-theme="dark"], [data-root-style="dark"]) .ggpp-fallback-copy-btn,
-      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) .ggpp-fallback-copy-btn {
+      .ggpp-fallback-feedback-btn[hidden] {
+        display: none !important;
+      }
+      :where(body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], :root[data-ggpp-theme="dark"], [data-root-style="dark"]) :is(.ggpp-fallback-copy-btn, .ggpp-fallback-feedback-btn),
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) :is(.ggpp-fallback-copy-btn, .ggpp-fallback-feedback-btn) {
         color: rgb(230, 230, 230);
       }
-      :where(body.light-theme, html.light-theme, html[data-color-scheme="light"], :root[data-ggpp-theme="light"], [data-root-style="light"]) .ggpp-fallback-copy-btn,
-      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) .ggpp-fallback-copy-btn {
+      :where(body.light-theme, html.light-theme, html[data-color-scheme="light"], :root[data-ggpp-theme="light"], [data-root-style="light"]) :is(.ggpp-fallback-copy-btn, .ggpp-fallback-feedback-btn),
+      :where(declared-route-island-page[data-root-style="light"], [data-chat-island-root][data-root-style="light"]) :is(.ggpp-fallback-copy-btn, .ggpp-fallback-feedback-btn) {
         color: rgb(31, 31, 31);
       }
       .ggpp-fallback-copy-btn:hover,
-      .ggpp-fallback-copy-btn:focus-visible {
+      .ggpp-fallback-copy-btn:focus-visible,
+      .ggpp-fallback-feedback-btn:hover,
+      .ggpp-fallback-feedback-btn:focus-visible {
         color: var(--gem-sys-color--on-surface, var(--ggpp-fg, currentColor));
         background: var(--ggpp-hover, rgb(127 127 127 / 14%));
       }
-      .ggpp-fallback-copy-glyph {
+      .ggpp-fallback-feedback-btn[aria-pressed="true"] {
+        color: var(--gem-sys-color--primary, #1a73e8);
+        background: color-mix(in srgb, var(--gem-sys-color--primary, #1a73e8) 14%, transparent);
+      }
+      :where(body.dark-theme, html.dark-theme, html[data-color-scheme="dark"], :root[data-ggpp-theme="dark"], [data-root-style="dark"]) .ggpp-fallback-feedback-btn[aria-pressed="true"],
+      :where(declared-route-island-page[data-root-style="dark"], [data-chat-island-root][data-root-style="dark"]) .ggpp-fallback-feedback-btn[aria-pressed="true"] {
+        color: var(--gem-sys-color--primary, #a8c7fa);
+        background: color-mix(in srgb, var(--gem-sys-color--primary, #a8c7fa) 16%, transparent);
+      }
+      .ggpp-fallback-copy-glyph,
+      .ggpp-fallback-feedback-glyph {
         font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important;
         font-size: 20px;
         width: 20px;
@@ -839,8 +856,15 @@ export const responseModelDef = {
         user-select: none;
         pointer-events: none;
       }
-      .ggpp-fallback-copy-glyph::before { content: attr(fonticon); }
-      @media (prefers-reduced-motion: reduce) { .ggpp-fallback-copy-btn { transition: none; } }
+      .ggpp-fallback-feedback-btn[aria-pressed="true"] .ggpp-fallback-feedback-glyph {
+        font-variation-settings: "FILL" 1, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 400;
+      }
+      .ggpp-fallback-copy-glyph::before,
+      .ggpp-fallback-feedback-glyph::before { content: attr(fonticon); }
+      @media (prefers-reduced-motion: reduce) {
+        .ggpp-fallback-copy-btn,
+        .ggpp-fallback-feedback-btn { transition: none; }
+      }
     `);
 
     // Soft fallback for brand-new or still-running replies (e.g. subagents running)
@@ -852,6 +876,7 @@ export const responseModelDef = {
     const settledRelayCheckedRids = new Set<string>();
     const relayLookupAtByElement = new WeakMap<Element, number>();
     const fallbackBarByResponse = new WeakMap<Element, HTMLElement>();
+    const mountedFallbackBars = new Set<HTMLElement>();
     const fallbackSettleTimers = new Map<Element, ReturnType<typeof setTimeout>>();
     const fallbackScheduling = new WeakSet<Element>();
     const readPickerModel = () => extractPickerModelName(gemini.q(gemini.SEL.modeButton));
@@ -926,6 +951,7 @@ export const responseModelDef = {
       const fb = getFallbackBarForResponse(response);
       fallbackBarByResponse.delete(response);
       if (!fb) return;
+      mountedFallbackBars.delete(fb);
       if (nativeBar) {
         const nativeHost = pickActionHost(nativeBar);
         const starBtn = fb.querySelector?.<HTMLElement>(".ggpp-star-btn");
@@ -997,8 +1023,148 @@ export const responseModelDef = {
       return copyBtn;
     };
 
+    const fallbackFeedbackByRid = new Map<string, "like" | "dislike">();
+    const fallbackFeedbackByElement = new WeakMap<Element, "like" | "dislike">();
+
+    const shouldShowFallbackLikeInline = (): boolean => {
+      const kernel = ctx.tryUse?.<{
+        isEnabled?: (id: string) => boolean;
+        values?: (id: string) => Record<string, unknown>;
+      }>("kernel");
+      if (!kernel || typeof kernel.isEnabled !== "function") return false;
+      if (!kernel.isEnabled("responseMenuCleaner")) return true;
+      const vals = kernel.values?.("responseMenuCleaner") ?? {};
+      const action =
+        vals.likeAction === "keep" || vals.likeAction === "hide" || vals.likeAction === "menu"
+          ? vals.likeAction
+          : vals.moveLikeToMenu === false
+            ? "keep"
+            : "menu";
+      return action === "keep";
+    };
+
+    const syncFallbackLikeVisibility = () => {
+      const showLike = shouldShowFallbackLikeInline();
+      const applyBtn = (likeBtn: HTMLElement) => {
+        if ((likeBtn as HTMLButtonElement).hidden !== !showLike) {
+          (likeBtn as HTMLButtonElement).hidden = !showLike;
+        }
+        if (!showLike) likeBtn.setAttribute("hidden", "");
+        else likeBtn.removeAttribute("hidden");
+      };
+      for (const fb of mountedFallbackBars) {
+        if (fb.isConnected === false) {
+          mountedFallbackBars.delete(fb);
+          continue;
+        }
+        const btn = fb.querySelector?.<HTMLElement>(".ggpp-fallback-like-btn");
+        if (btn) applyBtn(btn);
+      }
+      if (typeof document !== "undefined") {
+        for (const likeBtn of document.querySelectorAll?.<HTMLElement>(`.${FALLBACK_ACTION_BAR_CLASS} .ggpp-fallback-like-btn`) ?? []) {
+          applyBtn(likeBtn);
+        }
+      }
+    };
+
+    ctx.on?.("settings:responseMenuCleaner", syncFallbackLikeVisibility);
+    ctx.on?.("plugin:started", syncFallbackLikeVisibility);
+    ctx.on?.("plugin:stopped", syncFallbackLikeVisibility);
+
+    const createFallbackFeedbackButtons = (response: HTMLElement): [HTMLElement, HTMLElement] => {
+      const lang =
+        (typeof document !== "undefined" ? document.documentElement?.lang : "") ||
+        (typeof navigator !== "undefined" ? navigator.language : "") ||
+        "";
+      const isZh = /^zh\b/i.test(lang);
+      const isZhTw = /^zh[-_](?:tw|hk|mo|hant)\b/i.test(lang);
+      const likeLabel = isZh ? (isZhTw ? "答得好" : "好回答") : "Good response";
+      const dislikeLabel = isZh ? (isZhTw ? "有待加強" : "回应不好") : "Bad response";
+
+      const getSavedVote = (): "like" | "dislike" | null => {
+        const rid = responseIdOfElement(response);
+        return (rid ? fallbackFeedbackByRid.get(rid) : undefined) ?? fallbackFeedbackByElement.get(response) ?? null;
+      };
+      const setSavedVote = (next: "like" | "dislike" | null) => {
+        const rid = responseIdOfElement(response);
+        if (next) {
+          if (rid) fallbackFeedbackByRid.set(rid, next);
+          fallbackFeedbackByElement.set(response, next);
+        } else {
+          if (rid) fallbackFeedbackByRid.delete(rid);
+          fallbackFeedbackByElement.delete(response);
+        }
+      };
+
+      const initialVote = getSavedVote();
+      const showLike = shouldShowFallbackLikeInline();
+
+      const likeGlyph = h("span", {
+        class: "ggpp-fallback-feedback-glyph notranslate lumi-symbols",
+        "aria-hidden": "true",
+        fonticon: "thumb_up",
+        "data-mat-icon-name": "thumb_up",
+      });
+      const dislikeGlyph = h("span", {
+        class: "ggpp-fallback-feedback-glyph notranslate lumi-symbols",
+        "aria-hidden": "true",
+        fonticon: "thumb_down",
+        "data-mat-icon-name": "thumb_down",
+      });
+
+      const likeBtn = h(
+        "button",
+        {
+          class: "ggpp-fallback-feedback-btn ggpp-fallback-like-btn",
+          type: "button",
+          "data-ggpp-own": "1",
+          "aria-label": likeLabel,
+          "aria-pressed": initialVote === "like" ? "true" : "false",
+          "data-ggpp-tooltip": likeLabel,
+          "data-ggpp-tooltip-pos": "above",
+          ...(showLike ? {} : { hidden: true }),
+          onclick: (e: Event) => {
+            e.stopPropagation();
+            const next = getSavedVote() === "like" ? null : "like";
+            setSavedVote(next);
+            likeBtn.setAttribute("aria-pressed", next === "like" ? "true" : "false");
+            dislikeBtn.setAttribute("aria-pressed", "false");
+          },
+        },
+        likeGlyph,
+      );
+      if (!showLike) {
+        (likeBtn as HTMLButtonElement).hidden = true;
+        likeBtn.setAttribute("hidden", "");
+      }
+
+      const dislikeBtn = h(
+        "button",
+        {
+          class: "ggpp-fallback-feedback-btn ggpp-fallback-dislike-btn",
+          type: "button",
+          "data-ggpp-own": "1",
+          "aria-label": dislikeLabel,
+          "aria-pressed": initialVote === "dislike" ? "true" : "false",
+          "data-ggpp-tooltip": dislikeLabel,
+          "data-ggpp-tooltip-pos": "above",
+          onclick: (e: Event) => {
+            e.stopPropagation();
+            const next = getSavedVote() === "dislike" ? null : "dislike";
+            setSavedVote(next);
+            dislikeBtn.setAttribute("aria-pressed", next === "dislike" ? "true" : "false");
+            likeBtn.setAttribute("aria-pressed", "false");
+          },
+        },
+        dislikeGlyph,
+      );
+
+      return [likeBtn, dislikeBtn];
+    };
+
     const createFallbackBar = (response: HTMLElement, includeCopyBtn = true): HTMLElement => {
       const rid = responseIdOfElement(response);
+      const [likeBtn, dislikeBtn] = createFallbackFeedbackButtons(response);
       const bar = h(
         "div",
         {
@@ -1007,9 +1173,27 @@ export const responseModelDef = {
           "data-ggpp-fallback-action-bar": "1",
           ...(rid ? { "data-ggpp-for-response": rid } : {}),
         },
+        likeBtn,
+        dislikeBtn,
         ...(includeCopyBtn ? [createFallbackCopyButton(response)] : []),
       );
       return bar;
+    };
+
+    const ensureFallbackCopyMounted = (fb: HTMLElement, response: HTMLElement) => {
+      if (fb.querySelector?.(".ggpp-fallback-copy-btn")) return;
+      const copyBtn = createFallbackCopyButton(response);
+      const dislikeBtn = fb.querySelector?.<HTMLElement>(".ggpp-fallback-dislike-btn");
+      if (dislikeBtn && dislikeBtn.parentElement === fb && typeof dislikeBtn.after === "function") {
+        dislikeBtn.after(copyBtn);
+      } else {
+        const anchor = fb.querySelector?.<HTMLElement>(`.ggpp-star-btn, .${BADGE_CLASS}`);
+        if (anchor && anchor.parentElement === fb && typeof anchor.before === "function") {
+          anchor.before(copyBtn);
+        } else {
+          fb.append(copyBtn);
+        }
+      }
     };
 
     const ensureActionBarForResponse = (
@@ -1043,9 +1227,7 @@ export const responseModelDef = {
 
       const existingFb = getFallbackBarForResponse(response);
       if (existingFb && turnStatus === "settled") {
-        if (hasCopyText && !existingFb.querySelector?.(".ggpp-fallback-copy-btn")) {
-          existingFb.prepend(createFallbackCopyButton(response));
-        }
+        if (hasCopyText) ensureFallbackCopyMounted(existingFb, response);
         clearFallbackTimer(response);
         return existingFb;
       }
@@ -1060,9 +1242,7 @@ export const responseModelDef = {
       }
 
       if (existingFb) {
-        if (hasCopyText && !existingFb.querySelector?.(".ggpp-fallback-copy-btn")) {
-          existingFb.prepend(createFallbackCopyButton(response));
-        }
+        if (hasCopyText) ensureFallbackCopyMounted(existingFb, response);
         clearFallbackTimer(response);
         return existingFb;
       }
@@ -1092,6 +1272,7 @@ export const responseModelDef = {
         response.parentElement.append(bar);
       }
       fallbackBarByResponse.set(response, bar);
+      mountedFallbackBars.add(bar);
       return bar;
     };
 
@@ -1452,6 +1633,8 @@ export const responseModelDef = {
     ctx.cleanup(() => {
       for (const t of fallbackSettleTimers.values()) clearTimeout(t);
       fallbackSettleTimers.clear();
+      for (const bar of mountedFallbackBars) bar.remove();
+      mountedFallbackBars.clear();
       if (typeof document !== "undefined") {
         for (const bar of document.querySelectorAll?.(`.${FALLBACK_ACTION_BAR_CLASS}`) ?? []) {
           bar.remove();
