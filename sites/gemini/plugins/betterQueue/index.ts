@@ -7,7 +7,10 @@ import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { CustomInstructionsApi } from "../customInstructions";
 import {
   cleanModelName,
+  clearComposerStagedAttachments,
   collapseIslandComposerPill,
+  composerHasPendingAttachmentUpload,
+  composerHasStagedAttachments,
   isActionableSendButton,
   stripThinkingLevelSuffix,
   type GeminiApi,
@@ -260,8 +263,14 @@ export default definePlugin({
         : comp.querySelector("[data-chat-composer-dock]");
       if (!dock) return [];
       const out: HTMLImageElement[] = [];
-      for (const img of dock.querySelectorAll<HTMLImageElement>("img[src^='blob:'], img[src^='data:image/']")) {
-        if (img.closest(".ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], button[aria-label*='Avatar' i]")) {
+      for (const img of dock.querySelectorAll<HTMLImageElement>(
+        "[data-testid='attachment-tile'] img, [data-test-id='attachment-tile'] img, img[src^='blob:'], img[src^='data:image/']",
+      )) {
+        if (
+          img.closest(
+            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i], a[href*='SignOutOptions']",
+          )
+        ) {
           continue;
         }
         out.push(img);
@@ -269,27 +278,7 @@ export default definePlugin({
       return out;
     };
 
-    const composerHasAttachments = (): boolean => {
-      const comp = gemini.composer();
-      if (!comp) return false;
-      if (comp.querySelector("uploader-file-preview, user-query-file-preview, .uploaded-file-preview")) return true;
-      for (const c of comp.querySelectorAll(".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]")) {
-        const tag = (c.tagName || "").toLowerCase();
-        if (tag === "button" || tag === "input" || c.getAttribute("role") === "button") continue;
-        if (c.children.length === 0) continue;
-        const tid = `${c.getAttribute("data-test-id") ?? ""} ${c.getAttribute("data-testid") ?? ""}`;
-        if (/attachment/i.test(tid) && !/preview|chip|card|item|list/i.test(tid)) {
-          const onlyAddTrigger =
-            c.children.length === 1 &&
-            c.firstElementChild?.tagName?.toLowerCase() === "button" &&
-            !c.querySelector("img, video, audio, .file-preview-container, [data-test-id*='preview' i], [data-testid*='preview' i]");
-          if (onlyAddTrigger) continue;
-        }
-        return true;
-      }
-      if (findIslandPreviewImages(comp).length > 0) return true;
-      return false;
-    };
+    const composerHasAttachments = (): boolean => composerHasStagedAttachments(gemini.composer());
 
     const stageFiles = (incoming: File[]) => {
       if (!incoming.length) return;
@@ -358,7 +347,15 @@ export default definePlugin({
         const comp = gemini.composer();
         const t = eventElement(e.target);
         if (!comp || !t || !comp.contains(t)) return;
-        if (t.closest?.("button") && t.closest?.(ATTACHMENT_PREVIEW_SEL)) {
+        const btn = t.closest?.("button");
+        const inAttachmentTileItem = Boolean(
+          btn
+            ?.closest?.("li")
+            ?.querySelector?.(
+              "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], img[src^='blob:'], img[src^='data:image/']",
+            ),
+        );
+        if (btn && (t.closest?.(ATTACHMENT_PREVIEW_SEL) || inAttachmentTileItem)) {
           setTimeout(() => {
             if (!composerHasAttachments()) stagedFiles = [];
           }, 150);
@@ -405,61 +402,10 @@ export default definePlugin({
       return recovered;
     }
 
-    function clearComposerAttachments() {
+    function clearComposerAttachments(preferRemoveButtons = true) {
       const comp = gemini.composer();
       if (!comp) return;
-      const clicked = new Set<HTMLButtonElement>();
-      const btns = comp.querySelectorAll<HTMLButtonElement>(
-        "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
-      );
-      const REMOVE_RE = /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉/i;
-      const EXCLUDE_ACTION_RE = /send|submit|dictate|microphone|mic|add|upload|attach|plus|发送|傳送|提交|语音|語音|添加|新增|上传|上傳|附件|開啟輸入選單|打开输入菜单/i;
-      for (const b of btns) {
-        if (b.closest("[data-ggpp-own], .ggpp-chatbar")) continue;
-        if (b.type === "submit") continue;
-        const bTid = `${b.getAttribute("data-test-id") ?? ""} ${b.getAttribute("data-testid") ?? ""}`;
-        const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""} ${bTid}`.toLowerCase();
-        if (EXCLUDE_ACTION_RE.test(label)) continue;
-        const inExplicitPreview = Boolean(
-          b.closest(
-            "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='file-preview' i], [data-testid*='file-preview' i]",
-          ),
-        );
-        if (REMOVE_RE.test(label) || (!label.trim() && inExplicitPreview)) {
-          clicked.add(b);
-          b.click();
-        }
-      }
-      for (const img of findIslandPreviewImages(comp)) {
-        let cur: HTMLElement | null = img.parentElement;
-        let depth = 0;
-        while (cur && cur !== comp && depth < 5) {
-          if (cur.matches("[data-chat-composer-dock], form") || cur.querySelector("[data-lexical-editor='true'], rich-textarea")) {
-            break;
-          }
-          let foundInContainer = false;
-          for (const b of cur.querySelectorAll<HTMLButtonElement>("button")) {
-            if (clicked.has(b)) continue;
-            if (b.closest("[data-ggpp-own], .ggpp-chatbar")) continue;
-            if (b.type === "submit") continue;
-            const label = `${b.getAttribute("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""}`.trim();
-            if (!REMOVE_RE.test(label) || EXCLUDE_ACTION_RE.test(label)) continue;
-            clicked.add(b);
-            b.click();
-            foundInContainer = true;
-          }
-          if (foundInContainer) break;
-          cur = cur.parentElement;
-          depth++;
-        }
-      }
-      for (const inp of comp.querySelectorAll<HTMLInputElement>('input[type="file"]')) {
-        try {
-          inp.value = "";
-        } catch {
-          /* ignore */
-        }
-      }
+      clearComposerStagedAttachments(comp, gemini.editor(), { preferRemoveButtons });
     }
 
     async function attachFilesToComposer(files: File[]): Promise<boolean> {
@@ -613,7 +559,7 @@ export default definePlugin({
             attachments: files.map((f) => ({ name: f.name || "attachment", type: f.type, size: f.size })),
           },
         ]);
-        clearComposerAttachments();
+        clearComposerAttachments(true);
         if (quote) clearComposerNativeQuote(gemini.composer());
         stagedFiles = [];
         if (opts.openCountdown) {
@@ -621,6 +567,9 @@ export default definePlugin({
           openCountdownModal(k, id);
         } else {
           clearComposerAfterEnqueue(true);
+        }
+        if (composerHasAttachments()) {
+          clearComposerAttachments(false);
         }
       })();
     }
@@ -1004,9 +953,17 @@ export default definePlugin({
           });
         };
 
-        let started = clicked && (await until(checkAccepted, 1500));
-        if (!started && clicked && isLexicalEditor() && editorHasExpectedText() && (immediate || !isReplyingNow())) {
+        let started = clicked && (await until(checkAccepted, hadAttachments ? 8000 : 1500));
+        if (
+          !started &&
+          clicked &&
+          !hadAttachments &&
+          isLexicalEditor() &&
+          editorHasExpectedText() &&
+          (immediate || !isReplyingNow())
+        ) {
           // One-shot Lexical Enter fallback if initial send-button click fired before React synced prompt state.
+          // Never dispatch synthetic Enter when attachments are staged: Neon Island's deferred upload guard aborts pending uploads on duplicate submit.
           const ed = gemini.editor();
           if (ed) {
             bypassEnterKey = true;
@@ -1021,7 +978,10 @@ export default definePlugin({
           }
         }
         if (!started && clicked) {
-          started = await until(checkAccepted, 4500);
+          started = await until(checkAccepted, hadAttachments ? 6000 : 4500);
+        }
+        while (!started && clicked && hadAttachments && composerHasPendingAttachmentUpload(gemini.composer())) {
+          started = await until(checkAccepted, 1500);
         }
 
         const ak = resolveKey(k);
@@ -1045,27 +1005,33 @@ export default definePlugin({
           ak,
           list(ak).filter((x) => x.id !== curItem.id),
         );
-        const clearWaitEnd = Date.now() + 500;
-        while (Date.now() < clearWaitEnd && composerHasTextOrChips()) {
-          await sleep(20);
+        const clearWaitEnd = Date.now() + (hadAttachments ? 2400 : 500);
+        while (
+          Date.now() < clearWaitEnd &&
+          (composerHasTextOrChips() || (hadAttachments && composerHasAttachments()))
+        ) {
+          await sleep(25);
+        }
+        if (hadAttachments && composerHasAttachments()) {
+          clearComposerAttachments(false);
         }
         const draftNorm = normEditorText(draft);
         const shouldRestoreDraft =
           Boolean(draftNorm) &&
           draftNorm !== expectedSendText &&
           draftNorm !== normEditorText(curItem.text);
-        // Gemini empties the box asynchronously when it sends (including live Steer); wait for it to clear before restoring the user's draft.
+        // Gemini empties the box asynchronously when it sends (including live Steer & deferred attachment uploads); wait for both text and staged attachments to clear before restoring the user's draft.
         if (shouldRestoreDraft) {
-          if (key() === ak && !composerHasTextOrChips()) {
+          if (key() === ak && !composerHasTextOrChips() && !composerHasAttachments()) {
             gemini.setEditorText(draft);
             if (isLexicalEditor()) {
               await until(() => normEditorText(gemini.editorText()) === draftNorm, 260);
             }
           } else {
             void (async () => {
-              await until(() => key() !== ak || !composerHasTextOrChips(), 3000);
+              await until(() => key() !== ak || (!composerHasTextOrChips() && !composerHasAttachments()), 3500);
               await sleep(120);
-              if (!sending && key() === ak && !composerHasTextOrChips()) {
+              if (!sending && key() === ak && !composerHasTextOrChips() && !composerHasAttachments()) {
                 gemini.setEditorText(draft);
               }
             })();

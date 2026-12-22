@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.242
+// @version      0.2.243
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -841,10 +841,10 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__GGPP_PLUGIN_UPDATED__>
-  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1797929800417, autoConnectors: 1797929800430, autoDismissBreak: 1797861291e3, autoRetry: 1797929109e3, betterComposer: 1797929109e3, betterLinks: 1797871715e3, betterMentions: 1797929800473, betterModeSelect: 1797929109e3, betterNavigator: 1797861291e3, betterQueue: 1797868801e3, betterQuotes: 1797857235e3, betterSidebar: 1797925512e3, chatListStatus: 1797927456e3, chatStateFavicons: 1797929109e3, cleaner: 1797927456e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1797861291e3, completeToast: 1797925512e3, connectorIcons: 1797926418e3, customGreeting: 1797929109e3, customInstructions: 1797929800489, customSidebarIdentity: 1797861291e3, diagnostics: 1797301679e3, editMentions: 1797929873235, exportChat: 1797906508e3, hideAgentEntry: 1797929109e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1797861291e3, messageStars: 1797910749e3, messageTimestamps: 1797861291e3, noDictation: 1797429225e3, noShareLink: 1797906508e3, noSidebarIdentity: 1797857235e3, noStarters: 1797929109e3, oneko: 1797861291e3, preferTask: 1797929109e3, quickCss: 1795067419e3, recentTopics: 1797925512e3, responseMenuCleaner: 1797910749e3, responseModel: 1797910749e3, responseNotification: 1797910749e3, responseTimer: 1797861291e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1797907998e3, skillBlocker: 1797857235e3, slimScrollbar: 1797927456e3, starry: 1797861291e3, streamerMode: 1797907998e3, subagentPill: 1797861291e3, taskThinking: 1797870266e3, themes: 1797861291e3, thinkingPanel: 1797925512e3, uiLanguageLock: 1797861291e3, usageDisplay: 1797871715e3, userQuotes: 1797517858e3, widerChat: 1797857235e3 };
+  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1797931707655, autoConnectors: 1797932056334, autoDismissBreak: 1797861291e3, autoRetry: 1797932056385, betterComposer: 1797929109e3, betterLinks: 1797871715e3, betterMentions: 1797929998e3, betterModeSelect: 1797929109e3, betterNavigator: 1797861291e3, betterQueue: 1797931707624, betterQuotes: 1797857235e3, betterSidebar: 1797925512e3, chatListStatus: 1797927456e3, chatStateFavicons: 1797932056374, cleaner: 1797927456e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1797861291e3, completeToast: 1797925512e3, connectorIcons: 1797926418e3, customGreeting: 1797929109e3, customInstructions: 1797932056347, customSidebarIdentity: 1797861291e3, diagnostics: 1797301679e3, editMentions: 1797931707641, exportChat: 1797906508e3, hideAgentEntry: 1797929109e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1797861291e3, messageStars: 1797910749e3, messageTimestamps: 1797861291e3, noDictation: 1797429225e3, noShareLink: 1797906508e3, noSidebarIdentity: 1797857235e3, noStarters: 1797929109e3, oneko: 1797861291e3, preferTask: 1797932056362, quickCss: 1795067419e3, recentTopics: 1797925512e3, responseMenuCleaner: 1797910749e3, responseModel: 1797910749e3, responseNotification: 1797910749e3, responseTimer: 1797861291e3, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1797907998e3, skillBlocker: 1797857235e3, slimScrollbar: 1797927456e3, starry: 1797861291e3, streamerMode: 1797907998e3, subagentPill: 1797861291e3, taskThinking: 1797870266e3, themes: 1797861291e3, thinkingPanel: 1797925512e3, uiLanguageLock: 1797861291e3, usageDisplay: 1797871715e3, userQuotes: 1797517858e3, widerChat: 1797857235e3 };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.242", date: null, notes: ["**Fix `AutoConnectors` Picker Downward Scrolling, Row Flex-Shrink Collapse & Full Relay Connector Discovery (`AutoConnectors`, `AutoConnectConnector`, `EditMentions`, `UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`)**:", "**`UI` & `AutoConnectors` (`flex-shrink: 0` `40px` Row Height Preservation, `.ggpp-ac-list` Scroll Container & Touch `pan-y` Unlock)**: Fix `.ggpp-menu-item` (`all: unset`) missing `flex-shrink: 0` and `min-height: 40px` — which previously caused Flexbox to crush 10+ `.ggpp-ac-option-row` items down to `22.4px` inside `260px` (`scrollHeight === clientHeight === 260`, leaving `scrollTop` stuck at `0` with zero downward scrolling); introduce `.ggpp-ac-list` (`max-height: min(320px, calc(100vh - 240px))`, `min-height: 0`, `overflow-y: auto`, `overscroll-behavior: contain`, and always-visible subtle scrollbar thumb); move `touch-action: none` from `.ggpp-ac-option-row` (`touch-action: pan-y`) onto `.ggpp-ac-drag-handle` (and scope touch pointer-drag initiation to the grip handle) so mouse wheel, trackpad, and touch vertical scrolling all work smoothly.", '**`AutoConnectors`, `AutoConnectConnector` & `EditMentions` (Full Relay Store `enabledTools` Discovery & Non-Destructive `@` Popup Merge)**: Add `extractEnabledConnectorsFromRelayStore()` reading `assistant_lamda_GetMentionableToolsResponse.enabledTools` (and `logoUri` / `logoUriDarkMode`) across both `CONNECTED_APPS_SURFACE_MAIN_CHAT` and `CONNECTED_APPS_SURFACE_REMY` while strictly excluding `disabledTools`, so all installed connectors beyond Gemini `#at-mentions-v2-panel`\'s 6-item `"Type to search for more"` DOM cap appear immediately; mark `#at-mentions-v2-panel` / search-hint popups as `isTruncatedPopup: true` so opening an unfiltered `@` popup merges rather than destructively wiping previously discovered connectors.', "**Cross-Plugin Scroll Hardening (`UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`, `EditMentions`)**: Add `flex: 1 1 auto; min-height: 0; overscroll-behavior: contain` to `.ggpp-modal-body`, `min-height: 0` to `.ggpp-pane`, `flex-shrink: 0` to `.ggpp-em-row`, `overscroll-behavior: contain` across `.ggpp-menu`, `.ggpp-native-flyout`, `.ggpp-pane-body`, `.ggpp-bm-revealed-group`, and `.ggpp-bm-lib-grid`, and bounded `overflow-y: auto` scrolling to `CustomInstructions`'s preset chooser modal."] }, { version: "0.2.241", date: null, notes: ["**Fix Multi-Navigation `PreferTask` Auto-Selection Failure & Cross-Plugin SPA Transition / Silent `@` Probe Races (`PreferTask`, `Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, `BetterModeSelect`)**:", '**`PreferTask` (Delayed React 19 Turn Unmount Survival, Dynamic `[role="tablist"]` Re-Observation, Silent `@` Probe / Outgoing Draft Immunity & All New-Chat Entry Paths)**: Stop prematurely locking `sessionSettled = true` and disconnecting `scopedMo` when outgoing conversation turns remain mounted for `>320ms` during React 19 `startTransition` (`/app/<id>` → `/app`), settling on `hasTurns` only after zero-state toggle interaction in the current session (`firstToggleSeenAt > 0 || autoClicksInSession > 0`) and extending session boot ticks (`120ms, 320ms, 700ms, 1400ms` / `8s` watch ceiling); watch dynamic `[role="tablist"]` and `[jslog^="370080;"]` nodes alongside persistent `[data-chat-island-root]` shells and auto-reopen sessions when a previous `settledToggleEl` unmounts without user override; defer during `data-ggpp-silent-composer` / `data-ggpp-rewriting` `@` mention probes and pause non-destructively on outgoing route drafts unless the user actively typed/pasted in the current home session; support `Cmd+Shift+O` / `Ctrl+Shift+O`, fix `.ggpp-sb-plus` (`BetterSidebar` `+`), accept programmatic `gemini:new-chat` resets, and decouple `pointerdown` override detection from `click` New Chat triggers.', '**`Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer` & `BetterModeSelect`**: Subscribe to Chromium Navigation API `currententrychange` alongside `history.pushState`/`replaceState`, emit `gemini:new-chat` across same-URL `/app` clicks, `Cmd+Shift+O` / `Ctrl+Shift+O`, and `gemini.navigate(gemini.newChatUrl())` (clicking `new-chat-button` even with 0 turns), and fast-exclude outer layout `[role="region"]` shells (`bard-sidenav`, `[data-chat-container]`, `[data-chat-island-root]`, `[lcpregion]`) in `SEL.userQuery`; guard `ChatStateFavicons` draft detection and `AutoRetry` against `data-ggpp-silent-composer` `@` probes; and add `[role="tablist"]` watching plus post-route settle ticks + `gemini:new-chat` re-sync across `CustomGreeting`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, and `BetterModeSelect`.'] }, { version: "0.2.240", date: null, notes: ["**Fix Base UI `Chat | Task` Switcher Collapse & Cross-Plugin Attribute Selector Collisions (`SlimScrollbar`, `Cleaner`, `ChatListStatus`, `Settings`)**:", '**`SlimScrollbar` (`[data-orientation]` Base UI `Tabs` Collision Fix & StyleX `scrollbar-width: none` Preservation)**: Remove the broad `[data-orientation="horizontal"]:has(> [data-orientation="horizontal"])` and `[data-orientation="vertical"]:has(> [data-orientation="vertical"])` fallback selectors that collided with Base UI oriented primitives (`<Tabs.Root data-orientation="horizontal"> > <Tabs.List role="tablist" data-orientation="horizontal">`, collapsing Neon Island\'s `Chat | Task` segmented pill into an `8px` / `3px` strip), replacing them with strict `<ScrollArea.Scrollbar>` selectors (`[data-id$="-scrollbar"]`, `[role="scrollbar"]`, and `.base-ui-disable-scrollbar ~ [data-orientation="..."]:not([role]):not([data-activation-direction]):has(> [data-orientation="..."]:not([role]):only-child:empty)`) and `:not([role]):empty` thumb guards; remove the blanket `scrollbar-width: auto !important` override so Gemini Neon Island\'s StyleX `scrollbar-width: none` containers without `.base-ui-disable-scrollbar` never sprout unwanted native scrollbars.', '**`Cleaner`, `ChatListStatus` & `Settings` (Cross-Plugin Attribute & Zero-State Selector Hardening)**: Protect `chat-spark-toggle`, `[role="tablist"]`, and `[role="tab"]` inside `Cleaner`\'s `SAFE_CONTAINER_GUARD` and `PROTECTED_DESCENDANT_SEL` on the home zero-state screen; scope `ChatListStatus`\'s `[data-collapsed="true"]` action-menu and badge suppression rules strictly to sidenav roots so non-sidenav `[data-collapsed="true"]` cards/accordions in chat never hide menu buttons; and scope `settings.css` and `SlimScrollbar` collapsed-rail `:has([data-collapsed="true"])` checks to direct/sidenav-root collapsed attributes so collapsed folders inside an expanded sidebar never trigger collapsed-rail rules.'] }, { version: "0.2.239", date: null, notes: ["**Hide Built-In Google Recommended Apps & Persistent Connector Dismissal (`AutoConnectors`, `ConnectorIcons`, `BetterMentions`)**:", '**`AutoConnectors` (`hideRecommended` Default-On Filter, Inline Modal Toggle & Persistent `hiddenCatalog`)**: Hide built-in 1P Google Workspace and Gemini recommended apps (`@Google Chat`, `@Google Slides`, `@Google Docs`, `@Google Sheets`, `@Google Drive`, `@Gmail`, `@Gemini Notebook`, `@Verify AI`, etc. across EN / `zh-CN` / `zh-TW`) at the top of the `"Auto connectors for this chat"` picker by default (`hideRecommended: true`, `liveSettings: true`), while keeping any currently selected or manually added connector visible; add a one-click inline footer toggle (`Show Google (N)` ↔ `Hide Google` / `显示推荐 (N)` ↔ `隐藏推荐` / `顯示推薦 (N)` ↔ `隱藏推薦`) synced directly with `ctx.setSetting("hideRecommended", ...)`; persist per-row `×` dismissals in `hiddenCatalog` (with one-click `Restore (N)` / `恢复 (N)` and auto-unhide on manual `Add`) so `discoverNow()` never resurrects dismissed items; and read live `BetterMentionsApi.getState().hidden` before `fallbackMentionState`.', "**`ConnectorIcons` & `BetterMentions` (Exact 1P Classifier, Crisp `Google Chat` / `Gemini Notebook` / `Verify AI` Icons & Optional `@` Popup Filter)**: Export `BUILTIN_GOOGLE_RECOMMENDED_NAMES` and `isRecommendedGoogleConnector()` using exact branded-name matching so custom 3P MCP connectors (e.g. `Webcodex`, `Mini Rdc`, `Ego(lite) MCP`, `Google Cloud MCP`, `Chat MCP`) are never falsely matched; add crisp vector icons and `zh-TW` aliases for `Google Chat`, `Google Meet`, `Google Forms`, `Google Contacts`, `Gemini Notebook`, and `Verify AI`; and add opt-in `BetterMentions.hideRecommended` (`default: false`, auto-revealed when searching or via the popup hidden bar)."] }, { version: "0.2.238", date: null, notes: ["**Cross-Plugin Scrollbar, Connector Chip & Sidebar Blind-Spot Sweep (`SlimScrollbar`, `ThinkingPanel`, `ConnectorIcons`, `CustomInstructions`, `Gemini Core`, `RecentTopics`, `BetterSidebar`, `ChatListStatus`, `CompleteToast`, `NativeFlyout`)**:", "**`SlimScrollbar` & `ThinkingPanel` (`#ggpp-layer` Panel Parity, Chromium 121+ `scrollbar-width` Unblocking, Base UI Sibling `autoHide` & Thumb Right-Alignment)**: Remove `:not(#ggpp-layer)` exclusion so GG++'s own scrollable modals, Settings grids, CSS editors, flyouts, and connector pickers share the sleek `3px` scrollbar alongside Gemini surfaces (while keeping `.ggpp-cats`, `.ggpp-ct-stack`, `.ggpp-rt-panel`, `.uspp-tabs`, `.base-ui-disable-scrollbar`, and `.gds-sidenav-list` hidden); include `html` root scrollbars in `\"all\"` scope; gate `ThinkingPanel`'s `scrollbar-width: thin` behind `@supports not selector(::-webkit-scrollbar)` and force `scrollbar-width: auto !important` under `@supports selector(::-webkit-scrollbar)` so Chromium 121+ never disables `::-webkit-scrollbar`; right-align Base UI thumbs via `margin-inline-start: auto; align-self: flex-end` across block and flex tracks; and fix `autoHide` reveal on Base UI sibling `<ScrollArea>` viewports, portals, dialogs, and active drags.", '**`ConnectorIcons`, `CustomInstructions`, `Gemini Core` & `RecentTopics` (Uniform Coalesced Gap, Lexical Chip Preservation & Mention Text Parity)**: Remove the extra space glyph from `[data-ggpp-ci-row="cont"]::after` (`content: ""`) and align compact `.ggpp-ci-chip-enhanced` / `.ggpp-ci-badge` `padding: 2px 4px; border-radius: 6px` so coalesced split-`<p>` connector rows have uniform `4px` icon-to-icon rhythm; preserve real Lexical `@Connector` chips via `bindLexicalConnectors()` when `CustomInstructions` applies a preset without active `AutoConnectors`; and preserve `.ggpp-ci-chip-enhanced` / `.ggpp-ci-chip-native` in `Gemini Core` fallback `messageText()` and `RecentTopics` user-message previews.', '**`BetterSidebar`, `ChatListStatus`, `CompleteToast` & `NativeFlyout`**: Guard `BetterSidebar` bulk-select `.ggpp-sb-check` against overlapping inline rename inputs, disable pointer events on hidden `opacity: 0` `.ggpp-sb-plus` buttons, and add `[data-collapsed="true"]` collapsed-rail parity; hide nested `.ggpp-cls` badges on row hover/focus/open-menu and suppress `.ggpp-cls` + inflated link padding on collapsed `52px` rails in `ChatListStatus`; pin `CompleteToast`\'s `"Dismiss all"` / `"全部关闭"` bar with `position: sticky; top: 0` + `overscroll-behavior: contain`; and add `.ggpp-rt-panel::-webkit-scrollbar { display: none }` + `NativeFlyout` `.mat-mdc-menu-item-text` ellipsis truncation.'] }, { version: "0.2.237", date: null, notes: ["**New `SlimScrollbar` Plugin & Default Standalone Connector Icon Row (`SlimScrollbar`, `ConnectorIcons`, `AutoConnectors`)**:", '**`SlimScrollbar` (New Plugin — Sleek `3px` Thin Sidebar & Page Scrollbars)**: Add `SlimScrollbar` (`enabledByDefault: true`, `liveSettings: true`, `tags: ["Appearance", "Navigation"]`) slimming both Neon Island\'s Base UI custom `<ScrollArea.Scrollbar>` (`12px` track / `8px` solid thumb → `3px` low-contrast Material 3 pill expanding to `4px` on hover inside an `8px` transparent drag hit-zone) and Gemini\'s `12px` native `::-webkit-scrollbar` bars (`2px–8px` thickness slider, `"All Gemini scrollbars"` / `"Left sidebar only"` scope selector, and `"Subtle until hover"` auto-fade toggle), while preserving intentionally hidden scrollbars (`.base-ui-disable-scrollbar`, `.gds-sidenav-list`, `#ggpp-layer`) and suppressing scrollbars on the collapsed `52px` sidebar rail.', '**`ConnectorIcons` (`standaloneRow` Default-On Setting & React 19-Safe `.ggpp-ci-row-break`)**: Add `standaloneRow` (`"Standalone connector icon row"`, `default: true`) and inject a reversible empty `<span class="ggpp-ci-row-break" data-ggpp-ci-row-break="1" data-ggpp-own="1" aria-hidden="true">` (`::before { content: "\\A"; white-space: pre; }` under `html.ggpp-ci-standalone-row`, with `-0.26em` leading-space compensation under `white-space: pre-wrap`) right after the last leading connector chip/badge whenever prose follows on the same line (covering both single-`<p>` inline prompts like `@Webcodex @Ego(lite) MCP 观察结果:...` and coalesced 2+1 paragraphs), while preserving shrink-to-fit bubble width, skipping connector-only or already-broken paragraphs (zero double blank lines), keeping mid-sentence mentions inline, and staying completely invisible to `toMarkdown()`, `readableText()`, `RecentTopics`, and clipboard copy.', "**`AutoConnectors` (Consistent Newline After Leading `@Connector` Header)**: Always emit `\\n` between the coalesced leading `@Connector` header row and message body across `formatMessageWithConnectors()` and `bindLexicalConnectors()` (including `BetterQueue` sends and already-present leading `@Connector` prefixes) and verify paragraph/newline separation in `hasBodyAppended()`."] }, { version: "0.2.236", date: null, notes: ["**Multi-Connector Bubble Row Coalescing, Top-Aligned Chip Rebinding & Shared Tool-ID Alias Isolation (`AutoConnectors`, `ConnectorIcons`, `CustomInstructions`)**:", "**`AutoConnectors` & `CustomInstructions` (Single-Row Leading `@Connector` Coalescing & Top-Aligned Lexical Chip Rebinding)**: Add boundary-safe `splitLeadingConnectorMentions()` (with CJK adjacency, `.domain` exclusion, and parenthesized name safety for connectors like `@Ego(lite) MCP`) so `formatMessageWithConnectors()` and `CustomInstructions.apply()` coalesce all prepended auto-connectors and manually entered leading `@Connector` mentions onto Line 1 instead of inserting `\\n` after the auto-connector prefix and stranding the 3rd connector icon on Line 2; update `bindLexicalConnectors()` so prompts that already start with composer mention chips rebind `[...missing, ...leadingMentions]` in order at the top of the Lexical editor before user prose (and keep `.ggpp-ac-hover-preview` `width: max-content` so right-edge hover previews never shrink-wrap into 2-icon rows).", '**`ConnectorIcons` (React 19-Safe Historical Bubble Row Coalescing, Compact Metric Alignment & Shared `toolId` Label Precedence)**: Add `coalesceSplitConnectorRowsIn()` / `clearCoalescedConnectorRowsIn()` using reversible `data-ggpp-ci-row="cont" | "join"` and `data-ggpp-ci-br-collapse="1"` attributes (without reparenting React 19 DOM nodes) so historical or manually newline-split multi-connector rows inside `[data-testid="user-prompt-content"]` and `.query-text` flow seamlessly on a single horizontal row up to the bubble `max-width`; unify `html.ggpp-ci-compact` inline margins and `-0.2em` baseline alignment between `.ggpp-ci-badge` and `.ggpp-ci-chip-enhanced`; and prioritize distinct human-readable chip labels over shared `toolAliases[toolId]` entries so multiple MCP connectors sharing a generic `data-mention-tool-name` never overwrite one another\'s icon or `@tooltip`.'] }, { version: "0.2.235", date: null, notes: ["**RecentTopics Switcher Status Icons & Clean Previews, Hover 3-Dot Action Reveal, Fallback Thumbs-Down Bar, Persistent Multi-Toast Stack & Compact Sidebar Footer (`RecentTopics`, `ChatListStatus`, `ResponseModel`, `ResponseMenuCleaner`, `MessageStars`, `CompleteToast`, `ResponseNotification`, `Settings`, `Gemini Core`)**:", "**`RecentTopics` & `Gemini Core` (Real Reply Status Graphics & Ligature-Free Previews)**: Replace the static palette-colored `.ggpp-rt-dot` circle on `Ctrl + \\`` switcher cards with `.ggpp-rt-status` rendering the conversation's real reply state (`live` animated SVG spinner ring, `flag` high-contrast coral/red waiting-for-input flag SVG, `error` exclamation-circle SVG, `done` unread blue dot, and hidden on `idle`), updating cards live in-place while the switcher is open; strip leaked Material/Lumi icon ligatures (`keyboardarrowdown`, `expand_more`, `build`), thinking headers, and `.ggpp-response-timer` tokens (`3.9s`) in `readableText()`, `extractCleanMessagePreview()`, and `sanitizeTopicPreviewText()`, auto-healing previously saved `recentTopics:recent` preview strings on startup and open.", '**`ChatListStatus` & `MessageStars` (Hover 3-Dot & Prompt Action Bar Reveal + Relay `getResolvedStatus` Service)**: Add CSS `:hover` / `:focus-within` / `[aria-expanded="true"]` reveal rules for sidebar `actions-menu-button` (`⋮`) across conversation rows and shared Neon Island Gem/Notebook/Project nav rows (solving missing 3-dot menus when rows mount, re-order, or virtualize under a stationary pointer where React `onMouseEnter` never fires), while guarding collapsed `52px` rail mode, `.ggpp-sb-check`-safe inline rename inputs, sibling `[aria-hidden="true"]` pin/badge overlap, and `[data-ggpp-cls-live="1"]` title substring collisions; reveal `[data-testid="user-turn-actions"]` on user-prompt hover/focus; and expose `chatListStatus.getResolvedStatus(id)` backed by React 19 `memoizedState` Relay hooks, O(1) Relay Store lookups for virtualized rows, and cached `seenFlags`.', "**`ResponseModel` & `ResponseMenuCleaner` (Fallback `倒赞` Thumbs-Down & Optional Thumbs-Up Controls + Strict Negative Dislike Guards)**: Add native-styled `32×32` Luminous Symbols Thumbs Down (`.ggpp-fallback-dislike-btn`, always visible inline) and Thumbs Up (`.ggpp-fallback-like-btn`, dynamically coordinated with `ResponseMenuCleaner.likeAction`) controls with mutually-exclusive filled active state before `.ggpp-fallback-copy-btn` in `.ggpp-fallback-action-bar` when Gemini suppresses `<ChatResponseActionBar />` on settled Task/Subagent turns; harden `LIKE_BUTTON_SEL` and `isLikeButton()` with explicit negative guards against `thumb_down`, `bad_response`, `dislike`, `不喜欢`, `回应不好`, and `有待加強`.", '**`CompleteToast`, `ResponseNotification` & `Settings` Sidebar Footer Compaction**: Enable persistent `CompleteToast` notifications by default (`keepUntilDismissed: true`) with non-evicting multi-chat `.ggpp-ct-stack` stacking (plus `"Dismiss all"` / `"全部关闭"` when `>= 2` cards stack, live `settings:completeToast` timer disarming, normalized `/app/<hexId>` navigation without `c_` prefixes, ligature-sanitized previews, and close-only-on-manual-`×`-or-route-jump semantics) alongside opt-in `ResponseNotification.requireInteraction`; reclaim `16px+` of dead vertical whitespace above the expanded Neon Island sidebar footer (`<nav>` `padding-bottom: 0`, `--lumi-scroll-scrim-size: 8px`, footer `padding: 2px 6px 6px`, and `36×36px` `.ggpp-sidenav-settings` matching native `settings-and-help-button`) while preserving collapsed `52px` rail stacking.'] }, { version: "0.2.234", date: null, notes: ["**Neon Island Menu Geometry, Model Attribution, Sidenav & Tooltip Blind-Spot Sweep (`Menus`, `ResponseModel`, `MessageStars`, `BetterSidebar`, `StreamerMode`, `UI`, `SettingsMenuCleaner`, `Settings`)**:", "**`Menus` & `NativeFlyout` (Exact `36–37px` Row Height, `20px` Leading SVG & Zero Double Icon Gap)**: Reduce `.ggpp-native-inner-row` from `min-height: 36px; gap: 12px` to `min-height: 20px; gap: 8px` (preserving `36px` on standalone `.ggpp-native-item.ggpp-native-inner-row`) and resize fallback leading SVGs from `18px` to `20px` so injected Neon Island Base UI rows (`GG++`, `Switch account`, `Export…`) match native `36–37px` row height and `8px` icon-to-label spacing instead of inflating to `52px`; zero out redundant `margin-inline-end: 12px` inside `#ggpp-layer .ggpp-native-flyout .ggpp-native-inner-row` (eliminating the `24px` double icon gap), add `8px` horizontal pill inset on Island flyout `.mat-mdc-menu-content:has(.ggpp-native-inner-row)`, honor `[data-highlighted]` inside flyout items, and cap oversized root-panel radii (`28px` → `20px`) on compact nested flyouts.", '**`ResponseModel` (`Flash-Lite` Proto-Default `Standard` Suppression & Cross-Category Localized Thinking Fallback)**: Suppress Gemini\'s bogus proto-default `THINKING_LEVEL_STANDARD` (`1`) on non-thinking `MODE_CATEGORY_FLASH_LITE` (`Auto` / `3.5 Flash-Lite`) across GraphQL parsing, Neon Island Relay extraction, `resolveModelLabel()`, `recordModelCapture()`, and startup `localStorage` cache hydration (auto-healing previously cached `"3.5 Flash-Lite · Standard"` entries to `"3.5 Flash-Lite"`); add cross-category localized thinking-level fallback in `resolveRelayThinkingTitle()` when `resolvedModeCategory` is omitted on historical turns (rendering localized `"4 Hydrogen · 低"` instead of English `"4 Hydrogen · Standard"`).', "**`MessageStars` (Sub-`100ms` Top-Bar Star Mount on SPA Navigation)**: Schedule bounded `24ms / 90ms / 200ms` header-anchor retries when `conversationMenuButton` mounts before route/layout geometry settles and add `60ms / 160ms` route ticks on `gemini:route`, eliminating the `600ms–900ms` top-bar Star button pop-in when switching conversations on Neon Island.", '**`BetterSidebar`, `StreamerMode`, `UI` Native Tooltip & `SettingsMenuCleaner`**: Restore `BetterSidebar`\'s `titleRowHover` folder `+` auto-hide (`opacity: 0` until hover) on current Neon Island `<bard-sidenav>` / `[data-test-id="side-nav"]`; exempt static action links (`/notebooks/create`, `/gems/create`, `/gems/view`, `/skills/create`, and `.ggpp-sb-plus`) from `StreamerMode`\'s `gems` privacy blur while adding `[data-test-id="side-nav"]` / `bard-sidenav` notebook coverage; recognize `<bard-sidenav>` / `[data-test-id="side-nav"][data-collapsed="true"]` (`"right"` placement) and `[data-header-mode]` top-bar controls (`"below"` placement) in `resolvePreferredPlacement()`; add `"Messaging channels"` and `"消息渠道"` label matching to `SettingsMenuCleaner.hideChannels`; and guard `showIf(cfg ?? {})` against undefined config calls.'] }, { version: "0.2.233", date: null, notes: ["**Neon Island Deep Runtime Blind-Spot Audit & Fixes (`Gemini Core`, `Menus`, `NoShareLink`, `BetterModeSelect`, `ExportChat`, `toMarkdown`, `BetterSidebar`, `ResponseMenuCleaner`, `MessageStars`)**:", '**`Gemini Core` (`/app/download` & `SignOutOptions?continue=` Exclusion + Multi-Account Draft Purge)**: Exclude Gemini\'s top-bar `"Get app"` link (`/app/download?entry_point=top_bar_desktop_button`) and `#gb` Google Account avatar links (`accounts.google.com/SignOutOptions?...&continue=https://gemini.google.com/app/<id>`) from `SEL.conversationLink`, `extractConversationIdFromHref()`, `findSidebarRowForConversation()`, and `purgePersistedGeminiChatDraft()` (while adding `/u/<N>/` and `/gem/<slug>/<id>` route normalization to `purgePersistedGeminiChatDraft()`).', '**`Menus` (Base UI `data-highlighted`, Native Luminous Symbols & Wrapper Escaping)**: Strip Base UI `data-highlighted`, `data-testid`, and `data-ve-uid` when cloning menu templates so injected items (such as `Export…` and `GG++`) do not stay stuck highlighted from item 0; toggle `data-highlighted` on hover with Base UI `[role="menu"]` hover CSS; explicitly load `"Luminous Symbols"` / `"Google Symbols"` in `measureLumiLigature()` and add `.ggpp-native-item mat-icon.lumi-symbols[fonticon]:empty::before` so native Lumi icons (`download`, `settings`, `chevron_right`, `check`) render on React 19 Neon Island without Angular Material CSS; escape single-child item wrappers on conversation menu `anchor` insertion; and normalize `c_` conversation IDs + `data-conversation-id` trigger attributes in `classifyMenuTrigger()`.', '**`NoShareLink` (Frame-0 `jslog^="211965;"` CSS Hide)**: Add `[role=\'menu\'] [role=\'menuitem\'][jslog^=\'211965;\']` to `NO_SHARE_LINK_CSS` and `isShareMenuItem()` so Neon Island\'s top-bar `"Share conversation"` (`share_1`) and sidebar `"Share"` (`share_2`) rows (which omit `data-test-id="share-button"`) hide synchronously at Frame 0 with zero flash.', '**`BetterModeSelect` (`New` / `全新` Badge Position Invariance)**: Strip `MODEL_OPTION_BADGE_LINE_RE` (`New`, `全新`, `Beta`, etc.) across all line positions in `extractModelOptionMeta()` so leading or trailing `"New"` / `"全新"` pills are never misidentified as the model name in Chat or Task policy mode.', '**`toMarkdown()` & `ExportChat` (Zero `.ggpp-*` Leakage, Deduplicated Images & Clean Thinking Steps)**: Skip `.ggpp-*` / `#ggpp-*` nodes, thinking containers, and action bars in `toMarkdown()`, sanitize multi-line Markdown table cells, deduplicate inline reply images in Markdown exports (`ExportChat`), and strip `[aria-hidden="true"]` icon ligatures and `.ggpp-*` timers from exported `[Thinking]` blocks.', '**`BetterSidebar`, `ResponseMenuCleaner` & `MessageStars`**: Strip inherited `target` / `rel` / `data-ve-uid` attributes when cloning `/labs` into in-app shortcuts in `BetterSidebar.buildIslandMenuItem()`, add Base UI Frame-0 overflow-menu cloaking with guaranteed `data-ggpp-bs-ready="1"` reveal across all exit paths, guard bulk-delete `findDeleteMenuItem()` / `findConfirmButton()` against stale exiting Base UI portals, and unify all 5 dark-mode root selectors across `ResponseMenuCleaner` and `MessageStars`.'] }, { version: "0.2.232", date: null, notes: ["**All-Plugin Copy, Toggle & Neon Island Menu Sweep (`BetterLinks`, `BetterComposer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `StreamerMode`, `UsageDisplay`, `HideAgentEntry`, `ChatStateFavicons`, `ResponseModel`)**:", "**`BetterLinks` & `BetterComposer`**: Hide legacy-only `linkifyDomains` (React-managed no-op) and `hideGlowShadow` (`chat-window`-only) toggles on Neon Island via `showIf`, decouple `BetterComposer`'s `hideBlueBackground` (`\"Hide home ambient glow\"`) so toggling it off actually restores Neon Island's ambient glow independently, and strip raw legacy CSS selector jargon (`.blur-bg`, `chat-window`, `lm-glow ::before/::after`) from user-facing descriptions.", '**`ResponseMenuCleaner` & `SettingsMenuCleaner`**: Add `hideBranch` (`"Hide Create new branch"` / `data-testid="branch-button"`) and Neon Island `response-export-docs-item`, `response-export-gmail-item`, and `response-thinking-steps-item` test-ID matching plus Frame-0 Base UI/Floating UI pre-paint cloaking to `ResponseMenuCleaner`; update `SettingsMenuCleaner`\'s `hideGems` (`"Hide Gems / Skills"`) and `hidePublicLinks` (`"Hide Shared / public links"`) to match both current and migrated labels.', "**`StreamerMode`, `UsageDisplay` & Polish**: Expand `StreamerMode`'s `gems` toggle (`\"Gem, Skill & Notebook names\"`) to blur `/skill/`, `/skills/`, and `/notebooks/` links; localize `UsageDisplay`'s settings panel (`detectUsageUiLang()`) and collapse read-only developer diagnostics inside a `<details>` disclosure; polish `HideAgentEntry`, `ChatStateFavicons`, and `ResponseModel` option copy."] }, { version: "0.2.231", date: null, notes: ["**TaskThinking (Modernize & Rename `NeonTaskHigh` → `TaskThinking`, Full `Helium` / `Deep Think` Scope & Lossless Migration)**:", 'Rename `NeonTaskHigh` (`id: "neonTaskHigh"`) to **`TaskThinking`** (`id: "taskThinking"`) with a clear model-agnostic description, replacing the legacy `includeCarbon` boolean and internal `includeGraphqlTaskTransport` toggle with a structured `modelScope` selector (`Reasoning models (Neon & Carbon)`, `All Task models (Helium, Neon & Carbon)`, `Neon (Pro) only`) and human-readable `thinkingLevel` options including **`Deep Think`** (with automatic fallback to `High` on models that only expose `Low` / `Medium` / `High`).', 'Extend `codec.ts` and `taskThinkingSubmenu.ts` so `modelScope: "all"` upgrades `Helium 4.0` (`MODE_CATEGORY_FAST`) default/forced Task thinking effort alongside `Neon` (`MODE_CATEGORY_PRO`) and `Carbon` (`MODE_CATEGORY_ULTRA`), cache live Relay environments to avoid 320-node fiber walks on every network request, and self-heal Relay mode configs on model-picker `pointerdown` in case `ViewerStatus` refreshes mid-session.', 'Add lossless one-shot migration (`migrateNeonTaskHighToTaskThinking()` + GG++ Settings `favorites`/`pins`/`firstSeen` remapping) preserving existing users\' enabled/disabled state, settings (`includeCarbon: false` → `modelScope: "pro_only"`), stars, pins, and seen timestamps, and refresh `ResponseModel` format option examples (`Carbon · High`).'] }, { version: "0.2.230", date: null, notes: ["**ResponseModel & NeonTaskHigh (Eliminate `Carbon High · High` Redundant Thinking Labels & Auto-Heal Persisted Cache)**:", 'Add multi-locale thinking-suffix deduplication (`stripModelThinkingSuffix()`) across `resolveModelLabel()` (`name`, `used`, and `slug` formats, plus `showThinkingLevel: false`), `recordModelCapture()`, `extractPickerModelName()` (extracting primary `<bdi>[0]` and stripping `<bdi>[1]` / `aria-label` thinking suffixes), and `extractDomModelInfo()` (splitting `"Carbon · High"` / `"Used Carbon (High) model"` cleanly into `modelName` + `thinkingLevelLabel`).', 'Prevent inferred picker labels (`inferred: true`) from leaking into confirmed (`inferred: false`) records in `recordModelCapture()` when server GraphQL chunks carry `modelId` + `thinkingLevel` without `modelName`, and auto-heal previously persisted `"Carbon High"` entries in `localStorage["ggpp:responseModel:cache:v1"]` on startup hydration.', "Sanitize `desktopWebPickerButtonPrimaryText` and `pickerButtonSecondaryText` in `taskThinkingSubmenu.ts` so primary model names carrying trailing thinking tokens never duplicate against `desktopWebPickerButtonSecondaryText` on the trigger button.", "**BetterModeSelect, BetterQueue, BetterMentions & Menus (Cross-Plugin Thinking Suffix & Submenu Hardening)**:", 'Normalize `stripThinkingLevelSuffix()` across `BetterModeSelect` (`isCurrent`, `models.pickByName`) and `BetterQueue` (`sanitizeQueues`, enqueue & drain model switching) so queued items with `"Carbon High"` match catalog `"Carbon"` cleanly.', 'Exclude `[role="menuitemradio"]`, `[data-test-id^="bard-mode-option-"]`, and `[data-ggpp-thinking-submenu="1"]` in `BetterMentions.isMentionPopup()` and `Menus.isExcludedMenuPanel()` so opening the Model Picker or Thinking Level submenu while `@` is present in the composer never triggers `@` mention enhancements or custom menu injection.'] }, { version: "0.2.229", date: null, notes: ["**NeonTaskHigh (Restore Task-Mode Thinking Level Submenu, Manual Effort Selection & Carbon `MODE_CATEGORY_ULTRA` Support)**:", 'Lift Gemini Neon Island\'s Task-mode (`MODE_PICKER_HOST_REMY`) thinking-level restriction by unlocking `THINKING_LEVEL_MENU_DISPLAY_STYLE_EXPANDABLE` and localized `"思考程度"` / `"Thinking level"` `ClientThinkingLevelConfig` options (`Low`, `Medium`, `High`, and server-provided tiers such as `Deep Think`) directly in Relay `RecordSource` with all required `availableModels_status` fields (`routingVariantId`) and `$r:availableModels` resolver cache invalidation (`__resolverValueMayBeInvalid`), plus full snapshot rollback when toggled off.', 'Add seamless submenu coexistence (`overrideMode: "submenu"` default vs `"force"`): set configurable default Task thinking effort (`implicitThinkingLevel`, default `High`) for `Neon` (`MODE_CATEGORY_PRO`) and `Carbon` (`MODE_CATEGORY_ULTRA`, including opaque 16-hex `requestedModeId` descriptors) while respecting manual user selections (`Low`, `Medium`, `High`, `Deep Think`) from the submenu without clobbering them on the wire.', "**BetterModeSelect, Gemini Core, Cleaner & ResponseModel (Thinking Submenu & `<bdi>` Trigger Badge Compatibility)**:", 'Guard `BetterModeSelect` (`isThinkingLevelMenuOption`, `isThinkingLevelSubmenu`, `:not([data-ggpp-thinking-submenu="1"])` compact-menu CSS, and non-destructive `pins` resolution across Chat/Task hosts) so submenu radios (`Low` / `Medium` / `High`) are never learned as models or squashed, extract `<bdi>[0]` primary model names + strip thinking suffixes in `extractModelTriggerName()` so pinned chips stay highlighted when the trigger displays `<bdi>Carbon</bdi> <bdi>High</bdi>`, and exclude `[aria-haspopup="menu"]` submenu rows in `Cleaner.isLockedModelMenuItem()`.', "Fix `ResponseModel` skipping localized Relay `thinkingLevelLabel` backfill when `thinkingLevel` was captured early without a localized label (`Carbon · Standard` vs `Carbon · Low` / `Carbon · High`), and invalidate `relayThinkingTitlesCache` on Relay thinking-config patch epochs with multi-option config precedence."] }, { version: "0.2.228", date: null, notes: ["**Gemini Core, CompactRightSidebar, Cleaner & Incognito (Fix Neon Island `[data-header-mode]` Overlay Header Scope & Post-Click Verification)**:", "Fix `SEL.topBar` matching the `1200×1044` outer `[data-header-mode] > div` wrapper containing `[data-testid=\"chat-split-layout\"]` (which previously caused `CompactRightSidebar` to attach a `subtree: true` `MutationObserver` to the entire transcript and composer); scope `SEL.topBar` strictly to the `48px` overlay header bar (`[data-header-mode] > div > div:has(+ :is([data-testid='chat-split-layout'], [data-test-id='chat-split-layout']))`).", 'Harden `Cleaner`\'s `SAFE_CONTAINER_GUARD` so single-child wrapper collapse never matches `[data-testid="chat-split-layout"]`, `[data-header-mode]`, `user-query`, or `model-response`.', 'Allow `Incognito` to discover `[data-test-id="temp-chat-button"]` inside Neon Island\'s top-right `[data-header-mode]` overlay header on `/app`, guard `isActive()` against `"開啟臨時對話"` toggle action labels, and retry if an early pre-hydration click has not activated temporary chat yet.', "**UILanguageLock, AccountSwitcher, CustomSidebarIdentity & StreamerMode (First-Class `zh-TW` Lock & Migrated Top-Bar Avatar Merging)**:", 'Add `"zh-TW"` (`中文 (繁體 / zh-TW)`) to `UILanguageLock` alongside `"zh-CN"` and `"en"`, normalizing `zh-TW` / `zh-HK` / `zh-MO` / `zh-Hant` so Traditional Chinese sessions lock to `?hl=zh-TW` without being redirected to `zh-CN`, and add Traditional Chinese strings to the update notification UI (`patch-update-ui.mjs`).', 'Merge `name`/`email` (from sidenav `a[gem-open-account-menu]`) and `avatar` (`img.gbii` inside top-right `#gb` `a[href*="SignOutOptions"]`) across all `gemini.qa(...)` account links in `AccountSwitcher` when `sidenav-mavatar-migration-enabled` omits the sidenav `<img>`, support `?authuser=N` slot extraction, and preserve `?hl=`/query/hash on account switch.', "Scope `CustomSidebarIdentity` and `StreamerMode` account-link styling away from `#gb` top-bar anchors so custom sidebar CSS does not distort the `32×32` Google bar avatar button.", "**End-to-End `c_<hex>` vs `<hex>` Conversation ID Normalization Across 18 Plugins**:", 'Normalize `c_`-prefixed Neon Island `data-conversation-id` values and `/app/<hex>` route IDs consistently across `sidebarSync` (`extractConversationIdFromHref`, `readSidebarConversations`, `reconcileCachedConversations`), `gemini` (`knownSidebarConvIds`, route & post-send ID checks), `BetterSidebar`, `RecentTopics` (preventing broken `/app/c_<hex>` URLs), `BetterQueue`, `AutoConnectors`, `CustomInstructions`, `ResponseTimer` (`finishTimer`, `pendingCompletedByConv`, route adoption), `MessageTimestamps` (`convBucket`, `response-left`/`elsewhere`/`end`, route adoption, and `[data-testid="user-query"|"model-response"]` CSS/anchors), `MessageStars`, `AutoRetry`, `ResponseNotification`, `CompleteToast`, `ResponseModel`, and `ChatStateFavicons`.', '**BetterQueue, BetterMentions, InputHistory, SubagentPill & Neon Island Bare `<span aria-hidden="true">` Ligature Hardening**:', 'Prevent `composerHasStagedAttachments()` / `composerHasAttachments()` from false-positiving on `+` / upload trigger buttons inside `*attachment*` containers, prevent `clearComposerAttachments()` from clicking unlabeled non-preview buttons, and recognize `中止` + bare `<span aria-hidden="true">stop</span>` ligatures in `isActionableSendButton()` & `stopPauseHelper`.', 'Strip bare `<span aria-hidden="true">` Luminous Symbol ligatures across `BetterMentions` (`isMissingIconSlot` placeholder ligature detection), `InputHistory` (`isMentionPopupOpen` Neon Island portals), `ResponseTimer` (`findThinkingAnchor` + `zh-TW` thinking labels), `HideAnswerNow`, `AutoDismissBreak`, `SubagentPill` (`zh-TW` `個子代理執行中` + `.ggpp-fallback-action-bar`), `BetterNavigator` (`liveSettings: true`), `ExportChat` + `gemini.readableText`, `ResponseMenuCleaner` (`.ggpp-fallback-action-bar` & font ligatures), `NoShareLink` (boundary-safe ligature stripping), `SettingsMenuCleaner`, `CustomGreeting` (`對話`/`任務` toggle `jslog` `370079`/`370080`), `NoStarters`, `HideAgentEntry`, `ChatListStatus`, `ChatBar`, `Starry` (native Gemini dark-mode detection), `Oneko`, `Themes`, `UsageDisplay`, and `scripts/*`.'] }, { version: "0.2.227", date: null, notes: ['**BetterQuotes (Fix Neon Island `[data-testid="user-submitted-quote"]` Click-to-Jump & Short / CJK Passage Matching)**:', 'Add `extractQuotePassageText()` stripping `[aria-hidden="true"]` icon ligature spans (such as `<span aria-hidden="true">reply</span>` inside `[data-testid="user-submitted-quote"]`), fixing `line.textContent` prepending `"reply"` (`"replyConfirmed"`, `"replyThere"`) and breaking 100% of click-to-jump navigation on Neon Island quoted replies.', 'Add `findBestQuotedPassageMatch()` supporting `2..5` character quoted passages alongside `6+` character fuzzy prefix matching so short English quotes (`"There"`, `"yes"`) and 2–5 character CJK quotes (`"確定無誤"`, `"好的"`) jump and highlight reliably, and include `[data-testid="user-query"]` in quote selectors.', "**WiderChat (Fix Neon Island `85%` User-Bubble Wrapper Cap, `liveSettings` & Ancestor Stop Guard)**:", 'Widen Neon Island\'s intermediate `max-width: 85%` StyleX wrapper (`div:has(> [data-testid="user-prompt-bubble"])`) when `fullUserBubble` is enabled so user bubbles actually expand beyond `85%`, include `[data-testid="model-response"]` and `[data-testid="user-query"]`, stop `widen()` before `document.body` / `document.documentElement`, and enable `liveSettings: true` (`settings:widerChat`) for instant live width resizing.', "**NoSidebarIdentity, CustomSidebarIdentity, StreamerMode & AccountSwitcher (Localized Neon Island & Top-Bar Avatar Parity)**:", 'Expand `ACCOUNT` and `ACCOUNT_EMAIL_LINK_SEL` beyond English-only `a[aria-label^="Google Account"]` to cover `Google 帳戶` / `Google 账号`, `[data-test-id="side-nav"]`, `a[gem-open-account-menu]`, and top-bar `a[href*="SignOutOptions"][aria-label]` (when `enable-mweb-header-mavatar` / `sidenav-mavatar-migration-enabled` is active), scrubbing both ASCII `(...)` and full-width `（...）` email suffixes across all account anchors and restoring `dataset.ggppLabel` on cleanup.', 'Support `[data-test-id="side-nav"][data-collapsed="true"]` and `bard-sidenav[data-ggpp-sidenav-collapsed="1"]` in `CustomSidebarIdentity` and `syncSidenavCollapsed()`, and cover `[data-test-id="side-nav"]` / `bard-sidenav` / `SignOutOptions` avatars in `StreamerMode` and `AccountSwitcher`.', "**NoShareLink, ResponseMenuCleaner, Menus, ExportChat, BetterSidebar & RecentTopics (Neon Island Icons, `c_` ID Normalization & `zh-TW` Parity)**:", 'Add `"share_1"` (used by Neon Island\'s top-right conversation actions menu `share_1分享對話` where `data-test-id` is omitted) to `NoShareLink` and `ResponseMenuCleaner`.', "Expand `ResponseMenuCleaner` reject signals with `zh-TW` conversation actions (`釘選` / `取消釘選`, `重新命名`, `標示為未讀`, `下載 PDF`) and Settings items (`個人化智慧服務`, `Gemini 記錄`, `你的公開連結`, `訊息管道`) so localized menus containing `匯出至文件` are never misclassified as response menus.", 'Normalize `data-conversation-id="c_<hex>"` fallbacks and `sameConversationId()` across `menus.classifyMenuTrigger()`, `ExportChat`, `BetterSidebar` (`近期對話` / `近期对话` bulk-select toolbar header & `[data-test-id="side-nav"]` fallback), `sidebarSync`, and `RecentTopics` (`新對話` / `新的對話` / `近期對話` `BAD_TITLES`).', "**ThinkingPanel, Gemini Core, Cleaner, NoStarters, BetterLinks, SkillBlocker, MessageStars & ResponseTimer (Neon Island Selector & `liveSettings` Sweep)**:", 'Scope `ThinkingPanel` CSS to historical Neon Island turns (`article > div > div[id]`, `[data-turn-id]`, `[data-testid="model-response"]`).', 'Expand `SEL.topBar` for desktop Neon Island `[data-header-mode]`, `gemini.title()` for `[data-status="active"]` conversation rows, `looksLikeCanvasCloseControl()` for `關閉`, `[data-header-mode]` wrapper collapsing + `liveSettings: true` in `Cleaner` and `BetterLinks`, `[data-testid="user-query"]` / `[data-testid="model-response"]` / `[data-chat-container]` coverage across `NoStarters`, `SkillBlocker`, `MessageStars`, `ResponseTimer`, and `immersiveTimestampHideCss()`, and fix invalid `"Chat"` / `"Tools"` plugin category tags on `ThinkingPanel`, `ResponseTimer`, and `AutoConnectConnector` so they appear under `Messages` / `Chats` in GG++ Settings.'] }, { version: "0.2.226", date: null, notes: ["**BetterModeSelect & Cleaner (Neon Island Locked Upsell Filtering & Task-Mode Reversed Model Name Parsing)**:", 'Filter out Neon Island upgrade-gated model options (`bard-mode-option-upsell_*`, `aria-haspopup="dialog"`, `Locked. Upgrade to unlock` descriptions, and `lock` icon ligatures) in `isOptionLocked()` so pinned chips and `Ctrl+M` never trigger Google One subscription modals, and add direct self-attribute CSS (`[data-test-id^="bard-mode-option-"][data-test-id*="upsell" i]`) to `Cleaner` for 0ms paint-time hiding.', 'Add `extractModelOptionMeta()` supporting Neon Island Task-mode policy options (`bard-mode-option-policy-mode:*`, where tier description and `New` / `全新` badge precede the trailing model name such as `氦` / `Helium`) alongside Chat-mode options (`Auto` / `自動` on line 0), fixing pinned chip labels and active-chip `aria-pressed="true"` highlighting in Task mode.', "**SettingsMenuCleaner (Locale-Agnostic `data-test-id` Matching, `zh-TW` Labels, `Open agent on start`, FOUC Pre-Hide & Trailing `>` / `↗` Overlap Fix)**:", "Add `hideOpenAgentOnStart` (`open-agent-on-start-toggle`), add `testIdPattern` across all 20 built-in Settings items (`desktop-usage-metrics-button`, `personal-intelligence-button`, `desktop-channels-settings-button`, `import-hub-settings-button`, `toggle-shared-links-button`, `send-feedback-button`, `desktop-bard-activity-control`, etc.), and expand `zh-TW` label & signal regexes (`個人化智慧服務`, `訊息管道`, `將個人化記憶匯入 Gemini`, `你的公開連結`, `提供意見`, `Gemini 記錄`).", "Detect Neon Island `keyboard_arrow_right` / `arrow_outward` ligatures in `rowHasTrailingIndicator()` so `.ggpp-smc-hide-btn` sits at `right: 34px` without overlapping `>` or `↗`, and include Neon Island `desktop-theme-menu-button` / `desktop-bard-activity-control` in FOUC pre-hide CSS.", "**NoShareLink, Incognito & Cleaner (Fix `body.ggpp-*` Ancestor False-Positive Disabling All 3 Plugins When `BetterModeSelect` Is Active)**:", "Fix `isGgppOwned()` in `NoShareLink`, `Incognito`, and `Cleaner` where `el.closest(\"[class*='ggpp-']\")` matched `BetterModeSelect`'s `<body class=\"ggpp-ms-no-chevron ggpp-ms-compact-menu\">` (or `html.ggpp-*` / `ggpp-rmc-*` / `ggpp-smc-*` state classes on native menus), causing `isGgppOwned()` to return `true` for every native element on the page and completely bypassing `NoShareLink` (`markShareMenuItems`), `Incognito` (`findTempChatButton`), and `Cleaner` (`markIslandPromoGreetings` / `markLockedModels`). Also attach `NoShareLink`'s `MutationObserver` to `document.body ?? document.documentElement ?? document` so early `document-start` startup never drops menu observation.", "**NoShareLink, ResponseMenuCleaner, ChatListStatus, Incognito, ChatBar & Gemini Core (Neon Island Icons & `zh-TW` Localization Sweep)**:", 'Support Neon Island\'s `"share_2"` Luminous Symbol icon and `.lumi-symbols` across `NoShareLink` and `ResponseMenuCleaner`.', 'Expand `ChatListStatus` pin, row-menu, unread-dot, and `<bard-sidenav>` selectors for `zh-TW` (`釘選` / `取消釘選` / `已釘選`, `更多動作選項`, `未讀`, `[data-testid="actions-menu-button"]`).', "Expand `SEL.sidenavToggle` (`side-nav-sparkle-button`, `開啟側欄` / `關閉側欄`), `SEL.mic` & `placeComposerChatBar` (`語音輸入` / `语音输入` / `mic` icon), `Incognito` (`gemini_chat_temp` ligature, `.lumi-symbols`, `bard-sidenav`), and `INTERRUPT` / `ERROR_TEXT` Traditional Chinese regexes (`你已讓系統停止`, `出了點問題`, `發生錯誤`, `我遇到錯誤`, etc., enabling `AutoRetry` and error/interrupted status indicators in `zh-TW` / `zh-HK`)."] }, { version: "0.2.225", date: null, notes: ["**Gemini Core, ResponseModel, BetterQueue, CompleteToast & ResponseNotification (Fix Idle Composer Typing Falsely Triggering `isGenerating() === true` After `_s === false` / Turn-Sibling Replies)**:", 'Add `responseHasFinalChrome()` (`generationState.ts`) recognizing descendant, non-`[data-ggpp-own]` turn-sibling, and single-response turn-wrapper native action bars, and gate `hasLiveSteerOrPendingContinuation()` so settled/failed/cancelled Neon Island turns (`data-turn-status="settled" | "failed" | "cancelled"`) only treat explicit `Steer` controls (`steer` / `引导` / `引導`) as live continuation—never ordinary `Send` / `Submit` (`傳送訊息` / `发送`) buttons enabled by typing in the idle composer (preventing `.ggpp-fallback-action-bar` teardown, `BetterQueue` `Enter` hijacking, and spurious `ChatListStatus` / `ChatStateFavicons` spinners).', 'Preserve already-mounted `.ggpp-fallback-action-bar` on explicitly `data-turn-status="settled"` turns even when a subsequent generation starts before the next turn\'s DOM node mounts, mount `.ggpp-fallback-action-bar` immediately via `gemini.watch` unmount cleanup when Gemini hides a turn-sibling native action bar (`hideResponseActionBar: true`) during steering, and support settled media/Canvas-only replies without rendering an empty Copy button.', "**Locale-Agnostic Neon Island Turn Selectors & Cross-Turn Menu Isolation (`Gemini Core`, `Menus`, `ResponseModel`, `ResponseMenuCleaner`, `EditMentions`, `CompactRightSidebar`)**:", 'Expand `SEL.conversationTurn`, `gemini.responseId()`, `EditMentions` edit-host detection, and `CompactRightSidebar` transcript exclusion selectors beyond English-only `article[aria-label="Conversation"]` (`article > div > div[id]` and `article:has([data-test-id="user-query"], [data-test-id="model-response"])`), fixing historical Turn `1..N-1` prompt starring (`MessageStars`), `@mention` editing (`EditMentions`), and turn lookups in non-English locales (e.g. `zh-TW` `<article aria-label="對話">`, `zh-CN`, `ja`, etc.).', "Remove bare `article` from `.closest(...)` in `menus.classifyMenuTrigger()`, `responseModel.responseIdOfElement()`, and `responseModel.extractDomModelInfo()`, and walk `previousElementSibling` + single-response turn wrappers in `ResponseMenuCleaner` (`resolveResponseOwnerForBar` & `findActionBarForOwner`) so Turn #1's model/ID never bleeds into Turn #N's `(…)` overflow menu.", "**Markdown Copy & Export, `ResponseMenuCleaner` Localization & `CollapseConnectors`**:", "Fix `toMarkdown()` (`src/lib/markdown.ts`, shared by `.ggpp-fallback-action-bar` Copy and `ExportChat`) to skip Neon Island `[data-suppress-highlight-to-ask]` / `.code-block-decoration` header chrome while reading code language tags, and natively deduplicate `.math-block` / `[data-math]` / `.katex-display` / `.katex` into clean `$$...$$` and `$...$` LaTeX.", 'Add Traditional Chinese (`zh-TW` / `zh-HK`) moved-Like labels (`讚` / `已讚`) and fallback Copy tooltips (`複製回覆` / `已複製`), add a built-in `Hide Show response details` (`查看回覆詳細資料`, `route` icon) rule to `ResponseMenuCleaner`, and respect `starAction === "hide"` on `.ggpp-fallback-action-bar` while keeping Star visible inline when `starAction === "menu"` (since fallback bars have no `⋯` menu).', "Fix `CollapseConnectors` click handler passing `MouseEvent` instead of `ev.target` to `eventElement()` when clicking text nodes inside `/customize/connectors` section headers."] }, { version: "0.2.224", date: null, notes: ["**ResponseModel, MessageStars, ResponseMenuCleaner & Gemini Core (Thorough Fix for Reply Action Bar Missing on Settled Replies)**:", 'Render a native-styled sibling fallback action bar (`.ggpp-fallback-action-bar[data-ggpp-own="1"]`, placed immediately after settled `<section data-test-id="model-response" data-turn-status="settled">` outside React 19\'s `<section>` fiber tree) whenever Gemini Neon Island omits mounting `<ChatResponseActionBar />` (`[data-testid="chat-response-action-bar"]`) due to latched `suppressCompleteForSubagents` (`gs`, e.g. after interrupted/compacted subagent turns), `hideResponseActionBar` (`de` during active/stuck steering turns), or Remy elicitation gates (`ea`).', "Include a `32×32` Luminous Symbols Copy button (`content_copy` -> `check`) with clean Markdown + deduplicated KaTeX reply extraction, automatically host `MessageStars` (`Star`) and `ResponseModel` (`Model · Thinking Level`) in `[Copy] -> [Star] -> [Model · Effort]` order without disturbing `generationState.ts` (`SEL.responseActions`), and seamlessly transfer controls and self-remove the instant Gemini mounts a native action bar.", "Fix `Uncaught ReferenceError: conversationId is not defined` in `scheduleBlurWhenComposerClears()` (`sites/gemini/plugins/gemini/index.ts`) on every native `Enter` / `Send` dispatch by reading `parseRoute().conversationId`, and guard early `document-start` `MutationObserver.observe(document.documentElement ?? document)` / `document.documentElement` access across `gemini`, `ui`, `chatStateFavicons`, `skillBlocker`, `autoConnectConnector`, and `connectorIcons` so pre-`<html>` injection never throws `parameter 1 is not of type 'Node'` and blocks dependent action-bar plugins.", "Stabilize 1-native-button Island action bar host selection (`countNativeActionControls >= 1` excluding GG++ buttons so injecting `.ggpp-star-btn` never flips hosts), broaden `MessageStars` action-bar watching to cover turn-wrapper siblings and `.ggpp-fallback-action-bar`, expand `ResponseMenuCleaner` `barMo` and `:only-child` CSS guards, and parse only the current streaming chunk `text` in `netHook.ts` mid-stream model attribution checks."] }, { version: "0.2.223", date: null, notes: ["**NeonTaskHigh (Fix Live Neon Island GraphQL Task Effort Upgrade `Neon · Low` -> `Neon · High`)**:", 'Support Gemini Neon Island\'s active GraphQL Task transports (`/v1/executeGraphqlStream` multiplexed Bidi WebChannel `initialRequest.sessionStart.bard.requestTemplate` + `start.variablesJson`, `executeSubscription`, `ExecuteGraphqlHttp`, and `window["__bbxboq-bard-web"]` `googleApiBridge` / `webChannelBridge`), including `Uint8Array` / `ArrayBuffer` request bodies alongside legacy `ProcessSession` and `StreamGraphqlConversation`.', "Match Neon via `MODE_CATEGORY_PRO` (`3`) or `797f3d0293f288ad` instead of `MODE_CATEGORY_ULTRA` (`8` = Carbon), parse `x-goog-ext-525001261-bin` `field 5` (`modeId`) and `field 15` (`modeCategory`), and never modify `x-goog-ext-525001261-bin` on shared GraphQL endpoints unless confirmed Task mode (`FEATURE_MODE_REMY`) on a primary user turn (skipping Chat mode, Carbon/Helium/Auto, and `RECONNECT_TO_EXISTING_TURN` / `resumeToken` / `resumeTurn` / `mutatingOpResponse` continuations).", "**ResponseModel, MessageStars & ResponseMenuCleaner (Fix Reply Action Bar Intermittently Missing After `v0.2.222`)**:", "Eliminate the `v0.2.222` cache-miss loop where settled replies without a `thinkingLevel` (`THINKING_LEVEL_UNSPECIFIED`, Helium, Auto, or pre-`v0.2.222` cached turns) repeatedly walked 400 React fibers and scanned all Relay `RecordSource` records on every `syncOne`, `net:models`, and `ResponseMenuCleaner` `barMo` callback; resolve model metadata in a single pass per `syncOne`, watch `responseActions` directly (including turn-wrapper sibling bars), filter self-mutations, and use Xray-safe indexed array reads for `thinkingLevelConfigs.__refs` in Firefox/Zen.", 'Broaden `[data-testid="chat-response-action-bar"]` visibility CSS in `ResponseModel` and `MessageStars` with `pointer-events: auto !important` (overriding Neon Island\'s non-hovered `yu.hidden` `opacity: 0; pointer-events: none` even outside `[data-test-id="model-response"]`) and guard `ResponseMenuCleaner`\'s `:only-child` wrapper hide rule so it never hides the primary action row container.'] }, { version: "0.2.222", date: null, notes: ["**ResponseModel (Show Per-Reply Thinking Level)**:", "Parse `thinkingLevel` from Gemini Neon Island GraphQL responses and Relay `RecordSource` (`assistant_lamda_ClientSavedGenerateResponse.thinkingLevel`), resolving localized model-specific labels via `assistant_lamda_ClientGeminiModePolicy` / `assistant_lamda_ClientThinkingLevelConfig` with clean fallbacks (`Standard`, `Low`, `Medium`, `High`, `Deep Think`).", "Persist `thinkingLevel` and `thinkingLevelLabel` in `ggpp:responseModel:cache:v1` (backward-compatible with existing cached entries) and backfill missing thinking levels from Relay on cached turns.", "Add a `Show thinking level` setting (enabled by default) appending `· <level>` on inline pills and `(<level>)` on tooltips and More `(…)` menu items.", "**ChatListStatus (Fix Stale Live Spinner Overlapping Native Unread Blue Dot)**:", "Reconcile background rows stuck in `live` whenever Gemini renders a native unread/completed blue dot without a native spinner, or whenever Relay reports `idle` (removing the `relayTrackedLive`-only gate that left non-Relay `live` states latched).", "Scope `isPending` fiber inspection to the row's own conversation fiber instead of inheriting unrelated ancestor `isPending` props, and pass element bounds to `isSolidDotStyle()` in `isStaticFlagOrDotElement()`."] }, { version: "0.2.221", date: null, notes: ["**Native Motion, Icon & Theme Parity Sweep**:", '`ChatListStatus`: Match Gemini Neon Island native `size="xs"` spinner glyph variation (`"opsz" 16, "wght" 330` instead of `size="s"` `"opsz" 20, "wght" 320`).', "`ChatStateFavicons`: Align rotating favicon cadence to `~1.5s` per revolution (`45°` every `188ms` = `1504ms`, preserving the 8-frame PNG cache instead of `200ms` = `1.6s`), and pause rotation under `prefers-reduced-motion: reduce`.", "`MessageStars`: Fix Neon Island header star CSS cascade where `.ggpp-stars-wrap.ggpp-has .ggpp-star-glyph` (`opsz 20, wght 320`) overrode the `:where(...)` 24px `opsz 24, wght 300` rule; add smooth hover/fade transitions with `prefers-reduced-motion` guard.", "`EditMentions`: Fix `.ggpp-em-icon-adaptive` dark-mode filter (`invert(1) hue-rotate(180deg)` instead of `invert(1) brightness(1.15)`) so colored adaptive connector icons preserve hue.", '`AutoConnectors` & `ChatBar`: Align `.ggpp-ac-hover-preview` animation with native Lumi tooltip (`scale(0.94 -> 1)`, `0.08s cubic-bezier(0, 0, 0.2, 1)`), use `var(--ggpp-accent, #0b57d0)` for `.ggpp-chatbar-btn:focus-visible`, and add full Neon Island dark-mode selectors (`html.dark-theme`, `html[data-color-scheme="dark"]`, `[data-root-style="dark"]`).', "`SubagentPill`, `MessageTimestamps` & `BetterNavigator`: Chain dark/light-safe fallbacks (`var(--ggpp-accent)`, `var(--ggpp-fg-2)`) and align starred navigator tick color to `#ff7a17`.", "Add `@media (prefers-reduced-motion: reduce)` guards across `ui.css`, `BetterMentions`, `CollapseConnectors`, `RecentTopics`, `InputHistory`, `UsageDisplay`, `AutoConnectors`, and `MessageStars`."] }, { version: "0.2.220", date: null, notes: ["**ChatListStatus (Match Native Sidebar Spinner Rotation Speed)**:", 'Change `.ggpp-cls[data-s="live"] .ggpp-cls-icon` rotation duration from `1s` to `1.5s` (`animation: ggpp-cls-spin 1.5s linear infinite`) so the active chat\'s live spinner matches Gemini\'s native Neon Island sidebar `in-progress` spinner (`speed="slow"`, `--xncek1j: 1.5s`, linear infinite).'] }, { version: "0.2.219", date: null, notes: ["**NeonTaskHigh (New Plugin — Upgrade Task-Mode Neon Thinking Effort from Low to High)**:", 'Port `Gemini Task Neon High Effort Hook` into GG++ as the `NeonTaskHigh` plugin (`startAt: "Init"` at `document-start`, enabled by default, live toggleable without reload, Firefox `exportFunction` & `WeakMap` Xray-safe, Zone.js-safe synchronous `fetch` + `XMLHttpRequest` transport hooks).', "Rewrite `ProcessSession` `x-goog-ext-525001261-bin` metadata (`field 16 = 2`, skipping non-Neon model IDs when `field 1 !== 797f3d0293f288ad`) and WebChannel Protobuf bodies (`path [1,8,5,1]` `field 81 = 2` strictly on Task `feature_mode` `40 | 41 | 58`, skipping Chat mode and `field 60` attach/resume subagent packets), plus optional support for Neon Island's `StreamGraphqlConversation` Task WebChannel (`FEATURE_MODE_REMY` + Neon `THINKING_LEVEL_EXTENDED`)."] }, { version: "0.2.218", date: null, notes: ["**CollapseConnectors (New Plugin — Auto-Collapse `Installed` & `All` Groups on Connectors Page)**:", "Automatically collapse the `Installed (N)` (`ACTIVE`) and `All (N)` (`ALL`) connector sections on `/customize/connectors` while keeping `Custom MCP` (`CUSTOM_APPS`) immediately visible at the top, with zero extra React fiber child nodes (`::after` animated disclosure chevron, keyboard & mouse click-to-toggle headers, per-group settings, automatic temporary expansion while typing in `Search`, and strict isolation from `Discover` and `Skills`)."] }, { version: "0.2.217", date: null, notes: ["**ResponseModel, ChatListStatus & MessageTimestamps (Deep Neon Island Fiber Relay Environment Resolution & Ancestor WeakMap Cache)**:", "Traverse full Neon Island React fiber depth (up to 400 ancestors with `WeakMap` ancestor memoization) and resolve Relay environments from `queryRef.environment`, `initialQueryRef.environment`, `environment`, `relayEnvironment`, and `value.environment` (`d = 46..306` in production Neon Island bundles), plus direct `turnRef.response.__id` and `value.timestampMs` lookup so per-reply model pills and timestamps hydrate reliably on all SSR/GraphQL conversations."] }, { version: "0.2.216", date: null, notes: ["**ResponseModel & NetHook (Neon Island GraphQL / Relay Per-Reply Model Attribution & Persistent Cache)**:", "Extend `netHook.ts` to capture Neon Island GraphQL query and streaming endpoints (`/_/BardChatUi/graphql/.../executeQuery`, `ExecuteGraphqlHttp`, `/v1/executeGraphqlStream`), raise stream capture limit to 8 MB with incremental mid-stream and error-path parsing, and extract bare-hex GraphQL conversation IDs (`conversationId`, `oxygen_turn:<cid>:<rid>`) alongside legacy `c_<hex>`.", "Add `parseGraphqlModelsPayload()` and multi-alias ID resolution (`r_<hex>`, `rc_<hex>`, `oxygen_turn:<cid>:<hex>`, `grf1.<base64>`) in `parseModelInfo.ts`, plus a bounded persistent `localStorage` LRU cache (`ggpp:responseModel:cache:v1`, 600 confirmed replies / 96 catalog modes).", "Add `extractIslandRelayModelInfo()` in `responseModel/index.ts` reading Neon Island React fibers and Relay `RecordSource` (`assistant_lamda_ClientSavedGenerateResponse.modelAttributionName`, `responseBardModeId`, `assistant_lamda_ClientBardModeConfig` catalog, and `turn.thinking.modelName`), hydrating SSR/preloaded/cached historical turns without needing legacy `batchexecute` RPCs and upgrading inferred picker badges automatically.", "**ChatListStatus & Gemini Adapter (Live Generating Spinner Override Over Stale Red Flags & Instant Sync)**:", 'Exempt `s === "live"` from static flag/dot/goal-badge suppression (`hide = rowHasNativeGeneratingSpinner(row)` while generating) and suppress stale native `needs-input` red flags (`outlined_flag` / `#ef4444` SVG) and unread dots via `[data-ggpp-cls-live="1"]` / `[data-ggpp-cls-stale-flag="1"]` while active MCP/tool turns are running.', "Subscribe `ChatListStatus` directly to `gemini:generating` and `gemini:send`, attach a scoped `MutationObserver` on `gemini.SEL.sidenav`, sync background `clientIsPending` / `CLIENT_CONVERSATION_STATE_RUNNING` from Neon Island Relay fibers, and remove the overbroad trailing-box geometry fallback in `rowHasNativeFlag()`.", "Broaden `SEL.stop` (`[data-testid='stop-button']`, `[icon='stop']`, `[fonticon='stop']`) and `SEL.conversationLink` / `findSidebarRowForConversation()` (`[data-conversation-id]`, `/chat/`).", "**MessageTimestamps, BetterQueue & ResponseTimer (Cross-Plugin GraphQL / Multi-Step Tool Turn Sweep)**:", "Add Neon Island React fiber / Relay `turnRef.timestamp` (`extractIslandFiberTurnTimestamp()`) and `turnIdOverride` / `requestId` fallback in `MessageTimestamps` so historical and cross-device conversations display accurate server turn timestamps.", "Upgrade `BetterQueue` auto-drain and send checks from DOM-only `replying()` to `isReplyingNow()` so queued items never fire prematurely across multi-step MCP/tool turns or active background reply streams.", "Normalize `c_` vs bare-hex conversation IDs in `ResponseTimer` (`bucketOf`, `findSidebarRow`, `gemini:response-elsewhere`) and debounce `gemini:generating(false)` teardown on multi-second / visibly-active turns so inter-step MCP/tool pauses never reset elapsed time."] }, { version: "0.2.215", date: null, notes: ["**RecentTopics / Chat Switcher (Remove Redundant Top Decorative Bars)**:", "Remove `.ggpp-rt-shell::before` and `.ggpp-rt-thumb::before` top decorative strips while keeping the clean Google/Gemini four-color (Blue, Red, Yellow, Green) card borders, active glow, thumbnail tints, and status dots.", "**ConnectorIcons & CustomGreeting (MCP & Tool Permission Confirmation Card Header Icons)**:", "Render resolved 18px connector icons (`.ggpp-ci-card-icon`) immediately to the left of the connector title (`Mini Rdc`, `Webcodex`, `Ego(lite) MCP`, etc.) on Gemini MCP/tool permission confirmation cards across zh-CN, zh-TW, and English (including Neon Island `vega-consent-bubble` and structural tool-consent cards), with dark-mode-scoped adaptive icon inversion, live refresh on theme/custom-icon changes, and isolation from `CustomGreeting` zero-state heading replacement.", '**BetterMentions & Runtime (Bottom Hidden-Summary Bar, Hiding `"Type to search for more"` & Live Settings Proxy)**:', "Mount `.ggpp-bm-revealed-group` and `.ggpp-bm-hidden-bar` at the bottom of Neon Island's `#at-mentions-v2-panel` (`flex-direction: column` outside the inner `ScrollArea`) so `x hidden` always sits below `Type to search for more` rather than at the top of the popup, collapsing empty menu/scroll wrappers cleanly while delegating open-state checks to `#at-mentions-v2-panel`.", 'Add `"Type to search for more"` hiding support via both an inline hover hide button on the search-hint row and the `hideSearchHint` plugin setting, integrated with the hidden summary bar (`Search hint hidden`), `Show` revealed-items list, and `Restore all`, and resolve live `U.plugins[id].settings.store` dynamically in `createGgContext`.', "**BetterQueue (Preserve & Restore Native Gemini Quotes Instead of `> ...` Markdown)**:", 'Capture structured native quote metadata (`quotedText`, `requestId`, `conversationId`, `prefixContext`, `suffixContext`) from Neon Island\'s React composer / `composer-quote-banner` on enqueue and re-stage genuine native quotes via `quoteIntoComposer` / `stageReplyQuote` before sending queued items (preserving native `[data-testid="user-submitted-quote"]` bubbles, quote-only items, and rollback cleanup, keeping `> ...` Markdown strictly as last-resort fallback when native quote staging is unavailable).', "**ResponseMenuCleaner & Menus (Auto-Hide Empty `⋯` More Button)**:", "Automatically hide the response action bar's `⋯` (`More`) button (`.ggpp-rmc-empty-trigger`) whenever zero visible menu items remain (proactively evaluated via Neon Island's `response-more-menu` React fiber `items`, `noShareLink` state, moved Like/Star actions, and `menus.hasVisibleItems(\"message\")`, plus post-eval DOM confirmation on legacy Angular), re-showing immediately when settings or menu items change.", "**UsageDisplay (Material 3 Hover Card & Separated Action Footer)**:", "Redesign the composer usage ring hover tooltip into an adaptive Material 3 card (`.ggpp-ud-hover-card` in `#ggpp-layer`) with header + `Today +N%` pill badge, aligned `tabular-nums` percentages and slim progress bars for 5-hour & weekly limits, immediate hide on click, and a clean hairline-separated footer hint (`点击查看详情并刷新` / `Click for details & refresh`)."] }, { version: "0.2.214", date: null, notes: ["**RecentTopics / Chat Switcher (Google / Gemini Four-Color Red, Yellow, Blue, Green Theme)**:", "Upgrade `GOOGLE_TOPIC_PALETTE` to vivid Google/Gemini Blue (`#4285f4`), Red (`#ea4335`), Yellow (`#fbbc04`), and Green (`#34a853`) tonal families with crisp high-contrast light/dark accents, tinted card borders/surfaces, per-thumbnail top color accents, and a signature 4-color top bar on `.ggpp-rt-shell`.", "Add `assignBalancedTopicTones()` so every 4-card cycle in the Chat Switcher guarantees full 4-color (Blue, Red, Yellow, Green) representation without random hash collisions collapsing multiple cards onto a single color.", "**AutoConnectors & ChatBar (Drag-and-Drop Sorting & Hover Icon Preview)**:", "Support smooth pointer drag-and-drop reordering (`.ggpp-ac-drag-handle` + drop indicators + scrollable list auto-scroll + modal close cleanup) in the per-chat AutoConnectors modal, persisting both custom row order and per-chat `@connector` injection order.", "Render a floating connector icon preview popover (`.ggpp-ac-hover-preview`) above the composer `🔌 N` button on hover/focus whenever connectors are selected for the current chat, displaying resolved connector icons in exact send order (with dark-mode-scoped adaptive icon inversion and live pause/resume badge updates)."] }, { version: "0.2.213", date: null, notes: ["**Gemini Adapter, AutoConnectors, CustomInstructions, BetterQueue & InputHistory (Fix Send-Button Image Retention, 2-Line Composer Collapse & Draft Resurrection on Chat Switch)**:", 'Block Neon Island\'s `onSendPointerDown` speculative text-only pre-send (`pointerdown` / `mousedown` capture) whenever `AutoConnectors`, `CustomInstructions`, or `BetterQueue` will intercept `click` on `[data-test-id="send-button"]` — preventing premature stream dispatch that skipped `<form onSubmit>` -> `resetAfterSend()` and left uploaded images, 2-line expanded pill state, and persisted drafts behind.', 'Synchronize Neon Island\'s React composer controller (`clearDraftText()` + `collapsePill()`) and purge stale `gemini_chat_drafts_*` entries in `localStorage` once the composer empties post-send (after `ed.blur()` and upon `teardownSilentComposerDom` unlock), while strictly skipping `clearDraftText()` / `collapsePill()` during pre-send rewrites (`ggppRewriting === "1"`) or when attachments/quotes are staged.', "Detect Neon Island `blob:` / `data:image/` staged attachment previews in `composerHasStagedAttachments()` so `AutoConnectors` and `CustomInstructions` wait for `resetAfterSend()` to consume attachments cleanly without prematurely invalidating Gemini's deferred `snapshotToken`.", "Move `InputHistory`'s `pointerdown` tracking to `window` capture and clear browsing draft state on `gemini:route` navigation."] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.243", date: null, notes: ["**Fix Post-Send Images Stuck in Composer & Cross-Plugin Deferred Attachment Upload / Reset Hardening (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons`, `AutoRetry`)**:", '**`Gemini Core` (Deferred Upload `snapshotToken` Preservation, `resetAfterSend` + Neon Island `<li>` Sibling Remove-Button Recovery & Expanded Attachment Detection)**: Fix `scheduleBlurWhenComposerClears()` prematurely running `setEditorElementText(ed, "")` at `540ms–1100ms` while an attachment send is awaiting Neon Island\'s `"deferred-no-cooldown"` upload callback — which previously incremented Lexical\'s `getSendSnapshotToken()` and caused Neon Island\'s deferred `resetAfterSend()` to abort clearing `attachmentState`, leaving `<div data-test-id="attachment-tile">` / `<div data-testid="attachment-tile">` permanently stuck in `[data-chat-composer-dock]`; add `composerHasPendingAttachmentUpload()` and `clearComposerStagedAttachments()` (invoking `ref.current.resetAfterSend()` when reachable via `wrappedJSObject` / main world and falling back to Neon Island\'s `<li>` sibling `<button aria-label="移除/Remove ...">close</button>` plus `<input type="file">` reset, retrying at `3100ms` if needed and never blurring unaccepted failed sends); and expand `composerHasStagedAttachments()` to cover `[data-test-id="attachment-tile"]`, `[data-testid="attachment-tile"]`, and Drive/Photos `googleusercontent.com` preview thumbnails while strictly excluding `[data-ggpp-silent-mask]` and GG++ own nodes.', '**`AutoConnectors` & `CustomInstructions` (No Synthetic `ClipboardEvent("paste")` or Duplicate `Enter` During Attachment Sends, `8s` Upload Wait, Newly-Pasted Image Protection & `window`-Capture Speculative Pointer Guard)**: Force `{ skipPaste: true }` when rewriting text alongside staged attachments so synthetic `ClipboardEvent("paste")` never collides with Gemini\'s paste/attachment pipeline; wait up to `8000ms` for deferred image uploads to commit, skip synthetic `Enter` retry when `clicked && hadAttachmentsBefore` (preventing Neon Island\'s upload-guard abort `$p()`), guard rollback against `composerHasPendingAttachmentUpload()`, sweep surviving sent attachment tiles via `clearComposerStagedAttachments()` while latching `attachmentsClearedOnce` and incrementing `userInputSeq` on `paste` / `drop` / `<input type="file"> change` so `+240ms` / `+680ms` timers never wipe a newly pasted next-message image, move `pointerdown` / `mousedown` / `touchstart` speculative send-pointer suppression to `window` capture (including `inFlight`), and bring `CustomInstructions` to full send-pipeline parity with `AutoConnectors`.', '**`BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons` & `AutoRetry` (Cross-Plugin Attachment Lifecycle Parity)**: Unify `BetterQueue`\'s attachment detection and removal on `composerHasStagedAttachments()` / `clearComposerStagedAttachments()` (supporting Neon Island `<li>` sibling remove buttons on manual click, enqueue clear, and post-send draft-restore guards, and blocking duplicate synthetic `Enter` during queued attachment sends); block `EditMentions` and `AutoConnectConnector` silent `@` composer probes whenever an attachment is staged with empty text; and recognize image-only / attachment-only drafts across `PreferTask` (never clicking `Chat | Task` while an image is staged), `ChatStateFavicons` (`"ready"` draft state on `paste` / `drop` / `change`), and `AutoRetry` (never clicking Retry over a staged attachment).'] }, { version: "0.2.242", date: null, notes: ["**Fix `AutoConnectors` Picker Downward Scrolling, Row Flex-Shrink Collapse & Full Relay Connector Discovery (`AutoConnectors`, `AutoConnectConnector`, `EditMentions`, `UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`)**:", "**`UI` & `AutoConnectors` (`flex-shrink: 0` `40px` Row Height Preservation, `.ggpp-ac-list` Scroll Container & Touch `pan-y` Unlock)**: Fix `.ggpp-menu-item` (`all: unset`) missing `flex-shrink: 0` and `min-height: 40px` — which previously caused Flexbox to crush 10+ `.ggpp-ac-option-row` items down to `22.4px` inside `260px` (`scrollHeight === clientHeight === 260`, leaving `scrollTop` stuck at `0` with zero downward scrolling); introduce `.ggpp-ac-list` (`max-height: min(320px, calc(100vh - 240px))`, `min-height: 0`, `overflow-y: auto`, `overscroll-behavior: contain`, and always-visible subtle scrollbar thumb); move `touch-action: none` from `.ggpp-ac-option-row` (`touch-action: pan-y`) onto `.ggpp-ac-drag-handle` (and scope touch pointer-drag initiation to the grip handle) so mouse wheel, trackpad, and touch vertical scrolling all work smoothly.", '**`AutoConnectors`, `AutoConnectConnector` & `EditMentions` (Full Relay Store `enabledTools` Discovery & Non-Destructive `@` Popup Merge)**: Add `extractEnabledConnectorsFromRelayStore()` reading `assistant_lamda_GetMentionableToolsResponse.enabledTools` (and `logoUri` / `logoUriDarkMode`) across both `CONNECTED_APPS_SURFACE_MAIN_CHAT` and `CONNECTED_APPS_SURFACE_REMY` while strictly excluding `disabledTools`, so all installed connectors beyond Gemini `#at-mentions-v2-panel`\'s 6-item `"Type to search for more"` DOM cap appear immediately; mark `#at-mentions-v2-panel` / search-hint popups as `isTruncatedPopup: true` so opening an unfiltered `@` popup merges rather than destructively wiping previously discovered connectors.', "**Cross-Plugin Scroll Hardening (`UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`, `EditMentions`)**: Add `flex: 1 1 auto; min-height: 0; overscroll-behavior: contain` to `.ggpp-modal-body`, `min-height: 0` to `.ggpp-pane`, `flex-shrink: 0` to `.ggpp-em-row`, `overscroll-behavior: contain` across `.ggpp-menu`, `.ggpp-native-flyout`, `.ggpp-pane-body`, `.ggpp-bm-revealed-group`, and `.ggpp-bm-lib-grid`, and bounded `overflow-y: auto` scrolling to `CustomInstructions`'s preset chooser modal."] }, { version: "0.2.241", date: null, notes: ["**Fix Multi-Navigation `PreferTask` Auto-Selection Failure & Cross-Plugin SPA Transition / Silent `@` Probe Races (`PreferTask`, `Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, `BetterModeSelect`)**:", '**`PreferTask` (Delayed React 19 Turn Unmount Survival, Dynamic `[role="tablist"]` Re-Observation, Silent `@` Probe / Outgoing Draft Immunity & All New-Chat Entry Paths)**: Stop prematurely locking `sessionSettled = true` and disconnecting `scopedMo` when outgoing conversation turns remain mounted for `>320ms` during React 19 `startTransition` (`/app/<id>` → `/app`), settling on `hasTurns` only after zero-state toggle interaction in the current session (`firstToggleSeenAt > 0 || autoClicksInSession > 0`) and extending session boot ticks (`120ms, 320ms, 700ms, 1400ms` / `8s` watch ceiling); watch dynamic `[role="tablist"]` and `[jslog^="370080;"]` nodes alongside persistent `[data-chat-island-root]` shells and auto-reopen sessions when a previous `settledToggleEl` unmounts without user override; defer during `data-ggpp-silent-composer` / `data-ggpp-rewriting` `@` mention probes and pause non-destructively on outgoing route drafts unless the user actively typed/pasted in the current home session; support `Cmd+Shift+O` / `Ctrl+Shift+O`, fix `.ggpp-sb-plus` (`BetterSidebar` `+`), accept programmatic `gemini:new-chat` resets, and decouple `pointerdown` override detection from `click` New Chat triggers.', '**`Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer` & `BetterModeSelect`**: Subscribe to Chromium Navigation API `currententrychange` alongside `history.pushState`/`replaceState`, emit `gemini:new-chat` across same-URL `/app` clicks, `Cmd+Shift+O` / `Ctrl+Shift+O`, and `gemini.navigate(gemini.newChatUrl())` (clicking `new-chat-button` even with 0 turns), and fast-exclude outer layout `[role="region"]` shells (`bard-sidenav`, `[data-chat-container]`, `[data-chat-island-root]`, `[lcpregion]`) in `SEL.userQuery`; guard `ChatStateFavicons` draft detection and `AutoRetry` against `data-ggpp-silent-composer` `@` probes; and add `[role="tablist"]` watching plus post-route settle ticks + `gemini:new-chat` re-sync across `CustomGreeting`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, and `BetterModeSelect`.'] }, { version: "0.2.240", date: null, notes: ["**Fix Base UI `Chat | Task` Switcher Collapse & Cross-Plugin Attribute Selector Collisions (`SlimScrollbar`, `Cleaner`, `ChatListStatus`, `Settings`)**:", '**`SlimScrollbar` (`[data-orientation]` Base UI `Tabs` Collision Fix & StyleX `scrollbar-width: none` Preservation)**: Remove the broad `[data-orientation="horizontal"]:has(> [data-orientation="horizontal"])` and `[data-orientation="vertical"]:has(> [data-orientation="vertical"])` fallback selectors that collided with Base UI oriented primitives (`<Tabs.Root data-orientation="horizontal"> > <Tabs.List role="tablist" data-orientation="horizontal">`, collapsing Neon Island\'s `Chat | Task` segmented pill into an `8px` / `3px` strip), replacing them with strict `<ScrollArea.Scrollbar>` selectors (`[data-id$="-scrollbar"]`, `[role="scrollbar"]`, and `.base-ui-disable-scrollbar ~ [data-orientation="..."]:not([role]):not([data-activation-direction]):has(> [data-orientation="..."]:not([role]):only-child:empty)`) and `:not([role]):empty` thumb guards; remove the blanket `scrollbar-width: auto !important` override so Gemini Neon Island\'s StyleX `scrollbar-width: none` containers without `.base-ui-disable-scrollbar` never sprout unwanted native scrollbars.', '**`Cleaner`, `ChatListStatus` & `Settings` (Cross-Plugin Attribute & Zero-State Selector Hardening)**: Protect `chat-spark-toggle`, `[role="tablist"]`, and `[role="tab"]` inside `Cleaner`\'s `SAFE_CONTAINER_GUARD` and `PROTECTED_DESCENDANT_SEL` on the home zero-state screen; scope `ChatListStatus`\'s `[data-collapsed="true"]` action-menu and badge suppression rules strictly to sidenav roots so non-sidenav `[data-collapsed="true"]` cards/accordions in chat never hide menu buttons; and scope `settings.css` and `SlimScrollbar` collapsed-rail `:has([data-collapsed="true"])` checks to direct/sidenav-root collapsed attributes so collapsed folders inside an expanded sidebar never trigger collapsed-rail rules.'] }, { version: "0.2.239", date: null, notes: ["**Hide Built-In Google Recommended Apps & Persistent Connector Dismissal (`AutoConnectors`, `ConnectorIcons`, `BetterMentions`)**:", '**`AutoConnectors` (`hideRecommended` Default-On Filter, Inline Modal Toggle & Persistent `hiddenCatalog`)**: Hide built-in 1P Google Workspace and Gemini recommended apps (`@Google Chat`, `@Google Slides`, `@Google Docs`, `@Google Sheets`, `@Google Drive`, `@Gmail`, `@Gemini Notebook`, `@Verify AI`, etc. across EN / `zh-CN` / `zh-TW`) at the top of the `"Auto connectors for this chat"` picker by default (`hideRecommended: true`, `liveSettings: true`), while keeping any currently selected or manually added connector visible; add a one-click inline footer toggle (`Show Google (N)` ↔ `Hide Google` / `显示推荐 (N)` ↔ `隐藏推荐` / `顯示推薦 (N)` ↔ `隱藏推薦`) synced directly with `ctx.setSetting("hideRecommended", ...)`; persist per-row `×` dismissals in `hiddenCatalog` (with one-click `Restore (N)` / `恢复 (N)` and auto-unhide on manual `Add`) so `discoverNow()` never resurrects dismissed items; and read live `BetterMentionsApi.getState().hidden` before `fallbackMentionState`.', "**`ConnectorIcons` & `BetterMentions` (Exact 1P Classifier, Crisp `Google Chat` / `Gemini Notebook` / `Verify AI` Icons & Optional `@` Popup Filter)**: Export `BUILTIN_GOOGLE_RECOMMENDED_NAMES` and `isRecommendedGoogleConnector()` using exact branded-name matching so custom 3P MCP connectors (e.g. `Webcodex`, `Mini Rdc`, `Ego(lite) MCP`, `Google Cloud MCP`, `Chat MCP`) are never falsely matched; add crisp vector icons and `zh-TW` aliases for `Google Chat`, `Google Meet`, `Google Forms`, `Google Contacts`, `Gemini Notebook`, and `Verify AI`; and add opt-in `BetterMentions.hideRecommended` (`default: false`, auto-revealed when searching or via the popup hidden bar)."] }, { version: "0.2.238", date: null, notes: ["**Cross-Plugin Scrollbar, Connector Chip & Sidebar Blind-Spot Sweep (`SlimScrollbar`, `ThinkingPanel`, `ConnectorIcons`, `CustomInstructions`, `Gemini Core`, `RecentTopics`, `BetterSidebar`, `ChatListStatus`, `CompleteToast`, `NativeFlyout`)**:", "**`SlimScrollbar` & `ThinkingPanel` (`#ggpp-layer` Panel Parity, Chromium 121+ `scrollbar-width` Unblocking, Base UI Sibling `autoHide` & Thumb Right-Alignment)**: Remove `:not(#ggpp-layer)` exclusion so GG++'s own scrollable modals, Settings grids, CSS editors, flyouts, and connector pickers share the sleek `3px` scrollbar alongside Gemini surfaces (while keeping `.ggpp-cats`, `.ggpp-ct-stack`, `.ggpp-rt-panel`, `.uspp-tabs`, `.base-ui-disable-scrollbar`, and `.gds-sidenav-list` hidden); include `html` root scrollbars in `\"all\"` scope; gate `ThinkingPanel`'s `scrollbar-width: thin` behind `@supports not selector(::-webkit-scrollbar)` and force `scrollbar-width: auto !important` under `@supports selector(::-webkit-scrollbar)` so Chromium 121+ never disables `::-webkit-scrollbar`; right-align Base UI thumbs via `margin-inline-start: auto; align-self: flex-end` across block and flex tracks; and fix `autoHide` reveal on Base UI sibling `<ScrollArea>` viewports, portals, dialogs, and active drags.", '**`ConnectorIcons`, `CustomInstructions`, `Gemini Core` & `RecentTopics` (Uniform Coalesced Gap, Lexical Chip Preservation & Mention Text Parity)**: Remove the extra space glyph from `[data-ggpp-ci-row="cont"]::after` (`content: ""`) and align compact `.ggpp-ci-chip-enhanced` / `.ggpp-ci-badge` `padding: 2px 4px; border-radius: 6px` so coalesced split-`<p>` connector rows have uniform `4px` icon-to-icon rhythm; preserve real Lexical `@Connector` chips via `bindLexicalConnectors()` when `CustomInstructions` applies a preset without active `AutoConnectors`; and preserve `.ggpp-ci-chip-enhanced` / `.ggpp-ci-chip-native` in `Gemini Core` fallback `messageText()` and `RecentTopics` user-message previews.', '**`BetterSidebar`, `ChatListStatus`, `CompleteToast` & `NativeFlyout`**: Guard `BetterSidebar` bulk-select `.ggpp-sb-check` against overlapping inline rename inputs, disable pointer events on hidden `opacity: 0` `.ggpp-sb-plus` buttons, and add `[data-collapsed="true"]` collapsed-rail parity; hide nested `.ggpp-cls` badges on row hover/focus/open-menu and suppress `.ggpp-cls` + inflated link padding on collapsed `52px` rails in `ChatListStatus`; pin `CompleteToast`\'s `"Dismiss all"` / `"全部关闭"` bar with `position: sticky; top: 0` + `overscroll-behavior: contain`; and add `.ggpp-rt-panel::-webkit-scrollbar { display: none }` + `NativeFlyout` `.mat-mdc-menu-item-text` ellipsis truncation.'] }, { version: "0.2.237", date: null, notes: ["**New `SlimScrollbar` Plugin & Default Standalone Connector Icon Row (`SlimScrollbar`, `ConnectorIcons`, `AutoConnectors`)**:", '**`SlimScrollbar` (New Plugin — Sleek `3px` Thin Sidebar & Page Scrollbars)**: Add `SlimScrollbar` (`enabledByDefault: true`, `liveSettings: true`, `tags: ["Appearance", "Navigation"]`) slimming both Neon Island\'s Base UI custom `<ScrollArea.Scrollbar>` (`12px` track / `8px` solid thumb → `3px` low-contrast Material 3 pill expanding to `4px` on hover inside an `8px` transparent drag hit-zone) and Gemini\'s `12px` native `::-webkit-scrollbar` bars (`2px–8px` thickness slider, `"All Gemini scrollbars"` / `"Left sidebar only"` scope selector, and `"Subtle until hover"` auto-fade toggle), while preserving intentionally hidden scrollbars (`.base-ui-disable-scrollbar`, `.gds-sidenav-list`, `#ggpp-layer`) and suppressing scrollbars on the collapsed `52px` sidebar rail.', '**`ConnectorIcons` (`standaloneRow` Default-On Setting & React 19-Safe `.ggpp-ci-row-break`)**: Add `standaloneRow` (`"Standalone connector icon row"`, `default: true`) and inject a reversible empty `<span class="ggpp-ci-row-break" data-ggpp-ci-row-break="1" data-ggpp-own="1" aria-hidden="true">` (`::before { content: "\\A"; white-space: pre; }` under `html.ggpp-ci-standalone-row`, with `-0.26em` leading-space compensation under `white-space: pre-wrap`) right after the last leading connector chip/badge whenever prose follows on the same line (covering both single-`<p>` inline prompts like `@Webcodex @Ego(lite) MCP 观察结果:...` and coalesced 2+1 paragraphs), while preserving shrink-to-fit bubble width, skipping connector-only or already-broken paragraphs (zero double blank lines), keeping mid-sentence mentions inline, and staying completely invisible to `toMarkdown()`, `readableText()`, `RecentTopics`, and clipboard copy.', "**`AutoConnectors` (Consistent Newline After Leading `@Connector` Header)**: Always emit `\\n` between the coalesced leading `@Connector` header row and message body across `formatMessageWithConnectors()` and `bindLexicalConnectors()` (including `BetterQueue` sends and already-present leading `@Connector` prefixes) and verify paragraph/newline separation in `hasBodyAppended()`."] }, { version: "0.2.236", date: null, notes: ["**Multi-Connector Bubble Row Coalescing, Top-Aligned Chip Rebinding & Shared Tool-ID Alias Isolation (`AutoConnectors`, `ConnectorIcons`, `CustomInstructions`)**:", "**`AutoConnectors` & `CustomInstructions` (Single-Row Leading `@Connector` Coalescing & Top-Aligned Lexical Chip Rebinding)**: Add boundary-safe `splitLeadingConnectorMentions()` (with CJK adjacency, `.domain` exclusion, and parenthesized name safety for connectors like `@Ego(lite) MCP`) so `formatMessageWithConnectors()` and `CustomInstructions.apply()` coalesce all prepended auto-connectors and manually entered leading `@Connector` mentions onto Line 1 instead of inserting `\\n` after the auto-connector prefix and stranding the 3rd connector icon on Line 2; update `bindLexicalConnectors()` so prompts that already start with composer mention chips rebind `[...missing, ...leadingMentions]` in order at the top of the Lexical editor before user prose (and keep `.ggpp-ac-hover-preview` `width: max-content` so right-edge hover previews never shrink-wrap into 2-icon rows).", '**`ConnectorIcons` (React 19-Safe Historical Bubble Row Coalescing, Compact Metric Alignment & Shared `toolId` Label Precedence)**: Add `coalesceSplitConnectorRowsIn()` / `clearCoalescedConnectorRowsIn()` using reversible `data-ggpp-ci-row="cont" | "join"` and `data-ggpp-ci-br-collapse="1"` attributes (without reparenting React 19 DOM nodes) so historical or manually newline-split multi-connector rows inside `[data-testid="user-prompt-content"]` and `.query-text` flow seamlessly on a single horizontal row up to the bubble `max-width`; unify `html.ggpp-ci-compact` inline margins and `-0.2em` baseline alignment between `.ggpp-ci-badge` and `.ggpp-ci-chip-enhanced`; and prioritize distinct human-readable chip labels over shared `toolAliases[toolId]` entries so multiple MCP connectors sharing a generic `data-mention-tool-name` never overwrite one another\'s icon or `@tooltip`.'] }, { version: "0.2.235", date: null, notes: ["**RecentTopics Switcher Status Icons & Clean Previews, Hover 3-Dot Action Reveal, Fallback Thumbs-Down Bar, Persistent Multi-Toast Stack & Compact Sidebar Footer (`RecentTopics`, `ChatListStatus`, `ResponseModel`, `ResponseMenuCleaner`, `MessageStars`, `CompleteToast`, `ResponseNotification`, `Settings`, `Gemini Core`)**:", "**`RecentTopics` & `Gemini Core` (Real Reply Status Graphics & Ligature-Free Previews)**: Replace the static palette-colored `.ggpp-rt-dot` circle on `Ctrl + \\`` switcher cards with `.ggpp-rt-status` rendering the conversation's real reply state (`live` animated SVG spinner ring, `flag` high-contrast coral/red waiting-for-input flag SVG, `error` exclamation-circle SVG, `done` unread blue dot, and hidden on `idle`), updating cards live in-place while the switcher is open; strip leaked Material/Lumi icon ligatures (`keyboardarrowdown`, `expand_more`, `build`), thinking headers, and `.ggpp-response-timer` tokens (`3.9s`) in `readableText()`, `extractCleanMessagePreview()`, and `sanitizeTopicPreviewText()`, auto-healing previously saved `recentTopics:recent` preview strings on startup and open.", '**`ChatListStatus` & `MessageStars` (Hover 3-Dot & Prompt Action Bar Reveal + Relay `getResolvedStatus` Service)**: Add CSS `:hover` / `:focus-within` / `[aria-expanded="true"]` reveal rules for sidebar `actions-menu-button` (`⋮`) across conversation rows and shared Neon Island Gem/Notebook/Project nav rows (solving missing 3-dot menus when rows mount, re-order, or virtualize under a stationary pointer where React `onMouseEnter` never fires), while guarding collapsed `52px` rail mode, `.ggpp-sb-check`-safe inline rename inputs, sibling `[aria-hidden="true"]` pin/badge overlap, and `[data-ggpp-cls-live="1"]` title substring collisions; reveal `[data-testid="user-turn-actions"]` on user-prompt hover/focus; and expose `chatListStatus.getResolvedStatus(id)` backed by React 19 `memoizedState` Relay hooks, O(1) Relay Store lookups for virtualized rows, and cached `seenFlags`.', "**`ResponseModel` & `ResponseMenuCleaner` (Fallback `倒赞` Thumbs-Down & Optional Thumbs-Up Controls + Strict Negative Dislike Guards)**: Add native-styled `32×32` Luminous Symbols Thumbs Down (`.ggpp-fallback-dislike-btn`, always visible inline) and Thumbs Up (`.ggpp-fallback-like-btn`, dynamically coordinated with `ResponseMenuCleaner.likeAction`) controls with mutually-exclusive filled active state before `.ggpp-fallback-copy-btn` in `.ggpp-fallback-action-bar` when Gemini suppresses `<ChatResponseActionBar />` on settled Task/Subagent turns; harden `LIKE_BUTTON_SEL` and `isLikeButton()` with explicit negative guards against `thumb_down`, `bad_response`, `dislike`, `不喜欢`, `回应不好`, and `有待加強`.", '**`CompleteToast`, `ResponseNotification` & `Settings` Sidebar Footer Compaction**: Enable persistent `CompleteToast` notifications by default (`keepUntilDismissed: true`) with non-evicting multi-chat `.ggpp-ct-stack` stacking (plus `"Dismiss all"` / `"全部关闭"` when `>= 2` cards stack, live `settings:completeToast` timer disarming, normalized `/app/<hexId>` navigation without `c_` prefixes, ligature-sanitized previews, and close-only-on-manual-`×`-or-route-jump semantics) alongside opt-in `ResponseNotification.requireInteraction`; reclaim `16px+` of dead vertical whitespace above the expanded Neon Island sidebar footer (`<nav>` `padding-bottom: 0`, `--lumi-scroll-scrim-size: 8px`, footer `padding: 2px 6px 6px`, and `36×36px` `.ggpp-sidenav-settings` matching native `settings-and-help-button`) while preserving collapsed `52px` rail stacking.'] }, { version: "0.2.234", date: null, notes: ["**Neon Island Menu Geometry, Model Attribution, Sidenav & Tooltip Blind-Spot Sweep (`Menus`, `ResponseModel`, `MessageStars`, `BetterSidebar`, `StreamerMode`, `UI`, `SettingsMenuCleaner`, `Settings`)**:", "**`Menus` & `NativeFlyout` (Exact `36–37px` Row Height, `20px` Leading SVG & Zero Double Icon Gap)**: Reduce `.ggpp-native-inner-row` from `min-height: 36px; gap: 12px` to `min-height: 20px; gap: 8px` (preserving `36px` on standalone `.ggpp-native-item.ggpp-native-inner-row`) and resize fallback leading SVGs from `18px` to `20px` so injected Neon Island Base UI rows (`GG++`, `Switch account`, `Export…`) match native `36–37px` row height and `8px` icon-to-label spacing instead of inflating to `52px`; zero out redundant `margin-inline-end: 12px` inside `#ggpp-layer .ggpp-native-flyout .ggpp-native-inner-row` (eliminating the `24px` double icon gap), add `8px` horizontal pill inset on Island flyout `.mat-mdc-menu-content:has(.ggpp-native-inner-row)`, honor `[data-highlighted]` inside flyout items, and cap oversized root-panel radii (`28px` → `20px`) on compact nested flyouts.", '**`ResponseModel` (`Flash-Lite` Proto-Default `Standard` Suppression & Cross-Category Localized Thinking Fallback)**: Suppress Gemini\'s bogus proto-default `THINKING_LEVEL_STANDARD` (`1`) on non-thinking `MODE_CATEGORY_FLASH_LITE` (`Auto` / `3.5 Flash-Lite`) across GraphQL parsing, Neon Island Relay extraction, `resolveModelLabel()`, `recordModelCapture()`, and startup `localStorage` cache hydration (auto-healing previously cached `"3.5 Flash-Lite · Standard"` entries to `"3.5 Flash-Lite"`); add cross-category localized thinking-level fallback in `resolveRelayThinkingTitle()` when `resolvedModeCategory` is omitted on historical turns (rendering localized `"4 Hydrogen · 低"` instead of English `"4 Hydrogen · Standard"`).', "**`MessageStars` (Sub-`100ms` Top-Bar Star Mount on SPA Navigation)**: Schedule bounded `24ms / 90ms / 200ms` header-anchor retries when `conversationMenuButton` mounts before route/layout geometry settles and add `60ms / 160ms` route ticks on `gemini:route`, eliminating the `600ms–900ms` top-bar Star button pop-in when switching conversations on Neon Island.", '**`BetterSidebar`, `StreamerMode`, `UI` Native Tooltip & `SettingsMenuCleaner`**: Restore `BetterSidebar`\'s `titleRowHover` folder `+` auto-hide (`opacity: 0` until hover) on current Neon Island `<bard-sidenav>` / `[data-test-id="side-nav"]`; exempt static action links (`/notebooks/create`, `/gems/create`, `/gems/view`, `/skills/create`, and `.ggpp-sb-plus`) from `StreamerMode`\'s `gems` privacy blur while adding `[data-test-id="side-nav"]` / `bard-sidenav` notebook coverage; recognize `<bard-sidenav>` / `[data-test-id="side-nav"][data-collapsed="true"]` (`"right"` placement) and `[data-header-mode]` top-bar controls (`"below"` placement) in `resolvePreferredPlacement()`; add `"Messaging channels"` and `"消息渠道"` label matching to `SettingsMenuCleaner.hideChannels`; and guard `showIf(cfg ?? {})` against undefined config calls.'] }, { version: "0.2.233", date: null, notes: ["**Neon Island Deep Runtime Blind-Spot Audit & Fixes (`Gemini Core`, `Menus`, `NoShareLink`, `BetterModeSelect`, `ExportChat`, `toMarkdown`, `BetterSidebar`, `ResponseMenuCleaner`, `MessageStars`)**:", '**`Gemini Core` (`/app/download` & `SignOutOptions?continue=` Exclusion + Multi-Account Draft Purge)**: Exclude Gemini\'s top-bar `"Get app"` link (`/app/download?entry_point=top_bar_desktop_button`) and `#gb` Google Account avatar links (`accounts.google.com/SignOutOptions?...&continue=https://gemini.google.com/app/<id>`) from `SEL.conversationLink`, `extractConversationIdFromHref()`, `findSidebarRowForConversation()`, and `purgePersistedGeminiChatDraft()` (while adding `/u/<N>/` and `/gem/<slug>/<id>` route normalization to `purgePersistedGeminiChatDraft()`).', '**`Menus` (Base UI `data-highlighted`, Native Luminous Symbols & Wrapper Escaping)**: Strip Base UI `data-highlighted`, `data-testid`, and `data-ve-uid` when cloning menu templates so injected items (such as `Export…` and `GG++`) do not stay stuck highlighted from item 0; toggle `data-highlighted` on hover with Base UI `[role="menu"]` hover CSS; explicitly load `"Luminous Symbols"` / `"Google Symbols"` in `measureLumiLigature()` and add `.ggpp-native-item mat-icon.lumi-symbols[fonticon]:empty::before` so native Lumi icons (`download`, `settings`, `chevron_right`, `check`) render on React 19 Neon Island without Angular Material CSS; escape single-child item wrappers on conversation menu `anchor` insertion; and normalize `c_` conversation IDs + `data-conversation-id` trigger attributes in `classifyMenuTrigger()`.', '**`NoShareLink` (Frame-0 `jslog^="211965;"` CSS Hide)**: Add `[role=\'menu\'] [role=\'menuitem\'][jslog^=\'211965;\']` to `NO_SHARE_LINK_CSS` and `isShareMenuItem()` so Neon Island\'s top-bar `"Share conversation"` (`share_1`) and sidebar `"Share"` (`share_2`) rows (which omit `data-test-id="share-button"`) hide synchronously at Frame 0 with zero flash.', '**`BetterModeSelect` (`New` / `全新` Badge Position Invariance)**: Strip `MODEL_OPTION_BADGE_LINE_RE` (`New`, `全新`, `Beta`, etc.) across all line positions in `extractModelOptionMeta()` so leading or trailing `"New"` / `"全新"` pills are never misidentified as the model name in Chat or Task policy mode.', '**`toMarkdown()` & `ExportChat` (Zero `.ggpp-*` Leakage, Deduplicated Images & Clean Thinking Steps)**: Skip `.ggpp-*` / `#ggpp-*` nodes, thinking containers, and action bars in `toMarkdown()`, sanitize multi-line Markdown table cells, deduplicate inline reply images in Markdown exports (`ExportChat`), and strip `[aria-hidden="true"]` icon ligatures and `.ggpp-*` timers from exported `[Thinking]` blocks.', '**`BetterSidebar`, `ResponseMenuCleaner` & `MessageStars`**: Strip inherited `target` / `rel` / `data-ve-uid` attributes when cloning `/labs` into in-app shortcuts in `BetterSidebar.buildIslandMenuItem()`, add Base UI Frame-0 overflow-menu cloaking with guaranteed `data-ggpp-bs-ready="1"` reveal across all exit paths, guard bulk-delete `findDeleteMenuItem()` / `findConfirmButton()` against stale exiting Base UI portals, and unify all 5 dark-mode root selectors across `ResponseMenuCleaner` and `MessageStars`.'] }, { version: "0.2.232", date: null, notes: ["**All-Plugin Copy, Toggle & Neon Island Menu Sweep (`BetterLinks`, `BetterComposer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `StreamerMode`, `UsageDisplay`, `HideAgentEntry`, `ChatStateFavicons`, `ResponseModel`)**:", "**`BetterLinks` & `BetterComposer`**: Hide legacy-only `linkifyDomains` (React-managed no-op) and `hideGlowShadow` (`chat-window`-only) toggles on Neon Island via `showIf`, decouple `BetterComposer`'s `hideBlueBackground` (`\"Hide home ambient glow\"`) so toggling it off actually restores Neon Island's ambient glow independently, and strip raw legacy CSS selector jargon (`.blur-bg`, `chat-window`, `lm-glow ::before/::after`) from user-facing descriptions.", '**`ResponseMenuCleaner` & `SettingsMenuCleaner`**: Add `hideBranch` (`"Hide Create new branch"` / `data-testid="branch-button"`) and Neon Island `response-export-docs-item`, `response-export-gmail-item`, and `response-thinking-steps-item` test-ID matching plus Frame-0 Base UI/Floating UI pre-paint cloaking to `ResponseMenuCleaner`; update `SettingsMenuCleaner`\'s `hideGems` (`"Hide Gems / Skills"`) and `hidePublicLinks` (`"Hide Shared / public links"`) to match both current and migrated labels.', "**`StreamerMode`, `UsageDisplay` & Polish**: Expand `StreamerMode`'s `gems` toggle (`\"Gem, Skill & Notebook names\"`) to blur `/skill/`, `/skills/`, and `/notebooks/` links; localize `UsageDisplay`'s settings panel (`detectUsageUiLang()`) and collapse read-only developer diagnostics inside a `<details>` disclosure; polish `HideAgentEntry`, `ChatStateFavicons`, and `ResponseModel` option copy."] }, { version: "0.2.231", date: null, notes: ["**TaskThinking (Modernize & Rename `NeonTaskHigh` → `TaskThinking`, Full `Helium` / `Deep Think` Scope & Lossless Migration)**:", 'Rename `NeonTaskHigh` (`id: "neonTaskHigh"`) to **`TaskThinking`** (`id: "taskThinking"`) with a clear model-agnostic description, replacing the legacy `includeCarbon` boolean and internal `includeGraphqlTaskTransport` toggle with a structured `modelScope` selector (`Reasoning models (Neon & Carbon)`, `All Task models (Helium, Neon & Carbon)`, `Neon (Pro) only`) and human-readable `thinkingLevel` options including **`Deep Think`** (with automatic fallback to `High` on models that only expose `Low` / `Medium` / `High`).', 'Extend `codec.ts` and `taskThinkingSubmenu.ts` so `modelScope: "all"` upgrades `Helium 4.0` (`MODE_CATEGORY_FAST`) default/forced Task thinking effort alongside `Neon` (`MODE_CATEGORY_PRO`) and `Carbon` (`MODE_CATEGORY_ULTRA`), cache live Relay environments to avoid 320-node fiber walks on every network request, and self-heal Relay mode configs on model-picker `pointerdown` in case `ViewerStatus` refreshes mid-session.', 'Add lossless one-shot migration (`migrateNeonTaskHighToTaskThinking()` + GG++ Settings `favorites`/`pins`/`firstSeen` remapping) preserving existing users\' enabled/disabled state, settings (`includeCarbon: false` → `modelScope: "pro_only"`), stars, pins, and seen timestamps, and refresh `ResponseModel` format option examples (`Carbon · High`).'] }, { version: "0.2.230", date: null, notes: ["**ResponseModel & NeonTaskHigh (Eliminate `Carbon High · High` Redundant Thinking Labels & Auto-Heal Persisted Cache)**:", 'Add multi-locale thinking-suffix deduplication (`stripModelThinkingSuffix()`) across `resolveModelLabel()` (`name`, `used`, and `slug` formats, plus `showThinkingLevel: false`), `recordModelCapture()`, `extractPickerModelName()` (extracting primary `<bdi>[0]` and stripping `<bdi>[1]` / `aria-label` thinking suffixes), and `extractDomModelInfo()` (splitting `"Carbon · High"` / `"Used Carbon (High) model"` cleanly into `modelName` + `thinkingLevelLabel`).', 'Prevent inferred picker labels (`inferred: true`) from leaking into confirmed (`inferred: false`) records in `recordModelCapture()` when server GraphQL chunks carry `modelId` + `thinkingLevel` without `modelName`, and auto-heal previously persisted `"Carbon High"` entries in `localStorage["ggpp:responseModel:cache:v1"]` on startup hydration.', "Sanitize `desktopWebPickerButtonPrimaryText` and `pickerButtonSecondaryText` in `taskThinkingSubmenu.ts` so primary model names carrying trailing thinking tokens never duplicate against `desktopWebPickerButtonSecondaryText` on the trigger button.", "**BetterModeSelect, BetterQueue, BetterMentions & Menus (Cross-Plugin Thinking Suffix & Submenu Hardening)**:", 'Normalize `stripThinkingLevelSuffix()` across `BetterModeSelect` (`isCurrent`, `models.pickByName`) and `BetterQueue` (`sanitizeQueues`, enqueue & drain model switching) so queued items with `"Carbon High"` match catalog `"Carbon"` cleanly.', 'Exclude `[role="menuitemradio"]`, `[data-test-id^="bard-mode-option-"]`, and `[data-ggpp-thinking-submenu="1"]` in `BetterMentions.isMentionPopup()` and `Menus.isExcludedMenuPanel()` so opening the Model Picker or Thinking Level submenu while `@` is present in the composer never triggers `@` mention enhancements or custom menu injection.'] }, { version: "0.2.229", date: null, notes: ["**NeonTaskHigh (Restore Task-Mode Thinking Level Submenu, Manual Effort Selection & Carbon `MODE_CATEGORY_ULTRA` Support)**:", 'Lift Gemini Neon Island\'s Task-mode (`MODE_PICKER_HOST_REMY`) thinking-level restriction by unlocking `THINKING_LEVEL_MENU_DISPLAY_STYLE_EXPANDABLE` and localized `"思考程度"` / `"Thinking level"` `ClientThinkingLevelConfig` options (`Low`, `Medium`, `High`, and server-provided tiers such as `Deep Think`) directly in Relay `RecordSource` with all required `availableModels_status` fields (`routingVariantId`) and `$r:availableModels` resolver cache invalidation (`__resolverValueMayBeInvalid`), plus full snapshot rollback when toggled off.', 'Add seamless submenu coexistence (`overrideMode: "submenu"` default vs `"force"`): set configurable default Task thinking effort (`implicitThinkingLevel`, default `High`) for `Neon` (`MODE_CATEGORY_PRO`) and `Carbon` (`MODE_CATEGORY_ULTRA`, including opaque 16-hex `requestedModeId` descriptors) while respecting manual user selections (`Low`, `Medium`, `High`, `Deep Think`) from the submenu without clobbering them on the wire.', "**BetterModeSelect, Gemini Core, Cleaner & ResponseModel (Thinking Submenu & `<bdi>` Trigger Badge Compatibility)**:", 'Guard `BetterModeSelect` (`isThinkingLevelMenuOption`, `isThinkingLevelSubmenu`, `:not([data-ggpp-thinking-submenu="1"])` compact-menu CSS, and non-destructive `pins` resolution across Chat/Task hosts) so submenu radios (`Low` / `Medium` / `High`) are never learned as models or squashed, extract `<bdi>[0]` primary model names + strip thinking suffixes in `extractModelTriggerName()` so pinned chips stay highlighted when the trigger displays `<bdi>Carbon</bdi> <bdi>High</bdi>`, and exclude `[aria-haspopup="menu"]` submenu rows in `Cleaner.isLockedModelMenuItem()`.', "Fix `ResponseModel` skipping localized Relay `thinkingLevelLabel` backfill when `thinkingLevel` was captured early without a localized label (`Carbon · Standard` vs `Carbon · Low` / `Carbon · High`), and invalidate `relayThinkingTitlesCache` on Relay thinking-config patch epochs with multi-option config precedence."] }, { version: "0.2.228", date: null, notes: ["**Gemini Core, CompactRightSidebar, Cleaner & Incognito (Fix Neon Island `[data-header-mode]` Overlay Header Scope & Post-Click Verification)**:", "Fix `SEL.topBar` matching the `1200×1044` outer `[data-header-mode] > div` wrapper containing `[data-testid=\"chat-split-layout\"]` (which previously caused `CompactRightSidebar` to attach a `subtree: true` `MutationObserver` to the entire transcript and composer); scope `SEL.topBar` strictly to the `48px` overlay header bar (`[data-header-mode] > div > div:has(+ :is([data-testid='chat-split-layout'], [data-test-id='chat-split-layout']))`).", 'Harden `Cleaner`\'s `SAFE_CONTAINER_GUARD` so single-child wrapper collapse never matches `[data-testid="chat-split-layout"]`, `[data-header-mode]`, `user-query`, or `model-response`.', 'Allow `Incognito` to discover `[data-test-id="temp-chat-button"]` inside Neon Island\'s top-right `[data-header-mode]` overlay header on `/app`, guard `isActive()` against `"開啟臨時對話"` toggle action labels, and retry if an early pre-hydration click has not activated temporary chat yet.', "**UILanguageLock, AccountSwitcher, CustomSidebarIdentity & StreamerMode (First-Class `zh-TW` Lock & Migrated Top-Bar Avatar Merging)**:", 'Add `"zh-TW"` (`中文 (繁體 / zh-TW)`) to `UILanguageLock` alongside `"zh-CN"` and `"en"`, normalizing `zh-TW` / `zh-HK` / `zh-MO` / `zh-Hant` so Traditional Chinese sessions lock to `?hl=zh-TW` without being redirected to `zh-CN`, and add Traditional Chinese strings to the update notification UI (`patch-update-ui.mjs`).', 'Merge `name`/`email` (from sidenav `a[gem-open-account-menu]`) and `avatar` (`img.gbii` inside top-right `#gb` `a[href*="SignOutOptions"]`) across all `gemini.qa(...)` account links in `AccountSwitcher` when `sidenav-mavatar-migration-enabled` omits the sidenav `<img>`, support `?authuser=N` slot extraction, and preserve `?hl=`/query/hash on account switch.', "Scope `CustomSidebarIdentity` and `StreamerMode` account-link styling away from `#gb` top-bar anchors so custom sidebar CSS does not distort the `32×32` Google bar avatar button.", "**End-to-End `c_<hex>` vs `<hex>` Conversation ID Normalization Across 18 Plugins**:", 'Normalize `c_`-prefixed Neon Island `data-conversation-id` values and `/app/<hex>` route IDs consistently across `sidebarSync` (`extractConversationIdFromHref`, `readSidebarConversations`, `reconcileCachedConversations`), `gemini` (`knownSidebarConvIds`, route & post-send ID checks), `BetterSidebar`, `RecentTopics` (preventing broken `/app/c_<hex>` URLs), `BetterQueue`, `AutoConnectors`, `CustomInstructions`, `ResponseTimer` (`finishTimer`, `pendingCompletedByConv`, route adoption), `MessageTimestamps` (`convBucket`, `response-left`/`elsewhere`/`end`, route adoption, and `[data-testid="user-query"|"model-response"]` CSS/anchors), `MessageStars`, `AutoRetry`, `ResponseNotification`, `CompleteToast`, `ResponseModel`, and `ChatStateFavicons`.', '**BetterQueue, BetterMentions, InputHistory, SubagentPill & Neon Island Bare `<span aria-hidden="true">` Ligature Hardening**:', 'Prevent `composerHasStagedAttachments()` / `composerHasAttachments()` from false-positiving on `+` / upload trigger buttons inside `*attachment*` containers, prevent `clearComposerAttachments()` from clicking unlabeled non-preview buttons, and recognize `中止` + bare `<span aria-hidden="true">stop</span>` ligatures in `isActionableSendButton()` & `stopPauseHelper`.', 'Strip bare `<span aria-hidden="true">` Luminous Symbol ligatures across `BetterMentions` (`isMissingIconSlot` placeholder ligature detection), `InputHistory` (`isMentionPopupOpen` Neon Island portals), `ResponseTimer` (`findThinkingAnchor` + `zh-TW` thinking labels), `HideAnswerNow`, `AutoDismissBreak`, `SubagentPill` (`zh-TW` `個子代理執行中` + `.ggpp-fallback-action-bar`), `BetterNavigator` (`liveSettings: true`), `ExportChat` + `gemini.readableText`, `ResponseMenuCleaner` (`.ggpp-fallback-action-bar` & font ligatures), `NoShareLink` (boundary-safe ligature stripping), `SettingsMenuCleaner`, `CustomGreeting` (`對話`/`任務` toggle `jslog` `370079`/`370080`), `NoStarters`, `HideAgentEntry`, `ChatListStatus`, `ChatBar`, `Starry` (native Gemini dark-mode detection), `Oneko`, `Themes`, `UsageDisplay`, and `scripts/*`.'] }, { version: "0.2.227", date: null, notes: ['**BetterQuotes (Fix Neon Island `[data-testid="user-submitted-quote"]` Click-to-Jump & Short / CJK Passage Matching)**:', 'Add `extractQuotePassageText()` stripping `[aria-hidden="true"]` icon ligature spans (such as `<span aria-hidden="true">reply</span>` inside `[data-testid="user-submitted-quote"]`), fixing `line.textContent` prepending `"reply"` (`"replyConfirmed"`, `"replyThere"`) and breaking 100% of click-to-jump navigation on Neon Island quoted replies.', 'Add `findBestQuotedPassageMatch()` supporting `2..5` character quoted passages alongside `6+` character fuzzy prefix matching so short English quotes (`"There"`, `"yes"`) and 2–5 character CJK quotes (`"確定無誤"`, `"好的"`) jump and highlight reliably, and include `[data-testid="user-query"]` in quote selectors.', "**WiderChat (Fix Neon Island `85%` User-Bubble Wrapper Cap, `liveSettings` & Ancestor Stop Guard)**:", 'Widen Neon Island\'s intermediate `max-width: 85%` StyleX wrapper (`div:has(> [data-testid="user-prompt-bubble"])`) when `fullUserBubble` is enabled so user bubbles actually expand beyond `85%`, include `[data-testid="model-response"]` and `[data-testid="user-query"]`, stop `widen()` before `document.body` / `document.documentElement`, and enable `liveSettings: true` (`settings:widerChat`) for instant live width resizing.', "**NoSidebarIdentity, CustomSidebarIdentity, StreamerMode & AccountSwitcher (Localized Neon Island & Top-Bar Avatar Parity)**:", 'Expand `ACCOUNT` and `ACCOUNT_EMAIL_LINK_SEL` beyond English-only `a[aria-label^="Google Account"]` to cover `Google 帳戶` / `Google 账号`, `[data-test-id="side-nav"]`, `a[gem-open-account-menu]`, and top-bar `a[href*="SignOutOptions"][aria-label]` (when `enable-mweb-header-mavatar` / `sidenav-mavatar-migration-enabled` is active), scrubbing both ASCII `(...)` and full-width `（...）` email suffixes across all account anchors and restoring `dataset.ggppLabel` on cleanup.', 'Support `[data-test-id="side-nav"][data-collapsed="true"]` and `bard-sidenav[data-ggpp-sidenav-collapsed="1"]` in `CustomSidebarIdentity` and `syncSidenavCollapsed()`, and cover `[data-test-id="side-nav"]` / `bard-sidenav` / `SignOutOptions` avatars in `StreamerMode` and `AccountSwitcher`.', "**NoShareLink, ResponseMenuCleaner, Menus, ExportChat, BetterSidebar & RecentTopics (Neon Island Icons, `c_` ID Normalization & `zh-TW` Parity)**:", 'Add `"share_1"` (used by Neon Island\'s top-right conversation actions menu `share_1分享對話` where `data-test-id` is omitted) to `NoShareLink` and `ResponseMenuCleaner`.', "Expand `ResponseMenuCleaner` reject signals with `zh-TW` conversation actions (`釘選` / `取消釘選`, `重新命名`, `標示為未讀`, `下載 PDF`) and Settings items (`個人化智慧服務`, `Gemini 記錄`, `你的公開連結`, `訊息管道`) so localized menus containing `匯出至文件` are never misclassified as response menus.", 'Normalize `data-conversation-id="c_<hex>"` fallbacks and `sameConversationId()` across `menus.classifyMenuTrigger()`, `ExportChat`, `BetterSidebar` (`近期對話` / `近期对话` bulk-select toolbar header & `[data-test-id="side-nav"]` fallback), `sidebarSync`, and `RecentTopics` (`新對話` / `新的對話` / `近期對話` `BAD_TITLES`).', "**ThinkingPanel, Gemini Core, Cleaner, NoStarters, BetterLinks, SkillBlocker, MessageStars & ResponseTimer (Neon Island Selector & `liveSettings` Sweep)**:", 'Scope `ThinkingPanel` CSS to historical Neon Island turns (`article > div > div[id]`, `[data-turn-id]`, `[data-testid="model-response"]`).', 'Expand `SEL.topBar` for desktop Neon Island `[data-header-mode]`, `gemini.title()` for `[data-status="active"]` conversation rows, `looksLikeCanvasCloseControl()` for `關閉`, `[data-header-mode]` wrapper collapsing + `liveSettings: true` in `Cleaner` and `BetterLinks`, `[data-testid="user-query"]` / `[data-testid="model-response"]` / `[data-chat-container]` coverage across `NoStarters`, `SkillBlocker`, `MessageStars`, `ResponseTimer`, and `immersiveTimestampHideCss()`, and fix invalid `"Chat"` / `"Tools"` plugin category tags on `ThinkingPanel`, `ResponseTimer`, and `AutoConnectConnector` so they appear under `Messages` / `Chats` in GG++ Settings.'] }, { version: "0.2.226", date: null, notes: ["**BetterModeSelect & Cleaner (Neon Island Locked Upsell Filtering & Task-Mode Reversed Model Name Parsing)**:", 'Filter out Neon Island upgrade-gated model options (`bard-mode-option-upsell_*`, `aria-haspopup="dialog"`, `Locked. Upgrade to unlock` descriptions, and `lock` icon ligatures) in `isOptionLocked()` so pinned chips and `Ctrl+M` never trigger Google One subscription modals, and add direct self-attribute CSS (`[data-test-id^="bard-mode-option-"][data-test-id*="upsell" i]`) to `Cleaner` for 0ms paint-time hiding.', 'Add `extractModelOptionMeta()` supporting Neon Island Task-mode policy options (`bard-mode-option-policy-mode:*`, where tier description and `New` / `全新` badge precede the trailing model name such as `氦` / `Helium`) alongside Chat-mode options (`Auto` / `自動` on line 0), fixing pinned chip labels and active-chip `aria-pressed="true"` highlighting in Task mode.', "**SettingsMenuCleaner (Locale-Agnostic `data-test-id` Matching, `zh-TW` Labels, `Open agent on start`, FOUC Pre-Hide & Trailing `>` / `↗` Overlap Fix)**:", "Add `hideOpenAgentOnStart` (`open-agent-on-start-toggle`), add `testIdPattern` across all 20 built-in Settings items (`desktop-usage-metrics-button`, `personal-intelligence-button`, `desktop-channels-settings-button`, `import-hub-settings-button`, `toggle-shared-links-button`, `send-feedback-button`, `desktop-bard-activity-control`, etc.), and expand `zh-TW` label & signal regexes (`個人化智慧服務`, `訊息管道`, `將個人化記憶匯入 Gemini`, `你的公開連結`, `提供意見`, `Gemini 記錄`).", "Detect Neon Island `keyboard_arrow_right` / `arrow_outward` ligatures in `rowHasTrailingIndicator()` so `.ggpp-smc-hide-btn` sits at `right: 34px` without overlapping `>` or `↗`, and include Neon Island `desktop-theme-menu-button` / `desktop-bard-activity-control` in FOUC pre-hide CSS.", "**NoShareLink, Incognito & Cleaner (Fix `body.ggpp-*` Ancestor False-Positive Disabling All 3 Plugins When `BetterModeSelect` Is Active)**:", "Fix `isGgppOwned()` in `NoShareLink`, `Incognito`, and `Cleaner` where `el.closest(\"[class*='ggpp-']\")` matched `BetterModeSelect`'s `<body class=\"ggpp-ms-no-chevron ggpp-ms-compact-menu\">` (or `html.ggpp-*` / `ggpp-rmc-*` / `ggpp-smc-*` state classes on native menus), causing `isGgppOwned()` to return `true` for every native element on the page and completely bypassing `NoShareLink` (`markShareMenuItems`), `Incognito` (`findTempChatButton`), and `Cleaner` (`markIslandPromoGreetings` / `markLockedModels`). Also attach `NoShareLink`'s `MutationObserver` to `document.body ?? document.documentElement ?? document` so early `document-start` startup never drops menu observation.", "**NoShareLink, ResponseMenuCleaner, ChatListStatus, Incognito, ChatBar & Gemini Core (Neon Island Icons & `zh-TW` Localization Sweep)**:", 'Support Neon Island\'s `"share_2"` Luminous Symbol icon and `.lumi-symbols` across `NoShareLink` and `ResponseMenuCleaner`.', 'Expand `ChatListStatus` pin, row-menu, unread-dot, and `<bard-sidenav>` selectors for `zh-TW` (`釘選` / `取消釘選` / `已釘選`, `更多動作選項`, `未讀`, `[data-testid="actions-menu-button"]`).', "Expand `SEL.sidenavToggle` (`side-nav-sparkle-button`, `開啟側欄` / `關閉側欄`), `SEL.mic` & `placeComposerChatBar` (`語音輸入` / `语音输入` / `mic` icon), `Incognito` (`gemini_chat_temp` ligature, `.lumi-symbols`, `bard-sidenav`), and `INTERRUPT` / `ERROR_TEXT` Traditional Chinese regexes (`你已讓系統停止`, `出了點問題`, `發生錯誤`, `我遇到錯誤`, etc., enabling `AutoRetry` and error/interrupted status indicators in `zh-TW` / `zh-HK`)."] }, { version: "0.2.225", date: null, notes: ["**Gemini Core, ResponseModel, BetterQueue, CompleteToast & ResponseNotification (Fix Idle Composer Typing Falsely Triggering `isGenerating() === true` After `_s === false` / Turn-Sibling Replies)**:", 'Add `responseHasFinalChrome()` (`generationState.ts`) recognizing descendant, non-`[data-ggpp-own]` turn-sibling, and single-response turn-wrapper native action bars, and gate `hasLiveSteerOrPendingContinuation()` so settled/failed/cancelled Neon Island turns (`data-turn-status="settled" | "failed" | "cancelled"`) only treat explicit `Steer` controls (`steer` / `引导` / `引導`) as live continuation—never ordinary `Send` / `Submit` (`傳送訊息` / `发送`) buttons enabled by typing in the idle composer (preventing `.ggpp-fallback-action-bar` teardown, `BetterQueue` `Enter` hijacking, and spurious `ChatListStatus` / `ChatStateFavicons` spinners).', 'Preserve already-mounted `.ggpp-fallback-action-bar` on explicitly `data-turn-status="settled"` turns even when a subsequent generation starts before the next turn\'s DOM node mounts, mount `.ggpp-fallback-action-bar` immediately via `gemini.watch` unmount cleanup when Gemini hides a turn-sibling native action bar (`hideResponseActionBar: true`) during steering, and support settled media/Canvas-only replies without rendering an empty Copy button.', "**Locale-Agnostic Neon Island Turn Selectors & Cross-Turn Menu Isolation (`Gemini Core`, `Menus`, `ResponseModel`, `ResponseMenuCleaner`, `EditMentions`, `CompactRightSidebar`)**:", 'Expand `SEL.conversationTurn`, `gemini.responseId()`, `EditMentions` edit-host detection, and `CompactRightSidebar` transcript exclusion selectors beyond English-only `article[aria-label="Conversation"]` (`article > div > div[id]` and `article:has([data-test-id="user-query"], [data-test-id="model-response"])`), fixing historical Turn `1..N-1` prompt starring (`MessageStars`), `@mention` editing (`EditMentions`), and turn lookups in non-English locales (e.g. `zh-TW` `<article aria-label="對話">`, `zh-CN`, `ja`, etc.).', "Remove bare `article` from `.closest(...)` in `menus.classifyMenuTrigger()`, `responseModel.responseIdOfElement()`, and `responseModel.extractDomModelInfo()`, and walk `previousElementSibling` + single-response turn wrappers in `ResponseMenuCleaner` (`resolveResponseOwnerForBar` & `findActionBarForOwner`) so Turn #1's model/ID never bleeds into Turn #N's `(…)` overflow menu.", "**Markdown Copy & Export, `ResponseMenuCleaner` Localization & `CollapseConnectors`**:", "Fix `toMarkdown()` (`src/lib/markdown.ts`, shared by `.ggpp-fallback-action-bar` Copy and `ExportChat`) to skip Neon Island `[data-suppress-highlight-to-ask]` / `.code-block-decoration` header chrome while reading code language tags, and natively deduplicate `.math-block` / `[data-math]` / `.katex-display` / `.katex` into clean `$$...$$` and `$...$` LaTeX.", 'Add Traditional Chinese (`zh-TW` / `zh-HK`) moved-Like labels (`讚` / `已讚`) and fallback Copy tooltips (`複製回覆` / `已複製`), add a built-in `Hide Show response details` (`查看回覆詳細資料`, `route` icon) rule to `ResponseMenuCleaner`, and respect `starAction === "hide"` on `.ggpp-fallback-action-bar` while keeping Star visible inline when `starAction === "menu"` (since fallback bars have no `⋯` menu).', "Fix `CollapseConnectors` click handler passing `MouseEvent` instead of `ev.target` to `eventElement()` when clicking text nodes inside `/customize/connectors` section headers."] }, { version: "0.2.224", date: null, notes: ["**ResponseModel, MessageStars, ResponseMenuCleaner & Gemini Core (Thorough Fix for Reply Action Bar Missing on Settled Replies)**:", 'Render a native-styled sibling fallback action bar (`.ggpp-fallback-action-bar[data-ggpp-own="1"]`, placed immediately after settled `<section data-test-id="model-response" data-turn-status="settled">` outside React 19\'s `<section>` fiber tree) whenever Gemini Neon Island omits mounting `<ChatResponseActionBar />` (`[data-testid="chat-response-action-bar"]`) due to latched `suppressCompleteForSubagents` (`gs`, e.g. after interrupted/compacted subagent turns), `hideResponseActionBar` (`de` during active/stuck steering turns), or Remy elicitation gates (`ea`).', "Include a `32×32` Luminous Symbols Copy button (`content_copy` -> `check`) with clean Markdown + deduplicated KaTeX reply extraction, automatically host `MessageStars` (`Star`) and `ResponseModel` (`Model · Thinking Level`) in `[Copy] -> [Star] -> [Model · Effort]` order without disturbing `generationState.ts` (`SEL.responseActions`), and seamlessly transfer controls and self-remove the instant Gemini mounts a native action bar.", "Fix `Uncaught ReferenceError: conversationId is not defined` in `scheduleBlurWhenComposerClears()` (`sites/gemini/plugins/gemini/index.ts`) on every native `Enter` / `Send` dispatch by reading `parseRoute().conversationId`, and guard early `document-start` `MutationObserver.observe(document.documentElement ?? document)` / `document.documentElement` access across `gemini`, `ui`, `chatStateFavicons`, `skillBlocker`, `autoConnectConnector`, and `connectorIcons` so pre-`<html>` injection never throws `parameter 1 is not of type 'Node'` and blocks dependent action-bar plugins.", "Stabilize 1-native-button Island action bar host selection (`countNativeActionControls >= 1` excluding GG++ buttons so injecting `.ggpp-star-btn` never flips hosts), broaden `MessageStars` action-bar watching to cover turn-wrapper siblings and `.ggpp-fallback-action-bar`, expand `ResponseMenuCleaner` `barMo` and `:only-child` CSS guards, and parse only the current streaming chunk `text` in `netHook.ts` mid-stream model attribution checks."] }, { version: "0.2.223", date: null, notes: ["**NeonTaskHigh (Fix Live Neon Island GraphQL Task Effort Upgrade `Neon · Low` -> `Neon · High`)**:", 'Support Gemini Neon Island\'s active GraphQL Task transports (`/v1/executeGraphqlStream` multiplexed Bidi WebChannel `initialRequest.sessionStart.bard.requestTemplate` + `start.variablesJson`, `executeSubscription`, `ExecuteGraphqlHttp`, and `window["__bbxboq-bard-web"]` `googleApiBridge` / `webChannelBridge`), including `Uint8Array` / `ArrayBuffer` request bodies alongside legacy `ProcessSession` and `StreamGraphqlConversation`.', "Match Neon via `MODE_CATEGORY_PRO` (`3`) or `797f3d0293f288ad` instead of `MODE_CATEGORY_ULTRA` (`8` = Carbon), parse `x-goog-ext-525001261-bin` `field 5` (`modeId`) and `field 15` (`modeCategory`), and never modify `x-goog-ext-525001261-bin` on shared GraphQL endpoints unless confirmed Task mode (`FEATURE_MODE_REMY`) on a primary user turn (skipping Chat mode, Carbon/Helium/Auto, and `RECONNECT_TO_EXISTING_TURN` / `resumeToken` / `resumeTurn` / `mutatingOpResponse` continuations).", "**ResponseModel, MessageStars & ResponseMenuCleaner (Fix Reply Action Bar Intermittently Missing After `v0.2.222`)**:", "Eliminate the `v0.2.222` cache-miss loop where settled replies without a `thinkingLevel` (`THINKING_LEVEL_UNSPECIFIED`, Helium, Auto, or pre-`v0.2.222` cached turns) repeatedly walked 400 React fibers and scanned all Relay `RecordSource` records on every `syncOne`, `net:models`, and `ResponseMenuCleaner` `barMo` callback; resolve model metadata in a single pass per `syncOne`, watch `responseActions` directly (including turn-wrapper sibling bars), filter self-mutations, and use Xray-safe indexed array reads for `thinkingLevelConfigs.__refs` in Firefox/Zen.", 'Broaden `[data-testid="chat-response-action-bar"]` visibility CSS in `ResponseModel` and `MessageStars` with `pointer-events: auto !important` (overriding Neon Island\'s non-hovered `yu.hidden` `opacity: 0; pointer-events: none` even outside `[data-test-id="model-response"]`) and guard `ResponseMenuCleaner`\'s `:only-child` wrapper hide rule so it never hides the primary action row container.'] }, { version: "0.2.222", date: null, notes: ["**ResponseModel (Show Per-Reply Thinking Level)**:", "Parse `thinkingLevel` from Gemini Neon Island GraphQL responses and Relay `RecordSource` (`assistant_lamda_ClientSavedGenerateResponse.thinkingLevel`), resolving localized model-specific labels via `assistant_lamda_ClientGeminiModePolicy` / `assistant_lamda_ClientThinkingLevelConfig` with clean fallbacks (`Standard`, `Low`, `Medium`, `High`, `Deep Think`).", "Persist `thinkingLevel` and `thinkingLevelLabel` in `ggpp:responseModel:cache:v1` (backward-compatible with existing cached entries) and backfill missing thinking levels from Relay on cached turns.", "Add a `Show thinking level` setting (enabled by default) appending `· <level>` on inline pills and `(<level>)` on tooltips and More `(…)` menu items.", "**ChatListStatus (Fix Stale Live Spinner Overlapping Native Unread Blue Dot)**:", "Reconcile background rows stuck in `live` whenever Gemini renders a native unread/completed blue dot without a native spinner, or whenever Relay reports `idle` (removing the `relayTrackedLive`-only gate that left non-Relay `live` states latched).", "Scope `isPending` fiber inspection to the row's own conversation fiber instead of inheriting unrelated ancestor `isPending` props, and pass element bounds to `isSolidDotStyle()` in `isStaticFlagOrDotElement()`."] }, { version: "0.2.221", date: null, notes: ["**Native Motion, Icon & Theme Parity Sweep**:", '`ChatListStatus`: Match Gemini Neon Island native `size="xs"` spinner glyph variation (`"opsz" 16, "wght" 330` instead of `size="s"` `"opsz" 20, "wght" 320`).', "`ChatStateFavicons`: Align rotating favicon cadence to `~1.5s` per revolution (`45°` every `188ms` = `1504ms`, preserving the 8-frame PNG cache instead of `200ms` = `1.6s`), and pause rotation under `prefers-reduced-motion: reduce`.", "`MessageStars`: Fix Neon Island header star CSS cascade where `.ggpp-stars-wrap.ggpp-has .ggpp-star-glyph` (`opsz 20, wght 320`) overrode the `:where(...)` 24px `opsz 24, wght 300` rule; add smooth hover/fade transitions with `prefers-reduced-motion` guard.", "`EditMentions`: Fix `.ggpp-em-icon-adaptive` dark-mode filter (`invert(1) hue-rotate(180deg)` instead of `invert(1) brightness(1.15)`) so colored adaptive connector icons preserve hue.", '`AutoConnectors` & `ChatBar`: Align `.ggpp-ac-hover-preview` animation with native Lumi tooltip (`scale(0.94 -> 1)`, `0.08s cubic-bezier(0, 0, 0.2, 1)`), use `var(--ggpp-accent, #0b57d0)` for `.ggpp-chatbar-btn:focus-visible`, and add full Neon Island dark-mode selectors (`html.dark-theme`, `html[data-color-scheme="dark"]`, `[data-root-style="dark"]`).', "`SubagentPill`, `MessageTimestamps` & `BetterNavigator`: Chain dark/light-safe fallbacks (`var(--ggpp-accent)`, `var(--ggpp-fg-2)`) and align starred navigator tick color to `#ff7a17`.", "Add `@media (prefers-reduced-motion: reduce)` guards across `ui.css`, `BetterMentions`, `CollapseConnectors`, `RecentTopics`, `InputHistory`, `UsageDisplay`, `AutoConnectors`, and `MessageStars`."] }, { version: "0.2.220", date: null, notes: ["**ChatListStatus (Match Native Sidebar Spinner Rotation Speed)**:", 'Change `.ggpp-cls[data-s="live"] .ggpp-cls-icon` rotation duration from `1s` to `1.5s` (`animation: ggpp-cls-spin 1.5s linear infinite`) so the active chat\'s live spinner matches Gemini\'s native Neon Island sidebar `in-progress` spinner (`speed="slow"`, `--xncek1j: 1.5s`, linear infinite).'] }, { version: "0.2.219", date: null, notes: ["**NeonTaskHigh (New Plugin — Upgrade Task-Mode Neon Thinking Effort from Low to High)**:", 'Port `Gemini Task Neon High Effort Hook` into GG++ as the `NeonTaskHigh` plugin (`startAt: "Init"` at `document-start`, enabled by default, live toggleable without reload, Firefox `exportFunction` & `WeakMap` Xray-safe, Zone.js-safe synchronous `fetch` + `XMLHttpRequest` transport hooks).', "Rewrite `ProcessSession` `x-goog-ext-525001261-bin` metadata (`field 16 = 2`, skipping non-Neon model IDs when `field 1 !== 797f3d0293f288ad`) and WebChannel Protobuf bodies (`path [1,8,5,1]` `field 81 = 2` strictly on Task `feature_mode` `40 | 41 | 58`, skipping Chat mode and `field 60` attach/resume subagent packets), plus optional support for Neon Island's `StreamGraphqlConversation` Task WebChannel (`FEATURE_MODE_REMY` + Neon `THINKING_LEVEL_EXTENDED`)."] }, { version: "0.2.218", date: null, notes: ["**CollapseConnectors (New Plugin — Auto-Collapse `Installed` & `All` Groups on Connectors Page)**:", "Automatically collapse the `Installed (N)` (`ACTIVE`) and `All (N)` (`ALL`) connector sections on `/customize/connectors` while keeping `Custom MCP` (`CUSTOM_APPS`) immediately visible at the top, with zero extra React fiber child nodes (`::after` animated disclosure chevron, keyboard & mouse click-to-toggle headers, per-group settings, automatic temporary expansion while typing in `Search`, and strict isolation from `Discover` and `Skills`)."] }, { version: "0.2.217", date: null, notes: ["**ResponseModel, ChatListStatus & MessageTimestamps (Deep Neon Island Fiber Relay Environment Resolution & Ancestor WeakMap Cache)**:", "Traverse full Neon Island React fiber depth (up to 400 ancestors with `WeakMap` ancestor memoization) and resolve Relay environments from `queryRef.environment`, `initialQueryRef.environment`, `environment`, `relayEnvironment`, and `value.environment` (`d = 46..306` in production Neon Island bundles), plus direct `turnRef.response.__id` and `value.timestampMs` lookup so per-reply model pills and timestamps hydrate reliably on all SSR/GraphQL conversations."] }, { version: "0.2.216", date: null, notes: ["**ResponseModel & NetHook (Neon Island GraphQL / Relay Per-Reply Model Attribution & Persistent Cache)**:", "Extend `netHook.ts` to capture Neon Island GraphQL query and streaming endpoints (`/_/BardChatUi/graphql/.../executeQuery`, `ExecuteGraphqlHttp`, `/v1/executeGraphqlStream`), raise stream capture limit to 8 MB with incremental mid-stream and error-path parsing, and extract bare-hex GraphQL conversation IDs (`conversationId`, `oxygen_turn:<cid>:<rid>`) alongside legacy `c_<hex>`.", "Add `parseGraphqlModelsPayload()` and multi-alias ID resolution (`r_<hex>`, `rc_<hex>`, `oxygen_turn:<cid>:<hex>`, `grf1.<base64>`) in `parseModelInfo.ts`, plus a bounded persistent `localStorage` LRU cache (`ggpp:responseModel:cache:v1`, 600 confirmed replies / 96 catalog modes).", "Add `extractIslandRelayModelInfo()` in `responseModel/index.ts` reading Neon Island React fibers and Relay `RecordSource` (`assistant_lamda_ClientSavedGenerateResponse.modelAttributionName`, `responseBardModeId`, `assistant_lamda_ClientBardModeConfig` catalog, and `turn.thinking.modelName`), hydrating SSR/preloaded/cached historical turns without needing legacy `batchexecute` RPCs and upgrading inferred picker badges automatically.", "**ChatListStatus & Gemini Adapter (Live Generating Spinner Override Over Stale Red Flags & Instant Sync)**:", 'Exempt `s === "live"` from static flag/dot/goal-badge suppression (`hide = rowHasNativeGeneratingSpinner(row)` while generating) and suppress stale native `needs-input` red flags (`outlined_flag` / `#ef4444` SVG) and unread dots via `[data-ggpp-cls-live="1"]` / `[data-ggpp-cls-stale-flag="1"]` while active MCP/tool turns are running.', "Subscribe `ChatListStatus` directly to `gemini:generating` and `gemini:send`, attach a scoped `MutationObserver` on `gemini.SEL.sidenav`, sync background `clientIsPending` / `CLIENT_CONVERSATION_STATE_RUNNING` from Neon Island Relay fibers, and remove the overbroad trailing-box geometry fallback in `rowHasNativeFlag()`.", "Broaden `SEL.stop` (`[data-testid='stop-button']`, `[icon='stop']`, `[fonticon='stop']`) and `SEL.conversationLink` / `findSidebarRowForConversation()` (`[data-conversation-id]`, `/chat/`).", "**MessageTimestamps, BetterQueue & ResponseTimer (Cross-Plugin GraphQL / Multi-Step Tool Turn Sweep)**:", "Add Neon Island React fiber / Relay `turnRef.timestamp` (`extractIslandFiberTurnTimestamp()`) and `turnIdOverride` / `requestId` fallback in `MessageTimestamps` so historical and cross-device conversations display accurate server turn timestamps.", "Upgrade `BetterQueue` auto-drain and send checks from DOM-only `replying()` to `isReplyingNow()` so queued items never fire prematurely across multi-step MCP/tool turns or active background reply streams.", "Normalize `c_` vs bare-hex conversation IDs in `ResponseTimer` (`bucketOf`, `findSidebarRow`, `gemini:response-elsewhere`) and debounce `gemini:generating(false)` teardown on multi-second / visibly-active turns so inter-step MCP/tool pauses never reset elapsed time."] }, { version: "0.2.215", date: null, notes: ["**RecentTopics / Chat Switcher (Remove Redundant Top Decorative Bars)**:", "Remove `.ggpp-rt-shell::before` and `.ggpp-rt-thumb::before` top decorative strips while keeping the clean Google/Gemini four-color (Blue, Red, Yellow, Green) card borders, active glow, thumbnail tints, and status dots.", "**ConnectorIcons & CustomGreeting (MCP & Tool Permission Confirmation Card Header Icons)**:", "Render resolved 18px connector icons (`.ggpp-ci-card-icon`) immediately to the left of the connector title (`Mini Rdc`, `Webcodex`, `Ego(lite) MCP`, etc.) on Gemini MCP/tool permission confirmation cards across zh-CN, zh-TW, and English (including Neon Island `vega-consent-bubble` and structural tool-consent cards), with dark-mode-scoped adaptive icon inversion, live refresh on theme/custom-icon changes, and isolation from `CustomGreeting` zero-state heading replacement.", '**BetterMentions & Runtime (Bottom Hidden-Summary Bar, Hiding `"Type to search for more"` & Live Settings Proxy)**:', "Mount `.ggpp-bm-revealed-group` and `.ggpp-bm-hidden-bar` at the bottom of Neon Island's `#at-mentions-v2-panel` (`flex-direction: column` outside the inner `ScrollArea`) so `x hidden` always sits below `Type to search for more` rather than at the top of the popup, collapsing empty menu/scroll wrappers cleanly while delegating open-state checks to `#at-mentions-v2-panel`.", 'Add `"Type to search for more"` hiding support via both an inline hover hide button on the search-hint row and the `hideSearchHint` plugin setting, integrated with the hidden summary bar (`Search hint hidden`), `Show` revealed-items list, and `Restore all`, and resolve live `U.plugins[id].settings.store` dynamically in `createGgContext`.', "**BetterQueue (Preserve & Restore Native Gemini Quotes Instead of `> ...` Markdown)**:", 'Capture structured native quote metadata (`quotedText`, `requestId`, `conversationId`, `prefixContext`, `suffixContext`) from Neon Island\'s React composer / `composer-quote-banner` on enqueue and re-stage genuine native quotes via `quoteIntoComposer` / `stageReplyQuote` before sending queued items (preserving native `[data-testid="user-submitted-quote"]` bubbles, quote-only items, and rollback cleanup, keeping `> ...` Markdown strictly as last-resort fallback when native quote staging is unavailable).', "**ResponseMenuCleaner & Menus (Auto-Hide Empty `⋯` More Button)**:", "Automatically hide the response action bar's `⋯` (`More`) button (`.ggpp-rmc-empty-trigger`) whenever zero visible menu items remain (proactively evaluated via Neon Island's `response-more-menu` React fiber `items`, `noShareLink` state, moved Like/Star actions, and `menus.hasVisibleItems(\"message\")`, plus post-eval DOM confirmation on legacy Angular), re-showing immediately when settings or menu items change.", "**UsageDisplay (Material 3 Hover Card & Separated Action Footer)**:", "Redesign the composer usage ring hover tooltip into an adaptive Material 3 card (`.ggpp-ud-hover-card` in `#ggpp-layer`) with header + `Today +N%` pill badge, aligned `tabular-nums` percentages and slim progress bars for 5-hour & weekly limits, immediate hide on click, and a clean hairline-separated footer hint (`点击查看详情并刷新` / `Click for details & refresh`)."] }, { version: "0.2.214", date: null, notes: ["**RecentTopics / Chat Switcher (Google / Gemini Four-Color Red, Yellow, Blue, Green Theme)**:", "Upgrade `GOOGLE_TOPIC_PALETTE` to vivid Google/Gemini Blue (`#4285f4`), Red (`#ea4335`), Yellow (`#fbbc04`), and Green (`#34a853`) tonal families with crisp high-contrast light/dark accents, tinted card borders/surfaces, per-thumbnail top color accents, and a signature 4-color top bar on `.ggpp-rt-shell`.", "Add `assignBalancedTopicTones()` so every 4-card cycle in the Chat Switcher guarantees full 4-color (Blue, Red, Yellow, Green) representation without random hash collisions collapsing multiple cards onto a single color.", "**AutoConnectors & ChatBar (Drag-and-Drop Sorting & Hover Icon Preview)**:", "Support smooth pointer drag-and-drop reordering (`.ggpp-ac-drag-handle` + drop indicators + scrollable list auto-scroll + modal close cleanup) in the per-chat AutoConnectors modal, persisting both custom row order and per-chat `@connector` injection order.", "Render a floating connector icon preview popover (`.ggpp-ac-hover-preview`) above the composer `🔌 N` button on hover/focus whenever connectors are selected for the current chat, displaying resolved connector icons in exact send order (with dark-mode-scoped adaptive icon inversion and live pause/resume badge updates)."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1741,7 +1741,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.242" : "0.0.0";
+  var VERSION = true ? "0.2.243" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -6860,1959 +6860,6 @@ Public License instead of this License.  But first, please read
     return visible;
   }
 
-  var CONNECTOR_CARD_PROMPT_RE = /gemini can use this app to help with your request|use this app to help|gemini\s*可以使用此应用|使用此应用来协助|gemini\s*可以使用此應用(?:程式)?|使用此應用(?:程式)?來協助/i;
-  var MCP_DIALOG_RE = /connect this mcp server|model context protocol\s*\(mcp\)|连接此\s*mcp\s*服务器|連接此\s*mcp\s*伺服器/i;
-  var CONTINUE_BTN_RE = /^(?:continue|connect|reconnect|继续|繼續|连接|連接|重新连接|重新連接)$/i;
-  var DISMISS_BTN_RE = /^(?:no thanks|cancel|dismiss|不用了|不用謝|取消)$/i;
-  var CONNECT_BTN_RE = /^(?:connect|reconnect|连接|連接|重新连接|重新連接)$/i;
-  var RISK_LABEL_RE = /understand and accept|security and privacy risks|了解并接受|瞭解並接受|安全与隐私风险|安全及隐私风险|安全與隱私風險|安全及隱私風險/i;
-  var PENDING_HANDOFF_MS = 15e3;
-  var CARD_CLICK_COOLDOWN_MS = 3e4;
-  var CONNECT_CLICK_COOLDOWN_MS = 3e3;
-  var CHECKBOX_COOLDOWN_MS = 800;
-  function parseConnectorAllowlist(raw2) {
-    return coerceListSetting(raw2).map((entry) => entry.trim().toLowerCase()).filter(Boolean);
-  }
-  var CONNECTOR_SECTION_RE = /^(?:connectors?|extensions?|apps?|tools?|连接器|連接器|扩展|擴展|擴充功能|应用|應用|应用程序|應用程式|工具)$/i;
-  var CLOSED_OVERLAY_SEL = "[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']";
-  var MENTION_HOST_OR_POPUP_SEL = "#at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu";
-  var MO_SKIP_EDITOR_SEL = "[data-ggpp-silent-mask], [data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
-  var MO_SKIP_COMPOSER_SEL = "input-container, input-area-v2, [data-chat-composer-dock]";
-  var MO_MARKDOWN_STREAM_SEL = "message-content, .markdown, .markdown-main-panel, [data-model-response-turn-id]";
-  var CONNECTOR_STREAM_INTEREST_SEL = "button, [role='button'], [role='dialog'], [role='alertdialog'], dialog, mat-dialog-container, [data-at-mention-chip], [data-mention-name], [data-mention-tool-name], .query-mention-chip";
-  function isOverlayElementVisible(el, checkVisible = isVisible) {
-    if (!el) return false;
-    if (el.closest?.(CLOSED_OVERLAY_SEL)) return false;
-    const popover = el.closest?.(".cdk-overlay-popover");
-    if (popover) {
-      try {
-        if (typeof popover.matches === "function" && !popover.matches(":popover-open")) return false;
-      } catch {
-      }
-    }
-    if (checkVisible === isVisible && typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
-      try {
-        const cs = window.getComputedStyle(el);
-        const allowSilentMentionOpacity = typeof document !== "undefined" && Boolean(document.documentElement?.hasAttribute?.("data-ggpp-silent-composer")) && Boolean(el.closest?.(MENTION_HOST_OR_POPUP_SEL) || isMentionPopup(el, true));
-        if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0" && !allowSilentMentionOpacity)) {
-          return false;
-        }
-      } catch {
-      }
-    }
-    return checkVisible(el);
-  }
-  function extractConnectorChipLabel(chip) {
-    const clean = (value) => (value ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
-    const dedupe = (raw2) => {
-      const s3 = clean(raw2);
-      if (!s3) return "";
-      if (s3.length >= 2 && s3.length % 2 === 0) {
-        const half = s3.slice(0, s3.length / 2);
-        if (half.toLowerCase() === s3.slice(s3.length / 2).toLowerCase()) {
-          return clean(half);
-        }
-      }
-      const m3 = s3.match(/^(.+?)\s+@?\1$/i);
-      if (m3?.[1]) return clean(m3[1]);
-      return s3;
-    };
-    const titleText = clean(chip.querySelector?.(".query-mention-chip-title")?.textContent);
-    if (titleText) return titleText;
-    let visibleFromChildren = "";
-    const childNodes = chip.childNodes;
-    if (childNodes && childNodes.length > 0) {
-      const walk = (node) => {
-        if (node.nodeType === 3) return node.textContent ?? "";
-        if (node.nodeType !== 1) return "";
-        const el = node;
-        const cls = typeof el.className === "string" ? el.className : "";
-        if (/\b(?:sr-only|cdk-visually-hidden|visually-hidden)\b/.test(cls)) return "";
-        let acc2 = "";
-        for (const c3 of Array.from(el.childNodes ?? [])) acc2 += walk(c3);
-        return acc2;
-      };
-      let acc = "";
-      for (const c3 of Array.from(childNodes)) acc += walk(c3);
-      visibleFromChildren = dedupe(acc);
-    }
-    return visibleFromChildren || dedupe(chip.textContent ?? "") || dedupe(chip.getAttribute?.("data-mention-name") ?? "") || clean(chip.getAttribute?.("data-mention-tool-name"));
-  }
-  function hasRelevantConnectorMutation(records2) {
-    for (const r3 of records2) {
-      const t3 = r3.target;
-      if (t3?.closest?.(MO_SKIP_EDITOR_SEL)) continue;
-      if (t3?.closest?.(MENTION_HOST_OR_POPUP_SEL) || t3?.closest?.(MENTION_POPUP_SEL)) {
-        return true;
-      }
-      const inMarkdownStream = Boolean(t3?.closest?.(MO_MARKDOWN_STREAM_SEL));
-      let sawStreamActionable = false;
-      if (r3.addedNodes) {
-        const list2 = r3.addedNodes;
-        const nodes = typeof list2.length === "number" ? {
-          *[Symbol.iterator]() {
-            for (let i3 = 0; i3 < list2.length; i3++) yield list2[i3];
-          }
-        } : r3.addedNodes;
-        for (const node of nodes) {
-          if (!node || node.nodeType !== 1) continue;
-          const el = node;
-          if (el.matches?.(MENTION_HOST_OR_POPUP_SEL) || el.matches?.(MENTION_POPUP_SEL) || el.querySelector?.(MENTION_HOST_OR_POPUP_SEL)) {
-            return true;
-          }
-          if (inMarkdownStream && (el.matches?.(CONNECTOR_STREAM_INTEREST_SEL) || el.querySelector?.(CONNECTOR_STREAM_INTEREST_SEL))) {
-            sawStreamActionable = true;
-            break;
-          }
-        }
-      }
-      if (inMarkdownStream) {
-        if (sawStreamActionable) return true;
-        if (r3.type === "attributes" && t3?.matches?.("button, [role='button'], [role='checkbox'], input, [role='dialog'], [role='alertdialog']")) {
-          return true;
-        }
-        continue;
-      }
-      if (t3?.closest?.(MO_SKIP_COMPOSER_SEL)) continue;
-      return true;
-    }
-    return false;
-  }
-  function isLexicalEditor(editor) {
-    return editor.getAttribute?.("data-lexical-editor") === "true" || editor.hasAttribute?.("data-lexical-editor");
-  }
-  function insertMentionProbe(editor, gemini) {
-    if (typeof gemini?.setEditorText === "function") {
-      gemini.setEditorText("@", false, { skipPaste: true });
-      return;
-    }
-    editor.focus();
-    if (isLexicalEditor(editor)) {
-      try {
-        const evt = typeof InputEvent !== "undefined" ? new InputEvent("beforeinput", {
-          bubbles: true,
-          cancelable: true,
-          data: "@",
-          inputType: "insertText"
-        }) : typeof Event !== "undefined" ? new Event("beforeinput", { bubbles: true, cancelable: true }) : null;
-        if (evt) editor.dispatchEvent(evt);
-      } catch {
-      }
-      return;
-    }
-    document.execCommand?.("insertText", false, "@");
-    if (!(editor.textContent ?? "").includes("@")) {
-      editor.textContent = "@";
-      editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
-    }
-  }
-  function clearMentionProbe(editor, gemini) {
-    if (typeof gemini?.setEditorText === "function") {
-      gemini.setEditorText("");
-      return;
-    }
-    if (isLexicalEditor(editor)) {
-      try {
-        const range = document.createRange();
-        range.selectNodeContents(editor);
-        const sel = getSelection();
-        sel?.removeAllRanges();
-        sel?.addRange(range);
-        document.dispatchEvent(new Event("selectionchange"));
-        const evt = typeof InputEvent !== "undefined" ? new InputEvent("beforeinput", {
-          bubbles: true,
-          cancelable: true,
-          inputType: "deleteContentBackward"
-        }) : typeof Event !== "undefined" ? new Event("beforeinput", { bubbles: true, cancelable: true }) : null;
-        if (evt) editor.dispatchEvent(evt);
-      } catch {
-      }
-      return;
-    }
-    document.execCommand?.("selectAll", false);
-    document.execCommand?.("delete", false);
-    if ((editor.textContent ?? "").trim() === "@") {
-      editor.textContent = "";
-      editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
-    }
-  }
-  function mergeDiscoveredConnectors(existing, incoming) {
-    const seen = /* @__PURE__ */ new Set();
-    const out = [];
-    for (const raw2 of [...existing, ...incoming]) {
-      const clean = String(raw2 ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
-      if (!clean || clean.length > 80) continue;
-      const key = clean.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      out.push(clean);
-    }
-    return out;
-  }
-  function isBetterMentionsExcludedRow(el) {
-    if (!el) return false;
-    if (el.dataset?.ggppBmMovedToTop === "1" || el.getAttribute?.("data-ggpp-bm-moved-to-top") === "1" || !!el.classList?.contains?.("ggpp-bm-moved-to-top")) {
-      return false;
-    }
-    return el.dataset?.ggppBmUnconnected === "1" || el.dataset?.ggppBmHidden === "1" || el.getAttribute?.("data-ggpp-bm-unconnected") === "1" || el.getAttribute?.("data-ggpp-bm-hidden") === "1" || !!el.classList?.contains?.("ggpp-bm-unconnected") || !!el.classList?.contains?.("ggpp-bm-hidden");
-  }
-  var MENTION_SEARCH_HINT_RE = /type to search for more|search for more|輸入文字即可搜尋更多|输入文字即可搜索更多/i;
-  function unwrapRelayHost(el) {
-    if (!el) return null;
-    try {
-      const wrapped2 = el.wrappedJSObject;
-      if (wrapped2 && (typeof wrapped2 === "object" || typeof wrapped2 === "function")) return wrapped2;
-    } catch {
-    }
-    return el;
-  }
-  function extractRelayRecordSourceFromEnv(cand) {
-    if (!cand || typeof cand !== "object") return null;
-    const env = typeof cand.getStore === "function" ? cand : cand.environment;
-    if (!env || typeof env.getStore !== "function") return null;
-    try {
-      const src = env.getStore()?.getSource?.();
-      if (src && typeof src.getRecordIDs === "function" && typeof src.get === "function") {
-        return src;
-      }
-    } catch {
-    }
-    return null;
-  }
-  function findRelayRecordSource(root2) {
-    const doc = root2 ?? (typeof document !== "undefined" ? document : null);
-    if (!doc || typeof doc.querySelector !== "function") return null;
-    const seeds = [
-      doc.querySelector("#at-mentions-v2-panel"),
-      doc.querySelector("[data-chat-composer-dock]"),
-      doc.querySelector("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']"),
-      doc.querySelector("[data-chat-island-root]")
-    ].filter(Boolean);
-    const visited = /* @__PURE__ */ new Set();
-    for (const seed of seeds) {
-      const nodes = [seed, ...typeof seed.querySelectorAll === "function" ? Array.from(seed.querySelectorAll("*")).slice(0, 16) : []];
-      for (const rawNode of nodes) {
-        const host2 = unwrapRelayHost(rawNode);
-        let fiber = null;
-        try {
-          for (const k4 of Object.keys(host2)) {
-            if (k4.startsWith("__reactFiber$") || k4.startsWith("__reactInternalInstance$")) {
-              fiber = host2[k4];
-              break;
-            }
-          }
-        } catch {
-          continue;
-        }
-        let cur = fiber;
-        for (let d3 = 0; cur && d3 < 60; d3++, cur = cur.return) {
-          if (visited.has(cur)) break;
-          visited.add(cur);
-          const mp = cur.memoizedProps;
-          if (mp && typeof mp === "object") {
-            for (const cand of [mp, mp.environment, mp.relayEnvironment, mp.queryRef?.environment, mp.initialQueryRef?.environment, mp.value]) {
-              const src = extractRelayRecordSourceFromEnv(cand);
-              if (src) return src;
-            }
-          }
-          let dep = cur.dependencies?.firstContext;
-          for (let ci = 0; dep && ci < 12; ci++, dep = dep.next) {
-            const src = extractRelayRecordSourceFromEnv(dep.memoizedValue);
-            if (src) return src;
-          }
-        }
-      }
-    }
-    return null;
-  }
-  function extractEnabledConnectorsFromRelayStore(root2 = typeof document !== "undefined" ? document : null, relaySourceOverride) {
-    const source = relaySourceOverride && typeof relaySourceOverride.getRecordIDs === "function" && typeof relaySourceOverride.get === "function" ? relaySourceOverride : findRelayRecordSource(root2);
-    if (!source) return { connectors: [], icons: {} };
-    const found = [];
-    const icons = {};
-    try {
-      const ids = source.getRecordIDs();
-      for (const id of ids) {
-        const rec = source.get(id);
-        if (!rec || rec.__typename !== "assistant_lamda_GetMentionableToolsResponse") continue;
-        const refs = rec.enabledTools?.__refs;
-        if (!Array.isArray(refs)) continue;
-        for (const refId of refs) {
-          if (typeof refId !== "string") continue;
-          const item = source.get(refId);
-          if (!item || typeof item !== "object") continue;
-          let label = typeof item.displayText === "string" ? item.displayText.trim() : "";
-          if (!label) {
-            const tmRef = item.toolMention?.__ref;
-            const tm = typeof tmRef === "string" ? source.get(tmRef) : item.toolMention;
-            if (typeof tm?.appName === "string" && tm.appName.trim()) {
-              label = tm.appName.trim();
-            }
-          }
-          const clean = label.replace(/^@+/, "").replace(/\s+/g, " ").trim();
-          if (!clean || clean.length > 80) continue;
-          found.push(clean);
-          const light = typeof item.logoUri === "string" && /^https?:\/\//i.test(item.logoUri.trim()) ? item.logoUri.trim() : "";
-          const dark = typeof item.logoUriDarkMode === "string" && /^https?:\/\//i.test(item.logoUriDarkMode.trim()) ? item.logoUriDarkMode.trim() : void 0;
-          if (light) {
-            const key = clean.toLowerCase();
-            if (!icons[key]) {
-              icons[key] = dark ? { light, dark } : { light };
-            }
-          }
-        }
-      }
-    } catch {
-    }
-    return { connectors: mergeDiscoveredConnectors([], found), icons };
-  }
-  function extractInstalledConnectorsFromMentionPopups(root2 = document, checkVisible = isVisible) {
-    if (!root2 || typeof root2.querySelectorAll !== "function") {
-      return { hasOpenConnectorsPopup: false, isTruncatedPopup: false, connectors: [] };
-    }
-    const found = [];
-    let hasOpenConnectorsPopup = false;
-    let isTruncatedPopup = false;
-    const popups = Array.from(root2.querySelectorAll(MENTION_POPUP_SEL));
-    for (const popup of popups) {
-      if (!isOverlayElementVisible(popup, checkVisible) || !isMentionPopup(popup, false)) continue;
-      if (popup.id === "at-mentions-v2-panel" || Boolean(popup.closest?.("#at-mentions-v2-panel")) || MENTION_SEARCH_HINT_RE.test(popup.textContent ?? "")) {
-        isTruncatedPopup = true;
-      }
-      const sections = collectPopupSections(popup);
-      for (const sec of sections) {
-        if (isUnconnectedSectionHeader(sec.sectionLabel)) continue;
-        if (!CONNECTOR_SECTION_RE.test(sec.sectionKey) && !CONNECTOR_SECTION_RE.test(sec.sectionLabel)) continue;
-        hasOpenConnectorsPopup = true;
-        for (const item of sec.items) {
-          if (item.fixedFooter) {
-            if (MENTION_SEARCH_HINT_RE.test(item.label ?? "")) isTruncatedPopup = true;
-            continue;
-          }
-          if (!item.label) continue;
-          if (isBetterMentionsExcludedRow(item.el)) continue;
-          if (isUnconnectedMentionRow(item.el)) continue;
-          found.push(item.label);
-        }
-      }
-    }
-    return { hasOpenConnectorsPopup, isTruncatedPopup, connectors: mergeDiscoveredConnectors([], found) };
-  }
-  function extractConnectorsFromDom(root2 = document) {
-    if (!root2 || typeof root2.querySelectorAll !== "function") return [];
-    const found = [];
-    const popups = Array.from(root2.querySelectorAll(MENTION_POPUP_SEL));
-    for (const popup of popups) {
-      if (!isMentionPopup(popup, false)) continue;
-      const sections = collectPopupSections(popup);
-      for (const sec of sections) {
-        if (isUnconnectedSectionHeader(sec.sectionLabel)) continue;
-        if (!CONNECTOR_SECTION_RE.test(sec.sectionKey) && !CONNECTOR_SECTION_RE.test(sec.sectionLabel)) continue;
-        for (const item of sec.items) {
-          if (item.fixedFooter || !item.label) continue;
-          if (isBetterMentionsExcludedRow(item.el)) continue;
-          if (isUnconnectedMentionRow(item.el)) continue;
-          found.push(item.label);
-        }
-      }
-    }
-    const chips = Array.from(root2.querySelectorAll("[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip"));
-    for (const chip of chips) {
-      if (chip.closest?.("[data-ggpp-silent-mask]")) continue;
-      const text = extractConnectorChipLabel(chip);
-      if (text && text.length <= 60) found.push(text);
-    }
-    return mergeDiscoveredConnectors([], found);
-  }
-  function matchesAllowlist(text, allowlist) {
-    if (!allowlist.length || !text) return null;
-    const hay = text.replace(/\s+/g, " ").trim().toLowerCase();
-    if (!hay) return null;
-    for (const entry of allowlist) {
-      if (hay.includes(entry)) return entry;
-    }
-    return null;
-  }
-  function buttonText(el) {
-    return (el.textContent ?? el.getAttribute("aria-label") ?? "").replace(/\s+/g, " ").trim();
-  }
-  function isDisabled(el) {
-    const html = el;
-    return !!html.disabled || el.getAttribute("disabled") !== null || el.getAttribute("aria-disabled") === "true";
-  }
-  function innerCheckboxControl(el) {
-    const shadow2 = el.shadowRoot;
-    if (shadow2) {
-      const inner = shadow2.querySelector('input[type="checkbox"], [role="checkbox"], button');
-      if (inner) return inner;
-    }
-    if (el.tagName === "INPUT" && el.getAttribute("type") === "checkbox") return el;
-    const nested = el.querySelector?.('input[type="checkbox"], [role="checkbox"]');
-    if (nested) return nested;
-    return el;
-  }
-  function isCheckboxChecked(el) {
-    const ctrl = innerCheckboxControl(el);
-    if (ctrl) {
-      if (typeof ctrl.checked === "boolean" && ctrl.checked) return true;
-      if (typeof ctrl.selected === "boolean" && ctrl.selected) return true;
-      if (ctrl.getAttribute?.("aria-checked") === "true") return true;
-    }
-    const host2 = el;
-    if (typeof host2.checked === "boolean" && host2.checked) return true;
-    if (typeof host2.selected === "boolean" && host2.selected) return true;
-    if (el.getAttribute("aria-checked") === "true" || el.getAttribute("checked") !== null) return true;
-    const cls = typeof host2.className === "string" ? host2.className : "";
-    return /\bmat-mdc-checkbox-checked\b|\bmdc-checkbox--selected\b|\bis-checked\b/.test(cls);
-  }
-  function findDialogCheckbox(dialog) {
-    if (!dialog || typeof dialog.querySelector !== "function") return null;
-    const direct = dialog.querySelector(
-      'input[type="checkbox"], [role="checkbox"], mat-checkbox, gem-checkbox, md-checkbox, mwc-checkbox'
-    );
-    if (direct) return direct;
-    if (typeof dialog.querySelectorAll === "function") {
-      for (const el of dialog.querySelectorAll("label, *")) {
-        if (el.tagName.includes("CHECKBOX")) return el;
-        if (el.tagName === "LABEL" && RISK_LABEL_RE.test(el.textContent ?? "")) return el;
-      }
-    }
-    return null;
-  }
-  function toggleCheckbox(el) {
-    const ctrl = innerCheckboxControl(el);
-    if (ctrl && typeof ctrl.click === "function") {
-      ctrl.click();
-    } else if (typeof el.click === "function") {
-      el.click();
-    }
-    if (!isCheckboxChecked(el) && ctrl !== el && typeof el.click === "function") {
-      el.click();
-    }
-  }
-  function findConnectorContinueCard(root2, allowlist, checkVisible = isVisible) {
-    if (!allowlist.length || !root2 || typeof root2.querySelectorAll !== "function") return null;
-    const buttons = root2.querySelectorAll("button, [role='button']");
-    for (const btn of buttons) {
-      if (isDisabled(btn) || !CONTINUE_BTN_RE.test(buttonText(btn))) continue;
-      if (!isOverlayElementVisible(btn, checkVisible)) continue;
-      let cur = btn.parentElement;
-      for (let depth = 0; cur && depth < 10; depth++, cur = cur.parentElement) {
-        if (cur.tagName === "BODY" || cur.tagName === "MAIN" || cur.tagName === "ARTICLE") break;
-        const text = (cur.textContent ?? "").replace(/\s+/g, " ").trim();
-        if (!text || text.length > 600) continue;
-        if (!CONNECTOR_CARD_PROMPT_RE.test(text)) continue;
-        const cardButtons = [...cur.querySelectorAll("button, [role='button']")];
-        const hasDismiss = cardButtons.some((b3) => b3 !== btn && DISMISS_BTN_RE.test(buttonText(b3)));
-        if (!hasDismiss && cardButtons.length > 3) continue;
-        const matched = matchesAllowlist(text, allowlist);
-        if (matched) {
-          return { card: cur, button: btn, matched };
-        }
-        break;
-      }
-    }
-    return null;
-  }
-  function findMcpDialogAction(root2, allowlist, pendingConnector, now2 = Date.now(), checkVisible = isVisible) {
-    if (!allowlist.length || !root2 || typeof root2.querySelectorAll !== "function") return null;
-    const dialogs = root2.querySelectorAll(
-      '[role="dialog"], [role="alertdialog"], dialog[open], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal]'
-    );
-    const handoffActive = pendingConnector && now2 - pendingConnector.at <= PENDING_HANDOFF_MS ? pendingConnector.matched : null;
-    for (const dialog of dialogs) {
-      if (!isOverlayElementVisible(dialog, checkVisible)) continue;
-      const text = (dialog.textContent ?? "").replace(/\s+/g, " ").trim();
-      if (!text || !MCP_DIALOG_RE.test(text)) continue;
-      const matched = matchesAllowlist(text, allowlist) ?? handoffActive;
-      if (!matched) return { dialog, kind: "wait" };
-      const checkbox = findDialogCheckbox(dialog);
-      if (checkbox && !isCheckboxChecked(checkbox)) {
-        return { dialog, kind: "check", target: checkbox, matched };
-      }
-      const buttons = dialog.querySelectorAll("button, [role='button']");
-      for (const btn of buttons) {
-        if (!checkVisible(btn) || isDisabled(btn)) continue;
-        if (CONNECT_BTN_RE.test(buttonText(btn))) {
-          return { dialog, kind: "connect", target: btn, matched };
-        }
-      }
-      return { dialog, kind: "wait", matched };
-    }
-    return null;
-  }
-  var PANEL_CSS = `
-.ggpp-acc-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: 4px;
-}
-.ggpp-acc-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.ggpp-acc-head-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.ggpp-acc-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.ggpp-acc-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--ggpp-border-soft, #333537);
-  background: var(--ggpp-surface, #282a2c);
-  color: var(--ggpp-fg, #e3e3e3);
-  font-size: 12px;
-  line-height: 1.2;
-  cursor: pointer;
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
-}
-.ggpp-acc-chip:hover {
-  border-color: var(--ggpp-accent, #a8c7fa);
-  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 12%, var(--ggpp-surface, #282a2c));
-}
-.ggpp-acc-chip.is-added {
-  border-color: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 60%, transparent);
-  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 18%, transparent);
-  color: var(--ggpp-accent, #a8c7fa);
-}
-.ggpp-acc-chip svg {
-  width: 12px;
-  height: 12px;
-  flex-shrink: 0;
-}
-.ggpp-acc-hint {
-  font-size: 12px;
-  color: var(--ggpp-fg-3, #8e918f);
-  line-height: 1.4;
-}
-`;
-  var autoConnectConnector_default = definePlugin({
-    id: "autoConnectConnector",
-    name: "AutoConnectConnector",
-    description: "Auto-reconnect selected connectors when Gemini pauses to confirm a connection.",
-    tags: ["Messages", "Chats"],
-    icon: I3.link,
-    enabledByDefault: false,
-    liveSettings: true,
-    updated: "2026-12-13",
-    settings: {
-      connectors: {
-        type: "list",
-        label: "Connectors to auto-connect",
-        description: "Connector names or MCP server URLs/hosts to reconnect automatically (one per row, e.g. Webcodex).",
-        placeholder: "Webcodex or server URL",
-        default: []
-      },
-      autoAcceptDialog: {
-        type: "boolean",
-        label: "Auto-confirm MCP connection dialog",
-        description: "Automatically check the risk acknowledgement and click Connect in the 'Connect this MCP server' dialog for listed connectors.",
-        default: true
-      }
-    },
-    async start(ctx) {
-      ctx.css(PANEL_CSS);
-      let allowlist = parseConnectorAllowlist(ctx.settings.connectors);
-      let autoAcceptDialog = ctx.settings.autoAcceptDialog !== false;
-      let discovered = mergeDiscoveredConnectors([], await ctx.data.get("discovered", []));
-      let pendingHandoff = null;
-      const clickedAt = /* @__PURE__ */ new WeakMap();
-      let scanTimer;
-      let panelRender = null;
-      const canClick = (el, cooldownMs, now2) => {
-        const prev = clickedAt.get(el) ?? 0;
-        return now2 - prev >= cooldownMs;
-      };
-      const recordDiscovered = (names, replaceFromPopup = false) => {
-        if (!names.length) return false;
-        const merged = replaceFromPopup ? mergeDiscoveredConnectors(coerceListSetting(ctx.settings.connectors), names) : mergeDiscoveredConnectors(discovered, names);
-        if (merged.length === discovered.length && merged.every((v3, i3) => v3 === discovered[i3])) return false;
-        discovered = merged;
-        void ctx.data.set("discovered", discovered);
-        panelRender?.();
-        return true;
-      };
-      const syncDiscoveredFromDom = () => {
-        const relaySnap = extractEnabledConnectorsFromRelayStore(document);
-        if (relaySnap.connectors.length > 0) {
-          recordDiscovered(relaySnap.connectors, false);
-        }
-        const gemini = ctx.tryUse("gemini");
-        const editorText = (gemini?.editorText?.() ?? "").trim();
-        const isFiltering = /(?:^|\s)@[^\s@]+$/.test(editorText);
-        const popupSnap = extractInstalledConnectorsFromMentionPopups(document);
-        if (popupSnap.hasOpenConnectorsPopup && popupSnap.connectors.length > 0 && !isFiltering) {
-          recordDiscovered(popupSnap.connectors, !popupSnap.isTruncatedPopup && relaySnap.connectors.length === 0);
-          return mergeDiscoveredConnectors(relaySnap.connectors, popupSnap.connectors);
-        }
-        const domFound = extractConnectorsFromDom(document);
-        if (domFound.length) recordDiscovered(domFound, false);
-        return mergeDiscoveredConnectors(relaySnap.connectors, domFound);
-      };
-      const toggleConnector = (name) => {
-        const current3 = coerceListSetting(ctx.settings.connectors);
-        const lower = name.trim().toLowerCase();
-        const exists = current3.some((x4) => x4.trim().toLowerCase() === lower);
-        const next = exists ? current3.filter((x4) => x4.trim().toLowerCase() !== lower) : [...current3, name];
-        ctx.setSetting("connectors", next);
-      };
-      const probeConnectorsViaComposer = async () => {
-        const immediate = extractConnectorsFromDom(document);
-        recordDiscovered(immediate);
-        const gemini = ctx.tryUse("gemini");
-        const editor = gemini?.editor?.();
-        if (!editor) return immediate.length;
-        const beforeText = (gemini?.editorText?.() ?? editor.textContent ?? "").trim();
-        if (beforeText.length > 0) return immediate.length;
-        const endSilent = gemini?.beginSilentComposer?.("probe");
-        try {
-          insertMentionProbe(editor, gemini);
-          await new Promise((r3) => ctx.setTimeout(r3, 360));
-          const after = extractConnectorsFromDom(document);
-          recordDiscovered(after);
-          editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-          clearMentionProbe(editor, gemini);
-          let retriedClear = false;
-          for (let step2 = 0; step2 < 8; step2++) {
-            await new Promise((r3) => ctx.setTimeout(r3, 40));
-            const left = (gemini?.editorText?.() ?? editor.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
-            if (!left) break;
-            if (!retriedClear && step2 >= 2) {
-              retriedClear = true;
-              clearMentionProbe(editor, gemini);
-            }
-          }
-          gemini?.blurComposer?.();
-          return after.length;
-        } catch {
-          return immediate.length;
-        } finally {
-          endSilent?.();
-        }
-      };
-      ctx.provide("autoConnectConnector", { getDiscovered: () => [...discovered] });
-      ctx.provide("panel:autoConnectConnector", (el) => {
-        const ui = ctx.tryUse("ui");
-        let scanning = false;
-        const render = () => {
-          const currentLower = new Set(parseConnectorAllowlist(ctx.settings.connectors));
-          const unadded = discovered.filter((name) => !currentLower.has(name.toLowerCase()));
-          const scanBtn = ui ? ui.button(
-            scanning ? "Scanning…" : "Scan connectors",
-            () => {
-              if (scanning) return;
-              scanning = true;
-              render();
-              void probeConnectorsViaComposer().finally(() => {
-                scanning = false;
-                render();
-              });
-            },
-            "ghost"
-          ) : h4(
-            "button",
-            {
-              type: "button",
-              class: "ggpp-acc-chip",
-              onclick: () => {
-                if (scanning) return;
-                scanning = true;
-                render();
-                void probeConnectorsViaComposer().finally(() => {
-                  scanning = false;
-                  render();
-                });
-              }
-            },
-            scanning ? "Scanning…" : "Scan connectors"
-          );
-          const headActions = h4("div", { class: "ggpp-acc-head-actions" }, scanBtn);
-          if (unadded.length > 0) {
-            const addAllFn = () => {
-              const current3 = coerceListSetting(ctx.settings.connectors);
-              ctx.setSetting("connectors", mergeDiscoveredConnectors(current3, unadded));
-            };
-            headActions.append(
-              ui ? ui.button(`Add all (${unadded.length})`, addAllFn, "ghost") : h4("button", { type: "button", class: "ggpp-acc-chip", onclick: addAllFn }, `Add all (${unadded.length})`)
-            );
-          }
-          const body = discovered.length ? h4(
-            "div",
-            { class: "ggpp-acc-chips" },
-            ...discovered.map((name) => {
-              const added = currentLower.has(name.toLowerCase());
-              const chipLabel = added ? `Remove ${name}` : `Add ${name}`;
-              return h4(
-                "button",
-                {
-                  type: "button",
-                  class: `ggpp-acc-chip${added ? " is-added" : ""}`,
-                  "data-ggpp-tooltip": chipLabel,
-                  "data-ggpp-tooltip-pos": "above",
-                  "aria-label": chipLabel,
-                  onclick: () => toggleConnector(name)
-                },
-                icon(added ? I3.check : I3.plus, 12),
-                name
-              );
-            })
-          ) : h4(
-            "div",
-            { class: "ggpp-acc-hint" },
-            "Click “Scan connectors” (when composer is empty) or type @ once in Gemini to auto-detect your connectors."
-          );
-          el.replaceChildren(
-            h4(
-              "div",
-              { class: "ggpp-acc-panel" },
-              h4(
-                "div",
-                { class: "ggpp-acc-head" },
-                h4("div", { class: "ggpp-section-label" }, "Detected connectors"),
-                headActions
-              ),
-              body
-            )
-          );
-        };
-        panelRender = render;
-        syncDiscoveredFromDom();
-        render();
-      });
-      const runScan = () => {
-        syncDiscoveredFromDom();
-        if (!allowlist.length) return;
-        const now2 = Date.now();
-        if (pendingHandoff && now2 - pendingHandoff.at > PENDING_HANDOFF_MS) {
-          pendingHandoff = null;
-        }
-        const dialogAction = findMcpDialogAction(document, allowlist, pendingHandoff, now2);
-        if (dialogAction) {
-          if (autoAcceptDialog && dialogAction.target) {
-            const cooldown = dialogAction.kind === "check" ? CHECKBOX_COOLDOWN_MS : CONNECT_CLICK_COOLDOWN_MS;
-            if (canClick(dialogAction.target, cooldown, now2)) {
-              clickedAt.set(dialogAction.target, now2);
-              if (dialogAction.kind === "check") {
-                toggleCheckbox(dialogAction.target);
-                schedule(120);
-              } else {
-                dialogAction.target.click();
-                pendingHandoff = null;
-              }
-            }
-          }
-          return;
-        }
-        const card = findConnectorContinueCard(document, allowlist);
-        if (card && canClick(card.button, CARD_CLICK_COOLDOWN_MS, now2)) {
-          clickedAt.set(card.button, now2);
-          pendingHandoff = { matched: card.matched, at: now2 };
-          card.button.click();
-          if (autoAcceptDialog) schedule(250);
-        }
-      };
-      const schedule = (delayMs = 150) => {
-        clearTimeout(scanTimer);
-        scanTimer = setTimeout(runScan, delayMs);
-      };
-      const mo3 = new MutationObserver((records2) => {
-        if (hasRelevantConnectorMutation(records2)) schedule(150);
-      });
-      const accRoot = document.body ?? document.documentElement ?? document;
-      if (accRoot) {
-        mo3.observe(accRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "aria-checked", "class"] });
-      }
-      ctx.on("settings:autoConnectConnector", () => {
-        allowlist = parseConnectorAllowlist(ctx.settings.connectors);
-        autoAcceptDialog = ctx.settings.autoAcceptDialog !== false;
-        panelRender?.();
-        if (allowlist.length) schedule(50);
-      });
-      ctx.on("data:changed", ({ key, value }) => {
-        if (key === "autoConnectConnector:discovered" && Array.isArray(value)) {
-          discovered = mergeDiscoveredConnectors([], value.map(String));
-          panelRender?.();
-        }
-      });
-      runScan();
-      ctx.cleanup(() => {
-        mo3.disconnect();
-        clearTimeout(scanTimer);
-        pendingHandoff = null;
-        panelRender = null;
-      });
-    }
-  });
-
-  var UNSAFE_ANCESTOR_SELECTOR = [
-    "code",
-    "pre",
-    "a",
-    "textarea",
-    "input",
-    '[contenteditable="true"]',
-    '[contenteditable=""]',
-    '[data-lexical-editor="true"]',
-    ".ql-editor",
-    ".edit-rich-textarea",
-    ".ggpp-ci-badge"
-  ].join(", ");
-  var SVG_OPEN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
-  function wrapSvg(inner) {
-    return `${SVG_OPEN}${inner}</svg>`;
-  }
-  var SVG_TERMINAL = wrapSvg(
-    '<rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 10 12 7 15"/><line x1="13" y1="15" x2="17" y2="15"/>'
-  );
-  var SVG_MONITOR = wrapSvg(
-    '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'
-  );
-  var SVG_LAPTOP = wrapSvg(
-    '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10H4V6z"/><path d="M2 18h20"/>'
-  );
-  var SVG_DRIVE = wrapSvg(
-    '<path d="M9 4h6l6 10.5L18 20H6l-3-5.5L9 4z"/><path d="M9 4l6 10.5H3"/><path d="M15 4L9 14.5l3 5.5"/>'
-  );
-  var SVG_MAIL = wrapSvg(
-    '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>'
-  );
-  var SVG_DOC = wrapSvg(
-    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>'
-  );
-  var SVG_CALENDAR = wrapSvg(
-    '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'
-  );
-  var SVG_KEEP = wrapSvg(
-    '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'
-  );
-  var SVG_TASKS = wrapSvg(
-    '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/>'
-  );
-  var SVG_YOUTUBE = wrapSvg(
-    '<rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/>'
-  );
-  var SVG_MUSIC = wrapSvg(
-    '<circle cx="8" cy="17" r="3"/><circle cx="18" cy="15" r="3"/><path d="M11 17V5l10-2v12"/>'
-  );
-  var SVG_MAP_PIN = wrapSvg(
-    '<path d="M12 21s-6-5.7-6-11a6 6 0 1 1 12 0c0 5.3-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>'
-  );
-  var SVG_PLANE = wrapSvg(
-    '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'
-  );
-  var SVG_HOTEL = wrapSvg(
-    '<path d="M3 20v-8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8"/><path d="M3 16h18"/><path d="M7 10V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3"/>'
-  );
-  var SVG_WORKSPACE = wrapSvg(
-    '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'
-  );
-  var SVG_SHEETS = wrapSvg(
-    '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/>'
-  );
-  var SVG_SLIDES = wrapSvg(
-    '<rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/><rect x="6" y="8" width="12" height="6" rx="1"/>'
-  );
-  var SVG_PHOTOS = wrapSvg(
-    '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'
-  );
-  var SVG_GITHUB = wrapSvg(
-    '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6"/><path d="M18 15V9a3 3 0 0 0-3-3h-3"/>'
-  );
-  var SVG_SLACK = wrapSvg(
-    '<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>'
-  );
-  var SVG_LINEAR = wrapSvg(
-    '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>'
-  );
-  var SVG_NOTION = wrapSvg(
-    '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 16V8l6 8V8"/>'
-  );
-  var SVG_FIGMA = wrapSvg(
-    '<path d="M9 3h3v6H9a3 3 0 0 1 0-6z"/><path d="M12 3h3a3 3 0 0 1 0 6h-3V3z"/><path d="M9 9h3v6H9a3 3 0 0 1 0-6z"/><circle cx="15" cy="12" r="3"/><path d="M9 15h3v3a3 3 0 1 1-3-3z"/>'
-  );
-  var SVG_SPOTIFY = wrapSvg(
-    '<circle cx="12" cy="12" r="9"/><path d="M7.5 10.2c2.8-.8 6.2-.6 8.8.8"/><path d="M8.5 13.2c2.2-.6 4.8-.4 6.9.7"/><path d="M9.5 16c1.6-.4 3.5-.3 5 .5"/>'
-  );
-  var SVG_WHATSAPP = wrapSvg(
-    '<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z"/>'
-  );
-  var SVG_GOOGLE_CHAT = wrapSvg(
-    '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H9l-5 4V5.5z"/><path d="M8.5 9.5c1 1.1 2.2 1.6 3.5 1.6s2.5-.5 3.5-1.6"/>'
-  );
-  var SVG_MEET = wrapSvg(
-    '<rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="16 10 22 7 22 17 16 14 16 10"/>'
-  );
-  var SVG_CONTACTS = wrapSvg(
-    '<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>'
-  );
-  var SVG_NOTEBOOK = wrapSvg(
-    '<path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><line x1="8" y1="3" x2="8" y2="21"/><line x1="12" y1="8" x2="16" y2="8"/><line x1="12" y1="12" x2="16" y2="12"/>'
-  );
-  var SVG_VERIFY_AI = wrapSvg(
-    '<path d="M12 2 4 5v6c0 5.3 3.4 9.8 8 11 4.6-1.2 8-5.7 8-11V5l-8-3z"/><path d="m9 12 2 2 4-4"/>'
-  );
-  var SVG_FOLDER = wrapSvg(
-    '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>'
-  );
-  var SVG_PLUG = wrapSvg(
-    '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>'
-  );
-  var KNOWN_ENTRIES = [
-    // Google Workspace & Gemini built-in connectors
-    {
-      spec: { id: "google-chat", label: "Google Chat", svg: SVG_GOOGLE_CHAT, color: "#00ac47" },
-      aliases: ["Google 聊天", "Google 對話"]
-    },
-    {
-      spec: { id: "google-drive", label: "Google Drive", svg: SVG_DRIVE, color: "#1a73e8" },
-      aliases: ["Drive", "Google 云端硬盘", "云端硬盘", "Google 雲端硬碟", "雲端硬碟"]
-    },
-    {
-      spec: { id: "gmail", label: "Gmail", svg: SVG_MAIL, color: "#ea4335" },
-      aliases: ["Google Mail"]
-    },
-    {
-      spec: { id: "google-docs", label: "Google Docs", svg: SVG_DOC, color: "#4285f4" },
-      aliases: ["Docs", "Google 文档", "文档", "Google 文件"]
-    },
-    {
-      spec: { id: "google-sheets", label: "Google Sheets", svg: SVG_SHEETS, color: "#0f9d58" },
-      aliases: ["Sheets", "Google 表格", "Google 試算表", "試算表"]
-    },
-    {
-      spec: { id: "google-slides", label: "Google Slides", svg: SVG_SLIDES, color: "#f4b400" },
-      aliases: ["Slides", "Google 幻灯片", "幻灯片", "Google 簡報", "簡報"]
-    },
-    {
-      spec: { id: "google-calendar", label: "Google Calendar", svg: SVG_CALENDAR, color: "#1a73e8" },
-      aliases: ["Calendar", "Google 日历", "日历", "Google 日曆", "日曆"]
-    },
-    {
-      spec: { id: "google-keep", label: "Google Keep", svg: SVG_KEEP, color: "#fbbc04" },
-      aliases: ["Keep"]
-    },
-    {
-      spec: { id: "google-tasks", label: "Google Tasks", svg: SVG_TASKS, color: "#1a73e8" },
-      aliases: ["Tasks"]
-    },
-    {
-      spec: { id: "google-photos", label: "Google Photos", svg: SVG_PHOTOS, color: "#34a853" },
-      aliases: ["Photos", "Google 相册", "相册", "Google 相簿", "相簿"]
-    },
-    {
-      spec: { id: "youtube-music", label: "YouTube Music", svg: SVG_MUSIC, color: "#ff0033" },
-      aliases: ["YT Music"]
-    },
-    {
-      spec: { id: "youtube", label: "YouTube", svg: SVG_YOUTUBE, color: "#ff0000" }
-    },
-    {
-      spec: { id: "google-maps", label: "Google Maps", svg: SVG_MAP_PIN, color: "#34a853" },
-      aliases: ["Maps", "Google 地图", "地图", "Google 地圖", "地圖"]
-    },
-    {
-      spec: { id: "google-flights", label: "Google Flights", svg: SVG_PLANE, color: "#1a73e8" },
-      aliases: ["Flights", "Google 机票", "机票", "Google 航班", "航班"]
-    },
-    {
-      spec: { id: "google-hotels", label: "Google Hotels", svg: SVG_HOTEL, color: "#0b8043" },
-      aliases: ["Hotels", "Google 酒店", "酒店", "Google 飯店", "飯店"]
-    },
-    {
-      spec: { id: "google-workspace", label: "Google Workspace", svg: SVG_WORKSPACE, color: "#4285f4" },
-      aliases: ["Workspace"]
-    },
-    {
-      spec: { id: "google-meet", label: "Google Meet", svg: SVG_MEET, color: "#00897b" }
-    },
-    {
-      spec: { id: "google-forms", label: "Google Forms", svg: SVG_DOC, color: "#673ab7" },
-      aliases: ["Google 表单", "Google 表單"]
-    },
-    {
-      spec: { id: "google-contacts", label: "Google Contacts", svg: SVG_CONTACTS, color: "#1a73e8" },
-      aliases: ["Google 通讯录", "Google 聯絡人"]
-    },
-    {
-      spec: { id: "gemini-notebook", label: "Gemini Notebook", svg: SVG_NOTEBOOK, color: "#4285f4" },
-      aliases: ["NotebookLM"]
-    },
-    {
-      spec: { id: "verify-ai", label: "Verify AI", svg: SVG_VERIFY_AI, color: "#1a73e8" },
-      aliases: ["SynthID"]
-    },
-    // Common & MCP connectors
-    {
-      spec: { id: "webcodex", label: "Webcodex", svg: SVG_TERMINAL, color: "#6366f1" }
-    },
-    {
-      spec: { id: "mini-rdc", label: "Mini Rdc", svg: SVG_MONITOR, color: "#0ea5e9" }
-    },
-    {
-      spec: { id: "macbook-rdc", label: "Macbook RDC", svg: SVG_LAPTOP, color: "#0284c7" }
-    },
-    {
-      spec: { id: "github", label: "GitHub", svg: SVG_GITHUB, color: "#8b949e" }
-    },
-    {
-      spec: { id: "slack", label: "Slack", svg: SVG_SLACK, color: "#e01e5a" }
-    },
-    {
-      spec: { id: "linear", label: "Linear", svg: SVG_LINEAR, color: "#5e6ad2" }
-    },
-    {
-      spec: { id: "notion", label: "Notion", svg: SVG_NOTION, color: "#9ca3af" }
-    },
-    {
-      spec: { id: "figma", label: "Figma", svg: SVG_FIGMA, color: "#a259ff" }
-    },
-    {
-      spec: { id: "spotify", label: "Spotify", svg: SVG_SPOTIFY, color: "#1db954" }
-    },
-    {
-      spec: { id: "whatsapp", label: "WhatsApp", svg: SVG_WHATSAPP, color: "#25d366" }
-    }
-  ];
-  var EXACT_LOOKUP = /* @__PURE__ */ new Map();
-  var BUILTIN_NAME_LIST = [];
-  for (const entry of KNOWN_ENTRIES) {
-    const canonical = entry.spec.label;
-    BUILTIN_NAME_LIST.push(canonical);
-    EXACT_LOOKUP.set(canonical.toLowerCase(), entry.spec);
-    for (const alias of entry.aliases ?? []) {
-      BUILTIN_NAME_LIST.push(alias);
-      EXACT_LOOKUP.set(alias.toLowerCase(), entry.spec);
-    }
-  }
-  var BUILTIN_CONNECTOR_NAMES = Object.freeze(BUILTIN_NAME_LIST);
-  var BUILTIN_GOOGLE_RECOMMENDED_NAMES = Object.freeze([
-    "Google Chat",
-    "Google 聊天",
-    "Google 對話",
-    "Google Slides",
-    "Google 幻灯片",
-    "Google 簡報",
-    "Google Docs",
-    "Google 文档",
-    "Google 文件",
-    "Google Sheets",
-    "Google 表格",
-    "Google 試算表",
-    "Google Drive",
-    "Google 云端硬盘",
-    "Google 雲端硬碟",
-    "Gmail",
-    "Google Mail",
-    "Google Calendar",
-    "Google 日历",
-    "Google 日曆",
-    "Google Keep",
-    "Google Tasks",
-    "Google Photos",
-    "Google 相册",
-    "Google 相簿",
-    "Google Maps",
-    "Google 地图",
-    "Google 地圖",
-    "Google Flights",
-    "Google 机票",
-    "Google 航班",
-    "Google Hotels",
-    "Google 酒店",
-    "Google 飯店",
-    "Google Workspace",
-    "Google Meet",
-    "Google Forms",
-    "Google 表单",
-    "Google 表單",
-    "Google Sites",
-    "Google 协作平台",
-    "Google 協作平台",
-    "Google Contacts",
-    "Google 通讯录",
-    "Google 聯絡人",
-    "Google Translate",
-    "Google 翻译",
-    "Google 翻譯",
-    "Google Scholar",
-    "Google 学术搜索",
-    "Google 學術搜尋",
-    "Google Finance",
-    "Google 财经",
-    "Google 財經",
-    "Google Shopping",
-    "Google 购物",
-    "Google 購物",
-    "Google News",
-    "Google 新闻",
-    "Google 新聞",
-    "Google Earth",
-    "Google 地球",
-    "Google Voice",
-    "Google One",
-    "Google Play",
-    "Google Store",
-    "YouTube",
-    "YouTube Music",
-    "YT Music",
-    "Gemini Notebook",
-    "NotebookLM",
-    "Verify AI",
-    "SynthID"
-  ]);
-  var RECOMMENDED_GOOGLE_KEY_SET = new Set(
-    BUILTIN_GOOGLE_RECOMMENDED_NAMES.map((n2) => n2.replace(/\s+/g, " ").trim().toLowerCase())
-  );
-  function isRecommendedGoogleConnector(rawName) {
-    const clean = String(rawName ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim().toLowerCase();
-    if (!clean) return false;
-    return RECOMMENDED_GOOGLE_KEY_SET.has(clean);
-  }
-  var HEURISTIC_RULES = [
-    { id: "heuristic-laptop", pattern: /\bmacbook\b/i, svg: SVG_LAPTOP, color: "#0284c7" },
-    {
-      id: "heuristic-desktop",
-      pattern: /\b(?:rdc|desktop|mac|remote|vnc|ssh|host|pc|mini)\b/i,
-      svg: SVG_MONITOR,
-      color: "#0ea5e9"
-    },
-    {
-      id: "heuristic-code",
-      pattern: /\b(?:codex|code|dev|terminal|cli|git|repo|cursor|vscode|ide)\b/i,
-      svg: SVG_TERMINAL,
-      color: "#6366f1"
-    },
-    { id: "heuristic-mail", pattern: /\b(?:mail|email|inbox|outlook)\b/i, svg: SVG_MAIL, color: "#ea4335" },
-    { id: "heuristic-drive", pattern: /\b(?:drive|folder|storage|dropbox|box)\b/i, svg: SVG_FOLDER, color: "#1a73e8" },
-    { id: "heuristic-doc", pattern: /\b(?:doc|docs|document|wiki|page|confluence)\b/i, svg: SVG_DOC, color: "#4285f4" },
-    { id: "heuristic-calendar", pattern: /\b(?:calendar|schedule|cal|meeting)\b/i, svg: SVG_CALENDAR, color: "#1a73e8" },
-    { id: "heuristic-map", pattern: /\b(?:map|maps|location|place|nav)\b/i, svg: SVG_MAP_PIN, color: "#34a853" },
-    { id: "heuristic-music", pattern: /\b(?:music|audio|song|podcast|sound)\b/i, svg: SVG_MUSIC, color: "#e11d48" },
-    { id: "heuristic-youtube", pattern: /\b(?:youtube|video|stream|tube)\b/i, svg: SVG_YOUTUBE, color: "#ff0000" },
-    { id: "heuristic-flight", pattern: /\b(?:flight|flights|airline|airport)\b/i, svg: SVG_PLANE, color: "#0284c7" },
-    { id: "heuristic-hotel", pattern: /\b(?:hotel|hotels|lodging|stay|airbnb)\b/i, svg: SVG_HOTEL, color: "#0b8043" },
-    { id: "heuristic-task", pattern: /\b(?:task|tasks|todo|jira|issue)\b/i, svg: SVG_TASKS, color: "#1a73e8" },
-    { id: "heuristic-note", pattern: /\b(?:note|notes|keep|memo|obsidian)\b/i, svg: SVG_KEEP, color: "#f59e0b" },
-    {
-      id: "heuristic-chat",
-      pattern: /\b(?:chat|message|messages|discord|telegram|teams|wechat)\b/i,
-      svg: SVG_WHATSAPP,
-      color: "#10b981"
-    }
-  ];
-  function normalizeConnectorName(raw2) {
-    return String(raw2 ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
-  }
-  function getConnectorIcon(rawName) {
-    const clean = normalizeConnectorName(rawName);
-    const key = clean.toLowerCase();
-    const exact = EXACT_LOOKUP.get(key);
-    if (exact) {
-      return {
-        ...exact,
-        label: clean || exact.label
-      };
-    }
-    for (const rule of HEURISTIC_RULES) {
-      if (rule.pattern.test(clean)) {
-        return {
-          id: rule.id,
-          label: clean || "Connector",
-          svg: rule.svg,
-          color: rule.color
-        };
-      }
-    }
-    return {
-      id: "fallback-plug",
-      label: clean || "Connector",
-      svg: SVG_PLUG,
-      color: "#8ab4f8"
-    };
-  }
-  var EMAIL_LOCAL_CHAR_RE = /[A-Za-z0-9._%+-]/;
-  var IDENT_CONTINUE_RE = /[A-Za-z0-9_]/;
-  var DOMAIN_CHAR_RE = /[A-Za-z0-9-]/;
-  function tokenizeConnectorMentions(text, knownNames) {
-    if (!text) return [];
-    if (!text.includes("@") || !knownNames.length) {
-      return [{ type: "text", text }];
-    }
-    const seen = /* @__PURE__ */ new Set();
-    const candidates2 = [];
-    for (const raw2 of knownNames) {
-      const clean = normalizeConnectorName(raw2);
-      if (!clean) continue;
-      const lower = clean.toLowerCase();
-      if (seen.has(lower)) continue;
-      seen.add(lower);
-      candidates2.push({ lower, len: lower.length });
-    }
-    if (!candidates2.length) return [{ type: "text", text }];
-    candidates2.sort((a3, b3) => b3.len - a3.len);
-    const lowerText = text.toLowerCase();
-    const segments = [];
-    let cursor = 0;
-    let searchFrom = 0;
-    while (searchFrom < text.length) {
-      const atIdx = text.indexOf("@", searchFrom);
-      if (atIdx === -1) break;
-      if (atIdx > 0 && EMAIL_LOCAL_CHAR_RE.test(text[atIdx - 1])) {
-        searchFrom = atIdx + 1;
-        continue;
-      }
-      const afterAt = atIdx + 1;
-      let matchedLen = 0;
-      for (const cand of candidates2) {
-        const endIdx = afterAt + cand.len;
-        if (endIdx > text.length) continue;
-        if (lowerText.slice(afterAt, endIdx) !== cand.lower) continue;
-        const nextChar = endIdx < text.length ? text[endIdx] : "";
-        if (nextChar) {
-          if (IDENT_CONTINUE_RE.test(nextChar)) continue;
-          if (nextChar === "." && endIdx + 1 < text.length && DOMAIN_CHAR_RE.test(text[endIdx + 1])) {
-            continue;
-          }
-        }
-        matchedLen = cand.len;
-        break;
-      }
-      if (matchedLen > 0) {
-        if (atIdx > cursor) {
-          segments.push({ type: "text", text: text.slice(cursor, atIdx) });
-        }
-        const raw2 = text.slice(atIdx, afterAt + matchedLen);
-        const name = text.slice(afterAt, afterAt + matchedLen);
-        segments.push({ type: "mention", raw: raw2, name });
-        cursor = afterAt + matchedLen;
-        searchFrom = cursor;
-      } else {
-        searchFrom = atIdx + 1;
-      }
-    }
-    if (cursor < text.length) {
-      segments.push({ type: "text", text: text.slice(cursor) });
-    }
-    return segments;
-  }
-  function isInsideUnsafeAncestor(node) {
-    if (!node) return false;
-    const el = node.nodeType === 1 ? node : node.parentElement ?? null;
-    if (!el || typeof el.closest !== "function") return false;
-    return Boolean(el.closest(UNSAFE_ANCESTOR_SELECTOR));
-  }
-  function lookupNormalizedRecord(map, strippedKey, rawKey) {
-    if (!map) return null;
-    if (strippedKey && Object.prototype.hasOwnProperty.call(map, strippedKey)) {
-      return map[strippedKey] ?? null;
-    }
-    if (rawKey && Object.prototype.hasOwnProperty.call(map, rawKey)) {
-      return map[rawKey] ?? null;
-    }
-    for (const [k4, v3] of Object.entries(map)) {
-      const nk = normalizeMentionKey(k4.replace(/^@+/, ""));
-      if (nk && (nk === strippedKey || nk === rawKey)) return v3 ?? null;
-    }
-    return null;
-  }
-  function resolveConnectorIcon(rawName, lookup = {}) {
-    const clean = normalizeConnectorName(rawName);
-    const strippedKey = normalizeMentionKey(clean);
-    const rawKey = normalizeMentionKey(String(rawName ?? ""));
-    const isDark = Boolean(lookup.isDark);
-    const fallbackSpec = getConnectorIcon(clean || rawName);
-    let custom = null;
-    if (typeof lookup.getCustomIcon === "function") {
-      custom = lookup.getCustomIcon(clean) ?? (rawName !== clean ? lookup.getCustomIcon(rawName) ?? null : null);
-    }
-    if (!custom && lookup.customIcons) {
-      custom = lookupNormalizedRecord(lookup.customIcons, strippedKey, rawKey);
-    }
-    if (custom) {
-      if (custom.kind === "url") {
-        const safeDark = typeof custom.darkValue === "string" ? sanitizeIconUrl(custom.darkValue) : null;
-        const safeLight = typeof custom.value === "string" ? sanitizeIconUrl(custom.value) : null;
-        if (isDark && safeDark) {
-          return {
-            source: "custom",
-            kind: "url",
-            url: safeDark,
-            adaptive: false,
-            color: fallbackSpec.color
-          };
-        }
-        if (safeLight) {
-          return {
-            source: "custom",
-            kind: "url",
-            url: safeLight,
-            adaptive: Boolean(isDark && !safeDark && custom.adaptive),
-            color: fallbackSpec.color
-          };
-        }
-        if (safeDark) {
-          return {
-            source: "custom",
-            kind: "url",
-            url: safeDark,
-            adaptive: false,
-            color: fallbackSpec.color
-          };
-        }
-      } else if (custom.kind === "emoji") {
-        const emoji = String(custom.value ?? "").trim();
-        if (emoji) {
-          return {
-            source: "custom",
-            kind: "emoji",
-            emoji,
-            color: fallbackSpec.color
-          };
-        }
-      } else if (custom.kind === "preset") {
-        const preset = getIconPreset(custom.id);
-        if (preset) {
-          return {
-            source: "custom",
-            kind: "preset",
-            presetId: preset.id,
-            paths: preset.paths,
-            color: custom.color || preset.defaultColor
-          };
-        }
-      }
-    }
-    let rawNative = null;
-    if (typeof lookup.getNativeIconUrl === "function") {
-      rawNative = lookup.getNativeIconUrl(clean) ?? (rawName !== clean ? lookup.getNativeIconUrl(rawName) ?? null : null);
-    }
-    if (!rawNative && lookup.nativeIcons) {
-      rawNative = lookupNormalizedRecord(lookup.nativeIcons, strippedKey, rawKey);
-    }
-    const safeNative = rawNative ? sanitizeIconUrl(rawNative) : null;
-    if (safeNative) {
-      return {
-        source: "native",
-        kind: "url",
-        url: safeNative,
-        adaptive: false,
-        color: fallbackSpec.color
-      };
-    }
-    return {
-      source: "builtin",
-      kind: "svg",
-      spec: fallbackSpec,
-      color: fallbackSpec.color
-    };
-  }
-
-  var SVG_NS2 = "http://www.w3.org/2000/svg";
-  function buildSvgFromMarkup(markup) {
-    const root2 = document.createElementNS(SVG_NS2, "svg");
-    const openTagMatch = markup.match(/^<svg\b([^>]*)>/i);
-    if (openTagMatch) {
-      for (const attr of openTagMatch[1].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
-        if (attr[1] !== "xmlns") root2.setAttribute(attr[1], attr[2]);
-      }
-    }
-    const inner = markup.replace(/^<svg\b[^>]*>/i, "").replace(/<\/svg>\s*$/i, "");
-    for (const tagMatch of inner.matchAll(/<([a-zA-Z]+)\b([^>]*)\/?>/g)) {
-      const child = document.createElementNS(SVG_NS2, tagMatch[1]);
-      for (const attr of tagMatch[2].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
-        child.setAttribute(attr[1], attr[2]);
-      }
-      root2.appendChild(child);
-    }
-    return root2;
-  }
-  function renderResolvedConnectorIcon(resolved, options = {}) {
-    const size = options.size ?? 16;
-    const adaptiveClass = options.adaptiveClass ?? "ggpp-ci-icon-adaptive";
-    if (resolved.kind === "url") {
-      return h4("img", {
-        src: resolved.url,
-        alt: "",
-        referrerpolicy: "no-referrer",
-        class: resolved.adaptive ? adaptiveClass : void 0,
-        style: {
-          width: `${size}px`,
-          height: `${size}px`,
-          objectFit: "contain",
-          display: "block",
-          borderRadius: "3px"
-        }
-      });
-    }
-    if (resolved.kind === "emoji") {
-      return h4(
-        "span",
-        {
-          class: "ggpp-ci-emoji",
-          style: {
-            fontSize: `${Math.max(12, size - 2)}px`,
-            lineHeight: "1",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            width: `${size}px`,
-            height: `${size}px`
-          }
-        },
-        resolved.emoji
-      );
-    }
-    if (resolved.kind === "preset") {
-      const svg4 = icon([...resolved.paths], size);
-      svg4.style.color = resolved.color;
-      svg4.style.width = `${size}px`;
-      svg4.style.height = `${size}px`;
-      svg4.style.display = "block";
-      return svg4;
-    }
-    const svg3 = buildSvgFromMarkup(resolved.spec.svg);
-    svg3.setAttribute("width", String(size));
-    svg3.setAttribute("height", String(size));
-    svg3.style.width = `${size}px`;
-    svg3.style.height = `${size}px`;
-    svg3.style.display = "block";
-    svg3.style.color = resolved.spec.color;
-    return svg3;
-  }
-  function extractNativeConnectorIconsFromDom(root2 = document) {
-    if (!root2 || typeof root2.querySelectorAll !== "function") return {};
-    const found = {};
-    const popups = Array.from(root2.querySelectorAll(MENTION_POPUP_SEL));
-    for (const popup of popups) {
-      if (!isMentionPopup(popup, false)) continue;
-      const sections = collectPopupSections(popup);
-      for (const sec of sections) {
-        for (const item of sec.items) {
-          if (item.fixedFooter || !item.label) continue;
-          const slot = findItemIconSlot(item.el);
-          const img = slot?.tagName?.toLowerCase() === "img" ? slot : slot?.querySelector("img:not(.ggpp-bm-icon):not([data-ggpp-own])") ?? null;
-          if (!img || img.closest(".ggpp-bm-icon")) continue;
-          if (img.complete && img.naturalWidth === 0) continue;
-          const safe2 = sanitizeIconUrl(img.getAttribute("src") ?? img.src ?? "");
-          const key = normalizeMentionKey(item.label.replace(/^@+/, ""));
-          if (key && safe2) found[key] = safe2;
-        }
-      }
-    }
-    return found;
-  }
-
-  var NATIVE_QUOTE_SEL = [
-    "[data-testid='composer-quote-banner']",
-    "[data-test-id='composer-quote-banner']",
-    "quoted-text",
-    "selection-quote",
-    "reply-preview",
-    "[data-test-id*='quote' i]",
-    "[data-testid*='quote' i]",
-    "[class*='quoted-text' i]",
-    "[class*='quote-container' i]",
-    "[class*='quote-preview' i]",
-    "[class*='quote-bar' i]",
-    "[class*='quote-chip' i]",
-    "[class*='quote-pill' i]",
-    "[class*='quoted-reply' i]",
-    "[class*='selection-quote' i]",
-    "[class*='reply-context' i]",
-    "[class*='reply-preview' i]",
-    "[class*='reply-bar' i]",
-    "[aria-label*='quote' i]",
-    "[aria-label*='引用']",
-    "[class*='quote' i]"
-  ].join(", ");
-  var EXPLICIT_DISMISS_BTN_SEL = [
-    "[data-testid='composer-quote-banner-dismiss']",
-    "[data-test-id='composer-quote-banner-dismiss']",
-    "button[data-testid*='quote'][data-testid*='dismiss']",
-    "button[data-test-id*='quote'][data-test-id*='dismiss']"
-  ].join(", ");
-  var QUOTE_ICON_SEL = [
-    "[fonticon='subdirectory_arrow_right']",
-    "[data-mat-icon-name='subdirectory_arrow_right']",
-    "[fonticon='format_quote']",
-    "[data-mat-icon-name='format_quote']",
-    "mat-icon",
-    "gem-icon",
-    ".lumi-symbols",
-    ".google-symbols",
-    ".material-icons",
-    ".material-symbols-outlined",
-    ".material-symbols-rounded",
-    "span[aria-hidden='true']"
-  ].join(", ");
-  var IGNORED_ANCESTOR_SEL = [
-    "[data-ggpp-silent-mask]",
-    "[data-ggpp-own]",
-    "rich-textarea",
-    ".ql-editor",
-    "[data-lexical-editor='true']",
-    "[data-test-id='prompt-input']",
-    "[data-testid='prompt-input']",
-    ".ggpp-q",
-    ".ggpp-q-slot",
-    ".ggpp-chatbar",
-    ".ggpp-ms",
-    "#ggpp-layer",
-    ".leading-actions-wrapper",
-    ".trailing-actions-wrapper",
-    "user-query",
-    "[data-test-id='user-query']",
-    "[data-testid='user-query']",
-    "[data-testid='user-submitted-quote']",
-    "[data-testid='user-submitted-quotes']",
-    "model-response",
-    "[data-test-id='model-response']",
-    "[data-testid='model-response']",
-    "message-content",
-    "[data-model-response-turn-id]",
-    "[data-chat-scrollport]",
-    "chat-history",
-    "infinite-scroller"
-  ].join(", ");
-  var CHROME_REMOVE_SEL = [
-    "mat-icon",
-    "gem-icon",
-    "svg",
-    "button",
-    "[role='button']",
-    "[aria-hidden='true']",
-    ".lumi-symbols",
-    ".google-symbols",
-    ".material-icons",
-    ".material-symbols-outlined",
-    ".material-symbols-rounded",
-    "[fonticon]",
-    "[data-mat-icon-name]"
-  ].join(", ");
-  var EDITOR_WRAPPER_SEL = "rich-textarea, .ql-editor, input-area-v2, [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input']";
-  var TOP_LEVEL_TAGS = /* @__PURE__ */ new Set(["BODY", "HTML", "MAIN", "APP-ROOT"]);
-  var QUOTE_ICON_RE = /^(?:subdirectory_arrow_right|format_quote|reply)$/i;
-  var CLOSE_LIGATURE_RE = /^(?:close|clear|cancel)$/i;
-  var DISMISS_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|×|✕|✖|移除|删除|刪除|取消|关闭|關閉/i;
-  var NON_DISMISS_ACTION_RE = /\b(?:send|submit|steer|dictate|mic|microphone|upload|attach|plus|menu)\b|发送|傳送|提交|語音|语音|開啟輸入選單|打开输入菜单/i;
-  function cleanNativeQuoteText(raw2) {
-    const normalized = raw2.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/\b(?:subdirectory_arrow_right|format_quote|close|clear|cancel)\b/gi, "");
-    const lines = normalized.split("\n").map((line) => line.replace(/[ \t]+/g, " ").trim());
-    let start = 0;
-    while (start < lines.length && !lines[start]) start++;
-    let end = lines.length;
-    while (end > start && !lines[end - 1]) end--;
-    const out = [];
-    for (let i3 = start; i3 < end; i3++) {
-      let line = lines[i3];
-      if (out.length === 0) line = line.replace(/^[↳↪]\s*/, "").trim();
-      if (!line) {
-        if (out.length > 0 && out[out.length - 1] !== "") out.push("");
-      } else {
-        out.push(line);
-      }
-    }
-    while (out.length > 0 && out[out.length - 1] === "") out.pop();
-    return out.join("\n").trim();
-  }
-  function isVisuallyHiddenStyle(el) {
-    const htmlEl = el;
-    if (htmlEl.hidden === true) return true;
-    if (htmlEl.style?.display === "none" || htmlEl.style?.visibility === "hidden") return true;
-    return false;
-  }
-  function isHiddenEl(el) {
-    if (isVisuallyHiddenStyle(el)) return true;
-    if (el.getAttribute?.("aria-hidden") === "true") return true;
-    return false;
-  }
-  var COMPOSER_SHELL_TAGS = /* @__PURE__ */ new Set(["BODY", "HTML", "MAIN", "APP-ROOT", "INPUT-CONTAINER", "INPUT-AREA-V2", "FORM"]);
-  function isOwnGgppWidgetAncestor(el) {
-    let cur = el;
-    while (cur) {
-      const tag = (cur.tagName ?? "").toUpperCase();
-      if (COMPOSER_SHELL_TAGS.has(tag) || cur.hasAttribute?.("data-chat-composer-dock")) {
-        return false;
-      }
-      const cls = typeof cur.className === "string" ? cur.className : "";
-      if (/\bggpp-/.test(cls) && !/\b(?:input-area|text-input-field)\b/.test(cls)) {
-        return true;
-      }
-      cur = cur.parentElement ?? null;
-    }
-    return false;
-  }
-  function isIgnored(el) {
-    if (isHiddenEl(el)) return true;
-    if (isOwnGgppWidgetAncestor(el)) return true;
-    if (el.closest?.(IGNORED_ANCESTOR_SEL)) return true;
-    return false;
-  }
-  function isIconIgnored(el) {
-    if (isVisuallyHiddenStyle(el)) return true;
-    if (isOwnGgppWidgetAncestor(el)) return true;
-    if (el.closest?.(IGNORED_ANCESTOR_SEL)) return true;
-    return false;
-  }
-  function isStandaloneControl(el) {
-    const tag = (el.tagName ?? "").toUpperCase();
-    if (tag === "BUTTON" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SVG") return true;
-    if (el.getAttribute?.("role") === "button") return true;
-    if (el.closest?.("button, [role='button']")) return true;
-    return false;
-  }
-  function isQuoteIcon(el) {
-    const fonticon = (el.getAttribute?.("fonticon") ?? "").trim();
-    const matName = (el.getAttribute?.("data-mat-icon-name") ?? "").trim();
-    if (QUOTE_ICON_RE.test(fonticon) || QUOTE_ICON_RE.test(matName)) return true;
-    const text = (el.textContent ?? "").trim();
-    return QUOTE_ICON_RE.test(text);
-  }
-  function extractCleanTextFromEl(el) {
-    if (typeof el.cloneNode === "function") {
-      const clone3 = el.cloneNode(true);
-      clone3.querySelectorAll?.(CHROME_REMOVE_SEL).forEach((n2) => n2.remove?.());
-      const cleaned = cleanNativeQuoteText(clone3.textContent ?? "");
-      if (cleaned) return cleaned;
-    }
-    return cleanNativeQuoteText(el.textContent ?? "");
-  }
-  function queryAllMatches(root2, selector) {
-    const out = [];
-    const seen = /* @__PURE__ */ new Set();
-    const add = (el) => {
-      if (!el || seen.has(el)) return;
-      seen.add(el);
-      out.push(el);
-    };
-    if (typeof root2.matches === "function") {
-      try {
-        if (root2.matches(selector)) add(root2);
-      } catch {
-      }
-    }
-    const list2 = root2.querySelectorAll?.(selector);
-    if (list2) {
-      for (const el of Array.from(list2)) add(el);
-    }
-    if (!out.length) {
-      const single = root2.querySelector?.(selector);
-      if (single) add(single);
-    }
-    return out;
-  }
-  function collectSearchRoots(composer) {
-    const roots = [];
-    const seen = /* @__PURE__ */ new Set();
-    const add = (el) => {
-      if (!el || seen.has(el)) return;
-      seen.add(el);
-      roots.push(el);
-    };
-    add(composer);
-    const inputContainer = composer.closest?.("input-container, [data-chat-composer-dock]");
-    if (inputContainer) add(inputContainer);
-    const anchor = inputContainer ?? composer;
-    let prev = anchor.previousElementSibling;
-    for (let i3 = 0; prev && i3 < 2; i3++, prev = prev.previousElementSibling) {
-      if (!isIgnored(prev) && !prev.querySelector?.("user-query, model-response, [data-test-id='user-query'], [data-test-id='model-response'], chat-history, infinite-scroller, [data-chat-scrollport]")) {
-        add(prev);
-      }
-    }
-    const parent = anchor.parentElement;
-    if (parent && !TOP_LEVEL_TAGS.has((parent.tagName ?? "").toUpperCase()) && !parent.closest?.("chat-history, infinite-scroller")) {
-      add(parent);
-    }
-    return roots;
-  }
-  function findQuoteInRoot(root2) {
-    for (const cand of queryAllMatches(root2, NATIVE_QUOTE_SEL)) {
-      if (isIgnored(cand) || isStandaloneControl(cand)) continue;
-      if (cand.querySelector?.(EDITOR_WRAPPER_SEL)) continue;
-      if (extractCleanTextFromEl(cand)) return cand;
-    }
-    for (const ic of queryAllMatches(root2, QUOTE_ICON_SEL)) {
-      if (!isQuoteIcon(ic) || isIconIgnored(ic) || ic.closest?.("button, [role='button']")) continue;
-      let host2 = ic.parentElement;
-      for (let depth = 0; host2 && host2 !== root2 && depth < 6; depth++, host2 = host2.parentElement) {
-        if (isIgnored(host2) || host2.querySelector?.(EDITOR_WRAPPER_SEL)) break;
-        if (extractCleanTextFromEl(host2)) return host2;
-      }
-      if (host2 === root2 && !isIgnored(root2) && !root2.querySelector?.(EDITOR_WRAPPER_SEL) && extractCleanTextFromEl(root2)) {
-        return root2;
-      }
-    }
-    return null;
-  }
-  function findComposerNativeQuoteEl(composer) {
-    if (!composer) return null;
-    for (const root2 of collectSearchRoots(composer)) {
-      const found = findQuoteInRoot(root2);
-      if (found) return found;
-    }
-    return null;
-  }
-  function readComposerNativeQuote(composer) {
-    const el = findComposerNativeQuoteEl(composer);
-    if (!el) return "";
-    return extractCleanTextFromEl(el);
-  }
-  function hasCloseGlyphSpan(btn) {
-    const spans = btn.querySelectorAll?.("span, mat-icon, gem-icon, i") ?? [];
-    for (const s3 of Array.from(spans)) {
-      const childrenLen = s3.children?.length ?? 0;
-      if (childrenLen === 0 && CLOSE_LIGATURE_RE.test((s3.textContent ?? "").trim())) {
-        return true;
-      }
-    }
-    return false;
-  }
-  function findDismissButton(container3, opts) {
-    try {
-      const explicit2 = container3.querySelector?.(EXPLICIT_DISMISS_BTN_SEL);
-      if (explicit2 && !isHiddenEl(explicit2)) return explicit2;
-    } catch {
-    }
-    const btns = container3.querySelectorAll?.("button, [role='button']") ?? [];
-    let unlabeledFallback = null;
-    for (const b3 of Array.from(btns)) {
-      if (isHiddenEl(b3)) continue;
-      if (isOwnGgppWidgetAncestor(b3) || b3.closest?.(IGNORED_ANCESTOR_SEL)) continue;
-      const testId = `${b3.getAttribute?.("data-testid") ?? ""} ${b3.getAttribute?.("data-test-id") ?? ""}`.toLowerCase();
-      if (testId.includes("quote") && testId.includes("dismiss")) return b3;
-      const label = [
-        b3.getAttribute?.("aria-label") ?? "",
-        b3.getAttribute?.("title") ?? "",
-        b3.title ?? "",
-        b3.textContent ?? "",
-        b3.getAttribute?.("fonticon") ?? "",
-        b3.getAttribute?.("data-mat-icon-name") ?? ""
-      ].join(" ").toLowerCase();
-      if (NON_DISMISS_ACTION_RE.test(label) && !DISMISS_LABEL_RE.test(label)) continue;
-      const hasCloseIcon = hasCloseGlyphSpan(b3) || !!b3.querySelector?.(
-        "[fonticon='close'], [data-mat-icon-name='close'], [fonticon='clear'], [data-mat-icon-name='clear'], [fonticon='cancel'], [data-mat-icon-name='cancel']"
-      );
-      if (hasCloseIcon || DISMISS_LABEL_RE.test(label)) {
-        return b3;
-      }
-      if (!opts?.requireExplicitOrLabel && !unlabeledFallback && !label.trim()) {
-        unlabeledFallback = b3;
-      }
-    }
-    return unlabeledFallback;
-  }
-  function clearComposerNativeQuote(composer) {
-    if (!composer) return false;
-    for (const root2 of collectSearchRoots(composer)) {
-      try {
-        const explicit2 = root2.querySelector?.(EXPLICIT_DISMISS_BTN_SEL);
-        if (explicit2 && !isHiddenEl(explicit2) && !isOwnGgppWidgetAncestor(explicit2) && !explicit2.closest?.(IGNORED_ANCESTOR_SEL)) {
-          explicit2.click();
-          return true;
-        }
-      } catch {
-      }
-    }
-    const el = findComposerNativeQuoteEl(composer);
-    if (!el) return false;
-    const directBtn = findDismissButton(el);
-    if (directBtn) {
-      directBtn.click();
-      return true;
-    }
-    let parent = el.parentElement;
-    for (let depth = 0; parent && depth < 3; depth++, parent = parent.parentElement) {
-      if (parent === composer || (parent.tagName ?? "").toUpperCase() === "INPUT-CONTAINER") break;
-      if (isIgnored(parent)) break;
-      const sharesEditor = !!parent.querySelector?.(EDITOR_WRAPPER_SEL);
-      const siblingBtn = findDismissButton(parent, { requireExplicitOrLabel: sharesEditor });
-      if (siblingBtn) {
-        siblingBtn.click();
-        return true;
-      }
-      if (sharesEditor) break;
-    }
-    return false;
-  }
-  function unwrapDomNode(el) {
-    if (!el) return null;
-    try {
-      return el.wrappedJSObject ?? el;
-    } catch {
-      return el;
-    }
-  }
-  function getReactFiberFromNode(el) {
-    const raw2 = unwrapDomNode(el);
-    if (!raw2 || typeof raw2 !== "object") return null;
-    try {
-      for (const k4 of Object.keys(raw2)) {
-        if (k4.startsWith("__reactFiber$")) return raw2[k4];
-      }
-    } catch {
-    }
-    return null;
-  }
-  function sanitizeQuoteRecord(raw2) {
-    if (!raw2 || typeof raw2 !== "object") return null;
-    const r3 = raw2;
-    const text = typeof r3.quotedText === "string" ? r3.quotedText.trim() : "";
-    if (!text) return null;
-    const optStr = (v3, trim = false) => {
-      if (typeof v3 !== "string") return void 0;
-      const s3 = trim ? v3.trim() : v3;
-      return s3.length > 0 ? s3 : void 0;
-    };
-    const prefixContext = optStr(r3.prefixContext, false);
-    const suffixContext = optStr(r3.suffixContext, false);
-    const requestId = optStr(r3.requestId, true);
-    const conversationId = optStr(r3.conversationId, true);
-    const targetBubbleId = optStr(r3.targetBubbleId, true);
-    return {
-      quotedText: text,
-      ...prefixContext ? { prefixContext } : {},
-      ...suffixContext ? { suffixContext } : {},
-      ...requestId ? { requestId } : {},
-      ...conversationId ? { conversationId } : {},
-      ...targetBubbleId ? { targetBubbleId } : {},
-      ...r3.allowMultiple === true ? { allowMultiple: true } : {}
-    };
-  }
-  function readComposerNativeQuotePayloads(composer) {
-    if (!composer) return [];
-    const collected = [];
-    const pushUnique = (cand) => {
-      const clean = sanitizeQuoteRecord(cand);
-      if (!clean) return;
-      const exists = collected.some(
-        (q4) => q4.quotedText === clean.quotedText && (q4.requestId ?? "") === (clean.requestId ?? "") && (q4.conversationId ?? "") === (clean.conversationId ?? "")
-      );
-      if (!exists && collected.length < 5) collected.push(clean);
-    };
-    const roots = collectSearchRoots(composer);
-    const fiberSeeds = [];
-    for (const r3 of roots) {
-      try {
-        const banners = r3.querySelectorAll?.("[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner']") ?? [];
-        for (const b3 of Array.from(banners)) {
-          if (!isHiddenEl(b3) && !isOwnGgppWidgetAncestor(b3) && !b3.closest?.(IGNORED_ANCESTOR_SEL)) {
-            fiberSeeds.push(b3);
-          }
-        }
-        const ed = r3.querySelector?.("[data-lexical-editor='true'], form");
-        if (ed) fiberSeeds.push(ed);
-      } catch {
-      }
-      fiberSeeds.push(r3);
-    }
-    for (const seed of fiberSeeds) {
-      let f3 = getReactFiberFromNode(seed);
-      let step2 = 0;
-      while (f3 && step2 < 75) {
-        try {
-          const props = f3.memoizedProps;
-          if (props && typeof props === "object") {
-            const ctxArr = props.highlightToAskContext?.quotedContexts;
-            if (Array.isArray(ctxArr) && ctxArr.length > 0) {
-              for (const item of ctxArr) pushUnique(item);
-              if (collected.length > 0) return collected;
-            }
-            if (Array.isArray(props.quotes) && props.quotes.length > 0) {
-              for (const item of props.quotes) pushUnique(item);
-              if (collected.length > 0) return collected;
-            }
-            if (props.quote && typeof props.quote === "object") {
-              pushUnique(props.quote);
-            }
-          }
-        } catch {
-        }
-        f3 = f3.return;
-        step2++;
-      }
-      if (collected.length > 0) return collected;
-    }
-    const domText = readComposerNativeQuote(composer);
-    return domText ? [{ quotedText: domText }] : [];
-  }
-  function findIslandQuoteSetter(composer) {
-    const doc = composer?.ownerDocument ?? (typeof document !== "undefined" ? document : null);
-    const seeds = [
-      composer?.querySelector?.("[data-lexical-editor='true']"),
-      composer?.closest?.("form") ?? composer?.querySelector?.("form"),
-      composer,
-      doc?.querySelector?.("[data-chat-composer-dock]"),
-      doc?.querySelector?.("[data-chat-island-root], main")
-    ];
-    for (const seed of seeds) {
-      let f3 = getReactFiberFromNode(seed);
-      let step2 = 0;
-      while (f3 && step2 < 95) {
-        try {
-          const props = f3.memoizedProps;
-          const candidates2 = [props?.value, props, props?.ref?.current];
-          for (const obj of candidates2) {
-            if (!obj || typeof obj !== "object") continue;
-            if (typeof obj.quoteIntoComposer === "function") {
-              const target2 = obj;
-              return (p3) => target2.quoteIntoComposer(p3);
-            }
-            if (typeof obj.stageReplyQuote === "function") {
-              const target2 = obj;
-              return (p3) => target2.stageReplyQuote(p3);
-            }
-          }
-        } catch {
-        }
-        f3 = f3.return;
-        step2++;
-      }
-    }
-    return null;
-  }
-  async function restoreComposerNativeQuotes(quotes, composer) {
-    const valid = quotes.map((q4) => sanitizeQuoteRecord(q4)).filter((q4) => q4 !== null);
-    if (!valid.length || !composer) return false;
-    const setter = findIslandQuoteSetter(composer);
-    if (!setter) return false;
-    if (readComposerNativeQuote(composer)) {
-      clearComposerNativeQuote(composer);
-      await new Promise((r3) => setTimeout(r3, 20));
-    }
-    const pageWin = (typeof globalThis.unsafeWindow !== "undefined" ? globalThis.unsafeWindow : null) ?? composer.ownerDocument?.defaultView ?? null;
-    const cloneFn = typeof globalThis.cloneInto === "function" ? globalThis.cloneInto : null;
-    try {
-      const multi = valid.length > 1;
-      for (const q4 of valid) {
-        const arg = multi ? { ...q4, allowMultiple: true } : { ...q4 };
-        const marshaled = cloneFn && pageWin ? cloneFn(arg, pageWin) : arg;
-        setter(marshaled);
-      }
-    } catch {
-      return false;
-    }
-    const deadline = Date.now() + 260;
-    while (Date.now() < deadline) {
-      if (findComposerNativeQuoteEl(composer) || readComposerNativeQuote(composer)) {
-        return true;
-      }
-      await new Promise((r3) => setTimeout(r3, 16));
-    }
-    return Boolean(findComposerNativeQuoteEl(composer) || readComposerNativeQuote(composer));
-  }
-
   function liveNavigatorIndex(itemCount, generating) {
     if (!generating || itemCount < 1) return -1;
     return itemCount - 1;
@@ -9766,15 +7813,16 @@ Public License instead of this License.  But first, please read
     if (typeof scope.querySelectorAll === "function") {
       for (const c3 of Array.from(
         scope.querySelectorAll(
-          ".file-preview-container, .attachment-preview, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]"
+          "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], .file-preview-container, .attachment-preview, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]"
         )
       )) {
         if (c3.closest?.("[data-ggpp-silent-mask], [data-ggpp-own]")) continue;
         const tag = (c3.tagName || "").toLowerCase();
         if (tag === "button" || tag === "input" || c3.getAttribute?.("role") === "button") continue;
-        if (!c3.children || c3.children.length === 0) continue;
         const tid = `${c3.getAttribute?.("data-test-id") ?? ""} ${c3.getAttribute?.("data-testid") ?? ""}`;
-        if (/attachment/i.test(tid) && !/preview|chip|card|item|list/i.test(tid)) {
+        if (/\battachment-tile\b/i.test(tid)) return true;
+        if (!c3.children || c3.children.length === 0) continue;
+        if (/attachment/i.test(tid) && !/preview|chip|card|item|list|tile/i.test(tid)) {
           const onlyAddTrigger = c3.children.length === 1 && c3.firstElementChild?.tagName?.toLowerCase() === "button" && !c3.querySelector?.("img, video, audio, .file-preview-container, [data-test-id*='preview' i], [data-testid*='preview' i]");
           if (onlyAddTrigger) continue;
         }
@@ -9782,15 +7830,34 @@ Public License instead of this License.  But first, please read
       }
       const dock = (typeof scope.matches === "function" && scope.matches("[data-chat-composer-dock]") ? scope : scope.querySelector("[data-chat-composer-dock]")) ?? scope;
       if (typeof dock.querySelectorAll === "function") {
-        for (const img of Array.from(dock.querySelectorAll("img[src^='blob:'], img[src^='data:image/']"))) {
+        for (const img of Array.from(
+          dock.querySelectorAll(
+            "img[src^='blob:'], img[src^='data:image/'], img[src^='https://lh3.googleusercontent.com/'], img[src^='https://contribution.usercontent.google.com/'], ul li img"
+          )
+        )) {
           if (img.closest?.(
-            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], button[aria-label*='Avatar' i]"
+            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i], a[href*='SignOutOptions']"
           )) {
             continue;
           }
           return true;
         }
       }
+    }
+    return false;
+  }
+  function composerHasPendingAttachmentUpload(root2) {
+    if (!root2 || typeof root2.querySelectorAll !== "function") return false;
+    const el = root2;
+    const scope = (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ?? el;
+    if (typeof scope.querySelectorAll !== "function") return false;
+    for (const ind of Array.from(
+      scope.querySelectorAll(
+        "[role='progressbar'], [aria-busy='true'], mat-progress-spinner, [data-testid*='progress' i], [data-test-id*='progress' i], [data-testid*='uploading' i], [data-test-id*='uploading' i]"
+      )
+    )) {
+      if (ind.closest?.("[data-ggpp-silent-mask], [data-ggpp-own], .ggpp-chatbar")) continue;
+      return true;
     }
     return false;
   }
@@ -9802,8 +7869,13 @@ Public License instead of this License.  But first, please read
       ed,
       ed.parentElement
     ];
-    for (const cand of candidates2) {
-      if (!cand || out.clearDraftText && out.collapsePill) continue;
+    for (const rawCand of candidates2) {
+      if (!rawCand || out.clearDraftText && out.collapsePill && out.resetAfterSend) continue;
+      let cand = rawCand;
+      try {
+        if (cand.wrappedJSObject) cand = cand.wrappedJSObject;
+      } catch {
+      }
       let fiberKey = "";
       try {
         for (const k4 of Object.keys(cand)) {
@@ -9818,7 +7890,7 @@ Public License instead of this License.  But first, please read
       if (!fiberKey) continue;
       let f3 = cand[fiberKey];
       let step2 = 0;
-      while (f3 && step2 < 60 && (!out.clearDraftText || !out.collapsePill)) {
+      while (f3 && step2 < 60 && (!out.clearDraftText || !out.collapsePill || !out.resetAfterSend)) {
         const refCur = f3.memoizedProps?.ref?.current;
         if (refCur && typeof refCur === "object" && !(typeof Element !== "undefined" && refCur instanceof Element)) {
           if (!out.clearDraftText && typeof refCur.clearDraftText === "function") {
@@ -9829,12 +7901,93 @@ Public License instead of this License.  But first, please read
             const targetRef = refCur;
             out.collapsePill = () => targetRef.collapsePill();
           }
+          if (!out.resetAfterSend && typeof refCur.resetAfterSend === "function") {
+            const targetRef = refCur;
+            out.resetAfterSend = () => targetRef.resetAfterSend();
+          }
         }
         f3 = f3.return;
         step2++;
       }
     }
     return out;
+  }
+  var ATTACHMENT_REMOVE_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉/i;
+  var ATTACHMENT_EXCLUDE_ACTION_RE = /send|submit|dictate|microphone|mic|add|upload|attach|plus|发送|傳送|提交|语音|語音|添加|新增|上传|上傳|附件|開啟輸入選單|打开输入菜单/i;
+  function clearComposerStagedAttachments(root2, ed, opts) {
+    if (!root2 || typeof root2.querySelectorAll !== "function") return true;
+    const el = root2;
+    const scope = (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ?? el;
+    if (typeof scope.querySelectorAll !== "function") return true;
+    if (!opts?.preferRemoveButtons && ed) {
+      try {
+        findIslandComposerControllerRefs(ed).resetAfterSend?.();
+      } catch {
+      }
+      if (!composerHasStagedAttachments(scope)) {
+        purgePersistedGeminiChatDraft(ed);
+        return true;
+      }
+    }
+    const clicked2 = /* @__PURE__ */ new Set();
+    const tryClickRemoveButton = (b3, inExplicitPreview) => {
+      if (clicked2.has(b3)) return false;
+      if (b3.closest?.("[data-ggpp-own], .ggpp-chatbar, [data-ggpp-silent-mask]")) return false;
+      if (b3.type === "submit") return false;
+      const bTid = `${b3.getAttribute?.("data-test-id") ?? ""} ${b3.getAttribute?.("data-testid") ?? ""}`;
+      const label = `${b3.getAttribute?.("aria-label") ?? ""} ${b3.title ?? ""} ${b3.textContent ?? ""} ${bTid}`.replace(/\s+/g, " ").trim().toLowerCase();
+      if (ATTACHMENT_EXCLUDE_ACTION_RE.test(label)) return false;
+      if (ATTACHMENT_REMOVE_LABEL_RE.test(label) || !label && inExplicitPreview) {
+        clicked2.add(b3);
+        b3.click();
+        return true;
+      }
+      return false;
+    };
+    for (const b3 of Array.from(
+      scope.querySelectorAll(
+        "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, .xap-file-upload-preview button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button"
+      )
+    )) {
+      const inExplicit = Boolean(
+        b3.closest?.(
+          "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, .xap-file-upload-preview, [data-test-id*='file-preview' i], [data-testid*='file-preview' i], [data-testid='attachment-tile'], [data-test-id='attachment-tile']"
+        )
+      );
+      tryClickRemoveButton(b3, inExplicit);
+    }
+    const anchorNodes = Array.from(
+      scope.querySelectorAll(
+        "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], img[src^='blob:'], img[src^='data:image/'], img[src^='https://lh3.googleusercontent.com/'], img[src^='https://contribution.usercontent.google.com/'], ul li img"
+      )
+    );
+    for (const node of anchorNodes) {
+      if (node.closest?.(
+        "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i]"
+      )) {
+        continue;
+      }
+      let cur = node.parentElement;
+      for (let depth = 0; cur && cur !== scope && depth < 5; depth++, cur = cur.parentElement) {
+        if (cur.matches?.("[data-chat-composer-dock], form, input-container") || cur.querySelector?.("[data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], rich-textarea")) {
+          break;
+        }
+        let hit = false;
+        for (const b3 of Array.from(cur.querySelectorAll("button"))) {
+          if (tryClickRemoveButton(b3, cur.tagName === "LI")) {
+            hit = true;
+          }
+        }
+        if (hit) break;
+      }
+    }
+    for (const inp of Array.from(scope.querySelectorAll('input[type="file"]'))) {
+      try {
+        inp.value = "";
+      } catch {
+      }
+    }
+    return !composerHasStagedAttachments(scope);
   }
   function purgePersistedGeminiChatDraft(ed, convId) {
     const win = ed?.ownerDocument?.defaultView ?? (typeof window !== "undefined" ? window : null);
@@ -11793,6 +9946,8 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
         let edAtSend = editor();
         const sentTextNorm = edAtSend ? normalizeEditorExtractedText(extractEditorText(edAtSend)) : "";
         const hadContentAtSend = !!edAtSend && hasComposerEditorContent(edAtSend);
+        const compAtSend = edAtSend?.closest(SEL.composer) ?? q4(SEL.composer);
+        const hadAttachmentsAtSend = composerHasStagedAttachments(compAtSend);
         const sentConvId = parseRoute().conversationId;
         let sentWriteEpoch = edAtSend ? editorWriteEpochs.get(edAtSend) ?? 0 : 0;
         const contentUsers = () => qa(SEL.userQuery).filter((u3) => hasUserPromptContent(u3));
@@ -11801,7 +9956,8 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
         const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
         const wasGeneratingBefore = isGenerating();
         let wipeAttempts = 0;
-        for (const delay of [24, 60, 120, 220, 360, 540, 760, 1100]) {
+        const scheduleDelays = hadAttachmentsAtSend ? [24, 60, 120, 220, 360, 540, 760, 1100, 1650, 2300, 3100] : [24, 60, 120, 220, 360, 540, 760, 1100];
+        for (const delay of scheduleDelays) {
           const timer2 = setTimeout(() => {
             postSendAwaitClearTimers.delete(timer2);
             const ds = document.documentElement?.dataset;
@@ -11809,7 +9965,27 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
               return;
             }
             const ed = editor();
+            const compNow = ed?.closest(SEL.composer) ?? q4(SEL.composer);
+            const stillHasAttachments = hadAttachmentsAtSend && composerHasStagedAttachments(compNow);
+            const curUsers = contentUsers();
+            const hasNewTurn = curUsers.length > prevUserCount || curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser;
+            const accepted = hasNewTurn || !wasGeneratingBefore && isGenerating();
             if (!ed || !hasComposerEditorContent(ed)) {
+              if (stillHasAttachments) {
+                if (delay < 2200 || composerHasPendingAttachmentUpload(compNow)) {
+                  return;
+                }
+                if (!accepted) {
+                  return;
+                }
+                const curConvId2 = parseRoute().conversationId;
+                if (!sentConvId || !curConvId2 || sameConversationId(curConvId2, sentConvId)) {
+                  const cleared = clearComposerStagedAttachments(compNow, ed);
+                  if (!cleared && delay < 3100) {
+                    return;
+                  }
+                }
+              }
               if (ed) {
                 syncEmptyComposerPostSend(ed, sentConvId);
               }
@@ -11821,19 +9997,24 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
               return;
             }
             if (delay < 480 || !hadContentAtSend || wipeAttempts >= 3) return;
+            if (stillHasAttachments && (delay < 2200 || composerHasPendingAttachmentUpload(compNow))) {
+              return;
+            }
             const curConvId = parseRoute().conversationId;
             if (sentConvId && curConvId && !sameConversationId(curConvId, sentConvId)) return;
             const curEpoch = editorWriteEpochs.get(ed) ?? 0;
             if (ed === edAtSend ? curEpoch !== sentWriteEpoch : curEpoch > 0) return;
-            const curUsers = contentUsers();
-            const hasNewTurn = curUsers.length > prevUserCount || curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser;
-            const accepted = hasNewTurn || !wasGeneratingBefore && isGenerating();
             if (!accepted) return;
             const curTextNorm = normalizeEditorExtractedText(extractEditorText(ed));
             const onlyChipsLeft = !curTextNorm && Boolean(ed.querySelector?.(EDITOR_MENTION_CHIP_SEL));
             if (onlyChipsLeft || sentTextNorm && curTextNorm === sentTextNorm) {
               wipeAttempts++;
-              setEditorElementText(ed, "");
+              if (stillHasAttachments) {
+                clearComposerStagedAttachments(compNow, ed);
+              }
+              if (hasComposerEditorContent(ed)) {
+                setEditorElementText(ed, "");
+              }
               edAtSend = ed;
               sentWriteEpoch = editorWriteEpochs.get(ed) ?? 0;
             }
@@ -12275,6 +10456,1959 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
     }
   });
 
+  var CONNECTOR_CARD_PROMPT_RE = /gemini can use this app to help with your request|use this app to help|gemini\s*可以使用此应用|使用此应用来协助|gemini\s*可以使用此應用(?:程式)?|使用此應用(?:程式)?來協助/i;
+  var MCP_DIALOG_RE = /connect this mcp server|model context protocol\s*\(mcp\)|连接此\s*mcp\s*服务器|連接此\s*mcp\s*伺服器/i;
+  var CONTINUE_BTN_RE = /^(?:continue|connect|reconnect|继续|繼續|连接|連接|重新连接|重新連接)$/i;
+  var DISMISS_BTN_RE = /^(?:no thanks|cancel|dismiss|不用了|不用謝|取消)$/i;
+  var CONNECT_BTN_RE = /^(?:connect|reconnect|连接|連接|重新连接|重新連接)$/i;
+  var RISK_LABEL_RE = /understand and accept|security and privacy risks|了解并接受|瞭解並接受|安全与隐私风险|安全及隐私风险|安全與隱私風險|安全及隱私風險/i;
+  var PENDING_HANDOFF_MS = 15e3;
+  var CARD_CLICK_COOLDOWN_MS = 3e4;
+  var CONNECT_CLICK_COOLDOWN_MS = 3e3;
+  var CHECKBOX_COOLDOWN_MS = 800;
+  function parseConnectorAllowlist(raw2) {
+    return coerceListSetting(raw2).map((entry) => entry.trim().toLowerCase()).filter(Boolean);
+  }
+  var CONNECTOR_SECTION_RE = /^(?:connectors?|extensions?|apps?|tools?|连接器|連接器|扩展|擴展|擴充功能|应用|應用|应用程序|應用程式|工具)$/i;
+  var CLOSED_OVERLAY_SEL = "[aria-hidden='true'], [hidden], [data-closed], [data-ending-style], [data-state='closed']";
+  var MENTION_HOST_OR_POPUP_SEL = "#at-mentions-v2-panel, [id^='at-mentions-'], at-mentions-menu, at-mention-menu, mention-menu";
+  var MO_SKIP_EDITOR_SEL = "[data-ggpp-silent-mask], [data-lexical-editor], rich-textarea, .ql-editor, #ggpp-layer";
+  var MO_SKIP_COMPOSER_SEL = "input-container, input-area-v2, [data-chat-composer-dock]";
+  var MO_MARKDOWN_STREAM_SEL = "message-content, .markdown, .markdown-main-panel, [data-model-response-turn-id]";
+  var CONNECTOR_STREAM_INTEREST_SEL = "button, [role='button'], [role='dialog'], [role='alertdialog'], dialog, mat-dialog-container, [data-at-mention-chip], [data-mention-name], [data-mention-tool-name], .query-mention-chip";
+  function isOverlayElementVisible(el, checkVisible = isVisible) {
+    if (!el) return false;
+    if (el.closest?.(CLOSED_OVERLAY_SEL)) return false;
+    const popover = el.closest?.(".cdk-overlay-popover");
+    if (popover) {
+      try {
+        if (typeof popover.matches === "function" && !popover.matches(":popover-open")) return false;
+      } catch {
+      }
+    }
+    if (checkVisible === isVisible && typeof window !== "undefined" && typeof window.getComputedStyle === "function") {
+      try {
+        const cs = window.getComputedStyle(el);
+        const allowSilentMentionOpacity = typeof document !== "undefined" && Boolean(document.documentElement?.hasAttribute?.("data-ggpp-silent-composer")) && Boolean(el.closest?.(MENTION_HOST_OR_POPUP_SEL) || isMentionPopup(el, true));
+        if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0" && !allowSilentMentionOpacity)) {
+          return false;
+        }
+      } catch {
+      }
+    }
+    return checkVisible(el);
+  }
+  function extractConnectorChipLabel(chip) {
+    const clean = (value) => (value ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+    const dedupe = (raw2) => {
+      const s3 = clean(raw2);
+      if (!s3) return "";
+      if (s3.length >= 2 && s3.length % 2 === 0) {
+        const half = s3.slice(0, s3.length / 2);
+        if (half.toLowerCase() === s3.slice(s3.length / 2).toLowerCase()) {
+          return clean(half);
+        }
+      }
+      const m3 = s3.match(/^(.+?)\s+@?\1$/i);
+      if (m3?.[1]) return clean(m3[1]);
+      return s3;
+    };
+    const titleText = clean(chip.querySelector?.(".query-mention-chip-title")?.textContent);
+    if (titleText) return titleText;
+    let visibleFromChildren = "";
+    const childNodes = chip.childNodes;
+    if (childNodes && childNodes.length > 0) {
+      const walk = (node) => {
+        if (node.nodeType === 3) return node.textContent ?? "";
+        if (node.nodeType !== 1) return "";
+        const el = node;
+        const cls = typeof el.className === "string" ? el.className : "";
+        if (/\b(?:sr-only|cdk-visually-hidden|visually-hidden)\b/.test(cls)) return "";
+        let acc2 = "";
+        for (const c3 of Array.from(el.childNodes ?? [])) acc2 += walk(c3);
+        return acc2;
+      };
+      let acc = "";
+      for (const c3 of Array.from(childNodes)) acc += walk(c3);
+      visibleFromChildren = dedupe(acc);
+    }
+    return visibleFromChildren || dedupe(chip.textContent ?? "") || dedupe(chip.getAttribute?.("data-mention-name") ?? "") || clean(chip.getAttribute?.("data-mention-tool-name"));
+  }
+  function hasRelevantConnectorMutation(records2) {
+    for (const r3 of records2) {
+      const t3 = r3.target;
+      if (t3?.closest?.(MO_SKIP_EDITOR_SEL)) continue;
+      if (t3?.closest?.(MENTION_HOST_OR_POPUP_SEL) || t3?.closest?.(MENTION_POPUP_SEL)) {
+        return true;
+      }
+      const inMarkdownStream = Boolean(t3?.closest?.(MO_MARKDOWN_STREAM_SEL));
+      let sawStreamActionable = false;
+      if (r3.addedNodes) {
+        const list2 = r3.addedNodes;
+        const nodes = typeof list2.length === "number" ? {
+          *[Symbol.iterator]() {
+            for (let i3 = 0; i3 < list2.length; i3++) yield list2[i3];
+          }
+        } : r3.addedNodes;
+        for (const node of nodes) {
+          if (!node || node.nodeType !== 1) continue;
+          const el = node;
+          if (el.matches?.(MENTION_HOST_OR_POPUP_SEL) || el.matches?.(MENTION_POPUP_SEL) || el.querySelector?.(MENTION_HOST_OR_POPUP_SEL)) {
+            return true;
+          }
+          if (inMarkdownStream && (el.matches?.(CONNECTOR_STREAM_INTEREST_SEL) || el.querySelector?.(CONNECTOR_STREAM_INTEREST_SEL))) {
+            sawStreamActionable = true;
+            break;
+          }
+        }
+      }
+      if (inMarkdownStream) {
+        if (sawStreamActionable) return true;
+        if (r3.type === "attributes" && t3?.matches?.("button, [role='button'], [role='checkbox'], input, [role='dialog'], [role='alertdialog']")) {
+          return true;
+        }
+        continue;
+      }
+      if (t3?.closest?.(MO_SKIP_COMPOSER_SEL)) continue;
+      return true;
+    }
+    return false;
+  }
+  function isLexicalEditor(editor) {
+    return editor.getAttribute?.("data-lexical-editor") === "true" || editor.hasAttribute?.("data-lexical-editor");
+  }
+  function insertMentionProbe(editor, gemini) {
+    if (typeof gemini?.setEditorText === "function") {
+      gemini.setEditorText("@", false, { skipPaste: true });
+      return;
+    }
+    editor.focus();
+    if (isLexicalEditor(editor)) {
+      try {
+        const evt = typeof InputEvent !== "undefined" ? new InputEvent("beforeinput", {
+          bubbles: true,
+          cancelable: true,
+          data: "@",
+          inputType: "insertText"
+        }) : typeof Event !== "undefined" ? new Event("beforeinput", { bubbles: true, cancelable: true }) : null;
+        if (evt) editor.dispatchEvent(evt);
+      } catch {
+      }
+      return;
+    }
+    document.execCommand?.("insertText", false, "@");
+    if (!(editor.textContent ?? "").includes("@")) {
+      editor.textContent = "@";
+      editor.dispatchEvent(new InputEvent("input", { bubbles: true, data: "@", inputType: "insertText" }));
+    }
+  }
+  function clearMentionProbe(editor, gemini) {
+    if (typeof gemini?.setEditorText === "function") {
+      gemini.setEditorText("");
+      return;
+    }
+    if (isLexicalEditor(editor)) {
+      try {
+        const range = document.createRange();
+        range.selectNodeContents(editor);
+        const sel = getSelection();
+        sel?.removeAllRanges();
+        sel?.addRange(range);
+        document.dispatchEvent(new Event("selectionchange"));
+        const evt = typeof InputEvent !== "undefined" ? new InputEvent("beforeinput", {
+          bubbles: true,
+          cancelable: true,
+          inputType: "deleteContentBackward"
+        }) : typeof Event !== "undefined" ? new Event("beforeinput", { bubbles: true, cancelable: true }) : null;
+        if (evt) editor.dispatchEvent(evt);
+      } catch {
+      }
+      return;
+    }
+    document.execCommand?.("selectAll", false);
+    document.execCommand?.("delete", false);
+    if ((editor.textContent ?? "").trim() === "@") {
+      editor.textContent = "";
+      editor.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "deleteContentBackward" }));
+    }
+  }
+  function mergeDiscoveredConnectors(existing, incoming) {
+    const seen = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const raw2 of [...existing, ...incoming]) {
+      const clean = String(raw2 ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+      if (!clean || clean.length > 80) continue;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(clean);
+    }
+    return out;
+  }
+  function isBetterMentionsExcludedRow(el) {
+    if (!el) return false;
+    if (el.dataset?.ggppBmMovedToTop === "1" || el.getAttribute?.("data-ggpp-bm-moved-to-top") === "1" || !!el.classList?.contains?.("ggpp-bm-moved-to-top")) {
+      return false;
+    }
+    return el.dataset?.ggppBmUnconnected === "1" || el.dataset?.ggppBmHidden === "1" || el.getAttribute?.("data-ggpp-bm-unconnected") === "1" || el.getAttribute?.("data-ggpp-bm-hidden") === "1" || !!el.classList?.contains?.("ggpp-bm-unconnected") || !!el.classList?.contains?.("ggpp-bm-hidden");
+  }
+  var MENTION_SEARCH_HINT_RE = /type to search for more|search for more|輸入文字即可搜尋更多|输入文字即可搜索更多/i;
+  function unwrapRelayHost(el) {
+    if (!el) return null;
+    try {
+      const wrapped2 = el.wrappedJSObject;
+      if (wrapped2 && (typeof wrapped2 === "object" || typeof wrapped2 === "function")) return wrapped2;
+    } catch {
+    }
+    return el;
+  }
+  function extractRelayRecordSourceFromEnv(cand) {
+    if (!cand || typeof cand !== "object") return null;
+    const env = typeof cand.getStore === "function" ? cand : cand.environment;
+    if (!env || typeof env.getStore !== "function") return null;
+    try {
+      const src = env.getStore()?.getSource?.();
+      if (src && typeof src.getRecordIDs === "function" && typeof src.get === "function") {
+        return src;
+      }
+    } catch {
+    }
+    return null;
+  }
+  function findRelayRecordSource(root2) {
+    const doc = root2 ?? (typeof document !== "undefined" ? document : null);
+    if (!doc || typeof doc.querySelector !== "function") return null;
+    const seeds = [
+      doc.querySelector("#at-mentions-v2-panel"),
+      doc.querySelector("[data-chat-composer-dock]"),
+      doc.querySelector("[data-test-id='bard-mode-menu-button'], [data-testid='bard-mode-menu-button']"),
+      doc.querySelector("[data-chat-island-root]")
+    ].filter(Boolean);
+    const visited = /* @__PURE__ */ new Set();
+    for (const seed of seeds) {
+      const nodes = [seed, ...typeof seed.querySelectorAll === "function" ? Array.from(seed.querySelectorAll("*")).slice(0, 16) : []];
+      for (const rawNode of nodes) {
+        const host2 = unwrapRelayHost(rawNode);
+        let fiber = null;
+        try {
+          for (const k4 of Object.keys(host2)) {
+            if (k4.startsWith("__reactFiber$") || k4.startsWith("__reactInternalInstance$")) {
+              fiber = host2[k4];
+              break;
+            }
+          }
+        } catch {
+          continue;
+        }
+        let cur = fiber;
+        for (let d3 = 0; cur && d3 < 60; d3++, cur = cur.return) {
+          if (visited.has(cur)) break;
+          visited.add(cur);
+          const mp = cur.memoizedProps;
+          if (mp && typeof mp === "object") {
+            for (const cand of [mp, mp.environment, mp.relayEnvironment, mp.queryRef?.environment, mp.initialQueryRef?.environment, mp.value]) {
+              const src = extractRelayRecordSourceFromEnv(cand);
+              if (src) return src;
+            }
+          }
+          let dep = cur.dependencies?.firstContext;
+          for (let ci = 0; dep && ci < 12; ci++, dep = dep.next) {
+            const src = extractRelayRecordSourceFromEnv(dep.memoizedValue);
+            if (src) return src;
+          }
+        }
+      }
+    }
+    return null;
+  }
+  function extractEnabledConnectorsFromRelayStore(root2 = typeof document !== "undefined" ? document : null, relaySourceOverride) {
+    const source = relaySourceOverride && typeof relaySourceOverride.getRecordIDs === "function" && typeof relaySourceOverride.get === "function" ? relaySourceOverride : findRelayRecordSource(root2);
+    if (!source) return { connectors: [], icons: {} };
+    const found = [];
+    const icons = {};
+    try {
+      const ids = source.getRecordIDs();
+      for (const id of ids) {
+        const rec = source.get(id);
+        if (!rec || rec.__typename !== "assistant_lamda_GetMentionableToolsResponse") continue;
+        const refs = rec.enabledTools?.__refs;
+        if (!Array.isArray(refs)) continue;
+        for (const refId of refs) {
+          if (typeof refId !== "string") continue;
+          const item = source.get(refId);
+          if (!item || typeof item !== "object") continue;
+          let label = typeof item.displayText === "string" ? item.displayText.trim() : "";
+          if (!label) {
+            const tmRef = item.toolMention?.__ref;
+            const tm = typeof tmRef === "string" ? source.get(tmRef) : item.toolMention;
+            if (typeof tm?.appName === "string" && tm.appName.trim()) {
+              label = tm.appName.trim();
+            }
+          }
+          const clean = label.replace(/^@+/, "").replace(/\s+/g, " ").trim();
+          if (!clean || clean.length > 80) continue;
+          found.push(clean);
+          const light = typeof item.logoUri === "string" && /^https?:\/\//i.test(item.logoUri.trim()) ? item.logoUri.trim() : "";
+          const dark = typeof item.logoUriDarkMode === "string" && /^https?:\/\//i.test(item.logoUriDarkMode.trim()) ? item.logoUriDarkMode.trim() : void 0;
+          if (light) {
+            const key = clean.toLowerCase();
+            if (!icons[key]) {
+              icons[key] = dark ? { light, dark } : { light };
+            }
+          }
+        }
+      }
+    } catch {
+    }
+    return { connectors: mergeDiscoveredConnectors([], found), icons };
+  }
+  function extractInstalledConnectorsFromMentionPopups(root2 = document, checkVisible = isVisible) {
+    if (!root2 || typeof root2.querySelectorAll !== "function") {
+      return { hasOpenConnectorsPopup: false, isTruncatedPopup: false, connectors: [] };
+    }
+    const found = [];
+    let hasOpenConnectorsPopup = false;
+    let isTruncatedPopup = false;
+    const popups = Array.from(root2.querySelectorAll(MENTION_POPUP_SEL));
+    for (const popup of popups) {
+      if (!isOverlayElementVisible(popup, checkVisible) || !isMentionPopup(popup, false)) continue;
+      if (popup.id === "at-mentions-v2-panel" || Boolean(popup.closest?.("#at-mentions-v2-panel")) || MENTION_SEARCH_HINT_RE.test(popup.textContent ?? "")) {
+        isTruncatedPopup = true;
+      }
+      const sections = collectPopupSections(popup);
+      for (const sec of sections) {
+        if (isUnconnectedSectionHeader(sec.sectionLabel)) continue;
+        if (!CONNECTOR_SECTION_RE.test(sec.sectionKey) && !CONNECTOR_SECTION_RE.test(sec.sectionLabel)) continue;
+        hasOpenConnectorsPopup = true;
+        for (const item of sec.items) {
+          if (item.fixedFooter) {
+            if (MENTION_SEARCH_HINT_RE.test(item.label ?? "")) isTruncatedPopup = true;
+            continue;
+          }
+          if (!item.label) continue;
+          if (isBetterMentionsExcludedRow(item.el)) continue;
+          if (isUnconnectedMentionRow(item.el)) continue;
+          found.push(item.label);
+        }
+      }
+    }
+    return { hasOpenConnectorsPopup, isTruncatedPopup, connectors: mergeDiscoveredConnectors([], found) };
+  }
+  function extractConnectorsFromDom(root2 = document) {
+    if (!root2 || typeof root2.querySelectorAll !== "function") return [];
+    const found = [];
+    const popups = Array.from(root2.querySelectorAll(MENTION_POPUP_SEL));
+    for (const popup of popups) {
+      if (!isMentionPopup(popup, false)) continue;
+      const sections = collectPopupSections(popup);
+      for (const sec of sections) {
+        if (isUnconnectedSectionHeader(sec.sectionLabel)) continue;
+        if (!CONNECTOR_SECTION_RE.test(sec.sectionKey) && !CONNECTOR_SECTION_RE.test(sec.sectionLabel)) continue;
+        for (const item of sec.items) {
+          if (item.fixedFooter || !item.label) continue;
+          if (isBetterMentionsExcludedRow(item.el)) continue;
+          if (isUnconnectedMentionRow(item.el)) continue;
+          found.push(item.label);
+        }
+      }
+    }
+    const chips = Array.from(root2.querySelectorAll("[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip"));
+    for (const chip of chips) {
+      if (chip.closest?.("[data-ggpp-silent-mask]")) continue;
+      const text = extractConnectorChipLabel(chip);
+      if (text && text.length <= 60) found.push(text);
+    }
+    return mergeDiscoveredConnectors([], found);
+  }
+  function matchesAllowlist(text, allowlist) {
+    if (!allowlist.length || !text) return null;
+    const hay = text.replace(/\s+/g, " ").trim().toLowerCase();
+    if (!hay) return null;
+    for (const entry of allowlist) {
+      if (hay.includes(entry)) return entry;
+    }
+    return null;
+  }
+  function buttonText(el) {
+    return (el.textContent ?? el.getAttribute("aria-label") ?? "").replace(/\s+/g, " ").trim();
+  }
+  function isDisabled(el) {
+    const html = el;
+    return !!html.disabled || el.getAttribute("disabled") !== null || el.getAttribute("aria-disabled") === "true";
+  }
+  function innerCheckboxControl(el) {
+    const shadow2 = el.shadowRoot;
+    if (shadow2) {
+      const inner = shadow2.querySelector('input[type="checkbox"], [role="checkbox"], button');
+      if (inner) return inner;
+    }
+    if (el.tagName === "INPUT" && el.getAttribute("type") === "checkbox") return el;
+    const nested = el.querySelector?.('input[type="checkbox"], [role="checkbox"]');
+    if (nested) return nested;
+    return el;
+  }
+  function isCheckboxChecked(el) {
+    const ctrl = innerCheckboxControl(el);
+    if (ctrl) {
+      if (typeof ctrl.checked === "boolean" && ctrl.checked) return true;
+      if (typeof ctrl.selected === "boolean" && ctrl.selected) return true;
+      if (ctrl.getAttribute?.("aria-checked") === "true") return true;
+    }
+    const host2 = el;
+    if (typeof host2.checked === "boolean" && host2.checked) return true;
+    if (typeof host2.selected === "boolean" && host2.selected) return true;
+    if (el.getAttribute("aria-checked") === "true" || el.getAttribute("checked") !== null) return true;
+    const cls = typeof host2.className === "string" ? host2.className : "";
+    return /\bmat-mdc-checkbox-checked\b|\bmdc-checkbox--selected\b|\bis-checked\b/.test(cls);
+  }
+  function findDialogCheckbox(dialog) {
+    if (!dialog || typeof dialog.querySelector !== "function") return null;
+    const direct = dialog.querySelector(
+      'input[type="checkbox"], [role="checkbox"], mat-checkbox, gem-checkbox, md-checkbox, mwc-checkbox'
+    );
+    if (direct) return direct;
+    if (typeof dialog.querySelectorAll === "function") {
+      for (const el of dialog.querySelectorAll("label, *")) {
+        if (el.tagName.includes("CHECKBOX")) return el;
+        if (el.tagName === "LABEL" && RISK_LABEL_RE.test(el.textContent ?? "")) return el;
+      }
+    }
+    return null;
+  }
+  function toggleCheckbox(el) {
+    const ctrl = innerCheckboxControl(el);
+    if (ctrl && typeof ctrl.click === "function") {
+      ctrl.click();
+    } else if (typeof el.click === "function") {
+      el.click();
+    }
+    if (!isCheckboxChecked(el) && ctrl !== el && typeof el.click === "function") {
+      el.click();
+    }
+  }
+  function findConnectorContinueCard(root2, allowlist, checkVisible = isVisible) {
+    if (!allowlist.length || !root2 || typeof root2.querySelectorAll !== "function") return null;
+    const buttons = root2.querySelectorAll("button, [role='button']");
+    for (const btn of buttons) {
+      if (isDisabled(btn) || !CONTINUE_BTN_RE.test(buttonText(btn))) continue;
+      if (!isOverlayElementVisible(btn, checkVisible)) continue;
+      let cur = btn.parentElement;
+      for (let depth = 0; cur && depth < 10; depth++, cur = cur.parentElement) {
+        if (cur.tagName === "BODY" || cur.tagName === "MAIN" || cur.tagName === "ARTICLE") break;
+        const text = (cur.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (!text || text.length > 600) continue;
+        if (!CONNECTOR_CARD_PROMPT_RE.test(text)) continue;
+        const cardButtons = [...cur.querySelectorAll("button, [role='button']")];
+        const hasDismiss = cardButtons.some((b3) => b3 !== btn && DISMISS_BTN_RE.test(buttonText(b3)));
+        if (!hasDismiss && cardButtons.length > 3) continue;
+        const matched = matchesAllowlist(text, allowlist);
+        if (matched) {
+          return { card: cur, button: btn, matched };
+        }
+        break;
+      }
+    }
+    return null;
+  }
+  function findMcpDialogAction(root2, allowlist, pendingConnector, now2 = Date.now(), checkVisible = isVisible) {
+    if (!allowlist.length || !root2 || typeof root2.querySelectorAll !== "function") return null;
+    const dialogs = root2.querySelectorAll(
+      '[role="dialog"], [role="alertdialog"], dialog[open], mat-dialog-container, .cdk-overlay-pane, .cdk-overlay-popover, [data-base-ui-portal], [data-floating-ui-portal]'
+    );
+    const handoffActive = pendingConnector && now2 - pendingConnector.at <= PENDING_HANDOFF_MS ? pendingConnector.matched : null;
+    for (const dialog of dialogs) {
+      if (!isOverlayElementVisible(dialog, checkVisible)) continue;
+      const text = (dialog.textContent ?? "").replace(/\s+/g, " ").trim();
+      if (!text || !MCP_DIALOG_RE.test(text)) continue;
+      const matched = matchesAllowlist(text, allowlist) ?? handoffActive;
+      if (!matched) return { dialog, kind: "wait" };
+      const checkbox = findDialogCheckbox(dialog);
+      if (checkbox && !isCheckboxChecked(checkbox)) {
+        return { dialog, kind: "check", target: checkbox, matched };
+      }
+      const buttons = dialog.querySelectorAll("button, [role='button']");
+      for (const btn of buttons) {
+        if (!checkVisible(btn) || isDisabled(btn)) continue;
+        if (CONNECT_BTN_RE.test(buttonText(btn))) {
+          return { dialog, kind: "connect", target: btn, matched };
+        }
+      }
+      return { dialog, kind: "wait", matched };
+    }
+    return null;
+  }
+  var PANEL_CSS = `
+.ggpp-acc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+.ggpp-acc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ggpp-acc-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ggpp-acc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.ggpp-acc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ggpp-border-soft, #333537);
+  background: var(--ggpp-surface, #282a2c);
+  color: var(--ggpp-fg, #e3e3e3);
+  font-size: 12px;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.ggpp-acc-chip:hover {
+  border-color: var(--ggpp-accent, #a8c7fa);
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 12%, var(--ggpp-surface, #282a2c));
+}
+.ggpp-acc-chip.is-added {
+  border-color: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 60%, transparent);
+  background: color-mix(in srgb, var(--ggpp-accent, #a8c7fa) 18%, transparent);
+  color: var(--ggpp-accent, #a8c7fa);
+}
+.ggpp-acc-chip svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+.ggpp-acc-hint {
+  font-size: 12px;
+  color: var(--ggpp-fg-3, #8e918f);
+  line-height: 1.4;
+}
+`;
+  var autoConnectConnector_default = definePlugin({
+    id: "autoConnectConnector",
+    name: "AutoConnectConnector",
+    description: "Auto-reconnect selected connectors when Gemini pauses to confirm a connection.",
+    tags: ["Messages", "Chats"],
+    icon: I3.link,
+    enabledByDefault: false,
+    liveSettings: true,
+    updated: "2026-12-13",
+    settings: {
+      connectors: {
+        type: "list",
+        label: "Connectors to auto-connect",
+        description: "Connector names or MCP server URLs/hosts to reconnect automatically (one per row, e.g. Webcodex).",
+        placeholder: "Webcodex or server URL",
+        default: []
+      },
+      autoAcceptDialog: {
+        type: "boolean",
+        label: "Auto-confirm MCP connection dialog",
+        description: "Automatically check the risk acknowledgement and click Connect in the 'Connect this MCP server' dialog for listed connectors.",
+        default: true
+      }
+    },
+    async start(ctx) {
+      ctx.css(PANEL_CSS);
+      let allowlist = parseConnectorAllowlist(ctx.settings.connectors);
+      let autoAcceptDialog = ctx.settings.autoAcceptDialog !== false;
+      let discovered = mergeDiscoveredConnectors([], await ctx.data.get("discovered", []));
+      let pendingHandoff = null;
+      const clickedAt = /* @__PURE__ */ new WeakMap();
+      let scanTimer;
+      let panelRender = null;
+      const canClick = (el, cooldownMs, now2) => {
+        const prev = clickedAt.get(el) ?? 0;
+        return now2 - prev >= cooldownMs;
+      };
+      const recordDiscovered = (names, replaceFromPopup = false) => {
+        if (!names.length) return false;
+        const merged = replaceFromPopup ? mergeDiscoveredConnectors(coerceListSetting(ctx.settings.connectors), names) : mergeDiscoveredConnectors(discovered, names);
+        if (merged.length === discovered.length && merged.every((v3, i3) => v3 === discovered[i3])) return false;
+        discovered = merged;
+        void ctx.data.set("discovered", discovered);
+        panelRender?.();
+        return true;
+      };
+      const syncDiscoveredFromDom = () => {
+        const relaySnap = extractEnabledConnectorsFromRelayStore(document);
+        if (relaySnap.connectors.length > 0) {
+          recordDiscovered(relaySnap.connectors, false);
+        }
+        const gemini = ctx.tryUse("gemini");
+        const editorText = (gemini?.editorText?.() ?? "").trim();
+        const isFiltering = /(?:^|\s)@[^\s@]+$/.test(editorText);
+        const popupSnap = extractInstalledConnectorsFromMentionPopups(document);
+        if (popupSnap.hasOpenConnectorsPopup && popupSnap.connectors.length > 0 && !isFiltering) {
+          recordDiscovered(popupSnap.connectors, !popupSnap.isTruncatedPopup && relaySnap.connectors.length === 0);
+          return mergeDiscoveredConnectors(relaySnap.connectors, popupSnap.connectors);
+        }
+        const domFound = extractConnectorsFromDom(document);
+        if (domFound.length) recordDiscovered(domFound, false);
+        return mergeDiscoveredConnectors(relaySnap.connectors, domFound);
+      };
+      const toggleConnector = (name) => {
+        const current3 = coerceListSetting(ctx.settings.connectors);
+        const lower = name.trim().toLowerCase();
+        const exists = current3.some((x4) => x4.trim().toLowerCase() === lower);
+        const next = exists ? current3.filter((x4) => x4.trim().toLowerCase() !== lower) : [...current3, name];
+        ctx.setSetting("connectors", next);
+      };
+      const probeConnectorsViaComposer = async () => {
+        const immediate = extractConnectorsFromDom(document);
+        recordDiscovered(immediate);
+        const gemini = ctx.tryUse("gemini");
+        const editor = gemini?.editor?.();
+        if (!editor) return immediate.length;
+        const beforeText = (gemini?.editorText?.() ?? editor.textContent ?? "").trim();
+        if (beforeText.length > 0 || composerHasStagedAttachments(gemini?.composer?.() ?? editor)) return immediate.length;
+        const endSilent = gemini?.beginSilentComposer?.("probe");
+        try {
+          insertMentionProbe(editor, gemini);
+          await new Promise((r3) => ctx.setTimeout(r3, 360));
+          const after = extractConnectorsFromDom(document);
+          recordDiscovered(after);
+          editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+          clearMentionProbe(editor, gemini);
+          let retriedClear = false;
+          for (let step2 = 0; step2 < 8; step2++) {
+            await new Promise((r3) => ctx.setTimeout(r3, 40));
+            const left = (gemini?.editorText?.() ?? editor.textContent ?? "").replace(/[\u200b-\u200d\ufeff]/g, "").trim();
+            if (!left) break;
+            if (!retriedClear && step2 >= 2) {
+              retriedClear = true;
+              clearMentionProbe(editor, gemini);
+            }
+          }
+          gemini?.blurComposer?.();
+          return after.length;
+        } catch {
+          return immediate.length;
+        } finally {
+          endSilent?.();
+        }
+      };
+      ctx.provide("autoConnectConnector", { getDiscovered: () => [...discovered] });
+      ctx.provide("panel:autoConnectConnector", (el) => {
+        const ui = ctx.tryUse("ui");
+        let scanning = false;
+        const render = () => {
+          const currentLower = new Set(parseConnectorAllowlist(ctx.settings.connectors));
+          const unadded = discovered.filter((name) => !currentLower.has(name.toLowerCase()));
+          const scanBtn = ui ? ui.button(
+            scanning ? "Scanning…" : "Scan connectors",
+            () => {
+              if (scanning) return;
+              scanning = true;
+              render();
+              void probeConnectorsViaComposer().finally(() => {
+                scanning = false;
+                render();
+              });
+            },
+            "ghost"
+          ) : h4(
+            "button",
+            {
+              type: "button",
+              class: "ggpp-acc-chip",
+              onclick: () => {
+                if (scanning) return;
+                scanning = true;
+                render();
+                void probeConnectorsViaComposer().finally(() => {
+                  scanning = false;
+                  render();
+                });
+              }
+            },
+            scanning ? "Scanning…" : "Scan connectors"
+          );
+          const headActions = h4("div", { class: "ggpp-acc-head-actions" }, scanBtn);
+          if (unadded.length > 0) {
+            const addAllFn = () => {
+              const current3 = coerceListSetting(ctx.settings.connectors);
+              ctx.setSetting("connectors", mergeDiscoveredConnectors(current3, unadded));
+            };
+            headActions.append(
+              ui ? ui.button(`Add all (${unadded.length})`, addAllFn, "ghost") : h4("button", { type: "button", class: "ggpp-acc-chip", onclick: addAllFn }, `Add all (${unadded.length})`)
+            );
+          }
+          const body = discovered.length ? h4(
+            "div",
+            { class: "ggpp-acc-chips" },
+            ...discovered.map((name) => {
+              const added = currentLower.has(name.toLowerCase());
+              const chipLabel = added ? `Remove ${name}` : `Add ${name}`;
+              return h4(
+                "button",
+                {
+                  type: "button",
+                  class: `ggpp-acc-chip${added ? " is-added" : ""}`,
+                  "data-ggpp-tooltip": chipLabel,
+                  "data-ggpp-tooltip-pos": "above",
+                  "aria-label": chipLabel,
+                  onclick: () => toggleConnector(name)
+                },
+                icon(added ? I3.check : I3.plus, 12),
+                name
+              );
+            })
+          ) : h4(
+            "div",
+            { class: "ggpp-acc-hint" },
+            "Click “Scan connectors” (when composer is empty) or type @ once in Gemini to auto-detect your connectors."
+          );
+          el.replaceChildren(
+            h4(
+              "div",
+              { class: "ggpp-acc-panel" },
+              h4(
+                "div",
+                { class: "ggpp-acc-head" },
+                h4("div", { class: "ggpp-section-label" }, "Detected connectors"),
+                headActions
+              ),
+              body
+            )
+          );
+        };
+        panelRender = render;
+        syncDiscoveredFromDom();
+        render();
+      });
+      const runScan = () => {
+        syncDiscoveredFromDom();
+        if (!allowlist.length) return;
+        const now2 = Date.now();
+        if (pendingHandoff && now2 - pendingHandoff.at > PENDING_HANDOFF_MS) {
+          pendingHandoff = null;
+        }
+        const dialogAction = findMcpDialogAction(document, allowlist, pendingHandoff, now2);
+        if (dialogAction) {
+          if (autoAcceptDialog && dialogAction.target) {
+            const cooldown = dialogAction.kind === "check" ? CHECKBOX_COOLDOWN_MS : CONNECT_CLICK_COOLDOWN_MS;
+            if (canClick(dialogAction.target, cooldown, now2)) {
+              clickedAt.set(dialogAction.target, now2);
+              if (dialogAction.kind === "check") {
+                toggleCheckbox(dialogAction.target);
+                schedule(120);
+              } else {
+                dialogAction.target.click();
+                pendingHandoff = null;
+              }
+            }
+          }
+          return;
+        }
+        const card = findConnectorContinueCard(document, allowlist);
+        if (card && canClick(card.button, CARD_CLICK_COOLDOWN_MS, now2)) {
+          clickedAt.set(card.button, now2);
+          pendingHandoff = { matched: card.matched, at: now2 };
+          card.button.click();
+          if (autoAcceptDialog) schedule(250);
+        }
+      };
+      const schedule = (delayMs = 150) => {
+        clearTimeout(scanTimer);
+        scanTimer = setTimeout(runScan, delayMs);
+      };
+      const mo3 = new MutationObserver((records2) => {
+        if (hasRelevantConnectorMutation(records2)) schedule(150);
+      });
+      const accRoot = document.body ?? document.documentElement ?? document;
+      if (accRoot) {
+        mo3.observe(accRoot, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled", "aria-disabled", "aria-checked", "class"] });
+      }
+      ctx.on("settings:autoConnectConnector", () => {
+        allowlist = parseConnectorAllowlist(ctx.settings.connectors);
+        autoAcceptDialog = ctx.settings.autoAcceptDialog !== false;
+        panelRender?.();
+        if (allowlist.length) schedule(50);
+      });
+      ctx.on("data:changed", ({ key, value }) => {
+        if (key === "autoConnectConnector:discovered" && Array.isArray(value)) {
+          discovered = mergeDiscoveredConnectors([], value.map(String));
+          panelRender?.();
+        }
+      });
+      runScan();
+      ctx.cleanup(() => {
+        mo3.disconnect();
+        clearTimeout(scanTimer);
+        pendingHandoff = null;
+        panelRender = null;
+      });
+    }
+  });
+
+  var UNSAFE_ANCESTOR_SELECTOR = [
+    "code",
+    "pre",
+    "a",
+    "textarea",
+    "input",
+    '[contenteditable="true"]',
+    '[contenteditable=""]',
+    '[data-lexical-editor="true"]',
+    ".ql-editor",
+    ".edit-rich-textarea",
+    ".ggpp-ci-badge"
+  ].join(", ");
+  var SVG_OPEN = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  function wrapSvg(inner) {
+    return `${SVG_OPEN}${inner}</svg>`;
+  }
+  var SVG_TERMINAL = wrapSvg(
+    '<rect x="3" y="4" width="18" height="16" rx="2"/><polyline points="7 9 10 12 7 15"/><line x1="13" y1="15" x2="17" y2="15"/>'
+  );
+  var SVG_MONITOR = wrapSvg(
+    '<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'
+  );
+  var SVG_LAPTOP = wrapSvg(
+    '<path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10H4V6z"/><path d="M2 18h20"/>'
+  );
+  var SVG_DRIVE = wrapSvg(
+    '<path d="M9 4h6l6 10.5L18 20H6l-3-5.5L9 4z"/><path d="M9 4l6 10.5H3"/><path d="M15 4L9 14.5l3 5.5"/>'
+  );
+  var SVG_MAIL = wrapSvg(
+    '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/>'
+  );
+  var SVG_DOC = wrapSvg(
+    '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/>'
+  );
+  var SVG_CALENDAR = wrapSvg(
+    '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'
+  );
+  var SVG_KEEP = wrapSvg(
+    '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>'
+  );
+  var SVG_TASKS = wrapSvg(
+    '<circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/>'
+  );
+  var SVG_YOUTUBE = wrapSvg(
+    '<rect x="2" y="5" width="20" height="14" rx="4"/><polygon points="10 9 16 12 10 15 10 9" fill="currentColor" stroke="none"/>'
+  );
+  var SVG_MUSIC = wrapSvg(
+    '<circle cx="8" cy="17" r="3"/><circle cx="18" cy="15" r="3"/><path d="M11 17V5l10-2v12"/>'
+  );
+  var SVG_MAP_PIN = wrapSvg(
+    '<path d="M12 21s-6-5.7-6-11a6 6 0 1 1 12 0c0 5.3-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>'
+  );
+  var SVG_PLANE = wrapSvg(
+    '<path d="M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z"/>'
+  );
+  var SVG_HOTEL = wrapSvg(
+    '<path d="M3 20v-8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8"/><path d="M3 16h18"/><path d="M7 10V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v3"/>'
+  );
+  var SVG_WORKSPACE = wrapSvg(
+    '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'
+  );
+  var SVG_SHEETS = wrapSvg(
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="3" y1="15" x2="21" y2="15"/><line x1="9" y1="9" x2="9" y2="21"/>'
+  );
+  var SVG_SLIDES = wrapSvg(
+    '<rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/><rect x="6" y="8" width="12" height="6" rx="1"/>'
+  );
+  var SVG_PHOTOS = wrapSvg(
+    '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'
+  );
+  var SVG_GITHUB = wrapSvg(
+    '<circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M6 9v6"/><path d="M18 15V9a3 3 0 0 0-3-3h-3"/>'
+  );
+  var SVG_SLACK = wrapSvg(
+    '<line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/><line x1="10" y1="3" x2="8" y2="21"/><line x1="16" y1="3" x2="14" y2="21"/>'
+  );
+  var SVG_LINEAR = wrapSvg(
+    '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/>'
+  );
+  var SVG_NOTION = wrapSvg(
+    '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9 16V8l6 8V8"/>'
+  );
+  var SVG_FIGMA = wrapSvg(
+    '<path d="M9 3h3v6H9a3 3 0 0 1 0-6z"/><path d="M12 3h3a3 3 0 0 1 0 6h-3V3z"/><path d="M9 9h3v6H9a3 3 0 0 1 0-6z"/><circle cx="15" cy="12" r="3"/><path d="M9 15h3v3a3 3 0 1 1-3-3z"/>'
+  );
+  var SVG_SPOTIFY = wrapSvg(
+    '<circle cx="12" cy="12" r="9"/><path d="M7.5 10.2c2.8-.8 6.2-.6 8.8.8"/><path d="M8.5 13.2c2.2-.6 4.8-.4 6.9.7"/><path d="M9.5 16c1.6-.4 3.5-.3 5 .5"/>'
+  );
+  var SVG_WHATSAPP = wrapSvg(
+    '<path d="M21 11.5a8.4 8.4 0 0 1-12.6 7.3L3 20l1.3-5.2A8.4 8.4 0 1 1 21 11.5z"/>'
+  );
+  var SVG_GOOGLE_CHAT = wrapSvg(
+    '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H9l-5 4V5.5z"/><path d="M8.5 9.5c1 1.1 2.2 1.6 3.5 1.6s2.5-.5 3.5-1.6"/>'
+  );
+  var SVG_MEET = wrapSvg(
+    '<rect x="2" y="6" width="14" height="12" rx="2"/><polygon points="16 10 22 7 22 17 16 14 16 10"/>'
+  );
+  var SVG_CONTACTS = wrapSvg(
+    '<circle cx="12" cy="8" r="4"/><path d="M5 20a7 7 0 0 1 14 0"/>'
+  );
+  var SVG_NOTEBOOK = wrapSvg(
+    '<path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><line x1="8" y1="3" x2="8" y2="21"/><line x1="12" y1="8" x2="16" y2="8"/><line x1="12" y1="12" x2="16" y2="12"/>'
+  );
+  var SVG_VERIFY_AI = wrapSvg(
+    '<path d="M12 2 4 5v6c0 5.3 3.4 9.8 8 11 4.6-1.2 8-5.7 8-11V5l-8-3z"/><path d="m9 12 2 2 4-4"/>'
+  );
+  var SVG_FOLDER = wrapSvg(
+    '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"/>'
+  );
+  var SVG_PLUG = wrapSvg(
+    '<path d="M12 22v-5"/><path d="M9 8V2"/><path d="M15 8V2"/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/>'
+  );
+  var KNOWN_ENTRIES = [
+    // Google Workspace & Gemini built-in connectors
+    {
+      spec: { id: "google-chat", label: "Google Chat", svg: SVG_GOOGLE_CHAT, color: "#00ac47" },
+      aliases: ["Google 聊天", "Google 對話"]
+    },
+    {
+      spec: { id: "google-drive", label: "Google Drive", svg: SVG_DRIVE, color: "#1a73e8" },
+      aliases: ["Drive", "Google 云端硬盘", "云端硬盘", "Google 雲端硬碟", "雲端硬碟"]
+    },
+    {
+      spec: { id: "gmail", label: "Gmail", svg: SVG_MAIL, color: "#ea4335" },
+      aliases: ["Google Mail"]
+    },
+    {
+      spec: { id: "google-docs", label: "Google Docs", svg: SVG_DOC, color: "#4285f4" },
+      aliases: ["Docs", "Google 文档", "文档", "Google 文件"]
+    },
+    {
+      spec: { id: "google-sheets", label: "Google Sheets", svg: SVG_SHEETS, color: "#0f9d58" },
+      aliases: ["Sheets", "Google 表格", "Google 試算表", "試算表"]
+    },
+    {
+      spec: { id: "google-slides", label: "Google Slides", svg: SVG_SLIDES, color: "#f4b400" },
+      aliases: ["Slides", "Google 幻灯片", "幻灯片", "Google 簡報", "簡報"]
+    },
+    {
+      spec: { id: "google-calendar", label: "Google Calendar", svg: SVG_CALENDAR, color: "#1a73e8" },
+      aliases: ["Calendar", "Google 日历", "日历", "Google 日曆", "日曆"]
+    },
+    {
+      spec: { id: "google-keep", label: "Google Keep", svg: SVG_KEEP, color: "#fbbc04" },
+      aliases: ["Keep"]
+    },
+    {
+      spec: { id: "google-tasks", label: "Google Tasks", svg: SVG_TASKS, color: "#1a73e8" },
+      aliases: ["Tasks"]
+    },
+    {
+      spec: { id: "google-photos", label: "Google Photos", svg: SVG_PHOTOS, color: "#34a853" },
+      aliases: ["Photos", "Google 相册", "相册", "Google 相簿", "相簿"]
+    },
+    {
+      spec: { id: "youtube-music", label: "YouTube Music", svg: SVG_MUSIC, color: "#ff0033" },
+      aliases: ["YT Music"]
+    },
+    {
+      spec: { id: "youtube", label: "YouTube", svg: SVG_YOUTUBE, color: "#ff0000" }
+    },
+    {
+      spec: { id: "google-maps", label: "Google Maps", svg: SVG_MAP_PIN, color: "#34a853" },
+      aliases: ["Maps", "Google 地图", "地图", "Google 地圖", "地圖"]
+    },
+    {
+      spec: { id: "google-flights", label: "Google Flights", svg: SVG_PLANE, color: "#1a73e8" },
+      aliases: ["Flights", "Google 机票", "机票", "Google 航班", "航班"]
+    },
+    {
+      spec: { id: "google-hotels", label: "Google Hotels", svg: SVG_HOTEL, color: "#0b8043" },
+      aliases: ["Hotels", "Google 酒店", "酒店", "Google 飯店", "飯店"]
+    },
+    {
+      spec: { id: "google-workspace", label: "Google Workspace", svg: SVG_WORKSPACE, color: "#4285f4" },
+      aliases: ["Workspace"]
+    },
+    {
+      spec: { id: "google-meet", label: "Google Meet", svg: SVG_MEET, color: "#00897b" }
+    },
+    {
+      spec: { id: "google-forms", label: "Google Forms", svg: SVG_DOC, color: "#673ab7" },
+      aliases: ["Google 表单", "Google 表單"]
+    },
+    {
+      spec: { id: "google-contacts", label: "Google Contacts", svg: SVG_CONTACTS, color: "#1a73e8" },
+      aliases: ["Google 通讯录", "Google 聯絡人"]
+    },
+    {
+      spec: { id: "gemini-notebook", label: "Gemini Notebook", svg: SVG_NOTEBOOK, color: "#4285f4" },
+      aliases: ["NotebookLM"]
+    },
+    {
+      spec: { id: "verify-ai", label: "Verify AI", svg: SVG_VERIFY_AI, color: "#1a73e8" },
+      aliases: ["SynthID"]
+    },
+    // Common & MCP connectors
+    {
+      spec: { id: "webcodex", label: "Webcodex", svg: SVG_TERMINAL, color: "#6366f1" }
+    },
+    {
+      spec: { id: "mini-rdc", label: "Mini Rdc", svg: SVG_MONITOR, color: "#0ea5e9" }
+    },
+    {
+      spec: { id: "macbook-rdc", label: "Macbook RDC", svg: SVG_LAPTOP, color: "#0284c7" }
+    },
+    {
+      spec: { id: "github", label: "GitHub", svg: SVG_GITHUB, color: "#8b949e" }
+    },
+    {
+      spec: { id: "slack", label: "Slack", svg: SVG_SLACK, color: "#e01e5a" }
+    },
+    {
+      spec: { id: "linear", label: "Linear", svg: SVG_LINEAR, color: "#5e6ad2" }
+    },
+    {
+      spec: { id: "notion", label: "Notion", svg: SVG_NOTION, color: "#9ca3af" }
+    },
+    {
+      spec: { id: "figma", label: "Figma", svg: SVG_FIGMA, color: "#a259ff" }
+    },
+    {
+      spec: { id: "spotify", label: "Spotify", svg: SVG_SPOTIFY, color: "#1db954" }
+    },
+    {
+      spec: { id: "whatsapp", label: "WhatsApp", svg: SVG_WHATSAPP, color: "#25d366" }
+    }
+  ];
+  var EXACT_LOOKUP = /* @__PURE__ */ new Map();
+  var BUILTIN_NAME_LIST = [];
+  for (const entry of KNOWN_ENTRIES) {
+    const canonical = entry.spec.label;
+    BUILTIN_NAME_LIST.push(canonical);
+    EXACT_LOOKUP.set(canonical.toLowerCase(), entry.spec);
+    for (const alias of entry.aliases ?? []) {
+      BUILTIN_NAME_LIST.push(alias);
+      EXACT_LOOKUP.set(alias.toLowerCase(), entry.spec);
+    }
+  }
+  var BUILTIN_CONNECTOR_NAMES = Object.freeze(BUILTIN_NAME_LIST);
+  var BUILTIN_GOOGLE_RECOMMENDED_NAMES = Object.freeze([
+    "Google Chat",
+    "Google 聊天",
+    "Google 對話",
+    "Google Slides",
+    "Google 幻灯片",
+    "Google 簡報",
+    "Google Docs",
+    "Google 文档",
+    "Google 文件",
+    "Google Sheets",
+    "Google 表格",
+    "Google 試算表",
+    "Google Drive",
+    "Google 云端硬盘",
+    "Google 雲端硬碟",
+    "Gmail",
+    "Google Mail",
+    "Google Calendar",
+    "Google 日历",
+    "Google 日曆",
+    "Google Keep",
+    "Google Tasks",
+    "Google Photos",
+    "Google 相册",
+    "Google 相簿",
+    "Google Maps",
+    "Google 地图",
+    "Google 地圖",
+    "Google Flights",
+    "Google 机票",
+    "Google 航班",
+    "Google Hotels",
+    "Google 酒店",
+    "Google 飯店",
+    "Google Workspace",
+    "Google Meet",
+    "Google Forms",
+    "Google 表单",
+    "Google 表單",
+    "Google Sites",
+    "Google 协作平台",
+    "Google 協作平台",
+    "Google Contacts",
+    "Google 通讯录",
+    "Google 聯絡人",
+    "Google Translate",
+    "Google 翻译",
+    "Google 翻譯",
+    "Google Scholar",
+    "Google 学术搜索",
+    "Google 學術搜尋",
+    "Google Finance",
+    "Google 财经",
+    "Google 財經",
+    "Google Shopping",
+    "Google 购物",
+    "Google 購物",
+    "Google News",
+    "Google 新闻",
+    "Google 新聞",
+    "Google Earth",
+    "Google 地球",
+    "Google Voice",
+    "Google One",
+    "Google Play",
+    "Google Store",
+    "YouTube",
+    "YouTube Music",
+    "YT Music",
+    "Gemini Notebook",
+    "NotebookLM",
+    "Verify AI",
+    "SynthID"
+  ]);
+  var RECOMMENDED_GOOGLE_KEY_SET = new Set(
+    BUILTIN_GOOGLE_RECOMMENDED_NAMES.map((n2) => n2.replace(/\s+/g, " ").trim().toLowerCase())
+  );
+  function isRecommendedGoogleConnector(rawName) {
+    const clean = String(rawName ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim().toLowerCase();
+    if (!clean) return false;
+    return RECOMMENDED_GOOGLE_KEY_SET.has(clean);
+  }
+  var HEURISTIC_RULES = [
+    { id: "heuristic-laptop", pattern: /\bmacbook\b/i, svg: SVG_LAPTOP, color: "#0284c7" },
+    {
+      id: "heuristic-desktop",
+      pattern: /\b(?:rdc|desktop|mac|remote|vnc|ssh|host|pc|mini)\b/i,
+      svg: SVG_MONITOR,
+      color: "#0ea5e9"
+    },
+    {
+      id: "heuristic-code",
+      pattern: /\b(?:codex|code|dev|terminal|cli|git|repo|cursor|vscode|ide)\b/i,
+      svg: SVG_TERMINAL,
+      color: "#6366f1"
+    },
+    { id: "heuristic-mail", pattern: /\b(?:mail|email|inbox|outlook)\b/i, svg: SVG_MAIL, color: "#ea4335" },
+    { id: "heuristic-drive", pattern: /\b(?:drive|folder|storage|dropbox|box)\b/i, svg: SVG_FOLDER, color: "#1a73e8" },
+    { id: "heuristic-doc", pattern: /\b(?:doc|docs|document|wiki|page|confluence)\b/i, svg: SVG_DOC, color: "#4285f4" },
+    { id: "heuristic-calendar", pattern: /\b(?:calendar|schedule|cal|meeting)\b/i, svg: SVG_CALENDAR, color: "#1a73e8" },
+    { id: "heuristic-map", pattern: /\b(?:map|maps|location|place|nav)\b/i, svg: SVG_MAP_PIN, color: "#34a853" },
+    { id: "heuristic-music", pattern: /\b(?:music|audio|song|podcast|sound)\b/i, svg: SVG_MUSIC, color: "#e11d48" },
+    { id: "heuristic-youtube", pattern: /\b(?:youtube|video|stream|tube)\b/i, svg: SVG_YOUTUBE, color: "#ff0000" },
+    { id: "heuristic-flight", pattern: /\b(?:flight|flights|airline|airport)\b/i, svg: SVG_PLANE, color: "#0284c7" },
+    { id: "heuristic-hotel", pattern: /\b(?:hotel|hotels|lodging|stay|airbnb)\b/i, svg: SVG_HOTEL, color: "#0b8043" },
+    { id: "heuristic-task", pattern: /\b(?:task|tasks|todo|jira|issue)\b/i, svg: SVG_TASKS, color: "#1a73e8" },
+    { id: "heuristic-note", pattern: /\b(?:note|notes|keep|memo|obsidian)\b/i, svg: SVG_KEEP, color: "#f59e0b" },
+    {
+      id: "heuristic-chat",
+      pattern: /\b(?:chat|message|messages|discord|telegram|teams|wechat)\b/i,
+      svg: SVG_WHATSAPP,
+      color: "#10b981"
+    }
+  ];
+  function normalizeConnectorName(raw2) {
+    return String(raw2 ?? "").replace(/^@+/, "").replace(/\s+/g, " ").trim();
+  }
+  function getConnectorIcon(rawName) {
+    const clean = normalizeConnectorName(rawName);
+    const key = clean.toLowerCase();
+    const exact = EXACT_LOOKUP.get(key);
+    if (exact) {
+      return {
+        ...exact,
+        label: clean || exact.label
+      };
+    }
+    for (const rule of HEURISTIC_RULES) {
+      if (rule.pattern.test(clean)) {
+        return {
+          id: rule.id,
+          label: clean || "Connector",
+          svg: rule.svg,
+          color: rule.color
+        };
+      }
+    }
+    return {
+      id: "fallback-plug",
+      label: clean || "Connector",
+      svg: SVG_PLUG,
+      color: "#8ab4f8"
+    };
+  }
+  var EMAIL_LOCAL_CHAR_RE = /[A-Za-z0-9._%+-]/;
+  var IDENT_CONTINUE_RE = /[A-Za-z0-9_]/;
+  var DOMAIN_CHAR_RE = /[A-Za-z0-9-]/;
+  function tokenizeConnectorMentions(text, knownNames) {
+    if (!text) return [];
+    if (!text.includes("@") || !knownNames.length) {
+      return [{ type: "text", text }];
+    }
+    const seen = /* @__PURE__ */ new Set();
+    const candidates2 = [];
+    for (const raw2 of knownNames) {
+      const clean = normalizeConnectorName(raw2);
+      if (!clean) continue;
+      const lower = clean.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      candidates2.push({ lower, len: lower.length });
+    }
+    if (!candidates2.length) return [{ type: "text", text }];
+    candidates2.sort((a3, b3) => b3.len - a3.len);
+    const lowerText = text.toLowerCase();
+    const segments = [];
+    let cursor = 0;
+    let searchFrom = 0;
+    while (searchFrom < text.length) {
+      const atIdx = text.indexOf("@", searchFrom);
+      if (atIdx === -1) break;
+      if (atIdx > 0 && EMAIL_LOCAL_CHAR_RE.test(text[atIdx - 1])) {
+        searchFrom = atIdx + 1;
+        continue;
+      }
+      const afterAt = atIdx + 1;
+      let matchedLen = 0;
+      for (const cand of candidates2) {
+        const endIdx = afterAt + cand.len;
+        if (endIdx > text.length) continue;
+        if (lowerText.slice(afterAt, endIdx) !== cand.lower) continue;
+        const nextChar = endIdx < text.length ? text[endIdx] : "";
+        if (nextChar) {
+          if (IDENT_CONTINUE_RE.test(nextChar)) continue;
+          if (nextChar === "." && endIdx + 1 < text.length && DOMAIN_CHAR_RE.test(text[endIdx + 1])) {
+            continue;
+          }
+        }
+        matchedLen = cand.len;
+        break;
+      }
+      if (matchedLen > 0) {
+        if (atIdx > cursor) {
+          segments.push({ type: "text", text: text.slice(cursor, atIdx) });
+        }
+        const raw2 = text.slice(atIdx, afterAt + matchedLen);
+        const name = text.slice(afterAt, afterAt + matchedLen);
+        segments.push({ type: "mention", raw: raw2, name });
+        cursor = afterAt + matchedLen;
+        searchFrom = cursor;
+      } else {
+        searchFrom = atIdx + 1;
+      }
+    }
+    if (cursor < text.length) {
+      segments.push({ type: "text", text: text.slice(cursor) });
+    }
+    return segments;
+  }
+  function isInsideUnsafeAncestor(node) {
+    if (!node) return false;
+    const el = node.nodeType === 1 ? node : node.parentElement ?? null;
+    if (!el || typeof el.closest !== "function") return false;
+    return Boolean(el.closest(UNSAFE_ANCESTOR_SELECTOR));
+  }
+  function lookupNormalizedRecord(map, strippedKey, rawKey) {
+    if (!map) return null;
+    if (strippedKey && Object.prototype.hasOwnProperty.call(map, strippedKey)) {
+      return map[strippedKey] ?? null;
+    }
+    if (rawKey && Object.prototype.hasOwnProperty.call(map, rawKey)) {
+      return map[rawKey] ?? null;
+    }
+    for (const [k4, v3] of Object.entries(map)) {
+      const nk = normalizeMentionKey(k4.replace(/^@+/, ""));
+      if (nk && (nk === strippedKey || nk === rawKey)) return v3 ?? null;
+    }
+    return null;
+  }
+  function resolveConnectorIcon(rawName, lookup = {}) {
+    const clean = normalizeConnectorName(rawName);
+    const strippedKey = normalizeMentionKey(clean);
+    const rawKey = normalizeMentionKey(String(rawName ?? ""));
+    const isDark = Boolean(lookup.isDark);
+    const fallbackSpec = getConnectorIcon(clean || rawName);
+    let custom = null;
+    if (typeof lookup.getCustomIcon === "function") {
+      custom = lookup.getCustomIcon(clean) ?? (rawName !== clean ? lookup.getCustomIcon(rawName) ?? null : null);
+    }
+    if (!custom && lookup.customIcons) {
+      custom = lookupNormalizedRecord(lookup.customIcons, strippedKey, rawKey);
+    }
+    if (custom) {
+      if (custom.kind === "url") {
+        const safeDark = typeof custom.darkValue === "string" ? sanitizeIconUrl(custom.darkValue) : null;
+        const safeLight = typeof custom.value === "string" ? sanitizeIconUrl(custom.value) : null;
+        if (isDark && safeDark) {
+          return {
+            source: "custom",
+            kind: "url",
+            url: safeDark,
+            adaptive: false,
+            color: fallbackSpec.color
+          };
+        }
+        if (safeLight) {
+          return {
+            source: "custom",
+            kind: "url",
+            url: safeLight,
+            adaptive: Boolean(isDark && !safeDark && custom.adaptive),
+            color: fallbackSpec.color
+          };
+        }
+        if (safeDark) {
+          return {
+            source: "custom",
+            kind: "url",
+            url: safeDark,
+            adaptive: false,
+            color: fallbackSpec.color
+          };
+        }
+      } else if (custom.kind === "emoji") {
+        const emoji = String(custom.value ?? "").trim();
+        if (emoji) {
+          return {
+            source: "custom",
+            kind: "emoji",
+            emoji,
+            color: fallbackSpec.color
+          };
+        }
+      } else if (custom.kind === "preset") {
+        const preset = getIconPreset(custom.id);
+        if (preset) {
+          return {
+            source: "custom",
+            kind: "preset",
+            presetId: preset.id,
+            paths: preset.paths,
+            color: custom.color || preset.defaultColor
+          };
+        }
+      }
+    }
+    let rawNative = null;
+    if (typeof lookup.getNativeIconUrl === "function") {
+      rawNative = lookup.getNativeIconUrl(clean) ?? (rawName !== clean ? lookup.getNativeIconUrl(rawName) ?? null : null);
+    }
+    if (!rawNative && lookup.nativeIcons) {
+      rawNative = lookupNormalizedRecord(lookup.nativeIcons, strippedKey, rawKey);
+    }
+    const safeNative = rawNative ? sanitizeIconUrl(rawNative) : null;
+    if (safeNative) {
+      return {
+        source: "native",
+        kind: "url",
+        url: safeNative,
+        adaptive: false,
+        color: fallbackSpec.color
+      };
+    }
+    return {
+      source: "builtin",
+      kind: "svg",
+      spec: fallbackSpec,
+      color: fallbackSpec.color
+    };
+  }
+
+  var SVG_NS2 = "http://www.w3.org/2000/svg";
+  function buildSvgFromMarkup(markup) {
+    const root2 = document.createElementNS(SVG_NS2, "svg");
+    const openTagMatch = markup.match(/^<svg\b([^>]*)>/i);
+    if (openTagMatch) {
+      for (const attr of openTagMatch[1].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
+        if (attr[1] !== "xmlns") root2.setAttribute(attr[1], attr[2]);
+      }
+    }
+    const inner = markup.replace(/^<svg\b[^>]*>/i, "").replace(/<\/svg>\s*$/i, "");
+    for (const tagMatch of inner.matchAll(/<([a-zA-Z]+)\b([^>]*)\/?>/g)) {
+      const child = document.createElementNS(SVG_NS2, tagMatch[1]);
+      for (const attr of tagMatch[2].matchAll(/([a-zA-Z0-9:-]+)="([^"]*)"/g)) {
+        child.setAttribute(attr[1], attr[2]);
+      }
+      root2.appendChild(child);
+    }
+    return root2;
+  }
+  function renderResolvedConnectorIcon(resolved, options = {}) {
+    const size = options.size ?? 16;
+    const adaptiveClass = options.adaptiveClass ?? "ggpp-ci-icon-adaptive";
+    if (resolved.kind === "url") {
+      return h4("img", {
+        src: resolved.url,
+        alt: "",
+        referrerpolicy: "no-referrer",
+        class: resolved.adaptive ? adaptiveClass : void 0,
+        style: {
+          width: `${size}px`,
+          height: `${size}px`,
+          objectFit: "contain",
+          display: "block",
+          borderRadius: "3px"
+        }
+      });
+    }
+    if (resolved.kind === "emoji") {
+      return h4(
+        "span",
+        {
+          class: "ggpp-ci-emoji",
+          style: {
+            fontSize: `${Math.max(12, size - 2)}px`,
+            lineHeight: "1",
+            display: "inline-flex",
+            alignItems: "center",
+            justifyContent: "center",
+            width: `${size}px`,
+            height: `${size}px`
+          }
+        },
+        resolved.emoji
+      );
+    }
+    if (resolved.kind === "preset") {
+      const svg4 = icon([...resolved.paths], size);
+      svg4.style.color = resolved.color;
+      svg4.style.width = `${size}px`;
+      svg4.style.height = `${size}px`;
+      svg4.style.display = "block";
+      return svg4;
+    }
+    const svg3 = buildSvgFromMarkup(resolved.spec.svg);
+    svg3.setAttribute("width", String(size));
+    svg3.setAttribute("height", String(size));
+    svg3.style.width = `${size}px`;
+    svg3.style.height = `${size}px`;
+    svg3.style.display = "block";
+    svg3.style.color = resolved.spec.color;
+    return svg3;
+  }
+  function extractNativeConnectorIconsFromDom(root2 = document) {
+    if (!root2 || typeof root2.querySelectorAll !== "function") return {};
+    const found = {};
+    const popups = Array.from(root2.querySelectorAll(MENTION_POPUP_SEL));
+    for (const popup of popups) {
+      if (!isMentionPopup(popup, false)) continue;
+      const sections = collectPopupSections(popup);
+      for (const sec of sections) {
+        for (const item of sec.items) {
+          if (item.fixedFooter || !item.label) continue;
+          const slot = findItemIconSlot(item.el);
+          const img = slot?.tagName?.toLowerCase() === "img" ? slot : slot?.querySelector("img:not(.ggpp-bm-icon):not([data-ggpp-own])") ?? null;
+          if (!img || img.closest(".ggpp-bm-icon")) continue;
+          if (img.complete && img.naturalWidth === 0) continue;
+          const safe2 = sanitizeIconUrl(img.getAttribute("src") ?? img.src ?? "");
+          const key = normalizeMentionKey(item.label.replace(/^@+/, ""));
+          if (key && safe2) found[key] = safe2;
+        }
+      }
+    }
+    return found;
+  }
+
+  var NATIVE_QUOTE_SEL = [
+    "[data-testid='composer-quote-banner']",
+    "[data-test-id='composer-quote-banner']",
+    "quoted-text",
+    "selection-quote",
+    "reply-preview",
+    "[data-test-id*='quote' i]",
+    "[data-testid*='quote' i]",
+    "[class*='quoted-text' i]",
+    "[class*='quote-container' i]",
+    "[class*='quote-preview' i]",
+    "[class*='quote-bar' i]",
+    "[class*='quote-chip' i]",
+    "[class*='quote-pill' i]",
+    "[class*='quoted-reply' i]",
+    "[class*='selection-quote' i]",
+    "[class*='reply-context' i]",
+    "[class*='reply-preview' i]",
+    "[class*='reply-bar' i]",
+    "[aria-label*='quote' i]",
+    "[aria-label*='引用']",
+    "[class*='quote' i]"
+  ].join(", ");
+  var EXPLICIT_DISMISS_BTN_SEL = [
+    "[data-testid='composer-quote-banner-dismiss']",
+    "[data-test-id='composer-quote-banner-dismiss']",
+    "button[data-testid*='quote'][data-testid*='dismiss']",
+    "button[data-test-id*='quote'][data-test-id*='dismiss']"
+  ].join(", ");
+  var QUOTE_ICON_SEL = [
+    "[fonticon='subdirectory_arrow_right']",
+    "[data-mat-icon-name='subdirectory_arrow_right']",
+    "[fonticon='format_quote']",
+    "[data-mat-icon-name='format_quote']",
+    "mat-icon",
+    "gem-icon",
+    ".lumi-symbols",
+    ".google-symbols",
+    ".material-icons",
+    ".material-symbols-outlined",
+    ".material-symbols-rounded",
+    "span[aria-hidden='true']"
+  ].join(", ");
+  var IGNORED_ANCESTOR_SEL = [
+    "[data-ggpp-silent-mask]",
+    "[data-ggpp-own]",
+    "rich-textarea",
+    ".ql-editor",
+    "[data-lexical-editor='true']",
+    "[data-test-id='prompt-input']",
+    "[data-testid='prompt-input']",
+    ".ggpp-q",
+    ".ggpp-q-slot",
+    ".ggpp-chatbar",
+    ".ggpp-ms",
+    "#ggpp-layer",
+    ".leading-actions-wrapper",
+    ".trailing-actions-wrapper",
+    "user-query",
+    "[data-test-id='user-query']",
+    "[data-testid='user-query']",
+    "[data-testid='user-submitted-quote']",
+    "[data-testid='user-submitted-quotes']",
+    "model-response",
+    "[data-test-id='model-response']",
+    "[data-testid='model-response']",
+    "message-content",
+    "[data-model-response-turn-id]",
+    "[data-chat-scrollport]",
+    "chat-history",
+    "infinite-scroller"
+  ].join(", ");
+  var CHROME_REMOVE_SEL = [
+    "mat-icon",
+    "gem-icon",
+    "svg",
+    "button",
+    "[role='button']",
+    "[aria-hidden='true']",
+    ".lumi-symbols",
+    ".google-symbols",
+    ".material-icons",
+    ".material-symbols-outlined",
+    ".material-symbols-rounded",
+    "[fonticon]",
+    "[data-mat-icon-name]"
+  ].join(", ");
+  var EDITOR_WRAPPER_SEL = "rich-textarea, .ql-editor, input-area-v2, [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input']";
+  var TOP_LEVEL_TAGS = /* @__PURE__ */ new Set(["BODY", "HTML", "MAIN", "APP-ROOT"]);
+  var QUOTE_ICON_RE = /^(?:subdirectory_arrow_right|format_quote|reply)$/i;
+  var CLOSE_LIGATURE_RE = /^(?:close|clear|cancel)$/i;
+  var DISMISS_LABEL_RE = /remove|delete|cancel|close|clear|dismiss|×|✕|✖|移除|删除|刪除|取消|关闭|關閉/i;
+  var NON_DISMISS_ACTION_RE = /\b(?:send|submit|steer|dictate|mic|microphone|upload|attach|plus|menu)\b|发送|傳送|提交|語音|语音|開啟輸入選單|打开输入菜单/i;
+  function cleanNativeQuoteText(raw2) {
+    const normalized = raw2.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/\b(?:subdirectory_arrow_right|format_quote|close|clear|cancel)\b/gi, "");
+    const lines = normalized.split("\n").map((line) => line.replace(/[ \t]+/g, " ").trim());
+    let start = 0;
+    while (start < lines.length && !lines[start]) start++;
+    let end = lines.length;
+    while (end > start && !lines[end - 1]) end--;
+    const out = [];
+    for (let i3 = start; i3 < end; i3++) {
+      let line = lines[i3];
+      if (out.length === 0) line = line.replace(/^[↳↪]\s*/, "").trim();
+      if (!line) {
+        if (out.length > 0 && out[out.length - 1] !== "") out.push("");
+      } else {
+        out.push(line);
+      }
+    }
+    while (out.length > 0 && out[out.length - 1] === "") out.pop();
+    return out.join("\n").trim();
+  }
+  function isVisuallyHiddenStyle(el) {
+    const htmlEl = el;
+    if (htmlEl.hidden === true) return true;
+    if (htmlEl.style?.display === "none" || htmlEl.style?.visibility === "hidden") return true;
+    return false;
+  }
+  function isHiddenEl(el) {
+    if (isVisuallyHiddenStyle(el)) return true;
+    if (el.getAttribute?.("aria-hidden") === "true") return true;
+    return false;
+  }
+  var COMPOSER_SHELL_TAGS = /* @__PURE__ */ new Set(["BODY", "HTML", "MAIN", "APP-ROOT", "INPUT-CONTAINER", "INPUT-AREA-V2", "FORM"]);
+  function isOwnGgppWidgetAncestor(el) {
+    let cur = el;
+    while (cur) {
+      const tag = (cur.tagName ?? "").toUpperCase();
+      if (COMPOSER_SHELL_TAGS.has(tag) || cur.hasAttribute?.("data-chat-composer-dock")) {
+        return false;
+      }
+      const cls = typeof cur.className === "string" ? cur.className : "";
+      if (/\bggpp-/.test(cls) && !/\b(?:input-area|text-input-field)\b/.test(cls)) {
+        return true;
+      }
+      cur = cur.parentElement ?? null;
+    }
+    return false;
+  }
+  function isIgnored(el) {
+    if (isHiddenEl(el)) return true;
+    if (isOwnGgppWidgetAncestor(el)) return true;
+    if (el.closest?.(IGNORED_ANCESTOR_SEL)) return true;
+    return false;
+  }
+  function isIconIgnored(el) {
+    if (isVisuallyHiddenStyle(el)) return true;
+    if (isOwnGgppWidgetAncestor(el)) return true;
+    if (el.closest?.(IGNORED_ANCESTOR_SEL)) return true;
+    return false;
+  }
+  function isStandaloneControl(el) {
+    const tag = (el.tagName ?? "").toUpperCase();
+    if (tag === "BUTTON" || tag === "INPUT" || tag === "TEXTAREA" || tag === "SVG") return true;
+    if (el.getAttribute?.("role") === "button") return true;
+    if (el.closest?.("button, [role='button']")) return true;
+    return false;
+  }
+  function isQuoteIcon(el) {
+    const fonticon = (el.getAttribute?.("fonticon") ?? "").trim();
+    const matName = (el.getAttribute?.("data-mat-icon-name") ?? "").trim();
+    if (QUOTE_ICON_RE.test(fonticon) || QUOTE_ICON_RE.test(matName)) return true;
+    const text = (el.textContent ?? "").trim();
+    return QUOTE_ICON_RE.test(text);
+  }
+  function extractCleanTextFromEl(el) {
+    if (typeof el.cloneNode === "function") {
+      const clone3 = el.cloneNode(true);
+      clone3.querySelectorAll?.(CHROME_REMOVE_SEL).forEach((n2) => n2.remove?.());
+      const cleaned = cleanNativeQuoteText(clone3.textContent ?? "");
+      if (cleaned) return cleaned;
+    }
+    return cleanNativeQuoteText(el.textContent ?? "");
+  }
+  function queryAllMatches(root2, selector) {
+    const out = [];
+    const seen = /* @__PURE__ */ new Set();
+    const add = (el) => {
+      if (!el || seen.has(el)) return;
+      seen.add(el);
+      out.push(el);
+    };
+    if (typeof root2.matches === "function") {
+      try {
+        if (root2.matches(selector)) add(root2);
+      } catch {
+      }
+    }
+    const list2 = root2.querySelectorAll?.(selector);
+    if (list2) {
+      for (const el of Array.from(list2)) add(el);
+    }
+    if (!out.length) {
+      const single = root2.querySelector?.(selector);
+      if (single) add(single);
+    }
+    return out;
+  }
+  function collectSearchRoots(composer) {
+    const roots = [];
+    const seen = /* @__PURE__ */ new Set();
+    const add = (el) => {
+      if (!el || seen.has(el)) return;
+      seen.add(el);
+      roots.push(el);
+    };
+    add(composer);
+    const inputContainer = composer.closest?.("input-container, [data-chat-composer-dock]");
+    if (inputContainer) add(inputContainer);
+    const anchor = inputContainer ?? composer;
+    let prev = anchor.previousElementSibling;
+    for (let i3 = 0; prev && i3 < 2; i3++, prev = prev.previousElementSibling) {
+      if (!isIgnored(prev) && !prev.querySelector?.("user-query, model-response, [data-test-id='user-query'], [data-test-id='model-response'], chat-history, infinite-scroller, [data-chat-scrollport]")) {
+        add(prev);
+      }
+    }
+    const parent = anchor.parentElement;
+    if (parent && !TOP_LEVEL_TAGS.has((parent.tagName ?? "").toUpperCase()) && !parent.closest?.("chat-history, infinite-scroller")) {
+      add(parent);
+    }
+    return roots;
+  }
+  function findQuoteInRoot(root2) {
+    for (const cand of queryAllMatches(root2, NATIVE_QUOTE_SEL)) {
+      if (isIgnored(cand) || isStandaloneControl(cand)) continue;
+      if (cand.querySelector?.(EDITOR_WRAPPER_SEL)) continue;
+      if (extractCleanTextFromEl(cand)) return cand;
+    }
+    for (const ic of queryAllMatches(root2, QUOTE_ICON_SEL)) {
+      if (!isQuoteIcon(ic) || isIconIgnored(ic) || ic.closest?.("button, [role='button']")) continue;
+      let host2 = ic.parentElement;
+      for (let depth = 0; host2 && host2 !== root2 && depth < 6; depth++, host2 = host2.parentElement) {
+        if (isIgnored(host2) || host2.querySelector?.(EDITOR_WRAPPER_SEL)) break;
+        if (extractCleanTextFromEl(host2)) return host2;
+      }
+      if (host2 === root2 && !isIgnored(root2) && !root2.querySelector?.(EDITOR_WRAPPER_SEL) && extractCleanTextFromEl(root2)) {
+        return root2;
+      }
+    }
+    return null;
+  }
+  function findComposerNativeQuoteEl(composer) {
+    if (!composer) return null;
+    for (const root2 of collectSearchRoots(composer)) {
+      const found = findQuoteInRoot(root2);
+      if (found) return found;
+    }
+    return null;
+  }
+  function readComposerNativeQuote(composer) {
+    const el = findComposerNativeQuoteEl(composer);
+    if (!el) return "";
+    return extractCleanTextFromEl(el);
+  }
+  function hasCloseGlyphSpan(btn) {
+    const spans = btn.querySelectorAll?.("span, mat-icon, gem-icon, i") ?? [];
+    for (const s3 of Array.from(spans)) {
+      const childrenLen = s3.children?.length ?? 0;
+      if (childrenLen === 0 && CLOSE_LIGATURE_RE.test((s3.textContent ?? "").trim())) {
+        return true;
+      }
+    }
+    return false;
+  }
+  function findDismissButton(container3, opts) {
+    try {
+      const explicit2 = container3.querySelector?.(EXPLICIT_DISMISS_BTN_SEL);
+      if (explicit2 && !isHiddenEl(explicit2)) return explicit2;
+    } catch {
+    }
+    const btns = container3.querySelectorAll?.("button, [role='button']") ?? [];
+    let unlabeledFallback = null;
+    for (const b3 of Array.from(btns)) {
+      if (isHiddenEl(b3)) continue;
+      if (isOwnGgppWidgetAncestor(b3) || b3.closest?.(IGNORED_ANCESTOR_SEL)) continue;
+      const testId = `${b3.getAttribute?.("data-testid") ?? ""} ${b3.getAttribute?.("data-test-id") ?? ""}`.toLowerCase();
+      if (testId.includes("quote") && testId.includes("dismiss")) return b3;
+      const label = [
+        b3.getAttribute?.("aria-label") ?? "",
+        b3.getAttribute?.("title") ?? "",
+        b3.title ?? "",
+        b3.textContent ?? "",
+        b3.getAttribute?.("fonticon") ?? "",
+        b3.getAttribute?.("data-mat-icon-name") ?? ""
+      ].join(" ").toLowerCase();
+      if (NON_DISMISS_ACTION_RE.test(label) && !DISMISS_LABEL_RE.test(label)) continue;
+      const hasCloseIcon = hasCloseGlyphSpan(b3) || !!b3.querySelector?.(
+        "[fonticon='close'], [data-mat-icon-name='close'], [fonticon='clear'], [data-mat-icon-name='clear'], [fonticon='cancel'], [data-mat-icon-name='cancel']"
+      );
+      if (hasCloseIcon || DISMISS_LABEL_RE.test(label)) {
+        return b3;
+      }
+      if (!opts?.requireExplicitOrLabel && !unlabeledFallback && !label.trim()) {
+        unlabeledFallback = b3;
+      }
+    }
+    return unlabeledFallback;
+  }
+  function clearComposerNativeQuote(composer) {
+    if (!composer) return false;
+    for (const root2 of collectSearchRoots(composer)) {
+      try {
+        const explicit2 = root2.querySelector?.(EXPLICIT_DISMISS_BTN_SEL);
+        if (explicit2 && !isHiddenEl(explicit2) && !isOwnGgppWidgetAncestor(explicit2) && !explicit2.closest?.(IGNORED_ANCESTOR_SEL)) {
+          explicit2.click();
+          return true;
+        }
+      } catch {
+      }
+    }
+    const el = findComposerNativeQuoteEl(composer);
+    if (!el) return false;
+    const directBtn = findDismissButton(el);
+    if (directBtn) {
+      directBtn.click();
+      return true;
+    }
+    let parent = el.parentElement;
+    for (let depth = 0; parent && depth < 3; depth++, parent = parent.parentElement) {
+      if (parent === composer || (parent.tagName ?? "").toUpperCase() === "INPUT-CONTAINER") break;
+      if (isIgnored(parent)) break;
+      const sharesEditor = !!parent.querySelector?.(EDITOR_WRAPPER_SEL);
+      const siblingBtn = findDismissButton(parent, { requireExplicitOrLabel: sharesEditor });
+      if (siblingBtn) {
+        siblingBtn.click();
+        return true;
+      }
+      if (sharesEditor) break;
+    }
+    return false;
+  }
+  function unwrapDomNode(el) {
+    if (!el) return null;
+    try {
+      return el.wrappedJSObject ?? el;
+    } catch {
+      return el;
+    }
+  }
+  function getReactFiberFromNode(el) {
+    const raw2 = unwrapDomNode(el);
+    if (!raw2 || typeof raw2 !== "object") return null;
+    try {
+      for (const k4 of Object.keys(raw2)) {
+        if (k4.startsWith("__reactFiber$")) return raw2[k4];
+      }
+    } catch {
+    }
+    return null;
+  }
+  function sanitizeQuoteRecord(raw2) {
+    if (!raw2 || typeof raw2 !== "object") return null;
+    const r3 = raw2;
+    const text = typeof r3.quotedText === "string" ? r3.quotedText.trim() : "";
+    if (!text) return null;
+    const optStr = (v3, trim = false) => {
+      if (typeof v3 !== "string") return void 0;
+      const s3 = trim ? v3.trim() : v3;
+      return s3.length > 0 ? s3 : void 0;
+    };
+    const prefixContext = optStr(r3.prefixContext, false);
+    const suffixContext = optStr(r3.suffixContext, false);
+    const requestId = optStr(r3.requestId, true);
+    const conversationId = optStr(r3.conversationId, true);
+    const targetBubbleId = optStr(r3.targetBubbleId, true);
+    return {
+      quotedText: text,
+      ...prefixContext ? { prefixContext } : {},
+      ...suffixContext ? { suffixContext } : {},
+      ...requestId ? { requestId } : {},
+      ...conversationId ? { conversationId } : {},
+      ...targetBubbleId ? { targetBubbleId } : {},
+      ...r3.allowMultiple === true ? { allowMultiple: true } : {}
+    };
+  }
+  function readComposerNativeQuotePayloads(composer) {
+    if (!composer) return [];
+    const collected = [];
+    const pushUnique = (cand) => {
+      const clean = sanitizeQuoteRecord(cand);
+      if (!clean) return;
+      const exists = collected.some(
+        (q4) => q4.quotedText === clean.quotedText && (q4.requestId ?? "") === (clean.requestId ?? "") && (q4.conversationId ?? "") === (clean.conversationId ?? "")
+      );
+      if (!exists && collected.length < 5) collected.push(clean);
+    };
+    const roots = collectSearchRoots(composer);
+    const fiberSeeds = [];
+    for (const r3 of roots) {
+      try {
+        const banners = r3.querySelectorAll?.("[data-testid='composer-quote-banner'], [data-test-id='composer-quote-banner']") ?? [];
+        for (const b3 of Array.from(banners)) {
+          if (!isHiddenEl(b3) && !isOwnGgppWidgetAncestor(b3) && !b3.closest?.(IGNORED_ANCESTOR_SEL)) {
+            fiberSeeds.push(b3);
+          }
+        }
+        const ed = r3.querySelector?.("[data-lexical-editor='true'], form");
+        if (ed) fiberSeeds.push(ed);
+      } catch {
+      }
+      fiberSeeds.push(r3);
+    }
+    for (const seed of fiberSeeds) {
+      let f3 = getReactFiberFromNode(seed);
+      let step2 = 0;
+      while (f3 && step2 < 75) {
+        try {
+          const props = f3.memoizedProps;
+          if (props && typeof props === "object") {
+            const ctxArr = props.highlightToAskContext?.quotedContexts;
+            if (Array.isArray(ctxArr) && ctxArr.length > 0) {
+              for (const item of ctxArr) pushUnique(item);
+              if (collected.length > 0) return collected;
+            }
+            if (Array.isArray(props.quotes) && props.quotes.length > 0) {
+              for (const item of props.quotes) pushUnique(item);
+              if (collected.length > 0) return collected;
+            }
+            if (props.quote && typeof props.quote === "object") {
+              pushUnique(props.quote);
+            }
+          }
+        } catch {
+        }
+        f3 = f3.return;
+        step2++;
+      }
+      if (collected.length > 0) return collected;
+    }
+    const domText = readComposerNativeQuote(composer);
+    return domText ? [{ quotedText: domText }] : [];
+  }
+  function findIslandQuoteSetter(composer) {
+    const doc = composer?.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+    const seeds = [
+      composer?.querySelector?.("[data-lexical-editor='true']"),
+      composer?.closest?.("form") ?? composer?.querySelector?.("form"),
+      composer,
+      doc?.querySelector?.("[data-chat-composer-dock]"),
+      doc?.querySelector?.("[data-chat-island-root], main")
+    ];
+    for (const seed of seeds) {
+      let f3 = getReactFiberFromNode(seed);
+      let step2 = 0;
+      while (f3 && step2 < 95) {
+        try {
+          const props = f3.memoizedProps;
+          const candidates2 = [props?.value, props, props?.ref?.current];
+          for (const obj of candidates2) {
+            if (!obj || typeof obj !== "object") continue;
+            if (typeof obj.quoteIntoComposer === "function") {
+              const target2 = obj;
+              return (p3) => target2.quoteIntoComposer(p3);
+            }
+            if (typeof obj.stageReplyQuote === "function") {
+              const target2 = obj;
+              return (p3) => target2.stageReplyQuote(p3);
+            }
+          }
+        } catch {
+        }
+        f3 = f3.return;
+        step2++;
+      }
+    }
+    return null;
+  }
+  async function restoreComposerNativeQuotes(quotes, composer) {
+    const valid = quotes.map((q4) => sanitizeQuoteRecord(q4)).filter((q4) => q4 !== null);
+    if (!valid.length || !composer) return false;
+    const setter = findIslandQuoteSetter(composer);
+    if (!setter) return false;
+    if (readComposerNativeQuote(composer)) {
+      clearComposerNativeQuote(composer);
+      await new Promise((r3) => setTimeout(r3, 20));
+    }
+    const pageWin = (typeof globalThis.unsafeWindow !== "undefined" ? globalThis.unsafeWindow : null) ?? composer.ownerDocument?.defaultView ?? null;
+    const cloneFn = typeof globalThis.cloneInto === "function" ? globalThis.cloneInto : null;
+    try {
+      const multi = valid.length > 1;
+      for (const q4 of valid) {
+        const arg = multi ? { ...q4, allowMultiple: true } : { ...q4 };
+        const marshaled = cloneFn && pageWin ? cloneFn(arg, pageWin) : arg;
+        setter(marshaled);
+      }
+    } catch {
+      return false;
+    }
+    const deadline = Date.now() + 260;
+    while (Date.now() < deadline) {
+      if (findComposerNativeQuoteEl(composer) || readComposerNativeQuote(composer)) {
+        return true;
+      }
+      await new Promise((r3) => setTimeout(r3, 16));
+    }
+    return Boolean(findComposerNativeQuoteEl(composer) || readComposerNativeQuote(composer));
+  }
+
   function isCollapsedSidenav(nav) {
     if (!nav) return false;
     const attr = nav.getAttribute?.("data-ggpp-sidenav-collapsed");
@@ -12672,6 +12806,7 @@ ${rawText}`;
       dismissPopup();
       break;
     }
+    const hasStagedFiles = composerHasStagedAttachments(editor);
     if (boundCount === targetChips.length && boundCount > 0 && !hadFailedTrigger) {
       dismissPopup();
       if (!preserveExistingChips && bodyToAppend.trim()) {
@@ -12687,7 +12822,7 @@ ${expectedBody2}`) || paraCount >= 2;
         if (!hasBodyAppended() && (!normEditorText(gemini.editorText()).includes(expectedBody2) || rebindLeadingExistingChips)) {
           const suffix = `
 ${bodyToAppend}`;
-          gemini.setEditorText(suffix, true);
+          gemini.setEditorText(suffix, true, hasStagedFiles ? { skipPaste: true } : void 0);
           const okAppend = await waitUntil(hasBodyAppended, 450, 30);
           if (!okAppend && !hasBodyAppended()) {
             gemini.setEditorText(suffix, true, { skipPaste: true });
@@ -12712,7 +12847,7 @@ ${bodyToAppend}`;
     if (!await clearEditor()) {
       await clearEditor();
     }
-    gemini.setEditorText(expanded);
+    gemini.setEditorText(expanded, false, hasStagedFiles ? { skipPaste: true } : void 0);
     const okPaste = await waitUntil(editorMatchesExpanded, 500, 30);
     if (!okPaste && !editorMatchesExpanded()) {
       if (!await clearEditor()) {
@@ -13472,7 +13607,9 @@ ${bodyToAppend}`;
       let userInputSeq = 0;
       function computePendingRewrite() {
         if (paused || bypass || inFlight) return null;
-        if (document.documentElement.dataset.ggppCiSending === "1") return null;
+        if (document.documentElement.dataset.ggppCiSending === "1" || document.documentElement.dataset.ggppRewriting === "1") {
+          return null;
+        }
         const list2 = selectedFor(keyFor2());
         if (!list2.length) return null;
         if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
@@ -13558,13 +13695,13 @@ ${bodyToAppend}`;
             const clicked2 = gemini.send();
             let accepted = false;
             if (clicked2) {
-              const clickAcceptEnd = Date.now() + (isLexical ? 1100 : 650);
+              const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8e3 : isLexical ? 1100 : 650);
               while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
-                await sleep(25);
+                await sleep(30);
               }
               accepted = hasSendBeenAccepted();
             }
-            if (!accepted && isLexical && ed && (!clicked2 || isActionableSendButton(gemini.sendButton()))) {
+            if (!accepted && isLexical && ed && (!clicked2 || !hadAttachmentsBefore && isActionableSendButton(gemini.sendButton()))) {
               ed.focus?.();
               ed.dispatchEvent(
                 new KeyboardEvent("keydown", {
@@ -13576,7 +13713,7 @@ ${bodyToAppend}`;
                   cancelable: true
                 })
               );
-              const enterEnd = Date.now() + 1100;
+              const enterEnd = Date.now() + (hadAttachmentsBefore ? 4e3 : 1100);
               while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
                 await sleep(35);
               }
@@ -13586,7 +13723,7 @@ ${bodyToAppend}`;
             bypass = false;
             const sent = accepted;
             if (!sent) {
-              if (sendSeq === mySeq && keyFor2() === convKey && !hasSendBeenAccepted()) {
+              if (sendSeq === mySeq && keyFor2() === convKey && !hasSendBeenAccepted() && !composerHasPendingAttachmentUpload(gemini.composer())) {
                 if (hasEditorText()) {
                   gemini.setEditorText("");
                   const clearEnd = Date.now() + 500;
@@ -13595,7 +13732,7 @@ ${bodyToAppend}`;
                   }
                 }
                 if (!hasSendBeenAccepted()) {
-                  gemini.setEditorText(rawDraft);
+                  gemini.setEditorText(rawDraft, false, hadAttachmentsBefore ? { skipPaste: true } : void 0);
                   if (isLexical) {
                     const expectedDraft = normEditorText(rawDraft);
                     const restoreEnd = Date.now() + 320;
@@ -13615,9 +13752,26 @@ ${bodyToAppend}`;
                 });
               }
             } else {
-              const acceptEnd = Date.now() + 950;
-              while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) {
+              const acceptEnd = Date.now() + (hadAttachmentsBefore ? 2400 : 950);
+              const hardUploadEnd = Date.now() + 4500;
+              while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments()) || hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer())) {
                 await sleep(25);
+              }
+              let attachmentsClearedOnce = !hadAttachmentsBefore || !hasResidualAttachments();
+              const dismissResidualAttachments = () => {
+                if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                if (attachmentsClearedOnce) return;
+                if (!hasResidualAttachments()) {
+                  attachmentsClearedOnce = true;
+                  return;
+                }
+                if (composerHasPendingAttachmentUpload(gemini.composer())) return;
+                if (clearComposerStagedAttachments(gemini.composer(), gemini.editor())) {
+                  attachmentsClearedOnce = true;
+                }
+              };
+              if (hadAttachmentsBefore) {
+                dismissResidualAttachments();
               }
               if (sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText()) {
                 for (let attempt = 0; attempt < 3 && sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText(); attempt++) {
@@ -13639,11 +13793,11 @@ ${bodyToAppend}`;
               if (hadNativeQuote) {
                 dismissResidualQuote();
               }
-              if (!hasEditorText()) {
+              if (!hasEditorText() && !hasResidualAttachments()) {
                 collapseIslandComposerPill(gemini.editor());
               }
               const collapseEnd = Date.now() + 420;
-              while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+              while (Date.now() < collapseEnd && !hasEditorText() && !hasResidualAttachments() && gemini.isComposerExpandedEmpty?.()) {
                 collapseIslandComposerPill(gemini.editor());
                 await sleep(20);
               }
@@ -13652,11 +13806,24 @@ ${bodyToAppend}`;
               endSilent?.();
               window.setTimeout(() => {
                 if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                if (hadAttachmentsBefore) dismissResidualAttachments();
                 if (hasEditorText()) {
                   gemini.setEditorText("");
                   gemini.blurComposer?.();
                 }
-              }, 220);
+                if (!hasEditorText() && !hasResidualAttachments()) {
+                  collapseIslandComposerPill(gemini.editor());
+                }
+              }, 240);
+              if (hadAttachmentsBefore) {
+                window.setTimeout(() => {
+                  if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                  dismissResidualAttachments();
+                  if (!hasEditorText() && !hasResidualAttachments()) {
+                    collapseIslandComposerPill(gemini.editor());
+                  }
+                }, 680);
+              }
               if (hadNativeQuote) {
                 await sleep(60);
                 dismissResidualQuote();
@@ -13687,16 +13854,35 @@ ${bodyToAppend}`;
         },
         { capture: true, signal: ctx.signal }
       );
+      const bumpUserInputOnComposerAttachment = (e3) => {
+        if (!e3.isTrusted) return;
+        const t3 = eventElement(e3.target);
+        if (t3?.closest?.("#ggpp-layer")) return;
+        if (e3.type === "change") {
+          if (e3.target instanceof HTMLInputElement && e3.target.type === "file" && e3.target.files?.length) {
+            userInputSeq++;
+          }
+          return;
+        }
+        const comp = gemini.composer();
+        if (comp && t3 && !comp.contains(t3) && !comp.contains(document.activeElement)) return;
+        userInputSeq++;
+      };
+      document.addEventListener("paste", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+      document.addEventListener("drop", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+      document.addEventListener("change", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
       const suppressSpeculativeSendPointer = (e3) => {
-        if (!e3.isTrusted || e3.button !== 0 || e3.defaultPrevented) return;
+        if (!e3.isTrusted || e3.defaultPrevented) return;
+        if ("button" in e3 && typeof e3.button === "number" && e3.button !== 0) return;
         const btn = eventElement(e3.target)?.closest?.(gemini.SEL.sendButton);
         if (!btn || !isActionableSendButton(btn)) return;
-        if (!computePendingRewrite()) return;
+        if (!inFlight && document.documentElement.dataset.ggppAcSending !== "1" && !computePendingRewrite()) return;
         e3.stopPropagation();
         e3.stopImmediatePropagation();
       };
-      document.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
-      document.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+      window.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+      window.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+      window.addEventListener("touchstart", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
       document.addEventListener(
         "click",
         (e3) => {
@@ -14348,7 +14534,8 @@ ${bodyToAppend}`;
           const curConvId2 = gemini.route().conversationId;
           const sameChat = sameConversationId(curConvId2, e3.conversationId) || curConvId2 === e3.conversationId || e3.conversationId === null && !!curConvId2 && gemini.qa(gemini.SEL.modelResponse).length <= 2;
           const silentProbe = typeof document !== "undefined" && (Boolean(document.documentElement?.hasAttribute?.("data-ggpp-silent-composer")) || document.documentElement?.getAttribute?.("data-ggpp-rewriting") === "1");
-          const hasUserDraft = !silentProbe && !!gemini.editorText().replace(/\u200b/g, "").trim();
+          const comp = gemini.composer?.() ?? null;
+          const hasUserDraft = !silentProbe && (!!gemini.editorText().replace(/\u200b/g, "").trim() || composerHasStagedAttachments(comp) || composerHasQuoteBanner(comp));
           if (gemini.isGenerating() || !sameChat || hasUserDraft) return;
           const last2 = gemini.qa(gemini.SEL.modelResponse).pop();
           const turn = last2?.closest(gemini.SEL.conversationTurn);
@@ -20381,32 +20568,19 @@ ${body}` : quoted;
         const dock = comp.matches("[data-chat-composer-dock]") ? comp : comp.querySelector("[data-chat-composer-dock]");
         if (!dock) return [];
         const out = [];
-        for (const img of dock.querySelectorAll("img[src^='blob:'], img[src^='data:image/']")) {
-          if (img.closest(".ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], button[aria-label*='Avatar' i]")) {
+        for (const img of dock.querySelectorAll(
+          "[data-testid='attachment-tile'] img, [data-test-id='attachment-tile'] img, img[src^='blob:'], img[src^='data:image/']"
+        )) {
+          if (img.closest(
+            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i], a[href*='SignOutOptions']"
+          )) {
             continue;
           }
           out.push(img);
         }
         return out;
       };
-      const composerHasAttachments = () => {
-        const comp = gemini.composer();
-        if (!comp) return false;
-        if (comp.querySelector("uploader-file-preview, user-query-file-preview, .uploaded-file-preview")) return true;
-        for (const c3 of comp.querySelectorAll(".file-preview-container, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]")) {
-          const tag = (c3.tagName || "").toLowerCase();
-          if (tag === "button" || tag === "input" || c3.getAttribute("role") === "button") continue;
-          if (c3.children.length === 0) continue;
-          const tid = `${c3.getAttribute("data-test-id") ?? ""} ${c3.getAttribute("data-testid") ?? ""}`;
-          if (/attachment/i.test(tid) && !/preview|chip|card|item|list/i.test(tid)) {
-            const onlyAddTrigger = c3.children.length === 1 && c3.firstElementChild?.tagName?.toLowerCase() === "button" && !c3.querySelector("img, video, audio, .file-preview-container, [data-test-id*='preview' i], [data-testid*='preview' i]");
-            if (onlyAddTrigger) continue;
-          }
-          return true;
-        }
-        if (findIslandPreviewImages(comp).length > 0) return true;
-        return false;
-      };
+      const composerHasAttachments = () => composerHasStagedAttachments(gemini.composer());
       const stageFiles = (incoming) => {
         if (!incoming.length) return;
         if (!composerHasAttachments() && stagedFiles.length) stagedFiles = [];
@@ -20469,7 +20643,13 @@ ${body}` : quoted;
           const comp = gemini.composer();
           const t3 = eventElement(e3.target);
           if (!comp || !t3 || !comp.contains(t3)) return;
-          if (t3.closest?.("button") && t3.closest?.(ATTACHMENT_PREVIEW_SEL)) {
+          const btn = t3.closest?.("button");
+          const inAttachmentTileItem = Boolean(
+            btn?.closest?.("li")?.querySelector?.(
+              "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], img[src^='blob:'], img[src^='data:image/']"
+            )
+          );
+          if (btn && (t3.closest?.(ATTACHMENT_PREVIEW_SEL) || inAttachmentTileItem)) {
             setTimeout(() => {
               if (!composerHasAttachments()) stagedFiles = [];
             }, 150);
@@ -20511,60 +20691,10 @@ ${body}` : quoted;
         }
         return recovered;
       }
-      function clearComposerAttachments() {
+      function clearComposerAttachments(preferRemoveButtons = true) {
         const comp = gemini.composer();
         if (!comp) return;
-        const clicked2 = /* @__PURE__ */ new Set();
-        const btns = comp.querySelectorAll(
-          "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button"
-        );
-        const REMOVE_RE = /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉/i;
-        const EXCLUDE_ACTION_RE = /send|submit|dictate|microphone|mic|add|upload|attach|plus|发送|傳送|提交|语音|語音|添加|新增|上传|上傳|附件|開啟輸入選單|打开输入菜单/i;
-        for (const b3 of btns) {
-          if (b3.closest("[data-ggpp-own], .ggpp-chatbar")) continue;
-          if (b3.type === "submit") continue;
-          const bTid = `${b3.getAttribute("data-test-id") ?? ""} ${b3.getAttribute("data-testid") ?? ""}`;
-          const label = `${b3.getAttribute("aria-label") ?? ""} ${b3.title ?? ""} ${b3.textContent ?? ""} ${bTid}`.toLowerCase();
-          if (EXCLUDE_ACTION_RE.test(label)) continue;
-          const inExplicitPreview = Boolean(
-            b3.closest(
-              "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, [data-test-id*='file-preview' i], [data-testid*='file-preview' i]"
-            )
-          );
-          if (REMOVE_RE.test(label) || !label.trim() && inExplicitPreview) {
-            clicked2.add(b3);
-            b3.click();
-          }
-        }
-        for (const img of findIslandPreviewImages(comp)) {
-          let cur = img.parentElement;
-          let depth = 0;
-          while (cur && cur !== comp && depth < 5) {
-            if (cur.matches("[data-chat-composer-dock], form") || cur.querySelector("[data-lexical-editor='true'], rich-textarea")) {
-              break;
-            }
-            let foundInContainer = false;
-            for (const b3 of cur.querySelectorAll("button")) {
-              if (clicked2.has(b3)) continue;
-              if (b3.closest("[data-ggpp-own], .ggpp-chatbar")) continue;
-              if (b3.type === "submit") continue;
-              const label = `${b3.getAttribute("aria-label") ?? ""} ${b3.title ?? ""} ${b3.textContent ?? ""}`.trim();
-              if (!REMOVE_RE.test(label) || EXCLUDE_ACTION_RE.test(label)) continue;
-              clicked2.add(b3);
-              b3.click();
-              foundInContainer = true;
-            }
-            if (foundInContainer) break;
-            cur = cur.parentElement;
-            depth++;
-          }
-        }
-        for (const inp of comp.querySelectorAll('input[type="file"]')) {
-          try {
-            inp.value = "";
-          } catch {
-          }
-        }
+        clearComposerStagedAttachments(comp, gemini.editor(), { preferRemoveButtons });
       }
       async function attachFilesToComposer(files) {
         if (!files.length) return true;
@@ -20701,7 +20831,7 @@ ${body}` : quoted;
               attachments: files.map((f3) => ({ name: f3.name || "attachment", type: f3.type, size: f3.size }))
             }
           ]);
-          clearComposerAttachments();
+          clearComposerAttachments(true);
           if (quote) clearComposerNativeQuote(gemini.composer());
           stagedFiles = [];
           if (opts.openCountdown) {
@@ -20709,6 +20839,9 @@ ${body}` : quoted;
             openCountdownModal(k4, id);
           } else {
             clearComposerAfterEnqueue(true);
+          }
+          if (composerHasAttachments()) {
+            clearComposerAttachments(false);
           }
         })();
       }
@@ -21013,8 +21146,8 @@ ${body}` : quoted;
               isReplying: isReplyingNow()
             });
           };
-          let started = clicked2 && await until(checkAccepted, 1500);
-          if (!started && clicked2 && isLexicalEditor2() && editorHasExpectedText() && (immediate || !isReplyingNow())) {
+          let started = clicked2 && await until(checkAccepted, hadAttachments ? 8e3 : 1500);
+          if (!started && clicked2 && !hadAttachments && isLexicalEditor2() && editorHasExpectedText() && (immediate || !isReplyingNow())) {
             const ed = gemini.editor();
             if (ed) {
               bypassEnterKey = true;
@@ -21029,7 +21162,10 @@ ${body}` : quoted;
             }
           }
           if (!started && clicked2) {
-            started = await until(checkAccepted, 4500);
+            started = await until(checkAccepted, hadAttachments ? 6e3 : 4500);
+          }
+          while (!started && clicked2 && hadAttachments && composerHasPendingAttachmentUpload(gemini.composer())) {
+            started = await until(checkAccepted, 1500);
           }
           const ak = resolveKey(k4);
           if (!started) {
@@ -21052,23 +21188,26 @@ ${body}` : quoted;
             ak,
             list2(ak).filter((x4) => x4.id !== curItem.id)
           );
-          const clearWaitEnd = Date.now() + 500;
-          while (Date.now() < clearWaitEnd && composerHasTextOrChips()) {
-            await sleep(20);
+          const clearWaitEnd = Date.now() + (hadAttachments ? 2400 : 500);
+          while (Date.now() < clearWaitEnd && (composerHasTextOrChips() || hadAttachments && composerHasAttachments())) {
+            await sleep(25);
+          }
+          if (hadAttachments && composerHasAttachments()) {
+            clearComposerAttachments(false);
           }
           const draftNorm = normEditorText2(draft);
           const shouldRestoreDraft = Boolean(draftNorm) && draftNorm !== expectedSendText && draftNorm !== normEditorText2(curItem.text);
           if (shouldRestoreDraft) {
-            if (key() === ak && !composerHasTextOrChips()) {
+            if (key() === ak && !composerHasTextOrChips() && !composerHasAttachments()) {
               gemini.setEditorText(draft);
               if (isLexicalEditor2()) {
                 await until(() => normEditorText2(gemini.editorText()) === draftNorm, 260);
               }
             } else {
               void (async () => {
-                await until(() => key() !== ak || !composerHasTextOrChips(), 3e3);
+                await until(() => key() !== ak || !composerHasTextOrChips() && !composerHasAttachments(), 3500);
                 await sleep(120);
-                if (!sending && key() === ak && !composerHasTextOrChips()) {
+                if (!sending && key() === ak && !composerHasTextOrChips() && !composerHasAttachments()) {
                   gemini.setEditorText(draft);
                 }
               })();
@@ -24762,7 +24901,7 @@ ${body}` : quoted;
       let applying = false;
       const original = [];
       const isSilentComposer = () => typeof document !== "undefined" && (Boolean(document.documentElement?.hasAttribute?.("data-ggpp-silent-composer")) || document.documentElement?.getAttribute?.("data-ggpp-rewriting") === "1");
-      const readHasDraft = () => !isSilentComposer() && !!gemini.editorText().replace(/\u200b/g, "").trim();
+      const readHasDraft = () => !isSilentComposer() && (!!gemini.editorText().replace(/\u200b/g, "").trim() || composerHasStagedAttachments(gemini.composer?.()));
       let cachedHasDraft = readHasDraft();
       const EDITOR_CONTAINER_SEL = "[data-chat-composer-dock], input-container, rich-textarea, [contenteditable='true'], textarea";
       const isEditorTarget = (target2) => {
@@ -24912,12 +25051,33 @@ ${body}` : quoted;
         const el = target2.nodeType === 1 ? target2 : target2.parentElement;
         const elVal = el?.value;
         const rawText = typeof elVal === "string" ? elVal : el?.textContent ?? "";
-        cachedHasDraft = !!rawText.replace(/\u200b/g, "").trim();
+        const hasText = !!rawText.replace(/\u200b/g, "").trim();
+        cachedHasDraft = hasText || composerHasStagedAttachments(
+          el?.closest?.("[data-chat-composer-dock], input-container, form") ?? null
+        );
         typedSinceSwitch = true;
         update();
       };
+      const onAttachmentChange = (e3) => {
+        if (isSilentComposer()) return;
+        if (e3.type === "change") {
+          const inp = e3.target;
+          if (!inp || inp.tagName !== "INPUT" || inp.type !== "file") return;
+        } else if (!isEditorTarget(e3.target)) {
+          return;
+        }
+        typedSinceSwitch = true;
+        ctx.setTimeout(() => {
+          if (isSilentComposer()) return;
+          cachedHasDraft = readHasDraft();
+          update();
+        }, 120);
+      };
       document.addEventListener("input", onInput, { capture: true, signal: ctx.signal });
       document.addEventListener("compositionend", onInput, { capture: true, signal: ctx.signal });
+      document.addEventListener("paste", onAttachmentChange, { capture: true, signal: ctx.signal });
+      document.addEventListener("drop", onAttachmentChange, { capture: true, signal: ctx.signal });
+      document.addEventListener("change", onAttachmentChange, { capture: true, signal: ctx.signal });
       let headDirty = true;
       const mo3 = new MutationObserver(() => {
         if (applying) return;
@@ -29074,19 +29234,22 @@ ${trimmed}`;
       let userInputSeq = 0;
       function canInterceptNow(isTrusted) {
         if (bypass || inFlight || !isTrusted) return null;
-        if (document.documentElement.dataset.ggppAcSending === "1") return null;
-        if (gemini.isGenerating()) return null;
+        if (document.documentElement.dataset.ggppAcSending === "1" || document.documentElement.dataset.ggppRewriting === "1") {
+          return null;
+        }
+        if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
         const raw2 = gemini.editorText();
         const text = raw2.trim();
-        const expanded = applyPreset(text);
+        const convKey = keyFor2();
+        const expanded = applyPreset(text, convKey);
         if (expanded === text) return null;
-        return { raw: raw2, text, expanded };
+        return { raw: raw2, text, convKey, expanded };
       }
       function intercept(e3) {
         if (e3.defaultPrevented) return false;
         const plan = canInterceptNow(e3.isTrusted);
         if (!plan) return false;
-        const { raw: raw2, expanded } = plan;
+        const { raw: raw2, convKey, expanded } = plan;
         e3.preventDefault();
         e3.stopImmediatePropagation();
         inFlight = true;
@@ -29116,11 +29279,11 @@ ${trimmed}`;
         const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
         const wasGeneratingBefore = gemini.isGenerating();
         const ed = gemini.editor();
-        const isLexical = !!ed?.hasAttribute?.("data-lexical-editor") || ed?.getAttribute?.("data-test-id") === "prompt-input" && !!ed?.closest?.("[data-chat-composer-dock]");
+        const isLexical = !!ed?.hasAttribute?.("data-lexical-editor") || (ed?.getAttribute?.("data-test-id") === "prompt-input" || ed?.getAttribute?.("data-testid") === "prompt-input") && !!ed?.closest?.("[data-chat-composer-dock]");
         const norm3 = (s3) => s3.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ").replace(/[\u200b-\u200d\ufeff]/g, "").replace(/^[ \t]+$/gm, "").trim();
         const hasEditorText = () => {
           const curEd = gemini.editor();
-          return norm3(gemini.editorText()).length > 0 || Boolean(
+          return norm3(gemini.editorText()).length > 0 || readEditorChipNames(curEd).length > 0 || Boolean(
             curEd?.querySelector?.(
               "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip"
             )
@@ -29164,7 +29327,7 @@ ${trimmed}`;
                     await sleep(30);
                   }
                 }
-                gemini.setEditorText(expanded);
+                gemini.setEditorText(expanded, false, hadAttachmentsBefore ? { skipPaste: true } : void 0);
                 const pasteEnd = Date.now() + 500;
                 while (Date.now() < pasteEnd && norm3(gemini.editorText()) !== expectedExpanded) {
                   await sleep(30);
@@ -29196,13 +29359,13 @@ ${trimmed}`;
             const clicked2 = gemini.send();
             let accepted = false;
             if (clicked2) {
-              const clickAcceptEnd = Date.now() + (isLexical ? 1100 : 650);
+              const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8e3 : isLexical ? 1100 : 650);
               while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
-                await sleep(25);
+                await sleep(30);
               }
               accepted = hasSendBeenAccepted();
             }
-            if (!accepted && isLexical && ed && (!clicked2 || isActionableSendButton(gemini.sendButton()))) {
+            if (!accepted && isLexical && ed && (!clicked2 || !hadAttachmentsBefore && isActionableSendButton(gemini.sendButton()))) {
               ed.focus?.();
               ed.dispatchEvent(
                 new KeyboardEvent("keydown", {
@@ -29214,7 +29377,7 @@ ${trimmed}`;
                   cancelable: true
                 })
               );
-              const enterEnd = Date.now() + 1100;
+              const enterEnd = Date.now() + (hadAttachmentsBefore ? 4e3 : 1100);
               while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
                 await sleep(35);
               }
@@ -29224,7 +29387,7 @@ ${trimmed}`;
             bypass = false;
             const sent = accepted;
             if (!sent) {
-              if (sendSeq === mySeq && !hasSendBeenAccepted()) {
+              if (sendSeq === mySeq && keyFor2() === convKey && !hasSendBeenAccepted() && !composerHasPendingAttachmentUpload(gemini.composer())) {
                 if (hasEditorText()) {
                   gemini.setEditorText("");
                   const clearEnd = Date.now() + 500;
@@ -29233,7 +29396,7 @@ ${trimmed}`;
                   }
                 }
                 if (!hasSendBeenAccepted()) {
-                  gemini.setEditorText(raw2);
+                  gemini.setEditorText(raw2, false, hadAttachmentsBefore ? { skipPaste: true } : void 0);
                   if (isLexical) {
                     const expectedRaw = norm3(raw2);
                     const restoreEnd = Date.now() + 320;
@@ -29249,12 +29412,29 @@ ${trimmed}`;
                 ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I3.scroll });
               }
             } else {
-              const acceptEnd = Date.now() + 950;
-              while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) {
+              const acceptEnd = Date.now() + (hadAttachmentsBefore ? 2400 : 950);
+              const hardUploadEnd = Date.now() + 4500;
+              while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments()) || hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer())) {
                 await sleep(25);
               }
-              if (sendSeq === mySeq && userInputSeq === myInputSeq && hasEditorText()) {
-                for (let attempt = 0; attempt < 3 && sendSeq === mySeq && userInputSeq === myInputSeq && hasEditorText(); attempt++) {
+              let attachmentsClearedOnce = !hadAttachmentsBefore || !hasResidualAttachments();
+              const dismissResidualAttachments = () => {
+                if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                if (attachmentsClearedOnce) return;
+                if (!hasResidualAttachments()) {
+                  attachmentsClearedOnce = true;
+                  return;
+                }
+                if (composerHasPendingAttachmentUpload(gemini.composer())) return;
+                if (clearComposerStagedAttachments(gemini.composer(), gemini.editor())) {
+                  attachmentsClearedOnce = true;
+                }
+              };
+              if (hadAttachmentsBefore) {
+                dismissResidualAttachments();
+              }
+              if (sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText()) {
+                for (let attempt = 0; attempt < 3 && sendSeq === mySeq && keyFor2() === convKey && userInputSeq === myInputSeq && hasEditorText(); attempt++) {
                   gemini.setEditorText("");
                   const wipeEnd = Date.now() + 200;
                   while (Date.now() < wipeEnd && hasEditorText()) {
@@ -29273,11 +29453,11 @@ ${trimmed}`;
               if (hadNativeQuote) {
                 dismissResidualQuote();
               }
-              if (!hasEditorText()) {
+              if (!hasEditorText() && !hasResidualAttachments()) {
                 collapseIslandComposerPill(gemini.editor());
               }
               const collapseEnd = Date.now() + 420;
-              while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+              while (Date.now() < collapseEnd && !hasEditorText() && !hasResidualAttachments() && gemini.isComposerExpandedEmpty?.()) {
                 collapseIslandComposerPill(gemini.editor());
                 await sleep(20);
               }
@@ -29285,12 +29465,25 @@ ${trimmed}`;
               await waitPaintFrame();
               endSilent?.();
               window.setTimeout(() => {
-                if (sendSeq !== mySeq || userInputSeq !== myInputSeq) return;
+                if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                if (hadAttachmentsBefore) dismissResidualAttachments();
                 if (hasEditorText()) {
                   gemini.setEditorText("");
                   gemini.blurComposer?.();
                 }
-              }, 220);
+                if (!hasEditorText() && !hasResidualAttachments()) {
+                  collapseIslandComposerPill(gemini.editor());
+                }
+              }, 240);
+              if (hadAttachmentsBefore) {
+                window.setTimeout(() => {
+                  if (sendSeq !== mySeq || keyFor2() !== convKey || userInputSeq !== myInputSeq) return;
+                  dismissResidualAttachments();
+                  if (!hasEditorText() && !hasResidualAttachments()) {
+                    collapseIslandComposerPill(gemini.editor());
+                  }
+                }, 680);
+              }
               if (hadNativeQuote) {
                 await sleep(60);
                 dismissResidualQuote();
@@ -29314,23 +29507,42 @@ ${trimmed}`;
           if (e3.isTrusted && e3.key !== "Enter" && e3.key !== "Shift" && e3.key !== "Control" && e3.key !== "Meta" && e3.key !== "Alt" && gemini.editor()?.contains(e3.target)) {
             userInputSeq++;
           }
-          if (e3.key !== "Enter" || e3.shiftKey || e3.altKey || e3.ctrlKey || e3.metaKey || e3.isComposing || e3.keyCode === 229 || !gemini.editor()?.contains(e3.target)) {
+          if (e3.key !== "Enter" || e3.shiftKey || e3.altKey || e3.isComposing || e3.keyCode === 229 || !gemini.editor()?.contains(e3.target) || isAnyMentionPopupVisible(document)) {
             return;
           }
           intercept(e3);
         },
         { capture: true, signal: ctx.signal }
       );
+      const bumpUserInputOnComposerAttachment = (e3) => {
+        if (!e3.isTrusted) return;
+        const t3 = eventElement(e3.target);
+        if (t3?.closest?.("#ggpp-layer")) return;
+        if (e3.type === "change") {
+          if (e3.target instanceof HTMLInputElement && e3.target.type === "file" && e3.target.files?.length) {
+            userInputSeq++;
+          }
+          return;
+        }
+        const comp = gemini.composer();
+        if (comp && t3 && !comp.contains(t3) && !comp.contains(document.activeElement)) return;
+        userInputSeq++;
+      };
+      document.addEventListener("paste", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+      document.addEventListener("drop", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+      document.addEventListener("change", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
       const suppressSpeculativeSendPointer = (e3) => {
-        if (e3.button !== 0 || e3.defaultPrevented) return;
+        if (!e3.isTrusted || e3.defaultPrevented) return;
+        if ("button" in e3 && typeof e3.button === "number" && e3.button !== 0) return;
         const btn = eventElement(e3.target)?.closest?.(gemini.SEL.sendButton);
         if (!btn || !isActionableSendButton(btn)) return;
-        if (!canInterceptNow(e3.isTrusted)) return;
+        if (!inFlight && document.documentElement.dataset.ggppCiSending !== "1" && !canInterceptNow(e3.isTrusted)) return;
         e3.stopPropagation();
         e3.stopImmediatePropagation();
       };
-      document.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
-      document.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+      window.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+      window.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+      window.addEventListener("touchstart", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
       document.addEventListener(
         "click",
         (e3) => {
@@ -30593,7 +30805,7 @@ ${trimmed}`;
         const editor = gemini.editor?.();
         if (!editor || editor === activeInput || activeInput?.contains(editor)) return 0;
         const beforeText = (gemini.editorText?.() ?? editor.textContent ?? "").trim();
-        if (beforeText.length > 0) {
+        if (beforeText.length > 0 || composerHasStagedAttachments(gemini.composer?.() ?? editor)) {
           if (!silentIfBusy) {
             ui.toast({
               title: t3("无法自动同步 @ 菜单", "Cannot auto-sync @ menu"),
@@ -38161,7 +38373,8 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
         scheduleTryEnable(80);
         return;
       }
-      const editorHasText = gemini.editorText().replace(/\u200b/g, "").trim().length > 0;
+      const comp = gemini.composer?.() ?? null;
+      const editorHasText = gemini.editorText().replace(/\u200b/g, "").trim().length > 0 || composerHasStagedAttachments(comp) || composerHasQuoteBanner(comp);
       if (editorHasText) {
         if (userTypedInSession) {
           userOverrode = true;
@@ -38292,6 +38505,12 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
       if (!r3.isHome || r3.conversationId) return;
       const target2 = e3.target instanceof Element ? e3.target : e3.target?.parentElement ?? null;
       if (!target2) return;
+      if (e3.type === "change") {
+        if (target2 instanceof HTMLInputElement && target2.type === "file" && target2.files?.length) {
+          userTypedInSession = true;
+        }
+        return;
+      }
       if (target2.closest?.(
         "[data-chat-composer-dock], input-container, rich-textarea, [data-lexical-editor='true'], [contenteditable='true'], textarea"
       )) {
@@ -38321,6 +38540,8 @@ input-container .input-buttons-wrapper-bottom:has(> .mic-button-container:only-c
     document.addEventListener("keydown", handleUserKeyDown, { capture: true, signal: ctx.signal });
     document.addEventListener("input", handleComposerUserEdit, { capture: true, signal: ctx.signal });
     document.addEventListener("paste", handleComposerUserEdit, { capture: true, signal: ctx.signal });
+    document.addEventListener("drop", handleComposerUserEdit, { capture: true, signal: ctx.signal });
+    document.addEventListener("change", handleComposerUserEdit, { capture: true, signal: ctx.signal });
     document.addEventListener("compositionstart", handleComposerUserEdit, { capture: true, signal: ctx.signal });
     const DYNAMIC_TOGGLE_WATCH_SEL = `${gemini.SEL.sparkToggle}, [data-zero-state-composer-foot], [role='tablist'], button[jslog^='${TASK_VE_JSLOG_PREFIX}'], [role='tab'][jslog^='${TASK_VE_JSLOG_PREFIX}']`;
     ctx.cleanup(

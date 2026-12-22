@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { GeminiApi, ResponseEvent } from "../gemini";
+import { composerHasStagedAttachments, type GeminiApi, type ResponseEvent } from "../gemini";
 import { sameConversationId } from "../gemini/generationState";
 
 /** Tab icon that shows the current chat's state: generating, done, draft ready or error. */
@@ -350,7 +350,9 @@ export default definePlugin({
       typeof document !== "undefined" &&
       (Boolean(document.documentElement?.hasAttribute?.("data-ggpp-silent-composer")) ||
         document.documentElement?.getAttribute?.("data-ggpp-rewriting") === "1");
-    const readHasDraft = () => !isSilentComposer() && !!gemini.editorText().replace(/\u200b/g, "").trim();
+    const readHasDraft = () =>
+      !isSilentComposer() &&
+      (!!gemini.editorText().replace(/\u200b/g, "").trim() || composerHasStagedAttachments(gemini.composer?.()));
     let cachedHasDraft = readHasDraft();
 
     const EDITOR_CONTAINER_SEL = "[data-chat-composer-dock], input-container, rich-textarea, [contenteditable='true'], textarea";
@@ -508,12 +510,35 @@ export default definePlugin({
       const el = target.nodeType === 1 ? target : target.parentElement;
       const elVal = (el as { value?: unknown } | null)?.value;
       const rawText = typeof elVal === "string" ? elVal : (el?.textContent ?? "");
-      cachedHasDraft = !!rawText.replace(/\u200b/g, "").trim();
+      const hasText = !!rawText.replace(/\u200b/g, "").trim();
+      cachedHasDraft =
+        hasText ||
+        composerHasStagedAttachments(
+          (el as unknown as Element | null)?.closest?.("[data-chat-composer-dock], input-container, form") ?? null,
+        );
       typedSinceSwitch = true;
       update();
     };
+    const onAttachmentChange = (e: Event) => {
+      if (isSilentComposer()) return;
+      if (e.type === "change") {
+        const inp = e.target as HTMLInputElement | null;
+        if (!inp || inp.tagName !== "INPUT" || inp.type !== "file") return;
+      } else if (!isEditorTarget(e.target)) {
+        return;
+      }
+      typedSinceSwitch = true;
+      ctx.setTimeout(() => {
+        if (isSilentComposer()) return;
+        cachedHasDraft = readHasDraft();
+        update();
+      }, 120);
+    };
     document.addEventListener("input", onInput, { capture: true, signal: ctx.signal });
     document.addEventListener("compositionend", onInput, { capture: true, signal: ctx.signal });
+    document.addEventListener("paste", onAttachmentChange, { capture: true, signal: ctx.signal });
+    document.addEventListener("drop", onAttachmentChange, { capture: true, signal: ctx.signal });
+    document.addEventListener("change", onAttachmentChange, { capture: true, signal: ctx.signal });
 
     let headDirty = true;
     const mo = new MutationObserver(() => {

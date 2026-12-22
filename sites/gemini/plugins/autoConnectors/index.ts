@@ -29,7 +29,9 @@ import {
 } from "../betterQueue/quoteHelper";
 import type { CustomInstructionsApi } from "../customInstructions";
 import {
+  clearComposerStagedAttachments,
   collapseIslandComposerPill,
+  composerHasPendingAttachmentUpload,
   composerHasStagedAttachments,
   isActionableSendButton,
   type GeminiApi,
@@ -534,6 +536,7 @@ export async function bindLexicalConnectors({
     break;
   }
 
+  const hasStagedFiles = composerHasStagedAttachments(editor);
   if (boundCount === targetChips.length && boundCount > 0 && !hadFailedTrigger) {
     dismissPopup();
     if (!preserveExistingChips && bodyToAppend.trim()) {
@@ -547,7 +550,7 @@ export async function bindLexicalConnectors({
       };
       if (!hasBodyAppended() && (!normEditorText(gemini.editorText()).includes(expectedBody) || rebindLeadingExistingChips)) {
         const suffix = `\n${bodyToAppend}`;
-        gemini.setEditorText(suffix, true);
+        gemini.setEditorText(suffix, true, hasStagedFiles ? { skipPaste: true } : undefined);
         const okAppend = await waitUntil(hasBodyAppended, 450, 30);
         if (!okAppend && !hasBodyAppended()) {
           gemini.setEditorText(suffix, true, { skipPaste: true });
@@ -577,7 +580,7 @@ export async function bindLexicalConnectors({
   if (!(await clearEditor())) {
     await clearEditor();
   }
-  gemini.setEditorText(expanded);
+  gemini.setEditorText(expanded, false, hasStagedFiles ? { skipPaste: true } : undefined);
   const okPaste = await waitUntil(editorMatchesExpanded, 500, 30);
   if (!okPaste && !editorMatchesExpanded()) {
     if (!(await clearEditor())) {
@@ -1396,7 +1399,12 @@ export default definePlugin({
 
     function computePendingRewrite() {
       if (paused || bypass || inFlight) return null;
-      if (document.documentElement.dataset.ggppCiSending === "1") return null;
+      if (
+        document.documentElement.dataset.ggppCiSending === "1" ||
+        document.documentElement.dataset.ggppRewriting === "1"
+      ) {
+        return null;
+      }
       const list = selectedFor(keyFor());
       if (!list.length) return null;
       if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
@@ -1500,16 +1508,23 @@ export default definePlugin({
           const clicked = gemini.send();
           let accepted = false;
           if (clicked) {
-            const clickAcceptEnd = Date.now() + (isLexical ? 1100 : 650);
+            // When files/images are staged, Neon Island's `onSend` returns `"deferred-no-cooldown"` while
+            // the upload finishes and defers `resetAfterSend()` gated on `snapshotToken`; allow up to 8s
+            // so we never hit `!sent` rollback mid-upload and invalidate `snapshotToken`.
+            const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : isLexical ? 1100 : 650);
             while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
-              await sleep(25);
+              await sleep(30);
             }
             accepted = hasSendBeenAccepted();
           }
-          // Only dispatch synthetic Enter fallback if the Send button is still actionable (not already
-          // morphed to Stop or busy awaiting async `resetAfterSend()`), so we never invalidate
-          // Neon Island's deferred `snapshotToken`.
-          if (!accepted && isLexical && ed && (!clicked || isActionableSendButton(gemini.sendButton()))) {
+          // Only dispatch synthetic Enter fallback when no attachment upload is already deferred from `clicked`
+          // (firing synthetic Enter while `Yp.current.kind === "upload"` triggers `$p()` upload cancellation in Neon Island).
+          if (
+            !accepted &&
+            isLexical &&
+            ed &&
+            (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
+          ) {
             ed.focus?.();
             ed.dispatchEvent(
               new KeyboardEvent("keydown", {
@@ -1521,7 +1536,7 @@ export default definePlugin({
                 cancelable: true,
               }),
             );
-            const enterEnd = Date.now() + 1100;
+            const enterEnd = Date.now() + (hadAttachmentsBefore ? 4000 : 1100);
             while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
               await sleep(35);
             }
@@ -1531,7 +1546,12 @@ export default definePlugin({
           bypass = false;
           const sent = accepted;
           if (!sent) {
-            if (sendSeq === mySeq && keyFor() === convKey && !hasSendBeenAccepted()) {
+            if (
+              sendSeq === mySeq &&
+              keyFor() === convKey &&
+              !hasSendBeenAccepted() &&
+              !composerHasPendingAttachmentUpload(gemini.composer())
+            ) {
               if (hasEditorText()) {
                 gemini.setEditorText("");
                 const clearEnd = Date.now() + 500;
@@ -1540,7 +1560,7 @@ export default definePlugin({
                 }
               }
               if (!hasSendBeenAccepted()) {
-                gemini.setEditorText(rawDraft);
+                gemini.setEditorText(rawDraft, false, hadAttachmentsBefore ? { skipPaste: true } : undefined);
                 if (isLexical) {
                   const expectedDraft = normEditorText(rawDraft);
                   const restoreEnd = Date.now() + 320;
@@ -1560,9 +1580,31 @@ export default definePlugin({
               });
             }
           } else {
-            const acceptEnd = Date.now() + 950;
-            while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) {
+            // Wait up to 2.4s (plus active upload tail up to 4.5s) when images were staged so Neon Island's
+            // deferred `resetAfterSend()` finishes clearing both text and `attachmentState` with an intact `snapshotToken`.
+            const acceptEnd = Date.now() + (hadAttachmentsBefore ? 2400 : 950);
+            const hardUploadEnd = Date.now() + 4500;
+            while (
+              (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) ||
+              (hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer()))
+            ) {
               await sleep(25);
+            }
+            let attachmentsClearedOnce = !hadAttachmentsBefore || !hasResidualAttachments();
+            const dismissResidualAttachments = () => {
+              if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
+              if (attachmentsClearedOnce) return;
+              if (!hasResidualAttachments()) {
+                attachmentsClearedOnce = true;
+                return;
+              }
+              if (composerHasPendingAttachmentUpload(gemini.composer())) return;
+              if (clearComposerStagedAttachments(gemini.composer(), gemini.editor())) {
+                attachmentsClearedOnce = true;
+              }
+            };
+            if (hadAttachmentsBefore) {
+              dismissResidualAttachments();
             }
             // If Gemini accepted the send (including live Steer while generating) yet left residual
             // text or mention chips in the composer, wipe it cleanly as long as the user hasn't typed.
@@ -1599,25 +1641,43 @@ export default definePlugin({
             if (hadNativeQuote) {
               dismissResidualQuote();
             }
-            if (!hasEditorText()) {
+            if (!hasEditorText() && !hasResidualAttachments()) {
               collapseIslandComposerPill(gemini.editor());
             }
             const collapseEnd = Date.now() + 420;
-            while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+            while (
+              Date.now() < collapseEnd &&
+              !hasEditorText() &&
+              !hasResidualAttachments() &&
+              gemini.isComposerExpandedEmpty?.()
+            ) {
               collapseIslandComposerPill(gemini.editor());
               await sleep(20);
             }
             gemini.blurComposer?.();
             await waitPaintFrame();
             endSilent?.();
-            // Guard against late Lexical reconciliation or delayed popup clicks re-inserting text/chips after unmasking.
+            // Guard against late Lexical reconciliation or stuck attachment tiles after unmasking.
             window.setTimeout(() => {
               if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
+              if (hadAttachmentsBefore) dismissResidualAttachments();
               if (hasEditorText()) {
                 gemini.setEditorText("");
                 gemini.blurComposer?.();
               }
-            }, 220);
+              if (!hasEditorText() && !hasResidualAttachments()) {
+                collapseIslandComposerPill(gemini.editor());
+              }
+            }, 240);
+            if (hadAttachmentsBefore) {
+              window.setTimeout(() => {
+                if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
+                dismissResidualAttachments();
+                if (!hasEditorText() && !hasResidualAttachments()) {
+                  collapseIslandComposerPill(gemini.editor());
+                }
+              }, 680);
+            }
             if (hadNativeQuote) {
               await sleep(60);
               dismissResidualQuote();
@@ -1666,20 +1726,40 @@ export default definePlugin({
       { capture: true, signal: ctx.signal },
     );
 
+    const bumpUserInputOnComposerAttachment = (e: Event) => {
+      if (!e.isTrusted) return;
+      const t = eventElement(e.target);
+      if (t?.closest?.("#ggpp-layer")) return;
+      if (e.type === "change") {
+        if (e.target instanceof HTMLInputElement && e.target.type === "file" && e.target.files?.length) {
+          userInputSeq++;
+        }
+        return;
+      }
+      const comp = gemini.composer();
+      if (comp && t && !comp.contains(t) && !comp.contains(document.activeElement)) return;
+      userInputSeq++;
+    };
+    document.addEventListener("paste", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+    document.addEventListener("drop", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+    document.addEventListener("change", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+
     // Block Neon Island's `onSendPointerDown` speculative pre-send on `[data-test-id="send-button"]`
     // before `click` fires whenever AutoConnectors will intercept and rewrite the prompt; otherwise
     // `onSendPointerDown` dispatches the unexpanded prompt prematurely, morphs Send into Stop, and
     // skips `<form onSubmit>` -> `resetAfterSend()` (leaving images, 2-line pill, and persisted drafts).
-    const suppressSpeculativeSendPointer = (e: MouseEvent) => {
-      if (!e.isTrusted || e.button !== 0 || e.defaultPrevented) return;
+    const suppressSpeculativeSendPointer = (e: Event) => {
+      if (!e.isTrusted || e.defaultPrevented) return;
+      if ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) return;
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
       if (!btn || !isActionableSendButton(btn)) return;
-      if (!computePendingRewrite()) return;
+      if (!inFlight && document.documentElement.dataset.ggppAcSending !== "1" && !computePendingRewrite()) return;
       e.stopPropagation();
       e.stopImmediatePropagation();
     };
-    document.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
-    document.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+    window.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+    window.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+    window.addEventListener("touchstart", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
 
     document.addEventListener(
       "click",

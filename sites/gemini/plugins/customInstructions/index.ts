@@ -4,6 +4,7 @@ import { I } from "../../../../src/lib/icons";
 import { extractConnectorsFromDom } from "../autoConnectConnector";
 import {
   bindLexicalConnectors,
+  isAnyMentionPopupVisible,
   readEditorChipNames,
   splitLeadingConnectorMentions,
   type AutoConnectorsApi,
@@ -17,7 +18,9 @@ import {
   readComposerNativeQuote,
 } from "../betterQueue/quoteHelper";
 import {
+  clearComposerStagedAttachments,
   collapseIslandComposerPill,
+  composerHasPendingAttachmentUpload,
   composerHasStagedAttachments,
   isActionableSendButton,
   type GeminiApi,
@@ -136,19 +139,25 @@ export default definePlugin({
     let userInputSeq = 0;
     function canInterceptNow(isTrusted: boolean) {
       if (bypass || inFlight || !isTrusted) return null;
-      if (document.documentElement.dataset.ggppAcSending === "1") return null;
-      if (gemini.isGenerating()) return null;
+      if (
+        document.documentElement.dataset.ggppAcSending === "1" ||
+        document.documentElement.dataset.ggppRewriting === "1"
+      ) {
+        return null;
+      }
+      if (gemini.isGenerating() && !isActionableSendButton(gemini.sendButton())) return null;
       const raw = gemini.editorText();
       const text = raw.trim();
-      const expanded = applyPreset(text);
+      const convKey = keyFor();
+      const expanded = applyPreset(text, convKey);
       if (expanded === text) return null;
-      return { raw, text, expanded };
+      return { raw, text, convKey, expanded };
     }
     function intercept(e: Event) {
       if (e.defaultPrevented) return false;
       const plan = canInterceptNow(e.isTrusted);
       if (!plan) return false;
-      const { raw, expanded } = plan;
+      const { raw, convKey, expanded } = plan;
       e.preventDefault();
       e.stopImmediatePropagation();
       inFlight = true;
@@ -182,7 +191,8 @@ export default definePlugin({
       const ed = gemini.editor();
       const isLexical =
         !!ed?.hasAttribute?.("data-lexical-editor") ||
-        (ed?.getAttribute?.("data-test-id") === "prompt-input" && !!ed?.closest?.("[data-chat-composer-dock]"));
+        ((ed?.getAttribute?.("data-test-id") === "prompt-input" || ed?.getAttribute?.("data-testid") === "prompt-input") &&
+          !!ed?.closest?.("[data-chat-composer-dock]"));
       const norm = (s: string) =>
         s
           .replace(/\r\n?/g, "\n")
@@ -194,6 +204,7 @@ export default definePlugin({
         const curEd = gemini.editor();
         return (
           norm(gemini.editorText()).length > 0 ||
+          readEditorChipNames(curEd).length > 0 ||
           Boolean(
             curEd?.querySelector?.(
               "[data-at-mention-chip], [data-mention-tool-name], .query-mention-chip, [data-mention-name], .mention-chip",
@@ -247,7 +258,7 @@ export default definePlugin({
                   await sleep(30);
                 }
               }
-              gemini.setEditorText(expanded);
+              gemini.setEditorText(expanded, false, hadAttachmentsBefore ? { skipPaste: true } : undefined);
               const pasteEnd = Date.now() + 500;
               while (Date.now() < pasteEnd && norm(gemini.editorText()) !== expectedExpanded) {
                 await sleep(30);
@@ -279,13 +290,18 @@ export default definePlugin({
           const clicked = gemini.send();
           let accepted = false;
           if (clicked) {
-            const clickAcceptEnd = Date.now() + (isLexical ? 1100 : 650);
+            const clickAcceptEnd = Date.now() + (hadAttachmentsBefore ? 8000 : isLexical ? 1100 : 650);
             while (Date.now() < clickAcceptEnd && !hasSendBeenAccepted()) {
-              await sleep(25);
+              await sleep(30);
             }
             accepted = hasSendBeenAccepted();
           }
-          if (!accepted && isLexical && ed && (!clicked || isActionableSendButton(gemini.sendButton()))) {
+          if (
+            !accepted &&
+            isLexical &&
+            ed &&
+            (!clicked || (!hadAttachmentsBefore && isActionableSendButton(gemini.sendButton())))
+          ) {
             ed.focus?.();
             ed.dispatchEvent(
               new KeyboardEvent("keydown", {
@@ -297,7 +313,7 @@ export default definePlugin({
                 cancelable: true,
               }),
             );
-            const enterEnd = Date.now() + 1100;
+            const enterEnd = Date.now() + (hadAttachmentsBefore ? 4000 : 1100);
             while (Date.now() < enterEnd && !hasSendBeenAccepted()) {
               await sleep(35);
             }
@@ -307,7 +323,12 @@ export default definePlugin({
           bypass = false;
           const sent = accepted;
           if (!sent) {
-            if (sendSeq === mySeq && !hasSendBeenAccepted()) {
+            if (
+              sendSeq === mySeq &&
+              keyFor() === convKey &&
+              !hasSendBeenAccepted() &&
+              !composerHasPendingAttachmentUpload(gemini.composer())
+            ) {
               if (hasEditorText()) {
                 gemini.setEditorText("");
                 const clearEnd = Date.now() + 500;
@@ -316,7 +337,7 @@ export default definePlugin({
                 }
               }
               if (!hasSendBeenAccepted()) {
-                gemini.setEditorText(raw);
+                gemini.setEditorText(raw, false, hadAttachmentsBefore ? { skipPaste: true } : undefined);
                 if (isLexical) {
                   const expectedRaw = norm(raw);
                   const restoreEnd = Date.now() + 320;
@@ -332,14 +353,34 @@ export default definePlugin({
               ui.toast({ title: "Couldn't send with preset", body: "Send button did not become ready in time.", icon: I.scroll });
             }
           } else {
-            const acceptEnd = Date.now() + 950;
-            while (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) {
+            const acceptEnd = Date.now() + (hadAttachmentsBefore ? 2400 : 950);
+            const hardUploadEnd = Date.now() + 4500;
+            while (
+              (Date.now() < acceptEnd && (hasEditorText() || hasResidualAttachments())) ||
+              (hadAttachmentsBefore && Date.now() < hardUploadEnd && composerHasPendingAttachmentUpload(gemini.composer()))
+            ) {
               await sleep(25);
             }
-            if (sendSeq === mySeq && userInputSeq === myInputSeq && hasEditorText()) {
+            let attachmentsClearedOnce = !hadAttachmentsBefore || !hasResidualAttachments();
+            const dismissResidualAttachments = () => {
+              if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
+              if (attachmentsClearedOnce) return;
+              if (!hasResidualAttachments()) {
+                attachmentsClearedOnce = true;
+                return;
+              }
+              if (composerHasPendingAttachmentUpload(gemini.composer())) return;
+              if (clearComposerStagedAttachments(gemini.composer(), gemini.editor())) {
+                attachmentsClearedOnce = true;
+              }
+            };
+            if (hadAttachmentsBefore) {
+              dismissResidualAttachments();
+            }
+            if (sendSeq === mySeq && keyFor() === convKey && userInputSeq === myInputSeq && hasEditorText()) {
               for (
                 let attempt = 0;
-                attempt < 3 && sendSeq === mySeq && userInputSeq === myInputSeq && hasEditorText();
+                attempt < 3 && sendSeq === mySeq && keyFor() === convKey && userInputSeq === myInputSeq && hasEditorText();
                 attempt++
               ) {
                 gemini.setEditorText("");
@@ -360,11 +401,16 @@ export default definePlugin({
             if (hadNativeQuote) {
               dismissResidualQuote();
             }
-            if (!hasEditorText()) {
+            if (!hasEditorText() && !hasResidualAttachments()) {
               collapseIslandComposerPill(gemini.editor());
             }
             const collapseEnd = Date.now() + 420;
-            while (Date.now() < collapseEnd && !hasEditorText() && gemini.isComposerExpandedEmpty?.()) {
+            while (
+              Date.now() < collapseEnd &&
+              !hasEditorText() &&
+              !hasResidualAttachments() &&
+              gemini.isComposerExpandedEmpty?.()
+            ) {
               collapseIslandComposerPill(gemini.editor());
               await sleep(20);
             }
@@ -372,12 +418,25 @@ export default definePlugin({
             await waitPaintFrame();
             endSilent?.();
             window.setTimeout(() => {
-              if (sendSeq !== mySeq || userInputSeq !== myInputSeq) return;
+              if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
+              if (hadAttachmentsBefore) dismissResidualAttachments();
               if (hasEditorText()) {
                 gemini.setEditorText("");
                 gemini.blurComposer?.();
               }
-            }, 220);
+              if (!hasEditorText() && !hasResidualAttachments()) {
+                collapseIslandComposerPill(gemini.editor());
+              }
+            }, 240);
+            if (hadAttachmentsBefore) {
+              window.setTimeout(() => {
+                if (sendSeq !== mySeq || keyFor() !== convKey || userInputSeq !== myInputSeq) return;
+                dismissResidualAttachments();
+                if (!hasEditorText() && !hasResidualAttachments()) {
+                  collapseIslandComposerPill(gemini.editor());
+                }
+              }, 680);
+            }
             if (hadNativeQuote) {
               await sleep(60);
               dismissResidualQuote();
@@ -414,11 +473,10 @@ export default definePlugin({
           e.key !== "Enter" ||
           e.shiftKey ||
           e.altKey ||
-          e.ctrlKey ||
-          e.metaKey ||
           e.isComposing ||
           e.keyCode === 229 ||
-          !gemini.editor()?.contains(e.target as Node)
+          !gemini.editor()?.contains(e.target as Node) ||
+          isAnyMentionPopupVisible(document)
         ) {
           return;
         }
@@ -426,16 +484,36 @@ export default definePlugin({
       },
       { capture: true, signal: ctx.signal },
     );
-    const suppressSpeculativeSendPointer = (e: MouseEvent) => {
-      if (e.button !== 0 || e.defaultPrevented) return;
+
+    const bumpUserInputOnComposerAttachment = (e: Event) => {
+      if (!e.isTrusted) return;
+      const t = eventElement(e.target);
+      if (t?.closest?.("#ggpp-layer")) return;
+      if (e.type === "change") {
+        if (e.target instanceof HTMLInputElement && e.target.type === "file" && e.target.files?.length) {
+          userInputSeq++;
+        }
+        return;
+      }
+      const comp = gemini.composer();
+      if (comp && t && !comp.contains(t) && !comp.contains(document.activeElement)) return;
+      userInputSeq++;
+    };
+    document.addEventListener("paste", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+    document.addEventListener("drop", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+    document.addEventListener("change", bumpUserInputOnComposerAttachment, { capture: true, signal: ctx.signal });
+    const suppressSpeculativeSendPointer = (e: Event) => {
+      if (!e.isTrusted || e.defaultPrevented) return;
+      if ("button" in e && typeof (e as MouseEvent).button === "number" && (e as MouseEvent).button !== 0) return;
       const btn = eventElement(e.target)?.closest?.<HTMLElement>(gemini.SEL.sendButton);
       if (!btn || !isActionableSendButton(btn)) return;
-      if (!canInterceptNow(e.isTrusted)) return;
+      if (!inFlight && document.documentElement.dataset.ggppCiSending !== "1" && !canInterceptNow(e.isTrusted)) return;
       e.stopPropagation();
       e.stopImmediatePropagation();
     };
-    document.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
-    document.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+    window.addEventListener("pointerdown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+    window.addEventListener("mousedown", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
+    window.addEventListener("touchstart", suppressSpeculativeSendPointer, { capture: true, signal: ctx.signal });
     document.addEventListener(
       "click",
       (e) => {

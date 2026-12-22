@@ -1,7 +1,13 @@
 import { definePlugin } from "../../shims/types";
 import { isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import { readableText, type GeminiApi, type ResponseEvent } from "../gemini";
+import {
+  composerHasQuoteBanner,
+  composerHasStagedAttachments,
+  readableText,
+  type GeminiApi,
+  type ResponseEvent,
+} from "../gemini";
 import { normalizeConversationId, sameConversationId } from "../gemini/generationState";
 import type { UiApi } from "../ui";
 
@@ -84,7 +90,12 @@ export default definePlugin({
           typeof document !== "undefined" &&
           (Boolean(document.documentElement?.hasAttribute?.("data-ggpp-silent-composer")) ||
             document.documentElement?.getAttribute?.("data-ggpp-rewriting") === "1");
-        const hasUserDraft = !silentProbe && !!gemini.editorText().replace(/\u200b/g, "").trim();
+        const comp = gemini.composer?.() ?? null;
+        const hasUserDraft =
+          !silentProbe &&
+          (!!gemini.editorText().replace(/\u200b/g, "").trim() ||
+            composerHasStagedAttachments(comp) ||
+            composerHasQuoteBanner(comp));
         if (gemini.isGenerating() || !sameChat || hasUserDraft) return;
         const last = gemini.qa(gemini.SEL.modelResponse).pop();
         const turn = last?.closest<HTMLElement>(gemini.SEL.conversationTurn);

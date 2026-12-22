@@ -9,7 +9,7 @@ import {
   isUnconnectedSectionHeader,
   MENTION_POPUP_SEL,
 } from "../betterMentions/dom";
-import type { GeminiApi } from "../gemini";
+import { composerHasStagedAttachments, type GeminiApi } from "../gemini";
 import type { UiApi } from "../ui";
 
 /**
@@ -889,8 +889,8 @@ export default definePlugin({
       const editor = gemini?.editor?.();
       if (!editor) return immediate.length;
       const beforeText = (gemini?.editorText?.() ?? editor.textContent ?? "").trim();
-      // Never disturb an active user draft; only probe when composer is empty.
-      if (beforeText.length > 0) return immediate.length;
+      // Never disturb an active user draft or staged image/file attachment; only probe when composer is completely empty.
+      if (beforeText.length > 0 || composerHasStagedAttachments(gemini?.composer?.() ?? editor)) return immediate.length;
 
       const endSilent = gemini?.beginSilentComposer?.("probe");
       try {

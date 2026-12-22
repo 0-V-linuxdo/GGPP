@@ -597,4 +597,167 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(parsed.c_557e078cb4736ca1).toBeUndefined();
     expect(parsed.download?.textQuery).toBe("must not touch");
   });
+
+  test("v0.2.243: composerHasStagedAttachments & clearComposerStagedAttachments handle Neon Island sibling remove buttons and preserve deferred upload snapshotToken", async () => {
+    const {
+      composerHasStagedAttachments,
+      composerHasPendingAttachmentUpload,
+      clearComposerStagedAttachments,
+    } = await import("./index");
+
+    // Build a realistic Neon Island [data-chat-composer-dock] DOM with <li><div data-testid="attachment-tile"><img ...></div><button aria-label="移除「shot.png」">close</button></li>
+    const makeEl = (tag: string, attrs: Record<string, string> = {}, text = ""): any => {
+      const el: any = {
+        tagName: tag.toUpperCase(),
+        nodeType: 1,
+        textContent: text,
+        value: "",
+        type: attrs.type ?? "",
+        title: attrs.title ?? "",
+        parentElement: null,
+        children: [] as any[],
+        childNodes: [] as any[],
+        _attrs: new Map<string, string>(Object.entries(attrs)),
+        onclick: null as (() => void) | null,
+        getAttribute(k: string) {
+          return this._attrs.has(k) ? this._attrs.get(k)! : null;
+        },
+        hasAttribute(k: string) {
+          return this._attrs.has(k);
+        },
+        setAttribute(k: string, v: string) {
+          this._attrs.set(k, v);
+        },
+        append(...kids: any[]) {
+          for (const k of kids) {
+            k.parentElement = this;
+            this.children.push(k);
+            this.childNodes.push(k);
+          }
+          return this;
+        },
+        remove() {
+          if (!this.parentElement) return;
+          this.parentElement.children = this.parentElement.children.filter((x: any) => x !== this);
+          this.parentElement.childNodes = this.parentElement.childNodes.filter((x: any) => x !== this);
+          this.parentElement = null;
+        },
+        click() {
+          this.onclick?.();
+        },
+      };
+      const matchesSingle = (node: any, rawSel: string): boolean => {
+        const s = rawSel.trim();
+        if (!s) return false;
+        if (s === "button") return node.tagName === "BUTTON";
+        if (s === 'input[type="file"]') return node.tagName === "INPUT" && node.getAttribute("type") === "file";
+        if (s === "[data-chat-composer-dock]") return node.hasAttribute("data-chat-composer-dock");
+        if (s === "form") return node.tagName === "FORM";
+        if (s === "input-container") return node.tagName === "INPUT-CONTAINER";
+        if (s === "li") return node.tagName === "LI";
+        if (s === "ul li img") {
+          return (
+            node.tagName === "IMG" &&
+            node.parentElement?.tagName === "LI" &&
+            node.parentElement?.parentElement?.tagName === "UL"
+          );
+        }
+        if (s === "[data-testid='attachment-tile']") return node.getAttribute("data-testid") === "attachment-tile";
+        if (s === "[data-test-id='attachment-tile']") return node.getAttribute("data-test-id") === "attachment-tile";
+        if (s === "[data-ggpp-silent-mask]") return node.hasAttribute("data-ggpp-silent-mask");
+        if (s === "[data-ggpp-own]") return node.hasAttribute("data-ggpp-own");
+        if (s === ".ggpp-chatbar") return (node.getAttribute("class") ?? "").includes("ggpp-chatbar");
+        if (s === "[data-lexical-editor='true']") return node.getAttribute("data-lexical-editor") === "true";
+        if (s === "[data-test-id='prompt-input']") return node.getAttribute("data-test-id") === "prompt-input";
+        if (s === "[data-testid='prompt-input']") return node.getAttribute("data-testid") === "prompt-input";
+        if (s === "[role='progressbar']") return node.getAttribute("role") === "progressbar";
+        if (s === "img[src^='blob:']") return node.tagName === "IMG" && (node.getAttribute("src") ?? "").startsWith("blob:");
+        if (s === "img[src^='https://lh3.googleusercontent.com/']") {
+          return node.tagName === "IMG" && (node.getAttribute("src") ?? "").startsWith("https://lh3.googleusercontent.com/");
+        }
+        if (s === "[data-testid*='attachment' i]") {
+          return /attachment/i.test(node.getAttribute("data-testid") ?? "");
+        }
+        return false;
+      };
+      el.matches = (selList: string) => selList.split(",").some((part) => matchesSingle(el, part));
+      el.closest = (selList: string) => {
+        let cur: any = el;
+        while (cur) {
+          if (cur.matches?.(selList)) return cur;
+          cur = cur.parentElement;
+        }
+        return null;
+      };
+      el.querySelectorAll = (selList: string) => {
+        const out: any[] = [];
+        const walk = (n: any) => {
+          for (const c of n.children ?? []) {
+            if (c.matches?.(selList)) out.push(c);
+            walk(c);
+          }
+        };
+        walk(el);
+        return out;
+      };
+      el.querySelector = (selList: string) => el.querySelectorAll(selList)[0] ?? null;
+      return el;
+    };
+
+    const dock = makeEl("div", { "data-chat-composer-dock": "true" });
+    const form = makeEl("form");
+    const ul = makeEl("ul", { "aria-label": "附加檔案" });
+    const li = makeEl("li");
+    const tile = makeEl("div", { "data-testid": "attachment-tile" });
+    const img = makeEl("img", { src: "blob:https://gemini.google.com/test-1", alt: "shot.png" });
+    const progress = makeEl("div", { role: "progressbar" });
+    tile.append(img, progress);
+    const removeBtn = makeEl("button", { type: "button", "aria-label": "移除「shot.png」" }, "close");
+    let removeClicks = 0;
+    let sendClicks = 0;
+    let plusClicks = 0;
+    removeBtn.onclick = () => {
+      removeClicks++;
+      li.remove();
+    };
+    li.append(tile, removeBtn);
+    ul.append(li);
+
+    const plusBtn = makeEl("button", { type: "button", "aria-label": "開啟輸入選單" }, "add");
+    plusBtn.onclick = () => {
+      plusClicks++;
+    };
+    const sendBtn = makeEl("button", { type: "button", "aria-label": "傳送訊息" }, "send");
+    sendBtn.onclick = () => {
+      sendClicks++;
+    };
+    const fileInput = makeEl("input", { type: "file" });
+    fileInput.value = "C:\\\\fakepath\\\\shot.png";
+
+    // Silent mask clone with an attachment tile must NEVER fool composerHasStagedAttachments
+    const mask = makeEl("div", { "data-ggpp-silent-mask": "1" });
+    const maskTile = makeEl("div", { "data-testid": "attachment-tile" });
+    maskTile.append(makeEl("img", { src: "blob:https://gemini.google.com/mask-1" }));
+    mask.append(maskTile);
+
+    const ed = makeEl("div", { "data-lexical-editor": "true", "data-test-id": "prompt-input" });
+    form.append(ul, ed, plusBtn, sendBtn, fileInput, mask);
+    dock.append(form);
+
+    expect(composerHasStagedAttachments(dock)).toBe(true);
+    expect(composerHasPendingAttachmentUpload(dock)).toBe(true);
+
+    // Finish upload progressbar, then clear via sibling remove button without touching plus/send buttons
+    progress.remove();
+    expect(composerHasPendingAttachmentUpload(dock)).toBe(false);
+
+    const cleared = clearComposerStagedAttachments(dock, ed, { preferRemoveButtons: true });
+    expect(cleared).toBe(true);
+    expect(removeClicks).toBe(1);
+    expect(plusClicks).toBe(0);
+    expect(sendClicks).toBe(0);
+    expect(fileInput.value).toBe("");
+    // Even though the inert [data-ggpp-silent-mask] clone still holds maskTile, real composer reports false!
+    expect(composerHasStagedAttachments(dock)).toBe(false);
+  });
 });

@@ -1,7 +1,7 @@
 import { isVisible } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { definePlugin } from "../../shims/types";
-import type { GeminiApi } from "../gemini";
+import { composerHasQuoteBanner, composerHasStagedAttachments, type GeminiApi } from "../gemini";
 import { preferTaskShouldClick } from "../gemini/taskLayout";
 import {
   CHAT_VE_JSLOG_PREFIX,
@@ -374,9 +374,14 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
         return;
       }
 
-      // Never click while text is in the editor. Only lock userOverrode permanently if the user actively typed/pasted
-      // during this home session; outgoing route drafts in the persistent Lexical dock may clear 30-150ms after pushState.
-      const editorHasText = gemini.editorText().replace(/\u200b/g, "").trim().length > 0;
+      // Never click while text, attachments, or native quotes are staged in the composer. Only lock userOverrode
+      // permanently if the user actively typed/pasted/attached during this home session; outgoing route drafts in the
+      // persistent Lexical dock may clear 30-150ms after pushState.
+      const comp = gemini.composer?.() ?? null;
+      const editorHasText =
+        gemini.editorText().replace(/\u200b/g, "").trim().length > 0 ||
+        composerHasStagedAttachments(comp) ||
+        composerHasQuoteBanner(comp);
       if (editorHasText) {
         if (userTypedInSession) {
           userOverrode = true;
@@ -544,6 +549,12 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
       if (!r.isHome || r.conversationId) return;
       const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement ?? null;
       if (!target) return;
+      if (e.type === "change") {
+        if (target instanceof HTMLInputElement && target.type === "file" && target.files?.length) {
+          userTypedInSession = true;
+        }
+        return;
+      }
       if (
         target.closest?.(
           "[data-chat-composer-dock], input-container, rich-textarea, [data-lexical-editor='true'], [contenteditable='true'], textarea",
@@ -579,6 +590,8 @@ export function startPreferTask(ctx: Parameters<NonNullable<Parameters<typeof de
     document.addEventListener("keydown", handleUserKeyDown, { capture: true, signal: ctx.signal });
     document.addEventListener("input", handleComposerUserEdit, { capture: true, signal: ctx.signal });
     document.addEventListener("paste", handleComposerUserEdit, { capture: true, signal: ctx.signal });
+    document.addEventListener("drop", handleComposerUserEdit, { capture: true, signal: ctx.signal });
+    document.addEventListener("change", handleComposerUserEdit, { capture: true, signal: ctx.signal });
     document.addEventListener("compositionstart", handleComposerUserEdit, { capture: true, signal: ctx.signal });
 
     const DYNAMIC_TOGGLE_WATCH_SEL = `${gemini.SEL.sparkToggle}, [data-zero-state-composer-foot], [role='tablist'], button[jslog^='${TASK_VE_JSLOG_PREFIX}'], [role='tab'][jslog^='${TASK_VE_JSLOG_PREFIX}']`;

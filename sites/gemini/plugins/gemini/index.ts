@@ -170,15 +170,16 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
   if (typeof scope.querySelectorAll === "function") {
     for (const c of Array.from(
       scope.querySelectorAll(
-        ".file-preview-container, .attachment-preview, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]",
+        "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], .file-preview-container, .attachment-preview, [data-test-id*='attachment' i], [data-test-id*='file-preview' i], [data-testid*='attachment' i], [data-testid*='file-preview' i]",
       ),
     )) {
       if ((c as HTMLElement).closest?.("[data-ggpp-silent-mask], [data-ggpp-own]")) continue;
       const tag = (c.tagName || "").toLowerCase();
       if (tag === "button" || tag === "input" || c.getAttribute?.("role") === "button") continue;
-      if (!c.children || c.children.length === 0) continue;
       const tid = `${c.getAttribute?.("data-test-id") ?? ""} ${c.getAttribute?.("data-testid") ?? ""}`;
-      if (/attachment/i.test(tid) && !/preview|chip|card|item|list/i.test(tid)) {
+      if (/\battachment-tile\b/i.test(tid)) return true;
+      if (!c.children || c.children.length === 0) continue;
+      if (/attachment/i.test(tid) && !/preview|chip|card|item|list|tile/i.test(tid)) {
         const onlyAddTrigger =
           c.children.length === 1 &&
           c.firstElementChild?.tagName?.toLowerCase() === "button" &&
@@ -192,10 +193,14 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
         ? scope
         : scope.querySelector("[data-chat-composer-dock]")) ?? scope;
     if (typeof dock.querySelectorAll === "function") {
-      for (const img of Array.from(dock.querySelectorAll("img[src^='blob:'], img[src^='data:image/']"))) {
+      for (const img of Array.from(
+        dock.querySelectorAll(
+          "img[src^='blob:'], img[src^='data:image/'], img[src^='https://lh3.googleusercontent.com/'], img[src^='https://contribution.usercontent.google.com/'], ul li img",
+        ),
+      )) {
         if (
           (img as HTMLElement).closest?.(
-            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], button[aria-label*='Avatar' i]",
+            "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i], a[href*='SignOutOptions']",
           )
         ) {
           continue;
@@ -207,14 +212,33 @@ export function composerHasStagedAttachments(root: ParentNode | Element | null |
   return false;
 }
 
+export function composerHasPendingAttachmentUpload(root: ParentNode | Element | null | undefined): boolean {
+  if (!root || typeof (root as ParentNode).querySelectorAll !== "function") return false;
+  const el = root as Element;
+  const scope =
+    (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ??
+    el;
+  if (typeof scope.querySelectorAll !== "function") return false;
+  for (const ind of Array.from(
+    scope.querySelectorAll(
+      "[role='progressbar'], [aria-busy='true'], mat-progress-spinner, [data-testid*='progress' i], [data-test-id*='progress' i], [data-testid*='uploading' i], [data-test-id*='uploading' i]",
+    ),
+  )) {
+    if ((ind as HTMLElement).closest?.("[data-ggpp-silent-mask], [data-ggpp-own], .ggpp-chatbar")) continue;
+    return true;
+  }
+  return false;
+}
+
 interface IslandComposerControllerRefs {
   clearDraftText?: () => void;
   collapsePill?: () => void;
+  resetAfterSend?: () => void;
 }
 
 /**
- * Locate Neon Island UI's React composer controller imperative handles (`clearDraftText`, `collapsePill`)
- * on `<form>` / `[data-lexical-editor="true"]` fiber ancestors when running in page world (`unsafeWindow`).
+ * Locate Neon Island UI's React composer controller imperative handles (`clearDraftText`, `collapsePill`, `resetAfterSend`)
+ * on `<form>` / `[data-lexical-editor="true"]` fiber ancestors when running in page world (`unsafeWindow` / `wrappedJSObject`).
  */
 function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandComposerControllerRefs {
   const out: IslandComposerControllerRefs = {};
@@ -224,8 +248,14 @@ function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandCompose
     ed,
     ed.parentElement,
   ];
-  for (const cand of candidates) {
-    if (!cand || (out.clearDraftText && out.collapsePill)) continue;
+  for (const rawCand of candidates) {
+    if (!rawCand || (out.clearDraftText && out.collapsePill && out.resetAfterSend)) continue;
+    let cand: any = rawCand;
+    try {
+      if (cand.wrappedJSObject) cand = cand.wrappedJSObject;
+    } catch {
+      /* ignore Xray errors */
+    }
     let fiberKey = "";
     try {
       for (const k of Object.keys(cand)) {
@@ -238,9 +268,9 @@ function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandCompose
       continue;
     }
     if (!fiberKey) continue;
-    let f: any = (cand as any)[fiberKey];
+    let f: any = cand[fiberKey];
     let step = 0;
-    while (f && step < 60 && (!out.clearDraftText || !out.collapsePill)) {
+    while (f && step < 60 && (!out.clearDraftText || !out.collapsePill || !out.resetAfterSend)) {
       const refCur = f.memoizedProps?.ref?.current;
       if (refCur && typeof refCur === "object" && !(typeof Element !== "undefined" && refCur instanceof Element)) {
         if (!out.clearDraftText && typeof refCur.clearDraftText === "function") {
@@ -251,12 +281,126 @@ function findIslandComposerControllerRefs(ed: HTMLElement | null): IslandCompose
           const targetRef = refCur;
           out.collapsePill = () => targetRef.collapsePill();
         }
+        if (!out.resetAfterSend && typeof refCur.resetAfterSend === "function") {
+          const targetRef = refCur;
+          out.resetAfterSend = () => targetRef.resetAfterSend();
+        }
       }
       f = f.return;
       step++;
     }
   }
   return out;
+}
+
+const ATTACHMENT_REMOVE_LABEL_RE =
+  /remove|delete|cancel|close|clear|dismiss|移除|删除|刪除|取消|关闭|關閉/i;
+const ATTACHMENT_EXCLUDE_ACTION_RE =
+  /send|submit|dictate|microphone|mic|add|upload|attach|plus|发送|傳送|提交|语音|語音|添加|新增|上传|上傳|附件|開啟輸入選單|打开输入菜单/i;
+
+/**
+ * Clear residual staged file/image attachments from Gemini's composer across both Neon Island
+ * (`<li><div data-testid="attachment-tile">...</div><button aria-label="Remove ...">close</button></li>`
+ * and `ref.current.resetAfterSend()`) and Legacy Angular (`uploader-file-preview`, `.file-preview-container`).
+ */
+export function clearComposerStagedAttachments(
+  root: ParentNode | Element | null | undefined,
+  ed?: HTMLElement | null,
+  opts?: { preferRemoveButtons?: boolean },
+): boolean {
+  if (!root || typeof (root as ParentNode).querySelectorAll !== "function") return true;
+  const el = root as Element;
+  const scope =
+    (typeof el.closest === "function" ? el.closest("[data-chat-composer-dock], input-container, form") : null) ??
+    el;
+  if (typeof scope.querySelectorAll !== "function") return true;
+
+  if (!opts?.preferRemoveButtons && ed) {
+    try {
+      findIslandComposerControllerRefs(ed).resetAfterSend?.();
+    } catch {
+      /* ignore */
+    }
+    if (!composerHasStagedAttachments(scope)) {
+      purgePersistedGeminiChatDraft(ed);
+      return true;
+    }
+  }
+
+  const clicked = new Set<HTMLButtonElement>();
+  const tryClickRemoveButton = (b: HTMLButtonElement, inExplicitPreview: boolean): boolean => {
+    if (clicked.has(b)) return false;
+    if (b.closest?.("[data-ggpp-own], .ggpp-chatbar, [data-ggpp-silent-mask]")) return false;
+    if (b.type === "submit") return false;
+    const bTid = `${b.getAttribute?.("data-test-id") ?? ""} ${b.getAttribute?.("data-testid") ?? ""}`;
+    const label = `${b.getAttribute?.("aria-label") ?? ""} ${b.title ?? ""} ${b.textContent ?? ""} ${bTid}`
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+    if (ATTACHMENT_EXCLUDE_ACTION_RE.test(label)) return false;
+    if (ATTACHMENT_REMOVE_LABEL_RE.test(label) || (!label && inExplicitPreview)) {
+      clicked.add(b);
+      b.click();
+      return true;
+    }
+    return false;
+  };
+
+  // 1. Direct buttons inside preview elements
+  for (const b of Array.from(
+    scope.querySelectorAll<HTMLButtonElement>(
+      "uploader-file-preview button, user-query-file-preview button, .uploaded-file-preview button, .file-preview-container button, .xap-file-upload-preview button, [data-test-id*='file-preview' i] button, [data-test-id*='attachment' i] button, [data-testid*='file-preview' i] button, [data-testid*='attachment' i] button",
+    ),
+  )) {
+    const inExplicit = Boolean(
+      b.closest?.(
+        "uploader-file-preview, user-query-file-preview, .uploaded-file-preview, .file-preview-container, .xap-file-upload-preview, [data-test-id*='file-preview' i], [data-testid*='file-preview' i], [data-testid='attachment-tile'], [data-test-id='attachment-tile']",
+      ),
+    );
+    tryClickRemoveButton(b, inExplicit);
+  }
+
+  // 2. Neon Island sibling remove button inside `<li>` or wrapper around `[data-testid='attachment-tile']` or preview `<img>`
+  const anchorNodes = Array.from(
+    scope.querySelectorAll<HTMLElement>(
+      "[data-testid='attachment-tile'], [data-test-id='attachment-tile'], img[src^='blob:'], img[src^='data:image/'], img[src^='https://lh3.googleusercontent.com/'], img[src^='https://contribution.usercontent.google.com/'], ul li img",
+    ),
+  );
+  for (const node of anchorNodes) {
+    if (
+      node.closest?.(
+        "[data-ggpp-silent-mask], .ggpp-chatbar, [data-ggpp-own], [data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], button[aria-label*='Avatar' i]",
+      )
+    ) {
+      continue;
+    }
+    let cur: HTMLElement | null = node.parentElement;
+    for (let depth = 0; cur && cur !== scope && depth < 5; depth++, cur = cur.parentElement) {
+      if (
+        cur.matches?.("[data-chat-composer-dock], form, input-container") ||
+        cur.querySelector?.("[data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input'], rich-textarea")
+      ) {
+        break;
+      }
+      let hit = false;
+      for (const b of Array.from(cur.querySelectorAll<HTMLButtonElement>("button"))) {
+        if (tryClickRemoveButton(b, cur.tagName === "LI")) {
+          hit = true;
+        }
+      }
+      if (hit) break;
+    }
+  }
+
+  for (const inp of Array.from(scope.querySelectorAll<HTMLInputElement>('input[type="file"]'))) {
+    try {
+      inp.value = "";
+    } catch {
+      /* ignore */
+    }
+  }
+
+  return !composerHasStagedAttachments(scope);
 }
 
 /**
@@ -2643,6 +2787,8 @@ export default definePlugin({
       let edAtSend = editor();
       const sentTextNorm = edAtSend ? normalizeEditorExtractedText(extractEditorText(edAtSend)) : "";
       const hadContentAtSend = !!edAtSend && hasComposerEditorContent(edAtSend);
+      const compAtSend = edAtSend?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+      const hadAttachmentsAtSend = composerHasStagedAttachments(compAtSend);
       const sentConvId = parseRoute().conversationId;
       let sentWriteEpoch = edAtSend ? (editorWriteEpochs.get(edAtSend) ?? 0) : 0;
       const contentUsers = () => qa(SEL.userQuery).filter((u) => hasUserPromptContent(u));
@@ -2651,8 +2797,11 @@ export default definePlugin({
       const prevLastUser = prevUsers[prevUsers.length - 1] ?? null;
       const wasGeneratingBefore = isGenerating();
       let wipeAttempts = 0;
+      const scheduleDelays = hadAttachmentsAtSend
+        ? [24, 60, 120, 220, 360, 540, 760, 1100, 1650, 2300, 3100]
+        : [24, 60, 120, 220, 360, 540, 760, 1100];
 
-      for (const delay of [24, 60, 120, 220, 360, 540, 760, 1100]) {
+      for (const delay of scheduleDelays) {
         const timer = setTimeout(() => {
           postSendAwaitClearTimers.delete(timer);
           const ds = document.documentElement?.dataset;
@@ -2667,7 +2816,31 @@ export default definePlugin({
             return;
           }
           const ed = editor();
+          const compNow = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+          const stillHasAttachments = hadAttachmentsAtSend && composerHasStagedAttachments(compNow);
+          const curUsers = contentUsers();
+          const hasNewTurn =
+            curUsers.length > prevUserCount ||
+            (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser);
+          const accepted = hasNewTurn || (!wasGeneratingBefore && isGenerating());
+
           if (!ed || !hasComposerEditorContent(ed)) {
+            if (stillHasAttachments) {
+              // Wait for Neon Island's deferred attachment `resetAfterSend()` before blurring or touching state.
+              if (delay < 2200 || composerHasPendingAttachmentUpload(compNow)) {
+                return;
+              }
+              if (!accepted) {
+                return;
+              }
+              const curConvId = parseRoute().conversationId;
+              if (!sentConvId || !curConvId || sameConversationId(curConvId, sentConvId)) {
+                const cleared = clearComposerStagedAttachments(compNow, ed);
+                if (!cleared && delay < 3100) {
+                  return;
+                }
+              }
+            }
             if (ed) {
               syncEmptyComposerPostSend(ed, sentConvId);
             }
@@ -2679,21 +2852,27 @@ export default definePlugin({
             return;
           }
           if (delay < 480 || !hadContentAtSend || wipeAttempts >= 3) return;
+          // CRITICAL: Never wipe Lexical text at 540ms-1650ms while a staged attachment is still awaiting
+          // Neon Island's deferred `resetAfterSend()`, or `getSendSnapshotToken()` increments and aborts
+          // Gemini's attachment clear (leaving the sent image stuck in the composer!).
+          if (stillHasAttachments && (delay < 2200 || composerHasPendingAttachmentUpload(compNow))) {
+            return;
+          }
           const curConvId = parseRoute().conversationId;
           if (sentConvId && curConvId && !sameConversationId(curConvId, sentConvId)) return;
           const curEpoch = editorWriteEpochs.get(ed) ?? 0;
           if (ed === edAtSend ? curEpoch !== sentWriteEpoch : curEpoch > 0) return;
-          const curUsers = contentUsers();
-          const hasNewTurn =
-            curUsers.length > prevUserCount ||
-            (curUsers.length > 0 && curUsers[curUsers.length - 1] !== prevLastUser);
-          const accepted = hasNewTurn || (!wasGeneratingBefore && isGenerating());
           if (!accepted) return;
           const curTextNorm = normalizeEditorExtractedText(extractEditorText(ed));
           const onlyChipsLeft = !curTextNorm && Boolean(ed.querySelector?.(EDITOR_MENTION_CHIP_SEL));
           if (onlyChipsLeft || (sentTextNorm && curTextNorm === sentTextNorm)) {
             wipeAttempts++;
-            setEditorElementText(ed, "");
+            if (stillHasAttachments) {
+              clearComposerStagedAttachments(compNow, ed);
+            }
+            if (hasComposerEditorContent(ed)) {
+              setEditorElementText(ed, "");
+            }
             edAtSend = ed;
             sentWriteEpoch = editorWriteEpochs.get(ed) ?? 0;
           }
