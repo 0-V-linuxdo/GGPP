@@ -1310,7 +1310,8 @@ console.log(JSON.stringify({
     expect(src).not.toContain("[data-sidenav-island-root] > *");
     expect(src).toContain("[style*='--x-width'] > :where(:not(button):not(:has(button)))");
     expect(src).toContain("visibility: hidden !important; pointer-events: none !important;");
-    expect(src).toContain(":not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))");
+    expect(src).toContain(":where(:not([data-ggpp-cls-editing='1']))");
+    expect(src).not.toContain(":not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))");
     expect(src).toContain(":is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1'])");
     expect(src).toContain("getResolvedStatus");
   });

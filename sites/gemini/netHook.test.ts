@@ -6,6 +6,8 @@ import {
   extractConversationIdsFromPayload,
   resolveNetHookUrl,
   resolveNetHookWindow,
+  decodeNetHookBodyText,
+  isReplyStreamRequest,
   shouldInspectFetchBody,
 } from "./netHook";
 
@@ -69,4 +71,17 @@ test("Neon Island GraphQL endpoints and conversation ID payloads are recognized 
       }),
     ),
   ).toEqual(["bc946bac5d3f4239", "557e078cb4736ca1", "032c92c1d85e5dbc"]);
+});
+
+test("v0.2.247: filters Neon Island WebChannel executeGraphqlStream control packets, decodes req0___data__, and treats XHR abort/status 0 as error", () => {
+  const wcUrl = "https://geminiweb-pa.clients6.google.com/v1/executeGraphqlStream?VER=8&%24httpHeaders=X";
+  expect(isReplyStreamRequest(wcUrl, "POST", "headers=Authorization%3ASAPISIDHASH")).toBe(false);
+  expect(isReplyStreamRequest(wcUrl, "POST", 'count=1&ofs=2&req0___data__={"sessionRequest":{"disconnect":{"reason":"USER_INITIATED_DISCONNECT"}}}')).toBe(false);
+  expect(isReplyStreamRequest("https://geminiweb-pa.clients6.google.com/v1/executeGraphqlStream?gsessionid=abc", "GET", "")).toBe(false);
+  expect(isReplyStreamRequest("https://gemini.google.com/v1/processSession", "POST", "f.req=1")).toBe(true);
+  const body = 'count=1&ofs=1&req0___data__=%7B%22variablesJson%22%3A%22%7B%5C%22conversationId%5C%22%3A%5C%22c_d46c6d59cea42f36%5C%22%7D%22%7D';
+  expect(extractConversationIdsFromPayload(decodeNetHookBodyText(body))).toEqual(["d46c6d59cea42f36"]);
+  const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "netHook.ts"), "utf8");
+  expect(src).toContain('if (reply) emit({ phase: "chunk"');
+  expect(src).toContain("xhrFailed || !(this as any).status || (this as any).status >= 400");
 });

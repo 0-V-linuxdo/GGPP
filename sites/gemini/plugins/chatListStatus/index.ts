@@ -579,8 +579,7 @@ export default definePlugin({
 
     const ROW_MENU_BTN_CSS =
       "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .ggpp-cls-menu-btn, [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']";
-    const ROW_HOST_CSS =
-      "[data-test-id='conversation'], [data-testid='conversation'], gem-nav-list-item[data-test-id='conversation'], :is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], bard-sidenav) :is(div, li):not(:has([data-test-id='conversation'], [data-testid='conversation'])):has(> [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu'], > [style*='--x-insetInlineEnd'] > [style*='--x-width'] > .ggpp-cls-menu-btn, > .ggpp-cls-menu-btn)";
+    const ROW_HOST_CSS = "[data-test-id='conversation'], [data-testid='conversation'], gem-nav-list-item[data-test-id='conversation']";
     const ROW_ENGAGED_PSEUDO_CSS = `:is(:hover, :focus-within, :has(:where(${ROW_MENU_BTN_CSS})[aria-expanded='true']))`;
     const COLLAPSED_SIDENAV_CSS =
       ":is([data-sidenav-island-root], [data-test-id='side-nav'], [data-testid='side-nav'], side-navigation-content, bard-sidenav):is([data-collapsed='true'], [data-ggpp-sidenav-collapsed='1'])";
@@ -619,9 +618,9 @@ export default definePlugin({
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 30px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 52px; }
       ${gemini.SEL.conversationRow}:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu']):is(:hover, :focus-within, :has([aria-expanded='true'])) > .ggpp-cls { display: none !important; }
-      :where(${ROW_HOST_CSS}):where(:not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))):where(${ROW_ENGAGED_PSEUDO_CSS}) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])) { display: inline-flex !important; opacity: 0.78 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
-      :where(${ROW_HOST_CSS}):where(:not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])):where(:hover, :focus-visible, [aria-expanded='true']) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
-      :where(${ROW_HOST_CSS}):where(:not(:has(input:not(.ggpp-sb-check), textarea, [contenteditable='true']))):where(:has(:where(${ROW_MENU_BTN_CSS}):not([hidden]))):where(${ROW_ENGAGED_PSEUDO_CSS}) [style*='--x-width'] > :where(:not(button):not(:has(button))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+      :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])):where(${ROW_ENGAGED_PSEUDO_CSS}) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])) { display: inline-flex !important; opacity: 0.78 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
+      :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])):where(:hover, :focus-visible, [aria-expanded='true']) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
+      :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])):where(:has(:where(${ROW_MENU_BTN_CSS}):not([hidden]))):where(${ROW_ENGAGED_PSEUDO_CSS}) [style*='--x-width'] > :where(:not(button):not(:has(button))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       ${COLLAPSED_SIDENAV_CSS} :where(${ROW_MENU_BTN_CSS}) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       ${COLLAPSED_SIDENAV_CSS} .ggpp-cls { display: none !important; opacity: 0 !important; pointer-events: none !important; }
       ${COLLAPSED_SIDENAV_CSS} :is([data-test-id='conversation'], [data-testid='conversation']):has(> .ggpp-cls, > .ggpp-cls-menu-btn) a { padding-inline-end: 0 !important; }
@@ -732,7 +731,8 @@ export default definePlugin({
         let convRefId = "";
         let relayEnv: any = null;
         const visited: object[] = [];
-        while (cur && depth < 400) {
+        const maxD = lastRelayEnv ? 14 : 110;
+        while (cur && depth < maxD && !(relayEnv && convRefId)) {
           if (typeof cur === "object") {
             visited.push(cur);
             if (!relayEnv && rowFiberEnvCache.has(cur)) relayEnv = rowFiberEnvCache.get(cur);
@@ -1193,6 +1193,7 @@ export default definePlugin({
           "[data-test-id='conversation-select-indicator'], [data-testid='conversation-select-indicator'], input:not(.ggpp-sb-check), textarea, [contenteditable='true']",
         ),
       );
+      if (inSelectOrEdit) { if (row.getAttribute("data-ggpp-cls-editing") !== "1") row.setAttribute("data-ggpp-cls-editing", "1"); } else if (row.hasAttribute("data-ggpp-cls-editing")) { row.removeAttribute("data-ggpp-cls-editing"); }
       if (!normId || normId === "home" || hasLegacyTrail || isLegacyTag || nativeMenuBtn || inSelectOrEdit) {
         if (existing) {
           if (activeFallbackMenuBtn === existing && activeFallbackMenuClose) activeFallbackMenuClose();
@@ -1276,10 +1277,11 @@ export default definePlugin({
             s = undefined;
           }
         } else if (id) {
-          const relayState = readIslandRowRelayState(row);
-          const hasNativeSpinner = rowHasNativeGeneratingSpinner(row);
-          const hasNativeDot = !hasNativeSpinner && rowHasNativeDot(row);
-          const hasFlag = relayState === "waiting" || (!hasNativeSpinner && s !== "live" && rowHasNativeFlag(row));
+          const relayState = readRelayConversationStateById(id) ?? readIslandRowRelayState(row);
+          const fastIdleRow = relayState === "idle" && !s && Boolean(row.querySelector?.("[data-test-id='actions-menu-button'], [data-testid='actions-menu-button']")) && !row.querySelector?.("remy-goal-status-badge, .hovered-trailing-content");
+          const hasNativeSpinner = fastIdleRow ? false : rowHasNativeGeneratingSpinner(row);
+          const hasNativeDot = !fastIdleRow && !hasNativeSpinner && rowHasNativeDot(row);
+          const hasFlag = relayState === "waiting" || (!fastIdleRow && !hasNativeSpinner && s !== "live" && rowHasNativeFlag(row));
           if (hasFlag) seenFlags.add(id);
           else seenFlags.delete(id);
           if (hasNativeDot && s === "live") {
@@ -1499,7 +1501,7 @@ export default definePlugin({
       if (!id) return false;
       const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), id, gemini.SEL.conversationLink);
       if (!row) return false;
-      return rowHasNativeGeneratingSpinner(row) || rowShowsNativeSpinner(row);
+      return (readRelayConversationStateById(normalizeConversationId(id) ?? "") ?? readIslandRowRelayState(row)) === "running" || rowHasNativeGeneratingSpinner(row) || rowShowsNativeSpinner(row);
     };
 
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
@@ -1602,19 +1604,19 @@ export default definePlugin({
           const isOwnStatusNode = (n: Node | null | undefined): boolean => {
             if (!n || n.nodeType !== 1) return false;
             const e = n as Element;
-            return Boolean(e.matches?.(".ggpp-cls, .ggpp-cls-menu-btn") || e.closest?.(".ggpp-cls, .ggpp-cls-menu-btn"));
+            return Boolean(e.hasAttribute?.("data-ggpp-own") || e.matches?.(".ggpp-cls, .ggpp-cls-menu-btn, [class*='ggpp-sb-']") || e.closest?.(".ggpp-cls, .ggpp-cls-menu-btn, [data-ggpp-own]"));
           };
           const mo = new MutationObserver((records) => {
             for (const r of records) {
               const t = r.target as Element | null;
-              if (t?.closest?.(".ggpp-cls, .ggpp-cls-menu-btn")) continue;
+              if (t?.closest?.(".ggpp-cls, .ggpp-cls-menu-btn, [data-ggpp-own]")) continue;
               if (r.type === "childList") {
                 const changed = [...Array.from(r.addedNodes), ...Array.from(r.removedNodes)];
                 if (changed.length > 0 && changed.every(isOwnStatusNode)) continue;
               }
               if (r.type === "attributes") {
                 const attr = r.attributeName ?? "";
-                if (attr.startsWith("data-ggpp-cls")) continue;
+                if (attr.startsWith("data-ggpp-")) continue;
               }
               schedulePaint();
               return;

@@ -9,6 +9,7 @@ import {
   hasRunningSubagents,
   normalizeConversationId,
   responseHasFinalChrome,
+  readRelayConversationState,
   rowShowsNativeSpinner,
   sameConversationId,
 } from "../gemini/generationState";
@@ -489,7 +490,10 @@ export default definePlugin({
       if (e.error || e.interrupted || !e.conversationId) return true;
       const isCurrent = !e.away && sameConversationId(e.conversationId, gemini.route().conversationId);
       if (isCurrent && (!document.hidden || gemini.isGenerating() || !ctx.settings.whenHidden)) return true;
-      if (rowShowsNativeSpinner(findSidebarRow(e.conversationId))) {
+      const _row = findSidebarRow(e.conversationId);
+      const _rs = readRelayConversationState(_row, e.conversationId);
+      if (_rs === "failed") { clearPendingRetry(e.conversationId); return true; }
+      if (_rs === "running" || rowShowsNativeSpinner(_row)) {
         if (allowRetry) {
           scheduleSpinnerRetry(e.conversationId, () => tryToastElsewhere(e, false));
         }

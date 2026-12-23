@@ -46,7 +46,7 @@ export function resolveNetHookUrl(raw: string, baseHref?: string): string {
 
 const CONV_C_RE = /(?<![a-z0-9_])c_([0-9a-f]{12,})/gi;
 const CONV_GQL_RE =
-  /(?:"conversation(?:Id|_id)"\s*:\s*"(?:c_)?([0-9a-f]{12,})"|oxygen_(?:turn|conversation):(?:c_)?([0-9a-f]{12,})\b)/gi;
+  /(?:\\?"conversation(?:Id|_id)\\?"\s*:\s*\\?"(?:c_)?([0-9a-f]{12,})\\?"|oxygen_(?:turn|conversation):(?:c_)?([0-9a-f]{12,})\b)/gi;
 
 /** Extract normalized bare-hex conversation IDs from both legacy `c_<hex>` batchexecute payloads and Neon Island GraphQL payloads. */
 export function extractConversationIdsFromPayload(text: string): string[] {
@@ -64,6 +64,45 @@ export function extractConversationIdsFromPayload(text: string): string[] {
 }
 
 /** Only tee/read fetch bodies for Gemini reply or model RPC streams — never unrelated Google/signaler/asset streams. */
+export function decodeNetHookBodyText(body: any): string {
+  let raw = "";
+  try {
+    if (typeof body === "string") raw = body;
+    else if (body instanceof URLSearchParams) raw = body.toString();
+    else if (typeof FormData !== "undefined" && body instanceof FormData) raw = String(body.get("f.req") ?? "");
+    else if (body instanceof ArrayBuffer || ArrayBuffer.isView(body)) raw = new TextDecoder().decode(body as ArrayBuffer);
+  } catch {}
+  if (raw.includes("f.req=") || /req\d+___data__=/.test(raw)) {
+    try {
+      const sp = new URLSearchParams(raw);
+      const parts: string[] = [];
+      const freq = sp.get("f.req");
+      if (freq) parts.push(freq);
+      for (const [k, v] of sp.entries()) {
+        if (/^req\d+___data__$/.test(k) && v) parts.push(v);
+      }
+      if (parts.length) raw = parts.join(" ");
+    } catch {}
+  }
+  return raw;
+}
+
+export function isWebChannelControlOrSubscriptionRequest(url: string, decodedBody = ""): boolean {
+  if (!/executeGraphqlStream/i.test(url)) return false;
+  if (/[?&](?:VER=\d+|gsessionid=|SID=|RID=)/i.test(url)) return true;
+  if (/^headers=|"sessionRequest"|"graphqlSubscriptionChatTransportSubscription"/i.test(decodedBody)) return true;
+  return false;
+}
+
+export function isReplyStreamRequest(url: string, method: string, body?: any): boolean {
+  if (String(method || "GET").toUpperCase() === "GET") return false;
+  if (!REPLY_URL_RE.test(url)) return false;
+  if (/executeGraphqlStream/i.test(url) && isWebChannelControlOrSubscriptionRequest(url, decodeNetHookBodyText(body))) {
+    return false;
+  }
+  return true;
+}
+
 export function shouldInspectFetchBody(url: string, isReply = false): boolean {
   return isReply || MODEL_RPC_URL_RE.test(url);
 }
@@ -118,15 +157,7 @@ export function installNetHook() {
     } catch {}
     return "";
   };
-  const convOfBody = (body: any) => {
-    let raw = bodyText(body);
-    if (raw.includes("f.req=")) {
-      try {
-        raw = decodeURIComponent(new URLSearchParams(raw).get("f.req") ?? "");
-      } catch {}
-    }
-    return idsIn(raw)[0] ?? null;
-  };
+  const convOfBody = (body: any) => idsIn(decodeNetHookBodyText(body))[0] ?? null;
 
   const log: any[] = [];
   const entry = (kind: string, url: string) => {
@@ -171,7 +202,7 @@ export function installNetHook() {
       const url = resolveNetHookUrl(String(input?.url ?? input));
       const method = String(init?.method || (typeof input === "object" && input?.method) || "GET").toUpperCase();
       const watched = WATCH.test(url);
-      const reply = REPLY.test(url) && method !== "GET";
+      const reply = isReplyStreamRequest(url, method, init?.body ?? (typeof input === "object" ? input?.body : undefined));
       const captureModels = MODEL_RPC.test(url);
       const e = watched ? entry("fetch", url) : null;
       let requestId: string | null = null;
@@ -220,7 +251,7 @@ export function installNetHook() {
                         const ids = idsIn(text);
                         if (ids.length) {
                           if (e) e.ids = [...new Set([...e.ids, ...ids])];
-                          emit({ phase: "chunk", ids, bytes: e?.bytes ?? 0, url: e?.url ?? short(url) });
+                          if (reply) emit({ phase: "chunk", ids, bytes: e?.bytes ?? 0, url: e?.url ?? short(url) });
                         }
                       }
                       const tail = decoder.decode();
@@ -270,16 +301,20 @@ export function installNetHook() {
       const meta = xhrMeta.get(this) || { method: "GET", url: "" };
       const url = resolveNetHookUrl(meta.url || "");
       const watched = WATCH.test(url);
-      const reply = REPLY.test(url) && meta.method !== "GET";
+      const reply = isReplyStreamRequest(url, meta.method, body);
       const e = watched ? entry("xhr", url) : null;
       let requestId: string | null = null;
       if (reply) requestId = onReplyStart(url, body);
       if (e || requestId || MODEL_RPC.test(url)) {
+        let xhrFailed = false;
+        for (const evName of ["abort", "error", "timeout"]) {
+          this.addEventListener(evName, () => { xhrFailed = true; }, { once: true });
+        }
         this.addEventListener(
           "loadend",
           () => {
             if (e) e.end = Date.now();
-            if (requestId) onReplyEnd(requestId, (this as any).status >= 400);
+            if (requestId) onReplyEnd(requestId, xhrFailed || !(this as any).status || (this as any).status >= 400);
             if (MODEL_RPC.test(url)) {
               try {
                 if (!this.responseType || this.responseType === "text") {

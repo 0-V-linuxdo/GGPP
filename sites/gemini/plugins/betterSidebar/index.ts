@@ -1049,7 +1049,7 @@ export default definePlugin({
             const onlyOurs = records.every((r) => {
               if (r.type !== "childList") return false;
               const nodes = [...r.addedNodes, ...r.removedNodes];
-              return nodes.length > 0 && nodes.every((n) => n instanceof Element && n.hasAttribute(PROMOTE_ATTR));
+              return nodes.length > 0 && nodes.every((n) => n instanceof Element && (n.hasAttribute(PROMOTE_ATTR) || n.hasAttribute("data-ggpp-own") || n.classList?.contains("ggpp-cls") || n.classList?.contains("ggpp-cls-menu-btn")));
             });
             if (onlyOurs) return;
             scheduleSync();

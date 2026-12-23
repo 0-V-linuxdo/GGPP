@@ -13,6 +13,9 @@ import {
   hasLiveSteerOrPendingContinuation,
   hasRunningSubagents,
   responseHasFinalChrome,
+  readRelayConversationState,
+  resetRelayConversationStateCache,
+  rowShowsGeneratingActivity,
   rowShowsNativeSpinner,
   sameConversationId,
   SUBAGENT_SETTLE_MS,
@@ -484,7 +487,7 @@ describe("generationState", () => {
     expect(indexSrc).toContain("subagentSettleMs: SUBAGENT_SETTLE_MS");
     expect(indexSrc).toContain("if (sameConversationId(sid, id)) streams.delete(sid);");
     expect(indexSrc).toContain("if (!a || hasOtherActiveRequests || hasInFlightFor(id)) return;");
-    expect(indexSrc).toContain("if (rowShowsNativeSpinner(findConversationRow(awayKey!)))");
+    expect(indexSrc).toContain("if (rowShowsGeneratingActivity(findConversationRow(awayKey!), awayKey!))");
     expect(indexSrc).toContain("const inFlight = hasInFlightFor(id);");
   });
 });
@@ -1105,5 +1108,32 @@ describe("v0.2.178 sweep: false-match and stale-state regression guards", () => 
     // Streaming turn (data-turn-status="streaming") with enabled submit button still counts
     const streamingResp = makeResp("streaming");
     expect(hasLiveSteerOrPendingContinuation(makeRoot(streamingResp, [sendBtnEnabled]), opts)).toBe(true);
+  });
+});
+
+describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToast / freeze guards", () => {
+  it("detects background streaming via Relay clientIsPending even when Neon Island unmounts DOM spinner, supports wrappedJSObject & O(1) env cache", () => {
+    resetRelayConversationStateCache();
+    const records = new Map<string, any>([
+      ["client:assistant_lamda_ClientConversation:c_aaaa1111bbbb2222", { clientIsPending: true, conversationState: "CLIENT_CONVERSATION_STATE_IDLE" }],
+      ["client:assistant_lamda_ClientConversation:c_cccc3333dddd4444", { clientIsPending: false, conversationState: "CLIENT_CONVERSATION_STATE_FAILED" }],
+    ]);
+    const env = { getStore: () => ({ getSource: () => ({ get: (id: string) => records.get(id) }) }) };
+    const unwrappedRow: any = {
+      __reactFiber$xyz: {
+        memoizedProps: { conversation: { __id: "client:assistant_lamda_ClientConversation:c_aaaa1111bbbb2222" } },
+        dependencies: { firstContext: { memoizedValue: { environment: env }, next: null } },
+        return: null,
+      },
+    };
+    const xrayRow: any = { wrappedJSObject: unwrappedRow, querySelectorAll: () => [] };
+    expect(rowShowsNativeSpinner(xrayRow)).toBe(false);
+    expect(readRelayConversationState(xrayRow, "aaaa1111bbbb2222")).toBe("running");
+    expect(rowShowsGeneratingActivity(xrayRow, "aaaa1111bbbb2222")).toBe(true);
+    // Second row without fibers resolves in O(1) via cached Relay environment!
+    expect(readRelayConversationState(null, "c_cccc3333dddd4444")).toBe("failed");
+    records.set("client:assistant_lamda_ClientConversation:c_aaaa1111bbbb2222", { clientIsPending: false, conversationState: "CLIENT_CONVERSATION_STATE_IDLE" });
+    expect(rowShowsGeneratingActivity(xrayRow, "aaaa1111bbbb2222")).toBe(false);
+    resetRelayConversationStateCache();
   });
 });

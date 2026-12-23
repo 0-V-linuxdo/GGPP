@@ -11,7 +11,9 @@ import {
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
   normalizeConversationId,
+  readRelayConversationState,
   responseHasFinalChrome,
+  rowShowsGeneratingActivity,
   rowShowsNativeSpinner,
   sameConversationId,
   SUBAGENT_SETTLE_MS,
@@ -702,6 +704,7 @@ function dispatchPageDraftStorageInvalidation(pageWin: any, lsKey: string, nextV
   } catch {}
 }
 
+const draftHostFiberCache = new WeakMap<object, any>();
 function purgeIslandInMemoryDraftCaches(
   ed: HTMLElement | null,
   pageWin: any,
@@ -761,8 +764,9 @@ function purgeIslandInMemoryDraftCaches(
   };
 
   for (const cand of targets) {
-    let f: any = getReactFiberFromElement(cand);
-    for (let step = 0; f && step < 80; step++, f = f.return) {
+    const cachedF = typeof cand === "object" && cand ? draftHostFiberCache.get(cand) : null;
+    let f: any = cachedF ?? getReactFiberFromElement(cand);
+    for (let step = 0; f && step < (cachedF ? 2 : 55); step++, f = f.return) {
       try {
         const mc = f.updateQueue?.memoCache?.data;
         if (Array.isArray(mc)) {
@@ -773,6 +777,7 @@ function purgeIslandInMemoryDraftCaches(
             const setList = slot.filter(isSetLike);
             const act = slot.find((x: any) => typeof x === "string" && DRAFT_KEY_CANDIDATE_RE.test(x.trim()))?.trim() ?? "";
             if (stList.length > 0 || (mpList.length > 0 && setList.length > 0 && act)) {
+              if (typeof cand === "object" && cand) draftHostFiberCache.set(cand, f);
               if (act) {
                 activeRouteKeys.add(act);
                 if (!explicitConvTarget) addNormalizedDraftKeys(keysToClear, act);
@@ -2189,19 +2194,19 @@ export default definePlugin({
       }
     }
 
+    let trackLeftRunningFn: ((leftId: string) => void) | null = null;
     function checkRoute() {
       if (location.href === route.href) return;
-      refreshKnownSidebarIds();
       cachedEditor = null;
       cachedScroller = null;
       const prev = route;
       route = parseRoute();
-      // A brand-new chat gets its id while the first reply streams (never when clicking an existing sidebar chat from /app).
+      // Check knownSidebarConvIds BEFORE refreshKnownSidebarIds() so a newly promoted /app -> /app/<id>
+      // row mounted in the same React commit is not misclassified as a pre-existing sidebar conversation.
       const normRouteConvId = normalizeConversationId(route.conversationId);
-      const isNewPromotion =
-        prev.conversationId === null &&
-        !!normRouteConvId &&
-        !knownSidebarConvIds.has(normRouteConvId);
+      const wasKnownSidebarConv = !!normRouteConvId && knownSidebarConvIds.has(normRouteConvId);
+      refreshKnownSidebarIds();
+      const isNewPromotion = prev.conversationId === null && !!normRouteConvId && !wasKnownSidebarConv;
       if (generating && generatingIn === null && isNewPromotion && isGenerating()) {
         generatingIn = route.conversationId;
         if (route.conversationId && generatingSince > 0) {
@@ -2231,6 +2236,7 @@ export default definePlugin({
           ctx.emit("gemini:generating", false);
         }
       }
+      if (!generating && prev.conversationId && !sameConversationId(prev.conversationId, route.conversationId)) trackLeftRunningFn?.(prev.conversationId);
       if (normRouteConvId) knownSidebarConvIds.add(normRouteConvId);
       if (activeSilentShell && !activeSilentShell.isConnected) {
         releaseAllSilentTokens();
@@ -2286,8 +2292,9 @@ export default definePlugin({
       return false;
     };
 
+    const isHiddenFileInput = (n: Node | null | undefined) => n?.nodeType === 1 && (n as HTMLInputElement).tagName === "INPUT" && (n as HTMLInputElement).type === "file";
     const recordTouchesGenerationSignal = (r: MutationRecord): boolean => {
-      if (isGgppOwnNode(r.target)) return false;
+      if (isHiddenFileInput(r.target) || isGgppOwnNode(r.target)) return false;
       if (r.type === "attributes") {
         const attr = r.attributeName ?? "";
         if (attr.startsWith("data-ggpp-")) return false;
@@ -2368,7 +2375,7 @@ export default definePlugin({
         subagentCompletedSeenAt = 0;
       }
       const activeRowSpinner =
-        !!route.conversationId && rowShowsNativeSpinner(findConversationRow(route.conversationId));
+        !!route.conversationId && rowShowsGeneratingActivity(findConversationRow(route.conversationId), route.conversationId);
       const recentSubagentTransition =
         sawSubagentsInTurn || (lastSubagentsRunningAt > 0 && nowMs - lastSubagentsRunningAt <= 20_000);
       const completedAwaiting =
@@ -2526,7 +2533,7 @@ export default definePlugin({
       const armedConvId = generatingIn;
       const armedLast = messageEls().findLast((el) => !el.matches(SEL.userQuery)) ?? qa(SEL.modelResponse).pop();
       const armedRowSpinner =
-        !!armedConvId && rowShowsNativeSpinner(findConversationRow(armedConvId));
+        !!armedConvId && rowShowsGeneratingActivity(findConversationRow(armedConvId), armedConvId);
       const armedCompletedAwaiting = hasCompletedSubagentsAwaitingReply(document, {
         modelSel: SEL.modelResponse,
         turnSel: SEL.conversationTurn,
@@ -2671,7 +2678,8 @@ export default definePlugin({
         startedAtByConv.set(generatingIn, generatingSince);
       }
       generatingTitle = title();
-      const initialSpinner = rowShowsNativeSpinner(findConversationRow(left));
+      const _lr = findConversationRow(left), _ls = readRelayConversationState(_lr, left), initialSpinner = rowShowsNativeSpinner(_lr) || _ls === "running";
+      if (!initialSpinner && _ls !== null && _ls !== "running" && !hasInFlightFn?.(left) && Date.now() - sentAt > 4000) return;
       away.set(left, {
         title: leftTitle,
         leftAt: Date.now(),
@@ -2685,6 +2693,7 @@ export default definePlugin({
 
     let domDirty = true;
     let checkAwayFn: (() => void) | null = null;
+    let hasInFlightFn: ((id: string) => boolean) | null = null;
 
     function tick() {
       scheduled = false;
@@ -2814,7 +2823,7 @@ export default definePlugin({
         const target = r.target;
         if (target !== lastTarget) {
           lastTarget = target;
-          lastTargetSkip = isEditorOrSilentMaskNode(target) || isGgppOwnNode(target);
+          lastTargetSkip = isHiddenFileInput(target) || isEditorOrSilentMaskNode(target) || isGgppOwnNode(target);
           lastTargetInMarkdown = !lastTargetSkip && isInsideSeenMarkdownStream(target);
         }
         if (lastTargetSkip) continue;
@@ -3088,8 +3097,8 @@ export default definePlugin({
     const away = new Map<string, AwayEntry>();
     const QUIET_MS = 2000;
     /** After the reply request ends, wait this long for Gemini to retry before calling the reply done. */
-    const CONFIRM_MS = 700;
-    const SPINNER_SETTLE_MS = 350;
+    const CONFIRM_MS = 1000;
+    const SPINNER_SETTLE_MS = 750;
     let lastAnyStart = 0;
     const GIVE_UP_MS = 15 * 60_000;
     let lastAnyData = 0;
@@ -3126,7 +3135,7 @@ export default definePlugin({
           entry: a,
           now,
           inFlight,
-          rowHasNativeSpinner: rowShowsNativeSpinner(row),
+          rowHasNativeSpinner: rowShowsGeneratingActivity(row, id),
           lastAnyData,
           lastAnyStart,
           confirmMs: CONFIRM_MS,
@@ -3143,13 +3152,25 @@ export default definePlugin({
           conversationId: id,
           title: rowTitle(id) ?? a.title,
           hidden: document.hidden,
-          error: false,
+          error: readRelayConversationState(row, id) === "failed",
           startedAt,
           duration: startedAt ? Math.max(0, now - startedAt) : undefined,
         } satisfies ResponseEvent);
       }
     };
     checkAwayFn = checkAway;
+    hasInFlightFn = hasInFlightFor;
+    trackLeftRunningFn = (leftId: string) => {
+      if ([...away.keys()].some((k) => sameConversationId(k, leftId))) return;
+      const lr = findConversationRow(leftId), rs = readRelayConversationState(lr, leftId), sp = rs === "running" || rowShowsNativeSpinner(lr);
+      const justSent = Date.now() - sentAt < 6000 && (lastSentConvId === "__new_chat__" || sameConversationId(lastSentConvId, leftId));
+      if (!sp && !(justSent && rs === null)) return;
+      const t = rowTitle(leftId) ?? "Chat";
+      const st = startedAtByConv.get(leftId) || (Date.now() - sentAt < 8000 ? sentAt : Date.now());
+      startedAtByConv.set(leftId, st);
+      ctx.emit("gemini:response-left", { conversationId: leftId, title: t, hidden: document.hidden, startedAt: st } satisfies ResponseEvent);
+      away.set(leftId, { title: t, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: sp, spinnerClearedAt: 0, hadSubagents: false });
+    };
     ctx.setInterval(checkAway, 500);
     const rowTitle = (id: string) =>
       findConversationRow(id)?.querySelector(SEL.conversationTitle)?.textContent?.trim();
@@ -3575,7 +3596,7 @@ export default definePlugin({
       const awayKey = [...away.keys()].find((k) => sameConversationId(k, id));
       const a = awayKey ? away.get(awayKey) : undefined;
       if (!a || hasOtherActiveRequests || hasInFlightFor(id)) return;
-      if (rowShowsNativeSpinner(findConversationRow(awayKey!))) {
+      if (rowShowsGeneratingActivity(findConversationRow(awayKey!), awayKey!)) {
         a.sawNativeSpinner = true;
         a.spinnerClearedAt = 0;
         a.lastData = Date.now();

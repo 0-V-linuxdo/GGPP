@@ -10,7 +10,7 @@ import {
   hasRunningSubagents,
   normalizeConversationId,
   responseHasFinalChrome,
-  rowShowsNativeSpinner,
+  readRelayConversationState, rowShowsNativeSpinner,
   sameConversationId,
 } from "../gemini/generationState";
 import type { UiApi } from "../ui";
@@ -389,7 +389,7 @@ export default definePlugin({
       if (e.error || e.interrupted || !e.conversationId) return true;
       const isCurrent = !e.away && sameConversationId(e.conversationId, gemini.route().conversationId);
       if (isCurrent && gemini.isGenerating()) return true;
-      if (rowShowsNativeSpinner(findSidebarRow(e.conversationId))) {
+      const _r = findSidebarRow(e.conversationId), _rs = readRelayConversationState(_r, e.conversationId); if (_rs === "failed") { clearPendingRetry(e.conversationId); return true; } if (_rs === "running" || rowShowsNativeSpinner(_r)) {
         if (allowRetry) {
           scheduleSpinnerRetry(e.conversationId, () => tryNotifyElsewhere(e, false));
         }

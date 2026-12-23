@@ -775,9 +775,10 @@ function isHoverConcealedSidebarBadge(el: Element): boolean {
     const row = slot.closest?.("[data-test-id='conversation'], [data-testid='conversation']");
     if (
       !row ||
-      !row.matches?.(
-        ":hover, :focus-within, :has(:is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn)[aria-expanded='true'])",
-      )
+      (!row.matches?.(":hover, :focus-within") &&
+        !row.querySelector?.(
+          ":is([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu'], .ggpp-cls-menu-btn)[aria-expanded='true']",
+        ))
     ) {
       return false;
     }
@@ -1056,4 +1057,115 @@ export function evaluateAwayCompletion(opts: {
 
   if (now - entry.leftAt >= giveUpMs) return "drop";
   return "wait";
+}
+
+
+export type SidebarRelayConversationState = "running" | "waiting" | "failed" | "unread" | "idle" | null;
+let cachedSidebarRelayEnv: any = null;
+const sidebarFiberEnvCache = new WeakMap<object, any>();
+export function resetRelayConversationStateCache(): void { cachedSidebarRelayEnv = null; }
+function classifyRelayRecordShared(rec: any, source?: any, isPendingProp = false): SidebarRelayConversationState {
+  if (!rec || typeof rec !== "object") return isPendingProp ? "running" : null;
+  const state = rec.conversationState ?? rec.clientConversationState;
+  if (rec.clientIsPending === true || state === "CLIENT_CONVERSATION_STATE_RUNNING") return "running";
+  if (state === "CLIENT_CONVERSATION_STATE_WAITING_FOR_USER") return "waiting";
+  if (state === "CLIENT_CONVERSATION_STATE_FAILED") return "failed";
+  let uRec: any = rec.unreadMetadata;
+  if (uRec && typeof uRec === "object" && typeof uRec.__ref === "string" && source && typeof source.get === "function") {
+    try { uRec = source.get(uRec.__ref); } catch { /* ignore */ }
+  }
+  if (rec.isUnread === true || rec.unread === true || rec.hasUnread === true || (uRec && typeof uRec === "object" && (uRec.isUnread === true || uRec.unread === true || uRec.hasUnread === true || (typeof uRec.unreadCount === "number" && uRec.unreadCount > 0)))) return "unread";
+  return "idle";
+}
+function extractRelayFromTarget(rawEl: any): { env: any; convRefId: string; isPendingProp: boolean } {
+  const out = { env: null as any, convRefId: "", isPendingProp: false };
+  if (!rawEl) return out;
+  try {
+    const target = rawEl.wrappedJSObject ?? rawEl;
+    let fiber: any = null;
+    for (const k of Object.keys(target)) {
+      if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) { fiber = target[k]; break; }
+    }
+    if (!fiber) return out;
+    const visited: object[] = [];
+    const maxD = cachedSidebarRelayEnv ? 14 : 110;
+    for (let cur = fiber, d = 0; cur && d < maxD; cur = cur.return, d++) {
+      if (typeof cur === "object") {
+        visited.push(cur);
+        if (!out.env && sidebarFiberEnvCache.has(cur)) out.env = sidebarFiberEnvCache.get(cur);
+      }
+      const mp = cur.memoizedProps;
+      if (mp && typeof mp === "object") {
+        if (!out.convRefId && typeof mp.conversation?.__id === "string") out.convRefId = mp.conversation.__id;
+        if (mp.isPending === true && (d <= 8 || (out.convRefId && mp.conversation?.__id === out.convRefId))) out.isPendingProp = true;
+        if (!out.env) {
+          for (const c of [mp.queryRef?.environment, mp.initialQueryRef?.environment, mp.environment, mp.relayEnvironment, mp.value?.environment, mp.value]) {
+            if (c && typeof c.getStore === "function") { out.env = c; break; }
+          }
+        }
+      }
+      if (!out.env) {
+        for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
+          const cv = cl.memoizedValue ?? cl.context?._currentValue;
+          const cand = cv?.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
+          if (cand && typeof cand.getStore === "function") { out.env = cand; break; }
+        }
+      }
+      if (!out.env && cur.memoizedState && typeof cur.memoizedState === "object") {
+        for (let hk = cur.memoizedState, hg = 0; hk && hg < 32; hk = hk.next, hg++) {
+          const ms = hk.memoizedState;
+          const cand = Array.isArray(ms) ? ms[0] : (ms?.environment ?? ms);
+          if (cand && typeof cand.getStore === "function") { out.env = cand; break; }
+        }
+      }
+      if (out.env && out.convRefId) break;
+    }
+    if (out.env) { cachedSidebarRelayEnv = out.env; for (const v of visited) sidebarFiberEnvCache.set(v, out.env); }
+  } catch { /* ignore */ }
+  return out;
+}
+declare const unsafeWindow: Window | undefined;
+export function readRelayConversationState(row?: ParentNode | null, conversationId?: string | null): SidebarRelayConversationState {
+  let normId = normalizeConversationId(conversationId);
+  if (!normId && row && typeof (row as Element).querySelector === 'function') {
+    try {
+      const link = (row as Element).querySelector('a[data-conversation-id], a[href*="/app/"], a[href*="/gem/"], a[href*="/chat/"]');
+      normId = normalizeConversationId(link?.getAttribute?.('data-conversation-id') || link?.getAttribute?.('href'));
+    } catch { /* ignore */ }
+  }
+  const lookupById = (env: any, id: string | null): SidebarRelayConversationState => {
+    if (!env || !id) return null;
+    try {
+      const src = env.getStore?.()?.getSource?.();
+      if (!src || typeof src.get !== 'function') return null;
+      const rec = src.get(`client:assistant_lamda_ClientConversation:c_${id}`) ?? src.get(`client:assistant_lamda_ClientConversation:${id}`) ?? src.get(`c_${id}`) ?? src.get(id);
+      return rec ? classifyRelayRecordShared(rec, src, false) : null;
+    } catch { return null; }
+  };
+  const fast = lookupById(cachedSidebarRelayEnv, normId);
+  if (fast) return fast;
+  let extracted = extractRelayFromTarget(row);
+  if (!extracted.env && !extracted.convRefId && !extracted.isPendingProp) {
+    try {
+      const pageDoc = (typeof unsafeWindow !== 'undefined' && unsafeWindow?.document) ? unsafeWindow.document : null;
+      if (pageDoc && (!row || (row as Node).ownerDocument !== pageDoc)) {
+        const pageRow = pageDoc.querySelector(`[data-test-id='conversation'], [data-testid='conversation']`);
+        if (pageRow) extracted = extractRelayFromTarget(pageRow);
+      }
+    } catch { /* ignore */ }
+  }
+  const byExtractedId = lookupById(extracted.env ?? cachedSidebarRelayEnv, normId);
+  if (byExtractedId) return byExtractedId;
+  if (extracted.convRefId && (extracted.env ?? cachedSidebarRelayEnv)) {
+    try {
+      const src = (extracted.env ?? cachedSidebarRelayEnv).getStore?.()?.getSource?.();
+      const rec = src?.get?.(extracted.convRefId);
+      if (rec) return classifyRelayRecordShared(rec, src, extracted.isPendingProp);
+    } catch { /* ignore */ }
+  }
+  return extracted.isPendingProp ? 'running' : null;
+}
+export function rowShowsGeneratingActivity(row: ParentNode | null | undefined, conversationId?: string | null): boolean {
+  if (readRelayConversationState(row, conversationId) === 'running') return true;
+  return rowShowsNativeSpinner(row);
 }
