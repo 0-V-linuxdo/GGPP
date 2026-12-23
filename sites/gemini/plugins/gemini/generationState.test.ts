@@ -1136,4 +1136,159 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
     expect(rowShowsGeneratingActivity(xrayRow, "aaaa1111bbbb2222")).toBe(false);
     resetRelayConversationStateCache();
   });
+
+  it("keeps generation active on Neon Island HANDED_OFF / dynamic thinking steps without Stop button, avoids stale double-buffered agentBusy fiber, blocks stopped composer typing, and seeds Relay when sidebar is collapsed", () => {
+    resetRelayConversationStateCache();
+    const now = Date.now();
+
+    // 1. Dynamic SparkThinkingSteps header ("Identified button hover display issues requiring adjustment.") with role="status" and zero Stop/Send buttons
+    const dynamicThinkingEl: any = {
+      textContent: "Identified button hover display issues requiring adjustment.",
+      hidden: false,
+      style: {},
+      getAttribute: (k: string) => (k === "role" ? "status" : k === "data-testid" ? "chat-turn-thinking" : null),
+      hasAttribute: () => false,
+      closest: () => null,
+      getBoundingClientRect: () => ({ width: 320, height: 28 }),
+    };
+    const handedOffResp: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "pending" : null),
+      hasAttribute: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: (sel: string) =>
+        sel.includes("chat-turn-thinking") && sel.includes("role='status'") ? [dynamicThinkingEl] : [],
+      nextElementSibling: null,
+      parentElement: null,
+    };
+    const emptyComposerRoot: any = {
+      querySelector: () => null,
+      querySelectorAll: (sel: string) => (sel === "[data-test-id='model-response']" ? [handedOffResp] : []),
+    };
+    expect(
+      hasActiveThinkingOrToolCall(
+        emptyComposerRoot,
+        "[data-test-id='model-response']",
+        "[data-testid='chat-response-action-bar']",
+      ),
+    ).toBe(true);
+
+    // 2. Turn fiber Xo with isAwaitingTurnPunctualRefresh: true stays active even when data-turn-status flipped to "settled"
+    const records = new Map<string, any>([
+      ["client:assistant_lamda_ClientConversation:c_feedface12345678", { clientIsPending: true, conversationState: "CLIENT_CONVERSATION_STATE_RUNNING" }],
+    ]);
+    const relayEnv = { getStore: () => ({ getSource: () => ({ get: (id: string) => records.get(id) }) }) };
+    const punctualRefreshResp: any = {
+      __reactFiber$xo: {
+        memoizedProps: {},
+        return: {
+          memoizedProps: {
+            value: {
+              isSettled: true,
+              isFailed: false,
+              isStopped: false,
+              isAwaitingTurnPunctualRefresh: true,
+              timestampMs: now - 12_000,
+            },
+          },
+          dependencies: { firstContext: { memoizedValue: { environment: relayEnv }, next: null } },
+          return: null,
+        },
+      },
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      hasAttribute: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      nextElementSibling: null,
+      parentElement: null,
+    };
+    const punctualRoot: any = {
+      querySelector: (sel: string) => (sel.includes("model-response") ? punctualRefreshResp : null),
+      querySelectorAll: (sel: string) => (sel === "[data-test-id='model-response']" ? [punctualRefreshResp] : []),
+    };
+    expect(
+      hasActiveThinkingOrToolCall(
+        punctualRoot,
+        "[data-test-id='model-response']",
+        "[data-testid='chat-response-action-bar']",
+      ),
+    ).toBe(true);
+    // Also seeded Relay environment when sidebar was collapsed!
+    expect(readRelayConversationState(null, "feedface12345678")).toBe("running");
+
+    // 3. React 18/19 double-buffered composer agentBusy fiber swap: swapping __reactFiber$ on editor immediately reads new alternate's agentBusy=false
+    const editorHost: any = {
+      __reactFiber$ed: {
+        memoizedProps: {},
+        return: { memoizedProps: { agentBusy: true }, return: null },
+      },
+    };
+    const dockEl: any = {
+      querySelector: () => editorHost,
+    };
+    const bareResp: any = {
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      nextElementSibling: null,
+      parentElement: null,
+    };
+    const busyRoot: any = {
+      querySelector: (sel: string) => (sel === "[data-chat-composer-dock]" ? dockEl : null),
+      querySelectorAll: (sel: string) => (sel === "[data-test-id='model-response']" ? [bareResp] : []),
+    };
+    expect(
+      hasActiveThinkingOrToolCall(busyRoot, "[data-test-id='model-response']", "[data-testid='chat-response-action-bar']"),
+    ).toBe(true);
+    // Simulate React committing alternate fiber with agentBusy: false while old fiber object still holds agentBusy: true
+    editorHost.__reactFiber$ed = {
+      memoizedProps: {},
+      return: { memoizedProps: { agentBusy: false }, return: null },
+    };
+    expect(
+      hasActiveThinkingOrToolCall(busyRoot, "[data-test-id='model-response']", "[data-testid='chat-response-action-bar']"),
+    ).toBe(false);
+
+    // 4. Stopped turn (data-turn-status="stopped" or fiber isStopped: true) ignores composer typing Send button
+    const sendBtn: any = {
+      disabled: false,
+      getAttribute: (k: string) => (k === "aria-label" ? "Send message" : null),
+      hasAttribute: () => false,
+      matches: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      getBoundingClientRect: () => ({ width: 32, height: 32 }),
+    };
+    const stoppedResp: any = {
+      __reactFiber$st: {
+        memoizedProps: { value: { isSettled: false, isStopped: true } },
+        return: null,
+      },
+      getAttribute: (k: string) => (k === "data-turn-status" ? "stopped" : null),
+      hasAttribute: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      nextElementSibling: null,
+      parentElement: null,
+    };
+    const stoppedRoot: any = {
+      querySelectorAll: (sel: string) => {
+        if (sel === "[data-test-id='model-response']") return [stoppedResp];
+        if (sel.includes("data-chat-composer-dock")) return [sendBtn];
+        return [];
+      },
+    };
+    expect(
+      hasLiveSteerOrPendingContinuation(stoppedRoot, {
+        modelSel: "[data-test-id='model-response']",
+        actionsSel: "[data-testid='chat-response-action-bar']",
+      }),
+    ).toBe(false);
+
+    resetRelayConversationStateCache();
+  });
 });

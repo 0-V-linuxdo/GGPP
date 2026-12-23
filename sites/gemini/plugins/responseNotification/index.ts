@@ -10,7 +10,9 @@ import {
   hasRunningSubagents,
   normalizeConversationId,
   responseHasFinalChrome,
-  readRelayConversationState, rowShowsNativeSpinner,
+  readRelayConversationState,
+  rowShowsGeneratingActivity,
+  rowShowsNativeSpinner,
   sameConversationId,
 } from "../gemini/generationState";
 import type { UiApi } from "../ui";
@@ -336,7 +338,8 @@ export default definePlugin({
       const isActive = !e.away && (e.conversationId == null || sameConversationId(e.conversationId, curId));
       if (isActive && gemini.isGenerating()) return true;
       const trimmedText = (e.text ?? "").trim();
-      const rowSpinning = !!e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId));
+      const rowSpinning =
+        !!e.conversationId && rowShowsGeneratingActivity(findSidebarRow(e.conversationId), e.conversationId);
       if (isActive) {
         const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
           turnSel: gemini.SEL?.conversationTurn,
@@ -353,7 +356,17 @@ export default definePlugin({
         });
         if (subagentsAwaiting) return true;
       }
-      if (!trimmedText && isActive && hasActiveThinkingOrToolCall(document, gemini.SEL?.modelResponse, gemini.SEL?.responseActions, gemini.SEL?.error)) {
+      if (
+        !trimmedText &&
+        isActive &&
+        hasActiveThinkingOrToolCall(
+          document,
+          gemini.SEL?.modelResponse,
+          gemini.SEL?.responseActions,
+          gemini.SEL?.error,
+          gemini.SEL?.conversationTurn,
+        )
+      ) {
         return true;
       }
       // Foreground DOM actions only apply to the active conversation — never let a finalized

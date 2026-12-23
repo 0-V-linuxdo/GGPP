@@ -6,7 +6,8 @@ import {
   findSidebarRowForConversation,
   hasActiveThinkingOrToolCall,
   normalizeConversationId,
-  rowShowsNativeSpinner,
+  responseHasFinalChrome,
+  rowShowsGeneratingActivity,
   sameConversationId,
 } from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
@@ -327,9 +328,14 @@ export default definePlugin({
     /** Elapsed durations for background chats that finished while viewing another chat. */
     const pendingCompletedByConv = new Map<string, number>();
     /** Most recent completed turn start time per conversation so continuation legs keep the original startAt. */
-    const lastFinishedByConv = new Map<string, { startAt: number; finishedAt: number; respEl: HTMLElement | null; modelCount: number }>();
+    const lastFinishedByConv = new Map<
+      string,
+      { startAt: number; finishedAt: number; respEl: HTMLElement | null; modelCount: number; userCount: number }
+    >();
     /** Persisted completed durations keyed by stable response/turn ID (or conversation fallback key). */
     let durations: Record<string, number> = {};
+    /** Keys measured live to final completion in this session (immune to rounded timestamp overwrites). */
+    const authoritativeFinalKeys = new Set<string>();
     const knownSidebarIds = new Set<string>();
     const refreshSidebarIds = () => {
       try {
@@ -551,6 +557,7 @@ export default definePlugin({
       hostEl: ParentNode | null | undefined,
       convKeyStr: string,
       elapsedMs: number,
+      authoritativeFinal = false,
     ) => {
       if (!isValidDurationMs(elapsedMs)) return;
       let respEl: HTMLElement | null = null;
@@ -565,9 +572,35 @@ export default definePlugin({
       }
       const stables = extractRespStableKeys(respEl);
       const fallbacks = extractRespFallbackKeys(respEl, convKeyStr);
-      for (const k of stables) durations[k] = elapsedMs;
-      for (const k of fallbacks) durations[k] = elapsedMs;
+      for (const k of stables) {
+        durations[k] = elapsedMs;
+        if (authoritativeFinal) authoritativeFinalKeys.add(k);
+        else authoritativeFinalKeys.delete(k);
+      }
+      for (const k of fallbacks) {
+        durations[k] = elapsedMs;
+        if (authoritativeFinal) authoritativeFinalKeys.add(k);
+        else authoritativeFinalKeys.delete(k);
+      }
       if (stables.length || fallbacks.length) scheduleSaveDurations();
+    };
+
+    const purgePartialDurationForElement = (respEl: HTMLElement | null, convKeyStr: string) => {
+      if (!respEl) return;
+      if (respEl.dataset?.ggppDurationMs) {
+        delete respEl.dataset.ggppDurationMs;
+      }
+      const stables = extractRespStableKeys(respEl);
+      const fallbacks = extractRespFallbackKeys(respEl, convKeyStr);
+      let dirty = false;
+      for (const k of [...stables, ...fallbacks]) {
+        authoritativeFinalKeys.delete(k);
+        if (durations[k] !== undefined) {
+          delete durations[k];
+          dirty = true;
+        }
+      }
+      if (dirty) scheduleSaveDurations();
     };
 
     const isStaleBeforeLatestUser = (node: ParentNode): boolean => {
@@ -703,7 +736,9 @@ export default definePlugin({
         const badgeScope = multiInTurn ? resp : turn;
         const isLast = i === responses.length - 1;
 
-        // Leave the actively generating response's live running badge untouched.
+        // Leave the actively generating response's live running badge untouched (and immediately
+        // re-attach if React reconciled the thinking header before the next tick, preventing any
+        // transient fallback to an earlier partial duration in `durations` or `ggppDurationMs`).
         if (
           active &&
           (resp === active.badge.parentNode ||
@@ -714,19 +749,37 @@ export default definePlugin({
         ) {
           continue;
         }
-        if (isLast && !isStaleBeforeLatestUser(resp) && gemini.isGenerating() && runningByConv.has(cKey)) {
+        if (
+          isLast &&
+          ((active && active.convKey === cKey && !isStaleBeforeLatestUser(resp)) ||
+            ((gemini.isGenerating() || generatingStopDebounce !== undefined) &&
+              runningByConv.has(cKey) &&
+              !isStaleBeforeLatestUser(resp)))
+        ) {
+          if (active && active.convKey === cKey) {
+            if (needsBadgeRehome(active)) {
+              attachBadge(active, badgeScope, true);
+            }
+            kept.add(active.badge);
+            pruneDuplicateBadgesInRoot(badgeScope, active.badge);
+          }
           continue;
         }
 
         const stables = extractRespStableKeys(resp, turnModelsCache);
         let fallbacksCache: string[] | null = null;
         const getFallbacks = () => (fallbacksCache ??= extractRespFallbackKeys(resp, cKey, responses));
+        const hasAuthoritativeFinal = stables.some((k) => authoritativeFinalKeys.has(k)) ||
+          (stables.length === 0 && getFallbacks().some((k) => authoritativeFinalKeys.has(k)));
         const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
         const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 && tsDurRaw <= MAX_RUNNING_AGE_MS ? tsDurRaw : undefined;
         const existing = multiInTurn ? findDoneBadge(resp) : (findDoneBadge(turn) ?? findDoneBadge(resp));
         if (existing) {
           let savedMs = Number(existing.dataset.elapsedMs);
-          if (tsDur !== undefined && (!isValidDurationMs(savedMs) || Math.abs(savedMs - tsDur) > 65_000)) {
+          if (
+            tsDur !== undefined &&
+            (!isValidDurationMs(savedMs) || (!hasAuthoritativeFinal && tsDur - savedMs > 65_000))
+          ) {
             savedMs = tsDur;
             existing.dataset.elapsedMs = String(tsDur);
             existing.textContent = formatElapsed(tsDur, showTenths());
@@ -785,7 +838,10 @@ export default definePlugin({
             }
           }
         }
-        if (tsDur !== undefined && (elapsedMs === undefined || Math.abs(elapsedMs - tsDur) > 65_000)) {
+        if (
+          tsDur !== undefined &&
+          (elapsedMs === undefined || (!hasAuthoritativeFinal && tsDur - elapsedMs > 65_000))
+        ) {
           elapsedMs = tsDur;
           for (const k of [...stables, ...getFallbacks()]) {
             durations[k] = tsDur;
@@ -830,9 +886,13 @@ export default definePlugin({
     };
 
     const maybeRehomeActive = (now: number) => {
-      if (!active || now - active.lastRehomeAt < REHOME_THROTTLE_MS) return;
+      if (!active) return;
+      const urgentDetachOrMisplace =
+        !active.badge.isConnected ||
+        (active.anchor !== null && !isTimerBadgeCorrectlyPlaced(active.badge, active.anchor));
+      if (!urgentDetachOrMisplace && now - active.lastRehomeAt < REHOME_THROTTLE_MS) return;
       active.lastRehomeAt = now;
-      if (needsBadgeRehome(active)) {
+      if (urgentDetachOrMisplace || needsBadgeRehome(active)) {
         attachBadge(active, null, true);
       }
     };
@@ -881,11 +941,31 @@ export default definePlugin({
 
       const lastFinished = !hadRecentSend ? lastFinishedByConv.get(currentKey) : undefined;
       if (hadRecentSend) lastFinishedByConv.delete(currentKey);
+      const countContentfulUsers = (): number => {
+        if (!gemini.SEL?.userQuery) return 0;
+        const users = gemini.qa(gemini.SEL.userQuery);
+        if (typeof gemini.hasUserPromptContent !== "function") return users.length;
+        let n = 0;
+        for (let i = 0; i < users.length; i++) {
+          if (gemini.hasUserPromptContent(users[i])) n++;
+        }
+        return n;
+      };
       const currentResponses = gemini.qa(gemini.SEL.modelResponse);
       const latestResp = currentResponses[currentResponses.length - 1] ?? null;
+      const curUserCount = countContentfulUsers();
+      const replacedInPlaceForSameTurn =
+        !!lastFinished &&
+        now - lastFinished.finishedAt <= 30_000 &&
+        currentResponses.length === lastFinished.modelCount &&
+        curUserCount <= lastFinished.userCount &&
+        lastFinished.respEl !== null &&
+        lastFinished.respEl.isConnected === false;
       const mountedNewResponse =
         !!lastFinished &&
+        !replacedInPlaceForSameTurn &&
         (currentResponses.length > lastFinished.modelCount ||
+          curUserCount > lastFinished.userCount ||
           (latestResp !== null && lastFinished.respEl !== null && latestResp !== lastFinished.respEl));
 
       let startAt: number;
@@ -936,6 +1016,10 @@ export default definePlugin({
 
       if (hadRecentSend) lastSendAt = 0;
       runningByConv.set(currentKey, startAt);
+      pendingCompletedByConv.delete(currentKey);
+      if (latestResp && !isStaleBeforeLatestUser(latestResp)) {
+        purgePartialDurationForElement(latestResp, currentKey);
+      }
 
       if (active) detachActiveView();
 
@@ -1011,20 +1095,43 @@ export default definePlugin({
         attachBadge(cur, null, true);
       }
 
+      let isAuthoritativeFinal = Boolean(effectiveStart > 0 && (ev?.error || ev?.interrupted));
       if (effectiveStart > 0) {
         const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
         const finishedRespEl =
           cur.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ??
           responsesAtFinish[responsesAtFinish.length - 1] ??
           null;
+        const turnStatus = (finishedRespEl?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+        if (
+          finishedRespEl &&
+          (turnStatus === "settled" ||
+            responseHasFinalChrome(
+              finishedRespEl,
+              gemini.SEL?.responseActions ?? "message-actions",
+              gemini.SEL?.error ?? ".error-message",
+              gemini.SEL?.conversationTurn,
+            ))
+        ) {
+          isAuthoritativeFinal = true;
+        }
+        const usersAtFinish = gemini.SEL?.userQuery ? gemini.qa(gemini.SEL.userQuery) : [];
+        let userCountAtFinish = usersAtFinish.length;
+        if (typeof gemini.hasUserPromptContent === "function") {
+          userCountAtFinish = 0;
+          for (let i = 0; i < usersAtFinish.length; i++) {
+            if (gemini.hasUserPromptContent(usersAtFinish[i])) userCountAtFinish++;
+          }
+        }
         lastFinishedByConv.set(cur.convKey, {
           startAt: effectiveStart,
           finishedAt: Date.now(),
           respEl: finishedRespEl,
           modelCount: responsesAtFinish.length,
+          userCount: userCountAtFinish,
         });
       }
-      recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs);
+      recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs, isAuthoritativeFinal);
 
       if (!keepAfterComplete()) {
         cur.badge.remove();
@@ -1131,6 +1238,7 @@ export default definePlugin({
             gemini.SEL?.modelResponse ?? "model-response",
             gemini.SEL?.responseActions ?? "message-actions",
             gemini.SEL?.error ?? ".error-message",
+            gemini.SEL?.conversationTurn,
           )
         ) {
           return true;
@@ -1182,7 +1290,7 @@ export default definePlugin({
       if (
         !ev.error &&
         ((sameConversationId(ev.conversationId, gemini.route().conversationId) && gemini.isGenerating()) ||
-          rowShowsNativeSpinner(findSidebarRow(ev.conversationId)))
+          rowShowsGeneratingActivity(findSidebarRow(ev.conversationId), ev.conversationId))
       ) {
         return;
       }
@@ -1211,10 +1319,22 @@ export default definePlugin({
           runningByConv.set(nextId, newStart);
           runningByConv.delete(NEW_CONV_BUCKET);
         }
+        const newFinished = lastFinishedByConv.get(NEW_CONV_BUCKET);
+        if (newFinished !== undefined) {
+          lastFinishedByConv.set(nextId, newFinished);
+          lastFinishedByConv.delete(NEW_CONV_BUCKET);
+        }
+        const newPendingDone = pendingCompletedByConv.get(NEW_CONV_BUCKET);
+        if (newPendingDone !== undefined) {
+          pendingCompletedByConv.set(nextId, newPendingDone);
+          pendingCompletedByConv.delete(NEW_CONV_BUCKET);
+        }
         for (const k of Object.keys(durations)) {
           if (k.startsWith(`${NEW_CONV_BUCKET}:`)) {
-            durations[`${nextId}:${k.slice(NEW_CONV_BUCKET.length + 1)}`] = durations[k];
+            const targetKey = `${nextId}:${k.slice(NEW_CONV_BUCKET.length + 1)}`;
+            durations[targetKey] = durations[k];
             delete durations[k];
+            if (authoritativeFinalKeys.delete(k)) authoritativeFinalKeys.add(targetKey);
           }
         }
         if (active && active.convKey === NEW_CONV_BUCKET) {

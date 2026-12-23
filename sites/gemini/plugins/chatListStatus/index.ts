@@ -6,6 +6,7 @@ import type { MenuEntry, UiApi } from "../ui";
 import {
   findSidebarRowForConversation,
   normalizeConversationId,
+  readRelayConversationState,
   rowShowsNativeSpinner,
   sameConversationId,
 } from "../gemini/generationState";
@@ -699,10 +700,15 @@ export default definePlugin({
     const readRelayConversationStateById = (
       normId: string,
     ): "running" | "waiting" | "failed" | "unread" | "idle" | null => {
-      if (!normId || !lastRelayEnv) return null;
+      if (!normId) return null;
+      if (!lastRelayEnv) {
+        return readRelayConversationState(null, normId);
+      }
       try {
         const source = lastRelayEnv.getStore?.()?.getSource?.();
-        if (!source || typeof source.get !== "function") return null;
+        if (!source || typeof source.get !== "function") {
+          return readRelayConversationState(null, normId);
+        }
         const rec =
           source.get(`client:assistant_lamda_ClientConversation:c_${normId}`) ??
           source.get(`client:assistant_lamda_ClientConversation:${normId}`) ??
@@ -710,7 +716,7 @@ export default definePlugin({
           source.get(normId);
         return rec ? classifyRelayConversationRecord(rec, source, false) : null;
       } catch {
-        return null;
+        return readRelayConversationState(null, normId);
       }
     };
 
@@ -1499,9 +1505,11 @@ export default definePlugin({
     ctx.on("gemini:response-lost", (e: ResponseEvent) => statusOf(e.conversationId) === "live" && set(e.conversationId, null));
     const rowStillSpinning = (id: string | null | undefined): boolean => {
       if (!id) return false;
+      const normId = normalizeConversationId(id) ?? "";
       const row = findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), id, gemini.SEL.conversationLink);
+      if (readRelayConversationStateById(normId) === "running") return true;
       if (!row) return false;
-      return (readRelayConversationStateById(normalizeConversationId(id) ?? "") ?? readIslandRowRelayState(row)) === "running" || rowHasNativeGeneratingSpinner(row) || rowShowsNativeSpinner(row);
+      return readIslandRowRelayState(row) === "running" || rowHasNativeGeneratingSpinner(row) || rowShowsNativeSpinner(row);
     };
 
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {

@@ -895,4 +895,157 @@ console.log(JSON.stringify({
     expect(out.m2Ts).toContain(" - ");
     expect(out.m2Dur).toBe("15000");
   });
+
+  test("cancels 300ms applyEnd and purges premature 17:54 - 17:58 endStamps when an unsettled turn resumes", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+let now = new Date(2026, 11, 22, 17, 54, 0, 0).getTime();
+Date.now = () => now;
+let generating = false;
+const listeners = new Map();
+const dataStore = new Map();
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: "",
+    textContent: attrs.text || "",
+    dataset: {},
+    attributes: { ...attrs },
+    style: { setProperty() {}, removeProperty() {} },
+    isConnected: true,
+    parentElement: null,
+    children: [],
+    getAttribute(k) { return k in this.attributes ? String(this.attributes[k]) : null; },
+    setAttribute(k, v) { this.attributes[k] = String(v); },
+    removeAttribute(k) { delete this.attributes[k]; },
+    hasAttribute(k) { return k in this.attributes; },
+    matches(sel) {
+      if (sel.includes("user-query")) return tag === "user-query";
+      if (sel.includes("model-response")) return tag === "section";
+      return false;
+    },
+    closest() { return null; },
+    querySelector() { return null; },
+    querySelectorAll() { return []; },
+    getBoundingClientRect() { return { left: 0, right: 600, top: 0, bottom: 40, width: 600, height: 40 }; },
+    offsetWidth: 600,
+  };
+  return el;
+}
+
+const user1 = makeEl("user-query", { id: "u_1", text: "Fix button hover" });
+const model1 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", text: "Working..." });
+const msgList = [{ role: "user", el: user1 }, { role: "model", el: model1 }];
+
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  getComputedStyle: () => ({ display: "block", visibility: "visible", paddingLeft: "0px", paddingRight: "0px" }),
+};
+globalThis.document = {
+  hidden: false,
+  documentElement: { clientWidth: 1000 },
+  addEventListener() {},
+  removeEventListener() {},
+  querySelectorAll() { return []; },
+  querySelector() { return null; },
+};
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+
+const saved = {};
+const gemini = {
+  SEL: {
+    userQuery: "user-query",
+    userText: ".query-text",
+    modelText: ".markdown",
+    conversationTurn: ".conversation-container",
+    conversationRow: ".conv-row",
+    conversationLink: "a",
+    modelResponse: "section[data-test-id='model-response']",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+    sendButton: "[data-test-id='send-button']",
+  },
+  route: () => ({ conversationId: "conv-handed-off" }),
+  isGenerating: () => generating,
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: (sel) => (sel.includes("user-query") ? [user1] : sel.includes("model-response") ? [model1] : []),
+  q: () => null,
+  scroller: () => null,
+  watch: () => () => {},
+  responseId: (el) => (el === model1 ? "r_aaaa111122223333" : null),
+};
+
+await mod.default.start({
+  settings: { showDate: false },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  setInterval: () => 0,
+  emit: () => {},
+  use: () => gemini,
+  on: (ev, fn) => { listeners.set(ev, fn); },
+  data: {
+    get: async (k, def) => (dataStore.has(k) ? dataStore.get(k) : def),
+    set: async (k, v) => { saved[k] = v; dataStore.set(k, v); },
+  },
+});
+
+const tStart = now;
+listeners.get("gemini:send")();
+generating = true;
+model1.setAttribute("data-turn-status", "streaming");
+listeners.get("gemini:response-start")({ conversationId: "conv-handed-off", startedAt: tStart, resumed: false });
+
+// Premature response-end at 17:58 (e.g. HANDED_OFF briefly flipped data-turn-status="settled" without action bar)
+now = tStart + 4 * 60_000;
+generating = false;
+model1.setAttribute("data-turn-status", "settled");
+listeners.get("gemini:response-end")({ conversationId: "conv-handed-off", duration: 240_000, startedAt: tStart });
+const prematureTs = model1.dataset.ggppTs;
+
+// Resume within 100ms (< 300ms applyEnd retry!) and flip data-turn-status="pending"
+now += 100;
+generating = true;
+model1.setAttribute("data-turn-status", "pending");
+listeners.get("gemini:response-start")({ conversationId: "conv-handed-off", startedAt: tStart, resumed: true });
+
+// Wait 360ms so the cancelled 300ms applyEnd would have fired if not cancelled, then simulate brief generating=false dip while data-turn-status="pending"
+await new Promise((r) => setTimeout(r, 360));
+generating = false;
+await new Promise((r) => setTimeout(r, 140));
+
+console.log(JSON.stringify({
+  prematureTs,
+  resumedTs: model1.dataset.ggppTs ?? null,
+  resumedDur: model1.dataset.ggppDurationMs ?? null,
+  savedEndKeys: Object.keys(saved.endStamps || {}),
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.prematureTs).toContain("17:54 - 17:58");
+    expect(out.resumedTs).toBe("17:54");
+    expect(out.resumedDur).toBeNull();
+    expect(out.savedEndKeys).not.toContain("r_aaaa111122223333");
+  });
 });

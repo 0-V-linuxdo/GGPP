@@ -704,7 +704,7 @@ function dispatchPageDraftStorageInvalidation(pageWin: any, lsKey: string, nextV
   } catch {}
 }
 
-const draftHostFiberCache = new WeakMap<object, any>();
+const draftHostDepthCache = new WeakMap<object, number>();
 function purgeIslandInMemoryDraftCaches(
   ed: HTMLElement | null,
   pageWin: any,
@@ -764,58 +764,82 @@ function purgeIslandInMemoryDraftCaches(
   };
 
   for (const cand of targets) {
-    const cachedF = typeof cand === "object" && cand ? draftHostFiberCache.get(cand) : null;
-    let f: any = cachedF ?? getReactFiberFromElement(cand);
-    for (let step = 0; f && step < (cachedF ? 2 : 55); step++, f = f.return) {
-      try {
-        const mc = f.updateQueue?.memoCache?.data;
-        if (Array.isArray(mc)) {
-          for (const slot of mc) {
-            if (!Array.isArray(slot)) continue;
-            const stList = slot.filter(isIslandDraftStoreObject);
-            const mpList = slot.filter(isMapLike);
-            const setList = slot.filter(isSetLike);
-            const act = slot.find((x: any) => typeof x === "string" && DRAFT_KEY_CANDIDATE_RE.test(x.trim()))?.trim() ?? "";
-            if (stList.length > 0 || (mpList.length > 0 && setList.length > 0 && act)) {
-              if (typeof cand === "object" && cand) draftHostFiberCache.set(cand, f);
-              if (act) {
-                activeRouteKeys.add(act);
-                if (!explicitConvTarget) addNormalizedDraftKeys(keysToClear, act);
-              }
-              for (const st of stList) handleDraftStore(st);
-              for (const mp of mpList) {
-                if (visitedMaps.has(mp)) continue;
-                visitedMaps.add(mp);
-                for (const dk of keysToClear) scrubMapEntry(mp, dk);
-              }
-              if (clearAttachments) {
-                for (const s of setList) {
-                  if (visitedSets.has(s)) continue;
-                  visitedSets.add(s);
-                  for (const dk of keysToClear) {
-                    if (act && dk !== act && !activeRouteKeys.has(dk)) {
-                      try { invokeIslandPageFn(pageWin, s, s.add, [dk]); } catch {}
+    const liveRoot = getReactFiberFromElement(cand);
+    if (!liveRoot) continue;
+    const cachedDepth = typeof cand === "object" && cand ? draftHostDepthCache.get(cand) : undefined;
+    const inspectFiberWindow = (startStep: number, maxStep: number): boolean => {
+      let f: any = liveRoot;
+      for (let skip = 0; f && skip < startStep; skip++) f = f.return;
+      let hit = false;
+      for (let step = startStep; f && step <= maxStep; step++, f = f.return) {
+        try {
+          const mc = f.updateQueue?.memoCache?.data;
+          if (Array.isArray(mc)) {
+            for (const slot of mc) {
+              if (!Array.isArray(slot)) continue;
+              const stList = slot.filter(isIslandDraftStoreObject);
+              const mpList = slot.filter(isMapLike);
+              const setList = slot.filter(isSetLike);
+              const act = slot.find((x: any) => typeof x === "string" && DRAFT_KEY_CANDIDATE_RE.test(x.trim()))?.trim() ?? "";
+              if (stList.length > 0 || (mpList.length > 0 && setList.length > 0 && act)) {
+                hit = true;
+                if (typeof cand === "object" && cand) draftHostDepthCache.set(cand, step);
+                if (act) {
+                  activeRouteKeys.add(act);
+                  if (!explicitConvTarget) addNormalizedDraftKeys(keysToClear, act);
+                }
+                for (const st of stList) handleDraftStore(st);
+                for (const mp of mpList) {
+                  if (visitedMaps.has(mp)) continue;
+                  visitedMaps.add(mp);
+                  for (const dk of keysToClear) scrubMapEntry(mp, dk);
+                }
+                if (clearAttachments) {
+                  for (const s of setList) {
+                    if (visitedSets.has(s)) continue;
+                    visitedSets.add(s);
+                    for (const dk of keysToClear) {
+                      if (act && dk !== act && !activeRouteKeys.has(dk)) {
+                        try { invokeIslandPageFn(pageWin, s, s.add, [dk]); } catch {}
+                      }
                     }
                   }
                 }
               }
             }
           }
-        }
-      } catch {}
-      try {
-        for (let h = f.memoizedState, hi = 0; h && hi < 260; hi++, h = h.next) {
-          const ms = h.memoizedState;
-          if (isIslandDraftStoreObject(ms)) handleDraftStore(ms);
-          else if (ms && typeof ms === "object" && "current" in ms) {
-            const c = ms.current;
-            if (isIslandDraftStoreObject(c)) handleDraftStore(c);
-            else if (c && typeof c === "object" && typeof c.key === "string" && keysToClear.has(c.key) && ("toolMentions" in c || "textQuery" in c)) {
-              ms.current = null;
+        } catch {}
+        try {
+          for (let h = f.memoizedState, hi = 0; h && hi < 260; hi++, h = h.next) {
+            const ms = h.memoizedState;
+            if (isIslandDraftStoreObject(ms)) {
+              hit = true;
+              if (typeof cand === "object" && cand && cachedDepth === undefined) draftHostDepthCache.set(cand, step);
+              handleDraftStore(ms);
+            } else if (ms && typeof ms === "object" && "current" in ms) {
+              const c = ms.current;
+              if (isIslandDraftStoreObject(c)) {
+                hit = true;
+                if (typeof cand === "object" && cand && cachedDepth === undefined) draftHostDepthCache.set(cand, step);
+                handleDraftStore(c);
+              } else if (c && typeof c === "object" && typeof c.key === "string" && keysToClear.has(c.key) && ("toolMentions" in c || "textQuery" in c)) {
+                hit = true;
+                ms.current = null;
+              }
             }
           }
-        }
-      } catch {}
+        } catch {}
+      }
+      return hit;
+    };
+    if (cachedDepth !== undefined) {
+      const lo = Math.max(0, cachedDepth - 1);
+      if (!inspectFiberWindow(lo, cachedDepth + 1)) {
+        if (typeof cand === "object" && cand) draftHostDepthCache.delete(cand);
+        inspectFiberWindow(0, 54);
+      }
+    } else {
+      inspectFiberWindow(0, 54);
     }
   }
   return { sawDraftStore, preservedFilesOnKey };
@@ -2111,6 +2135,20 @@ export default definePlugin({
     let generatingTitle = "";
     /** Per-conversation generation start times preserved across chat switches. */
     const startedAtByConv = new Map<string, number>();
+    /** Unsettled mid-turn finish snapshots so tool/handoff pauses resume with original startedAt. */
+    const NEW_UNSETTLED_KEY = "__new__";
+    const unsettledKeyOf = (cid: string | null | undefined) => normalizeConversationId(cid) || cid || NEW_UNSETTLED_KEY;
+    const lastUnsettledFinishByConv = new Map<
+      string,
+      {
+        startedAt: number;
+        finishedAt: number;
+        userCount: number;
+        modelCount: number;
+        lastUserEl: HTMLElement | null;
+        lastRespEl: HTMLElement | null;
+      }
+    >();
     const knownSidebarConvIds = new Set<string>();
     const refreshKnownSidebarIds = () => {
       try {
@@ -2207,6 +2245,13 @@ export default definePlugin({
       const wasKnownSidebarConv = !!normRouteConvId && knownSidebarConvIds.has(normRouteConvId);
       refreshKnownSidebarIds();
       const isNewPromotion = prev.conversationId === null && !!normRouteConvId && !wasKnownSidebarConv;
+      if (isNewPromotion && route.conversationId) {
+        const promotedUnsettled = lastUnsettledFinishByConv.get(NEW_UNSETTLED_KEY);
+        if (promotedUnsettled) {
+          lastUnsettledFinishByConv.set(unsettledKeyOf(route.conversationId), promotedUnsettled);
+          lastUnsettledFinishByConv.delete(NEW_UNSETTLED_KEY);
+        }
+      }
       if (generating && generatingIn === null && isNewPromotion && isGenerating()) {
         generatingIn = route.conversationId;
         if (route.conversationId && generatingSince > 0) {
@@ -2344,8 +2389,11 @@ export default definePlugin({
           "aria-expanded",
           "contenteditable",
           "data-state",
+          "data-turn-status",
+          "data-progressive-mode",
           "data-test-id",
           "data-testid",
+          "role",
           "fonticon",
           "data-mat-icon-name",
           "inert",
@@ -2400,7 +2448,7 @@ export default definePlugin({
         hasStop ||
         subagentsRunning ||
         completedAwaiting ||
-        hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error) ||
+        hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
         activeRowSpinner ||
         hasLiveSteerOrPendingContinuation(document, {
           turnSel: SEL.conversationTurn,
@@ -2481,6 +2529,7 @@ export default definePlugin({
         lastResp,
         responseActionsSel: SEL.responseActions,
         errorSel: SEL.error,
+        turnSel: SEL.conversationTurn,
         explicitlyStopped,
         settleMs: SETTLE_MS,
         subagentSettleMs: SUBAGENT_SETTLE_MS,
@@ -2505,7 +2554,35 @@ export default definePlugin({
         }
         sawSubagentsInTurn = subagentsRunning;
         subagentLaunchResp = subagentsRunning ? (qa(SEL.modelResponse).pop() ?? null) : null;
-        const preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
+        let preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
+        const uKey = unsettledKeyOf(route.conversationId);
+        if (preservedStart === undefined) {
+          const unsettled = lastUnsettledFinishByConv.get(uKey);
+          if (unsettled) {
+            const nowCheck = Date.now();
+            const curUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
+            const curLastUser = curUsers[curUsers.length - 1] ?? null;
+            const curModels = qa(SEL.modelResponse);
+            const curLastResp = curModels[curModels.length - 1] ?? null;
+            const sameLogicalUserTurn =
+              curUsers.length <= unsettled.userCount &&
+              (curLastUser === unsettled.lastUserEl ||
+                (!unsettled.lastUserEl?.isConnected &&
+                  curModels.length <= unsettled.modelCount &&
+                  (curLastResp === unsettled.lastRespEl || !unsettled.lastRespEl?.isConnected)));
+            if (
+              sentAt < unsettled.finishedAt &&
+              nowCheck - sentAt > 4000 &&
+              nowCheck - unsettled.finishedAt <= 600_000 &&
+              nowCheck - unsettled.startedAt <= 60 * 60_000 &&
+              sameLogicalUserTurn
+            ) {
+              preservedStart = unsettled.startedAt;
+            } else {
+              lastUnsettledFinishByConv.delete(uKey);
+            }
+          }
+        }
         const resumed = preservedStart !== undefined;
         generatingSince = preservedStart ?? Date.now();
         generatingIn = route.conversationId;
@@ -2641,6 +2718,29 @@ export default definePlugin({
       // "You stopped this response" is a note below the reply, outside the reply text.
       const interrupted = INTERRUPT.test(lastText.slice(-200)) || (!!last && INTERRUPT.test(last.querySelector(".info-content")?.textContent ?? ""));
       const error = !interrupted && !!last && (last.querySelector(SEL.error) !== null || (lastText.length < 400 && ERROR_TEXT.test(lastText.trim())));
+      const uKey = unsettledKeyOf(route.conversationId);
+      const lastTurnStatus = (last?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+      const hadFinalChrome =
+        !!last &&
+        (responseHasFinalChrome(last, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
+          lastTurnStatus === "settled" ||
+          lastTurnStatus === "failed" ||
+          lastTurnStatus === "cancelled" ||
+          lastTurnStatus === "stopped");
+      if (!hadFinalChrome && !error && !interrupted && generatingSince > 0) {
+        const curUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
+        const curModels = qa(SEL.modelResponse);
+        lastUnsettledFinishByConv.set(uKey, {
+          startedAt: generatingSince,
+          finishedAt: Date.now(),
+          userCount: curUsers.length,
+          modelCount: curModels.length,
+          lastUserEl: curUsers[curUsers.length - 1] ?? null,
+          lastRespEl: last ?? curModels[curModels.length - 1] ?? null,
+        });
+      } else {
+        lastUnsettledFinishByConv.delete(uKey);
+      }
       ctx.emit("gemini:response-end", {
         conversationId: route.conversationId,
         title: title(),
@@ -2885,7 +2985,21 @@ export default definePlugin({
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["class", "aria-label", "hidden", "aria-hidden", "disabled", "data-test-id", "data-testid", "role"],
+        attributeFilter: [
+          "class",
+          "aria-label",
+          "hidden",
+          "aria-hidden",
+          "disabled",
+          "aria-disabled",
+          "aria-busy",
+          "data-state",
+          "data-test-id",
+          "data-testid",
+          "data-turn-status",
+          "data-progressive-mode",
+          "role",
+        ],
       });
     }
     ctx.cleanup(() => mo.disconnect());
@@ -3180,7 +3294,12 @@ export default definePlugin({
     let lastSentConvId: string | null = null;
     const onSend = () => {
       sentAt = Date.now();
-      lastSentConvId = parseRoute().conversationId ?? "__new_chat__";
+      const activeCid = parseRoute().conversationId;
+      lastSentConvId = activeCid ?? "__new_chat__";
+      if (activeCid) {
+        startedAtByConv.delete(activeCid);
+      }
+      lastUnsettledFinishByConv.delete(unsettledKeyOf(activeCid));
       genStateDirty = true;
     };
 

@@ -416,6 +416,15 @@ function hasVisibleProgressSpinner(scope: ParentNode, userSel: string): boolean 
 
 function isScopeFinalized(scope: ParentNode, actionsSel: string, errorSel: string): boolean {
   try {
+    const checkStatus = (el: Element | null | undefined): boolean => {
+      const s = (el?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+      return s === "settled" || s === "failed" || s === "cancelled" || s === "stopped";
+    };
+    if (checkStatus(scope as Element)) return true;
+    if (typeof scope.querySelectorAll === "function") {
+      const statusHosts = scope.querySelectorAll("[data-turn-status]");
+      if (statusHosts.length > 0 && [...statusHosts].every((el) => checkStatus(el))) return true;
+    }
     if (actionsSel && scope.querySelectorAll(actionsSel).length > 0) return true;
     if (errorSel && scope.querySelectorAll(errorSel).length > 0) return true;
   } catch {
@@ -990,7 +999,7 @@ export default definePlugin({
         subtree: true,
         characterData: true,
         attributes: true,
-        attributeFilter: ["class", "hidden", "aria-hidden"],
+        attributeFilter: ["class", "hidden", "aria-hidden", "data-turn-status", "data-progressive-mode", "role"],
       });
     }
 

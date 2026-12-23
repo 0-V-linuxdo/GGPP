@@ -879,5 +879,23 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(nc.textQuery).toBe("");
     expect(nc.toolMentions).toBeUndefined();
     expect(nc.selectedFiles).toHaveLength(1);
+
+    // Simulate React 18/19 double-buffered alternate fiber swap on the same DOM host (`waivedForm.__reactFiber$1` replaced)
+    const altSlot: any[] = ["c_9999888877776666", setK, ge, rr, { notifyUserInput: () => {}, handlePromptSubmitted: () => {} }];
+    ge.set("c_9999888877776666", { textQuery: "Alt fiber draft" });
+    draftsCache.set("c_9999888877776666", { textQuery: "Alt fiber draft" });
+    pageWin.location.pathname = "/app/9999888877776666";
+    waivedForm.__reactFiber$1 = {
+      ref: { current: null },
+      memoizedProps: {},
+      return: {
+        memoizedState: null,
+        updateQueue: { memoCache: { data: [altSlot] } },
+        return: null,
+      },
+    };
+    purgePersistedGeminiChatDraft(ed, undefined, { clearAttachments: true });
+    expect(ge.has("c_9999888877776666")).toBe(false);
+    expect(draftsCache.has("c_9999888877776666")).toBe(false);
   });
 });

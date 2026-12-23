@@ -2177,4 +2177,214 @@ console.log(JSON.stringify({
       "r:r_1122334455667788": 14_500,
     });
   });
+
+  test("purges partial 1m duration on same-turn resume, prevents 1m jump during header remount, protects authoritative final duration, and migrates lastFinishedByConv on /app promotion", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+let now = 1_700_000_000_000;
+Date.now = () => now;
+let generating = false;
+let convId = null;
+const listeners = new Map();
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id ?? "",
+    className: attrs.className ?? "",
+    textContent: attrs.text ?? "",
+    dataset: { ...(attrs.dataset ?? {}) },
+    attributes: { ...attrs },
+    children: [],
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    isConnected: true,
+    getAttribute(k) { return k in this.attributes ? String(this.attributes[k]) : null; },
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+      if (k === "class") this.className = String(v);
+      if (k.startsWith("data-")) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        this.dataset[camel] = String(v);
+      }
+    },
+    removeAttribute(k) { delete this.attributes[k]; },
+    hasAttribute(k) { return k in this.attributes; },
+    get nextElementSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i >= 0 && i + 1 < this.parentNode.children.length ? this.parentNode.children[i + 1] : null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) { if (cur === this) return true; cur = cur.parentNode; }
+      return false;
+    },
+    matches(sel) {
+      if (sel.includes("spark-thinking-steps-header")) return this.attributes["data-testid"] === "spark-thinking-steps-header";
+      if (sel.includes("chat-turn-thinking") && !sel.includes("button")) return this.attributes["data-testid"] === "chat-turn-thinking";
+      if (sel.includes("model-response")) return this.attributes["data-test-id"] === "model-response";
+      if (sel.includes("chat-response-action-bar")) return this.attributes["data-testid"] === "chat-response-action-bar";
+      if (sel.includes("ggpp-response-timer")) {
+        if (!this.className.includes("ggpp-response-timer")) return false;
+        if (sel.includes('data-state="done"')) return this.dataset.state === "done";
+        return true;
+      }
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) { if (cur.matches?.(sel)) return cur; cur = cur.parentNode; }
+      return null;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => { for (const ch of n.children) { if (ch.matches?.(sel)) out.push(ch); walk(ch); } };
+      walk(this);
+      return out;
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (n.parentNode) {
+          const i = n.parentNode.children.indexOf(n);
+          if (i >= 0) n.parentNode.children.splice(i, 1);
+        }
+        n.parentNode = this;
+        n.isConnected = true;
+        this.children.push(n);
+      }
+    },
+    insertAdjacentElement(pos, node) {
+      if (pos !== "afterend" || !this.parentNode) return null;
+      if (node.parentNode) {
+        const idx = node.parentNode.children.indexOf(node);
+        if (idx >= 0) node.parentNode.children.splice(idx, 1);
+      }
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, node);
+      node.parentNode = this.parentNode;
+      node.isConnected = true;
+      return node;
+    },
+    remove() {
+      if (this.parentNode) {
+        const i = this.parentNode.children.indexOf(this);
+        if (i >= 0) this.parentNode.children.splice(i, 1);
+      }
+      this.parentNode = null;
+      this.isConnected = false;
+    },
+  };
+  return el;
+}
+
+const headerBtn = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Identified button hover display issues requiring adjustment." });
+const thinkingWrap = makeEl("div", { "data-testid": "chat-turn-thinking", role: "status" });
+thinkingWrap.append(headerBtn);
+const resp = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "pending" });
+resp.append(thinkingWrap);
+
+const allBadges = new Set();
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; allBadges.add(el); return el; },
+  addEventListener() {},
+  querySelectorAll(sel) {
+    if (sel.includes("model-response")) return [resp];
+    return [...allBadges].filter((b) => b.isConnected && (!sel.includes('data-state="done"') || b.dataset.state === "done"));
+  },
+};
+
+const plugin = (await import(pathToFileURL(process.env.RESPONSE_TIMER_INDEX).href)).default;
+plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  data: { get: async () => ({}), set: async () => {} },
+  use() {
+    return {
+      SEL: {
+        conversationTurn: ".conversation-container",
+        modelResponse: "section[data-test-id='model-response']",
+        responseActions: "[data-testid='chat-response-action-bar']",
+        error: ".error-message",
+        userQuery: "user-query",
+        thoughts: "[data-testid='spark-thinking-steps']",
+      },
+      route: () => ({ conversationId: convId, href: "", path: "", isHome: !convId }),
+      isGenerating: () => generating,
+      qa: (sel) => (sel.includes("model-response") ? [resp] : []),
+      responseId: () => "r_feed1234567890ab",
+      messageText: () => "",
+      watch: () => () => {},
+    };
+  },
+});
+
+// 1. Start on /app (convId = null), premature finish at 60s, then promote /app -> /app/conv-promoted
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: null, startedAt: now, resumed: false });
+now += 60_000;
+generating = false;
+resp.dataset.ggppDurationMs = "60000";
+listeners.get("gemini:response-end")({ conversationId: null, duration: 60_000, startedAt: now - 60_000 });
+convId = "conv-promoted";
+listeners.get("gemini:route")({ prev: { conversationId: null }, route: { conversationId: "conv-promoted" } });
+
+// 2. Resume at 217s (3m 37s): must preserve original startAt from promoted lastFinishedByConv and purge 60s ggppDurationMs
+now += 157_000;
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: "conv-promoted", startedAt: now - 217_000, resumed: true });
+const afterResumeDurationAttr = resp.dataset.ggppDurationMs ?? null;
+
+// Simulate React detaching & replacing spark-thinking-steps-header during active run + ggpp:response-duration trigger
+thinkingWrap.remove();
+const headerBtn2 = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Updating styles..." });
+const thinkingWrap2 = makeEl("div", { "data-testid": "chat-turn-thinking", role: "status" });
+thinkingWrap2.append(headerBtn2);
+resp.append(thinkingWrap2);
+listeners.get("ggpp:response-duration")({});
+const liveBadgesDuringRemount = thinkingWrap2.children.filter((c) => c.className.includes("ggpp-response-timer")).map((c) => ({ state: c.dataset.state, text: c.textContent }));
+
+// 3. Authoritative final completion at 3m 37s with settled status, then rounded 5m (300s) ggppDurationMs arrives
+resp.setAttribute("data-turn-status", "settled");
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: "conv-promoted", duration: 217_000, startedAt: now - 217_000 });
+resp.dataset.ggppDurationMs = "300000"; // 5m (+83s over 3m 37s) should NOT clobber authoritative live measurement
+listeners.get("ggpp:response-duration")({});
+const finalBadges = thinkingWrap2.children.filter((c) => c.className.includes("ggpp-response-timer")).map((c) => ({ state: c.dataset.state, text: c.textContent }));
+
+console.log(JSON.stringify({ afterResumeDurationAttr, liveBadgesDuringRemount, finalBadges }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.afterResumeDurationAttr).toBeNull();
+    expect(out.liveBadgesDuringRemount).toEqual([{ state: "running", text: "3m 37s" }]);
+    expect(out.finalBadges).toEqual([{ state: "done", text: "3m 37s" }]);
+  });
 });

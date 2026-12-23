@@ -1094,4 +1094,40 @@ describe("subagentPill false-positive regressions", () => {
     expect(formatSubagentPillLabel({ running: 2, total: 4 }, true, true)).toBe("2/4 個子代理執行中");
     expect(formatSubagentPillLabel({ running: 2 }, true, false)).toBe("2 个子代理运行中");
   });
+
+  it("treats Neon Island data-turn-status='settled' turns without chat-response-action-bar as finalized for generic background labels", () => {
+    const settledNoBar = finalizeTree(
+      createNode("div", {
+        children: [
+          createNode("div", {
+            attrs: { "data-testid": "latest-turn-exchange" },
+            children: [
+              createNode("section", {
+                attrs: { "data-test-id": "model-response", "data-turn-status": "settled" },
+                children: [
+                  createNode("div", {
+                    attrs: { "data-testid": "spark-thinking-steps" },
+                    children: [
+                      createNode("button", {
+                        attrs: { "data-testid": "spark-thinking-steps-header" },
+                        text: "Working in the background",
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(
+      findActiveSubagentStatus(settledNoBar as unknown as ParentNode, {
+        modelSel: "[data-test-id='model-response']",
+        turnSel: "[data-testid='latest-turn-exchange']",
+        actionsSel: "[data-testid='chat-response-action-bar']",
+      }),
+    ).toBeNull();
+  });
 });

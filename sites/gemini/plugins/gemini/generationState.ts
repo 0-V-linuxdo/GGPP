@@ -30,6 +30,126 @@ export const ACTIVE_THINKING_TEXT_RE =
 const ACTIVE_THINKING_PREFIX_RE =
   /^(?:thinking(?:\s+it\s+through|\s+about\b[^\n]{0,40})?\s*(?:\.\.\.|…)|正在思考|思考中)/i;
 
+const FINISHED_THINKING_LABEL_RE =
+  /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考了\b)/i;
+
+const ISLAND_MAX_ACTIVE_TURN_AGE_MS = 60 * 60_000;
+
+interface IslandTurnFiberActivity {
+  isSettled?: boolean;
+  isFailed?: boolean;
+  isStopped?: boolean;
+  isAwaitingTurnPunctualRefresh?: boolean;
+  deepResearchInProgress?: boolean;
+  timestampMs?: number;
+}
+
+function findReactFiberOnNode(rawEl: any): any {
+  if (!rawEl) return null;
+  try {
+    const target = rawEl.wrappedJSObject ?? rawEl;
+    for (const k of Object.keys(target)) {
+      if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
+        return target[k];
+      }
+    }
+  } catch {
+    /* ignore Xray / stub errors */
+  }
+  return null;
+}
+
+function readIslandTurnFiberActivity(lastResp: Element): IslandTurnFiberActivity | null {
+  let fiber = findReactFiberOnNode(lastResp);
+  if (!fiber) {
+    try {
+      const pageDoc =
+        typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
+      if (pageDoc && lastResp.ownerDocument !== pageDoc && typeof pageDoc.querySelectorAll === "function") {
+        const pageResps = pageDoc.querySelectorAll(
+          "model-response, [data-test-id='model-response'], [data-testid='model-response']",
+        );
+        const tailPageResp = pageResps.length > 0 ? pageResps[pageResps.length - 1] : null;
+        if (tailPageResp) fiber = findReactFiberOnNode(tailPageResp);
+      }
+    } catch {
+      /* ignore cross-compartment errors */
+    }
+  }
+  if (!fiber) return null;
+  let result: IslandTurnFiberActivity | null = null;
+  try {
+    for (let cur = fiber, d = 0; cur && d < 18; cur = cur.return, d++) {
+      if (!cachedSidebarRelayEnv) {
+        for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
+          const cv = cl.memoizedValue ?? cl.context?._currentValue;
+          const cand = cv?.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
+          if (cand && typeof cand.getStore === "function") {
+            cachedSidebarRelayEnv = cand;
+            break;
+          }
+        }
+      }
+      const mp = cur.memoizedProps;
+      const val = mp?.value;
+      if (
+        !result &&
+        val &&
+        typeof val === "object" &&
+        ("isSettled" in val || "isAwaitingTurnPunctualRefresh" in val)
+      ) {
+        result = {
+          isSettled: typeof val.isSettled === "boolean" ? val.isSettled : undefined,
+          isFailed: val.isFailed === true,
+          isStopped: val.isStopped === true,
+          isAwaitingTurnPunctualRefresh: val.isAwaitingTurnPunctualRefresh === true,
+          deepResearchInProgress: val.deepResearchProgress?.isInProgress === true,
+          timestampMs: typeof val.timestampMs === "number" ? val.timestampMs : undefined,
+        };
+      }
+      if (result && cachedSidebarRelayEnv) break;
+    }
+  } catch {
+    /* ignore Xray / fiber traversal errors */
+  }
+  return result;
+}
+
+function readIslandComposerAgentBusy(root: ParentNode): boolean {
+  const probeDoc = (doc: ParentNode | null | undefined): boolean => {
+    if (!doc || typeof doc.querySelector !== "function") return false;
+    try {
+      const dock = doc.querySelector("[data-chat-composer-dock]");
+      if (!dock) return false;
+      const ed =
+        dock.querySelector(
+          "[data-lexical-editor='true'], [data-test-id='prompt-input'], [data-testid='prompt-input']",
+        ) ?? dock;
+      const target = (ed as any).wrappedJSObject ?? ed;
+      if (!target || typeof target !== "object") return false;
+      const fiber = findReactFiberOnNode(target);
+      for (let cur = fiber, d = 0; cur && d < 36; cur = cur.return, d++) {
+        const mp = cur.memoizedProps;
+        if (mp && typeof mp === "object" && typeof mp.agentBusy === "boolean") {
+          return mp.agentBusy;
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    return false;
+  };
+  if (probeDoc(root)) return true;
+  try {
+    const pageDoc =
+      typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
+    if (pageDoc && pageDoc !== root) return probeDoc(pageDoc);
+  } catch {
+    /* ignore */
+  }
+  return false;
+}
+
 export const DEFAULT_SETTLE_MS = 200;
 export const THINKING_GAP_SETTLE_MS = 2000;
 export const SUBAGENT_SETTLE_MS = 6000;
@@ -244,6 +364,7 @@ export function hasActiveThinkingOrToolCall(
   modelResponseSel = "model-response",
   responseActionsSel = "message-actions",
   errorSel = ".error-message",
+  turnSel?: string,
 ): boolean {
   let lastResp: Element | null = null;
   try {
@@ -255,8 +376,40 @@ export function hasActiveThinkingOrToolCall(
   }
   if (!lastResp) return false;
 
-  if (responseHasFinalChrome(lastResp, responseActionsSel, errorSel)) {
+  if (responseHasFinalChrome(lastResp, responseActionsSel, errorSel, turnSel)) {
     return false;
+  }
+
+  const turnStatus = (lastResp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+  if (turnStatus === "failed" || turnStatus === "cancelled" || turnStatus === "stopped") {
+    return false;
+  }
+
+  const fiberTurn = readIslandTurnFiberActivity(lastResp);
+  if (fiberTurn && (fiberTurn.isFailed || fiberTurn.isStopped)) {
+    return false;
+  }
+  if (turnStatus === "pending" || turnStatus === "streaming") {
+    return true;
+  }
+
+  const isStaleColdTurn =
+    typeof fiberTurn?.timestampMs === "number" &&
+    fiberTurn.timestampMs > 0 &&
+    Date.now() - fiberTurn.timestampMs > ISLAND_MAX_ACTIVE_TURN_AGE_MS;
+
+  if (!isStaleColdTurn) {
+    if (
+      fiberTurn &&
+      (fiberTurn.isAwaitingTurnPunctualRefresh ||
+        fiberTurn.deepResearchInProgress ||
+        (fiberTurn.isSettled === false && turnStatus !== "settled"))
+    ) {
+      return true;
+    }
+    if (turnStatus !== "settled" && fiberTurn?.isSettled !== true && readIslandComposerAgentBusy(root)) {
+      return true;
+    }
   }
 
   const turnScope: ParentNode =
@@ -267,6 +420,22 @@ export function hasActiveThinkingOrToolCall(
       : null) ?? lastResp;
 
   try {
+    if (turnStatus !== "settled") {
+      for (const liveNode of turnScope.querySelectorAll(
+        "[data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer'], [data-testid='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-test-id='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off'])",
+      )) {
+        if (isIgnoredOrHiddenNode(liveNode)) continue;
+        return true;
+      }
+      for (const liveThink of turnScope.querySelectorAll(
+        "[data-testid='chat-turn-thinking'][role='status'], [data-test-id='chat-turn-thinking'][role='status']",
+      )) {
+        if (isIgnoredOrHiddenNode(liveThink)) continue;
+        const label = (liveThink.textContent ?? "").replace(/\s+/g, " ").trim();
+        if (label && FINISHED_THINKING_LABEL_RE.test(label)) continue;
+        return true;
+      }
+    }
     for (const sp of turnScope.querySelectorAll(
       "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner, [data-testid='spark-thinking-steps'] progress, [data-testid='spark-thinking-steps'] [role='progressbar'], [data-testid='spark-thinking-steps'] circular-progress, [data-test-id='spark-thinking-steps'] progress, [data-test-id='spark-thinking-steps'] [role='progressbar'], [data-test-id='spark-thinking-steps'] circular-progress, [data-testid='chat-turn-thinking'] progress, [data-testid='chat-turn-thinking'] [role='progressbar'], [data-testid='chat-turn-thinking'] circular-progress, [data-test-id='chat-turn-thinking'] progress, [data-test-id='chat-turn-thinking'] [role='progressbar'], [data-test-id='chat-turn-thinking'] circular-progress",
     )) {
@@ -568,36 +737,45 @@ export function hasLiveSteerOrPendingContinuation(
 
     if (lastResp && !lastRespDone) {
       const turnStatus = (lastResp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+      const fiberTurn = readIslandTurnFiberActivity(lastResp);
+      const isTerminalStoppedOrFailed =
+        turnStatus === "failed" ||
+        turnStatus === "cancelled" ||
+        turnStatus === "stopped" ||
+        fiberTurn?.isFailed === true ||
+        fiberTurn?.isStopped === true;
       const isExplicitlySettled =
-        turnStatus === "settled" || turnStatus === "failed" || turnStatus === "cancelled";
+        turnStatus === "settled" || fiberTurn?.isSettled === true;
 
-      for (const steer of root.querySelectorAll<HTMLElement>(
-        ":is([data-test-id='send-button-container'], [data-testid='send-button-container'], .send-button-container, [data-chat-composer-dock]) :is(button[aria-label*='Steer' i], button[aria-label*='引导'], button[aria-label*='引導'], [data-test-id*='steer' i] button, [data-test-id*='steer' i], [data-testid*='steer' i], gem-icon-button.send-button.has-input, gem-icon-button.send-button.submit, button[type='submit'], button[data-test-id='send-button'], button[data-testid='send-button'], button[aria-label*='Submit' i], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'])",
-      )) {
-        if (
-          steer.closest?.("[data-ggpp-silent-mask]") ||
-          (steer as HTMLButtonElement).disabled === true ||
-          steer.hasAttribute?.("disabled") ||
-          steer.getAttribute?.("aria-disabled") === "true" ||
-          steer.matches?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']") ||
-          steer.closest?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']") ||
-          steer.querySelector?.("[fonticon='stop'], [data-mat-icon-name='stop']") ||
-          /^(?:stop\b|停止|中止)/i.test((steer.getAttribute?.("aria-label") ?? "").trim())
-        ) {
-          continue;
+      if (!isTerminalStoppedOrFailed) {
+        for (const steer of root.querySelectorAll<HTMLElement>(
+          ":is([data-test-id='send-button-container'], [data-testid='send-button-container'], .send-button-container, [data-chat-composer-dock]) :is(button[aria-label*='Steer' i], button[aria-label*='引导'], button[aria-label*='引導'], [data-test-id*='steer' i] button, [data-test-id*='steer' i], [data-testid*='steer' i], gem-icon-button.send-button.has-input, gem-icon-button.send-button.submit, button[type='submit'], button[data-test-id='send-button'], button[data-testid='send-button'], button[aria-label*='Submit' i], button[aria-label*='Send' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'])",
+        )) {
+          if (
+            steer.closest?.("[data-ggpp-silent-mask]") ||
+            (steer as HTMLButtonElement).disabled === true ||
+            steer.hasAttribute?.("disabled") ||
+            steer.getAttribute?.("aria-disabled") === "true" ||
+            steer.matches?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']") ||
+            steer.closest?.(".stop, [data-test-id='stop-button'], [data-testid='stop-button'], [disabled], [aria-disabled='true']") ||
+            steer.querySelector?.("[fonticon='stop'], [data-mat-icon-name='stop']") ||
+            /^(?:stop\b|停止|中止)/i.test((steer.getAttribute?.("aria-label") ?? "").trim())
+          ) {
+            continue;
+          }
+          // When Neon Island explicitly marked the latest turn `data-turn-status="settled"` (e.g. `_s === false`
+          // omitted ChatResponseActionBar), typing in the idle composer enables the normal `Send` button —
+          // only an explicit `Steer` control indicates a live mid-turn steer!
+          if (isExplicitlySettled) {
+            const steerHint = `${steer.getAttribute?.("aria-label") ?? ""} ${steer.getAttribute?.("data-test-id") ?? ""} ${steer.getAttribute?.("data-testid") ?? ""}`;
+            const isExplicitSteer =
+              /\bsteer\b|引导|引導/i.test(steerHint) ||
+              Boolean(steer.closest?.("[data-test-id*='steer' i], [data-testid*='steer' i]"));
+            if (!isExplicitSteer) continue;
+          }
+          if (typeof getComputedStyle === "function" && !isVisible(steer)) continue;
+          return true;
         }
-        // When Neon Island explicitly marked the latest turn `data-turn-status="settled"` (e.g. `_s === false`
-        // omitted ChatResponseActionBar), typing in the idle composer enables the normal `Send` button —
-        // only an explicit `Steer` control indicates a live mid-turn steer!
-        if (isExplicitlySettled) {
-          const steerHint = `${steer.getAttribute?.("aria-label") ?? ""} ${steer.getAttribute?.("data-test-id") ?? ""} ${steer.getAttribute?.("data-testid") ?? ""}`;
-          const isExplicitSteer =
-            /\bsteer\b|引导|引導/i.test(steerHint) ||
-            Boolean(steer.closest?.("[data-test-id*='steer' i], [data-testid*='steer' i]"));
-          if (!isExplicitSteer) continue;
-        }
-        if (typeof getComputedStyle === "function" && !isVisible(steer)) continue;
-        return true;
       }
     }
 
@@ -634,6 +812,7 @@ export function computeSettleDelayMs(opts: {
   lastResp: Element | null;
   responseActionsSel?: string;
   errorSel?: string;
+  turnSel?: string;
   explicitlyStopped?: boolean;
   settleMs?: number;
   thinkingGapSettleMs?: number;
@@ -645,6 +824,7 @@ export function computeSettleDelayMs(opts: {
     lastResp,
     responseActionsSel = "message-actions",
     errorSel = ".error-message",
+    turnSel,
     explicitlyStopped = false,
     settleMs = DEFAULT_SETTLE_MS,
     thinkingGapSettleMs = THINKING_GAP_SETTLE_MS,
@@ -655,7 +835,7 @@ export function computeSettleDelayMs(opts: {
   let lastHasFinalChrome = false;
   if (lastResp) {
     lastHasFinalChrome =
-      responseHasFinalChrome(lastResp, responseActionsSel, errorSel) ||
+      responseHasFinalChrome(lastResp, responseActionsSel, errorSel, turnSel) ||
       lastResp.getAttribute?.("data-turn-status") === "settled";
   }
 
@@ -1142,17 +1322,36 @@ export function readRelayConversationState(row?: ParentNode | null, conversation
       return rec ? classifyRelayRecordShared(rec, src, false) : null;
     } catch { return null; }
   };
+  if (cachedSidebarRelayEnv) {
+    try {
+      if (typeof cachedSidebarRelayEnv.getStore?.()?.getSource?.()?.get !== 'function') {
+        cachedSidebarRelayEnv = null;
+      }
+    } catch {
+      cachedSidebarRelayEnv = null;
+    }
+  }
   const fast = lookupById(cachedSidebarRelayEnv, normId);
   if (fast) return fast;
   let extracted = extractRelayFromTarget(row);
   if (!extracted.env && !extracted.convRefId && !extracted.isPendingProp) {
+    const fallbackSel =
+      "[data-test-id='conversation'], [data-testid='conversation'], [data-test-id='model-response'], [data-testid='model-response'], [data-chat-island-root], [data-chat-composer-dock]";
     try {
-      const pageDoc = (typeof unsafeWindow !== 'undefined' && unsafeWindow?.document) ? unsafeWindow.document : null;
-      if (pageDoc && (!row || (row as Node).ownerDocument !== pageDoc)) {
-        const pageRow = pageDoc.querySelector(`[data-test-id='conversation'], [data-testid='conversation']`);
-        if (pageRow) extracted = extractRelayFromTarget(pageRow);
+      if (!cachedSidebarRelayEnv && typeof document !== "undefined" && typeof document.querySelector === "function") {
+        const localSeed = document.querySelector(fallbackSel);
+        if (localSeed) extracted = extractRelayFromTarget(localSeed);
       }
     } catch { /* ignore */ }
+    if (!extracted.env && !extracted.convRefId && !extracted.isPendingProp) {
+      try {
+        const pageDoc = (typeof unsafeWindow !== 'undefined' && unsafeWindow?.document) ? unsafeWindow.document : null;
+        if (pageDoc && (!row || (row as Node).ownerDocument !== pageDoc)) {
+          const pageSeed = pageDoc.querySelector(fallbackSel);
+          if (pageSeed) extracted = extractRelayFromTarget(pageSeed);
+        }
+      } catch { /* ignore */ }
+    }
   }
   const byExtractedId = lookupById(extracted.env ?? cachedSidebarRelayEnv, normId);
   if (byExtractedId) return byExtractedId;

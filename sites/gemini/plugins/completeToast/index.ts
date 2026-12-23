@@ -10,6 +10,7 @@ import {
   normalizeConversationId,
   responseHasFinalChrome,
   readRelayConversationState,
+  rowShowsGeneratingActivity,
   rowShowsNativeSpinner,
   sameConversationId,
 } from "../gemini/generationState";
@@ -527,7 +528,8 @@ export default definePlugin({
       if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted) return true;
       const active = isActiveConversation(e);
       if (active && gemini.isGenerating()) return true;
-      const rowSpinning = !!e.conversationId && rowShowsNativeSpinner(findSidebarRow(e.conversationId));
+      const rowSpinning =
+        !!e.conversationId && rowShowsGeneratingActivity(findSidebarRow(e.conversationId), e.conversationId);
       if (active) {
         const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
           turnSel: gemini.SEL?.conversationTurn,

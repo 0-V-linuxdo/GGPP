@@ -2,7 +2,7 @@ import { definePlugin } from "../../shims/types";
 import { eventElement } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import { elementHasUserPromptContent, isMainComposerSendButton, type GeminiApi, type ResponseEvent, type Route } from "../gemini";
-import { normalizeConversationId, sameConversationId } from "../gemini/generationState";
+import { normalizeConversationId, responseHasFinalChrome, sameConversationId } from "../gemini/generationState";
 import { preserveBottomPin } from "../gemini/scrollPin";
 import { readSidebarConversations } from "../gemini/sidebarSync";
 import { immersiveTimestampHideCss } from "../gemini/taskLayout";
@@ -1533,14 +1533,36 @@ export default definePlugin({
       formatMessageTimestampRange(start, end, { showDate: !!ctx.settings.showDate, inProgress });
 
     const isModelInProgress = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): boolean => {
-      if (!gemini.isGenerating()) return false;
       const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
       const elIdx = indexOfMsg(el, msgs);
       if (elIdx < 0 || elIdx < lastUserIdx) return false;
       for (let i = elIdx + 1; i < msgs.length; i++) {
         if (msgs[i].role === "model") return false;
       }
-      return true;
+      if (gemini.isGenerating()) return true;
+      const turnStatus = (el.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+      return turnStatus === "pending" || turnStatus === "streaming";
+    };
+
+    const purgePrematureEndForElement = (
+      el: HTMLElement | undefined,
+      msgs?: ReturnType<GeminiApi["messages"]>,
+    ) => {
+      if (!el) return;
+      pendingEndStamps.delete(el);
+      if (el.dataset?.ggppDurationMs) {
+        delete el.dataset.ggppDurationMs;
+      }
+      const info = resolveKey(el, msgs ?? rawMessages());
+      if (!info) return;
+      let dirty = false;
+      for (const k of [...info.stableKeys, info.key, ...info.fallbackKeys]) {
+        if (k && endStamps[k] !== undefined) {
+          delete endStamps[k];
+          dirty = true;
+        }
+      }
+      if (dirty) saveEnd();
     };
 
     function neighborStableTimestamps(idx: number, msgs: ReturnType<GeminiApi["messages"]>) {
@@ -1923,9 +1945,9 @@ export default definePlugin({
         activelyGenerating = isModelInProgress(el, msgs);
         if (activelyGenerating) {
           seenGeneratingModels.add(el);
-          // Never display a premature end timestamp while the response is still actively generating.
+          // Never display or retain a premature end timestamp while the response is still actively generating.
           endT = undefined;
-          if (pendingEndStamps.has(el)) pendingEndStamps.delete(el);
+          purgePrematureEndForElement(el, msgs);
         }
         const inProgress = activelyGenerating;
         text = fmtRange(t, endT, inProgress);
@@ -2356,6 +2378,14 @@ export default definePlugin({
       label(el, msgs);
     };
 
+    let pendingApplyEndTimer: ReturnType<typeof setTimeout> | undefined;
+    const cancelPendingApplyEnd = () => {
+      if (pendingApplyEndTimer !== undefined) {
+        clearTimeout(pendingApplyEndTimer);
+        pendingApplyEndTimer = undefined;
+      }
+    };
+
     // Your prompt: the moment you send it, applied to the prompt that appears next.
     let sentAt = 0;
     let sentIn: string | null = null;
@@ -2363,6 +2393,7 @@ export default definePlugin({
     let lastSendActivityIn: string | null = null;
     let routeLoadedAt = Date.now();
     const onSend = () => {
+      cancelPendingApplyEnd();
       refreshKnownSidebarIds();
       const now = Date.now();
       const cid = gemini.route().conversationId;
@@ -2437,16 +2468,67 @@ export default definePlugin({
 
     let replyStart = 0;
     ctx.on("gemini:response-start", (e?: ResponseEvent) => {
+      cancelPendingApplyEnd();
+      const now = Date.now();
       const cid = gemini.route().conversationId;
       const bKey = convBucket(cid);
-      const start =
-        e?.resumed && typeof e.startedAt === "number" && e.startedAt > 0
+      let effectiveResumed = Boolean(e?.resumed);
+      let start =
+        effectiveResumed && typeof e?.startedAt === "number" && e.startedAt > 0
           ? e.startedAt
-          : Date.now();
+          : now;
+      const msgs = rawMessages();
+      const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
+      let tailModelEl: HTMLElement | undefined;
+      for (let i = msgs.length - 1; i > lastUserIdx; i--) {
+        if (msgs[i]?.role === "model") {
+          tailModelEl = msgs[i].el;
+          break;
+        }
+      }
+      if (!effectiveResumed && tailModelEl && !validSentAt(now, 8_000) && !hasRecentSendActivity(now, 30_000)) {
+        const tailStatus = (tailModelEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+        const tailFinalized =
+          tailStatus === "settled" ||
+          tailStatus === "failed" ||
+          tailStatus === "cancelled" ||
+          tailStatus === "stopped" ||
+          responseHasFinalChrome(
+            tailModelEl,
+            gemini.SEL.responseActions,
+            gemini.SEL.error,
+            gemini.SEL.conversationTurn,
+          );
+        if (!tailFinalized) {
+          const existingStart = pendingStamps.get(tailModelEl) ?? anyRecentStampOf(tailModelEl, msgs, now);
+          if (existingStart !== undefined && now >= existingStart - 5_000 && now - existingStart <= INFLIGHT_MAX_AGE_MS) {
+            effectiveResumed = true;
+            start = existingStart;
+          }
+        }
+      }
+      clearInflightModelEnd(bKey);
+      if (tailModelEl) {
+        const tailStatus = (tailModelEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+        const tailFinalized =
+          !effectiveResumed &&
+          (tailStatus === "settled" ||
+            tailStatus === "failed" ||
+            tailStatus === "cancelled" ||
+            tailStatus === "stopped" ||
+            responseHasFinalChrome(
+              tailModelEl,
+              gemini.SEL.responseActions,
+              gemini.SEL.error,
+              gemini.SEL.conversationTurn,
+            ));
+        if (!tailFinalized) {
+          purgePrematureEndForElement(tailModelEl, msgs);
+        }
+      }
       replyStart = start;
       setInflight(bKey, undefined, start);
-      if (!e?.resumed) {
-        clearInflightModelEnd(bKey);
+      if (!effectiveResumed) {
         lastSendActivityAt = start;
         lastSendActivityIn = cid;
         if (!validSentAt(start)) {
@@ -2480,6 +2562,7 @@ export default definePlugin({
     });
     // Ids settle while the reply streams, so stamp at the end using the real start and end times.
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
+      cancelPendingApplyEnd();
       const endAt = Date.now();
       const targetCid = e.conversationId ?? gemini.route().conversationId;
       const bKey = convBucket(targetCid);
@@ -2500,8 +2583,10 @@ export default definePlugin({
       replyStart = 0;
 
       const applyEnd = () => {
+        if (ctx.signal?.aborted) return;
         const currentCid = gemini.route().conversationId;
         if (targetCid && currentCid && !sameConversationId(targetCid, currentCid)) return;
+        if (!e.error && !e.interrupted && gemini.isGenerating()) return;
         const msgs = rawMessages();
         const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
         const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m) => m.role === "model"));
@@ -2516,6 +2601,12 @@ export default definePlugin({
         for (let i = modelStartIdx; i < msgs.length; i++) {
           if (msgs[i]?.role !== "model") continue;
           const modelEl = msgs[i].el;
+          if (i === lastModelIdx && !e.error && !e.interrupted) {
+            const turnStatus = (modelEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+            if (turnStatus === "pending" || turnStatus === "streaming") {
+              continue;
+            }
+          }
           seenGeneratingModels.delete(modelEl);
           if (i < lastModelIdx && hasExistingEndStamp(modelEl, msgs)) {
             continue;
@@ -2546,7 +2637,10 @@ export default definePlugin({
       };
 
       applyEnd();
-      setTimeout(applyEnd, 300);
+      pendingApplyEndTimer = setTimeout(() => {
+        pendingApplyEndTimer = undefined;
+        applyEnd();
+      }, 300);
     });
 
     const MOUNT_RETRY_DELAYS = [150, 300, 600, 1200];
@@ -2670,6 +2764,11 @@ export default definePlugin({
           unstampedReplyByConv.set(nextId, pendingNew);
           unstampedReplyByConv.delete(NEW_CONV_BUCKET);
         }
+        const pendingNewEnd = unstampedEndByConv.get(NEW_CONV_BUCKET);
+        if (pendingNewEnd !== undefined) {
+          unstampedEndByConv.set(nextId, pendingNewEnd);
+          unstampedEndByConv.delete(NEW_CONV_BUCKET);
+        }
         let migrated = false;
         let migratedEnd = false;
         const prefix = `${NEW_CONV_BUCKET}:`;
@@ -2695,6 +2794,7 @@ export default definePlugin({
       } else {
         routeLoadedAt = Date.now();
         if (!sameConversationId(prev?.conversationId, nextId) && prev?.conversationId !== nextId) {
+          cancelPendingApplyEnd();
           replyStart = 0;
           lastKnownBottomUserEl = null;
           lastUserElAtSend = null;
@@ -2756,6 +2856,7 @@ export default definePlugin({
     };
     window.addEventListener("resize", onResize, { signal: ctx.signal });
     ctx.cleanup(() => {
+      cancelPendingApplyEnd();
       clearTimeout(saveTimer);
       if (resizeRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(resizeRaf);
       document.querySelectorAll("[data-ggpp-ts]").forEach((n) => {
