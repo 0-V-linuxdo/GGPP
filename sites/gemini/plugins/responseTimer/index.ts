@@ -105,7 +105,7 @@ export function findThinkingAnchor(root: ParentNode | null | undefined): Thinkin
       const anchorExcludeSel =
         "user-query, user-query-content, [data-test-id='user-query'], [data-testid='user-query'], [data-testid='user-prompt-content'], [data-testid='user-prompt-bubble'], message-content, [data-model-response-turn-id], .markdown, .model-response-text, pre, code, blockquote, message-actions, [data-testid='chat-response-action-bar'], [data-testid='user-turn-actions'], .ggpp-response-timer";
       const iconNoiseSel =
-        "mat-icon, gem-icon, svg, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded";
+        "mat-icon, gem-icon, svg, style, [aria-hidden='true'], [style*='font-variation-settings'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded";
       for (const el of root.querySelectorAll<HTMLElement>("button, [role='button']")) {
         if (el.closest?.(anchorExcludeSel)) continue;
         let rawText = el.textContent ?? "";

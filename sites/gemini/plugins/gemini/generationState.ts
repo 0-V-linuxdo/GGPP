@@ -281,6 +281,10 @@ function isProgressElement(el: Element): boolean {
   }
   const role = el.getAttribute?.("role")?.toLowerCase();
   if (role === "progressbar") return true;
+  const tid = `${el.getAttribute?.("data-testid") || ""} ${el.getAttribute?.("data-test-id") || ""}`.toLowerCase();
+  if (tid.includes("thinking-dots-animation") || tid.includes("subagents-status-row-thinking-indicator")) {
+    return true;
+  }
   const icon = `${el.getAttribute?.("data-mat-icon-name") || ""} ${el.getAttribute?.("fonticon") || ""}`.toLowerCase();
   if (icon.includes("progress_activity") || icon.includes("autorenew")) return true;
   return false;
@@ -422,7 +426,7 @@ export function hasActiveThinkingOrToolCall(
   try {
     if (turnStatus !== "settled") {
       for (const liveNode of turnScope.querySelectorAll(
-        "[data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer'], [data-testid='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-test-id='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off'])",
+        "[data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='spark-acknowledgement'], [data-test-id='spark-acknowledgement'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer'], [data-testid='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-test-id='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off'])",
       )) {
         if (isIgnoredOrHiddenNode(liveNode)) continue;
         return true;
@@ -464,6 +468,12 @@ const SUBAGENT_CANDIDATE_SEL =
 const SUBAGENT_TEXT_HINT_RE = /subagent|parallel|background|子代理|子任务|子任務|并行|並行|后台|背景/i;
 
 const SUBAGENT_SPINNER_SEL = [
+  "[data-testid='subagents-status-row-thinking-indicator']",
+  "[data-test-id='subagents-status-row-thinking-indicator']",
+  "[data-testid*='subagent' i] [data-testid='thinking-dots-animation']",
+  "[data-test-id*='subagent' i] [data-testid='thinking-dots-animation']",
+  "[data-testid*='subagent' i] [data-test-id='thinking-dots-animation']",
+  "[data-test-id*='subagent' i] [data-test-id='thinking-dots-animation']",
   "[data-test-id*='subagent' i] progress",
   "[data-test-id*='subagent' i] [role='progressbar']",
   "[data-test-id*='subagent' i] circular-progress",
