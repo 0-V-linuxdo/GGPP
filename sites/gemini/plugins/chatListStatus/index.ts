@@ -2,7 +2,6 @@ import { definePlugin } from "../../shims/types";
 import { classString, eventElement, h, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
 import type { GeminiApi, ResponseEvent } from "../gemini";
-import type { MenuEntry, UiApi } from "../ui";
 import {
   findSidebarRowForConversation,
   normalizeConversationId,
@@ -569,13 +568,6 @@ export default definePlugin({
   dependencies: ["gemini"],
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    let ui: UiApi | null = null;
-    try {
-      const candidate = ctx.use<UiApi>("ui");
-      if (candidate && typeof candidate.menu === "function") ui = candidate;
-    } catch {
-      ui = null;
-    }
     const status = new Map<string, Status>();
 
     const ROW_MENU_BTN_CSS =
@@ -595,11 +587,27 @@ export default definePlugin({
       .ggpp-cls[data-s="done"]::after, .ggpp-cls[data-s="error"]::after { content: ""; display: block; width: 8px; height: 8px; border-radius: 50%; }
       .ggpp-cls[data-s="done"]::after { background: #3186ff; }
       .ggpp-cls[data-s="error"]::after { background: #ef4444; }
-      .ggpp-cls-menu-btn { appearance: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0; padding: 0; border: none; border-radius: 9999px; background: transparent; color: var(--gem-sys-color--on-surface, currentColor); cursor: pointer; opacity: 0; visibility: hidden; pointer-events: none; z-index: 2; transition: opacity 120ms ease, background-color 120ms ease; }
-      [style*='--x-width'] > .ggpp-cls-menu-btn { position: absolute; inset: 0; width: 100%; height: 100%; }
+      .ggpp-cls-menu-btn { appearance: none; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; width: 24px !important; height: 24px !important; min-width: 24px !important; min-height: 24px !important; max-width: 24px !important; max-height: 24px !important; margin: 0; padding: 0; border: none; border-radius: 9999px; background: transparent !important; color: var(--gem-sys-color--on-surface, rgb(31, 31, 31)); cursor: pointer; opacity: 0; visibility: hidden; pointer-events: none; z-index: 2; transition: opacity 120ms ease; }
+      :is(html[data-color-scheme="dark"], body.dark-theme) .ggpp-cls-menu-btn { color: rgb(230, 230, 230); }
+      [style*='--x-width'] > .ggpp-cls-menu-btn { position: absolute; inset: auto; left: 50%; top: 50%; transform: translate(-50%, -50%); }
       :is([data-test-id='conversation'], [data-testid='conversation'], gem-nav-list-item[data-test-id='conversation']) > .ggpp-cls-menu-btn { position: absolute; inset-inline-end: 4px; top: 50%; transform: translateY(-50%); }
-      .ggpp-cls-menu-btn:is(:hover, :focus-visible, [aria-expanded='true']) { background-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 10%, transparent); }
-      .ggpp-cls-menu-btn svg { width: 16px; height: 16px; flex: none; pointer-events: none; }
+      .ggpp-cls-menu-btn:is(:hover, [aria-expanded='true']) { background: transparent !important; }
+      .ggpp-cls-menu-btn:focus-visible { outline: 2px solid var(--gem-sys-color--on-surface, currentColor); outline-offset: 1px; }
+      .ggpp-cls-lumi-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important; font-size: 20px; width: 20px; height: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: inherit; font-weight: 400; font-style: normal; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; -webkit-font-smoothing: antialiased; user-select: none; pointer-events: none; }
+      .ggpp-cls-lumi-icon.ggpp-cls-google-icon { font-family: "Google Symbols", "Material Symbols Rounded", "Material Symbols Outlined", sans-serif !important; }
+      .ggpp-cls-lumi-icon::before { content: attr(fonticon); }
+      .ggpp-cls-native-menu { position: fixed; z-index: 2147483600; box-sizing: border-box; width: 240px; padding: 8px; margin: 0; border: none; outline: none; border-radius: 28px; background-color: rgb(255, 255, 255); color: rgb(31, 31, 31); box-shadow: rgba(0, 0, 0, 0.14) 0px 0px 20px 0px; font-family: "Google Sans Flex", "Google Sans Text", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: block; max-height: min(70vh, calc(100vh - 16px)); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+      :is(html[data-color-scheme="dark"], body.dark-theme) .ggpp-cls-native-menu { background-color: rgb(31, 31, 31); color: rgb(230, 230, 230); box-shadow: rgba(0, 0, 0, 0.28) 0px 0px 20px 0px; }
+      .ggpp-cls-native-menu [role="menuitem"] { position: relative; display: block; box-sizing: border-box; width: 100%; min-height: 37px; padding: 8px; margin: 0; border: none; border-radius: 20px; background: transparent; color: inherit; cursor: pointer; user-select: none; outline: none; text-align: start; font: inherit; }
+      .ggpp-cls-native-menu [role="menuitem"]:is(:hover, :focus-visible, [data-highlighted], [aria-expanded="true"]) { background-color: color-mix(in srgb, currentColor 8%, transparent); }
+      .ggpp-cls-native-menu [role="menuitem"].ggpp-cls-danger :is(.ggpp-cls-native-item-icon, .ggpp-cls-native-item-label) { color: rgb(217, 48, 37); }
+      :is(html[data-color-scheme="dark"], body.dark-theme) .ggpp-cls-native-menu [role="menuitem"].ggpp-cls-danger :is(.ggpp-cls-native-item-icon, .ggpp-cls-native-item-label) { color: rgb(255, 76, 69); }
+      .ggpp-cls-native-item-inner { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 0; margin: 0; }
+      .ggpp-cls-native-item-icon, .ggpp-cls-native-menu :is(gem-icon, .gem-menu-item-icon, .ggpp-native-icon) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; min-width: 20px; min-height: 20px; margin: 0; padding: 0; color: inherit !important; }
+      .ggpp-cls-native-menu mat-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important; font-size: 20px; width: 20px; height: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; }
+      .ggpp-cls-native-menu mat-icon::before { content: attr(fonticon); }
+      .ggpp-cls-native-menu .gem-menu-item-trailing-icon { margin-inline-start: auto; }
+      .ggpp-cls-native-item-label, .ggpp-cls-native-menu .ggpp-native-label { flex: 1; min-width: 0; font-size: 13px; font-weight: 400; line-height: 21px; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       @keyframes ggpp-cls-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-cls[data-s="live"] .ggpp-cls-icon { animation: none; } }
       remy-goal-status-badge:has(.ggpp-cls) { display: inline-flex !important; flex-direction: row !important; align-items: center !important; justify-content: center !important; align-self: center !important; flex: none !important; min-width: 16px; height: 16px; min-height: 0 !important; line-height: 1 !important; opacity: 1 !important; visibility: visible !important; }
@@ -619,7 +627,7 @@ export default definePlugin({
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item) > .ggpp-cls { inset-inline-end: 30px; }
       :is([data-sidenav-island-root], [data-test-id='side-nav'], bard-sidenav) :is([data-test-id='conversation'], [data-testid='conversation'])[data-ggpp-cls-pinned="1"]:not(gem-nav-list-item):has(> .ggpp-cls) a { padding-inline-end: 52px; }
       ${gemini.SEL.conversationRow}:has([data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], button[aria-haspopup='menu']):is(:hover, :focus-within, :has([aria-expanded='true'])) > .ggpp-cls { display: none !important; }
-      :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])):where(${ROW_ENGAGED_PSEUDO_CSS}) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])) { display: inline-flex !important; opacity: 0.78 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
+      :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])):where(${ROW_ENGAGED_PSEUDO_CSS}) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])) { display: inline-flex !important; opacity: 0.89 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
       :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])) :where(${ROW_MENU_BTN_CSS}):where(:not([hidden])):where(:hover, :focus-visible, [aria-expanded='true']) { display: inline-flex !important; opacity: 1 !important; visibility: visible !important; pointer-events: auto !important; z-index: 2 !important; }
       :where(${ROW_HOST_CSS}):where(:not([data-ggpp-cls-editing='1'])):where(:has(:where(${ROW_MENU_BTN_CSS}):not([hidden]))):where(${ROW_ENGAGED_PSEUDO_CSS}) [style*='--x-width'] > :where(:not(button):not(:has(button))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       ${COLLAPSED_SIDENAV_CSS} :where(${ROW_MENU_BTN_CSS}) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
@@ -850,25 +858,30 @@ export default definePlugin({
     let activeFallbackMenuClose: (() => void) | null = null;
     let activeFallbackMenuBtn: HTMLElement | null = null;
 
-    const createMoreVertIcon = (): Element => {
-      if (typeof document !== "undefined" && typeof document.createElementNS === "function") {
-        const ns = "http://www.w3.org/2000/svg";
-        const svg = document.createElementNS(ns, "svg");
-        svg.setAttribute("viewBox", "0 0 24 24");
-        svg.setAttribute("width", "16");
-        svg.setAttribute("height", "16");
-        svg.setAttribute("fill", "currentColor");
-        svg.setAttribute("aria-hidden", "true");
-        const path = document.createElementNS(ns, "path");
-        path.setAttribute(
-          "d",
-          "M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
-        );
-        svg.append(path);
-        return svg;
-      }
-      return h("span", { class: "ggpp-cls-more-dots", "aria-hidden": "true" });
+    const GOOGLE_SYMBOLS_ONLY_LIGATURES = new Set([
+      "check_box",
+      "keep_off",
+      "mark_chat_unread",
+      "mark_chat_read",
+    ]);
+
+    const createLumiLigatureIcon = (ligatureName: string): HTMLElement => {
+      const useGoogleSymbols = GOOGLE_SYMBOLS_ONLY_LIGATURES.has(ligatureName);
+      const el = h("span", {
+        class: useGoogleSymbols
+          ? "ggpp-cls-lumi-icon ggpp-cls-google-icon notranslate"
+          : "ggpp-cls-lumi-icon notranslate",
+        role: "img",
+        "aria-hidden": "true",
+      });
+      el.setAttribute("fonticon", ligatureName);
+      el.setAttribute("data-mat-icon-type", "font");
+      el.setAttribute("data-mat-icon-name", ligatureName);
+      el.setAttribute("data-mat-icon-namespace", useGoogleSymbols ? "google-symbols" : "lumi-symbols");
+      return el;
     };
+
+    const createMoreVertIcon = (): Element => createLumiLigatureIcon("more_vert");
 
     const detectMenuLocale = (): "zh-TW" | "zh-CN" | "en" => {
       try {
@@ -892,8 +905,10 @@ export default definePlugin({
       if (loc === "zh-TW") {
         return {
           select: "選取",
-          share: "分享對話",
+          share: "共用",
           rename: "重新命名",
+          markUnread: "標示為未讀",
+          markRead: "標示為已讀",
           notebook: "新增至筆記本",
           delete: "刪除",
           moreFor: (t: string) => (t ? `「${t}」的更多動作選項` : "更多動作選項"),
@@ -904,6 +919,8 @@ export default definePlugin({
           select: "选择",
           share: "分享对话",
           rename: "重命名",
+          markUnread: "标为未读",
+          markRead: "标为已读",
           notebook: "添加到笔记本",
           delete: "删除",
           moreFor: (t: string) => (t ? `“${t}”的更多选项` : "更多选项"),
@@ -913,6 +930,8 @@ export default definePlugin({
         select: "Select",
         share: "Share conversation",
         rename: "Rename",
+        markUnread: "Mark as unread",
+        markRead: "Mark as read",
         notebook: "Add to notebook",
         delete: "Delete",
         moreFor: (t: string) => (t ? `More options for ${t}` : "More options"),
@@ -1077,34 +1096,37 @@ export default definePlugin({
         onDeleted: rowProps?.onDeleted,
       };
       const L = getMenuLabels();
-      const entries: MenuEntry[] = [];
+      type NativeFallbackAction = {
+        label: string;
+        fonticon: string;
+        testId?: string;
+        danger?: boolean;
+        onClick: () => void;
+      };
+      const entries: NativeFallbackAction[] = [];
 
       const sbCheck = row.querySelector?.<HTMLInputElement>(".ggpp-sb-check");
       if (sbCheck) {
         entries.push({
           label: L.select,
-          icon: I.check,
+          fonticon: "check_box",
+          testId: "select-button",
           onClick: () => sbCheck.click(),
-        });
-      } else if (selectionCtx && !selectionCtx.isSelectionMode && typeof selectionCtx.enter === "function") {
-        entries.push({
-          label: L.select,
-          icon: I.check,
-          onClick: () => selectionCtx.enter(fullConvId),
         });
       }
 
       if (typeof dialogsLauncher?.openShareDialog === "function" && !rec?.isImportedFromExternalSource) {
         entries.push({
           label: L.share,
-          icon: I.share,
+          fonticon: "share_2",
+          testId: "share-button",
           onClick: () => dialogsLauncher.openShareDialog(targetPayload),
         });
       }
       if (typeof dialogsLauncher?.openRenameDialog === "function") {
         entries.push({
           label: L.rename,
-          icon: I.edit,
+          fonticon: "edit",
           onClick: () => dialogsLauncher.openRenameDialog(targetPayload),
         });
       }
@@ -1116,14 +1138,15 @@ export default definePlugin({
       ) {
         entries.push({
           label: L.notebook,
-          icon: I.layers,
+          fonticon: "note_stack_add",
           onClick: () => dialogsLauncher.openNotebookDialog(targetPayload),
         });
       }
       if (typeof dialogsLauncher?.openDeleteDialog === "function") {
         entries.push({
           label: L.delete,
-          icon: I.trash,
+          fonticon: "delete",
+          testId: "delete-button",
           danger: true,
           onClick: () => dialogsLauncher.openDeleteDialog(targetPayload),
         });
@@ -1141,49 +1164,167 @@ export default definePlugin({
       btn.setAttribute("aria-expanded", "true");
       activeFallbackMenuBtn = btn;
 
-      if (ui && typeof ui.menu === "function") {
-        activeFallbackMenuClose = ui.menu(btn, entries, {
-          side: "below",
-          onClose: () => {
-            btn.setAttribute("aria-expanded", "false");
-            if (activeFallbackMenuBtn === btn) {
-              activeFallbackMenuBtn = null;
-              activeFallbackMenuClose = null;
-            }
-          },
-        });
-        return;
-      }
+      const portalEl = h("div", { "data-base-ui-portal": "", "data-ggpp-cls-portal": "1" });
+      const menuId = `ggpp-cls-menu-${Math.random().toString(36).slice(2, 8)}`;
+      const menuEl = h("div", {
+        id: menuId,
+        class: "ggpp-cls-native-menu ggpp-cls-fallback-menu",
+        role: "menu",
+        tabindex: "-1",
+        "data-open": "",
+        "data-side": "bottom",
+        "data-align": "start",
+        "aria-label": btn.getAttribute("aria-label") || L.moreFor(displayTitle),
+      });
+      btn.setAttribute("aria-controls", menuId);
 
-      // Lightweight standalone fallback menu (used when UiApi is stubbed in tests)
-      const menuEl = h("div", { class: "ggpp-menu ggpp-cls-fallback-menu", role: "menu" });
-      const closeStandalone = () => {
-        menuEl.remove();
+      let closed = false;
+      const ac = new AbortController();
+      const closeNativeMenu = () => {
+        if (closed) return;
+        closed = true;
+        ac.abort();
+        portalEl.remove();
         btn.setAttribute("aria-expanded", "false");
+        btn.removeAttribute?.("aria-controls");
         if (activeFallbackMenuBtn === btn) {
           activeFallbackMenuBtn = null;
           activeFallbackMenuClose = null;
         }
       };
-      for (const item of entries) {
-        if (!("label" in item) || typeof item.onClick !== "function") continue;
-        const itemBtn = h("button", {
-          type: "button",
+
+      entries.forEach((item, idx) => {
+        const iconWrap = h("div", { class: "ggpp-cls-native-item-icon" });
+        iconWrap.append(createLumiLigatureIcon(item.fonticon));
+        const labelEl = h("div", { class: "ggpp-cls-native-item-label" });
+        labelEl.textContent = item.label;
+        const innerRow = h("div", { class: "ggpp-cls-native-item-inner" });
+        innerRow.append(iconWrap, labelEl);
+        const itemEl = h("div", {
           role: "menuitem",
-          class: item.danger ? "ggpp-menu-item ggpp-danger" : "ggpp-menu-item",
+          tabindex: idx === 0 ? "0" : "-1",
+          class: item.danger ? "ggpp-cls-native-item ggpp-cls-danger" : "ggpp-cls-native-item",
           onclick: (ev: Event) => {
             ev.preventDefault?.();
             ev.stopPropagation?.();
             const fn = item.onClick;
-            closeStandalone();
+            closeNativeMenu();
             fn();
           },
         });
-        itemBtn.textContent = item.label;
-        menuEl.append(itemBtn);
+        itemEl.append(innerRow);
+        if (item.testId) itemEl.setAttribute("data-test-id", item.testId);
+        itemEl.addEventListener?.("pointerenter", () => {
+          for (const sib of menuEl.querySelectorAll?.<HTMLElement>("[role='menuitem']") ?? []) {
+            if (sib === itemEl) sib.setAttribute("data-highlighted", "");
+            else sib.removeAttribute("data-highlighted");
+          }
+        });
+        itemEl.addEventListener?.("pointerleave", () => {
+          itemEl.removeAttribute?.("data-highlighted");
+        });
+        menuEl.append(itemEl);
+      });
+
+      portalEl.append(menuEl);
+      (document.body ?? row).append?.(portalEl);
+
+      const positionMenu = () => {
+        if (typeof btn.getBoundingClientRect !== "function") return;
+        const br = btn.getBoundingClientRect();
+        const mr = typeof menuEl.getBoundingClientRect === "function" ? menuEl.getBoundingClientRect() : { width: 240, height: 180 };
+        const vw = typeof window !== "undefined" && window.innerWidth ? window.innerWidth : 1280;
+        const vh = typeof window !== "undefined" && window.innerHeight ? window.innerHeight : 800;
+        const mw = mr.width || 240;
+        const mh = mr.height || entries.length * 37 + 16;
+        const left = Math.max(8, Math.min(Math.round(br.left), vw - mw - 8));
+        const belowTop = Math.round(br.bottom + 4);
+        const aboveTop = Math.round(br.top - mh - 4);
+        const top = belowTop + mh <= vh - 8 || aboveTop < 8 ? belowTop : aboveTop;
+        menuEl.style.left = `${left}px`;
+        menuEl.style.top = `${Math.max(8, top)}px`;
+      };
+      positionMenu();
+      if (typeof requestAnimationFrame === "function") {
+        requestAnimationFrame(() => {
+          if (!closed) positionMenu();
+        });
       }
-      (document.body ?? row).append?.(menuEl);
-      activeFallbackMenuClose = closeStandalone;
+
+      if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+        const isInsideMenuOrFlyout = (target: EventTarget | null): boolean => {
+          const el = eventElement(target);
+          if (!el) return false;
+          if (portalEl.contains?.(el) || btn.contains?.(el)) return true;
+          return Boolean(el.closest?.(".ggpp-native-flyout"));
+        };
+        document.addEventListener(
+          "pointerdown",
+          (ev) => {
+            if (!isInsideMenuOrFlyout(ev.target)) closeNativeMenu();
+          },
+          { capture: true, signal: ac.signal },
+        );
+        document.addEventListener(
+          "mousedown",
+          (ev) => {
+            if (!isInsideMenuOrFlyout(ev.target)) closeNativeMenu();
+          },
+          { capture: true, signal: ac.signal },
+        );
+        document.addEventListener(
+          "keydown",
+          (ev: KeyboardEvent) => {
+            if (ev.key === "Escape") {
+              ev.preventDefault?.();
+              ev.stopPropagation?.();
+              closeNativeMenu();
+              btn.focus?.();
+              return;
+            }
+            const allItems = Array.from(menuEl.querySelectorAll?.<HTMLElement>("[role='menuitem']") ?? []);
+            if (!allItems.length) return;
+            const curIdx = allItems.findIndex((it) => it.hasAttribute("data-highlighted") || it === document.activeElement);
+            if (ev.key === "ArrowDown" || ev.key === "ArrowUp" || ev.key === "Home" || ev.key === "End") {
+              ev.preventDefault?.();
+              const nextIdx =
+                ev.key === "Home"
+                  ? 0
+                  : ev.key === "End"
+                    ? allItems.length - 1
+                    : ev.key === "ArrowDown"
+                      ? (curIdx + 1 + allItems.length) % allItems.length
+                      : (curIdx - 1 + allItems.length) % allItems.length;
+              allItems.forEach((it, i) => {
+                if (i === nextIdx) {
+                  it.setAttribute("data-highlighted", "");
+                  it.focus?.();
+                } else {
+                  it.removeAttribute("data-highlighted");
+                }
+              });
+            } else if ((ev.key === "Enter" || ev.key === " ") && curIdx >= 0) {
+              ev.preventDefault?.();
+              allItems[curIdx]?.click?.();
+            }
+          },
+          { capture: true, signal: ac.signal },
+        );
+      }
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        window.addEventListener("resize", closeNativeMenu, { passive: true, signal: ac.signal });
+        window.addEventListener(
+          "scroll",
+          (ev) => {
+            const t = ev.target as Node | null;
+            if (t && menuEl.contains?.(t)) return;
+            closeNativeMenu();
+          },
+          { capture: true, passive: true, signal: ac.signal },
+        );
+      }
+      ctx.cleanup(closeNativeMenu);
+      activeFallbackMenuClose = closeNativeMenu;
     };
 
     const syncRowFallbackMenuButton = (row: HTMLElement, normId: string | null) => {

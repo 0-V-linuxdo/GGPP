@@ -239,4 +239,32 @@ describe("noShareLink Island UI menu detection and CSS rules", () => {
     expect(isShareMenuItem(jslogOnlyRow as unknown as Element)).toBe(true);
     expect(markShareMenuItems(menu as unknown as ParentNode)).toBe(1);
   });
+
+  test("marks Share conversation inside ChatListStatus .ggpp-cls-native-menu fallback menu", () => {
+    const shareItem = new FakeEl(
+      "div",
+      { role: "menuitem", class: "ggpp-cls-native-item", "data-test-id": "share-button" },
+      [
+        new FakeEl("div", { class: "ggpp-cls-native-item-inner" }, [
+          new FakeEl("div", { class: "ggpp-cls-native-item-icon" }, [
+            new FakeEl("span", { class: "ggpp-cls-lumi-icon", fonticon: "share_2", "aria-hidden": "true" }),
+          ]),
+          new FakeEl("div", { class: "ggpp-cls-native-item-label" }, [], "Share conversation"),
+        ]),
+      ],
+    );
+    const deleteItem = new FakeEl(
+      "div",
+      { role: "menuitem", class: "ggpp-cls-native-item ggpp-cls-danger", "data-test-id": "delete-button" },
+      [new FakeEl("div", { class: "ggpp-cls-native-item-label" }, [], "Delete")],
+    );
+    const menu = new FakeEl(
+      "div",
+      { role: "menu", class: "ggpp-cls-native-menu ggpp-cls-fallback-menu" },
+      [shareItem, deleteItem],
+    );
+    expect(isShareMenuItem(shareItem as unknown as Element)).toBe(true);
+    expect(isShareMenuItem(deleteItem as unknown as Element)).toBe(false);
+    expect(markShareMenuItems(menu as unknown as ParentNode)).toBe(1);
+  });
 });

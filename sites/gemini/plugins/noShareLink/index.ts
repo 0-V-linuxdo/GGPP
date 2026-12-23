@@ -49,14 +49,14 @@ function isGgppOwned(el: Element): boolean {
   const tag = (el.tagName ?? "").toLowerCase();
   if (tag === "html" || tag === "body") return false;
   const cls = typeof el.className === "string" ? el.className : "";
-  if (/\bggpp-(?!rmc-|smc-row\b|smc-has-trail\b)/.test(cls)) return true;
+  if (/\bggpp-(?!rmc-|smc-row\b|smc-has-trail\b|cls-native-|cls-fallback-menu\b)/.test(cls)) return true;
   if (el.closest?.(GGPP_OWNED_CONTAINER_SEL)) return true;
   let cur = el.parentElement;
   while (cur) {
     const t = (cur.tagName ?? "").toLowerCase();
     if (t === "body" || t === "html") break;
     const c = typeof cur.className === "string" ? cur.className : "";
-    if (/\bggpp-(?!rmc-|smc-)/.test(c)) return true;
+    if (/\bggpp-(?!rmc-|smc-|cls-native-|cls-fallback-menu\b)/.test(c)) return true;
     cur = cur.parentElement;
   }
   return false;

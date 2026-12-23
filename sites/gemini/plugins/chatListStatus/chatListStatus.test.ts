@@ -1337,11 +1337,19 @@ function makeDomNode(tag, attrsInit = {}) {
   const attrs = { ...attrsInit };
   const children = [];
   const listeners = new Map();
+  let ownText = "";
   const node = {
     nodeType: 1,
     tagName: tag.toUpperCase(),
     className: attrs.class || "",
-    textContent: "",
+    get textContent() {
+      return ownText + children.map((c) => c.textContent ?? "").join("");
+    },
+    set textContent(v) {
+      ownText = String(v ?? "");
+      for (const c of children) c.parentElement = null;
+      children.length = 0;
+    },
     isConnected: true,
     dataset: {},
     style: {},
@@ -1382,7 +1390,7 @@ function makeDomNode(tag, attrsInit = {}) {
     append(...nodes) {
       for (const n of nodes) {
         if (typeof n === "string") {
-          node.textContent += n;
+          ownText += n;
         } else if (n && typeof n === "object") {
           if (n.parentElement) n.remove?.();
           n.parentElement = node;
@@ -1401,7 +1409,7 @@ function makeDomNode(tag, attrsInit = {}) {
     replaceChildren(...nodes) {
       for (const c of children) c.parentElement = null;
       children.length = 0;
-      node.textContent = "";
+      ownText = "";
       node.append(...nodes);
     },
     remove() {
@@ -1432,6 +1440,8 @@ function matchesSimple(el, sel) {
   if (sel === ".ggpp-cls") return el.classList?.contains("ggpp-cls");
   if (sel === ".ggpp-cls-menu-btn") return el.classList?.contains("ggpp-cls-menu-btn");
   if (sel === ".ggpp-cls-icon") return el.classList?.contains("ggpp-cls-icon");
+  if (sel === ".ggpp-cls-native-menu") return el.classList?.contains("ggpp-cls-native-menu");
+  if (sel === ".ggpp-cls-lumi-icon") return el.classList?.contains("ggpp-cls-lumi-icon");
   if (sel.includes("[style*='--x-insetInlineEnd'] > [style*='--x-width']")) {
     return (el.getAttribute("style") || "").includes("--x-width") && (el.parentElement?.getAttribute("style") || "").includes("--x-insetInlineEnd");
   }
@@ -1572,8 +1582,12 @@ const rowBClsState = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
 // Click fallback 3-dot button on Row A -> opens menu -> click Rename
 btnA.click();
 const expandedWhileOpen = btnA.getAttribute("aria-expanded");
+const menuPanelA = body.querySelector(".ggpp-cls-native-menu");
+const btnAIconFont = btnA.querySelector(".ggpp-cls-lumi-icon")?.getAttribute("fonticon") ?? null;
 const menuItems = body.querySelectorAll("[role='menuitem']");
 const menuLabels = menuItems.map((m) => m.textContent);
+const menuIcons = menuItems.map((m) => m.querySelector(".ggpp-cls-lumi-icon")?.getAttribute("fonticon"));
+const deleteHasTestId = menuItems.some((m) => m.getAttribute("data-test-id") === "delete-button");
 const renameItem = menuItems.find((m) => m.textContent === "重命名");
 renameItem.click();
 const expandedAfterClick = btnA.getAttribute("aria-expanded");
@@ -1596,7 +1610,11 @@ console.log(JSON.stringify({
   btnBOnRow,
   rowBClsState,
   expandedWhileOpen,
+  hasNativeMenuPanel: Boolean(menuPanelA),
+  btnAIconFont,
   menuLabels,
+  menuIcons,
+  deleteHasTestId,
   expandedAfterClick,
   dialogCalls,
   btnAAfterNativeRemountExists: Boolean(btnAAfterNativeRemount),
@@ -1618,7 +1636,11 @@ console.log(JSON.stringify({
     expect(out.btnBOnRow).toBe(true);
     expect(out.rowBClsState).toBe("live");
     expect(out.expandedWhileOpen).toBe("true");
+    expect(out.hasNativeMenuPanel).toBe(true);
+    expect(out.btnAIconFont).toBe("more_vert");
     expect(out.menuLabels).toEqual(["分享对话", "重命名", "添加到笔记本", "删除"]);
+    expect(out.menuIcons).toEqual(["share_2", "edit", "note_stack_add", "delete"]);
+    expect(out.deleteHasTestId).toBe(true);
     expect(out.expandedAfterClick).toBe("false");
     expect(out.dialogCalls).toEqual([
       ["rename", "c_1111222233334444", "Zen Browser 侧边栏"],

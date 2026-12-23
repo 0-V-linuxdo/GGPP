@@ -907,6 +907,7 @@ export default definePlugin({
       .ggpp-native-item .mat-icon.lumi-symbols { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols" !important; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 340; -webkit-font-smoothing: antialiased; }
       .ggpp-native-item mat-icon.lumi-symbols[fonticon]:empty::before,
       .ggpp-native-item .mat-icon.lumi-symbols[fonticon]:empty::before { content: attr(fonticon); }
+      :where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel)) .ggpp-native-item :is(.ggpp-native-icon, gem-icon.gem-menu-item-icon, mat-icon) { color: currentColor; }
       :where([role="menu"]:not(gem-menu):not(.mat-mdc-menu-panel)) .ggpp-native-item[role="menuitem"]:is(:hover, .active, [data-highlighted], [aria-expanded="true"]) { background-color: color-mix(in srgb, var(--gem-sys-color--on-surface, currentColor) 8%, transparent); }
       .ggpp-native-inner-row { display: flex !important; flex-direction: row !important; align-items: center !important; gap: 8px !important; width: 100% !important; min-height: 20px; box-sizing: border-box; }
       .ggpp-native-item.ggpp-native-inner-row { min-height: 36px; }
