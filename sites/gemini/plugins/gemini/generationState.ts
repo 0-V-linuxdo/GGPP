@@ -1254,7 +1254,7 @@ function classifyRelayRecordShared(rec: any, source?: any, isPendingProp = false
   if (uRec && typeof uRec === "object" && typeof uRec.__ref === "string" && source && typeof source.get === "function") {
     try { uRec = source.get(uRec.__ref); } catch { /* ignore */ }
   }
-  if (rec.isUnread === true || rec.unread === true || rec.hasUnread === true || (uRec && typeof uRec === "object" && (uRec.isUnread === true || uRec.unread === true || uRec.hasUnread === true || (typeof uRec.unreadCount === "number" && uRec.unreadCount > 0)))) return "unread";
+  if (rec.isUnread === true || rec.unread === true || rec.hasUnread === true || (uRec && typeof uRec === "object" && (uRec.isUnread === true || uRec.unread === true || uRec.hasUnread === true || Number(uRec.unreadTurnCount) > 0 || (typeof uRec.unreadCount === "number" && uRec.unreadCount > 0)))) return "unread";
   return "idle";
 }
 function extractRelayFromTarget(rawEl: any): { env: any; convRefId: string; isPendingProp: boolean } {

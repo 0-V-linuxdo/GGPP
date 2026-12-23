@@ -596,14 +596,16 @@ export default definePlugin({
       .ggpp-cls-lumi-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important; font-size: 20px; width: 20px; height: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: inherit; font-weight: 400; font-style: normal; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; -webkit-font-smoothing: antialiased; user-select: none; pointer-events: none; }
       .ggpp-cls-lumi-icon.ggpp-cls-google-icon { font-family: "Google Symbols", "Material Symbols Rounded", "Material Symbols Outlined", sans-serif !important; }
       .ggpp-cls-lumi-icon::before { content: attr(fonticon); }
-      .ggpp-cls-native-menu { position: fixed; z-index: 2147483600; box-sizing: border-box; width: 240px; padding: 8px; margin: 0; border: none; outline: none; border-radius: 28px; background-color: rgb(255, 255, 255); color: rgb(31, 31, 31); box-shadow: rgba(0, 0, 0, 0.14) 0px 0px 20px 0px; font-family: "Google Sans Flex", "Google Sans Text", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: block; max-height: min(70vh, calc(100vh - 16px)); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+      .ggpp-cls-native-menu { position: fixed; z-index: 2147483647; box-sizing: border-box; width: 240px; padding: 8px; margin: 0; border: none; outline: none; border-radius: 28px; background-color: rgb(255, 255, 255); color: rgb(31, 31, 31); box-shadow: rgba(0, 0, 0, 0.14) 0px 0px 20px 0px; font-family: "Google Sans Flex", "Google Sans Text", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; display: block; max-height: min(70vh, calc(100vh - 16px)); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; }
+      body:has(.ggpp-cls-native-menu) :is([data-base-ui-portal], [data-floating-ui-portal]):not([data-ggpp-cls-portal]) :is([role="tooltip"], [data-open]:not([role="menu"]):not([role="dialog"]):not(:has([role="menu"], [role="dialog"]))) { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
       :is(html[data-color-scheme="dark"], body.dark-theme) .ggpp-cls-native-menu { background-color: rgb(31, 31, 31); color: rgb(230, 230, 230); box-shadow: rgba(0, 0, 0, 0.28) 0px 0px 20px 0px; }
       .ggpp-cls-native-menu [role="menuitem"] { position: relative; display: block; box-sizing: border-box; width: 100%; min-height: 37px; padding: 8px; margin: 0; border: none; border-radius: 20px; background: transparent; color: inherit; cursor: pointer; user-select: none; outline: none; text-align: start; font: inherit; }
       .ggpp-cls-native-menu [role="menuitem"]:is(:hover, :focus-visible, [data-highlighted], [aria-expanded="true"]) { background-color: color-mix(in srgb, currentColor 8%, transparent); }
-      .ggpp-cls-native-menu [role="menuitem"].ggpp-cls-danger :is(.ggpp-cls-native-item-icon, .ggpp-cls-native-item-label) { color: rgb(217, 48, 37); }
-      :is(html[data-color-scheme="dark"], body.dark-theme) .ggpp-cls-native-menu [role="menuitem"].ggpp-cls-danger :is(.ggpp-cls-native-item-icon, .ggpp-cls-native-item-label) { color: rgb(255, 76, 69); }
+      .ggpp-cls-native-menu [role="menuitem"].ggpp-cls-danger :is(.ggpp-cls-native-item-icon, .ggpp-cls-native-item-label, .ggpp-cls-lumi-icon) { color: rgb(217, 48, 37) !important; }
+      :is(html[data-color-scheme="dark"], body.dark-theme) .ggpp-cls-native-menu [role="menuitem"].ggpp-cls-danger :is(.ggpp-cls-native-item-icon, .ggpp-cls-native-item-label, .ggpp-cls-lumi-icon) { color: rgb(255, 76, 69) !important; }
       .ggpp-cls-native-item-inner { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; padding: 0; margin: 0; }
-      .ggpp-cls-native-item-icon, .ggpp-cls-native-menu :is(gem-icon, .gem-menu-item-icon, .ggpp-native-icon) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; min-width: 20px; min-height: 20px; margin: 0; padding: 0; color: inherit !important; }
+      .ggpp-cls-native-item-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; min-width: 20px; min-height: 20px; margin: 0; padding: 0; color: inherit; }
+      .ggpp-cls-native-menu .ggpp-native-item :is(gem-icon, .gem-menu-item-icon, .ggpp-native-icon) { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 20px; height: 20px; min-width: 20px; min-height: 20px; margin: 0; padding: 0; color: inherit !important; }
       .ggpp-cls-native-menu mat-icon { font-family: "Luminous Symbols", "Google Symbols", "Material Symbols Outlined", "Material Symbols Rounded", "lumi-symbols", sans-serif !important; font-size: 20px; width: 20px; height: 20px; line-height: 20px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-feature-settings: "liga"; font-variation-settings: "FILL" 0, "GRAD" 0, "ROND" 100, "opsz" 20, "wght" 320; }
       .ggpp-cls-native-menu mat-icon::before { content: attr(fonticon); }
       .ggpp-cls-native-menu .gem-menu-item-trailing-icon { margin-inline-start: auto; }
@@ -698,6 +700,7 @@ export default definePlugin({
         (uRec.isUnread === true ||
           uRec.unread === true ||
           uRec.hasUnread === true ||
+          Number(uRec.unreadTurnCount) > 0 ||
           (typeof uRec.unreadCount === "number" && uRec.unreadCount > 0))
       ) {
         return "unread";
@@ -906,6 +909,10 @@ export default definePlugin({
         return {
           select: "選取",
           share: "共用",
+          pin: "釘選",
+          unpin: "取消釘選",
+          pinnedSnack: "已釘選對話",
+          unpinnedSnack: "已取消釘選對話",
           rename: "重新命名",
           markUnread: "標示為未讀",
           markRead: "標示為已讀",
@@ -917,7 +924,11 @@ export default definePlugin({
       if (loc === "zh-CN") {
         return {
           select: "选择",
-          share: "分享对话",
+          share: "分享",
+          pin: "置顶",
+          unpin: "取消置顶",
+          pinnedSnack: "已置顶对话",
+          unpinnedSnack: "已取消置顶对话",
           rename: "重命名",
           markUnread: "标为未读",
           markRead: "标为已读",
@@ -928,7 +939,11 @@ export default definePlugin({
       }
       return {
         select: "Select",
-        share: "Share conversation",
+        share: "Share",
+        pin: "Pin",
+        unpin: "Unpin",
+        pinnedSnack: "Pinned",
+        unpinnedSnack: "Unpinned",
         rename: "Rename",
         markUnread: "Mark as unread",
         markRead: "Mark as read",
@@ -938,11 +953,76 @@ export default definePlugin({
       };
     };
 
+    let cachedPinMutationParams: {
+      cacheID: string;
+      id: string;
+      metadata: Record<string, never>;
+      name: string;
+      operationKind: "mutation";
+      text: null;
+    } | null = null;
+    let pinParamsDiscoveryStarted = false;
+    const pinMutationSeqByConv = new Map<string, number>();
+
+    const DEFAULT_PIN_MUTATION_PARAMS = {
+      cacheID: "c6932e83cf6a472b8572515a2e6789e7",
+      id: "2/FIhSCfXQk2zCDnn48LqXSHy7adQCRL466vsOA0P9i6U=",
+      metadata: {},
+      name: "usePinConversationMutation",
+      operationKind: "mutation" as const,
+      text: null,
+    };
+
+    const discoverPinMutationParamsInBackground = () => {
+      if (pinParamsDiscoveryStarted || typeof performance === "undefined" || typeof fetch !== "function") return;
+      pinParamsDiscoveryStarted = true;
+      void (async () => {
+        try {
+          const urls = Array.from(
+            new Set(
+              (performance.getEntriesByType?.("resource") ?? [])
+                .map((e: any) => String(e?.name ?? ""))
+                .filter((u) => /\.m?js(?:\?|$)/.test(u) && /shared-|index-|app-|conversation/i.test(u)),
+            ),
+          );
+          for (const u of urls) {
+            try {
+              const txt = await (await fetch(u)).text();
+              const idx = txt.indexOf("usePinConversationMutation");
+              if (idx === -1) continue;
+              const win = txt.slice(Math.max(0, idx - 300), idx + 2600);
+              const m = win.match(
+                /cacheID:[`"']([^`"']+)[`"'],\s*id:[`"']([^`"']+)[`"'],\s*metadata:\{\},\s*name:[`"']usePinConversationMutation[`"']/,
+              );
+              if (m?.[1] && m?.[2]) {
+                cachedPinMutationParams = {
+                  cacheID: m[1],
+                  id: m[2],
+                  metadata: {},
+                  name: "usePinConversationMutation",
+                  operationKind: "mutation",
+                  text: null,
+                };
+                return;
+              }
+            } catch {
+              /* ignore individual chunk fetch failure */
+            }
+          }
+        } catch {
+          /* ignore */
+        }
+      })();
+    };
+
     const extractRowActionBindings = (row: Element, normId: string) => {
       let rowProps: any = null;
       let badgeLabel = "";
       let dialogsLauncher: any = null;
       let selectionCtx: any = null;
+      let unreadApi: any = null;
+      let snackCtx: any = null;
+      let inlineRenameFn: (() => void) | null = null;
       let relayEnv: any = null;
       let convRefId = "";
       try {
@@ -962,22 +1042,50 @@ export default definePlugin({
             if (!badgeLabel && typeof mp.badgeLabel === "string" && mp.badgeLabel.trim()) {
               badgeLabel = mp.badgeLabel.trim();
             }
+            if (!inlineRenameFn && typeof mp.actionsMenu === "function") {
+              try {
+                const el = mp.actionsMenu({});
+                if (typeof el?.props?.onStartInlineRename === "function") {
+                  inlineRenameFn = el.props.onStartInlineRename;
+                }
+              } catch {
+                /* ignore */
+              }
+            }
             if (!rowProps && mp.conversation && typeof mp.conversation === "object") {
               rowProps = mp;
               if (typeof mp.conversation.__id === "string") convRefId = mp.conversation.__id;
             }
-            if (!relayEnv && mp.value && typeof mp.value === "object") {
+            if (mp.value && typeof mp.value === "object") {
               if (typeof mp.value.openRenameDialog === "function" || typeof mp.value.openDeleteDialog === "function") {
                 dialogsLauncher = dialogsLauncher ?? mp.value;
               }
               if (typeof mp.value.enter === "function" && "isSelectionMode" in mp.value) {
                 selectionCtx = selectionCtx ?? mp.value;
               }
-              if (typeof mp.value.environment?.getStore === "function") {
-                relayEnv = mp.value.environment;
-              } else if (typeof mp.value.getStore === "function") {
-                relayEnv = mp.value;
+              if (!snackCtx && typeof mp.value.add === "function" && typeof mp.value.close === "function") {
+                snackCtx = mp.value;
               }
+              if (!relayEnv) {
+                if (typeof mp.value.environment?.getStore === "function") {
+                  relayEnv = mp.value.environment;
+                } else if (typeof mp.value.getStore === "function") {
+                  relayEnv = mp.value;
+                }
+              }
+            }
+          }
+          const mc = cur.updateQueue?.memoCache?.data;
+          if (!unreadApi && Array.isArray(mc)) {
+            for (const slot of mc) {
+              if (!Array.isArray(slot)) continue;
+              for (const entry of slot) {
+                if (entry && typeof entry === "object" && typeof entry.setConversationUnread === "function") {
+                  unreadApi = entry;
+                  break;
+                }
+              }
+              if (unreadApi) break;
             }
           }
           let dep = cur.dependencies?.firstContext;
@@ -993,6 +1101,9 @@ export default definePlugin({
               }
               if (!selectionCtx && typeof val.enter === "function" && "isSelectionMode" in val) {
                 selectionCtx = val;
+              }
+              if (!snackCtx && typeof val.add === "function" && typeof val.close === "function") {
+                snackCtx = val;
               }
               if (!relayEnv) {
                 if (typeof val.environment?.getStore === "function") relayEnv = val.environment;
@@ -1011,9 +1122,10 @@ export default definePlugin({
       const env = relayEnv ?? lastRelayEnv;
       if (env && !lastRelayEnv) lastRelayEnv = env;
       let rec: any = null;
+      let source: any = null;
       if (env) {
         try {
-          const source = env.getStore?.()?.getSource?.();
+          source = env.getStore?.()?.getSource?.() ?? null;
           rec =
             (convRefId ? source?.get?.(convRefId) : null) ??
             source?.get?.(`client:assistant_lamda_ClientConversation:c_${normId}`) ??
@@ -1023,7 +1135,7 @@ export default definePlugin({
           rec = null;
         }
       }
-      return { rowProps, badgeLabel, dialogsLauncher, selectionCtx, rec };
+      return { rowProps, badgeLabel, dialogsLauncher, selectionCtx, unreadApi, snackCtx, inlineRenameFn, env, source, convRefId, rec };
     };
 
     const dismissConcealedRowBadgeTooltip = (row: Element) => {
@@ -1073,7 +1185,9 @@ export default definePlugin({
         activeFallbackMenuBtn = null;
         if (wasSame) return;
       }
-      const { rowProps, dialogsLauncher, selectionCtx, rec } = extractRowActionBindings(row, normId);
+      discoverPinMutationParamsInBackground();
+      const { rowProps, dialogsLauncher, unreadApi, snackCtx, inlineRenameFn, env, source, convRefId, rec } =
+        extractRowActionBindings(row, normId);
       const rawConvAttr = rawIdOf(row) ?? "";
       const fullConvId =
         (typeof rowProps?.conversation?.conversationId === "string" && rowProps.conversation.conversationId) ||
@@ -1083,11 +1197,36 @@ export default definePlugin({
       const rawTitle = (typeof rec?.title === "string" && rec.title.trim()) || domTitle;
       const displayTitle = domTitle || rawTitle || "Chat";
       const notebooks = Array.isArray(rowProps?.notebooks) ? rowProps.notebooks : [];
+      const allowedActions: Set<string> | null =
+        rowProps?.allowedActions && typeof rowProps.allowedActions.has === "function" ? rowProps.allowedActions : null;
+      const actionAllowed = (actionId: string) => !allowedActions || allowedActions.has(actionId);
+      const isPinned =
+        typeof rec?.pinned === "boolean"
+          ? rec.pinned
+          : typeof rowProps?.isPinned === "boolean"
+            ? rowProps.isPinned
+            : rowHasNativePinIcon(row);
+      const uMeta = rec?.unreadMetadata;
+      const uRec =
+        uMeta && typeof uMeta === "object" && typeof uMeta.__ref === "string" && source
+          ? source.get?.(uMeta.__ref)
+          : uMeta;
+      const isUnread =
+        Boolean(rec?.isUnread || rec?.unread || rec?.hasUnreadReply) ||
+        Boolean(
+          uRec &&
+            typeof uRec === "object" &&
+            (uRec.isUnread === true ||
+              uRec.unread === true ||
+              uRec.hasUnread === true ||
+              Number(uRec.unreadTurnCount) > 0 ||
+              (typeof uRec.unreadCount === "number" && uRec.unreadCount > 0)),
+        );
       const targetPayload = {
         conversationId: fullConvId,
         rawTitle,
         displayTitle,
-        isPinned: Boolean(rec?.pinned),
+        isPinned,
         notebookId: undefined,
         notebooks,
         disableDefaultDeleteRedirect: Boolean(rowProps?.disableDefaultDeleteRedirect),
@@ -1105,6 +1244,116 @@ export default definePlugin({
       };
       const entries: NativeFallbackAction[] = [];
 
+      const showNativeSnack = (title: string) => {
+        if (!snackCtx || !title) return;
+        try {
+          const item = {
+            id: `luminous-snack-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            title,
+            type: "default",
+            priority: "low",
+            timeout: 2000,
+            data: { dismissible: false },
+          };
+          if (typeof snackCtx.replace === "function") snackCtx.replace(item);
+          else {
+            snackCtx.close?.();
+            snackCtx.add?.(item);
+          }
+        } catch {
+          /* ignore */
+        }
+      };
+
+      const toggleRowPinned = () => {
+        const nextPinned = !isPinned;
+        const seq = (pinMutationSeqByConv.get(fullConvId) ?? 0) + 1;
+        pinMutationSeqByConv.set(fullConvId, seq);
+        const recordKey = convRefId || `client:assistant_lamda_ClientConversation:${fullConvId}`;
+        const applyLocalPin = (val: boolean) => {
+          try {
+            if (typeof env?.commitUpdate === "function") {
+              env.commitUpdate((store: any) => {
+                const r =
+                  store.get?.(recordKey) ??
+                  store.get?.(`client:assistant_lamda_ClientConversation:${fullConvId}`) ??
+                  store.get?.(fullConvId);
+                r?.setValue?.(val, "pinned");
+              });
+            } else if (rec && typeof rec === "object") {
+              rec.pinned = val;
+            }
+          } catch {
+            if (rec && typeof rec === "object") rec.pinned = val;
+          }
+          schedulePaint();
+        };
+        applyLocalPin(nextPinned);
+        try {
+          const net = env?.getNetwork?.() ?? env?._network;
+          if (net && typeof net.execute === "function") {
+            const params = cachedPinMutationParams ?? DEFAULT_PIN_MUTATION_PARAMS;
+            const obs = net.execute(params, { conversationId: fullConvId, pinned: nextPinned }, {});
+            obs?.subscribe?.({
+              next: (payload: any) => {
+                if (pinMutationSeqByConv.get(fullConvId) !== seq) return;
+                if (Array.isArray(payload?.errors) && payload.errors.length > 0) {
+                  applyLocalPin(isPinned);
+                  return;
+                }
+                const serverPinned = payload?.data?.updateConversation?.clientConversation?.pinned;
+                if (typeof serverPinned === "boolean") applyLocalPin(serverPinned);
+                showNativeSnack(nextPinned ? L.pinnedSnack : L.unpinnedSnack);
+              },
+              error: () => {
+                if (pinMutationSeqByConv.get(fullConvId) !== seq) return;
+                applyLocalPin(isPinned);
+              },
+            });
+          } else {
+            showNativeSnack(nextPinned ? L.pinnedSnack : L.unpinnedSnack);
+          }
+        } catch {
+          /* keep optimistic pin in stubbed test environments */
+        }
+      };
+
+      const toggleRowUnread = () => {
+        const nextUnread = !isUnread;
+        if (unreadApi && typeof unreadApi.setConversationUnread === "function") {
+          try {
+            unreadApi.setConversationUnread({
+              conversationId: fullConvId,
+              timestamp: rec?.timestamp ?? null,
+              unread: nextUnread,
+            });
+            schedulePaint();
+            return;
+          } catch {
+            /* fall through to Relay store update */
+          }
+        }
+        try {
+          const recordKey = convRefId || `client:assistant_lamda_ClientConversation:${fullConvId}`;
+          if (typeof env?.commitUpdate === "function") {
+            env.commitUpdate((store: any) => {
+              const r =
+                store.get?.(recordKey) ??
+                store.get?.(`client:assistant_lamda_ClientConversation:${fullConvId}`) ??
+                store.get?.(fullConvId);
+              const um = r?.getOrCreateLinkedRecord?.("unreadMetadata", "assistant_lamda_UnreadMetadata");
+              um?.setValue?.(nextUnread ? "1" : "0", "unreadTurnCount");
+            });
+          } else if (rec && typeof rec === "object") {
+            rec.isUnread = nextUnread;
+            rec.unreadMetadata = { ...(typeof rec.unreadMetadata === "object" ? rec.unreadMetadata : {}), unreadTurnCount: nextUnread ? "1" : "0" };
+          }
+        } catch {
+          if (rec && typeof rec === "object") rec.isUnread = nextUnread;
+        }
+        schedulePaint();
+      };
+
       const sbCheck = row.querySelector?.<HTMLInputElement>(".ggpp-sb-check");
       if (sbCheck) {
         entries.push({
@@ -1115,7 +1364,7 @@ export default definePlugin({
         });
       }
 
-      if (typeof dialogsLauncher?.openShareDialog === "function" && !rec?.isImportedFromExternalSource) {
+      if (actionAllowed("share") && typeof dialogsLauncher?.openShareDialog === "function" && !rec?.isImportedFromExternalSource) {
         entries.push({
           label: L.share,
           fonticon: "share_2",
@@ -1123,14 +1372,34 @@ export default definePlugin({
           onClick: () => dialogsLauncher.openShareDialog(targetPayload),
         });
       }
-      if (typeof dialogsLauncher?.openRenameDialog === "function") {
+      if (actionAllowed("pin-toggle") && (env || rec)) {
+        entries.push({
+          label: isPinned ? L.unpin : L.pin,
+          fonticon: isPinned ? "unpin" : "push_pin",
+          testId: isPinned ? "unpin-button" : "pin-button",
+          onClick: toggleRowPinned,
+        });
+      }
+      if (actionAllowed("rename") && (typeof dialogsLauncher?.openRenameDialog === "function" || inlineRenameFn)) {
         entries.push({
           label: L.rename,
           fonticon: "edit",
-          onClick: () => dialogsLauncher.openRenameDialog(targetPayload),
+          onClick: () => {
+            if (rowProps?.renameMode === "inline" && inlineRenameFn) inlineRenameFn();
+            else dialogsLauncher?.openRenameDialog?.(targetPayload);
+          },
+        });
+      }
+      if (actionAllowed("unread-toggle") && (unreadApi || env || rec)) {
+        entries.push({
+          label: isUnread ? L.markRead : L.markUnread,
+          fonticon: isUnread ? "mark_chat_read" : "mark_chat_unread",
+          testId: isUnread ? "mark-as-read-button" : "mark-as-unread-button",
+          onClick: toggleRowUnread,
         });
       }
       if (
+        actionAllowed("notebook-add") &&
         typeof dialogsLauncher?.openNotebookDialog === "function" &&
         notebooks.length > 0 &&
         !rec?.isAgentChat &&
@@ -1138,11 +1407,11 @@ export default definePlugin({
       ) {
         entries.push({
           label: L.notebook,
-          fonticon: "note_stack_add",
+          fonticon: "notebook",
           onClick: () => dialogsLauncher.openNotebookDialog(targetPayload),
         });
       }
-      if (typeof dialogsLauncher?.openDeleteDialog === "function") {
+      if (actionAllowed("delete") && typeof dialogsLauncher?.openDeleteDialog === "function") {
         entries.push({
           label: L.delete,
           fonticon: "delete",
@@ -1538,10 +1807,15 @@ export default definePlugin({
     const schedulePaint = () => {
       if (paintScheduled) return;
       paintScheduled = true;
-      nextFrame(() => {
+      if (typeof requestAnimationFrame === "function") {
+        nextFrame(() => {
+          paintScheduled = false;
+          paint();
+        });
+      } else {
         paintScheduled = false;
         paint();
-      });
+      }
     };
     const set = (id: string | null | undefined, s: Status | null) => {
       const k = normalizeConversationId(id);

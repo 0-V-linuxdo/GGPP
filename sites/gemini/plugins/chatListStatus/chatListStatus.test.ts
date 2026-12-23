@@ -1488,12 +1488,14 @@ const dialogsLauncher = {
 
 let pendingA = true;
 let pendingB = true;
+const recA = { conversationId: "c_1111222233334444", title: "Zen Browser 侧边栏", pinned: false, get clientIsPending() { return pendingA; }, conversationState: "CLIENT_CONVERSATION_STATE_RUNNING" };
+const recB = { conversationId: "c_5555666677778888", title: "汇喜订单 流程梳理", pinned: false, get clientIsPending() { return pendingB; }, conversationState: null };
 const relayEnv = {
   getStore: () => ({
     getSource: () => ({
       get: (id) => {
-        if (id === "conv_a") return { conversationId: "c_1111222233334444", title: "Zen Browser 侧边栏", pinned: false, clientIsPending: pendingA, conversationState: "CLIENT_CONVERSATION_STATE_RUNNING" };
-        if (id === "conv_b") return { conversationId: "c_5555666677778888", title: "汇喜订单 流程梳理", pinned: false, clientIsPending: pendingB, conversationState: null };
+        if (id === "conv_a") return recA;
+        if (id === "conv_b") return recB;
         return null;
       },
     }),
@@ -1592,8 +1594,22 @@ const renameItem = menuItems.find((m) => m.textContent === "重命名");
 renameItem.click();
 const expandedAfterClick = btnA.getAttribute("aria-expanded");
 
-// Click fallback 3-dot button on Row B -> click Delete
+// Click fallback 3-dot button on Row B (standard 5-item menu without notebooks) -> test Pin + Mark as unread + Delete
 btnB.click();
+const menuLabelsB = body.querySelectorAll("[role='menuitem']").map((m) => m.textContent);
+const menuIconsB = body.querySelectorAll("[role='menuitem']").map((m) => m.querySelector(".ggpp-cls-lumi-icon")?.getAttribute("fonticon"));
+const pinItemB = body.querySelectorAll("[role='menuitem']").find((m) => m.textContent === "置顶");
+pinItemB.click();
+// Re-open Row B menu -> Pin should now read "取消置顶" (unpin) and click "标为未读"
+btnB.click();
+const menuLabelsBAfterPin = body.querySelectorAll("[role='menuitem']").map((m) => m.textContent);
+const menuIconsBAfterPin = body.querySelectorAll("[role='menuitem']").map((m) => m.querySelector(".ggpp-cls-lumi-icon")?.getAttribute("fonticon"));
+const unreadItemB = body.querySelectorAll("[role='menuitem']").find((m) => m.textContent === "标为未读");
+unreadItemB.click();
+// Re-open Row B menu -> Unread should now read "标为已读" (mark_chat_read) -> click Delete
+btnB.click();
+const menuLabelsBAfterUnread = body.querySelectorAll("[role='menuitem']").map((m) => m.textContent);
+const menuIconsBAfterUnread = body.querySelectorAll("[role='menuitem']").map((m) => m.querySelector(".ggpp-cls-lumi-icon")?.getAttribute("fonticon"));
 const deleteItemB = body.querySelectorAll("[role='menuitem']").find((m) => m.textContent === "删除");
 deleteItemB.click();
 
@@ -1614,6 +1630,12 @@ console.log(JSON.stringify({
   btnAIconFont,
   menuLabels,
   menuIcons,
+  menuLabelsB,
+  menuIconsB,
+  menuLabelsBAfterPin,
+  menuIconsBAfterPin,
+  menuLabelsBAfterUnread,
+  menuIconsBAfterUnread,
   deleteHasTestId,
   expandedAfterClick,
   dialogCalls,
@@ -1638,8 +1660,14 @@ console.log(JSON.stringify({
     expect(out.expandedWhileOpen).toBe("true");
     expect(out.hasNativeMenuPanel).toBe(true);
     expect(out.btnAIconFont).toBe("more_vert");
-    expect(out.menuLabels).toEqual(["分享对话", "重命名", "添加到笔记本", "删除"]);
-    expect(out.menuIcons).toEqual(["share_2", "edit", "note_stack_add", "delete"]);
+    expect(out.menuLabels).toEqual(["分享", "置顶", "重命名", "标为未读", "添加到笔记本", "删除"]);
+    expect(out.menuIcons).toEqual(["share_2", "push_pin", "edit", "mark_chat_unread", "notebook", "delete"]);
+    expect(out.menuLabelsB).toEqual(["分享", "置顶", "重命名", "标为未读", "删除"]);
+    expect(out.menuIconsB).toEqual(["share_2", "push_pin", "edit", "mark_chat_unread", "delete"]);
+    expect(out.menuLabelsBAfterPin).toEqual(["分享", "取消置顶", "重命名", "标为未读", "删除"]);
+    expect(out.menuIconsBAfterPin).toEqual(["share_2", "unpin", "edit", "mark_chat_unread", "delete"]);
+    expect(out.menuLabelsBAfterUnread).toEqual(["分享", "取消置顶", "重命名", "标为已读", "删除"]);
+    expect(out.menuIconsBAfterUnread).toEqual(["share_2", "unpin", "edit", "mark_chat_read", "delete"]);
     expect(out.deleteHasTestId).toBe(true);
     expect(out.expandedAfterClick).toBe("false");
     expect(out.dialogCalls).toEqual([
