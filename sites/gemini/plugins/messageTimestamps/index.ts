@@ -19,7 +19,7 @@ const MAX = 5000;
 const SESSION_RECENT_KEY = "ggpp:messageTimestamps:recent";
 const SESSION_RECENT_END_KEY = "ggpp:messageTimestamps:recentEnd";
 const SESSION_RECENT_MAX = 240;
-const INFLIGHT_MAX_AGE_MS = 30 * 60_000;
+const INFLIGHT_MAX_AGE_MS = 60 * 60_000;
 export const MAX_RESPONSE_DURATION_MS = 60 * 60_000;
 export const NEW_CONV_BUCKET = "__new__";
 
@@ -2563,7 +2563,15 @@ export default definePlugin({
     // Ids settle while the reply streams, so stamp at the end using the real start and end times.
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       cancelPendingApplyEnd();
-      const endAt = Date.now();
+      const wallEndAt = Date.now();
+      const endAt =
+        e.clampedStall &&
+        typeof e.startedAt === "number" &&
+        e.startedAt > 0 &&
+        typeof e.duration === "number" &&
+        e.duration > 0
+          ? Math.min(wallEndAt, e.startedAt + e.duration)
+          : wallEndAt;
       const targetCid = e.conversationId ?? gemini.route().conversationId;
       const bKey = convBucket(targetCid);
       const rawSavedStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
