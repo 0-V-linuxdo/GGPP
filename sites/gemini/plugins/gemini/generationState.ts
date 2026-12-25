@@ -42,6 +42,10 @@ interface IslandTurnFiberActivity {
   isAwaitingTurnPunctualRefresh?: boolean;
   deepResearchInProgress?: boolean;
   timestampMs?: number;
+  turnId?: string;
+  requestId?: string;
+  conversationId?: string;
+  refetchTurn?: (onDone?: () => void, opts?: { preserveOnNull?: boolean }) => void;
 }
 
 function findReactFiberOnNode(rawEl: any): any {
@@ -105,6 +109,10 @@ function readIslandTurnFiberActivity(lastResp: Element): IslandTurnFiberActivity
           isAwaitingTurnPunctualRefresh: val.isAwaitingTurnPunctualRefresh === true,
           deepResearchInProgress: val.deepResearchProgress?.isInProgress === true,
           timestampMs: typeof val.timestampMs === "number" ? val.timestampMs : undefined,
+          turnId: typeof val.turnId === "string" ? val.turnId : undefined,
+          requestId: typeof val.requestId === "string" ? val.requestId : undefined,
+          conversationId: typeof val.conversationId === "string" ? val.conversationId : undefined,
+          refetchTurn: typeof val.refetchTurn === "function" ? val.refetchTurn : undefined,
         };
       }
       if (result && cachedSidebarRelayEnv) break;
@@ -113,6 +121,12 @@ function readIslandTurnFiberActivity(lastResp: Element): IslandTurnFiberActivity
     /* ignore Xray / fiber traversal errors */
   }
   return result;
+}
+
+export function readIslandTurnTimestampMs(respEl: Element | null | undefined): number | undefined {
+  if (!respEl) return undefined;
+  const ts = readIslandTurnFiberActivity(respEl)?.timestampMs;
+  return typeof ts === "number" && Number.isFinite(ts) && ts > 0 ? ts : undefined;
 }
 
 function readIslandComposerAgentBusy(root: ParentNode): boolean {
@@ -424,11 +438,19 @@ export function hasActiveThinkingOrToolCall(
       : null) ?? lastResp;
 
   try {
-    if (turnStatus !== "settled") {
+    if (turnStatus !== "settled" && fiberTurn?.isSettled !== true) {
       for (const liveNode of turnScope.querySelectorAll(
         "[data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='spark-acknowledgement'], [data-test-id='spark-acknowledgement'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer'], [data-testid='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-test-id='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off'])",
       )) {
         if (isIgnoredOrHiddenNode(liveNode)) continue;
+        const tid = liveNode.getAttribute?.("data-testid") ?? liveNode.getAttribute?.("data-test-id") ?? "";
+        if (tid === "thinking-dots-animation" && typeof (liveNode as HTMLElement).closest === "function") {
+          const hdr = (liveNode as HTMLElement).closest(
+            "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']",
+          );
+          const hdrLabel = (hdr?.textContent ?? "").replace(/\s+/g, " ").trim();
+          if (hdrLabel && FINISHED_THINKING_LABEL_RE.test(hdrLabel)) continue;
+        }
         return true;
       }
       for (const liveThink of turnScope.querySelectorAll(
@@ -439,21 +461,21 @@ export function hasActiveThinkingOrToolCall(
         if (label && FINISHED_THINKING_LABEL_RE.test(label)) continue;
         return true;
       }
-    }
-    for (const sp of turnScope.querySelectorAll(
-      "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner, [data-testid='spark-thinking-steps'] progress, [data-testid='spark-thinking-steps'] [role='progressbar'], [data-testid='spark-thinking-steps'] circular-progress, [data-test-id='spark-thinking-steps'] progress, [data-test-id='spark-thinking-steps'] [role='progressbar'], [data-test-id='spark-thinking-steps'] circular-progress, [data-testid='chat-turn-thinking'] progress, [data-testid='chat-turn-thinking'] [role='progressbar'], [data-testid='chat-turn-thinking'] circular-progress, [data-test-id='chat-turn-thinking'] progress, [data-test-id='chat-turn-thinking'] [role='progressbar'], [data-test-id='chat-turn-thinking'] circular-progress",
-    )) {
-      if (isIgnoredOrHiddenNode(sp)) continue;
-      return true;
-    }
-    for (const el of turnScope.querySelectorAll(
-      "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'] button, [data-test-id='chat-turn-thinking'] button, model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, [role='button'], span, div",
-    )) {
-      if (el.childElementCount > 6) continue;
-      if (isInsideMarkdownBody(el)) continue;
-      if (!textIndicatesActiveThinking(el.textContent)) continue;
-      if (isIgnoredOrHiddenNode(el)) continue;
-      return true;
+      for (const sp of turnScope.querySelectorAll(
+        "model-thoughts progress, model-thoughts [role='progressbar'], model-thoughts circular-progress, model-thoughts mat-progress-spinner, model-thoughts mat-spinner, thinking-overlay progress, thinking-overlay [role='progressbar'], thinking-overlay circular-progress, thinking-overlay mat-progress-spinner, [data-testid='spark-thinking-steps'] progress, [data-testid='spark-thinking-steps'] [role='progressbar'], [data-testid='spark-thinking-steps'] circular-progress, [data-test-id='spark-thinking-steps'] progress, [data-test-id='spark-thinking-steps'] [role='progressbar'], [data-test-id='spark-thinking-steps'] circular-progress, [data-testid='chat-turn-thinking'] progress, [data-testid='chat-turn-thinking'] [role='progressbar'], [data-testid='chat-turn-thinking'] circular-progress, [data-test-id='chat-turn-thinking'] progress, [data-test-id='chat-turn-thinking'] [role='progressbar'], [data-test-id='chat-turn-thinking'] circular-progress",
+      )) {
+        if (isIgnoredOrHiddenNode(sp)) continue;
+        return true;
+      }
+      for (const el of turnScope.querySelectorAll(
+        "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='chat-turn-thinking'] button, [data-test-id='chat-turn-thinking'] button, model-thoughts button, thinking-overlay button, thought-header, [class*='thoughts-header' i], [class*='thought-header' i], [class*='thinking-header' i], button, [role='button'], span, div",
+      )) {
+        if (el.childElementCount > 6) continue;
+        if (isInsideMarkdownBody(el)) continue;
+        if (!textIndicatesActiveThinking(el.textContent)) continue;
+        if (isIgnoredOrHiddenNode(el)) continue;
+        return true;
+      }
     }
   } catch {
     return false;
@@ -540,6 +562,14 @@ export function hasRunningSubagents(
   const startIdx = Math.max(0, responses.length - 2);
   for (let i = responses.length - 1; i >= startIdx; i--) {
     const resp = responses[i];
+    const tStatus = (resp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+    if (tStatus === "settled" || tStatus === "failed" || tStatus === "cancelled" || tStatus === "stopped") {
+      continue;
+    }
+    const ft = readIslandTurnFiberActivity(resp);
+    if (ft && (ft.isSettled === true || ft.isFailed || ft.isStopped)) {
+      continue;
+    }
     const turnContainer = typeof resp.closest === "function" ? resp.closest(turnSel) : null;
     addScope(turnContainer ?? resp);
   }
@@ -1377,4 +1407,354 @@ export function readRelayConversationState(row?: ParentNode | null, conversation
 export function rowShowsGeneratingActivity(row: ParentNode | null | undefined, conversationId?: string | null): boolean {
   if (readRelayConversationState(row, conversationId) === 'running') return true;
   return rowShowsNativeSpinner(row);
+}
+
+export interface StalledTurnHealOptions {
+  idleMs?: number;
+  streamEnded?: boolean;
+  responseActionsSel?: string;
+  errorSel?: string;
+  turnSel?: string;
+  onComplete?: (settled: boolean) => void;
+}
+
+export interface StalledTurnHealResult {
+  healedStore: boolean;
+  triggeredNetworkRefetch: boolean;
+  settled: boolean;
+  streamInactive: boolean;
+}
+
+function isRelayTurnRecordSettledInStore(src: any, turnId: string | null | undefined): boolean {
+  if (!src || typeof src.get !== "function" || !turnId) return false;
+  try {
+    const tRec = src.get(turnId);
+    if (!tRec || typeof tRec !== "object") return false;
+    let respRec: any = tRec.response;
+    if (respRec && typeof respRec.__ref === "string") respRec = src.get(respRec.__ref);
+    if (!respRec || typeof respRec !== "object") return false;
+    if (respRec.finalResponse === true || respRec.responseAborted === true || respRec.responseFailed === true) {
+      return true;
+    }
+    const selectedId = typeof respRec.selectedResponseId === "string" ? respRec.selectedResponseId : "";
+    const refs: any[] = Array.isArray(respRec.modelResponses?.__refs)
+      ? respRec.modelResponses.__refs
+      : Array.isArray(respRec.modelResponses)
+        ? respRec.modelResponses
+        : [];
+    for (const item of refs) {
+      const mr = typeof item === "string" ? src.get(item) : item?.__ref ? src.get(item.__ref) : item;
+      if (!mr || typeof mr !== "object") continue;
+      if (selectedId && typeof mr.responseId === "string" && mr.responseId !== selectedId) continue;
+      let comp = mr.completeness;
+      if (comp && typeof comp.__ref === "string") comp = src.get(comp.__ref);
+      if (comp?.state === "STATE_COMPLETE") return true;
+    }
+  } catch {
+    /* ignore store inspection errors */
+  }
+  return false;
+}
+
+function clearStuckRelayClientPendingFlags(
+  env: any,
+  normConvId: string | null,
+  turnId: string | null | undefined,
+): boolean {
+  if (!env || typeof env.commitUpdate !== "function") return false;
+  const src = env.getStore?.()?.getSource?.();
+  if (!src || typeof src.get !== "function") return false;
+  const convKeys = normConvId
+    ? [
+        `client:assistant_lamda_ClientConversation:c_${normConvId}`,
+        `client:assistant_lamda_ClientConversation:${normConvId}`,
+        `c_${normConvId}`,
+        normConvId,
+      ]
+    : [];
+  let needsTurnClear = false;
+  let needsConvClear = false;
+  try {
+    if (turnId) {
+      const tRec = src.get(turnId);
+      const genState = tRec?.clientGenerationState;
+      if (
+        genState === "HANDED_OFF" ||
+        genState === "STREAMING" ||
+        genState === "WATCHING" ||
+        genState === "CONNECTING"
+      ) {
+        needsTurnClear = true;
+      }
+    }
+    for (const ck of convKeys) {
+      const cRec = src.get(ck);
+      if (!cRec || typeof cRec !== "object") continue;
+      const st = cRec.conversationState ?? cRec.clientConversationState;
+      if (cRec.clientIsPending === true || st === "CLIENT_CONVERSATION_STATE_RUNNING") {
+        needsConvClear = true;
+        break;
+      }
+    }
+  } catch {
+    return false;
+  }
+  if (!needsTurnClear && !needsConvClear) return false;
+  try {
+    env.commitUpdate((store: any) => {
+      if (needsTurnClear && turnId) {
+        const tp = store.get?.(turnId);
+        if (tp && typeof tp.setValue === "function") {
+          const curState = tp.getValue?.("clientGenerationState");
+          if (
+            curState === "HANDED_OFF" ||
+            curState === "STREAMING" ||
+            curState === "WATCHING" ||
+            curState === "CONNECTING"
+          ) {
+            tp.setValue(null, "clientGenerationState");
+          }
+        }
+      }
+      if (needsConvClear) {
+        for (const ck of convKeys) {
+          const cp = store.get?.(ck);
+          if (!cp || typeof cp.setValue !== "function") continue;
+          if (cp.getValue?.("clientIsPending") === true) {
+            cp.setValue(false, "clientIsPending");
+          }
+          if (cp.getValue?.("conversationState") === "CLIENT_CONVERSATION_STATE_RUNNING") {
+            cp.setValue("CLIENT_CONVERSATION_STATE_IDLE", "conversationState");
+          }
+        }
+      }
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function probeAndHealStalledIslandTurn(
+  root: ParentNode,
+  conversationId: string | null | undefined,
+  modelResponseSel = "model-response",
+  opts: StalledTurnHealOptions = {},
+): StalledTurnHealResult {
+  const empty: StalledTurnHealResult = {
+    healedStore: false,
+    triggeredNetworkRefetch: false,
+    settled: false,
+    streamInactive: false,
+  };
+  const normConvId = normalizeConversationId(conversationId);
+  if (!normConvId || !root || typeof root.querySelectorAll !== "function") return empty;
+
+  let lastResp: Element | null = null;
+  try {
+    const resps = root.querySelectorAll(modelResponseSel);
+    if (resps.length === 0) return empty;
+    lastResp = resps[resps.length - 1];
+  } catch {
+    return empty;
+  }
+  if (!lastResp) return empty;
+
+  let fiber = findReactFiberOnNode(lastResp);
+  if (!fiber) {
+    try {
+      const pageDoc =
+        typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
+      if (pageDoc && lastResp.ownerDocument !== pageDoc && typeof pageDoc.querySelectorAll === "function") {
+        const pageResps = pageDoc.querySelectorAll(modelResponseSel);
+        const tailPageResp = pageResps.length > 0 ? pageResps[pageResps.length - 1] : null;
+        if (tailPageResp) fiber = findReactFiberOnNode(tailPageResp);
+      }
+    } catch {
+      /* ignore cross-compartment errors */
+    }
+  }
+  if (!fiber) return empty;
+
+  let turnVal: any = null;
+  let chatSessionCtx: any = null;
+  let refreshTurnsFn: ((onDone?: () => void) => any) | null = null;
+  let env: any = cachedSidebarRelayEnv;
+
+  try {
+    for (let cur = fiber, d = 0; cur && d < 220; cur = cur.return, d++) {
+      const mp = cur.memoizedProps;
+      const val = mp?.value;
+      if (
+        !turnVal &&
+        val &&
+        typeof val === "object" &&
+        ("isSettled" in val || "isAwaitingTurnPunctualRefresh" in val || typeof val.refetchTurn === "function")
+      ) {
+        turnVal = val;
+      }
+      for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
+        const cv = cl.memoizedValue ?? cl.context?._currentValue;
+        if (!cv || typeof cv !== "object") continue;
+        if (!env) {
+          const cand = cv.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
+          if (cand && typeof cand.getStore === "function") {
+            env = cand;
+            cachedSidebarRelayEnv = cand;
+          }
+        }
+        if ("hasActiveStream" in cv || "isStreaming" in cv) {
+          if (!chatSessionCtx) chatSessionCtx = cv;
+          if (!refreshTurnsFn && typeof cv.refreshTurns === "function") {
+            refreshTurnsFn = cv.refreshTurns;
+          }
+        } else if (!refreshTurnsFn && typeof cv.refreshTurns === "function") {
+          refreshTurnsFn = cv.refreshTurns;
+        }
+      }
+      if (!refreshTurnsFn) {
+        const mcData = cur.updateQueue?.memoCache?.data;
+        if (Array.isArray(mcData)) {
+          for (let i = 0; i < mcData.length && !refreshTurnsFn; i++) {
+            const slot = mcData[i];
+            if (Array.isArray(slot)) {
+              for (let j = 0; j < slot.length; j++) {
+                const entry = slot[j];
+                if (entry && typeof entry === "object" && typeof entry.refreshTurns === "function") {
+                  refreshTurnsFn = entry.refreshTurns;
+                  break;
+                }
+              }
+            } else if (slot && typeof slot === "object" && typeof slot.refreshTurns === "function") {
+              refreshTurnsFn = slot.refreshTurns;
+              break;
+            }
+          }
+        }
+      }
+      if (!refreshTurnsFn && cur.memoizedState && typeof cur.memoizedState === "object") {
+        for (let hk = cur.memoizedState, hg = 0; hk && hg < 60; hk = hk.next, hg++) {
+          const curRef = hk.memoizedState?.current;
+          if (curRef && typeof curRef === "object" && typeof curRef.refreshTurns === "function") {
+            refreshTurnsFn = curRef.refreshTurns;
+            break;
+          }
+        }
+      }
+      if (turnVal && chatSessionCtx && refreshTurnsFn && env) break;
+    }
+  } catch {
+    /* ignore Xray / fiber traversal errors */
+  }
+
+  const turnId: string | undefined = typeof turnVal?.turnId === "string" ? turnVal.turnId : undefined;
+  const src = env?.getStore?.()?.getSource?.();
+  const hasFinalDom = responseHasFinalChrome(
+    lastResp,
+    opts.responseActionsSel ?? "message-actions",
+    opts.errorSel ?? ".error-message",
+    opts.turnSel,
+  );
+  const turnStatusAttr = (lastResp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+  const alreadySettled =
+    hasFinalDom ||
+    turnStatusAttr === "settled" ||
+    turnStatusAttr === "failed" ||
+    turnStatusAttr === "cancelled" ||
+    turnStatusAttr === "stopped" ||
+    turnVal?.isSettled === true ||
+    turnVal?.isFailed === true ||
+    turnVal?.isStopped === true ||
+    isRelayTurnRecordSettledInStore(src, turnId);
+
+  const streamInactive = Boolean(
+    opts.streamEnded ||
+      turnVal?.isAwaitingTurnPunctualRefresh === true ||
+      (chatSessionCtx &&
+        chatSessionCtx.hasActiveStream === false &&
+        chatSessionCtx.isStreaming === false &&
+        chatSessionCtx.hasWatchingTurn !== true),
+  );
+
+  if (alreadySettled) {
+    const healedStore = clearStuckRelayClientPendingFlags(env, normConvId, turnId);
+    return {
+      healedStore,
+      triggeredNetworkRefetch: false,
+      settled: true,
+      streamInactive,
+    };
+  }
+
+  const idleMs = typeof opts.idleMs === "number" && Number.isFinite(opts.idleMs) ? opts.idleMs : 0;
+  const deepResearchActive = turnVal?.deepResearchProgress?.isInProgress === true;
+  const requiredIdleMs = deepResearchActive ? 60_000 : streamInactive ? 6_000 : 18_000;
+  if (idleMs < requiredIdleMs) {
+    return { healedStore: false, triggeredNetworkRefetch: false, settled: false, streamInactive };
+  }
+
+  const canRefetchTurn = typeof turnVal?.refetchTurn === "function";
+  const canRefreshConv = typeof refreshTurnsFn === "function" && (streamInactive || idleMs >= 18_000);
+  if (!canRefetchTurn && !canRefreshConv) {
+    return { healedStore: false, triggeredNetworkRefetch: false, settled: false, streamInactive };
+  }
+
+  let pendingCallbacks = 0;
+  let completedOnce = false;
+  const checkAfterRefetch = () => {
+    if (pendingCallbacks > 0) pendingCallbacks--;
+    if (pendingCallbacks > 0 || completedOnce) return;
+    completedOnce = true;
+    const latestSrc = env?.getStore?.()?.getSource?.();
+    const latestFiber = readIslandTurnFiberActivity(lastResp!);
+    const nowSettled =
+      responseHasFinalChrome(
+        lastResp!,
+        opts.responseActionsSel ?? "message-actions",
+        opts.errorSel ?? ".error-message",
+        opts.turnSel,
+      ) ||
+      latestFiber?.isSettled === true ||
+      latestFiber?.isFailed === true ||
+      latestFiber?.isStopped === true ||
+      isRelayTurnRecordSettledInStore(latestSrc, latestFiber?.turnId ?? turnId);
+    if (nowSettled) {
+      clearStuckRelayClientPendingFlags(env, normConvId, latestFiber?.turnId ?? turnId);
+    }
+    try {
+      opts.onComplete?.(nowSettled);
+    } catch {
+      /* ignore callback errors */
+    }
+  };
+
+  let triggered = false;
+  if (canRefetchTurn) {
+    try {
+      pendingCallbacks++;
+      triggered = true;
+      turnVal.refetchTurn(() => checkAfterRefetch(), { preserveOnNull: true });
+    } catch {
+      pendingCallbacks = Math.max(0, pendingCallbacks - 1);
+    }
+  }
+  if (canRefreshConv && refreshTurnsFn) {
+    try {
+      pendingCallbacks++;
+      triggered = true;
+      refreshTurnsFn(() => checkAfterRefetch());
+    } catch {
+      pendingCallbacks = Math.max(0, pendingCallbacks - 1);
+    }
+  }
+  if (triggered && pendingCallbacks === 0) {
+    checkAfterRefetch();
+  }
+
+  return {
+    healedStore: false,
+    triggeredNetworkRefetch: triggered,
+    settled: false,
+    streamInactive,
+  };
 }

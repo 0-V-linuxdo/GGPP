@@ -11,6 +11,7 @@ import {
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
   normalizeConversationId,
+  probeAndHealStalledIslandTurn,
   readRelayConversationState,
   responseHasFinalChrome,
   rowShowsGeneratingActivity,
@@ -98,6 +99,7 @@ export interface ResponseEvent {
   duration?: number;
   startedAt?: number;
   resumed?: boolean;
+  clampedStall?: boolean;
 }
 
 export interface Message {
@@ -2536,11 +2538,159 @@ export default definePlugin({
       });
     };
 
+    let activeTurnSignature = "";
+    let lastTurnProgressAt = 0;
+    let lastActiveStreamEndAt = 0;
+    let preHiddenLastProgressAt = 0;
+    let lastVisibleWakeAt = 0;
+    let stallProbeCount = 0;
+    let lastStallProbeAt = 0;
+    let stallProbeInFlight = false;
+    let stallProbeTimeoutId: ReturnType<typeof setTimeout> | undefined;
+    let healedFromStallAt = 0;
+    let preHealLastProgressAt = 0;
+
+    const resetActiveTurnStallState = (nowTs = Date.now()) => {
+      activeTurnSignature = "";
+      lastTurnProgressAt = nowTs;
+      lastActiveStreamEndAt = 0;
+      preHiddenLastProgressAt = 0;
+      stallProbeCount = 0;
+      lastStallProbeAt = 0;
+      stallProbeInFlight = false;
+      healedFromStallAt = 0;
+      preHealLastProgressAt = 0;
+      if (stallProbeTimeoutId !== undefined) {
+        clearTimeout(stallProbeTimeoutId);
+        stallProbeTimeoutId = undefined;
+      }
+    };
+
+    const computeActiveTurnSignature = (): string => {
+      const models = qa(SEL.modelResponse);
+      const lastResp = models[models.length - 1];
+      if (!lastResp) return "";
+      const bodyTxt = messageText(lastResp, "model");
+      const statusAttr = lastResp.getAttribute?.("data-turn-status") ?? "";
+      let thinkSig = "";
+      try {
+        const thoughts = lastResp.querySelectorAll(
+          "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], model-thoughts",
+        );
+        for (let i = 0; i < thoughts.length; i++) {
+          const raw = (thoughts[i].textContent ?? "").replace(/\b\d+(?:m\s*\d+s|\.\ds|s)\b/g, "").trim();
+          thinkSig += `|${raw.length}:${raw.slice(-64)}`;
+        }
+      } catch {
+        /* ignore selector fallback */
+      }
+      return `${models.length}:${statusAttr}:${bodyTxt.length}:${bodyTxt.slice(-64)}${thinkSig}`;
+    };
+
+    const sampleActiveTurnProgress = (nowTs = Date.now()): boolean => {
+      if (!generating) return false;
+      const sig = computeActiveTurnSignature();
+      if (sig && sig !== activeTurnSignature) {
+        activeTurnSignature = sig;
+        lastTurnProgressAt = nowTs;
+        stallProbeCount = 0;
+        return true;
+      }
+      if (!lastTurnProgressAt) lastTurnProgressAt = generatingSince || nowTs;
+      return false;
+    };
+
+    const maybeHealStalledThinkingTurn = (forceImmediateCheck = false) => {
+      if (!generating || !route.conversationId) return;
+      const nowTs = Date.now();
+      sampleActiveTurnProgress(nowTs);
+      const idleMs = Math.max(0, nowTs - (lastTurnProgressAt || generatingSince || nowTs));
+      const backoffMs =
+        stallProbeCount === 0 ? 5_500 : Math.min(60_000, Math.round(12_000 * Math.pow(1.6, stallProbeCount)));
+      if (!forceImmediateCheck && (stallProbeInFlight || nowTs - lastStallProbeAt < backoffMs)) return;
+
+      const savedProgressBeforeProbe = lastTurnProgressAt || generatingSince || nowTs;
+      const streamEndedRecently =
+        lastActiveStreamEndAt > 0 &&
+        lastActiveStreamEndAt >= (generatingSince || 0) &&
+        !hasInFlightFn?.(route.conversationId);
+
+      const res = probeAndHealStalledIslandTurn(document, route.conversationId, SEL.modelResponse, {
+        idleMs: forceImmediateCheck ? Math.max(idleMs, 6_500) : idleMs,
+        streamEnded: streamEndedRecently,
+        responseActionsSel: SEL.responseActions,
+        errorSel: SEL.error,
+        turnSel: SEL.conversationTurn,
+        onComplete: (settled) => {
+          stallProbeInFlight = false;
+          if (stallProbeTimeoutId !== undefined) {
+            clearTimeout(stallProbeTimeoutId);
+            stallProbeTimeoutId = undefined;
+          }
+          if (ctx.signal.aborted) return;
+          if (settled) {
+            healedFromStallAt = Date.now();
+            preHealLastProgressAt = savedProgressBeforeProbe;
+            genStateDirty = true;
+            checkGenerating();
+            schedule();
+          }
+        },
+      });
+
+      if (res.healedStore) {
+        healedFromStallAt = nowTs;
+        preHealLastProgressAt = savedProgressBeforeProbe;
+        genStateDirty = true;
+        checkGenerating();
+        schedule();
+      } else if (res.triggeredNetworkRefetch) {
+        stallProbeInFlight = true;
+        lastStallProbeAt = nowTs;
+        stallProbeCount += 1;
+        if (stallProbeTimeoutId !== undefined) clearTimeout(stallProbeTimeoutId);
+        stallProbeTimeoutId = setTimeout(() => {
+          stallProbeTimeoutId = undefined;
+          stallProbeInFlight = false;
+        }, 12_000);
+      }
+    };
+
+    ctx.cleanup(() => {
+      if (stallProbeTimeoutId !== undefined) clearTimeout(stallProbeTimeoutId);
+    });
+    ctx.setInterval(() => {
+      if (generating && route.conversationId) {
+        maybeHealStalledThinkingTurn(false);
+      }
+    }, 2_000);
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          const nowVis = Date.now();
+          if (document.hidden) {
+            if (generating) {
+              sampleActiveTurnProgress(nowVis);
+              preHiddenLastProgressAt = lastTurnProgressAt || generatingSince || nowVis;
+            }
+          } else {
+            lastVisibleWakeAt = nowVis;
+            if (generating && route.conversationId) {
+              ctx.setTimeout(() => maybeHealStalledThinkingTurn(true), 400);
+            }
+          }
+        },
+        { signal: ctx.signal },
+      );
+    }
+
     function checkGenerating() {
       checkRoute();
       const { active: now, subagentsRunning } = isGeneratingState();
       if (now) recordSubagentState(subagentsRunning);
       if (now === generating) {
+        if (now) sampleActiveTurnProgress();
         if (now && route.conversationId !== generatingIn && generatingIn !== null) leave();
         return;
       }
@@ -2586,6 +2736,8 @@ export default definePlugin({
         const resumed = preservedStart !== undefined;
         generatingSince = preservedStart ?? Date.now();
         generatingIn = route.conversationId;
+        resetActiveTurnStallState(Date.now());
+        sampleActiveTurnProgress(Date.now());
         if (generatingIn) startedAtByConv.set(generatingIn, generatingSince);
         generatingTitle = title();
         ctx.emit("gemini:response-start", {
@@ -2741,6 +2893,41 @@ export default definePlugin({
       } else {
         lastUnsettledFinishByConv.delete(uKey);
       }
+      const rawEndAt = Date.now();
+      let effectiveEndAt = rawEndAt;
+      if (
+        !error &&
+        !interrupted &&
+        generatingSince > 0 &&
+        healedFromStallAt > 0 &&
+        rawEndAt - healedFromStallAt <= 12_000 &&
+        preHealLastProgressAt >= generatingSince &&
+        rawEndAt - preHealLastProgressAt >= 6_000
+      ) {
+        effectiveEndAt = Math.max(generatingSince + 1_000, preHealLastProgressAt);
+      } else if (
+        !error &&
+        !interrupted &&
+        generatingSince > 0 &&
+        lastVisibleWakeAt > 0 &&
+        rawEndAt - lastVisibleWakeAt <= 8_000 &&
+        preHiddenLastProgressAt >= generatingSince &&
+        lastVisibleWakeAt - preHiddenLastProgressAt >= 45_000
+      ) {
+        effectiveEndAt = Math.max(generatingSince + 1_000, preHiddenLastProgressAt);
+      } else if (
+        !error &&
+        !interrupted &&
+        generatingSince > 0 &&
+        lastActiveStreamEndAt >= generatingSince &&
+        rawEndAt - lastActiveStreamEndAt >= 15_000 &&
+        (lastTurnProgressAt <= 0 || lastTurnProgressAt <= lastActiveStreamEndAt + 3_000)
+      ) {
+        effectiveEndAt = Math.max(generatingSince + 1_000, Math.max(lastActiveStreamEndAt, lastTurnProgressAt));
+      }
+      const effectiveDuration = Math.max(0, effectiveEndAt - generatingSince);
+      const clampedStall = effectiveEndAt < rawEndAt - 4_000;
+      resetActiveTurnStallState(0);
       ctx.emit("gemini:response-end", {
         conversationId: route.conversationId,
         title: title(),
@@ -2749,8 +2936,9 @@ export default definePlugin({
         text: lastText,
         error,
         interrupted,
-        duration: Date.now() - generatingSince,
+        duration: effectiveDuration,
         startedAt: generatingSince,
+        ...(clampedStall ? { clampedStall: true } : {}),
       } satisfies ResponseEvent);
     }
 
@@ -3225,6 +3413,10 @@ export default definePlugin({
       const now = Date.now();
       lastAnyData = now;
       for (const id of e.ids) {
+        if (route.conversationId && sameConversationId(id, route.conversationId)) {
+          lastTurnProgressAt = now;
+          lastActiveStreamEndAt = 0;
+        }
         const a = findAwayEntry(id);
         if (a) a.lastData = now;
       }
@@ -3261,14 +3453,29 @@ export default definePlugin({
         away.delete(id);
         const startedAt = startedAtByConv.get(id);
         startedAtByConv.delete(id);
-        if (decision === "drop") continue;
+        if (decision === "drop") {
+          ctx.emit("gemini:response-lost", {
+            conversationId: id,
+            title: rowTitle(id) ?? a.title,
+            hidden: document.hidden,
+          } satisfies ResponseEvent);
+          continue;
+        }
+        const effectiveAwayEnd =
+          a.endedAt > 0
+            ? a.endedAt
+            : a.spinnerClearedAt > 0
+              ? a.spinnerClearedAt
+              : startedAt && a.lastData > startedAt && now - a.lastData >= 45_000 && document.hidden
+                ? a.lastData
+                : now;
         ctx.emit("gemini:response-elsewhere", {
           conversationId: id,
           title: rowTitle(id) ?? a.title,
           hidden: document.hidden,
           error: readRelayConversationState(row, id) === "failed",
           startedAt,
-          duration: startedAt ? Math.max(0, now - startedAt) : undefined,
+          duration: startedAt ? Math.max(0, effectiveAwayEnd - startedAt) : undefined,
         } satisfies ResponseEvent);
       }
     };
@@ -3673,6 +3880,10 @@ export default definePlugin({
       }
       streams.set(id, { title: rowTitle(id) ?? awayEntry?.title ?? title() });
       lastStreamStartAt = Date.now();
+      if (id === "new" || sameConversationId(id, route.conversationId)) {
+        lastActiveStreamEndAt = 0;
+        lastTurnProgressAt = lastStreamStartAt;
+      }
       ctx.emit("gemini:stream-start", { conversationId: id === "new" ? null : id, title: streams.get(id)!.title, hidden: document.hidden } satisfies ResponseEvent);
     });
     ctx.on("gemini:route", ({ route: r, prev }: { route: Route; prev: Route }) => {
@@ -3708,6 +3919,14 @@ export default definePlugin({
       if (sameConversationId(id, route.conversationId)) {
         if (!hasOtherActiveRequests) checkGenerating();
         if (!hasOtherActiveRequests) schedule();
+        if (!hasOtherActiveRequests) {
+          lastActiveStreamEndAt = Date.now();
+          ctx.setTimeout(() => {
+            if (!ctx.signal.aborted && generating && sameConversationId(id, route.conversationId)) {
+              maybeHealStalledThinkingTurn(true);
+            }
+          }, 6_200);
+        }
         return;
       }
       // The reply text streams in the longest of these requests. When the last one for a chat you left

@@ -103,8 +103,14 @@ export function isReplyStreamRequest(url: string, method: string, body?: any): b
   return true;
 }
 
-export function shouldInspectFetchBody(url: string, isReply = false): boolean {
-  return isReply || MODEL_RPC_URL_RE.test(url);
+export function shouldInspectFetchBody(url: string, isReply = false, method?: string, body?: any): boolean {
+  if (isReply) return true;
+  if (!MODEL_RPC_URL_RE.test(url)) return false;
+  if (/executeGraphqlStream/i.test(url)) {
+    if (method !== undefined && String(method || "GET").toUpperCase() === "GET") return false;
+    if (isWebChannelControlOrSubscriptionRequest(url, decodeNetHookBodyText(body))) return false;
+  }
+  return true;
 }
 
 /** Page-world reply-stream hook (formerly static/extension/netHook.js). */
@@ -201,12 +207,13 @@ export function installNetHook() {
     w.fetch = toPageFn(w, function (this: any, input: any, init?: any) {
       const url = resolveNetHookUrl(String(input?.url ?? input));
       const method = String(init?.method || (typeof input === "object" && input?.method) || "GET").toUpperCase();
+      const reqBody = init?.body ?? (typeof input === "object" ? input?.body : undefined);
       const watched = WATCH.test(url);
-      const reply = isReplyStreamRequest(url, method, init?.body ?? (typeof input === "object" ? input?.body : undefined));
+      const reply = isReplyStreamRequest(url, method, reqBody);
       const captureModels = MODEL_RPC.test(url);
       const e = watched ? entry("fetch", url) : null;
       let requestId: string | null = null;
-      if (reply) requestId = onReplyStart(url, init?.body);
+      if (reply) requestId = onReplyStart(url, reqBody);
 
       let p: Promise<Response>;
       try {
@@ -222,7 +229,7 @@ export function installNetHook() {
           (res: any) => {
             let deferredReplyEnd = false;
             if (e) e.end = Date.now();
-            if (res && shouldInspectFetchBody(url, reply) && !res.bodyUsed && res.type !== "opaque") {
+            if (res && shouldInspectFetchBody(url, reply, method, reqBody) && !res.bodyUsed && res.type !== "opaque") {
               try {
                 const clone = res.clone();
                 const reader = clone.body?.getReader?.();
@@ -261,11 +268,14 @@ export function installNetHook() {
                       readError = true;
                       if (captureModels && captured) inspectModels(url, captured);
                     } finally {
+                      try {
+                        reader.releaseLock();
+                      } catch {}
                       if (e) e.end = Date.now();
                       if (rid) onReplyEnd(rid, readError);
                     }
                   })();
-                } else if (captureModels && typeof clone.text === "function") {
+                } else if (captureModels && !REPLY.test(url) && typeof clone.text === "function") {
                   clone.text().then((text: string) => {
                     if (text) inspectModels(url, text);
                   }).catch(() => {});
@@ -315,10 +325,13 @@ export function installNetHook() {
           () => {
             if (e) e.end = Date.now();
             if (requestId) onReplyEnd(requestId, xhrFailed || !(this as any).status || (this as any).status >= 400);
-            if (MODEL_RPC.test(url)) {
+            if (MODEL_RPC.test(url) && !isWebChannelControlOrSubscriptionRequest(url)) {
               try {
                 if (!this.responseType || this.responseType === "text") {
-                  inspectModels(url, String(this.responseText || ""));
+                  const rawResp = String(this.responseText || "");
+                  if (rawResp && rawResp.length <= MAX_MODEL_CAPTURE_BYTES) {
+                    inspectModels(url, rawResp);
+                  }
                 }
               } catch {}
             }

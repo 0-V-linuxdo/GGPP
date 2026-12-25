@@ -85,3 +85,38 @@ test("v0.2.247: filters Neon Island WebChannel executeGraphqlStream control pack
   expect(src).toContain('if (reply) emit({ phase: "chunk"');
   expect(src).toContain("xhrFailed || !(this as any).status || (this as any).status >= 400");
 });
+
+test("v0.2.252: shouldInspectFetchBody never tees WebChannel executeGraphqlStream GET backchannels or control packets", () => {
+  const wcBackchannel =
+    "https://geminiweb-pa.clients6.google.com/v1/executeGraphqlStream?VER=8&RID=rpc&SID=abc123&CI=0&AID=42";
+  expect(shouldInspectFetchBody(wcBackchannel, false, "GET")).toBe(false);
+  expect(
+    shouldInspectFetchBody(
+      "https://geminiweb-pa.clients6.google.com/v1/executeGraphqlStream?VER=8&RID=1234",
+      false,
+      "POST",
+      "headers=Authorization%3ASAPISIDHASH",
+    ),
+  ).toBe(false);
+  expect(
+    shouldInspectFetchBody(
+      "https://geminiweb-pa.clients6.google.com/v1/executeGraphqlStream",
+      false,
+      "POST",
+      'count=1&ofs=0&req0___data__={"graphqlSubscriptionChatTransportSubscription":{}}',
+    ),
+  ).toBe(false);
+  // Real GraphQL query & reply streams continue to be inspected
+  expect(
+    shouldInspectFetchBody(
+      "https://gemini.google.com/_/BardChatUi/graphql/schemas/GEMINI_WEB_GRAPHQL/executeQuery",
+      false,
+      "POST",
+    ),
+  ).toBe(true);
+  expect(shouldInspectFetchBody("https://gemini.google.com/v1/executeGraphqlStream", true, "POST")).toBe(true);
+
+  const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "netHook.ts"), "utf8");
+  expect(src).toContain("reader.releaseLock()");
+  expect(src).toContain("!REPLY.test(url)");
+});

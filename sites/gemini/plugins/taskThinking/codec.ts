@@ -638,9 +638,19 @@ export function patchGraphqlJsonPayloadString(
   let isConfirmedNeonTask = false;
   let resolvedLevel: number | undefined;
 
-  const tpl = parsed?.sessionRequest?.initialRequest?.sessionStart?.bard?.requestTemplate;
+  const sessReq = parsed?.sessionRequest;
+  const initReq = sessReq?.initialRequest;
+  const sessStart = initReq?.sessionStart;
+  const tpl = sessStart?.bard?.requestTemplate;
   if (tpl && typeof tpl === "object") {
-    if (!isContinuationOrReconnectDescriptor(tpl) && isTaskModeDescriptor(tpl) && isEligibleTaskModelDescriptor(tpl, opts)) {
+    if (
+      !isContinuationOrReconnectDescriptor(sessReq) &&
+      !isContinuationOrReconnectDescriptor(initReq) &&
+      !isContinuationOrReconnectDescriptor(sessStart) &&
+      !isContinuationOrReconnectDescriptor(tpl) &&
+      isTaskModeDescriptor(tpl) &&
+      isEligibleTaskModelDescriptor(tpl, opts)
+    ) {
       isConfirmedNeonTask = true;
       if (patchRequestOrTemplateObject(tpl, targetLevel, false, opts)) {
         modified = true;
@@ -831,7 +841,18 @@ export function decodeRequestBodyToText(
 export function reencodePatchedBody(
   patchedText: string,
   kind: "string" | "params" | "uint8" | "arraybuffer" | "view" | "other",
-): string | Uint8Array | ArrayBuffer {
+  URLSearchParamsCtor?: typeof URLSearchParams,
+): string | URLSearchParams | Uint8Array | ArrayBuffer {
+  if (kind === "params") {
+    const Params = URLSearchParamsCtor ?? (typeof URLSearchParams === "function" ? URLSearchParams : undefined);
+    if (Params) {
+      try {
+        return new Params(patchedText);
+      } catch {
+        /* fall back to string */
+      }
+    }
+  }
   if (kind === "uint8" || kind === "view") return te.encode(patchedText);
   if (kind === "arraybuffer") {
     const bytes = te.encode(patchedText);

@@ -6,6 +6,7 @@ import {
   findSidebarRowForConversation,
   hasActiveThinkingOrToolCall,
   normalizeConversationId,
+  readIslandTurnTimestampMs,
   responseHasFinalChrome,
   rowShowsGeneratingActivity,
   sameConversationId,
@@ -712,6 +713,22 @@ export default definePlugin({
       const lastResp = responses[responses.length - 1];
 
       // Apply any background completion recorded while viewing another chat to the latest response.
+      if (!active && !gemini.isGenerating()) {
+        const idleUsers = gemini.SEL?.userQuery ? gemini.qa(gemini.SEL.userQuery) : [];
+        let idleUserCount = idleUsers.length;
+        if (typeof gemini.hasUserPromptContent === "function") {
+          idleUserCount = 0;
+          for (let ui = 0; ui < idleUsers.length; ui++) {
+            if (gemini.hasUserPromptContent(idleUsers[ui])) idleUserCount++;
+          }
+        }
+        lastIdleTurnByConv.set(cKey, {
+          userCount: idleUserCount,
+          modelCount: responses.length,
+          respEl: lastResp,
+        });
+      }
+
       if (cid && pendingCompletedByConv.has(cKey) && !gemini.isGenerating() && !isStaleBeforeLatestUser(lastResp)) {
         const pendingMs = pendingCompletedByConv.get(cKey)!;
         pendingCompletedByConv.delete(cKey);
@@ -778,7 +795,12 @@ export default definePlugin({
           let savedMs = Number(existing.dataset.elapsedMs);
           if (
             tsDur !== undefined &&
-            (!isValidDurationMs(savedMs) || (!hasAuthoritativeFinal && tsDur - savedMs > 65_000))
+            (!isValidDurationMs(savedMs) ||
+              (!hasAuthoritativeFinal &&
+                stables.length > 0 &&
+                tsDur - savedMs > 65_000 &&
+                tsDur <= 15 * 60_000 &&
+                tsDur <= savedMs * 6))
           ) {
             savedMs = tsDur;
             existing.dataset.elapsedMs = String(tsDur);
@@ -840,7 +862,12 @@ export default definePlugin({
         }
         if (
           tsDur !== undefined &&
-          (elapsedMs === undefined || (!hasAuthoritativeFinal && tsDur - elapsedMs > 65_000))
+          (elapsedMs === undefined ||
+            (!hasAuthoritativeFinal &&
+              stables.length > 0 &&
+              tsDur - elapsedMs > 65_000 &&
+              tsDur <= 15 * 60_000 &&
+              tsDur <= elapsedMs * 6))
         ) {
           elapsedMs = tsDur;
           for (const k of [...stables, ...getFallbacks()]) {
@@ -918,6 +945,11 @@ export default definePlugin({
       active.intervalId = setInterval(tick, stepMs);
     };
 
+    const lastIdleTurnByConv = new Map<
+      string,
+      { userCount: number; modelCount: number; respEl: HTMLElement | null }
+    >();
+
     const startTimer = (ev?: ResponseEvent) => {
       const now = Date.now();
       const currentKey = bucketOf(gemini.route().conversationId);
@@ -968,12 +1000,31 @@ export default definePlugin({
           curUserCount > lastFinished.userCount ||
           (latestResp !== null && lastFinished.respEl !== null && latestResp !== lastFinished.respEl));
 
+      const lastIdle = !hadRecentSend ? lastIdleTurnByConv.get(currentKey) : undefined;
+      const mountedNewSinceIdle =
+        !ev?.resumed &&
+        !!lastIdle &&
+        (curUserCount > lastIdle.userCount ||
+          currentResponses.length > lastIdle.modelCount ||
+          (latestResp !== null &&
+            lastIdle.respEl !== null &&
+            latestResp !== lastIdle.respEl &&
+            lastIdle.respEl.isConnected !== false));
+      const latestTurnTsMs = readIslandTurnTimestampMs(latestResp);
+      const isOlderThanCurrentTurnFiber = (candidateTs: number | undefined): boolean =>
+        typeof candidateTs === "number" &&
+        typeof latestTurnTsMs === "number" &&
+        latestTurnTsMs > 0 &&
+        latestTurnTsMs - candidateTs > 15_000;
+
       let startAt: number;
       const rawPreserved = runningByConv.get(currentKey);
       const preserved =
         rawPreserved !== undefined &&
         now >= rawPreserved - 5_000 &&
         now - rawPreserved <= MAX_RUNNING_AGE_MS &&
+        !isOlderThanCurrentTurnFiber(rawPreserved) &&
+        !mountedNewSinceIdle &&
         !(mountedNewResponse && lastFinished && rawPreserved <= lastFinished.finishedAt)
           ? rawPreserved
           : undefined;
@@ -985,7 +1036,8 @@ export default definePlugin({
         typeof ev.startedAt === "number" &&
         ev.startedAt > 0 &&
         now >= ev.startedAt - 5_000 &&
-        now - ev.startedAt <= MAX_RUNNING_AGE_MS
+        now - ev.startedAt <= MAX_RUNNING_AGE_MS &&
+        !isOlderThanCurrentTurnFiber(ev.startedAt)
           ? ev.startedAt
           : undefined;
       if (!hadRecentSend && preserved !== undefined) {
@@ -995,9 +1047,11 @@ export default definePlugin({
       } else if (
         !hadRecentSend &&
         !mountedNewResponse &&
+        !mountedNewSinceIdle &&
         lastFinished &&
         now - lastFinished.finishedAt <= 600_000 &&
-        lastFinished.startAt > 0
+        lastFinished.startAt > 0 &&
+        !isOlderThanCurrentTurnFiber(lastFinished.startAt)
       ) {
         startAt = lastFinished.startAt;
       } else if (!hadRecentSend && reactivatedElapsed > 0) {
@@ -1007,6 +1061,7 @@ export default definePlugin({
         ev.startedAt > 0 &&
         now >= ev.startedAt - 5_000 &&
         now - ev.startedAt <= 600_000 &&
+        !isOlderThanCurrentTurnFiber(ev.startedAt) &&
         !hadRecentSend
       ) {
         startAt = ev.startedAt;
@@ -1079,12 +1134,19 @@ export default definePlugin({
       }
 
       const effectiveStart = cur.startAt > 0 ? cur.startAt : (savedStart ?? 0);
-      const elapsedMs = Math.max(
+      const wallElapsedMs = Math.max(
         0,
         Number.isFinite(ev?.duration) && effectiveStart <= 0
           ? Number(ev?.duration)
           : Date.now() - effectiveStart,
       );
+      const elapsedMs =
+        ev?.clampedStall &&
+        typeof ev.duration === "number" &&
+        isValidDurationMs(ev.duration) &&
+        ev.duration < wallElapsedMs
+          ? ev.duration
+          : wallElapsedMs;
 
       if (!Number.isFinite(elapsedMs) || elapsedMs > MAX_RUNNING_AGE_MS) {
         cur.badge.remove();
@@ -1129,6 +1191,11 @@ export default definePlugin({
           respEl: finishedRespEl,
           modelCount: responsesAtFinish.length,
           userCount: userCountAtFinish,
+        });
+        lastIdleTurnByConv.set(cur.convKey, {
+          userCount: userCountAtFinish,
+          modelCount: responsesAtFinish.length,
+          respEl: finishedRespEl,
         });
       }
       recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs, isAuthoritativeFinal);
@@ -1187,7 +1254,16 @@ export default definePlugin({
         const btn = t?.closest?.<HTMLElement>(
           `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='Steer' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'], button[aria-label*='引导'], button[aria-label*='引導']`,
         );
-        if (btn && !btn.className?.toString().includes("ggpp-") && isMainComposerSendButton(btn)) markSendStart();
+        if (btn && !btn.className?.toString().includes("ggpp-") && isMainComposerSendButton(btn)) {
+          markSendStart();
+          return;
+        }
+        const actionBtn = t?.closest?.<HTMLElement>(
+          "button[aria-label*='Regenerate' i], button[aria-label*='Redo' i], button[aria-label*='Retry' i], button[aria-label*='重新生成'], button[aria-label*='重新產生'], button[aria-label*='重试'], button[aria-label*='重試'], [data-testid*='regenerate' i], [data-test-id*='regenerate' i], [data-testid*='retry' i], [data-test-id*='retry' i], [data-testid*='edit' i] button[type='submit'], button[data-testid*='update-prompt' i], button[data-test-id*='update-prompt' i]",
+        );
+        if (actionBtn && !actionBtn.className?.toString().includes("ggpp-")) {
+          markSendStart();
+        }
       },
       { capture: true, signal: ctx.signal },
     );
@@ -1324,6 +1400,11 @@ export default definePlugin({
           lastFinishedByConv.set(nextId, newFinished);
           lastFinishedByConv.delete(NEW_CONV_BUCKET);
         }
+        const newIdle = lastIdleTurnByConv.get(NEW_CONV_BUCKET);
+        if (newIdle !== undefined) {
+          lastIdleTurnByConv.set(nextId, newIdle);
+          lastIdleTurnByConv.delete(NEW_CONV_BUCKET);
+        }
         const newPendingDone = pendingCompletedByConv.get(NEW_CONV_BUCKET);
         if (newPendingDone !== undefined) {
           pendingCompletedByConv.set(nextId, newPendingDone);
@@ -1362,7 +1443,22 @@ export default definePlugin({
       }
       restoreCompletedBadges();
       if (typeof ctx.setTimeout === "function") {
-        ctx.setTimeout(restoreCompletedBadges, 350);
+        ctx.setTimeout(() => {
+          const settledKey = bucketOf(gemini.route().conversationId);
+          if (
+            settledKey === currentKey &&
+            !active &&
+            runningByConv.has(settledKey) &&
+            !gemini.isGenerating() &&
+            !isStillVisiblyRunning() &&
+            !(nextId && rowShowsGeneratingActivity(findSidebarRow(nextId), nextId)) &&
+            gemini.qa(gemini.SEL.modelResponse).length > 0 &&
+            Date.now() - (runningByConv.get(settledKey) ?? 0) > 5_000
+          ) {
+            runningByConv.delete(settledKey);
+          }
+          restoreCompletedBadges();
+        }, 350);
       }
     });
 

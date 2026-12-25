@@ -2387,4 +2387,231 @@ console.log(JSON.stringify({ afterResumeDurationAttr, liveBadgesDuringRemount, f
     expect(out.liveBadgesDuringRemount).toEqual([{ state: "running", text: "3m 37s" }]);
     expect(out.finalBadges).toEqual([{ state: "done", text: "3m 37s" }]);
   });
+
+  test("v0.2.252: 1m turn never shows 30m 2s after stuck-thinking stall clamp, stale 30m runningByConv, or post-reload outlier ggppDurationMs", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+const t0 = 1798181340000; // 22:49:00
+let now = t0;
+Date.now = () => now;
+globalThis.setInterval = () => 1;
+globalThis.clearInterval = () => {};
+const timeouts = [];
+globalThis.setTimeout = (fn, ms) => { timeouts.push({ fn, ms }); return timeouts.length; };
+globalThis.clearTimeout = () => {};
+
+const listeners = new Map();
+let convId = "conv-30m-bug";
+let generating = false;
+let responses = [];
+let users = [];
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id ?? "",
+    className: attrs.className ?? "",
+    textContent: attrs.text ?? "",
+    dataset: {},
+    style: {},
+    children: [],
+    parentNode: null,
+    isConnected: true,
+    _attrs: new Map(Object.entries(attrs)),
+    get parentElement() { return this.parentNode; },
+    get nextElementSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i >= 0 ? (this.parentNode.children[i + 1] ?? null) : null;
+    },
+    getAttribute(k) { return this._attrs.has(k) ? String(this._attrs.get(k)) : null; },
+    setAttribute(k, v) { this._attrs.set(k, String(v)); },
+    matches(sel) {
+      if (sel.includes("ggpp-response-timer") && String(this.className).includes("ggpp-response-timer")) return true;
+      if (sel.includes("model-response") && this._attrs.get("data-test-id") === "model-response") return true;
+      if (sel.includes("spark-thinking-steps-header") && this._attrs.get("data-testid") === "spark-thinking-steps-header") return true;
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches?.(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const visit = (n) => {
+        for (const c of n.children || []) {
+          if (c.matches?.(sel)) out.push(c);
+          if (sel.includes("spark-thinking-steps-header") && c._attrs?.get("data-testid") === "spark-thinking-steps-header" && !out.includes(c)) out.push(c);
+          visit(c);
+        }
+      };
+      visit(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    append(child) { child.parentNode = this; child.isConnected = true; this.children.push(child); },
+    appendChild(child) { this.append(child); return child; },
+    insertAdjacentElement(pos, node) {
+      if (pos !== "afterend" || !this.parentNode) return null;
+      if (node.parentNode) {
+        const idx = node.parentNode.children.indexOf(node);
+        if (idx >= 0) node.parentNode.children.splice(idx, 1);
+      }
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, node);
+      node.parentNode = this.parentNode;
+      node.isConnected = true;
+      return node;
+    },
+    remove() {
+      if (this.parentNode) {
+        const i = this.parentNode.children.indexOf(this);
+        if (i >= 0) this.parentNode.children.splice(i, 1);
+      }
+      this.parentNode = null;
+      this.isConnected = false;
+    },
+  };
+  return el;
+}
+
+function makeTurn(respId, turnTsMs) {
+  const u = makeEl("user-query", { text: "Prompt " + respId });
+  const headerBtn = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Finished thinking" });
+  const wrap = makeEl("div", { "data-testid": "chat-turn-thinking" });
+  wrap.append(headerBtn);
+  const resp = makeEl("section", { "data-test-id": "model-response", id: respId, "data-turn-status": "settled" });
+  if (turnTsMs) {
+    resp.__reactFiber$turn = { memoizedProps: { value: { isSettled: false, timestampMs: turnTsMs } }, return: null };
+  }
+  resp.append(wrap);
+  return { u, resp, wrap };
+}
+
+const allBadges = new Set();
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; allBadges.add(el); return el; },
+  addEventListener() {},
+  querySelectorAll(sel) {
+    if (sel.includes("model-response")) return [...responses];
+    return [...allBadges].filter((b) => b.isConnected && (!sel.includes('data-state="done"') || b.dataset.state === "done"));
+  },
+};
+
+const plugin = (await import(pathToFileURL(process.env.RESPONSE_TIMER_INDEX).href)).default;
+plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  setTimeout: (fn, ms) => { timeouts.push({ fn, ms }); return timeouts.length; },
+  cleanup() {},
+  data: { get: async () => ({}), set: async () => {} },
+  use() {
+    return {
+      SEL: {
+        conversationTurn: ".conversation-container",
+        modelResponse: "section[data-test-id='model-response']",
+        responseActions: "[data-testid='chat-response-action-bar']",
+        error: ".error-message",
+        userQuery: "user-query",
+        thoughts: "[data-testid='spark-thinking-steps']",
+      },
+      route: () => ({ conversationId: convId, href: "", path: "", isHome: false }),
+      isGenerating: () => generating,
+      qa: (sel) => (sel.includes("model-response") ? [...responses] : sel.includes("user-query") ? [...users] : []),
+      responseId: (el) => el.id || null,
+      messageText: (el) => "Reply " + (el.id || ""),
+      watch: () => () => {},
+    };
+  },
+});
+
+// Case A: Turn ran for 60s (1m 0s), then frontend stayed stuck in thinking for 29m 2s (total wall clock 30m 2s)
+// before stall self-healing / wake catch-up emitted clampedStall: true with duration: 60_000.
+const tA = makeTurn("r_aaaa111122223333", t0);
+users = [tA.u];
+responses = [tA.resp];
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: convId, startedAt: t0, resumed: false });
+now = t0 + 1_802_000; // +30m 2s wall-clock!
+generating = false;
+listeners.get("gemini:response-end")({
+  conversationId: convId,
+  startedAt: t0,
+  duration: 60_000,
+  clampedStall: true,
+});
+const caseABadge = tA.wrap.children.find((c) => c.className.includes("ggpp-response-timer"))?.textContent ?? null;
+
+// Case B: Orphaned runningByConv from 30 minutes ago (t0), user sends a new turn WITHOUT gemini:send (e.g. chip click / >4s binding),
+// Turn Fiber carries timestampMs = now -> must NOT reuse 30m-old runningByConv!
+listeners.get("gemini:response-left")({ conversationId: convId, startedAt: t0 });
+const tBStart = t0 + 1_742_000; // 29m 2s after t0
+now = tBStart;
+const tB = makeTurn("r_bbbb444455556666", tBStart);
+users.push(tB.u);
+responses.push(tB.resp);
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: convId });
+now = tBStart + 60_000; // 1m 0s actual duration (t0 + 30m 2s!)
+generating = false;
+listeners.get("gemini:response-end")({ conversationId: convId, duration: 60_000, startedAt: tBStart });
+const caseBBadge = tB.wrap.children.find((c) => c.className.includes("ggpp-response-timer"))?.textContent ?? null;
+
+// Case C: Outlier 30m 2s ggppDurationMs on a historical/reloaded non-authoritative 1m 0s turn must NOT overwrite 1m 0s!
+const tC = makeTurn("r_cccc777788889999", 0);
+tC.resp.dataset.ggppDurationMs = "60000";
+users.push(tC.u);
+responses.push(tC.resp);
+listeners.get("gemini:route")({ prev: { conversationId: convId }, route: { conversationId: convId } });
+const caseCInitial = tC.wrap.children.find((c) => c.className.includes("ggpp-response-timer"))?.textContent ?? null;
+tC.resp.dataset.ggppDurationMs = "1802000"; // 30m 2s outlier!
+listeners.get("ggpp:response-duration")({});
+const caseCAfterOutlier = tC.wrap.children.find((c) => c.className.includes("ggpp-response-timer"))?.textContent ?? null;
+
+console.log(JSON.stringify({ caseABadge, caseBBadge, caseCInitial, caseCAfterOutlier }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.caseABadge).toBe("1m 0s");
+    expect(out.caseBBadge).toBe("1m 0s");
+    expect(out.caseCInitial).toBe("1m 0s");
+    expect(out.caseCAfterOutlier).toBe("1m 0s");
+  });
 });

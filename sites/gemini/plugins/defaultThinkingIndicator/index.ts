@@ -231,7 +231,7 @@ function syncContextValueTrap(ctxObj: Record<string, any>, origFn: Function, ena
             const raw = unwrapXray(v);
             if (raw !== undefined) {
               trapRef.storedValue = raw;
-              if (isSnowflakeRenderCallback(raw)) {
+              if (!savedSnowflakeRenderers.has(ctxObj) && isSnowflakeRenderCallback(raw)) {
                 savedSnowflakeRenderers.set(ctxObj, raw);
               }
             } else if (!trapRef.active) {

@@ -12,6 +12,8 @@ import {
   hasCompletedSubagentsAwaitingReply,
   hasLiveSteerOrPendingContinuation,
   hasRunningSubagents,
+  probeAndHealStalledIslandTurn,
+  readIslandTurnTimestampMs,
   responseHasFinalChrome,
   readRelayConversationState,
   resetRelayConversationStateCache,
@@ -1288,6 +1290,190 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
         actionsSel: "[data-testid='chat-response-action-bar']",
       }),
     ).toBe(false);
+
+    resetRelayConversationStateCache();
+  });
+
+  it("v0.2.252: stops false-positive thinking latches on fiber-settled turns and self-heals stuck Neon Island thinking turns via refetchTurn + refreshTurns", () => {
+    resetRelayConversationStateCache();
+
+    // 1. A turn whose Turn Fiber says isSettled: true (even with empty data-turn-status="" and residual thinking-dots-animation) is NOT generating
+    const residualDots: any = {
+      hidden: false,
+      getAttribute: (k: string) => (k === "data-testid" ? "thinking-dots-animation" : null),
+      hasAttribute: () => false,
+      matches: (s: string) => s.includes("thinking-dots-animation"),
+      closest: () => null,
+      getBoundingClientRect: () => ({ width: 20, height: 20 }),
+    };
+    const settledFiberResp: any = {
+      __reactFiber$settled: {
+        memoizedProps: { value: { isSettled: true, timestampMs: 1798188000000 } },
+        return: null,
+      },
+      getAttribute: () => null, // data-turn-status absent ("")
+      hasAttribute: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: (sel: string) =>
+        sel.includes("thinking-dots-animation") || sel.includes("subagent") ? [residualDots] : [],
+      nextElementSibling: null,
+      parentElement: null,
+    };
+    const settledRoot: any = {
+      querySelectorAll: (sel: string) => (sel.includes("model-response") ? [settledFiberResp] : []),
+    };
+    expect(
+      hasActiveThinkingOrToolCall(settledRoot, "[data-test-id='model-response']", "[data-testid='chat-response-action-bar']"),
+    ).toBe(false);
+    expect(hasRunningSubagents(settledRoot, "[data-test-id='model-response']")).toBe(false);
+    expect(readIslandTurnTimestampMs(settledFiberResp)).toBe(1798188000000);
+
+    // 2. Stalled HANDED_OFF / stream-ended turn: waits during 3s grace, then at >=6s triggers refetchTurn + refreshTurns and clears Relay clientIsPending + clientGenerationState
+    const records = new Map<string, any>([
+      [
+        "turn:1",
+        {
+          __id: "turn:1",
+          clientGenerationState: "HANDED_OFF",
+          response: { __ref: "resp:1" },
+        },
+      ],
+      [
+        "resp:1",
+        {
+          __id: "resp:1",
+          finalResponse: false,
+          selectedResponseId: "mr:1",
+          modelResponses: { __refs: ["mr:1"] },
+        },
+      ],
+      [
+        "mr:1",
+        {
+          __id: "mr:1",
+          responseId: "mr:1",
+          completeness: { state: "STATE_PARTIAL" },
+        },
+      ],
+      [
+        "client:assistant_lamda_ClientConversation:c_deadbeef12345678",
+        {
+          __id: "client:assistant_lamda_ClientConversation:c_deadbeef12345678",
+          clientIsPending: true,
+          conversationState: "CLIENT_CONVERSATION_STATE_RUNNING",
+        },
+      ],
+    ]);
+    const relayEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          get: (id: string) => records.get(id),
+        }),
+      }),
+      commitUpdate: (updater: (store: any) => void) => {
+        updater({
+          get: (id: string) => {
+            const rec = records.get(id);
+            if (!rec) return null;
+            return {
+              getValue: (k: string) => rec[k],
+              setValue: (v: any, k: string) => {
+                rec[k] = v;
+              },
+            };
+          },
+        });
+      },
+    };
+
+    let refetchTurnCalls = 0;
+    let refreshTurnsCalls = 0;
+    let refetchPreserveOnNull = false;
+    const turnVal: any = {
+      turnId: "turn:1",
+      isSettled: false,
+      isAwaitingTurnPunctualRefresh: true,
+      refetchTurn: (onDone?: () => void, opts?: { preserveOnNull?: boolean }) => {
+        refetchTurnCalls++;
+        refetchPreserveOnNull = opts?.preserveOnNull === true;
+        // Simulate server already having finished the turn when network-only refetch completes
+        records.get("resp:1")!.finalResponse = true;
+        records.get("mr:1")!.completeness.state = "STATE_COMPLETE";
+        turnVal.isSettled = true;
+        onDone?.();
+      },
+    };
+    const convViewFiber: any = {
+      memoizedProps: {},
+      dependencies: {
+        firstContext: {
+          memoizedValue: { environment: relayEnv },
+          next: {
+            memoizedValue: { hasActiveStream: false, isStreaming: false },
+            next: null,
+          },
+        },
+      },
+      updateQueue: {
+        memoCache: {
+          data: [
+            [
+              {
+                conversationId: "c_deadbeef12345678",
+                refreshTurns: (onDone?: () => void) => {
+                  refreshTurnsCalls++;
+                  onDone?.();
+                },
+              },
+            ],
+          ],
+        },
+      },
+      return: null,
+    };
+    const stalledResp: any = {
+      __reactFiber$stall: {
+        memoizedProps: { value: turnVal },
+        return: convViewFiber,
+      },
+      getAttribute: (k: string) => (k === "data-turn-status" ? "pending" : null),
+      hasAttribute: () => false,
+      closest: () => null,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      nextElementSibling: null,
+      parentElement: null,
+    };
+    const stalledRoot: any = {
+      querySelectorAll: (sel: string) => (sel.includes("model-response") ? [stalledResp] : []),
+    };
+
+    // At 3s idle (< 6s threshold), does not spam network refetch
+    const early = probeAndHealStalledIslandTurn(stalledRoot, "deadbeef12345678", "[data-test-id='model-response']", {
+      idleMs: 3_000,
+    });
+    expect(early.triggeredNetworkRefetch).toBe(false);
+    expect(refetchTurnCalls).toBe(0);
+
+    // At 6.5s idle with streamInactive === true, triggers native refetchTurn + refreshTurns and reconciles Relay store!
+    let completedSettled: boolean | null = null;
+    const healed = probeAndHealStalledIslandTurn(stalledRoot, "deadbeef12345678", "[data-test-id='model-response']", {
+      idleMs: 6_500,
+      onComplete: (settled) => {
+        completedSettled = settled;
+      },
+    });
+    expect(healed.triggeredNetworkRefetch).toBe(true);
+    expect(refetchTurnCalls).toBe(1);
+    expect(refreshTurnsCalls).toBe(1);
+    expect(refetchPreserveOnNull).toBe(true);
+    expect(completedSettled).toBe(true);
+    expect(records.get("turn:1")?.clientGenerationState).toBeNull();
+    expect(records.get("client:assistant_lamda_ClientConversation:c_deadbeef12345678")?.clientIsPending).toBe(false);
+    expect(records.get("client:assistant_lamda_ClientConversation:c_deadbeef12345678")?.conversationState).toBe(
+      "CLIENT_CONVERSATION_STATE_IDLE",
+    );
 
     resetRelayConversationStateCache();
   });

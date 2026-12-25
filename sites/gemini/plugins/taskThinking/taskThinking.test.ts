@@ -12,6 +12,7 @@ import {
   patchProtobufMessage,
   patchStreamGraphqlWebChannelBody,
   patchWebChannelBody,
+  reencodePatchedBody,
   resolveEffectiveThinkingLevel,
   isEligibleTaskModelDescriptor,
 } from "./codec";
@@ -1225,5 +1226,30 @@ describe("neonTaskHigh Protobuf & WebChannel codec", () => {
     } finally {
       (globalThis as any).localStorage = origLS;
     }
+  });
+
+  test("v0.2.252: skips Frame A patching when reconnectType/resumeToken sits on sessionRequest/sessionStart ancestors and preserves URLSearchParams in reencodePatchedBody", () => {
+    const reconnectFrame = JSON.stringify({
+      sessionRequest: {
+        reconnectType: "RECONNECT_TO_EXISTING_TURN",
+        initialRequest: {
+          sessionStart: {
+            bard: {
+              requestTemplate: {
+                featureMode: "FEATURE_MODE_REMY",
+                modelId: NEON_MODEL_ID,
+                requestedThinkingLevel: 1,
+              },
+            },
+          },
+        },
+      },
+    });
+    const out = patchStreamGraphqlWebChannelBody(`count=1&ofs=1&req0___data__=${encodeURIComponent(reconnectFrame)}`, 4);
+    expect(out).toBe(`count=1&ofs=1&req0___data__=${encodeURIComponent(reconnectFrame)}`);
+
+    const reencoded = reencodePatchedBody("count=1&ofs=0&req0___data__=%7B%7D", "params");
+    expect(reencoded).toBeInstanceOf(URLSearchParams);
+    expect((reencoded as URLSearchParams).get("count")).toBe("1");
   });
 });

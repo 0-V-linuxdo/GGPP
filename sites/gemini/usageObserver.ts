@@ -458,6 +458,43 @@ function pageObserverSource(): string {
   function notifyGenComplete() {
     post("generation-complete", {});
   }
+  function drainCloneStream(res, onDone) {
+    try {
+      if (!res || typeof res.clone !== "function") {
+        onDone();
+        return;
+      }
+      var cloned = res.clone();
+      var reader = cloned.body && typeof cloned.body.getReader === "function" ? cloned.body.getReader() : null;
+      if (!reader) {
+        if (typeof cloned.arrayBuffer === "function") {
+          cloned.arrayBuffer().then(onDone, onDone);
+        } else {
+          onDone();
+        }
+        return;
+      }
+      var pump = function () {
+        reader.read().then(
+          function (chunk) {
+            if (chunk && chunk.done) {
+              try { reader.releaseLock(); } catch (e) {}
+              onDone();
+              return;
+            }
+            pump();
+          },
+          function () {
+            try { reader.releaseLock(); } catch (e) {}
+            onDone();
+          },
+        );
+      };
+      pump();
+    } catch (e) {
+      onDone();
+    }
+  }
 
   if (origFetch) {
     window.fetch = function (input, init) {
@@ -480,13 +517,7 @@ function pageObserverSource(): string {
       } else if (isGenRequest(url, body)) {
         p.then(
           function (r) {
-            try {
-              if (r && typeof r.clone === "function") {
-                r.clone().arrayBuffer().then(notifyGenComplete, notifyGenComplete);
-              } else notifyGenComplete();
-            } catch (e) {
-              notifyGenComplete();
-            }
+            drainCloneStream(r, notifyGenComplete);
             return r;
           },
           function () {},
@@ -808,15 +839,35 @@ function installDirectPageHooks(page: any, opts?: { requireExport?: boolean }): 
       } else if (isGenRequest(url, body)) {
         p.then(
           (r: any) => {
+            const finishGen = () => emit({ kind: "generation-complete", metrics: null });
             try {
               if (r && typeof r.clone === "function") {
-                r.clone().arrayBuffer().then(
-                  () => emit({ kind: "generation-complete", metrics: null }),
-                  () => emit({ kind: "generation-complete", metrics: null }),
-                );
-              } else emit({ kind: "generation-complete", metrics: null });
+                const cloned = r.clone();
+                const reader = cloned?.body?.getReader?.();
+                if (reader) {
+                  (async () => {
+                    try {
+                      for (;;) {
+                        const { done } = await reader.read();
+                        if (done) break;
+                      }
+                    } catch {
+                      /* ignore stream error */
+                    } finally {
+                      try {
+                        reader.releaseLock();
+                      } catch {}
+                      finishGen();
+                    }
+                  })();
+                } else if (typeof cloned?.arrayBuffer === "function") {
+                  cloned.arrayBuffer().then(finishGen, finishGen);
+                } else {
+                  finishGen();
+                }
+              } else finishGen();
             } catch {
-              emit({ kind: "generation-complete", metrics: null });
+              finishGen();
             }
             return r;
           },

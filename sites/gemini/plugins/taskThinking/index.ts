@@ -486,7 +486,11 @@ export function installTaskThinkingHooks(w: any): TaskThinkingController {
             /* keep original header */
           }
         }
-        origSetHeader.call(this, pendingHdr.name, finalHdrVal);
+        try {
+          origSetHeader.call(this, pendingHdr.name, finalHdrVal);
+        } catch {
+          /* ignore invalid XHR readyState */
+        }
       }
 
       if (bodyModified) {
