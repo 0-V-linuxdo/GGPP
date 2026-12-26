@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.259
+// @version      0.2.260
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -844,10 +844,10 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__GGPP_PLUGIN_UPDATED__>
-  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798260352e3, autoConnectors: 1797953583e3, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1797929109e3, betterLinks: 1797871715e3, betterMentions: 1797929998e3, betterModeSelect: 1798260352e3, betterNavigator: 1797861291e3, betterQueue: 1798276553e3, betterQuotes: 1797857235e3, betterSidebar: 1797990561e3, chatListStatus: 1798278026e3, chatStateFavicons: 1798278026e3, cleaner: 1797927456e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1797861291e3, completeToast: 1798276553e3, connectorIcons: 1797926418e3, customGreeting: 1797929109e3, customInstructions: 1797953583e3, customSidebarIdentity: 1797861291e3, defaultThinkingIndicator: 1798189068e3, diagnostics: 1797301679e3, editMentions: 1797932143e3, exportChat: 1797906508e3, hideAgentEntry: 1797929109e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1797932986e3, messageStars: 1797910749e3, messageTimestamps: 1798281186290, noDictation: 1797429225e3, noShareLink: 1798002061e3, noSidebarIdentity: 1797857235e3, noStarters: 1797929109e3, oneko: 1797861291e3, preferTask: 1797932143e3, quickCss: 1795067419e3, recentTopics: 1798278026e3, responseMenuCleaner: 1797910749e3, responseModel: 1798260352e3, responseNotification: 1798276553e3, responseTimer: 1798280789630, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1797907998e3, skillBlocker: 1797857235e3, slimScrollbar: 1797927456e3, starry: 1797861291e3, streamerMode: 1797907998e3, subagentPill: 1797995466e3, taskThinking: 1798189068e3, themes: 1797861291e3, thinkingPanel: 1797932986e3, uiLanguageLock: 1797861291e3, usageDisplay: 1797871715e3, userQuotes: 1797517858e3, widerChat: 1797857235e3 };
+  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798260352e3, autoConnectors: 1797953583e3, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1797929109e3, betterLinks: 1797871715e3, betterMentions: 1797929998e3, betterModeSelect: 1798260352e3, betterNavigator: 1797861291e3, betterQueue: 1798276553e3, betterQuotes: 1797857235e3, betterSidebar: 1797990561e3, chatListStatus: 1798278026e3, chatStateFavicons: 1798278026e3, cleaner: 1797927456e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1797861291e3, completeToast: 1798276553e3, connectorIcons: 1797926418e3, customGreeting: 1797929109e3, customInstructions: 1797953583e3, customSidebarIdentity: 1797861291e3, defaultThinkingIndicator: 1798189068e3, diagnostics: 1797301679e3, editMentions: 1797932143e3, exportChat: 1797906508e3, hideAgentEntry: 1797929109e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1797932986e3, messageStars: 1797910749e3, messageTimestamps: 1798281876469, noDictation: 1797429225e3, noShareLink: 1798002061e3, noSidebarIdentity: 1797857235e3, noStarters: 1797929109e3, oneko: 1797861291e3, preferTask: 1797932143e3, quickCss: 1795067419e3, recentTopics: 1798278026e3, responseMenuCleaner: 1797910749e3, responseModel: 1798260352e3, responseNotification: 1798276553e3, responseTimer: 1798281876471, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1797907998e3, skillBlocker: 1797857235e3, slimScrollbar: 1797927456e3, starry: 1797861291e3, streamerMode: 1797907998e3, subagentPill: 1797995466e3, taskThinking: 1798189068e3, themes: 1797861291e3, thinkingPanel: 1797932986e3, uiLanguageLock: 1797861291e3, usageDisplay: 1797871715e3, userQuotes: 1797517858e3, widerChat: 1797857235e3 };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.259", date: null, notes: ["**Fix Multi-Response Subagent Timer & Reload Timestamp Anomalies (`18:11` + `8m 10s` Mismatch) (`MessageTimestamps`, `ResponseTimer`, `Gemini Core`)**:", '**Prevent Post-Reload `reconcileLiveTail` From Overwriting Historical Turns With Current Time & Self-Heal Poisoned Stamps (`MessageTimestamps`)**: Track pre-existing route-load elements (`preExistingOnLoadEls`), guard `shouldAutoStampLiveUserQuery()` / `shouldAutoStampLiveModelResponse()` against stamping pre-existing or already-settled `<model-response>` turns after the `2.5s` grace window when reloading during active `Turn 1b` streaming, self-heal any already-persisted late reload timestamps (`stored - fiberTimestampMs > 60s`) back to Neon Island\'s authoritative React fiber `timestampMs`, and recover missing end timestamps (`18:03 - 18:11`) on completed replies from `.ggpp-response-timer[data-state="done"]` (`data-turn-elapsed-ms`).', '**Fix Neon Island Flat-DOM Multi-Response Key Collisions & Thinking-Only Fallback Collisions (`ResponseTimer`)**: Resolve logical sibling `<model-response>` elements after the same `<user-query>` (`resolveLogicalTurnModels`) so flat-DOM subagent continuation turns (`Turn 1b`) sharing `requestId` receive `#1`-suffixed keys (`hex:<id>#1`, `r:<id>#1`) without purging `Turn 1a`\'s duration, isolate fallback text hashing strictly to `.markdown` body content (ignoring `"Finished thinking"` headers and purging legacy `:idx:` positional keys), and target the exact `responseEl` on `gemini:reply-turn-end`.', "**Harden `startedAtByConv` & `workflowStartedAtByConv` Against Stale Turn Inheritance (`Gemini Core`, `ResponseTimer`)**: Validate cached conversation/workflow start timestamps against fresh sends and Neon Island turn fiber `timestampMs`, and separate `turnStartedAt` from `workflowStartedAt` on route/mount resumptions."] }, { version: "0.2.258", date: null, notes: ["**Fix `MessageTimestamps` Crash (`ReferenceError: idx is not defined`) on Unstamped Model Replies (`MessageTimestamps`)**:", "Hoist `const idx = indexOfMsg(el, msgs)` above the `if (!t && info)` block in `MessageTimestamps` `paint()` / `relabel()` so evaluating the multi-turn React fiber `timestampMs` guard (`if (!t) { ... if (idx > 0) ... }`) on unstamped historical or streaming `<model-response>` elements never throws `ReferenceError: idx is not defined` or trips the 10-error plugin circuit-breaker."] }, { version: "0.2.257", date: null, notes: ["**Align Sidebar Chat Status, Tab Favicon & Recent Topics Switcher with `Full finish` / `This reply` Completion Modes (`ChatListStatus`, `ChatStateFavicons`, `RecentTopics`, `Gemini Core`)**:", '**Selectable Sidebar Status Completion Mode (`waitMode`: `"full"` [Default] vs `"turn"`) & Background Subagent Synthesis Hold (`ChatListStatus`, `Gemini Core`)**: Add `waitMode` (`"full"` default vs `"turn"`, `liveSettings: true`) to `ChatListStatus` and extend `gemini.isAwaitingSubagentSynthesis(targetConvId?)` to inspect per-conversation subagent synthesis state across both foreground and background chats. In **`"full"` (`Full finish`, default)**, active and background sidebar rows hold `"live"` (`Replying...` spinner) across `All subagents completed` -> post-subagent synthesis pauses (`workflowComplete: false`, transient `gemini:generating(false)`, and intermediate Relay `"idle"` / `"unread"` transitions) until `gemini:workflow-complete` / final `workflowComplete: true` (while still yielding immediately to `"waiting"` tool-consent red flags and `"failed"` errors). Switching to **`"turn"` (`This reply`)** updates row status immediately on `gemini:reply-turn-end` (`!isReplyStreaming()`).', '**Selectable Tab Favicon Completion Mode (`waitMode`: `"full"` [Default] vs `"turn"`) & Continuous Synthesis Spin (`ChatStateFavicons`)**: Add `waitMode` (`"full"` default vs `"turn"`) to `ChatStateFavicons` and drive `compute()`, `188ms` icon rotation polling, and `/app` -> `/app/<id>` route promotion from mode-aware `isBusyForMode()` so the spinning tab favicon (`"rotate"`) never drops to `"idle"` during the post-subagent synthesis gap when `gemini:generating(false)` fires, transitioning cleanly to `"done"` on `gemini:workflow-complete` (or immediately on `gemini:reply-turn-end` in `"turn"` mode).', "**Recent Topics Switcher Parity (`RecentTopics`)**: Emit `chatListStatus:changed` on direct `paint()` Relay transitions, refresh open `Ctrl+Tab` switcher badges on `gemini:reply-turn-start`, `gemini:reply-turn-end`, and `gemini:workflow-complete`, record final post-subagent synthesis thumbnails on `gemini:workflow-complete`, and align `RecentTopics`'s standalone fallback status resolver with `gemini.isAwaitingSubagentSynthesis(conversationId)`."] }, { version: "0.2.256", date: null, notes: ["**Selectable `This reply` / `Full finish` Modes for `ResponseTimer` & Completion Notifications + Multi-Turn Timestamp Alignment (`ResponseTimer`, `CompleteToast`, `ResponseNotification`, `MessageTimestamps`, `Gemini Core`, `BetterQueue`, `ChatListStatus`, `ChatStateFavicons`)**:", '**Selectable Timer Mode (`timingMode`: `"turn"` [Default, Aligns with Timestamps] vs `"full"`) & Interactive Timer Pill Menu (`ResponseTimer`)**: Add `timingMode` (`"turn"` default vs `"full"`) to `ResponseTimer` settings and make `.ggpp-response-timer` pills interactive (`pointer-events: auto`, isolated from parent thinking-accordion toggles) so clicking any live or completed timer badge opens a localized 2-option `ui.menu` switcher across `en` / `zh-CN` / `zh-TW` (mirroring `BetterQueue`). In **`"turn"` (`This reply`, default)**, each reply turn finalizes immediately when its own reply stream settles (`gemini:reply-turn-end`), never accumulating silent background subagent wait time into subsequent synthesis replies (`Turn 1b`). In **`"full"` (`Full finish`)**, elapsed time measures full multi-step completion including post-subagent synthesis (`workflowComplete: true`), and both `turnElapsedMs` and `fullElapsedMs` (`fullDurations`) are preserved so toggling modes dynamically updates live and completed badges.', '**Selectable Completion Notification Mode (`waitMode`: `"full"` [Default] vs `"turn"`) (`CompleteToast`, `ResponseNotification`, `ChatListStatus`, `ChatStateFavicons`)**: Add `waitMode` (`"full"` default vs `"turn"`) to both `CompleteToast` (including an inline `.ggpp-ct-mode-chip` quick-switcher pill directly on toast cards) and `ResponseNotification` (sound chime + desktop system notifications). In **`"full"` (`Full finish`, default)**, completion toasts, chimes, OS notifications, sidebar unread dots, and tab favicons hold across intermediate `workflowComplete: false` / `isAwaitingSubagentSynthesis()` subagent waves (including background `checkAway` chats) until post-subagent synthesis finishes (`workflowComplete: true` / `gemini:workflow-complete`). Switching to **`"turn"` (`This reply`)** triggers notifications immediately on `gemini:reply-turn-end` when each reply finishes.', '**Per-Reply Stream Lifecycle & Multi-Turn Subagent Timestamp Alignment (`Gemini Core`, `MessageTimestamps`, `BetterQueue`)**: Separate per-reply DOM streaming (`isReplyStreaming()`, `gemini:reply-turn-start`, `gemini:reply-turn-end`, `turnStartedAt` / `turnDuration`) from overall subagent workflow duration (`workflowStartedAt` / `workflowDuration`), recognize `"Gemini encountered a delay processing the request"` timeout banners, prevent non-first `<model-response>` turns from inheriting Turn 1a\'s logical-turn React fiber `timestampMs` or stale `lastActiveStreamEndAt` stall clamps (`16:34 - 16:34` vs `22m 44s`), and align `BetterQueue` countdown early-send modal/status copy with active `waitMode`.'] }, { version: "0.2.255", date: null, notes: ["**Eliminate Abnormal Blank Space in Queue & Shared Popups and Fix Queue Model Menu Parsing (`UI Kit`, `BetterQueue`, `BetterModeSelect`, `Gemini Core`, `Menus`, `ResponseModel`, `AutoConnectConnector`)**:", "**Omit Empty Leading Icon Gutter on Iconless `ui.menu` Popups & Collapse Blank Modal/Flyout Slots**: Stop `ui.menu()` from unconditionally rendering an empty `16px` `.ggpp-menu-gap` placeholder (`44px` total left indent) when none of the menu entries define a leading icon (fixing the `BetterQueue` `Send timing` and per-message model selector dropdowns), shrink-wrap `.ggpp-menu` width (`width: max-content`) with explicit left-aligned flex resets, collapse empty `.ggpp-q-timer-error:empty`, `.ggpp-modal-body:empty`, and `.ggpp-native-flyout` `:is(.mdc-list-item__start, .leading-container):empty` containers, and tighten `.ggpp-modal-body` bottom padding above `.ggpp-modal-foot`.", '**Fix Neon Island Tier-First Model Option Parsing & Self-Heal Merged Model Labels (`Code & complex workCarbon` -> `Carbon`)**: Extract distinct leaf text segments in `BetterModeSelect.extractModelOptionMeta()` and CSS flex/grid element boundaries in `Gemini Core` `readableText()` / `extractModelTriggerName()` (as well as `ResponseModel` and `AutoConnectConnector`) so checked `[role="menuitemradio"]` options containing `<svg>` icons never merge sibling `<span>` labels into `"Code & complex workCarbon"` and unchecked tier-first rows without `data-test-id` resolve their true model names (`Helium`, `Neon`, `Carbon`) instead of tier descriptions (`Everyday help`, `Deeper analysis`), while automatically repairing any already-persisted `BetterModeSelect` catalog entries and `BetterQueue` item model labels on startup.'] }, { version: "0.2.254", date: null, notes: ["**Fix English Update Toast & Changelog Rendering (`Update UI`, `BetterQueue`, `CHANGELOG`)**:", "**Pure-English Changelog & Non-Chinese Locale Gloss Sanitizer**: Remove mixed Chinese labels from `CHANGELOG.md` and `BetterQueue` settings metadata so English update toasts and settings panels display clean English copy, and add `sanitizeChangelogNoteForLocale()` to automatically strip bilingual CJK glosses from historical changelog entries when the active UI language is non-Chinese.", "**Fix Nested Inline Code Rendering Inside Bold Changelog Titles**: Update `renderInlineMd()` and `parseInlineMarkdown()` to parse nested `` `code` `` tokens inside `**bold**` headings into styled inline code pills instead of leaking raw literal backtick characters in the update notification toast and `Updates` changelog modal."] }, { version: "0.2.253", date: null, notes: ['**Fix `BetterQueue` Premature Loop Auto-Send on Subagent Completion & Add Selectable Queue Mode (`"full"` / `"turn"`) (`BetterQueue`, `Gemini Core`)**:', '**Selectable Queue Send-Timing Mode (`waitMode`: `"full"` [Default] vs `"turn"`)**: Add an interactive mode-switcher pill (`.ggpp-q-mode-chip` opening a localized 2-option popup menu across `en` / `zh-CN` / `zh-TW`) directly in the `BetterQueue` tray header alongside a synced `Send timing` setting in `BetterQueue` preferences (`ctx.setSetting("waitMode", ...)`). In **`"full"` (`Full finish`, default)**, queued Loop messages wait across `All subagents completed` until Gemini\'s post-subagent synthesis reply (`Turn 1b`) mounts and finishes (displaying `Waiting for full completion…` and a 1-click `Send now` override button, with a `180s` silent-backend safety cap and immediate abort on Stop/error). In **`"turn"` (`This reply`)**, queued messages dispatch `800ms` after the current reply / active subagent wave finishes (`gemini:turn-idle` / `!isCurrentTurnGenerating()`), and switching from `"full"` to `"turn"` mid-hold immediately schedules dispatch.', "**Fix Subagent Continuation Gap & Parked Launch-Turn Tracking (`Gemini Core`)**: Fix 4 converging bugs that caused premature queue dispatch when subagents completed: (1) preserve active subagent detection on parked `settled` launch turns (`hasRunningSubagents()` now skips only `failed`/`cancelled`/`stopped` turns or scopes with `scopeHasCompletedSubagentsBanner()`, while verifying `thinking-dots-animation` on settled turns resides inside a subagent container); (2) track per-conversation multi-step subagent synthesis lifecycles (`subagentWorkflowByConv`, `isAwaitingSubagentSynthesis()`, `isCurrentTurnGenerating()`, `workflowComplete` on `gemini:response-end`, and `gemini:workflow-complete`) across >20s `<Automated subagent execution update>` / `WAITING_FOR_SUBAGENTS` handoff gaps, `/app` -> `/app/<id>` promotions, and route switches (`leave()`); (3) record `recordSubagentState(true)` inside `computeGeneratingState()` fast polls; and (4) prevent `subagentCompletedSeenAt` from resetting to `0` and bouncing after `COMPLETED_SUBAGENT_MAX_WAIT_MS` (`20s`) expires on the same launch turn, while reading Neon Island `ChatSession` fiber context (`readIslandChatSessionActivity`) to honor `isSubagentAwaitingInput` and live backend streams.", '**Violentmonkey AI Agent Access (`GM.mcp` / `GM_mcp` / `GM_log`) Integration (`vmMcpBridge`, `userscript.json`)**: Add `@grant GM.mcp`, `@grant GM_mcp`, and `@grant GM_log` plus automatic registration of `ggpp_status`, `ggpp_queue`, `ggpp_settings`, and `ggpp_dom_probe` handlers (`installViolentmonkeyMcpBridge`) so AI agents connected through `@violentmonkey/mcp` (`>= 2.50.6`) can inspect generation/subagent synthesis state, toggle `BetterQueue` `waitMode` (`"full"` / `"turn"`), adjust plugin settings, and probe live DOM on granted Gemini tabs without CDP.'] }, { version: "0.2.252", date: null, notes: ["**Fix `1m` Replies Displaying `30m 2s` Timer Anomaly & Auto-Heal Frontend Turns Stuck in Thinking After Backend Completion (`Gemini Core`, `ResponseTimer`, `MessageTimestamps`, `netHook`, `usageObserver`, `TaskThinking`, `DefaultThinkingIndicator`)**:", "**Automatic Neon Island Stalled-Thinking Self-Healing (`probeAndHealStalledIslandTurn` in `Gemini Core`)**: Uncover Neon Island's native punctual-settlement stall modes (`HANDED_OFF` turns exhausting poll retries or missing `punctualBridge` `refresh_conversation` pushes when `loadedTurnRequestIds` already contains the streaming `requestId`, plus half-open WebChannel `STREAMING`/`WATCHING` turns with `enableFailedTurnCatchUp: false` that have zero polling fallback while the tab stays visible) and add a non-destructive watchdog invoking Neon Island's live React Fiber `refetchTurn({ preserveOnNull: true })` and conversation `refreshTurns()` callbacks (`6s` fast probe after stream end / `hasActiveStream === false`, `18s` exponential-backoff probe on zero-progress streams, `60s` for active Deep Research) plus Relay Store `clientGenerationState` / `clientIsPending` cleanup once footprints settle — healing stuck thinking UI in place without page reloads or composer draft loss.", '**Eliminate `30m 2s` Runaway & Stale `startAt` Timer Anomalies (`ResponseTimer`, `Gemini Core`, `MessageTimestamps`)**: Clamp stalled-thinking recovery, post-sleep `visibilitychange` catch-up, post-`net:stream-end` DOM lingers, and throttled background `checkAway()` completions (`clampedStall`) to the last real generation activity timestamp instead of inflated wall-clock idle time; invalidate stale `runningByConv` / `ev.startedAt` entries against Neon Island Turn Fiber `timestampMs`, pre-turn idle DOM baselines (`lastIdleTurnByConv`), `350ms` idle route-settle sweeps, regenerate/retry/edit-submit clicks, and away `"drop"` `gemini:response-lost` cleanups; bound post-reload `ggppDurationMs` backfills against >`15m` / >`6×` outlier jumps; and align `MessageTimestamps` `INFLIGHT_MAX_AGE_MS` (`60m`) with `ResponseTimer` `MAX_RUNNING_AGE_MS` (`60m`) to eliminate the `30m 0s` (`22:49` single-timestamp vs `30m 2s` badge) split-brain boundary.', '**WebChannel Stream-Tee & False-Positive Thinking-Latch Hardening (`netHook`, `usageObserver`, `TaskThinking`, `Gemini Core`, `DefaultThinkingIndicator`)**: Stop `netHook` `shouldInspectFetchBody()` from calling `res.clone()` on WebChannel `executeGraphqlStream?VER=8` `GET` backchannel and control/subscription long-poll streams, release `ReadableStream` reader locks in `finally`, and skip `clone.text()` on streaming endpoints; replace `usageObserver` `r.clone().arrayBuffer()` full-stream RAM buffering with chunk-by-chunk reader draining; guard `TaskThinking` Frame A against ancestor reconnect/resume descriptors and preserve `URLSearchParams` `Content-Type` in `reencodePatchedBody`; and gate `hasActiveThinkingOrToolCall()` / `hasRunningSubagents()` `[data-testid="thinking-dots-animation"]` & spinner checks on `fiberTurn?.isSettled !== true` and `FINISHED_THINKING_LABEL_RE`.'] }, { version: "0.2.251", date: null, notes: ["**`DefaultThinkingIndicator` (`defaultThinkingIndicator`, New Plugin — Replace Holiday Snowflake Thinking Animation with Default Three-Dot Indicator & Cross-Plugin Thinking Parity)**:", '**Native React 19 `SnowflakeThinkingIndicator` Context Neutralizer (`syncSnowflakeThinkingContext`)**: Add `DefaultThinkingIndicator` (`enabledByDefault: true`, `tags: ["Messages", "Appearance"]`) neutralizing Neon Island\'s seasonal `SnowflakeThinkingIndicator` React Context via a reversible `Object.defineProperty` `_currentValue` / `_currentValue2` trap (immune to `Ar` React Compiler cache-miss re-renders), double-buffered `current` & `alternate` Provider fiber patching, `Ar` `memoCache` updates, and $O(\\text{depth})$ bottom-up `thinking-dots-animation` fiber walks across all Island roots (`chat`, `sidenav`, `top-bar`, `canvas`, `immersive`, `artifact`, `dialog`, `[data-lcp-region]`) so all 7 thinking indicator surfaces (`chat-turn-thinking`, `spark-thinking-steps-header`, `structured-thinking-card-toggle`, `subagents-status-row-thinking-indicator`, `spark-acknowledgement`, and `optimistic-steering-thinking`) mount Google\'s native `<Q>` Lottie three-dot indicator (`thinkingDots`), restoring the writable descriptor and lazy snowflake renderer immediately on disable without reload.', '**Zero-Frame Mid-Stream CSS Inverse Morph & High-Contrast Hardening (`DEFAULT_THINKING_INDICATOR_CSS`)**: Immediately morph any already-mounted `[data-testid="thinking-dots-animation"][data-thinking-variant="snowflake"]` instance into the exact `4/28` (`14.29%`) default `on-surface` (`--x13pcbat`) three-dot indicator (`scale: 0.7937` inverse of the `1.26×` snowflake orbit expansion, `18%` `aspect-ratio: 1 / 1` circular `currentColor` dots, `.xzttl6h.xzttl6h` & `forced-colors: active` `CanvasText` overrides, 3D tumble suppression, and hidden snowflake `<svg>` paths) with zero flicker.', '**Cross-Plugin Thinking Indicator Coverage (`Gemini Core`, `ResponseTimer`)**: Add `[data-testid="thinking-dots-animation"]`, `[data-testid="subagents-status-row-thinking-indicator"]`, and `[data-testid="spark-acknowledgement"]` (`PRE_ACK_DOTS`) recognition to `hasActiveThinkingOrToolCall()`, `SUBAGENT_SPINNER_SEL`, and `isProgressElement()` in `generationState.ts`, and strip inline `<style>` noise alongside `<svg>` in `ResponseTimer`\'s button-label fallback.'] }, { version: "0.2.250", date: null, notes: ["**Align Streaming Sidebar Row Menu to All 5 Native Neon Island Actions & Fix Delete Trash-Icon Color (`ChatListStatus`, `Gemini Core`)**:", '**Full 5-Item Native Action Parity (`Share`, `Pin`/`Unpin`, `Rename`, `Mark as unread`/`Mark as read`, `Delete`)**: Add real Relay-backed `Pin` / `Unpin` (`push_pin` / `unpin` in `Luminous Symbols`, optimistic `ClientConversation.pinned` update + authenticated `usePinConversationMutation` GraphQL execution with dynamic script-chunk hash discovery, error rollback, and native snackbar feedback) and `Mark as unread` / `Mark as read` (`mark_chat_unread` / `mark_chat_read` in `Google Symbols`, wired directly to Neon Island\'s live `setConversationUnread` hook on each row fiber\'s `memoCache` with `unreadMetadata.unreadTurnCount` store fallback); support inline rename (`onStartInlineRename`) when `renameMode === "inline"`; align English label `"Share"` / Simplified Chinese `"分享"` / Traditional Chinese `"共用"` and notebook glyph `"notebook"` (`20×20`) 1:1 with Neon Island `Sl`.', "**Delete Trash-Icon Red Color, `unreadTurnCount` Detection & Open-Menu Tooltip Guard**: Fix CSS cascade where `.ggpp-cls-native-item-icon { color: inherit !important }` overrode `.ggpp-cls-danger` so both Delete's trash icon and label render in `rgb(255, 76, 69)` (dark) / `rgb(217, 48, 37)` (light); suppress overlapping Base UI row tooltips while `.ggpp-cls-native-menu` (`z-index: 2147483647`) is open; and recognize `unreadMetadata.unreadTurnCount` across `ChatListStatus` and `Gemini Core` `generationState`."] }, { version: "0.2.249", date: null, notes: ["**1:1 Native Neon Island Appearance Parity for Streaming Sidebar Row 3-Dot Button & Popup Menu (`ChatListStatus`, `Menus`, `NoShareLink`)**:", "**24×24 Transparent-Background Circular 3-Dot Button (`.ggpp-cls-menu-btn`)**: Fix `[style*='--x-width'] > .ggpp-cls-menu-btn` stretching to the full `32px/36px` row height into a grey vertical oval pill; lock `.ggpp-cls-menu-btn` to exact `24×24` (`border-radius: 9999px`, centered via `left: 50%; top: 50%; transform: translate(-50%, -50%)`), remove non-native `10%` grey hover/expanded fill (`background: transparent !important`, `opacity: 0.89` on row hover -> `1` on button hover / `aria-expanded=\"true\"`), and render the native `20px` `Luminous Symbols` `more_vert` ligature (`wght 320, opsz 20, ROND 100`).", '**1:1 Native Base UI Conversation Menu (`.ggpp-cls-native-menu`) & Cross-Plugin Integration**: Replace `ui.menu()` (GG++ internal settings dropdown) with a native-spec `<div data-base-ui-portal><div role="menu" class="ggpp-cls-native-menu">` (`width: 240px`, `border-radius: 28px`, `padding: 8px`, `rgb(31, 31, 31)` dark / `rgb(255, 255, 255)` light, `0 0 20px rgba(0, 0, 0, 0.28)` shadow, `+4px` bottom offset, `37px` item height, `20px` item radius, `13px/21px` `Google Sans Flex` labels, `8%` neutral hover capsule, `rgb(255, 76, 69)` dark / `rgb(217, 48, 37)` light `Delete` icon & label, `20×20` `Luminous Symbols` / `Google Symbols` ligatures `share_2` / `edit` / `note_stack_add` / `check_box` / `delete`, and no spurious `Select` row during `clientIsPending` streaming); align `Menus`-injected Neon Island item icons (`Export…`) to `currentColor` instead of legacy `--mat-menu-item-icon-color`; and add `data-test-id="share-button"` + `NoShareLink` `.ggpp-cls-native-*` support so `NoShareLink` hides `Share conversation` at Frame 0.'] }, { version: "0.2.248", date: null, notes: ["**Fix Mid-Turn `ResponseTimer` Freezes, Composer-Input Resume/Re-Freeze, `1m` Badge Jitter & Cross-Plugin Fiber/Relay Stale State (`Gemini Core`, `ResponseTimer`, `MessageTimestamps`, `ChatListStatus`, `CompleteToast`, `ResponseNotification`, `SubagentPill`)**:", '**Neon Island `HANDED_OFF` / Dynamic `SparkThinkingSteps` Active Turn Tracking (`Gemini Core`)**: Keep `hasActiveThinkingOrToolCall()` active across background-task handoffs (`data-turn-status="pending" | "streaming"`, live `[data-testid="chat-turn-thinking"][role="status"]` dynamic step headers without `"Thinking..."`, `[data-testid="spark-thinking-steps"][data-progressive-mode]:not([data-progressive-mode="false"]):not([data-progressive-mode="off"])`, Turn Fiber `Xo` `isAwaitingTurnPunctualRefresh` / `deepResearchInProgress` / `isSettled === false`, and composer `agentBusy`) when Neon Island hides both Stop and Send buttons (`Za = null`), without letting `ISLAND_MAX_ACTIVE_TURN_AGE_MS` suppress live DOM status on >60-minute turns; block `hasLiveSteerOrPendingContinuation()` from reviving `isGenerating()` when typing in the composer on `stopped` / `failed` / `settled` turns; add `aria-disabled` / `aria-busy` / `data-state` / `data-turn-status` / `data-progressive-mode` / `role` to `mo` `attributeFilter`; and preserve `startedAt` across unsettled mid-turn pauses (`lastUnsettledFinishByConv` with `lastRespEl` isolation and `/app` -> `/app/<id>` promotion).', "**Eliminate `1m` Timer Jump, Premature `17:54 - 17:58` End-Timestamp Persistence & `/app` Promotion Drops (`ResponseTimer`, `MessageTimestamps`)**: Immediately re-attach `active.badge` without `650ms` throttle when React reconciles `spark-thinking-steps-header`, purge stale partial `durations[k]` and `dataset.ggppDurationMs` on same-turn resume, protect authoritative live-measured finalized timer durations from rounded timestamp overwrites, and migrate `lastFinishedByConv` / `pendingCompletedByConv` / `unstampedEndByConv` on `/app` -> `/app/<id>` promotion; cancel `MessageTimestamps` `300ms` delayed `applyEnd` on resume/send/route switch, skip `stampEnd` on `pending`/`streaming` tails, and purge premature `endStamps[k]` + `inflightModelEndKey` whenever an unsettled turn resumes.", '**Eliminate React 18/19 Double-Buffered Stale Fiber Caches & Collapsed-Sidebar Relay Blind Spots (`Gemini Core`, `ChatListStatus`, `CompleteToast`, `ResponseNotification`, `ResponseTimer`, `SubagentPill`)**: Remove direct Fiber-object caching in `readIslandComposerAgentBusy` and replace `draftHostFiberCache` with depth-windowed live-fiber lookup (`draftHostDepthCache`) so React `current <-> alternate` commits never read stale `agentBusy` or draft route keys; seed `cachedSidebarRelayEnv` from `[data-test-id="model-response"]` / `[data-chat-island-root]` / `[data-chat-composer-dock]` when the sidebar is collapsed and share it with `ChatListStatus.readRelayConversationStateById` / `rowStillSpinning`, `CompleteToast`, `ResponseNotification`, and `ResponseTimer` (`rowShowsGeneratingActivity`); and treat `data-turn-status="settled" | "failed" | "cancelled" | "stopped"` scopes without `chat-response-action-bar` as finalized in `SubagentPill`.'] }, { version: "0.2.247", date: null, notes: ["**Fix Premature/False `CompleteToast` Popups on Chat Switch & Eliminate Sidebar/Xray Main-Thread Freezes (`Gemini Core`, `netHook`, `CompleteToast`, `ResponseNotification`, `ChatListStatus`, `BetterSidebar`)**:", "**Neon Island WebChannel & Relay `clientIsPending` Background Completion Accuracy**: Filtered WebChannel `executeGraphqlStream?VER=8` transport control frames (`headers=`, `initialRequest`, `graphqlSubscriptionChatTransportSubscription`, `USER_INITIATED_DISCONNECT`, `gsessionid=`), treated XHR `abort`/`status === 0` as stream errors rather than completions, restricted `net:chunk` emissions strictly to reply streams (ignoring read-only `executeQuery` fetches), and added cross-world/Xray $O(1)$ Relay Store `clientIsPending` / `CLIENT_CONVERSATION_STATE_RUNNING` status checks (`readRelayConversationState`, `rowShowsGeneratingActivity`) across `leave()`, `checkAway()`, `CompleteToast`, and `ResponseNotification` so switching chats never pops premature or idle completion toasts while genuine background completions notify reliably.", '**Eliminate Global `:has()` Style Recalc Storms, Cross-Plugin Observer Ping-Pong & Repeated Xray Fiber Walks**: Replaced quadruple-chained sidebar `:is(div, li):not(:has(...)):has(...):not(:has(input, textarea, [contenteditable]))` CSS selectors in `ChatListStatus` with flat row/editing attribute selectors, prioritized $O(1)$ `readRelayConversationStateById` hash lookups and zero-reflow idle-row short-circuiting in `paint()`, capped fiber discovery depth with `draftHostFiberCache` memoization, ignored Neon Island\'s idle hidden `<input type="file">` attribute churn in global `MutationObserver`s, and isolated `ChatListStatus` / `BetterSidebar` own-node mutations.'] }, { version: "0.2.246", date: null, notes: ["**Post-Send Draft Resurrection Fix**: Purged Neon Island's dual in-memory draft caches (`Rr.draftsCache` + `useDraftPersistence` `ge.current` Map, `K.current` Set, and deferred `toolMentions` ref) alongside `gemini_chat_drafts_*` localStorage (`StorageEvent` invalidation, `selectedFiles` + `toolMentions` support); resolved React 19 `f.ref.current`, Firefox/Zen Browser `wrappedJSObject` Xray targets, and isolated-sandbox `unsafeWindow.document` fibers; called `notifyUserInput()` before `clearDraftText()`; fenced post-send blur/clear timers across route switches; and synced post-send draft caches in `AutoConnectors`, `CustomInstructions`, and `BetterQueue` (including `/app` -> `/app/<id>` promotion) without resetting `PreferTask` or other chats' unsent drafts."] }, { version: "0.2.245", date: null, notes: ['**Fix Sidebar Spinning Conversation Rows Showing `"In progress"` Tooltip Instead of 3-Dot Actions Button or Ignoring Hover Completely (`ChatListStatus`, `Gemini Core`)**:', '**Fallback 3-Dot Actions Menu Button While Streaming (`clientIsPending: true`)**: Neon Island\'s sidebar row controller (`useConversationItemRowController`) empties `allowedActions` and completely unmounts `<button data-test-id="actions-menu-button">` whenever `clientIsPending === true` during an active turn — causing `CLIENT_CONVERSATION_STATE_RUNNING` rows to keep `dotHidden: false` and pop up Base UI\'s `"In progress"` tooltip on hover without a 3-dot button, and causing `clientIsPending` rows whose `conversationState` hasn\'t flipped to `RUNNING` yet (showing `.ggpp-cls[data-s="live"]` with `pointer-events: none`) to have zero reaction on hover. `ChatListStatus` now mounts a native-aligned `.ggpp-cls-menu-btn` (`24×24`, `16px` trailing centerline, auto-yielding once Neon Island remounts `actions-menu-button`) wired directly to Neon Island\'s live `ConversationActionDialogsHost` React context (`openShareDialog`, `openRenameDialog`, `openNotebookDialog`, `openDeleteDialog`) and bulk selection (`Select`).', "**Hover Swap, Base UI Badge Tooltip Dismissal & Collapsed-Rail CSS Hardening**: Remove `:not([data-pending='true'])` from sidebar hover-reveal selectors; hide all overlapping `[style*='--x-width'] > :not(button):not(:has(button))` right-slot badges/spinners/dots (`opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;`, while preserving pinned chats' separate left-side status badge) and dismiss any open `aria-describedby` / `badgeLabel` Base UI badge tooltip when hovering a row with a 3-dot button; enable `pointer-events: auto` on `.ggpp-cls` only on uncommitted optimistic rows that have no conversation ID or 3-dot button yet so `\"Replying…\"` still shows; add `!important` to `.hovered-trailing-content` hover reveal; and drop broad `[data-sidenav-island-root] > *` / `bard-sidenav > *` wildcards from collapsed-rail rules.", "**Hover-Concealed Native Spinner Stability, `SEL.sidenav` `[data-test-id='side-nav']` & React 19 `firstContext` Relay Discovery**: Keep `isShownStatus()` and `rowShowsNativeSpinner()` stable when a mounted native `[style*='--x-width']` spinner is temporarily concealed (`opacity: 0` / `visibility: hidden`) by row hover (preventing 500ms `paint()` duplicate `.ggpp-cls` injection or false away-completion triggers), add `[data-test-id='side-nav']` and `[data-testid='side-nav']` to `SEL.sidenav` so `ChatListStatus` and `BetterSidebar` `MutationObserver`s attach on current Neon Island DOM, and read `cur.dependencies.firstContext` in `readIslandRowRelayState()` for React 19 Relay environment resolution."] }, { version: "0.2.244", date: null, notes: ["**Comprehensive Analogous Composer, Inline-Edit, Persisted Attachment Draft, Native Quote & `data-test-id`/`data-testid` Hardening (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `InputHistory`, `ResponseTimer`, `MessageTimestamps`, `AutoRetry`, `ThinkingPanel`, `RecentTopics`, `ChatBar`)**:", '**Inline Turn-Edit Send Isolation (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `InputHistory`, `ResponseTimer`, `MessageTimestamps`)**: Export `isMainComposerSendButton()` (and `NON_MAIN_COMPOSER_ANCESTOR_SEL`) excluding inline turn-edit containers (`[data-testid="user-prompt-bubble"]`, `.user-query-container`, `.query-edit-container`, `[data-chat-scrollport]`, `user-query`, `[data-ggpp-silent-mask]`) across every `click` and `pointerdown`/`mousedown`/`touchstart` Send listener — preventing inline turn-edit Save/Update clicks from hijacking, rewriting, queueing, or wiping the main bottom composer\'s text or staged attachments.', '**Persisted Attachment Draft Purge, React Fiber `uploadsPending` / `isPendingUploadSubmit` & Native Quote Post-Send Recovery (`Gemini Core`, `QuoteHelper`)**: Purge stale `attachments` entries in `gemini_chat_drafts_*` when `clearAttachments: true` (preventing already-sent images from resurrecting on chat switch or reload); read live Neon Island React Fiber `uploadsPending` and `isPendingUploadSubmit` flags alongside DOM progress spinners in `composerHasPendingAttachmentUpload()` and fall back to `onPillExpandedChange(false)` for `collapsePill`; broaden `composerHasQuoteBanner()` and add `>=2200ms` post-send native quote banner cleanup (`clearComposerNativeQuote()`) in `scheduleBlurWhenComposerClears()`; and support `[role="button"]` close controls plus `清除`/`清空`/`舍弃`/`捨棄` & `引导`/`引導` (`Steer`) labels.', '**Attachment-Safe `{ skipPaste: true }` in `InputHistory` & `BetterQueue` Rollbacks + `data-testid`/`data-test-id` Full Symmetry**: Pass `{ skipPaste: true }` in `InputHistory` (`ArrowUp`/`ArrowDown`/`Esc`) whenever attachments are staged and clear queued files before restoring drafts on `BetterQueue` rollback (plus `touchstart` & `ggppRewriting` guards); add `"unsafeWindow"` to `userscript.json` `grants`; and pair `data-testid` / `data-test-id` across `Gemini Core` `SEL`, `generationState`, `AutoRetry`, `ThinkingPanel`, `RecentTopics`, and `ChatBar`.'] }, { version: "0.2.243", date: null, notes: ["**Fix Post-Send Images Stuck in Composer & Cross-Plugin Deferred Attachment Upload / Reset Hardening (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons`, `AutoRetry`)**:", '**`Gemini Core` (Deferred Upload `snapshotToken` Preservation, `resetAfterSend` + Neon Island `<li>` Sibling Remove-Button Recovery & Expanded Attachment Detection)**: Fix `scheduleBlurWhenComposerClears()` prematurely running `setEditorElementText(ed, "")` at `540ms–1100ms` while an attachment send is awaiting Neon Island\'s `"deferred-no-cooldown"` upload callback — which previously incremented Lexical\'s `getSendSnapshotToken()` and caused Neon Island\'s deferred `resetAfterSend()` to abort clearing `attachmentState`, leaving `<div data-test-id="attachment-tile">` / `<div data-testid="attachment-tile">` permanently stuck in `[data-chat-composer-dock]`; add `composerHasPendingAttachmentUpload()` and `clearComposerStagedAttachments()` (invoking `ref.current.resetAfterSend()` when reachable via `wrappedJSObject` / main world and falling back to Neon Island\'s `<li>` sibling `<button aria-label="移除/Remove ...">close</button>` plus `<input type="file">` reset, retrying at `3100ms` if needed and never blurring unaccepted failed sends); and expand `composerHasStagedAttachments()` to cover `[data-test-id="attachment-tile"]`, `[data-testid="attachment-tile"]`, and Drive/Photos `googleusercontent.com` preview thumbnails while strictly excluding `[data-ggpp-silent-mask]` and GG++ own nodes.', '**`AutoConnectors` & `CustomInstructions` (No Synthetic `ClipboardEvent("paste")` or Duplicate `Enter` During Attachment Sends, `8s` Upload Wait, Newly-Pasted Image Protection & `window`-Capture Speculative Pointer Guard)**: Force `{ skipPaste: true }` when rewriting text alongside staged attachments so synthetic `ClipboardEvent("paste")` never collides with Gemini\'s paste/attachment pipeline; wait up to `8000ms` for deferred image uploads to commit, skip synthetic `Enter` retry when `clicked && hadAttachmentsBefore` (preventing Neon Island\'s upload-guard abort `$p()`), guard rollback against `composerHasPendingAttachmentUpload()`, sweep surviving sent attachment tiles via `clearComposerStagedAttachments()` while latching `attachmentsClearedOnce` and incrementing `userInputSeq` on `paste` / `drop` / `<input type="file"> change` so `+240ms` / `+680ms` timers never wipe a newly pasted next-message image, move `pointerdown` / `mousedown` / `touchstart` speculative send-pointer suppression to `window` capture (including `inFlight`), and bring `CustomInstructions` to full send-pipeline parity with `AutoConnectors`.', '**`BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons` & `AutoRetry` (Cross-Plugin Attachment Lifecycle Parity)**: Unify `BetterQueue`\'s attachment detection and removal on `composerHasStagedAttachments()` / `clearComposerStagedAttachments()` (supporting Neon Island `<li>` sibling remove buttons on manual click, enqueue clear, and post-send draft-restore guards, and blocking duplicate synthetic `Enter` during queued attachment sends); block `EditMentions` and `AutoConnectConnector` silent `@` composer probes whenever an attachment is staged with empty text; and recognize image-only / attachment-only drafts across `PreferTask` (never clicking `Chat | Task` while an image is staged), `ChatStateFavicons` (`"ready"` draft state on `paste` / `drop` / `change`), and `AutoRetry` (never clicking Retry over a staged attachment).'] }, { version: "0.2.242", date: null, notes: ["**Fix `AutoConnectors` Picker Downward Scrolling, Row Flex-Shrink Collapse & Full Relay Connector Discovery (`AutoConnectors`, `AutoConnectConnector`, `EditMentions`, `UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`)**:", "**`UI` & `AutoConnectors` (`flex-shrink: 0` `40px` Row Height Preservation, `.ggpp-ac-list` Scroll Container & Touch `pan-y` Unlock)**: Fix `.ggpp-menu-item` (`all: unset`) missing `flex-shrink: 0` and `min-height: 40px` — which previously caused Flexbox to crush 10+ `.ggpp-ac-option-row` items down to `22.4px` inside `260px` (`scrollHeight === clientHeight === 260`, leaving `scrollTop` stuck at `0` with zero downward scrolling); introduce `.ggpp-ac-list` (`max-height: min(320px, calc(100vh - 240px))`, `min-height: 0`, `overflow-y: auto`, `overscroll-behavior: contain`, and always-visible subtle scrollbar thumb); move `touch-action: none` from `.ggpp-ac-option-row` (`touch-action: pan-y`) onto `.ggpp-ac-drag-handle` (and scope touch pointer-drag initiation to the grip handle) so mouse wheel, trackpad, and touch vertical scrolling all work smoothly.", '**`AutoConnectors`, `AutoConnectConnector` & `EditMentions` (Full Relay Store `enabledTools` Discovery & Non-Destructive `@` Popup Merge)**: Add `extractEnabledConnectorsFromRelayStore()` reading `assistant_lamda_GetMentionableToolsResponse.enabledTools` (and `logoUri` / `logoUriDarkMode`) across both `CONNECTED_APPS_SURFACE_MAIN_CHAT` and `CONNECTED_APPS_SURFACE_REMY` while strictly excluding `disabledTools`, so all installed connectors beyond Gemini `#at-mentions-v2-panel`\'s 6-item `"Type to search for more"` DOM cap appear immediately; mark `#at-mentions-v2-panel` / search-hint popups as `isTruncatedPopup: true` so opening an unfiltered `@` popup merges rather than destructively wiping previously discovered connectors.', "**Cross-Plugin Scroll Hardening (`UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`, `EditMentions`)**: Add `flex: 1 1 auto; min-height: 0; overscroll-behavior: contain` to `.ggpp-modal-body`, `min-height: 0` to `.ggpp-pane`, `flex-shrink: 0` to `.ggpp-em-row`, `overscroll-behavior: contain` across `.ggpp-menu`, `.ggpp-native-flyout`, `.ggpp-pane-body`, `.ggpp-bm-revealed-group`, and `.ggpp-bm-lib-grid`, and bounded `overflow-y: auto` scrolling to `CustomInstructions`'s preset chooser modal."] }, { version: "0.2.241", date: null, notes: ["**Fix Multi-Navigation `PreferTask` Auto-Selection Failure & Cross-Plugin SPA Transition / Silent `@` Probe Races (`PreferTask`, `Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, `BetterModeSelect`)**:", '**`PreferTask` (Delayed React 19 Turn Unmount Survival, Dynamic `[role="tablist"]` Re-Observation, Silent `@` Probe / Outgoing Draft Immunity & All New-Chat Entry Paths)**: Stop prematurely locking `sessionSettled = true` and disconnecting `scopedMo` when outgoing conversation turns remain mounted for `>320ms` during React 19 `startTransition` (`/app/<id>` → `/app`), settling on `hasTurns` only after zero-state toggle interaction in the current session (`firstToggleSeenAt > 0 || autoClicksInSession > 0`) and extending session boot ticks (`120ms, 320ms, 700ms, 1400ms` / `8s` watch ceiling); watch dynamic `[role="tablist"]` and `[jslog^="370080;"]` nodes alongside persistent `[data-chat-island-root]` shells and auto-reopen sessions when a previous `settledToggleEl` unmounts without user override; defer during `data-ggpp-silent-composer` / `data-ggpp-rewriting` `@` mention probes and pause non-destructively on outgoing route drafts unless the user actively typed/pasted in the current home session; support `Cmd+Shift+O` / `Ctrl+Shift+O`, fix `.ggpp-sb-plus` (`BetterSidebar` `+`), accept programmatic `gemini:new-chat` resets, and decouple `pointerdown` override detection from `click` New Chat triggers.', '**`Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer` & `BetterModeSelect`**: Subscribe to Chromium Navigation API `currententrychange` alongside `history.pushState`/`replaceState`, emit `gemini:new-chat` across same-URL `/app` clicks, `Cmd+Shift+O` / `Ctrl+Shift+O`, and `gemini.navigate(gemini.newChatUrl())` (clicking `new-chat-button` even with 0 turns), and fast-exclude outer layout `[role="region"]` shells (`bard-sidenav`, `[data-chat-container]`, `[data-chat-island-root]`, `[lcpregion]`) in `SEL.userQuery`; guard `ChatStateFavicons` draft detection and `AutoRetry` against `data-ggpp-silent-composer` `@` probes; and add `[role="tablist"]` watching plus post-route settle ticks + `gemini:new-chat` re-sync across `CustomGreeting`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, and `BetterModeSelect`.'] }, { version: "0.2.240", date: null, notes: ["**Fix Base UI `Chat | Task` Switcher Collapse & Cross-Plugin Attribute Selector Collisions (`SlimScrollbar`, `Cleaner`, `ChatListStatus`, `Settings`)**:", '**`SlimScrollbar` (`[data-orientation]` Base UI `Tabs` Collision Fix & StyleX `scrollbar-width: none` Preservation)**: Remove the broad `[data-orientation="horizontal"]:has(> [data-orientation="horizontal"])` and `[data-orientation="vertical"]:has(> [data-orientation="vertical"])` fallback selectors that collided with Base UI oriented primitives (`<Tabs.Root data-orientation="horizontal"> > <Tabs.List role="tablist" data-orientation="horizontal">`, collapsing Neon Island\'s `Chat | Task` segmented pill into an `8px` / `3px` strip), replacing them with strict `<ScrollArea.Scrollbar>` selectors (`[data-id$="-scrollbar"]`, `[role="scrollbar"]`, and `.base-ui-disable-scrollbar ~ [data-orientation="..."]:not([role]):not([data-activation-direction]):has(> [data-orientation="..."]:not([role]):only-child:empty)`) and `:not([role]):empty` thumb guards; remove the blanket `scrollbar-width: auto !important` override so Gemini Neon Island\'s StyleX `scrollbar-width: none` containers without `.base-ui-disable-scrollbar` never sprout unwanted native scrollbars.', '**`Cleaner`, `ChatListStatus` & `Settings` (Cross-Plugin Attribute & Zero-State Selector Hardening)**: Protect `chat-spark-toggle`, `[role="tablist"]`, and `[role="tab"]` inside `Cleaner`\'s `SAFE_CONTAINER_GUARD` and `PROTECTED_DESCENDANT_SEL` on the home zero-state screen; scope `ChatListStatus`\'s `[data-collapsed="true"]` action-menu and badge suppression rules strictly to sidenav roots so non-sidenav `[data-collapsed="true"]` cards/accordions in chat never hide menu buttons; and scope `settings.css` and `SlimScrollbar` collapsed-rail `:has([data-collapsed="true"])` checks to direct/sidenav-root collapsed attributes so collapsed folders inside an expanded sidebar never trigger collapsed-rail rules.'] }, { version: "0.2.239", date: null, notes: ["**Hide Built-In Google Recommended Apps & Persistent Connector Dismissal (`AutoConnectors`, `ConnectorIcons`, `BetterMentions`)**:", '**`AutoConnectors` (`hideRecommended` Default-On Filter, Inline Modal Toggle & Persistent `hiddenCatalog`)**: Hide built-in 1P Google Workspace and Gemini recommended apps (`@Google Chat`, `@Google Slides`, `@Google Docs`, `@Google Sheets`, `@Google Drive`, `@Gmail`, `@Gemini Notebook`, `@Verify AI`, etc. across EN / `zh-CN` / `zh-TW`) at the top of the `"Auto connectors for this chat"` picker by default (`hideRecommended: true`, `liveSettings: true`), while keeping any currently selected or manually added connector visible; add a one-click inline footer toggle (`Show Google (N)` ↔ `Hide Google` / `显示推荐 (N)` ↔ `隐藏推荐` / `顯示推薦 (N)` ↔ `隱藏推薦`) synced directly with `ctx.setSetting("hideRecommended", ...)`; persist per-row `×` dismissals in `hiddenCatalog` (with one-click `Restore (N)` / `恢复 (N)` and auto-unhide on manual `Add`) so `discoverNow()` never resurrects dismissed items; and read live `BetterMentionsApi.getState().hidden` before `fallbackMentionState`.', "**`ConnectorIcons` & `BetterMentions` (Exact 1P Classifier, Crisp `Google Chat` / `Gemini Notebook` / `Verify AI` Icons & Optional `@` Popup Filter)**: Export `BUILTIN_GOOGLE_RECOMMENDED_NAMES` and `isRecommendedGoogleConnector()` using exact branded-name matching so custom 3P MCP connectors (e.g. `Webcodex`, `Mini Rdc`, `Ego(lite) MCP`, `Google Cloud MCP`, `Chat MCP`) are never falsely matched; add crisp vector icons and `zh-TW` aliases for `Google Chat`, `Google Meet`, `Google Forms`, `Google Contacts`, `Gemini Notebook`, and `Verify AI`; and add opt-in `BetterMentions.hideRecommended` (`default: false`, auto-revealed when searching or via the popup hidden bar)."] }, { version: "0.2.238", date: null, notes: ["**Cross-Plugin Scrollbar, Connector Chip & Sidebar Blind-Spot Sweep (`SlimScrollbar`, `ThinkingPanel`, `ConnectorIcons`, `CustomInstructions`, `Gemini Core`, `RecentTopics`, `BetterSidebar`, `ChatListStatus`, `CompleteToast`, `NativeFlyout`)**:", "**`SlimScrollbar` & `ThinkingPanel` (`#ggpp-layer` Panel Parity, Chromium 121+ `scrollbar-width` Unblocking, Base UI Sibling `autoHide` & Thumb Right-Alignment)**: Remove `:not(#ggpp-layer)` exclusion so GG++'s own scrollable modals, Settings grids, CSS editors, flyouts, and connector pickers share the sleek `3px` scrollbar alongside Gemini surfaces (while keeping `.ggpp-cats`, `.ggpp-ct-stack`, `.ggpp-rt-panel`, `.uspp-tabs`, `.base-ui-disable-scrollbar`, and `.gds-sidenav-list` hidden); include `html` root scrollbars in `\"all\"` scope; gate `ThinkingPanel`'s `scrollbar-width: thin` behind `@supports not selector(::-webkit-scrollbar)` and force `scrollbar-width: auto !important` under `@supports selector(::-webkit-scrollbar)` so Chromium 121+ never disables `::-webkit-scrollbar`; right-align Base UI thumbs via `margin-inline-start: auto; align-self: flex-end` across block and flex tracks; and fix `autoHide` reveal on Base UI sibling `<ScrollArea>` viewports, portals, dialogs, and active drags.", '**`ConnectorIcons`, `CustomInstructions`, `Gemini Core` & `RecentTopics` (Uniform Coalesced Gap, Lexical Chip Preservation & Mention Text Parity)**: Remove the extra space glyph from `[data-ggpp-ci-row="cont"]::after` (`content: ""`) and align compact `.ggpp-ci-chip-enhanced` / `.ggpp-ci-badge` `padding: 2px 4px; border-radius: 6px` so coalesced split-`<p>` connector rows have uniform `4px` icon-to-icon rhythm; preserve real Lexical `@Connector` chips via `bindLexicalConnectors()` when `CustomInstructions` applies a preset without active `AutoConnectors`; and preserve `.ggpp-ci-chip-enhanced` / `.ggpp-ci-chip-native` in `Gemini Core` fallback `messageText()` and `RecentTopics` user-message previews.', '**`BetterSidebar`, `ChatListStatus`, `CompleteToast` & `NativeFlyout`**: Guard `BetterSidebar` bulk-select `.ggpp-sb-check` against overlapping inline rename inputs, disable pointer events on hidden `opacity: 0` `.ggpp-sb-plus` buttons, and add `[data-collapsed="true"]` collapsed-rail parity; hide nested `.ggpp-cls` badges on row hover/focus/open-menu and suppress `.ggpp-cls` + inflated link padding on collapsed `52px` rails in `ChatListStatus`; pin `CompleteToast`\'s `"Dismiss all"` / `"全部关闭"` bar with `position: sticky; top: 0` + `overscroll-behavior: contain`; and add `.ggpp-rt-panel::-webkit-scrollbar { display: none }` + `NativeFlyout` `.mat-mdc-menu-item-text` ellipsis truncation.'] }, { version: "0.2.237", date: null, notes: ["**New `SlimScrollbar` Plugin & Default Standalone Connector Icon Row (`SlimScrollbar`, `ConnectorIcons`, `AutoConnectors`)**:", '**`SlimScrollbar` (New Plugin — Sleek `3px` Thin Sidebar & Page Scrollbars)**: Add `SlimScrollbar` (`enabledByDefault: true`, `liveSettings: true`, `tags: ["Appearance", "Navigation"]`) slimming both Neon Island\'s Base UI custom `<ScrollArea.Scrollbar>` (`12px` track / `8px` solid thumb → `3px` low-contrast Material 3 pill expanding to `4px` on hover inside an `8px` transparent drag hit-zone) and Gemini\'s `12px` native `::-webkit-scrollbar` bars (`2px–8px` thickness slider, `"All Gemini scrollbars"` / `"Left sidebar only"` scope selector, and `"Subtle until hover"` auto-fade toggle), while preserving intentionally hidden scrollbars (`.base-ui-disable-scrollbar`, `.gds-sidenav-list`, `#ggpp-layer`) and suppressing scrollbars on the collapsed `52px` sidebar rail.', '**`ConnectorIcons` (`standaloneRow` Default-On Setting & React 19-Safe `.ggpp-ci-row-break`)**: Add `standaloneRow` (`"Standalone connector icon row"`, `default: true`) and inject a reversible empty `<span class="ggpp-ci-row-break" data-ggpp-ci-row-break="1" data-ggpp-own="1" aria-hidden="true">` (`::before { content: "\\A"; white-space: pre; }` under `html.ggpp-ci-standalone-row`, with `-0.26em` leading-space compensation under `white-space: pre-wrap`) right after the last leading connector chip/badge whenever prose follows on the same line (covering both single-`<p>` inline prompts like `@Webcodex @Ego(lite) MCP 观察结果:...` and coalesced 2+1 paragraphs), while preserving shrink-to-fit bubble width, skipping connector-only or already-broken paragraphs (zero double blank lines), keeping mid-sentence mentions inline, and staying completely invisible to `toMarkdown()`, `readableText()`, `RecentTopics`, and clipboard copy.', "**`AutoConnectors` (Consistent Newline After Leading `@Connector` Header)**: Always emit `\\n` between the coalesced leading `@Connector` header row and message body across `formatMessageWithConnectors()` and `bindLexicalConnectors()` (including `BetterQueue` sends and already-present leading `@Connector` prefixes) and verify paragraph/newline separation in `hasBodyAppended()`."] }, { version: "0.2.236", date: null, notes: ["**Multi-Connector Bubble Row Coalescing, Top-Aligned Chip Rebinding & Shared Tool-ID Alias Isolation (`AutoConnectors`, `ConnectorIcons`, `CustomInstructions`)**:", "**`AutoConnectors` & `CustomInstructions` (Single-Row Leading `@Connector` Coalescing & Top-Aligned Lexical Chip Rebinding)**: Add boundary-safe `splitLeadingConnectorMentions()` (with CJK adjacency, `.domain` exclusion, and parenthesized name safety for connectors like `@Ego(lite) MCP`) so `formatMessageWithConnectors()` and `CustomInstructions.apply()` coalesce all prepended auto-connectors and manually entered leading `@Connector` mentions onto Line 1 instead of inserting `\\n` after the auto-connector prefix and stranding the 3rd connector icon on Line 2; update `bindLexicalConnectors()` so prompts that already start with composer mention chips rebind `[...missing, ...leadingMentions]` in order at the top of the Lexical editor before user prose (and keep `.ggpp-ac-hover-preview` `width: max-content` so right-edge hover previews never shrink-wrap into 2-icon rows).", '**`ConnectorIcons` (React 19-Safe Historical Bubble Row Coalescing, Compact Metric Alignment & Shared `toolId` Label Precedence)**: Add `coalesceSplitConnectorRowsIn()` / `clearCoalescedConnectorRowsIn()` using reversible `data-ggpp-ci-row="cont" | "join"` and `data-ggpp-ci-br-collapse="1"` attributes (without reparenting React 19 DOM nodes) so historical or manually newline-split multi-connector rows inside `[data-testid="user-prompt-content"]` and `.query-text` flow seamlessly on a single horizontal row up to the bubble `max-width`; unify `html.ggpp-ci-compact` inline margins and `-0.2em` baseline alignment between `.ggpp-ci-badge` and `.ggpp-ci-chip-enhanced`; and prioritize distinct human-readable chip labels over shared `toolAliases[toolId]` entries so multiple MCP connectors sharing a generic `data-mention-tool-name` never overwrite one another\'s icon or `@tooltip`.'] }, { version: "0.2.235", date: null, notes: ["**RecentTopics Switcher Status Icons & Clean Previews, Hover 3-Dot Action Reveal, Fallback Thumbs-Down Bar, Persistent Multi-Toast Stack & Compact Sidebar Footer (`RecentTopics`, `ChatListStatus`, `ResponseModel`, `ResponseMenuCleaner`, `MessageStars`, `CompleteToast`, `ResponseNotification`, `Settings`, `Gemini Core`)**:", "**`RecentTopics` & `Gemini Core` (Real Reply Status Graphics & Ligature-Free Previews)**: Replace the static palette-colored `.ggpp-rt-dot` circle on `Ctrl + \\`` switcher cards with `.ggpp-rt-status` rendering the conversation's real reply state (`live` animated SVG spinner ring, `flag` high-contrast coral/red waiting-for-input flag SVG, `error` exclamation-circle SVG, `done` unread blue dot, and hidden on `idle`), updating cards live in-place while the switcher is open; strip leaked Material/Lumi icon ligatures (`keyboardarrowdown`, `expand_more`, `build`), thinking headers, and `.ggpp-response-timer` tokens (`3.9s`) in `readableText()`, `extractCleanMessagePreview()`, and `sanitizeTopicPreviewText()`, auto-healing previously saved `recentTopics:recent` preview strings on startup and open.", '**`ChatListStatus` & `MessageStars` (Hover 3-Dot & Prompt Action Bar Reveal + Relay `getResolvedStatus` Service)**: Add CSS `:hover` / `:focus-within` / `[aria-expanded="true"]` reveal rules for sidebar `actions-menu-button` (`⋮`) across conversation rows and shared Neon Island Gem/Notebook/Project nav rows (solving missing 3-dot menus when rows mount, re-order, or virtualize under a stationary pointer where React `onMouseEnter` never fires), while guarding collapsed `52px` rail mode, `.ggpp-sb-check`-safe inline rename inputs, sibling `[aria-hidden="true"]` pin/badge overlap, and `[data-ggpp-cls-live="1"]` title substring collisions; reveal `[data-testid="user-turn-actions"]` on user-prompt hover/focus; and expose `chatListStatus.getResolvedStatus(id)` backed by React 19 `memoizedState` Relay hooks, O(1) Relay Store lookups for virtualized rows, and cached `seenFlags`.', "**`ResponseModel` & `ResponseMenuCleaner` (Fallback `倒赞` Thumbs-Down & Optional Thumbs-Up Controls + Strict Negative Dislike Guards)**: Add native-styled `32×32` Luminous Symbols Thumbs Down (`.ggpp-fallback-dislike-btn`, always visible inline) and Thumbs Up (`.ggpp-fallback-like-btn`, dynamically coordinated with `ResponseMenuCleaner.likeAction`) controls with mutually-exclusive filled active state before `.ggpp-fallback-copy-btn` in `.ggpp-fallback-action-bar` when Gemini suppresses `<ChatResponseActionBar />` on settled Task/Subagent turns; harden `LIKE_BUTTON_SEL` and `isLikeButton()` with explicit negative guards against `thumb_down`, `bad_response`, `dislike`, `不喜欢`, `回应不好`, and `有待加強`.", '**`CompleteToast`, `ResponseNotification` & `Settings` Sidebar Footer Compaction**: Enable persistent `CompleteToast` notifications by default (`keepUntilDismissed: true`) with non-evicting multi-chat `.ggpp-ct-stack` stacking (plus `"Dismiss all"` / `"全部关闭"` when `>= 2` cards stack, live `settings:completeToast` timer disarming, normalized `/app/<hexId>` navigation without `c_` prefixes, ligature-sanitized previews, and close-only-on-manual-`×`-or-route-jump semantics) alongside opt-in `ResponseNotification.requireInteraction`; reclaim `16px+` of dead vertical whitespace above the expanded Neon Island sidebar footer (`<nav>` `padding-bottom: 0`, `--lumi-scroll-scrim-size: 8px`, footer `padding: 2px 6px 6px`, and `36×36px` `.ggpp-sidenav-settings` matching native `settings-and-help-button`) while preserving collapsed `52px` rail stacking.'] }, { version: "0.2.234", date: null, notes: ["**Neon Island Menu Geometry, Model Attribution, Sidenav & Tooltip Blind-Spot Sweep (`Menus`, `ResponseModel`, `MessageStars`, `BetterSidebar`, `StreamerMode`, `UI`, `SettingsMenuCleaner`, `Settings`)**:", "**`Menus` & `NativeFlyout` (Exact `36–37px` Row Height, `20px` Leading SVG & Zero Double Icon Gap)**: Reduce `.ggpp-native-inner-row` from `min-height: 36px; gap: 12px` to `min-height: 20px; gap: 8px` (preserving `36px` on standalone `.ggpp-native-item.ggpp-native-inner-row`) and resize fallback leading SVGs from `18px` to `20px` so injected Neon Island Base UI rows (`GG++`, `Switch account`, `Export…`) match native `36–37px` row height and `8px` icon-to-label spacing instead of inflating to `52px`; zero out redundant `margin-inline-end: 12px` inside `#ggpp-layer .ggpp-native-flyout .ggpp-native-inner-row` (eliminating the `24px` double icon gap), add `8px` horizontal pill inset on Island flyout `.mat-mdc-menu-content:has(.ggpp-native-inner-row)`, honor `[data-highlighted]` inside flyout items, and cap oversized root-panel radii (`28px` → `20px`) on compact nested flyouts.", '**`ResponseModel` (`Flash-Lite` Proto-Default `Standard` Suppression & Cross-Category Localized Thinking Fallback)**: Suppress Gemini\'s bogus proto-default `THINKING_LEVEL_STANDARD` (`1`) on non-thinking `MODE_CATEGORY_FLASH_LITE` (`Auto` / `3.5 Flash-Lite`) across GraphQL parsing, Neon Island Relay extraction, `resolveModelLabel()`, `recordModelCapture()`, and startup `localStorage` cache hydration (auto-healing previously cached `"3.5 Flash-Lite · Standard"` entries to `"3.5 Flash-Lite"`); add cross-category localized thinking-level fallback in `resolveRelayThinkingTitle()` when `resolvedModeCategory` is omitted on historical turns (rendering localized `"4 Hydrogen · 低"` instead of English `"4 Hydrogen · Standard"`).', "**`MessageStars` (Sub-`100ms` Top-Bar Star Mount on SPA Navigation)**: Schedule bounded `24ms / 90ms / 200ms` header-anchor retries when `conversationMenuButton` mounts before route/layout geometry settles and add `60ms / 160ms` route ticks on `gemini:route`, eliminating the `600ms–900ms` top-bar Star button pop-in when switching conversations on Neon Island.", '**`BetterSidebar`, `StreamerMode`, `UI` Native Tooltip & `SettingsMenuCleaner`**: Restore `BetterSidebar`\'s `titleRowHover` folder `+` auto-hide (`opacity: 0` until hover) on current Neon Island `<bard-sidenav>` / `[data-test-id="side-nav"]`; exempt static action links (`/notebooks/create`, `/gems/create`, `/gems/view`, `/skills/create`, and `.ggpp-sb-plus`) from `StreamerMode`\'s `gems` privacy blur while adding `[data-test-id="side-nav"]` / `bard-sidenav` notebook coverage; recognize `<bard-sidenav>` / `[data-test-id="side-nav"][data-collapsed="true"]` (`"right"` placement) and `[data-header-mode]` top-bar controls (`"below"` placement) in `resolvePreferredPlacement()`; add `"Messaging channels"` and `"消息渠道"` label matching to `SettingsMenuCleaner.hideChannels`; and guard `showIf(cfg ?? {})` against undefined config calls.'] }, { version: "0.2.233", date: null, notes: ["**Neon Island Deep Runtime Blind-Spot Audit & Fixes (`Gemini Core`, `Menus`, `NoShareLink`, `BetterModeSelect`, `ExportChat`, `toMarkdown`, `BetterSidebar`, `ResponseMenuCleaner`, `MessageStars`)**:", '**`Gemini Core` (`/app/download` & `SignOutOptions?continue=` Exclusion + Multi-Account Draft Purge)**: Exclude Gemini\'s top-bar `"Get app"` link (`/app/download?entry_point=top_bar_desktop_button`) and `#gb` Google Account avatar links (`accounts.google.com/SignOutOptions?...&continue=https://gemini.google.com/app/<id>`) from `SEL.conversationLink`, `extractConversationIdFromHref()`, `findSidebarRowForConversation()`, and `purgePersistedGeminiChatDraft()` (while adding `/u/<N>/` and `/gem/<slug>/<id>` route normalization to `purgePersistedGeminiChatDraft()`).', '**`Menus` (Base UI `data-highlighted`, Native Luminous Symbols & Wrapper Escaping)**: Strip Base UI `data-highlighted`, `data-testid`, and `data-ve-uid` when cloning menu templates so injected items (such as `Export…` and `GG++`) do not stay stuck highlighted from item 0; toggle `data-highlighted` on hover with Base UI `[role="menu"]` hover CSS; explicitly load `"Luminous Symbols"` / `"Google Symbols"` in `measureLumiLigature()` and add `.ggpp-native-item mat-icon.lumi-symbols[fonticon]:empty::before` so native Lumi icons (`download`, `settings`, `chevron_right`, `check`) render on React 19 Neon Island without Angular Material CSS; escape single-child item wrappers on conversation menu `anchor` insertion; and normalize `c_` conversation IDs + `data-conversation-id` trigger attributes in `classifyMenuTrigger()`.', '**`NoShareLink` (Frame-0 `jslog^="211965;"` CSS Hide)**: Add `[role=\'menu\'] [role=\'menuitem\'][jslog^=\'211965;\']` to `NO_SHARE_LINK_CSS` and `isShareMenuItem()` so Neon Island\'s top-bar `"Share conversation"` (`share_1`) and sidebar `"Share"` (`share_2`) rows (which omit `data-test-id="share-button"`) hide synchronously at Frame 0 with zero flash.', '**`BetterModeSelect` (`New` / `全新` Badge Position Invariance)**: Strip `MODEL_OPTION_BADGE_LINE_RE` (`New`, `全新`, `Beta`, etc.) across all line positions in `extractModelOptionMeta()` so leading or trailing `"New"` / `"全新"` pills are never misidentified as the model name in Chat or Task policy mode.', '**`toMarkdown()` & `ExportChat` (Zero `.ggpp-*` Leakage, Deduplicated Images & Clean Thinking Steps)**: Skip `.ggpp-*` / `#ggpp-*` nodes, thinking containers, and action bars in `toMarkdown()`, sanitize multi-line Markdown table cells, deduplicate inline reply images in Markdown exports (`ExportChat`), and strip `[aria-hidden="true"]` icon ligatures and `.ggpp-*` timers from exported `[Thinking]` blocks.', '**`BetterSidebar`, `ResponseMenuCleaner` & `MessageStars`**: Strip inherited `target` / `rel` / `data-ve-uid` attributes when cloning `/labs` into in-app shortcuts in `BetterSidebar.buildIslandMenuItem()`, add Base UI Frame-0 overflow-menu cloaking with guaranteed `data-ggpp-bs-ready="1"` reveal across all exit paths, guard bulk-delete `findDeleteMenuItem()` / `findConfirmButton()` against stale exiting Base UI portals, and unify all 5 dark-mode root selectors across `ResponseMenuCleaner` and `MessageStars`.'] }, { version: "0.2.232", date: null, notes: ["**All-Plugin Copy, Toggle & Neon Island Menu Sweep (`BetterLinks`, `BetterComposer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `StreamerMode`, `UsageDisplay`, `HideAgentEntry`, `ChatStateFavicons`, `ResponseModel`)**:", "**`BetterLinks` & `BetterComposer`**: Hide legacy-only `linkifyDomains` (React-managed no-op) and `hideGlowShadow` (`chat-window`-only) toggles on Neon Island via `showIf`, decouple `BetterComposer`'s `hideBlueBackground` (`\"Hide home ambient glow\"`) so toggling it off actually restores Neon Island's ambient glow independently, and strip raw legacy CSS selector jargon (`.blur-bg`, `chat-window`, `lm-glow ::before/::after`) from user-facing descriptions.", '**`ResponseMenuCleaner` & `SettingsMenuCleaner`**: Add `hideBranch` (`"Hide Create new branch"` / `data-testid="branch-button"`) and Neon Island `response-export-docs-item`, `response-export-gmail-item`, and `response-thinking-steps-item` test-ID matching plus Frame-0 Base UI/Floating UI pre-paint cloaking to `ResponseMenuCleaner`; update `SettingsMenuCleaner`\'s `hideGems` (`"Hide Gems / Skills"`) and `hidePublicLinks` (`"Hide Shared / public links"`) to match both current and migrated labels.', "**`StreamerMode`, `UsageDisplay` & Polish**: Expand `StreamerMode`'s `gems` toggle (`\"Gem, Skill & Notebook names\"`) to blur `/skill/`, `/skills/`, and `/notebooks/` links; localize `UsageDisplay`'s settings panel (`detectUsageUiLang()`) and collapse read-only developer diagnostics inside a `<details>` disclosure; polish `HideAgentEntry`, `ChatStateFavicons`, and `ResponseModel` option copy."] }, { version: "0.2.231", date: null, notes: ["**TaskThinking (Modernize & Rename `NeonTaskHigh` → `TaskThinking`, Full `Helium` / `Deep Think` Scope & Lossless Migration)**:", 'Rename `NeonTaskHigh` (`id: "neonTaskHigh"`) to **`TaskThinking`** (`id: "taskThinking"`) with a clear model-agnostic description, replacing the legacy `includeCarbon` boolean and internal `includeGraphqlTaskTransport` toggle with a structured `modelScope` selector (`Reasoning models (Neon & Carbon)`, `All Task models (Helium, Neon & Carbon)`, `Neon (Pro) only`) and human-readable `thinkingLevel` options including **`Deep Think`** (with automatic fallback to `High` on models that only expose `Low` / `Medium` / `High`).', 'Extend `codec.ts` and `taskThinkingSubmenu.ts` so `modelScope: "all"` upgrades `Helium 4.0` (`MODE_CATEGORY_FAST`) default/forced Task thinking effort alongside `Neon` (`MODE_CATEGORY_PRO`) and `Carbon` (`MODE_CATEGORY_ULTRA`), cache live Relay environments to avoid 320-node fiber walks on every network request, and self-heal Relay mode configs on model-picker `pointerdown` in case `ViewerStatus` refreshes mid-session.', 'Add lossless one-shot migration (`migrateNeonTaskHighToTaskThinking()` + GG++ Settings `favorites`/`pins`/`firstSeen` remapping) preserving existing users\' enabled/disabled state, settings (`includeCarbon: false` → `modelScope: "pro_only"`), stars, pins, and seen timestamps, and refresh `ResponseModel` format option examples (`Carbon · High`).'] }, { version: "0.2.230", date: null, notes: ["**ResponseModel & NeonTaskHigh (Eliminate `Carbon High · High` Redundant Thinking Labels & Auto-Heal Persisted Cache)**:", 'Add multi-locale thinking-suffix deduplication (`stripModelThinkingSuffix()`) across `resolveModelLabel()` (`name`, `used`, and `slug` formats, plus `showThinkingLevel: false`), `recordModelCapture()`, `extractPickerModelName()` (extracting primary `<bdi>[0]` and stripping `<bdi>[1]` / `aria-label` thinking suffixes), and `extractDomModelInfo()` (splitting `"Carbon · High"` / `"Used Carbon (High) model"` cleanly into `modelName` + `thinkingLevelLabel`).', 'Prevent inferred picker labels (`inferred: true`) from leaking into confirmed (`inferred: false`) records in `recordModelCapture()` when server GraphQL chunks carry `modelId` + `thinkingLevel` without `modelName`, and auto-heal previously persisted `"Carbon High"` entries in `localStorage["ggpp:responseModel:cache:v1"]` on startup hydration.', "Sanitize `desktopWebPickerButtonPrimaryText` and `pickerButtonSecondaryText` in `taskThinkingSubmenu.ts` so primary model names carrying trailing thinking tokens never duplicate against `desktopWebPickerButtonSecondaryText` on the trigger button.", "**BetterModeSelect, BetterQueue, BetterMentions & Menus (Cross-Plugin Thinking Suffix & Submenu Hardening)**:", 'Normalize `stripThinkingLevelSuffix()` across `BetterModeSelect` (`isCurrent`, `models.pickByName`) and `BetterQueue` (`sanitizeQueues`, enqueue & drain model switching) so queued items with `"Carbon High"` match catalog `"Carbon"` cleanly.', 'Exclude `[role="menuitemradio"]`, `[data-test-id^="bard-mode-option-"]`, and `[data-ggpp-thinking-submenu="1"]` in `BetterMentions.isMentionPopup()` and `Menus.isExcludedMenuPanel()` so opening the Model Picker or Thinking Level submenu while `@` is present in the composer never triggers `@` mention enhancements or custom menu injection.'] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.260", date: null, notes: ["**Roll Back `ResponseTimer` & `MessageTimestamps` Timing Logic to `v0.2.255` Baseline (`ResponseTimer`, `MessageTimestamps`, `Gemini Core`)**:", "Restore `ResponseTimer` and `MessageTimestamps` (along with core `startedAt`, `duration`, `checkAway`, and stall-clamp timing semantics in `Gemini Core`) verbatim to the stable `v0.2.255` baseline while preserving `Full finish` / `This reply` completion modes on `BetterQueue`, `CompleteToast`, `ResponseNotification`, `ChatListStatus`, `ChatStateFavicons`, and `RecentTopics`."] }, { version: "0.2.259", date: null, notes: ["**Fix Multi-Response Subagent Timer & Reload Timestamp Anomalies (`18:11` + `8m 10s` Mismatch) (`MessageTimestamps`, `ResponseTimer`, `Gemini Core`)**:", '**Prevent Post-Reload `reconcileLiveTail` From Overwriting Historical Turns With Current Time & Self-Heal Poisoned Stamps (`MessageTimestamps`)**: Track pre-existing route-load elements (`preExistingOnLoadEls`), guard `shouldAutoStampLiveUserQuery()` / `shouldAutoStampLiveModelResponse()` against stamping pre-existing or already-settled `<model-response>` turns after the `2.5s` grace window when reloading during active `Turn 1b` streaming, self-heal any already-persisted late reload timestamps (`stored - fiberTimestampMs > 60s`) back to Neon Island\'s authoritative React fiber `timestampMs`, and recover missing end timestamps (`18:03 - 18:11`) on completed replies from `.ggpp-response-timer[data-state="done"]` (`data-turn-elapsed-ms`).', '**Fix Neon Island Flat-DOM Multi-Response Key Collisions & Thinking-Only Fallback Collisions (`ResponseTimer`)**: Resolve logical sibling `<model-response>` elements after the same `<user-query>` (`resolveLogicalTurnModels`) so flat-DOM subagent continuation turns (`Turn 1b`) sharing `requestId` receive `#1`-suffixed keys (`hex:<id>#1`, `r:<id>#1`) without purging `Turn 1a`\'s duration, isolate fallback text hashing strictly to `.markdown` body content (ignoring `"Finished thinking"` headers and purging legacy `:idx:` positional keys), and target the exact `responseEl` on `gemini:reply-turn-end`.', "**Harden `startedAtByConv` & `workflowStartedAtByConv` Against Stale Turn Inheritance (`Gemini Core`, `ResponseTimer`)**: Validate cached conversation/workflow start timestamps against fresh sends and Neon Island turn fiber `timestampMs`, and separate `turnStartedAt` from `workflowStartedAt` on route/mount resumptions."] }, { version: "0.2.258", date: null, notes: ["**Fix `MessageTimestamps` Crash (`ReferenceError: idx is not defined`) on Unstamped Model Replies (`MessageTimestamps`)**:", "Hoist `const idx = indexOfMsg(el, msgs)` above the `if (!t && info)` block in `MessageTimestamps` `paint()` / `relabel()` so evaluating the multi-turn React fiber `timestampMs` guard (`if (!t) { ... if (idx > 0) ... }`) on unstamped historical or streaming `<model-response>` elements never throws `ReferenceError: idx is not defined` or trips the 10-error plugin circuit-breaker."] }, { version: "0.2.257", date: null, notes: ["**Align Sidebar Chat Status, Tab Favicon & Recent Topics Switcher with `Full finish` / `This reply` Completion Modes (`ChatListStatus`, `ChatStateFavicons`, `RecentTopics`, `Gemini Core`)**:", '**Selectable Sidebar Status Completion Mode (`waitMode`: `"full"` [Default] vs `"turn"`) & Background Subagent Synthesis Hold (`ChatListStatus`, `Gemini Core`)**: Add `waitMode` (`"full"` default vs `"turn"`, `liveSettings: true`) to `ChatListStatus` and extend `gemini.isAwaitingSubagentSynthesis(targetConvId?)` to inspect per-conversation subagent synthesis state across both foreground and background chats. In **`"full"` (`Full finish`, default)**, active and background sidebar rows hold `"live"` (`Replying...` spinner) across `All subagents completed` -> post-subagent synthesis pauses (`workflowComplete: false`, transient `gemini:generating(false)`, and intermediate Relay `"idle"` / `"unread"` transitions) until `gemini:workflow-complete` / final `workflowComplete: true` (while still yielding immediately to `"waiting"` tool-consent red flags and `"failed"` errors). Switching to **`"turn"` (`This reply`)** updates row status immediately on `gemini:reply-turn-end` (`!isReplyStreaming()`).', '**Selectable Tab Favicon Completion Mode (`waitMode`: `"full"` [Default] vs `"turn"`) & Continuous Synthesis Spin (`ChatStateFavicons`)**: Add `waitMode` (`"full"` default vs `"turn"`) to `ChatStateFavicons` and drive `compute()`, `188ms` icon rotation polling, and `/app` -> `/app/<id>` route promotion from mode-aware `isBusyForMode()` so the spinning tab favicon (`"rotate"`) never drops to `"idle"` during the post-subagent synthesis gap when `gemini:generating(false)` fires, transitioning cleanly to `"done"` on `gemini:workflow-complete` (or immediately on `gemini:reply-turn-end` in `"turn"` mode).', "**Recent Topics Switcher Parity (`RecentTopics`)**: Emit `chatListStatus:changed` on direct `paint()` Relay transitions, refresh open `Ctrl+Tab` switcher badges on `gemini:reply-turn-start`, `gemini:reply-turn-end`, and `gemini:workflow-complete`, record final post-subagent synthesis thumbnails on `gemini:workflow-complete`, and align `RecentTopics`'s standalone fallback status resolver with `gemini.isAwaitingSubagentSynthesis(conversationId)`."] }, { version: "0.2.256", date: null, notes: ["**Selectable `This reply` / `Full finish` Modes for `ResponseTimer` & Completion Notifications + Multi-Turn Timestamp Alignment (`ResponseTimer`, `CompleteToast`, `ResponseNotification`, `MessageTimestamps`, `Gemini Core`, `BetterQueue`, `ChatListStatus`, `ChatStateFavicons`)**:", '**Selectable Timer Mode (`timingMode`: `"turn"` [Default, Aligns with Timestamps] vs `"full"`) & Interactive Timer Pill Menu (`ResponseTimer`)**: Add `timingMode` (`"turn"` default vs `"full"`) to `ResponseTimer` settings and make `.ggpp-response-timer` pills interactive (`pointer-events: auto`, isolated from parent thinking-accordion toggles) so clicking any live or completed timer badge opens a localized 2-option `ui.menu` switcher across `en` / `zh-CN` / `zh-TW` (mirroring `BetterQueue`). In **`"turn"` (`This reply`, default)**, each reply turn finalizes immediately when its own reply stream settles (`gemini:reply-turn-end`), never accumulating silent background subagent wait time into subsequent synthesis replies (`Turn 1b`). In **`"full"` (`Full finish`)**, elapsed time measures full multi-step completion including post-subagent synthesis (`workflowComplete: true`), and both `turnElapsedMs` and `fullElapsedMs` (`fullDurations`) are preserved so toggling modes dynamically updates live and completed badges.', '**Selectable Completion Notification Mode (`waitMode`: `"full"` [Default] vs `"turn"`) (`CompleteToast`, `ResponseNotification`, `ChatListStatus`, `ChatStateFavicons`)**: Add `waitMode` (`"full"` default vs `"turn"`) to both `CompleteToast` (including an inline `.ggpp-ct-mode-chip` quick-switcher pill directly on toast cards) and `ResponseNotification` (sound chime + desktop system notifications). In **`"full"` (`Full finish`, default)**, completion toasts, chimes, OS notifications, sidebar unread dots, and tab favicons hold across intermediate `workflowComplete: false` / `isAwaitingSubagentSynthesis()` subagent waves (including background `checkAway` chats) until post-subagent synthesis finishes (`workflowComplete: true` / `gemini:workflow-complete`). Switching to **`"turn"` (`This reply`)** triggers notifications immediately on `gemini:reply-turn-end` when each reply finishes.', '**Per-Reply Stream Lifecycle & Multi-Turn Subagent Timestamp Alignment (`Gemini Core`, `MessageTimestamps`, `BetterQueue`)**: Separate per-reply DOM streaming (`isReplyStreaming()`, `gemini:reply-turn-start`, `gemini:reply-turn-end`, `turnStartedAt` / `turnDuration`) from overall subagent workflow duration (`workflowStartedAt` / `workflowDuration`), recognize `"Gemini encountered a delay processing the request"` timeout banners, prevent non-first `<model-response>` turns from inheriting Turn 1a\'s logical-turn React fiber `timestampMs` or stale `lastActiveStreamEndAt` stall clamps (`16:34 - 16:34` vs `22m 44s`), and align `BetterQueue` countdown early-send modal/status copy with active `waitMode`.'] }, { version: "0.2.255", date: null, notes: ["**Eliminate Abnormal Blank Space in Queue & Shared Popups and Fix Queue Model Menu Parsing (`UI Kit`, `BetterQueue`, `BetterModeSelect`, `Gemini Core`, `Menus`, `ResponseModel`, `AutoConnectConnector`)**:", "**Omit Empty Leading Icon Gutter on Iconless `ui.menu` Popups & Collapse Blank Modal/Flyout Slots**: Stop `ui.menu()` from unconditionally rendering an empty `16px` `.ggpp-menu-gap` placeholder (`44px` total left indent) when none of the menu entries define a leading icon (fixing the `BetterQueue` `Send timing` and per-message model selector dropdowns), shrink-wrap `.ggpp-menu` width (`width: max-content`) with explicit left-aligned flex resets, collapse empty `.ggpp-q-timer-error:empty`, `.ggpp-modal-body:empty`, and `.ggpp-native-flyout` `:is(.mdc-list-item__start, .leading-container):empty` containers, and tighten `.ggpp-modal-body` bottom padding above `.ggpp-modal-foot`.", '**Fix Neon Island Tier-First Model Option Parsing & Self-Heal Merged Model Labels (`Code & complex workCarbon` -> `Carbon`)**: Extract distinct leaf text segments in `BetterModeSelect.extractModelOptionMeta()` and CSS flex/grid element boundaries in `Gemini Core` `readableText()` / `extractModelTriggerName()` (as well as `ResponseModel` and `AutoConnectConnector`) so checked `[role="menuitemradio"]` options containing `<svg>` icons never merge sibling `<span>` labels into `"Code & complex workCarbon"` and unchecked tier-first rows without `data-test-id` resolve their true model names (`Helium`, `Neon`, `Carbon`) instead of tier descriptions (`Everyday help`, `Deeper analysis`), while automatically repairing any already-persisted `BetterModeSelect` catalog entries and `BetterQueue` item model labels on startup.'] }, { version: "0.2.254", date: null, notes: ["**Fix English Update Toast & Changelog Rendering (`Update UI`, `BetterQueue`, `CHANGELOG`)**:", "**Pure-English Changelog & Non-Chinese Locale Gloss Sanitizer**: Remove mixed Chinese labels from `CHANGELOG.md` and `BetterQueue` settings metadata so English update toasts and settings panels display clean English copy, and add `sanitizeChangelogNoteForLocale()` to automatically strip bilingual CJK glosses from historical changelog entries when the active UI language is non-Chinese.", "**Fix Nested Inline Code Rendering Inside Bold Changelog Titles**: Update `renderInlineMd()` and `parseInlineMarkdown()` to parse nested `` `code` `` tokens inside `**bold**` headings into styled inline code pills instead of leaking raw literal backtick characters in the update notification toast and `Updates` changelog modal."] }, { version: "0.2.253", date: null, notes: ['**Fix `BetterQueue` Premature Loop Auto-Send on Subagent Completion & Add Selectable Queue Mode (`"full"` / `"turn"`) (`BetterQueue`, `Gemini Core`)**:', '**Selectable Queue Send-Timing Mode (`waitMode`: `"full"` [Default] vs `"turn"`)**: Add an interactive mode-switcher pill (`.ggpp-q-mode-chip` opening a localized 2-option popup menu across `en` / `zh-CN` / `zh-TW`) directly in the `BetterQueue` tray header alongside a synced `Send timing` setting in `BetterQueue` preferences (`ctx.setSetting("waitMode", ...)`). In **`"full"` (`Full finish`, default)**, queued Loop messages wait across `All subagents completed` until Gemini\'s post-subagent synthesis reply (`Turn 1b`) mounts and finishes (displaying `Waiting for full completion…` and a 1-click `Send now` override button, with a `180s` silent-backend safety cap and immediate abort on Stop/error). In **`"turn"` (`This reply`)**, queued messages dispatch `800ms` after the current reply / active subagent wave finishes (`gemini:turn-idle` / `!isCurrentTurnGenerating()`), and switching from `"full"` to `"turn"` mid-hold immediately schedules dispatch.', "**Fix Subagent Continuation Gap & Parked Launch-Turn Tracking (`Gemini Core`)**: Fix 4 converging bugs that caused premature queue dispatch when subagents completed: (1) preserve active subagent detection on parked `settled` launch turns (`hasRunningSubagents()` now skips only `failed`/`cancelled`/`stopped` turns or scopes with `scopeHasCompletedSubagentsBanner()`, while verifying `thinking-dots-animation` on settled turns resides inside a subagent container); (2) track per-conversation multi-step subagent synthesis lifecycles (`subagentWorkflowByConv`, `isAwaitingSubagentSynthesis()`, `isCurrentTurnGenerating()`, `workflowComplete` on `gemini:response-end`, and `gemini:workflow-complete`) across >20s `<Automated subagent execution update>` / `WAITING_FOR_SUBAGENTS` handoff gaps, `/app` -> `/app/<id>` promotions, and route switches (`leave()`); (3) record `recordSubagentState(true)` inside `computeGeneratingState()` fast polls; and (4) prevent `subagentCompletedSeenAt` from resetting to `0` and bouncing after `COMPLETED_SUBAGENT_MAX_WAIT_MS` (`20s`) expires on the same launch turn, while reading Neon Island `ChatSession` fiber context (`readIslandChatSessionActivity`) to honor `isSubagentAwaitingInput` and live backend streams.", '**Violentmonkey AI Agent Access (`GM.mcp` / `GM_mcp` / `GM_log`) Integration (`vmMcpBridge`, `userscript.json`)**: Add `@grant GM.mcp`, `@grant GM_mcp`, and `@grant GM_log` plus automatic registration of `ggpp_status`, `ggpp_queue`, `ggpp_settings`, and `ggpp_dom_probe` handlers (`installViolentmonkeyMcpBridge`) so AI agents connected through `@violentmonkey/mcp` (`>= 2.50.6`) can inspect generation/subagent synthesis state, toggle `BetterQueue` `waitMode` (`"full"` / `"turn"`), adjust plugin settings, and probe live DOM on granted Gemini tabs without CDP.'] }, { version: "0.2.252", date: null, notes: ["**Fix `1m` Replies Displaying `30m 2s` Timer Anomaly & Auto-Heal Frontend Turns Stuck in Thinking After Backend Completion (`Gemini Core`, `ResponseTimer`, `MessageTimestamps`, `netHook`, `usageObserver`, `TaskThinking`, `DefaultThinkingIndicator`)**:", "**Automatic Neon Island Stalled-Thinking Self-Healing (`probeAndHealStalledIslandTurn` in `Gemini Core`)**: Uncover Neon Island's native punctual-settlement stall modes (`HANDED_OFF` turns exhausting poll retries or missing `punctualBridge` `refresh_conversation` pushes when `loadedTurnRequestIds` already contains the streaming `requestId`, plus half-open WebChannel `STREAMING`/`WATCHING` turns with `enableFailedTurnCatchUp: false` that have zero polling fallback while the tab stays visible) and add a non-destructive watchdog invoking Neon Island's live React Fiber `refetchTurn({ preserveOnNull: true })` and conversation `refreshTurns()` callbacks (`6s` fast probe after stream end / `hasActiveStream === false`, `18s` exponential-backoff probe on zero-progress streams, `60s` for active Deep Research) plus Relay Store `clientGenerationState` / `clientIsPending` cleanup once footprints settle — healing stuck thinking UI in place without page reloads or composer draft loss.", '**Eliminate `30m 2s` Runaway & Stale `startAt` Timer Anomalies (`ResponseTimer`, `Gemini Core`, `MessageTimestamps`)**: Clamp stalled-thinking recovery, post-sleep `visibilitychange` catch-up, post-`net:stream-end` DOM lingers, and throttled background `checkAway()` completions (`clampedStall`) to the last real generation activity timestamp instead of inflated wall-clock idle time; invalidate stale `runningByConv` / `ev.startedAt` entries against Neon Island Turn Fiber `timestampMs`, pre-turn idle DOM baselines (`lastIdleTurnByConv`), `350ms` idle route-settle sweeps, regenerate/retry/edit-submit clicks, and away `"drop"` `gemini:response-lost` cleanups; bound post-reload `ggppDurationMs` backfills against >`15m` / >`6×` outlier jumps; and align `MessageTimestamps` `INFLIGHT_MAX_AGE_MS` (`60m`) with `ResponseTimer` `MAX_RUNNING_AGE_MS` (`60m`) to eliminate the `30m 0s` (`22:49` single-timestamp vs `30m 2s` badge) split-brain boundary.', '**WebChannel Stream-Tee & False-Positive Thinking-Latch Hardening (`netHook`, `usageObserver`, `TaskThinking`, `Gemini Core`, `DefaultThinkingIndicator`)**: Stop `netHook` `shouldInspectFetchBody()` from calling `res.clone()` on WebChannel `executeGraphqlStream?VER=8` `GET` backchannel and control/subscription long-poll streams, release `ReadableStream` reader locks in `finally`, and skip `clone.text()` on streaming endpoints; replace `usageObserver` `r.clone().arrayBuffer()` full-stream RAM buffering with chunk-by-chunk reader draining; guard `TaskThinking` Frame A against ancestor reconnect/resume descriptors and preserve `URLSearchParams` `Content-Type` in `reencodePatchedBody`; and gate `hasActiveThinkingOrToolCall()` / `hasRunningSubagents()` `[data-testid="thinking-dots-animation"]` & spinner checks on `fiberTurn?.isSettled !== true` and `FINISHED_THINKING_LABEL_RE`.'] }, { version: "0.2.251", date: null, notes: ["**`DefaultThinkingIndicator` (`defaultThinkingIndicator`, New Plugin — Replace Holiday Snowflake Thinking Animation with Default Three-Dot Indicator & Cross-Plugin Thinking Parity)**:", '**Native React 19 `SnowflakeThinkingIndicator` Context Neutralizer (`syncSnowflakeThinkingContext`)**: Add `DefaultThinkingIndicator` (`enabledByDefault: true`, `tags: ["Messages", "Appearance"]`) neutralizing Neon Island\'s seasonal `SnowflakeThinkingIndicator` React Context via a reversible `Object.defineProperty` `_currentValue` / `_currentValue2` trap (immune to `Ar` React Compiler cache-miss re-renders), double-buffered `current` & `alternate` Provider fiber patching, `Ar` `memoCache` updates, and $O(\\text{depth})$ bottom-up `thinking-dots-animation` fiber walks across all Island roots (`chat`, `sidenav`, `top-bar`, `canvas`, `immersive`, `artifact`, `dialog`, `[data-lcp-region]`) so all 7 thinking indicator surfaces (`chat-turn-thinking`, `spark-thinking-steps-header`, `structured-thinking-card-toggle`, `subagents-status-row-thinking-indicator`, `spark-acknowledgement`, and `optimistic-steering-thinking`) mount Google\'s native `<Q>` Lottie three-dot indicator (`thinkingDots`), restoring the writable descriptor and lazy snowflake renderer immediately on disable without reload.', '**Zero-Frame Mid-Stream CSS Inverse Morph & High-Contrast Hardening (`DEFAULT_THINKING_INDICATOR_CSS`)**: Immediately morph any already-mounted `[data-testid="thinking-dots-animation"][data-thinking-variant="snowflake"]` instance into the exact `4/28` (`14.29%`) default `on-surface` (`--x13pcbat`) three-dot indicator (`scale: 0.7937` inverse of the `1.26×` snowflake orbit expansion, `18%` `aspect-ratio: 1 / 1` circular `currentColor` dots, `.xzttl6h.xzttl6h` & `forced-colors: active` `CanvasText` overrides, 3D tumble suppression, and hidden snowflake `<svg>` paths) with zero flicker.', '**Cross-Plugin Thinking Indicator Coverage (`Gemini Core`, `ResponseTimer`)**: Add `[data-testid="thinking-dots-animation"]`, `[data-testid="subagents-status-row-thinking-indicator"]`, and `[data-testid="spark-acknowledgement"]` (`PRE_ACK_DOTS`) recognition to `hasActiveThinkingOrToolCall()`, `SUBAGENT_SPINNER_SEL`, and `isProgressElement()` in `generationState.ts`, and strip inline `<style>` noise alongside `<svg>` in `ResponseTimer`\'s button-label fallback.'] }, { version: "0.2.250", date: null, notes: ["**Align Streaming Sidebar Row Menu to All 5 Native Neon Island Actions & Fix Delete Trash-Icon Color (`ChatListStatus`, `Gemini Core`)**:", '**Full 5-Item Native Action Parity (`Share`, `Pin`/`Unpin`, `Rename`, `Mark as unread`/`Mark as read`, `Delete`)**: Add real Relay-backed `Pin` / `Unpin` (`push_pin` / `unpin` in `Luminous Symbols`, optimistic `ClientConversation.pinned` update + authenticated `usePinConversationMutation` GraphQL execution with dynamic script-chunk hash discovery, error rollback, and native snackbar feedback) and `Mark as unread` / `Mark as read` (`mark_chat_unread` / `mark_chat_read` in `Google Symbols`, wired directly to Neon Island\'s live `setConversationUnread` hook on each row fiber\'s `memoCache` with `unreadMetadata.unreadTurnCount` store fallback); support inline rename (`onStartInlineRename`) when `renameMode === "inline"`; align English label `"Share"` / Simplified Chinese `"分享"` / Traditional Chinese `"共用"` and notebook glyph `"notebook"` (`20×20`) 1:1 with Neon Island `Sl`.', "**Delete Trash-Icon Red Color, `unreadTurnCount` Detection & Open-Menu Tooltip Guard**: Fix CSS cascade where `.ggpp-cls-native-item-icon { color: inherit !important }` overrode `.ggpp-cls-danger` so both Delete's trash icon and label render in `rgb(255, 76, 69)` (dark) / `rgb(217, 48, 37)` (light); suppress overlapping Base UI row tooltips while `.ggpp-cls-native-menu` (`z-index: 2147483647`) is open; and recognize `unreadMetadata.unreadTurnCount` across `ChatListStatus` and `Gemini Core` `generationState`."] }, { version: "0.2.249", date: null, notes: ["**1:1 Native Neon Island Appearance Parity for Streaming Sidebar Row 3-Dot Button & Popup Menu (`ChatListStatus`, `Menus`, `NoShareLink`)**:", "**24×24 Transparent-Background Circular 3-Dot Button (`.ggpp-cls-menu-btn`)**: Fix `[style*='--x-width'] > .ggpp-cls-menu-btn` stretching to the full `32px/36px` row height into a grey vertical oval pill; lock `.ggpp-cls-menu-btn` to exact `24×24` (`border-radius: 9999px`, centered via `left: 50%; top: 50%; transform: translate(-50%, -50%)`), remove non-native `10%` grey hover/expanded fill (`background: transparent !important`, `opacity: 0.89` on row hover -> `1` on button hover / `aria-expanded=\"true\"`), and render the native `20px` `Luminous Symbols` `more_vert` ligature (`wght 320, opsz 20, ROND 100`).", '**1:1 Native Base UI Conversation Menu (`.ggpp-cls-native-menu`) & Cross-Plugin Integration**: Replace `ui.menu()` (GG++ internal settings dropdown) with a native-spec `<div data-base-ui-portal><div role="menu" class="ggpp-cls-native-menu">` (`width: 240px`, `border-radius: 28px`, `padding: 8px`, `rgb(31, 31, 31)` dark / `rgb(255, 255, 255)` light, `0 0 20px rgba(0, 0, 0, 0.28)` shadow, `+4px` bottom offset, `37px` item height, `20px` item radius, `13px/21px` `Google Sans Flex` labels, `8%` neutral hover capsule, `rgb(255, 76, 69)` dark / `rgb(217, 48, 37)` light `Delete` icon & label, `20×20` `Luminous Symbols` / `Google Symbols` ligatures `share_2` / `edit` / `note_stack_add` / `check_box` / `delete`, and no spurious `Select` row during `clientIsPending` streaming); align `Menus`-injected Neon Island item icons (`Export…`) to `currentColor` instead of legacy `--mat-menu-item-icon-color`; and add `data-test-id="share-button"` + `NoShareLink` `.ggpp-cls-native-*` support so `NoShareLink` hides `Share conversation` at Frame 0.'] }, { version: "0.2.248", date: null, notes: ["**Fix Mid-Turn `ResponseTimer` Freezes, Composer-Input Resume/Re-Freeze, `1m` Badge Jitter & Cross-Plugin Fiber/Relay Stale State (`Gemini Core`, `ResponseTimer`, `MessageTimestamps`, `ChatListStatus`, `CompleteToast`, `ResponseNotification`, `SubagentPill`)**:", '**Neon Island `HANDED_OFF` / Dynamic `SparkThinkingSteps` Active Turn Tracking (`Gemini Core`)**: Keep `hasActiveThinkingOrToolCall()` active across background-task handoffs (`data-turn-status="pending" | "streaming"`, live `[data-testid="chat-turn-thinking"][role="status"]` dynamic step headers without `"Thinking..."`, `[data-testid="spark-thinking-steps"][data-progressive-mode]:not([data-progressive-mode="false"]):not([data-progressive-mode="off"])`, Turn Fiber `Xo` `isAwaitingTurnPunctualRefresh` / `deepResearchInProgress` / `isSettled === false`, and composer `agentBusy`) when Neon Island hides both Stop and Send buttons (`Za = null`), without letting `ISLAND_MAX_ACTIVE_TURN_AGE_MS` suppress live DOM status on >60-minute turns; block `hasLiveSteerOrPendingContinuation()` from reviving `isGenerating()` when typing in the composer on `stopped` / `failed` / `settled` turns; add `aria-disabled` / `aria-busy` / `data-state` / `data-turn-status` / `data-progressive-mode` / `role` to `mo` `attributeFilter`; and preserve `startedAt` across unsettled mid-turn pauses (`lastUnsettledFinishByConv` with `lastRespEl` isolation and `/app` -> `/app/<id>` promotion).', "**Eliminate `1m` Timer Jump, Premature `17:54 - 17:58` End-Timestamp Persistence & `/app` Promotion Drops (`ResponseTimer`, `MessageTimestamps`)**: Immediately re-attach `active.badge` without `650ms` throttle when React reconciles `spark-thinking-steps-header`, purge stale partial `durations[k]` and `dataset.ggppDurationMs` on same-turn resume, protect authoritative live-measured finalized timer durations from rounded timestamp overwrites, and migrate `lastFinishedByConv` / `pendingCompletedByConv` / `unstampedEndByConv` on `/app` -> `/app/<id>` promotion; cancel `MessageTimestamps` `300ms` delayed `applyEnd` on resume/send/route switch, skip `stampEnd` on `pending`/`streaming` tails, and purge premature `endStamps[k]` + `inflightModelEndKey` whenever an unsettled turn resumes.", '**Eliminate React 18/19 Double-Buffered Stale Fiber Caches & Collapsed-Sidebar Relay Blind Spots (`Gemini Core`, `ChatListStatus`, `CompleteToast`, `ResponseNotification`, `ResponseTimer`, `SubagentPill`)**: Remove direct Fiber-object caching in `readIslandComposerAgentBusy` and replace `draftHostFiberCache` with depth-windowed live-fiber lookup (`draftHostDepthCache`) so React `current <-> alternate` commits never read stale `agentBusy` or draft route keys; seed `cachedSidebarRelayEnv` from `[data-test-id="model-response"]` / `[data-chat-island-root]` / `[data-chat-composer-dock]` when the sidebar is collapsed and share it with `ChatListStatus.readRelayConversationStateById` / `rowStillSpinning`, `CompleteToast`, `ResponseNotification`, and `ResponseTimer` (`rowShowsGeneratingActivity`); and treat `data-turn-status="settled" | "failed" | "cancelled" | "stopped"` scopes without `chat-response-action-bar` as finalized in `SubagentPill`.'] }, { version: "0.2.247", date: null, notes: ["**Fix Premature/False `CompleteToast` Popups on Chat Switch & Eliminate Sidebar/Xray Main-Thread Freezes (`Gemini Core`, `netHook`, `CompleteToast`, `ResponseNotification`, `ChatListStatus`, `BetterSidebar`)**:", "**Neon Island WebChannel & Relay `clientIsPending` Background Completion Accuracy**: Filtered WebChannel `executeGraphqlStream?VER=8` transport control frames (`headers=`, `initialRequest`, `graphqlSubscriptionChatTransportSubscription`, `USER_INITIATED_DISCONNECT`, `gsessionid=`), treated XHR `abort`/`status === 0` as stream errors rather than completions, restricted `net:chunk` emissions strictly to reply streams (ignoring read-only `executeQuery` fetches), and added cross-world/Xray $O(1)$ Relay Store `clientIsPending` / `CLIENT_CONVERSATION_STATE_RUNNING` status checks (`readRelayConversationState`, `rowShowsGeneratingActivity`) across `leave()`, `checkAway()`, `CompleteToast`, and `ResponseNotification` so switching chats never pops premature or idle completion toasts while genuine background completions notify reliably.", '**Eliminate Global `:has()` Style Recalc Storms, Cross-Plugin Observer Ping-Pong & Repeated Xray Fiber Walks**: Replaced quadruple-chained sidebar `:is(div, li):not(:has(...)):has(...):not(:has(input, textarea, [contenteditable]))` CSS selectors in `ChatListStatus` with flat row/editing attribute selectors, prioritized $O(1)$ `readRelayConversationStateById` hash lookups and zero-reflow idle-row short-circuiting in `paint()`, capped fiber discovery depth with `draftHostFiberCache` memoization, ignored Neon Island\'s idle hidden `<input type="file">` attribute churn in global `MutationObserver`s, and isolated `ChatListStatus` / `BetterSidebar` own-node mutations.'] }, { version: "0.2.246", date: null, notes: ["**Post-Send Draft Resurrection Fix**: Purged Neon Island's dual in-memory draft caches (`Rr.draftsCache` + `useDraftPersistence` `ge.current` Map, `K.current` Set, and deferred `toolMentions` ref) alongside `gemini_chat_drafts_*` localStorage (`StorageEvent` invalidation, `selectedFiles` + `toolMentions` support); resolved React 19 `f.ref.current`, Firefox/Zen Browser `wrappedJSObject` Xray targets, and isolated-sandbox `unsafeWindow.document` fibers; called `notifyUserInput()` before `clearDraftText()`; fenced post-send blur/clear timers across route switches; and synced post-send draft caches in `AutoConnectors`, `CustomInstructions`, and `BetterQueue` (including `/app` -> `/app/<id>` promotion) without resetting `PreferTask` or other chats' unsent drafts."] }, { version: "0.2.245", date: null, notes: ['**Fix Sidebar Spinning Conversation Rows Showing `"In progress"` Tooltip Instead of 3-Dot Actions Button or Ignoring Hover Completely (`ChatListStatus`, `Gemini Core`)**:', '**Fallback 3-Dot Actions Menu Button While Streaming (`clientIsPending: true`)**: Neon Island\'s sidebar row controller (`useConversationItemRowController`) empties `allowedActions` and completely unmounts `<button data-test-id="actions-menu-button">` whenever `clientIsPending === true` during an active turn — causing `CLIENT_CONVERSATION_STATE_RUNNING` rows to keep `dotHidden: false` and pop up Base UI\'s `"In progress"` tooltip on hover without a 3-dot button, and causing `clientIsPending` rows whose `conversationState` hasn\'t flipped to `RUNNING` yet (showing `.ggpp-cls[data-s="live"]` with `pointer-events: none`) to have zero reaction on hover. `ChatListStatus` now mounts a native-aligned `.ggpp-cls-menu-btn` (`24×24`, `16px` trailing centerline, auto-yielding once Neon Island remounts `actions-menu-button`) wired directly to Neon Island\'s live `ConversationActionDialogsHost` React context (`openShareDialog`, `openRenameDialog`, `openNotebookDialog`, `openDeleteDialog`) and bulk selection (`Select`).', "**Hover Swap, Base UI Badge Tooltip Dismissal & Collapsed-Rail CSS Hardening**: Remove `:not([data-pending='true'])` from sidebar hover-reveal selectors; hide all overlapping `[style*='--x-width'] > :not(button):not(:has(button))` right-slot badges/spinners/dots (`opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;`, while preserving pinned chats' separate left-side status badge) and dismiss any open `aria-describedby` / `badgeLabel` Base UI badge tooltip when hovering a row with a 3-dot button; enable `pointer-events: auto` on `.ggpp-cls` only on uncommitted optimistic rows that have no conversation ID or 3-dot button yet so `\"Replying…\"` still shows; add `!important` to `.hovered-trailing-content` hover reveal; and drop broad `[data-sidenav-island-root] > *` / `bard-sidenav > *` wildcards from collapsed-rail rules.", "**Hover-Concealed Native Spinner Stability, `SEL.sidenav` `[data-test-id='side-nav']` & React 19 `firstContext` Relay Discovery**: Keep `isShownStatus()` and `rowShowsNativeSpinner()` stable when a mounted native `[style*='--x-width']` spinner is temporarily concealed (`opacity: 0` / `visibility: hidden`) by row hover (preventing 500ms `paint()` duplicate `.ggpp-cls` injection or false away-completion triggers), add `[data-test-id='side-nav']` and `[data-testid='side-nav']` to `SEL.sidenav` so `ChatListStatus` and `BetterSidebar` `MutationObserver`s attach on current Neon Island DOM, and read `cur.dependencies.firstContext` in `readIslandRowRelayState()` for React 19 Relay environment resolution."] }, { version: "0.2.244", date: null, notes: ["**Comprehensive Analogous Composer, Inline-Edit, Persisted Attachment Draft, Native Quote & `data-test-id`/`data-testid` Hardening (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `InputHistory`, `ResponseTimer`, `MessageTimestamps`, `AutoRetry`, `ThinkingPanel`, `RecentTopics`, `ChatBar`)**:", '**Inline Turn-Edit Send Isolation (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `InputHistory`, `ResponseTimer`, `MessageTimestamps`)**: Export `isMainComposerSendButton()` (and `NON_MAIN_COMPOSER_ANCESTOR_SEL`) excluding inline turn-edit containers (`[data-testid="user-prompt-bubble"]`, `.user-query-container`, `.query-edit-container`, `[data-chat-scrollport]`, `user-query`, `[data-ggpp-silent-mask]`) across every `click` and `pointerdown`/`mousedown`/`touchstart` Send listener — preventing inline turn-edit Save/Update clicks from hijacking, rewriting, queueing, or wiping the main bottom composer\'s text or staged attachments.', '**Persisted Attachment Draft Purge, React Fiber `uploadsPending` / `isPendingUploadSubmit` & Native Quote Post-Send Recovery (`Gemini Core`, `QuoteHelper`)**: Purge stale `attachments` entries in `gemini_chat_drafts_*` when `clearAttachments: true` (preventing already-sent images from resurrecting on chat switch or reload); read live Neon Island React Fiber `uploadsPending` and `isPendingUploadSubmit` flags alongside DOM progress spinners in `composerHasPendingAttachmentUpload()` and fall back to `onPillExpandedChange(false)` for `collapsePill`; broaden `composerHasQuoteBanner()` and add `>=2200ms` post-send native quote banner cleanup (`clearComposerNativeQuote()`) in `scheduleBlurWhenComposerClears()`; and support `[role="button"]` close controls plus `清除`/`清空`/`舍弃`/`捨棄` & `引导`/`引導` (`Steer`) labels.', '**Attachment-Safe `{ skipPaste: true }` in `InputHistory` & `BetterQueue` Rollbacks + `data-testid`/`data-test-id` Full Symmetry**: Pass `{ skipPaste: true }` in `InputHistory` (`ArrowUp`/`ArrowDown`/`Esc`) whenever attachments are staged and clear queued files before restoring drafts on `BetterQueue` rollback (plus `touchstart` & `ggppRewriting` guards); add `"unsafeWindow"` to `userscript.json` `grants`; and pair `data-testid` / `data-test-id` across `Gemini Core` `SEL`, `generationState`, `AutoRetry`, `ThinkingPanel`, `RecentTopics`, and `ChatBar`.'] }, { version: "0.2.243", date: null, notes: ["**Fix Post-Send Images Stuck in Composer & Cross-Plugin Deferred Attachment Upload / Reset Hardening (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons`, `AutoRetry`)**:", '**`Gemini Core` (Deferred Upload `snapshotToken` Preservation, `resetAfterSend` + Neon Island `<li>` Sibling Remove-Button Recovery & Expanded Attachment Detection)**: Fix `scheduleBlurWhenComposerClears()` prematurely running `setEditorElementText(ed, "")` at `540ms–1100ms` while an attachment send is awaiting Neon Island\'s `"deferred-no-cooldown"` upload callback — which previously incremented Lexical\'s `getSendSnapshotToken()` and caused Neon Island\'s deferred `resetAfterSend()` to abort clearing `attachmentState`, leaving `<div data-test-id="attachment-tile">` / `<div data-testid="attachment-tile">` permanently stuck in `[data-chat-composer-dock]`; add `composerHasPendingAttachmentUpload()` and `clearComposerStagedAttachments()` (invoking `ref.current.resetAfterSend()` when reachable via `wrappedJSObject` / main world and falling back to Neon Island\'s `<li>` sibling `<button aria-label="移除/Remove ...">close</button>` plus `<input type="file">` reset, retrying at `3100ms` if needed and never blurring unaccepted failed sends); and expand `composerHasStagedAttachments()` to cover `[data-test-id="attachment-tile"]`, `[data-testid="attachment-tile"]`, and Drive/Photos `googleusercontent.com` preview thumbnails while strictly excluding `[data-ggpp-silent-mask]` and GG++ own nodes.', '**`AutoConnectors` & `CustomInstructions` (No Synthetic `ClipboardEvent("paste")` or Duplicate `Enter` During Attachment Sends, `8s` Upload Wait, Newly-Pasted Image Protection & `window`-Capture Speculative Pointer Guard)**: Force `{ skipPaste: true }` when rewriting text alongside staged attachments so synthetic `ClipboardEvent("paste")` never collides with Gemini\'s paste/attachment pipeline; wait up to `8000ms` for deferred image uploads to commit, skip synthetic `Enter` retry when `clicked && hadAttachmentsBefore` (preventing Neon Island\'s upload-guard abort `$p()`), guard rollback against `composerHasPendingAttachmentUpload()`, sweep surviving sent attachment tiles via `clearComposerStagedAttachments()` while latching `attachmentsClearedOnce` and incrementing `userInputSeq` on `paste` / `drop` / `<input type="file"> change` so `+240ms` / `+680ms` timers never wipe a newly pasted next-message image, move `pointerdown` / `mousedown` / `touchstart` speculative send-pointer suppression to `window` capture (including `inFlight`), and bring `CustomInstructions` to full send-pipeline parity with `AutoConnectors`.', '**`BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons` & `AutoRetry` (Cross-Plugin Attachment Lifecycle Parity)**: Unify `BetterQueue`\'s attachment detection and removal on `composerHasStagedAttachments()` / `clearComposerStagedAttachments()` (supporting Neon Island `<li>` sibling remove buttons on manual click, enqueue clear, and post-send draft-restore guards, and blocking duplicate synthetic `Enter` during queued attachment sends); block `EditMentions` and `AutoConnectConnector` silent `@` composer probes whenever an attachment is staged with empty text; and recognize image-only / attachment-only drafts across `PreferTask` (never clicking `Chat | Task` while an image is staged), `ChatStateFavicons` (`"ready"` draft state on `paste` / `drop` / `change`), and `AutoRetry` (never clicking Retry over a staged attachment).'] }, { version: "0.2.242", date: null, notes: ["**Fix `AutoConnectors` Picker Downward Scrolling, Row Flex-Shrink Collapse & Full Relay Connector Discovery (`AutoConnectors`, `AutoConnectConnector`, `EditMentions`, `UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`)**:", "**`UI` & `AutoConnectors` (`flex-shrink: 0` `40px` Row Height Preservation, `.ggpp-ac-list` Scroll Container & Touch `pan-y` Unlock)**: Fix `.ggpp-menu-item` (`all: unset`) missing `flex-shrink: 0` and `min-height: 40px` — which previously caused Flexbox to crush 10+ `.ggpp-ac-option-row` items down to `22.4px` inside `260px` (`scrollHeight === clientHeight === 260`, leaving `scrollTop` stuck at `0` with zero downward scrolling); introduce `.ggpp-ac-list` (`max-height: min(320px, calc(100vh - 240px))`, `min-height: 0`, `overflow-y: auto`, `overscroll-behavior: contain`, and always-visible subtle scrollbar thumb); move `touch-action: none` from `.ggpp-ac-option-row` (`touch-action: pan-y`) onto `.ggpp-ac-drag-handle` (and scope touch pointer-drag initiation to the grip handle) so mouse wheel, trackpad, and touch vertical scrolling all work smoothly.", '**`AutoConnectors`, `AutoConnectConnector` & `EditMentions` (Full Relay Store `enabledTools` Discovery & Non-Destructive `@` Popup Merge)**: Add `extractEnabledConnectorsFromRelayStore()` reading `assistant_lamda_GetMentionableToolsResponse.enabledTools` (and `logoUri` / `logoUriDarkMode`) across both `CONNECTED_APPS_SURFACE_MAIN_CHAT` and `CONNECTED_APPS_SURFACE_REMY` while strictly excluding `disabledTools`, so all installed connectors beyond Gemini `#at-mentions-v2-panel`\'s 6-item `"Type to search for more"` DOM cap appear immediately; mark `#at-mentions-v2-panel` / search-hint popups as `isTruncatedPopup: true` so opening an unfiltered `@` popup merges rather than destructively wiping previously discovered connectors.', "**Cross-Plugin Scroll Hardening (`UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`, `EditMentions`)**: Add `flex: 1 1 auto; min-height: 0; overscroll-behavior: contain` to `.ggpp-modal-body`, `min-height: 0` to `.ggpp-pane`, `flex-shrink: 0` to `.ggpp-em-row`, `overscroll-behavior: contain` across `.ggpp-menu`, `.ggpp-native-flyout`, `.ggpp-pane-body`, `.ggpp-bm-revealed-group`, and `.ggpp-bm-lib-grid`, and bounded `overflow-y: auto` scrolling to `CustomInstructions`'s preset chooser modal."] }, { version: "0.2.241", date: null, notes: ["**Fix Multi-Navigation `PreferTask` Auto-Selection Failure & Cross-Plugin SPA Transition / Silent `@` Probe Races (`PreferTask`, `Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, `BetterModeSelect`)**:", '**`PreferTask` (Delayed React 19 Turn Unmount Survival, Dynamic `[role="tablist"]` Re-Observation, Silent `@` Probe / Outgoing Draft Immunity & All New-Chat Entry Paths)**: Stop prematurely locking `sessionSettled = true` and disconnecting `scopedMo` when outgoing conversation turns remain mounted for `>320ms` during React 19 `startTransition` (`/app/<id>` → `/app`), settling on `hasTurns` only after zero-state toggle interaction in the current session (`firstToggleSeenAt > 0 || autoClicksInSession > 0`) and extending session boot ticks (`120ms, 320ms, 700ms, 1400ms` / `8s` watch ceiling); watch dynamic `[role="tablist"]` and `[jslog^="370080;"]` nodes alongside persistent `[data-chat-island-root]` shells and auto-reopen sessions when a previous `settledToggleEl` unmounts without user override; defer during `data-ggpp-silent-composer` / `data-ggpp-rewriting` `@` mention probes and pause non-destructively on outgoing route drafts unless the user actively typed/pasted in the current home session; support `Cmd+Shift+O` / `Ctrl+Shift+O`, fix `.ggpp-sb-plus` (`BetterSidebar` `+`), accept programmatic `gemini:new-chat` resets, and decouple `pointerdown` override detection from `click` New Chat triggers.', '**`Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer` & `BetterModeSelect`**: Subscribe to Chromium Navigation API `currententrychange` alongside `history.pushState`/`replaceState`, emit `gemini:new-chat` across same-URL `/app` clicks, `Cmd+Shift+O` / `Ctrl+Shift+O`, and `gemini.navigate(gemini.newChatUrl())` (clicking `new-chat-button` even with 0 turns), and fast-exclude outer layout `[role="region"]` shells (`bard-sidenav`, `[data-chat-container]`, `[data-chat-island-root]`, `[lcpregion]`) in `SEL.userQuery`; guard `ChatStateFavicons` draft detection and `AutoRetry` against `data-ggpp-silent-composer` `@` probes; and add `[role="tablist"]` watching plus post-route settle ticks + `gemini:new-chat` re-sync across `CustomGreeting`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, and `BetterModeSelect`.'] }, { version: "0.2.240", date: null, notes: ["**Fix Base UI `Chat | Task` Switcher Collapse & Cross-Plugin Attribute Selector Collisions (`SlimScrollbar`, `Cleaner`, `ChatListStatus`, `Settings`)**:", '**`SlimScrollbar` (`[data-orientation]` Base UI `Tabs` Collision Fix & StyleX `scrollbar-width: none` Preservation)**: Remove the broad `[data-orientation="horizontal"]:has(> [data-orientation="horizontal"])` and `[data-orientation="vertical"]:has(> [data-orientation="vertical"])` fallback selectors that collided with Base UI oriented primitives (`<Tabs.Root data-orientation="horizontal"> > <Tabs.List role="tablist" data-orientation="horizontal">`, collapsing Neon Island\'s `Chat | Task` segmented pill into an `8px` / `3px` strip), replacing them with strict `<ScrollArea.Scrollbar>` selectors (`[data-id$="-scrollbar"]`, `[role="scrollbar"]`, and `.base-ui-disable-scrollbar ~ [data-orientation="..."]:not([role]):not([data-activation-direction]):has(> [data-orientation="..."]:not([role]):only-child:empty)`) and `:not([role]):empty` thumb guards; remove the blanket `scrollbar-width: auto !important` override so Gemini Neon Island\'s StyleX `scrollbar-width: none` containers without `.base-ui-disable-scrollbar` never sprout unwanted native scrollbars.', '**`Cleaner`, `ChatListStatus` & `Settings` (Cross-Plugin Attribute & Zero-State Selector Hardening)**: Protect `chat-spark-toggle`, `[role="tablist"]`, and `[role="tab"]` inside `Cleaner`\'s `SAFE_CONTAINER_GUARD` and `PROTECTED_DESCENDANT_SEL` on the home zero-state screen; scope `ChatListStatus`\'s `[data-collapsed="true"]` action-menu and badge suppression rules strictly to sidenav roots so non-sidenav `[data-collapsed="true"]` cards/accordions in chat never hide menu buttons; and scope `settings.css` and `SlimScrollbar` collapsed-rail `:has([data-collapsed="true"])` checks to direct/sidenav-root collapsed attributes so collapsed folders inside an expanded sidebar never trigger collapsed-rail rules.'] }, { version: "0.2.239", date: null, notes: ["**Hide Built-In Google Recommended Apps & Persistent Connector Dismissal (`AutoConnectors`, `ConnectorIcons`, `BetterMentions`)**:", '**`AutoConnectors` (`hideRecommended` Default-On Filter, Inline Modal Toggle & Persistent `hiddenCatalog`)**: Hide built-in 1P Google Workspace and Gemini recommended apps (`@Google Chat`, `@Google Slides`, `@Google Docs`, `@Google Sheets`, `@Google Drive`, `@Gmail`, `@Gemini Notebook`, `@Verify AI`, etc. across EN / `zh-CN` / `zh-TW`) at the top of the `"Auto connectors for this chat"` picker by default (`hideRecommended: true`, `liveSettings: true`), while keeping any currently selected or manually added connector visible; add a one-click inline footer toggle (`Show Google (N)` ↔ `Hide Google` / `显示推荐 (N)` ↔ `隐藏推荐` / `顯示推薦 (N)` ↔ `隱藏推薦`) synced directly with `ctx.setSetting("hideRecommended", ...)`; persist per-row `×` dismissals in `hiddenCatalog` (with one-click `Restore (N)` / `恢复 (N)` and auto-unhide on manual `Add`) so `discoverNow()` never resurrects dismissed items; and read live `BetterMentionsApi.getState().hidden` before `fallbackMentionState`.', "**`ConnectorIcons` & `BetterMentions` (Exact 1P Classifier, Crisp `Google Chat` / `Gemini Notebook` / `Verify AI` Icons & Optional `@` Popup Filter)**: Export `BUILTIN_GOOGLE_RECOMMENDED_NAMES` and `isRecommendedGoogleConnector()` using exact branded-name matching so custom 3P MCP connectors (e.g. `Webcodex`, `Mini Rdc`, `Ego(lite) MCP`, `Google Cloud MCP`, `Chat MCP`) are never falsely matched; add crisp vector icons and `zh-TW` aliases for `Google Chat`, `Google Meet`, `Google Forms`, `Google Contacts`, `Gemini Notebook`, and `Verify AI`; and add opt-in `BetterMentions.hideRecommended` (`default: false`, auto-revealed when searching or via the popup hidden bar)."] }, { version: "0.2.238", date: null, notes: ["**Cross-Plugin Scrollbar, Connector Chip & Sidebar Blind-Spot Sweep (`SlimScrollbar`, `ThinkingPanel`, `ConnectorIcons`, `CustomInstructions`, `Gemini Core`, `RecentTopics`, `BetterSidebar`, `ChatListStatus`, `CompleteToast`, `NativeFlyout`)**:", "**`SlimScrollbar` & `ThinkingPanel` (`#ggpp-layer` Panel Parity, Chromium 121+ `scrollbar-width` Unblocking, Base UI Sibling `autoHide` & Thumb Right-Alignment)**: Remove `:not(#ggpp-layer)` exclusion so GG++'s own scrollable modals, Settings grids, CSS editors, flyouts, and connector pickers share the sleek `3px` scrollbar alongside Gemini surfaces (while keeping `.ggpp-cats`, `.ggpp-ct-stack`, `.ggpp-rt-panel`, `.uspp-tabs`, `.base-ui-disable-scrollbar`, and `.gds-sidenav-list` hidden); include `html` root scrollbars in `\"all\"` scope; gate `ThinkingPanel`'s `scrollbar-width: thin` behind `@supports not selector(::-webkit-scrollbar)` and force `scrollbar-width: auto !important` under `@supports selector(::-webkit-scrollbar)` so Chromium 121+ never disables `::-webkit-scrollbar`; right-align Base UI thumbs via `margin-inline-start: auto; align-self: flex-end` across block and flex tracks; and fix `autoHide` reveal on Base UI sibling `<ScrollArea>` viewports, portals, dialogs, and active drags.", '**`ConnectorIcons`, `CustomInstructions`, `Gemini Core` & `RecentTopics` (Uniform Coalesced Gap, Lexical Chip Preservation & Mention Text Parity)**: Remove the extra space glyph from `[data-ggpp-ci-row="cont"]::after` (`content: ""`) and align compact `.ggpp-ci-chip-enhanced` / `.ggpp-ci-badge` `padding: 2px 4px; border-radius: 6px` so coalesced split-`<p>` connector rows have uniform `4px` icon-to-icon rhythm; preserve real Lexical `@Connector` chips via `bindLexicalConnectors()` when `CustomInstructions` applies a preset without active `AutoConnectors`; and preserve `.ggpp-ci-chip-enhanced` / `.ggpp-ci-chip-native` in `Gemini Core` fallback `messageText()` and `RecentTopics` user-message previews.', '**`BetterSidebar`, `ChatListStatus`, `CompleteToast` & `NativeFlyout`**: Guard `BetterSidebar` bulk-select `.ggpp-sb-check` against overlapping inline rename inputs, disable pointer events on hidden `opacity: 0` `.ggpp-sb-plus` buttons, and add `[data-collapsed="true"]` collapsed-rail parity; hide nested `.ggpp-cls` badges on row hover/focus/open-menu and suppress `.ggpp-cls` + inflated link padding on collapsed `52px` rails in `ChatListStatus`; pin `CompleteToast`\'s `"Dismiss all"` / `"全部关闭"` bar with `position: sticky; top: 0` + `overscroll-behavior: contain`; and add `.ggpp-rt-panel::-webkit-scrollbar { display: none }` + `NativeFlyout` `.mat-mdc-menu-item-text` ellipsis truncation.'] }, { version: "0.2.237", date: null, notes: ["**New `SlimScrollbar` Plugin & Default Standalone Connector Icon Row (`SlimScrollbar`, `ConnectorIcons`, `AutoConnectors`)**:", '**`SlimScrollbar` (New Plugin — Sleek `3px` Thin Sidebar & Page Scrollbars)**: Add `SlimScrollbar` (`enabledByDefault: true`, `liveSettings: true`, `tags: ["Appearance", "Navigation"]`) slimming both Neon Island\'s Base UI custom `<ScrollArea.Scrollbar>` (`12px` track / `8px` solid thumb → `3px` low-contrast Material 3 pill expanding to `4px` on hover inside an `8px` transparent drag hit-zone) and Gemini\'s `12px` native `::-webkit-scrollbar` bars (`2px–8px` thickness slider, `"All Gemini scrollbars"` / `"Left sidebar only"` scope selector, and `"Subtle until hover"` auto-fade toggle), while preserving intentionally hidden scrollbars (`.base-ui-disable-scrollbar`, `.gds-sidenav-list`, `#ggpp-layer`) and suppressing scrollbars on the collapsed `52px` sidebar rail.', '**`ConnectorIcons` (`standaloneRow` Default-On Setting & React 19-Safe `.ggpp-ci-row-break`)**: Add `standaloneRow` (`"Standalone connector icon row"`, `default: true`) and inject a reversible empty `<span class="ggpp-ci-row-break" data-ggpp-ci-row-break="1" data-ggpp-own="1" aria-hidden="true">` (`::before { content: "\\A"; white-space: pre; }` under `html.ggpp-ci-standalone-row`, with `-0.26em` leading-space compensation under `white-space: pre-wrap`) right after the last leading connector chip/badge whenever prose follows on the same line (covering both single-`<p>` inline prompts like `@Webcodex @Ego(lite) MCP 观察结果:...` and coalesced 2+1 paragraphs), while preserving shrink-to-fit bubble width, skipping connector-only or already-broken paragraphs (zero double blank lines), keeping mid-sentence mentions inline, and staying completely invisible to `toMarkdown()`, `readableText()`, `RecentTopics`, and clipboard copy.', "**`AutoConnectors` (Consistent Newline After Leading `@Connector` Header)**: Always emit `\\n` between the coalesced leading `@Connector` header row and message body across `formatMessageWithConnectors()` and `bindLexicalConnectors()` (including `BetterQueue` sends and already-present leading `@Connector` prefixes) and verify paragraph/newline separation in `hasBodyAppended()`."] }, { version: "0.2.236", date: null, notes: ["**Multi-Connector Bubble Row Coalescing, Top-Aligned Chip Rebinding & Shared Tool-ID Alias Isolation (`AutoConnectors`, `ConnectorIcons`, `CustomInstructions`)**:", "**`AutoConnectors` & `CustomInstructions` (Single-Row Leading `@Connector` Coalescing & Top-Aligned Lexical Chip Rebinding)**: Add boundary-safe `splitLeadingConnectorMentions()` (with CJK adjacency, `.domain` exclusion, and parenthesized name safety for connectors like `@Ego(lite) MCP`) so `formatMessageWithConnectors()` and `CustomInstructions.apply()` coalesce all prepended auto-connectors and manually entered leading `@Connector` mentions onto Line 1 instead of inserting `\\n` after the auto-connector prefix and stranding the 3rd connector icon on Line 2; update `bindLexicalConnectors()` so prompts that already start with composer mention chips rebind `[...missing, ...leadingMentions]` in order at the top of the Lexical editor before user prose (and keep `.ggpp-ac-hover-preview` `width: max-content` so right-edge hover previews never shrink-wrap into 2-icon rows).", '**`ConnectorIcons` (React 19-Safe Historical Bubble Row Coalescing, Compact Metric Alignment & Shared `toolId` Label Precedence)**: Add `coalesceSplitConnectorRowsIn()` / `clearCoalescedConnectorRowsIn()` using reversible `data-ggpp-ci-row="cont" | "join"` and `data-ggpp-ci-br-collapse="1"` attributes (without reparenting React 19 DOM nodes) so historical or manually newline-split multi-connector rows inside `[data-testid="user-prompt-content"]` and `.query-text` flow seamlessly on a single horizontal row up to the bubble `max-width`; unify `html.ggpp-ci-compact` inline margins and `-0.2em` baseline alignment between `.ggpp-ci-badge` and `.ggpp-ci-chip-enhanced`; and prioritize distinct human-readable chip labels over shared `toolAliases[toolId]` entries so multiple MCP connectors sharing a generic `data-mention-tool-name` never overwrite one another\'s icon or `@tooltip`.'] }, { version: "0.2.235", date: null, notes: ["**RecentTopics Switcher Status Icons & Clean Previews, Hover 3-Dot Action Reveal, Fallback Thumbs-Down Bar, Persistent Multi-Toast Stack & Compact Sidebar Footer (`RecentTopics`, `ChatListStatus`, `ResponseModel`, `ResponseMenuCleaner`, `MessageStars`, `CompleteToast`, `ResponseNotification`, `Settings`, `Gemini Core`)**:", "**`RecentTopics` & `Gemini Core` (Real Reply Status Graphics & Ligature-Free Previews)**: Replace the static palette-colored `.ggpp-rt-dot` circle on `Ctrl + \\`` switcher cards with `.ggpp-rt-status` rendering the conversation's real reply state (`live` animated SVG spinner ring, `flag` high-contrast coral/red waiting-for-input flag SVG, `error` exclamation-circle SVG, `done` unread blue dot, and hidden on `idle`), updating cards live in-place while the switcher is open; strip leaked Material/Lumi icon ligatures (`keyboardarrowdown`, `expand_more`, `build`), thinking headers, and `.ggpp-response-timer` tokens (`3.9s`) in `readableText()`, `extractCleanMessagePreview()`, and `sanitizeTopicPreviewText()`, auto-healing previously saved `recentTopics:recent` preview strings on startup and open.", '**`ChatListStatus` & `MessageStars` (Hover 3-Dot & Prompt Action Bar Reveal + Relay `getResolvedStatus` Service)**: Add CSS `:hover` / `:focus-within` / `[aria-expanded="true"]` reveal rules for sidebar `actions-menu-button` (`⋮`) across conversation rows and shared Neon Island Gem/Notebook/Project nav rows (solving missing 3-dot menus when rows mount, re-order, or virtualize under a stationary pointer where React `onMouseEnter` never fires), while guarding collapsed `52px` rail mode, `.ggpp-sb-check`-safe inline rename inputs, sibling `[aria-hidden="true"]` pin/badge overlap, and `[data-ggpp-cls-live="1"]` title substring collisions; reveal `[data-testid="user-turn-actions"]` on user-prompt hover/focus; and expose `chatListStatus.getResolvedStatus(id)` backed by React 19 `memoizedState` Relay hooks, O(1) Relay Store lookups for virtualized rows, and cached `seenFlags`.', "**`ResponseModel` & `ResponseMenuCleaner` (Fallback `倒赞` Thumbs-Down & Optional Thumbs-Up Controls + Strict Negative Dislike Guards)**: Add native-styled `32×32` Luminous Symbols Thumbs Down (`.ggpp-fallback-dislike-btn`, always visible inline) and Thumbs Up (`.ggpp-fallback-like-btn`, dynamically coordinated with `ResponseMenuCleaner.likeAction`) controls with mutually-exclusive filled active state before `.ggpp-fallback-copy-btn` in `.ggpp-fallback-action-bar` when Gemini suppresses `<ChatResponseActionBar />` on settled Task/Subagent turns; harden `LIKE_BUTTON_SEL` and `isLikeButton()` with explicit negative guards against `thumb_down`, `bad_response`, `dislike`, `不喜欢`, `回应不好`, and `有待加強`.", '**`CompleteToast`, `ResponseNotification` & `Settings` Sidebar Footer Compaction**: Enable persistent `CompleteToast` notifications by default (`keepUntilDismissed: true`) with non-evicting multi-chat `.ggpp-ct-stack` stacking (plus `"Dismiss all"` / `"全部关闭"` when `>= 2` cards stack, live `settings:completeToast` timer disarming, normalized `/app/<hexId>` navigation without `c_` prefixes, ligature-sanitized previews, and close-only-on-manual-`×`-or-route-jump semantics) alongside opt-in `ResponseNotification.requireInteraction`; reclaim `16px+` of dead vertical whitespace above the expanded Neon Island sidebar footer (`<nav>` `padding-bottom: 0`, `--lumi-scroll-scrim-size: 8px`, footer `padding: 2px 6px 6px`, and `36×36px` `.ggpp-sidenav-settings` matching native `settings-and-help-button`) while preserving collapsed `52px` rail stacking.'] }, { version: "0.2.234", date: null, notes: ["**Neon Island Menu Geometry, Model Attribution, Sidenav & Tooltip Blind-Spot Sweep (`Menus`, `ResponseModel`, `MessageStars`, `BetterSidebar`, `StreamerMode`, `UI`, `SettingsMenuCleaner`, `Settings`)**:", "**`Menus` & `NativeFlyout` (Exact `36–37px` Row Height, `20px` Leading SVG & Zero Double Icon Gap)**: Reduce `.ggpp-native-inner-row` from `min-height: 36px; gap: 12px` to `min-height: 20px; gap: 8px` (preserving `36px` on standalone `.ggpp-native-item.ggpp-native-inner-row`) and resize fallback leading SVGs from `18px` to `20px` so injected Neon Island Base UI rows (`GG++`, `Switch account`, `Export…`) match native `36–37px` row height and `8px` icon-to-label spacing instead of inflating to `52px`; zero out redundant `margin-inline-end: 12px` inside `#ggpp-layer .ggpp-native-flyout .ggpp-native-inner-row` (eliminating the `24px` double icon gap), add `8px` horizontal pill inset on Island flyout `.mat-mdc-menu-content:has(.ggpp-native-inner-row)`, honor `[data-highlighted]` inside flyout items, and cap oversized root-panel radii (`28px` → `20px`) on compact nested flyouts.", '**`ResponseModel` (`Flash-Lite` Proto-Default `Standard` Suppression & Cross-Category Localized Thinking Fallback)**: Suppress Gemini\'s bogus proto-default `THINKING_LEVEL_STANDARD` (`1`) on non-thinking `MODE_CATEGORY_FLASH_LITE` (`Auto` / `3.5 Flash-Lite`) across GraphQL parsing, Neon Island Relay extraction, `resolveModelLabel()`, `recordModelCapture()`, and startup `localStorage` cache hydration (auto-healing previously cached `"3.5 Flash-Lite · Standard"` entries to `"3.5 Flash-Lite"`); add cross-category localized thinking-level fallback in `resolveRelayThinkingTitle()` when `resolvedModeCategory` is omitted on historical turns (rendering localized `"4 Hydrogen · 低"` instead of English `"4 Hydrogen · Standard"`).', "**`MessageStars` (Sub-`100ms` Top-Bar Star Mount on SPA Navigation)**: Schedule bounded `24ms / 90ms / 200ms` header-anchor retries when `conversationMenuButton` mounts before route/layout geometry settles and add `60ms / 160ms` route ticks on `gemini:route`, eliminating the `600ms–900ms` top-bar Star button pop-in when switching conversations on Neon Island.", '**`BetterSidebar`, `StreamerMode`, `UI` Native Tooltip & `SettingsMenuCleaner`**: Restore `BetterSidebar`\'s `titleRowHover` folder `+` auto-hide (`opacity: 0` until hover) on current Neon Island `<bard-sidenav>` / `[data-test-id="side-nav"]`; exempt static action links (`/notebooks/create`, `/gems/create`, `/gems/view`, `/skills/create`, and `.ggpp-sb-plus`) from `StreamerMode`\'s `gems` privacy blur while adding `[data-test-id="side-nav"]` / `bard-sidenav` notebook coverage; recognize `<bard-sidenav>` / `[data-test-id="side-nav"][data-collapsed="true"]` (`"right"` placement) and `[data-header-mode]` top-bar controls (`"below"` placement) in `resolvePreferredPlacement()`; add `"Messaging channels"` and `"消息渠道"` label matching to `SettingsMenuCleaner.hideChannels`; and guard `showIf(cfg ?? {})` against undefined config calls.'] }, { version: "0.2.233", date: null, notes: ["**Neon Island Deep Runtime Blind-Spot Audit & Fixes (`Gemini Core`, `Menus`, `NoShareLink`, `BetterModeSelect`, `ExportChat`, `toMarkdown`, `BetterSidebar`, `ResponseMenuCleaner`, `MessageStars`)**:", '**`Gemini Core` (`/app/download` & `SignOutOptions?continue=` Exclusion + Multi-Account Draft Purge)**: Exclude Gemini\'s top-bar `"Get app"` link (`/app/download?entry_point=top_bar_desktop_button`) and `#gb` Google Account avatar links (`accounts.google.com/SignOutOptions?...&continue=https://gemini.google.com/app/<id>`) from `SEL.conversationLink`, `extractConversationIdFromHref()`, `findSidebarRowForConversation()`, and `purgePersistedGeminiChatDraft()` (while adding `/u/<N>/` and `/gem/<slug>/<id>` route normalization to `purgePersistedGeminiChatDraft()`).', '**`Menus` (Base UI `data-highlighted`, Native Luminous Symbols & Wrapper Escaping)**: Strip Base UI `data-highlighted`, `data-testid`, and `data-ve-uid` when cloning menu templates so injected items (such as `Export…` and `GG++`) do not stay stuck highlighted from item 0; toggle `data-highlighted` on hover with Base UI `[role="menu"]` hover CSS; explicitly load `"Luminous Symbols"` / `"Google Symbols"` in `measureLumiLigature()` and add `.ggpp-native-item mat-icon.lumi-symbols[fonticon]:empty::before` so native Lumi icons (`download`, `settings`, `chevron_right`, `check`) render on React 19 Neon Island without Angular Material CSS; escape single-child item wrappers on conversation menu `anchor` insertion; and normalize `c_` conversation IDs + `data-conversation-id` trigger attributes in `classifyMenuTrigger()`.', '**`NoShareLink` (Frame-0 `jslog^="211965;"` CSS Hide)**: Add `[role=\'menu\'] [role=\'menuitem\'][jslog^=\'211965;\']` to `NO_SHARE_LINK_CSS` and `isShareMenuItem()` so Neon Island\'s top-bar `"Share conversation"` (`share_1`) and sidebar `"Share"` (`share_2`) rows (which omit `data-test-id="share-button"`) hide synchronously at Frame 0 with zero flash.', '**`BetterModeSelect` (`New` / `全新` Badge Position Invariance)**: Strip `MODEL_OPTION_BADGE_LINE_RE` (`New`, `全新`, `Beta`, etc.) across all line positions in `extractModelOptionMeta()` so leading or trailing `"New"` / `"全新"` pills are never misidentified as the model name in Chat or Task policy mode.', '**`toMarkdown()` & `ExportChat` (Zero `.ggpp-*` Leakage, Deduplicated Images & Clean Thinking Steps)**: Skip `.ggpp-*` / `#ggpp-*` nodes, thinking containers, and action bars in `toMarkdown()`, sanitize multi-line Markdown table cells, deduplicate inline reply images in Markdown exports (`ExportChat`), and strip `[aria-hidden="true"]` icon ligatures and `.ggpp-*` timers from exported `[Thinking]` blocks.', '**`BetterSidebar`, `ResponseMenuCleaner` & `MessageStars`**: Strip inherited `target` / `rel` / `data-ve-uid` attributes when cloning `/labs` into in-app shortcuts in `BetterSidebar.buildIslandMenuItem()`, add Base UI Frame-0 overflow-menu cloaking with guaranteed `data-ggpp-bs-ready="1"` reveal across all exit paths, guard bulk-delete `findDeleteMenuItem()` / `findConfirmButton()` against stale exiting Base UI portals, and unify all 5 dark-mode root selectors across `ResponseMenuCleaner` and `MessageStars`.'] }, { version: "0.2.232", date: null, notes: ["**All-Plugin Copy, Toggle & Neon Island Menu Sweep (`BetterLinks`, `BetterComposer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `StreamerMode`, `UsageDisplay`, `HideAgentEntry`, `ChatStateFavicons`, `ResponseModel`)**:", "**`BetterLinks` & `BetterComposer`**: Hide legacy-only `linkifyDomains` (React-managed no-op) and `hideGlowShadow` (`chat-window`-only) toggles on Neon Island via `showIf`, decouple `BetterComposer`'s `hideBlueBackground` (`\"Hide home ambient glow\"`) so toggling it off actually restores Neon Island's ambient glow independently, and strip raw legacy CSS selector jargon (`.blur-bg`, `chat-window`, `lm-glow ::before/::after`) from user-facing descriptions.", '**`ResponseMenuCleaner` & `SettingsMenuCleaner`**: Add `hideBranch` (`"Hide Create new branch"` / `data-testid="branch-button"`) and Neon Island `response-export-docs-item`, `response-export-gmail-item`, and `response-thinking-steps-item` test-ID matching plus Frame-0 Base UI/Floating UI pre-paint cloaking to `ResponseMenuCleaner`; update `SettingsMenuCleaner`\'s `hideGems` (`"Hide Gems / Skills"`) and `hidePublicLinks` (`"Hide Shared / public links"`) to match both current and migrated labels.', "**`StreamerMode`, `UsageDisplay` & Polish**: Expand `StreamerMode`'s `gems` toggle (`\"Gem, Skill & Notebook names\"`) to blur `/skill/`, `/skills/`, and `/notebooks/` links; localize `UsageDisplay`'s settings panel (`detectUsageUiLang()`) and collapse read-only developer diagnostics inside a `<details>` disclosure; polish `HideAgentEntry`, `ChatStateFavicons`, and `ResponseModel` option copy."] }, { version: "0.2.231", date: null, notes: ["**TaskThinking (Modernize & Rename `NeonTaskHigh` → `TaskThinking`, Full `Helium` / `Deep Think` Scope & Lossless Migration)**:", 'Rename `NeonTaskHigh` (`id: "neonTaskHigh"`) to **`TaskThinking`** (`id: "taskThinking"`) with a clear model-agnostic description, replacing the legacy `includeCarbon` boolean and internal `includeGraphqlTaskTransport` toggle with a structured `modelScope` selector (`Reasoning models (Neon & Carbon)`, `All Task models (Helium, Neon & Carbon)`, `Neon (Pro) only`) and human-readable `thinkingLevel` options including **`Deep Think`** (with automatic fallback to `High` on models that only expose `Low` / `Medium` / `High`).', 'Extend `codec.ts` and `taskThinkingSubmenu.ts` so `modelScope: "all"` upgrades `Helium 4.0` (`MODE_CATEGORY_FAST`) default/forced Task thinking effort alongside `Neon` (`MODE_CATEGORY_PRO`) and `Carbon` (`MODE_CATEGORY_ULTRA`), cache live Relay environments to avoid 320-node fiber walks on every network request, and self-heal Relay mode configs on model-picker `pointerdown` in case `ViewerStatus` refreshes mid-session.', 'Add lossless one-shot migration (`migrateNeonTaskHighToTaskThinking()` + GG++ Settings `favorites`/`pins`/`firstSeen` remapping) preserving existing users\' enabled/disabled state, settings (`includeCarbon: false` → `modelScope: "pro_only"`), stars, pins, and seen timestamps, and refresh `ResponseModel` format option examples (`Carbon · High`).'] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1740,7 +1740,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.259" : "0.0.0";
+  var VERSION = true ? "0.2.260" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -11664,9 +11664,6 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
               replyEndTimer = void 0;
             }
             const nowTurnStart = Date.now();
-            if (switchedToNewModelResp) {
-              resetActiveTurnStallState(nowTurnStart);
-            }
             replyTurnStartedAt = nowTurnStart;
             lastReplyTurnRespEl = curTailForTurn;
             const wfStart = workflowStartedAtByConv.get(curWKey) ?? (generatingSince > 0 ? generatingSince : nowTurnStart);
@@ -11731,29 +11728,18 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
           const existingWf = subagentWorkflowByConv.get(unsettledKeyOf(route.conversationId));
           sawSubagentsInTurn = subagentsRunning || Boolean(existingWf?.awaitingSynthesis);
           subagentLaunchResp = subagentsRunning ? qa(SEL.modelResponse).pop() ?? null : existingWf?.launchRespEl?.isConnected ? existingWf.launchRespEl : null;
-          const nowCheck = Date.now();
-          const curUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
-          const curLastUser = curUsers[curUsers.length - 1] ?? null;
-          const curModels = qa(SEL.modelResponse);
-          const curLastResp = curModels[curModels.length - 1] ?? null;
-          const tailFt = curLastResp ? readIslandTurnFiberActivity(curLastResp) : null;
-          const isOlderThanTailFiber = (ts) => typeof tailFt?.timestampMs === "number" && tailFt.timestampMs > 0 && tailFt.timestampMs - ts > 15e3;
+          let preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : void 0;
           const uKey = unsettledKeyOf(route.conversationId);
-          let preservedStart;
-          const rawConvStart = route.conversationId ? startedAtByConv.get(route.conversationId) : void 0;
-          if (rawConvStart !== void 0) {
-            const freshSendInvalidates = sentAt > 0 && (nowCheck - sentAt <= 4e3 || rawConvStart < sentAt - 2e3);
-            if (!freshSendInvalidates && nowCheck >= rawConvStart - 5e3 && nowCheck - rawConvStart <= 60 * 6e4 && !isOlderThanTailFiber(rawConvStart)) {
-              preservedStart = rawConvStart;
-            } else if (route.conversationId) {
-              startedAtByConv.delete(route.conversationId);
-            }
-          }
           if (preservedStart === void 0) {
             const unsettled = lastUnsettledFinishByConv.get(uKey);
             if (unsettled) {
+              const nowCheck = Date.now();
+              const curUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
+              const curLastUser = curUsers[curUsers.length - 1] ?? null;
+              const curModels = qa(SEL.modelResponse);
+              const curLastResp = curModels[curModels.length - 1] ?? null;
               const sameLogicalUserTurn = curUsers.length <= unsettled.userCount && (curLastUser === unsettled.lastUserEl || !unsettled.lastUserEl?.isConnected && curModels.length <= unsettled.modelCount && (curLastResp === unsettled.lastRespEl || !unsettled.lastRespEl?.isConnected));
-              if (sentAt < unsettled.finishedAt && nowCheck - sentAt > 4e3 && nowCheck - unsettled.finishedAt <= 6e5 && nowCheck - unsettled.startedAt <= 60 * 6e4 && !isOlderThanTailFiber(unsettled.startedAt) && sameLogicalUserTurn) {
+              if (sentAt < unsettled.finishedAt && nowCheck - sentAt > 4e3 && nowCheck - unsettled.finishedAt <= 6e5 && nowCheck - unsettled.startedAt <= 60 * 6e4 && sameLogicalUserTurn) {
                 preservedStart = unsettled.startedAt;
               } else {
                 lastUnsettledFinishByConv.delete(uKey);
@@ -11765,15 +11751,13 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
           generatingSince = preservedStart ?? nowStart;
           if (replyTurnStartedAt <= 0) {
             replyTurnStartedAt = nowStart;
-            lastReplyTurnRespEl = curLastResp;
+            lastReplyTurnRespEl = qa(SEL.modelResponse).pop() ?? null;
           }
-          const prevWf = workflowStartedAtByConv.get(uKey);
-          const validWf = prevWf !== void 0 && (resumed || Boolean(existingWf?.awaitingSynthesis)) && !(sentAt > 0 && (nowStart - sentAt <= 4e3 || prevWf < sentAt - 2e3)) && !isOlderThanTailFiber(prevWf) ? prevWf : void 0;
-          const wfStart = validWf ?? generatingSince;
+          const wfStart = workflowStartedAtByConv.get(uKey) ?? generatingSince;
           workflowStartedAtByConv.set(uKey, wfStart);
           generatingIn = route.conversationId;
-          resetActiveTurnStallState(nowStart);
-          sampleActiveTurnProgress(nowStart);
+          resetActiveTurnStallState(Date.now());
+          sampleActiveTurnProgress(Date.now());
           if (generatingIn) startedAtByConv.set(generatingIn, generatingSince);
           generatingTitle = title();
           ctx.emit("gemini:response-start", {
@@ -12393,18 +12377,11 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
           }
           const inFlight = hasInFlightFor(id);
           const row = findConversationRow(id);
-          const rowSpinning = rowShowsGeneratingActivity(row, id);
-          const relayState = readRelayConversationState(row, id);
-          const wfKey = unsettledKeyOf(id);
-          const wf = subagentWorkflowByConv.get(wfKey);
-          if (wf?.awaitingSynthesis && wf.awayTurnNotified && (inFlight || rowSpinning)) {
-            wf.awaySawSecondWave = true;
-          }
           const decision = evaluateAwayCompletion({
             entry: a3,
             now: now2,
             inFlight,
-            rowHasNativeSpinner: rowSpinning,
+            rowHasNativeSpinner: rowShowsGeneratingActivity(row, id),
             lastAnyData,
             lastAnyStart,
             confirmMs: CONFIRM_MS,
@@ -12413,39 +12390,10 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
             giveUpMs: GIVE_UP_MS
           });
           if (decision === "wait") continue;
-          if (decision === "complete" && wf?.awaitingSynthesis && relayState !== "failed") {
-            const startedAtPeek = startedAtByConv.get(id);
-            const turnDurPeek = startedAtPeek ? Math.max(0, now2 - startedAtPeek) : void 0;
-            if (!wf.awayTurnNotified) {
-              wf.awayTurnNotified = true;
-              wf.awayFirstQuietAt = now2;
-              ctx.emit("gemini:reply-turn-end", {
-                conversationId: id,
-                title: rowTitle(id) ?? a3.title,
-                hidden: document.hidden,
-                startedAt: startedAtPeek,
-                duration: turnDurPeek,
-                turnStartedAt: startedAtPeek,
-                turnDuration: turnDurPeek,
-                workflowStartedAt: workflowStartedAtByConv.get(wfKey) ?? startedAtPeek,
-                workflowDuration: turnDurPeek,
-                workflowComplete: false,
-                away: true
-              });
-              a3.leftAt = now2;
-              a3.endedAt = 0;
-              a3.spinnerClearedAt = 0;
-              a3.sawNativeSpinner = false;
-              continue;
-            }
-            if (!wf.awaySawSecondWave && now2 - (wf.awayFirstQuietAt ?? now2) < 35e3) {
-              continue;
-            }
-            wf.awaitingSynthesis = false;
-            wf.holdReleasedEmitted = true;
-          }
           away.delete(id);
-          const startedAt = workflowStartedAtByConv.get(wfKey) ?? startedAtByConv.get(id);
+          const wfKey = unsettledKeyOf(id);
+          const startedAt = startedAtByConv.get(id);
+          const wfStartedAt = workflowStartedAtByConv.get(wfKey) ?? startedAt;
           startedAtByConv.delete(id);
           workflowStartedAtByConv.delete(wfKey);
           if (decision === "drop") {
@@ -12458,15 +12406,16 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
           }
           const effectiveAwayEnd = a3.endedAt > 0 ? a3.endedAt : a3.spinnerClearedAt > 0 ? a3.spinnerClearedAt : startedAt && a3.lastData > startedAt && now2 - a3.lastData >= 45e3 && document.hidden ? a3.lastData : now2;
           const awayDur = startedAt ? Math.max(0, effectiveAwayEnd - startedAt) : void 0;
+          const awayWfDur = wfStartedAt ? Math.max(0, effectiveAwayEnd - wfStartedAt) : awayDur;
           ctx.emit("gemini:response-elsewhere", {
             conversationId: id,
             title: rowTitle(id) ?? a3.title,
             hidden: document.hidden,
-            error: relayState === "failed",
+            error: readRelayConversationState(row, id) === "failed",
             startedAt,
             duration: awayDur,
-            workflowStartedAt: startedAt,
-            workflowDuration: awayDur,
+            workflowStartedAt: wfStartedAt,
+            workflowDuration: awayWfDur,
             workflowComplete: true
           });
         }
@@ -12476,14 +12425,13 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
       trackLeftRunningFn = (leftId) => {
         if ([...away.keys()].some((k4) => sameConversationId(k4, leftId))) return;
         const lr = findConversationRow(leftId), rs = readRelayConversationState(lr, leftId), sp = rs === "running" || rowShowsNativeSpinner(lr);
-        const hadWfSubagents = Boolean(subagentWorkflowByConv.get(unsettledKeyOf(leftId))?.awaitingSynthesis);
         const justSent = Date.now() - sentAt < 6e3 && (lastSentConvId === "__new_chat__" || sameConversationId(lastSentConvId, leftId));
-        if (!sp && !hadWfSubagents && !(justSent && rs === null)) return;
+        if (!sp && !(justSent && rs === null)) return;
         const t3 = rowTitle(leftId) ?? "Chat";
         const st = startedAtByConv.get(leftId) || (Date.now() - sentAt < 8e3 ? sentAt : Date.now());
         startedAtByConv.set(leftId, st);
         ctx.emit("gemini:response-left", { conversationId: leftId, title: t3, hidden: document.hidden, startedAt: st });
-        away.set(leftId, { title: t3, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: sp, spinnerClearedAt: 0, hadSubagents: hadWfSubagents });
+        away.set(leftId, { title: t3, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: sp, spinnerClearedAt: 0, hadSubagents: false });
       };
       ctx.setInterval(checkAway, 500);
       const rowTitle = (id) => findConversationRow(id)?.querySelector(SEL.conversationTitle)?.textContent?.trim();
@@ -39678,12 +39626,10 @@ button[data-testid="skip-thinking-button"],
       hasExistingStamp,
       hasPostLoadSend = false,
       isAppendedBottomUser = false,
-      isPreExistingOnLoad = false,
       graceMs = 2500
     } = opts;
     if (!isLastUserQuery || hasExistingStamp) return false;
     if (hasPostLoadSend) return true;
-    if (isPreExistingOnLoad && !isAppendedBottomUser) return false;
     if (now2 - routeLoadedAt < graceMs) return false;
     return isGenerating || isAppendedBottomUser;
   }
@@ -39697,11 +39643,9 @@ button[data-testid="skip-thinking-button"],
       routeLoadedAt,
       hasExistingStamp,
       hasPostLoadSend = false,
-      isPreExistingOnLoad = false,
       graceMs = 2500
     } = opts;
     if (!isLastModelResponse || hasExistingStamp) return false;
-    if (isPreExistingOnLoad && !hasPostLoadSend) return false;
     if (!hasPostLoadSend && now2 - routeLoadedAt < graceMs) return false;
     return hasPostLoadSend || isGenerating || hasRecentSendOrReply || pairedUserRecentlyStamped;
   }
@@ -40297,29 +40241,10 @@ button[data-testid="skip-thinking-button"],
         if (el.matches(gemini.SEL.modelResponse)) {
           const inTurnModels = turnEl ? [...turnEl.querySelectorAll(gemini.SEL.modelResponse)] : [];
           const inTurnIdx2 = Math.max(0, inTurnModels.indexOf(el));
-          let logicalModelIdx = inTurnIdx2;
-          let logicalModelCount = inTurnModels.length;
-          if (msgs && msgs.length > 1) {
-            const elMsgIdx = indexOfMsg(el, msgs);
-            if (elMsgIdx >= 0) {
-              const ownerU = pairedUserQuery(el, msgs);
-              const ownerUIdx = ownerU ? indexOfMsg(ownerU, msgs) : -1;
-              const logicalModels = [];
-              for (let mi = ownerUIdx + 1; mi < msgs.length; mi++) {
-                if (msgs[mi]?.role === "user" && hasUserPromptContent(msgs[mi].el)) break;
-                if (msgs[mi]?.role === "model") logicalModels.push(msgs[mi].el);
-              }
-              if (logicalModels.length > logicalModelCount) {
-                logicalModelCount = logicalModels.length;
-                const lIdx = logicalModels.indexOf(el);
-                if (lIdx >= 0) logicalModelIdx = lIdx;
-              }
-            }
-          }
-          const suffix2 = logicalModelIdx > 0 ? `#${logicalModelIdx}` : "";
+          const suffix2 = inTurnIdx2 > 0 ? `#${inTurnIdx2}` : "";
           const respId2 = extractResponseId(el);
           const respHex2 = normalizeTurnOrResponseHex(respId2);
-          const sharedRespId = !!respId2 && logicalModelCount > 1 && (inTurnModels.some((other) => other !== el && extractResponseId(other) === respId2) || logicalModelIdx > 0 && !!msgs && msgs.some((m3) => m3.role === "model" && m3.el !== el && extractResponseId(m3.el) === respId2) || !!turn && (respId2 === turn || !!respHex2 && !!turnHex && respHex2 === turnHex));
+          const sharedRespId = !!respId2 && inTurnModels.length > 1 && (inTurnModels.some((other) => other !== el && extractResponseId(other) === respId2) || !!turn && (respId2 === turn || !!respHex2 && !!turnHex && respHex2 === turnHex));
           const respSuffix = sharedRespId ? suffix2 : "";
           if (respId2) {
             pushUnique(stableKeys, `${respId2}${respSuffix}`);
@@ -40332,8 +40257,8 @@ button[data-testid="skip-thinking-button"],
             pushUnique(stableKeys, `${turn}:m${suffix2}`);
             if (turnHex) {
               pushUnique(stableKeys, `${turnHex}:m${suffix2}`);
-              if (logicalModelIdx === 0) pushUnique(stableKeys, `r_${turnHex}`);
-              else pushUnique(stableKeys, `r_${turnHex}#${logicalModelIdx}`);
+              if (inTurnIdx2 === 0) pushUnique(stableKeys, `r_${turnHex}`);
+              else pushUnique(stableKeys, `r_${turnHex}#${inTurnIdx2}`);
             }
           }
           if (stableKeys.length) {
@@ -40488,7 +40413,6 @@ button[data-testid="skip-thinking-button"],
       };
       const fmt = (t3) => formatMessageTimestamp(t3, { showDate: !!ctx.settings.showDate });
       const fmtRange = (start, end, inProgress) => formatMessageTimestampRange(start, end, { showDate: !!ctx.settings.showDate, inProgress });
-      const settledByReplyTurnEnd = /* @__PURE__ */ new WeakSet();
       const isModelInProgress = (el, msgs) => {
         const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
         const elIdx = indexOfMsg(el, msgs);
@@ -40496,11 +40420,9 @@ button[data-testid="skip-thinking-button"],
         for (let i3 = elIdx + 1; i3 < msgs.length; i3++) {
           if (msgs[i3].role === "model") return false;
         }
+        if (gemini.isGenerating()) return true;
         const turnStatus = (el.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-        if (turnStatus === "pending" || turnStatus === "streaming") return true;
-        if (settledByReplyTurnEnd.has(el)) return false;
-        if (typeof gemini.isReplyStreaming === "function") return gemini.isReplyStreaming();
-        return gemini.isGenerating();
+        return turnStatus === "pending" || turnStatus === "streaming";
       };
       const purgePrematureEndForElement = (el, msgs) => {
         if (!el) return;
@@ -40539,7 +40461,6 @@ button[data-testid="skip-thinking-button"],
       function resolveLogicalTurnEvidence(userIdx, msgs, prevT, nextT) {
         let firstModelT;
         let ghostUserT;
-        let sawFirstModel = false;
         for (let i3 = userIdx + 1; i3 < msgs.length; i3++) {
           if (msgs[i3].role === "user") {
             if (hasUserPromptContent(msgs[i3].el)) break;
@@ -40552,8 +40473,7 @@ button[data-testid="skip-thinking-button"],
             }
             continue;
           }
-          if (!sawFirstModel) {
-            sawFirstModel = true;
+          if (firstModelT === void 0) {
             const mt = verifiedStampOf(msgs[i3].el, msgs);
             if (mt !== void 0) firstModelT = mt;
           }
@@ -40657,8 +40577,8 @@ button[data-testid="skip-thinking-button"],
         if (t3 && info) {
           persistToInfo(t3);
         }
-        const idx = indexOfMsg(el, msgs);
         if (!t3 && info) {
+          const idx = indexOfMsg(el, msgs);
           let stored = info.isFallback ? void 0 : lookupStable(info);
           let neighbors = null;
           const getNeighbors = () => neighbors ??= neighborStableTimestamps(idx, msgs);
@@ -40695,55 +40615,38 @@ button[data-testid="skip-thinking-button"],
               }
             }
             const ownerUserT = ownerUser ? verifiedStampOf(ownerUser, msgs) : void 0;
-            const ownModelFiberTs = isFirstModelAfterOwner ? extractIslandFiberTurnTimestamp(el) : void 0;
             if (stored !== void 0) {
-              const poisonedLateByReload = ownModelFiberTs !== void 0 && (prevT === void 0 || ownModelFiberTs >= prevT - 5e3) && (nextT === void 0 || ownModelFiberTs <= nextT + 6e4) && stored - ownModelFiberTs > 6e4;
-              if (poisonedLateByReload) {
-                t3 = ownModelFiberTs;
+              const resolved = resolveModelStoredTimestamp({
+                stored,
+                isFallback: info.isFallback,
+                inMessageList: idx >= 0,
+                prevTimestamp: prevT,
+                nextTimestamp: nextT,
+                ownerUserTimestamp: ownerUserT,
+                allowHealFromOwner: isFirstModelAfterOwner
+              });
+              t3 = resolved.timestamp;
+              if (resolved.corrupted && !info.isFallback) {
+                let dirtyStart = false;
+                let dirtyEnd = false;
                 for (const k4 of info.stableKeys) {
-                  stamps[k4] = ownModelFiberTs;
-                }
-                if (!info.stableKeys.length) {
-                  stamps[info.key] = ownModelFiberTs;
-                }
-                persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, ownModelFiberTs);
-                save2();
-              } else {
-                const resolved = resolveModelStoredTimestamp({
-                  stored,
-                  isFallback: info.isFallback,
-                  inMessageList: idx >= 0,
-                  prevTimestamp: prevT,
-                  nextTimestamp: nextT,
-                  ownerUserTimestamp: ownerUserT,
-                  allowHealFromOwner: isFirstModelAfterOwner
-                });
-                t3 = resolved.timestamp;
-                if (resolved.corrupted && !info.isFallback) {
-                  let dirtyStart = false;
-                  let dirtyEnd = false;
-                  for (const k4 of info.stableKeys) {
-                    if (resolved.timestamp !== void 0) {
-                      if (stamps[k4] !== resolved.timestamp) {
-                        stamps[k4] = resolved.timestamp;
-                        dirtyStart = true;
-                      }
-                    } else if (stamps[k4] !== void 0) {
-                      delete stamps[k4];
+                  if (resolved.timestamp !== void 0) {
+                    if (stamps[k4] !== resolved.timestamp) {
+                      stamps[k4] = resolved.timestamp;
                       dirtyStart = true;
                     }
-                    if (endStamps[k4] !== void 0 && (resolved.timestamp === void 0 || endStamps[k4] < resolved.timestamp - 5e3)) {
-                      delete endStamps[k4];
-                      dirtyEnd = true;
-                    }
+                  } else if (stamps[k4] !== void 0) {
+                    delete stamps[k4];
+                    dirtyStart = true;
                   }
-                  if (dirtyStart) save2();
-                  if (dirtyEnd) saveEnd();
+                  if (endStamps[k4] !== void 0 && (resolved.timestamp === void 0 || endStamps[k4] < resolved.timestamp - 5e3)) {
+                    delete endStamps[k4];
+                    dirtyEnd = true;
+                  }
                 }
+                if (dirtyStart) save2();
+                if (dirtyEnd) saveEnd();
               }
-            } else if (ownModelFiberTs !== void 0 && (prevT === void 0 || ownModelFiberTs >= prevT - 5e3) && (nextT === void 0 || ownModelFiberTs <= nextT + 6e4)) {
-              t3 = ownModelFiberTs;
-              persistToInfo(t3);
             } else if (isFirstModelAfterOwner && ownerUserT !== void 0) {
               let candidateT = prevT !== void 0 ? Math.max(ownerUserT + 1e3, prevT) : ownerUserT + 1e3;
               if (nextT !== void 0 && candidateT > nextT) {
@@ -40759,39 +40662,22 @@ button[data-testid="skip-thinking-button"],
             const pairedEl = pairedModelResponse(el, msgs);
             const logicalEvidence = idx >= 0 ? resolveLogicalTurnEvidence(idx, msgs, prevT, nextT) : { firstModelT: void 0, ghostUserT: void 0 };
             const pairedModelT = (pairedEl ? verifiedStampOf(pairedEl, msgs) : void 0) ?? logicalEvidence.firstModelT;
-            const ownUserFiberTs = extractIslandFiberTurnTimestamp(el);
             if (stored) {
-              const poisonedUserLateByReload = ownUserFiberTs !== void 0 && (prevT === void 0 || ownUserFiberTs >= prevT - 5e3) && (nextT === void 0 || ownUserFiberTs <= nextT + 6e4) && stored - ownUserFiberTs > 6e4;
-              if (poisonedUserLateByReload) {
-                t3 = ownUserFiberTs;
+              const resolved = resolveUserStoredTimestamp({
+                stored,
+                isFallback: info.isFallback,
+                inMessageList: idx >= 0,
+                prevTimestamp: prevT,
+                nextTimestamp: nextT,
+                pairedModelTimestamp: pairedModelT
+              });
+              t3 = resolved.timestamp;
+              if (resolved.corrupted && !info.isFallback && resolved.timestamp !== void 0) {
                 for (const k4 of info.stableKeys) {
-                  stamps[k4] = ownUserFiberTs;
+                  stamps[k4] = resolved.timestamp;
                 }
-                if (!info.stableKeys.length) {
-                  stamps[info.key] = ownUserFiberTs;
-                }
-                persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, ownUserFiberTs);
                 save2();
-              } else {
-                const resolved = resolveUserStoredTimestamp({
-                  stored,
-                  isFallback: info.isFallback,
-                  inMessageList: idx >= 0,
-                  prevTimestamp: prevT,
-                  nextTimestamp: nextT,
-                  pairedModelTimestamp: pairedModelT
-                });
-                t3 = resolved.timestamp;
-                if (resolved.corrupted && !info.isFallback && resolved.timestamp !== void 0) {
-                  for (const k4 of info.stableKeys) {
-                    stamps[k4] = resolved.timestamp;
-                  }
-                  save2();
-                }
               }
-            } else if (ownUserFiberTs !== void 0 && (prevT === void 0 || ownUserFiberTs >= prevT - 5e3) && (nextT === void 0 || ownUserFiberTs <= nextT + 6e4)) {
-              t3 = ownUserFiberTs;
-              persistToInfo(t3);
             } else if (logicalEvidence.ghostUserT !== void 0) {
               t3 = pairedModelT !== void 0 ? Math.min(logicalEvidence.ghostUserT, pairedModelT) : logicalEvidence.ghostUserT;
               persistToInfo(t3);
@@ -40802,22 +40688,7 @@ button[data-testid="skip-thinking-button"],
           }
         }
         if (!t3) {
-          let allowFiberTurnTs = isUser;
-          if (!allowFiberTurnTs) {
-            allowFiberTurnTs = true;
-            if (idx > 0) {
-              for (let fi = idx - 1; fi >= 0; fi--) {
-                if (msgs[fi]?.role === "user" && hasUserPromptContent(msgs[fi].el)) break;
-                if (msgs[fi]?.role === "model") {
-                  allowFiberTurnTs = false;
-                  break;
-                }
-              }
-            }
-          }
-          if (allowFiberTurnTs) {
-            t3 = extractIslandFiberTurnTimestamp(el);
-          }
+          t3 = extractIslandFiberTurnTimestamp(el);
         }
         if (!t3 || ctx.settings.hideOwnMessages && isUser) {
           if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
@@ -40853,6 +40724,7 @@ button[data-testid="skip-thinking-button"],
           if (!endT && info) {
             let storedEnd = info.isFallback ? void 0 : lookupStableEnd(info);
             if (storedEnd === void 0) {
+              const idx = indexOfMsg(el, msgs);
               const { nextT } = neighborStableTimestamps(idx, msgs);
               const fbEndMatch = resolveConsistentFallbackFromStamps({
                 stamps: endStamps,
@@ -40897,17 +40769,6 @@ button[data-testid="skip-thinking-button"],
             seenGeneratingModels.add(el);
             endT = void 0;
             purgePrematureEndForElement(el, msgs);
-          } else if (endT === void 0 && t3 > 0 && typeof el.querySelector === "function") {
-            const doneBadge = el.querySelector(".ggpp-response-timer[data-state='done']");
-            const badgeTurnMs = Number(doneBadge?.dataset?.turnElapsedMs ?? doneBadge?.dataset?.elapsedMs);
-            if (Number.isFinite(badgeTurnMs) && badgeTurnMs > 0 && badgeTurnMs <= MAX_RESPONSE_DURATION_MS) {
-              const candidateEnd = t3 + badgeTurnMs;
-              const { nextT } = neighborStableTimestamps(idx, msgs);
-              if (candidateEnd <= Date.now() + 5e3 && (nextT === void 0 || candidateEnd <= nextT + 6e4)) {
-                endT = candidateEnd;
-                persistEndToInfo(candidateEnd);
-              }
-            }
           }
           const inProgress = activelyGenerating;
           text = fmtRange(t3, endT, inProgress);
@@ -41040,20 +40901,6 @@ button[data-testid="skip-thinking-button"],
         }
         if (validInM !== void 0) {
           const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
-          let lastModelIdx = -1;
-          let latestEarlierSettledEnd = 0;
-          for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
-            if (msgs[i3].role === "model") lastModelIdx = i3;
-          }
-          for (let i3 = modelStartIdx; i3 < lastModelIdx; i3++) {
-            if (msgs[i3].role !== "model") continue;
-            const earlierEl = msgs[i3].el;
-            if (hasExistingEndStamp(earlierEl, msgs)) {
-              const earlierStart = pendingStamps.get(earlierEl) ?? verifiedStampOf(earlierEl, msgs) ?? 0;
-              const earlierDur = Number(earlierEl.dataset?.ggppDurationMs) || 0;
-              latestEarlierSettledEnd = Math.max(latestEarlierSettledEnd, earlierStart + Math.max(0, earlierDur));
-            }
-          }
           let stampedAnyModel = false;
           let hasModelInTurn = false;
           for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
@@ -41061,8 +40908,7 @@ button[data-testid="skip-thinking-button"],
             hasModelInTurn = true;
             const mEl = msgs[i3].el;
             if (!hasValidStamp(mEl, msgs)) {
-              const blockedByEarlierSettled = i3 > modelStartIdx && latestEarlierSettledEnd > 0 && validInM <= latestEarlierSettledEnd + 2e3;
-              if (i3 === lastModelIdx && !blockedByEarlierSettled && (prevTurnT === void 0 || validInM >= prevTurnT - 5e3)) {
+              if (prevTurnT === void 0 || validInM >= prevTurnT - 5e3) {
                 stamp(mEl, validInM);
                 stampedAnyModel = true;
               }
@@ -41113,16 +40959,14 @@ button[data-testid="skip-thinking-button"],
         if (lastUserIdx >= 0) {
           const lastUserEl = msgs[lastUserIdx].el;
           const isAppendedBottomUser = lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== lastUserEl;
-          markIfPreExistingOnLoad(lastUserEl, now2, isAppendedBottomUser);
-          if (!hasValidStamp(lastUserEl, msgs) && (postLoadSend || extractIslandFiberTurnTimestamp(lastUserEl) === void 0) && shouldAutoStampLiveUserQuery({
+          if (!hasValidStamp(lastUserEl, msgs) && shouldAutoStampLiveUserQuery({
             isLastUserQuery: true,
             isGenerating: generating,
             now: now2,
             routeLoadedAt,
             hasExistingStamp: false,
             hasPostLoadSend: postLoadSend,
-            isAppendedBottomUser,
-            isPreExistingOnLoad: preExistingOnLoadEls.has(lastUserEl)
+            isAppendedBottomUser
           })) {
             const freshSent = validSentAt(now2, 6e4);
             const stampTime = freshSent || now2;
@@ -41137,7 +40981,6 @@ button[data-testid="skip-thinking-button"],
           lastKnownBottomUserEl = lastUserEl;
         }
         const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.length - 1);
-        const lastModelIdx = msgs.findLastIndex((m3) => m3.role === "model");
         const prevUserEl = lastUserIdx >= 0 ? msgs[lastUserIdx].el : void 0;
         const prevUserStamp = prevUserEl ? anyRecentStampOf(prevUserEl, msgs, now2) : void 0;
         const pairedUserRecentlyStamped = prevUserStamp !== void 0 && now2 >= prevUserStamp - 5e3 && now2 - prevUserStamp <= INFLIGHT_MAX_AGE_MS;
@@ -41147,20 +40990,15 @@ button[data-testid="skip-thinking-button"],
         for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
           if (msgs[i3].role !== "model") continue;
           const mEl = msgs[i3].el;
-          const mTurnStatus = (mEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-          const mAlreadySettled = mTurnStatus === "settled" || mTurnStatus === "failed" || mTurnStatus === "cancelled" || mTurnStatus === "stopped" || settledByReplyTurnEnd.has(mEl);
-          markIfPreExistingOnLoad(mEl, now2, false);
-          const mActivelyStreaming = !mAlreadySettled && i3 === lastModelIdx && isModelInProgress(mEl, msgs);
-          if (!mAlreadySettled && !hasValidStamp(mEl, msgs) && shouldAutoStampLiveModelResponse({
-            isLastModelResponse: i3 === lastModelIdx,
+          if (!hasValidStamp(mEl, msgs) && shouldAutoStampLiveModelResponse({
+            isLastModelResponse: true,
             isGenerating: generating,
             hasRecentSendOrReply: hasRecentReply,
             pairedUserRecentlyStamped,
             now: now2,
             routeLoadedAt,
             hasExistingStamp: false,
-            hasPostLoadSend: postLoadSend,
-            isPreExistingOnLoad: !mActivelyStreaming && preExistingOnLoadEls.has(mEl)
+            hasPostLoadSend: postLoadSend
           })) {
             const candidateStart = !seenEarlierModel ? replyStart || convReplyStart : 0;
             const liveStart = candidateStart > 0 && now2 - candidateStart <= 15e3 ? candidateStart : now2;
@@ -41336,12 +41174,6 @@ button[data-testid="skip-thinking-button"],
       let lastSendActivityAt = 0;
       let lastSendActivityIn = null;
       let routeLoadedAt = Date.now();
-      let preExistingOnLoadEls = /* @__PURE__ */ new WeakSet();
-      const markIfPreExistingOnLoad = (el, now2, isAppended = false) => {
-        if (!isAppended && now2 - routeLoadedAt < 2500 && lastSendActivityAt < routeLoadedAt && (!sentAt || sentAt < routeLoadedAt)) {
-          preExistingOnLoadEls.add(el);
-        }
-      };
       const onSend = () => {
         cancelPendingApplyEnd();
         refreshKnownSidebarIds();
@@ -41407,7 +41239,7 @@ button[data-testid="skip-thinking-button"],
         const cid = gemini.route().conversationId;
         const bKey = convBucket(cid);
         let effectiveResumed = Boolean(e3?.resumed);
-        let start = typeof e3?.turnStartedAt === "number" && e3.turnStartedAt > 0 && (!effectiveResumed || e3.turnStartedAt >= (e3.startedAt ?? 0)) ? e3.turnStartedAt : effectiveResumed && typeof e3?.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : now2;
+        let start = effectiveResumed && typeof e3?.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : now2;
         const msgs = rawMessages();
         const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
         let tailModelEl;
@@ -41419,7 +41251,7 @@ button[data-testid="skip-thinking-button"],
         }
         if (!effectiveResumed && tailModelEl && !validSentAt(now2, 8e3) && !hasRecentSendActivity(now2, 3e4)) {
           const tailStatus = (tailModelEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-          const tailFinalized = hasExistingEndStamp(tailModelEl, msgs) || tailStatus === "settled" || tailStatus === "failed" || tailStatus === "cancelled" || tailStatus === "stopped" || responseHasFinalChrome(
+          const tailFinalized = tailStatus === "settled" || tailStatus === "failed" || tailStatus === "cancelled" || tailStatus === "stopped" || responseHasFinalChrome(
             tailModelEl,
             gemini.SEL.responseActions,
             gemini.SEL.error,
@@ -41443,7 +41275,6 @@ button[data-testid="skip-thinking-button"],
             gemini.SEL.conversationTurn
           ));
           if (!tailFinalized) {
-            settledByReplyTurnEnd.delete(tailModelEl);
             purgePrematureEndForElement(tailModelEl, msgs);
           }
         }
@@ -41481,14 +41312,12 @@ button[data-testid="skip-thinking-button"],
       ctx.on("gemini:response-end", (e3) => {
         cancelPendingApplyEnd();
         const wallEndAt = Date.now();
-        const effectiveEvDur = typeof e3.turnDuration === "number" && e3.turnDuration > 0 ? e3.turnDuration : e3.duration;
-        const effectiveEvStart = typeof e3.turnStartedAt === "number" && e3.turnStartedAt > 0 ? e3.turnStartedAt : e3.startedAt;
-        const endAt = e3.clampedStall && typeof effectiveEvStart === "number" && effectiveEvStart > 0 && typeof effectiveEvDur === "number" && effectiveEvDur > 0 ? Math.min(wallEndAt, effectiveEvStart + effectiveEvDur) : wallEndAt;
+        const endAt = e3.clampedStall && typeof e3.startedAt === "number" && e3.startedAt > 0 && typeof e3.duration === "number" && e3.duration > 0 ? Math.min(wallEndAt, e3.startedAt + e3.duration) : wallEndAt;
         const targetCid = e3.conversationId ?? gemini.route().conversationId;
         const bKey = convBucket(targetCid);
         const rawSavedStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
         const savedStart = rawSavedStart !== void 0 && endAt >= rawSavedStart - 5e3 && endAt - rawSavedStart <= INFLIGHT_MAX_AGE_MS ? rawSavedStart : void 0;
-        const start = replyStart || savedStart || (typeof effectiveEvStart === "number" && effectiveEvStart > 0 ? effectiveEvStart : endAt - (effectiveEvDur ?? 0));
+        const start = replyStart || savedStart || (typeof e3.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : endAt - (e3.duration ?? 0));
         const rawInflightUser = stamps[inflightUserKey(bKey)];
         const validInflightUser = rawInflightUser !== void 0 && start >= rawInflightUser - 5e3 && start - rawInflightUser <= INFLIGHT_MAX_AGE_MS ? rawInflightUser : void 0;
         const sent = validSentAt(start) || validInflightUser || start - 1e3;
@@ -41524,7 +41353,7 @@ button[data-testid="skip-thinking-button"],
             if (i3 < lastModelIdx && hasExistingEndStamp(modelEl, msgs)) {
               continue;
             }
-            const subStartFallback = i3 > firstModelIdx ? typeof effectiveEvDur === "number" && effectiveEvDur > 0 ? Math.max(0, endAt - effectiveEvDur) : endAt : start + stepOffset;
+            const subStartFallback = i3 > firstModelIdx ? typeof e3.duration === "number" && e3.duration > 0 ? Math.max(0, endAt - e3.duration) : endAt : start + stepOffset;
             if (!hasValidStamp(modelEl, msgs)) {
               stamp(modelEl, subStartFallback);
             }
@@ -41549,64 +41378,6 @@ button[data-testid="skip-thinking-button"],
           applyEnd();
         }, 300);
       });
-      ctx.on("gemini:reply-turn-start", (e3) => {
-        const now2 = Date.now();
-        const cid = e3?.conversationId ?? gemini.route().conversationId;
-        const bKey = convBucket(cid);
-        const tStart = typeof e3?.turnStartedAt === "number" && e3.turnStartedAt > 0 ? e3.turnStartedAt : typeof e3?.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : now2;
-        replyStart = tStart;
-        clearInflightModelEnd(bKey);
-        setInflight(bKey, void 0, tStart);
-        scheduleRelabel();
-      });
-      ctx.on("gemini:reply-turn-end", (e3) => {
-        const targetCid = e3.conversationId ?? gemini.route().conversationId;
-        const currentCid = gemini.route().conversationId;
-        if (targetCid && currentCid && !sameConversationId(targetCid, currentCid)) return;
-        const msgs = rawMessages();
-        const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
-        const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m3) => m3.role === "model"));
-        const lastModelInMsgs = msgs.findLast((m3) => m3.role === "model")?.el ?? null;
-        const explicitEl = e3.responseEl && e3.responseEl.isConnected && msgs.some((m3, idx) => idx >= modelStartIdx && m3.role === "model" && m3.el === e3.responseEl) ? e3.responseEl : null;
-        const isSwitchedEarlierModel = Boolean(explicitEl && lastModelInMsgs && explicitEl !== lastModelInMsgs);
-        if (e3.workflowComplete !== false && !isSwitchedEarlierModel) return;
-        const endAt = Date.now();
-        const dur = typeof e3.turnDuration === "number" && e3.turnDuration > 0 ? e3.turnDuration : e3.duration ?? 0;
-        const tStart = (typeof e3.turnStartedAt === "number" && e3.turnStartedAt > 0 ? e3.turnStartedAt : void 0) ?? (!isSwitchedEarlierModel && replyStart > 0 ? replyStart : void 0) ?? (dur > 0 ? Math.max(0, endAt - dur) : endAt);
-        let targetModelEl = explicitEl;
-        if (!targetModelEl) {
-          for (let i3 = msgs.length - 1; i3 >= modelStartIdx; i3--) {
-            if (msgs[i3]?.role !== "model") continue;
-            const cand = msgs[i3].el;
-            const st = (cand.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-            if (i3 > modelStartIdx && (st === "pending" || st === "streaming")) continue;
-            targetModelEl = cand;
-            break;
-          }
-          if (!targetModelEl) {
-            for (let i3 = msgs.length - 1; i3 >= modelStartIdx; i3--) {
-              if (msgs[i3]?.role === "model") {
-                targetModelEl = msgs[i3].el;
-                break;
-              }
-            }
-          }
-        }
-        if (targetModelEl) {
-          settledByReplyTurnEnd.add(targetModelEl);
-          seenGeneratingModels.delete(targetModelEl);
-          if (!hasValidStamp(targetModelEl, msgs)) {
-            stamp(targetModelEl, tStart);
-          }
-          const modelStart = pendingStamps.get(targetModelEl) ?? verifiedStampOf(targetModelEl, msgs) ?? tStart;
-          stampEnd(targetModelEl, Math.max(modelStart, endAt));
-        }
-        if (!isSwitchedEarlierModel) {
-          replyStart = 0;
-          clearInflightModel(convBucket(targetCid));
-        }
-        scheduleRelabel();
-      });
       const MOUNT_RETRY_DELAYS = [150, 300, 600, 1200];
       const handleUserQueryMount = (el, attempt = 0) => {
         if (!el.isConnected) return;
@@ -41623,7 +41394,6 @@ button[data-testid="skip-thinking-button"],
         const all = gemini.qa(gemini.SEL.userQuery).filter(hasUserPromptContent);
         const isLast = all.length === 0 || all[all.length - 1] === el;
         const isAppendedBottomUser = isLast && lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== el;
-        markIfPreExistingOnLoad(el, now2, isAppendedBottomUser);
         const freshSent = validSentAt(now2, 6e4);
         if (freshSent && isLast) {
           stamp(el, freshSent);
@@ -41633,16 +41403,14 @@ button[data-testid="skip-thinking-button"],
         } else {
           const msgs = rawMessages();
           const hasExistingStamp = hasValidStamp(el, msgs);
-          const postLoad = hasPostLoadSendActivity(now2);
-          if ((postLoad || extractIslandFiberTurnTimestamp(el) === void 0) && shouldAutoStampLiveUserQuery({
+          if (shouldAutoStampLiveUserQuery({
             isLastUserQuery: isLast,
             isGenerating: gemini.isGenerating(),
             now: now2,
             routeLoadedAt,
             hasExistingStamp,
-            hasPostLoadSend: postLoad,
-            isAppendedBottomUser,
-            isPreExistingOnLoad: preExistingOnLoadEls.has(el)
+            hasPostLoadSend: hasPostLoadSendActivity(now2),
+            isAppendedBottomUser
           })) {
             stamp(el, now2);
             clearInflightUser(convBucket(cid));
@@ -41664,7 +41432,6 @@ button[data-testid="skip-thinking-button"],
           const now2 = Date.now();
           const all = gemini.qa(gemini.SEL.modelResponse);
           const isLast = all.length === 0 || all[all.length - 1] === el;
-          markIfPreExistingOnLoad(el, now2, false);
           const msgs = rawMessages();
           const hasExistingStamp = hasValidStamp(el, msgs);
           const idx = msgs.findIndex((m3) => m3.el === el);
@@ -41684,9 +41451,7 @@ button[data-testid="skip-thinking-button"],
           const bKey = convBucket(gemini.route().conversationId);
           const convReplyStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)] ?? 0;
           const hasRecentReply = hasRecentSendActivity(now2, 6e4) || replyStart > 0 && now2 - replyStart <= 12e4 || convReplyStart > 0 && now2 - convReplyStart <= 12e4;
-          const elTurnStatus = (el.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-          const elAlreadySettled = elTurnStatus === "settled" || elTurnStatus === "failed" || elTurnStatus === "cancelled" || elTurnStatus === "stopped" || settledByReplyTurnEnd.has(el);
-          if (!elAlreadySettled && shouldAutoStampLiveModelResponse({
+          if (shouldAutoStampLiveModelResponse({
             isLastModelResponse: isLast,
             isGenerating: gemini.isGenerating(),
             hasRecentSendOrReply: hasRecentReply,
@@ -41694,8 +41459,7 @@ button[data-testid="skip-thinking-button"],
             now: now2,
             routeLoadedAt,
             hasExistingStamp,
-            hasPostLoadSend: hasPostLoadSendActivity(now2),
-            isPreExistingOnLoad: preExistingOnLoadEls.has(el)
+            hasPostLoadSend: hasPostLoadSendActivity(now2)
           })) {
             const candidateStart = !hasEarlierModelInTurn ? replyStart || convReplyStart : 0;
             const liveStart = candidateStart > 0 && now2 - candidateStart <= 15e3 ? candidateStart : now2;
@@ -41754,7 +41518,6 @@ button[data-testid="skip-thinking-button"],
             replyStart = 0;
             lastKnownBottomUserEl = null;
             lastUserElAtSend = null;
-            preExistingOnLoadEls = /* @__PURE__ */ new WeakSet();
           }
         }
         userScrolledSinceRoute = false;
@@ -47840,40 +47603,6 @@ ${depth === 0 ? "\n" : ""}`;
     }
     return badge.parentNode === anchor.el && anchor.el.lastElementChild === badge;
   }
-  function normalizeTimerTimingMode(v3) {
-    return v3 === "full" ? "full" : "turn";
-  }
-  function getTimerTimingModeCopy(localeRaw) {
-    const raw2 = (localeRaw ?? (typeof document !== "undefined" ? document.documentElement?.lang : "") ?? (typeof navigator !== "undefined" ? navigator.language : "") ?? "en").toLowerCase();
-    if (raw2.startsWith("zh")) {
-      if (raw2.includes("tw") || raw2.includes("hk") || raw2.includes("mo") || raw2.includes("hant")) {
-        return {
-          chipFull: "等完全結束",
-          chipTurn: "等本次回覆結束",
-          menuFull: "等完全結束（含子代理彙整回覆）",
-          menuTurn: "等本次回覆結束（本次回覆所用時間，與時間戳對齊）",
-          tooltipFull: "計時方式：等完全結束（含子代理及彙整回覆總耗時）。點擊切換",
-          tooltipTurn: "計時方式：等本次回覆結束（本次回覆所用時間，與時間戳對齊）。點擊切換"
-        };
-      }
-      return {
-        chipFull: "等完全结束",
-        chipTurn: "等本次回复结束",
-        menuFull: "等完全结束（含子代理汇总回复）",
-        menuTurn: "等本次回复结束（本次回复所用时间，与时间戳对齐）",
-        tooltipFull: "计时方式：等完全结束（含子代理及汇总回复总耗时）。点击切换",
-        tooltipTurn: "计时方式：等本次回复结束（本次回复所用时间，与时间戳对齐）。点击切换"
-      };
-    }
-    return {
-      chipFull: "Full finish",
-      chipTurn: "This reply",
-      menuFull: "Full completion (incl. subagent synthesis)",
-      menuTurn: "Current reply elapsed time (aligns with timestamps)",
-      tooltipFull: "Timer mode: Full completion (including post-subagent synthesis). Click to switch.",
-      tooltipTurn: "Timer mode: Current reply elapsed time (aligns with timestamps). Click to switch."
-    };
-  }
   var REHOME_THROTTLE_MS = 650;
   function isStableTimerId(id) {
     if (!id) return false;
@@ -47906,7 +47635,7 @@ ${depth === 0 ? "\n" : ""}`;
       const rawId = key.slice(2).replace(/#\d+$/, "");
       return isStableTimerId(rawId);
     }
-    if (/:(?:m|mh):/.test(key)) return true;
+    if (/:(?:m|mh|idx):/.test(key)) return true;
     return isStableTimerId(key.replace(/#\d+$/, ""));
   }
   function sanitizePersistedDurations(raw2) {
@@ -47934,19 +47663,9 @@ ${depth === 0 ? "\n" : ""}`;
     icon: I3.clock,
     enabledByDefault: true,
     liveSettings: true,
-    updated: "2026-12-26",
-    dependencies: ["gemini", "ui"],
+    updated: "2026-12-12",
+    dependencies: ["gemini"],
     settings: {
-      timingMode: {
-        type: "select",
-        label: "Timing mode",
-        description: "Measure each reply's own elapsed time (aligned with message timestamps) or full multi-step completion including subagent synthesis. Click any timer badge to switch.",
-        default: "turn",
-        options: [
-          { label: "Current reply elapsed time (aligns with timestamps)", value: "turn" },
-          { label: "Full completion (incl. subagent synthesis)", value: "full" }
-        ]
-      },
       keepAfterComplete: {
         type: "boolean",
         label: "Keep elapsed time after completion",
@@ -47962,14 +47681,6 @@ ${depth === 0 ? "\n" : ""}`;
     },
     start(ctx) {
       const gemini = ctx.use("gemini");
-      const rawUi = typeof ctx.tryUse === "function" ? ctx.tryUse("ui") : (() => {
-        try {
-          return ctx.use("ui");
-        } catch {
-          return void 0;
-        }
-      })();
-      const ui = rawUi && typeof rawUi.menu === "function" ? rawUi : void 0;
       ctx.css(`
       .${TIMER_BADGE_CLASS} {
         display: inline-flex;
@@ -47984,14 +47695,9 @@ ${depth === 0 ? "\n" : ""}`;
         background: color-mix(in srgb, currentColor 8%, transparent);
         white-space: nowrap;
         user-select: none;
-        pointer-events: auto;
-        cursor: pointer;
+        pointer-events: none;
         vertical-align: middle;
         flex-shrink: 0;
-        transition: background 120ms ease, color 120ms ease;
-      }
-      .${TIMER_BADGE_CLASS}:hover {
-        background: color-mix(in srgb, currentColor 16%, transparent);
       }
       .${TIMER_BADGE_CLASS}[data-state="running"] {
         color: var(--gem-sys-color--primary, var(--ggpp-accent, #8ab4f8));
@@ -48016,20 +47722,14 @@ ${depth === 0 ? "\n" : ""}`;
         }
       }
     `);
-      const timingMode = () => normalizeTimerTimingMode(ctx.settings.timingMode);
       const showTenths = () => ctx.settings.showTenths !== false;
       const keepAfterComplete = () => ctx.settings.keepAfterComplete !== false;
       const bucketOf = (cid) => normalizeConversationId(cid) || cid || NEW_CONV_BUCKET2;
-      const isReplyStreamActiveForTurnMode = () => typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
-      const isWorkflowActiveForFullMode = () => gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.());
-      const effectiveActiveStart = (timer2) => timingMode() === "full" && timer2.workflowStartAt > 0 ? Math.min(timer2.startAt, timer2.workflowStartAt) : timer2.startAt;
       let active2 = null;
       const runningByConv = /* @__PURE__ */ new Map();
-      const workflowStartByConv = /* @__PURE__ */ new Map();
       const pendingCompletedByConv = /* @__PURE__ */ new Map();
       const lastFinishedByConv = /* @__PURE__ */ new Map();
       let durations = {};
-      let fullDurations = {};
       const authoritativeFinalKeys = /* @__PURE__ */ new Set();
       const knownSidebarIds = /* @__PURE__ */ new Set();
       const refreshSidebarIds = () => {
@@ -48055,18 +47755,6 @@ ${depth === 0 ? "\n" : ""}`;
           }
         }
         void ctx.data.set("durations", { ...durations });
-        for (const fk of Object.keys(fullDurations)) {
-          if (!isValidDurationKey(fk) || !isValidDurationMs(fullDurations[fk])) {
-            delete fullDurations[fk];
-          }
-        }
-        const fKeys = Object.keys(fullDurations);
-        if (fKeys.length > MAX_STORED_DURATIONS) {
-          for (const fk of fKeys.slice(0, fKeys.length - MAX_STORED_DURATIONS)) {
-            delete fullDurations[fk];
-          }
-        }
-        void ctx.data.set("fullDurations", { ...fullDurations });
       };
       const scheduleSaveDurations = () => {
         if (!ctx.data?.set) return;
@@ -48074,12 +47762,7 @@ ${depth === 0 ? "\n" : ""}`;
         saveTimer = setTimeout(persistDurationsNow, 400);
       };
       if (ctx.data?.get) {
-        void Promise.all([
-          Promise.resolve(ctx.data.get("durations", {})),
-          Promise.resolve(ctx.data.get("fullDurations", {}))
-        ]).then(([loaded, loadedFull]) => {
-          let anyLoaded = false;
-          let anyPurged = false;
+        void Promise.resolve(ctx.data.get("durations", {})).then((loaded) => {
           if (loaded && typeof loaded === "object") {
             const { cleaned, purged } = sanitizePersistedDurations(loaded);
             durations = { ...cleaned, ...durations };
@@ -48088,22 +47771,7 @@ ${depth === 0 ? "\n" : ""}`;
                 delete durations[k4];
               }
             }
-            anyLoaded = true;
-            if (purged) anyPurged = true;
-          }
-          if (loadedFull && typeof loadedFull === "object") {
-            const { cleaned: cleanedFull, purged: purgedFull } = sanitizePersistedDurations(loadedFull);
-            fullDurations = { ...cleanedFull, ...fullDurations };
-            for (const fk of Object.keys(fullDurations)) {
-              if (!isValidDurationKey(fk) || !isValidDurationMs(fullDurations[fk])) {
-                delete fullDurations[fk];
-              }
-            }
-            anyLoaded = true;
-            if (purgedFull) anyPurged = true;
-          }
-          if (anyLoaded) {
-            if (anyPurged) persistDurationsNow();
+            if (purged) persistDurationsNow();
             restoreCompletedBadges();
           }
         }).catch(() => {
@@ -48178,8 +47846,12 @@ ${depth === 0 ? "\n" : ""}`;
         ownIdsCache.set(el, { sig, ids });
         return ids;
       };
-      const resolveLogicalTurnModels = (respEl, precomputedTurnModels) => {
-        if (!respEl) return { models: [], index: 0, multi: false };
+      const extractRespStableKeys = (respEl, precomputedTurnModels) => {
+        if (!respEl) return [];
+        const keys = [];
+        const add = (k4) => {
+          if (k4 && !keys.includes(k4)) keys.push(k4);
+        };
         const turnEl = respEl.closest?.(gemini.SEL.conversationTurn);
         let inTurnModels = [];
         if (turnEl) {
@@ -48191,47 +47863,9 @@ ${depth === 0 ? "\n" : ""}`;
             precomputedTurnModels?.set(turnEl, inTurnModels);
           }
         }
-        let bestModels = inTurnModels;
-        if (typeof gemini.messages === "function") {
-          try {
-            const msgs = gemini.messages({ includeSynthetic: true });
-            const mIdx = msgs.findIndex((m3) => m3.el === respEl);
-            if (mIdx >= 0) {
-              const isRealUser = (el) => typeof gemini.hasUserPromptContent === "function" ? gemini.hasUserPromptContent(el) : true;
-              let startIdx = 0;
-              for (let i3 = mIdx - 1; i3 >= 0; i3--) {
-                if (msgs[i3]?.role === "user" && isRealUser(msgs[i3].el)) {
-                  startIdx = i3 + 1;
-                  break;
-                }
-              }
-              const logicalModels = [];
-              for (let i3 = startIdx; i3 < msgs.length; i3++) {
-                if (msgs[i3]?.role === "user" && isRealUser(msgs[i3].el)) break;
-                if (msgs[i3]?.role === "model") logicalModels.push(msgs[i3].el);
-              }
-              if (logicalModels.length > bestModels.length) {
-                bestModels = logicalModels;
-              }
-            }
-          } catch {
-          }
-        }
-        const idx = Math.max(0, bestModels.indexOf(respEl));
-        return { models: bestModels, index: idx, multi: bestModels.length > 1 };
-      };
-      const extractRespStableKeys = (respEl, precomputedTurnModels) => {
-        if (!respEl) return [];
-        const keys = [];
-        const add = (k4) => {
-          if (k4 && !keys.includes(k4)) keys.push(k4);
-        };
-        const turnEl = respEl.closest?.(gemini.SEL.conversationTurn);
-        const { models: inTurnModels, index: inTurnIdx, multi: multiInTurn } = resolveLogicalTurnModels(
-          respEl,
-          precomputedTurnModels
-        );
+        const inTurnIdx = Math.max(0, inTurnModels.indexOf(respEl));
         const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
+        const multiInTurn = inTurnModels.length > 1;
         const rawTurn = turnEl?.id || turnEl?.getAttribute?.("data-turn-id") || respEl.getAttribute?.("data-turn-id") || "";
         const turnTrim = isStableTimerId(rawTurn) ? rawTurn.trim() : "";
         const turnHex = turnTrim ? normalizeTimerHex(turnTrim) : null;
@@ -48246,12 +47880,6 @@ ${depth === 0 ? "\n" : ""}`;
               if (other === respEl) continue;
               const otherIds = extractOwnResponseIds(other);
               for (let j4 = 0; j4 < otherIds.length; j4++) siblingIdSet.add(otherIds[j4]);
-            }
-            if (inTurnIdx > 0) {
-              for (const other of gemini.qa(gemini.SEL.modelResponse)) {
-                if (other === respEl) continue;
-                for (const oid of extractOwnResponseIds(other)) siblingIdSet.add(oid);
-              }
             }
           }
           return siblingIdSet.has(id);
@@ -48273,29 +47901,16 @@ ${depth === 0 ? "\n" : ""}`;
         if (!respEl || !convKeyStr) return [];
         const list2 = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
         const idx = list2.indexOf(respEl);
-        let bodyCandidate = "";
-        if (gemini.SEL?.modelText && typeof respEl.querySelector === "function") {
-          const mdEl = respEl.querySelector(gemini.SEL.modelText);
-          if (mdEl) {
-            bodyCandidate = gemini.messageText?.(mdEl, "model") ?? mdEl.textContent ?? "";
-          }
-        } else {
-          bodyCandidate = gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "";
-        }
-        let rawText = bodyCandidate.replace(/\s+/g, " ").trim().slice(0, 180);
-        if (rawText && rawText.length < 48 && THINKING_LABEL_RE.test(rawText)) {
-          rawText = "";
-        }
-        if (!rawText) {
-          return [];
-        }
-        const h5 = quickHash(rawText);
-        if (rawText.length >= 48) {
+        const rawText = (gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180);
+        if (!rawText && idx < 0) return [];
+        if (rawText) {
+          const h5 = quickHash(rawText);
           return [`${convKeyStr}:m:${h5}#${Math.max(0, idx)}`, `${convKeyStr}:mh:${h5}`];
         }
-        return [`${convKeyStr}:m:${h5}#${Math.max(0, idx)}`];
+        if (convKeyStr === NEW_CONV_BUCKET2) return [];
+        return [`${convKeyStr}:idx:${idx}`];
       };
-      const recordDurationForElement = (hostEl, convKeyStr, elapsedMs, authoritativeFinal = false, fullElapsedMs) => {
+      const recordDurationForElement = (hostEl, convKeyStr, elapsedMs, authoritativeFinal = false) => {
         if (!isValidDurationMs(elapsedMs)) return;
         let respEl = null;
         const asEl2 = hostEl;
@@ -48307,18 +47922,15 @@ ${depth === 0 ? "\n" : ""}`;
           const responses = gemini.qa(gemini.SEL.modelResponse);
           respEl = responses[responses.length - 1] ?? null;
         }
-        const validFull = isValidDurationMs(fullElapsedMs) && fullElapsedMs >= elapsedMs + 500 ? fullElapsedMs : void 0;
         const stables = extractRespStableKeys(respEl);
         const fallbacks = extractRespFallbackKeys(respEl, convKeyStr);
         for (const k4 of stables) {
           durations[k4] = elapsedMs;
-          if (validFull !== void 0) fullDurations[k4] = validFull;
           if (authoritativeFinal) authoritativeFinalKeys.add(k4);
           else authoritativeFinalKeys.delete(k4);
         }
         for (const k4 of fallbacks) {
           durations[k4] = elapsedMs;
-          if (validFull !== void 0) fullDurations[k4] = validFull;
           if (authoritativeFinal) authoritativeFinalKeys.add(k4);
           else authoritativeFinalKeys.delete(k4);
         }
@@ -48367,50 +47979,20 @@ ${depth === 0 ? "\n" : ""}`;
           if (!allowExistingDone && findDoneBadge(node)) return;
           roots.push(node);
         };
-        const responses = gemini.qa(gemini.SEL.modelResponse);
-        const lastResp = responses.length > 0 ? responses[responses.length - 1] : null;
         const turns = gemini.qa(gemini.SEL.conversationTurn);
-        const lastTurn = turns.length > 0 ? turns[turns.length - 1] : null;
-        let multiModelsInLastTurn = resolveLogicalTurnModels(lastResp).multi;
-        if (!multiModelsInLastTurn && lastTurn && typeof lastTurn.querySelectorAll === "function") {
-          try {
-            multiModelsInLastTurn = lastTurn.querySelectorAll(gemini.SEL.modelResponse).length > 1;
-          } catch {
-            multiModelsInLastTurn = false;
-          }
-        }
-        if (multiModelsInLastTurn) {
-          if (lastResp) push(lastResp);
-          if (preferredRoot && preferredRoot !== lastTurn) push(preferredRoot);
-          return roots;
-        }
-        if (lastTurn) push(lastTurn);
+        if (turns.length > 0) push(turns[turns.length - 1]);
         push(preferredRoot);
-        if (lastResp) push(lastResp);
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        if (responses.length > 0) push(responses[responses.length - 1]);
         return roots;
       };
       const attachBadge = (timer2, preferredRoot, allowReactivate = false) => {
-        const syncTargetResp = (rootNode) => {
-          const fromBadge = timer2.badge.parentElement?.closest?.(gemini.SEL.modelResponse) ?? null;
-          if (fromBadge) {
-            timer2.targetRespEl = fromBadge;
-            return;
-          }
-          const asEl2 = rootNode;
-          if (asEl2?.matches?.(gemini.SEL.modelResponse)) {
-            timer2.targetRespEl = asEl2;
-          } else if (typeof asEl2?.querySelector === "function") {
-            const inner = asEl2.querySelector(gemini.SEL.modelResponse);
-            if (inner) timer2.targetRespEl = inner;
-          }
-        };
         for (const root2 of candidateRoots(preferredRoot, false)) {
           const anchor = findThinkingAnchor(root2);
           if (!anchor) continue;
           if (placeTimerBadge(anchor, timer2.badge)) {
             timer2.anchoredToThinking = anchor.isThinking;
             timer2.anchor = anchor;
-            syncTargetResp(root2);
             pruneDuplicateBadgesInRoot(root2, timer2.badge);
             return true;
           }
@@ -48426,7 +48008,6 @@ ${depth === 0 ? "\n" : ""}`;
             if (placeTimerBadge(anchor, timer2.badge)) {
               timer2.anchoredToThinking = anchor.isThinking;
               timer2.anchor = anchor;
-              syncTargetResp(root2);
               pruneDuplicateBadgesInRoot(root2, timer2.badge);
               return true;
             }
@@ -48434,70 +48015,12 @@ ${depth === 0 ? "\n" : ""}`;
         }
         return false;
       };
-      let applyTimingModeSwitch = null;
-      const syncBadgeTooltipAndMode = (badge) => {
-        const mode = timingMode();
-        const copy = getTimerTimingModeCopy();
-        const tip = mode === "full" ? copy.tooltipFull : copy.tooltipTurn;
-        badge.dataset.timingMode = mode;
-        badge.setAttribute?.("data-ggpp-tooltip", tip);
-        badge.setAttribute?.("data-ggpp-tooltip-pos", "above");
-        badge.setAttribute?.("aria-label", tip);
-        badge.setAttribute?.("role", "button");
-        if ("tabIndex" in badge) {
-          badge.tabIndex = 0;
-        }
-      };
-      const openTimingModeMenu = (anchorEl) => {
-        if (!ui) return;
-        const mode = timingMode();
-        const copy = getTimerTimingModeCopy();
-        ui.menu(anchorEl, [
-          {
-            label: copy.menuFull,
-            checked: mode === "full",
-            onClick: () => applyTimingModeSwitch?.("full")
-          },
-          {
-            label: copy.menuTurn,
-            checked: mode === "turn",
-            onClick: () => applyTimingModeSwitch?.("turn")
-          }
-        ]);
-      };
-      const bindBadgeEvents = (badge) => {
-        syncBadgeTooltipAndMode(badge);
-        if (badge.dataset.ggppTimerBound === "1" || typeof badge.addEventListener !== "function") return;
-        badge.dataset.ggppTimerBound = "1";
-        const stopPress = (e3) => {
-          e3.stopPropagation();
-        };
-        badge.addEventListener("pointerdown", stopPress);
-        badge.addEventListener("mousedown", stopPress);
-        badge.addEventListener("click", (e3) => {
-          e3.preventDefault();
-          e3.stopPropagation();
-          openTimingModeMenu(badge);
-        });
-        badge.addEventListener("keydown", (e3) => {
-          if (e3.key === "Enter" || e3.key === " ") {
-            e3.preventDefault();
-            e3.stopPropagation();
-            openTimingModeMenu(badge);
-          }
-        });
-      };
-      const createBadgeEl = (state3, elapsedMs, turnMs, fullMs) => {
+      const createBadgeEl = (state3, elapsedMs) => {
         const badge = document.createElement("span");
         badge.className = TIMER_BADGE_CLASS;
         badge.dataset.state = state3;
-        if (state3 === "done") {
-          badge.dataset.elapsedMs = String(elapsedMs);
-          if (isValidDurationMs(turnMs)) badge.dataset.turnElapsedMs = String(turnMs);
-          if (isValidDurationMs(fullMs)) badge.dataset.fullElapsedMs = String(fullMs);
-        }
+        if (state3 === "done") badge.dataset.elapsedMs = String(elapsedMs);
         badge.setAttribute("aria-live", "off");
-        bindBadgeEvents(badge);
         badge.textContent = formatElapsed(elapsedMs, showTenths());
         return badge;
       };
@@ -48529,8 +48052,8 @@ ${depth === 0 ? "\n" : ""}`;
           let idleUserCount = idleUsers.length;
           if (typeof gemini.hasUserPromptContent === "function") {
             idleUserCount = 0;
-            for (let ui2 = 0; ui2 < idleUsers.length; ui2++) {
-              if (gemini.hasUserPromptContent(idleUsers[ui2])) idleUserCount++;
+            for (let ui = 0; ui < idleUsers.length; ui++) {
+              if (gemini.hasUserPromptContent(idleUsers[ui])) idleUserCount++;
             }
           }
           lastIdleTurnByConv.set(cKey, {
@@ -48549,13 +48072,22 @@ ${depth === 0 ? "\n" : ""}`;
         for (let i3 = 0; i3 < responses.length; i3++) {
           const resp = responses[i3];
           const turn = resp.closest?.(gemini.SEL.conversationTurn) ?? resp;
-          const multiInTurn = resolveLogicalTurnModels(resp, turnModelsCache).multi;
+          let turnModelCount = 1;
+          if (turn !== resp) {
+            let list2 = turnModelsCache.get(turn);
+            if (!list2 && typeof turn.querySelectorAll === "function") {
+              list2 = Array.from(turn.querySelectorAll(gemini.SEL.modelResponse));
+              turnModelsCache.set(turn, list2);
+            }
+            turnModelCount = list2 ? list2.length : 1;
+          }
+          const multiInTurn = turnModelCount > 1;
           const badgeScope = multiInTurn ? resp : turn;
           const isLast = i3 === responses.length - 1;
           if (active2 && (resp === active2.badge.parentNode || typeof resp.contains === "function" && resp.contains(active2.badge) || !multiInTurn && (turn === active2.badge.parentNode || typeof turn.contains === "function" && turn.contains(active2.badge)))) {
             continue;
           }
-          if (isLast && (active2 && active2.convKey === cKey && !isStaleBeforeLatestUser(resp) || ((timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode()) || generatingStopDebounce !== void 0) && runningByConv.has(cKey) && !isStaleBeforeLatestUser(resp))) {
+          if (isLast && (active2 && active2.convKey === cKey && !isStaleBeforeLatestUser(resp) || (gemini.isGenerating() || generatingStopDebounce !== void 0) && runningByConv.has(cKey) && !isStaleBeforeLatestUser(resp))) {
             if (active2 && active2.convKey === cKey) {
               if (needsBadgeRehome(active2)) {
                 attachBadge(active2, badgeScope, true);
@@ -48568,33 +48100,21 @@ ${depth === 0 ? "\n" : ""}`;
           const stables = extractRespStableKeys(resp, turnModelsCache);
           let fallbacksCache = null;
           const getFallbacks = () => fallbacksCache ??= extractRespFallbackKeys(resp, cKey, responses);
-          const lookupStoredFullMs = () => {
-            for (const fk of stables) {
-              if (isValidDurationMs(fullDurations[fk])) return fullDurations[fk];
-            }
-            for (const fk of getFallbacks()) {
-              if (isValidDurationMs(fullDurations[fk])) return fullDurations[fk];
-            }
-            return void 0;
-          };
           const hasAuthoritativeFinal = stables.some((k4) => authoritativeFinalKeys.has(k4)) || stables.length === 0 && getFallbacks().some((k4) => authoritativeFinalKeys.has(k4));
           const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
           const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 && tsDurRaw <= MAX_RUNNING_AGE_MS ? tsDurRaw : void 0;
           const existing = multiInTurn ? findDoneBadge(resp) : findDoneBadge(turn) ?? findDoneBadge(resp);
           if (existing) {
-            bindBadgeEvents(existing);
-            const rawTurnMs = Number(existing.dataset.turnElapsedMs);
-            let turnMs = isValidDurationMs(rawTurnMs) ? rawTurnMs : Number(existing.dataset.elapsedMs);
-            const rawFullMs = Number(existing.dataset.fullElapsedMs);
-            const fullMs = isValidDurationMs(rawFullMs) ? rawFullMs : lookupStoredFullMs();
-            if (isValidDurationMs(fullMs)) existing.dataset.fullElapsedMs = String(fullMs);
-            if (tsDur !== void 0 && (!isValidDurationMs(turnMs) || !hasAuthoritativeFinal && timingMode() === "full" && stables.length > 0 && tsDur - turnMs > 65e3 && tsDur <= 15 * 6e4 && tsDur <= turnMs * 6)) {
-              turnMs = tsDur;
+            let savedMs = Number(existing.dataset.elapsedMs);
+            if (tsDur !== void 0 && (!isValidDurationMs(savedMs) || !hasAuthoritativeFinal && stables.length > 0 && tsDur - savedMs > 65e3 && tsDur <= 15 * 6e4 && tsDur <= savedMs * 6)) {
+              savedMs = tsDur;
+              existing.dataset.elapsedMs = String(tsDur);
+              existing.textContent = formatElapsed(tsDur, showTenths());
               for (const k4 of [...stables, ...getFallbacks()]) {
                 durations[k4] = tsDur;
                 backfilledAny = true;
               }
-            } else if (!isValidDurationMs(turnMs)) {
+            } else if (!isValidDurationMs(savedMs)) {
               for (const k4 of [...stables, ...getFallbacks()]) {
                 if (durations[k4] !== void 0 && !isValidDurationMs(durations[k4])) {
                   delete durations[k4];
@@ -48606,15 +48126,11 @@ ${depth === 0 ? "\n" : ""}`;
             } else {
               for (const k4 of stables) {
                 if (durations[k4] === void 0) {
-                  durations[k4] = turnMs;
+                  durations[k4] = savedMs;
                   backfilledAny = true;
                 }
               }
             }
-            existing.dataset.turnElapsedMs = String(turnMs);
-            const displayMs2 = timingMode() === "full" && isValidDurationMs(fullMs) ? fullMs : turnMs;
-            existing.dataset.elapsedMs = String(displayMs2);
-            existing.textContent = formatElapsed(displayMs2, showTenths());
             kept.add(existing);
             const anchor2 = multiInTurn ? findThinkingAnchor(resp) : findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
             if (anchor2) {
@@ -48648,7 +48164,7 @@ ${depth === 0 ? "\n" : ""}`;
               }
             }
           }
-          if (tsDur !== void 0 && (elapsedMs === void 0 || !hasAuthoritativeFinal && timingMode() === "full" && stables.length > 0 && tsDur - elapsedMs > 65e3 && tsDur <= 15 * 6e4 && tsDur <= elapsedMs * 6)) {
+          if (tsDur !== void 0 && (elapsedMs === void 0 || !hasAuthoritativeFinal && stables.length > 0 && tsDur - elapsedMs > 65e3 && tsDur <= 15 * 6e4 && tsDur <= elapsedMs * 6)) {
             elapsedMs = tsDur;
             for (const k4 of [...stables, ...getFallbacks()]) {
               durations[k4] = tsDur;
@@ -48664,9 +48180,7 @@ ${depth === 0 ? "\n" : ""}`;
           }
           const anchor = multiInTurn ? findThinkingAnchor(resp) : findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
           if (!anchor) continue;
-          const storedFullMs = lookupStoredFullMs();
-          const displayMs = timingMode() === "full" && isValidDurationMs(storedFullMs) ? storedFullMs : elapsedMs;
-          const badge = createBadgeEl("done", displayMs, elapsedMs, storedFullMs);
+          const badge = createBadgeEl("done", elapsedMs);
           placeTimerBadge(anchor, badge);
           pruneDuplicateBadgesInRoot(badgeScope, badge);
           kept.add(badge);
@@ -48702,7 +48216,7 @@ ${depth === 0 ? "\n" : ""}`;
           return;
         }
         const now2 = Date.now();
-        const text = formatElapsed(now2 - effectiveActiveStart(active2), showTenths());
+        const text = formatElapsed(now2 - active2.startAt, showTenths());
         if (active2.badge.textContent !== text) {
           active2.badge.textContent = text;
         }
@@ -48717,21 +48231,13 @@ ${depth === 0 ? "\n" : ""}`;
       const startTimer = (ev) => {
         const now2 = Date.now();
         const currentKey = bucketOf(gemini.route().conversationId);
-        const mode = timingMode();
-        if (mode === "turn" && !ev?.forceFullHold && typeof gemini.isReplyStreaming === "function" && !gemini.isReplyStreaming()) {
-          return;
-        }
         const hadRecentSend = lastSendAt > 0 && now2 - lastSendAt <= 4e3;
-        if (hadRecentSend) {
-          lastFinishedByConv.delete(currentKey);
-          workflowStartByConv.delete(currentKey);
-        }
         let reactivatedElapsed = 0;
         if (!hadRecentSend) {
           for (const root2 of candidateRoots(null, true)) {
             const done = findDoneBadge(root2);
             if (done) {
-              const ms = Number(done.dataset.turnElapsedMs ?? done.dataset.elapsedMs);
+              const ms = Number(done.dataset.elapsedMs);
               if (Number.isFinite(ms) && ms > 0 && ms <= MAX_RUNNING_AGE_MS) {
                 reactivatedElapsed = ms;
                 break;
@@ -48740,6 +48246,7 @@ ${depth === 0 ? "\n" : ""}`;
           }
         }
         const lastFinished = !hadRecentSend ? lastFinishedByConv.get(currentKey) : void 0;
+        if (hadRecentSend) lastFinishedByConv.delete(currentKey);
         const countContentfulUsers = () => {
           if (!gemini.SEL?.userQuery) return 0;
           const users = gemini.qa(gemini.SEL.userQuery);
@@ -48759,61 +48266,44 @@ ${depth === 0 ? "\n" : ""}`;
         const mountedNewSinceIdle = !ev?.resumed && !!lastIdle && (curUserCount > lastIdle.userCount || currentResponses.length > lastIdle.modelCount || latestResp !== null && lastIdle.respEl !== null && latestResp !== lastIdle.respEl && lastIdle.respEl.isConnected !== false);
         const latestTurnTsMs = readIslandTurnTimestampMs(latestResp);
         const isOlderThanCurrentTurnFiber = (candidateTs) => typeof candidateTs === "number" && typeof latestTurnTsMs === "number" && latestTurnTsMs > 0 && latestTurnTsMs - candidateTs > 15e3;
-        const explicitTurnStart = typeof ev?.turnStartedAt === "number" && ev.turnStartedAt > 0 && now2 >= ev.turnStartedAt - 5e3 && now2 - ev.turnStartedAt <= MAX_RUNNING_AGE_MS ? ev.turnStartedAt : void 0;
-        const explicitWorkflowStart = typeof ev?.workflowStartedAt === "number" && ev.workflowStartedAt > 0 && now2 >= ev.workflowStartedAt - 5e3 && now2 - ev.workflowStartedAt <= MAX_RUNNING_AGE_MS ? ev.workflowStartedAt : void 0;
         let startAt;
         const rawPreserved = runningByConv.get(currentKey);
         const preserved = rawPreserved !== void 0 && now2 >= rawPreserved - 5e3 && now2 - rawPreserved <= MAX_RUNNING_AGE_MS && !isOlderThanCurrentTurnFiber(rawPreserved) && !mountedNewSinceIdle && !(mountedNewResponse && lastFinished && rawPreserved <= lastFinished.finishedAt) ? rawPreserved : void 0;
         if (rawPreserved !== void 0 && preserved === void 0) {
           runningByConv.delete(currentKey);
         }
-        const evStartForTurn = explicitTurnStart ?? ev?.startedAt;
-        const validResumedStart = ev?.resumed && typeof evStartForTurn === "number" && evStartForTurn > 0 && now2 >= evStartForTurn - 5e3 && now2 - evStartForTurn <= MAX_RUNNING_AGE_MS && !isOlderThanCurrentTurnFiber(evStartForTurn) && !(mode === "turn" && mountedNewResponse && lastFinished && evStartForTurn <= lastFinished.finishedAt) ? evStartForTurn : void 0;
+        const validResumedStart = ev?.resumed && typeof ev.startedAt === "number" && ev.startedAt > 0 && now2 >= ev.startedAt - 5e3 && now2 - ev.startedAt <= MAX_RUNNING_AGE_MS && !isOlderThanCurrentTurnFiber(ev.startedAt) ? ev.startedAt : void 0;
         if (!hadRecentSend && preserved !== void 0) {
           startAt = preserved;
-        } else if (!hadRecentSend && explicitTurnStart !== void 0 && mountedNewResponse) {
-          startAt = explicitTurnStart;
         } else if (!hadRecentSend && validResumedStart !== void 0) {
           startAt = validResumedStart;
-        } else if (!hadRecentSend && !mountedNewResponse && !mountedNewSinceIdle && lastFinished && now2 - lastFinished.finishedAt <= 6e5 && lastFinished.startAt > 0 && !isOlderThanCurrentTurnFiber(lastFinished.startAt) && (mode === "full" || replacedInPlaceForSameTurn || !lastFinished.authoritativeFinal)) {
+        } else if (!hadRecentSend && !mountedNewResponse && !mountedNewSinceIdle && lastFinished && now2 - lastFinished.finishedAt <= 6e5 && lastFinished.startAt > 0 && !isOlderThanCurrentTurnFiber(lastFinished.startAt)) {
           startAt = lastFinished.startAt;
-        } else if (!hadRecentSend && reactivatedElapsed > 0 && (!mountedNewResponse || mode === "full")) {
+        } else if (!hadRecentSend && reactivatedElapsed > 0) {
           startAt = now2 - reactivatedElapsed;
-        } else if (typeof evStartForTurn === "number" && evStartForTurn > 0 && now2 >= evStartForTurn - 5e3 && now2 - evStartForTurn <= 6e5 && !isOlderThanCurrentTurnFiber(evStartForTurn) && !hadRecentSend && !(mode === "turn" && mountedNewResponse && lastFinished && evStartForTurn <= lastFinished.finishedAt)) {
-          startAt = evStartForTurn;
+        } else if (typeof ev?.startedAt === "number" && ev.startedAt > 0 && now2 >= ev.startedAt - 5e3 && now2 - ev.startedAt <= 6e5 && !isOlderThanCurrentTurnFiber(ev.startedAt) && !hadRecentSend) {
+          startAt = ev.startedAt;
         } else {
           startAt = now2;
         }
-        const prevWfStart = !hadRecentSend ? workflowStartByConv.get(currentKey) : void 0;
-        const validPrevWf = prevWfStart !== void 0 && now2 >= prevWfStart - 5e3 && now2 - prevWfStart <= MAX_RUNNING_AGE_MS && !isOlderThanCurrentTurnFiber(prevWfStart) && !mountedNewSinceIdle ? prevWfStart : void 0;
-        const workflowStartAt = Math.min(
-          startAt,
-          validPrevWf ?? explicitWorkflowStart ?? startAt
-        );
-        workflowStartByConv.set(currentKey, workflowStartAt);
         if (hadRecentSend) lastSendAt = 0;
         runningByConv.set(currentKey, startAt);
         pendingCompletedByConv.delete(currentKey);
-        if (latestResp && !isStaleBeforeLatestUser(latestResp) && (!mountedNewResponse || !findDoneBadge(latestResp))) {
+        if (latestResp && !isStaleBeforeLatestUser(latestResp)) {
           purgePartialDurationForElement(latestResp, currentKey);
         }
         if (active2) detachActiveView();
-        const dispStart = mode === "full" ? workflowStartAt : startAt;
-        const badge = createBadgeEl("running", Math.max(0, now2 - dispStart));
+        const badge = createBadgeEl("running", Math.max(0, now2 - startAt));
         active2 = {
           startAt,
-          workflowStartAt,
-          turnSettledElapsedMs: 0,
           convKey: currentKey,
           badge,
-          targetRespEl: (ev?.responseEl?.isConnected ? ev.responseEl : null) ?? latestResp,
           anchoredToThinking: false,
           anchor: null,
           lastRehomeAt: now2,
           intervalId: null
         };
-        const allowReactivate = !mountedNewResponse && (reactivatedElapsed > 0 || preserved !== void 0 || !!ev?.resumed);
-        attachBadge(active2, null, allowReactivate);
+        attachBadge(active2, null, reactivatedElapsed > 0 || preserved !== void 0 || !!ev?.resumed);
         startInterval();
       };
       const findSidebarRow = (id) => {
@@ -48823,57 +48313,24 @@ ${depth === 0 ? "\n" : ""}`;
       const finishTimer = (ev) => {
         const currentKey = bucketOf(gemini.route().conversationId);
         const evKey = ev?.conversationId ? bucketOf(ev.conversationId) : currentKey;
-        const mode = timingMode();
-        const holdingForFullWorkflow = mode === "full" && !ev?.error && !ev?.interrupted && evKey === currentKey && (ev?.workflowComplete === false || isWorkflowActiveForFullMode());
-        if (holdingForFullWorkflow) {
-          if (active2 && ev?.replyTurnOnly && active2.turnSettledElapsedMs <= 0 && active2.startAt > 0) {
-            const legMs = Math.max(0, Date.now() - active2.startAt);
-            if (isValidDurationMs(legMs)) {
-              active2.turnSettledElapsedMs = legMs;
-              const legHost = (ev?.responseEl?.isConnected ? ev.responseEl : null) ?? (active2.targetRespEl?.isConnected ? active2.targetRespEl : null) ?? active2.badge.parentElement ?? null;
-              recordDurationForElement(legHost, active2.convKey, legMs, true);
-            }
-          }
-          if (!active2) {
-            const wfStart = workflowStartByConv.get(currentKey) ?? runningByConv.get(currentKey) ?? ev?.workflowStartedAt ?? ev?.startedAt;
-            startTimer({
-              conversationId: ev?.conversationId ?? gemini.route().conversationId,
-              title: ev?.title ?? "",
-              hidden: document.hidden,
-              startedAt: wfStart,
-              workflowStartedAt: wfStart,
-              resumed: true,
-              forceFullHold: true
-            });
-          }
-          return;
-        }
-        if (!ev?.replyTurnOnly && !ev?.error && !ev?.interrupted && evKey === currentKey && isReplyStreamActiveForTurnMode()) {
+        if (!ev?.error && !ev?.interrupted && evKey === currentKey && gemini.isGenerating()) {
           if (!active2) {
             startTimer({
               conversationId: ev?.conversationId ?? gemini.route().conversationId,
               title: ev?.title ?? "",
               hidden: document.hidden,
-              startedAt: runningByConv.get(currentKey) ?? ev?.turnStartedAt ?? ev?.startedAt,
-              turnStartedAt: runningByConv.get(currentKey) ?? ev?.turnStartedAt,
-              workflowStartedAt: workflowStartByConv.get(currentKey) ?? ev?.workflowStartedAt,
+              startedAt: runningByConv.get(currentKey) ?? ev?.startedAt,
               resumed: true
             });
           }
           return;
         }
-        const savedTurnStart = runningByConv.get(evKey) ?? runningByConv.get(currentKey);
-        const savedWfStart = workflowStartByConv.get(evKey) ?? workflowStartByConv.get(currentKey);
+        const savedStart = runningByConv.get(evKey) ?? runningByConv.get(currentKey);
         runningByConv.delete(evKey);
         if (evKey === currentKey) runningByConv.delete(currentKey);
-        if (ev?.workflowComplete !== false || ev?.error || ev?.interrupted) {
-          workflowStartByConv.delete(evKey);
-          if (evKey === currentKey) workflowStartByConv.delete(currentKey);
-        }
         if (!active2) {
-          const bgDur = mode === "full" && isValidDurationMs(ev?.workflowDuration) ? ev.workflowDuration : isValidDurationMs(ev?.turnDuration) ? ev.turnDuration : ev?.duration;
-          if (ev?.conversationId && isValidDurationMs(bgDur)) {
-            pendingCompletedByConv.set(bucketOf(ev.conversationId), bgDur);
+          if (ev?.conversationId && isValidDurationMs(ev.duration)) {
+            pendingCompletedByConv.set(bucketOf(ev.conversationId), ev.duration);
           }
           return;
         }
@@ -48884,29 +48341,23 @@ ${depth === 0 ? "\n" : ""}`;
           cur.badge.remove();
           return;
         }
-        const nowFinish = Date.now();
-        const effectiveTurnStart = cur.startAt > 0 ? cur.startAt : savedTurnStart ?? 0;
-        const rawEvTurnDur = typeof ev?.turnDuration === "number" && isValidDurationMs(ev.turnDuration) ? ev.turnDuration : ev?.duration;
-        const wallTurnElapsedMs = cur.turnSettledElapsedMs > 0 && !isReplyStreamActiveForTurnMode() ? cur.turnSettledElapsedMs : Math.max(
+        const effectiveStart = cur.startAt > 0 ? cur.startAt : savedStart ?? 0;
+        const wallElapsedMs = Math.max(
           0,
-          Number.isFinite(rawEvTurnDur) && effectiveTurnStart <= 0 ? Number(rawEvTurnDur) : nowFinish - effectiveTurnStart
+          Number.isFinite(ev?.duration) && effectiveStart <= 0 ? Number(ev?.duration) : Date.now() - effectiveStart
         );
-        const turnElapsedMs = ev?.clampedStall && typeof rawEvTurnDur === "number" && isValidDurationMs(rawEvTurnDur) && rawEvTurnDur < wallTurnElapsedMs ? rawEvTurnDur : wallTurnElapsedMs;
-        const effectiveWfStart = cur.workflowStartAt > 0 ? Math.min(effectiveTurnStart > 0 ? effectiveTurnStart : cur.workflowStartAt, cur.workflowStartAt) : savedWfStart ?? effectiveTurnStart;
-        const rawFullElapsedMs = isValidDurationMs(ev?.workflowDuration) && effectiveWfStart <= 0 ? ev.workflowDuration : effectiveWfStart > 0 ? Math.max(turnElapsedMs, nowFinish - effectiveWfStart) : turnElapsedMs;
-        const fullElapsedMs = isValidDurationMs(rawFullElapsedMs) && rawFullElapsedMs >= turnElapsedMs + 500 ? rawFullElapsedMs : void 0;
-        const displayElapsedMs = mode === "full" && fullElapsedMs !== void 0 ? fullElapsedMs : turnElapsedMs;
-        if (!Number.isFinite(displayElapsedMs) || displayElapsedMs > MAX_RUNNING_AGE_MS || !Number.isFinite(turnElapsedMs) || turnElapsedMs > MAX_RUNNING_AGE_MS) {
+        const elapsedMs = ev?.clampedStall && typeof ev.duration === "number" && isValidDurationMs(ev.duration) && ev.duration < wallElapsedMs ? ev.duration : wallElapsedMs;
+        if (!Number.isFinite(elapsedMs) || elapsedMs > MAX_RUNNING_AGE_MS) {
           cur.badge.remove();
           return;
         }
         if (needsBadgeRehome(cur)) {
           attachBadge(cur, null, true);
         }
-        const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
-        const finishedRespEl = (ev?.responseEl?.isConnected ? ev.responseEl : null) ?? cur.badge.parentElement?.closest?.(gemini.SEL.modelResponse) ?? (cur.targetRespEl?.isConnected ? cur.targetRespEl : null) ?? responsesAtFinish[responsesAtFinish.length - 1] ?? null;
-        let isAuthoritativeFinal = Boolean(effectiveTurnStart > 0 && (ev?.error || ev?.interrupted || ev?.replyTurnOnly));
-        if (effectiveTurnStart > 0) {
+        let isAuthoritativeFinal = Boolean(effectiveStart > 0 && (ev?.error || ev?.interrupted));
+        if (effectiveStart > 0) {
+          const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
+          const finishedRespEl = cur.badge.parentElement?.closest?.(gemini.SEL.modelResponse) ?? responsesAtFinish[responsesAtFinish.length - 1] ?? null;
           const turnStatus = (finishedRespEl?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
           if (finishedRespEl && (turnStatus === "settled" || responseHasFinalChrome(
             finishedRespEl,
@@ -48925,12 +48376,11 @@ ${depth === 0 ? "\n" : ""}`;
             }
           }
           lastFinishedByConv.set(cur.convKey, {
-            startAt: effectiveTurnStart,
-            finishedAt: nowFinish,
+            startAt: effectiveStart,
+            finishedAt: Date.now(),
             respEl: finishedRespEl,
             modelCount: responsesAtFinish.length,
-            userCount: userCountAtFinish,
-            authoritativeFinal: isAuthoritativeFinal
+            userCount: userCountAtFinish
           });
           lastIdleTurnByConv.set(cur.convKey, {
             userCount: userCountAtFinish,
@@ -48938,24 +48388,15 @@ ${depth === 0 ? "\n" : ""}`;
             respEl: finishedRespEl
           });
         }
-        recordDurationForElement(
-          finishedRespEl ?? cur.badge.parentElement ?? null,
-          cur.convKey,
-          turnElapsedMs,
-          isAuthoritativeFinal,
-          fullElapsedMs
-        );
+        recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs, isAuthoritativeFinal);
         if (!keepAfterComplete()) {
           cur.badge.remove();
           removeAllDoneBadges();
           return;
         }
         cur.badge.dataset.state = "done";
-        cur.badge.dataset.turnElapsedMs = String(turnElapsedMs);
-        if (fullElapsedMs !== void 0) cur.badge.dataset.fullElapsedMs = String(fullElapsedMs);
-        cur.badge.dataset.elapsedMs = String(displayElapsedMs);
-        syncBadgeTooltipAndMode(cur.badge);
-        cur.badge.textContent = formatElapsed(displayElapsedMs, showTenths());
+        cur.badge.dataset.elapsedMs = String(elapsedMs);
+        cur.badge.textContent = formatElapsed(elapsedMs, showTenths());
       };
       const onVisibilityChange = () => {
         if (!active2) return;
@@ -48970,7 +48411,6 @@ ${depth === 0 ? "\n" : ""}`;
         lastSendAt = Date.now();
         const bKey = bucketOf(gemini.route().conversationId);
         runningByConv.delete(bKey);
-        workflowStartByConv.delete(bKey);
         lastFinishedByConv.delete(bKey);
       };
       document.addEventListener("visibilitychange", onVisibilityChange, { signal: ctx.signal });
@@ -49034,7 +48474,7 @@ ${depth === 0 ? "\n" : ""}`;
       let generatingStopDebounce;
       ctx.cleanup(() => clearTimeout(generatingStopDebounce));
       const isStillVisiblyRunning = () => {
-        if (timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode()) return true;
+        if (gemini.isGenerating()) return true;
         try {
           if (gemini.SEL?.stop) {
             for (const s3 of gemini.qa(gemini.SEL.stop)) {
@@ -49059,56 +48499,14 @@ ${depth === 0 ? "\n" : ""}`;
         clearTimeout(generatingStopDebounce);
         startTimer(ev);
       });
-      ctx.on("gemini:reply-turn-start", (ev) => {
-        clearTimeout(generatingStopDebounce);
-        if (active2 && timingMode() === "full") {
-          const nowLeg = Date.now();
-          if (typeof ev?.turnStartedAt === "number" && ev.turnStartedAt > 0) {
-            active2.startAt = ev.turnStartedAt;
-            runningByConv.set(active2.convKey, ev.turnStartedAt);
-          } else {
-            active2.startAt = nowLeg;
-            runningByConv.set(active2.convKey, nowLeg);
-          }
-          active2.turnSettledElapsedMs = 0;
-          restoreCompletedBadges();
-          attachBadge(active2, null, false);
-          tick();
-          return;
-        }
-        startTimer(ev);
-      });
-      ctx.on("gemini:reply-turn-end", (ev) => {
-        clearTimeout(generatingStopDebounce);
-        finishTimer({ ...ev, replyTurnOnly: true });
-      });
-      ctx.on("gemini:workflow-complete", (ev) => {
-        clearTimeout(generatingStopDebounce);
-        const targetKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
-        if (active2 && active2.convKey === targetKey) {
-          finishTimer({
-            conversationId: ev?.conversationId ?? gemini.route().conversationId,
-            title: ev?.title ?? "",
-            hidden: document.hidden,
-            startedAt: ev?.startedAt,
-            workflowStartedAt: ev?.workflowStartedAt,
-            duration: ev?.duration,
-            workflowDuration: ev?.workflowDuration,
-            workflowComplete: true
-          });
-        } else {
-          workflowStartByConv.delete(targetKey);
-        }
-      });
       ctx.on("gemini:generating", (on3) => {
         clearTimeout(generatingStopDebounce);
         if (on3) {
-          if (!active2 && (timingMode() === "full" || isReplyStreamActiveForTurnMode())) startTimer();
+          if (!active2) startTimer();
           return;
         }
         if (active2) {
-          if (timingMode() === "full" && isWorkflowActiveForFullMode()) return;
-          if (!isStillVisiblyRunning() && Date.now() - effectiveActiveStart(active2) < 1e3) {
+          if (!isStillVisiblyRunning() && Date.now() - active2.startAt < 1e3) {
             runningByConv.delete(active2.convKey);
             detachActiveView();
             return;
@@ -49155,11 +48553,6 @@ ${depth === 0 ? "\n" : ""}`;
             runningByConv.set(nextId, newStart);
             runningByConv.delete(NEW_CONV_BUCKET2);
           }
-          const newWfStart = workflowStartByConv.get(NEW_CONV_BUCKET2);
-          if (newWfStart !== void 0) {
-            workflowStartByConv.set(nextId, newWfStart);
-            workflowStartByConv.delete(NEW_CONV_BUCKET2);
-          }
           const newFinished = lastFinishedByConv.get(NEW_CONV_BUCKET2);
           if (newFinished !== void 0) {
             lastFinishedByConv.set(nextId, newFinished);
@@ -49183,13 +48576,6 @@ ${depth === 0 ? "\n" : ""}`;
               if (authoritativeFinalKeys.delete(k4)) authoritativeFinalKeys.add(targetKey);
             }
           }
-          for (const fk of Object.keys(fullDurations)) {
-            if (fk.startsWith(`${NEW_CONV_BUCKET2}:`)) {
-              const targetKey = `${nextId}:${fk.slice(NEW_CONV_BUCKET2.length + 1)}`;
-              fullDurations[targetKey] = fullDurations[fk];
-              delete fullDurations[fk];
-            }
-          }
           if (active2 && active2.convKey === NEW_CONV_BUCKET2) {
             active2.convKey = nextId;
             refreshSidebarIds();
@@ -49209,19 +48595,8 @@ ${depth === 0 ? "\n" : ""}`;
         if (active2 && currentKey !== active2.convKey) {
           detachActiveView();
         }
-        if (!active2 && (timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode())) {
-          const turnSt = runningByConv.get(currentKey);
-          const wfSt = workflowStartByConv.get(currentKey) ?? turnSt;
-          startTimer({
-            conversationId: nextId,
-            title: "",
-            hidden: document.hidden,
-            startedAt: timingMode() === "full" ? turnSt ?? wfSt : turnSt,
-            turnStartedAt: turnSt,
-            workflowStartedAt: wfSt,
-            resumed: runningByConv.has(currentKey) || timingMode() === "full" && workflowStartByConv.has(currentKey),
-            forceFullHold: timingMode() === "full" && isWorkflowActiveForFullMode()
-          });
+        if (!active2 && (gemini.isGenerating() || nextId && runningByConv.has(nextId) && gemini.isGenerating())) {
+          startTimer({ conversationId: nextId, title: "", hidden: document.hidden, startedAt: runningByConv.get(currentKey), resumed: runningByConv.has(currentKey) });
         }
         restoreCompletedBadges();
         if (typeof ctx.setTimeout === "function") {
@@ -49236,31 +48611,22 @@ ${depth === 0 ? "\n" : ""}`;
       });
       const onResponseMount = (el) => {
         const currentKey = bucketOf(gemini.route().conversationId);
-        const shouldRunNow = timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode();
-        if (!active2 && shouldRunNow) {
-          const turnSt = runningByConv.get(currentKey);
-          const wfSt = workflowStartByConv.get(currentKey) ?? turnSt;
+        if (!active2 && gemini.isGenerating()) {
           startTimer({
             conversationId: gemini.route().conversationId,
             title: "",
             hidden: document.hidden,
-            startedAt: timingMode() === "full" ? turnSt ?? wfSt : turnSt,
-            turnStartedAt: turnSt,
-            workflowStartedAt: wfSt,
-            resumed: runningByConv.has(currentKey) || timingMode() === "full" && workflowStartByConv.has(currentKey),
-            forceFullHold: timingMode() === "full" && isWorkflowActiveForFullMode()
+            startedAt: runningByConv.get(currentKey),
+            resumed: runningByConv.has(currentKey)
           });
         }
         if (active2) {
           if (currentKey !== active2.convKey) {
             detachActiveView();
           } else {
-            const ownResp = el.matches?.(gemini.SEL.modelResponse) ? el : el.closest?.(gemini.SEL.modelResponse);
-            const turnWrap = el.closest?.(gemini.SEL.conversationTurn);
-            const multiInWrap = resolveLogicalTurnModels(ownResp).multi;
-            const root2 = multiInWrap ? ownResp ?? el : turnWrap ?? ownResp ?? el;
+            const root2 = el.closest?.(gemini.SEL.conversationTurn) ?? el.closest?.(gemini.SEL.modelResponse) ?? el;
             active2.lastRehomeAt = Date.now();
-            attachBadge(active2, root2, !multiInWrap && runningByConv.has(currentKey));
+            attachBadge(active2, root2, runningByConv.has(currentKey));
           }
         }
         if (gemini.qa(gemini.SEL.modelResponse).length <= 2) {
@@ -49272,29 +48638,11 @@ ${depth === 0 ? "\n" : ""}`;
       };
       ctx.cleanup(gemini.watch(gemini.SEL.thoughts, onResponseMount));
       ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, onResponseMount));
-      const refreshBadgesForSettings = () => {
-        const mode = timingMode();
-        const currentKey = bucketOf(gemini.route().conversationId);
-        if (active2 && active2.convKey === currentKey) {
-          if (mode === "turn" && !isReplyStreamActiveForTurnMode()) {
-            finishTimer({ conversationId: gemini.route().conversationId, title: "", hidden: document.hidden, replyTurnOnly: true });
-          } else {
-            syncBadgeTooltipAndMode(active2.badge);
-            clearTimerInterval(active2);
-            tick();
-            startInterval();
-          }
-        } else if (!active2 && mode === "full" && isWorkflowActiveForFullMode()) {
-          const wfSt = workflowStartByConv.get(currentKey) ?? lastFinishedByConv.get(currentKey)?.startAt;
-          startTimer({
-            conversationId: gemini.route().conversationId,
-            title: "",
-            hidden: document.hidden,
-            startedAt: wfSt,
-            workflowStartedAt: wfSt,
-            resumed: wfSt !== void 0,
-            forceFullHold: true
-          });
+      ctx.on("settings:responseTimer", () => {
+        if (active2) {
+          clearTimerInterval(active2);
+          tick();
+          startInterval();
         }
         const keep = keepAfterComplete();
         const tenths = showTenths();
@@ -49303,15 +48651,9 @@ ${depth === 0 ? "\n" : ""}`;
             el.remove();
             return;
           }
-          syncBadgeTooltipAndMode(el);
-          const turnVal = Number(el.dataset.turnElapsedMs);
-          const fullVal = Number(el.dataset.fullElapsedMs);
-          const fallbackVal = Number(el.dataset.elapsedMs);
-          const baseTurn = isValidDurationMs(turnVal) ? turnVal : fallbackVal;
-          const chosen = mode === "full" && isValidDurationMs(fullVal) ? fullVal : baseTurn;
-          if (isValidDurationMs(chosen)) {
-            el.dataset.elapsedMs = String(chosen);
-            el.textContent = formatElapsed(chosen, tenths);
+          const saved = Number(el.dataset.elapsedMs);
+          if (isValidDurationMs(saved)) {
+            el.textContent = formatElapsed(saved, tenths);
           } else {
             el.remove();
           }
@@ -49319,18 +48661,9 @@ ${depth === 0 ? "\n" : ""}`;
         if (keep) {
           restoreCompletedBadges();
         }
-      };
-      applyTimingModeSwitch = (nextMode) => {
-        if (typeof ctx.setSetting === "function") {
-          ctx.setSetting("timingMode", nextMode);
-        } else {
-          ctx.settings.timingMode = nextMode;
-        }
-        refreshBadgesForSettings();
-      };
-      ctx.on("settings:responseTimer", refreshBadgesForSettings);
-      if (timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode()) {
-        startTimer({ forceFullHold: timingMode() === "full" && isWorkflowActiveForFullMode() });
+      });
+      if (gemini.isGenerating()) {
+        startTimer();
       } else {
         restoreCompletedBadges();
       }
@@ -49339,7 +48672,6 @@ ${depth === 0 ? "\n" : ""}`;
         clearTimerInterval(active2);
         active2 = null;
         runningByConv.clear();
-        workflowStartByConv.clear();
         pendingCompletedByConv.clear();
         document.querySelectorAll(`.${TIMER_BADGE_CLASS}`).forEach((el) => el.remove());
       });

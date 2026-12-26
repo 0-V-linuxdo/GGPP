@@ -12,7 +12,6 @@ import {
   sameConversationId,
 } from "../gemini/generationState";
 import { readSidebarConversations } from "../gemini/sidebarSync";
-import type { UiApi } from "../ui";
 
 export const TIMER_BADGE_CLASS = "ggpp-response-timer";
 const MAX_STORED_DURATIONS = 5000;
@@ -179,65 +178,12 @@ export function isTimerBadgeCorrectlyPlaced(
 
 interface ActiveTimer {
   startAt: number;
-  workflowStartAt: number;
-  turnSettledElapsedMs: number;
   convKey: string;
   badge: HTMLElement;
-  targetRespEl: HTMLElement | null;
   anchoredToThinking: boolean;
   anchor: ThinkingAnchor | null;
   lastRehomeAt: number;
   intervalId: ReturnType<typeof setInterval> | null;
-}
-
-export type TimerTimingMode = "turn" | "full";
-
-export function normalizeTimerTimingMode(v: unknown): TimerTimingMode {
-  return v === "full" ? "full" : "turn";
-}
-
-export function getTimerTimingModeCopy(localeRaw?: string): {
-  chipFull: string;
-  chipTurn: string;
-  menuFull: string;
-  menuTurn: string;
-  tooltipFull: string;
-  tooltipTurn: string;
-} {
-  const raw = (
-    localeRaw ??
-    (typeof document !== "undefined" ? document.documentElement?.lang : "") ??
-    (typeof navigator !== "undefined" ? navigator.language : "") ??
-    "en"
-  ).toLowerCase();
-  if (raw.startsWith("zh")) {
-    if (raw.includes("tw") || raw.includes("hk") || raw.includes("mo") || raw.includes("hant")) {
-      return {
-        chipFull: "等完全結束",
-        chipTurn: "等本次回覆結束",
-        menuFull: "等完全結束（含子代理彙整回覆）",
-        menuTurn: "等本次回覆結束（本次回覆所用時間，與時間戳對齊）",
-        tooltipFull: "計時方式：等完全結束（含子代理及彙整回覆總耗時）。點擊切換",
-        tooltipTurn: "計時方式：等本次回覆結束（本次回覆所用時間，與時間戳對齊）。點擊切換",
-      };
-    }
-    return {
-      chipFull: "等完全结束",
-      chipTurn: "等本次回复结束",
-      menuFull: "等完全结束（含子代理汇总回复）",
-      menuTurn: "等本次回复结束（本次回复所用时间，与时间戳对齐）",
-      tooltipFull: "计时方式：等完全结束（含子代理及汇总回复总耗时）。点击切换",
-      tooltipTurn: "计时方式：等本次回复结束（本次回复所用时间，与时间戳对齐）。点击切换",
-    };
-  }
-  return {
-    chipFull: "Full finish",
-    chipTurn: "This reply",
-    menuFull: "Full completion (incl. subagent synthesis)",
-    menuTurn: "Current reply elapsed time (aligns with timestamps)",
-    tooltipFull: "Timer mode: Full completion (including post-subagent synthesis). Click to switch.",
-    tooltipTurn: "Timer mode: Current reply elapsed time (aligns with timestamps). Click to switch.",
-  };
 }
 
 const REHOME_THROTTLE_MS = 650;
@@ -277,7 +223,7 @@ export function isValidDurationKey(key: string): boolean {
     const rawId = key.slice(2).replace(/#\d+$/, "");
     return isStableTimerId(rawId);
   }
-  if (/:(?:m|mh):/.test(key)) return true;
+  if (/:(?:m|mh|idx):/.test(key)) return true;
   return isStableTimerId(key.replace(/#\d+$/, ""));
 }
 
@@ -311,20 +257,9 @@ export default definePlugin({
   icon: I.clock,
   enabledByDefault: true,
   liveSettings: true,
-  updated: "2026-12-26",
-  dependencies: ["gemini", "ui"],
+  updated: "2026-12-12",
+  dependencies: ["gemini"],
   settings: {
-    timingMode: {
-      type: "select",
-      label: "Timing mode",
-      description:
-        "Measure each reply's own elapsed time (aligned with message timestamps) or full multi-step completion including subagent synthesis. Click any timer badge to switch.",
-      default: "turn",
-      options: [
-        { label: "Current reply elapsed time (aligns with timestamps)", value: "turn" },
-        { label: "Full completion (incl. subagent synthesis)", value: "full" },
-      ],
-    },
     keepAfterComplete: {
       type: "boolean",
       label: "Keep elapsed time after completion",
@@ -341,17 +276,6 @@ export default definePlugin({
   },
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
-    const rawUi =
-      typeof ctx.tryUse === "function"
-        ? ctx.tryUse<UiApi>("ui")
-        : (() => {
-            try {
-              return ctx.use<UiApi>("ui");
-            } catch {
-              return undefined;
-            }
-          })();
-    const ui = rawUi && typeof rawUi.menu === "function" ? rawUi : undefined;
 
     ctx.css(`
       .${TIMER_BADGE_CLASS} {
@@ -367,14 +291,9 @@ export default definePlugin({
         background: color-mix(in srgb, currentColor 8%, transparent);
         white-space: nowrap;
         user-select: none;
-        pointer-events: auto;
-        cursor: pointer;
+        pointer-events: none;
         vertical-align: middle;
         flex-shrink: 0;
-        transition: background 120ms ease, color 120ms ease;
-      }
-      .${TIMER_BADGE_CLASS}:hover {
-        background: color-mix(in srgb, currentColor 16%, transparent);
       }
       .${TIMER_BADGE_CLASS}[data-state="running"] {
         color: var(--gem-sys-color--primary, var(--ggpp-accent, #8ab4f8));
@@ -400,42 +319,22 @@ export default definePlugin({
       }
     `);
 
-    const timingMode = (): TimerTimingMode => normalizeTimerTimingMode(ctx.settings.timingMode);
     const showTenths = () => ctx.settings.showTenths !== false;
     const keepAfterComplete = () => ctx.settings.keepAfterComplete !== false;
     const bucketOf = (cid: string | null | undefined) => normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
-    const isReplyStreamActiveForTurnMode = (): boolean =>
-      typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
-    const isWorkflowActiveForFullMode = (): boolean =>
-      gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.());
-    const effectiveActiveStart = (timer: ActiveTimer): number =>
-      timingMode() === "full" && timer.workflowStartAt > 0
-        ? Math.min(timer.startAt, timer.workflowStartAt)
-        : timer.startAt;
 
     let active: ActiveTimer | null = null;
     /** Live start times preserved per conversation across chat switches. */
     const runningByConv = new Map<string, number>();
-    /** Overall multi-step subagent workflow start times preserved until workflowComplete. */
-    const workflowStartByConv = new Map<string, number>();
     /** Elapsed durations for background chats that finished while viewing another chat. */
     const pendingCompletedByConv = new Map<string, number>();
     /** Most recent completed turn start time per conversation so continuation legs keep the original startAt. */
     const lastFinishedByConv = new Map<
       string,
-      {
-        startAt: number;
-        finishedAt: number;
-        respEl: HTMLElement | null;
-        modelCount: number;
-        userCount: number;
-        authoritativeFinal?: boolean;
-      }
+      { startAt: number; finishedAt: number; respEl: HTMLElement | null; modelCount: number; userCount: number }
     >();
-    /** Persisted completed per-reply durations keyed by stable response/turn ID (or conversation fallback key). */
+    /** Persisted completed durations keyed by stable response/turn ID (or conversation fallback key). */
     let durations: Record<string, number> = {};
-    /** Persisted completed full-workflow durations keyed by stable response/turn ID when full > turn. */
-    let fullDurations: Record<string, number> = {};
     /** Keys measured live to final completion in this session (immune to rounded timestamp overwrites). */
     const authoritativeFinalKeys = new Set<string>();
     const knownSidebarIds = new Set<string>();
@@ -464,18 +363,6 @@ export default definePlugin({
         }
       }
       void ctx.data.set("durations", { ...durations });
-      for (const fk of Object.keys(fullDurations)) {
-        if (!isValidDurationKey(fk) || !isValidDurationMs(fullDurations[fk])) {
-          delete fullDurations[fk];
-        }
-      }
-      const fKeys = Object.keys(fullDurations);
-      if (fKeys.length > MAX_STORED_DURATIONS) {
-        for (const fk of fKeys.slice(0, fKeys.length - MAX_STORED_DURATIONS)) {
-          delete fullDurations[fk];
-        }
-      }
-      void ctx.data.set("fullDurations", { ...fullDurations });
     };
 
     const scheduleSaveDurations = () => {
@@ -485,13 +372,8 @@ export default definePlugin({
     };
 
     if (ctx.data?.get) {
-      void Promise.all([
-        Promise.resolve(ctx.data.get<Record<string, number>>("durations", {})),
-        Promise.resolve(ctx.data.get<Record<string, number>>("fullDurations", {})),
-      ])
-        .then(([loaded, loadedFull]) => {
-          let anyLoaded = false;
-          let anyPurged = false;
+      void Promise.resolve(ctx.data.get<Record<string, number>>("durations", {}))
+        .then((loaded) => {
           if (loaded && typeof loaded === "object") {
             const { cleaned, purged } = sanitizePersistedDurations(loaded);
             durations = { ...cleaned, ...durations };
@@ -500,22 +382,7 @@ export default definePlugin({
                 delete durations[k];
               }
             }
-            anyLoaded = true;
-            if (purged) anyPurged = true;
-          }
-          if (loadedFull && typeof loadedFull === "object") {
-            const { cleaned: cleanedFull, purged: purgedFull } = sanitizePersistedDurations(loadedFull);
-            fullDurations = { ...cleanedFull, ...fullDurations };
-            for (const fk of Object.keys(fullDurations)) {
-              if (!isValidDurationKey(fk) || !isValidDurationMs(fullDurations[fk])) {
-                delete fullDurations[fk];
-              }
-            }
-            anyLoaded = true;
-            if (purgedFull) anyPurged = true;
-          }
-          if (anyLoaded) {
-            if (anyPurged) persistDurationsNow();
+            if (purged) persistDurationsNow();
             restoreCompletedBadges();
           }
         })
@@ -600,11 +467,15 @@ export default definePlugin({
       return ids;
     };
 
-    const resolveLogicalTurnModels = (
+    const extractRespStableKeys = (
       respEl: HTMLElement | null | undefined,
       precomputedTurnModels?: Map<HTMLElement, HTMLElement[]>,
-    ): { models: HTMLElement[]; index: number; multi: boolean } => {
-      if (!respEl) return { models: [], index: 0, multi: false };
+    ): string[] => {
+      if (!respEl) return [];
+      const keys: string[] = [];
+      const add = (k: string) => {
+        if (k && !keys.includes(k)) keys.push(k);
+      };
       const turnEl = respEl.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
       let inTurnModels: HTMLElement[] = [];
       if (turnEl) {
@@ -616,53 +487,9 @@ export default definePlugin({
           precomputedTurnModels?.set(turnEl, inTurnModels);
         }
       }
-      let bestModels = inTurnModels;
-      if (typeof gemini.messages === "function") {
-        try {
-          const msgs = gemini.messages({ includeSynthetic: true });
-          const mIdx = msgs.findIndex((m) => m.el === respEl);
-          if (mIdx >= 0) {
-            const isRealUser = (el: HTMLElement) =>
-              typeof gemini.hasUserPromptContent === "function" ? gemini.hasUserPromptContent(el) : true;
-            let startIdx = 0;
-            for (let i = mIdx - 1; i >= 0; i--) {
-              if (msgs[i]?.role === "user" && isRealUser(msgs[i].el)) {
-                startIdx = i + 1;
-                break;
-              }
-            }
-            const logicalModels: HTMLElement[] = [];
-            for (let i = startIdx; i < msgs.length; i++) {
-              if (msgs[i]?.role === "user" && isRealUser(msgs[i].el)) break;
-              if (msgs[i]?.role === "model") logicalModels.push(msgs[i].el);
-            }
-            if (logicalModels.length > bestModels.length) {
-              bestModels = logicalModels;
-            }
-          }
-        } catch {
-          /* ignore test stubs */
-        }
-      }
-      const idx = Math.max(0, bestModels.indexOf(respEl));
-      return { models: bestModels, index: idx, multi: bestModels.length > 1 };
-    };
-
-    const extractRespStableKeys = (
-      respEl: HTMLElement | null | undefined,
-      precomputedTurnModels?: Map<HTMLElement, HTMLElement[]>,
-    ): string[] => {
-      if (!respEl) return [];
-      const keys: string[] = [];
-      const add = (k: string) => {
-        if (k && !keys.includes(k)) keys.push(k);
-      };
-      const turnEl = respEl.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
-      const { models: inTurnModels, index: inTurnIdx, multi: multiInTurn } = resolveLogicalTurnModels(
-        respEl,
-        precomputedTurnModels,
-      );
+      const inTurnIdx = Math.max(0, inTurnModels.indexOf(respEl));
       const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
+      const multiInTurn = inTurnModels.length > 1;
 
       const rawTurn =
         turnEl?.id ||
@@ -684,12 +511,6 @@ export default definePlugin({
             if (other === respEl) continue;
             const otherIds = extractOwnResponseIds(other);
             for (let j = 0; j < otherIds.length; j++) siblingIdSet.add(otherIds[j]);
-          }
-          if (inTurnIdx > 0) {
-            for (const other of gemini.qa(gemini.SEL.modelResponse)) {
-              if (other === respEl) continue;
-              for (const oid of extractOwnResponseIds(other)) siblingIdSet.add(oid);
-            }
           }
         }
         return siblingIdSet.has(id);
@@ -720,27 +541,17 @@ export default definePlugin({
       if (!respEl || !convKeyStr) return [];
       const list = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
       const idx = list.indexOf(respEl);
-      let bodyCandidate = "";
-      if (gemini.SEL?.modelText && typeof respEl.querySelector === "function") {
-        const mdEl = respEl.querySelector<HTMLElement>(gemini.SEL.modelText);
-        if (mdEl) {
-          bodyCandidate = gemini.messageText?.(mdEl, "model") ?? mdEl.textContent ?? "";
-        }
-      } else {
-        bodyCandidate = gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "";
-      }
-      let rawText = bodyCandidate.replace(/\s+/g, " ").trim().slice(0, 180);
-      if (rawText && rawText.length < 48 && THINKING_LABEL_RE.test(rawText)) {
-        rawText = "";
-      }
-      if (!rawText) {
-        return [];
-      }
-      const h = quickHash(rawText);
-      if (rawText.length >= 48) {
+      const rawText = (gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 180);
+      if (!rawText && idx < 0) return [];
+      if (rawText) {
+        const h = quickHash(rawText);
         return [`${convKeyStr}:m:${h}#${Math.max(0, idx)}`, `${convKeyStr}:mh:${h}`];
       }
-      return [`${convKeyStr}:m:${h}#${Math.max(0, idx)}`];
+      if (convKeyStr === NEW_CONV_BUCKET) return [];
+      return [`${convKeyStr}:idx:${idx}`];
     };
 
     const recordDurationForElement = (
@@ -748,7 +559,6 @@ export default definePlugin({
       convKeyStr: string,
       elapsedMs: number,
       authoritativeFinal = false,
-      fullElapsedMs?: number,
     ) => {
       if (!isValidDurationMs(elapsedMs)) return;
       let respEl: HTMLElement | null = null;
@@ -761,19 +571,15 @@ export default definePlugin({
         const responses = gemini.qa(gemini.SEL.modelResponse);
         respEl = responses[responses.length - 1] ?? null;
       }
-      const validFull =
-        isValidDurationMs(fullElapsedMs) && fullElapsedMs >= elapsedMs + 500 ? fullElapsedMs : undefined;
       const stables = extractRespStableKeys(respEl);
       const fallbacks = extractRespFallbackKeys(respEl, convKeyStr);
       for (const k of stables) {
         durations[k] = elapsedMs;
-        if (validFull !== undefined) fullDurations[k] = validFull;
         if (authoritativeFinal) authoritativeFinalKeys.add(k);
         else authoritativeFinalKeys.delete(k);
       }
       for (const k of fallbacks) {
         durations[k] = elapsedMs;
-        if (validFull !== undefined) fullDurations[k] = validFull;
         if (authoritativeFinal) authoritativeFinalKeys.add(k);
         else authoritativeFinalKeys.delete(k);
       }
@@ -826,28 +632,12 @@ export default definePlugin({
         if (!allowExistingDone && findDoneBadge(node)) return;
         roots.push(node);
       };
-      const responses = gemini.qa(gemini.SEL.modelResponse);
-      const lastResp = responses.length > 0 ? responses[responses.length - 1] : null;
+      // Prefer the newest conversation turn first so a new timer never attaches to the previous turn's response.
       const turns = gemini.qa(gemini.SEL.conversationTurn);
-      const lastTurn = turns.length > 0 ? turns[turns.length - 1] : null;
-      let multiModelsInLastTurn = resolveLogicalTurnModels(lastResp).multi;
-      if (!multiModelsInLastTurn && lastTurn && typeof lastTurn.querySelectorAll === "function") {
-        try {
-          multiModelsInLastTurn = lastTurn.querySelectorAll(gemini.SEL.modelResponse).length > 1;
-        } catch {
-          multiModelsInLastTurn = false;
-        }
-      }
-      // When multiple <model-response> elements share a single conversationTurn (multi-step subagent
-      // replies), scope strictly to the newest <model-response> so Reply 2 never reads or steals Reply 1's badge.
-      if (multiModelsInLastTurn) {
-        if (lastResp) push(lastResp);
-        if (preferredRoot && preferredRoot !== lastTurn) push(preferredRoot);
-        return roots;
-      }
-      if (lastTurn) push(lastTurn);
+      if (turns.length > 0) push(turns[turns.length - 1]);
       push(preferredRoot);
-      if (lastResp) push(lastResp);
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      if (responses.length > 0) push(responses[responses.length - 1]);
       return roots;
     };
 
@@ -856,27 +646,12 @@ export default definePlugin({
       preferredRoot?: ParentNode | null,
       allowReactivate = false,
     ): boolean => {
-      const syncTargetResp = (rootNode: ParentNode) => {
-        const fromBadge = timer.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ?? null;
-        if (fromBadge) {
-          timer.targetRespEl = fromBadge;
-          return;
-        }
-        const asEl = rootNode as HTMLElement;
-        if (asEl?.matches?.(gemini.SEL.modelResponse)) {
-          timer.targetRespEl = asEl;
-        } else if (typeof asEl?.querySelector === "function") {
-          const inner = asEl.querySelector<HTMLElement>(gemini.SEL.modelResponse);
-          if (inner) timer.targetRespEl = inner;
-        }
-      };
       for (const root of candidateRoots(preferredRoot, false)) {
         const anchor = findThinkingAnchor(root);
         if (!anchor) continue;
         if (placeTimerBadge(anchor, timer.badge)) {
           timer.anchoredToThinking = anchor.isThinking;
           timer.anchor = anchor;
-          syncTargetResp(root);
           pruneDuplicateBadgesInRoot(root, timer.badge);
           return true;
         }
@@ -892,7 +667,6 @@ export default definePlugin({
           if (placeTimerBadge(anchor, timer.badge)) {
             timer.anchoredToThinking = anchor.isThinking;
             timer.anchor = anchor;
-            syncTargetResp(root);
             pruneDuplicateBadgesInRoot(root, timer.badge);
             return true;
           }
@@ -901,79 +675,12 @@ export default definePlugin({
       return false;
     };
 
-    let applyTimingModeSwitch: ((nextMode: TimerTimingMode) => void) | null = null;
-
-    const syncBadgeTooltipAndMode = (badge: HTMLElement) => {
-      const mode = timingMode();
-      const copy = getTimerTimingModeCopy();
-      const tip = mode === "full" ? copy.tooltipFull : copy.tooltipTurn;
-      badge.dataset.timingMode = mode;
-      badge.setAttribute?.("data-ggpp-tooltip", tip);
-      badge.setAttribute?.("data-ggpp-tooltip-pos", "above");
-      badge.setAttribute?.("aria-label", tip);
-      badge.setAttribute?.("role", "button");
-      if ("tabIndex" in badge) {
-        (badge as HTMLElement).tabIndex = 0;
-      }
-    };
-
-    const openTimingModeMenu = (anchorEl: HTMLElement) => {
-      if (!ui) return;
-      const mode = timingMode();
-      const copy = getTimerTimingModeCopy();
-      ui.menu(anchorEl, [
-        {
-          label: copy.menuFull,
-          checked: mode === "full",
-          onClick: () => applyTimingModeSwitch?.("full"),
-        },
-        {
-          label: copy.menuTurn,
-          checked: mode === "turn",
-          onClick: () => applyTimingModeSwitch?.("turn"),
-        },
-      ]);
-    };
-
-    const bindBadgeEvents = (badge: HTMLElement) => {
-      syncBadgeTooltipAndMode(badge);
-      if (badge.dataset.ggppTimerBound === "1" || typeof badge.addEventListener !== "function") return;
-      badge.dataset.ggppTimerBound = "1";
-      const stopPress = (e: Event) => {
-        e.stopPropagation();
-      };
-      badge.addEventListener("pointerdown", stopPress);
-      badge.addEventListener("mousedown", stopPress);
-      badge.addEventListener("click", (e: MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        openTimingModeMenu(badge);
-      });
-      badge.addEventListener("keydown", (e: KeyboardEvent) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          e.stopPropagation();
-          openTimingModeMenu(badge);
-        }
-      });
-    };
-
-    const createBadgeEl = (
-      state: "running" | "done",
-      elapsedMs: number,
-      turnMs?: number,
-      fullMs?: number,
-    ): HTMLElement => {
+    const createBadgeEl = (state: "running" | "done", elapsedMs: number): HTMLElement => {
       const badge = document.createElement("span");
       badge.className = TIMER_BADGE_CLASS;
       badge.dataset.state = state;
-      if (state === "done") {
-        badge.dataset.elapsedMs = String(elapsedMs);
-        if (isValidDurationMs(turnMs)) badge.dataset.turnElapsedMs = String(turnMs);
-        if (isValidDurationMs(fullMs)) badge.dataset.fullElapsedMs = String(fullMs);
-      }
+      if (state === "done") badge.dataset.elapsedMs = String(elapsedMs);
       badge.setAttribute("aria-live", "off");
-      bindBadgeEvents(badge);
       badge.textContent = formatElapsed(elapsedMs, showTenths());
       return badge;
     };
@@ -1033,7 +740,16 @@ export default definePlugin({
       for (let i = 0; i < responses.length; i++) {
         const resp = responses[i];
         const turn = resp.closest?.<HTMLElement>(gemini.SEL.conversationTurn) ?? resp;
-        const multiInTurn = resolveLogicalTurnModels(resp, turnModelsCache).multi;
+        let turnModelCount = 1;
+        if (turn !== resp) {
+          let list = turnModelsCache.get(turn);
+          if (!list && typeof turn.querySelectorAll === "function") {
+            list = Array.from(turn.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse));
+            turnModelsCache.set(turn, list);
+          }
+          turnModelCount = list ? list.length : 1;
+        }
+        const multiInTurn = turnModelCount > 1;
         const badgeScope = multiInTurn ? resp : turn;
         const isLast = i === responses.length - 1;
 
@@ -1053,8 +769,7 @@ export default definePlugin({
         if (
           isLast &&
           ((active && active.convKey === cKey && !isStaleBeforeLatestUser(resp)) ||
-            (((timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode()) ||
-              generatingStopDebounce !== undefined) &&
+            ((gemini.isGenerating() || generatingStopDebounce !== undefined) &&
               runningByConv.has(cKey) &&
               !isStaleBeforeLatestUser(resp)))
         ) {
@@ -1071,43 +786,30 @@ export default definePlugin({
         const stables = extractRespStableKeys(resp, turnModelsCache);
         let fallbacksCache: string[] | null = null;
         const getFallbacks = () => (fallbacksCache ??= extractRespFallbackKeys(resp, cKey, responses));
-        const lookupStoredFullMs = (): number | undefined => {
-          for (const fk of stables) {
-            if (isValidDurationMs(fullDurations[fk])) return fullDurations[fk];
-          }
-          for (const fk of getFallbacks()) {
-            if (isValidDurationMs(fullDurations[fk])) return fullDurations[fk];
-          }
-          return undefined;
-        };
         const hasAuthoritativeFinal = stables.some((k) => authoritativeFinalKeys.has(k)) ||
           (stables.length === 0 && getFallbacks().some((k) => authoritativeFinalKeys.has(k)));
         const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
         const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 && tsDurRaw <= MAX_RUNNING_AGE_MS ? tsDurRaw : undefined;
         const existing = multiInTurn ? findDoneBadge(resp) : (findDoneBadge(turn) ?? findDoneBadge(resp));
         if (existing) {
-          bindBadgeEvents(existing);
-          const rawTurnMs = Number(existing.dataset.turnElapsedMs);
-          let turnMs = isValidDurationMs(rawTurnMs) ? rawTurnMs : Number(existing.dataset.elapsedMs);
-          const rawFullMs = Number(existing.dataset.fullElapsedMs);
-          const fullMs = isValidDurationMs(rawFullMs) ? rawFullMs : lookupStoredFullMs();
-          if (isValidDurationMs(fullMs)) existing.dataset.fullElapsedMs = String(fullMs);
+          let savedMs = Number(existing.dataset.elapsedMs);
           if (
             tsDur !== undefined &&
-            (!isValidDurationMs(turnMs) ||
+            (!isValidDurationMs(savedMs) ||
               (!hasAuthoritativeFinal &&
-                timingMode() === "full" &&
                 stables.length > 0 &&
-                tsDur - turnMs > 65_000 &&
+                tsDur - savedMs > 65_000 &&
                 tsDur <= 15 * 60_000 &&
-                tsDur <= turnMs * 6))
+                tsDur <= savedMs * 6))
           ) {
-            turnMs = tsDur;
+            savedMs = tsDur;
+            existing.dataset.elapsedMs = String(tsDur);
+            existing.textContent = formatElapsed(tsDur, showTenths());
             for (const k of [...stables, ...getFallbacks()]) {
               durations[k] = tsDur;
               backfilledAny = true;
             }
-          } else if (!isValidDurationMs(turnMs)) {
+          } else if (!isValidDurationMs(savedMs)) {
             for (const k of [...stables, ...getFallbacks()]) {
               if (durations[k] !== undefined && !isValidDurationMs(durations[k])) {
                 delete durations[k];
@@ -1119,15 +821,11 @@ export default definePlugin({
           } else {
             for (const k of stables) {
               if (durations[k] === undefined) {
-                durations[k] = turnMs;
+                durations[k] = savedMs;
                 backfilledAny = true;
               }
             }
           }
-          existing.dataset.turnElapsedMs = String(turnMs);
-          const displayMs = timingMode() === "full" && isValidDurationMs(fullMs) ? fullMs : turnMs;
-          existing.dataset.elapsedMs = String(displayMs);
-          existing.textContent = formatElapsed(displayMs, showTenths());
           kept.add(existing);
           const anchor = multiInTurn ? findThinkingAnchor(resp) : (findThinkingAnchor(turn) ?? findThinkingAnchor(resp));
           if (anchor) {
@@ -1166,7 +864,6 @@ export default definePlugin({
           tsDur !== undefined &&
           (elapsedMs === undefined ||
             (!hasAuthoritativeFinal &&
-              timingMode() === "full" &&
               stables.length > 0 &&
               tsDur - elapsedMs > 65_000 &&
               tsDur <= 15 * 60_000 &&
@@ -1189,9 +886,7 @@ export default definePlugin({
 
         const anchor = multiInTurn ? findThinkingAnchor(resp) : (findThinkingAnchor(turn) ?? findThinkingAnchor(resp));
         if (!anchor) continue;
-        const storedFullMs = lookupStoredFullMs();
-        const displayMs = timingMode() === "full" && isValidDurationMs(storedFullMs) ? storedFullMs : elapsedMs;
-        const badge = createBadgeEl("done", displayMs, elapsedMs, storedFullMs);
+        const badge = createBadgeEl("done", elapsedMs);
         placeTimerBadge(anchor, badge);
         pruneDuplicateBadgesInRoot(badgeScope, badge);
         kept.add(badge);
@@ -1237,7 +932,7 @@ export default definePlugin({
         return;
       }
       const now = Date.now();
-      const text = formatElapsed(now - effectiveActiveStart(active), showTenths());
+      const text = formatElapsed(now - active.startAt, showTenths());
       if (active.badge.textContent !== text) {
         active.badge.textContent = text;
       }
@@ -1255,23 +950,10 @@ export default definePlugin({
       { userCount: number; modelCount: number; respEl: HTMLElement | null }
     >();
 
-    const startTimer = (ev?: ResponseEvent & { forceFullHold?: boolean }) => {
+    const startTimer = (ev?: ResponseEvent) => {
       const now = Date.now();
       const currentKey = bucketOf(gemini.route().conversationId);
-      const mode = timingMode();
-      if (
-        mode === "turn" &&
-        !ev?.forceFullHold &&
-        typeof gemini.isReplyStreaming === "function" &&
-        !gemini.isReplyStreaming()
-      ) {
-        return;
-      }
       const hadRecentSend = lastSendAt > 0 && now - lastSendAt <= 4000;
-      if (hadRecentSend) {
-        lastFinishedByConv.delete(currentKey);
-        workflowStartByConv.delete(currentKey);
-      }
 
       // Determine whether an existing done badge in the current turn should be reactivated
       // (e.g. a multi-step MCP/connector tool call resumed after a brief Stop-button gap).
@@ -1280,7 +962,7 @@ export default definePlugin({
         for (const root of candidateRoots(null, true)) {
           const done = findDoneBadge(root);
           if (done) {
-            const ms = Number(done.dataset.turnElapsedMs ?? done.dataset.elapsedMs);
+            const ms = Number(done.dataset.elapsedMs);
             if (Number.isFinite(ms) && ms > 0 && ms <= MAX_RUNNING_AGE_MS) {
               reactivatedElapsed = ms;
               break;
@@ -1290,6 +972,7 @@ export default definePlugin({
       }
 
       const lastFinished = !hadRecentSend ? lastFinishedByConv.get(currentKey) : undefined;
+      if (hadRecentSend) lastFinishedByConv.delete(currentKey);
       const countContentfulUsers = (): number => {
         if (!gemini.SEL?.userQuery) return 0;
         const users = gemini.qa(gemini.SEL.userQuery);
@@ -1334,21 +1017,6 @@ export default definePlugin({
         latestTurnTsMs > 0 &&
         latestTurnTsMs - candidateTs > 15_000;
 
-      const explicitTurnStart =
-        typeof ev?.turnStartedAt === "number" &&
-        ev.turnStartedAt > 0 &&
-        now >= ev.turnStartedAt - 5_000 &&
-        now - ev.turnStartedAt <= MAX_RUNNING_AGE_MS
-          ? ev.turnStartedAt
-          : undefined;
-      const explicitWorkflowStart =
-        typeof ev?.workflowStartedAt === "number" &&
-        ev.workflowStartedAt > 0 &&
-        now >= ev.workflowStartedAt - 5_000 &&
-        now - ev.workflowStartedAt <= MAX_RUNNING_AGE_MS
-          ? ev.workflowStartedAt
-          : undefined;
-
       let startAt: number;
       const rawPreserved = runningByConv.get(currentKey);
       const preserved =
@@ -1363,21 +1031,17 @@ export default definePlugin({
       if (rawPreserved !== undefined && preserved === undefined) {
         runningByConv.delete(currentKey);
       }
-      const evStartForTurn = explicitTurnStart ?? ev?.startedAt;
       const validResumedStart =
         ev?.resumed &&
-        typeof evStartForTurn === "number" &&
-        evStartForTurn > 0 &&
-        now >= evStartForTurn - 5_000 &&
-        now - evStartForTurn <= MAX_RUNNING_AGE_MS &&
-        !isOlderThanCurrentTurnFiber(evStartForTurn) &&
-        !(mode === "turn" && mountedNewResponse && lastFinished && evStartForTurn <= lastFinished.finishedAt)
-          ? evStartForTurn
+        typeof ev.startedAt === "number" &&
+        ev.startedAt > 0 &&
+        now >= ev.startedAt - 5_000 &&
+        now - ev.startedAt <= MAX_RUNNING_AGE_MS &&
+        !isOlderThanCurrentTurnFiber(ev.startedAt)
+          ? ev.startedAt
           : undefined;
       if (!hadRecentSend && preserved !== undefined) {
         startAt = preserved;
-      } else if (!hadRecentSend && explicitTurnStart !== undefined && mountedNewResponse) {
-        startAt = explicitTurnStart;
       } else if (!hadRecentSend && validResumedStart !== undefined) {
         startAt = validResumedStart;
       } else if (
@@ -1387,69 +1051,46 @@ export default definePlugin({
         lastFinished &&
         now - lastFinished.finishedAt <= 600_000 &&
         lastFinished.startAt > 0 &&
-        !isOlderThanCurrentTurnFiber(lastFinished.startAt) &&
-        (mode === "full" || replacedInPlaceForSameTurn || !lastFinished.authoritativeFinal)
+        !isOlderThanCurrentTurnFiber(lastFinished.startAt)
       ) {
         startAt = lastFinished.startAt;
-      } else if (!hadRecentSend && reactivatedElapsed > 0 && (!mountedNewResponse || mode === "full")) {
+      } else if (!hadRecentSend && reactivatedElapsed > 0) {
         startAt = now - reactivatedElapsed;
       } else if (
-        typeof evStartForTurn === "number" &&
-        evStartForTurn > 0 &&
-        now >= evStartForTurn - 5_000 &&
-        now - evStartForTurn <= 600_000 &&
-        !isOlderThanCurrentTurnFiber(evStartForTurn) &&
-        !hadRecentSend &&
-        !(mode === "turn" && mountedNewResponse && lastFinished && evStartForTurn <= lastFinished.finishedAt)
+        typeof ev?.startedAt === "number" &&
+        ev.startedAt > 0 &&
+        now >= ev.startedAt - 5_000 &&
+        now - ev.startedAt <= 600_000 &&
+        !isOlderThanCurrentTurnFiber(ev.startedAt) &&
+        !hadRecentSend
       ) {
-        startAt = evStartForTurn;
+        startAt = ev.startedAt;
       } else {
         startAt = now;
       }
 
-      const prevWfStart = !hadRecentSend ? workflowStartByConv.get(currentKey) : undefined;
-      const validPrevWf =
-        prevWfStart !== undefined &&
-        now >= prevWfStart - 5_000 &&
-        now - prevWfStart <= MAX_RUNNING_AGE_MS &&
-        !isOlderThanCurrentTurnFiber(prevWfStart) &&
-        !mountedNewSinceIdle
-          ? prevWfStart
-          : undefined;
-      const workflowStartAt = Math.min(
-        startAt,
-        validPrevWf ?? explicitWorkflowStart ?? startAt,
-      );
-      workflowStartByConv.set(currentKey, workflowStartAt);
-
       if (hadRecentSend) lastSendAt = 0;
       runningByConv.set(currentKey, startAt);
       pendingCompletedByConv.delete(currentKey);
-      if (latestResp && !isStaleBeforeLatestUser(latestResp) && (!mountedNewResponse || !findDoneBadge(latestResp))) {
+      if (latestResp && !isStaleBeforeLatestUser(latestResp)) {
         purgePartialDurationForElement(latestResp, currentKey);
       }
 
       if (active) detachActiveView();
 
-      const dispStart = mode === "full" ? workflowStartAt : startAt;
-      const badge = createBadgeEl("running", Math.max(0, now - dispStart));
+      const badge = createBadgeEl("running", Math.max(0, now - startAt));
 
       active = {
         startAt,
-        workflowStartAt,
-        turnSettledElapsedMs: 0,
         convKey: currentKey,
         badge,
-        targetRespEl: (ev?.responseEl?.isConnected ? ev.responseEl : null) ?? latestResp,
         anchoredToThinking: false,
         anchor: null,
         lastRehomeAt: now,
         intervalId: null,
       };
 
-      const allowReactivate =
-        !mountedNewResponse && (reactivatedElapsed > 0 || preserved !== undefined || !!ev?.resumed);
-      attachBadge(active, null, allowReactivate);
+      attachBadge(active, null, reactivatedElapsed > 0 || preserved !== undefined || !!ev?.resumed);
       startInterval();
     };
 
@@ -1458,84 +1099,28 @@ export default definePlugin({
       return findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), id, gemini.SEL.conversationLink);
     };
 
-    const finishTimer = (ev?: ResponseEvent & { replyTurnOnly?: boolean }) => {
+    const finishTimer = (ev?: ResponseEvent) => {
       const currentKey = bucketOf(gemini.route().conversationId);
       const evKey = ev?.conversationId ? bucketOf(ev.conversationId) : currentKey;
-      const mode = timingMode();
-      const holdingForFullWorkflow =
-        mode === "full" &&
-        !ev?.error &&
-        !ev?.interrupted &&
-        evKey === currentKey &&
-        (ev?.workflowComplete === false || isWorkflowActiveForFullMode());
-
-      if (holdingForFullWorkflow) {
-        if (active && ev?.replyTurnOnly && active.turnSettledElapsedMs <= 0 && active.startAt > 0) {
-          const legMs = Math.max(0, Date.now() - active.startAt);
-          if (isValidDurationMs(legMs)) {
-            active.turnSettledElapsedMs = legMs;
-            const legHost =
-              (ev?.responseEl?.isConnected ? ev.responseEl : null) ??
-              (active.targetRespEl?.isConnected ? active.targetRespEl : null) ??
-              active.badge.parentElement ??
-              null;
-            recordDurationForElement(legHost, active.convKey, legMs, true);
-          }
-        }
-        if (!active) {
-          const wfStart = workflowStartByConv.get(currentKey) ?? runningByConv.get(currentKey) ?? ev?.workflowStartedAt ?? ev?.startedAt;
-          startTimer({
-            conversationId: ev?.conversationId ?? gemini.route().conversationId,
-            title: ev?.title ?? "",
-            hidden: document.hidden,
-            startedAt: wfStart,
-            workflowStartedAt: wfStart,
-            resumed: true,
-            forceFullHold: true,
-          });
-        }
-        return;
-      }
-
-      if (
-        !ev?.replyTurnOnly &&
-        !ev?.error &&
-        !ev?.interrupted &&
-        evKey === currentKey &&
-        isReplyStreamActiveForTurnMode()
-      ) {
+      if (!ev?.error && !ev?.interrupted && evKey === currentKey && gemini.isGenerating()) {
         if (!active) {
           startTimer({
             conversationId: ev?.conversationId ?? gemini.route().conversationId,
             title: ev?.title ?? "",
             hidden: document.hidden,
-            startedAt: runningByConv.get(currentKey) ?? ev?.turnStartedAt ?? ev?.startedAt,
-            turnStartedAt: runningByConv.get(currentKey) ?? ev?.turnStartedAt,
-            workflowStartedAt: workflowStartByConv.get(currentKey) ?? ev?.workflowStartedAt,
+            startedAt: runningByConv.get(currentKey) ?? ev?.startedAt,
             resumed: true,
           });
         }
         return;
       }
-
-      const savedTurnStart = runningByConv.get(evKey) ?? runningByConv.get(currentKey);
-      const savedWfStart = workflowStartByConv.get(evKey) ?? workflowStartByConv.get(currentKey);
+      const savedStart = runningByConv.get(evKey) ?? runningByConv.get(currentKey);
       runningByConv.delete(evKey);
       if (evKey === currentKey) runningByConv.delete(currentKey);
-      if (ev?.workflowComplete !== false || ev?.error || ev?.interrupted) {
-        workflowStartByConv.delete(evKey);
-        if (evKey === currentKey) workflowStartByConv.delete(currentKey);
-      }
 
       if (!active) {
-        const bgDur =
-          mode === "full" && isValidDurationMs(ev?.workflowDuration)
-            ? ev!.workflowDuration
-            : isValidDurationMs(ev?.turnDuration)
-              ? ev!.turnDuration
-              : ev?.duration;
-        if (ev?.conversationId && isValidDurationMs(bgDur)) {
-          pendingCompletedByConv.set(bucketOf(ev.conversationId), bgDur);
+        if (ev?.conversationId && isValidDurationMs(ev.duration)) {
+          pendingCompletedByConv.set(bucketOf(ev.conversationId), ev.duration);
         }
         return;
       }
@@ -1548,44 +1133,22 @@ export default definePlugin({
         return;
       }
 
-      const nowFinish = Date.now();
-      const effectiveTurnStart = cur.startAt > 0 ? cur.startAt : (savedTurnStart ?? 0);
-      const rawEvTurnDur =
-        typeof ev?.turnDuration === "number" && isValidDurationMs(ev.turnDuration) ? ev.turnDuration : ev?.duration;
-      const wallTurnElapsedMs =
-        cur.turnSettledElapsedMs > 0 && !isReplyStreamActiveForTurnMode()
-          ? cur.turnSettledElapsedMs
-          : Math.max(
-              0,
-              Number.isFinite(rawEvTurnDur) && effectiveTurnStart <= 0
-                ? Number(rawEvTurnDur)
-                : nowFinish - effectiveTurnStart,
-            );
-      const turnElapsedMs =
+      const effectiveStart = cur.startAt > 0 ? cur.startAt : (savedStart ?? 0);
+      const wallElapsedMs = Math.max(
+        0,
+        Number.isFinite(ev?.duration) && effectiveStart <= 0
+          ? Number(ev?.duration)
+          : Date.now() - effectiveStart,
+      );
+      const elapsedMs =
         ev?.clampedStall &&
-        typeof rawEvTurnDur === "number" &&
-        isValidDurationMs(rawEvTurnDur) &&
-        rawEvTurnDur < wallTurnElapsedMs
-          ? rawEvTurnDur
-          : wallTurnElapsedMs;
+        typeof ev.duration === "number" &&
+        isValidDurationMs(ev.duration) &&
+        ev.duration < wallElapsedMs
+          ? ev.duration
+          : wallElapsedMs;
 
-      const effectiveWfStart =
-        cur.workflowStartAt > 0
-          ? Math.min(effectiveTurnStart > 0 ? effectiveTurnStart : cur.workflowStartAt, cur.workflowStartAt)
-          : (savedWfStart ?? effectiveTurnStart);
-      const rawFullElapsedMs =
-        isValidDurationMs(ev?.workflowDuration) && effectiveWfStart <= 0
-          ? ev!.workflowDuration!
-          : effectiveWfStart > 0
-            ? Math.max(turnElapsedMs, nowFinish - effectiveWfStart)
-            : turnElapsedMs;
-      const fullElapsedMs =
-        isValidDurationMs(rawFullElapsedMs) && rawFullElapsedMs >= turnElapsedMs + 500
-          ? rawFullElapsedMs
-          : undefined;
-      const displayElapsedMs = mode === "full" && fullElapsedMs !== undefined ? fullElapsedMs : turnElapsedMs;
-
-      if (!Number.isFinite(displayElapsedMs) || displayElapsedMs > MAX_RUNNING_AGE_MS || !Number.isFinite(turnElapsedMs) || turnElapsedMs > MAX_RUNNING_AGE_MS) {
+      if (!Number.isFinite(elapsedMs) || elapsedMs > MAX_RUNNING_AGE_MS) {
         cur.badge.remove();
         return;
       }
@@ -1594,15 +1157,13 @@ export default definePlugin({
         attachBadge(cur, null, true);
       }
 
-      const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
-      const finishedRespEl =
-        (ev?.responseEl?.isConnected ? ev.responseEl : null) ??
-        cur.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ??
-        (cur.targetRespEl?.isConnected ? cur.targetRespEl : null) ??
-        responsesAtFinish[responsesAtFinish.length - 1] ??
-        null;
-      let isAuthoritativeFinal = Boolean(effectiveTurnStart > 0 && (ev?.error || ev?.interrupted || ev?.replyTurnOnly));
-      if (effectiveTurnStart > 0) {
+      let isAuthoritativeFinal = Boolean(effectiveStart > 0 && (ev?.error || ev?.interrupted));
+      if (effectiveStart > 0) {
+        const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
+        const finishedRespEl =
+          cur.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ??
+          responsesAtFinish[responsesAtFinish.length - 1] ??
+          null;
         const turnStatus = (finishedRespEl?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
         if (
           finishedRespEl &&
@@ -1625,12 +1186,11 @@ export default definePlugin({
           }
         }
         lastFinishedByConv.set(cur.convKey, {
-          startAt: effectiveTurnStart,
-          finishedAt: nowFinish,
+          startAt: effectiveStart,
+          finishedAt: Date.now(),
           respEl: finishedRespEl,
           modelCount: responsesAtFinish.length,
           userCount: userCountAtFinish,
-          authoritativeFinal: isAuthoritativeFinal,
         });
         lastIdleTurnByConv.set(cur.convKey, {
           userCount: userCountAtFinish,
@@ -1638,13 +1198,7 @@ export default definePlugin({
           respEl: finishedRespEl,
         });
       }
-      recordDurationForElement(
-        finishedRespEl ?? cur.badge.parentElement ?? null,
-        cur.convKey,
-        turnElapsedMs,
-        isAuthoritativeFinal,
-        fullElapsedMs,
-      );
+      recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs, isAuthoritativeFinal);
 
       if (!keepAfterComplete()) {
         cur.badge.remove();
@@ -1653,11 +1207,8 @@ export default definePlugin({
       }
 
       cur.badge.dataset.state = "done";
-      cur.badge.dataset.turnElapsedMs = String(turnElapsedMs);
-      if (fullElapsedMs !== undefined) cur.badge.dataset.fullElapsedMs = String(fullElapsedMs);
-      cur.badge.dataset.elapsedMs = String(displayElapsedMs);
-      syncBadgeTooltipAndMode(cur.badge);
-      cur.badge.textContent = formatElapsed(displayElapsedMs, showTenths());
+      cur.badge.dataset.elapsedMs = String(elapsedMs);
+      cur.badge.textContent = formatElapsed(elapsedMs, showTenths());
     };
 
     const onVisibilityChange = () => {
@@ -1674,7 +1225,6 @@ export default definePlugin({
       lastSendAt = Date.now();
       const bKey = bucketOf(gemini.route().conversationId);
       runningByConv.delete(bKey);
-      workflowStartByConv.delete(bKey);
       lastFinishedByConv.delete(bKey);
     };
 
@@ -1749,7 +1299,7 @@ export default definePlugin({
     let generatingStopDebounce: ReturnType<typeof setTimeout> | undefined;
     ctx.cleanup(() => clearTimeout(generatingStopDebounce));
     const isStillVisiblyRunning = (): boolean => {
-      if (timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode()) return true;
+      if (gemini.isGenerating()) return true;
       try {
         if (gemini.SEL?.stop) {
           for (const s of gemini.qa(gemini.SEL.stop)) {
@@ -1779,58 +1329,14 @@ export default definePlugin({
       clearTimeout(generatingStopDebounce);
       startTimer(ev);
     });
-    ctx.on("gemini:reply-turn-start", (ev?: ResponseEvent) => {
-      clearTimeout(generatingStopDebounce);
-      if (active && timingMode() === "full") {
-        // A new reply leg (Turn 1b) began inside an ongoing full-workflow timer:
-        // update per-turn startAt for future mode switches and rehome onto the new reply.
-        const nowLeg = Date.now();
-        if (typeof ev?.turnStartedAt === "number" && ev.turnStartedAt > 0) {
-          active.startAt = ev.turnStartedAt;
-          runningByConv.set(active.convKey, ev.turnStartedAt);
-        } else {
-          active.startAt = nowLeg;
-          runningByConv.set(active.convKey, nowLeg);
-        }
-        active.turnSettledElapsedMs = 0;
-        restoreCompletedBadges();
-        attachBadge(active, null, false);
-        tick();
-        return;
-      }
-      startTimer(ev);
-    });
-    ctx.on("gemini:reply-turn-end", (ev: ResponseEvent) => {
-      clearTimeout(generatingStopDebounce);
-      finishTimer({ ...ev, replyTurnOnly: true });
-    });
-    ctx.on("gemini:workflow-complete", (ev?: ResponseEvent) => {
-      clearTimeout(generatingStopDebounce);
-      const targetKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
-      if (active && active.convKey === targetKey) {
-        finishTimer({
-          conversationId: ev?.conversationId ?? gemini.route().conversationId,
-          title: ev?.title ?? "",
-          hidden: document.hidden,
-          startedAt: ev?.startedAt,
-          workflowStartedAt: ev?.workflowStartedAt,
-          duration: ev?.duration,
-          workflowDuration: ev?.workflowDuration,
-          workflowComplete: true,
-        });
-      } else {
-        workflowStartByConv.delete(targetKey);
-      }
-    });
     ctx.on("gemini:generating", (on: boolean) => {
       clearTimeout(generatingStopDebounce);
       if (on) {
-        if (!active && (timingMode() === "full" || isReplyStreamActiveForTurnMode())) startTimer();
+        if (!active) startTimer();
         return;
       }
       if (active) {
-        if (timingMode() === "full" && isWorkflowActiveForFullMode()) return;
-        if (!isStillVisiblyRunning() && Date.now() - effectiveActiveStart(active) < 1000) {
+        if (!isStillVisiblyRunning() && Date.now() - active.startAt < 1000) {
           runningByConv.delete(active.convKey);
           detachActiveView();
           return;
@@ -1889,11 +1395,6 @@ export default definePlugin({
           runningByConv.set(nextId, newStart);
           runningByConv.delete(NEW_CONV_BUCKET);
         }
-        const newWfStart = workflowStartByConv.get(NEW_CONV_BUCKET);
-        if (newWfStart !== undefined) {
-          workflowStartByConv.set(nextId, newWfStart);
-          workflowStartByConv.delete(NEW_CONV_BUCKET);
-        }
         const newFinished = lastFinishedByConv.get(NEW_CONV_BUCKET);
         if (newFinished !== undefined) {
           lastFinishedByConv.set(nextId, newFinished);
@@ -1917,13 +1418,6 @@ export default definePlugin({
             if (authoritativeFinalKeys.delete(k)) authoritativeFinalKeys.add(targetKey);
           }
         }
-        for (const fk of Object.keys(fullDurations)) {
-          if (fk.startsWith(`${NEW_CONV_BUCKET}:`)) {
-            const targetKey = `${nextId}:${fk.slice(NEW_CONV_BUCKET.length + 1)}`;
-            fullDurations[targetKey] = fullDurations[fk];
-            delete fullDurations[fk];
-          }
-        }
         if (active && active.convKey === NEW_CONV_BUCKET) {
           active.convKey = nextId;
           refreshSidebarIds();
@@ -1944,22 +1438,8 @@ export default definePlugin({
       if (active && currentKey !== active.convKey) {
         detachActiveView();
       }
-      if (
-        !active &&
-        (timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode())
-      ) {
-        const turnSt = runningByConv.get(currentKey);
-        const wfSt = workflowStartByConv.get(currentKey) ?? turnSt;
-        startTimer({
-          conversationId: nextId,
-          title: "",
-          hidden: document.hidden,
-          startedAt: timingMode() === "full" ? (turnSt ?? wfSt) : turnSt,
-          turnStartedAt: turnSt,
-          workflowStartedAt: wfSt,
-          resumed: runningByConv.has(currentKey) || (timingMode() === "full" && workflowStartByConv.has(currentKey)),
-          forceFullHold: timingMode() === "full" && isWorkflowActiveForFullMode(),
-        });
+      if (!active && (gemini.isGenerating() || (nextId && runningByConv.has(nextId) && gemini.isGenerating()))) {
+        startTimer({ conversationId: nextId, title: "", hidden: document.hidden, startedAt: runningByConv.get(currentKey), resumed: runningByConv.has(currentKey) });
       }
       restoreCompletedBadges();
       if (typeof ctx.setTimeout === "function") {
@@ -1984,31 +1464,22 @@ export default definePlugin({
 
     const onResponseMount = (el: HTMLElement) => {
       const currentKey = bucketOf(gemini.route().conversationId);
-      const shouldRunNow = timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode();
-      if (!active && shouldRunNow) {
-        const turnSt = runningByConv.get(currentKey);
-        const wfSt = workflowStartByConv.get(currentKey) ?? turnSt;
+      if (!active && gemini.isGenerating()) {
         startTimer({
           conversationId: gemini.route().conversationId,
           title: "",
           hidden: document.hidden,
-          startedAt: timingMode() === "full" ? (turnSt ?? wfSt) : turnSt,
-          turnStartedAt: turnSt,
-          workflowStartedAt: wfSt,
-          resumed: runningByConv.has(currentKey) || (timingMode() === "full" && workflowStartByConv.has(currentKey)),
-          forceFullHold: timingMode() === "full" && isWorkflowActiveForFullMode(),
+          startedAt: runningByConv.get(currentKey),
+          resumed: runningByConv.has(currentKey),
         });
       }
       if (active) {
         if (currentKey !== active.convKey) {
           detachActiveView();
         } else {
-          const ownResp = el.matches?.(gemini.SEL.modelResponse) ? el : el.closest?.<HTMLElement>(gemini.SEL.modelResponse);
-          const turnWrap = el.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
-          const multiInWrap = resolveLogicalTurnModels(ownResp).multi;
-          const root = multiInWrap ? (ownResp ?? el) : (turnWrap ?? ownResp ?? el);
+          const root = el.closest?.(gemini.SEL.conversationTurn) ?? el.closest?.(gemini.SEL.modelResponse) ?? el;
           active.lastRehomeAt = Date.now();
-          attachBadge(active, root, !multiInWrap && runningByConv.has(currentKey));
+          attachBadge(active, root, runningByConv.has(currentKey));
         }
       }
       // When 60 historical responses mount together in one watcher pass, coalesce the O(N) sweep
@@ -2024,29 +1495,11 @@ export default definePlugin({
     ctx.cleanup(gemini.watch(gemini.SEL.thoughts, onResponseMount));
     ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, onResponseMount));
 
-    const refreshBadgesForSettings = () => {
-      const mode = timingMode();
-      const currentKey = bucketOf(gemini.route().conversationId);
-      if (active && active.convKey === currentKey) {
-        if (mode === "turn" && !isReplyStreamActiveForTurnMode()) {
-          finishTimer({ conversationId: gemini.route().conversationId, title: "", hidden: document.hidden, replyTurnOnly: true });
-        } else {
-          syncBadgeTooltipAndMode(active.badge);
-          clearTimerInterval(active);
-          tick();
-          startInterval();
-        }
-      } else if (!active && mode === "full" && isWorkflowActiveForFullMode()) {
-        const wfSt = workflowStartByConv.get(currentKey) ?? lastFinishedByConv.get(currentKey)?.startAt;
-        startTimer({
-          conversationId: gemini.route().conversationId,
-          title: "",
-          hidden: document.hidden,
-          startedAt: wfSt,
-          workflowStartedAt: wfSt,
-          resumed: wfSt !== undefined,
-          forceFullHold: true,
-        });
+    ctx.on("settings:responseTimer", () => {
+      if (active) {
+        clearTimerInterval(active);
+        tick();
+        startInterval();
       }
       const keep = keepAfterComplete();
       const tenths = showTenths();
@@ -2055,15 +1508,9 @@ export default definePlugin({
           el.remove();
           return;
         }
-        syncBadgeTooltipAndMode(el);
-        const turnVal = Number(el.dataset.turnElapsedMs);
-        const fullVal = Number(el.dataset.fullElapsedMs);
-        const fallbackVal = Number(el.dataset.elapsedMs);
-        const baseTurn = isValidDurationMs(turnVal) ? turnVal : fallbackVal;
-        const chosen = mode === "full" && isValidDurationMs(fullVal) ? fullVal : baseTurn;
-        if (isValidDurationMs(chosen)) {
-          el.dataset.elapsedMs = String(chosen);
-          el.textContent = formatElapsed(chosen, tenths);
+        const saved = Number(el.dataset.elapsedMs);
+        if (isValidDurationMs(saved)) {
+          el.textContent = formatElapsed(saved, tenths);
         } else {
           el.remove();
         }
@@ -2071,21 +1518,10 @@ export default definePlugin({
       if (keep) {
         restoreCompletedBadges();
       }
-    };
+    });
 
-    applyTimingModeSwitch = (nextMode: TimerTimingMode) => {
-      if (typeof ctx.setSetting === "function") {
-        ctx.setSetting("timingMode", nextMode);
-      } else {
-        (ctx.settings as Record<string, unknown>).timingMode = nextMode;
-      }
-      refreshBadgesForSettings();
-    };
-
-    ctx.on("settings:responseTimer", refreshBadgesForSettings);
-
-    if (timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode()) {
-      startTimer({ forceFullHold: timingMode() === "full" && isWorkflowActiveForFullMode() });
+    if (gemini.isGenerating()) {
+      startTimer();
     } else {
       restoreCompletedBadges();
     }
@@ -2095,7 +1531,6 @@ export default definePlugin({
       clearTimerInterval(active);
       active = null;
       runningByConv.clear();
-      workflowStartByConv.clear();
       pendingCompletedByConv.clear();
       document.querySelectorAll(`.${TIMER_BADGE_CLASS}`).forEach((el) => el.remove());
     });

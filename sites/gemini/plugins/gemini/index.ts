@@ -3145,9 +3145,6 @@ export default definePlugin({
             replyEndTimer = undefined;
           }
           const nowTurnStart = Date.now();
-          if (switchedToNewModelResp) {
-            resetActiveTurnStallState(nowTurnStart);
-          }
           replyTurnStartedAt = nowTurnStart;
           lastReplyTurnRespEl = curTailForTurn;
           const wfStart = workflowStartedAtByConv.get(curWKey) ?? (generatingSince > 0 ? generatingSince : nowTurnStart);
@@ -3216,35 +3213,16 @@ export default definePlugin({
         subagentLaunchResp = subagentsRunning
           ? (qa(SEL.modelResponse).pop() ?? null)
           : (existingWf?.launchRespEl?.isConnected ? existingWf.launchRespEl : null);
-        const nowCheck = Date.now();
-        const curUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
-        const curLastUser = curUsers[curUsers.length - 1] ?? null;
-        const curModels = qa(SEL.modelResponse);
-        const curLastResp = curModels[curModels.length - 1] ?? null;
-        const tailFt = curLastResp ? readIslandTurnFiberActivity(curLastResp) : null;
-        const isOlderThanTailFiber = (ts: number): boolean =>
-          typeof tailFt?.timestampMs === "number" &&
-          tailFt.timestampMs > 0 &&
-          tailFt.timestampMs - ts > 15_000;
+        let preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
         const uKey = unsettledKeyOf(route.conversationId);
-        let preservedStart: number | undefined;
-        const rawConvStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
-        if (rawConvStart !== undefined) {
-          const freshSendInvalidates = sentAt > 0 && (nowCheck - sentAt <= 4000 || rawConvStart < sentAt - 2000);
-          if (
-            !freshSendInvalidates &&
-            nowCheck >= rawConvStart - 5_000 &&
-            nowCheck - rawConvStart <= 60 * 60_000 &&
-            !isOlderThanTailFiber(rawConvStart)
-          ) {
-            preservedStart = rawConvStart;
-          } else if (route.conversationId) {
-            startedAtByConv.delete(route.conversationId);
-          }
-        }
         if (preservedStart === undefined) {
           const unsettled = lastUnsettledFinishByConv.get(uKey);
           if (unsettled) {
+            const nowCheck = Date.now();
+            const curUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
+            const curLastUser = curUsers[curUsers.length - 1] ?? null;
+            const curModels = qa(SEL.modelResponse);
+            const curLastResp = curModels[curModels.length - 1] ?? null;
             const sameLogicalUserTurn =
               curUsers.length <= unsettled.userCount &&
               (curLastUser === unsettled.lastUserEl ||
@@ -3256,7 +3234,6 @@ export default definePlugin({
               nowCheck - sentAt > 4000 &&
               nowCheck - unsettled.finishedAt <= 600_000 &&
               nowCheck - unsettled.startedAt <= 60 * 60_000 &&
-              !isOlderThanTailFiber(unsettled.startedAt) &&
               sameLogicalUserTurn
             ) {
               preservedStart = unsettled.startedAt;
@@ -3270,21 +3247,13 @@ export default definePlugin({
         generatingSince = preservedStart ?? nowStart;
         if (replyTurnStartedAt <= 0) {
           replyTurnStartedAt = nowStart;
-          lastReplyTurnRespEl = curLastResp;
+          lastReplyTurnRespEl = qa(SEL.modelResponse).pop() ?? null;
         }
-        const prevWf = workflowStartedAtByConv.get(uKey);
-        const validWf =
-          prevWf !== undefined &&
-          (resumed || Boolean(existingWf?.awaitingSynthesis)) &&
-          !(sentAt > 0 && (nowStart - sentAt <= 4000 || prevWf < sentAt - 2000)) &&
-          !isOlderThanTailFiber(prevWf)
-            ? prevWf
-            : undefined;
-        const wfStart = validWf ?? generatingSince;
+        const wfStart = workflowStartedAtByConv.get(uKey) ?? generatingSince;
         workflowStartedAtByConv.set(uKey, wfStart);
         generatingIn = route.conversationId;
-        resetActiveTurnStallState(nowStart);
-        sampleActiveTurnProgress(nowStart);
+        resetActiveTurnStallState(Date.now());
+        sampleActiveTurnProgress(Date.now());
         if (generatingIn) startedAtByConv.set(generatingIn, generatingSince);
         generatingTitle = title();
         ctx.emit("gemini:response-start", {
@@ -4019,18 +3988,11 @@ export default definePlugin({
         }
         const inFlight = hasInFlightFor(id);
         const row = findConversationRow(id);
-        const rowSpinning = rowShowsGeneratingActivity(row, id);
-        const relayState = readRelayConversationState(row, id);
-        const wfKey = unsettledKeyOf(id);
-        const wf = subagentWorkflowByConv.get(wfKey);
-        if (wf?.awaitingSynthesis && wf.awayTurnNotified && (inFlight || rowSpinning)) {
-          wf.awaySawSecondWave = true;
-        }
         const decision = evaluateAwayCompletion({
           entry: a,
           now,
           inFlight,
-          rowHasNativeSpinner: rowSpinning,
+          rowHasNativeSpinner: rowShowsGeneratingActivity(row, id),
           lastAnyData,
           lastAnyStart,
           confirmMs: CONFIRM_MS,
@@ -4039,43 +4001,10 @@ export default definePlugin({
           giveUpMs: GIVE_UP_MS,
         });
         if (decision === "wait") continue;
-        if (
-          decision === "complete" &&
-          wf?.awaitingSynthesis &&
-          relayState !== "failed"
-        ) {
-          const startedAtPeek = startedAtByConv.get(id);
-          const turnDurPeek = startedAtPeek ? Math.max(0, now - startedAtPeek) : undefined;
-          if (!wf.awayTurnNotified) {
-            wf.awayTurnNotified = true;
-            wf.awayFirstQuietAt = now;
-            ctx.emit("gemini:reply-turn-end", {
-              conversationId: id,
-              title: rowTitle(id) ?? a.title,
-              hidden: document.hidden,
-              startedAt: startedAtPeek,
-              duration: turnDurPeek,
-              turnStartedAt: startedAtPeek,
-              turnDuration: turnDurPeek,
-              workflowStartedAt: workflowStartedAtByConv.get(wfKey) ?? startedAtPeek,
-              workflowDuration: turnDurPeek,
-              workflowComplete: false,
-              away: true,
-            } as ResponseEvent & { away?: boolean });
-            a.leftAt = now;
-            a.endedAt = 0;
-            a.spinnerClearedAt = 0;
-            a.sawNativeSpinner = false;
-            continue;
-          }
-          if (!wf.awaySawSecondWave && now - (wf.awayFirstQuietAt ?? now) < 35_000) {
-            continue;
-          }
-          wf.awaitingSynthesis = false;
-          wf.holdReleasedEmitted = true;
-        }
         away.delete(id);
-        const startedAt = workflowStartedAtByConv.get(wfKey) ?? startedAtByConv.get(id);
+        const wfKey = unsettledKeyOf(id);
+        const startedAt = startedAtByConv.get(id);
+        const wfStartedAt = workflowStartedAtByConv.get(wfKey) ?? startedAt;
         startedAtByConv.delete(id);
         workflowStartedAtByConv.delete(wfKey);
         if (decision === "drop") {
@@ -4095,15 +4024,16 @@ export default definePlugin({
                 ? a.lastData
                 : now;
         const awayDur = startedAt ? Math.max(0, effectiveAwayEnd - startedAt) : undefined;
+        const awayWfDur = wfStartedAt ? Math.max(0, effectiveAwayEnd - wfStartedAt) : awayDur;
         ctx.emit("gemini:response-elsewhere", {
           conversationId: id,
           title: rowTitle(id) ?? a.title,
           hidden: document.hidden,
-          error: relayState === "failed",
+          error: readRelayConversationState(row, id) === "failed",
           startedAt,
           duration: awayDur,
-          workflowStartedAt: startedAt,
-          workflowDuration: awayDur,
+          workflowStartedAt: wfStartedAt,
+          workflowDuration: awayWfDur,
           workflowComplete: true,
         } satisfies ResponseEvent);
       }
@@ -4113,14 +4043,13 @@ export default definePlugin({
     trackLeftRunningFn = (leftId: string) => {
       if ([...away.keys()].some((k) => sameConversationId(k, leftId))) return;
       const lr = findConversationRow(leftId), rs = readRelayConversationState(lr, leftId), sp = rs === "running" || rowShowsNativeSpinner(lr);
-      const hadWfSubagents = Boolean(subagentWorkflowByConv.get(unsettledKeyOf(leftId))?.awaitingSynthesis);
       const justSent = Date.now() - sentAt < 6000 && (lastSentConvId === "__new_chat__" || sameConversationId(lastSentConvId, leftId));
-      if (!sp && !hadWfSubagents && !(justSent && rs === null)) return;
+      if (!sp && !(justSent && rs === null)) return;
       const t = rowTitle(leftId) ?? "Chat";
       const st = startedAtByConv.get(leftId) || (Date.now() - sentAt < 8000 ? sentAt : Date.now());
       startedAtByConv.set(leftId, st);
       ctx.emit("gemini:response-left", { conversationId: leftId, title: t, hidden: document.hidden, startedAt: st } satisfies ResponseEvent);
-      away.set(leftId, { title: t, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: sp, spinnerClearedAt: 0, hadSubagents: hadWfSubagents });
+      away.set(leftId, { title: t, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: sp, spinnerClearedAt: 0, hadSubagents: false });
     };
     ctx.setInterval(checkAway, 500);
     const rowTitle = (id: string) =>

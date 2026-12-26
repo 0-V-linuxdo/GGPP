@@ -527,7 +527,6 @@ export function shouldAutoStampLiveUserQuery(opts: {
   hasExistingStamp: boolean;
   hasPostLoadSend?: boolean;
   isAppendedBottomUser?: boolean;
-  isPreExistingOnLoad?: boolean;
   graceMs?: number;
 }): boolean {
   const {
@@ -538,12 +537,10 @@ export function shouldAutoStampLiveUserQuery(opts: {
     hasExistingStamp,
     hasPostLoadSend = false,
     isAppendedBottomUser = false,
-    isPreExistingOnLoad = false,
     graceMs = 2500,
   } = opts;
   if (!isLastUserQuery || hasExistingStamp) return false;
   if (hasPostLoadSend) return true;
-  if (isPreExistingOnLoad && !isAppendedBottomUser) return false;
   if (now - routeLoadedAt < graceMs) return false;
   return isGenerating || isAppendedBottomUser;
 }
@@ -564,7 +561,6 @@ export function shouldAutoStampLiveModelResponse(opts: {
   routeLoadedAt: number;
   hasExistingStamp: boolean;
   hasPostLoadSend?: boolean;
-  isPreExistingOnLoad?: boolean;
   graceMs?: number;
 }): boolean {
   const {
@@ -576,11 +572,9 @@ export function shouldAutoStampLiveModelResponse(opts: {
     routeLoadedAt,
     hasExistingStamp,
     hasPostLoadSend = false,
-    isPreExistingOnLoad = false,
     graceMs = 2500,
   } = opts;
   if (!isLastModelResponse || hasExistingStamp) return false;
-  if (isPreExistingOnLoad && !hasPostLoadSend) return false;
   if (!hasPostLoadSend && now - routeLoadedAt < graceMs) return false;
   return hasPostLoadSend || isGenerating || hasRecentSendOrReply || pairedUserRecentlyStamped;
 }
@@ -1332,36 +1326,14 @@ export default definePlugin({
       if (el.matches(gemini.SEL.modelResponse)) {
         const inTurnModels = turnEl ? [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse)] : [];
         const inTurnIdx = Math.max(0, inTurnModels.indexOf(el));
-        let logicalModelIdx = inTurnIdx;
-        let logicalModelCount = inTurnModels.length;
-        if (msgs && msgs.length > 1) {
-          const elMsgIdx = indexOfMsg(el, msgs);
-          if (elMsgIdx >= 0) {
-            const ownerU = pairedUserQuery(el, msgs);
-            const ownerUIdx = ownerU ? indexOfMsg(ownerU, msgs) : -1;
-            const logicalModels: HTMLElement[] = [];
-            for (let mi = ownerUIdx + 1; mi < msgs.length; mi++) {
-              if (msgs[mi]?.role === "user" && hasUserPromptContent(msgs[mi].el)) break;
-              if (msgs[mi]?.role === "model") logicalModels.push(msgs[mi].el);
-            }
-            if (logicalModels.length > logicalModelCount) {
-              logicalModelCount = logicalModels.length;
-              const lIdx = logicalModels.indexOf(el);
-              if (lIdx >= 0) logicalModelIdx = lIdx;
-            }
-          }
-        }
-        const suffix = logicalModelIdx > 0 ? `#${logicalModelIdx}` : "";
+        const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
 
         const respId = extractResponseId(el);
         const respHex = normalizeTurnOrResponseHex(respId);
         const sharedRespId =
           !!respId &&
-          logicalModelCount > 1 &&
+          inTurnModels.length > 1 &&
           (inTurnModels.some((other) => other !== el && extractResponseId(other) === respId) ||
-            (logicalModelIdx > 0 &&
-              !!msgs &&
-              msgs.some((m) => m.role === "model" && m.el !== el && extractResponseId(m.el) === respId)) ||
             (!!turn && (respId === turn || (!!respHex && !!turnHex && respHex === turnHex))));
         const respSuffix = sharedRespId ? suffix : "";
         if (respId) {
@@ -1375,8 +1347,8 @@ export default definePlugin({
           pushUnique(stableKeys, `${turn}:m${suffix}`);
           if (turnHex) {
             pushUnique(stableKeys, `${turnHex}:m${suffix}`);
-            if (logicalModelIdx === 0) pushUnique(stableKeys, `r_${turnHex}`);
-            else pushUnique(stableKeys, `r_${turnHex}#${logicalModelIdx}`);
+            if (inTurnIdx === 0) pushUnique(stableKeys, `r_${turnHex}`);
+            else pushUnique(stableKeys, `r_${turnHex}#${inTurnIdx}`);
           }
         }
         if (stableKeys.length) {
@@ -1560,8 +1532,6 @@ export default definePlugin({
     const fmtRange = (start: number, end: number | undefined, inProgress: boolean) =>
       formatMessageTimestampRange(start, end, { showDate: !!ctx.settings.showDate, inProgress });
 
-    const settledByReplyTurnEnd = new WeakSet<HTMLElement>();
-
     const isModelInProgress = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): boolean => {
       const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
       const elIdx = indexOfMsg(el, msgs);
@@ -1569,11 +1539,9 @@ export default definePlugin({
       for (let i = elIdx + 1; i < msgs.length; i++) {
         if (msgs[i].role === "model") return false;
       }
+      if (gemini.isGenerating()) return true;
       const turnStatus = (el.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-      if (turnStatus === "pending" || turnStatus === "streaming") return true;
-      if (settledByReplyTurnEnd.has(el)) return false;
-      if (typeof gemini.isReplyStreaming === "function") return gemini.isReplyStreaming();
-      return gemini.isGenerating();
+      return turnStatus === "pending" || turnStatus === "streaming";
     };
 
     const purgePrematureEndForElement = (
@@ -1629,7 +1597,6 @@ export default definePlugin({
     ): { firstModelT: number | undefined; ghostUserT: number | undefined } {
       let firstModelT: number | undefined;
       let ghostUserT: number | undefined;
-      let sawFirstModel = false;
       for (let i = userIdx + 1; i < msgs.length; i++) {
         if (msgs[i].role === "user") {
           if (hasUserPromptContent(msgs[i].el)) break;
@@ -1646,8 +1613,7 @@ export default definePlugin({
           }
           continue;
         }
-        if (!sawFirstModel) {
-          sawFirstModel = true;
+        if (firstModelT === undefined) {
           const mt = verifiedStampOf(msgs[i].el, msgs);
           if (mt !== undefined) firstModelT = mt;
         }
@@ -1777,8 +1743,8 @@ export default definePlugin({
       if (t && info) {
         persistToInfo(t);
       }
-      const idx = indexOfMsg(el, msgs);
       if (!t && info) {
+        const idx = indexOfMsg(el, msgs);
         let stored = info.isFallback ? undefined : lookupStable(info);
         let neighbors: { prevT: number | undefined; nextT: number | undefined } | null = null;
         const getNeighbors = () => (neighbors ??= neighborStableTimestamps(idx, msgs));
@@ -1817,66 +1783,41 @@ export default definePlugin({
             }
           }
           const ownerUserT = ownerUser ? verifiedStampOf(ownerUser, msgs) : undefined;
-          const ownModelFiberTs = isFirstModelAfterOwner ? extractIslandFiberTurnTimestamp(el) : undefined;
           if (stored !== undefined) {
-            const poisonedLateByReload =
-              ownModelFiberTs !== undefined &&
-              (prevT === undefined || ownModelFiberTs >= prevT - 5_000) &&
-              (nextT === undefined || ownModelFiberTs <= nextT + 60_000) &&
-              stored - ownModelFiberTs > 60_000;
-            if (poisonedLateByReload) {
-              t = ownModelFiberTs;
+            const resolved = resolveModelStoredTimestamp({
+              stored,
+              isFallback: info.isFallback,
+              inMessageList: idx >= 0,
+              prevTimestamp: prevT,
+              nextTimestamp: nextT,
+              ownerUserTimestamp: ownerUserT,
+              allowHealFromOwner: isFirstModelAfterOwner,
+            });
+            t = resolved.timestamp;
+            if (resolved.corrupted && !info.isFallback) {
+              let dirtyStart = false;
+              let dirtyEnd = false;
               for (const k of info.stableKeys) {
-                stamps[k] = ownModelFiberTs;
-              }
-              if (!info.stableKeys.length) {
-                stamps[info.key] = ownModelFiberTs;
-              }
-              persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, ownModelFiberTs);
-              save();
-            } else {
-              const resolved = resolveModelStoredTimestamp({
-                stored,
-                isFallback: info.isFallback,
-                inMessageList: idx >= 0,
-                prevTimestamp: prevT,
-                nextTimestamp: nextT,
-                ownerUserTimestamp: ownerUserT,
-                allowHealFromOwner: isFirstModelAfterOwner,
-              });
-              t = resolved.timestamp;
-              if (resolved.corrupted && !info.isFallback) {
-                let dirtyStart = false;
-                let dirtyEnd = false;
-                for (const k of info.stableKeys) {
-                  if (resolved.timestamp !== undefined) {
-                    if (stamps[k] !== resolved.timestamp) {
-                      stamps[k] = resolved.timestamp;
-                      dirtyStart = true;
-                    }
-                  } else if (stamps[k] !== undefined) {
-                    delete stamps[k];
+                if (resolved.timestamp !== undefined) {
+                  if (stamps[k] !== resolved.timestamp) {
+                    stamps[k] = resolved.timestamp;
                     dirtyStart = true;
                   }
-                  if (
-                    endStamps[k] !== undefined &&
-                    (resolved.timestamp === undefined || endStamps[k] < resolved.timestamp - 5_000)
-                  ) {
-                    delete endStamps[k];
-                    dirtyEnd = true;
-                  }
+                } else if (stamps[k] !== undefined) {
+                  delete stamps[k];
+                  dirtyStart = true;
                 }
-                if (dirtyStart) save();
-                if (dirtyEnd) saveEnd();
+                if (
+                  endStamps[k] !== undefined &&
+                  (resolved.timestamp === undefined || endStamps[k] < resolved.timestamp - 5_000)
+                ) {
+                  delete endStamps[k];
+                  dirtyEnd = true;
+                }
               }
+              if (dirtyStart) save();
+              if (dirtyEnd) saveEnd();
             }
-          } else if (
-            ownModelFiberTs !== undefined &&
-            (prevT === undefined || ownModelFiberTs >= prevT - 5_000) &&
-            (nextT === undefined || ownModelFiberTs <= nextT + 60_000)
-          ) {
-            t = ownModelFiberTs;
-            persistToInfo(t);
           } else if (isFirstModelAfterOwner && ownerUserT !== undefined) {
             let candidateT = prevT !== undefined ? Math.max(ownerUserT + 1000, prevT) : ownerUserT + 1000;
             if (nextT !== undefined && candidateT > nextT) {
@@ -1893,47 +1834,22 @@ export default definePlugin({
           const logicalEvidence =
             idx >= 0 ? resolveLogicalTurnEvidence(idx, msgs, prevT, nextT) : { firstModelT: undefined, ghostUserT: undefined };
           const pairedModelT = (pairedEl ? verifiedStampOf(pairedEl, msgs) : undefined) ?? logicalEvidence.firstModelT;
-          const ownUserFiberTs = extractIslandFiberTurnTimestamp(el);
           if (stored) {
-            const poisonedUserLateByReload =
-              ownUserFiberTs !== undefined &&
-              (prevT === undefined || ownUserFiberTs >= prevT - 5_000) &&
-              (nextT === undefined || ownUserFiberTs <= nextT + 60_000) &&
-              stored - ownUserFiberTs > 60_000;
-            if (poisonedUserLateByReload) {
-              t = ownUserFiberTs;
+            const resolved = resolveUserStoredTimestamp({
+              stored,
+              isFallback: info.isFallback,
+              inMessageList: idx >= 0,
+              prevTimestamp: prevT,
+              nextTimestamp: nextT,
+              pairedModelTimestamp: pairedModelT,
+            });
+            t = resolved.timestamp;
+            if (resolved.corrupted && !info.isFallback && resolved.timestamp !== undefined) {
               for (const k of info.stableKeys) {
-                stamps[k] = ownUserFiberTs;
+                stamps[k] = resolved.timestamp;
               }
-              if (!info.stableKeys.length) {
-                stamps[info.key] = ownUserFiberTs;
-              }
-              persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, ownUserFiberTs);
               save();
-            } else {
-              const resolved = resolveUserStoredTimestamp({
-                stored,
-                isFallback: info.isFallback,
-                inMessageList: idx >= 0,
-                prevTimestamp: prevT,
-                nextTimestamp: nextT,
-                pairedModelTimestamp: pairedModelT,
-              });
-              t = resolved.timestamp;
-              if (resolved.corrupted && !info.isFallback && resolved.timestamp !== undefined) {
-                for (const k of info.stableKeys) {
-                  stamps[k] = resolved.timestamp;
-                }
-                save();
-              }
             }
-          } else if (
-            ownUserFiberTs !== undefined &&
-            (prevT === undefined || ownUserFiberTs >= prevT - 5_000) &&
-            (nextT === undefined || ownUserFiberTs <= nextT + 60_000)
-          ) {
-            t = ownUserFiberTs;
-            persistToInfo(t);
           } else if (logicalEvidence.ghostUserT !== undefined) {
             t =
               pairedModelT !== undefined
@@ -1947,22 +1863,7 @@ export default definePlugin({
         }
       }
       if (!t) {
-        let allowFiberTurnTs = isUser;
-        if (!allowFiberTurnTs) {
-          allowFiberTurnTs = true;
-          if (idx > 0) {
-            for (let fi = idx - 1; fi >= 0; fi--) {
-              if (msgs[fi]?.role === "user" && hasUserPromptContent(msgs[fi].el)) break;
-              if (msgs[fi]?.role === "model") {
-                allowFiberTurnTs = false;
-                break;
-              }
-            }
-          }
-        }
-        if (allowFiberTurnTs) {
-          t = extractIslandFiberTurnTimestamp(el);
-        }
+        t = extractIslandFiberTurnTimestamp(el);
       }
       if (!t || (ctx.settings.hideOwnMessages && isUser)) {
         if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
@@ -2000,6 +1901,7 @@ export default definePlugin({
         if (!endT && info) {
           let storedEnd = info.isFallback ? undefined : lookupStableEnd(info);
           if (storedEnd === undefined) {
+            const idx = indexOfMsg(el, msgs);
             const { nextT } = neighborStableTimestamps(idx, msgs);
             const fbEndMatch = resolveConsistentFallbackFromStamps({
               stamps: endStamps,
@@ -2046,20 +1948,6 @@ export default definePlugin({
           // Never display or retain a premature end timestamp while the response is still actively generating.
           endT = undefined;
           purgePrematureEndForElement(el, msgs);
-        } else if (endT === undefined && t > 0 && typeof el.querySelector === "function") {
-          const doneBadge = el.querySelector<HTMLElement>(".ggpp-response-timer[data-state='done']");
-          const badgeTurnMs = Number(doneBadge?.dataset?.turnElapsedMs ?? doneBadge?.dataset?.elapsedMs);
-          if (Number.isFinite(badgeTurnMs) && badgeTurnMs > 0 && badgeTurnMs <= MAX_RESPONSE_DURATION_MS) {
-            const candidateEnd = t + badgeTurnMs;
-            const { nextT } = neighborStableTimestamps(idx, msgs);
-            if (
-              candidateEnd <= Date.now() + 5_000 &&
-              (nextT === undefined || candidateEnd <= nextT + 60_000)
-            ) {
-              endT = candidateEnd;
-              persistEndToInfo(candidateEnd);
-            }
-          }
         }
         const inProgress = activelyGenerating;
         text = fmtRange(t, endT, inProgress);
@@ -2206,20 +2094,6 @@ export default definePlugin({
 
       if (validInM !== undefined) {
         const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
-        let lastModelIdx = -1;
-        let latestEarlierSettledEnd = 0;
-        for (let i = modelStartIdx; i < msgs.length; i++) {
-          if (msgs[i].role === "model") lastModelIdx = i;
-        }
-        for (let i = modelStartIdx; i < lastModelIdx; i++) {
-          if (msgs[i].role !== "model") continue;
-          const earlierEl = msgs[i].el;
-          if (hasExistingEndStamp(earlierEl, msgs)) {
-            const earlierStart = pendingStamps.get(earlierEl) ?? verifiedStampOf(earlierEl, msgs) ?? 0;
-            const earlierDur = Number(earlierEl.dataset?.ggppDurationMs) || 0;
-            latestEarlierSettledEnd = Math.max(latestEarlierSettledEnd, earlierStart + Math.max(0, earlierDur));
-          }
-        }
         let stampedAnyModel = false;
         let hasModelInTurn = false;
         for (let i = modelStartIdx; i < msgs.length; i++) {
@@ -2227,9 +2101,7 @@ export default definePlugin({
           hasModelInTurn = true;
           const mEl = msgs[i].el;
           if (!hasValidStamp(mEl, msgs)) {
-            const blockedByEarlierSettled =
-              i > modelStartIdx && latestEarlierSettledEnd > 0 && validInM <= latestEarlierSettledEnd + 2_000;
-            if (i === lastModelIdx && !blockedByEarlierSettled && (prevTurnT === undefined || validInM >= prevTurnT - 5_000)) {
+            if (prevTurnT === undefined || validInM >= prevTurnT - 5_000) {
               stamp(mEl, validInM);
               stampedAnyModel = true;
             }
@@ -2284,10 +2156,8 @@ export default definePlugin({
       if (lastUserIdx >= 0) {
         const lastUserEl = msgs[lastUserIdx].el;
         const isAppendedBottomUser = lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== lastUserEl;
-        markIfPreExistingOnLoad(lastUserEl, now, isAppendedBottomUser);
         if (
           !hasValidStamp(lastUserEl, msgs) &&
-          (postLoadSend || extractIslandFiberTurnTimestamp(lastUserEl) === undefined) &&
           shouldAutoStampLiveUserQuery({
             isLastUserQuery: true,
             isGenerating: generating,
@@ -2296,7 +2166,6 @@ export default definePlugin({
             hasExistingStamp: false,
             hasPostLoadSend: postLoadSend,
             isAppendedBottomUser,
-            isPreExistingOnLoad: preExistingOnLoadEls.has(lastUserEl),
           })
         ) {
           const freshSent = validSentAt(now, 60_000);
@@ -2313,7 +2182,6 @@ export default definePlugin({
       }
 
       const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.length - 1);
-      const lastModelIdx = msgs.findLastIndex((m) => m.role === "model");
       const prevUserEl = lastUserIdx >= 0 ? msgs[lastUserIdx].el : undefined;
       const prevUserStamp = prevUserEl ? anyRecentStampOf(prevUserEl, msgs, now) : undefined;
       const pairedUserRecentlyStamped =
@@ -2328,20 +2196,10 @@ export default definePlugin({
       for (let i = modelStartIdx; i < msgs.length; i++) {
         if (msgs[i].role !== "model") continue;
         const mEl = msgs[i].el;
-        const mTurnStatus = (mEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-        const mAlreadySettled =
-          mTurnStatus === "settled" ||
-          mTurnStatus === "failed" ||
-          mTurnStatus === "cancelled" ||
-          mTurnStatus === "stopped" ||
-          settledByReplyTurnEnd.has(mEl);
-        markIfPreExistingOnLoad(mEl, now, false);
-        const mActivelyStreaming = !mAlreadySettled && i === lastModelIdx && isModelInProgress(mEl, msgs);
         if (
-          !mAlreadySettled &&
           !hasValidStamp(mEl, msgs) &&
           shouldAutoStampLiveModelResponse({
-            isLastModelResponse: i === lastModelIdx,
+            isLastModelResponse: true,
             isGenerating: generating,
             hasRecentSendOrReply: hasRecentReply,
             pairedUserRecentlyStamped,
@@ -2349,7 +2207,6 @@ export default definePlugin({
             routeLoadedAt,
             hasExistingStamp: false,
             hasPostLoadSend: postLoadSend,
-            isPreExistingOnLoad: !mActivelyStreaming && preExistingOnLoadEls.has(mEl),
           })
         ) {
           const candidateStart = !seenEarlierModel ? (replyStart || convReplyStart) : 0;
@@ -2535,17 +2392,6 @@ export default definePlugin({
     let lastSendActivityAt = 0;
     let lastSendActivityIn: string | null = null;
     let routeLoadedAt = Date.now();
-    let preExistingOnLoadEls = new WeakSet<HTMLElement>();
-    const markIfPreExistingOnLoad = (el: HTMLElement, now: number, isAppended = false) => {
-      if (
-        !isAppended &&
-        now - routeLoadedAt < 2500 &&
-        lastSendActivityAt < routeLoadedAt &&
-        (!sentAt || sentAt < routeLoadedAt)
-      ) {
-        preExistingOnLoadEls.add(el);
-      }
-    };
     const onSend = () => {
       cancelPendingApplyEnd();
       refreshKnownSidebarIds();
@@ -2628,11 +2474,9 @@ export default definePlugin({
       const bKey = convBucket(cid);
       let effectiveResumed = Boolean(e?.resumed);
       let start =
-        typeof e?.turnStartedAt === "number" && e.turnStartedAt > 0 && (!effectiveResumed || e.turnStartedAt >= (e.startedAt ?? 0))
-          ? e.turnStartedAt
-          : effectiveResumed && typeof e?.startedAt === "number" && e.startedAt > 0
-            ? e.startedAt
-            : now;
+        effectiveResumed && typeof e?.startedAt === "number" && e.startedAt > 0
+          ? e.startedAt
+          : now;
       const msgs = rawMessages();
       const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
       let tailModelEl: HTMLElement | undefined;
@@ -2645,7 +2489,6 @@ export default definePlugin({
       if (!effectiveResumed && tailModelEl && !validSentAt(now, 8_000) && !hasRecentSendActivity(now, 30_000)) {
         const tailStatus = (tailModelEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
         const tailFinalized =
-          hasExistingEndStamp(tailModelEl, msgs) ||
           tailStatus === "settled" ||
           tailStatus === "failed" ||
           tailStatus === "cancelled" ||
@@ -2680,7 +2523,6 @@ export default definePlugin({
               gemini.SEL.conversationTurn,
             ));
         if (!tailFinalized) {
-          settledByReplyTurnEnd.delete(tailModelEl);
           purgePrematureEndForElement(tailModelEl, msgs);
         }
       }
@@ -2722,17 +2564,13 @@ export default definePlugin({
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       cancelPendingApplyEnd();
       const wallEndAt = Date.now();
-      const effectiveEvDur =
-        typeof e.turnDuration === "number" && e.turnDuration > 0 ? e.turnDuration : e.duration;
-      const effectiveEvStart =
-        typeof e.turnStartedAt === "number" && e.turnStartedAt > 0 ? e.turnStartedAt : e.startedAt;
       const endAt =
         e.clampedStall &&
-        typeof effectiveEvStart === "number" &&
-        effectiveEvStart > 0 &&
-        typeof effectiveEvDur === "number" &&
-        effectiveEvDur > 0
-          ? Math.min(wallEndAt, effectiveEvStart + effectiveEvDur)
+        typeof e.startedAt === "number" &&
+        e.startedAt > 0 &&
+        typeof e.duration === "number" &&
+        e.duration > 0
+          ? Math.min(wallEndAt, e.startedAt + e.duration)
           : wallEndAt;
       const targetCid = e.conversationId ?? gemini.route().conversationId;
       const bKey = convBucket(targetCid);
@@ -2741,12 +2579,7 @@ export default definePlugin({
         rawSavedStart !== undefined && endAt >= rawSavedStart - 5_000 && endAt - rawSavedStart <= INFLIGHT_MAX_AGE_MS
           ? rawSavedStart
           : undefined;
-      const start =
-        replyStart ||
-        savedStart ||
-        (typeof effectiveEvStart === "number" && effectiveEvStart > 0
-          ? effectiveEvStart
-          : endAt - (effectiveEvDur ?? 0));
+      const start = replyStart || savedStart || (typeof e.startedAt === "number" && e.startedAt > 0 ? e.startedAt : endAt - (e.duration ?? 0));
       const rawInflightUser = stamps[inflightUserKey(bKey)];
       const validInflightUser =
         rawInflightUser !== undefined && start >= rawInflightUser - 5_000 && start - rawInflightUser <= INFLIGHT_MAX_AGE_MS
@@ -2788,8 +2621,8 @@ export default definePlugin({
           }
           const subStartFallback =
             i > firstModelIdx
-              ? typeof effectiveEvDur === "number" && effectiveEvDur > 0
-                ? Math.max(0, endAt - effectiveEvDur)
+              ? typeof e.duration === "number" && e.duration > 0
+                ? Math.max(0, endAt - e.duration)
                 : endAt
               : start + stepOffset;
           if (!hasValidStamp(modelEl, msgs)) {
@@ -2817,78 +2650,6 @@ export default definePlugin({
         applyEnd();
       }, 300);
     });
-    ctx.on("gemini:reply-turn-start", (e?: ResponseEvent) => {
-      const now = Date.now();
-      const cid = e?.conversationId ?? gemini.route().conversationId;
-      const bKey = convBucket(cid);
-      const tStart =
-        typeof e?.turnStartedAt === "number" && e.turnStartedAt > 0
-          ? e.turnStartedAt
-          : typeof e?.startedAt === "number" && e.startedAt > 0
-            ? e.startedAt
-            : now;
-      replyStart = tStart;
-      clearInflightModelEnd(bKey);
-      setInflight(bKey, undefined, tStart);
-      scheduleRelabel();
-    });
-    ctx.on("gemini:reply-turn-end", (e: ResponseEvent) => {
-      const targetCid = e.conversationId ?? gemini.route().conversationId;
-      const currentCid = gemini.route().conversationId;
-      if (targetCid && currentCid && !sameConversationId(targetCid, currentCid)) return;
-      const msgs = rawMessages();
-      const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
-      const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m) => m.role === "model"));
-      const lastModelInMsgs = msgs.findLast((m) => m.role === "model")?.el ?? null;
-      const explicitEl =
-        e.responseEl &&
-        e.responseEl.isConnected &&
-        msgs.some((m, idx) => idx >= modelStartIdx && m.role === "model" && m.el === e.responseEl)
-          ? e.responseEl
-          : null;
-      const isSwitchedEarlierModel = Boolean(explicitEl && lastModelInMsgs && explicitEl !== lastModelInMsgs);
-      if (e.workflowComplete !== false && !isSwitchedEarlierModel) return;
-      const endAt = Date.now();
-      const dur = typeof e.turnDuration === "number" && e.turnDuration > 0 ? e.turnDuration : (e.duration ?? 0);
-      const tStart =
-        (typeof e.turnStartedAt === "number" && e.turnStartedAt > 0 ? e.turnStartedAt : undefined) ??
-        (!isSwitchedEarlierModel && replyStart > 0 ? replyStart : undefined) ??
-        (dur > 0 ? Math.max(0, endAt - dur) : endAt);
-
-      let targetModelEl: HTMLElement | null = explicitEl;
-      if (!targetModelEl) {
-        for (let i = msgs.length - 1; i >= modelStartIdx; i--) {
-          if (msgs[i]?.role !== "model") continue;
-          const cand = msgs[i].el;
-          const st = (cand.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-          if (i > modelStartIdx && (st === "pending" || st === "streaming")) continue;
-          targetModelEl = cand;
-          break;
-        }
-        if (!targetModelEl) {
-          for (let i = msgs.length - 1; i >= modelStartIdx; i--) {
-            if (msgs[i]?.role === "model") {
-              targetModelEl = msgs[i].el;
-              break;
-            }
-          }
-        }
-      }
-      if (targetModelEl) {
-        settledByReplyTurnEnd.add(targetModelEl);
-        seenGeneratingModels.delete(targetModelEl);
-        if (!hasValidStamp(targetModelEl, msgs)) {
-          stamp(targetModelEl, tStart);
-        }
-        const modelStart = pendingStamps.get(targetModelEl) ?? verifiedStampOf(targetModelEl, msgs) ?? tStart;
-        stampEnd(targetModelEl, Math.max(modelStart, endAt));
-      }
-      if (!isSwitchedEarlierModel) {
-        replyStart = 0;
-        clearInflightModel(convBucket(targetCid));
-      }
-      scheduleRelabel();
-    });
 
     const MOUNT_RETRY_DELAYS = [150, 300, 600, 1200];
     const handleUserQueryMount = (el: HTMLElement, attempt = 0) => {
@@ -2906,7 +2667,6 @@ export default definePlugin({
       const all = gemini.qa(gemini.SEL.userQuery).filter(hasUserPromptContent);
       const isLast = all.length === 0 || all[all.length - 1] === el;
       const isAppendedBottomUser = isLast && lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== el;
-      markIfPreExistingOnLoad(el, now, isAppendedBottomUser);
       const freshSent = validSentAt(now, 60_000);
       if (freshSent && isLast) {
         stamp(el, freshSent);
@@ -2916,18 +2676,15 @@ export default definePlugin({
       } else {
         const msgs = rawMessages();
         const hasExistingStamp = hasValidStamp(el, msgs);
-        const postLoad = hasPostLoadSendActivity(now);
         if (
-          (postLoad || extractIslandFiberTurnTimestamp(el) === undefined) &&
           shouldAutoStampLiveUserQuery({
             isLastUserQuery: isLast,
             isGenerating: gemini.isGenerating(),
             now,
             routeLoadedAt,
             hasExistingStamp,
-            hasPostLoadSend: postLoad,
+            hasPostLoadSend: hasPostLoadSendActivity(now),
             isAppendedBottomUser,
-            isPreExistingOnLoad: preExistingOnLoadEls.has(el),
           })
         ) {
           stamp(el, now);
@@ -2951,7 +2708,6 @@ export default definePlugin({
         const now = Date.now();
         const all = gemini.qa(gemini.SEL.modelResponse);
         const isLast = all.length === 0 || all[all.length - 1] === el;
-        markIfPreExistingOnLoad(el, now, false);
         const msgs = rawMessages();
         const hasExistingStamp = hasValidStamp(el, msgs);
         const idx = msgs.findIndex((m) => m.el === el);
@@ -2975,15 +2731,7 @@ export default definePlugin({
           hasRecentSendActivity(now, 60_000) ||
           (replyStart > 0 && now - replyStart <= 120_000) ||
           (convReplyStart > 0 && now - convReplyStart <= 120_000);
-        const elTurnStatus = (el.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-        const elAlreadySettled =
-          elTurnStatus === "settled" ||
-          elTurnStatus === "failed" ||
-          elTurnStatus === "cancelled" ||
-          elTurnStatus === "stopped" ||
-          settledByReplyTurnEnd.has(el);
         if (
-          !elAlreadySettled &&
           shouldAutoStampLiveModelResponse({
             isLastModelResponse: isLast,
             isGenerating: gemini.isGenerating(),
@@ -2993,7 +2741,6 @@ export default definePlugin({
             routeLoadedAt,
             hasExistingStamp,
             hasPostLoadSend: hasPostLoadSendActivity(now),
-            isPreExistingOnLoad: preExistingOnLoadEls.has(el),
           })
         ) {
           const candidateStart = !hasEarlierModelInTurn ? (replyStart || convReplyStart) : 0;
@@ -3059,7 +2806,6 @@ export default definePlugin({
           replyStart = 0;
           lastKnownBottomUserEl = null;
           lastUserElAtSend = null;
-          preExistingOnLoadEls = new WeakSet<HTMLElement>();
         }
       }
       userScrolledSinceRoute = false;
