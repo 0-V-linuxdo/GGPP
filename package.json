@@ -1,6 +1,6 @@
 {
   "name": "ggpp",
-  "version": "0.2.257",
+  "version": "0.2.258",
   "private": true,
   "description": "GG++ — a plugin-first mod for gemini.google.com (Userscript++ site)",
   "license": "GPL-3.0-or-later",

@@ -1769,8 +1769,8 @@ export default definePlugin({
       if (t && info) {
         persistToInfo(t);
       }
+      const idx = indexOfMsg(el, msgs);
       if (!t && info) {
-        const idx = indexOfMsg(el, msgs);
         let stored = info.isFallback ? undefined : lookupStable(info);
         let neighbors: { prevT: number | undefined; nextT: number | undefined } | null = null;
         const getNeighbors = () => (neighbors ??= neighborStableTimestamps(idx, msgs));
@@ -1942,7 +1942,6 @@ export default definePlugin({
         if (!endT && info) {
           let storedEnd = info.isFallback ? undefined : lookupStableEnd(info);
           if (storedEnd === undefined) {
-            const idx = indexOfMsg(el, msgs);
             const { nextT } = neighborStableTimestamps(idx, msgs);
             const fbEndMatch = resolveConsistentFallbackFromStamps({
               stamps: endStamps,

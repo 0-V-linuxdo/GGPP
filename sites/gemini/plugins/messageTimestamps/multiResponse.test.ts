@@ -1301,4 +1301,216 @@ console.log(JSON.stringify({
     expect(out.m2Final).toBe("16:57 - 16:57");
     expect(out.m2DurFinal).toBe(8_000);
   });
+
+  test("unstamped historical and multi-response model turns run relabel() without ReferenceError (idx in scope for fiber fallback guard)", () => {
+    const target = resolve(here, "./index.ts");
+    const driver = String.raw`
+const baseDate = new Date(2026, 11, 26, 17, 10, 0, 0);
+let now = baseDate.getTime();
+Date.now = () => now;
+
+function makeEl(tag, text = "") {
+  const attrs = new Map();
+  const children = [];
+  const dataset = {};
+  const el = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    id: "",
+    className: "",
+    textContent: text,
+    dataset,
+    children,
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    isConnected: true,
+    offsetWidth: 640,
+    style: {
+      props: new Map(),
+      getPropertyValue(k) { return this.props.get(k) ?? ""; },
+      setProperty(k, v) { this.props.set(k, v); },
+      removeProperty(k) { this.props.delete(k); },
+    },
+    classList: { contains: () => false, add() {}, remove() {}, toggle() {} },
+    hasAttribute(k) {
+      if (k === "data-ggpp-ts") return dataset.ggppTs !== undefined;
+      return attrs.has(k);
+    },
+    getAttribute(k) {
+      if (k === "id") return this.id || null;
+      if (k === "data-ggpp-ts") return dataset.ggppTs ?? null;
+      return attrs.get(k) ?? null;
+    },
+    setAttribute(k, v) {
+      if (k === "id") this.id = String(v);
+      else if (k === "data-ggpp-ts") dataset.ggppTs = String(v);
+      else attrs.set(k, String(v));
+    },
+    removeAttribute(k) {
+      if (k === "data-ggpp-ts") delete dataset.ggppTs;
+      else attrs.delete(k);
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        n.parentNode = this;
+        children.push(n);
+      }
+    },
+    matches(sel) {
+      return sel.split(",").some((s) => s.trim().toUpperCase() === this.tagName);
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches?.(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children || []) {
+          if (c.matches?.(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    cloneNode() { return makeEl(tag, this.textContent); },
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 640, bottom: 48, width: 640, height: 48 }),
+  };
+  return el;
+}
+
+const turnWrap = makeEl("div");
+const histUser = makeEl("user-query", "Historical prompt without stored stamp");
+const histModel1 = makeEl("model-response", "First historical model reply");
+histModel1.setAttribute("data-response-id", "r_hist_turn_01");
+const fiberTs = new Date(2026, 11, 26, 17, 10, 0, 0).getTime();
+histModel1.__reactFiber$1 = { memoizedProps: { value: { timestampMs: fiberTs } }, return: null };
+
+const histModel2 = makeEl("model-response", "Second unstamped synthesis reply sharing turn fiber");
+histModel2.setAttribute("data-response-id", "r_hist_turn_01");
+histModel2.__reactFiber$2 = { memoizedProps: { value: { timestampMs: fiberTs } }, return: null };
+
+const histModelNoFiber = makeEl("model-response", "Unstamped model reply with no fiber timestamp");
+histModelNoFiber.setAttribute("data-response-id", "r_hist_turn_02");
+
+turnWrap.append(histUser, histModel1, histModel2, histModelNoFiber);
+const allEls = [histUser, histModel1, histModel2, histModelNoFiber];
+
+globalThis.sessionStorage = {
+  getItem: () => null,
+  setItem: () => {},
+  removeItem: () => {},
+};
+globalThis.window = {
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  getComputedStyle: () => ({ paddingLeft: "0px", display: "block", visibility: "visible", opacity: "1" }),
+};
+globalThis.document = {
+  visibilityState: "visible",
+  hidden: false,
+  documentElement: { lang: "en" },
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  querySelector: () => null,
+  querySelectorAll: () => [],
+};
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 1; };
+globalThis.cancelAnimationFrame = () => {};
+
+const listeners = new Map();
+const gemini = {
+  SEL: {
+    userQuery: "user-query",
+    modelResponse: "model-response",
+    conversationTurn: "conversation-container",
+    modelText: ".markdown",
+    immersiveHost: "immersive-editor",
+    immersivePanel: "immersive-panel",
+    immersiveChip: "immersive-chip",
+    sendButton: "button.send",
+    editor: ".ql-editor",
+  },
+  route: () => ({ conversationId: "c_hist_idx_scope", isApp: true }),
+  isGenerating: () => false,
+  isReplyStreaming: () => false,
+  hasUserPromptContent: (el) => Boolean(el?.textContent?.trim()),
+  responseId: (el) => el?.getAttribute?.("data-response-id") ?? null,
+  messageText: (el) => el?.textContent ?? "",
+  messages: () => allEls.map((el) => ({
+    role: el.tagName === "USER-QUERY" ? "user" : "model",
+    el,
+    text: el.textContent,
+  })),
+  q: () => null,
+  qa: (sel) => allEls.filter((el) => el.matches(sel)),
+  scroller: () => null,
+  watch: () => () => {},
+};
+const ctx = {
+  settings: { showDate: false, hideOwnMessages: false },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn) => { fn(); return 0; },
+  setInterval: () => 0,
+  emit: () => {},
+  use: () => gemini,
+  on: (ev, fn) => listeners.set(ev, fn),
+  data: {
+    get: async (_k, def) => def,
+    set: async () => {},
+  },
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+await mod.default.start(ctx);
+await new Promise((r) => setTimeout(r, 20));
+
+// Trigger multiple relabel passes to ensure zero ReferenceError on unstamped model-response elements
+listeners.get("gemini:generating")?.(false);
+listeners.get("gemini:route")?.();
+await new Promise((r) => setTimeout(r, 20));
+
+console.log(JSON.stringify({
+  m1Ts: histModel1.dataset.ggppTs ?? null,
+  m2Ts: histModel2.dataset.ggppTs ?? null,
+  noFiberTs: histModelNoFiber.dataset.ggppTs ?? null,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.m1Ts).toBe("17:10");
+    expect(out.m2Ts).toBeNull();
+    expect(out.noFiberTs).toBeNull();
+  });
 });
