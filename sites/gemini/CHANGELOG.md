@@ -1,3 +1,10 @@
+## 0.2.261
+
+- **Ground-Up Webpage-Source Rewrite of Timing & Timestamp Engine (`ResponseTimer`, `MessageTimestamps`, `Gemini Core`)**:
+  - **Direct Neon Island React 19 Fiber + Relay Turn Context Inspector (`islandTurnSource.ts`)**: Read Gemini Web's native `ChatTurnView` `TurnContext` (`Xo`: `turnId`, `requestId`, `identity.responseId`, `worldGenClientTurnId`, `timestampMs`, `hasStreamedInMount`, `isColdLoadedTurn`, `isPersistedTurn`, `isSettled`, `isFailed`, `isStopped`, `toolsDebugOutput` `e2eMs`) and `ChatTurnExchangeRow` metadata directly per element (including `<section data-test-id="user-query">` via React 19 Compiler `memoCache` and exact cross-compartment probe lookup without tail-element fallback corruption).
+  - **Rewritten Per-Turn `ResponseTimer` & Automatic Client-to-Server Key Promotion**: Replace legacy heuristic timer tracking with deterministic per-turn lifecycle tracking (`[data-testid="structured-thinking-card-toggle"]`, `[data-testid="spark-thinking-steps-header"]`, flat-DOM multi-response subagent `#1` sibling isolation, mid-stream reload continuation from `timestampMs`, and automatic promotion of optimistic `clientTurnId` keys to permanent server `responseId` / `turnId` / `requestId` keys).
+  - **Rewritten `MessageTimestamps` Locked in Mathematical Sync with `ResponseTimer`**: Anchor prompt and per-reply start timestamps to authoritative Turn Fiber `timestampMs` (self-healing poisoned reload timestamps and blocking `Date.now()` auto-stamping on cold-loaded/settled turns), and synchronize reply end-time ranges (`start - end`) directly with per-turn `ResponseTimer` `elapsedMs`.
+
 ## 0.2.260
 
 - **Roll Back `ResponseTimer` & `MessageTimestamps` Timing Logic to `v0.2.255` Baseline (`ResponseTimer`, `MessageTimestamps`, `Gemini Core`)**:

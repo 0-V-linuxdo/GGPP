@@ -1,4 +1,5 @@
 import { isVisible } from "../../../../src/lib/dom";
+import { findExactReactFiber as findReactFiberOnNode, readIslandElementTurnSnapshot } from "./islandTurnSource";
 
 const SUBAGENT_ZERO_RUNNING_RE =
   /\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b|(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中)|\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)/i;
@@ -44,88 +45,48 @@ export interface IslandTurnFiberActivity {
   timestampMs?: number;
   turnId?: string;
   requestId?: string;
+  responseId?: string;
+  clientTurnId?: string;
   conversationId?: string;
+  hasStreamedInMount?: boolean;
+  isColdLoadedTurn?: boolean;
+  isPersistedTurn?: boolean;
+  isHistoricalColdLoad?: boolean;
+  serverE2eMs?: number;
   refetchTurn?: (onDone?: () => void, opts?: { preserveOnNull?: boolean }) => void;
 }
 
-function findReactFiberOnNode(rawEl: any): any {
-  if (!rawEl) return null;
-  try {
-    const target = rawEl.wrappedJSObject ?? rawEl;
-    for (const k of Object.keys(target)) {
-      if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
-        return target[k];
-      }
-    }
-  } catch {
-    /* ignore Xray / stub errors */
-  }
-  return null;
-}
-
 export function readIslandTurnFiberActivity(lastResp: Element): IslandTurnFiberActivity | null {
-  let fiber = findReactFiberOnNode(lastResp);
-  if (!fiber) {
-    try {
-      const pageDoc =
-        typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
-      if (pageDoc && lastResp.ownerDocument !== pageDoc && typeof pageDoc.querySelectorAll === "function") {
-        const pageResps = pageDoc.querySelectorAll(
-          "model-response, [data-test-id='model-response'], [data-testid='model-response']",
-        );
-        const tailPageResp = pageResps.length > 0 ? pageResps[pageResps.length - 1] : null;
-        if (tailPageResp) fiber = findReactFiberOnNode(tailPageResp);
-      }
-    } catch {
-      /* ignore cross-compartment errors */
-    }
+  const snap = readIslandElementTurnSnapshot(lastResp);
+  if (!snap) return null;
+  if (snap.relayEnvironment && !cachedSidebarRelayEnv) {
+    cachedSidebarRelayEnv = snap.relayEnvironment;
   }
-  if (!fiber) return null;
-  let result: IslandTurnFiberActivity | null = null;
-  try {
-    for (let cur = fiber, d = 0; cur && d < 18; cur = cur.return, d++) {
-      if (!cachedSidebarRelayEnv) {
-        for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
-          const cv = cl.memoizedValue ?? cl.context?._currentValue;
-          const cand = cv?.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
-          if (cand && typeof cand.getStore === "function") {
-            cachedSidebarRelayEnv = cand;
-            break;
-          }
-        }
-      }
-      const mp = cur.memoizedProps;
-      const val = mp?.value;
-      if (
-        !result &&
-        val &&
-        typeof val === "object" &&
-        ("isSettled" in val || "isAwaitingTurnPunctualRefresh" in val)
-      ) {
-        result = {
-          isSettled: typeof val.isSettled === "boolean" ? val.isSettled : undefined,
-          isFailed: val.isFailed === true,
-          isStopped: val.isStopped === true,
-          isAwaitingTurnPunctualRefresh: val.isAwaitingTurnPunctualRefresh === true,
-          deepResearchInProgress: val.deepResearchProgress?.isInProgress === true,
-          timestampMs: typeof val.timestampMs === "number" ? val.timestampMs : undefined,
-          turnId: typeof val.turnId === "string" ? val.turnId : undefined,
-          requestId: typeof val.requestId === "string" ? val.requestId : undefined,
-          conversationId: typeof val.conversationId === "string" ? val.conversationId : undefined,
-          refetchTurn: typeof val.refetchTurn === "function" ? val.refetchTurn : undefined,
-        };
-      }
-      if (result && cachedSidebarRelayEnv) break;
-    }
-  } catch {
-    /* ignore Xray / fiber traversal errors */
-  }
-  return result;
+  if (!snap.hasFiberMeta) return null;
+  return {
+    isSettled: snap.isSettled,
+    isFailed: snap.isFailed,
+    isStopped: snap.isStopped,
+    isAwaitingTurnPunctualRefresh: snap.isAwaitingTurnPunctualRefresh,
+    deepResearchInProgress: snap.deepResearchInProgress,
+    timestampMs: snap.timestampMs,
+    turnId: snap.turnId,
+    requestId: snap.requestId,
+    responseId: snap.responseId,
+    clientTurnId: snap.clientTurnId,
+    conversationId: snap.conversationId,
+    hasStreamedInMount: snap.hasStreamedInMount,
+    isColdLoadedTurn: snap.isColdLoadedTurn,
+    isPersistedTurn: snap.isPersistedTurn,
+    isHistoricalColdLoad: snap.isHistoricalColdLoad,
+    serverE2eMs: snap.serverE2eMs,
+    refetchTurn: snap.refetchTurn,
+  };
 }
 
 export function readIslandTurnTimestampMs(respEl: Element | null | undefined): number | undefined {
   if (!respEl) return undefined;
-  const ts = readIslandTurnFiberActivity(respEl)?.timestampMs;
+  const ts = readIslandElementTurnSnapshot(respEl)?.timestampMs;
   return typeof ts === "number" && Number.isFinite(ts) && ts > 0 ? ts : undefined;
 }
 

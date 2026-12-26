@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.260
+// @version      0.2.261
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -844,10 +844,10 @@ Public License instead of this License.  But first, please read
   };
 
   // <define:__GGPP_PLUGIN_UPDATED__>
-  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798260352e3, autoConnectors: 1797953583e3, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1797929109e3, betterLinks: 1797871715e3, betterMentions: 1797929998e3, betterModeSelect: 1798260352e3, betterNavigator: 1797861291e3, betterQueue: 1798276553e3, betterQuotes: 1797857235e3, betterSidebar: 1797990561e3, chatListStatus: 1798278026e3, chatStateFavicons: 1798278026e3, cleaner: 1797927456e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1797861291e3, completeToast: 1798276553e3, connectorIcons: 1797926418e3, customGreeting: 1797929109e3, customInstructions: 1797953583e3, customSidebarIdentity: 1797861291e3, defaultThinkingIndicator: 1798189068e3, diagnostics: 1797301679e3, editMentions: 1797932143e3, exportChat: 1797906508e3, hideAgentEntry: 1797929109e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1797932986e3, messageStars: 1797910749e3, messageTimestamps: 1798281876469, noDictation: 1797429225e3, noShareLink: 1798002061e3, noSidebarIdentity: 1797857235e3, noStarters: 1797929109e3, oneko: 1797861291e3, preferTask: 1797932143e3, quickCss: 1795067419e3, recentTopics: 1798278026e3, responseMenuCleaner: 1797910749e3, responseModel: 1798260352e3, responseNotification: 1798276553e3, responseTimer: 1798281876471, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1797907998e3, skillBlocker: 1797857235e3, slimScrollbar: 1797927456e3, starry: 1797861291e3, streamerMode: 1797907998e3, subagentPill: 1797995466e3, taskThinking: 1798189068e3, themes: 1797861291e3, thinkingPanel: 1797932986e3, uiLanguageLock: 1797861291e3, usageDisplay: 1797871715e3, userQuotes: 1797517858e3, widerChat: 1797857235e3 };
+  var define_GGPP_PLUGIN_UPDATED_default = { accountSwitcher: 1797861291e3, autoCollapse: 1797517858e3, autoConnectConnector: 1798260352e3, autoConnectors: 1797953583e3, autoDismissBreak: 1797861291e3, autoRetry: 1797932986e3, betterComposer: 1797929109e3, betterLinks: 1797871715e3, betterMentions: 1797929998e3, betterModeSelect: 1798260352e3, betterNavigator: 1797861291e3, betterQueue: 1798276553e3, betterQuotes: 1797857235e3, betterSidebar: 1797990561e3, chatListStatus: 1798278026e3, chatStateFavicons: 1798278026e3, cleaner: 1797927456e3, collapseConnectors: 1797849669e3, compactRightSidebar: 1797861291e3, completeToast: 1798276553e3, connectorIcons: 1797926418e3, customGreeting: 1797929109e3, customInstructions: 1797953583e3, customSidebarIdentity: 1797861291e3, defaultThinkingIndicator: 1798189068e3, diagnostics: 1797301679e3, editMentions: 1797932143e3, exportChat: 1797906508e3, hideAgentEntry: 1797929109e3, hideAnswerNow: 1797861291e3, hideFooterDisclaimer: 179742013e4, incognito: 1797861291e3, inputHistory: 1797932986e3, messageStars: 1797910749e3, messageTimestamps: 1798301627548, noDictation: 1797429225e3, noShareLink: 1798002061e3, noSidebarIdentity: 1797857235e3, noStarters: 1797929109e3, oneko: 1797861291e3, preferTask: 1797932143e3, quickCss: 1795067419e3, recentTopics: 1798278026e3, responseMenuCleaner: 1797910749e3, responseModel: 1798260352e3, responseNotification: 1798276553e3, responseTimer: 1798303797014, settingsFlyout: 1796283642e3, settingsMenuCleaner: 1797907998e3, skillBlocker: 1797857235e3, slimScrollbar: 1797927456e3, starry: 1797861291e3, streamerMode: 1797907998e3, subagentPill: 1797995466e3, taskThinking: 1798189068e3, themes: 1797861291e3, thinkingPanel: 1797932986e3, uiLanguageLock: 1797861291e3, usageDisplay: 1797871715e3, userQuotes: 1797517858e3, widerChat: 1797857235e3 };
 
   // <define:__USPP_CHANGELOG__>
-  var define_USPP_CHANGELOG_default = [{ version: "0.2.260", date: null, notes: ["**Roll Back `ResponseTimer` & `MessageTimestamps` Timing Logic to `v0.2.255` Baseline (`ResponseTimer`, `MessageTimestamps`, `Gemini Core`)**:", "Restore `ResponseTimer` and `MessageTimestamps` (along with core `startedAt`, `duration`, `checkAway`, and stall-clamp timing semantics in `Gemini Core`) verbatim to the stable `v0.2.255` baseline while preserving `Full finish` / `This reply` completion modes on `BetterQueue`, `CompleteToast`, `ResponseNotification`, `ChatListStatus`, `ChatStateFavicons`, and `RecentTopics`."] }, { version: "0.2.259", date: null, notes: ["**Fix Multi-Response Subagent Timer & Reload Timestamp Anomalies (`18:11` + `8m 10s` Mismatch) (`MessageTimestamps`, `ResponseTimer`, `Gemini Core`)**:", '**Prevent Post-Reload `reconcileLiveTail` From Overwriting Historical Turns With Current Time & Self-Heal Poisoned Stamps (`MessageTimestamps`)**: Track pre-existing route-load elements (`preExistingOnLoadEls`), guard `shouldAutoStampLiveUserQuery()` / `shouldAutoStampLiveModelResponse()` against stamping pre-existing or already-settled `<model-response>` turns after the `2.5s` grace window when reloading during active `Turn 1b` streaming, self-heal any already-persisted late reload timestamps (`stored - fiberTimestampMs > 60s`) back to Neon Island\'s authoritative React fiber `timestampMs`, and recover missing end timestamps (`18:03 - 18:11`) on completed replies from `.ggpp-response-timer[data-state="done"]` (`data-turn-elapsed-ms`).', '**Fix Neon Island Flat-DOM Multi-Response Key Collisions & Thinking-Only Fallback Collisions (`ResponseTimer`)**: Resolve logical sibling `<model-response>` elements after the same `<user-query>` (`resolveLogicalTurnModels`) so flat-DOM subagent continuation turns (`Turn 1b`) sharing `requestId` receive `#1`-suffixed keys (`hex:<id>#1`, `r:<id>#1`) without purging `Turn 1a`\'s duration, isolate fallback text hashing strictly to `.markdown` body content (ignoring `"Finished thinking"` headers and purging legacy `:idx:` positional keys), and target the exact `responseEl` on `gemini:reply-turn-end`.', "**Harden `startedAtByConv` & `workflowStartedAtByConv` Against Stale Turn Inheritance (`Gemini Core`, `ResponseTimer`)**: Validate cached conversation/workflow start timestamps against fresh sends and Neon Island turn fiber `timestampMs`, and separate `turnStartedAt` from `workflowStartedAt` on route/mount resumptions."] }, { version: "0.2.258", date: null, notes: ["**Fix `MessageTimestamps` Crash (`ReferenceError: idx is not defined`) on Unstamped Model Replies (`MessageTimestamps`)**:", "Hoist `const idx = indexOfMsg(el, msgs)` above the `if (!t && info)` block in `MessageTimestamps` `paint()` / `relabel()` so evaluating the multi-turn React fiber `timestampMs` guard (`if (!t) { ... if (idx > 0) ... }`) on unstamped historical or streaming `<model-response>` elements never throws `ReferenceError: idx is not defined` or trips the 10-error plugin circuit-breaker."] }, { version: "0.2.257", date: null, notes: ["**Align Sidebar Chat Status, Tab Favicon & Recent Topics Switcher with `Full finish` / `This reply` Completion Modes (`ChatListStatus`, `ChatStateFavicons`, `RecentTopics`, `Gemini Core`)**:", '**Selectable Sidebar Status Completion Mode (`waitMode`: `"full"` [Default] vs `"turn"`) & Background Subagent Synthesis Hold (`ChatListStatus`, `Gemini Core`)**: Add `waitMode` (`"full"` default vs `"turn"`, `liveSettings: true`) to `ChatListStatus` and extend `gemini.isAwaitingSubagentSynthesis(targetConvId?)` to inspect per-conversation subagent synthesis state across both foreground and background chats. In **`"full"` (`Full finish`, default)**, active and background sidebar rows hold `"live"` (`Replying...` spinner) across `All subagents completed` -> post-subagent synthesis pauses (`workflowComplete: false`, transient `gemini:generating(false)`, and intermediate Relay `"idle"` / `"unread"` transitions) until `gemini:workflow-complete` / final `workflowComplete: true` (while still yielding immediately to `"waiting"` tool-consent red flags and `"failed"` errors). Switching to **`"turn"` (`This reply`)** updates row status immediately on `gemini:reply-turn-end` (`!isReplyStreaming()`).', '**Selectable Tab Favicon Completion Mode (`waitMode`: `"full"` [Default] vs `"turn"`) & Continuous Synthesis Spin (`ChatStateFavicons`)**: Add `waitMode` (`"full"` default vs `"turn"`) to `ChatStateFavicons` and drive `compute()`, `188ms` icon rotation polling, and `/app` -> `/app/<id>` route promotion from mode-aware `isBusyForMode()` so the spinning tab favicon (`"rotate"`) never drops to `"idle"` during the post-subagent synthesis gap when `gemini:generating(false)` fires, transitioning cleanly to `"done"` on `gemini:workflow-complete` (or immediately on `gemini:reply-turn-end` in `"turn"` mode).', "**Recent Topics Switcher Parity (`RecentTopics`)**: Emit `chatListStatus:changed` on direct `paint()` Relay transitions, refresh open `Ctrl+Tab` switcher badges on `gemini:reply-turn-start`, `gemini:reply-turn-end`, and `gemini:workflow-complete`, record final post-subagent synthesis thumbnails on `gemini:workflow-complete`, and align `RecentTopics`'s standalone fallback status resolver with `gemini.isAwaitingSubagentSynthesis(conversationId)`."] }, { version: "0.2.256", date: null, notes: ["**Selectable `This reply` / `Full finish` Modes for `ResponseTimer` & Completion Notifications + Multi-Turn Timestamp Alignment (`ResponseTimer`, `CompleteToast`, `ResponseNotification`, `MessageTimestamps`, `Gemini Core`, `BetterQueue`, `ChatListStatus`, `ChatStateFavicons`)**:", '**Selectable Timer Mode (`timingMode`: `"turn"` [Default, Aligns with Timestamps] vs `"full"`) & Interactive Timer Pill Menu (`ResponseTimer`)**: Add `timingMode` (`"turn"` default vs `"full"`) to `ResponseTimer` settings and make `.ggpp-response-timer` pills interactive (`pointer-events: auto`, isolated from parent thinking-accordion toggles) so clicking any live or completed timer badge opens a localized 2-option `ui.menu` switcher across `en` / `zh-CN` / `zh-TW` (mirroring `BetterQueue`). In **`"turn"` (`This reply`, default)**, each reply turn finalizes immediately when its own reply stream settles (`gemini:reply-turn-end`), never accumulating silent background subagent wait time into subsequent synthesis replies (`Turn 1b`). In **`"full"` (`Full finish`)**, elapsed time measures full multi-step completion including post-subagent synthesis (`workflowComplete: true`), and both `turnElapsedMs` and `fullElapsedMs` (`fullDurations`) are preserved so toggling modes dynamically updates live and completed badges.', '**Selectable Completion Notification Mode (`waitMode`: `"full"` [Default] vs `"turn"`) (`CompleteToast`, `ResponseNotification`, `ChatListStatus`, `ChatStateFavicons`)**: Add `waitMode` (`"full"` default vs `"turn"`) to both `CompleteToast` (including an inline `.ggpp-ct-mode-chip` quick-switcher pill directly on toast cards) and `ResponseNotification` (sound chime + desktop system notifications). In **`"full"` (`Full finish`, default)**, completion toasts, chimes, OS notifications, sidebar unread dots, and tab favicons hold across intermediate `workflowComplete: false` / `isAwaitingSubagentSynthesis()` subagent waves (including background `checkAway` chats) until post-subagent synthesis finishes (`workflowComplete: true` / `gemini:workflow-complete`). Switching to **`"turn"` (`This reply`)** triggers notifications immediately on `gemini:reply-turn-end` when each reply finishes.', '**Per-Reply Stream Lifecycle & Multi-Turn Subagent Timestamp Alignment (`Gemini Core`, `MessageTimestamps`, `BetterQueue`)**: Separate per-reply DOM streaming (`isReplyStreaming()`, `gemini:reply-turn-start`, `gemini:reply-turn-end`, `turnStartedAt` / `turnDuration`) from overall subagent workflow duration (`workflowStartedAt` / `workflowDuration`), recognize `"Gemini encountered a delay processing the request"` timeout banners, prevent non-first `<model-response>` turns from inheriting Turn 1a\'s logical-turn React fiber `timestampMs` or stale `lastActiveStreamEndAt` stall clamps (`16:34 - 16:34` vs `22m 44s`), and align `BetterQueue` countdown early-send modal/status copy with active `waitMode`.'] }, { version: "0.2.255", date: null, notes: ["**Eliminate Abnormal Blank Space in Queue & Shared Popups and Fix Queue Model Menu Parsing (`UI Kit`, `BetterQueue`, `BetterModeSelect`, `Gemini Core`, `Menus`, `ResponseModel`, `AutoConnectConnector`)**:", "**Omit Empty Leading Icon Gutter on Iconless `ui.menu` Popups & Collapse Blank Modal/Flyout Slots**: Stop `ui.menu()` from unconditionally rendering an empty `16px` `.ggpp-menu-gap` placeholder (`44px` total left indent) when none of the menu entries define a leading icon (fixing the `BetterQueue` `Send timing` and per-message model selector dropdowns), shrink-wrap `.ggpp-menu` width (`width: max-content`) with explicit left-aligned flex resets, collapse empty `.ggpp-q-timer-error:empty`, `.ggpp-modal-body:empty`, and `.ggpp-native-flyout` `:is(.mdc-list-item__start, .leading-container):empty` containers, and tighten `.ggpp-modal-body` bottom padding above `.ggpp-modal-foot`.", '**Fix Neon Island Tier-First Model Option Parsing & Self-Heal Merged Model Labels (`Code & complex workCarbon` -> `Carbon`)**: Extract distinct leaf text segments in `BetterModeSelect.extractModelOptionMeta()` and CSS flex/grid element boundaries in `Gemini Core` `readableText()` / `extractModelTriggerName()` (as well as `ResponseModel` and `AutoConnectConnector`) so checked `[role="menuitemradio"]` options containing `<svg>` icons never merge sibling `<span>` labels into `"Code & complex workCarbon"` and unchecked tier-first rows without `data-test-id` resolve their true model names (`Helium`, `Neon`, `Carbon`) instead of tier descriptions (`Everyday help`, `Deeper analysis`), while automatically repairing any already-persisted `BetterModeSelect` catalog entries and `BetterQueue` item model labels on startup.'] }, { version: "0.2.254", date: null, notes: ["**Fix English Update Toast & Changelog Rendering (`Update UI`, `BetterQueue`, `CHANGELOG`)**:", "**Pure-English Changelog & Non-Chinese Locale Gloss Sanitizer**: Remove mixed Chinese labels from `CHANGELOG.md` and `BetterQueue` settings metadata so English update toasts and settings panels display clean English copy, and add `sanitizeChangelogNoteForLocale()` to automatically strip bilingual CJK glosses from historical changelog entries when the active UI language is non-Chinese.", "**Fix Nested Inline Code Rendering Inside Bold Changelog Titles**: Update `renderInlineMd()` and `parseInlineMarkdown()` to parse nested `` `code` `` tokens inside `**bold**` headings into styled inline code pills instead of leaking raw literal backtick characters in the update notification toast and `Updates` changelog modal."] }, { version: "0.2.253", date: null, notes: ['**Fix `BetterQueue` Premature Loop Auto-Send on Subagent Completion & Add Selectable Queue Mode (`"full"` / `"turn"`) (`BetterQueue`, `Gemini Core`)**:', '**Selectable Queue Send-Timing Mode (`waitMode`: `"full"` [Default] vs `"turn"`)**: Add an interactive mode-switcher pill (`.ggpp-q-mode-chip` opening a localized 2-option popup menu across `en` / `zh-CN` / `zh-TW`) directly in the `BetterQueue` tray header alongside a synced `Send timing` setting in `BetterQueue` preferences (`ctx.setSetting("waitMode", ...)`). In **`"full"` (`Full finish`, default)**, queued Loop messages wait across `All subagents completed` until Gemini\'s post-subagent synthesis reply (`Turn 1b`) mounts and finishes (displaying `Waiting for full completion…` and a 1-click `Send now` override button, with a `180s` silent-backend safety cap and immediate abort on Stop/error). In **`"turn"` (`This reply`)**, queued messages dispatch `800ms` after the current reply / active subagent wave finishes (`gemini:turn-idle` / `!isCurrentTurnGenerating()`), and switching from `"full"` to `"turn"` mid-hold immediately schedules dispatch.', "**Fix Subagent Continuation Gap & Parked Launch-Turn Tracking (`Gemini Core`)**: Fix 4 converging bugs that caused premature queue dispatch when subagents completed: (1) preserve active subagent detection on parked `settled` launch turns (`hasRunningSubagents()` now skips only `failed`/`cancelled`/`stopped` turns or scopes with `scopeHasCompletedSubagentsBanner()`, while verifying `thinking-dots-animation` on settled turns resides inside a subagent container); (2) track per-conversation multi-step subagent synthesis lifecycles (`subagentWorkflowByConv`, `isAwaitingSubagentSynthesis()`, `isCurrentTurnGenerating()`, `workflowComplete` on `gemini:response-end`, and `gemini:workflow-complete`) across >20s `<Automated subagent execution update>` / `WAITING_FOR_SUBAGENTS` handoff gaps, `/app` -> `/app/<id>` promotions, and route switches (`leave()`); (3) record `recordSubagentState(true)` inside `computeGeneratingState()` fast polls; and (4) prevent `subagentCompletedSeenAt` from resetting to `0` and bouncing after `COMPLETED_SUBAGENT_MAX_WAIT_MS` (`20s`) expires on the same launch turn, while reading Neon Island `ChatSession` fiber context (`readIslandChatSessionActivity`) to honor `isSubagentAwaitingInput` and live backend streams.", '**Violentmonkey AI Agent Access (`GM.mcp` / `GM_mcp` / `GM_log`) Integration (`vmMcpBridge`, `userscript.json`)**: Add `@grant GM.mcp`, `@grant GM_mcp`, and `@grant GM_log` plus automatic registration of `ggpp_status`, `ggpp_queue`, `ggpp_settings`, and `ggpp_dom_probe` handlers (`installViolentmonkeyMcpBridge`) so AI agents connected through `@violentmonkey/mcp` (`>= 2.50.6`) can inspect generation/subagent synthesis state, toggle `BetterQueue` `waitMode` (`"full"` / `"turn"`), adjust plugin settings, and probe live DOM on granted Gemini tabs without CDP.'] }, { version: "0.2.252", date: null, notes: ["**Fix `1m` Replies Displaying `30m 2s` Timer Anomaly & Auto-Heal Frontend Turns Stuck in Thinking After Backend Completion (`Gemini Core`, `ResponseTimer`, `MessageTimestamps`, `netHook`, `usageObserver`, `TaskThinking`, `DefaultThinkingIndicator`)**:", "**Automatic Neon Island Stalled-Thinking Self-Healing (`probeAndHealStalledIslandTurn` in `Gemini Core`)**: Uncover Neon Island's native punctual-settlement stall modes (`HANDED_OFF` turns exhausting poll retries or missing `punctualBridge` `refresh_conversation` pushes when `loadedTurnRequestIds` already contains the streaming `requestId`, plus half-open WebChannel `STREAMING`/`WATCHING` turns with `enableFailedTurnCatchUp: false` that have zero polling fallback while the tab stays visible) and add a non-destructive watchdog invoking Neon Island's live React Fiber `refetchTurn({ preserveOnNull: true })` and conversation `refreshTurns()` callbacks (`6s` fast probe after stream end / `hasActiveStream === false`, `18s` exponential-backoff probe on zero-progress streams, `60s` for active Deep Research) plus Relay Store `clientGenerationState` / `clientIsPending` cleanup once footprints settle — healing stuck thinking UI in place without page reloads or composer draft loss.", '**Eliminate `30m 2s` Runaway & Stale `startAt` Timer Anomalies (`ResponseTimer`, `Gemini Core`, `MessageTimestamps`)**: Clamp stalled-thinking recovery, post-sleep `visibilitychange` catch-up, post-`net:stream-end` DOM lingers, and throttled background `checkAway()` completions (`clampedStall`) to the last real generation activity timestamp instead of inflated wall-clock idle time; invalidate stale `runningByConv` / `ev.startedAt` entries against Neon Island Turn Fiber `timestampMs`, pre-turn idle DOM baselines (`lastIdleTurnByConv`), `350ms` idle route-settle sweeps, regenerate/retry/edit-submit clicks, and away `"drop"` `gemini:response-lost` cleanups; bound post-reload `ggppDurationMs` backfills against >`15m` / >`6×` outlier jumps; and align `MessageTimestamps` `INFLIGHT_MAX_AGE_MS` (`60m`) with `ResponseTimer` `MAX_RUNNING_AGE_MS` (`60m`) to eliminate the `30m 0s` (`22:49` single-timestamp vs `30m 2s` badge) split-brain boundary.', '**WebChannel Stream-Tee & False-Positive Thinking-Latch Hardening (`netHook`, `usageObserver`, `TaskThinking`, `Gemini Core`, `DefaultThinkingIndicator`)**: Stop `netHook` `shouldInspectFetchBody()` from calling `res.clone()` on WebChannel `executeGraphqlStream?VER=8` `GET` backchannel and control/subscription long-poll streams, release `ReadableStream` reader locks in `finally`, and skip `clone.text()` on streaming endpoints; replace `usageObserver` `r.clone().arrayBuffer()` full-stream RAM buffering with chunk-by-chunk reader draining; guard `TaskThinking` Frame A against ancestor reconnect/resume descriptors and preserve `URLSearchParams` `Content-Type` in `reencodePatchedBody`; and gate `hasActiveThinkingOrToolCall()` / `hasRunningSubagents()` `[data-testid="thinking-dots-animation"]` & spinner checks on `fiberTurn?.isSettled !== true` and `FINISHED_THINKING_LABEL_RE`.'] }, { version: "0.2.251", date: null, notes: ["**`DefaultThinkingIndicator` (`defaultThinkingIndicator`, New Plugin — Replace Holiday Snowflake Thinking Animation with Default Three-Dot Indicator & Cross-Plugin Thinking Parity)**:", '**Native React 19 `SnowflakeThinkingIndicator` Context Neutralizer (`syncSnowflakeThinkingContext`)**: Add `DefaultThinkingIndicator` (`enabledByDefault: true`, `tags: ["Messages", "Appearance"]`) neutralizing Neon Island\'s seasonal `SnowflakeThinkingIndicator` React Context via a reversible `Object.defineProperty` `_currentValue` / `_currentValue2` trap (immune to `Ar` React Compiler cache-miss re-renders), double-buffered `current` & `alternate` Provider fiber patching, `Ar` `memoCache` updates, and $O(\\text{depth})$ bottom-up `thinking-dots-animation` fiber walks across all Island roots (`chat`, `sidenav`, `top-bar`, `canvas`, `immersive`, `artifact`, `dialog`, `[data-lcp-region]`) so all 7 thinking indicator surfaces (`chat-turn-thinking`, `spark-thinking-steps-header`, `structured-thinking-card-toggle`, `subagents-status-row-thinking-indicator`, `spark-acknowledgement`, and `optimistic-steering-thinking`) mount Google\'s native `<Q>` Lottie three-dot indicator (`thinkingDots`), restoring the writable descriptor and lazy snowflake renderer immediately on disable without reload.', '**Zero-Frame Mid-Stream CSS Inverse Morph & High-Contrast Hardening (`DEFAULT_THINKING_INDICATOR_CSS`)**: Immediately morph any already-mounted `[data-testid="thinking-dots-animation"][data-thinking-variant="snowflake"]` instance into the exact `4/28` (`14.29%`) default `on-surface` (`--x13pcbat`) three-dot indicator (`scale: 0.7937` inverse of the `1.26×` snowflake orbit expansion, `18%` `aspect-ratio: 1 / 1` circular `currentColor` dots, `.xzttl6h.xzttl6h` & `forced-colors: active` `CanvasText` overrides, 3D tumble suppression, and hidden snowflake `<svg>` paths) with zero flicker.', '**Cross-Plugin Thinking Indicator Coverage (`Gemini Core`, `ResponseTimer`)**: Add `[data-testid="thinking-dots-animation"]`, `[data-testid="subagents-status-row-thinking-indicator"]`, and `[data-testid="spark-acknowledgement"]` (`PRE_ACK_DOTS`) recognition to `hasActiveThinkingOrToolCall()`, `SUBAGENT_SPINNER_SEL`, and `isProgressElement()` in `generationState.ts`, and strip inline `<style>` noise alongside `<svg>` in `ResponseTimer`\'s button-label fallback.'] }, { version: "0.2.250", date: null, notes: ["**Align Streaming Sidebar Row Menu to All 5 Native Neon Island Actions & Fix Delete Trash-Icon Color (`ChatListStatus`, `Gemini Core`)**:", '**Full 5-Item Native Action Parity (`Share`, `Pin`/`Unpin`, `Rename`, `Mark as unread`/`Mark as read`, `Delete`)**: Add real Relay-backed `Pin` / `Unpin` (`push_pin` / `unpin` in `Luminous Symbols`, optimistic `ClientConversation.pinned` update + authenticated `usePinConversationMutation` GraphQL execution with dynamic script-chunk hash discovery, error rollback, and native snackbar feedback) and `Mark as unread` / `Mark as read` (`mark_chat_unread` / `mark_chat_read` in `Google Symbols`, wired directly to Neon Island\'s live `setConversationUnread` hook on each row fiber\'s `memoCache` with `unreadMetadata.unreadTurnCount` store fallback); support inline rename (`onStartInlineRename`) when `renameMode === "inline"`; align English label `"Share"` / Simplified Chinese `"分享"` / Traditional Chinese `"共用"` and notebook glyph `"notebook"` (`20×20`) 1:1 with Neon Island `Sl`.', "**Delete Trash-Icon Red Color, `unreadTurnCount` Detection & Open-Menu Tooltip Guard**: Fix CSS cascade where `.ggpp-cls-native-item-icon { color: inherit !important }` overrode `.ggpp-cls-danger` so both Delete's trash icon and label render in `rgb(255, 76, 69)` (dark) / `rgb(217, 48, 37)` (light); suppress overlapping Base UI row tooltips while `.ggpp-cls-native-menu` (`z-index: 2147483647`) is open; and recognize `unreadMetadata.unreadTurnCount` across `ChatListStatus` and `Gemini Core` `generationState`."] }, { version: "0.2.249", date: null, notes: ["**1:1 Native Neon Island Appearance Parity for Streaming Sidebar Row 3-Dot Button & Popup Menu (`ChatListStatus`, `Menus`, `NoShareLink`)**:", "**24×24 Transparent-Background Circular 3-Dot Button (`.ggpp-cls-menu-btn`)**: Fix `[style*='--x-width'] > .ggpp-cls-menu-btn` stretching to the full `32px/36px` row height into a grey vertical oval pill; lock `.ggpp-cls-menu-btn` to exact `24×24` (`border-radius: 9999px`, centered via `left: 50%; top: 50%; transform: translate(-50%, -50%)`), remove non-native `10%` grey hover/expanded fill (`background: transparent !important`, `opacity: 0.89` on row hover -> `1` on button hover / `aria-expanded=\"true\"`), and render the native `20px` `Luminous Symbols` `more_vert` ligature (`wght 320, opsz 20, ROND 100`).", '**1:1 Native Base UI Conversation Menu (`.ggpp-cls-native-menu`) & Cross-Plugin Integration**: Replace `ui.menu()` (GG++ internal settings dropdown) with a native-spec `<div data-base-ui-portal><div role="menu" class="ggpp-cls-native-menu">` (`width: 240px`, `border-radius: 28px`, `padding: 8px`, `rgb(31, 31, 31)` dark / `rgb(255, 255, 255)` light, `0 0 20px rgba(0, 0, 0, 0.28)` shadow, `+4px` bottom offset, `37px` item height, `20px` item radius, `13px/21px` `Google Sans Flex` labels, `8%` neutral hover capsule, `rgb(255, 76, 69)` dark / `rgb(217, 48, 37)` light `Delete` icon & label, `20×20` `Luminous Symbols` / `Google Symbols` ligatures `share_2` / `edit` / `note_stack_add` / `check_box` / `delete`, and no spurious `Select` row during `clientIsPending` streaming); align `Menus`-injected Neon Island item icons (`Export…`) to `currentColor` instead of legacy `--mat-menu-item-icon-color`; and add `data-test-id="share-button"` + `NoShareLink` `.ggpp-cls-native-*` support so `NoShareLink` hides `Share conversation` at Frame 0.'] }, { version: "0.2.248", date: null, notes: ["**Fix Mid-Turn `ResponseTimer` Freezes, Composer-Input Resume/Re-Freeze, `1m` Badge Jitter & Cross-Plugin Fiber/Relay Stale State (`Gemini Core`, `ResponseTimer`, `MessageTimestamps`, `ChatListStatus`, `CompleteToast`, `ResponseNotification`, `SubagentPill`)**:", '**Neon Island `HANDED_OFF` / Dynamic `SparkThinkingSteps` Active Turn Tracking (`Gemini Core`)**: Keep `hasActiveThinkingOrToolCall()` active across background-task handoffs (`data-turn-status="pending" | "streaming"`, live `[data-testid="chat-turn-thinking"][role="status"]` dynamic step headers without `"Thinking..."`, `[data-testid="spark-thinking-steps"][data-progressive-mode]:not([data-progressive-mode="false"]):not([data-progressive-mode="off"])`, Turn Fiber `Xo` `isAwaitingTurnPunctualRefresh` / `deepResearchInProgress` / `isSettled === false`, and composer `agentBusy`) when Neon Island hides both Stop and Send buttons (`Za = null`), without letting `ISLAND_MAX_ACTIVE_TURN_AGE_MS` suppress live DOM status on >60-minute turns; block `hasLiveSteerOrPendingContinuation()` from reviving `isGenerating()` when typing in the composer on `stopped` / `failed` / `settled` turns; add `aria-disabled` / `aria-busy` / `data-state` / `data-turn-status` / `data-progressive-mode` / `role` to `mo` `attributeFilter`; and preserve `startedAt` across unsettled mid-turn pauses (`lastUnsettledFinishByConv` with `lastRespEl` isolation and `/app` -> `/app/<id>` promotion).', "**Eliminate `1m` Timer Jump, Premature `17:54 - 17:58` End-Timestamp Persistence & `/app` Promotion Drops (`ResponseTimer`, `MessageTimestamps`)**: Immediately re-attach `active.badge` without `650ms` throttle when React reconciles `spark-thinking-steps-header`, purge stale partial `durations[k]` and `dataset.ggppDurationMs` on same-turn resume, protect authoritative live-measured finalized timer durations from rounded timestamp overwrites, and migrate `lastFinishedByConv` / `pendingCompletedByConv` / `unstampedEndByConv` on `/app` -> `/app/<id>` promotion; cancel `MessageTimestamps` `300ms` delayed `applyEnd` on resume/send/route switch, skip `stampEnd` on `pending`/`streaming` tails, and purge premature `endStamps[k]` + `inflightModelEndKey` whenever an unsettled turn resumes.", '**Eliminate React 18/19 Double-Buffered Stale Fiber Caches & Collapsed-Sidebar Relay Blind Spots (`Gemini Core`, `ChatListStatus`, `CompleteToast`, `ResponseNotification`, `ResponseTimer`, `SubagentPill`)**: Remove direct Fiber-object caching in `readIslandComposerAgentBusy` and replace `draftHostFiberCache` with depth-windowed live-fiber lookup (`draftHostDepthCache`) so React `current <-> alternate` commits never read stale `agentBusy` or draft route keys; seed `cachedSidebarRelayEnv` from `[data-test-id="model-response"]` / `[data-chat-island-root]` / `[data-chat-composer-dock]` when the sidebar is collapsed and share it with `ChatListStatus.readRelayConversationStateById` / `rowStillSpinning`, `CompleteToast`, `ResponseNotification`, and `ResponseTimer` (`rowShowsGeneratingActivity`); and treat `data-turn-status="settled" | "failed" | "cancelled" | "stopped"` scopes without `chat-response-action-bar` as finalized in `SubagentPill`.'] }, { version: "0.2.247", date: null, notes: ["**Fix Premature/False `CompleteToast` Popups on Chat Switch & Eliminate Sidebar/Xray Main-Thread Freezes (`Gemini Core`, `netHook`, `CompleteToast`, `ResponseNotification`, `ChatListStatus`, `BetterSidebar`)**:", "**Neon Island WebChannel & Relay `clientIsPending` Background Completion Accuracy**: Filtered WebChannel `executeGraphqlStream?VER=8` transport control frames (`headers=`, `initialRequest`, `graphqlSubscriptionChatTransportSubscription`, `USER_INITIATED_DISCONNECT`, `gsessionid=`), treated XHR `abort`/`status === 0` as stream errors rather than completions, restricted `net:chunk` emissions strictly to reply streams (ignoring read-only `executeQuery` fetches), and added cross-world/Xray $O(1)$ Relay Store `clientIsPending` / `CLIENT_CONVERSATION_STATE_RUNNING` status checks (`readRelayConversationState`, `rowShowsGeneratingActivity`) across `leave()`, `checkAway()`, `CompleteToast`, and `ResponseNotification` so switching chats never pops premature or idle completion toasts while genuine background completions notify reliably.", '**Eliminate Global `:has()` Style Recalc Storms, Cross-Plugin Observer Ping-Pong & Repeated Xray Fiber Walks**: Replaced quadruple-chained sidebar `:is(div, li):not(:has(...)):has(...):not(:has(input, textarea, [contenteditable]))` CSS selectors in `ChatListStatus` with flat row/editing attribute selectors, prioritized $O(1)$ `readRelayConversationStateById` hash lookups and zero-reflow idle-row short-circuiting in `paint()`, capped fiber discovery depth with `draftHostFiberCache` memoization, ignored Neon Island\'s idle hidden `<input type="file">` attribute churn in global `MutationObserver`s, and isolated `ChatListStatus` / `BetterSidebar` own-node mutations.'] }, { version: "0.2.246", date: null, notes: ["**Post-Send Draft Resurrection Fix**: Purged Neon Island's dual in-memory draft caches (`Rr.draftsCache` + `useDraftPersistence` `ge.current` Map, `K.current` Set, and deferred `toolMentions` ref) alongside `gemini_chat_drafts_*` localStorage (`StorageEvent` invalidation, `selectedFiles` + `toolMentions` support); resolved React 19 `f.ref.current`, Firefox/Zen Browser `wrappedJSObject` Xray targets, and isolated-sandbox `unsafeWindow.document` fibers; called `notifyUserInput()` before `clearDraftText()`; fenced post-send blur/clear timers across route switches; and synced post-send draft caches in `AutoConnectors`, `CustomInstructions`, and `BetterQueue` (including `/app` -> `/app/<id>` promotion) without resetting `PreferTask` or other chats' unsent drafts."] }, { version: "0.2.245", date: null, notes: ['**Fix Sidebar Spinning Conversation Rows Showing `"In progress"` Tooltip Instead of 3-Dot Actions Button or Ignoring Hover Completely (`ChatListStatus`, `Gemini Core`)**:', '**Fallback 3-Dot Actions Menu Button While Streaming (`clientIsPending: true`)**: Neon Island\'s sidebar row controller (`useConversationItemRowController`) empties `allowedActions` and completely unmounts `<button data-test-id="actions-menu-button">` whenever `clientIsPending === true` during an active turn — causing `CLIENT_CONVERSATION_STATE_RUNNING` rows to keep `dotHidden: false` and pop up Base UI\'s `"In progress"` tooltip on hover without a 3-dot button, and causing `clientIsPending` rows whose `conversationState` hasn\'t flipped to `RUNNING` yet (showing `.ggpp-cls[data-s="live"]` with `pointer-events: none`) to have zero reaction on hover. `ChatListStatus` now mounts a native-aligned `.ggpp-cls-menu-btn` (`24×24`, `16px` trailing centerline, auto-yielding once Neon Island remounts `actions-menu-button`) wired directly to Neon Island\'s live `ConversationActionDialogsHost` React context (`openShareDialog`, `openRenameDialog`, `openNotebookDialog`, `openDeleteDialog`) and bulk selection (`Select`).', "**Hover Swap, Base UI Badge Tooltip Dismissal & Collapsed-Rail CSS Hardening**: Remove `:not([data-pending='true'])` from sidebar hover-reveal selectors; hide all overlapping `[style*='--x-width'] > :not(button):not(:has(button))` right-slot badges/spinners/dots (`opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;`, while preserving pinned chats' separate left-side status badge) and dismiss any open `aria-describedby` / `badgeLabel` Base UI badge tooltip when hovering a row with a 3-dot button; enable `pointer-events: auto` on `.ggpp-cls` only on uncommitted optimistic rows that have no conversation ID or 3-dot button yet so `\"Replying…\"` still shows; add `!important` to `.hovered-trailing-content` hover reveal; and drop broad `[data-sidenav-island-root] > *` / `bard-sidenav > *` wildcards from collapsed-rail rules.", "**Hover-Concealed Native Spinner Stability, `SEL.sidenav` `[data-test-id='side-nav']` & React 19 `firstContext` Relay Discovery**: Keep `isShownStatus()` and `rowShowsNativeSpinner()` stable when a mounted native `[style*='--x-width']` spinner is temporarily concealed (`opacity: 0` / `visibility: hidden`) by row hover (preventing 500ms `paint()` duplicate `.ggpp-cls` injection or false away-completion triggers), add `[data-test-id='side-nav']` and `[data-testid='side-nav']` to `SEL.sidenav` so `ChatListStatus` and `BetterSidebar` `MutationObserver`s attach on current Neon Island DOM, and read `cur.dependencies.firstContext` in `readIslandRowRelayState()` for React 19 Relay environment resolution."] }, { version: "0.2.244", date: null, notes: ["**Comprehensive Analogous Composer, Inline-Edit, Persisted Attachment Draft, Native Quote & `data-test-id`/`data-testid` Hardening (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `InputHistory`, `ResponseTimer`, `MessageTimestamps`, `AutoRetry`, `ThinkingPanel`, `RecentTopics`, `ChatBar`)**:", '**Inline Turn-Edit Send Isolation (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `InputHistory`, `ResponseTimer`, `MessageTimestamps`)**: Export `isMainComposerSendButton()` (and `NON_MAIN_COMPOSER_ANCESTOR_SEL`) excluding inline turn-edit containers (`[data-testid="user-prompt-bubble"]`, `.user-query-container`, `.query-edit-container`, `[data-chat-scrollport]`, `user-query`, `[data-ggpp-silent-mask]`) across every `click` and `pointerdown`/`mousedown`/`touchstart` Send listener — preventing inline turn-edit Save/Update clicks from hijacking, rewriting, queueing, or wiping the main bottom composer\'s text or staged attachments.', '**Persisted Attachment Draft Purge, React Fiber `uploadsPending` / `isPendingUploadSubmit` & Native Quote Post-Send Recovery (`Gemini Core`, `QuoteHelper`)**: Purge stale `attachments` entries in `gemini_chat_drafts_*` when `clearAttachments: true` (preventing already-sent images from resurrecting on chat switch or reload); read live Neon Island React Fiber `uploadsPending` and `isPendingUploadSubmit` flags alongside DOM progress spinners in `composerHasPendingAttachmentUpload()` and fall back to `onPillExpandedChange(false)` for `collapsePill`; broaden `composerHasQuoteBanner()` and add `>=2200ms` post-send native quote banner cleanup (`clearComposerNativeQuote()`) in `scheduleBlurWhenComposerClears()`; and support `[role="button"]` close controls plus `清除`/`清空`/`舍弃`/`捨棄` & `引导`/`引導` (`Steer`) labels.', '**Attachment-Safe `{ skipPaste: true }` in `InputHistory` & `BetterQueue` Rollbacks + `data-testid`/`data-test-id` Full Symmetry**: Pass `{ skipPaste: true }` in `InputHistory` (`ArrowUp`/`ArrowDown`/`Esc`) whenever attachments are staged and clear queued files before restoring drafts on `BetterQueue` rollback (plus `touchstart` & `ggppRewriting` guards); add `"unsafeWindow"` to `userscript.json` `grants`; and pair `data-testid` / `data-test-id` across `Gemini Core` `SEL`, `generationState`, `AutoRetry`, `ThinkingPanel`, `RecentTopics`, and `ChatBar`.'] }, { version: "0.2.243", date: null, notes: ["**Fix Post-Send Images Stuck in Composer & Cross-Plugin Deferred Attachment Upload / Reset Hardening (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons`, `AutoRetry`)**:", '**`Gemini Core` (Deferred Upload `snapshotToken` Preservation, `resetAfterSend` + Neon Island `<li>` Sibling Remove-Button Recovery & Expanded Attachment Detection)**: Fix `scheduleBlurWhenComposerClears()` prematurely running `setEditorElementText(ed, "")` at `540ms–1100ms` while an attachment send is awaiting Neon Island\'s `"deferred-no-cooldown"` upload callback — which previously incremented Lexical\'s `getSendSnapshotToken()` and caused Neon Island\'s deferred `resetAfterSend()` to abort clearing `attachmentState`, leaving `<div data-test-id="attachment-tile">` / `<div data-testid="attachment-tile">` permanently stuck in `[data-chat-composer-dock]`; add `composerHasPendingAttachmentUpload()` and `clearComposerStagedAttachments()` (invoking `ref.current.resetAfterSend()` when reachable via `wrappedJSObject` / main world and falling back to Neon Island\'s `<li>` sibling `<button aria-label="移除/Remove ...">close</button>` plus `<input type="file">` reset, retrying at `3100ms` if needed and never blurring unaccepted failed sends); and expand `composerHasStagedAttachments()` to cover `[data-test-id="attachment-tile"]`, `[data-testid="attachment-tile"]`, and Drive/Photos `googleusercontent.com` preview thumbnails while strictly excluding `[data-ggpp-silent-mask]` and GG++ own nodes.', '**`AutoConnectors` & `CustomInstructions` (No Synthetic `ClipboardEvent("paste")` or Duplicate `Enter` During Attachment Sends, `8s` Upload Wait, Newly-Pasted Image Protection & `window`-Capture Speculative Pointer Guard)**: Force `{ skipPaste: true }` when rewriting text alongside staged attachments so synthetic `ClipboardEvent("paste")` never collides with Gemini\'s paste/attachment pipeline; wait up to `8000ms` for deferred image uploads to commit, skip synthetic `Enter` retry when `clicked && hadAttachmentsBefore` (preventing Neon Island\'s upload-guard abort `$p()`), guard rollback against `composerHasPendingAttachmentUpload()`, sweep surviving sent attachment tiles via `clearComposerStagedAttachments()` while latching `attachmentsClearedOnce` and incrementing `userInputSeq` on `paste` / `drop` / `<input type="file"> change` so `+240ms` / `+680ms` timers never wipe a newly pasted next-message image, move `pointerdown` / `mousedown` / `touchstart` speculative send-pointer suppression to `window` capture (including `inFlight`), and bring `CustomInstructions` to full send-pipeline parity with `AutoConnectors`.', '**`BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons` & `AutoRetry` (Cross-Plugin Attachment Lifecycle Parity)**: Unify `BetterQueue`\'s attachment detection and removal on `composerHasStagedAttachments()` / `clearComposerStagedAttachments()` (supporting Neon Island `<li>` sibling remove buttons on manual click, enqueue clear, and post-send draft-restore guards, and blocking duplicate synthetic `Enter` during queued attachment sends); block `EditMentions` and `AutoConnectConnector` silent `@` composer probes whenever an attachment is staged with empty text; and recognize image-only / attachment-only drafts across `PreferTask` (never clicking `Chat | Task` while an image is staged), `ChatStateFavicons` (`"ready"` draft state on `paste` / `drop` / `change`), and `AutoRetry` (never clicking Retry over a staged attachment).'] }, { version: "0.2.242", date: null, notes: ["**Fix `AutoConnectors` Picker Downward Scrolling, Row Flex-Shrink Collapse & Full Relay Connector Discovery (`AutoConnectors`, `AutoConnectConnector`, `EditMentions`, `UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`)**:", "**`UI` & `AutoConnectors` (`flex-shrink: 0` `40px` Row Height Preservation, `.ggpp-ac-list` Scroll Container & Touch `pan-y` Unlock)**: Fix `.ggpp-menu-item` (`all: unset`) missing `flex-shrink: 0` and `min-height: 40px` — which previously caused Flexbox to crush 10+ `.ggpp-ac-option-row` items down to `22.4px` inside `260px` (`scrollHeight === clientHeight === 260`, leaving `scrollTop` stuck at `0` with zero downward scrolling); introduce `.ggpp-ac-list` (`max-height: min(320px, calc(100vh - 240px))`, `min-height: 0`, `overflow-y: auto`, `overscroll-behavior: contain`, and always-visible subtle scrollbar thumb); move `touch-action: none` from `.ggpp-ac-option-row` (`touch-action: pan-y`) onto `.ggpp-ac-drag-handle` (and scope touch pointer-drag initiation to the grip handle) so mouse wheel, trackpad, and touch vertical scrolling all work smoothly.", '**`AutoConnectors`, `AutoConnectConnector` & `EditMentions` (Full Relay Store `enabledTools` Discovery & Non-Destructive `@` Popup Merge)**: Add `extractEnabledConnectorsFromRelayStore()` reading `assistant_lamda_GetMentionableToolsResponse.enabledTools` (and `logoUri` / `logoUriDarkMode`) across both `CONNECTED_APPS_SURFACE_MAIN_CHAT` and `CONNECTED_APPS_SURFACE_REMY` while strictly excluding `disabledTools`, so all installed connectors beyond Gemini `#at-mentions-v2-panel`\'s 6-item `"Type to search for more"` DOM cap appear immediately; mark `#at-mentions-v2-panel` / search-hint popups as `isTruncatedPopup: true` so opening an unfiltered `@` popup merges rather than destructively wiping previously discovered connectors.', "**Cross-Plugin Scroll Hardening (`UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`, `EditMentions`)**: Add `flex: 1 1 auto; min-height: 0; overscroll-behavior: contain` to `.ggpp-modal-body`, `min-height: 0` to `.ggpp-pane`, `flex-shrink: 0` to `.ggpp-em-row`, `overscroll-behavior: contain` across `.ggpp-menu`, `.ggpp-native-flyout`, `.ggpp-pane-body`, `.ggpp-bm-revealed-group`, and `.ggpp-bm-lib-grid`, and bounded `overflow-y: auto` scrolling to `CustomInstructions`'s preset chooser modal."] }, { version: "0.2.241", date: null, notes: ["**Fix Multi-Navigation `PreferTask` Auto-Selection Failure & Cross-Plugin SPA Transition / Silent `@` Probe Races (`PreferTask`, `Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, `BetterModeSelect`)**:", '**`PreferTask` (Delayed React 19 Turn Unmount Survival, Dynamic `[role="tablist"]` Re-Observation, Silent `@` Probe / Outgoing Draft Immunity & All New-Chat Entry Paths)**: Stop prematurely locking `sessionSettled = true` and disconnecting `scopedMo` when outgoing conversation turns remain mounted for `>320ms` during React 19 `startTransition` (`/app/<id>` → `/app`), settling on `hasTurns` only after zero-state toggle interaction in the current session (`firstToggleSeenAt > 0 || autoClicksInSession > 0`) and extending session boot ticks (`120ms, 320ms, 700ms, 1400ms` / `8s` watch ceiling); watch dynamic `[role="tablist"]` and `[jslog^="370080;"]` nodes alongside persistent `[data-chat-island-root]` shells and auto-reopen sessions when a previous `settledToggleEl` unmounts without user override; defer during `data-ggpp-silent-composer` / `data-ggpp-rewriting` `@` mention probes and pause non-destructively on outgoing route drafts unless the user actively typed/pasted in the current home session; support `Cmd+Shift+O` / `Ctrl+Shift+O`, fix `.ggpp-sb-plus` (`BetterSidebar` `+`), accept programmatic `gemini:new-chat` resets, and decouple `pointerdown` override detection from `click` New Chat triggers.', '**`Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer` & `BetterModeSelect`**: Subscribe to Chromium Navigation API `currententrychange` alongside `history.pushState`/`replaceState`, emit `gemini:new-chat` across same-URL `/app` clicks, `Cmd+Shift+O` / `Ctrl+Shift+O`, and `gemini.navigate(gemini.newChatUrl())` (clicking `new-chat-button` even with 0 turns), and fast-exclude outer layout `[role="region"]` shells (`bard-sidenav`, `[data-chat-container]`, `[data-chat-island-root]`, `[lcpregion]`) in `SEL.userQuery`; guard `ChatStateFavicons` draft detection and `AutoRetry` against `data-ggpp-silent-composer` `@` probes; and add `[role="tablist"]` watching plus post-route settle ticks + `gemini:new-chat` re-sync across `CustomGreeting`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, and `BetterModeSelect`.'] }, { version: "0.2.240", date: null, notes: ["**Fix Base UI `Chat | Task` Switcher Collapse & Cross-Plugin Attribute Selector Collisions (`SlimScrollbar`, `Cleaner`, `ChatListStatus`, `Settings`)**:", '**`SlimScrollbar` (`[data-orientation]` Base UI `Tabs` Collision Fix & StyleX `scrollbar-width: none` Preservation)**: Remove the broad `[data-orientation="horizontal"]:has(> [data-orientation="horizontal"])` and `[data-orientation="vertical"]:has(> [data-orientation="vertical"])` fallback selectors that collided with Base UI oriented primitives (`<Tabs.Root data-orientation="horizontal"> > <Tabs.List role="tablist" data-orientation="horizontal">`, collapsing Neon Island\'s `Chat | Task` segmented pill into an `8px` / `3px` strip), replacing them with strict `<ScrollArea.Scrollbar>` selectors (`[data-id$="-scrollbar"]`, `[role="scrollbar"]`, and `.base-ui-disable-scrollbar ~ [data-orientation="..."]:not([role]):not([data-activation-direction]):has(> [data-orientation="..."]:not([role]):only-child:empty)`) and `:not([role]):empty` thumb guards; remove the blanket `scrollbar-width: auto !important` override so Gemini Neon Island\'s StyleX `scrollbar-width: none` containers without `.base-ui-disable-scrollbar` never sprout unwanted native scrollbars.', '**`Cleaner`, `ChatListStatus` & `Settings` (Cross-Plugin Attribute & Zero-State Selector Hardening)**: Protect `chat-spark-toggle`, `[role="tablist"]`, and `[role="tab"]` inside `Cleaner`\'s `SAFE_CONTAINER_GUARD` and `PROTECTED_DESCENDANT_SEL` on the home zero-state screen; scope `ChatListStatus`\'s `[data-collapsed="true"]` action-menu and badge suppression rules strictly to sidenav roots so non-sidenav `[data-collapsed="true"]` cards/accordions in chat never hide menu buttons; and scope `settings.css` and `SlimScrollbar` collapsed-rail `:has([data-collapsed="true"])` checks to direct/sidenav-root collapsed attributes so collapsed folders inside an expanded sidebar never trigger collapsed-rail rules.'] }, { version: "0.2.239", date: null, notes: ["**Hide Built-In Google Recommended Apps & Persistent Connector Dismissal (`AutoConnectors`, `ConnectorIcons`, `BetterMentions`)**:", '**`AutoConnectors` (`hideRecommended` Default-On Filter, Inline Modal Toggle & Persistent `hiddenCatalog`)**: Hide built-in 1P Google Workspace and Gemini recommended apps (`@Google Chat`, `@Google Slides`, `@Google Docs`, `@Google Sheets`, `@Google Drive`, `@Gmail`, `@Gemini Notebook`, `@Verify AI`, etc. across EN / `zh-CN` / `zh-TW`) at the top of the `"Auto connectors for this chat"` picker by default (`hideRecommended: true`, `liveSettings: true`), while keeping any currently selected or manually added connector visible; add a one-click inline footer toggle (`Show Google (N)` ↔ `Hide Google` / `显示推荐 (N)` ↔ `隐藏推荐` / `顯示推薦 (N)` ↔ `隱藏推薦`) synced directly with `ctx.setSetting("hideRecommended", ...)`; persist per-row `×` dismissals in `hiddenCatalog` (with one-click `Restore (N)` / `恢复 (N)` and auto-unhide on manual `Add`) so `discoverNow()` never resurrects dismissed items; and read live `BetterMentionsApi.getState().hidden` before `fallbackMentionState`.', "**`ConnectorIcons` & `BetterMentions` (Exact 1P Classifier, Crisp `Google Chat` / `Gemini Notebook` / `Verify AI` Icons & Optional `@` Popup Filter)**: Export `BUILTIN_GOOGLE_RECOMMENDED_NAMES` and `isRecommendedGoogleConnector()` using exact branded-name matching so custom 3P MCP connectors (e.g. `Webcodex`, `Mini Rdc`, `Ego(lite) MCP`, `Google Cloud MCP`, `Chat MCP`) are never falsely matched; add crisp vector icons and `zh-TW` aliases for `Google Chat`, `Google Meet`, `Google Forms`, `Google Contacts`, `Gemini Notebook`, and `Verify AI`; and add opt-in `BetterMentions.hideRecommended` (`default: false`, auto-revealed when searching or via the popup hidden bar)."] }, { version: "0.2.238", date: null, notes: ["**Cross-Plugin Scrollbar, Connector Chip & Sidebar Blind-Spot Sweep (`SlimScrollbar`, `ThinkingPanel`, `ConnectorIcons`, `CustomInstructions`, `Gemini Core`, `RecentTopics`, `BetterSidebar`, `ChatListStatus`, `CompleteToast`, `NativeFlyout`)**:", "**`SlimScrollbar` & `ThinkingPanel` (`#ggpp-layer` Panel Parity, Chromium 121+ `scrollbar-width` Unblocking, Base UI Sibling `autoHide` & Thumb Right-Alignment)**: Remove `:not(#ggpp-layer)` exclusion so GG++'s own scrollable modals, Settings grids, CSS editors, flyouts, and connector pickers share the sleek `3px` scrollbar alongside Gemini surfaces (while keeping `.ggpp-cats`, `.ggpp-ct-stack`, `.ggpp-rt-panel`, `.uspp-tabs`, `.base-ui-disable-scrollbar`, and `.gds-sidenav-list` hidden); include `html` root scrollbars in `\"all\"` scope; gate `ThinkingPanel`'s `scrollbar-width: thin` behind `@supports not selector(::-webkit-scrollbar)` and force `scrollbar-width: auto !important` under `@supports selector(::-webkit-scrollbar)` so Chromium 121+ never disables `::-webkit-scrollbar`; right-align Base UI thumbs via `margin-inline-start: auto; align-self: flex-end` across block and flex tracks; and fix `autoHide` reveal on Base UI sibling `<ScrollArea>` viewports, portals, dialogs, and active drags.", '**`ConnectorIcons`, `CustomInstructions`, `Gemini Core` & `RecentTopics` (Uniform Coalesced Gap, Lexical Chip Preservation & Mention Text Parity)**: Remove the extra space glyph from `[data-ggpp-ci-row="cont"]::after` (`content: ""`) and align compact `.ggpp-ci-chip-enhanced` / `.ggpp-ci-badge` `padding: 2px 4px; border-radius: 6px` so coalesced split-`<p>` connector rows have uniform `4px` icon-to-icon rhythm; preserve real Lexical `@Connector` chips via `bindLexicalConnectors()` when `CustomInstructions` applies a preset without active `AutoConnectors`; and preserve `.ggpp-ci-chip-enhanced` / `.ggpp-ci-chip-native` in `Gemini Core` fallback `messageText()` and `RecentTopics` user-message previews.', '**`BetterSidebar`, `ChatListStatus`, `CompleteToast` & `NativeFlyout`**: Guard `BetterSidebar` bulk-select `.ggpp-sb-check` against overlapping inline rename inputs, disable pointer events on hidden `opacity: 0` `.ggpp-sb-plus` buttons, and add `[data-collapsed="true"]` collapsed-rail parity; hide nested `.ggpp-cls` badges on row hover/focus/open-menu and suppress `.ggpp-cls` + inflated link padding on collapsed `52px` rails in `ChatListStatus`; pin `CompleteToast`\'s `"Dismiss all"` / `"全部关闭"` bar with `position: sticky; top: 0` + `overscroll-behavior: contain`; and add `.ggpp-rt-panel::-webkit-scrollbar { display: none }` + `NativeFlyout` `.mat-mdc-menu-item-text` ellipsis truncation.'] }, { version: "0.2.237", date: null, notes: ["**New `SlimScrollbar` Plugin & Default Standalone Connector Icon Row (`SlimScrollbar`, `ConnectorIcons`, `AutoConnectors`)**:", '**`SlimScrollbar` (New Plugin — Sleek `3px` Thin Sidebar & Page Scrollbars)**: Add `SlimScrollbar` (`enabledByDefault: true`, `liveSettings: true`, `tags: ["Appearance", "Navigation"]`) slimming both Neon Island\'s Base UI custom `<ScrollArea.Scrollbar>` (`12px` track / `8px` solid thumb → `3px` low-contrast Material 3 pill expanding to `4px` on hover inside an `8px` transparent drag hit-zone) and Gemini\'s `12px` native `::-webkit-scrollbar` bars (`2px–8px` thickness slider, `"All Gemini scrollbars"` / `"Left sidebar only"` scope selector, and `"Subtle until hover"` auto-fade toggle), while preserving intentionally hidden scrollbars (`.base-ui-disable-scrollbar`, `.gds-sidenav-list`, `#ggpp-layer`) and suppressing scrollbars on the collapsed `52px` sidebar rail.', '**`ConnectorIcons` (`standaloneRow` Default-On Setting & React 19-Safe `.ggpp-ci-row-break`)**: Add `standaloneRow` (`"Standalone connector icon row"`, `default: true`) and inject a reversible empty `<span class="ggpp-ci-row-break" data-ggpp-ci-row-break="1" data-ggpp-own="1" aria-hidden="true">` (`::before { content: "\\A"; white-space: pre; }` under `html.ggpp-ci-standalone-row`, with `-0.26em` leading-space compensation under `white-space: pre-wrap`) right after the last leading connector chip/badge whenever prose follows on the same line (covering both single-`<p>` inline prompts like `@Webcodex @Ego(lite) MCP 观察结果:...` and coalesced 2+1 paragraphs), while preserving shrink-to-fit bubble width, skipping connector-only or already-broken paragraphs (zero double blank lines), keeping mid-sentence mentions inline, and staying completely invisible to `toMarkdown()`, `readableText()`, `RecentTopics`, and clipboard copy.', "**`AutoConnectors` (Consistent Newline After Leading `@Connector` Header)**: Always emit `\\n` between the coalesced leading `@Connector` header row and message body across `formatMessageWithConnectors()` and `bindLexicalConnectors()` (including `BetterQueue` sends and already-present leading `@Connector` prefixes) and verify paragraph/newline separation in `hasBodyAppended()`."] }, { version: "0.2.236", date: null, notes: ["**Multi-Connector Bubble Row Coalescing, Top-Aligned Chip Rebinding & Shared Tool-ID Alias Isolation (`AutoConnectors`, `ConnectorIcons`, `CustomInstructions`)**:", "**`AutoConnectors` & `CustomInstructions` (Single-Row Leading `@Connector` Coalescing & Top-Aligned Lexical Chip Rebinding)**: Add boundary-safe `splitLeadingConnectorMentions()` (with CJK adjacency, `.domain` exclusion, and parenthesized name safety for connectors like `@Ego(lite) MCP`) so `formatMessageWithConnectors()` and `CustomInstructions.apply()` coalesce all prepended auto-connectors and manually entered leading `@Connector` mentions onto Line 1 instead of inserting `\\n` after the auto-connector prefix and stranding the 3rd connector icon on Line 2; update `bindLexicalConnectors()` so prompts that already start with composer mention chips rebind `[...missing, ...leadingMentions]` in order at the top of the Lexical editor before user prose (and keep `.ggpp-ac-hover-preview` `width: max-content` so right-edge hover previews never shrink-wrap into 2-icon rows).", '**`ConnectorIcons` (React 19-Safe Historical Bubble Row Coalescing, Compact Metric Alignment & Shared `toolId` Label Precedence)**: Add `coalesceSplitConnectorRowsIn()` / `clearCoalescedConnectorRowsIn()` using reversible `data-ggpp-ci-row="cont" | "join"` and `data-ggpp-ci-br-collapse="1"` attributes (without reparenting React 19 DOM nodes) so historical or manually newline-split multi-connector rows inside `[data-testid="user-prompt-content"]` and `.query-text` flow seamlessly on a single horizontal row up to the bubble `max-width`; unify `html.ggpp-ci-compact` inline margins and `-0.2em` baseline alignment between `.ggpp-ci-badge` and `.ggpp-ci-chip-enhanced`; and prioritize distinct human-readable chip labels over shared `toolAliases[toolId]` entries so multiple MCP connectors sharing a generic `data-mention-tool-name` never overwrite one another\'s icon or `@tooltip`.'] }, { version: "0.2.235", date: null, notes: ["**RecentTopics Switcher Status Icons & Clean Previews, Hover 3-Dot Action Reveal, Fallback Thumbs-Down Bar, Persistent Multi-Toast Stack & Compact Sidebar Footer (`RecentTopics`, `ChatListStatus`, `ResponseModel`, `ResponseMenuCleaner`, `MessageStars`, `CompleteToast`, `ResponseNotification`, `Settings`, `Gemini Core`)**:", "**`RecentTopics` & `Gemini Core` (Real Reply Status Graphics & Ligature-Free Previews)**: Replace the static palette-colored `.ggpp-rt-dot` circle on `Ctrl + \\`` switcher cards with `.ggpp-rt-status` rendering the conversation's real reply state (`live` animated SVG spinner ring, `flag` high-contrast coral/red waiting-for-input flag SVG, `error` exclamation-circle SVG, `done` unread blue dot, and hidden on `idle`), updating cards live in-place while the switcher is open; strip leaked Material/Lumi icon ligatures (`keyboardarrowdown`, `expand_more`, `build`), thinking headers, and `.ggpp-response-timer` tokens (`3.9s`) in `readableText()`, `extractCleanMessagePreview()`, and `sanitizeTopicPreviewText()`, auto-healing previously saved `recentTopics:recent` preview strings on startup and open.", '**`ChatListStatus` & `MessageStars` (Hover 3-Dot & Prompt Action Bar Reveal + Relay `getResolvedStatus` Service)**: Add CSS `:hover` / `:focus-within` / `[aria-expanded="true"]` reveal rules for sidebar `actions-menu-button` (`⋮`) across conversation rows and shared Neon Island Gem/Notebook/Project nav rows (solving missing 3-dot menus when rows mount, re-order, or virtualize under a stationary pointer where React `onMouseEnter` never fires), while guarding collapsed `52px` rail mode, `.ggpp-sb-check`-safe inline rename inputs, sibling `[aria-hidden="true"]` pin/badge overlap, and `[data-ggpp-cls-live="1"]` title substring collisions; reveal `[data-testid="user-turn-actions"]` on user-prompt hover/focus; and expose `chatListStatus.getResolvedStatus(id)` backed by React 19 `memoizedState` Relay hooks, O(1) Relay Store lookups for virtualized rows, and cached `seenFlags`.', "**`ResponseModel` & `ResponseMenuCleaner` (Fallback `倒赞` Thumbs-Down & Optional Thumbs-Up Controls + Strict Negative Dislike Guards)**: Add native-styled `32×32` Luminous Symbols Thumbs Down (`.ggpp-fallback-dislike-btn`, always visible inline) and Thumbs Up (`.ggpp-fallback-like-btn`, dynamically coordinated with `ResponseMenuCleaner.likeAction`) controls with mutually-exclusive filled active state before `.ggpp-fallback-copy-btn` in `.ggpp-fallback-action-bar` when Gemini suppresses `<ChatResponseActionBar />` on settled Task/Subagent turns; harden `LIKE_BUTTON_SEL` and `isLikeButton()` with explicit negative guards against `thumb_down`, `bad_response`, `dislike`, `不喜欢`, `回应不好`, and `有待加強`.", '**`CompleteToast`, `ResponseNotification` & `Settings` Sidebar Footer Compaction**: Enable persistent `CompleteToast` notifications by default (`keepUntilDismissed: true`) with non-evicting multi-chat `.ggpp-ct-stack` stacking (plus `"Dismiss all"` / `"全部关闭"` when `>= 2` cards stack, live `settings:completeToast` timer disarming, normalized `/app/<hexId>` navigation without `c_` prefixes, ligature-sanitized previews, and close-only-on-manual-`×`-or-route-jump semantics) alongside opt-in `ResponseNotification.requireInteraction`; reclaim `16px+` of dead vertical whitespace above the expanded Neon Island sidebar footer (`<nav>` `padding-bottom: 0`, `--lumi-scroll-scrim-size: 8px`, footer `padding: 2px 6px 6px`, and `36×36px` `.ggpp-sidenav-settings` matching native `settings-and-help-button`) while preserving collapsed `52px` rail stacking.'] }, { version: "0.2.234", date: null, notes: ["**Neon Island Menu Geometry, Model Attribution, Sidenav & Tooltip Blind-Spot Sweep (`Menus`, `ResponseModel`, `MessageStars`, `BetterSidebar`, `StreamerMode`, `UI`, `SettingsMenuCleaner`, `Settings`)**:", "**`Menus` & `NativeFlyout` (Exact `36–37px` Row Height, `20px` Leading SVG & Zero Double Icon Gap)**: Reduce `.ggpp-native-inner-row` from `min-height: 36px; gap: 12px` to `min-height: 20px; gap: 8px` (preserving `36px` on standalone `.ggpp-native-item.ggpp-native-inner-row`) and resize fallback leading SVGs from `18px` to `20px` so injected Neon Island Base UI rows (`GG++`, `Switch account`, `Export…`) match native `36–37px` row height and `8px` icon-to-label spacing instead of inflating to `52px`; zero out redundant `margin-inline-end: 12px` inside `#ggpp-layer .ggpp-native-flyout .ggpp-native-inner-row` (eliminating the `24px` double icon gap), add `8px` horizontal pill inset on Island flyout `.mat-mdc-menu-content:has(.ggpp-native-inner-row)`, honor `[data-highlighted]` inside flyout items, and cap oversized root-panel radii (`28px` → `20px`) on compact nested flyouts.", '**`ResponseModel` (`Flash-Lite` Proto-Default `Standard` Suppression & Cross-Category Localized Thinking Fallback)**: Suppress Gemini\'s bogus proto-default `THINKING_LEVEL_STANDARD` (`1`) on non-thinking `MODE_CATEGORY_FLASH_LITE` (`Auto` / `3.5 Flash-Lite`) across GraphQL parsing, Neon Island Relay extraction, `resolveModelLabel()`, `recordModelCapture()`, and startup `localStorage` cache hydration (auto-healing previously cached `"3.5 Flash-Lite · Standard"` entries to `"3.5 Flash-Lite"`); add cross-category localized thinking-level fallback in `resolveRelayThinkingTitle()` when `resolvedModeCategory` is omitted on historical turns (rendering localized `"4 Hydrogen · 低"` instead of English `"4 Hydrogen · Standard"`).', "**`MessageStars` (Sub-`100ms` Top-Bar Star Mount on SPA Navigation)**: Schedule bounded `24ms / 90ms / 200ms` header-anchor retries when `conversationMenuButton` mounts before route/layout geometry settles and add `60ms / 160ms` route ticks on `gemini:route`, eliminating the `600ms–900ms` top-bar Star button pop-in when switching conversations on Neon Island.", '**`BetterSidebar`, `StreamerMode`, `UI` Native Tooltip & `SettingsMenuCleaner`**: Restore `BetterSidebar`\'s `titleRowHover` folder `+` auto-hide (`opacity: 0` until hover) on current Neon Island `<bard-sidenav>` / `[data-test-id="side-nav"]`; exempt static action links (`/notebooks/create`, `/gems/create`, `/gems/view`, `/skills/create`, and `.ggpp-sb-plus`) from `StreamerMode`\'s `gems` privacy blur while adding `[data-test-id="side-nav"]` / `bard-sidenav` notebook coverage; recognize `<bard-sidenav>` / `[data-test-id="side-nav"][data-collapsed="true"]` (`"right"` placement) and `[data-header-mode]` top-bar controls (`"below"` placement) in `resolvePreferredPlacement()`; add `"Messaging channels"` and `"消息渠道"` label matching to `SettingsMenuCleaner.hideChannels`; and guard `showIf(cfg ?? {})` against undefined config calls.'] }, { version: "0.2.233", date: null, notes: ["**Neon Island Deep Runtime Blind-Spot Audit & Fixes (`Gemini Core`, `Menus`, `NoShareLink`, `BetterModeSelect`, `ExportChat`, `toMarkdown`, `BetterSidebar`, `ResponseMenuCleaner`, `MessageStars`)**:", '**`Gemini Core` (`/app/download` & `SignOutOptions?continue=` Exclusion + Multi-Account Draft Purge)**: Exclude Gemini\'s top-bar `"Get app"` link (`/app/download?entry_point=top_bar_desktop_button`) and `#gb` Google Account avatar links (`accounts.google.com/SignOutOptions?...&continue=https://gemini.google.com/app/<id>`) from `SEL.conversationLink`, `extractConversationIdFromHref()`, `findSidebarRowForConversation()`, and `purgePersistedGeminiChatDraft()` (while adding `/u/<N>/` and `/gem/<slug>/<id>` route normalization to `purgePersistedGeminiChatDraft()`).', '**`Menus` (Base UI `data-highlighted`, Native Luminous Symbols & Wrapper Escaping)**: Strip Base UI `data-highlighted`, `data-testid`, and `data-ve-uid` when cloning menu templates so injected items (such as `Export…` and `GG++`) do not stay stuck highlighted from item 0; toggle `data-highlighted` on hover with Base UI `[role="menu"]` hover CSS; explicitly load `"Luminous Symbols"` / `"Google Symbols"` in `measureLumiLigature()` and add `.ggpp-native-item mat-icon.lumi-symbols[fonticon]:empty::before` so native Lumi icons (`download`, `settings`, `chevron_right`, `check`) render on React 19 Neon Island without Angular Material CSS; escape single-child item wrappers on conversation menu `anchor` insertion; and normalize `c_` conversation IDs + `data-conversation-id` trigger attributes in `classifyMenuTrigger()`.', '**`NoShareLink` (Frame-0 `jslog^="211965;"` CSS Hide)**: Add `[role=\'menu\'] [role=\'menuitem\'][jslog^=\'211965;\']` to `NO_SHARE_LINK_CSS` and `isShareMenuItem()` so Neon Island\'s top-bar `"Share conversation"` (`share_1`) and sidebar `"Share"` (`share_2`) rows (which omit `data-test-id="share-button"`) hide synchronously at Frame 0 with zero flash.', '**`BetterModeSelect` (`New` / `全新` Badge Position Invariance)**: Strip `MODEL_OPTION_BADGE_LINE_RE` (`New`, `全新`, `Beta`, etc.) across all line positions in `extractModelOptionMeta()` so leading or trailing `"New"` / `"全新"` pills are never misidentified as the model name in Chat or Task policy mode.', '**`toMarkdown()` & `ExportChat` (Zero `.ggpp-*` Leakage, Deduplicated Images & Clean Thinking Steps)**: Skip `.ggpp-*` / `#ggpp-*` nodes, thinking containers, and action bars in `toMarkdown()`, sanitize multi-line Markdown table cells, deduplicate inline reply images in Markdown exports (`ExportChat`), and strip `[aria-hidden="true"]` icon ligatures and `.ggpp-*` timers from exported `[Thinking]` blocks.', '**`BetterSidebar`, `ResponseMenuCleaner` & `MessageStars`**: Strip inherited `target` / `rel` / `data-ve-uid` attributes when cloning `/labs` into in-app shortcuts in `BetterSidebar.buildIslandMenuItem()`, add Base UI Frame-0 overflow-menu cloaking with guaranteed `data-ggpp-bs-ready="1"` reveal across all exit paths, guard bulk-delete `findDeleteMenuItem()` / `findConfirmButton()` against stale exiting Base UI portals, and unify all 5 dark-mode root selectors across `ResponseMenuCleaner` and `MessageStars`.'] }, { version: "0.2.232", date: null, notes: ["**All-Plugin Copy, Toggle & Neon Island Menu Sweep (`BetterLinks`, `BetterComposer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `StreamerMode`, `UsageDisplay`, `HideAgentEntry`, `ChatStateFavicons`, `ResponseModel`)**:", "**`BetterLinks` & `BetterComposer`**: Hide legacy-only `linkifyDomains` (React-managed no-op) and `hideGlowShadow` (`chat-window`-only) toggles on Neon Island via `showIf`, decouple `BetterComposer`'s `hideBlueBackground` (`\"Hide home ambient glow\"`) so toggling it off actually restores Neon Island's ambient glow independently, and strip raw legacy CSS selector jargon (`.blur-bg`, `chat-window`, `lm-glow ::before/::after`) from user-facing descriptions.", '**`ResponseMenuCleaner` & `SettingsMenuCleaner`**: Add `hideBranch` (`"Hide Create new branch"` / `data-testid="branch-button"`) and Neon Island `response-export-docs-item`, `response-export-gmail-item`, and `response-thinking-steps-item` test-ID matching plus Frame-0 Base UI/Floating UI pre-paint cloaking to `ResponseMenuCleaner`; update `SettingsMenuCleaner`\'s `hideGems` (`"Hide Gems / Skills"`) and `hidePublicLinks` (`"Hide Shared / public links"`) to match both current and migrated labels.', "**`StreamerMode`, `UsageDisplay` & Polish**: Expand `StreamerMode`'s `gems` toggle (`\"Gem, Skill & Notebook names\"`) to blur `/skill/`, `/skills/`, and `/notebooks/` links; localize `UsageDisplay`'s settings panel (`detectUsageUiLang()`) and collapse read-only developer diagnostics inside a `<details>` disclosure; polish `HideAgentEntry`, `ChatStateFavicons`, and `ResponseModel` option copy."] }, { version: "0.2.231", date: null, notes: ["**TaskThinking (Modernize & Rename `NeonTaskHigh` → `TaskThinking`, Full `Helium` / `Deep Think` Scope & Lossless Migration)**:", 'Rename `NeonTaskHigh` (`id: "neonTaskHigh"`) to **`TaskThinking`** (`id: "taskThinking"`) with a clear model-agnostic description, replacing the legacy `includeCarbon` boolean and internal `includeGraphqlTaskTransport` toggle with a structured `modelScope` selector (`Reasoning models (Neon & Carbon)`, `All Task models (Helium, Neon & Carbon)`, `Neon (Pro) only`) and human-readable `thinkingLevel` options including **`Deep Think`** (with automatic fallback to `High` on models that only expose `Low` / `Medium` / `High`).', 'Extend `codec.ts` and `taskThinkingSubmenu.ts` so `modelScope: "all"` upgrades `Helium 4.0` (`MODE_CATEGORY_FAST`) default/forced Task thinking effort alongside `Neon` (`MODE_CATEGORY_PRO`) and `Carbon` (`MODE_CATEGORY_ULTRA`), cache live Relay environments to avoid 320-node fiber walks on every network request, and self-heal Relay mode configs on model-picker `pointerdown` in case `ViewerStatus` refreshes mid-session.', 'Add lossless one-shot migration (`migrateNeonTaskHighToTaskThinking()` + GG++ Settings `favorites`/`pins`/`firstSeen` remapping) preserving existing users\' enabled/disabled state, settings (`includeCarbon: false` → `modelScope: "pro_only"`), stars, pins, and seen timestamps, and refresh `ResponseModel` format option examples (`Carbon · High`).'] }];
+  var define_USPP_CHANGELOG_default = [{ version: "0.2.261", date: null, notes: ["**Ground-Up Webpage-Source Rewrite of Timing & Timestamp Engine (`ResponseTimer`, `MessageTimestamps`, `Gemini Core`)**:", '**Direct Neon Island React 19 Fiber + Relay Turn Context Inspector (`islandTurnSource.ts`)**: Read Gemini Web\'s native `ChatTurnView` `TurnContext` (`Xo`: `turnId`, `requestId`, `identity.responseId`, `worldGenClientTurnId`, `timestampMs`, `hasStreamedInMount`, `isColdLoadedTurn`, `isPersistedTurn`, `isSettled`, `isFailed`, `isStopped`, `toolsDebugOutput` `e2eMs`) and `ChatTurnExchangeRow` metadata directly per element (including `<section data-test-id="user-query">` via React 19 Compiler `memoCache` and exact cross-compartment probe lookup without tail-element fallback corruption).', '**Rewritten Per-Turn `ResponseTimer` & Automatic Client-to-Server Key Promotion**: Replace legacy heuristic timer tracking with deterministic per-turn lifecycle tracking (`[data-testid="structured-thinking-card-toggle"]`, `[data-testid="spark-thinking-steps-header"]`, flat-DOM multi-response subagent `#1` sibling isolation, mid-stream reload continuation from `timestampMs`, and automatic promotion of optimistic `clientTurnId` keys to permanent server `responseId` / `turnId` / `requestId` keys).', "**Rewritten `MessageTimestamps` Locked in Mathematical Sync with `ResponseTimer`**: Anchor prompt and per-reply start timestamps to authoritative Turn Fiber `timestampMs` (self-healing poisoned reload timestamps and blocking `Date.now()` auto-stamping on cold-loaded/settled turns), and synchronize reply end-time ranges (`start - end`) directly with per-turn `ResponseTimer` `elapsedMs`."] }, { version: "0.2.260", date: null, notes: ["**Roll Back `ResponseTimer` & `MessageTimestamps` Timing Logic to `v0.2.255` Baseline (`ResponseTimer`, `MessageTimestamps`, `Gemini Core`)**:", "Restore `ResponseTimer` and `MessageTimestamps` (along with core `startedAt`, `duration`, `checkAway`, and stall-clamp timing semantics in `Gemini Core`) verbatim to the stable `v0.2.255` baseline while preserving `Full finish` / `This reply` completion modes on `BetterQueue`, `CompleteToast`, `ResponseNotification`, `ChatListStatus`, `ChatStateFavicons`, and `RecentTopics`."] }, { version: "0.2.259", date: null, notes: ["**Fix Multi-Response Subagent Timer & Reload Timestamp Anomalies (`18:11` + `8m 10s` Mismatch) (`MessageTimestamps`, `ResponseTimer`, `Gemini Core`)**:", '**Prevent Post-Reload `reconcileLiveTail` From Overwriting Historical Turns With Current Time & Self-Heal Poisoned Stamps (`MessageTimestamps`)**: Track pre-existing route-load elements (`preExistingOnLoadEls`), guard `shouldAutoStampLiveUserQuery()` / `shouldAutoStampLiveModelResponse()` against stamping pre-existing or already-settled `<model-response>` turns after the `2.5s` grace window when reloading during active `Turn 1b` streaming, self-heal any already-persisted late reload timestamps (`stored - fiberTimestampMs > 60s`) back to Neon Island\'s authoritative React fiber `timestampMs`, and recover missing end timestamps (`18:03 - 18:11`) on completed replies from `.ggpp-response-timer[data-state="done"]` (`data-turn-elapsed-ms`).', '**Fix Neon Island Flat-DOM Multi-Response Key Collisions & Thinking-Only Fallback Collisions (`ResponseTimer`)**: Resolve logical sibling `<model-response>` elements after the same `<user-query>` (`resolveLogicalTurnModels`) so flat-DOM subagent continuation turns (`Turn 1b`) sharing `requestId` receive `#1`-suffixed keys (`hex:<id>#1`, `r:<id>#1`) without purging `Turn 1a`\'s duration, isolate fallback text hashing strictly to `.markdown` body content (ignoring `"Finished thinking"` headers and purging legacy `:idx:` positional keys), and target the exact `responseEl` on `gemini:reply-turn-end`.', "**Harden `startedAtByConv` & `workflowStartedAtByConv` Against Stale Turn Inheritance (`Gemini Core`, `ResponseTimer`)**: Validate cached conversation/workflow start timestamps against fresh sends and Neon Island turn fiber `timestampMs`, and separate `turnStartedAt` from `workflowStartedAt` on route/mount resumptions."] }, { version: "0.2.258", date: null, notes: ["**Fix `MessageTimestamps` Crash (`ReferenceError: idx is not defined`) on Unstamped Model Replies (`MessageTimestamps`)**:", "Hoist `const idx = indexOfMsg(el, msgs)` above the `if (!t && info)` block in `MessageTimestamps` `paint()` / `relabel()` so evaluating the multi-turn React fiber `timestampMs` guard (`if (!t) { ... if (idx > 0) ... }`) on unstamped historical or streaming `<model-response>` elements never throws `ReferenceError: idx is not defined` or trips the 10-error plugin circuit-breaker."] }, { version: "0.2.257", date: null, notes: ["**Align Sidebar Chat Status, Tab Favicon & Recent Topics Switcher with `Full finish` / `This reply` Completion Modes (`ChatListStatus`, `ChatStateFavicons`, `RecentTopics`, `Gemini Core`)**:", '**Selectable Sidebar Status Completion Mode (`waitMode`: `"full"` [Default] vs `"turn"`) & Background Subagent Synthesis Hold (`ChatListStatus`, `Gemini Core`)**: Add `waitMode` (`"full"` default vs `"turn"`, `liveSettings: true`) to `ChatListStatus` and extend `gemini.isAwaitingSubagentSynthesis(targetConvId?)` to inspect per-conversation subagent synthesis state across both foreground and background chats. In **`"full"` (`Full finish`, default)**, active and background sidebar rows hold `"live"` (`Replying...` spinner) across `All subagents completed` -> post-subagent synthesis pauses (`workflowComplete: false`, transient `gemini:generating(false)`, and intermediate Relay `"idle"` / `"unread"` transitions) until `gemini:workflow-complete` / final `workflowComplete: true` (while still yielding immediately to `"waiting"` tool-consent red flags and `"failed"` errors). Switching to **`"turn"` (`This reply`)** updates row status immediately on `gemini:reply-turn-end` (`!isReplyStreaming()`).', '**Selectable Tab Favicon Completion Mode (`waitMode`: `"full"` [Default] vs `"turn"`) & Continuous Synthesis Spin (`ChatStateFavicons`)**: Add `waitMode` (`"full"` default vs `"turn"`) to `ChatStateFavicons` and drive `compute()`, `188ms` icon rotation polling, and `/app` -> `/app/<id>` route promotion from mode-aware `isBusyForMode()` so the spinning tab favicon (`"rotate"`) never drops to `"idle"` during the post-subagent synthesis gap when `gemini:generating(false)` fires, transitioning cleanly to `"done"` on `gemini:workflow-complete` (or immediately on `gemini:reply-turn-end` in `"turn"` mode).', "**Recent Topics Switcher Parity (`RecentTopics`)**: Emit `chatListStatus:changed` on direct `paint()` Relay transitions, refresh open `Ctrl+Tab` switcher badges on `gemini:reply-turn-start`, `gemini:reply-turn-end`, and `gemini:workflow-complete`, record final post-subagent synthesis thumbnails on `gemini:workflow-complete`, and align `RecentTopics`'s standalone fallback status resolver with `gemini.isAwaitingSubagentSynthesis(conversationId)`."] }, { version: "0.2.256", date: null, notes: ["**Selectable `This reply` / `Full finish` Modes for `ResponseTimer` & Completion Notifications + Multi-Turn Timestamp Alignment (`ResponseTimer`, `CompleteToast`, `ResponseNotification`, `MessageTimestamps`, `Gemini Core`, `BetterQueue`, `ChatListStatus`, `ChatStateFavicons`)**:", '**Selectable Timer Mode (`timingMode`: `"turn"` [Default, Aligns with Timestamps] vs `"full"`) & Interactive Timer Pill Menu (`ResponseTimer`)**: Add `timingMode` (`"turn"` default vs `"full"`) to `ResponseTimer` settings and make `.ggpp-response-timer` pills interactive (`pointer-events: auto`, isolated from parent thinking-accordion toggles) so clicking any live or completed timer badge opens a localized 2-option `ui.menu` switcher across `en` / `zh-CN` / `zh-TW` (mirroring `BetterQueue`). In **`"turn"` (`This reply`, default)**, each reply turn finalizes immediately when its own reply stream settles (`gemini:reply-turn-end`), never accumulating silent background subagent wait time into subsequent synthesis replies (`Turn 1b`). In **`"full"` (`Full finish`)**, elapsed time measures full multi-step completion including post-subagent synthesis (`workflowComplete: true`), and both `turnElapsedMs` and `fullElapsedMs` (`fullDurations`) are preserved so toggling modes dynamically updates live and completed badges.', '**Selectable Completion Notification Mode (`waitMode`: `"full"` [Default] vs `"turn"`) (`CompleteToast`, `ResponseNotification`, `ChatListStatus`, `ChatStateFavicons`)**: Add `waitMode` (`"full"` default vs `"turn"`) to both `CompleteToast` (including an inline `.ggpp-ct-mode-chip` quick-switcher pill directly on toast cards) and `ResponseNotification` (sound chime + desktop system notifications). In **`"full"` (`Full finish`, default)**, completion toasts, chimes, OS notifications, sidebar unread dots, and tab favicons hold across intermediate `workflowComplete: false` / `isAwaitingSubagentSynthesis()` subagent waves (including background `checkAway` chats) until post-subagent synthesis finishes (`workflowComplete: true` / `gemini:workflow-complete`). Switching to **`"turn"` (`This reply`)** triggers notifications immediately on `gemini:reply-turn-end` when each reply finishes.', '**Per-Reply Stream Lifecycle & Multi-Turn Subagent Timestamp Alignment (`Gemini Core`, `MessageTimestamps`, `BetterQueue`)**: Separate per-reply DOM streaming (`isReplyStreaming()`, `gemini:reply-turn-start`, `gemini:reply-turn-end`, `turnStartedAt` / `turnDuration`) from overall subagent workflow duration (`workflowStartedAt` / `workflowDuration`), recognize `"Gemini encountered a delay processing the request"` timeout banners, prevent non-first `<model-response>` turns from inheriting Turn 1a\'s logical-turn React fiber `timestampMs` or stale `lastActiveStreamEndAt` stall clamps (`16:34 - 16:34` vs `22m 44s`), and align `BetterQueue` countdown early-send modal/status copy with active `waitMode`.'] }, { version: "0.2.255", date: null, notes: ["**Eliminate Abnormal Blank Space in Queue & Shared Popups and Fix Queue Model Menu Parsing (`UI Kit`, `BetterQueue`, `BetterModeSelect`, `Gemini Core`, `Menus`, `ResponseModel`, `AutoConnectConnector`)**:", "**Omit Empty Leading Icon Gutter on Iconless `ui.menu` Popups & Collapse Blank Modal/Flyout Slots**: Stop `ui.menu()` from unconditionally rendering an empty `16px` `.ggpp-menu-gap` placeholder (`44px` total left indent) when none of the menu entries define a leading icon (fixing the `BetterQueue` `Send timing` and per-message model selector dropdowns), shrink-wrap `.ggpp-menu` width (`width: max-content`) with explicit left-aligned flex resets, collapse empty `.ggpp-q-timer-error:empty`, `.ggpp-modal-body:empty`, and `.ggpp-native-flyout` `:is(.mdc-list-item__start, .leading-container):empty` containers, and tighten `.ggpp-modal-body` bottom padding above `.ggpp-modal-foot`.", '**Fix Neon Island Tier-First Model Option Parsing & Self-Heal Merged Model Labels (`Code & complex workCarbon` -> `Carbon`)**: Extract distinct leaf text segments in `BetterModeSelect.extractModelOptionMeta()` and CSS flex/grid element boundaries in `Gemini Core` `readableText()` / `extractModelTriggerName()` (as well as `ResponseModel` and `AutoConnectConnector`) so checked `[role="menuitemradio"]` options containing `<svg>` icons never merge sibling `<span>` labels into `"Code & complex workCarbon"` and unchecked tier-first rows without `data-test-id` resolve their true model names (`Helium`, `Neon`, `Carbon`) instead of tier descriptions (`Everyday help`, `Deeper analysis`), while automatically repairing any already-persisted `BetterModeSelect` catalog entries and `BetterQueue` item model labels on startup.'] }, { version: "0.2.254", date: null, notes: ["**Fix English Update Toast & Changelog Rendering (`Update UI`, `BetterQueue`, `CHANGELOG`)**:", "**Pure-English Changelog & Non-Chinese Locale Gloss Sanitizer**: Remove mixed Chinese labels from `CHANGELOG.md` and `BetterQueue` settings metadata so English update toasts and settings panels display clean English copy, and add `sanitizeChangelogNoteForLocale()` to automatically strip bilingual CJK glosses from historical changelog entries when the active UI language is non-Chinese.", "**Fix Nested Inline Code Rendering Inside Bold Changelog Titles**: Update `renderInlineMd()` and `parseInlineMarkdown()` to parse nested `` `code` `` tokens inside `**bold**` headings into styled inline code pills instead of leaking raw literal backtick characters in the update notification toast and `Updates` changelog modal."] }, { version: "0.2.253", date: null, notes: ['**Fix `BetterQueue` Premature Loop Auto-Send on Subagent Completion & Add Selectable Queue Mode (`"full"` / `"turn"`) (`BetterQueue`, `Gemini Core`)**:', '**Selectable Queue Send-Timing Mode (`waitMode`: `"full"` [Default] vs `"turn"`)**: Add an interactive mode-switcher pill (`.ggpp-q-mode-chip` opening a localized 2-option popup menu across `en` / `zh-CN` / `zh-TW`) directly in the `BetterQueue` tray header alongside a synced `Send timing` setting in `BetterQueue` preferences (`ctx.setSetting("waitMode", ...)`). In **`"full"` (`Full finish`, default)**, queued Loop messages wait across `All subagents completed` until Gemini\'s post-subagent synthesis reply (`Turn 1b`) mounts and finishes (displaying `Waiting for full completion…` and a 1-click `Send now` override button, with a `180s` silent-backend safety cap and immediate abort on Stop/error). In **`"turn"` (`This reply`)**, queued messages dispatch `800ms` after the current reply / active subagent wave finishes (`gemini:turn-idle` / `!isCurrentTurnGenerating()`), and switching from `"full"` to `"turn"` mid-hold immediately schedules dispatch.', "**Fix Subagent Continuation Gap & Parked Launch-Turn Tracking (`Gemini Core`)**: Fix 4 converging bugs that caused premature queue dispatch when subagents completed: (1) preserve active subagent detection on parked `settled` launch turns (`hasRunningSubagents()` now skips only `failed`/`cancelled`/`stopped` turns or scopes with `scopeHasCompletedSubagentsBanner()`, while verifying `thinking-dots-animation` on settled turns resides inside a subagent container); (2) track per-conversation multi-step subagent synthesis lifecycles (`subagentWorkflowByConv`, `isAwaitingSubagentSynthesis()`, `isCurrentTurnGenerating()`, `workflowComplete` on `gemini:response-end`, and `gemini:workflow-complete`) across >20s `<Automated subagent execution update>` / `WAITING_FOR_SUBAGENTS` handoff gaps, `/app` -> `/app/<id>` promotions, and route switches (`leave()`); (3) record `recordSubagentState(true)` inside `computeGeneratingState()` fast polls; and (4) prevent `subagentCompletedSeenAt` from resetting to `0` and bouncing after `COMPLETED_SUBAGENT_MAX_WAIT_MS` (`20s`) expires on the same launch turn, while reading Neon Island `ChatSession` fiber context (`readIslandChatSessionActivity`) to honor `isSubagentAwaitingInput` and live backend streams.", '**Violentmonkey AI Agent Access (`GM.mcp` / `GM_mcp` / `GM_log`) Integration (`vmMcpBridge`, `userscript.json`)**: Add `@grant GM.mcp`, `@grant GM_mcp`, and `@grant GM_log` plus automatic registration of `ggpp_status`, `ggpp_queue`, `ggpp_settings`, and `ggpp_dom_probe` handlers (`installViolentmonkeyMcpBridge`) so AI agents connected through `@violentmonkey/mcp` (`>= 2.50.6`) can inspect generation/subagent synthesis state, toggle `BetterQueue` `waitMode` (`"full"` / `"turn"`), adjust plugin settings, and probe live DOM on granted Gemini tabs without CDP.'] }, { version: "0.2.252", date: null, notes: ["**Fix `1m` Replies Displaying `30m 2s` Timer Anomaly & Auto-Heal Frontend Turns Stuck in Thinking After Backend Completion (`Gemini Core`, `ResponseTimer`, `MessageTimestamps`, `netHook`, `usageObserver`, `TaskThinking`, `DefaultThinkingIndicator`)**:", "**Automatic Neon Island Stalled-Thinking Self-Healing (`probeAndHealStalledIslandTurn` in `Gemini Core`)**: Uncover Neon Island's native punctual-settlement stall modes (`HANDED_OFF` turns exhausting poll retries or missing `punctualBridge` `refresh_conversation` pushes when `loadedTurnRequestIds` already contains the streaming `requestId`, plus half-open WebChannel `STREAMING`/`WATCHING` turns with `enableFailedTurnCatchUp: false` that have zero polling fallback while the tab stays visible) and add a non-destructive watchdog invoking Neon Island's live React Fiber `refetchTurn({ preserveOnNull: true })` and conversation `refreshTurns()` callbacks (`6s` fast probe after stream end / `hasActiveStream === false`, `18s` exponential-backoff probe on zero-progress streams, `60s` for active Deep Research) plus Relay Store `clientGenerationState` / `clientIsPending` cleanup once footprints settle — healing stuck thinking UI in place without page reloads or composer draft loss.", '**Eliminate `30m 2s` Runaway & Stale `startAt` Timer Anomalies (`ResponseTimer`, `Gemini Core`, `MessageTimestamps`)**: Clamp stalled-thinking recovery, post-sleep `visibilitychange` catch-up, post-`net:stream-end` DOM lingers, and throttled background `checkAway()` completions (`clampedStall`) to the last real generation activity timestamp instead of inflated wall-clock idle time; invalidate stale `runningByConv` / `ev.startedAt` entries against Neon Island Turn Fiber `timestampMs`, pre-turn idle DOM baselines (`lastIdleTurnByConv`), `350ms` idle route-settle sweeps, regenerate/retry/edit-submit clicks, and away `"drop"` `gemini:response-lost` cleanups; bound post-reload `ggppDurationMs` backfills against >`15m` / >`6×` outlier jumps; and align `MessageTimestamps` `INFLIGHT_MAX_AGE_MS` (`60m`) with `ResponseTimer` `MAX_RUNNING_AGE_MS` (`60m`) to eliminate the `30m 0s` (`22:49` single-timestamp vs `30m 2s` badge) split-brain boundary.', '**WebChannel Stream-Tee & False-Positive Thinking-Latch Hardening (`netHook`, `usageObserver`, `TaskThinking`, `Gemini Core`, `DefaultThinkingIndicator`)**: Stop `netHook` `shouldInspectFetchBody()` from calling `res.clone()` on WebChannel `executeGraphqlStream?VER=8` `GET` backchannel and control/subscription long-poll streams, release `ReadableStream` reader locks in `finally`, and skip `clone.text()` on streaming endpoints; replace `usageObserver` `r.clone().arrayBuffer()` full-stream RAM buffering with chunk-by-chunk reader draining; guard `TaskThinking` Frame A against ancestor reconnect/resume descriptors and preserve `URLSearchParams` `Content-Type` in `reencodePatchedBody`; and gate `hasActiveThinkingOrToolCall()` / `hasRunningSubagents()` `[data-testid="thinking-dots-animation"]` & spinner checks on `fiberTurn?.isSettled !== true` and `FINISHED_THINKING_LABEL_RE`.'] }, { version: "0.2.251", date: null, notes: ["**`DefaultThinkingIndicator` (`defaultThinkingIndicator`, New Plugin — Replace Holiday Snowflake Thinking Animation with Default Three-Dot Indicator & Cross-Plugin Thinking Parity)**:", '**Native React 19 `SnowflakeThinkingIndicator` Context Neutralizer (`syncSnowflakeThinkingContext`)**: Add `DefaultThinkingIndicator` (`enabledByDefault: true`, `tags: ["Messages", "Appearance"]`) neutralizing Neon Island\'s seasonal `SnowflakeThinkingIndicator` React Context via a reversible `Object.defineProperty` `_currentValue` / `_currentValue2` trap (immune to `Ar` React Compiler cache-miss re-renders), double-buffered `current` & `alternate` Provider fiber patching, `Ar` `memoCache` updates, and $O(\\text{depth})$ bottom-up `thinking-dots-animation` fiber walks across all Island roots (`chat`, `sidenav`, `top-bar`, `canvas`, `immersive`, `artifact`, `dialog`, `[data-lcp-region]`) so all 7 thinking indicator surfaces (`chat-turn-thinking`, `spark-thinking-steps-header`, `structured-thinking-card-toggle`, `subagents-status-row-thinking-indicator`, `spark-acknowledgement`, and `optimistic-steering-thinking`) mount Google\'s native `<Q>` Lottie three-dot indicator (`thinkingDots`), restoring the writable descriptor and lazy snowflake renderer immediately on disable without reload.', '**Zero-Frame Mid-Stream CSS Inverse Morph & High-Contrast Hardening (`DEFAULT_THINKING_INDICATOR_CSS`)**: Immediately morph any already-mounted `[data-testid="thinking-dots-animation"][data-thinking-variant="snowflake"]` instance into the exact `4/28` (`14.29%`) default `on-surface` (`--x13pcbat`) three-dot indicator (`scale: 0.7937` inverse of the `1.26×` snowflake orbit expansion, `18%` `aspect-ratio: 1 / 1` circular `currentColor` dots, `.xzttl6h.xzttl6h` & `forced-colors: active` `CanvasText` overrides, 3D tumble suppression, and hidden snowflake `<svg>` paths) with zero flicker.', '**Cross-Plugin Thinking Indicator Coverage (`Gemini Core`, `ResponseTimer`)**: Add `[data-testid="thinking-dots-animation"]`, `[data-testid="subagents-status-row-thinking-indicator"]`, and `[data-testid="spark-acknowledgement"]` (`PRE_ACK_DOTS`) recognition to `hasActiveThinkingOrToolCall()`, `SUBAGENT_SPINNER_SEL`, and `isProgressElement()` in `generationState.ts`, and strip inline `<style>` noise alongside `<svg>` in `ResponseTimer`\'s button-label fallback.'] }, { version: "0.2.250", date: null, notes: ["**Align Streaming Sidebar Row Menu to All 5 Native Neon Island Actions & Fix Delete Trash-Icon Color (`ChatListStatus`, `Gemini Core`)**:", '**Full 5-Item Native Action Parity (`Share`, `Pin`/`Unpin`, `Rename`, `Mark as unread`/`Mark as read`, `Delete`)**: Add real Relay-backed `Pin` / `Unpin` (`push_pin` / `unpin` in `Luminous Symbols`, optimistic `ClientConversation.pinned` update + authenticated `usePinConversationMutation` GraphQL execution with dynamic script-chunk hash discovery, error rollback, and native snackbar feedback) and `Mark as unread` / `Mark as read` (`mark_chat_unread` / `mark_chat_read` in `Google Symbols`, wired directly to Neon Island\'s live `setConversationUnread` hook on each row fiber\'s `memoCache` with `unreadMetadata.unreadTurnCount` store fallback); support inline rename (`onStartInlineRename`) when `renameMode === "inline"`; align English label `"Share"` / Simplified Chinese `"分享"` / Traditional Chinese `"共用"` and notebook glyph `"notebook"` (`20×20`) 1:1 with Neon Island `Sl`.', "**Delete Trash-Icon Red Color, `unreadTurnCount` Detection & Open-Menu Tooltip Guard**: Fix CSS cascade where `.ggpp-cls-native-item-icon { color: inherit !important }` overrode `.ggpp-cls-danger` so both Delete's trash icon and label render in `rgb(255, 76, 69)` (dark) / `rgb(217, 48, 37)` (light); suppress overlapping Base UI row tooltips while `.ggpp-cls-native-menu` (`z-index: 2147483647`) is open; and recognize `unreadMetadata.unreadTurnCount` across `ChatListStatus` and `Gemini Core` `generationState`."] }, { version: "0.2.249", date: null, notes: ["**1:1 Native Neon Island Appearance Parity for Streaming Sidebar Row 3-Dot Button & Popup Menu (`ChatListStatus`, `Menus`, `NoShareLink`)**:", "**24×24 Transparent-Background Circular 3-Dot Button (`.ggpp-cls-menu-btn`)**: Fix `[style*='--x-width'] > .ggpp-cls-menu-btn` stretching to the full `32px/36px` row height into a grey vertical oval pill; lock `.ggpp-cls-menu-btn` to exact `24×24` (`border-radius: 9999px`, centered via `left: 50%; top: 50%; transform: translate(-50%, -50%)`), remove non-native `10%` grey hover/expanded fill (`background: transparent !important`, `opacity: 0.89` on row hover -> `1` on button hover / `aria-expanded=\"true\"`), and render the native `20px` `Luminous Symbols` `more_vert` ligature (`wght 320, opsz 20, ROND 100`).", '**1:1 Native Base UI Conversation Menu (`.ggpp-cls-native-menu`) & Cross-Plugin Integration**: Replace `ui.menu()` (GG++ internal settings dropdown) with a native-spec `<div data-base-ui-portal><div role="menu" class="ggpp-cls-native-menu">` (`width: 240px`, `border-radius: 28px`, `padding: 8px`, `rgb(31, 31, 31)` dark / `rgb(255, 255, 255)` light, `0 0 20px rgba(0, 0, 0, 0.28)` shadow, `+4px` bottom offset, `37px` item height, `20px` item radius, `13px/21px` `Google Sans Flex` labels, `8%` neutral hover capsule, `rgb(255, 76, 69)` dark / `rgb(217, 48, 37)` light `Delete` icon & label, `20×20` `Luminous Symbols` / `Google Symbols` ligatures `share_2` / `edit` / `note_stack_add` / `check_box` / `delete`, and no spurious `Select` row during `clientIsPending` streaming); align `Menus`-injected Neon Island item icons (`Export…`) to `currentColor` instead of legacy `--mat-menu-item-icon-color`; and add `data-test-id="share-button"` + `NoShareLink` `.ggpp-cls-native-*` support so `NoShareLink` hides `Share conversation` at Frame 0.'] }, { version: "0.2.248", date: null, notes: ["**Fix Mid-Turn `ResponseTimer` Freezes, Composer-Input Resume/Re-Freeze, `1m` Badge Jitter & Cross-Plugin Fiber/Relay Stale State (`Gemini Core`, `ResponseTimer`, `MessageTimestamps`, `ChatListStatus`, `CompleteToast`, `ResponseNotification`, `SubagentPill`)**:", '**Neon Island `HANDED_OFF` / Dynamic `SparkThinkingSteps` Active Turn Tracking (`Gemini Core`)**: Keep `hasActiveThinkingOrToolCall()` active across background-task handoffs (`data-turn-status="pending" | "streaming"`, live `[data-testid="chat-turn-thinking"][role="status"]` dynamic step headers without `"Thinking..."`, `[data-testid="spark-thinking-steps"][data-progressive-mode]:not([data-progressive-mode="false"]):not([data-progressive-mode="off"])`, Turn Fiber `Xo` `isAwaitingTurnPunctualRefresh` / `deepResearchInProgress` / `isSettled === false`, and composer `agentBusy`) when Neon Island hides both Stop and Send buttons (`Za = null`), without letting `ISLAND_MAX_ACTIVE_TURN_AGE_MS` suppress live DOM status on >60-minute turns; block `hasLiveSteerOrPendingContinuation()` from reviving `isGenerating()` when typing in the composer on `stopped` / `failed` / `settled` turns; add `aria-disabled` / `aria-busy` / `data-state` / `data-turn-status` / `data-progressive-mode` / `role` to `mo` `attributeFilter`; and preserve `startedAt` across unsettled mid-turn pauses (`lastUnsettledFinishByConv` with `lastRespEl` isolation and `/app` -> `/app/<id>` promotion).', "**Eliminate `1m` Timer Jump, Premature `17:54 - 17:58` End-Timestamp Persistence & `/app` Promotion Drops (`ResponseTimer`, `MessageTimestamps`)**: Immediately re-attach `active.badge` without `650ms` throttle when React reconciles `spark-thinking-steps-header`, purge stale partial `durations[k]` and `dataset.ggppDurationMs` on same-turn resume, protect authoritative live-measured finalized timer durations from rounded timestamp overwrites, and migrate `lastFinishedByConv` / `pendingCompletedByConv` / `unstampedEndByConv` on `/app` -> `/app/<id>` promotion; cancel `MessageTimestamps` `300ms` delayed `applyEnd` on resume/send/route switch, skip `stampEnd` on `pending`/`streaming` tails, and purge premature `endStamps[k]` + `inflightModelEndKey` whenever an unsettled turn resumes.", '**Eliminate React 18/19 Double-Buffered Stale Fiber Caches & Collapsed-Sidebar Relay Blind Spots (`Gemini Core`, `ChatListStatus`, `CompleteToast`, `ResponseNotification`, `ResponseTimer`, `SubagentPill`)**: Remove direct Fiber-object caching in `readIslandComposerAgentBusy` and replace `draftHostFiberCache` with depth-windowed live-fiber lookup (`draftHostDepthCache`) so React `current <-> alternate` commits never read stale `agentBusy` or draft route keys; seed `cachedSidebarRelayEnv` from `[data-test-id="model-response"]` / `[data-chat-island-root]` / `[data-chat-composer-dock]` when the sidebar is collapsed and share it with `ChatListStatus.readRelayConversationStateById` / `rowStillSpinning`, `CompleteToast`, `ResponseNotification`, and `ResponseTimer` (`rowShowsGeneratingActivity`); and treat `data-turn-status="settled" | "failed" | "cancelled" | "stopped"` scopes without `chat-response-action-bar` as finalized in `SubagentPill`.'] }, { version: "0.2.247", date: null, notes: ["**Fix Premature/False `CompleteToast` Popups on Chat Switch & Eliminate Sidebar/Xray Main-Thread Freezes (`Gemini Core`, `netHook`, `CompleteToast`, `ResponseNotification`, `ChatListStatus`, `BetterSidebar`)**:", "**Neon Island WebChannel & Relay `clientIsPending` Background Completion Accuracy**: Filtered WebChannel `executeGraphqlStream?VER=8` transport control frames (`headers=`, `initialRequest`, `graphqlSubscriptionChatTransportSubscription`, `USER_INITIATED_DISCONNECT`, `gsessionid=`), treated XHR `abort`/`status === 0` as stream errors rather than completions, restricted `net:chunk` emissions strictly to reply streams (ignoring read-only `executeQuery` fetches), and added cross-world/Xray $O(1)$ Relay Store `clientIsPending` / `CLIENT_CONVERSATION_STATE_RUNNING` status checks (`readRelayConversationState`, `rowShowsGeneratingActivity`) across `leave()`, `checkAway()`, `CompleteToast`, and `ResponseNotification` so switching chats never pops premature or idle completion toasts while genuine background completions notify reliably.", '**Eliminate Global `:has()` Style Recalc Storms, Cross-Plugin Observer Ping-Pong & Repeated Xray Fiber Walks**: Replaced quadruple-chained sidebar `:is(div, li):not(:has(...)):has(...):not(:has(input, textarea, [contenteditable]))` CSS selectors in `ChatListStatus` with flat row/editing attribute selectors, prioritized $O(1)$ `readRelayConversationStateById` hash lookups and zero-reflow idle-row short-circuiting in `paint()`, capped fiber discovery depth with `draftHostFiberCache` memoization, ignored Neon Island\'s idle hidden `<input type="file">` attribute churn in global `MutationObserver`s, and isolated `ChatListStatus` / `BetterSidebar` own-node mutations.'] }, { version: "0.2.246", date: null, notes: ["**Post-Send Draft Resurrection Fix**: Purged Neon Island's dual in-memory draft caches (`Rr.draftsCache` + `useDraftPersistence` `ge.current` Map, `K.current` Set, and deferred `toolMentions` ref) alongside `gemini_chat_drafts_*` localStorage (`StorageEvent` invalidation, `selectedFiles` + `toolMentions` support); resolved React 19 `f.ref.current`, Firefox/Zen Browser `wrappedJSObject` Xray targets, and isolated-sandbox `unsafeWindow.document` fibers; called `notifyUserInput()` before `clearDraftText()`; fenced post-send blur/clear timers across route switches; and synced post-send draft caches in `AutoConnectors`, `CustomInstructions`, and `BetterQueue` (including `/app` -> `/app/<id>` promotion) without resetting `PreferTask` or other chats' unsent drafts."] }, { version: "0.2.245", date: null, notes: ['**Fix Sidebar Spinning Conversation Rows Showing `"In progress"` Tooltip Instead of 3-Dot Actions Button or Ignoring Hover Completely (`ChatListStatus`, `Gemini Core`)**:', '**Fallback 3-Dot Actions Menu Button While Streaming (`clientIsPending: true`)**: Neon Island\'s sidebar row controller (`useConversationItemRowController`) empties `allowedActions` and completely unmounts `<button data-test-id="actions-menu-button">` whenever `clientIsPending === true` during an active turn — causing `CLIENT_CONVERSATION_STATE_RUNNING` rows to keep `dotHidden: false` and pop up Base UI\'s `"In progress"` tooltip on hover without a 3-dot button, and causing `clientIsPending` rows whose `conversationState` hasn\'t flipped to `RUNNING` yet (showing `.ggpp-cls[data-s="live"]` with `pointer-events: none`) to have zero reaction on hover. `ChatListStatus` now mounts a native-aligned `.ggpp-cls-menu-btn` (`24×24`, `16px` trailing centerline, auto-yielding once Neon Island remounts `actions-menu-button`) wired directly to Neon Island\'s live `ConversationActionDialogsHost` React context (`openShareDialog`, `openRenameDialog`, `openNotebookDialog`, `openDeleteDialog`) and bulk selection (`Select`).', "**Hover Swap, Base UI Badge Tooltip Dismissal & Collapsed-Rail CSS Hardening**: Remove `:not([data-pending='true'])` from sidebar hover-reveal selectors; hide all overlapping `[style*='--x-width'] > :not(button):not(:has(button))` right-slot badges/spinners/dots (`opacity: 0 !important; visibility: hidden !important; pointer-events: none !important;`, while preserving pinned chats' separate left-side status badge) and dismiss any open `aria-describedby` / `badgeLabel` Base UI badge tooltip when hovering a row with a 3-dot button; enable `pointer-events: auto` on `.ggpp-cls` only on uncommitted optimistic rows that have no conversation ID or 3-dot button yet so `\"Replying…\"` still shows; add `!important` to `.hovered-trailing-content` hover reveal; and drop broad `[data-sidenav-island-root] > *` / `bard-sidenav > *` wildcards from collapsed-rail rules.", "**Hover-Concealed Native Spinner Stability, `SEL.sidenav` `[data-test-id='side-nav']` & React 19 `firstContext` Relay Discovery**: Keep `isShownStatus()` and `rowShowsNativeSpinner()` stable when a mounted native `[style*='--x-width']` spinner is temporarily concealed (`opacity: 0` / `visibility: hidden`) by row hover (preventing 500ms `paint()` duplicate `.ggpp-cls` injection or false away-completion triggers), add `[data-test-id='side-nav']` and `[data-testid='side-nav']` to `SEL.sidenav` so `ChatListStatus` and `BetterSidebar` `MutationObserver`s attach on current Neon Island DOM, and read `cur.dependencies.firstContext` in `readIslandRowRelayState()` for React 19 Relay environment resolution."] }, { version: "0.2.244", date: null, notes: ["**Comprehensive Analogous Composer, Inline-Edit, Persisted Attachment Draft, Native Quote & `data-test-id`/`data-testid` Hardening (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `InputHistory`, `ResponseTimer`, `MessageTimestamps`, `AutoRetry`, `ThinkingPanel`, `RecentTopics`, `ChatBar`)**:", '**Inline Turn-Edit Send Isolation (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `InputHistory`, `ResponseTimer`, `MessageTimestamps`)**: Export `isMainComposerSendButton()` (and `NON_MAIN_COMPOSER_ANCESTOR_SEL`) excluding inline turn-edit containers (`[data-testid="user-prompt-bubble"]`, `.user-query-container`, `.query-edit-container`, `[data-chat-scrollport]`, `user-query`, `[data-ggpp-silent-mask]`) across every `click` and `pointerdown`/`mousedown`/`touchstart` Send listener — preventing inline turn-edit Save/Update clicks from hijacking, rewriting, queueing, or wiping the main bottom composer\'s text or staged attachments.', '**Persisted Attachment Draft Purge, React Fiber `uploadsPending` / `isPendingUploadSubmit` & Native Quote Post-Send Recovery (`Gemini Core`, `QuoteHelper`)**: Purge stale `attachments` entries in `gemini_chat_drafts_*` when `clearAttachments: true` (preventing already-sent images from resurrecting on chat switch or reload); read live Neon Island React Fiber `uploadsPending` and `isPendingUploadSubmit` flags alongside DOM progress spinners in `composerHasPendingAttachmentUpload()` and fall back to `onPillExpandedChange(false)` for `collapsePill`; broaden `composerHasQuoteBanner()` and add `>=2200ms` post-send native quote banner cleanup (`clearComposerNativeQuote()`) in `scheduleBlurWhenComposerClears()`; and support `[role="button"]` close controls plus `清除`/`清空`/`舍弃`/`捨棄` & `引导`/`引導` (`Steer`) labels.', '**Attachment-Safe `{ skipPaste: true }` in `InputHistory` & `BetterQueue` Rollbacks + `data-testid`/`data-test-id` Full Symmetry**: Pass `{ skipPaste: true }` in `InputHistory` (`ArrowUp`/`ArrowDown`/`Esc`) whenever attachments are staged and clear queued files before restoring drafts on `BetterQueue` rollback (plus `touchstart` & `ggppRewriting` guards); add `"unsafeWindow"` to `userscript.json` `grants`; and pair `data-testid` / `data-test-id` across `Gemini Core` `SEL`, `generationState`, `AutoRetry`, `ThinkingPanel`, `RecentTopics`, and `ChatBar`.'] }, { version: "0.2.243", date: null, notes: ["**Fix Post-Send Images Stuck in Composer & Cross-Plugin Deferred Attachment Upload / Reset Hardening (`Gemini Core`, `AutoConnectors`, `CustomInstructions`, `BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons`, `AutoRetry`)**:", '**`Gemini Core` (Deferred Upload `snapshotToken` Preservation, `resetAfterSend` + Neon Island `<li>` Sibling Remove-Button Recovery & Expanded Attachment Detection)**: Fix `scheduleBlurWhenComposerClears()` prematurely running `setEditorElementText(ed, "")` at `540ms–1100ms` while an attachment send is awaiting Neon Island\'s `"deferred-no-cooldown"` upload callback — which previously incremented Lexical\'s `getSendSnapshotToken()` and caused Neon Island\'s deferred `resetAfterSend()` to abort clearing `attachmentState`, leaving `<div data-test-id="attachment-tile">` / `<div data-testid="attachment-tile">` permanently stuck in `[data-chat-composer-dock]`; add `composerHasPendingAttachmentUpload()` and `clearComposerStagedAttachments()` (invoking `ref.current.resetAfterSend()` when reachable via `wrappedJSObject` / main world and falling back to Neon Island\'s `<li>` sibling `<button aria-label="移除/Remove ...">close</button>` plus `<input type="file">` reset, retrying at `3100ms` if needed and never blurring unaccepted failed sends); and expand `composerHasStagedAttachments()` to cover `[data-test-id="attachment-tile"]`, `[data-testid="attachment-tile"]`, and Drive/Photos `googleusercontent.com` preview thumbnails while strictly excluding `[data-ggpp-silent-mask]` and GG++ own nodes.', '**`AutoConnectors` & `CustomInstructions` (No Synthetic `ClipboardEvent("paste")` or Duplicate `Enter` During Attachment Sends, `8s` Upload Wait, Newly-Pasted Image Protection & `window`-Capture Speculative Pointer Guard)**: Force `{ skipPaste: true }` when rewriting text alongside staged attachments so synthetic `ClipboardEvent("paste")` never collides with Gemini\'s paste/attachment pipeline; wait up to `8000ms` for deferred image uploads to commit, skip synthetic `Enter` retry when `clicked && hadAttachmentsBefore` (preventing Neon Island\'s upload-guard abort `$p()`), guard rollback against `composerHasPendingAttachmentUpload()`, sweep surviving sent attachment tiles via `clearComposerStagedAttachments()` while latching `attachmentsClearedOnce` and incrementing `userInputSeq` on `paste` / `drop` / `<input type="file"> change` so `+240ms` / `+680ms` timers never wipe a newly pasted next-message image, move `pointerdown` / `mousedown` / `touchstart` speculative send-pointer suppression to `window` capture (including `inFlight`), and bring `CustomInstructions` to full send-pipeline parity with `AutoConnectors`.', '**`BetterQueue`, `EditMentions`, `AutoConnectConnector`, `PreferTask`, `ChatStateFavicons` & `AutoRetry` (Cross-Plugin Attachment Lifecycle Parity)**: Unify `BetterQueue`\'s attachment detection and removal on `composerHasStagedAttachments()` / `clearComposerStagedAttachments()` (supporting Neon Island `<li>` sibling remove buttons on manual click, enqueue clear, and post-send draft-restore guards, and blocking duplicate synthetic `Enter` during queued attachment sends); block `EditMentions` and `AutoConnectConnector` silent `@` composer probes whenever an attachment is staged with empty text; and recognize image-only / attachment-only drafts across `PreferTask` (never clicking `Chat | Task` while an image is staged), `ChatStateFavicons` (`"ready"` draft state on `paste` / `drop` / `change`), and `AutoRetry` (never clicking Retry over a staged attachment).'] }, { version: "0.2.242", date: null, notes: ["**Fix `AutoConnectors` Picker Downward Scrolling, Row Flex-Shrink Collapse & Full Relay Connector Discovery (`AutoConnectors`, `AutoConnectConnector`, `EditMentions`, `UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`)**:", "**`UI` & `AutoConnectors` (`flex-shrink: 0` `40px` Row Height Preservation, `.ggpp-ac-list` Scroll Container & Touch `pan-y` Unlock)**: Fix `.ggpp-menu-item` (`all: unset`) missing `flex-shrink: 0` and `min-height: 40px` — which previously caused Flexbox to crush 10+ `.ggpp-ac-option-row` items down to `22.4px` inside `260px` (`scrollHeight === clientHeight === 260`, leaving `scrollTop` stuck at `0` with zero downward scrolling); introduce `.ggpp-ac-list` (`max-height: min(320px, calc(100vh - 240px))`, `min-height: 0`, `overflow-y: auto`, `overscroll-behavior: contain`, and always-visible subtle scrollbar thumb); move `touch-action: none` from `.ggpp-ac-option-row` (`touch-action: pan-y`) onto `.ggpp-ac-drag-handle` (and scope touch pointer-drag initiation to the grip handle) so mouse wheel, trackpad, and touch vertical scrolling all work smoothly.", '**`AutoConnectors`, `AutoConnectConnector` & `EditMentions` (Full Relay Store `enabledTools` Discovery & Non-Destructive `@` Popup Merge)**: Add `extractEnabledConnectorsFromRelayStore()` reading `assistant_lamda_GetMentionableToolsResponse.enabledTools` (and `logoUri` / `logoUriDarkMode`) across both `CONNECTED_APPS_SURFACE_MAIN_CHAT` and `CONNECTED_APPS_SURFACE_REMY` while strictly excluding `disabledTools`, so all installed connectors beyond Gemini `#at-mentions-v2-panel`\'s 6-item `"Type to search for more"` DOM cap appear immediately; mark `#at-mentions-v2-panel` / search-hint popups as `isTruncatedPopup: true` so opening an unfiltered `@` popup merges rather than destructively wiping previously discovered connectors.', "**Cross-Plugin Scroll Hardening (`UI`, `Menus`, `Settings`, `BetterMentions`, `CustomInstructions`, `EditMentions`)**: Add `flex: 1 1 auto; min-height: 0; overscroll-behavior: contain` to `.ggpp-modal-body`, `min-height: 0` to `.ggpp-pane`, `flex-shrink: 0` to `.ggpp-em-row`, `overscroll-behavior: contain` across `.ggpp-menu`, `.ggpp-native-flyout`, `.ggpp-pane-body`, `.ggpp-bm-revealed-group`, and `.ggpp-bm-lib-grid`, and bounded `overflow-y: auto` scrolling to `CustomInstructions`'s preset chooser modal."] }, { version: "0.2.241", date: null, notes: ["**Fix Multi-Navigation `PreferTask` Auto-Selection Failure & Cross-Plugin SPA Transition / Silent `@` Probe Races (`PreferTask`, `Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, `BetterModeSelect`)**:", '**`PreferTask` (Delayed React 19 Turn Unmount Survival, Dynamic `[role="tablist"]` Re-Observation, Silent `@` Probe / Outgoing Draft Immunity & All New-Chat Entry Paths)**: Stop prematurely locking `sessionSettled = true` and disconnecting `scopedMo` when outgoing conversation turns remain mounted for `>320ms` during React 19 `startTransition` (`/app/<id>` → `/app`), settling on `hasTurns` only after zero-state toggle interaction in the current session (`firstToggleSeenAt > 0 || autoClicksInSession > 0`) and extending session boot ticks (`120ms, 320ms, 700ms, 1400ms` / `8s` watch ceiling); watch dynamic `[role="tablist"]` and `[jslog^="370080;"]` nodes alongside persistent `[data-chat-island-root]` shells and auto-reopen sessions when a previous `settledToggleEl` unmounts without user override; defer during `data-ggpp-silent-composer` / `data-ggpp-rewriting` `@` mention probes and pause non-destructively on outgoing route drafts unless the user actively typed/pasted in the current home session; support `Cmd+Shift+O` / `Ctrl+Shift+O`, fix `.ggpp-sb-plus` (`BetterSidebar` `+`), accept programmatic `gemini:new-chat` resets, and decouple `pointerdown` override detection from `click` New Chat triggers.', '**`Gemini Core`, `CustomGreeting`, `ChatStateFavicons`, `AutoRetry`, `NoStarters`, `HideAgentEntry`, `BetterComposer` & `BetterModeSelect`**: Subscribe to Chromium Navigation API `currententrychange` alongside `history.pushState`/`replaceState`, emit `gemini:new-chat` across same-URL `/app` clicks, `Cmd+Shift+O` / `Ctrl+Shift+O`, and `gemini.navigate(gemini.newChatUrl())` (clicking `new-chat-button` even with 0 turns), and fast-exclude outer layout `[role="region"]` shells (`bard-sidenav`, `[data-chat-container]`, `[data-chat-island-root]`, `[lcpregion]`) in `SEL.userQuery`; guard `ChatStateFavicons` draft detection and `AutoRetry` against `data-ggpp-silent-composer` `@` probes; and add `[role="tablist"]` watching plus post-route settle ticks + `gemini:new-chat` re-sync across `CustomGreeting`, `NoStarters`, `HideAgentEntry`, `BetterComposer`, and `BetterModeSelect`.'] }, { version: "0.2.240", date: null, notes: ["**Fix Base UI `Chat | Task` Switcher Collapse & Cross-Plugin Attribute Selector Collisions (`SlimScrollbar`, `Cleaner`, `ChatListStatus`, `Settings`)**:", '**`SlimScrollbar` (`[data-orientation]` Base UI `Tabs` Collision Fix & StyleX `scrollbar-width: none` Preservation)**: Remove the broad `[data-orientation="horizontal"]:has(> [data-orientation="horizontal"])` and `[data-orientation="vertical"]:has(> [data-orientation="vertical"])` fallback selectors that collided with Base UI oriented primitives (`<Tabs.Root data-orientation="horizontal"> > <Tabs.List role="tablist" data-orientation="horizontal">`, collapsing Neon Island\'s `Chat | Task` segmented pill into an `8px` / `3px` strip), replacing them with strict `<ScrollArea.Scrollbar>` selectors (`[data-id$="-scrollbar"]`, `[role="scrollbar"]`, and `.base-ui-disable-scrollbar ~ [data-orientation="..."]:not([role]):not([data-activation-direction]):has(> [data-orientation="..."]:not([role]):only-child:empty)`) and `:not([role]):empty` thumb guards; remove the blanket `scrollbar-width: auto !important` override so Gemini Neon Island\'s StyleX `scrollbar-width: none` containers without `.base-ui-disable-scrollbar` never sprout unwanted native scrollbars.', '**`Cleaner`, `ChatListStatus` & `Settings` (Cross-Plugin Attribute & Zero-State Selector Hardening)**: Protect `chat-spark-toggle`, `[role="tablist"]`, and `[role="tab"]` inside `Cleaner`\'s `SAFE_CONTAINER_GUARD` and `PROTECTED_DESCENDANT_SEL` on the home zero-state screen; scope `ChatListStatus`\'s `[data-collapsed="true"]` action-menu and badge suppression rules strictly to sidenav roots so non-sidenav `[data-collapsed="true"]` cards/accordions in chat never hide menu buttons; and scope `settings.css` and `SlimScrollbar` collapsed-rail `:has([data-collapsed="true"])` checks to direct/sidenav-root collapsed attributes so collapsed folders inside an expanded sidebar never trigger collapsed-rail rules.'] }, { version: "0.2.239", date: null, notes: ["**Hide Built-In Google Recommended Apps & Persistent Connector Dismissal (`AutoConnectors`, `ConnectorIcons`, `BetterMentions`)**:", '**`AutoConnectors` (`hideRecommended` Default-On Filter, Inline Modal Toggle & Persistent `hiddenCatalog`)**: Hide built-in 1P Google Workspace and Gemini recommended apps (`@Google Chat`, `@Google Slides`, `@Google Docs`, `@Google Sheets`, `@Google Drive`, `@Gmail`, `@Gemini Notebook`, `@Verify AI`, etc. across EN / `zh-CN` / `zh-TW`) at the top of the `"Auto connectors for this chat"` picker by default (`hideRecommended: true`, `liveSettings: true`), while keeping any currently selected or manually added connector visible; add a one-click inline footer toggle (`Show Google (N)` ↔ `Hide Google` / `显示推荐 (N)` ↔ `隐藏推荐` / `顯示推薦 (N)` ↔ `隱藏推薦`) synced directly with `ctx.setSetting("hideRecommended", ...)`; persist per-row `×` dismissals in `hiddenCatalog` (with one-click `Restore (N)` / `恢复 (N)` and auto-unhide on manual `Add`) so `discoverNow()` never resurrects dismissed items; and read live `BetterMentionsApi.getState().hidden` before `fallbackMentionState`.', "**`ConnectorIcons` & `BetterMentions` (Exact 1P Classifier, Crisp `Google Chat` / `Gemini Notebook` / `Verify AI` Icons & Optional `@` Popup Filter)**: Export `BUILTIN_GOOGLE_RECOMMENDED_NAMES` and `isRecommendedGoogleConnector()` using exact branded-name matching so custom 3P MCP connectors (e.g. `Webcodex`, `Mini Rdc`, `Ego(lite) MCP`, `Google Cloud MCP`, `Chat MCP`) are never falsely matched; add crisp vector icons and `zh-TW` aliases for `Google Chat`, `Google Meet`, `Google Forms`, `Google Contacts`, `Gemini Notebook`, and `Verify AI`; and add opt-in `BetterMentions.hideRecommended` (`default: false`, auto-revealed when searching or via the popup hidden bar)."] }, { version: "0.2.238", date: null, notes: ["**Cross-Plugin Scrollbar, Connector Chip & Sidebar Blind-Spot Sweep (`SlimScrollbar`, `ThinkingPanel`, `ConnectorIcons`, `CustomInstructions`, `Gemini Core`, `RecentTopics`, `BetterSidebar`, `ChatListStatus`, `CompleteToast`, `NativeFlyout`)**:", "**`SlimScrollbar` & `ThinkingPanel` (`#ggpp-layer` Panel Parity, Chromium 121+ `scrollbar-width` Unblocking, Base UI Sibling `autoHide` & Thumb Right-Alignment)**: Remove `:not(#ggpp-layer)` exclusion so GG++'s own scrollable modals, Settings grids, CSS editors, flyouts, and connector pickers share the sleek `3px` scrollbar alongside Gemini surfaces (while keeping `.ggpp-cats`, `.ggpp-ct-stack`, `.ggpp-rt-panel`, `.uspp-tabs`, `.base-ui-disable-scrollbar`, and `.gds-sidenav-list` hidden); include `html` root scrollbars in `\"all\"` scope; gate `ThinkingPanel`'s `scrollbar-width: thin` behind `@supports not selector(::-webkit-scrollbar)` and force `scrollbar-width: auto !important` under `@supports selector(::-webkit-scrollbar)` so Chromium 121+ never disables `::-webkit-scrollbar`; right-align Base UI thumbs via `margin-inline-start: auto; align-self: flex-end` across block and flex tracks; and fix `autoHide` reveal on Base UI sibling `<ScrollArea>` viewports, portals, dialogs, and active drags.", '**`ConnectorIcons`, `CustomInstructions`, `Gemini Core` & `RecentTopics` (Uniform Coalesced Gap, Lexical Chip Preservation & Mention Text Parity)**: Remove the extra space glyph from `[data-ggpp-ci-row="cont"]::after` (`content: ""`) and align compact `.ggpp-ci-chip-enhanced` / `.ggpp-ci-badge` `padding: 2px 4px; border-radius: 6px` so coalesced split-`<p>` connector rows have uniform `4px` icon-to-icon rhythm; preserve real Lexical `@Connector` chips via `bindLexicalConnectors()` when `CustomInstructions` applies a preset without active `AutoConnectors`; and preserve `.ggpp-ci-chip-enhanced` / `.ggpp-ci-chip-native` in `Gemini Core` fallback `messageText()` and `RecentTopics` user-message previews.', '**`BetterSidebar`, `ChatListStatus`, `CompleteToast` & `NativeFlyout`**: Guard `BetterSidebar` bulk-select `.ggpp-sb-check` against overlapping inline rename inputs, disable pointer events on hidden `opacity: 0` `.ggpp-sb-plus` buttons, and add `[data-collapsed="true"]` collapsed-rail parity; hide nested `.ggpp-cls` badges on row hover/focus/open-menu and suppress `.ggpp-cls` + inflated link padding on collapsed `52px` rails in `ChatListStatus`; pin `CompleteToast`\'s `"Dismiss all"` / `"全部关闭"` bar with `position: sticky; top: 0` + `overscroll-behavior: contain`; and add `.ggpp-rt-panel::-webkit-scrollbar { display: none }` + `NativeFlyout` `.mat-mdc-menu-item-text` ellipsis truncation.'] }, { version: "0.2.237", date: null, notes: ["**New `SlimScrollbar` Plugin & Default Standalone Connector Icon Row (`SlimScrollbar`, `ConnectorIcons`, `AutoConnectors`)**:", '**`SlimScrollbar` (New Plugin — Sleek `3px` Thin Sidebar & Page Scrollbars)**: Add `SlimScrollbar` (`enabledByDefault: true`, `liveSettings: true`, `tags: ["Appearance", "Navigation"]`) slimming both Neon Island\'s Base UI custom `<ScrollArea.Scrollbar>` (`12px` track / `8px` solid thumb → `3px` low-contrast Material 3 pill expanding to `4px` on hover inside an `8px` transparent drag hit-zone) and Gemini\'s `12px` native `::-webkit-scrollbar` bars (`2px–8px` thickness slider, `"All Gemini scrollbars"` / `"Left sidebar only"` scope selector, and `"Subtle until hover"` auto-fade toggle), while preserving intentionally hidden scrollbars (`.base-ui-disable-scrollbar`, `.gds-sidenav-list`, `#ggpp-layer`) and suppressing scrollbars on the collapsed `52px` sidebar rail.', '**`ConnectorIcons` (`standaloneRow` Default-On Setting & React 19-Safe `.ggpp-ci-row-break`)**: Add `standaloneRow` (`"Standalone connector icon row"`, `default: true`) and inject a reversible empty `<span class="ggpp-ci-row-break" data-ggpp-ci-row-break="1" data-ggpp-own="1" aria-hidden="true">` (`::before { content: "\\A"; white-space: pre; }` under `html.ggpp-ci-standalone-row`, with `-0.26em` leading-space compensation under `white-space: pre-wrap`) right after the last leading connector chip/badge whenever prose follows on the same line (covering both single-`<p>` inline prompts like `@Webcodex @Ego(lite) MCP 观察结果:...` and coalesced 2+1 paragraphs), while preserving shrink-to-fit bubble width, skipping connector-only or already-broken paragraphs (zero double blank lines), keeping mid-sentence mentions inline, and staying completely invisible to `toMarkdown()`, `readableText()`, `RecentTopics`, and clipboard copy.', "**`AutoConnectors` (Consistent Newline After Leading `@Connector` Header)**: Always emit `\\n` between the coalesced leading `@Connector` header row and message body across `formatMessageWithConnectors()` and `bindLexicalConnectors()` (including `BetterQueue` sends and already-present leading `@Connector` prefixes) and verify paragraph/newline separation in `hasBodyAppended()`."] }, { version: "0.2.236", date: null, notes: ["**Multi-Connector Bubble Row Coalescing, Top-Aligned Chip Rebinding & Shared Tool-ID Alias Isolation (`AutoConnectors`, `ConnectorIcons`, `CustomInstructions`)**:", "**`AutoConnectors` & `CustomInstructions` (Single-Row Leading `@Connector` Coalescing & Top-Aligned Lexical Chip Rebinding)**: Add boundary-safe `splitLeadingConnectorMentions()` (with CJK adjacency, `.domain` exclusion, and parenthesized name safety for connectors like `@Ego(lite) MCP`) so `formatMessageWithConnectors()` and `CustomInstructions.apply()` coalesce all prepended auto-connectors and manually entered leading `@Connector` mentions onto Line 1 instead of inserting `\\n` after the auto-connector prefix and stranding the 3rd connector icon on Line 2; update `bindLexicalConnectors()` so prompts that already start with composer mention chips rebind `[...missing, ...leadingMentions]` in order at the top of the Lexical editor before user prose (and keep `.ggpp-ac-hover-preview` `width: max-content` so right-edge hover previews never shrink-wrap into 2-icon rows).", '**`ConnectorIcons` (React 19-Safe Historical Bubble Row Coalescing, Compact Metric Alignment & Shared `toolId` Label Precedence)**: Add `coalesceSplitConnectorRowsIn()` / `clearCoalescedConnectorRowsIn()` using reversible `data-ggpp-ci-row="cont" | "join"` and `data-ggpp-ci-br-collapse="1"` attributes (without reparenting React 19 DOM nodes) so historical or manually newline-split multi-connector rows inside `[data-testid="user-prompt-content"]` and `.query-text` flow seamlessly on a single horizontal row up to the bubble `max-width`; unify `html.ggpp-ci-compact` inline margins and `-0.2em` baseline alignment between `.ggpp-ci-badge` and `.ggpp-ci-chip-enhanced`; and prioritize distinct human-readable chip labels over shared `toolAliases[toolId]` entries so multiple MCP connectors sharing a generic `data-mention-tool-name` never overwrite one another\'s icon or `@tooltip`.'] }, { version: "0.2.235", date: null, notes: ["**RecentTopics Switcher Status Icons & Clean Previews, Hover 3-Dot Action Reveal, Fallback Thumbs-Down Bar, Persistent Multi-Toast Stack & Compact Sidebar Footer (`RecentTopics`, `ChatListStatus`, `ResponseModel`, `ResponseMenuCleaner`, `MessageStars`, `CompleteToast`, `ResponseNotification`, `Settings`, `Gemini Core`)**:", "**`RecentTopics` & `Gemini Core` (Real Reply Status Graphics & Ligature-Free Previews)**: Replace the static palette-colored `.ggpp-rt-dot` circle on `Ctrl + \\`` switcher cards with `.ggpp-rt-status` rendering the conversation's real reply state (`live` animated SVG spinner ring, `flag` high-contrast coral/red waiting-for-input flag SVG, `error` exclamation-circle SVG, `done` unread blue dot, and hidden on `idle`), updating cards live in-place while the switcher is open; strip leaked Material/Lumi icon ligatures (`keyboardarrowdown`, `expand_more`, `build`), thinking headers, and `.ggpp-response-timer` tokens (`3.9s`) in `readableText()`, `extractCleanMessagePreview()`, and `sanitizeTopicPreviewText()`, auto-healing previously saved `recentTopics:recent` preview strings on startup and open.", '**`ChatListStatus` & `MessageStars` (Hover 3-Dot & Prompt Action Bar Reveal + Relay `getResolvedStatus` Service)**: Add CSS `:hover` / `:focus-within` / `[aria-expanded="true"]` reveal rules for sidebar `actions-menu-button` (`⋮`) across conversation rows and shared Neon Island Gem/Notebook/Project nav rows (solving missing 3-dot menus when rows mount, re-order, or virtualize under a stationary pointer where React `onMouseEnter` never fires), while guarding collapsed `52px` rail mode, `.ggpp-sb-check`-safe inline rename inputs, sibling `[aria-hidden="true"]` pin/badge overlap, and `[data-ggpp-cls-live="1"]` title substring collisions; reveal `[data-testid="user-turn-actions"]` on user-prompt hover/focus; and expose `chatListStatus.getResolvedStatus(id)` backed by React 19 `memoizedState` Relay hooks, O(1) Relay Store lookups for virtualized rows, and cached `seenFlags`.', "**`ResponseModel` & `ResponseMenuCleaner` (Fallback `倒赞` Thumbs-Down & Optional Thumbs-Up Controls + Strict Negative Dislike Guards)**: Add native-styled `32×32` Luminous Symbols Thumbs Down (`.ggpp-fallback-dislike-btn`, always visible inline) and Thumbs Up (`.ggpp-fallback-like-btn`, dynamically coordinated with `ResponseMenuCleaner.likeAction`) controls with mutually-exclusive filled active state before `.ggpp-fallback-copy-btn` in `.ggpp-fallback-action-bar` when Gemini suppresses `<ChatResponseActionBar />` on settled Task/Subagent turns; harden `LIKE_BUTTON_SEL` and `isLikeButton()` with explicit negative guards against `thumb_down`, `bad_response`, `dislike`, `不喜欢`, `回应不好`, and `有待加強`.", '**`CompleteToast`, `ResponseNotification` & `Settings` Sidebar Footer Compaction**: Enable persistent `CompleteToast` notifications by default (`keepUntilDismissed: true`) with non-evicting multi-chat `.ggpp-ct-stack` stacking (plus `"Dismiss all"` / `"全部关闭"` when `>= 2` cards stack, live `settings:completeToast` timer disarming, normalized `/app/<hexId>` navigation without `c_` prefixes, ligature-sanitized previews, and close-only-on-manual-`×`-or-route-jump semantics) alongside opt-in `ResponseNotification.requireInteraction`; reclaim `16px+` of dead vertical whitespace above the expanded Neon Island sidebar footer (`<nav>` `padding-bottom: 0`, `--lumi-scroll-scrim-size: 8px`, footer `padding: 2px 6px 6px`, and `36×36px` `.ggpp-sidenav-settings` matching native `settings-and-help-button`) while preserving collapsed `52px` rail stacking.'] }, { version: "0.2.234", date: null, notes: ["**Neon Island Menu Geometry, Model Attribution, Sidenav & Tooltip Blind-Spot Sweep (`Menus`, `ResponseModel`, `MessageStars`, `BetterSidebar`, `StreamerMode`, `UI`, `SettingsMenuCleaner`, `Settings`)**:", "**`Menus` & `NativeFlyout` (Exact `36–37px` Row Height, `20px` Leading SVG & Zero Double Icon Gap)**: Reduce `.ggpp-native-inner-row` from `min-height: 36px; gap: 12px` to `min-height: 20px; gap: 8px` (preserving `36px` on standalone `.ggpp-native-item.ggpp-native-inner-row`) and resize fallback leading SVGs from `18px` to `20px` so injected Neon Island Base UI rows (`GG++`, `Switch account`, `Export…`) match native `36–37px` row height and `8px` icon-to-label spacing instead of inflating to `52px`; zero out redundant `margin-inline-end: 12px` inside `#ggpp-layer .ggpp-native-flyout .ggpp-native-inner-row` (eliminating the `24px` double icon gap), add `8px` horizontal pill inset on Island flyout `.mat-mdc-menu-content:has(.ggpp-native-inner-row)`, honor `[data-highlighted]` inside flyout items, and cap oversized root-panel radii (`28px` → `20px`) on compact nested flyouts.", '**`ResponseModel` (`Flash-Lite` Proto-Default `Standard` Suppression & Cross-Category Localized Thinking Fallback)**: Suppress Gemini\'s bogus proto-default `THINKING_LEVEL_STANDARD` (`1`) on non-thinking `MODE_CATEGORY_FLASH_LITE` (`Auto` / `3.5 Flash-Lite`) across GraphQL parsing, Neon Island Relay extraction, `resolveModelLabel()`, `recordModelCapture()`, and startup `localStorage` cache hydration (auto-healing previously cached `"3.5 Flash-Lite · Standard"` entries to `"3.5 Flash-Lite"`); add cross-category localized thinking-level fallback in `resolveRelayThinkingTitle()` when `resolvedModeCategory` is omitted on historical turns (rendering localized `"4 Hydrogen · 低"` instead of English `"4 Hydrogen · Standard"`).', "**`MessageStars` (Sub-`100ms` Top-Bar Star Mount on SPA Navigation)**: Schedule bounded `24ms / 90ms / 200ms` header-anchor retries when `conversationMenuButton` mounts before route/layout geometry settles and add `60ms / 160ms` route ticks on `gemini:route`, eliminating the `600ms–900ms` top-bar Star button pop-in when switching conversations on Neon Island.", '**`BetterSidebar`, `StreamerMode`, `UI` Native Tooltip & `SettingsMenuCleaner`**: Restore `BetterSidebar`\'s `titleRowHover` folder `+` auto-hide (`opacity: 0` until hover) on current Neon Island `<bard-sidenav>` / `[data-test-id="side-nav"]`; exempt static action links (`/notebooks/create`, `/gems/create`, `/gems/view`, `/skills/create`, and `.ggpp-sb-plus`) from `StreamerMode`\'s `gems` privacy blur while adding `[data-test-id="side-nav"]` / `bard-sidenav` notebook coverage; recognize `<bard-sidenav>` / `[data-test-id="side-nav"][data-collapsed="true"]` (`"right"` placement) and `[data-header-mode]` top-bar controls (`"below"` placement) in `resolvePreferredPlacement()`; add `"Messaging channels"` and `"消息渠道"` label matching to `SettingsMenuCleaner.hideChannels`; and guard `showIf(cfg ?? {})` against undefined config calls.'] }, { version: "0.2.233", date: null, notes: ["**Neon Island Deep Runtime Blind-Spot Audit & Fixes (`Gemini Core`, `Menus`, `NoShareLink`, `BetterModeSelect`, `ExportChat`, `toMarkdown`, `BetterSidebar`, `ResponseMenuCleaner`, `MessageStars`)**:", '**`Gemini Core` (`/app/download` & `SignOutOptions?continue=` Exclusion + Multi-Account Draft Purge)**: Exclude Gemini\'s top-bar `"Get app"` link (`/app/download?entry_point=top_bar_desktop_button`) and `#gb` Google Account avatar links (`accounts.google.com/SignOutOptions?...&continue=https://gemini.google.com/app/<id>`) from `SEL.conversationLink`, `extractConversationIdFromHref()`, `findSidebarRowForConversation()`, and `purgePersistedGeminiChatDraft()` (while adding `/u/<N>/` and `/gem/<slug>/<id>` route normalization to `purgePersistedGeminiChatDraft()`).', '**`Menus` (Base UI `data-highlighted`, Native Luminous Symbols & Wrapper Escaping)**: Strip Base UI `data-highlighted`, `data-testid`, and `data-ve-uid` when cloning menu templates so injected items (such as `Export…` and `GG++`) do not stay stuck highlighted from item 0; toggle `data-highlighted` on hover with Base UI `[role="menu"]` hover CSS; explicitly load `"Luminous Symbols"` / `"Google Symbols"` in `measureLumiLigature()` and add `.ggpp-native-item mat-icon.lumi-symbols[fonticon]:empty::before` so native Lumi icons (`download`, `settings`, `chevron_right`, `check`) render on React 19 Neon Island without Angular Material CSS; escape single-child item wrappers on conversation menu `anchor` insertion; and normalize `c_` conversation IDs + `data-conversation-id` trigger attributes in `classifyMenuTrigger()`.', '**`NoShareLink` (Frame-0 `jslog^="211965;"` CSS Hide)**: Add `[role=\'menu\'] [role=\'menuitem\'][jslog^=\'211965;\']` to `NO_SHARE_LINK_CSS` and `isShareMenuItem()` so Neon Island\'s top-bar `"Share conversation"` (`share_1`) and sidebar `"Share"` (`share_2`) rows (which omit `data-test-id="share-button"`) hide synchronously at Frame 0 with zero flash.', '**`BetterModeSelect` (`New` / `全新` Badge Position Invariance)**: Strip `MODEL_OPTION_BADGE_LINE_RE` (`New`, `全新`, `Beta`, etc.) across all line positions in `extractModelOptionMeta()` so leading or trailing `"New"` / `"全新"` pills are never misidentified as the model name in Chat or Task policy mode.', '**`toMarkdown()` & `ExportChat` (Zero `.ggpp-*` Leakage, Deduplicated Images & Clean Thinking Steps)**: Skip `.ggpp-*` / `#ggpp-*` nodes, thinking containers, and action bars in `toMarkdown()`, sanitize multi-line Markdown table cells, deduplicate inline reply images in Markdown exports (`ExportChat`), and strip `[aria-hidden="true"]` icon ligatures and `.ggpp-*` timers from exported `[Thinking]` blocks.', '**`BetterSidebar`, `ResponseMenuCleaner` & `MessageStars`**: Strip inherited `target` / `rel` / `data-ve-uid` attributes when cloning `/labs` into in-app shortcuts in `BetterSidebar.buildIslandMenuItem()`, add Base UI Frame-0 overflow-menu cloaking with guaranteed `data-ggpp-bs-ready="1"` reveal across all exit paths, guard bulk-delete `findDeleteMenuItem()` / `findConfirmButton()` against stale exiting Base UI portals, and unify all 5 dark-mode root selectors across `ResponseMenuCleaner` and `MessageStars`.'] }, { version: "0.2.232", date: null, notes: ["**All-Plugin Copy, Toggle & Neon Island Menu Sweep (`BetterLinks`, `BetterComposer`, `ResponseMenuCleaner`, `SettingsMenuCleaner`, `StreamerMode`, `UsageDisplay`, `HideAgentEntry`, `ChatStateFavicons`, `ResponseModel`)**:", "**`BetterLinks` & `BetterComposer`**: Hide legacy-only `linkifyDomains` (React-managed no-op) and `hideGlowShadow` (`chat-window`-only) toggles on Neon Island via `showIf`, decouple `BetterComposer`'s `hideBlueBackground` (`\"Hide home ambient glow\"`) so toggling it off actually restores Neon Island's ambient glow independently, and strip raw legacy CSS selector jargon (`.blur-bg`, `chat-window`, `lm-glow ::before/::after`) from user-facing descriptions.", '**`ResponseMenuCleaner` & `SettingsMenuCleaner`**: Add `hideBranch` (`"Hide Create new branch"` / `data-testid="branch-button"`) and Neon Island `response-export-docs-item`, `response-export-gmail-item`, and `response-thinking-steps-item` test-ID matching plus Frame-0 Base UI/Floating UI pre-paint cloaking to `ResponseMenuCleaner`; update `SettingsMenuCleaner`\'s `hideGems` (`"Hide Gems / Skills"`) and `hidePublicLinks` (`"Hide Shared / public links"`) to match both current and migrated labels.', "**`StreamerMode`, `UsageDisplay` & Polish**: Expand `StreamerMode`'s `gems` toggle (`\"Gem, Skill & Notebook names\"`) to blur `/skill/`, `/skills/`, and `/notebooks/` links; localize `UsageDisplay`'s settings panel (`detectUsageUiLang()`) and collapse read-only developer diagnostics inside a `<details>` disclosure; polish `HideAgentEntry`, `ChatStateFavicons`, and `ResponseModel` option copy."] }];
 
   // <define:__USPP_CONNECT__>
   var define_USPP_CONNECT_default = ["*"];
@@ -1740,7 +1740,7 @@ Public License instead of this License.  But first, please read
     ["unsafeWindow", typeof unsafeWindow !== "undefined"]
   ].filter(([, ok]) => !ok).map(([k4]) => k4);
   var FRAMEWORK_VERSION = true ? "0.1.0" : "0.0.0";
-  var VERSION = true ? "0.2.260" : "0.0.0";
+  var VERSION = true ? "0.2.261" : "0.0.0";
   var IS_DEV = true ? false : false;
   var BUILD_TYPE = IS_DEV ? "development" : "production";
   var isChromium = () => !!W3.chrome;
@@ -7245,6 +7245,310 @@ Public License instead of this License.  But first, please read
     return visible && !insideImmersiveHost;
   }
 
+  var MIN_VALID_EPOCH_MS = 1e11;
+  var MAX_VALID_DURATION_MS = 60 * 6e4;
+  var PROBE_ATTR = "data-ggpp-fiber-probe";
+  function readOwnReactFiber(rawEl) {
+    if (!rawEl) return null;
+    try {
+      const candidates2 = rawEl.wrappedJSObject ? [rawEl.wrappedJSObject, rawEl] : [rawEl];
+      for (const target2 of candidates2) {
+        if (!target2 || typeof target2 !== "object" && typeof target2 !== "function") continue;
+        for (const k4 of Object.keys(target2)) {
+          if (k4.startsWith("__reactFiber$") || k4.startsWith("__reactInternalInstance$")) {
+            const f3 = target2[k4];
+            if (f3 && typeof f3 === "object") return f3;
+          }
+        }
+      }
+    } catch {
+    }
+    return null;
+  }
+  function findExactReactFiber(el) {
+    if (!el) return null;
+    const direct = readOwnReactFiber(el);
+    if (direct) return direct;
+    try {
+      const pageWin = globalThis.unsafeWindow ?? null;
+      const pageDoc = pageWin?.document ?? null;
+      if (!pageDoc || typeof pageDoc.querySelector !== "function") return null;
+      if (typeof el.setAttribute !== "function" || typeof el.removeAttribute !== "function") return null;
+      const token = `p_${Math.random().toString(36).slice(2, 10)}`;
+      el.setAttribute(PROBE_ATTR, token);
+      try {
+        const mirrored = pageDoc.querySelector(`[${PROBE_ATTR}="${token}"]`);
+        if (mirrored) return readOwnReactFiber(mirrored);
+      } finally {
+        el.removeAttribute(PROBE_ATTR);
+      }
+    } catch {
+    }
+    return null;
+  }
+  function parseGeminiTimestampMs(raw2) {
+    if (typeof raw2 === "number") {
+      return Number.isFinite(raw2) && raw2 >= MIN_VALID_EPOCH_MS ? raw2 : void 0;
+    }
+    if (typeof raw2 === "string") {
+      const trimmed = raw2.trim();
+      if (!trimmed) return void 0;
+      if (/^[+-]?\d+(?:\.\d+)?$/.test(trimmed)) {
+        const num = Number(trimmed);
+        if (Number.isFinite(num) && num >= MIN_VALID_EPOCH_MS) return num;
+        return void 0;
+      }
+      const parsed = Date.parse(trimmed);
+      return Number.isFinite(parsed) && parsed >= MIN_VALID_EPOCH_MS ? parsed : void 0;
+    }
+    return void 0;
+  }
+  function parseServerE2eMs(toolsDebugOutput) {
+    if (typeof toolsDebugOutput !== "string" || !toolsDebugOutput || toolsDebugOutput.length > 65536) {
+      return void 0;
+    }
+    try {
+      const parsed = JSON.parse(toolsDebugOutput);
+      const e2e = parsed?.e2eMs;
+      if (typeof e2e === "number" && Number.isFinite(e2e) && e2e > 0 && e2e <= MAX_VALID_DURATION_MS) {
+        return Math.round(e2e);
+      }
+    } catch {
+    }
+    return void 0;
+  }
+  function isTurnContextValue(v3) {
+    return Boolean(
+      v3 && typeof v3 === "object" && !Array.isArray(v3) && ("isSettled" in v3 || "isAwaitingTurnPunctualRefresh" in v3) && ("hasStreamedInMount" in v3 || "isColdLoadedTurn" in v3 || "timestampMs" in v3 || "turnId" in v3 || "requestId" in v3)
+    );
+  }
+  function findTurnContextInMemoCache(fiber) {
+    const data = fiber?.updateQueue?.memoCache?.data;
+    if (!Array.isArray(data)) return null;
+    for (let i3 = 0; i3 < data.length; i3++) {
+      const row = data[i3];
+      if (!Array.isArray(row)) {
+        if (isTurnContextValue(row)) return row;
+        continue;
+      }
+      for (let j4 = 0; j4 < row.length; j4++) {
+        if (isTurnContextValue(row[j4])) return row[j4];
+      }
+    }
+    return null;
+  }
+  function cleanId(raw2) {
+    if (typeof raw2 !== "string") return void 0;
+    const trimmed = raw2.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/i, "").trim();
+    return trimmed || void 0;
+  }
+  function normalizeStatusString(raw2) {
+    const s3 = (raw2 ?? "").trim().toLowerCase();
+    if (!s3) return null;
+    if (s3 === "pending" || s3 === "connecting") return "pending";
+    if (s3 === "streaming" || s3 === "watching" || s3 === "running" || s3 === "generating") return "streaming";
+    if (s3 === "settled" || s3 === "complete" || s3 === "completed" || s3 === "done") return "settled";
+    if (s3 === "failed" || s3 === "error" || s3 === "interrupted") return "failed";
+    if (s3 === "stopped" || s3 === "cancelled" || s3 === "canceled") return "stopped";
+    return null;
+  }
+  function readIslandElementTurnSnapshot(el) {
+    if (!el) return null;
+    const domStatusRaw = el.getAttribute?.("data-turn-status") ?? el.closest?.("[data-turn-status]")?.getAttribute?.("data-turn-status") ?? null;
+    const domStatus = normalizeStatusString(domStatusRaw);
+    const domRequestId = cleanId(
+      el.getAttribute?.("data-model-response-turn-id") ?? el.querySelector?.("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id") ?? el.getAttribute?.("data-vega-request-id") ?? el.closest?.("[data-vega-request-id]")?.getAttribute?.("data-vega-request-id")
+    );
+    const domTurnId = cleanId(
+      el.getAttribute?.("data-highlight-to-ask-turn-id") ?? el.querySelector?.("[data-highlight-to-ask-turn-id]")?.getAttribute?.("data-highlight-to-ask-turn-id") ?? el.getAttribute?.("data-turn-id") ?? el.closest?.("[data-turn-id]")?.getAttribute?.("data-turn-id") ?? el.getAttribute?.("data-vega-turn-key") ?? el.closest?.("[data-vega-turn-key]")?.getAttribute?.("data-vega-turn-key")
+    );
+    const domResponseId = cleanId(
+      el.getAttribute?.("data-response-id") ?? el.querySelector?.("[data-response-id]")?.getAttribute?.("data-response-id")
+    );
+    const fiber = findExactReactFiber(el);
+    let xo = null;
+    let veMeta = null;
+    let exchangeProps = null;
+    let transcriptProps = null;
+    let turnPropObj = null;
+    let relayEnv = null;
+    if (fiber) {
+      try {
+        for (let cur = fiber, d3 = 0; cur && d3 < 28; cur = cur.return, d3++) {
+          if (!relayEnv) {
+            for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
+              const cv = cl.memoizedValue ?? cl.context?._currentValue;
+              const cand = cv?.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
+              if (cand && typeof cand.getStore === "function") {
+                relayEnv = cand;
+                break;
+              }
+            }
+          }
+          const mp = cur.memoizedProps;
+          if (mp && typeof mp === "object") {
+            if (!xo && isTurnContextValue(mp.value)) {
+              xo = mp.value;
+            }
+            if (!veMeta) {
+              const candVe = mp.ve?.metadata ?? mp.veMetadata;
+              if (candVe && typeof candVe === "object" && ("requestId" in candVe || "responseId" in candVe || "clientTurnId" in candVe)) {
+                veMeta = candVe;
+              }
+            }
+            if (!exchangeProps && ("exchangeId" in mp || "suppressCompleteForSubagents" in mp || "dispatchedSubagentTotalCount" in mp)) {
+              exchangeProps = mp;
+            }
+            if (!turnPropObj && mp.turn && typeof mp.turn === "object") {
+              turnPropObj = mp.turn;
+            }
+            if (!transcriptProps && "latestTurnStatus" in mp && "isBusy" in mp) {
+              transcriptProps = mp;
+            }
+          }
+          if (!xo) {
+            const cachedXo = findTurnContextInMemoCache(cur);
+            if (cachedXo) xo = cachedXo;
+          }
+        }
+      } catch {
+      }
+    }
+    const hasFiberMeta = Boolean(xo || exchangeProps || veMeta || turnPropObj);
+    if (!hasFiberMeta && !domStatus && !domRequestId && !domTurnId && !domResponseId) {
+      return null;
+    }
+    const timestampMs = parseGeminiTimestampMs(xo?.timestampMs) ?? parseGeminiTimestampMs(turnPropObj?.timestamp) ?? parseGeminiTimestampMs(exchangeProps?.timestamp);
+    const isFailed = xo?.isFailed === true || domStatus === "failed";
+    const isStopped = xo?.isStopped === true || domStatus === "stopped";
+    const isSettled = typeof xo?.isSettled === "boolean" ? xo.isSettled : domStatus === "settled" ? true : domStatus === "pending" || domStatus === "streaming" ? false : void 0;
+    let turnStatus = domStatus;
+    if (!turnStatus) {
+      if (isStopped) turnStatus = "stopped";
+      else if (isFailed) turnStatus = "failed";
+      else if (isSettled === true) turnStatus = "settled";
+      else if (isSettled === false) turnStatus = "streaming";
+    }
+    const hasStreamedInMount = typeof xo?.hasStreamedInMount === "boolean" ? xo.hasStreamedInMount : void 0;
+    const isColdLoadedTurn = typeof xo?.isColdLoadedTurn === "boolean" ? xo.isColdLoadedTurn : void 0;
+    const isPersistedTurn = typeof xo?.isPersistedTurn === "boolean" ? xo.isPersistedTurn : void 0;
+    const isTerminal = turnStatus === "settled" || turnStatus === "failed" || turnStatus === "stopped" || isSettled === true || isFailed || isStopped;
+    const isHistoricalColdLoad = Boolean(
+      isColdLoadedTurn === true || isPersistedTurn === true || hasStreamedInMount === false && isTerminal
+    );
+    const isActivelyStreaming = !isTerminal && Boolean(
+      turnStatus === "pending" || turnStatus === "streaming" || xo && xo.isSettled === false && !isHistoricalColdLoad
+    );
+    return {
+      conversationId: cleanId(xo?.conversationId ?? veMeta?.conversationId ?? exchangeProps?.conversationId ?? transcriptProps?.conversationId),
+      turnId: cleanId(xo?.turnId ?? turnPropObj?.id ?? domTurnId),
+      requestId: cleanId(xo?.identity?.requestId ?? xo?.requestId ?? veMeta?.requestId ?? exchangeProps?.requestId ?? domRequestId),
+      responseId: cleanId(xo?.identity?.responseId ?? veMeta?.responseId ?? domResponseId),
+      clientTurnId: cleanId(xo?.worldGenClientTurnId ?? veMeta?.clientTurnId),
+      oxygenTurnId: cleanId(xo?.oxygenTurnId),
+      exchangeId: cleanId(exchangeProps?.exchangeId),
+      publicTurnId: cleanId(exchangeProps?.publicTurnId),
+      turnIndex: typeof exchangeProps?.turnIndex === "number" ? exchangeProps.turnIndex : void 0,
+      timestampMs,
+      hasStreamedInMount,
+      isColdLoadedTurn,
+      isPersistedTurn,
+      isSettled,
+      isFailed,
+      isStopped,
+      isLatestTurn: typeof xo?.isLatestTurn === "boolean" ? xo.isLatestTurn : exchangeProps?.isLatestExchange,
+      isAwaitingTurnPunctualRefresh: xo?.isAwaitingTurnPunctualRefresh === true,
+      deepResearchInProgress: xo?.deepResearchProgress?.isInProgress === true,
+      dispatchedSubagentRunningCount: typeof exchangeProps?.dispatchedSubagentRunningCount === "number" ? exchangeProps.dispatchedSubagentRunningCount : void 0,
+      dispatchedSubagentTotalCount: typeof exchangeProps?.dispatchedSubagentTotalCount === "number" ? exchangeProps.dispatchedSubagentTotalCount : void 0,
+      suppressCompleteForSubagents: typeof exchangeProps?.suppressCompleteForSubagents === "boolean" ? exchangeProps.suppressCompleteForSubagents : void 0,
+      transcriptIsBusy: typeof transcriptProps?.isBusy === "boolean" ? transcriptProps.isBusy : void 0,
+      latestTurnStatus: typeof transcriptProps?.latestTurnStatus === "string" ? transcriptProps.latestTurnStatus : void 0,
+      serverE2eMs: parseServerE2eMs(xo?.toolsDebugOutput) ?? (typeof xo?.streamTelemetry?.e2eMs === "number" && Number.isFinite(xo.streamTelemetry.e2eMs) && xo.streamTelemetry.e2eMs > 0 ? Math.round(xo.streamTelemetry.e2eMs) : void 0),
+      refetchTurn: typeof xo?.refetchTurn === "function" ? xo.refetchTurn : void 0,
+      turnStatus,
+      isActivelyStreaming,
+      isTerminal,
+      isHistoricalColdLoad,
+      hasFiberMeta,
+      relayEnvironment: relayEnv ?? void 0
+    };
+  }
+  function resolveLogicalModelGroup(respEl, gemini) {
+    const turnSel = gemini.SEL?.conversationTurn;
+    const turnEl = turnSel ? respEl.closest?.(turnSel) ?? null : null;
+    if (turnEl && typeof turnEl.querySelectorAll === "function") {
+      try {
+        const inTurnModels = Array.from(turnEl.querySelectorAll(gemini.SEL.modelResponse));
+        const inTurnIdx = inTurnModels.indexOf(respEl);
+        if (inTurnModels.length > 1 && inTurnIdx >= 0) {
+          let ownerUser = null;
+          if (gemini.SEL?.userQuery) {
+            const inTurnUsers = Array.from(turnEl.querySelectorAll(gemini.SEL.userQuery));
+            for (let i3 = inTurnUsers.length - 1; i3 >= 0; i3--) {
+              if (typeof gemini.hasUserPromptContent !== "function" || gemini.hasUserPromptContent(inTurnUsers[i3])) {
+                ownerUser = inTurnUsers[i3];
+                break;
+              }
+            }
+          }
+          return { subIndex: inTurnIdx, groupModels: inTurnModels, ownerUserEl: ownerUser };
+        }
+      } catch {
+      }
+    }
+    if (typeof gemini.messages === "function") {
+      try {
+        const msgs = gemini.messages({ includeSynthetic: false });
+        const pos = msgs.findIndex((m3) => m3.el === respEl);
+        if (pos >= 0) {
+          let ownerIdx = -1;
+          for (let i3 = pos - 1; i3 >= 0; i3--) {
+            if (msgs[i3].role === "user") {
+              ownerIdx = i3;
+              break;
+            }
+          }
+          const groupModels = [];
+          for (let i3 = ownerIdx + 1; i3 < msgs.length; i3++) {
+            if (msgs[i3].role === "user") break;
+            groupModels.push(msgs[i3].el);
+          }
+          const subIdx = groupModels.indexOf(respEl);
+          if (subIdx >= 0) {
+            return {
+              subIndex: subIdx,
+              groupModels,
+              ownerUserEl: ownerIdx >= 0 ? msgs[ownerIdx].el : null
+            };
+          }
+        }
+      } catch {
+      }
+    }
+    return { subIndex: 0, groupModels: [respEl], ownerUserEl: null };
+  }
+  function promoteAliasedStorageKeys(store, permanentServerKeys, allCandidateKeys) {
+    let found;
+    for (let i3 = 0; i3 < allCandidateKeys.length; i3++) {
+      const k4 = allCandidateKeys[i3];
+      if (k4 && store[k4] !== void 0) {
+        found = store[k4];
+        break;
+      }
+    }
+    if (found === void 0) return { value: void 0, promoted: false };
+    let promoted = false;
+    for (let i3 = 0; i3 < permanentServerKeys.length; i3++) {
+      const pk = permanentServerKeys[i3];
+      if (pk && store[pk] === void 0) {
+        store[pk] = found;
+        promoted = true;
+      }
+    }
+    return { value: found, promoted };
+  }
+
   var SUBAGENT_ZERO_RUNNING_RE = /\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b|(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中)|\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)/i;
   var SUBAGENT_NEGATED_OR_ENDED_RE = /\b(?:no|not|without|zero)\s+(?:[\w-]+\s+){0,2}(?:subagents?|background\s+tasks?|tasks?)\b|\b(?:finished|stopped|cancelled|canceled|failed|done)\s+(?:working\s+in\s+the\s+background|running\s+tasks?\s+in\s+parallel|running\s+(?:\d+\s+)?subagents?|background\s+tasks?)\b|(?:没有|沒有|无|無|暂无|暫無)\s*(?:任何)?(?:子代理|后台任务|背景任務)|(?:已停止|已取消|已结束|已結束|不再)\s*(?:后台处理|背景處理|后台任务|背景任務|并行运行|並行執行|运行|運行)/i;
   var SUBAGENT_RUNNING_RE = /^(?!.*\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b)(?!.*(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中))(?!.*\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)).*(?:\b(?:[1-9]\d*(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+)?subagents?\s+(?:running|in\s+progress)\b|\brunning\s+[1-9]\d*\s+subagents?\b|\brunning\s+tasks?\s+in\s+parallel\b|\bworking\s+in\s+the\s+background\b|\bbackground\s+tasks?\s+(?:running|in\s+progress)\b|(?:[1-9]\d*(?:\s*\/\s*\d+)?\s*[个個]\s*)?子代理(?:程式|人)?(?:正在[运運]行|[运運]行中|正在執行|執行中)|正在[运運]行\s*[1-9]\d*\s*[个個]?\s*子代理|\d+\s*[个個]子代理中有\s*[1-9]\d*\s*[个個]\s*(?:正在[运運]行|[运運]行中)|正在并行运行任务|正在並行執行任務|并行执行中|並行執行中|后台任务(?:正在运行|运行中)|背景任務(?:正在執行|執行中)|正在后台处理|正在背景處理)/i;
@@ -7257,74 +7561,32 @@ Public License instead of this License.  But first, please read
   var ACTIVE_THINKING_PREFIX_RE = /^(?:thinking(?:\s+it\s+through|\s+about\b[^\n]{0,40})?\s*(?:\.\.\.|…)|正在思考|思考中)/i;
   var FINISHED_THINKING_LABEL_RE = /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考了\b)/i;
   var ISLAND_MAX_ACTIVE_TURN_AGE_MS = 60 * 6e4;
-  function findReactFiberOnNode(rawEl) {
-    if (!rawEl) return null;
-    try {
-      const target2 = rawEl.wrappedJSObject ?? rawEl;
-      for (const k4 of Object.keys(target2)) {
-        if (k4.startsWith("__reactFiber$") || k4.startsWith("__reactInternalInstance$")) {
-          return target2[k4];
-        }
-      }
-    } catch {
-    }
-    return null;
-  }
   function readIslandTurnFiberActivity(lastResp) {
-    let fiber = findReactFiberOnNode(lastResp);
-    if (!fiber) {
-      try {
-        const pageDoc = typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
-        if (pageDoc && lastResp.ownerDocument !== pageDoc && typeof pageDoc.querySelectorAll === "function") {
-          const pageResps = pageDoc.querySelectorAll(
-            "model-response, [data-test-id='model-response'], [data-testid='model-response']"
-          );
-          const tailPageResp = pageResps.length > 0 ? pageResps[pageResps.length - 1] : null;
-          if (tailPageResp) fiber = findReactFiberOnNode(tailPageResp);
-        }
-      } catch {
-      }
+    const snap = readIslandElementTurnSnapshot(lastResp);
+    if (!snap) return null;
+    if (snap.relayEnvironment && !cachedSidebarRelayEnv) {
+      cachedSidebarRelayEnv = snap.relayEnvironment;
     }
-    if (!fiber) return null;
-    let result = null;
-    try {
-      for (let cur = fiber, d3 = 0; cur && d3 < 18; cur = cur.return, d3++) {
-        if (!cachedSidebarRelayEnv) {
-          for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
-            const cv = cl.memoizedValue ?? cl.context?._currentValue;
-            const cand = cv?.environment && typeof cv.environment.getStore === "function" ? cv.environment : cv;
-            if (cand && typeof cand.getStore === "function") {
-              cachedSidebarRelayEnv = cand;
-              break;
-            }
-          }
-        }
-        const mp = cur.memoizedProps;
-        const val = mp?.value;
-        if (!result && val && typeof val === "object" && ("isSettled" in val || "isAwaitingTurnPunctualRefresh" in val)) {
-          result = {
-            isSettled: typeof val.isSettled === "boolean" ? val.isSettled : void 0,
-            isFailed: val.isFailed === true,
-            isStopped: val.isStopped === true,
-            isAwaitingTurnPunctualRefresh: val.isAwaitingTurnPunctualRefresh === true,
-            deepResearchInProgress: val.deepResearchProgress?.isInProgress === true,
-            timestampMs: typeof val.timestampMs === "number" ? val.timestampMs : void 0,
-            turnId: typeof val.turnId === "string" ? val.turnId : void 0,
-            requestId: typeof val.requestId === "string" ? val.requestId : void 0,
-            conversationId: typeof val.conversationId === "string" ? val.conversationId : void 0,
-            refetchTurn: typeof val.refetchTurn === "function" ? val.refetchTurn : void 0
-          };
-        }
-        if (result && cachedSidebarRelayEnv) break;
-      }
-    } catch {
-    }
-    return result;
-  }
-  function readIslandTurnTimestampMs(respEl) {
-    if (!respEl) return void 0;
-    const ts = readIslandTurnFiberActivity(respEl)?.timestampMs;
-    return typeof ts === "number" && Number.isFinite(ts) && ts > 0 ? ts : void 0;
+    if (!snap.hasFiberMeta) return null;
+    return {
+      isSettled: snap.isSettled,
+      isFailed: snap.isFailed,
+      isStopped: snap.isStopped,
+      isAwaitingTurnPunctualRefresh: snap.isAwaitingTurnPunctualRefresh,
+      deepResearchInProgress: snap.deepResearchInProgress,
+      timestampMs: snap.timestampMs,
+      turnId: snap.turnId,
+      requestId: snap.requestId,
+      responseId: snap.responseId,
+      clientTurnId: snap.clientTurnId,
+      conversationId: snap.conversationId,
+      hasStreamedInMount: snap.hasStreamedInMount,
+      isColdLoadedTurn: snap.isColdLoadedTurn,
+      isPersistedTurn: snap.isPersistedTurn,
+      isHistoricalColdLoad: snap.isHistoricalColdLoad,
+      serverE2eMs: snap.serverE2eMs,
+      refetchTurn: snap.refetchTurn
+    };
   }
   function readIslandComposerAgentBusy(root2) {
     const probeDoc = (doc) => {
@@ -7337,7 +7599,7 @@ Public License instead of this License.  But first, please read
         ) ?? dock;
         const target2 = ed.wrappedJSObject ?? ed;
         if (!target2 || typeof target2 !== "object") return false;
-        const fiber = findReactFiberOnNode(target2);
+        const fiber = findExactReactFiber(target2);
         for (let cur = fiber, d3 = 0; cur && d3 < 36; cur = cur.return, d3++) {
           const mp = cur.memoizedProps;
           if (mp && typeof mp === "object" && typeof mp.agentBusy === "boolean") {
@@ -8412,14 +8674,14 @@ Public License instead of this License.  But first, please read
       return empty;
     }
     if (!lastResp) return empty;
-    let fiber = findReactFiberOnNode(lastResp);
+    let fiber = findExactReactFiber(lastResp);
     if (!fiber) {
       try {
         const pageDoc = typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
         if (pageDoc && lastResp.ownerDocument !== pageDoc && typeof pageDoc.querySelectorAll === "function") {
           const pageResps = pageDoc.querySelectorAll(modelResponseSel);
           const tailPageResp = pageResps.length > 0 ? pageResps[pageResps.length - 1] : null;
-          if (tailPageResp) fiber = findReactFiberOnNode(tailPageResp);
+          if (tailPageResp) fiber = findExactReactFiber(tailPageResp);
         }
       } catch {
       }
@@ -8587,14 +8849,14 @@ Public License instead of this License.  But first, please read
       return null;
     }
     if (!probeEl) return null;
-    let fiber = findReactFiberOnNode(probeEl);
+    let fiber = findExactReactFiber(probeEl);
     if (!fiber) {
       try {
         const pageDoc = typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
         if (pageDoc && probeEl.ownerDocument !== pageDoc && typeof pageDoc.querySelectorAll === "function") {
           const pageResps = pageDoc.querySelectorAll(modelResponseSel);
           const tailPageResp = pageResps.length > 0 ? pageResps[pageResps.length - 1] : null;
-          if (tailPageResp) fiber = findReactFiberOnNode(tailPageResp);
+          if (tailPageResp) fiber = findExactReactFiber(tailPageResp);
         }
       } catch {
       }
@@ -9670,9 +9932,9 @@ Public License instead of this License.  But first, please read
       keys.add("__new_chat__");
       return;
     }
-    const cleanId = trimmed.startsWith("c_c_") ? trimmed.slice(2) : trimmed;
-    keys.add(cleanId);
-    keys.add(cleanId.startsWith("c_") ? cleanId.slice(2) : `c_${cleanId}`);
+    const cleanId2 = trimmed.startsWith("c_c_") ? trimmed.slice(2) : trimmed;
+    keys.add(cleanId2);
+    keys.add(cleanId2.startsWith("c_") ? cleanId2.slice(2) : `c_${cleanId2}`);
   }
   function deriveRouteDraftKeys(pathname) {
     const out = /* @__PURE__ */ new Set();
@@ -11728,7 +11990,26 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
           const existingWf = subagentWorkflowByConv.get(unsettledKeyOf(route.conversationId));
           sawSubagentsInTurn = subagentsRunning || Boolean(existingWf?.awaitingSynthesis);
           subagentLaunchResp = subagentsRunning ? qa(SEL.modelResponse).pop() ?? null : existingWf?.launchRespEl?.isConnected ? existingWf.launchRespEl : null;
-          let preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : void 0;
+          const nowGuard = Date.now();
+          const tailRespForStart = qa(SEL.modelResponse).pop() ?? null;
+          const tailSnapForStart = tailRespForStart ? readIslandElementTurnSnapshot(tailRespForStart) : null;
+          const isStaleAgainstSendOrTurn = (ts) => {
+            if (nowGuard - ts > 60 * 6e4 || ts > nowGuard + 5e3) return true;
+            if (sentAt > 0 && (nowGuard - sentAt <= 6e3 || ts < sentAt - 2e3)) return true;
+            if (typeof tailSnapForStart?.timestampMs === "number" && tailSnapForStart.timestampMs - ts > 1e4) {
+              return true;
+            }
+            return false;
+          };
+          let preservedStart;
+          const rawConvStart = route.conversationId ? startedAtByConv.get(route.conversationId) : void 0;
+          if (rawConvStart !== void 0) {
+            if (!isStaleAgainstSendOrTurn(rawConvStart)) {
+              preservedStart = rawConvStart;
+            } else if (route.conversationId) {
+              startedAtByConv.delete(route.conversationId);
+            }
+          }
           const uKey = unsettledKeyOf(route.conversationId);
           if (preservedStart === void 0) {
             const unsettled = lastUnsettledFinishByConv.get(uKey);
@@ -11739,7 +12020,7 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
               const curModels = qa(SEL.modelResponse);
               const curLastResp = curModels[curModels.length - 1] ?? null;
               const sameLogicalUserTurn = curUsers.length <= unsettled.userCount && (curLastUser === unsettled.lastUserEl || !unsettled.lastUserEl?.isConnected && curModels.length <= unsettled.modelCount && (curLastResp === unsettled.lastRespEl || !unsettled.lastRespEl?.isConnected));
-              if (sentAt < unsettled.finishedAt && nowCheck - sentAt > 4e3 && nowCheck - unsettled.finishedAt <= 6e5 && nowCheck - unsettled.startedAt <= 60 * 6e4 && sameLogicalUserTurn) {
+              if (sentAt < unsettled.finishedAt && nowCheck - sentAt > 4e3 && nowCheck - unsettled.finishedAt <= 6e5 && nowCheck - unsettled.startedAt <= 60 * 6e4 && !isStaleAgainstSendOrTurn(unsettled.startedAt) && sameLogicalUserTurn) {
                 preservedStart = unsettled.startedAt;
               } else {
                 lastUnsettledFinishByConv.delete(uKey);
@@ -12269,7 +12550,8 @@ html[data-ggpp-post-send-blur="1"] .ql-editor {
         watchers.clear();
       });
       const responseId = (el) => {
-        const raw2 = q4("[data-model-response-turn-id]", el)?.getAttribute("data-model-response-turn-id") || el.getAttribute("data-model-response-turn-id") || q4(SEL.messageContent, el)?.id || q4("[id*='r_']", el)?.id || el.closest(".conversation-container[id]")?.id || el.closest(
+        const snap = readIslandElementTurnSnapshot(el);
+        const raw2 = el.getAttribute("data-response-id") || q4("[data-response-id]", el)?.getAttribute("data-response-id") || snap?.responseId || q4("[data-model-response-turn-id]", el)?.getAttribute("data-model-response-turn-id") || el.getAttribute("data-model-response-turn-id") || q4("[data-highlight-to-ask-turn-id]", el)?.getAttribute("data-highlight-to-ask-turn-id") || el.getAttribute("data-highlight-to-ask-turn-id") || el.getAttribute("data-turn-id") || el.getAttribute("data-vega-request-id") || el.getAttribute("data-vega-turn-key") || snap?.requestId || snap?.turnId || snap?.clientTurnId || q4(SEL.messageContent, el)?.id || q4("[id*='r_']", el)?.id || el.closest(".conversation-container[id]")?.id || el.closest(
           "[data-testid='latest-turn-exchange'][id], [data-test-id='latest-turn-exchange'][id], article[aria-label='Conversation'] > div > div[id], article > div > div[id]"
         )?.id || "";
         const cleaned = raw2.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "").trim();
@@ -39314,7 +39596,7 @@ button[data-testid="skip-thinking-button"],
     return fallbackZero;
   }
 
-  var MAX = 5e3;
+  var MAX_STORED_TIMESTAMPS = 5e3;
   var SESSION_RECENT_KEY = "ggpp:messageTimestamps:recent";
   var SESSION_RECENT_END_KEY = "ggpp:messageTimestamps:recentEnd";
   var SESSION_RECENT_MAX = 240;
@@ -39649,12 +39931,6 @@ button[data-testid="skip-thinking-button"],
     if (!hasPostLoadSend && now2 - routeLoadedAt < graceMs) return false;
     return hasPostLoadSend || isGenerating || hasRecentSendOrReply || pairedUserRecentlyStamped;
   }
-  function shouldClearInflightOnExistingStamp(existingTimestamp, inflightTimestamp, toleranceMs = 15e3) {
-    if (existingTimestamp === void 0 || !Number.isFinite(existingTimestamp) || existingTimestamp <= 0) {
-      return false;
-    }
-    return existingTimestamp >= inflightTimestamp - toleranceMs;
-  }
   function isSameOrAdoptedConversation(fromId, currentId) {
     return fromId === currentId || sameConversationId(fromId, currentId) || fromId === null && currentId !== null;
   }
@@ -39664,31 +39940,77 @@ button[data-testid="skip-thinking-button"],
       topPx: Math.max(0, Math.round(topMost - box.top - 17))
     };
   }
+
+  var MESSAGE_TIMESTAMPS_CSS = `
+      :is(user-query, [data-test-id="user-query"], [data-testid="user-query"], model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before {
+        content: attr(data-ggpp-ts); display: block; font: 400 11px/16px var(--ggpp-font);
+        font-variant-numeric: tabular-nums;
+        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #444746)); opacity: .8; margin-bottom: .125rem;
+      }
+      /* Prompts: reserve 18px top headroom inside the host so ::before never protrudes into a clipping ancestor. */
+      :is(user-query, [data-test-id="user-query"], [data-testid="user-query"])[data-ggpp-ts] { position: relative; padding-top: 18px !important; overflow: visible !important; }
+      :is(user-query, [data-test-id="user-query"], [data-testid="user-query"])[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, 0px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
+      :is(model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); white-space: nowrap; }
+      @media print { :is(user-query, [data-test-id="user-query"], [data-testid="user-query"], model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before { display: none; } }
+      ${immersiveTimestampHideCss()} { display: none !important; }
+    `;
+
   var messageTimestamps_default = definePlugin({
     id: "messageTimestamps",
     name: "MessageTimestamps",
-    description: "Show send and reply times for messages recorded while this is enabled.",
+    description: "Record and show local send & reply completion times on messages.",
     tags: ["Messages"],
     icon: I3.clock,
-    updated: "2026-12-14",
+    enabledByDefault: true,
+    liveSettings: true,
+    updated: "2026-12-26",
     dependencies: ["gemini"],
     settings: {
-      showDate: { type: "boolean", label: "Show date", description: "Show the full date for messages older than today.", default: true },
-      hideOwnMessages: { type: "boolean", label: "Hide on my messages", description: "Hide timestamps on your own messages.", default: false }
+      showDate: {
+        type: "boolean",
+        label: "Show date",
+        description: "Show the full date for messages older than today.",
+        default: true
+      },
+      hideOwnMessages: {
+        type: "boolean",
+        label: "Hide on my messages",
+        description: "Hide timestamps on your own messages.",
+        default: false
+      }
     },
     start(ctx) {
       const gemini = ctx.use("gemini");
+      ctx.css(MESSAGE_TIMESTAMPS_CSS);
       const stamps = {};
       const endStamps = {};
+      const pendingStamps = /* @__PURE__ */ new WeakMap();
+      const pendingEndStamps = /* @__PURE__ */ new WeakMap();
+      const coldLoadedEls = /* @__PURE__ */ new WeakSet();
+      const knownSidebarConvIds = /* @__PURE__ */ new Set();
+      const styleCache = /* @__PURE__ */ new WeakMap();
+      const anchorCache = /* @__PURE__ */ new WeakMap();
+      const cleanUserText = (el) => {
+        if (typeof el.cloneNode === "function") {
+          const clone3 = el.cloneNode(true);
+          if (gemini.SEL?.thoughts) {
+            clone3.querySelectorAll?.(gemini.SEL.thoughts).forEach((n2) => n2.remove?.());
+          }
+          return (clone3.textContent ?? "").trim();
+        }
+        return (gemini.messageText(el, "user") ?? "").trim();
+      };
+      const hasUserPromptContent = (el) => typeof gemini.hasUserPromptContent === "function" ? gemini.hasUserPromptContent(el) : elementHasUserPromptContent(el, cleanUserText(el));
+      const convBucket = (cid) => normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
       const hydrateSessionMap = (storageKey, target2) => {
         try {
-          const rawRecent = sessionStorage.getItem(storageKey);
-          if (rawRecent) {
-            const parsed = JSON.parse(rawRecent);
-            if (parsed && typeof parsed === "object") {
-              for (const [k4, v3] of Object.entries(parsed)) {
-                if (isValidTimestampStorageKey(k4) && typeof v3 === "number" && Number.isFinite(v3) && v3 > 0) target2[k4] = v3;
-              }
+          const raw2 = sessionStorage.getItem(storageKey);
+          if (!raw2) return;
+          const parsed = JSON.parse(raw2);
+          if (!parsed || typeof parsed !== "object") return;
+          for (const [k4, v3] of Object.entries(parsed)) {
+            if (isValidTimestampStorageKey(k4) && typeof v3 === "number" && Number.isFinite(v3) && v3 > 0) {
+              target2[k4] = v3;
             }
           }
         } catch {
@@ -39706,52 +40028,55 @@ button[data-testid="skip-thinking-button"],
         try {
           const entries2 = Object.entries(source).filter(([, v3]) => Number.isFinite(v3) && v3 > 0);
           entries2.sort((a3, b3) => b3[1] - a3[1]);
-          const recentObj = {};
-          for (const [k4, v3] of entries2.slice(0, SESSION_RECENT_MAX)) recentObj[k4] = v3;
-          sessionStorage.setItem(storageKey, JSON.stringify(recentObj));
+          const out = {};
+          for (const [k4, v3] of entries2.slice(0, SESSION_RECENT_MAX)) out[k4] = v3;
+          sessionStorage.setItem(storageKey, JSON.stringify(out));
         } catch {
         }
-      };
-      const writeSessionRecent = () => {
-        writeSessionMap(SESSION_RECENT_KEY, stamps);
-        writeSessionMap(SESSION_RECENT_END_KEY, endStamps);
       };
       let saveTimer;
       let saveDirty = false;
       let endSaveDirty = false;
       let idbHydrated = false;
-      let lastSavedSnapshot = null;
-      let lastSavedEndSnapshot = null;
+      let layoutEpoch = 1;
+      let userScrolledSinceRoute = false;
+      let routeLoadedAt = Date.now();
+      let lastSendAt = 0;
+      let lastSendIn = null;
+      let activeReplyStart = 0;
+      let activeReplyIn = null;
+      let activeReplyTargetEl = null;
+      let pendingEndTimer;
+      let relabelScheduled = false;
+      let lastSettledSnap = "";
+      let lastSettledEls = [];
+      let lastSettledModelCount = -1;
       const pruneMap = (map) => {
         const keys = Object.keys(map);
-        if (keys.length > MAX) {
-          keys.sort((a3, b3) => map[a3] - map[b3]).slice(0, keys.length - MAX).forEach((k4) => delete map[k4]);
+        if (keys.length > MAX_STORED_TIMESTAMPS) {
+          keys.sort((a3, b3) => map[a3] - map[b3]).slice(0, keys.length - MAX_STORED_TIMESTAMPS).forEach((k4) => delete map[k4]);
         }
       };
       const flushSave = () => {
         if (!saveDirty && !endSaveDirty) return;
         clearTimeout(saveTimer);
         saveTimer = void 0;
-        writeSessionRecent();
+        writeSessionMap(SESSION_RECENT_KEY, stamps);
+        writeSessionMap(SESSION_RECENT_END_KEY, endStamps);
         if (!idbHydrated) return;
         if (saveDirty) {
           saveDirty = false;
           pruneMap(stamps);
-          const snapshot = { ...stamps };
-          lastSavedSnapshot = snapshot;
-          void ctx.data.set("stamps", snapshot);
+          void ctx.data?.set?.("stamps", { ...stamps });
         }
         if (endSaveDirty) {
           endSaveDirty = false;
           pruneMap(endStamps);
-          const endSnapshot = { ...endStamps };
-          lastSavedEndSnapshot = endSnapshot;
-          void ctx.data.set("endStamps", endSnapshot);
+          void ctx.data?.set?.("endStamps", { ...endStamps });
         }
       };
       const save2 = () => {
         saveDirty = true;
-        if (activeBatch) activeBatch.mutatedStamps = true;
         writeSessionMap(SESSION_RECENT_KEY, stamps);
         clearTimeout(saveTimer);
         saveTimer = setTimeout(flushSave, 120);
@@ -39762,20 +40087,39 @@ button[data-testid="skip-thinking-button"],
         clearTimeout(saveTimer);
         saveTimer = setTimeout(flushSave, 120);
       };
+      const refreshKnownSidebarIds = () => {
+        try {
+          if (!gemini.SEL?.conversationRow) return;
+          for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) {
+            knownSidebarConvIds.add(id);
+          }
+        } catch {
+        }
+      };
+      refreshKnownSidebarIds();
+      const rawMessages = () => gemini.messages({ includeSynthetic: true });
+      const markCurrentDomAsColdLoaded = () => {
+        try {
+          for (const m3 of rawMessages()) {
+            const snap = readIslandElementTurnSnapshot(m3.el);
+            if (!snap?.isActivelyStreaming) {
+              coldLoadedEls.add(m3.el);
+            }
+          }
+        } catch {
+        }
+      };
+      markCurrentDomAsColdLoaded();
       void Promise.all([
-        Promise.resolve(ctx.data.get("stamps", {})),
-        Promise.resolve(ctx.data.get("endStamps", {}))
+        Promise.resolve(ctx.data?.get?.("stamps", {}) ?? {}),
+        Promise.resolve(ctx.data?.get?.("endStamps", {}) ?? {})
       ]).then(([loaded, loadedEnd]) => {
         const sanitized = sanitizePersistedTimestampMaps(loaded, loadedEnd);
         for (const [k4, v3] of Object.entries(sanitized.stamps)) {
-          if (stamps[k4] === void 0) {
-            stamps[k4] = v3;
-          }
+          if (stamps[k4] === void 0) stamps[k4] = v3;
         }
         for (const [k4, v3] of Object.entries(sanitized.endStamps)) {
-          if (endStamps[k4] === void 0) {
-            endStamps[k4] = v3;
-          }
+          if (endStamps[k4] === void 0) endStamps[k4] = v3;
         }
         let purgedAfterMerge = false;
         for (const [k4, end] of Object.entries(endStamps)) {
@@ -39796,641 +40140,278 @@ button[data-testid="skip-thinking-button"],
       });
       ctx.on("data:changed", ({ key: k4, value }) => {
         if (!value || typeof value !== "object") return;
-        if (k4 === "messageTimestamps:stamps" && value !== lastSavedSnapshot) {
-          let changed = false;
-          for (const [sk, sv] of Object.entries(value)) {
-            if (stamps[sk] === void 0 && isValidTimestampStorageKey(sk) && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
-              stamps[sk] = sv;
-              changed = true;
-            }
-          }
-          if (changed) relabel();
-        } else if (k4 === "messageTimestamps:endStamps" && value !== lastSavedEndSnapshot) {
-          let changed = false;
-          for (const [sk, sv] of Object.entries(value)) {
-            if (endStamps[sk] === void 0 && isValidTimestampStorageKey(sk) && typeof sv === "number" && Number.isFinite(sv) && sv > 0) {
-              const start = stamps[sk];
-              if (start !== void 0 && (sv - start > MAX_RESPONSE_DURATION_MS || sv < start - 5e3)) continue;
-              endStamps[sk] = sv;
-              changed = true;
-            }
-          }
-          if (changed) relabel();
+        if (k4 === "stamps") {
+          const s3 = sanitizePersistedTimestampMaps(value, {});
+          for (const [sk, sv] of Object.entries(s3.stamps)) stamps[sk] = sv;
+          relabel();
+        } else if (k4 === "endStamps") {
+          const s3 = sanitizePersistedTimestampMaps({}, value);
+          for (const [ek, ev] of Object.entries(s3.endStamps)) endStamps[ek] = ev;
+          relabel();
         }
       });
-      const onVisHide = () => {
-        if (document.visibilityState === "hidden") flushSave();
-      };
-      window.addEventListener("beforeunload", flushSave, { signal: ctx.signal });
-      window.addEventListener("pagehide", flushSave, { signal: ctx.signal });
-      document.addEventListener("visibilitychange", onVisHide, { signal: ctx.signal });
-      ctx.css(`
-      :is(user-query, [data-test-id="user-query"], [data-testid="user-query"], model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before {
-        content: attr(data-ggpp-ts); display: block; font: 400 11px/16px var(--ggpp-font);
-        font-variant-numeric: tabular-nums;
-        color: var(--gem-sys-color--on-surface-variant, var(--ggpp-fg-2, #444746)); opacity: .8; margin-bottom: .125rem;
-      }
-      /* Prompts: reserve 18px top headroom inside the host so ::before never protrudes into a clipping ancestor. */
-      :is(user-query, [data-test-id="user-query"], [data-testid="user-query"])[data-ggpp-ts] { position: relative; padding-top: 18px !important; overflow: visible !important; }
-      :is(user-query, [data-test-id="user-query"], [data-testid="user-query"])[data-ggpp-ts]::before { position: absolute; right: var(--ggpp-ts-end, 0px); top: var(--ggpp-ts-top, 0px); margin: 0; white-space: nowrap; z-index: 2; pointer-events: none; }
-      :is(model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before { padding-inline-start: var(--ggpp-ts-start, 0px); white-space: nowrap; }
-      @media print { :is(user-query, [data-test-id="user-query"], [data-testid="user-query"], model-response, [data-test-id="model-response"], [data-testid="model-response"])[data-ggpp-ts]::before { display: none; } }
-      ${immersiveTimestampHideCss()} { display: none !important; }
-    `);
-      const pendingStamps = /* @__PURE__ */ new WeakMap();
-      const pendingEndStamps = /* @__PURE__ */ new WeakMap();
-      const seenGeneratingModels = /* @__PURE__ */ new WeakSet();
-      const extractResponseId = (respEl) => {
-        if (!respEl) return null;
-        const normalizeCandidate = (raw2) => {
-          if (!raw2) return null;
-          const hex = normalizeTurnOrResponseHex(raw2);
-          if (hex) return `r_${hex}`;
-          const cleaned = String(raw2).trim().replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
-          return isStableDomId(cleaned) ? cleaned : null;
-        };
-        const direct = normalizeCandidate(gemini.responseId(respEl));
-        if (direct) return direct;
-        for (const attr of ["data-model-response-turn-id", "data-response-id", "data-message-id", "data-turn-id"]) {
-          const hit = normalizeCandidate(respEl.getAttribute(attr));
-          if (hit) return hit;
-        }
-        const turnAttrEl = respEl.querySelector("[data-model-response-turn-id]");
-        const turnAttrHit = normalizeCandidate(turnAttrEl?.getAttribute("data-model-response-turn-id"));
-        if (turnAttrHit) return turnAttrHit;
-        const dataIdEl = respEl.querySelector("[data-response-id], [data-message-id]");
-        const dataIdHit = normalizeCandidate(
-          dataIdEl?.getAttribute("data-response-id") || dataIdEl?.getAttribute("data-message-id")
-        );
-        if (dataIdHit) return dataIdHit;
-        const mcEl = respEl.querySelector(
-          "message-content[id], [id^='message-content-id-'], [id^='model-response-message-content']"
-        );
-        const mcHit = normalizeCandidate(mcEl?.id);
-        if (mcHit) return mcHit;
-        if (typeof respEl.querySelectorAll === "function") {
-          for (const rEl of respEl.querySelectorAll("[id*='r_']")) {
-            const rHex = normalizeTurnOrResponseHex(rEl.id);
-            if (rHex) return `r_${rHex}`;
-          }
-        } else {
-          const rEl = respEl.querySelector("[id*='r_']");
-          const rHex = normalizeTurnOrResponseHex(rEl?.id);
-          if (rHex) return `r_${rHex}`;
-        }
-        const directHit = normalizeCandidate(respEl.id);
-        if (directHit) return directHit;
-        try {
-          const host2 = respEl.wrappedJSObject ?? respEl;
-          for (const k4 of Object.keys(host2)) {
-            if (!k4.startsWith("__reactFiber$") && !k4.startsWith("__reactInternalInstance$")) continue;
-            let cur = host2[k4];
-            let d3 = 0;
-            while (cur && d3 < 20) {
-              const mp = cur.memoizedProps;
-              if (mp && typeof mp === "object") {
-                const fiberHit = normalizeCandidate(mp.turnIdOverride) ?? normalizeCandidate(mp.turnRef?.currentTurnIdentifiers?.requestId) ?? normalizeCandidate(mp.turn?.identity?.requestId) ?? normalizeCandidate(mp.turn?.identity?.responseId);
-                if (fiberHit) return fiberHit;
-              }
-              cur = cur.return;
-              d3++;
-            }
-            break;
-          }
-        } catch {
-        }
-        return null;
-      };
-      const tsFiberEnvCache = /* @__PURE__ */ new WeakMap();
-      const extractIslandFiberTurnTimestamp = (targetEl) => {
-        try {
-          const host2 = targetEl.wrappedJSObject ?? targetEl;
-          let fiber = null;
-          for (const k4 of Object.keys(host2)) {
-            if (k4.startsWith("__reactFiber$") || k4.startsWith("__reactInternalInstance$")) {
-              fiber = host2[k4];
-              break;
-            }
-          }
-          if (!fiber) return void 0;
-          let cur = fiber;
-          let d3 = 0;
-          let turnRefId = "";
-          let relayEnv = null;
-          const visited = [];
-          while (cur && d3 < 400) {
-            if (typeof cur === "object") {
-              visited.push(cur);
-              if (!relayEnv && tsFiberEnvCache.has(cur)) relayEnv = tsFiberEnvCache.get(cur);
-            }
-            const mp = cur.memoizedProps;
-            if (mp && typeof mp === "object") {
-              const rawIso = typeof mp.turnRef?.timestamp === "string" && mp.turnRef.timestamp || typeof mp.turn?.timestamp === "string" && mp.turn.timestamp || "";
-              if (rawIso) {
-                const parsed = Date.parse(rawIso);
-                if (Number.isFinite(parsed) && parsed > 0) return parsed;
-              }
-              if (typeof mp.value?.timestampMs === "number" && Number.isFinite(mp.value.timestampMs) && mp.value.timestampMs > 0) {
-                return mp.value.timestampMs;
-              }
-              if (!turnRefId && typeof mp.turnRef?.__id === "string") {
-                turnRefId = mp.turnRef.__id;
-              }
-              if (!relayEnv) {
-                const candidates2 = [
-                  mp.queryRef?.environment,
-                  mp.initialQueryRef?.environment,
-                  mp.environment,
-                  mp.relayEnvironment,
-                  mp.value?.environment,
-                  mp.value
-                ];
-                for (const c3 of candidates2) {
-                  if (c3 && typeof c3 === "object" && typeof c3.getStore === "function") {
-                    relayEnv = c3;
-                    break;
-                  }
-                }
-              }
-            }
-            if (turnRefId && relayEnv) break;
-            cur = cur.return;
-            d3++;
-          }
-          if (relayEnv) {
-            for (const f3 of visited) tsFiberEnvCache.set(f3, relayEnv);
-          }
-          if (relayEnv && turnRefId) {
-            const rec = relayEnv.getStore?.()?.getSource?.()?.get?.(turnRefId);
-            if (rec && typeof rec.timestamp === "string") {
-              const parsed = Date.parse(rec.timestamp);
-              if (Number.isFinite(parsed) && parsed > 0) return parsed;
-            }
-          }
-        } catch {
-        }
-        return void 0;
-      };
-      let activeBatch = null;
-      const anchorCache = /* @__PURE__ */ new WeakMap();
-      let layoutEpoch = 0;
       const setStyleVar = (el, prop, val) => {
-        if (el.style.getPropertyValue?.(prop) !== val) {
-          el.style.setProperty(prop, val);
+        let rec = styleCache.get(el);
+        if (!rec) {
+          rec = {};
+          styleCache.set(el, rec);
         }
+        if (rec[prop] === val) return;
+        rec[prop] = val;
+        el.style?.setProperty?.(prop, val);
       };
       const removeStyleVar = (el, prop) => {
-        if (typeof el.style.getPropertyValue !== "function" || el.style.getPropertyValue(prop)) {
-          el.style.removeProperty(prop);
-        }
+        const rec = styleCache.get(el);
+        if (rec) delete rec[prop];
+        el.style?.removeProperty?.(prop);
       };
-      const indexOfMsg = (el, msgs) => {
-        if (activeBatch && activeBatch.msgs === msgs) {
-          return activeBatch.msgIndex.get(el) ?? -1;
+      const collectElementStableIds = (el, isUser) => {
+        const snap = readIslandElementTurnSnapshot(el);
+        const serverIds = [];
+        const clientIds = [];
+        const push = (arr, raw2) => {
+          if (!raw2) return;
+          const cleaned = raw2.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/i, "").trim();
+          if (cleaned && isStableDomId(cleaned) && !arr.includes(cleaned)) arr.push(cleaned);
+        };
+        if (!isUser) {
+          push(serverIds, snap?.responseId);
+          push(serverIds, el.getAttribute?.("data-response-id"));
+          push(serverIds, el.querySelector?.("[data-response-id]")?.getAttribute?.("data-response-id"));
+          push(serverIds, gemini.responseId?.(el) ?? null);
         }
-        return msgs.findIndex((m3) => m3.el === el);
+        push(serverIds, snap?.turnId);
+        push(
+          serverIds,
+          el.getAttribute?.("data-highlight-to-ask-turn-id") ?? el.querySelector?.("[data-highlight-to-ask-turn-id]")?.getAttribute?.("data-highlight-to-ask-turn-id")
+        );
+        push(serverIds, el.getAttribute?.("data-turn-id"));
+        push(serverIds, snap?.requestId);
+        push(
+          serverIds,
+          el.getAttribute?.("data-model-response-turn-id") ?? el.querySelector?.("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id")
+        );
+        push(serverIds, el.id || el.getAttribute?.("id"));
+        if (gemini.SEL?.conversationTurn) {
+          const turnEl = el.closest?.(gemini.SEL.conversationTurn);
+          push(serverIds, turnEl?.id || turnEl?.getAttribute?.("id"));
+        }
+        if (snap?.clientTurnId && !serverIds.includes(snap.clientTurnId)) {
+          push(clientIds, snap.clientTurnId);
+        }
+        return { serverIds, clientIds };
       };
-      const getRawUserText = (userEl) => {
-        if (activeBatch) {
-          const cached = activeBatch.rawUserText.get(userEl);
-          if (cached !== void 0) return cached;
-          const text = gemini.messageText(userEl, "user");
-          activeBatch.rawUserText.set(userEl, text);
-          return text;
-        }
-        return gemini.messageText(userEl, "user");
-      };
-      const extractCleanUserText = (userEl) => {
-        if (activeBatch) {
-          const cached = activeBatch.cleanUserText.get(userEl);
-          if (cached !== void 0) return cached;
-        }
-        const msgText = getRawUserText(userEl);
-        const norm3 = normalizePromptTextForHash(msgText);
-        if (norm3) {
-          activeBatch?.cleanUserText.set(userEl, norm3);
-          return norm3;
-        }
-        if (typeof userEl.cloneNode === "function") {
-          const clone3 = userEl.cloneNode(true);
-          clone3.querySelectorAll?.(
-            ".cdk-visually-hidden, .sr-only, .visually-hidden, message-actions, .luminous-actions-container, .query-content-actions, [data-testid='user-turn-actions'], [data-testid='user-submitted-quotes'], button, svg, mat-icon, gem-icon, script, style, [class*='ggpp-'], [id^='ggpp-']"
-          ).forEach((n2) => n2.remove());
-          const fallback = normalizePromptTextForHash(clone3.textContent ?? "");
-          if (fallback) {
-            activeBatch?.cleanUserText.set(userEl, fallback);
-            return fallback;
-          }
-        }
-        activeBatch?.cleanUserText.set(userEl, "");
-        return "";
-      };
-      const hasUserPromptContent = (userEl) => {
-        if (activeBatch) {
-          const cached = activeBatch.hasUserContent.get(userEl);
-          if (cached !== void 0) return cached;
-          const res = elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
-          activeBatch.hasUserContent.set(userEl, res);
-          return res;
-        }
-        return elementHasUserPromptContent(userEl, extractCleanUserText(userEl));
-      };
-      const getNormalizedModelText = (modelEl) => {
-        if (activeBatch) {
-          const cached = activeBatch.modelText.get(modelEl);
-          if (cached !== void 0) return cached;
-          const text = normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
-          activeBatch.modelText.set(modelEl, text);
-          return text;
-        }
-        return normalizePromptTextForHash(gemini.messageText(modelEl, "model")).slice(0, 240);
-      };
-      const rawMessages = () => gemini.messages({ includeSynthetic: true });
-      const pairedModelResponse = (userEl, msgs = rawMessages()) => {
-        const turnEl = userEl.closest(gemini.SEL.conversationTurn);
-        const idx = indexOfMsg(userEl, msgs);
-        if (idx >= 0 && msgs[idx + 1]?.role === "model") {
-          const nextEl = msgs[idx + 1].el;
-          if (!turnEl || turnEl.contains(nextEl)) return nextEl;
-        }
-        const inTurn = turnEl?.querySelector(gemini.SEL.modelResponse);
-        if (inTurn) return inTurn;
-        if (idx >= 0 && msgs[idx + 1]?.role === "model") return msgs[idx + 1].el;
-        return null;
-      };
-      const pairedUserQuery = (modelEl, msgs = rawMessages()) => {
-        const turnEl = modelEl.closest(gemini.SEL.conversationTurn);
-        const turnContentUsers = turnEl ? [...turnEl.querySelectorAll(gemini.SEL.userQuery)].filter(hasUserPromptContent) : [];
-        const idx = indexOfMsg(modelEl, msgs);
-        if (idx >= 0) {
-          for (let i3 = idx - 1; i3 >= 0; i3--) {
-            if (msgs[i3].role === "user" && hasUserPromptContent(msgs[i3].el)) {
-              if (turnContentUsers.length && turnEl && !turnEl.contains(msgs[i3].el)) break;
-              return msgs[i3].el;
+      const resolveKey = (el, msgs = rawMessages(), explicitRole, userHasSet) => {
+        const cid = gemini.route().conversationId;
+        const bKey = convBucket(cid);
+        const isUser = explicitRole ? explicitRole === "user" : el.matches(gemini.SEL.userQuery);
+        const roleTag = isUser ? "u" : "m";
+        let subIndex = 0;
+        let ownerUserEl = null;
+        const earlierSiblingIds = /* @__PURE__ */ new Set();
+        if (!isUser) {
+          const group = resolveLogicalModelGroup(el, gemini);
+          subIndex = group.subIndex;
+          ownerUserEl = group.ownerUserEl;
+          if (subIndex > 0) {
+            for (let i3 = 0; i3 < subIndex && i3 < group.groupModels.length; i3++) {
+              const sib = collectElementStableIds(group.groupModels[i3], false);
+              for (const sid of sib.serverIds) earlierSiblingIds.add(sid);
+              for (const cid2 of sib.clientIds) earlierSiblingIds.add(cid2);
             }
           }
         }
-        if (turnContentUsers.length) return turnContentUsers[turnContentUsers.length - 1];
-        return null;
-      };
-      const computeUserFallbackBundle = (userEl, cid = activeBatch ? activeBatch.cid : gemini.route().conversationId) => {
-        if (activeBatch && cid === activeBatch.cid) {
-          const cached = activeBatch.userFallback.get(userEl);
-          if (cached) return cached;
-        }
-        const rawText = getRawUserText(userEl).slice(0, 240);
-        const cleanText = extractCleanUserText(userEl).slice(0, 240);
-        const variants = [...new Set([cleanText, rawText].filter(Boolean))];
-        const all = [];
-        const bases = [];
-        const newChatAlts = [];
-        const allUsers = activeBatch ? activeBatch.allUsers : gemini.qa(gemini.SEL.userQuery);
-        if (variants.length) {
-          for (const vText of variants) {
-            const isClean = vText === cleanText;
-            let occurrence = 0;
-            for (const other of allUsers) {
-              if (other === userEl) break;
-              const otherText = (isClean ? extractCleanUserText(other) : getRawUserText(other)).slice(0, 240);
-              if (otherText === vText) occurrence++;
-            }
-            const k4 = buildUserFallbackKey(cid, vText, occurrence);
-            const base = buildUserFallbackKey(cid, vText, 0);
-            if (k4 && !all.includes(k4)) all.push(k4);
-            if (base && !bases.includes(base)) bases.push(base);
-            if (cid) {
-              const nk = buildUserFallbackKey(null, vText, 0);
-              if (nk && !newChatAlts.includes(nk)) newChatAlts.push(nk);
-              const legacyNullKey = `null:u:${hashMessageText(vText.slice(0, 240))}`;
-              if (!newChatAlts.includes(legacyNullKey)) newChatAlts.push(legacyNullKey);
-            }
+        const subSuffix = !isUser && subIndex > 0 ? `#${subIndex}` : "";
+        const { serverIds, clientIds } = collectElementStableIds(el, isUser);
+        const permanentKeys = [];
+        const stableKeys = [];
+        const pushStable = (k4, permanent) => {
+          if (!isValidTimestampStorageKey(k4)) return;
+          if (permanent && !permanentKeys.includes(k4)) permanentKeys.push(k4);
+          if (!stableKeys.includes(k4)) stableKeys.push(k4);
+        };
+        for (const id of serverIds) {
+          const collides = !isUser && subIndex > 0 && earlierSiblingIds.has(id);
+          const sfx = collides ? subSuffix : "";
+          if (!isUser) {
+            pushStable(`${id}${sfx}`, true);
+            pushStable(`${id}:m${sfx}`, true);
+          } else {
+            pushStable(`${id}:u${sfx}`, true);
           }
-          const res2 = { primary: all[0] ?? null, all, bases, newChatAlts };
-          if (activeBatch && cid === activeBatch.cid) activeBatch.userFallback.set(userEl, res2);
-          return res2;
-        }
-        if (!hasUserPromptContent(userEl)) {
-          const empty = { primary: null, all: [], bases: [], newChatAlts: [] };
-          if (activeBatch && cid === activeBatch.cid) activeBatch.userFallback.set(userEl, empty);
-          return empty;
-        }
-        let mediaIdx = 0;
-        for (const other of allUsers) {
-          if (other === userEl) break;
-          if (!extractCleanUserText(other) && hasUserPromptContent(other)) mediaIdx++;
-        }
-        const mk = buildUserFallbackKey(cid, "[media]", mediaIdx);
-        const mBase = buildUserFallbackKey(cid, "[media]", 0);
-        if (mk) all.push(mk);
-        if (mBase) bases.push(mBase);
-        if (cid) {
-          const mnk = buildUserFallbackKey(null, "[media]", 0);
-          if (mnk) newChatAlts.push(mnk);
-        }
-        const res = { primary: mk, all, bases, newChatAlts };
-        if (activeBatch && cid === activeBatch.cid) activeBatch.userFallback.set(userEl, res);
-        return res;
-      };
-      const computeModelFallbackBundle = (modelEl, msgs = rawMessages(), cid = activeBatch ? activeBatch.cid : gemini.route().conversationId) => {
-        if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
-          const cached = activeBatch.modelFallback.get(modelEl);
-          if (cached) return cached;
-        }
-        const all = [];
-        const bases = [];
-        const newChatAlts = [];
-        const idx = indexOfMsg(modelEl, msgs);
-        if (idx >= 0) {
-          let subModelIndex = 0;
-          for (let i3 = idx - 1; i3 >= 0; i3--) {
-            if (msgs[i3].role === "model") {
-              subModelIndex++;
-              continue;
+          pushStable(`${bKey}:${roleTag}:id:${id}${sfx}`, true);
+          const hex = normalizeTurnOrResponseHex(id);
+          if (hex) {
+            pushStable(`${bKey}:${roleTag}:hex:${hex}${sfx}`, true);
+          }
+          if (!collides && subSuffix) {
+            if (!isUser) {
+              pushStable(`${id}${subSuffix}`, true);
+              pushStable(`${id}:m${subSuffix}`, true);
             }
-            if (msgs[i3].role === "user") {
-              const uBundle = computeUserFallbackBundle(msgs[i3].el, cid);
-              if (uBundle.all.length) {
-                for (const uk of uBundle.all) {
-                  const mk2 = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: uk, subModelIndex });
-                  if (mk2 && !all.includes(mk2)) all.push(mk2);
-                  if (subModelIndex === 0) {
-                    const m0 = buildModelFallbackKey({ conversationId: cid, pairedUserFallbackKey: uk, subModelIndex: 0 });
-                    if (m0 && !bases.includes(m0)) bases.push(m0);
-                  }
-                }
-                for (const unk of uBundle.newChatAlts) {
-                  const mnk = buildModelFallbackKey({ conversationId: null, pairedUserFallbackKey: unk, subModelIndex });
-                  if (mnk && !newChatAlts.includes(mnk)) newChatAlts.push(mnk);
-                }
-                const res2 = { primary: all[0] ?? null, all, bases, newChatAlts };
-                if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
-                  activeBatch.modelFallback.set(modelEl, res2);
-                }
-                return res2;
+            pushStable(`${bKey}:${roleTag}:id:${id}${subSuffix}`, true);
+          }
+        }
+        for (const cidTok of clientIds) {
+          const collides = !isUser && subIndex > 0 && earlierSiblingIds.has(cidTok);
+          const sfx = collides ? subSuffix : "";
+          if (!isUser) {
+            pushStable(`${cidTok}${sfx}`, false);
+            pushStable(`${cidTok}:m${sfx}`, false);
+          } else {
+            pushStable(`${cidTok}:u${sfx}`, false);
+          }
+          pushStable(`${bKey}:${roleTag}:id:${cidTok}${sfx}`, false);
+        }
+        const fallbackKeys = [];
+        const fallbackBases = [];
+        const newChatAltKeys = [];
+        const computeUserOcc = (targetUserEl) => {
+          const checkUser = (u3) => userHasSet ? userHasSet.has(u3) : hasUserPromptContent(u3);
+          const allUsers = msgs.filter((m3) => m3.role === "user" && checkUser(m3.el)).map((m3) => m3.el);
+          const uPos = allUsers.indexOf(targetUserEl);
+          const norm3 = normalizePromptTextForHash(gemini.messageText(targetUserEl, "user") ?? "");
+          let occ = 0;
+          for (let i3 = 0; i3 < uPos; i3++) {
+            if (normalizePromptTextForHash(gemini.messageText(allUsers[i3], "user") ?? "") === norm3) occ++;
+          }
+          return { norm: norm3, occ };
+        };
+        if (isUser) {
+          const { norm: norm3, occ } = computeUserOcc(el);
+          const primary = buildUserFallbackKey(bKey, norm3, occ);
+          const base = buildUserFallbackKey(bKey, norm3, 0);
+          if (primary) fallbackKeys.push(primary);
+          if (base) fallbackBases.push(base);
+          if (bKey !== NEW_CONV_BUCKET) {
+            const altPrimary = buildUserFallbackKey(NEW_CONV_BUCKET, norm3, occ);
+            const altBase = buildUserFallbackKey(NEW_CONV_BUCKET, norm3, 0);
+            if (altPrimary) newChatAltKeys.push(altPrimary);
+            if (altBase && altBase !== altPrimary) newChatAltKeys.push(altBase);
+          }
+        } else {
+          const ownerOccInfo = ownerUserEl ? computeUserOcc(ownerUserEl) : null;
+          const ownerFb = ownerOccInfo && ownerOccInfo.norm ? buildUserFallbackKey(bKey, ownerOccInfo.norm, ownerOccInfo.occ) : null;
+          const mText = normalizePromptTextForHash(gemini.messageText(el, "model") ?? "").slice(0, 240);
+          let modelOcc = 0;
+          if (mText) {
+            const allModels = msgs.filter((m3) => m3.role === "model").map((m3) => m3.el);
+            const mPos = allModels.indexOf(el);
+            for (let i3 = 0; i3 < mPos; i3++) {
+              if (normalizePromptTextForHash(gemini.messageText(allModels[i3], "model") ?? "").slice(0, 240) === mText) {
+                modelOcc++;
               }
             }
           }
-        }
-        const mText = getNormalizedModelText(modelEl);
-        if (!mText) {
-          const empty = { primary: null, all: [], bases: [], newChatAlts: [] };
-          if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
-            activeBatch.modelFallback.set(modelEl, empty);
+          const pairedModelFb = ownerFb ? buildModelFallbackKey({
+            conversationId: bKey,
+            pairedUserFallbackKey: ownerFb,
+            subModelIndex: subIndex,
+            modelText: mText
+          }) : null;
+          const textModelFb = mText ? buildModelFallbackKey({
+            conversationId: bKey,
+            subModelIndex: subIndex,
+            modelText: mText,
+            occurrence: modelOcc
+          }) : null;
+          const textBaseFb = mText ? buildModelFallbackKey({
+            conversationId: bKey,
+            subModelIndex: subIndex,
+            modelText: mText,
+            occurrence: 0
+          }) : null;
+          if (pairedModelFb) fallbackKeys.push(pairedModelFb);
+          if (textModelFb && !fallbackKeys.includes(textModelFb)) fallbackKeys.push(textModelFb);
+          if (textBaseFb) fallbackBases.push(textBaseFb);
+          if (bKey !== NEW_CONV_BUCKET) {
+            const newOwnerFb = ownerOccInfo && ownerOccInfo.norm ? buildUserFallbackKey(NEW_CONV_BUCKET, ownerOccInfo.norm, ownerOccInfo.occ) : null;
+            const altPaired = newOwnerFb ? buildModelFallbackKey({
+              conversationId: NEW_CONV_BUCKET,
+              pairedUserFallbackKey: newOwnerFb,
+              subModelIndex: subIndex,
+              modelText: mText
+            }) : null;
+            const altText = mText ? buildModelFallbackKey({
+              conversationId: NEW_CONV_BUCKET,
+              subModelIndex: subIndex,
+              modelText: mText,
+              occurrence: modelOcc
+            }) : null;
+            if (altPaired) newChatAltKeys.push(altPaired);
+            if (altText && !newChatAltKeys.includes(altText)) newChatAltKeys.push(altText);
           }
-          return empty;
         }
-        const allModels = activeBatch ? activeBatch.allModels ??= gemini.qa(gemini.SEL.modelResponse) : gemini.qa(gemini.SEL.modelResponse);
-        let occ = 0;
-        for (const other of allModels) {
-          if (other === modelEl) break;
-          if (getNormalizedModelText(other) === mText) occ++;
-        }
-        const mk = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: occ });
-        const mb = buildModelFallbackKey({ conversationId: cid, modelText: mText, occurrence: 0 });
-        if (mk) all.push(mk);
-        if (mb) bases.push(mb);
-        if (cid) {
-          const mnk = buildModelFallbackKey({ conversationId: null, modelText: mText, occurrence: 0 });
-          if (mnk) newChatAlts.push(mnk);
-        }
-        const res = { primary: mk, all, bases, newChatAlts };
-        if (activeBatch && activeBatch.msgs === msgs && cid === activeBatch.cid) {
-          activeBatch.modelFallback.set(modelEl, res);
-        }
-        return res;
-      };
-      const pushUnique = (arr, key) => {
-        if (key && !arr.includes(key)) arr.push(key);
-      };
-      const makeLazyStableKeyInfo = (stableKeys, computeFb) => {
-        let fbCache = null;
-        const getFb = () => fbCache ??= computeFb();
+        const isFallback = stableKeys.length === 0;
+        const key = stableKeys[0] ?? fallbackKeys[0] ?? "";
+        if (!key) return null;
         return {
-          key: stableKeys[0],
-          isFallback: false,
+          permanentKeys,
           stableKeys,
-          get fallbackKey() {
-            return getFb().primary;
-          },
-          get fallbackKeys() {
-            return getFb().all;
-          },
-          get fallbackBases() {
-            return getFb().bases;
-          },
-          get newChatAltKeys() {
-            return getFb().newChatAlts;
-          }
+          fallbackKeys,
+          fallbackBases,
+          newChatAltKeys,
+          key,
+          isFallback,
+          subIndex
         };
       };
-      const resolveKey = (el, msgs = rawMessages()) => {
-        if (activeBatch && activeBatch.msgs === msgs && activeBatch.resolvedKeys.has(el)) {
-          return activeBatch.resolvedKeys.get(el) ?? null;
-        }
-        const cacheAndReturn = (res) => {
-          if (activeBatch && activeBatch.msgs === msgs) {
-            activeBatch.resolvedKeys.set(el, res);
-          }
-          return res;
-        };
-        const turnEl = el.closest(gemini.SEL.conversationTurn);
-        const rawTurn = turnEl?.id || turnEl?.getAttribute("data-turn-id") || el.id || el.getAttribute("data-turn-id") || "";
-        const turn = isStableDomId(rawTurn) ? rawTurn.trim() : "";
-        const turnHex = normalizeTurnOrResponseHex(turn);
-        const stableKeys = [];
-        if (el.matches(gemini.SEL.modelResponse)) {
-          const inTurnModels = turnEl ? [...turnEl.querySelectorAll(gemini.SEL.modelResponse)] : [];
-          const inTurnIdx2 = Math.max(0, inTurnModels.indexOf(el));
-          const suffix2 = inTurnIdx2 > 0 ? `#${inTurnIdx2}` : "";
-          const respId2 = extractResponseId(el);
-          const respHex2 = normalizeTurnOrResponseHex(respId2);
-          const sharedRespId = !!respId2 && inTurnModels.length > 1 && (inTurnModels.some((other) => other !== el && extractResponseId(other) === respId2) || !!turn && (respId2 === turn || !!respHex2 && !!turnHex && respHex2 === turnHex));
-          const respSuffix = sharedRespId ? suffix2 : "";
-          if (respId2) {
-            pushUnique(stableKeys, `${respId2}${respSuffix}`);
-            if (respHex2) {
-              pushUnique(stableKeys, `r_${respHex2}${respSuffix}`);
-              pushUnique(stableKeys, `${respHex2}:m${respSuffix}`);
-            }
-          }
-          if (turn) {
-            pushUnique(stableKeys, `${turn}:m${suffix2}`);
-            if (turnHex) {
-              pushUnique(stableKeys, `${turnHex}:m${suffix2}`);
-              if (inTurnIdx2 === 0) pushUnique(stableKeys, `r_${turnHex}`);
-              else pushUnique(stableKeys, `r_${turnHex}#${inTurnIdx2}`);
-            }
-          }
-          if (stableKeys.length) {
-            return cacheAndReturn(makeLazyStableKeyInfo(stableKeys, () => computeModelFallbackBundle(el, msgs)));
-          }
-          const fb2 = computeModelFallbackBundle(el, msgs);
-          return cacheAndReturn(
-            fb2.primary ? {
-              key: fb2.primary,
-              isFallback: true,
-              stableKeys: [],
-              fallbackKey: fb2.primary,
-              fallbackKeys: fb2.all,
-              fallbackBases: fb2.bases,
-              newChatAltKeys: fb2.newChatAlts
-            } : null
-          );
-        }
-        const inTurnUsers = turnEl ? [...turnEl.querySelectorAll(gemini.SEL.userQuery)].filter(hasUserPromptContent) : [];
-        const inTurnIdx = Math.max(0, inTurnUsers.indexOf(el));
-        const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
-        if (turn) {
-          pushUnique(stableKeys, `${turn}:u${suffix}`);
-          if (turnHex) {
-            pushUnique(stableKeys, `${turnHex}:u${suffix}`);
-            pushUnique(stableKeys, `r_${turnHex}:u${suffix}`);
-          }
-        }
-        const respId = extractResponseId(pairedModelResponse(el, msgs));
-        const respHex = normalizeTurnOrResponseHex(respId);
-        if (respId) {
-          pushUnique(stableKeys, `${respId}:u${suffix}`);
-          if (respHex) {
-            pushUnique(stableKeys, `r_${respHex}:u${suffix}`);
-            pushUnique(stableKeys, `${respHex}:u${suffix}`);
-          }
-        }
-        if (stableKeys.length) {
-          return cacheAndReturn(makeLazyStableKeyInfo(stableKeys, () => computeUserFallbackBundle(el)));
-        }
-        const fb = computeUserFallbackBundle(el);
-        return cacheAndReturn(
-          fb.primary ? {
-            key: fb.primary,
-            isFallback: true,
-            stableKeys: [],
-            fallbackKey: fb.primary,
-            fallbackKeys: fb.all,
-            fallbackBases: fb.bases,
-            newChatAltKeys: fb.newChatAlts
-          } : null
+      const isModelFinalized = (el) => {
+        const snap = readIslandElementTurnSnapshot(el);
+        if (snap?.isTerminal) return true;
+        if (snap?.isActivelyStreaming) return false;
+        return responseHasFinalChrome(
+          el,
+          gemini.SEL?.responseActions ?? "message-actions",
+          gemini.SEL?.error ?? ".error-message",
+          gemini.SEL?.conversationTurn
         );
       };
-      const lookupStable = (info) => {
-        let found;
+      const isTailModelActivelyGenerating = (el, msgs) => {
+        const snap = readIslandElementTurnSnapshot(el);
+        if (snap?.isTerminal) return false;
+        if (snap?.isActivelyStreaming) return true;
+        const models = msgs.filter((m3) => m3.role === "model");
+        const tailModel = models[models.length - 1]?.el ?? null;
+        if (el !== tailModel) return false;
+        if (typeof gemini.isReplyStreaming === "function" && gemini.isReplyStreaming()) {
+          return !isModelFinalized(el);
+        }
+        if (!gemini.isGenerating()) return false;
+        return !isModelFinalized(el);
+      };
+      const persistStartToInfo = (info, val) => {
+        let dirty2 = false;
         for (const k4 of info.stableKeys) {
-          if (stamps[k4] !== void 0) {
-            found = stamps[k4];
-            break;
+          if (stamps[k4] !== val) {
+            stamps[k4] = val;
+            dirty2 = true;
           }
         }
-        if (found !== void 0) {
-          let dirty2 = false;
-          for (const k4 of info.stableKeys) {
-            if (stamps[k4] === void 0) {
-              stamps[k4] = found;
-              dirty2 = true;
-            }
-          }
-          if (dirty2) save2();
+        if (persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, val)) {
+          dirty2 = true;
         }
-        return found;
+        if (dirty2) save2();
       };
-      const lookupStableEnd = (info) => {
-        let found;
+      const persistEndToInfo = (info, val) => {
+        let dirty2 = false;
         for (const k4 of info.stableKeys) {
-          if (endStamps[k4] !== void 0) {
-            found = endStamps[k4];
-            break;
+          if (endStamps[k4] === void 0 || val > endStamps[k4]) {
+            endStamps[k4] = val;
+            dirty2 = true;
           }
         }
-        if (found !== void 0) {
-          let dirty2 = false;
-          for (const k4 of info.stableKeys) {
-            if (endStamps[k4] === void 0) {
-              endStamps[k4] = found;
-              dirty2 = true;
-            }
-          }
-          if (dirty2) saveEnd();
+        if (info.isFallback && info.key && (endStamps[info.key] === void 0 || val > endStamps[info.key])) {
+          endStamps[info.key] = val;
+          dirty2 = true;
         }
-        return found;
+        if (dirty2) saveEnd();
       };
-      const hasValidStamp = (el, msgs = rawMessages()) => pendingStamps.has(el) || verifiedStampOf(el, msgs) !== void 0;
-      const hasExistingEndStamp = (el, msgs = rawMessages()) => {
-        if (pendingEndStamps.has(el)) return true;
-        const info = resolveKey(el, msgs);
-        if (!info) return false;
-        const modelStart = pendingStamps.get(el) ?? verifiedStampOf(el, msgs);
-        const isConsistentEnd = (val) => val !== void 0 && (modelStart === void 0 || val >= modelStart - 5e3);
-        if (!info.isFallback && isConsistentEnd(lookupStableEnd(info))) return true;
-        for (const k4 of info.fallbackKeys) {
-          if (isConsistentEnd(endStamps[k4])) return true;
-        }
-        return false;
-      };
-      const stableStampOf = (el, msgs) => {
-        const pending = pendingStamps.get(el);
-        if (pending) return pending;
-        const info = resolveKey(el, msgs);
-        if (!info || info.isFallback) return void 0;
-        return lookupStable(info);
-      };
-      const verifiedStampOf = (el, msgs) => {
-        const pending = pendingStamps.get(el);
-        if (pending) return pending;
-        const info = resolveKey(el, msgs);
-        if (!info) return void 0;
-        const idx = indexOfMsg(el, msgs);
-        const { prevT, nextT } = neighborStableTimestamps(idx, msgs);
-        if (!info.isFallback) {
-          const stable = lookupStable(info);
-          if (stable !== void 0) {
-            const violatesPrev = prevT !== void 0 && stable < prevT - 6e4;
-            const violatesNext = nextT !== void 0 && stable > nextT + 2 * 6e4;
-            if (!violatesPrev && !violatesNext) return stable;
-            return void 0;
-          }
-        }
-        const fb = resolveConsistentFallbackFromStamps({
-          stamps,
-          primaryKeys: info.fallbackKeys,
-          baseKeys: info.fallbackBases,
-          newChatAltKeys: idx >= 0 && idx <= 2 ? info.newChatAltKeys : [],
-          prevTimestamp: prevT,
-          nextTimestamp: nextT
-        });
-        return fb?.timestamp;
-      };
-      const anyRecentStampOf = (el, msgs, now2, maxAgeMs = INFLIGHT_MAX_AGE_MS) => {
-        const verified = verifiedStampOf(el, msgs);
-        if (verified !== void 0 && now2 >= verified - 5e3 && now2 - verified <= maxAgeMs) {
-          return verified;
-        }
-        const info = resolveKey(el, msgs);
-        if (!info) return void 0;
-        const candidate = lookupStable(info) ?? stamps[info.key] ?? info.fallbackKeys.map((k4) => stamps[k4]).find((v3) => v3 !== void 0);
-        if (candidate !== void 0 && now2 >= candidate - 5e3 && now2 - candidate <= maxAgeMs) {
-          return candidate;
-        }
-        return void 0;
-      };
-      const fmt = (t3) => formatMessageTimestamp(t3, { showDate: !!ctx.settings.showDate });
-      const fmtRange = (start, end, inProgress) => formatMessageTimestampRange(start, end, { showDate: !!ctx.settings.showDate, inProgress });
-      const isModelInProgress = (el, msgs) => {
-        const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
-        const elIdx = indexOfMsg(el, msgs);
-        if (elIdx < 0 || elIdx < lastUserIdx) return false;
-        for (let i3 = elIdx + 1; i3 < msgs.length; i3++) {
-          if (msgs[i3].role === "model") return false;
-        }
-        if (gemini.isGenerating()) return true;
-        const turnStatus = (el.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-        return turnStatus === "pending" || turnStatus === "streaming";
-      };
-      const purgePrematureEndForElement = (el, msgs) => {
+      const purgePrematureEndForElement = (el, msgs = rawMessages()) => {
         if (!el) return;
         pendingEndStamps.delete(el);
-        if (el.dataset?.ggppDurationMs) {
-          delete el.dataset.ggppDurationMs;
-        }
-        const info = resolveKey(el, msgs ?? rawMessages());
+        if (el.dataset?.ggppDurationMs) delete el.dataset.ggppDurationMs;
+        const info = resolveKey(el, msgs, "model");
         if (!info) return;
         let dirty2 = false;
         for (const k4 of [...info.stableKeys, info.key, ...info.fallbackKeys]) {
@@ -40441,75 +40422,34 @@ button[data-testid="skip-thinking-button"],
         }
         if (dirty2) saveEnd();
       };
-      function neighborStableTimestamps(idx, msgs) {
-        let prevT;
-        let nextT;
-        if (idx >= 0) {
-          for (let i3 = idx - 1; i3 >= 0; i3--) {
-            if (msgs[i3].role === "user" && !hasUserPromptContent(msgs[i3].el)) continue;
-            prevT = stableStampOf(msgs[i3].el, msgs);
-            if (prevT !== void 0) break;
-          }
-          for (let i3 = idx + 1; i3 < msgs.length; i3++) {
-            if (msgs[i3].role === "user" && !hasUserPromptContent(msgs[i3].el)) continue;
-            nextT = stableStampOf(msgs[i3].el, msgs);
-            if (nextT !== void 0) break;
-          }
-        }
-        return { prevT, nextT };
-      }
-      function resolveLogicalTurnEvidence(userIdx, msgs, prevT, nextT) {
-        let firstModelT;
-        let ghostUserT;
-        for (let i3 = userIdx + 1; i3 < msgs.length; i3++) {
-          if (msgs[i3].role === "user") {
-            if (hasUserPromptContent(msgs[i3].el)) break;
-            if (ghostUserT === void 0) {
-              const ghostInfo = resolveKey(msgs[i3].el, msgs);
-              const candidate = ghostInfo && !ghostInfo.isFallback ? lookupStable(ghostInfo) : void 0;
-              if (candidate !== void 0 && (prevT === void 0 || candidate >= prevT - 6e4) && (nextT === void 0 || candidate <= nextT + 6e4)) {
-                ghostUserT = candidate;
-              }
-            }
-            continue;
-          }
-          if (firstModelT === void 0) {
-            const mt = verifiedStampOf(msgs[i3].el, msgs);
-            if (mt !== void 0) firstModelT = mt;
-          }
-        }
-        return { firstModelT, ghostUserT };
-      }
-      function computeAnchorAlignment(el, isUser, activelyGenerating) {
+      const computeAnchorAlignment = (el, isUser, activelyGenerating) => {
         const writes = [];
         if (!isUser) {
-          const thoughtBtn = el.querySelector(
-            "button[aria-expanded], .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='spark-thinking-steps-header']"
-          );
-          const thoughtState = thoughtBtn ? `${thoughtBtn.getAttribute("aria-expanded") ?? ""}:${thoughtBtn.previousElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}` : "none";
-          const hasModelText = el.querySelector(gemini.SEL.modelText) ? "1" : "0";
+          const thoughtBtn = el.querySelector?.(
+            "button[aria-expanded], .thoughts-header-button, [data-test-id='thoughts-header-button'], [data-testid='structured-thinking-card-toggle'], [data-testid='spark-thinking-steps-header']"
+          ) ?? null;
+          const thoughtState = thoughtBtn ? `${thoughtBtn.getAttribute?.("aria-expanded") ?? ""}:${thoughtBtn.nextElementSibling?.classList?.contains("ggpp-response-timer") ? "1" : "0"}` : "none";
+          const hasModelText = gemini.SEL?.modelText && el.querySelector?.(gemini.SEL.modelText) ? "1" : "0";
           const stateKey = `${activelyGenerating ? "1" : "0"}|${hasModelText}|${thoughtState}`;
           const width = el.offsetWidth ?? 0;
           const cached = width > 0 ? anchorCache.get(el) : void 0;
           if (cached && cached.width === width && cached.layoutEpoch === layoutEpoch && cached.stateKey === stateKey && cached.start !== null && cached.start !== void 0 && !activelyGenerating) {
             writes.push({ el, prop: "--ggpp-ts-start", val: `${cached.start}px` });
-          } else {
+          } else if (typeof el.getBoundingClientRect === "function") {
             const box = el.getBoundingClientRect();
             const start = resolveModelTimestampStart(el, box.left, {
-              modelText: gemini.SEL.modelText,
-              thoughts: gemini.SEL.thoughts
+              modelText: gemini.SEL?.modelText ?? ".markdown",
+              thoughts: gemini.SEL?.thoughts ?? "model-thoughts"
             });
             if (start !== null) {
               writes.push({ el, prop: "--ggpp-ts-start", val: `${start}px` });
             }
-            if (width > 0) {
-              anchorCache.set(el, { width, layoutEpoch, stateKey, start });
-            }
+            if (width > 0) anchorCache.set(el, { width, layoutEpoch, stateKey, start });
           }
-        } else {
-          const mediaNodes = el.querySelectorAll(
+        } else if (typeof el.getBoundingClientRect === "function") {
+          const mediaNodes = el.querySelectorAll?.(
             "img, user-query-file-preview, .file-preview-container, .uploaded-file-preview, .query-content > *, [data-testid='user-submitted-quotes']"
-          );
+          ) ?? [];
           const width = el.offsetWidth ?? 0;
           const stateKey = `u|${mediaNodes.length}`;
           const cached = width > 0 ? anchorCache.get(el) : void 0;
@@ -40520,10 +40460,10 @@ button[data-testid="skip-thinking-button"],
             );
           } else {
             const box = el.getBoundingClientRect();
-            const bubble = el.querySelector(gemini.SEL.userBubble);
+            const bubble = gemini.SEL?.userBubble ? el.querySelector?.(gemini.SEL.userBubble) : null;
             let topMost = Number.POSITIVE_INFINITY;
             let rightMost = Number.NEGATIVE_INFINITY;
-            if (bubble) {
+            if (bubble && typeof bubble.getBoundingClientRect === "function") {
               const b3 = bubble.getBoundingClientRect();
               if (b3.width > 0 && b3.height > 0) {
                 topMost = b3.top;
@@ -40531,6 +40471,7 @@ button[data-testid="skip-thinking-button"],
               }
             }
             for (const media of mediaNodes) {
+              if (typeof media.getBoundingClientRect !== "function") continue;
               const r3 = media.getBoundingClientRect();
               if (r3.width <= 0 || r3.height <= 0) continue;
               if (r3.top < topMost) topMost = r3.top;
@@ -40542,1016 +40483,518 @@ button[data-testid="skip-thinking-button"],
                 { el, prop: "--ggpp-ts-end", val: `${endPx}px` },
                 { el, prop: "--ggpp-ts-top", val: `${topPx}px` }
               );
-              if (width > 0) {
-                anchorCache.set(el, { width, layoutEpoch, stateKey, endPx, topPx });
-              }
+              if (width > 0) anchorCache.set(el, { width, layoutEpoch, stateKey, endPx, topPx });
             }
           }
         }
         return writes;
-      }
-      function label(el, msgs = rawMessages(), explicitRole) {
-        const isUser = explicitRole ? explicitRole === "user" : el.matches(gemini.SEL.userQuery);
-        if (isUser && !hasUserPromptContent(el)) {
-          if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
-          removeStyleVar(el, "--ggpp-ts-end");
-          removeStyleVar(el, "--ggpp-ts-top");
-          return;
-        }
-        const info = resolveKey(el, msgs);
-        const persistToInfo = (val) => {
-          if (!info) return;
-          let dirty2 = false;
-          for (const k4 of info.stableKeys) {
-            if (stamps[k4] === void 0) {
-              stamps[k4] = val;
-              dirty2 = true;
-            }
-          }
-          if (persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, val)) {
-            dirty2 = true;
-          }
-          if (dirty2) save2();
-        };
-        let t3 = pendingStamps.get(el);
-        if (t3 && info) {
-          persistToInfo(t3);
-        }
-        if (!t3 && info) {
-          const idx = indexOfMsg(el, msgs);
-          let stored = info.isFallback ? void 0 : lookupStable(info);
-          let neighbors = null;
-          const getNeighbors = () => neighbors ??= neighborStableTimestamps(idx, msgs);
-          if (stored === void 0) {
-            const { prevT, nextT } = getNeighbors();
-            const fbMatch = resolveConsistentFallbackFromStamps({
-              stamps,
-              primaryKeys: info.fallbackKeys,
-              baseKeys: info.fallbackBases,
-              newChatAltKeys: idx >= 0 && idx <= 2 ? info.newChatAltKeys : [],
-              prevTimestamp: prevT,
-              nextTimestamp: nextT
-            });
-            if (fbMatch) {
-              stored = fbMatch.timestamp;
-              if (fbMatch.fromNewBucket) {
-                delete stamps[fbMatch.matchedKey];
-              }
-              persistToInfo(fbMatch.timestamp);
-            }
-          }
-          if (!isUser) {
-            const { prevT, nextT } = getNeighbors();
-            const ownerUser = pairedUserQuery(el, msgs);
-            const ownerIdx = ownerUser ? indexOfMsg(ownerUser, msgs) : -1;
-            let isFirstModelAfterOwner = false;
-            if (ownerIdx >= 0 && idx > ownerIdx) {
-              isFirstModelAfterOwner = true;
-              for (let i3 = ownerIdx + 1; i3 < idx; i3++) {
-                if (msgs[i3].role === "model") {
-                  isFirstModelAfterOwner = false;
-                  break;
-                }
-              }
-            }
-            const ownerUserT = ownerUser ? verifiedStampOf(ownerUser, msgs) : void 0;
-            if (stored !== void 0) {
-              const resolved = resolveModelStoredTimestamp({
-                stored,
-                isFallback: info.isFallback,
-                inMessageList: idx >= 0,
-                prevTimestamp: prevT,
-                nextTimestamp: nextT,
-                ownerUserTimestamp: ownerUserT,
-                allowHealFromOwner: isFirstModelAfterOwner
-              });
-              t3 = resolved.timestamp;
-              if (resolved.corrupted && !info.isFallback) {
-                let dirtyStart = false;
-                let dirtyEnd = false;
-                for (const k4 of info.stableKeys) {
-                  if (resolved.timestamp !== void 0) {
-                    if (stamps[k4] !== resolved.timestamp) {
-                      stamps[k4] = resolved.timestamp;
-                      dirtyStart = true;
-                    }
-                  } else if (stamps[k4] !== void 0) {
-                    delete stamps[k4];
-                    dirtyStart = true;
-                  }
-                  if (endStamps[k4] !== void 0 && (resolved.timestamp === void 0 || endStamps[k4] < resolved.timestamp - 5e3)) {
-                    delete endStamps[k4];
-                    dirtyEnd = true;
-                  }
-                }
-                if (dirtyStart) save2();
-                if (dirtyEnd) saveEnd();
-              }
-            } else if (isFirstModelAfterOwner && ownerUserT !== void 0) {
-              let candidateT = prevT !== void 0 ? Math.max(ownerUserT + 1e3, prevT) : ownerUserT + 1e3;
-              if (nextT !== void 0 && candidateT > nextT) {
-                candidateT = nextT >= ownerUserT ? nextT : ownerUserT;
-              }
-              if (nextT === void 0 || candidateT <= nextT + 6e4) {
-                t3 = candidateT;
-                persistToInfo(t3);
-              }
-            }
-          } else {
-            const { prevT, nextT } = getNeighbors();
-            const pairedEl = pairedModelResponse(el, msgs);
-            const logicalEvidence = idx >= 0 ? resolveLogicalTurnEvidence(idx, msgs, prevT, nextT) : { firstModelT: void 0, ghostUserT: void 0 };
-            const pairedModelT = (pairedEl ? verifiedStampOf(pairedEl, msgs) : void 0) ?? logicalEvidence.firstModelT;
-            if (stored) {
-              const resolved = resolveUserStoredTimestamp({
-                stored,
-                isFallback: info.isFallback,
-                inMessageList: idx >= 0,
-                prevTimestamp: prevT,
-                nextTimestamp: nextT,
-                pairedModelTimestamp: pairedModelT
-              });
-              t3 = resolved.timestamp;
-              if (resolved.corrupted && !info.isFallback && resolved.timestamp !== void 0) {
-                for (const k4 of info.stableKeys) {
-                  stamps[k4] = resolved.timestamp;
-                }
-                save2();
-              }
-            } else if (logicalEvidence.ghostUserT !== void 0) {
-              t3 = pairedModelT !== void 0 ? Math.min(logicalEvidence.ghostUserT, pairedModelT) : logicalEvidence.ghostUserT;
-              persistToInfo(t3);
-            } else if (pairedModelT !== void 0) {
-              t3 = pairedModelT - 1e3;
-              persistToInfo(t3);
-            }
-          }
-        }
-        if (!t3) {
-          t3 = extractIslandFiberTurnTimestamp(el);
-        }
-        if (!t3 || ctx.settings.hideOwnMessages && isUser) {
-          if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
-          return;
-        }
-        let text;
-        let activelyGenerating = false;
-        if (isUser) {
-          text = fmt(t3);
-        } else {
-          const persistEndToInfo = (val) => {
-            if (!info) return;
-            let dirty2 = false;
-            for (const k4 of info.stableKeys) {
-              if (endStamps[k4] === void 0) {
-                endStamps[k4] = val;
-                dirty2 = true;
-              }
-            }
-            if (!info.stableKeys.length && endStamps[info.key] === void 0) {
-              endStamps[info.key] = val;
-              dirty2 = true;
-            }
-            if (persistFallbackTimestamp(endStamps, info.fallbackKeys, info.fallbackBases, val)) {
-              dirty2 = true;
-            }
-            if (dirty2) saveEnd();
-          };
-          let endT = pendingEndStamps.get(el);
-          if (endT && info) {
-            persistEndToInfo(endT);
-          }
-          if (!endT && info) {
-            let storedEnd = info.isFallback ? void 0 : lookupStableEnd(info);
-            if (storedEnd === void 0) {
-              const idx = indexOfMsg(el, msgs);
-              const { nextT } = neighborStableTimestamps(idx, msgs);
-              const fbEndMatch = resolveConsistentFallbackFromStamps({
-                stamps: endStamps,
-                primaryKeys: info.fallbackKeys,
-                baseKeys: info.fallbackBases,
-                newChatAltKeys: idx >= 0 && idx <= 2 ? info.newChatAltKeys : [],
-                prevTimestamp: t3 - 5e3,
-                nextTimestamp: nextT
-              });
-              if (fbEndMatch) {
-                storedEnd = fbEndMatch.timestamp;
-                if (fbEndMatch.fromNewBucket) {
-                  delete endStamps[fbEndMatch.matchedKey];
-                }
-                persistEndToInfo(fbEndMatch.timestamp);
-              }
-            }
-            if (storedEnd !== void 0) {
-              endT = storedEnd;
-            }
-          }
-          if (endT !== void 0) {
-            if (t3 - endT > 5e3 || endT - t3 > MAX_RESPONSE_DURATION_MS) {
-              endT = void 0;
-              if (info) {
-                let purgedAnyEnd = false;
-                for (const k4 of [...info.stableKeys, ...info.fallbackKeys]) {
-                  const ev = endStamps[k4];
-                  if (ev !== void 0 && (t3 - ev > 5e3 || ev - t3 > MAX_RESPONSE_DURATION_MS)) {
-                    delete endStamps[k4];
-                    purgedAnyEnd = true;
-                  }
-                }
-                if (purgedAnyEnd) saveEnd();
-              }
-            } else if (endT < t3) {
-              endT = t3;
-            }
-          }
-          activelyGenerating = isModelInProgress(el, msgs);
-          if (activelyGenerating) {
-            seenGeneratingModels.add(el);
-            endT = void 0;
-            purgePrematureEndForElement(el, msgs);
-          }
-          const inProgress = activelyGenerating;
-          text = fmtRange(t3, endT, inProgress);
-          if (endT !== void 0 && endT > t3 && endT - t3 <= MAX_RESPONSE_DURATION_MS) {
-            const durStr = String(endT - t3);
-            if (el.dataset.ggppDurationMs !== durStr) {
-              el.dataset.ggppDurationMs = durStr;
-              ctx.emit?.("ggpp:response-duration", { el, durationMs: endT - t3 });
-            }
-          } else if (el.dataset.ggppDurationMs) {
-            delete el.dataset.ggppDurationMs;
-          }
-        }
-        if (el.dataset.ggppTs !== text) {
-          if (activeBatch) {
-            if (!el.dataset.ggppTs) activeBatch.mutatedStamps = true;
-            el.dataset.ggppTs = text;
-          } else {
-            preserveBottomPin(
-              gemini.scroller?.(),
-              () => {
-                el.dataset.ggppTs = text;
-              },
-              { thresholdPx: 160, userScrolled: userScrolledSinceRoute }
-            );
-          }
-        }
-        if (activeBatch) {
-          activeBatch.pendingAlignments.push({ el, isUser, activelyGenerating });
-        } else {
-          const writes = computeAnchorAlignment(el, isUser, activelyGenerating);
-          for (let i3 = 0; i3 < writes.length; i3++) {
-            setStyleVar(writes[i3].el, writes[i3].prop, writes[i3].val);
-          }
-        }
-      }
-      const unstampedReplyByConv = /* @__PURE__ */ new Map();
-      const knownSidebarConvIds = /* @__PURE__ */ new Set();
-      const refreshKnownSidebarIds = () => {
-        try {
-          const snap = readSidebarConversations(document, gemini.SEL);
-          for (const id of snap.byId.keys()) {
-            const norm3 = normalizeConversationId(id);
-            if (norm3) knownSidebarConvIds.add(norm3);
-          }
-        } catch {
-        }
       };
-      const convBucket = (cid) => normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
-      const inflightUserKey = (bKey) => `${bKey}:__inflight_u__`;
-      const inflightModelKey = (bKey) => `${bKey}:__inflight_m__`;
-      const inflightModelEndKey = (bKey) => `${bKey}:__inflight_me__`;
-      const unstampedEndByConv = /* @__PURE__ */ new Map();
-      const setInflightEnd = (bKey, endAt) => {
-        if (!endAt || endAt <= 0) return;
-        unstampedEndByConv.set(bKey, endAt);
-        endStamps[inflightModelEndKey(bKey)] = endAt;
-        saveEnd();
-      };
-      const clearInflightModelEnd = (bKey) => {
-        unstampedEndByConv.delete(bKey);
-        const k4 = inflightModelEndKey(bKey);
-        if (endStamps[k4] !== void 0) {
-          delete endStamps[k4];
-          saveEnd();
-        }
-      };
-      const setInflight = (bKey, userAt, modelAt) => {
-        let dirty2 = false;
-        if (userAt && userAt > 0) {
-          stamps[inflightUserKey(bKey)] = userAt;
-          dirty2 = true;
-        }
-        if (modelAt && modelAt > 0) {
-          stamps[inflightModelKey(bKey)] = modelAt;
-          unstampedReplyByConv.set(bKey, modelAt);
-          dirty2 = true;
-        }
-        if (dirty2) save2();
-      };
-      const clearInflightUser = (bKey) => {
-        const k4 = inflightUserKey(bKey);
-        if (stamps[k4] !== void 0) {
-          delete stamps[k4];
-          save2();
-        }
-      };
-      const clearInflightModel = (bKey) => {
-        unstampedReplyByConv.delete(bKey);
-        const k4 = inflightModelKey(bKey);
-        if (stamps[k4] !== void 0) {
-          delete stamps[k4];
-          save2();
-        }
-      };
-      const reconcileInflight = (msgs) => {
-        const now2 = Date.now();
-        const bKey = convBucket(gemini.route().conversationId);
-        const inU = stamps[inflightUserKey(bKey)];
-        const inM = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
-        const inME = unstampedEndByConv.get(bKey) ?? endStamps[inflightModelEndKey(bKey)];
-        if (inU !== void 0 && now2 - inU > INFLIGHT_MAX_AGE_MS) clearInflightUser(bKey);
-        if (inM !== void 0 && now2 - inM > INFLIGHT_MAX_AGE_MS) clearInflightModel(bKey);
-        if (inME !== void 0 && now2 - inME > INFLIGHT_MAX_AGE_MS) clearInflightModelEnd(bKey);
-        const validInU = inU !== void 0 && now2 - inU <= INFLIGHT_MAX_AGE_MS ? inU : void 0;
-        const validInM = inM !== void 0 && now2 - inM <= INFLIGHT_MAX_AGE_MS ? inM : void 0;
-        const validInME = inME !== void 0 && now2 - inME <= INFLIGHT_MAX_AGE_MS ? inME : void 0;
-        if (validInU === void 0 && validInM === void 0 && validInME === void 0) return;
-        if (!msgs.length) return;
-        const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
-        let prevTurnT;
-        const searchBefore = lastUserIdx >= 0 ? lastUserIdx : msgs.length - 1;
-        for (let i3 = searchBefore - 1; i3 >= 0; i3--) {
-          prevTurnT = verifiedStampOf(msgs[i3].el, msgs);
-          if (prevTurnT !== void 0) break;
-        }
-        if (validInU !== void 0 && lastUserIdx >= 0) {
-          const lastUserEl = msgs[lastUserIdx].el;
-          if (!hasValidStamp(lastUserEl, msgs)) {
-            if (prevTurnT === void 0 || validInU >= prevTurnT - 5e3) {
-              stamp(lastUserEl, validInU);
-              clearInflightUser(bKey);
-            }
-          } else if (lastUserEl !== lastUserElAtSend) {
-            const existingU = verifiedStampOf(lastUserEl, msgs) ?? pendingStamps.get(lastUserEl);
-            if (shouldClearInflightOnExistingStamp(existingU, validInU)) {
-              clearInflightUser(bKey);
-            }
+      const neighborVerifiedTimestamps = (idx, resolvedStarts) => {
+        let prevT;
+        let nextT;
+        for (let i3 = idx - 1; i3 >= 0; i3--) {
+          if (resolvedStarts[i3] !== void 0) {
+            prevT = resolvedStarts[i3];
+            break;
           }
         }
-        if (validInM !== void 0) {
-          const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
-          let stampedAnyModel = false;
-          let hasModelInTurn = false;
-          for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
-            if (msgs[i3].role !== "model") continue;
-            hasModelInTurn = true;
-            const mEl = msgs[i3].el;
-            if (!hasValidStamp(mEl, msgs)) {
-              if (prevTurnT === void 0 || validInM >= prevTurnT - 5e3) {
-                stamp(mEl, validInM);
-                stampedAnyModel = true;
-              }
-            } else {
-              const existingM = verifiedStampOf(mEl, msgs) ?? pendingStamps.get(mEl);
-              if (shouldClearInflightOnExistingStamp(existingM, validInM)) {
-                stampedAnyModel = true;
-              }
-            }
-          }
-          if (hasModelInTurn && stampedAnyModel && !gemini.isGenerating()) {
-            clearInflightModel(bKey);
-            clearInflightModelEnd(bKey);
+        for (let i3 = idx + 1; i3 < resolvedStarts.length; i3++) {
+          if (resolvedStarts[i3] !== void 0) {
+            nextT = resolvedStarts[i3];
+            break;
           }
         }
-        if (validInME !== void 0 && !gemini.isGenerating()) {
-          const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
-          let lastModelIdx = -1;
-          for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
-            if (msgs[i3].role === "model") lastModelIdx = i3;
-          }
-          let stampedAnyEnd = false;
-          for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
-            if (msgs[i3].role !== "model") continue;
-            const mEl = msgs[i3].el;
-            if (i3 < lastModelIdx && hasExistingEndStamp(mEl, msgs)) continue;
-            const mStart = pendingStamps.get(mEl) ?? verifiedStampOf(mEl, msgs) ?? validInM;
-            if (mStart !== void 0 && validInME >= mStart - 5e3) {
-              stampEnd(mEl, Math.max(mStart, validInME));
-              stampedAnyEnd = true;
-            }
-          }
-          if (stampedAnyEnd) {
-            clearInflightModelEnd(bKey);
-          }
-        }
+        return { prevT, nextT };
       };
-      let lastKnownBottomUserEl = null;
-      let lastUserElAtSend = null;
-      const reconcileLiveTail = (msgs) => {
-        if (!msgs.length) return;
-        const now2 = Date.now();
-        const cid = gemini.route().conversationId;
-        const bKey = convBucket(cid);
-        const generating = gemini.isGenerating();
-        let postLoadSend = hasPostLoadSendActivity(now2);
-        const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
-        if (lastUserIdx >= 0) {
-          const lastUserEl = msgs[lastUserIdx].el;
-          const isAppendedBottomUser = lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== lastUserEl;
-          if (!hasValidStamp(lastUserEl, msgs) && shouldAutoStampLiveUserQuery({
-            isLastUserQuery: true,
-            isGenerating: generating,
-            now: now2,
-            routeLoadedAt,
-            hasExistingStamp: false,
-            hasPostLoadSend: postLoadSend,
-            isAppendedBottomUser
-          })) {
-            const freshSent = validSentAt(now2, 6e4);
-            const stampTime = freshSent || now2;
-            stamp(lastUserEl, stampTime);
-            clearInflightUser(bKey);
-            if (!postLoadSend) {
-              lastSendActivityAt = stampTime;
-              lastSendActivityIn = cid;
-              postLoadSend = true;
-            }
-          }
-          lastKnownBottomUserEl = lastUserEl;
-        }
-        const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.length - 1);
-        const prevUserEl = lastUserIdx >= 0 ? msgs[lastUserIdx].el : void 0;
-        const prevUserStamp = prevUserEl ? anyRecentStampOf(prevUserEl, msgs, now2) : void 0;
-        const pairedUserRecentlyStamped = prevUserStamp !== void 0 && now2 >= prevUserStamp - 5e3 && now2 - prevUserStamp <= INFLIGHT_MAX_AGE_MS;
-        const convReplyStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)] ?? 0;
-        const hasRecentReply = hasRecentSendActivity(now2, 6e4) || replyStart > 0 && now2 - replyStart <= 12e4 || convReplyStart > 0 && now2 - convReplyStart <= 12e4;
-        let seenEarlierModel = false;
-        for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
-          if (msgs[i3].role !== "model") continue;
-          const mEl = msgs[i3].el;
-          if (!hasValidStamp(mEl, msgs) && shouldAutoStampLiveModelResponse({
-            isLastModelResponse: true,
-            isGenerating: generating,
-            hasRecentSendOrReply: hasRecentReply,
-            pairedUserRecentlyStamped,
-            now: now2,
-            routeLoadedAt,
-            hasExistingStamp: false,
-            hasPostLoadSend: postLoadSend
-          })) {
-            const candidateStart = !seenEarlierModel ? replyStart || convReplyStart : 0;
-            const liveStart = candidateStart > 0 && now2 - candidateStart <= 15e3 ? candidateStart : now2;
-            if (!seenEarlierModel) replyStart = liveStart;
-            setInflight(bKey, void 0, liveStart);
-            stamp(mEl, liveStart);
-          }
-          seenEarlierModel = true;
-        }
-      };
-      let userScrolledSinceRoute = false;
-      const markUserScroll = (e3) => {
-        if (userScrolledSinceRoute) return;
-        if (e3.type === "keydown") {
-          const key = e3.key;
-          if (key !== "ArrowUp" && key !== "PageUp" && key !== "Home") return;
-          if (gemini.scroller?.()) userScrolledSinceRoute = true;
-          return;
-        }
-        const scroller = gemini.scroller?.();
-        if (!scroller) return;
-        const t3 = e3.target;
-        if (t3 && (t3 === scroller || scroller.contains(t3))) userScrolledSinceRoute = true;
-      };
-      for (const ev of ["wheel", "touchstart", "pointerdown", "keydown"]) {
-        document.addEventListener(ev, markUserScroll, { capture: true, passive: true, signal: ctx.signal });
-      }
-      let relabelScheduled = false;
-      let lastSettledSnap = "";
-      let lastSettledEls = [];
-      let lastSettledModelCount = -1;
-      const relabel = () => {
+      function relabel() {
         relabelScheduled = false;
+        const cid = gemini.route().conversationId;
+        const msgs = rawMessages();
+        if (msgs.length === 0) return;
         preserveBottomPin(
           gemini.scroller?.(),
           () => {
-            const msgs = rawMessages();
-            const msgIndex = /* @__PURE__ */ new Map();
-            const allUsers = [];
+            const now2 = Date.now();
+            const showDate = ctx.settings?.showDate !== false;
+            const hideOwn = ctx.settings?.hideOwnMessages === true;
+            const infos = new Array(msgs.length).fill(null);
+            const snaps = msgs.map((m3) => readIslandElementTurnSnapshot(m3.el));
+            const userHasContent = msgs.map((m3) => m3.role === "user" ? hasUserPromptContent(m3.el) : false);
+            const userHasSet = /* @__PURE__ */ new WeakSet();
             for (let i3 = 0; i3 < msgs.length; i3++) {
-              msgIndex.set(msgs[i3].el, i3);
-              if (msgs[i3].role === "user") allUsers.push(msgs[i3].el);
+              if (userHasContent[i3]) userHasSet.add(msgs[i3].el);
             }
-            const prevBatch = activeBatch;
-            const batch = {
-              cid: gemini.route().conversationId,
-              msgs,
-              msgIndex,
-              allUsers,
-              allModels: null,
-              rawUserText: /* @__PURE__ */ new WeakMap(),
-              cleanUserText: /* @__PURE__ */ new WeakMap(),
-              hasUserContent: /* @__PURE__ */ new WeakMap(),
-              modelText: /* @__PURE__ */ new WeakMap(),
-              userFallback: /* @__PURE__ */ new WeakMap(),
-              modelFallback: /* @__PURE__ */ new WeakMap(),
-              resolvedKeys: /* @__PURE__ */ new WeakMap(),
-              mutatedStamps: false,
-              pendingAlignments: []
-            };
-            activeBatch = batch;
-            try {
-              reconcileInflight(msgs);
-              reconcileLiveTail(msgs);
-              for (let i3 = 0; i3 < msgs.length; i3++) {
-                label(msgs[i3].el, msgs, msgs[i3].role);
+            const starts = new Array(msgs.length).fill(void 0);
+            for (let i3 = 0; i3 < msgs.length; i3++) {
+              const m3 = msgs[i3];
+              const isUser = m3.role === "user";
+              if (isUser && !userHasContent[i3]) continue;
+              const info = resolveKey(m3.el, msgs, m3.role, userHasSet);
+              infos[i3] = info;
+              const snap = snaps[i3];
+              let startVal = pendingStamps.get(m3.el);
+              if (!startVal && info && !info.isFallback) {
+                const promoted = promoteAliasedStorageKeys(stamps, info.permanentKeys, info.stableKeys);
+                if (promoted.promoted) save2();
+                startVal = promoted.value;
+                const endPromoted = promoteAliasedStorageKeys(endStamps, info.permanentKeys, info.stableKeys);
+                if (endPromoted.promoted) saveEnd();
               }
-              if (batch.mutatedStamps) {
-                for (let i3 = 0; i3 < msgs.length; i3++) {
-                  const m3 = msgs[i3];
-                  if (!m3.el.dataset.ggppTs && (m3.role === "model" || hasUserPromptContent(m3.el))) {
-                    label(m3.el, msgs, m3.role);
+              const fiberTs = snap?.timestampMs;
+              if (typeof fiberTs === "number" && fiberTs > 0) {
+                if (startVal === void 0) {
+                  startVal = fiberTs;
+                  if (info) persistStartToInfo(info, fiberTs);
+                } else if ((snap?.isHistoricalColdLoad || snap?.isTerminal || coldLoadedEls.has(m3.el)) && Math.abs(startVal - fiberTs) > 9e4) {
+                  startVal = fiberTs;
+                  if (info) persistStartToInfo(info, fiberTs);
+                }
+              }
+              if (startVal !== void 0 && info) {
+                persistStartToInfo(info, startVal);
+              }
+              starts[i3] = startVal;
+            }
+            const recentSend = lastSendAt > 0 && isSameOrAdoptedConversation(lastSendIn, cid) && now2 - lastSendAt <= 15e3;
+            const hasPostLoadSend = lastSendAt >= routeLoadedAt && lastSendAt > 0 && isSameOrAdoptedConversation(lastSendIn, cid);
+            for (let i3 = 0; i3 < msgs.length; i3++) {
+              const m3 = msgs[i3];
+              const isUser = m3.role === "user";
+              if (isUser && !userHasContent[i3]) continue;
+              const info = infos[i3];
+              const snap = snaps[i3];
+              if (!info) continue;
+              const { prevT, nextT } = neighborVerifiedTimestamps(i3, starts);
+              if (starts[i3] === void 0) {
+                const fbMatch = resolveConsistentFallbackFromStamps({
+                  stamps,
+                  primaryKeys: info.fallbackKeys,
+                  baseKeys: info.fallbackBases,
+                  newChatAltKeys: i3 <= 2 ? info.newChatAltKeys : [],
+                  prevTimestamp: prevT,
+                  nextTimestamp: nextT
+                });
+                if (fbMatch) {
+                  starts[i3] = fbMatch.timestamp;
+                  pendingStamps.set(m3.el, fbMatch.timestamp);
+                  if (fbMatch.fromNewBucket) delete stamps[fbMatch.matchedKey];
+                  persistStartToInfo(info, fbMatch.timestamp);
+                }
+              }
+              if (starts[i3] !== void 0 && !snap?.timestampMs) {
+                if (isUser) {
+                  const nextModelT = i3 + 1 < msgs.length && msgs[i3 + 1].role === "model" ? starts[i3 + 1] : void 0;
+                  const res = resolveUserStoredTimestamp({
+                    stored: starts[i3],
+                    isFallback: info.isFallback,
+                    inMessageList: true,
+                    prevTimestamp: prevT,
+                    nextTimestamp: nextT,
+                    pairedModelTimestamp: nextModelT
+                  });
+                  starts[i3] = res.timestamp;
+                  if (res.corrupted && res.timestamp !== void 0) persistStartToInfo(info, res.timestamp);
+                } else {
+                  const ownerIdx = (() => {
+                    for (let j4 = i3 - 1; j4 >= 0; j4--) if (msgs[j4].role === "user") return j4;
+                    return -1;
+                  })();
+                  const isFirstModel = ownerIdx >= 0 && i3 === ownerIdx + 1;
+                  const res = resolveModelStoredTimestamp({
+                    stored: starts[i3],
+                    isFallback: info.isFallback,
+                    inMessageList: true,
+                    prevTimestamp: prevT,
+                    nextTimestamp: nextT,
+                    ownerUserTimestamp: ownerIdx >= 0 ? starts[ownerIdx] : void 0,
+                    allowHealFromOwner: isFirstModel
+                  });
+                  starts[i3] = res.timestamp;
+                  if (res.corrupted && res.timestamp !== void 0) persistStartToInfo(info, res.timestamp);
+                }
+              }
+              if (starts[i3] === void 0 && !coldLoadedEls.has(m3.el) && !snap?.isHistoricalColdLoad && !snap?.isTerminal) {
+                const isTailUser = isUser && !msgs.slice(i3 + 1).some((x4, idx) => x4.role === "user" && userHasContent[i3 + 1 + idx]);
+                const isTailModel = !isUser && !msgs.slice(i3 + 1).some((x4) => x4.role === "model");
+                if (isTailUser && shouldAutoStampLiveUserQuery({
+                  isLastUserQuery: true,
+                  isGenerating: gemini.isGenerating(),
+                  now: now2,
+                  routeLoadedAt,
+                  hasExistingStamp: false,
+                  hasPostLoadSend: hasPostLoadSend && !msgs.slice(i3 + 1).some((x4) => x4.role === "model" && isModelFinalized(x4.el))
+                })) {
+                  const tLive = (recentSend || hasPostLoadSend) && lastSendAt > 0 && (prevT === void 0 || lastSendAt >= prevT - 2e3) ? lastSendAt : now2;
+                  starts[i3] = tLive;
+                  pendingStamps.set(m3.el, tLive);
+                  persistStartToInfo(info, tLive);
+                } else if (isTailModel) {
+                  const ownerUserIdx = (() => {
+                    for (let j4 = i3 - 1; j4 >= 0; j4--) if (msgs[j4].role === "user") return j4;
+                    return -1;
+                  })();
+                  const pairedUserRecentlyStamped = ownerUserIdx >= 0 && starts[ownerUserIdx] !== void 0 && now2 - starts[ownerUserIdx] <= 15 * 6e4;
+                  if (shouldAutoStampLiveModelResponse({
+                    isLastModelResponse: true,
+                    isGenerating: isTailModelActivelyGenerating(m3.el, msgs),
+                    hasRecentSendOrReply: recentSend || activeReplyStart > 0 && isSameOrAdoptedConversation(activeReplyIn, cid),
+                    pairedUserRecentlyStamped,
+                    now: now2,
+                    routeLoadedAt,
+                    hasExistingStamp: false,
+                    hasPostLoadSend: hasPostLoadSend && !isModelFinalized(m3.el)
+                  })) {
+                    const tLive = activeReplyStart > 0 && isSameOrAdoptedConversation(activeReplyIn, cid) && (prevT === void 0 || activeReplyStart >= prevT - 2e3) ? activeReplyStart : now2;
+                    starts[i3] = tLive;
+                    pendingStamps.set(m3.el, tLive);
+                    persistStartToInfo(info, tLive);
                   }
                 }
               }
-              if (batch.pendingAlignments.length > 0) {
-                const seenAlign = /* @__PURE__ */ new Set();
-                const styleWrites = [];
-                for (let i3 = batch.pendingAlignments.length - 1; i3 >= 0; i3--) {
-                  const item = batch.pendingAlignments[i3];
-                  if (seenAlign.has(item.el)) continue;
-                  seenAlign.add(item.el);
-                  styleWrites.push(...computeAnchorAlignment(item.el, item.isUser, item.activelyGenerating));
+            }
+            const pendingAlignments = [];
+            for (let i3 = 0; i3 < msgs.length; i3++) {
+              const m3 = msgs[i3];
+              const isUser = m3.role === "user";
+              const el = m3.el;
+              if (isUser && (!userHasContent[i3] || hideOwn) || starts[i3] === void 0) {
+                if (el.hasAttribute?.("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
+                if (el.dataset?.ggppTs) delete el.dataset.ggppTs;
+                if (isUser) {
+                  removeStyleVar(el, "--ggpp-ts-end");
+                  removeStyleVar(el, "--ggpp-ts-top");
+                } else {
+                  removeStyleVar(el, "--ggpp-ts-start");
                 }
-                for (let i3 = 0; i3 < styleWrites.length; i3++) {
-                  setStyleVar(styleWrites[i3].el, styleWrites[i3].prop, styleWrites[i3].val);
+                continue;
+              }
+              const t3 = starts[i3];
+              const info = infos[i3];
+              const activelyGenerating = !isUser && isTailModelActivelyGenerating(el, msgs);
+              let text;
+              if (isUser) {
+                text = formatMessageTimestamp(t3, { showDate, now: now2 });
+              } else {
+                let endT = pendingEndStamps.get(el);
+                if (endT === void 0 && info) {
+                  for (const k4 of [...info.stableKeys, info.key]) {
+                    if (k4 && endStamps[k4] !== void 0) {
+                      endT = endStamps[k4];
+                      break;
+                    }
+                  }
+                }
+                if (endT !== void 0 && (endT - t3 > MAX_RESPONSE_DURATION_MS || endT < t3 - 5e3)) {
+                  endT = void 0;
+                }
+                if (!activelyGenerating) {
+                  const doneBadge = el.querySelector?.('.ggpp-response-timer[data-state="done"]');
+                  const badgeElapsed = Number(doneBadge?.dataset?.elapsedMs);
+                  if (Number.isFinite(badgeElapsed) && badgeElapsed > 0 && badgeElapsed <= MAX_RESPONSE_DURATION_MS) {
+                    const lockedEnd = t3 + badgeElapsed;
+                    if (endT === void 0 || Math.abs(endT - lockedEnd) > 3e4) {
+                      endT = lockedEnd;
+                      if (info) persistEndToInfo(info, lockedEnd);
+                    }
+                  } else if (endT === void 0 && typeof snaps[i3]?.serverE2eMs === "number" && snaps[i3].serverE2eMs > 0) {
+                    endT = t3 + snaps[i3].serverE2eMs;
+                  }
+                } else {
+                  endT = void 0;
+                }
+                text = formatMessageTimestampRange(t3, endT, {
+                  showDate,
+                  now: now2,
+                  inProgress: activelyGenerating
+                });
+                if (!activelyGenerating && endT !== void 0 && endT > t3 && endT - t3 <= MAX_RESPONSE_DURATION_MS) {
+                  const durStr = String(Math.round(endT - t3));
+                  if (el.dataset.ggppDurationMs !== durStr) {
+                    el.dataset.ggppDurationMs = durStr;
+                    ctx.emit?.("ggpp:response-duration", { el, durationMs: Math.round(endT - t3) });
+                  }
+                } else if (el.dataset?.ggppDurationMs) {
+                  delete el.dataset.ggppDurationMs;
                 }
               }
-              lastSettledSnap = `${batch.cid ?? ""}|${layoutEpoch}|${ctx.settings.showDate ? 1 : 0}|${ctx.settings.hideOwnMessages ? 1 : 0}`;
-              lastSettledEls = msgs.map((m3) => m3.el);
-              lastSettledModelCount = msgs.reduce((n2, m3) => n2 + (m3.role === "model" ? 1 : 0), 0);
-            } finally {
-              activeBatch = prevBatch;
+              if (el.dataset.ggppTs !== text) {
+                el.dataset.ggppTs = text;
+                el.setAttribute?.("data-ggpp-ts", text);
+              }
+              pendingAlignments.push({ el, isUser, activelyGenerating });
             }
+            const styleWrites = [];
+            for (let i3 = 0; i3 < pendingAlignments.length; i3++) {
+              const item = pendingAlignments[i3];
+              styleWrites.push(...computeAnchorAlignment(item.el, item.isUser, item.activelyGenerating));
+            }
+            for (let i3 = 0; i3 < styleWrites.length; i3++) {
+              setStyleVar(styleWrites[i3].el, styleWrites[i3].prop, styleWrites[i3].val);
+            }
+            lastSettledSnap = `${cid ?? ""}|${layoutEpoch}|${showDate ? 1 : 0}|${hideOwn ? 1 : 0}`;
+            lastSettledEls = msgs.map((m3) => m3.el);
+            lastSettledModelCount = msgs.reduce((n2, m3) => n2 + (m3.role === "model" ? 1 : 0), 0);
           },
           { thresholdPx: 140, userScrolled: userScrolledSinceRoute }
         );
-      };
+      }
       const scheduleRelabel = () => {
         lastSettledSnap = "";
         if (relabelScheduled) return;
         relabelScheduled = true;
         ctx.setTimeout(relabel, 60);
       };
-      const stamp = (el, t3) => {
-        if (!el || !Number.isFinite(t3) || t3 <= 0) return;
-        if (el.matches(gemini.SEL.userQuery) && !hasUserPromptContent(el)) return;
-        if (!pendingStamps.has(el)) {
-          pendingStamps.set(el, t3);
-        }
-        const msgs = rawMessages();
-        const info = resolveKey(el, msgs);
-        if (!info) {
-          label(el, msgs);
-          return;
-        }
-        let dirty2 = false;
-        for (const k4 of info.stableKeys) {
-          if (stamps[k4] === void 0) {
-            stamps[k4] = t3;
-            dirty2 = true;
-          }
-        }
-        if (!info.stableKeys.length && stamps[info.key] === void 0) {
-          stamps[info.key] = t3;
-          dirty2 = true;
-        }
-        if (persistFallbackTimestamp(stamps, info.fallbackKeys, info.fallbackBases, t3)) {
-          dirty2 = true;
-        }
-        if (dirty2) save2();
-        label(el, msgs);
-      };
-      const stampEnd = (el, t3) => {
-        if (!el || !Number.isFinite(t3) || t3 <= 0) return;
-        if (el.matches(gemini.SEL.userQuery)) return;
-        const prevPending = pendingEndStamps.get(el);
-        if (prevPending === void 0 || t3 > prevPending) {
-          pendingEndStamps.set(el, t3);
-        }
-        const msgs = rawMessages();
-        const info = resolveKey(el, msgs);
-        if (!info) {
-          label(el, msgs);
-          return;
-        }
-        let dirty2 = false;
-        for (const k4 of info.stableKeys) {
-          if (endStamps[k4] === void 0 || t3 > endStamps[k4]) {
-            endStamps[k4] = t3;
-            dirty2 = true;
-          }
-        }
-        if (!info.stableKeys.length && (endStamps[info.key] === void 0 || t3 > endStamps[info.key])) {
-          endStamps[info.key] = t3;
-          dirty2 = true;
-        }
-        if (persistFallbackTimestamp(endStamps, info.fallbackKeys, info.fallbackBases, t3)) {
-          dirty2 = true;
-        }
-        if (dirty2) saveEnd();
-        label(el, msgs);
-      };
-      let pendingApplyEndTimer;
-      const cancelPendingApplyEnd = () => {
-        if (pendingApplyEndTimer !== void 0) {
-          clearTimeout(pendingApplyEndTimer);
-          pendingApplyEndTimer = void 0;
+      const cancelPendingEnd = () => {
+        if (pendingEndTimer !== void 0) {
+          clearTimeout(pendingEndTimer);
+          pendingEndTimer = void 0;
         }
       };
-      let sentAt = 0;
-      let sentIn = null;
-      let lastSendActivityAt = 0;
-      let lastSendActivityIn = null;
-      let routeLoadedAt = Date.now();
       const onSend = () => {
-        cancelPendingApplyEnd();
-        refreshKnownSidebarIds();
         const now2 = Date.now();
         const cid = gemini.route().conversationId;
-        const existingUsers = gemini.qa(gemini.SEL.userQuery).filter(hasUserPromptContent);
-        lastUserElAtSend = existingUsers.length ? existingUsers[existingUsers.length - 1] : null;
-        sentAt = now2;
-        sentIn = cid;
-        lastSendActivityAt = now2;
-        lastSendActivityIn = cid;
-        setInflight(convBucket(cid), now2, now2 + 1e3);
-      };
-      const validSentAt = (refTime = Date.now(), maxAgeMs = 6e4) => {
-        if (!sentAt) return 0;
-        if (!isSameOrAdoptedConversation(sentIn, gemini.route().conversationId)) return 0;
-        if (refTime < sentAt - 5e3 || refTime - sentAt > maxAgeMs) return 0;
-        return sentAt;
-      };
-      const hasRecentSendActivity = (now2 = Date.now(), maxAgeMs = 6e4) => lastSendActivityAt > 0 && isSameOrAdoptedConversation(lastSendActivityIn, gemini.route().conversationId) && now2 >= lastSendActivityAt - 5e3 && now2 - lastSendActivityAt <= maxAgeMs;
-      const hasPostLoadSendActivity = (now2 = Date.now()) => lastSendActivityAt >= routeLoadedAt && hasRecentSendActivity(now2, 6e4);
-      const SEND_OR_STEER_BTN_SEL = [
-        gemini.SEL.sendButton,
-        "[data-test-id='send-button-container'] button",
-        "[data-testid='send-button-container'] button",
-        "[data-test-id*='send' i] button",
-        "[data-testid*='send' i] button",
-        "[data-test-id*='steer' i] button",
-        "[data-testid*='steer' i] button",
-        "button.send-button",
-        "button.submit",
-        "button[aria-label*='Send' i]",
-        "button[aria-label*='Submit' i]",
-        "button[aria-label*='Steer' i]",
-        "button[aria-label*='发送']",
-        "button[aria-label*='傳送']",
-        "button[aria-label*='提交']",
-        "button[aria-label*='引导']",
-        "button[aria-label*='引導']"
-      ].join(", ");
-      document.addEventListener(
-        "keydown",
-        (e3) => {
-          if (e3.key === "Enter" && !e3.shiftKey && !e3.altKey && !e3.ctrlKey && !e3.metaKey && !e3.isComposing && e3.keyCode !== 229 && gemini.editor()?.contains(e3.target)) {
-            onSend();
-          }
-        },
-        { capture: true, signal: ctx.signal }
-      );
-      document.addEventListener(
-        "click",
-        (e3) => {
-          const btn = eventElement(e3.target)?.closest?.(SEND_OR_STEER_BTN_SEL);
-          if (btn && !btn.className?.toString().includes("ggpp-") && isMainComposerSendButton(btn)) onSend();
-        },
-        { capture: true, signal: ctx.signal }
-      );
-      ctx.on("gemini:send", onSend);
-      let replyStart = 0;
-      ctx.on("gemini:response-start", (e3) => {
-        cancelPendingApplyEnd();
-        const now2 = Date.now();
-        const cid = gemini.route().conversationId;
-        const bKey = convBucket(cid);
-        let effectiveResumed = Boolean(e3?.resumed);
-        let start = effectiveResumed && typeof e3?.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : now2;
+        lastSendAt = now2;
+        lastSendIn = cid;
+        activeReplyStart = 0;
+        activeReplyTargetEl = null;
+        cancelPendingEnd();
         const msgs = rawMessages();
-        const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
-        let tailModelEl;
-        for (let i3 = msgs.length - 1; i3 > lastUserIdx; i3--) {
-          if (msgs[i3]?.role === "model") {
-            tailModelEl = msgs[i3].el;
+        for (let i3 = msgs.length - 1; i3 >= 0; i3--) {
+          if (msgs[i3].role === "model" && isModelFinalized(msgs[i3].el)) break;
+          if (msgs[i3].role === "user" && hasUserPromptContent(msgs[i3].el)) {
+            coldLoadedEls.delete(msgs[i3].el);
             break;
           }
         }
-        if (!effectiveResumed && tailModelEl && !validSentAt(now2, 8e3) && !hasRecentSendActivity(now2, 3e4)) {
-          const tailStatus = (tailModelEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-          const tailFinalized = tailStatus === "settled" || tailStatus === "failed" || tailStatus === "cancelled" || tailStatus === "stopped" || responseHasFinalChrome(
-            tailModelEl,
-            gemini.SEL.responseActions,
-            gemini.SEL.error,
-            gemini.SEL.conversationTurn
-          );
-          if (!tailFinalized) {
-            const existingStart = pendingStamps.get(tailModelEl) ?? anyRecentStampOf(tailModelEl, msgs, now2);
-            if (existingStart !== void 0 && now2 >= existingStart - 5e3 && now2 - existingStart <= INFLIGHT_MAX_AGE_MS) {
-              effectiveResumed = true;
-              start = existingStart;
-            }
-          }
-        }
-        clearInflightModelEnd(bKey);
-        if (tailModelEl) {
-          const tailStatus = (tailModelEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-          const tailFinalized = !effectiveResumed && (tailStatus === "settled" || tailStatus === "failed" || tailStatus === "cancelled" || tailStatus === "stopped" || responseHasFinalChrome(
-            tailModelEl,
-            gemini.SEL.responseActions,
-            gemini.SEL.error,
-            gemini.SEL.conversationTurn
-          ));
-          if (!tailFinalized) {
-            purgePrematureEndForElement(tailModelEl, msgs);
-          }
-        }
-        replyStart = start;
-        setInflight(bKey, void 0, start);
-        if (!effectiveResumed) {
-          lastSendActivityAt = start;
-          lastSendActivityIn = cid;
-          if (!validSentAt(start)) {
-            sentAt = start - 1e3;
-            sentIn = cid;
-            if (stamps[inflightUserKey(bKey)] === void 0) {
-              setInflight(bKey, start - 1e3, void 0);
-            }
-          }
-        }
         scheduleRelabel();
-      });
-      ctx.on("gemini:response-left", (e3) => {
-        if (e3?.conversationId) {
-          const start = typeof e3.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : replyStart;
-          if (start > 0) setInflight(convBucket(e3.conversationId), void 0, start);
-        }
-        replyStart = 0;
-      });
-      ctx.on("gemini:response-elsewhere", (e3) => {
-        if (!e3?.conversationId) return;
-        const bKey = convBucket(e3.conversationId);
-        if (typeof e3.startedAt === "number" && e3.startedAt > 0) {
-          setInflight(bKey, void 0, e3.startedAt);
-        }
-        const endAt = typeof e3.startedAt === "number" && e3.startedAt > 0 && typeof e3.duration === "number" && e3.duration > 0 ? e3.startedAt + e3.duration : Date.now();
-        setInflightEnd(bKey, endAt);
-      });
-      ctx.on("gemini:response-end", (e3) => {
-        cancelPendingApplyEnd();
-        const wallEndAt = Date.now();
-        const endAt = e3.clampedStall && typeof e3.startedAt === "number" && e3.startedAt > 0 && typeof e3.duration === "number" && e3.duration > 0 ? Math.min(wallEndAt, e3.startedAt + e3.duration) : wallEndAt;
-        const targetCid = e3.conversationId ?? gemini.route().conversationId;
-        const bKey = convBucket(targetCid);
-        const rawSavedStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)];
-        const savedStart = rawSavedStart !== void 0 && endAt >= rawSavedStart - 5e3 && endAt - rawSavedStart <= INFLIGHT_MAX_AGE_MS ? rawSavedStart : void 0;
-        const start = replyStart || savedStart || (typeof e3.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : endAt - (e3.duration ?? 0));
-        const rawInflightUser = stamps[inflightUserKey(bKey)];
-        const validInflightUser = rawInflightUser !== void 0 && start >= rawInflightUser - 5e3 && start - rawInflightUser <= INFLIGHT_MAX_AGE_MS ? rawInflightUser : void 0;
-        const sent = validSentAt(start) || validInflightUser || start - 1e3;
-        sentAt = 0;
-        sentIn = null;
-        replyStart = 0;
-        const applyEnd = () => {
-          if (ctx.signal?.aborted) return;
-          const currentCid = gemini.route().conversationId;
-          if (targetCid && currentCid && !sameConversationId(targetCid, currentCid)) return;
-          if (!e3.error && !e3.interrupted && gemini.isGenerating()) return;
-          const msgs = rawMessages();
-          const lastUserIdx = msgs.findLastIndex((m3) => m3.role === "user" && hasUserPromptContent(m3.el));
-          const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m3) => m3.role === "model"));
-          let firstModelIdx = -1;
-          let lastModelIdx = -1;
-          for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
-            if (msgs[i3]?.role !== "model") continue;
-            if (firstModelIdx < 0) firstModelIdx = i3;
-            lastModelIdx = i3;
-          }
-          let stepOffset = 0;
-          for (let i3 = modelStartIdx; i3 < msgs.length; i3++) {
-            if (msgs[i3]?.role !== "model") continue;
-            const modelEl = msgs[i3].el;
-            if (i3 === lastModelIdx && !e3.error && !e3.interrupted) {
-              const turnStatus = (modelEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-              if (turnStatus === "pending" || turnStatus === "streaming") {
-                continue;
-              }
-            }
-            seenGeneratingModels.delete(modelEl);
-            if (i3 < lastModelIdx && hasExistingEndStamp(modelEl, msgs)) {
-              continue;
-            }
-            const subStartFallback = i3 > firstModelIdx ? typeof e3.duration === "number" && e3.duration > 0 ? Math.max(0, endAt - e3.duration) : endAt : start + stepOffset;
-            if (!hasValidStamp(modelEl, msgs)) {
-              stamp(modelEl, subStartFallback);
-            }
-            const modelStart = pendingStamps.get(modelEl) ?? verifiedStampOf(modelEl, msgs) ?? subStartFallback;
-            stampEnd(modelEl, Math.max(modelStart, endAt));
-            stepOffset += 500;
-          }
-          clearInflightModel(bKey);
-          if (lastUserIdx >= 0) {
-            const userEl = msgs[lastUserIdx]?.el;
-            if (userEl && !hasValidStamp(userEl, msgs)) {
-              stamp(userEl, sent);
-            } else if (userEl) {
-              label(userEl, msgs);
-            }
-            clearInflightUser(bKey);
-          }
-        };
-        applyEnd();
-        pendingApplyEndTimer = setTimeout(() => {
-          pendingApplyEndTimer = void 0;
-          applyEnd();
-        }, 300);
-      });
-      const MOUNT_RETRY_DELAYS = [150, 300, 600, 1200];
-      const handleUserQueryMount = (el, attempt = 0) => {
-        if (!el.isConnected) return;
-        if (!hasUserPromptContent(el)) {
-          const delay = MOUNT_RETRY_DELAYS[attempt];
-          if (delay !== void 0) {
-            setTimeout(() => handleUserQueryMount(el, attempt + 1), delay);
-          }
-          label(el);
-          return;
-        }
-        const now2 = Date.now();
-        const cid = gemini.route().conversationId;
-        const all = gemini.qa(gemini.SEL.userQuery).filter(hasUserPromptContent);
-        const isLast = all.length === 0 || all[all.length - 1] === el;
-        const isAppendedBottomUser = isLast && lastKnownBottomUserEl !== null && lastKnownBottomUserEl !== el;
-        const freshSent = validSentAt(now2, 6e4);
-        if (freshSent && isLast) {
-          stamp(el, freshSent);
-          clearInflightUser(convBucket(cid));
-          sentAt = 0;
-          sentIn = null;
-        } else {
-          const msgs = rawMessages();
-          const hasExistingStamp = hasValidStamp(el, msgs);
-          if (shouldAutoStampLiveUserQuery({
-            isLastUserQuery: isLast,
-            isGenerating: gemini.isGenerating(),
-            now: now2,
-            routeLoadedAt,
-            hasExistingStamp,
-            hasPostLoadSend: hasPostLoadSendActivity(now2),
-            isAppendedBottomUser
-          })) {
-            stamp(el, now2);
-            clearInflightUser(convBucket(cid));
-            lastSendActivityAt = now2;
-            lastSendActivityIn = cid;
-          }
-        }
-        if (isLast) lastKnownBottomUserEl = el;
-        label(el);
       };
-      ctx.cleanup(
-        gemini.watch(gemini.SEL.userQuery, (el) => {
-          handleUserQueryMount(el, 0);
-          scheduleRelabel();
-        })
+      ctx.on("gemini:send", onSend);
+      document.addEventListener(
+        "keydown",
+        (e3) => {
+          const target2 = e3.target;
+          const ed = gemini.editor?.() ?? null;
+          const inEditor = Boolean(
+            ed && target2 instanceof Node && ed.contains(target2) || target2?.isContentEditable || target2?.tagName === "TEXTAREA" || target2?.tagName === "INPUT"
+          );
+          if (inEditor) {
+            if (e3.key === "Enter" && !e3.shiftKey && !e3.isComposing) {
+              onSend();
+            }
+            return;
+          }
+          if (e3.key === "PageUp" || e3.key === "PageDown" || e3.key === "Home" || e3.key === "End" || e3.key === "ArrowUp" || e3.key === "ArrowDown") {
+            if (gemini.scroller?.()) userScrolledSinceRoute = true;
+          }
+        },
+        { capture: true, signal: ctx.signal }
       );
-      ctx.cleanup(
-        gemini.watch(gemini.SEL.modelResponse, (el) => {
-          const now2 = Date.now();
-          const all = gemini.qa(gemini.SEL.modelResponse);
-          const isLast = all.length === 0 || all[all.length - 1] === el;
-          const msgs = rawMessages();
-          const hasExistingStamp = hasValidStamp(el, msgs);
-          const idx = msgs.findIndex((m3) => m3.el === el);
-          let prevUser;
-          let hasEarlierModelInTurn = false;
-          for (let i3 = idx - 1; i3 >= 0; i3--) {
-            if (msgs[i3]?.role === "user" && hasUserPromptContent(msgs[i3].el)) {
-              prevUser = msgs[i3].el;
-              break;
-            }
-            if (msgs[i3]?.role === "model") {
-              hasEarlierModelInTurn = true;
-            }
-          }
-          const prevUserStamp = prevUser ? anyRecentStampOf(prevUser, msgs, now2) : void 0;
-          const pairedUserRecentlyStamped = prevUserStamp !== void 0 && now2 >= prevUserStamp - 5e3 && now2 - prevUserStamp <= INFLIGHT_MAX_AGE_MS;
-          const bKey = convBucket(gemini.route().conversationId);
-          const convReplyStart = unstampedReplyByConv.get(bKey) ?? stamps[inflightModelKey(bKey)] ?? 0;
-          const hasRecentReply = hasRecentSendActivity(now2, 6e4) || replyStart > 0 && now2 - replyStart <= 12e4 || convReplyStart > 0 && now2 - convReplyStart <= 12e4;
-          if (shouldAutoStampLiveModelResponse({
-            isLastModelResponse: isLast,
-            isGenerating: gemini.isGenerating(),
-            hasRecentSendOrReply: hasRecentReply,
-            pairedUserRecentlyStamped,
-            now: now2,
-            routeLoadedAt,
-            hasExistingStamp,
-            hasPostLoadSend: hasPostLoadSendActivity(now2)
-          })) {
-            const candidateStart = !hasEarlierModelInTurn ? replyStart || convReplyStart : 0;
-            const liveStart = candidateStart > 0 && now2 - candidateStart <= 15e3 ? candidateStart : now2;
-            if (!hasEarlierModelInTurn) replyStart = liveStart;
-            setInflight(bKey, void 0, liveStart);
-            stamp(el, liveStart);
-          }
-          reconcileInflight(msgs);
-          label(el, msgs);
-          scheduleRelabel();
-        })
+      document.addEventListener(
+        "wheel",
+        () => {
+          userScrolledSinceRoute = true;
+        },
+        { capture: true, passive: true, signal: ctx.signal }
       );
-      ctx.on("gemini:route", ({ route, prev } = {}) => {
-        const rawNextId = route?.conversationId ?? null;
-        const nextId = normalizeConversationId(rawNextId) ?? rawNextId;
-        const isAdoptedNewChat = prev?.conversationId === null && !!nextId && !knownSidebarConvIds.has(nextId) && (lastSendActivityIn === null || unstampedReplyByConv.has(NEW_CONV_BUCKET) || stamps[inflightUserKey(NEW_CONV_BUCKET)] !== void 0);
-        if (isAdoptedNewChat && nextId) {
-          if (sentIn === null) sentIn = nextId;
-          if (lastSendActivityIn === null) lastSendActivityIn = nextId;
-          const pendingNew = unstampedReplyByConv.get(NEW_CONV_BUCKET);
-          if (pendingNew !== void 0) {
-            unstampedReplyByConv.set(nextId, pendingNew);
-            unstampedReplyByConv.delete(NEW_CONV_BUCKET);
-          }
-          const pendingNewEnd = unstampedEndByConv.get(NEW_CONV_BUCKET);
-          if (pendingNewEnd !== void 0) {
-            unstampedEndByConv.set(nextId, pendingNewEnd);
-            unstampedEndByConv.delete(NEW_CONV_BUCKET);
-          }
-          let migrated = false;
-          let migratedEnd = false;
-          const prefix = `${NEW_CONV_BUCKET}:`;
-          for (const k4 of Object.keys(stamps)) {
-            if (k4.startsWith(prefix)) {
-              const targetKey = `${nextId}:${k4.slice(prefix.length)}`;
-              if (stamps[targetKey] === void 0) stamps[targetKey] = stamps[k4];
-              delete stamps[k4];
-              migrated = true;
-            }
-          }
-          for (const k4 of Object.keys(endStamps)) {
-            if (k4.startsWith(prefix)) {
-              const targetKey = `${nextId}:${k4.slice(prefix.length)}`;
-              if (endStamps[targetKey] === void 0) endStamps[targetKey] = endStamps[k4];
-              delete endStamps[k4];
-              migratedEnd = true;
-            }
-          }
-          if (migrated) save2();
-          if (migratedEnd) saveEnd();
-          knownSidebarConvIds.add(nextId);
-        } else {
-          routeLoadedAt = Date.now();
-          if (!sameConversationId(prev?.conversationId, nextId) && prev?.conversationId !== nextId) {
-            cancelPendingApplyEnd();
-            replyStart = 0;
-            lastKnownBottomUserEl = null;
-            lastUserElAtSend = null;
-          }
-        }
-        userScrolledSinceRoute = false;
-        if (typeof requestAnimationFrame === "function") requestAnimationFrame(relabel);
-        ctx.setTimeout(relabel, 120);
-        ctx.setTimeout(relabel, 600);
-        ctx.setTimeout(relabel, 1500);
-      });
-      refreshKnownSidebarIds();
       document.addEventListener(
         "click",
         (e3) => {
           const el = eventElement(e3.target);
-          if (el?.closest?.(gemini.SEL.modelResponse)) {
+          if (!el) return;
+          if (gemini.SEL?.sendButton) {
+            const btn = el.closest?.(
+              `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='Steer' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交']`
+            );
+            if (btn && isMainComposerSendButton(btn)) {
+              onSend();
+              return;
+            }
+          }
+          if (gemini.SEL?.modelResponse && el.closest?.(gemini.SEL.modelResponse)) {
             lastSettledSnap = "";
           }
         },
         { capture: true, signal: ctx.signal }
       );
-      const idleRelabelTick = () => {
+      ctx.on("gemini:response-start", (e3) => {
+        cancelPendingEnd();
+        const now2 = Date.now();
+        const cid = e3?.conversationId ?? gemini.route().conversationId;
+        const msgs = rawMessages();
+        const models = msgs.filter((m3) => m3.role === "model");
+        const tailModel = e3?.responseEl ?? models[models.length - 1]?.el ?? null;
+        const snap = tailModel ? readIslandElementTurnSnapshot(tailModel) : null;
+        if (tailModel && !snap?.isHistoricalColdLoad && !isModelFinalized(tailModel)) {
+          coldLoadedEls.delete(tailModel);
+        }
+        if (e3?.resumed && tailModel && (!activeReplyTargetEl || activeReplyTargetEl === tailModel)) {
+          purgePrematureEndForElement(tailModel, msgs);
+        }
+        const rawStart = typeof e3?.turnStartedAt === "number" && e3.turnStartedAt > 0 && (!e3?.resumed || e3.turnStartedAt >= (e3.startedAt ?? 0)) ? e3.turnStartedAt : typeof e3?.startedAt === "number" && e3.startedAt > 0 ? e3.startedAt : now2;
+        const effectiveStart = typeof snap?.timestampMs === "number" && snap.timestampMs - rawStart > 15e3 ? snap.timestampMs : rawStart;
+        activeReplyStart = effectiveStart;
+        activeReplyIn = cid;
+        activeReplyTargetEl = tailModel;
+        if (tailModel && !coldLoadedEls.has(tailModel) && !snap?.isHistoricalColdLoad && !snap?.isTerminal) {
+          const info = resolveKey(tailModel, msgs, "model");
+          if (info && !pendingStamps.has(tailModel)) {
+            const existing = !info.isFallback ? promoteAliasedStorageKeys(stamps, info.permanentKeys, info.stableKeys).value : void 0;
+            if (existing === void 0) {
+              pendingStamps.set(tailModel, effectiveStart);
+              persistStartToInfo(info, effectiveStart);
+            }
+          }
+        }
+        scheduleRelabel();
+      });
+      ctx.on("gemini:reply-turn-start", (e3) => {
+        cancelPendingEnd();
+        const cid = e3?.conversationId ?? gemini.route().conversationId;
+        const startTs = e3?.turnStartedAt ?? e3?.startedAt ?? Date.now();
+        activeReplyStart = startTs;
+        activeReplyIn = cid;
+        if (e3?.responseEl) {
+          activeReplyTargetEl = e3.responseEl;
+          coldLoadedEls.delete(e3.responseEl);
+        }
+        scheduleRelabel();
+      });
+      const finalizeModelTurnEnd = (e3, targetModel) => {
+        if (!targetModel) return;
+        const msgs = rawMessages();
+        const info = resolveKey(targetModel, msgs, "model");
+        const snap = readIslandElementTurnSnapshot(targetModel);
+        const dur = typeof e3.turnDuration === "number" && e3.turnDuration > 0 && (e3.turnStartedAt ?? 0) > (e3.startedAt ?? 0) + 2e3 ? e3.turnDuration : typeof e3.duration === "number" && e3.duration > 0 ? e3.duration : 0;
+        let startT = pendingStamps.get(targetModel) ?? (info && !info.isFallback ? promoteAliasedStorageKeys(stamps, info.permanentKeys, info.stableKeys).value : void 0) ?? snap?.timestampMs ?? (typeof e3.turnStartedAt === "number" && e3.turnStartedAt > 0 ? e3.turnStartedAt : e3.startedAt) ?? (dur > 0 ? Date.now() - dur : Date.now());
+        if (typeof snap?.timestampMs === "number" && snap.timestampMs - startT > 15e3) {
+          startT = snap.timestampMs;
+        }
+        if (info) {
+          pendingStamps.set(targetModel, startT);
+          persistStartToInfo(info, startT);
+        }
+        const endT = e3.clampedStall && dur > 0 ? startT + dur : dur > 0 && Math.abs(Date.now() - (startT + dur)) <= 5e3 ? startT + dur : Date.now();
+        if (endT >= startT && endT - startT <= MAX_RESPONSE_DURATION_MS) {
+          pendingEndStamps.set(targetModel, endT);
+          if (info) persistEndToInfo(info, endT);
+        }
+        relabel();
+      };
+      ctx.on("gemini:reply-turn-end", (e3) => {
+        const target2 = e3?.responseEl ?? null;
+        const snap = target2 ? readIslandElementTurnSnapshot(target2) : null;
+        if (target2 && !snap?.isActivelyStreaming) {
+          finalizeModelTurnEnd(e3, target2);
+        }
+      });
+      ctx.on("gemini:response-end", (e3) => {
+        cancelPendingEnd();
+        const targetCid = e3.conversationId ?? gemini.route().conversationId;
+        if (!sameConversationId(targetCid, gemini.route().conversationId)) return;
+        const resolveEndTarget = () => {
+          const msgs = rawMessages();
+          const models = msgs.filter((m3) => m3.role === "model");
+          return e3.responseEl ?? models[models.length - 1]?.el ?? null;
+        };
+        const targetModel = resolveEndTarget();
+        const snap = targetModel ? readIslandElementTurnSnapshot(targetModel) : null;
+        if (!e3.error && !e3.interrupted && (snap?.isActivelyStreaming || !snap?.isTerminal && gemini.isGenerating())) {
+          return;
+        }
+        finalizeModelTurnEnd(e3, targetModel);
+        pendingEndTimer = ctx.setTimeout(() => {
+          pendingEndTimer = void 0;
+          const nextTarget = resolveEndTarget();
+          const nextSnap = nextTarget ? readIslandElementTurnSnapshot(nextTarget) : null;
+          if (!e3.error && !e3.interrupted && (nextSnap?.isActivelyStreaming || !nextSnap?.isTerminal && gemini.isGenerating())) {
+            return;
+          }
+          finalizeModelTurnEnd(e3, nextTarget);
+        }, 300);
+      });
+      ctx.on("gemini:route", ({ route, prev } = {}) => {
+        const nextId = route?.conversationId ?? gemini.route().conversationId;
+        const prevId = prev?.conversationId ?? null;
+        const isNewPromotion = prevId === null && Boolean(nextId) && !knownSidebarConvIds.has(normalizeConversationId(nextId) || nextId);
+        if (isNewPromotion && nextId) {
+          const normNext = normalizeConversationId(nextId) || nextId;
+          const prefix = `${NEW_CONV_BUCKET}:`;
+          let migStart = false;
+          let migEnd = false;
+          for (const k4 of Object.keys(stamps)) {
+            if (k4.startsWith(prefix)) {
+              const nk = `${normNext}:${k4.slice(prefix.length)}`;
+              if (stamps[nk] === void 0) stamps[nk] = stamps[k4];
+              delete stamps[k4];
+              migStart = true;
+            }
+          }
+          for (const k4 of Object.keys(endStamps)) {
+            if (k4.startsWith(prefix)) {
+              const nk = `${normNext}:${k4.slice(prefix.length)}`;
+              if (endStamps[nk] === void 0) endStamps[nk] = endStamps[k4];
+              delete endStamps[k4];
+              migEnd = true;
+            }
+          }
+          if (migStart) save2();
+          if (migEnd) saveEnd();
+          knownSidebarConvIds.add(normNext);
+        } else {
+          routeLoadedAt = Date.now();
+          if (!sameConversationId(prevId, nextId) && prevId !== nextId) {
+            cancelPendingEnd();
+            activeReplyStart = 0;
+            activeReplyTargetEl = null;
+            markCurrentDomAsColdLoaded();
+          }
+        }
+        refreshKnownSidebarIds();
+        userScrolledSinceRoute = false;
+        if (typeof requestAnimationFrame === "function") requestAnimationFrame(relabel);
+        ctx.setTimeout(relabel, 120);
+        ctx.setTimeout(relabel, 600);
+      });
+      if (typeof gemini.watch === "function") {
+        if (gemini.SEL?.userQuery) {
+          ctx.cleanup(
+            gemini.watch(gemini.SEL.userQuery, (el) => {
+              if (Date.now() - routeLoadedAt <= 2500 && !(lastSendAt > 0 && Date.now() - lastSendAt <= 1e4)) {
+                coldLoadedEls.add(el);
+              }
+              scheduleRelabel();
+            })
+          );
+        }
+        if (gemini.SEL?.modelResponse) {
+          ctx.cleanup(
+            gemini.watch(gemini.SEL.modelResponse, (el) => {
+              const snap = readIslandElementTurnSnapshot(el);
+              if (snap?.isHistoricalColdLoad || Date.now() - routeLoadedAt <= 2500 && !snap?.isActivelyStreaming && !(lastSendAt > 0 && Date.now() - lastSendAt <= 1e4)) {
+                coldLoadedEls.add(el);
+              }
+              scheduleRelabel();
+            })
+          );
+        }
+      }
+      ctx.on("settings:messageTimestamps", () => {
+        lastSettledSnap = "";
+        relabel();
+      });
+      ctx.setInterval(() => {
         if (document.hidden || relabelScheduled) return;
         const now2 = Date.now();
         const cid = gemini.route().conversationId;
-        const bKey = convBucket(cid);
-        const hasInflight = stamps[inflightUserKey(bKey)] !== void 0 || unstampedReplyByConv.has(bKey) || stamps[inflightModelKey(bKey)] !== void 0 || unstampedEndByConv.has(bKey) || endStamps[inflightModelEndKey(bKey)] !== void 0;
-        if (!hasInflight && !gemini.isGenerating() && now2 - routeLoadedAt > 6e3 && !hasRecentSendActivity(now2, 15e3)) {
-          const curSnap = `${cid ?? ""}|${layoutEpoch}|${ctx.settings.showDate ? 1 : 0}|${ctx.settings.hideOwnMessages ? 1 : 0}`;
+        const recentSend = lastSendAt > 0 && now2 - lastSendAt <= 15e3;
+        if (!gemini.isGenerating() && now2 - routeLoadedAt > 6e3 && !recentSend) {
+          const curSnap = `${cid ?? ""}|${layoutEpoch}|${ctx.settings?.showDate !== false ? 1 : 0}|${ctx.settings?.hideOwnMessages === true ? 1 : 0}`;
           if (lastSettledSnap === curSnap && lastSettledEls.every((el) => el.isConnected) && gemini.qa(gemini.SEL.modelResponse).length === lastSettledModelCount) {
             return;
           }
         }
         relabel();
-      };
-      ctx.setInterval(idleRelabelTick, 2e3);
+      }, 2e3);
       let resizeRaf = 0;
       const onResize = () => {
         layoutEpoch++;
@@ -41566,15 +41009,16 @@ button[data-testid="skip-thinking-button"],
         }
       };
       window.addEventListener("resize", onResize, { signal: ctx.signal });
+      relabel();
       ctx.cleanup(() => {
-        cancelPendingApplyEnd();
+        cancelPendingEnd();
         clearTimeout(saveTimer);
         if (resizeRaf && typeof cancelAnimationFrame === "function") cancelAnimationFrame(resizeRaf);
-        document.querySelectorAll("[data-ggpp-ts]").forEach((n2) => {
+        document.querySelectorAll?.("[data-ggpp-ts]").forEach((n2) => {
           n2.removeAttribute("data-ggpp-ts");
-          n2.style.removeProperty("--ggpp-ts-start");
-          n2.style.removeProperty("--ggpp-ts-end");
-          n2.style.removeProperty("--ggpp-ts-top");
+          n2.style?.removeProperty?.("--ggpp-ts-start");
+          n2.style?.removeProperty?.("--ggpp-ts-end");
+          n2.style?.removeProperty?.("--ggpp-ts-top");
         });
       });
     }
@@ -47483,12 +46927,11 @@ ${depth === 0 ? "\n" : ""}`;
   });
 
   var TIMER_BADGE_CLASS = "ggpp-response-timer";
-  var MAX_STORED_DURATIONS = 5e3;
-  var NEW_CONV_BUCKET2 = "__new__";
   var MAX_RUNNING_AGE_MS = 60 * 6e4;
   var THINKING_BUTTON_SELECTORS = [
     "model-thoughts .thoughts-header-button",
     '[data-test-id="thoughts-header-button"]',
+    "[data-testid='structured-thinking-card-toggle']",
     "[data-testid='spark-thinking-steps-header']",
     "[data-testid='chat-turn-thinking'] button",
     "thinking-overlay .thoughts-header-button",
@@ -47504,6 +46947,7 @@ ${depth === 0 ? "\n" : ""}`;
   var THINKING_HEADER_SELECTORS = [
     "thought-header",
     "model-thoughts .thoughts-header",
+    "[data-testid='structured-thinking-card']",
     "[data-testid='chat-turn-thinking']",
     "[data-testid='spark-thinking-steps']",
     "thinking-overlay .thoughts-header",
@@ -47603,7 +47047,6 @@ ${depth === 0 ? "\n" : ""}`;
     }
     return badge.parentNode === anchor.el && anchor.el.lastElementChild === badge;
   }
-  var REHOME_THROTTLE_MS = 650;
   function isStableTimerId(id) {
     if (!id) return false;
     const s3 = id.trim();
@@ -47635,7 +47078,7 @@ ${depth === 0 ? "\n" : ""}`;
       const rawId = key.slice(2).replace(/#\d+$/, "");
       return isStableTimerId(rawId);
     }
-    if (/:(?:m|mh|idx):/.test(key)) return true;
+    if (/:(?:m|mh):/.test(key)) return true;
     return isStableTimerId(key.replace(/#\d+$/, ""));
   }
   function sanitizePersistedDurations(raw2) {
@@ -47650,11 +47093,40 @@ ${depth === 0 ? "\n" : ""}`;
     }
     return { cleaned, purged };
   }
-  function quickHash(text) {
+  function quickHashText(text) {
     let h5 = 0;
     for (const ch of text) h5 = h5 * 31 + ch.charCodeAt(0) | 0;
     return h5;
   }
+  function extractModelBodyTextForHash(respEl, gemini) {
+    try {
+      if (typeof respEl.querySelector === "function") {
+        const bodyNode = respEl.querySelector(
+          "[data-model-response-turn-id], message-content, .markdown, .model-response-text"
+        ) ?? null;
+        if (bodyNode) {
+          const raw2 = (bodyNode.textContent ?? "").replace(/\s+/g, " ").trim();
+          if (raw2) return raw2.slice(0, 240);
+        }
+        const hasOnlyThinkingChrome = Boolean(
+          respEl.querySelector(
+            "model-thoughts, [data-testid='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-testid='chat-turn-thinking'], [data-testid='subagents-status-row']"
+          )
+        );
+        if (hasOnlyThinkingChrome) return "";
+      }
+    } catch {
+    }
+    let fallback = (gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (THINKING_LABEL_RE.test(fallback) && fallback.length <= 48) {
+      return "";
+    }
+    return fallback.slice(0, 240);
+  }
+
+  var MAX_STORED_DURATIONS = 5e3;
+  var NEW_CONV_BUCKET2 = "__new__";
+  var REHOME_THROTTLE_MS = 650;
   var responseTimer_default = definePlugin({
     id: "responseTimer",
     name: "ResponseTimer",
@@ -47663,7 +47135,7 @@ ${depth === 0 ? "\n" : ""}`;
     icon: I3.clock,
     enabledByDefault: true,
     liveSettings: true,
-    updated: "2026-12-12",
+    updated: "2026-12-26",
     dependencies: ["gemini"],
     settings: {
       keepAfterComplete: {
@@ -47701,725 +47173,639 @@ ${depth === 0 ? "\n" : ""}`;
       }
       .${TIMER_BADGE_CLASS}[data-state="running"] {
         color: var(--gem-sys-color--primary, var(--ggpp-accent, #8ab4f8));
-        background: color-mix(in srgb, currentColor 11%, transparent);
-      }
-      body.ggpp-immersive-open .${TIMER_BADGE_CLASS} { display: none !important; }
-      @media (max-width: 840px) {
-        :is(model-response, [data-test-id="model-response"], [data-testid="model-response"]) :is(model-thoughts, thinking-overlay, thought-header, .thoughts-header, .response-header, .model-response-header, [data-testid="chat-turn-thinking"], [data-testid="spark-thinking-steps"]):has(> .${TIMER_BADGE_CLASS}) {
-          max-width: calc(100% - 18px);
-          box-sizing: border-box;
-        }
-        :is(model-response, [data-test-id="model-response"], [data-testid="model-response"]) :is(button, [role="button"]):has(+ .${TIMER_BADGE_CLASS}) {
-          min-width: 0;
-          max-width: calc(100% - 68px);
-        }
-      }
-      @media (max-width: 560px) {
-        .${TIMER_BADGE_CLASS} {
-          margin-inline-start: 6px;
-          padding: 1px 6px;
-          font-size: 11px;
-        }
+        background: color-mix(in srgb, currentColor 12%, transparent);
       }
     `);
-      const showTenths = () => ctx.settings.showTenths !== false;
-      const keepAfterComplete = () => ctx.settings.keepAfterComplete !== false;
+      const keepAfterComplete = () => ctx.settings?.keepAfterComplete !== false;
+      const showTenths = () => ctx.settings?.showTenths !== false;
       const bucketOf = (cid) => normalizeConversationId(cid) || cid || NEW_CONV_BUCKET2;
-      let active2 = null;
+      const durations = {};
+      const authoritativeKeys = /* @__PURE__ */ new Set();
+      const elDurations = /* @__PURE__ */ new WeakMap();
       const runningByConv = /* @__PURE__ */ new Map();
       const pendingCompletedByConv = /* @__PURE__ */ new Map();
       const lastFinishedByConv = /* @__PURE__ */ new Map();
-      let durations = {};
-      const authoritativeFinalKeys = /* @__PURE__ */ new Set();
       const knownSidebarIds = /* @__PURE__ */ new Set();
-      const refreshSidebarIds = () => {
+      let active2 = null;
+      let saveTimer;
+      let generatingStopDebounce;
+      let lastSendAt = 0;
+      const refreshKnownSidebarIds = () => {
         try {
-          for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) knownSidebarIds.add(id);
+          if (!gemini.SEL?.conversationRow) return;
+          for (const id of readSidebarConversations(document, gemini.SEL).byId.keys()) {
+            knownSidebarIds.add(id);
+          }
         } catch {
         }
       };
-      refreshSidebarIds();
-      let saveTimer;
-      let lastSendAt = 0;
-      const persistDurationsNow = () => {
-        if (!ctx.data?.set) return;
-        for (const k4 of Object.keys(durations)) {
-          if (!isValidDurationKey(k4) || !isValidDurationMs(durations[k4])) {
-            delete durations[k4];
-          }
-        }
+      refreshKnownSidebarIds();
+      const persistNow = () => {
+        clearTimeout(saveTimer);
+        saveTimer = void 0;
         const keys = Object.keys(durations);
         if (keys.length > MAX_STORED_DURATIONS) {
           for (const k4 of keys.slice(0, keys.length - MAX_STORED_DURATIONS)) {
             delete durations[k4];
+            authoritativeKeys.delete(k4);
           }
         }
-        void ctx.data.set("durations", { ...durations });
+        const snap = { ...durations };
+        try {
+          void ctx.data?.set?.("durations", snap);
+        } catch {
+        }
+        try {
+          ctx.store?.set?.("durations", snap);
+        } catch {
+        }
       };
-      const scheduleSaveDurations = () => {
-        if (!ctx.data?.set) return;
+      const scheduleSave2 = () => {
         clearTimeout(saveTimer);
-        saveTimer = setTimeout(persistDurationsNow, 400);
+        saveTimer = setTimeout(persistNow, 150);
       };
-      if (ctx.data?.get) {
-        void Promise.resolve(ctx.data.get("durations", {})).then((loaded) => {
-          if (loaded && typeof loaded === "object") {
-            const { cleaned, purged } = sanitizePersistedDurations(loaded);
-            durations = { ...cleaned, ...durations };
-            for (const k4 of Object.keys(durations)) {
-              if (!isValidDurationKey(k4) || !isValidDurationMs(durations[k4])) {
-                delete durations[k4];
+      const sweepInvalidBadgesInDom = () => {
+        try {
+          document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((b3) => {
+            const ms = Number(b3.dataset?.elapsedMs);
+            if (!isValidDurationMs(ms)) b3.remove();
+          });
+        } catch {
+        }
+      };
+      const ingestLoadedDurations = (raw2) => {
+        if (!raw2 || typeof raw2 !== "object") return;
+        const { cleaned, purged } = sanitizePersistedDurations(raw2);
+        for (const [k4, v3] of Object.entries(cleaned)) {
+          if (durations[k4] === void 0) durations[k4] = v3;
+        }
+        sweepInvalidBadgesInDom();
+        if (purged) persistNow();
+      };
+      try {
+        const syncStore = ctx.store?.get?.("durations");
+        if (syncStore && typeof syncStore === "object") ingestLoadedDurations(syncStore);
+      } catch {
+      }
+      void Promise.resolve(ctx.data?.get?.("durations", {}) ?? {}).then((loaded) => {
+        ingestLoadedDurations(loaded);
+        if (!active2 && keepAfterComplete()) restoreCompletedBadges();
+      }).catch(() => {
+      });
+      const collectRawIdsForElement = (el) => {
+        const snap = readIslandElementTurnSnapshot(el);
+        const serverIds = [];
+        const clientIds = [];
+        const push = (target2, raw2) => {
+          if (!raw2) return;
+          const cleaned = raw2.replace(/^(?:message-content-id-|model-response-message-content[-_]?)/i, "").trim();
+          if (cleaned && isStableTimerId(cleaned) && !target2.includes(cleaned)) {
+            target2.push(cleaned);
+          }
+        };
+        push(serverIds, snap?.responseId);
+        push(serverIds, el.getAttribute?.("data-response-id"));
+        push(serverIds, el.querySelector?.("[data-response-id]")?.getAttribute?.("data-response-id"));
+        push(serverIds, gemini.responseId?.(el) ?? null);
+        push(serverIds, snap?.turnId);
+        push(
+          serverIds,
+          el.getAttribute?.("data-highlight-to-ask-turn-id") ?? el.querySelector?.("[data-highlight-to-ask-turn-id]")?.getAttribute?.("data-highlight-to-ask-turn-id")
+        );
+        push(serverIds, el.getAttribute?.("data-turn-id"));
+        push(serverIds, snap?.requestId);
+        push(
+          serverIds,
+          el.getAttribute?.("data-model-response-turn-id") ?? el.querySelector?.("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id")
+        );
+        push(serverIds, el.id || el.getAttribute?.("id"));
+        if (gemini.SEL?.conversationTurn) {
+          const turnContainer = el.closest?.(gemini.SEL.conversationTurn);
+          push(serverIds, turnContainer?.id || turnContainer?.getAttribute?.("id"));
+        }
+        if (snap?.clientTurnId && !serverIds.includes(snap.clientTurnId)) {
+          push(clientIds, snap.clientTurnId);
+        }
+        return { serverIds, clientIds };
+      };
+      const expandIdToStorageKeys = (id, suffix) => {
+        const out = [];
+        const add = (k4) => {
+          if (isValidDurationKey(k4) && !out.includes(k4)) out.push(k4);
+        };
+        add(`r:${id}${suffix}`);
+        const hexMatch = /(?:^|[-_])(?:r|c|rc)_([0-9a-f]{8,})(?:$|[-_])/i.exec(id);
+        if (hexMatch) add(`hex:${hexMatch[1].toLowerCase()}${suffix}`);
+        else if (/^[0-9a-f]{12,}$/i.test(id)) add(`hex:${id.toLowerCase()}${suffix}`);
+        return out;
+      };
+      const resolveKeys = (respEl, cid, allResponses) => {
+        const group = resolveLogicalModelGroup(respEl, gemini);
+        const subIndex = group.subIndex;
+        const subSuffix = subIndex > 0 ? `#${subIndex}` : "";
+        const earlierSiblingIds = /* @__PURE__ */ new Set();
+        if (subIndex > 0) {
+          for (let i3 = 0; i3 < subIndex && i3 < group.groupModels.length; i3++) {
+            const sib = collectRawIdsForElement(group.groupModels[i3]);
+            for (const sid of sib.serverIds) earlierSiblingIds.add(sid);
+            for (const cid2 of sib.clientIds) earlierSiblingIds.add(cid2);
+          }
+        }
+        const { serverIds, clientIds } = collectRawIdsForElement(respEl);
+        const permanentKeys = [];
+        const allStableKeys = [];
+        for (const id of serverIds) {
+          const collidesWithSibling = subIndex > 0 && earlierSiblingIds.has(id);
+          if (collidesWithSibling) {
+            for (const k4 of expandIdToStorageKeys(id, subSuffix)) {
+              if (!permanentKeys.includes(k4)) permanentKeys.push(k4);
+              if (!allStableKeys.includes(k4)) allStableKeys.push(k4);
+            }
+          } else {
+            for (const k4 of expandIdToStorageKeys(id, "")) {
+              if (!permanentKeys.includes(k4)) permanentKeys.push(k4);
+              if (!allStableKeys.includes(k4)) allStableKeys.push(k4);
+            }
+            if (subSuffix) {
+              for (const k4 of expandIdToStorageKeys(id, subSuffix)) {
+                if (!permanentKeys.includes(k4)) permanentKeys.push(k4);
+                if (!allStableKeys.includes(k4)) allStableKeys.push(k4);
               }
             }
-            if (purged) persistDurationsNow();
-            restoreCompletedBadges();
-          }
-        }).catch(() => {
-        });
-      }
-      const clearTimerInterval = (timer2 = active2) => {
-        if (timer2?.intervalId !== null && timer2?.intervalId !== void 0) {
-          clearInterval(timer2.intervalId);
-          timer2.intervalId = null;
-        }
-      };
-      const findDoneBadge = (root2) => {
-        try {
-          return root2.querySelector?.(`.${TIMER_BADGE_CLASS}[data-state="done"]`) ?? null;
-        } catch {
-          return null;
-        }
-      };
-      const pruneDuplicateBadgesInRoot = (root2, keepBadge) => {
-        if (!root2) return;
-        try {
-          root2.querySelectorAll?.(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
-            if (el !== keepBadge) el.remove();
-          });
-        } catch {
-        }
-      };
-      const removeAllDoneBadges = () => {
-        try {
-          document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((el) => {
-            el.remove();
-          });
-        } catch {
-        }
-      };
-      const normalizeTimerHex = (raw2) => {
-        if (!raw2) return null;
-        const s3 = raw2.trim();
-        const rMatch = s3.match(/(?:^|[^a-z0-9])(?:r|rc)_([0-9a-f]{8,})(?:$|[^0-9a-f])/i);
-        if (rMatch) return rMatch[1].toLowerCase();
-        if (/^[0-9a-f]{12,}$/i.test(s3)) return s3.toLowerCase();
-        return null;
-      };
-      const ownIdsCache = /* @__PURE__ */ new WeakMap();
-      const extractOwnResponseIds = (el) => {
-        const sig = `${el.id || ""}|${el.getAttribute?.("data-model-response-turn-id") || ""}|${el.getAttribute?.("data-response-id") || ""}|${el.getAttribute?.("data-message-id") || ""}|${el.childElementCount ?? 0}`;
-        const cached = ownIdsCache.get(el);
-        if (cached && cached.sig === sig) return cached.ids;
-        const ids = [];
-        const pushId = (raw2) => {
-          if (!raw2) return;
-          const cleaned = raw2.trim().replace(/^(?:message-content-id-|model-response-message-content[-_]?)/, "");
-          if (!isStableTimerId(cleaned)) return;
-          if (cleaned && !ids.includes(cleaned)) ids.push(cleaned);
-        };
-        pushId(gemini.responseId?.(el) ?? null);
-        pushId(el.getAttribute?.("data-model-response-turn-id"));
-        pushId(el.getAttribute?.("data-response-id"));
-        pushId(el.getAttribute?.("data-message-id"));
-        try {
-          const turnEl = el.querySelector?.("[data-model-response-turn-id]");
-          pushId(turnEl?.getAttribute?.("data-model-response-turn-id"));
-          const respAttrEl = el.querySelector?.("[data-response-id]");
-          pushId(respAttrEl?.getAttribute?.("data-response-id"));
-          const msgAttrEl = el.querySelector?.("[data-message-id]");
-          pushId(msgAttrEl?.getAttribute?.("data-message-id"));
-          const mcEl = el.querySelector?.("[id^='message-content-id-'], [id^='model-response-message-content']");
-          pushId(mcEl?.id);
-          pushId(el.id);
-        } catch {
-        }
-        ownIdsCache.set(el, { sig, ids });
-        return ids;
-      };
-      const extractRespStableKeys = (respEl, precomputedTurnModels) => {
-        if (!respEl) return [];
-        const keys = [];
-        const add = (k4) => {
-          if (k4 && !keys.includes(k4)) keys.push(k4);
-        };
-        const turnEl = respEl.closest?.(gemini.SEL.conversationTurn);
-        let inTurnModels = [];
-        if (turnEl) {
-          const pre = precomputedTurnModels?.get(turnEl);
-          if (pre) {
-            inTurnModels = pre;
-          } else if (typeof turnEl.querySelectorAll === "function") {
-            inTurnModels = Array.from(turnEl.querySelectorAll(gemini.SEL.modelResponse));
-            precomputedTurnModels?.set(turnEl, inTurnModels);
           }
         }
-        const inTurnIdx = Math.max(0, inTurnModels.indexOf(respEl));
-        const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
-        const multiInTurn = inTurnModels.length > 1;
-        const rawTurn = turnEl?.id || turnEl?.getAttribute?.("data-turn-id") || respEl.getAttribute?.("data-turn-id") || "";
-        const turnTrim = isStableTimerId(rawTurn) ? rawTurn.trim() : "";
-        const turnHex = turnTrim ? normalizeTimerHex(turnTrim) : null;
-        const ownIds = extractOwnResponseIds(respEl);
-        let siblingIdSet = null;
-        const hasSiblingId = (id) => {
-          if (!multiInTurn) return false;
-          if (!siblingIdSet) {
-            siblingIdSet = /* @__PURE__ */ new Set();
-            for (let i3 = 0; i3 < inTurnModels.length; i3++) {
-              const other = inTurnModels[i3];
-              if (other === respEl) continue;
-              const otherIds = extractOwnResponseIds(other);
-              for (let j4 = 0; j4 < otherIds.length; j4++) siblingIdSet.add(otherIds[j4]);
+        for (const cidToken of clientIds) {
+          const collides = subIndex > 0 && earlierSiblingIds.has(cidToken);
+          const key = `t:${cidToken}${collides ? subSuffix : ""}`;
+          if (isValidDurationKey(key) && !allStableKeys.includes(key)) {
+            allStableKeys.push(key);
+          }
+        }
+        const fallbackKeys = [];
+        const bKey = bucketOf(cid);
+        const bodyText2 = extractModelBodyTextForHash(respEl, gemini);
+        if (bodyText2) {
+          const h5 = quickHashText(bodyText2);
+          fallbackKeys.push(`${bKey}:mh:${h5}${subSuffix}`);
+          const list2 = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
+          const pos = list2.indexOf(respEl);
+          if (pos >= 0) fallbackKeys.push(`${bKey}:m:${pos}:${h5}${subSuffix}`);
+        } else if (subIndex > 0) {
+          fallbackKeys.push(`${bKey}:mh:empty#${subIndex}`);
+        }
+        return { permanentKeys, allStableKeys, fallbackKeys, subIndex };
+      };
+      const lookupStoredDuration = (respEl, cid, allResponses) => {
+        const mem2 = elDurations.get(respEl);
+        const rk = resolveKeys(respEl, cid, allResponses);
+        const { value: promotedVal, promoted } = promoteAliasedStorageKeys(
+          durations,
+          rk.permanentKeys,
+          rk.allStableKeys
+        );
+        if (promoted) scheduleSave2();
+        if (isValidDurationMs(promotedVal)) {
+          const isAuth = rk.allStableKeys.some((k4) => authoritativeKeys.has(k4));
+          return { durationMs: promotedVal, authoritative: isAuth };
+        }
+        if (isValidDurationMs(mem2)) {
+          return { durationMs: mem2, authoritative: true };
+        }
+        if (rk.allStableKeys.length === 0) {
+          for (const fk of rk.fallbackKeys) {
+            const fv = durations[fk];
+            if (isValidDurationMs(fv)) {
+              return { durationMs: fv, authoritative: authoritativeKeys.has(fk) };
             }
           }
-          return siblingIdSet.has(id);
-        };
-        for (const id of ownIds) {
-          const hex = normalizeTimerHex(id);
-          const isShared = multiInTurn && (hasSiblingId(id) || !!turnTrim && (id === turnTrim || !!hex && !!turnHex && hex === turnHex));
-          const idSuffix = isShared ? suffix : "";
-          if (hex) add(`hex:${hex}${idSuffix}`);
-          add(`r:${id}${idSuffix}`);
         }
-        if (turnTrim) {
-          if (turnHex) add(`hex:${turnHex}${suffix}`);
-          add(`t:${turnTrim}${suffix}`);
-        }
-        return keys;
+        return { durationMs: void 0, authoritative: false };
       };
-      const extractRespFallbackKeys = (respEl, convKeyStr, allResponses) => {
-        if (!respEl || !convKeyStr) return [];
-        const list2 = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
-        const idx = list2.indexOf(respEl);
-        const rawText = (gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 180);
-        if (!rawText && idx < 0) return [];
-        if (rawText) {
-          const h5 = quickHash(rawText);
-          return [`${convKeyStr}:m:${h5}#${Math.max(0, idx)}`, `${convKeyStr}:mh:${h5}`];
-        }
-        if (convKeyStr === NEW_CONV_BUCKET2) return [];
-        return [`${convKeyStr}:idx:${idx}`];
-      };
-      const recordDurationForElement = (hostEl, convKeyStr, elapsedMs, authoritativeFinal = false) => {
-        if (!isValidDurationMs(elapsedMs)) return;
-        let respEl = null;
-        const asEl2 = hostEl;
-        if (asEl2) {
-          if (asEl2.tagName?.toLowerCase() === "model-response" || asEl2.matches?.(gemini.SEL.modelResponse)) respEl = asEl2;
-          else respEl = asEl2.closest?.(gemini.SEL.modelResponse) ?? asEl2.querySelector?.(gemini.SEL.modelResponse) ?? null;
-        }
-        if (!respEl) {
-          const responses = gemini.qa(gemini.SEL.modelResponse);
-          respEl = responses[responses.length - 1] ?? null;
-        }
-        const stables = extractRespStableKeys(respEl);
-        const fallbacks = extractRespFallbackKeys(respEl, convKeyStr);
-        for (const k4 of stables) {
-          durations[k4] = elapsedMs;
-          if (authoritativeFinal) authoritativeFinalKeys.add(k4);
-          else authoritativeFinalKeys.delete(k4);
-        }
-        for (const k4 of fallbacks) {
-          durations[k4] = elapsedMs;
-          if (authoritativeFinal) authoritativeFinalKeys.add(k4);
-          else authoritativeFinalKeys.delete(k4);
-        }
-        if (stables.length || fallbacks.length) scheduleSaveDurations();
-      };
-      const purgePartialDurationForElement = (respEl, convKeyStr) => {
-        if (!respEl) return;
-        if (respEl.dataset?.ggppDurationMs) {
-          delete respEl.dataset.ggppDurationMs;
-        }
-        const stables = extractRespStableKeys(respEl);
-        const fallbacks = extractRespFallbackKeys(respEl, convKeyStr);
+      const storeDurationForElement = (respEl, durationMs, cid, opts) => {
+        if (!isValidDurationMs(durationMs)) return;
+        const allResponses = gemini.qa(gemini.SEL.modelResponse);
+        const target2 = respEl ?? allResponses[allResponses.length - 1] ?? null;
         let dirty2 = false;
-        for (const k4 of [...stables, ...fallbacks]) {
-          authoritativeFinalKeys.delete(k4);
+        if (target2) {
+          elDurations.set(target2, durationMs);
+          const rk = resolveKeys(target2, cid, allResponses);
+          const writeKeys = rk.allStableKeys.length > 0 ? rk.allStableKeys : rk.fallbackKeys.slice(0, 1);
+          for (const k4 of writeKeys) {
+            if (opts?.authoritative) authoritativeKeys.add(k4);
+            else if (authoritativeKeys.has(k4)) continue;
+            if (durations[k4] !== durationMs) {
+              durations[k4] = durationMs;
+              dirty2 = true;
+            }
+          }
+        }
+        if (opts?.extraResponseId && isStableTimerId(opts.extraResponseId)) {
+          const subSuffix = target2 ? resolveKeys(target2, cid, allResponses).subIndex > 0 ? `#${resolveKeys(target2, cid, allResponses).subIndex}` : "" : "";
+          const hasCollidingSibling = target2 ? resolveKeys(target2, cid, allResponses).allStableKeys.every((k4) => k4.includes("#")) : false;
+          for (const k4 of expandIdToStorageKeys(opts.extraResponseId, hasCollidingSibling ? subSuffix : "")) {
+            if (opts.authoritative) authoritativeKeys.add(k4);
+            else if (authoritativeKeys.has(k4)) continue;
+            if (durations[k4] !== durationMs) {
+              durations[k4] = durationMs;
+              dirty2 = true;
+            }
+          }
+        }
+        if (dirty2) scheduleSave2();
+      };
+      const purgeStoredDurationForElement = (respEl, cid) => {
+        if (!respEl) return;
+        elDurations.delete(respEl);
+        if (respEl.dataset?.ggppDurationMs) delete respEl.dataset.ggppDurationMs;
+        respEl.removeAttribute?.("data-ggpp-duration-ms");
+        const rk = resolveKeys(respEl, cid);
+        let dirty2 = false;
+        for (const k4 of [...rk.allStableKeys, ...rk.fallbackKeys]) {
+          authoritativeKeys.delete(k4);
           if (durations[k4] !== void 0) {
             delete durations[k4];
             dirty2 = true;
           }
         }
-        if (dirty2) scheduleSaveDurations();
+        if (dirty2) scheduleSave2();
       };
-      const isStaleBeforeLatestUser = (node) => {
-        if (!gemini.SEL.userQuery) return false;
+      const countVisibleUsers = () => {
+        if (!gemini.SEL?.userQuery) return 0;
         const users = gemini.qa(gemini.SEL.userQuery);
-        let lastUser;
+        if (typeof gemini.hasUserPromptContent !== "function") return users.length;
+        let count2 = 0;
+        for (let i3 = 0; i3 < users.length; i3++) {
+          if (gemini.hasUserPromptContent(users[i3])) count2++;
+        }
+        return count2;
+      };
+      const isStaleBeforeLatestUser = (respEl) => {
+        if (!respEl || !gemini.SEL?.userQuery || typeof respEl.compareDocumentPosition !== "function") {
+          return false;
+        }
+        const users = gemini.qa(gemini.SEL.userQuery);
         for (let i3 = users.length - 1; i3 >= 0; i3--) {
-          if (typeof gemini.hasUserPromptContent !== "function" || gemini.hasUserPromptContent(users[i3])) {
-            lastUser = users[i3];
-            break;
+          if (typeof gemini.hasUserPromptContent === "function" && !gemini.hasUserPromptContent(users[i3])) {
+            continue;
           }
-        }
-        if (!lastUser || node === lastUser) return false;
-        if (typeof node.contains === "function" && node.contains(lastUser)) return false;
-        if (typeof lastUser.compareDocumentPosition === "function") {
-          const pos = lastUser.compareDocumentPosition(node);
-          if (pos & 2) return true;
+          const pos = respEl.compareDocumentPosition(users[i3]);
+          if (pos & 4) return true;
+          break;
         }
         return false;
       };
-      const candidateRoots = (preferredRoot, allowExistingDone = false) => {
-        const roots = [];
-        const push = (node) => {
-          if (!node || roots.includes(node)) return;
-          if (isStaleBeforeLatestUser(node)) return;
-          if (!allowExistingDone && findDoneBadge(node)) return;
-          roots.push(node);
+      const clearTimerInterval = (t3) => {
+        if (t3 && t3.intervalId !== null) {
+          clearInterval(t3.intervalId);
+          t3.intervalId = null;
+        }
+      };
+      const createBadge = (state3, elapsedMs) => {
+        const b3 = document.createElement("span");
+        b3.className = TIMER_BADGE_CLASS;
+        b3.dataset.state = state3;
+        b3.setAttribute?.("data-state", state3);
+        b3.dataset.elapsedMs = String(Math.max(0, Math.round(elapsedMs)));
+        b3.setAttribute?.("data-elapsed-ms", String(Math.max(0, Math.round(elapsedMs))));
+        b3.textContent = formatElapsed(elapsedMs, showTenths());
+        return b3;
+      };
+      const findAnchorSearchRoot = (respEl) => {
+        if (gemini.SEL?.conversationTurn) {
+          const turnEl = respEl.closest?.(gemini.SEL.conversationTurn);
+          if (turnEl) {
+            try {
+              const modelsInTurn = turnEl.querySelectorAll(gemini.SEL.modelResponse);
+              if (modelsInTurn.length <= 1) return turnEl;
+            } catch {
+              return turnEl;
+            }
+          }
+        }
+        return respEl;
+      };
+      const paintCompletedBadgeOnResponse = (respEl, durationMs) => {
+        if (!keepAfterComplete() || !isValidDurationMs(durationMs)) return;
+        const searchRoot = findAnchorSearchRoot(respEl);
+        const anchor = findThinkingAnchor(respEl) ?? (searchRoot !== respEl ? findThinkingAnchor(searchRoot) : null);
+        if (!anchor) return;
+        const findExistingBadgeInAnchor = (a3) => {
+          const parent = a3.el?.parentElement ?? a3.el?.parentNode ?? null;
+          const kids = Array.from(parent?.children ?? []);
+          const hit = kids.find((c3) => typeof c3?.className === "string" && c3.className.includes(TIMER_BADGE_CLASS));
+          if (hit) return hit;
+          const ownKids = Array.from(a3.el?.children ?? []);
+          const ownHit = ownKids.find((c3) => typeof c3?.className === "string" && c3.className.includes(TIMER_BADGE_CLASS));
+          return ownHit ?? null;
         };
-        const turns = gemini.qa(gemini.SEL.conversationTurn);
-        if (turns.length > 0) push(turns[turns.length - 1]);
-        push(preferredRoot);
-        const responses = gemini.qa(gemini.SEL.modelResponse);
-        if (responses.length > 0) push(responses[responses.length - 1]);
-        return roots;
-      };
-      const attachBadge = (timer2, preferredRoot, allowReactivate = false) => {
-        for (const root2 of candidateRoots(preferredRoot, false)) {
-          const anchor = findThinkingAnchor(root2);
-          if (!anchor) continue;
-          if (placeTimerBadge(anchor, timer2.badge)) {
-            timer2.anchoredToThinking = anchor.isThinking;
-            timer2.anchor = anchor;
-            pruneDuplicateBadgesInRoot(root2, timer2.badge);
-            return true;
-          }
+        let badge = findExistingBadgeInAnchor(anchor) ?? respEl.querySelector?.(`.${TIMER_BADGE_CLASS}`) ?? (searchRoot !== respEl ? searchRoot.querySelector?.(`.${TIMER_BADGE_CLASS}`) : null) ?? null;
+        if (badge && active2 && badge === active2.badge) return;
+        if (!badge) {
+          badge = createBadge("done", durationMs);
+        } else {
+          badge.dataset.state = "done";
+          badge.setAttribute?.("data-state", "done");
+          badge.dataset.elapsedMs = String(Math.round(durationMs));
+          badge.textContent = formatElapsed(durationMs, showTenths());
         }
-        if (allowReactivate) {
-          for (const root2 of candidateRoots(preferredRoot, true)) {
-            const existingDone = findDoneBadge(root2);
-            const anchor = findThinkingAnchor(root2);
-            if (!anchor) continue;
-            if (existingDone && existingDone !== timer2.badge) {
-              existingDone.remove();
-            }
-            if (placeTimerBadge(anchor, timer2.badge)) {
-              timer2.anchoredToThinking = anchor.isThinking;
-              timer2.anchor = anchor;
-              pruneDuplicateBadgesInRoot(root2, timer2.badge);
-              return true;
-            }
-          }
-        }
-        return false;
+        placeTimerBadge(anchor, badge);
       };
-      const createBadgeEl = (state3, elapsedMs) => {
-        const badge = document.createElement("span");
-        badge.className = TIMER_BADGE_CLASS;
-        badge.dataset.state = state3;
-        if (state3 === "done") badge.dataset.elapsedMs = String(elapsedMs);
-        badge.setAttribute("aria-live", "off");
-        badge.textContent = formatElapsed(elapsedMs, showTenths());
-        return badge;
-      };
-      const restoreCompletedBadges = () => {
-        if (!keepAfterComplete()) {
-          removeAllDoneBadges();
-          return;
-        }
+      function restoreCompletedBadges() {
         const cid = gemini.route().conversationId;
         const cKey = bucketOf(cid);
-        const kept = /* @__PURE__ */ new Set();
-        if (active2?.badge) kept.add(active2.badge);
-        const pruneUnkept = () => {
-          try {
-            document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}`).forEach((el) => {
-              if (!kept.has(el)) el.remove();
-            });
-          } catch {
-          }
-        };
         const responses = gemini.qa(gemini.SEL.modelResponse);
-        if (responses.length === 0) {
-          pruneUnkept();
-          return;
-        }
-        const lastResp = responses[responses.length - 1];
-        if (!active2 && !gemini.isGenerating()) {
-          const idleUsers = gemini.SEL?.userQuery ? gemini.qa(gemini.SEL.userQuery) : [];
-          let idleUserCount = idleUsers.length;
-          if (typeof gemini.hasUserPromptContent === "function") {
-            idleUserCount = 0;
-            for (let ui = 0; ui < idleUsers.length; ui++) {
-              if (gemini.hasUserPromptContent(idleUsers[ui])) idleUserCount++;
-            }
-          }
-          lastIdleTurnByConv.set(cKey, {
-            userCount: idleUserCount,
-            modelCount: responses.length,
-            respEl: lastResp
-          });
-        }
-        if (cid && pendingCompletedByConv.has(cKey) && !gemini.isGenerating() && !isStaleBeforeLatestUser(lastResp)) {
-          const pendingMs = pendingCompletedByConv.get(cKey);
+        if (responses.length === 0) return;
+        if (pendingCompletedByConv.has(cKey) && !gemini.isGenerating()) {
+          const pendingDur = pendingCompletedByConv.get(cKey);
           pendingCompletedByConv.delete(cKey);
-          recordDurationForElement(lastResp, cKey, pendingMs);
+          const lastResp = responses[responses.length - 1];
+          if (lastResp && !isStaleBeforeLatestUser(lastResp) && isValidDurationMs(pendingDur)) {
+            storeDurationForElement(lastResp, pendingDur, cid, { authoritative: true });
+          }
         }
-        let backfilledAny = false;
-        const turnModelsCache = /* @__PURE__ */ new Map();
+        if (!keepAfterComplete()) return;
         for (let i3 = 0; i3 < responses.length; i3++) {
           const resp = responses[i3];
-          const turn = resp.closest?.(gemini.SEL.conversationTurn) ?? resp;
-          let turnModelCount = 1;
-          if (turn !== resp) {
-            let list2 = turnModelsCache.get(turn);
-            if (!list2 && typeof turn.querySelectorAll === "function") {
-              list2 = Array.from(turn.querySelectorAll(gemini.SEL.modelResponse));
-              turnModelsCache.set(turn, list2);
-            }
-            turnModelCount = list2 ? list2.length : 1;
-          }
-          const multiInTurn = turnModelCount > 1;
-          const badgeScope = multiInTurn ? resp : turn;
-          const isLast = i3 === responses.length - 1;
-          if (active2 && (resp === active2.badge.parentNode || typeof resp.contains === "function" && resp.contains(active2.badge) || !multiInTurn && (turn === active2.badge.parentNode || typeof turn.contains === "function" && turn.contains(active2.badge)))) {
+          if (active2 && (resp === active2.targetEl || i3 === responses.length - 1 && !active2.targetEl)) {
             continue;
           }
-          if (isLast && (active2 && active2.convKey === cKey && !isStaleBeforeLatestUser(resp) || (gemini.isGenerating() || generatingStopDebounce !== void 0) && runningByConv.has(cKey) && !isStaleBeforeLatestUser(resp))) {
-            if (active2 && active2.convKey === cKey) {
-              if (needsBadgeRehome(active2)) {
-                attachBadge(active2, badgeScope, true);
-              }
-              kept.add(active2.badge);
-              pruneDuplicateBadgesInRoot(badgeScope, active2.badge);
-            }
-            continue;
+          const snap = readIslandElementTurnSnapshot(resp);
+          if (snap?.isActivelyStreaming) continue;
+          let { durationMs, authoritative } = lookupStoredDuration(resp, cid, responses);
+          if (!isValidDurationMs(durationMs) && isValidDurationMs(snap?.serverE2eMs)) {
+            durationMs = snap.serverE2eMs;
+            storeDurationForElement(resp, durationMs, cid, { authoritative: false });
           }
-          const stables = extractRespStableKeys(resp, turnModelsCache);
-          let fallbacksCache = null;
-          const getFallbacks = () => fallbacksCache ??= extractRespFallbackKeys(resp, cKey, responses);
-          const hasAuthoritativeFinal = stables.some((k4) => authoritativeFinalKeys.has(k4)) || stables.length === 0 && getFallbacks().some((k4) => authoritativeFinalKeys.has(k4));
-          const tsDurRaw = Number(resp.dataset?.ggppDurationMs);
-          const tsDur = Number.isFinite(tsDurRaw) && tsDurRaw > 0 && tsDurRaw <= MAX_RUNNING_AGE_MS ? tsDurRaw : void 0;
-          const existing = multiInTurn ? findDoneBadge(resp) : findDoneBadge(turn) ?? findDoneBadge(resp);
-          if (existing) {
-            let savedMs = Number(existing.dataset.elapsedMs);
-            if (tsDur !== void 0 && (!isValidDurationMs(savedMs) || !hasAuthoritativeFinal && stables.length > 0 && tsDur - savedMs > 65e3 && tsDur <= 15 * 6e4 && tsDur <= savedMs * 6)) {
-              savedMs = tsDur;
-              existing.dataset.elapsedMs = String(tsDur);
-              existing.textContent = formatElapsed(tsDur, showTenths());
-              for (const k4 of [...stables, ...getFallbacks()]) {
-                durations[k4] = tsDur;
-                backfilledAny = true;
-              }
-            } else if (!isValidDurationMs(savedMs)) {
-              for (const k4 of [...stables, ...getFallbacks()]) {
-                if (durations[k4] !== void 0 && !isValidDurationMs(durations[k4])) {
-                  delete durations[k4];
-                  backfilledAny = true;
-                }
-              }
-              existing.remove();
-              continue;
-            } else {
-              for (const k4 of stables) {
-                if (durations[k4] === void 0) {
-                  durations[k4] = savedMs;
-                  backfilledAny = true;
-                }
-              }
-            }
-            kept.add(existing);
-            const anchor2 = multiInTurn ? findThinkingAnchor(resp) : findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
-            if (anchor2) {
-              placeTimerBadge(anchor2, existing);
-              pruneDuplicateBadgesInRoot(badgeScope, existing);
-            }
-            continue;
-          }
-          let elapsedMs;
-          for (const k4 of stables) {
-            const v3 = durations[k4];
-            if (v3 !== void 0) {
-              if (isValidDurationMs(v3)) {
-                elapsedMs = v3;
-                break;
-              }
-              delete durations[k4];
-              backfilledAny = true;
+          const dsRaw = Number(resp.dataset?.ggppDurationMs);
+          if (isValidDurationMs(dsRaw)) {
+            if (!isValidDurationMs(durationMs)) {
+              durationMs = dsRaw;
+              storeDurationForElement(resp, dsRaw, cid, { authoritative: false });
+            } else if (!authoritative && dsRaw <= durationMs * 2 && Math.abs(dsRaw - durationMs) <= 5e3) {
+              durationMs = dsRaw;
+              storeDurationForElement(resp, dsRaw, cid, { authoritative: false });
             }
           }
-          if (elapsedMs === void 0) {
-            for (const k4 of getFallbacks()) {
-              const v3 = durations[k4];
-              if (v3 !== void 0) {
-                if (isValidDurationMs(v3)) {
-                  elapsedMs = v3;
-                  break;
-                }
-                delete durations[k4];
-                backfilledAny = true;
-              }
-            }
+          if (isValidDurationMs(durationMs)) {
+            paintCompletedBadgeOnResponse(resp, durationMs);
           }
-          if (tsDur !== void 0 && (elapsedMs === void 0 || !hasAuthoritativeFinal && stables.length > 0 && tsDur - elapsedMs > 65e3 && tsDur <= 15 * 6e4 && tsDur <= elapsedMs * 6)) {
-            elapsedMs = tsDur;
-            for (const k4 of [...stables, ...getFallbacks()]) {
-              durations[k4] = tsDur;
-              backfilledAny = true;
-            }
-          }
-          if (!isValidDurationMs(elapsedMs)) continue;
-          for (const k4 of stables) {
-            if (durations[k4] === void 0) {
-              durations[k4] = elapsedMs;
-              backfilledAny = true;
-            }
-          }
-          const anchor = multiInTurn ? findThinkingAnchor(resp) : findThinkingAnchor(turn) ?? findThinkingAnchor(resp);
-          if (!anchor) continue;
-          const badge = createBadgeEl("done", elapsedMs);
-          placeTimerBadge(anchor, badge);
-          pruneDuplicateBadgesInRoot(badgeScope, badge);
-          kept.add(badge);
         }
-        pruneUnkept();
-        if (backfilledAny) scheduleSaveDurations();
+      }
+      const hasDoneBadgeOnResponse = (el) => {
+        if (elDurations.has(el)) return true;
+        const q4 = el.querySelector?.(`.${TIMER_BADGE_CLASS}`);
+        if (q4 && (q4.dataset?.state === "done" || q4.getAttribute?.("data-state") === "done")) return true;
+        const a3 = findThinkingAnchor(el);
+        const kids = Array.from((a3?.el?.parentElement ?? a3?.el?.parentNode)?.children ?? []);
+        return kids.some((c3) => typeof c3?.className === "string" && c3.className.includes(TIMER_BADGE_CLASS) && (c3.dataset?.state === "done" || c3.getAttribute?.("data-state") === "done"));
       };
-      const detachActiveView = () => {
-        if (!active2) return;
-        clearTimerInterval(active2);
-        active2.badge.remove();
-        active2 = null;
-      };
-      const needsBadgeRehome = (timer2) => {
-        if (!timer2.badge.isConnected || !timer2.anchoredToThinking || !timer2.anchor) return true;
-        if (timer2.anchor.mode !== "after") return true;
-        return !isTimerBadgeCorrectlyPlaced(timer2.badge, timer2.anchor);
-      };
-      const maybeRehomeActive = (now2) => {
-        if (!active2) return;
-        const urgentDetachOrMisplace = !active2.badge.isConnected || active2.anchor !== null && !isTimerBadgeCorrectlyPlaced(active2.badge, active2.anchor);
-        if (!urgentDetachOrMisplace && now2 - active2.lastRehomeAt < REHOME_THROTTLE_MS) return;
-        active2.lastRehomeAt = now2;
-        if (urgentDetachOrMisplace || needsBadgeRehome(active2)) {
-          attachBadge(active2, null, true);
+      const pickLiveTargetResponse = (responses, allowCompletedResume = false) => {
+        for (let i3 = responses.length - 1; i3 >= 0; i3--) {
+          const snap = readIslandElementTurnSnapshot(responses[i3]);
+          if (snap?.isActivelyStreaming) return responses[i3];
         }
-      };
-      const tick = () => {
-        if (!active2) return;
-        const currentKey = bucketOf(gemini.route().conversationId);
-        if (currentKey !== active2.convKey) {
-          detachActiveView();
-          return;
-        }
-        const now2 = Date.now();
-        const text = formatElapsed(now2 - active2.startAt, showTenths());
-        if (active2.badge.textContent !== text) {
-          active2.badge.textContent = text;
-        }
-        maybeRehomeActive(now2);
+        const tail = responses[responses.length - 1] ?? null;
+        if (!tail || isStaleBeforeLatestUser(tail)) return null;
+        if (!allowCompletedResume && lastSendAt > 0 && hasDoneBadgeOnResponse(tail)) return null;
+        return tail;
       };
       const startInterval = () => {
-        if (!active2 || active2.intervalId !== null || document.hidden) return;
-        const stepMs = showTenths() ? 100 : 1e3;
+        if (!active2 || document.hidden || active2.intervalId !== null) return;
+        const elapsed = Date.now() - active2.startAt;
+        const stepMs = showTenths() && elapsed < 6e4 ? 100 : 1e3;
         active2.intervalId = setInterval(tick, stepMs);
       };
-      const lastIdleTurnByConv = /* @__PURE__ */ new Map();
-      const startTimer = (ev) => {
-        const now2 = Date.now();
-        const currentKey = bucketOf(gemini.route().conversationId);
-        const hadRecentSend = lastSendAt > 0 && now2 - lastSendAt <= 4e3;
-        let reactivatedElapsed = 0;
-        if (!hadRecentSend) {
-          for (const root2 of candidateRoots(null, true)) {
-            const done = findDoneBadge(root2);
-            if (done) {
-              const ms = Number(done.dataset.elapsedMs);
-              if (Number.isFinite(ms) && ms > 0 && ms <= MAX_RUNNING_AGE_MS) {
-                reactivatedElapsed = ms;
-                break;
-              }
-            }
-          }
-        }
-        const lastFinished = !hadRecentSend ? lastFinishedByConv.get(currentKey) : void 0;
-        if (hadRecentSend) lastFinishedByConv.delete(currentKey);
-        const countContentfulUsers = () => {
-          if (!gemini.SEL?.userQuery) return 0;
-          const users = gemini.qa(gemini.SEL.userQuery);
-          if (typeof gemini.hasUserPromptContent !== "function") return users.length;
-          let n2 = 0;
-          for (let i3 = 0; i3 < users.length; i3++) {
-            if (gemini.hasUserPromptContent(users[i3])) n2++;
-          }
-          return n2;
-        };
-        const currentResponses = gemini.qa(gemini.SEL.modelResponse);
-        const latestResp = currentResponses[currentResponses.length - 1] ?? null;
-        const curUserCount = countContentfulUsers();
-        const replacedInPlaceForSameTurn = !!lastFinished && now2 - lastFinished.finishedAt <= 3e4 && currentResponses.length === lastFinished.modelCount && curUserCount <= lastFinished.userCount && lastFinished.respEl !== null && lastFinished.respEl.isConnected === false;
-        const mountedNewResponse = !!lastFinished && !replacedInPlaceForSameTurn && (currentResponses.length > lastFinished.modelCount || curUserCount > lastFinished.userCount || latestResp !== null && lastFinished.respEl !== null && latestResp !== lastFinished.respEl);
-        const lastIdle = !hadRecentSend ? lastIdleTurnByConv.get(currentKey) : void 0;
-        const mountedNewSinceIdle = !ev?.resumed && !!lastIdle && (curUserCount > lastIdle.userCount || currentResponses.length > lastIdle.modelCount || latestResp !== null && lastIdle.respEl !== null && latestResp !== lastIdle.respEl && lastIdle.respEl.isConnected !== false);
-        const latestTurnTsMs = readIslandTurnTimestampMs(latestResp);
-        const isOlderThanCurrentTurnFiber = (candidateTs) => typeof candidateTs === "number" && typeof latestTurnTsMs === "number" && latestTurnTsMs > 0 && latestTurnTsMs - candidateTs > 15e3;
-        let startAt;
-        const rawPreserved = runningByConv.get(currentKey);
-        const preserved = rawPreserved !== void 0 && now2 >= rawPreserved - 5e3 && now2 - rawPreserved <= MAX_RUNNING_AGE_MS && !isOlderThanCurrentTurnFiber(rawPreserved) && !mountedNewSinceIdle && !(mountedNewResponse && lastFinished && rawPreserved <= lastFinished.finishedAt) ? rawPreserved : void 0;
-        if (rawPreserved !== void 0 && preserved === void 0) {
-          runningByConv.delete(currentKey);
-        }
-        const validResumedStart = ev?.resumed && typeof ev.startedAt === "number" && ev.startedAt > 0 && now2 >= ev.startedAt - 5e3 && now2 - ev.startedAt <= MAX_RUNNING_AGE_MS && !isOlderThanCurrentTurnFiber(ev.startedAt) ? ev.startedAt : void 0;
-        if (!hadRecentSend && preserved !== void 0) {
-          startAt = preserved;
-        } else if (!hadRecentSend && validResumedStart !== void 0) {
-          startAt = validResumedStart;
-        } else if (!hadRecentSend && !mountedNewResponse && !mountedNewSinceIdle && lastFinished && now2 - lastFinished.finishedAt <= 6e5 && lastFinished.startAt > 0 && !isOlderThanCurrentTurnFiber(lastFinished.startAt)) {
-          startAt = lastFinished.startAt;
-        } else if (!hadRecentSend && reactivatedElapsed > 0) {
-          startAt = now2 - reactivatedElapsed;
-        } else if (typeof ev?.startedAt === "number" && ev.startedAt > 0 && now2 >= ev.startedAt - 5e3 && now2 - ev.startedAt <= 6e5 && !isOlderThanCurrentTurnFiber(ev.startedAt) && !hadRecentSend) {
-          startAt = ev.startedAt;
-        } else {
-          startAt = now2;
-        }
-        if (hadRecentSend) lastSendAt = 0;
-        runningByConv.set(currentKey, startAt);
-        pendingCompletedByConv.delete(currentKey);
-        if (latestResp && !isStaleBeforeLatestUser(latestResp)) {
-          purgePartialDurationForElement(latestResp, currentKey);
-        }
-        if (active2) detachActiveView();
-        const badge = createBadgeEl("running", Math.max(0, now2 - startAt));
-        active2 = {
-          startAt,
-          convKey: currentKey,
-          badge,
-          anchoredToThinking: false,
-          anchor: null,
-          lastRehomeAt: now2,
-          intervalId: null
-        };
-        attachBadge(active2, null, reactivatedElapsed > 0 || preserved !== void 0 || !!ev?.resumed);
-        startInterval();
-      };
-      const findSidebarRow = (id) => {
-        if (!id || typeof gemini.qa !== "function" || !gemini.SEL?.conversationRow) return null;
-        return findSidebarRowForConversation(gemini.qa(gemini.SEL.conversationRow), id, gemini.SEL.conversationLink);
-      };
-      const finishTimer = (ev) => {
-        const currentKey = bucketOf(gemini.route().conversationId);
-        const evKey = ev?.conversationId ? bucketOf(ev.conversationId) : currentKey;
-        if (!ev?.error && !ev?.interrupted && evKey === currentKey && gemini.isGenerating()) {
-          if (!active2) {
-            startTimer({
-              conversationId: ev?.conversationId ?? gemini.route().conversationId,
-              title: ev?.title ?? "",
-              hidden: document.hidden,
-              startedAt: runningByConv.get(currentKey) ?? ev?.startedAt,
-              resumed: true
-            });
-          }
-          return;
-        }
-        const savedStart = runningByConv.get(evKey) ?? runningByConv.get(currentKey);
-        runningByConv.delete(evKey);
-        if (evKey === currentKey) runningByConv.delete(currentKey);
-        if (!active2) {
-          if (ev?.conversationId && isValidDurationMs(ev.duration)) {
-            pendingCompletedByConv.set(bucketOf(ev.conversationId), ev.duration);
-          }
-          return;
-        }
-        const cur = active2;
-        clearTimerInterval(cur);
-        active2 = null;
-        if (currentKey !== cur.convKey) {
-          cur.badge.remove();
-          return;
-        }
-        const effectiveStart = cur.startAt > 0 ? cur.startAt : savedStart ?? 0;
-        const wallElapsedMs = Math.max(
-          0,
-          Number.isFinite(ev?.duration) && effectiveStart <= 0 ? Number(ev?.duration) : Date.now() - effectiveStart
-        );
-        const elapsedMs = ev?.clampedStall && typeof ev.duration === "number" && isValidDurationMs(ev.duration) && ev.duration < wallElapsedMs ? ev.duration : wallElapsedMs;
-        if (!Number.isFinite(elapsedMs) || elapsedMs > MAX_RUNNING_AGE_MS) {
-          cur.badge.remove();
-          return;
-        }
-        if (needsBadgeRehome(cur)) {
-          attachBadge(cur, null, true);
-        }
-        let isAuthoritativeFinal = Boolean(effectiveStart > 0 && (ev?.error || ev?.interrupted));
-        if (effectiveStart > 0) {
-          const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
-          const finishedRespEl = cur.badge.parentElement?.closest?.(gemini.SEL.modelResponse) ?? responsesAtFinish[responsesAtFinish.length - 1] ?? null;
-          const turnStatus = (finishedRespEl?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-          if (finishedRespEl && (turnStatus === "settled" || responseHasFinalChrome(
-            finishedRespEl,
-            gemini.SEL?.responseActions ?? "message-actions",
-            gemini.SEL?.error ?? ".error-message",
-            gemini.SEL?.conversationTurn
-          ))) {
-            isAuthoritativeFinal = true;
-          }
-          const usersAtFinish = gemini.SEL?.userQuery ? gemini.qa(gemini.SEL.userQuery) : [];
-          let userCountAtFinish = usersAtFinish.length;
-          if (typeof gemini.hasUserPromptContent === "function") {
-            userCountAtFinish = 0;
-            for (let i3 = 0; i3 < usersAtFinish.length; i3++) {
-              if (gemini.hasUserPromptContent(usersAtFinish[i3])) userCountAtFinish++;
-            }
-          }
-          lastFinishedByConv.set(cur.convKey, {
-            startAt: effectiveStart,
-            finishedAt: Date.now(),
-            respEl: finishedRespEl,
-            modelCount: responsesAtFinish.length,
-            userCount: userCountAtFinish
-          });
-          lastIdleTurnByConv.set(cur.convKey, {
-            userCount: userCountAtFinish,
-            modelCount: responsesAtFinish.length,
-            respEl: finishedRespEl
-          });
-        }
-        recordDurationForElement(cur.badge.parentElement ?? null, cur.convKey, elapsedMs, isAuthoritativeFinal);
-        if (!keepAfterComplete()) {
-          cur.badge.remove();
-          removeAllDoneBadges();
-          return;
-        }
-        cur.badge.dataset.state = "done";
-        cur.badge.dataset.elapsedMs = String(elapsedMs);
-        cur.badge.textContent = formatElapsed(elapsedMs, showTenths());
-      };
-      const onVisibilityChange = () => {
+      function tick() {
         if (!active2) return;
         if (document.hidden) {
           clearTimerInterval(active2);
-        } else {
-          tick();
+          return;
+        }
+        const now2 = Date.now();
+        let elapsed = Math.max(0, now2 - active2.startAt);
+        if (elapsed > MAX_RUNNING_AGE_MS) {
+          clearTimerInterval(active2);
+          active2.badge.remove();
+          runningByConv.delete(active2.convKey);
+          active2 = null;
+          return;
+        }
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        const candidateTarget = pickLiveTargetResponse(responses);
+        if (active2.targetEl && candidateTarget && candidateTarget !== active2.targetEl && active2.targetEl.isConnected) {
+          const prevTarget = active2.targetEl;
+          const prevDur = Math.max(100, now2 - active2.startAt);
+          finalizeActiveTimer({
+            durationMs: prevDur,
+            targetOverride: prevTarget,
+            authoritative: false
+          });
+          const nextSnap = readIslandElementTurnSnapshot(candidateTarget);
+          const nextStart = nextSnap?.timestampMs && now2 >= nextSnap.timestampMs - 2e3 && now2 - nextSnap.timestampMs <= 12e4 ? nextSnap.timestampMs : now2;
+          startTimer({ startedAt: nextStart, targetEl: candidateTarget });
+          return;
+        }
+        if (candidateTarget && !active2.targetEl) {
+          active2.targetEl = candidateTarget;
+        }
+        const hostResp = active2.targetEl;
+        if (hostResp) {
+          const searchRoot = findAnchorSearchRoot(hostResp);
+          const needLookup = !active2.anchor || !active2.anchoredToThinking || !isTimerBadgeCorrectlyPlaced(active2.badge, active2.anchor) || now2 - active2.lastRehomeAt >= REHOME_THROTTLE_MS;
+          if (needLookup) {
+            active2.lastRehomeAt = now2;
+            const nextAnchor = findThinkingAnchor(hostResp) ?? (searchRoot !== hostResp ? findThinkingAnchor(searchRoot) : null);
+            if (nextAnchor) {
+              hostResp.querySelectorAll?.(`.${TIMER_BADGE_CLASS}`).forEach((b3) => {
+                if (b3 !== active2.badge) b3.remove();
+              });
+              placeTimerBadge(nextAnchor, active2.badge);
+              active2.anchor = nextAnchor;
+              active2.anchoredToThinking = nextAnchor.isThinking;
+            }
+          }
+        }
+        elapsed = Math.max(0, now2 - active2.startAt);
+        active2.badge.dataset.state = "running";
+        active2.badge.setAttribute?.("data-state", "running");
+        active2.badge.dataset.elapsedMs = String(Math.round(elapsed));
+        active2.badge.textContent = formatElapsed(elapsed, showTenths());
+        if (active2.intervalId !== null && showTenths() && elapsed >= 6e4) {
+          clearTimerInterval(active2);
           startInterval();
         }
-      };
+      }
+      function startTimer(opts) {
+        clearTimeout(generatingStopDebounce);
+        generatingStopDebounce = void 0;
+        const now2 = Date.now();
+        const cid = opts?.conversationId !== void 0 ? opts.conversationId : gemini.route().conversationId;
+        const cKey = bucketOf(cid);
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        const lastFinPre = lastFinishedByConv.get(cKey);
+        const allowResumePre = Boolean(opts?.resumed === true || lastFinPre && lastSendAt < lastFinPre.finishedAt);
+        const targetEl = opts?.targetEl ?? pickLiveTargetResponse(responses, allowResumePre);
+        const snap = targetEl ? readIslandElementTurnSnapshot(targetEl) : null;
+        const isValidLiveStart = (ts) => {
+          if (typeof ts !== "number" || !Number.isFinite(ts) || ts <= 0) return false;
+          if (ts > now2 + 5e3 || now2 - ts > MAX_RUNNING_AGE_MS) return false;
+          if (lastSendAt > 0 && ts < lastSendAt - 2e3) return false;
+          if (typeof snap?.timestampMs === "number" && snap.timestampMs - ts > 15e3) return false;
+          return true;
+        };
+        let resolvedStart;
+        const lastFin = lastFinishedByConv.get(cKey);
+        const userCount = countVisibleUsers();
+        const canResumeLastFin = Boolean(
+          lastFin && isValidLiveStart(lastFin.startAt) && now2 - lastFin.finishedAt <= 6e5 && (opts?.resumed === true || lastSendAt < lastFin.finishedAt && userCount <= lastFin.userCount && targetEl && lastFin.respEl === targetEl)
+        );
+        if (canResumeLastFin && lastFin) {
+          resolvedStart = isValidLiveStart(opts?.startedAt) ? Math.min(opts.startedAt, lastFin.startAt) : lastFin.startAt;
+          if (targetEl) purgeStoredDurationForElement(targetEl, cid);
+          lastFinishedByConv.delete(cKey);
+        } else if (isValidLiveStart(opts?.startedAt)) {
+          resolvedStart = opts.startedAt;
+        } else {
+          const savedRun = runningByConv.get(cKey);
+          if (isValidLiveStart(savedRun)) {
+            resolvedStart = savedRun;
+          } else {
+            if (savedRun !== void 0) runningByConv.delete(cKey);
+            if (isValidLiveStart(snap?.timestampMs)) {
+              resolvedStart = snap.timestampMs;
+            } else if (lastSendAt > 0 && now2 - lastSendAt <= 4e3) {
+              resolvedStart = lastSendAt;
+            } else {
+              resolvedStart = now2;
+            }
+          }
+        }
+        if (active2 && active2.convKey === cKey && (!targetEl || !active2.targetEl || active2.targetEl === targetEl)) {
+          if (resolvedStart < active2.startAt && isValidLiveStart(resolvedStart)) {
+            active2.startAt = resolvedStart;
+            runningByConv.set(cKey, resolvedStart);
+          }
+          if (targetEl && !active2.targetEl) active2.targetEl = targetEl;
+          tick();
+          startInterval();
+          return;
+        }
+        if (active2) {
+          if (active2.convKey === cKey && active2.targetEl && targetEl && active2.targetEl !== targetEl) {
+            finalizeActiveTimer({
+              durationMs: Math.max(100, now2 - active2.startAt),
+              targetOverride: active2.targetEl,
+              authoritative: false
+            });
+          } else {
+            clearTimerInterval(active2);
+            active2.badge.remove();
+            active2 = null;
+          }
+        }
+        runningByConv.set(cKey, resolvedStart);
+        const preAnchor = targetEl ? findThinkingAnchor(targetEl) ?? (findAnchorSearchRoot(targetEl) !== targetEl ? findThinkingAnchor(findAnchorSearchRoot(targetEl)) : null) : null;
+        const preKids = Array.from((preAnchor?.el?.parentElement ?? preAnchor?.el?.parentNode)?.children ?? []);
+        const existingDone = preKids.find((c3) => typeof c3?.className === "string" && c3.className.includes(TIMER_BADGE_CLASS)) ?? targetEl?.querySelector?.(`.${TIMER_BADGE_CLASS}`) ?? null;
+        const badge = existingDone ?? createBadge("running", Math.max(0, now2 - resolvedStart));
+        badge.dataset.state = "running";
+        badge.setAttribute?.("data-state", "running");
+        active2 = {
+          startAt: resolvedStart,
+          convKey: cKey,
+          targetEl,
+          badge,
+          anchoredToThinking: false,
+          anchor: null,
+          lastRehomeAt: 0,
+          intervalId: null
+        };
+        tick();
+        startInterval();
+      }
+      function finalizeActiveTimer(opts) {
+        const now2 = Date.now();
+        const cid = opts?.conversationId !== void 0 ? opts.conversationId : gemini.route().conversationId;
+        const cKey = bucketOf(cid);
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        const targetResp = opts?.targetOverride ?? active2?.targetEl ?? (active2?.badge?.parentElement?.closest?.(gemini.SEL.modelResponse) ?? null) ?? responses[responses.length - 1] ?? null;
+        let dur;
+        if (opts?.clampedStall && isValidDurationMs(opts.durationMs)) {
+          dur = opts.durationMs;
+        } else if (active2 && active2.convKey === cKey) {
+          const anchorStart = typeof opts?.startedAt === "number" && opts.startedAt > 0 && Math.abs(opts.startedAt - active2.startAt) <= 5e3 ? opts.startedAt : active2.startAt;
+          const wallDur = now2 - anchorStart;
+          dur = isValidDurationMs(opts?.durationMs) && (!isValidDurationMs(wallDur) || Math.abs(opts.durationMs - wallDur) <= 3e3) ? opts.durationMs : wallDur;
+        } else if (isValidDurationMs(opts?.durationMs)) {
+          dur = opts.durationMs;
+        } else {
+          const savedStart = runningByConv.get(cKey);
+          if (typeof savedStart === "number" && now2 > savedStart && now2 - savedStart <= MAX_RUNNING_AGE_MS) {
+            dur = now2 - savedStart;
+          }
+        }
+        const startSnapshot = active2?.startAt ?? opts?.startedAt ?? runningByConv.get(cKey) ?? (dur ? now2 - dur : now2);
+        runningByConv.delete(cKey);
+        const isFinalChrome = Boolean(
+          targetResp && (readIslandElementTurnSnapshot(targetResp)?.isTerminal || responseHasFinalChrome(
+            targetResp,
+            gemini.SEL?.responseActions ?? "message-actions",
+            gemini.SEL?.error ?? ".error-message",
+            gemini.SEL?.conversationTurn
+          ))
+        );
+        const isAuth = opts?.authoritative !== false && (isFinalChrome || opts?.clampedStall === true || !gemini.isGenerating());
+        if (active2 && (!opts?.targetOverride || opts.targetOverride === active2.targetEl)) {
+          clearTimerInterval(active2);
+          const finishedBadge = active2.badge;
+          active2 = null;
+          if (!keepAfterComplete() || !isValidDurationMs(dur)) {
+            finishedBadge.remove();
+          } else {
+            finishedBadge.dataset.state = "done";
+            finishedBadge.setAttribute?.("data-state", "done");
+            finishedBadge.dataset.elapsedMs = String(Math.round(dur));
+            finishedBadge.textContent = formatElapsed(dur, showTenths());
+            if (targetResp && !finishedBadge.isConnected) {
+              paintCompletedBadgeOnResponse(targetResp, dur);
+            }
+          }
+        } else if (targetResp && isValidDurationMs(dur)) {
+          if (keepAfterComplete()) paintCompletedBadgeOnResponse(targetResp, dur);
+        }
+        if (isValidDurationMs(dur)) {
+          storeDurationForElement(targetResp, dur, cid, {
+            authoritative: isAuth,
+            extraResponseId: opts?.responseId ?? null
+          });
+          const rk = targetResp ? resolveKeys(targetResp, cid, responses) : { allStableKeys: [] };
+          lastFinishedByConv.set(cKey, {
+            startAt: startSnapshot,
+            finishedAt: now2,
+            respEl: targetResp,
+            userCount: countVisibleUsers(),
+            keys: rk.allStableKeys
+          });
+        }
+        restoreCompletedBadges();
+      }
       const markSendStart = () => {
-        lastSendAt = Date.now();
-        const bKey = bucketOf(gemini.route().conversationId);
-        runningByConv.delete(bKey);
-        lastFinishedByConv.delete(bKey);
+        const now2 = Date.now();
+        lastSendAt = now2;
+        const cid = gemini.route().conversationId;
+        const cKey = bucketOf(cid);
+        runningByConv.delete(cKey);
+        lastFinishedByConv.delete(cKey);
+        pendingCompletedByConv.delete(cKey);
       };
-      document.addEventListener("visibilitychange", onVisibilityChange, { signal: ctx.signal });
+      ctx.on("gemini:send", markSendStart);
       document.addEventListener(
         "keydown",
         (e3) => {
-          if (e3.key === "Enter" && !e3.shiftKey && !e3.altKey && !e3.ctrlKey && !e3.metaKey && !e3.isComposing && e3.keyCode !== 229) {
-            const ed = typeof gemini.editor === "function" ? gemini.editor() : null;
-            if (!ed || !e3.target || ed.contains(e3.target)) markSendStart();
+          if (e3.key !== "Enter" || e3.shiftKey || e3.isComposing) return;
+          const ed = typeof gemini.editor === "function" ? gemini.editor() : null;
+          if (ed && e3.target instanceof Node && ed.contains(e3.target)) {
+            markSendStart();
           }
         },
         { capture: true, signal: ctx.signal }
@@ -48427,217 +47813,268 @@ ${depth === 0 ? "\n" : ""}`;
       document.addEventListener(
         "click",
         (e3) => {
-          const t3 = eventElement(e3.target);
-          const btn = t3?.closest?.(
-            `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='Steer' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交'], button[aria-label*='引导'], button[aria-label*='引導']`
+          const el = eventElement(e3.target);
+          if (!el || !gemini.SEL?.sendButton) return;
+          const btn = el.closest?.(
+            `${gemini.SEL.sendButton}, [data-test-id='send-button-container'] button, [data-testid='send-button-container'] button, button.send-button, button[aria-label*='Send' i], button[aria-label*='Steer' i], button[aria-label*='发送'], button[aria-label*='傳送'], button[aria-label*='提交']`
           );
-          if (btn && !btn.className?.toString().includes("ggpp-") && isMainComposerSendButton(btn)) {
-            markSendStart();
-            return;
-          }
-          const actionBtn = t3?.closest?.(
-            "button[aria-label*='Regenerate' i], button[aria-label*='Redo' i], button[aria-label*='Retry' i], button[aria-label*='重新生成'], button[aria-label*='重新產生'], button[aria-label*='重试'], button[aria-label*='重試'], [data-testid*='regenerate' i], [data-test-id*='regenerate' i], [data-testid*='retry' i], [data-test-id*='retry' i], [data-testid*='edit' i] button[type='submit'], button[data-testid*='update-prompt' i], button[data-test-id*='update-prompt' i]"
-          );
-          if (actionBtn && !actionBtn.className?.toString().includes("ggpp-")) {
+          if (btn && isMainComposerSendButton(btn)) {
             markSendStart();
           }
         },
         { capture: true, signal: ctx.signal }
       );
-      ctx.on("gemini:send", markSendStart);
-      let restoreMicroQueued = false;
-      let delayedRestoreQueued = false;
-      const scheduleCoalescedRestore = (withDelayedFollowUp = false) => {
-        if (!restoreMicroQueued) {
-          restoreMicroQueued = true;
-          queueMicrotask(() => {
-            restoreMicroQueued = false;
-            if (ctx.signal?.aborted) return;
-            restoreCompletedBadges();
-          });
-        }
-        if (withDelayedFollowUp && !delayedRestoreQueued && typeof ctx.setTimeout === "function") {
-          delayedRestoreQueued = true;
-          ctx.setTimeout(() => {
-            delayedRestoreQueued = false;
-            restoreCompletedBadges();
-          }, 140);
-        }
-      };
-      ctx.on("ggpp:response-duration", (payload) => {
-        if (!payload?.el) {
-          restoreCompletedBadges();
+      document.addEventListener(
+        "visibilitychange",
+        () => {
+          if (!active2) return;
+          if (document.hidden) {
+            clearTimerInterval(active2);
+          } else {
+            tick();
+            startInterval();
+          }
+        },
+        { signal: ctx.signal }
+      );
+      ctx.on("gemini:response-start", (ev) => {
+        const evKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
+        const curKey = bucketOf(gemini.route().conversationId);
+        if (evKey !== curKey) {
+          if (typeof ev?.startedAt === "number" && ev.startedAt > 0) {
+            runningByConv.set(evKey, ev.startedAt);
+          }
           return;
         }
-        scheduleCoalescedRestore(false);
+        startTimer({
+          startedAt: ev?.turnStartedAt && ev.turnStartedAt > (ev.startedAt ?? 0) && !ev?.resumed ? ev.turnStartedAt : ev?.startedAt,
+          resumed: ev?.resumed,
+          targetEl: ev?.responseEl ?? null,
+          conversationId: ev?.conversationId
+        });
       });
-      let generatingStopDebounce;
-      ctx.cleanup(() => clearTimeout(generatingStopDebounce));
-      const isStillVisiblyRunning = () => {
-        if (gemini.isGenerating()) return true;
-        try {
-          if (gemini.SEL?.stop) {
-            for (const s3 of gemini.qa(gemini.SEL.stop)) {
-              const r3 = s3.getBoundingClientRect?.();
-              if (r3 && r3.width > 0 && r3.height > 0) return true;
-            }
+      ctx.on("gemini:reply-turn-start", (ev) => {
+        const evKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
+        const curKey = bucketOf(gemini.route().conversationId);
+        if (evKey !== curKey) return;
+        if (ev?.responseEl && active2 && active2.targetEl && ev.responseEl !== active2.targetEl) {
+          finalizeActiveTimer({
+            durationMs: Math.max(100, Date.now() - active2.startAt),
+            targetOverride: active2.targetEl,
+            authoritative: true
+          });
+          startTimer({
+            startedAt: ev.turnStartedAt ?? ev.startedAt ?? Date.now(),
+            targetEl: ev.responseEl,
+            conversationId: ev.conversationId
+          });
+        }
+      });
+      ctx.on("gemini:reply-turn-end", (ev) => {
+        const evKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
+        const curKey = bucketOf(gemini.route().conversationId);
+        if (evKey !== curKey) return;
+        const target2 = ev?.responseEl ?? active2?.targetEl ?? null;
+        const snap = target2 ? readIslandElementTurnSnapshot(target2) : null;
+        if (target2 && snap?.isTerminal) {
+          finalizeActiveTimer({
+            durationMs: ev.turnDuration ?? ev.duration,
+            startedAt: ev.turnStartedAt ?? ev.startedAt,
+            responseId: ev.responseId ?? null,
+            targetOverride: target2,
+            conversationId: ev.conversationId,
+            authoritative: true
+          });
+        }
+      });
+      ctx.on("gemini:response-end", (ev) => {
+        const evKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
+        const curKey = bucketOf(gemini.route().conversationId);
+        if (evKey !== curKey) {
+          runningByConv.delete(evKey);
+          if (isValidDurationMs(ev?.duration)) {
+            pendingCompletedByConv.set(evKey, ev.duration);
           }
-          if (typeof document !== "undefined" && hasActiveThinkingOrToolCall(
+          return;
+        }
+        const target2 = ev?.responseEl ?? active2?.targetEl ?? gemini.qa(gemini.SEL.modelResponse).pop() ?? null;
+        const snap = target2 ? readIslandElementTurnSnapshot(target2) : null;
+        if (!ev?.error && !ev?.interrupted && !ev?.clampedStall && !snap?.isTerminal && gemini.isGenerating()) {
+          if (!active2) {
+            startTimer({ startedAt: ev?.startedAt, conversationId: ev?.conversationId });
+          }
+          return;
+        }
+        const useTurnTiming = typeof ev?.turnDuration === "number" && ev.turnDuration > 0 && typeof ev?.turnStartedAt === "number" && typeof ev?.startedAt === "number" && ev.turnStartedAt > ev.startedAt + 2e3;
+        finalizeActiveTimer({
+          durationMs: useTurnTiming ? ev.turnDuration : ev?.duration,
+          startedAt: useTurnTiming ? ev.turnStartedAt : ev?.startedAt,
+          clampedStall: ev?.clampedStall,
+          responseId: ev?.responseId ?? null,
+          targetOverride: ev?.responseEl ?? null,
+          conversationId: ev?.conversationId,
+          authoritative: !ev?.error && !ev?.interrupted ? ev?.workflowComplete !== false || Boolean(snap?.isTerminal) : true
+        });
+      });
+      ctx.on("gemini:generating", (on3) => {
+        clearTimeout(generatingStopDebounce);
+        generatingStopDebounce = void 0;
+        if (on3) {
+          if (!active2) startTimer();
+          return;
+        }
+        if (!active2) return;
+        const nowResponses = gemini.qa(gemini.SEL.modelResponse);
+        if (nowResponses.length === 0 && !gemini.isGenerating() && !hasActiveThinkingOrToolCall(
+          document,
+          gemini.SEL?.modelResponse ?? "model-response",
+          gemini.SEL?.responseActions ?? "message-actions",
+          gemini.SEL?.error ?? ".error-message",
+          gemini.SEL?.conversationTurn
+        )) {
+          clearTimerInterval(active2);
+          active2.badge.remove();
+          runningByConv.delete(active2.convKey);
+          active2 = null;
+          return;
+        }
+        generatingStopDebounce = setTimeout(() => {
+          generatingStopDebounce = void 0;
+          if (!active2 || gemini.isGenerating()) return;
+          const responses = gemini.qa(gemini.SEL.modelResponse);
+          if (hasActiveThinkingOrToolCall(
             document,
             gemini.SEL?.modelResponse ?? "model-response",
             gemini.SEL?.responseActions ?? "message-actions",
             gemini.SEL?.error ?? ".error-message",
             gemini.SEL?.conversationTurn
           )) {
-            return true;
-          }
-        } catch {
-        }
-        return false;
-      };
-      ctx.on("gemini:response-start", (ev) => {
-        clearTimeout(generatingStopDebounce);
-        startTimer(ev);
-      });
-      ctx.on("gemini:generating", (on3) => {
-        clearTimeout(generatingStopDebounce);
-        if (on3) {
-          if (!active2) startTimer();
-          return;
-        }
-        if (active2) {
-          if (!isStillVisiblyRunning() && Date.now() - active2.startAt < 1e3) {
-            runningByConv.delete(active2.convKey);
-            detachActiveView();
             return;
           }
-          generatingStopDebounce = setTimeout(() => {
-            generatingStopDebounce = void 0;
-            if (active2 && !isStillVisiblyRunning()) {
-              runningByConv.delete(active2.convKey);
-              detachActiveView();
-            }
-          }, 260);
-        }
-      });
-      ctx.on("gemini:response-end", (ev) => {
-        clearTimeout(generatingStopDebounce);
-        finishTimer(ev);
+          if (responses.length === 0) {
+            clearTimerInterval(active2);
+            active2.badge.remove();
+            runningByConv.delete(active2.convKey);
+            active2 = null;
+            return;
+          }
+          finalizeActiveTimer({ authoritative: false });
+        }, 320);
       });
       ctx.on("gemini:response-left", (ev) => {
-        if (ev?.conversationId && typeof ev.startedAt === "number" && ev.startedAt > 0) {
-          runningByConv.set(bucketOf(ev.conversationId), ev.startedAt);
+        const k4 = bucketOf(ev?.conversationId);
+        if (typeof ev?.startedAt === "number" && ev.startedAt > 0 && Date.now() - ev.startedAt <= MAX_RUNNING_AGE_MS) {
+          runningByConv.set(k4, ev.startedAt);
+        }
+        if (active2 && active2.convKey === k4) {
+          clearTimerInterval(active2);
+          active2.badge.remove();
+          active2 = null;
         }
       });
       ctx.on("gemini:response-elsewhere", (ev) => {
-        if (!ev?.conversationId) return;
-        const targetKey = bucketOf(ev.conversationId);
-        if (!ev.error && (sameConversationId(ev.conversationId, gemini.route().conversationId) && gemini.isGenerating() || rowShowsGeneratingActivity(findSidebarRow(ev.conversationId), ev.conversationId))) {
+        const cid = ev?.conversationId;
+        const k4 = bucketOf(cid);
+        if (sameConversationId(cid, gemini.route().conversationId) && gemini.isGenerating()) {
           return;
         }
-        const savedStart = runningByConv.get(targetKey);
-        runningByConv.delete(targetKey);
-        const dur = typeof ev.duration === "number" && ev.duration > 0 ? ev.duration : savedStart ? Math.max(0, Date.now() - savedStart) : 0;
-        if (isValidDurationMs(dur)) pendingCompletedByConv.set(targetKey, dur);
-      });
-      ctx.on("gemini:response-lost", (ev) => {
-        if (ev?.conversationId) runningByConv.delete(bucketOf(ev.conversationId));
-      });
-      ctx.on("gemini:route", (payload) => {
-        const prevId = payload?.prev?.conversationId;
-        const rawNextId = payload?.route?.conversationId ?? gemini.route().conversationId;
-        const nextId = rawNextId ? bucketOf(rawNextId) : null;
-        if (prevId === null && nextId && !knownSidebarIds.has(nextId)) {
-          const newStart = runningByConv.get(NEW_CONV_BUCKET2);
-          if (newStart !== void 0) {
-            runningByConv.set(nextId, newStart);
-            runningByConv.delete(NEW_CONV_BUCKET2);
-          }
-          const newFinished = lastFinishedByConv.get(NEW_CONV_BUCKET2);
-          if (newFinished !== void 0) {
-            lastFinishedByConv.set(nextId, newFinished);
-            lastFinishedByConv.delete(NEW_CONV_BUCKET2);
-          }
-          const newIdle = lastIdleTurnByConv.get(NEW_CONV_BUCKET2);
-          if (newIdle !== void 0) {
-            lastIdleTurnByConv.set(nextId, newIdle);
-            lastIdleTurnByConv.delete(NEW_CONV_BUCKET2);
-          }
-          const newPendingDone = pendingCompletedByConv.get(NEW_CONV_BUCKET2);
-          if (newPendingDone !== void 0) {
-            pendingCompletedByConv.set(nextId, newPendingDone);
-            pendingCompletedByConv.delete(NEW_CONV_BUCKET2);
-          }
-          for (const k4 of Object.keys(durations)) {
-            if (k4.startsWith(`${NEW_CONV_BUCKET2}:`)) {
-              const targetKey = `${nextId}:${k4.slice(NEW_CONV_BUCKET2.length + 1)}`;
-              durations[targetKey] = durations[k4];
-              delete durations[k4];
-              if (authoritativeFinalKeys.delete(k4)) authoritativeFinalKeys.add(targetKey);
-            }
-          }
-          if (active2 && active2.convKey === NEW_CONV_BUCKET2) {
-            active2.convKey = nextId;
-            refreshSidebarIds();
-            knownSidebarIds.add(nextId);
+        if (cid && gemini.SEL?.conversationRow) {
+          const row = findSidebarRowForConversation(
+            gemini.qa(gemini.SEL.conversationRow),
+            cid,
+            gemini.SEL.conversationLink
+          );
+          if (row && rowShowsGeneratingActivity(row, cid)) {
             return;
           }
         }
-        refreshSidebarIds();
-        if (nextId) knownSidebarIds.add(nextId);
-        const nowRoute = Date.now();
-        for (const [k4, ts] of runningByConv) {
-          if (nowRoute < ts - 5e3 || nowRoute - ts > MAX_RUNNING_AGE_MS) {
-            runningByConv.delete(k4);
-          }
-        }
-        const currentKey = bucketOf(nextId);
-        if (active2 && currentKey !== active2.convKey) {
-          detachActiveView();
-        }
-        if (!active2 && (gemini.isGenerating() || nextId && runningByConv.has(nextId) && gemini.isGenerating())) {
-          startTimer({ conversationId: nextId, title: "", hidden: document.hidden, startedAt: runningByConv.get(currentKey), resumed: runningByConv.has(currentKey) });
-        }
-        restoreCompletedBadges();
-        if (typeof ctx.setTimeout === "function") {
-          ctx.setTimeout(() => {
-            const settledKey = bucketOf(gemini.route().conversationId);
-            if (settledKey === currentKey && !active2 && runningByConv.has(settledKey) && !gemini.isGenerating() && !isStillVisiblyRunning() && !(nextId && rowShowsGeneratingActivity(findSidebarRow(nextId), nextId)) && gemini.qa(gemini.SEL.modelResponse).length > 0 && Date.now() - (runningByConv.get(settledKey) ?? 0) > 5e3) {
-              runningByConv.delete(settledKey);
-            }
+        const savedStart = runningByConv.get(k4);
+        runningByConv.delete(k4);
+        const dur = isValidDurationMs(ev?.duration) ? ev.duration : typeof savedStart === "number" ? Date.now() - savedStart : void 0;
+        if (isValidDurationMs(dur)) {
+          pendingCompletedByConv.set(k4, dur);
+          if (sameConversationId(cid, gemini.route().conversationId)) {
             restoreCompletedBadges();
-          }, 350);
+          }
         }
       });
-      const onResponseMount = (el) => {
-        const currentKey = bucketOf(gemini.route().conversationId);
-        if (!active2 && gemini.isGenerating()) {
-          startTimer({
-            conversationId: gemini.route().conversationId,
-            title: "",
-            hidden: document.hidden,
-            startedAt: runningByConv.get(currentKey),
-            resumed: runningByConv.has(currentKey)
-          });
-        }
+      ctx.on("gemini:response-lost", (ev) => {
+        const k4 = bucketOf(ev?.conversationId);
+        runningByConv.delete(k4);
+        pendingCompletedByConv.delete(k4);
+      });
+      ctx.on("ggpp:response-duration", () => {
         if (active2) {
-          if (currentKey !== active2.convKey) {
-            detachActiveView();
-          } else {
-            const root2 = el.closest?.(gemini.SEL.conversationTurn) ?? el.closest?.(gemini.SEL.modelResponse) ?? el;
-            active2.lastRehomeAt = Date.now();
-            attachBadge(active2, root2, runningByConv.has(currentKey));
+          active2.lastRehomeAt = 0;
+          tick();
+        }
+        restoreCompletedBadges();
+      });
+      let trackedConvId = gemini.route().conversationId;
+      ctx.on("gemini:route", (payload) => {
+        const prevId = payload?.prev !== void 0 ? payload.prev?.conversationId ?? null : trackedConvId;
+        const nextId = payload?.route !== void 0 ? payload.route?.conversationId ?? null : payload?.conversationId !== void 0 ? payload.conversationId : gemini.route().conversationId;
+        trackedConvId = nextId;
+        const prevKey = bucketOf(prevId);
+        const nextKey = bucketOf(nextId);
+        const isNewPromotion = prevId === null && Boolean(nextId) && (!active2 || active2.convKey === NEW_CONV_BUCKET2) && !knownSidebarIds.has(normalizeConversationId(nextId) || nextId);
+        if (isNewPromotion && nextId) {
+          const newRun = runningByConv.get(NEW_CONV_BUCKET2);
+          if (newRun !== void 0) {
+            runningByConv.set(nextKey, newRun);
+            runningByConv.delete(NEW_CONV_BUCKET2);
+          }
+          const newFin = lastFinishedByConv.get(NEW_CONV_BUCKET2);
+          if (newFin !== void 0) {
+            lastFinishedByConv.set(nextKey, newFin);
+            lastFinishedByConv.delete(NEW_CONV_BUCKET2);
+          }
+          const newPend = pendingCompletedByConv.get(NEW_CONV_BUCKET2);
+          if (newPend !== void 0) {
+            pendingCompletedByConv.set(nextKey, newPend);
+            pendingCompletedByConv.delete(NEW_CONV_BUCKET2);
+          }
+          if (active2 && active2.convKey === NEW_CONV_BUCKET2) {
+            active2.convKey = nextKey;
+          }
+          knownSidebarIds.add(normalizeConversationId(nextId) || nextId);
+        } else {
+          if (active2 && (prevKey !== nextKey || active2.convKey !== nextKey)) {
+            runningByConv.set(active2.convKey, active2.startAt);
+            clearTimerInterval(active2);
+            active2.badge.remove();
+            active2 = null;
+          }
+          if (prevKey !== nextKey) {
+            document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((n2) => n2.remove());
           }
         }
-        if (gemini.qa(gemini.SEL.modelResponse).length <= 2) {
-          restoreCompletedBadges();
-          scheduleCoalescedRestore(true);
-        } else {
-          scheduleCoalescedRestore(true);
+        refreshKnownSidebarIds();
+        const savedNextRun = runningByConv.get(nextKey);
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        const tailSnap = responses.length > 0 ? readIslandElementTurnSnapshot(responses[responses.length - 1]) : null;
+        const switchedConv = prevKey !== nextKey;
+        if (!active2 && (tailSnap?.isActivelyStreaming === true || savedNextRun !== void 0 && Date.now() - savedNextRun <= MAX_RUNNING_AGE_MS || !switchedConv && gemini.isGenerating())) {
+          startTimer({ startedAt: savedNextRun, conversationId: nextId });
         }
+        restoreCompletedBadges();
+        ctx.setTimeout?.(restoreCompletedBadges, 180);
+      });
+      const onResponseMount = (el) => {
+        if (active2) {
+          tick();
+        } else {
+          const snap = readIslandElementTurnSnapshot(el);
+          if (snap?.isActivelyStreaming || gemini.isGenerating()) {
+            startTimer();
+          }
+        }
+        restoreCompletedBadges();
       };
-      ctx.cleanup(gemini.watch(gemini.SEL.thoughts, onResponseMount));
-      ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, onResponseMount));
+      if (typeof gemini.watch === "function") {
+        if (gemini.SEL?.thoughts) ctx.cleanup(gemini.watch(gemini.SEL.thoughts, onResponseMount));
+        if (gemini.SEL?.modelResponse) ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, onResponseMount));
+      }
       ctx.on("settings:responseTimer", () => {
         if (active2) {
           clearTimerInterval(active2);
@@ -48646,21 +48083,19 @@ ${depth === 0 ? "\n" : ""}`;
         }
         const keep = keepAfterComplete();
         const tenths = showTenths();
-        document.querySelectorAll(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((el) => {
+        document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}[data-state="done"]`).forEach((el) => {
           if (!keep) {
             el.remove();
             return;
           }
-          const saved = Number(el.dataset.elapsedMs);
+          const saved = Number(el.dataset?.elapsedMs);
           if (isValidDurationMs(saved)) {
             el.textContent = formatElapsed(saved, tenths);
           } else {
             el.remove();
           }
         });
-        if (keep) {
-          restoreCompletedBadges();
-        }
+        if (keep) restoreCompletedBadges();
       });
       if (gemini.isGenerating()) {
         startTimer();
@@ -48669,11 +48104,13 @@ ${depth === 0 ? "\n" : ""}`;
       }
       ctx.cleanup(() => {
         clearTimeout(saveTimer);
+        clearTimeout(generatingStopDebounce);
         clearTimerInterval(active2);
         active2 = null;
         runningByConv.clear();
         pendingCompletedByConv.clear();
-        document.querySelectorAll(`.${TIMER_BADGE_CLASS}`).forEach((el) => el.remove());
+        lastFinishedByConv.clear();
+        document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}`).forEach((el) => el.remove());
       });
     }
   });

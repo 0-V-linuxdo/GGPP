@@ -26,6 +26,7 @@ import {
   SUBAGENT_SETTLE_MS,
   type AwayEntry,
 } from "./generationState";
+import { readIslandElementTurnSnapshot } from "./islandTurnSource";
 import { extractConversationIdFromHref, readSidebarConversations } from "./sidebarSync";
 import { clearComposerNativeQuote } from "../betterQueue/quoteHelper";
 
@@ -3213,7 +3214,26 @@ export default definePlugin({
         subagentLaunchResp = subagentsRunning
           ? (qa(SEL.modelResponse).pop() ?? null)
           : (existingWf?.launchRespEl?.isConnected ? existingWf.launchRespEl : null);
-        let preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
+        const nowGuard = Date.now();
+        const tailRespForStart = qa(SEL.modelResponse).pop() ?? null;
+        const tailSnapForStart = tailRespForStart ? readIslandElementTurnSnapshot(tailRespForStart) : null;
+        const isStaleAgainstSendOrTurn = (ts: number): boolean => {
+          if (nowGuard - ts > 60 * 60_000 || ts > nowGuard + 5_000) return true;
+          if (sentAt > 0 && (nowGuard - sentAt <= 6_000 || ts < sentAt - 2_000)) return true;
+          if (typeof tailSnapForStart?.timestampMs === "number" && tailSnapForStart.timestampMs - ts > 10_000) {
+            return true;
+          }
+          return false;
+        };
+        let preservedStart: number | undefined;
+        const rawConvStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
+        if (rawConvStart !== undefined) {
+          if (!isStaleAgainstSendOrTurn(rawConvStart)) {
+            preservedStart = rawConvStart;
+          } else if (route.conversationId) {
+            startedAtByConv.delete(route.conversationId);
+          }
+        }
         const uKey = unsettledKeyOf(route.conversationId);
         if (preservedStart === undefined) {
           const unsettled = lastUnsettledFinishByConv.get(uKey);
@@ -3234,6 +3254,7 @@ export default definePlugin({
               nowCheck - sentAt > 4000 &&
               nowCheck - unsettled.finishedAt <= 600_000 &&
               nowCheck - unsettled.startedAt <= 60 * 60_000 &&
+              !isStaleAgainstSendOrTurn(unsettled.startedAt) &&
               sameLogicalUserTurn
             ) {
               preservedStart = unsettled.startedAt;
@@ -3845,9 +3866,21 @@ export default definePlugin({
     });
 
     const responseId = (el: HTMLElement) => {
+      const snap = readIslandElementTurnSnapshot(el);
       const raw =
+        el.getAttribute("data-response-id") ||
+        q("[data-response-id]", el)?.getAttribute("data-response-id") ||
+        snap?.responseId ||
         q("[data-model-response-turn-id]", el)?.getAttribute("data-model-response-turn-id") ||
         el.getAttribute("data-model-response-turn-id") ||
+        q("[data-highlight-to-ask-turn-id]", el)?.getAttribute("data-highlight-to-ask-turn-id") ||
+        el.getAttribute("data-highlight-to-ask-turn-id") ||
+        el.getAttribute("data-turn-id") ||
+        el.getAttribute("data-vega-request-id") ||
+        el.getAttribute("data-vega-turn-key") ||
+        snap?.requestId ||
+        snap?.turnId ||
+        snap?.clientTurnId ||
         q(SEL.messageContent, el)?.id ||
         q("[id*='r_']", el)?.id ||
         el.closest<HTMLElement>(".conversation-container[id]")?.id ||
