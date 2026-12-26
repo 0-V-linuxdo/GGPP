@@ -35,7 +35,7 @@ const FINISHED_THINKING_LABEL_RE =
 
 const ISLAND_MAX_ACTIVE_TURN_AGE_MS = 60 * 60_000;
 
-interface IslandTurnFiberActivity {
+export interface IslandTurnFiberActivity {
   isSettled?: boolean;
   isFailed?: boolean;
   isStopped?: boolean;
@@ -63,7 +63,7 @@ function findReactFiberOnNode(rawEl: any): any {
   return null;
 }
 
-function readIslandTurnFiberActivity(lastResp: Element): IslandTurnFiberActivity | null {
+export function readIslandTurnFiberActivity(lastResp: Element): IslandTurnFiberActivity | null {
   let fiber = findReactFiberOnNode(lastResp);
   if (!fiber) {
     try {
@@ -168,6 +168,7 @@ export const DEFAULT_SETTLE_MS = 200;
 export const THINKING_GAP_SETTLE_MS = 2000;
 export const SUBAGENT_SETTLE_MS = 6000;
 export const COMPLETED_SUBAGENT_MAX_WAIT_MS = 20_000;
+export const FULL_SUBAGENT_SYNTHESIS_WAIT_MS = 180_000;
 
 export function textIndicatesSubagentsRunning(text: string | null | undefined): boolean {
   const s = String(text ?? "").replace(/\s+/g, " ").trim();
@@ -523,6 +524,41 @@ const SUBAGENT_SPINNER_SEL = [
   "subagent-status mat-spinner",
 ].join(", ");
 
+export function scopeHasCompletedSubagentsBanner(scope: ParentNode | null | undefined): boolean {
+  if (!scope || typeof scope.querySelectorAll !== "function") return false;
+  let candidates: Element[] = [];
+  try {
+    candidates = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
+  } catch {
+    return false;
+  }
+  for (const el of candidates) {
+    if (el.childElementCount > 4) continue;
+    if (isInsideMarkdownBody(el)) continue;
+    const text = el.textContent;
+    if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
+    if (!textIndicatesSubagentsCompleted(text)) continue;
+    if (isIgnoredOrHiddenNode(el)) continue;
+    return true;
+  }
+  return false;
+}
+
+export function responseHasCompletedSubagentsBanner(
+  respEl: Element | null | undefined,
+  turnSel = ".conversation-container",
+): boolean {
+  if (!respEl) return false;
+  let scope: ParentNode = respEl;
+  try {
+    const turnContainer = typeof respEl.closest === "function" ? respEl.closest(turnSel) : null;
+    if (turnContainer) scope = turnContainer;
+  } catch {
+    /* ignore stub */
+  }
+  return scopeHasCompletedSubagentsBanner(scope);
+}
+
 /**
  * Detect Gemini's active subagent status line (e.g. "2 subagents running",
  * "1 of 3 subagents completed", or an active subagent progress spinner),
@@ -551,32 +587,43 @@ export function hasRunningSubagents(
 
   if (responses.length === 0) return false;
 
-  const scopes: ParentNode[] = [];
+  const scopes: Array<{ node: ParentNode; settled: boolean }> = [];
   const seen = new Set<ParentNode>();
-  const addScope = (node: ParentNode | null | undefined) => {
+  const addScope = (node: ParentNode | null | undefined, settled: boolean) => {
     if (!node || seen.has(node)) return;
     seen.add(node);
-    scopes.push(node);
+    scopes.push({ node, settled });
   };
 
   const startIdx = Math.max(0, responses.length - 2);
   for (let i = responses.length - 1; i >= startIdx; i--) {
     const resp = responses[i];
     const tStatus = (resp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-    if (tStatus === "settled" || tStatus === "failed" || tStatus === "cancelled" || tStatus === "stopped") {
+    if (tStatus === "failed" || tStatus === "cancelled" || tStatus === "stopped") {
       continue;
     }
     const ft = readIslandTurnFiberActivity(resp);
-    if (ft && (ft.isSettled === true || ft.isFailed || ft.isStopped)) {
+    if (ft && (ft.isFailed || ft.isStopped)) {
       continue;
     }
+    const isSettled = tStatus === "settled" || ft?.isSettled === true;
     const turnContainer = typeof resp.closest === "function" ? resp.closest(turnSel) : null;
-    addScope(turnContainer ?? resp);
+    addScope(turnContainer ?? resp, isSettled);
   }
 
-  for (const scope of scopes) {
+  for (const { node: scope, settled } of scopes) {
+    if (scopeHasCompletedSubagentsBanner(scope)) continue;
     try {
       for (const sp of scope.querySelectorAll(SUBAGENT_SPINNER_SEL)) {
+        if (
+          settled &&
+          sp.matches?.("[data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation']") &&
+          !sp.closest?.(
+            "[data-testid*='subagent' i], [data-test-id*='subagent' i], [class*='subagent' i], subagent-card, subagent-status",
+          )
+        ) {
+          continue;
+        }
         if (!isProgressElement(sp)) continue;
         if (isIgnoredOrHiddenNode(sp)) continue;
         return true;
@@ -700,24 +747,7 @@ export function hasCompletedSubagentsAwaitingReply(
     /* ignore stub */
   }
 
-  let foundCompletedBanner = false;
-  let candidates: Element[] = [];
-  try {
-    candidates = [...scope.querySelectorAll(SUBAGENT_CANDIDATE_SEL)];
-  } catch {
-    candidates = [];
-  }
-  for (const el of candidates) {
-    if (el.childElementCount > 4) continue;
-    if (isInsideMarkdownBody(el)) continue;
-    const text = el.textContent;
-    if (!text || text.length > 200 || !SUBAGENT_TEXT_HINT_RE.test(text)) continue;
-    if (!textIndicatesSubagentsCompleted(text)) continue;
-    if (isIgnoredOrHiddenNode(el)) continue;
-    foundCompletedBanner = true;
-    break;
-  }
-  if (!foundCompletedBanner) return false;
+  if (!scopeHasCompletedSubagentsBanner(scope)) return false;
 
   let hasFinalChrome = false;
   try {
@@ -1757,4 +1787,106 @@ export function probeAndHealStalledIslandTurn(
     settled: false,
     streamInactive,
   };
+}
+
+export interface IslandChatSessionActivity {
+  hasActiveStream: boolean;
+  isStreaming: boolean;
+  hasWatchingTurn: boolean;
+  hasRunningAgenticTask: boolean;
+  isSubagentAwaitingInput: boolean;
+}
+
+export function readIslandChatSessionActivity(
+  root: ParentNode,
+  modelResponseSel = "model-response",
+): IslandChatSessionActivity | null {
+  if (!root || typeof root.querySelectorAll !== "function") return null;
+  let probeEl: Element | null = null;
+  try {
+    const resps = root.querySelectorAll(modelResponseSel);
+    if (resps.length > 0) probeEl = resps[resps.length - 1];
+    if (!probeEl && typeof (root as ParentNode & { querySelector?: (s: string) => Element | null }).querySelector === "function") {
+      probeEl = (root as ParentNode & { querySelector: (s: string) => Element | null }).querySelector(
+        "[data-chat-island-root], [data-chat-container], [data-chat-composer-dock]",
+      );
+    }
+  } catch {
+    return null;
+  }
+  if (!probeEl) return null;
+
+  let fiber = findReactFiberOnNode(probeEl);
+  if (!fiber) {
+    try {
+      const pageDoc =
+        typeof unsafeWindow !== "undefined" && unsafeWindow?.document ? unsafeWindow.document : null;
+      if (pageDoc && probeEl.ownerDocument !== pageDoc && typeof pageDoc.querySelectorAll === "function") {
+        const pageResps = pageDoc.querySelectorAll(modelResponseSel);
+        const tailPageResp = pageResps.length > 0 ? pageResps[pageResps.length - 1] : null;
+        if (tailPageResp) fiber = findReactFiberOnNode(tailPageResp);
+      }
+    } catch {
+      /* ignore cross-compartment errors */
+    }
+  }
+  if (!fiber) return null;
+
+  let hasActiveStream = false;
+  let isStreaming = false;
+  let hasWatchingTurn = false;
+  let hasRunningAgenticTask = false;
+  let isSubagentAwaitingInput = false;
+  let found = false;
+
+  const inspectCandidate = (obj: any) => {
+    if (!obj || typeof obj !== "object") return;
+    if (
+      "hasActiveStream" in obj ||
+      "isStreaming" in obj ||
+      "hasWatchingTurn" in obj ||
+      "hasRunningAgenticTask" in obj ||
+      "isSubagentAwaitingInput" in obj
+    ) {
+      found = true;
+      if (obj.hasActiveStream === true) hasActiveStream = true;
+      if (obj.isStreaming === true) isStreaming = true;
+      if (obj.hasWatchingTurn === true) hasWatchingTurn = true;
+      if (obj.hasRunningAgenticTask === true) hasRunningAgenticTask = true;
+      if (obj.isSubagentAwaitingInput === true) isSubagentAwaitingInput = true;
+    }
+  };
+
+  try {
+    for (let cur = fiber, d = 0; cur && d < 220; cur = cur.return, d++) {
+      for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
+        inspectCandidate(cl.memoizedValue ?? cl.context?._currentValue);
+      }
+      const mcData = cur.updateQueue?.memoCache?.data;
+      if (Array.isArray(mcData)) {
+        for (let i = 0; i < mcData.length; i++) {
+          const slot = mcData[i];
+          if (Array.isArray(slot)) {
+            for (let j = 0; j < slot.length; j++) {
+              inspectCandidate(slot[j]);
+            }
+          } else {
+            inspectCandidate(slot);
+          }
+        }
+      }
+    }
+  } catch {
+    /* ignore Xray / fiber traversal errors */
+  }
+
+  return found
+    ? {
+        hasActiveStream,
+        isStreaming,
+        hasWatchingTurn,
+        hasRunningAgenticTask,
+        isSubagentAwaitingInput,
+      }
+    : null;
 }

@@ -24,8 +24,10 @@ export interface AutoSendSchedulerDeps {
   isPaused: (k: string) => boolean;
   /** Return true while `sendItem` is actively executing. */
   isSending: () => boolean;
-  /** Return true while Gemini is still generating a response. */
+  /** Return true while Gemini is still generating a response (or holding in full-completion mode). */
   isReplying: () => boolean;
+  /** Optional predicate returning true when a turn ended mid-workflow (e.g. awaiting post-subagent synthesis in "full" wait mode) so `onResponseEnd` holds instead of arming a drain timer. */
+  shouldHoldResponseEnd?: (event: ResponseEndInput, resolvedKey: string) => boolean;
   /** Trigger sending the next queued item for the normalized conversation key. */
   triggerSend: (k: string) => void;
   /** Optional callback to mark a conversation key paused (e.g. on interrupted/error/manual stop). */
@@ -50,6 +52,8 @@ export interface ResponseEndInput {
   conversationId: string | null;
   interrupted?: boolean;
   error?: boolean;
+  /** Whether the completed turn represents full workflow completion (false when still awaiting post-subagent synthesis). */
+  workflowComplete?: boolean;
   /** Timestamp (ms) when the user clicked Stop (0 if none). */
   stoppedAt?: number;
   /** Timestamp (ms) until which Stop clicks are treated as internal (immediate-send). */
@@ -190,6 +194,11 @@ export function createAutoSendScheduler(deps: AutoSendSchedulerDeps): AutoSendCo
       return;
     }
 
+    if (deps.shouldHoldResponseEnd?.(event, ak)) {
+      cancel(ak);
+      return;
+    }
+
     // Schedule even if `isSending()` or `isInternalStop` is currently true:
     // `arm()` will retry with bounded backoff until sending & replying settle.
     schedule(ak, defaultDelayMs);
@@ -207,7 +216,7 @@ export function createAutoSendScheduler(deps: AutoSendSchedulerDeps): AutoSendCo
       return;
     }
 
-    if (!deps.isPaused(ak) && deps.hasItems(ak)) {
+    if (!deps.isPaused(ak) && deps.hasItems(ak) && !deps.isReplying()) {
       schedule(ak, defaultDelayMs);
     }
   };

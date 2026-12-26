@@ -8,18 +8,22 @@ import {
   DEFAULT_SETTLE_MS,
   evaluateAwayCompletion,
   findSidebarRowForConversation,
+  FULL_SUBAGENT_SYNTHESIS_WAIT_MS,
   hasActiveThinkingOrToolCall,
   hasCompletedSubagentsAwaitingReply,
   hasLiveSteerOrPendingContinuation,
   hasRunningSubagents,
   probeAndHealStalledIslandTurn,
+  readIslandChatSessionActivity,
   readIslandTurnTimestampMs,
+  responseHasCompletedSubagentsBanner,
   responseHasFinalChrome,
   readRelayConversationState,
   resetRelayConversationStateCache,
   rowShowsGeneratingActivity,
   rowShowsNativeSpinner,
   sameConversationId,
+  scopeHasCompletedSubagentsBanner,
   SUBAGENT_SETTLE_MS,
   textIndicatesActiveThinking,
   textIndicatesSubagentsCompleted,
@@ -1476,5 +1480,91 @@ describe("v0.2.247: Neon Island Relay conversation state & premature CompleteToa
     );
 
     resetRelayConversationStateCache();
+  });
+
+  it("v0.2.253: keeps detecting running subagents on parked settled launch turns, stops on All subagents completed, and reads ChatSession fiber activity", () => {
+    expect(FULL_SUBAGENT_SYNTHESIS_WAIT_MS).toBe(180_000);
+
+    let subagentStatusText = "1 of 3 subagents completed";
+    const statusLabelEl: any = {
+      childElementCount: 0,
+      hidden: false,
+      get textContent() {
+        return subagentStatusText;
+      },
+      hasAttribute: () => false,
+      getAttribute: () => null,
+      closest: () => null,
+      getBoundingClientRect: () => ({ width: 180, height: 22 }),
+    };
+
+    // Turn 1a printed its parking reply and settled its own stream while subagents continue running
+    const parkedLaunchResp: any = {
+      __reactFiber$parked: {
+        memoizedProps: { value: { isSettled: true, timestampMs: 1798250000000 } },
+        return: {
+          memoizedProps: {},
+          dependencies: {
+            firstContext: {
+              memoizedValue: {
+                hasActiveStream: false,
+                isStreaming: false,
+                hasWatchingTurn: true,
+                hasRunningAgenticTask: true,
+                isSubagentAwaitingInput: false,
+              },
+              next: null,
+            },
+          },
+          return: null,
+        },
+      },
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      hasAttribute: () => false,
+      closest: () => null,
+      querySelector: (sel: string) => (sel.includes("chat-response-action-bar") ? {} : null),
+      querySelectorAll: (sel: string) => {
+        if (sel.includes("subagents-status-row-thinking-indicator") || sel.includes("progressbar")) return [];
+        return [statusLabelEl];
+      },
+      nextElementSibling: null,
+      parentElement: null,
+    };
+
+    const root: any = {
+      querySelectorAll: (sel: string) => (sel.includes("model-response") ? [parkedLaunchResp] : []),
+    };
+
+    // 1. Even though Turn 1a is data-turn-status="settled" + fiber isSettled: true, its subagents are still running
+    expect(hasRunningSubagents(root, "[data-test-id='model-response']")).toBe(true);
+    expect(scopeHasCompletedSubagentsBanner(parkedLaunchResp)).toBe(false);
+    expect(responseHasCompletedSubagentsBanner(parkedLaunchResp)).toBe(false);
+
+    // 2. ChatSession fiber context exposes active background agentic task / watching turn flags
+    const cs = readIslandChatSessionActivity(root, "[data-test-id='model-response']");
+    expect(cs).toEqual({
+      hasActiveStream: false,
+      isStreaming: false,
+      hasWatchingTurn: true,
+      hasRunningAgenticTask: true,
+      isSubagentAwaitingInput: false,
+    });
+
+    // 3. Once "All subagents completed" mounts, hasRunningSubagents drops to false and completed banner is detected
+    subagentStatusText = "All subagents completed";
+    expect(hasRunningSubagents(root, "[data-test-id='model-response']")).toBe(false);
+    expect(scopeHasCompletedSubagentsBanner(parkedLaunchResp)).toBe(true);
+    expect(responseHasCompletedSubagentsBanner(parkedLaunchResp)).toBe(true);
+
+    // 4. Terminal stopped/failed turns never report running subagents even if stale status text lingers
+    subagentStatusText = "2 subagents running";
+    const stoppedSubagentResp: any = {
+      ...parkedLaunchResp,
+      getAttribute: (k: string) => (k === "data-turn-status" ? "stopped" : null),
+    };
+    const stoppedRoot: any = {
+      querySelectorAll: (sel: string) => (sel.includes("model-response") ? [stoppedSubagentResp] : []),
+    };
+    expect(hasRunningSubagents(stoppedRoot, "[data-test-id='model-response']")).toBe(false);
   });
 });

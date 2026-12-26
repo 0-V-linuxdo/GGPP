@@ -2,18 +2,24 @@ import { definePlugin } from "../../shims/types";
 import { eventElement, isEditorOrSilentMaskNode, isVisible, nextFrame } from "../../../../src/lib/dom";
 import { CANVAS_WINDOW_SELECTOR, IMMERSIVE_HOST_SELECTOR, stopButtonCountsAsGenerating } from "./taskLayout";
 import {
+  COMPLETED_SUBAGENT_MAX_WAIT_MS,
   computeSettleDelayMs,
   DEFAULT_SETTLE_MS,
   evaluateAwayCompletion,
   findSidebarRowForConversation,
+  FULL_SUBAGENT_SYNTHESIS_WAIT_MS,
   hasActiveThinkingOrToolCall,
   hasLiveSteerOrPendingContinuation,
   hasCompletedSubagentsAwaitingReply,
   hasRunningSubagents,
   normalizeConversationId,
   probeAndHealStalledIslandTurn,
+  readIslandChatSessionActivity,
+  readIslandTurnFiberActivity,
   readRelayConversationState,
+  responseHasCompletedSubagentsBanner,
   responseHasFinalChrome,
+  responseHasSubstantiveBody,
   rowShowsGeneratingActivity,
   rowShowsNativeSpinner,
   sameConversationId,
@@ -100,6 +106,7 @@ export interface ResponseEvent {
   startedAt?: number;
   resumed?: boolean;
   clampedStall?: boolean;
+  workflowComplete?: boolean;
 }
 
 export interface Message {
@@ -2151,6 +2158,18 @@ export default definePlugin({
         lastRespEl: HTMLElement | null;
       }
     >();
+    type SubagentWorkflowEntry = {
+      sawRunning: boolean;
+      launchRespEl: HTMLElement | null;
+      launchRespId: string | null;
+      launchModelCount: number;
+      lastRunningAt: number;
+      completedSeenAt: number;
+      bodyLenAtComplete: number;
+      awaitingSynthesis: boolean;
+      holdReleasedEmitted: boolean;
+    };
+    const subagentWorkflowByConv = new Map<string, SubagentWorkflowEntry>();
     const knownSidebarConvIds = new Set<string>();
     const refreshKnownSidebarIds = () => {
       try {
@@ -2253,6 +2272,11 @@ export default definePlugin({
           lastUnsettledFinishByConv.set(unsettledKeyOf(route.conversationId), promotedUnsettled);
           lastUnsettledFinishByConv.delete(NEW_UNSETTLED_KEY);
         }
+        const promotedWorkflow = subagentWorkflowByConv.get(NEW_UNSETTLED_KEY);
+        if (promotedWorkflow) {
+          subagentWorkflowByConv.set(unsettledKeyOf(route.conversationId), promotedWorkflow);
+          subagentWorkflowByConv.delete(NEW_UNSETTLED_KEY);
+        }
       }
       if (generating && generatingIn === null && isNewPromotion && isGenerating()) {
         generatingIn = route.conversationId;
@@ -2281,6 +2305,15 @@ export default definePlugin({
       subagentCompletedSeenAt = 0;
       lastSubagentsRunningAt = 0;
           ctx.emit("gemini:generating", false);
+        }
+      }
+      if (!sameConversationId(prev.conversationId, route.conversationId)) {
+        const destWf = subagentWorkflowByConv.get(unsettledKeyOf(route.conversationId));
+        if (destWf?.awaitingSynthesis) {
+          sawSubagentsInTurn = true;
+          if (destWf.launchRespEl?.isConnected) {
+            subagentLaunchResp = destWf.launchRespEl;
+          }
         }
       }
       if (!generating && prev.conversationId && !sameConversationId(prev.conversationId, route.conversationId)) trackLeftRunningFn?.(prev.conversationId);
@@ -2317,13 +2350,31 @@ export default definePlugin({
       elementHasUserPromptContent(el, messageText(el, "user"));
 
     let subagentCompletedSeenAt = 0;
+    let subagentCompletedResp: HTMLElement | null = null;
     let lastSubagentsRunningAt = 0;
+    let sawSubagentsInTurn = false;
+    let subagentLaunchResp: HTMLElement | null = null;
+    const recordSubagentState = (subagentsRunning: boolean) => {
+      if (!subagentsRunning) return;
+      sawSubagentsInTurn = true;
+      const responses = qa(SEL.modelResponse);
+      subagentLaunchResp = responses[responses.length - 1] ?? null;
+    };
     let genStateDirty = true;
     let cachedGenAt = 0;
     let cachedGenHref = "";
-    let cachedGenState: { active: boolean; subagentsRunning: boolean } = {
+    let cachedGenState: {
+      active: boolean;
+      rawActive: boolean;
+      subagentsRunning: boolean;
+      rawSubagentsRunning: boolean;
+      completedAwaiting: boolean;
+    } = {
       active: false,
+      rawActive: false,
       subagentsRunning: false,
+      rawSubagentsRunning: false,
+      completedAwaiting: false,
     };
     let genCacheMo: MutationObserver | null = null;
 
@@ -2408,7 +2459,141 @@ export default definePlugin({
       });
     }
 
-    function computeGeneratingState(): { active: boolean; subagentsRunning: boolean } {
+    function syncSubagentWorkflowState(
+      nowMs: number,
+      rawSubagentsRunning: boolean,
+      rawActive: boolean,
+      activeRowSpinner: boolean,
+    ): SubagentWorkflowEntry | null {
+      const wKey = unsettledKeyOf(route.conversationId);
+      const responses = qa(SEL.modelResponse);
+      const lastResp = responses[responses.length - 1] ?? null;
+      let entry = subagentWorkflowByConv.get(wKey) ?? null;
+
+      if (rawSubagentsRunning) {
+        if (!entry || (entry.completedSeenAt > 0 && lastResp && entry.launchRespEl && lastResp !== entry.launchRespEl)) {
+          entry = {
+            sawRunning: true,
+            launchRespEl: lastResp,
+            launchRespId: lastResp ? responseId(lastResp) : null,
+            launchModelCount: responses.length,
+            lastRunningAt: nowMs,
+            completedSeenAt: 0,
+            bodyLenAtComplete: 0,
+            awaitingSynthesis: true,
+            holdReleasedEmitted: false,
+          };
+          subagentWorkflowByConv.set(wKey, entry);
+        } else {
+          entry.sawRunning = true;
+          entry.lastRunningAt = nowMs;
+          entry.completedSeenAt = 0;
+          entry.awaitingSynthesis = true;
+          entry.holdReleasedEmitted = false;
+          if (!entry.launchRespEl || !entry.launchRespEl.isConnected) {
+            entry.launchRespEl = lastResp;
+            entry.launchRespId = lastResp ? responseId(lastResp) : entry.launchRespId;
+            if (responses.length > 0) entry.launchModelCount = responses.length;
+          }
+        }
+        return entry;
+      }
+
+      if (!entry && lastResp && responseHasCompletedSubagentsBanner(lastResp, SEL.conversationTurn)) {
+        const awayHadSubagents = !!route.conversationId && away.get(route.conversationId)?.hadSubagents === true;
+        const relayRunning =
+          activeRowSpinner ||
+          (!!route.conversationId &&
+            readRelayConversationState(findConversationRow(route.conversationId), route.conversationId) === "running");
+        const chatSession = readIslandChatSessionActivity(document, SEL.modelResponse);
+        const sessionActive = Boolean(
+          chatSession &&
+            (chatSession.hasActiveStream ||
+              chatSession.isStreaming ||
+              chatSession.hasWatchingTurn ||
+              chatSession.hasRunningAgenticTask),
+        );
+        if (awayHadSubagents || relayRunning || sessionActive) {
+          entry = {
+            sawRunning: true,
+            launchRespEl: lastResp,
+            launchRespId: responseId(lastResp),
+            launchModelCount: responses.length,
+            lastRunningAt: nowMs,
+            completedSeenAt: nowMs,
+            bodyLenAtComplete: messageText(lastResp, "model").trim().length,
+            awaitingSynthesis: true,
+            holdReleasedEmitted: false,
+          };
+          subagentWorkflowByConv.set(wKey, entry);
+        }
+      }
+
+      if (!entry || !entry.awaitingSynthesis) return entry;
+
+      if (lastResp) {
+        const lastText = messageText(lastResp, "model");
+        const turnStatus = (lastResp.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+        const ft = readIslandTurnFiberActivity(lastResp);
+        const interrupted =
+          turnStatus === "stopped" ||
+          turnStatus === "cancelled" ||
+          ft?.isStopped === true ||
+          INTERRUPT.test(lastText.slice(-200)) ||
+          INTERRUPT.test(lastResp.querySelector(".info-content")?.textContent ?? "");
+        const error =
+          !interrupted &&
+          (turnStatus === "failed" ||
+            ft?.isFailed === true ||
+            lastResp.querySelector(SEL.error) !== null ||
+            (lastText.length < 400 && ERROR_TEXT.test(lastText.trim())));
+        if (interrupted || error) {
+          subagentWorkflowByConv.delete(wKey);
+          return null;
+        }
+
+        const hasCompletedBannerOnLast = responseHasCompletedSubagentsBanner(lastResp, SEL.conversationTurn);
+        if (
+          entry.completedSeenAt === 0 &&
+          (hasCompletedBannerOnLast || (entry.sawRunning && nowMs - entry.lastRunningAt >= 250))
+        ) {
+          entry.completedSeenAt = nowMs;
+          entry.bodyLenAtComplete = lastText.trim().length;
+        }
+
+        const curRespId = responseId(lastResp);
+        const isNewSynthesisTurn =
+          (entry.launchModelCount > 0 && responses.length > entry.launchModelCount) ||
+          (!!entry.launchRespEl?.isConnected && lastResp !== entry.launchRespEl) ||
+          (!!entry.launchRespId && !!curRespId && curRespId !== entry.launchRespId) ||
+          (!hasCompletedBannerOnLast && entry.completedSeenAt > 0 && responseHasSubstantiveBody(lastResp));
+        const curBodyLen = lastText.trim().length;
+        const grewSubstantialInPlace =
+          entry.completedSeenAt > 0 &&
+          ((entry.bodyLenAtComplete > 0 && curBodyLen >= entry.bodyLenAtComplete + 60) ||
+            (entry.bodyLenAtComplete === 0 && !hasCompletedBannerOnLast && responseHasSubstantiveBody(lastResp)));
+
+        if ((isNewSynthesisTurn || grewSubstantialInPlace) && !rawActive) {
+          const synthesisHasFinal =
+            responseHasFinalChrome(lastResp, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
+            turnStatus === "settled" ||
+            ft?.isSettled === true;
+          if (synthesisHasFinal) {
+            entry.awaitingSynthesis = false;
+          }
+        }
+      }
+
+      return entry;
+    }
+
+    function computeGeneratingState(): {
+      active: boolean;
+      rawActive: boolean;
+      subagentsRunning: boolean;
+      rawSubagentsRunning: boolean;
+      completedAwaiting: boolean;
+    } {
       const nowMs = Date.now();
       const hasStop = qa(SEL.stop).some(
         (el) =>
@@ -2421,8 +2606,15 @@ export default definePlugin({
         hasPromptContent: hasUserPromptContent,
       });
       if (subagentsRunning) {
+        recordSubagentState(true);
         lastSubagentsRunningAt = nowMs;
         subagentCompletedSeenAt = 0;
+        subagentCompletedResp = null;
+      }
+      const curTailResp = qa(SEL.modelResponse).pop() ?? null;
+      if (!subagentsRunning && subagentCompletedResp && curTailResp && curTailResp !== subagentCompletedResp) {
+        subagentCompletedSeenAt = 0;
+        subagentCompletedResp = null;
       }
       const activeRowSpinner =
         !!route.conversationId && rowShowsGeneratingActivity(findConversationRow(route.conversationId), route.conversationId);
@@ -2442,14 +2634,21 @@ export default definePlugin({
           now: nowMs,
         });
       if (completedAwaiting) {
-        if (!subagentCompletedSeenAt) subagentCompletedSeenAt = nowMs;
-      } else if (!subagentsRunning) {
+        if (!subagentCompletedSeenAt) {
+          subagentCompletedSeenAt = nowMs;
+          subagentCompletedResp = curTailResp;
+        }
+      } else if (
+        !subagentsRunning &&
+        subagentCompletedSeenAt > 0 &&
+        nowMs - subagentCompletedSeenAt <= COMPLETED_SUBAGENT_MAX_WAIT_MS
+      ) {
         subagentCompletedSeenAt = 0;
+        subagentCompletedResp = null;
       }
-      const active =
+      const rawActive =
         hasStop ||
         subagentsRunning ||
-        completedAwaiting ||
         hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
         activeRowSpinner ||
         hasLiveSteerOrPendingContinuation(document, {
@@ -2460,10 +2659,58 @@ export default definePlugin({
           errorSel: SEL.error,
           hasPromptContent: hasUserPromptContent,
         });
-      return { active, subagentsRunning: subagentsRunning || completedAwaiting };
+      syncSubagentWorkflowState(nowMs, subagentsRunning, rawActive, activeRowSpinner);
+      const active = rawActive || completedAwaiting;
+      return {
+        active,
+        rawActive,
+        subagentsRunning: subagentsRunning || completedAwaiting,
+        rawSubagentsRunning: subagentsRunning,
+        completedAwaiting,
+      };
     }
 
-    function isGeneratingState(): { active: boolean; subagentsRunning: boolean } {
+    function isAwaitingSubagentSynthesis(): boolean {
+      const st = isGeneratingState();
+      if (st.rawSubagentsRunning) return true;
+      const wKey = unsettledKeyOf(route.conversationId);
+      const entry = subagentWorkflowByConv.get(wKey);
+      if (!entry || !entry.awaitingSynthesis) return st.completedAwaiting;
+      const chatSession = readIslandChatSessionActivity(document, SEL.modelResponse);
+      if (chatSession?.isSubagentAwaitingInput) {
+        entry.awaitingSynthesis = false;
+        return false;
+      }
+      const nowMs = Date.now();
+      const anchor = entry.completedSeenAt > 0 ? entry.completedSeenAt : entry.lastRunningAt;
+      const activeRowSpinner =
+        !!route.conversationId && rowShowsGeneratingActivity(findConversationRow(route.conversationId), route.conversationId);
+      const relayRunning =
+        activeRowSpinner ||
+        (!!route.conversationId &&
+          readRelayConversationState(findConversationRow(route.conversationId), route.conversationId) === "running") ||
+        Boolean(
+          chatSession &&
+            (chatSession.hasActiveStream ||
+              chatSession.isStreaming ||
+              chatSession.hasWatchingTurn ||
+              chatSession.hasRunningAgenticTask),
+        );
+      const maxHoldMs = relayRunning ? FULL_SUBAGENT_SYNTHESIS_WAIT_MS * 2 : FULL_SUBAGENT_SYNTHESIS_WAIT_MS;
+      if (anchor > 0 && nowMs - anchor > maxHoldMs) {
+        entry.awaitingSynthesis = false;
+        return false;
+      }
+      return true;
+    }
+
+    function isGeneratingState(): {
+      active: boolean;
+      rawActive: boolean;
+      subagentsRunning: boolean;
+      rawSubagentsRunning: boolean;
+      completedAwaiting: boolean;
+    } {
       if (!genCacheMo) return computeGeneratingState();
       if (!genStateDirty) {
         const pending = genCacheMo.takeRecords();
@@ -2508,15 +2755,6 @@ export default definePlugin({
     let endTimer: ReturnType<typeof setTimeout> | undefined;
     ctx.cleanup(() => clearTimeout(endTimer));
     const SETTLE_MS = DEFAULT_SETTLE_MS;
-    let sawSubagentsInTurn = false;
-    let subagentLaunchResp: HTMLElement | null = null;
-
-    const recordSubagentState = (subagentsRunning: boolean) => {
-      if (!subagentsRunning) return;
-      sawSubagentsInTurn = true;
-      const responses = qa(SEL.modelResponse);
-      subagentLaunchResp = responses[responses.length - 1] ?? null;
-    };
 
     const getSettleDelayMs = (): number => {
       const responses = qa(SEL.modelResponse);
@@ -2663,6 +2901,15 @@ export default definePlugin({
       if (generating && route.conversationId) {
         maybeHealStalledThinkingTurn(false);
       }
+      const curWKey = unsettledKeyOf(route.conversationId);
+      const wf = subagentWorkflowByConv.get(curWKey);
+      if (wf && !wf.holdReleasedEmitted) {
+        const stillHolding = isAwaitingSubagentSynthesis();
+        if (!stillHolding && !generating && endTimer === undefined) {
+          wf.holdReleasedEmitted = true;
+          ctx.emit("gemini:workflow-complete", { conversationId: route.conversationId });
+        }
+      }
     }, 2_000);
     if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
       document.addEventListener(
@@ -2685,9 +2932,20 @@ export default definePlugin({
       );
     }
 
+    let prevRawActive = false;
     function checkGenerating() {
       checkRoute();
-      const { active: now, subagentsRunning } = isGeneratingState();
+      const { active: now, rawActive, subagentsRunning } = isGeneratingState();
+      if (prevRawActive && !rawActive) {
+        ctx.emit("gemini:turn-idle", { conversationId: route.conversationId });
+      }
+      prevRawActive = rawActive;
+      const curWKey = unsettledKeyOf(route.conversationId);
+      const curWf = subagentWorkflowByConv.get(curWKey);
+      if (curWf && !curWf.holdReleasedEmitted && !curWf.awaitingSynthesis && !now && endTimer === undefined) {
+        curWf.holdReleasedEmitted = true;
+        ctx.emit("gemini:workflow-complete", { conversationId: route.conversationId });
+      }
       if (now) recordSubagentState(subagentsRunning);
       if (now === generating) {
         if (now) sampleActiveTurnProgress();
@@ -2702,8 +2960,11 @@ export default definePlugin({
           endTimer = undefined;
           if (route.conversationId === generatingIn) return;
         }
-        sawSubagentsInTurn = subagentsRunning;
-        subagentLaunchResp = subagentsRunning ? (qa(SEL.modelResponse).pop() ?? null) : null;
+        const existingWf = subagentWorkflowByConv.get(unsettledKeyOf(route.conversationId));
+        sawSubagentsInTurn = subagentsRunning || Boolean(existingWf?.awaitingSynthesis);
+        subagentLaunchResp = subagentsRunning
+          ? (qa(SEL.modelResponse).pop() ?? null)
+          : (existingWf?.launchRespEl?.isConnected ? existingWf.launchRespEl : null);
         let preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
         const uKey = unsettledKeyOf(route.conversationId);
         if (preservedStart === undefined) {
@@ -2862,6 +3123,7 @@ export default definePlugin({
       sawSubagentsInTurn = false;
       subagentLaunchResp = null;
       subagentCompletedSeenAt = 0;
+      subagentCompletedResp = null;
       lastSubagentsRunningAt = 0;
       if (route.conversationId) startedAtByConv.delete(route.conversationId);
       if (isRouteFlicker) return;
@@ -2927,6 +3189,11 @@ export default definePlugin({
       }
       const effectiveDuration = Math.max(0, effectiveEndAt - generatingSince);
       const clampedStall = effectiveEndAt < rawEndAt - 4_000;
+      const workflowComplete = error || interrupted ? true : !isAwaitingSubagentSynthesis();
+      if (workflowComplete) {
+        const wf = subagentWorkflowByConv.get(uKey);
+        if (wf) wf.holdReleasedEmitted = true;
+      }
       resetActiveTurnStallState(0);
       ctx.emit("gemini:response-end", {
         conversationId: route.conversationId,
@@ -2938,6 +3205,7 @@ export default definePlugin({
         interrupted,
         duration: effectiveDuration,
         startedAt: generatingSince,
+        workflowComplete,
         ...(clampedStall ? { clampedStall: true } : {}),
       } satisfies ResponseEvent);
     }
@@ -2948,10 +3216,12 @@ export default definePlugin({
       const left = generatingIn;
       const leftTitle = generatingTitle;
       const leftStart = generatingSince;
-      const leftHadSubagents = sawSubagentsInTurn;
+      const leftHadSubagents =
+        sawSubagentsInTurn || Boolean(subagentWorkflowByConv.get(unsettledKeyOf(left))?.awaitingSynthesis);
       sawSubagentsInTurn = false;
       subagentLaunchResp = null;
       subagentCompletedSeenAt = 0;
+      subagentCompletedResp = null;
       lastSubagentsRunningAt = 0;
       if (leftStart > 0) startedAtByConv.set(left, leftStart);
       ctx.emit("gemini:response-left", {
@@ -3507,6 +3777,12 @@ export default definePlugin({
         startedAtByConv.delete(activeCid);
       }
       lastUnsettledFinishByConv.delete(unsettledKeyOf(activeCid));
+      subagentWorkflowByConv.delete(unsettledKeyOf(activeCid));
+      sawSubagentsInTurn = false;
+      subagentLaunchResp = null;
+      subagentCompletedSeenAt = 0;
+      subagentCompletedResp = null;
+      lastSubagentsRunningAt = 0;
       genStateDirty = true;
     };
 
@@ -4218,6 +4494,8 @@ export default definePlugin({
         return true;
       },
       isGenerating: () => generating || endTimer !== undefined,
+      isCurrentTurnGenerating: () => isGeneratingState().rawActive,
+      isAwaitingSubagentSynthesis: () => isAwaitingSubagentSynthesis(),
       hasUserPromptContent,
       messages,
       messageText,
@@ -4292,6 +4570,8 @@ export type GeminiApi = {
   sendButton(): HTMLElement | null;
   send(): boolean;
   isGenerating(): boolean;
+  isCurrentTurnGenerating?(): boolean;
+  isAwaitingSubagentSynthesis?(): boolean;
   hasUserPromptContent(userEl: HTMLElement): boolean;
   messages(opts?: { includeSynthetic?: boolean }): Message[];
   messageText(el: HTMLElement, role?: Role): string;

@@ -133,6 +133,60 @@ function isAnyMentionPopupVisible(root: ParentNode = document): boolean {
   return popups.some((p) => isVisible(p) && isMentionPopup(p, false));
 }
 
+export type QueueWaitMode = "full" | "turn";
+
+export function normalizeQueueWaitMode(v: unknown): QueueWaitMode {
+  return v === "turn" ? "turn" : "full";
+}
+
+export function getQueueWaitModeCopy(localeRaw?: string): {
+  chipFull: string;
+  chipTurn: string;
+  menuFull: string;
+  menuTurn: string;
+  tooltipFull: string;
+  tooltipTurn: string;
+  holdingSynthesisState: string;
+} {
+  const raw = (
+    localeRaw ??
+    (typeof document !== "undefined" ? document.documentElement?.lang : "") ??
+    (typeof navigator !== "undefined" ? navigator.language : "") ??
+    "en"
+  ).toLowerCase();
+  if (raw.startsWith("zh")) {
+    if (raw.includes("tw") || raw.includes("hk") || raw.includes("mo") || raw.includes("hant")) {
+      return {
+        chipFull: "等完全結束",
+        chipTurn: "等本次回覆結束",
+        menuFull: "等完全結束（含子代理彙整回覆）",
+        menuTurn: "等本次回覆結束（不等待後續彙整）",
+        tooltipFull: "傳送時機：等完全結束（等待子代理及彙整回覆全部完成）。點擊切換",
+        tooltipTurn: "傳送時機：等本次回覆結束（目前回覆或子代理完成後立即傳送）。點擊切換",
+        holdingSynthesisState: "等待完全結束（子代理彙整中）…",
+      };
+    }
+    return {
+      chipFull: "等完全结束",
+      chipTurn: "等本次回复结束",
+      menuFull: "等完全结束（含子代理汇总回复）",
+      menuTurn: "等本次回复结束（不等待后续汇总）",
+      tooltipFull: "发送时机：等完全结束（等待子代理及汇总回复全部完成）。点击切换",
+      tooltipTurn: "发送时机：等本次回复结束（当前回复或子代理完成后立即发送）。点击切换",
+      holdingSynthesisState: "等待完全结束（子代理汇总中）…",
+    };
+  }
+  return {
+    chipFull: "Full finish",
+    chipTurn: "This reply",
+    menuFull: "Wait for full completion (incl. subagent synthesis)",
+    menuTurn: "Wait for current reply only",
+    tooltipFull: "Send mode: Wait for full completion (including post-subagent synthesis). Click to switch.",
+    tooltipTurn: "Send mode: Wait for current reply only. Click to switch.",
+    holdingSynthesisState: "Waiting for full completion…",
+  };
+}
+
 export default definePlugin({
   id: "betterQueue",
   name: "BetterQueue",
@@ -140,10 +194,21 @@ export default definePlugin({
   tags: ["Composer"],
   icon: I.list,
   enabledByDefault: true,
-  updated: "2026-12-13",
+  updated: "2026-12-25",
   dependencies: ["gemini", "ui"],
   liveSettings: true,
   settings: {
+    waitMode: {
+      type: "select",
+      label: "Send timing / 发送时机",
+      description:
+        "Choose whether queued messages wait for full multi-step subagent synthesis completion or send right after the current reply ends.",
+      default: "full",
+      options: [
+        { label: "Wait for full completion (等完全结束)", value: "full" },
+        { label: "Wait for current reply (等本次回复结束)", value: "turn" },
+      ],
+    },
     showQueueMode: {
       type: "boolean",
       label: "Model per message",
@@ -233,7 +298,12 @@ export default definePlugin({
       render();
     });
 
+    const waitMode = (): QueueWaitMode => normalizeQueueWaitMode(ctx.settings.waitMode);
     const replying = () => gemini.isGenerating();
+    const currentTurnReplying = () =>
+      typeof gemini.isCurrentTurnGenerating === "function" ? gemini.isCurrentTurnGenerating() : gemini.isGenerating();
+    const awaitingSubagentSynthesis = () =>
+      typeof gemini.isAwaitingSubagentSynthesis === "function" ? gemini.isAwaitingSubagentSynthesis() : false;
     const visibleStopButton = (): HTMLElement | null => {
       for (const el of gemini.qa(gemini.SEL.stop)) {
         if (el.closest(gemini.SEL.immersiveHost ?? gemini.SEL.immersiveChip)) continue;
@@ -243,8 +313,8 @@ export default definePlugin({
       }
       return null;
     };
-    const isReplyingNow = () =>
-      replying() ||
+    const isLiveTurnBusyNow = () =>
+      currentTurnReplying() ||
       !!visibleStopButton() ||
       hasLiveSteerOrPendingContinuation(document, {
         turnSel: gemini.SEL.conversationTurn,
@@ -254,6 +324,12 @@ export default definePlugin({
         errorSel: gemini.SEL.error,
         hasPromptContent: gemini.hasUserPromptContent,
       });
+    const isHoldingForFullSynthesis = () =>
+      waitMode() === "full" && !isLiveTurnBusyNow() && awaitingSubagentSynthesis();
+    const isReplyingNow = () =>
+      waitMode() === "turn"
+        ? isLiveTurnBusyNow()
+        : replying() || isLiveTurnBusyNow() || awaitingSubagentSynthesis();
     let bypassSendClick = false;
     let bypassEnterKey = false;
     const resolveKey = (k: string) => (k === "new" && adoptedNewKey ? adoptedNewKey : k);
@@ -1115,6 +1191,8 @@ export default definePlugin({
       isPaused: (k) => paused.has(k),
       isSending: () => sending,
       isReplying: isReplyingNow,
+      shouldHoldResponseEnd: (ev) =>
+        waitMode() === "full" && (ev.workflowComplete === false || awaitingSubagentSynthesis()),
       pauseKey: (k) => {
         paused.add(k);
         render();
@@ -1153,12 +1231,31 @@ export default definePlugin({
         conversationId: e.conversationId,
         interrupted: e.interrupted,
         error: e.error,
+        workflowComplete: e.workflowComplete,
         stoppedAt,
         internalStopUntil,
         onManualStopConsumed: () => {
           stoppedAt = 0;
         },
       });
+      render();
+    });
+
+    ctx.on("gemini:turn-idle", () => {
+      render();
+      if (waitMode() !== "turn") return;
+      const ak = key();
+      if (ak && !paused.has(ak) && list(ak).length && !sending && !isReplyingNow()) {
+        autoSend.schedule(ak);
+      }
+    });
+
+    ctx.on("gemini:workflow-complete", () => {
+      render();
+      const ak = key();
+      if (ak && !paused.has(ak) && list(ak).length && !sending && !isReplyingNow()) {
+        autoSend.schedule(ak);
+      }
     });
 
     ctx.on("gemini:route", ({ route, prev }: { route: Route; prev: Route }) => {
@@ -1206,6 +1303,10 @@ export default definePlugin({
       .ggpp-q-num { color: var(--ggpp-fg-3); font-size: 12px; min-width: 1.5em; }
       .ggpp-q-chip { all: unset; box-sizing: border-box; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 12px; color: var(--ggpp-fg-2); box-shadow: inset 0 0 0 1px var(--ggpp-border); cursor: pointer; white-space: nowrap; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q-chip:hover { background: var(--ggpp-hover); }
+      .ggpp-q-mode-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 11.5rem; font-weight: 500; }
+      .ggpp-q-mode-chip[data-mode="full"] { color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 28%, transparent); }
+      .ggpp-q-mode-chip[data-mode="full"]:hover { background: color-mix(in srgb, var(--ggpp-accent) 18%, transparent); }
+      .ggpp-q-mode-caret { font-size: 10px; opacity: 0.78; line-height: 1; }
       .ggpp-q-att { display: inline-flex; align-items: center; gap: 3px; flex: none; height: 22px; padding: 0 7px; border-radius: 11px; font-size: 12px; color: var(--ggpp-fg-2); background: color-mix(in srgb, var(--ggpp-fg) 8%, transparent); white-space: nowrap; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q .ggpp-icon-btn { width: 32px; height: 32px; }
       .ggpp-q-timer { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; flex: none; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 500; color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 30%, transparent); cursor: pointer; white-space: nowrap; }
@@ -1491,9 +1592,28 @@ export default definePlugin({
       return el;
     }
 
+    const setQueueWaitMode = (nextMode: QueueWaitMode) => {
+      if (typeof ctx.setSetting === "function") {
+        ctx.setSetting("waitMode", nextMode);
+      } else {
+        (ctx.settings as Record<string, unknown>).waitMode = nextMode;
+      }
+      render();
+      const ak = key();
+      if (!ak) return;
+      if (isReplyingNow()) {
+        autoSend.cancel(ak);
+      } else if (!paused.has(ak) && list(ak).length && !sending) {
+        autoSend.schedule(ak);
+      }
+    };
+
     function render() {
       const k = key();
       const items = list(k);
+      const mode = waitMode();
+      const modeCopy = getQueueWaitModeCopy();
+      const holdingSynthesis = isHoldingForFullSynthesis();
       const busy = isReplyingNow();
       const stalled = !!k && items.length > 0 && !busy && !sending;
       for (const { tray, slot, syncPos } of trays) {
@@ -1510,11 +1630,15 @@ export default definePlugin({
           ? "Sending…"
           : paused.has(k)
             ? "Paused"
-            : busy
-              ? "Sends when this reply finishes"
-              : hasImmediate
-                ? "Waiting"
-                : "Countdown scheduled";
+            : holdingSynthesis
+              ? modeCopy.holdingSynthesisState
+              : busy
+                ? "Sends when this reply finishes"
+                : hasImmediate
+                  ? "Waiting"
+                  : "Countdown scheduled";
+        const modeChipLabel = mode === "full" ? modeCopy.chipFull : modeCopy.chipTurn;
+        const modeChipTip = mode === "full" ? modeCopy.tooltipFull : modeCopy.tooltipTurn;
         tray.replaceChildren(
           h(
             "div",
@@ -1523,18 +1647,48 @@ export default definePlugin({
             h("span", { class: "ggpp-q-title" }, `${items.length} queued`),
             h("span", { class: "ggpp-q-state" }, state),
             h("span", { class: "ggpp-spacer" }),
-            (stalled || (paused.has(k) && !sending) || (collapsed && busy && !sending)) &&
+            h(
+              "button",
+              {
+                class: "ggpp-q-chip ggpp-q-mode-chip",
+                type: "button",
+                dataset: { mode },
+                "data-ggpp-tooltip": modeChipTip,
+                "data-ggpp-tooltip-pos": "above",
+                "aria-label": modeChipTip,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  ui.menu(e.currentTarget as HTMLElement, [
+                    {
+                      label: modeCopy.menuFull,
+                      checked: mode === "full",
+                      onClick: () => setQueueWaitMode("full"),
+                    },
+                    {
+                      label: modeCopy.menuTurn,
+                      checked: mode === "turn",
+                      onClick: () => setQueueWaitMode("turn"),
+                    },
+                  ]);
+                },
+              },
+              h("span", { class: "ggpp-q-mode-label" }, modeChipLabel),
+              h("span", { class: "ggpp-q-mode-caret", "aria-hidden": "true" }, "▾"),
+            ),
+            (stalled || (paused.has(k) && !sending) || (holdingSynthesis && !sending) || (collapsed && busy && !sending)) &&
               ui.button(
                 stalled ? "Send next" : paused.has(k) ? "Resume" : "Send now",
                 (e) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  const wasCollapsedBusy = !stalled && !paused.has(k) && collapsed && busy;
+                  const forceImmediate =
+                    !stalled && !paused.has(k) && (holdingSynthesis || (collapsed && busy));
                   stoppedAt = 0;
                   paused.delete(k);
                   render();
                   const first = findNextImmediateCandidate(list(k), Date.now()) ?? list(k)[0];
-                  if (first && (!isReplyingNow() || wasCollapsedBusy)) void sendItem(k, first, { immediate: true });
+                  if (first && (!isReplyingNow() || forceImmediate)) void sendItem(k, first, { immediate: true });
                   else next(k);
                 },
                 "primary",
@@ -1737,11 +1891,23 @@ export default definePlugin({
       render();
       autoSend.onGeneratingChange(isGen);
     });
+    let lastObservedBusy = false;
     ctx.setInterval(() => {
       const ak = key();
       if (!ak) return;
       const items = list(ak);
-      if (!items.length) return;
+      if (!items.length) {
+        lastObservedBusy = false;
+        return;
+      }
+      const busyNow = isReplyingNow();
+      if (lastObservedBusy && !busyNow) {
+        render();
+        if (!paused.has(ak) && !sending && !autoSend.hasPending(ak)) {
+          autoSend.schedule(ak);
+        }
+      }
+      lastObservedBusy = busyNow;
       const now = Date.now();
       const byId = new Map<string, Item>();
       for (const it of items) {
@@ -1770,6 +1936,13 @@ export default definePlugin({
     ctx.on("settings:betterQueue", () => {
       save();
       render();
+      const ak = key();
+      if (!ak) return;
+      if (isReplyingNow()) {
+        autoSend.cancel(ak);
+      } else if (!paused.has(ak) && list(ak).length && !sending && !autoSend.hasPending(ak)) {
+        autoSend.schedule(ak);
+      }
     });
   },
 });

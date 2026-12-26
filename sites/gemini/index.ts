@@ -8,6 +8,7 @@ import { bindApi, getKernelFacade } from "./runtime";
 import { hadExistingGgProfile, migrateGgSettings, migrateComposerPluginsToBetterComposer, migrateNeonTaskHighToTaskThinking, migrateSidebarMoreToBetterSidebar, preserveLegacyDeclutterDefaults, restoreLegacyGreetingDefaults, retireRedundantPlugins } from "./migrate";
 import { installNetHook } from "./netHook";
 import { installUsageObserver } from "./usageObserver";
+import { installViolentmonkeyMcpBridge } from "./vmMcpBridge";
 import { recordModelCapture } from "./plugins/responseModel/parseModelInfo";
 
 export default (U: any) => {
@@ -114,6 +115,7 @@ export default (U: any) => {
           Object.defineProperty(g, "kernel", { value: kernel, configurable: true });
         }
       } catch {}
+      installViolentmonkeyMcpBridge(U, kernel);
     },
   });
 };

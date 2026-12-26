@@ -5,6 +5,7 @@ import {
   DEFAULT_RETRY_DELAY_MS,
   type AutoSendController,
 } from "./autoSendHelper";
+import { getQueueWaitModeCopy, normalizeQueueWaitMode, type QueueWaitMode } from "./index";
 
 interface FakeTimer {
   id: number;
@@ -391,5 +392,89 @@ describe("createAutoSendScheduler", () => {
     h.clock.advance(DEFAULT_AUTO_SEND_DELAY_MS);
     expect(h.sent).toHaveLength(0);
     expect(h.queues.get("c1")).toEqual(["msg-1"]);
+  });
+
+  test("v0.2.253: waitMode 'full' (等完全结束) holds Loop auto-send across All subagents completed until post-subagent synthesis finishes, while 'turn' (等本次回复结束) sends immediately", () => {
+    expect(normalizeQueueWaitMode(undefined)).toBe("full");
+    expect(normalizeQueueWaitMode("full")).toBe("full");
+    expect(normalizeQueueWaitMode("turn")).toBe("turn");
+
+    const zhCn = getQueueWaitModeCopy("zh-CN");
+    expect(zhCn.chipFull).toBe("等完全结束");
+    expect(zhCn.chipTurn).toBe("等本次回复结束");
+    expect(zhCn.holdingSynthesisState).toBe("等待完全结束（子代理汇总中）…");
+
+    const zhTw = getQueueWaitModeCopy("zh-TW");
+    expect(zhTw.chipFull).toBe("等完全結束");
+    expect(zhTw.chipTurn).toBe("等本次回覆結束");
+
+    const en = getQueueWaitModeCopy("en-US");
+    expect(en.chipFull).toBe("Full finish");
+    expect(en.chipTurn).toBe("This reply");
+
+    const clock = createFakeClock();
+    const queue = ["loop-round-2", "loop-round-3"];
+    const sent: Array<{ item: string; at: number }> = [];
+    let mode: QueueWaitMode = "full";
+    let liveTurnBusy = false;
+    let awaitingSynthesis = true;
+
+    const isReplyingForMode = () =>
+      mode === "turn" ? liveTurnBusy : liveTurnBusy || awaitingSynthesis;
+
+    const scheduler = createAutoSendScheduler({
+      resolveKey: (k) => k,
+      getActiveKey: () => "c1",
+      hasItems: () => queue.length > 0,
+      isPaused: () => false,
+      isSending: () => false,
+      isReplying: isReplyingForMode,
+      shouldHoldResponseEnd: (ev) =>
+        mode === "full" && (ev.workflowComplete === false || awaitingSynthesis),
+      triggerSend: () => {
+        const nextItem = queue.shift();
+        if (nextItem) sent.push({ item: nextItem, at: clock.now() });
+      },
+      now: clock.now,
+      setTimeoutFn: clock.setTimeoutFn,
+      clearTimeoutFn: clock.clearTimeoutFn,
+    });
+
+    // 1. Subagents complete on Turn 1a -> gemini:response-end(workflowComplete: false) & gemini:generating(false)
+    // In "full" mode (等完全结束), BetterQueue MUST hold across the >20s synthesis wakeup gap!
+    scheduler.onResponseEnd({ conversationId: "c1", workflowComplete: false });
+    scheduler.onGeneratingChange(false);
+    clock.advance(45_000);
+    expect(sent).toHaveLength(0);
+    expect(queue).toEqual(["loop-round-2", "loop-round-3"]);
+
+    // 2. Main agent wakes up on <Automated subagent execution update>, streams Turn 1b synthesis, and finishes
+    liveTurnBusy = true;
+    scheduler.onGeneratingChange(true);
+    clock.advance(15_000);
+    expect(sent).toHaveLength(0);
+
+    liveTurnBusy = false;
+    awaitingSynthesis = false;
+    scheduler.onResponseEnd({ conversationId: "c1", workflowComplete: true });
+    scheduler.onGeneratingChange(false);
+    clock.advance(DEFAULT_AUTO_SEND_DELAY_MS);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.item).toBe("loop-round-2");
+
+    // 3. Round 2 enters another subagent completion hold in "full" mode; user switches pill to "turn" (等本次回复结束) mid-hold
+    awaitingSynthesis = true;
+    liveTurnBusy = false;
+    scheduler.onResponseEnd({ conversationId: "c1", workflowComplete: false });
+    clock.advance(10_000);
+    expect(sent).toHaveLength(1);
+
+    mode = "turn";
+    if (!isReplyingForMode()) {
+      scheduler.schedule("c1");
+    }
+    clock.advance(DEFAULT_AUTO_SEND_DELAY_MS);
+    expect(sent).toHaveLength(2);
+    expect(sent[1]?.item).toBe("loop-round-3");
   });
 });

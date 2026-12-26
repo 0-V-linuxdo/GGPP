@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GG++
 // @namespace    ggpp
-// @version      0.2.252
+// @version      0.2.253
 // @description  A plugin-first mod for Gemini on the web (Userscript++).
 // @author       GG++
 // @license      GPL-3.0-or-later
@@ -18,6 +18,7 @@
 // @grant        GM_deleteValue
 // @grant        GM_getValue
 // @grant        GM_info
+// @grant        GM_log
 // @grant        GM_notification
 // @grant        GM_registerMenuCommand
 // @grant        GM_removeValueChangeListener
@@ -33,5 +34,7 @@
 // @grant        GM.listValues
 // @grant        GM.xmlHttpRequest
 // @grant        GM.registerMenuCommand
+// @grant        GM.mcp
+// @grant        GM_mcp
 // @connect      *
 // ==/UserScript==
