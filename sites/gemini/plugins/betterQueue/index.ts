@@ -1,7 +1,7 @@
 import { definePlugin } from "../../shims/types";
 import { debounce, eventElement, h, icon, isVisible, sleep, uid } from "../../../../src/lib/dom";
 import { I } from "../../../../src/lib/icons";
-import type { ModelsApi } from "../betterModeSelect";
+import { repairSavedModelLabel, type ModelsApi } from "../betterModeSelect";
 import type { AutoConnectorsApi } from "../autoConnectors";
 import { isMentionPopup, MENTION_POPUP_SEL } from "../betterMentions/dom";
 import type { CustomInstructionsApi } from "../customInstructions";
@@ -235,8 +235,9 @@ export default definePlugin({
 
     const sanitizeQueues = (raw: Queues): Queues => {
       const out: Queues = {};
+      const cat = models()?.list();
       for (const [k, items] of Object.entries(raw)) {
-        out[k] = items.map((it) => (it.model ? { ...it, model: stripThinkingLevelSuffix(it.model) } : it));
+        out[k] = items.map((it) => (it.model ? { ...it, model: repairSavedModelLabel(it.model, cat) } : it));
       }
       return out;
     };
@@ -775,7 +776,7 @@ export default definePlugin({
       const draft = isStaleQueuedResidue ? "" : rawDraftSnapshot;
       const m = models();
       const before = stripThinkingLevelSuffix(m?.current());
-      const wantedModel = stripThinkingLevelSuffix(it.model);
+      const wantedModel = repairSavedModelLabel(it.model, m?.list());
       let switchedModel = false;
       let endSilent: (() => void) | undefined;
       const releaseSilent = () => {
@@ -932,7 +933,7 @@ export default definePlugin({
               ui.toast({ title: "Moved to top of queue", body: "Sends automatically as soon as this tool step finishes.", icon: I.list });
               return;
             }
-            const curWantedModel = stripThinkingLevelSuffix(curItem.model);
+            const curWantedModel = repairSavedModelLabel(curItem.model, m?.list());
             if (!switchedModel && m && curWantedModel && curWantedModel.toLowerCase() !== stripThinkingLevelSuffix(m.current()).toLowerCase()) {
               switchedModel = await m.pickByName(curWantedModel);
               if (switchedModel) await sleep(250);
@@ -1315,6 +1316,7 @@ export default definePlugin({
       .ggpp-q-timer-preset { all: unset; box-sizing: border-box; height: 28px; padding: 0 10px; border-radius: 14px; font-size: 12px; font-weight: 500; color: var(--ggpp-fg); background: var(--ggpp-bg); box-shadow: inset 0 0 0 1px var(--ggpp-border); cursor: pointer; }
       .ggpp-q-timer-preset:hover { background: var(--ggpp-hover); }
       .ggpp-q-timer-error { color: var(--ggpp-danger, #d93025); font-size: 12px; min-height: 16px; }
+      .ggpp-q-timer-error:empty { display: none; }
     `);
 
     const COUNTDOWN_PRESETS = ["30s", "1m", "3m", "5m", "10m", "30m"] as const;
@@ -1450,7 +1452,8 @@ export default definePlugin({
             `📎 ${it.attachments.length}`,
           ),
         (() => {
-          const itemModel = cleanModelName(it.model);
+          const choices = m?.list() ?? [];
+          const itemModel = cleanModelName(repairSavedModelLabel(it.model, choices));
           return (
             m &&
             itemModel &&
@@ -1465,15 +1468,19 @@ export default definePlugin({
                 onclick: (e: MouseEvent) => {
                   e.preventDefault();
                   e.stopPropagation();
-                  const choices = m.list();
-                  if (!choices.length) return;
+                  const liveChoices = m.list();
+                  if (!liveChoices.length) return;
+                  const activeModel = cleanModelName(repairSavedModelLabel(it.model, liveChoices));
                   ui.menu(
                     e.currentTarget as HTMLElement,
-                    choices.map((c) => ({
-                      label: cleanModelName(c.name),
-                      checked: cleanModelName(c.name) === itemModel,
-                      onClick: () => setList(k, list(k).map((x) => (x.id === it.id ? { ...x, model: cleanModelName(c.name) } : x))),
-                    })),
+                    liveChoices.map((c) => {
+                      const choiceName = cleanModelName(repairSavedModelLabel(c.name, liveChoices));
+                      return {
+                        label: choiceName,
+                        checked: choiceName.toLowerCase() === activeModel.toLowerCase(),
+                        onClick: () => setList(k, list(k).map((x) => (x.id === it.id ? { ...x, model: choiceName } : x))),
+                      };
+                    }),
                   );
                 },
               },

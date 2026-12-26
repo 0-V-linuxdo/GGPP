@@ -137,19 +137,21 @@ export function extractConnectorChipLabel(chip: Element): string {
   let visibleFromChildren = "";
   const childNodes = (chip as { childNodes?: ArrayLike<Node> }).childNodes;
   if (childNodes && childNodes.length > 0) {
-    const walk = (node: Node): string => {
-      if (node.nodeType === 3) return node.textContent ?? "";
-      if (node.nodeType !== 1) return "";
+    const chunks: string[] = [];
+    const walk = (node: Node): void => {
+      if (node.nodeType === 3) {
+        const t = (node.textContent ?? "").trim();
+        if (t) chunks.push(t);
+        return;
+      }
+      if (node.nodeType !== 1) return;
       const el = node as Element;
       const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "";
-      if (/\b(?:sr-only|cdk-visually-hidden|visually-hidden)\b/.test(cls)) return "";
-      let acc = "";
-      for (const c of Array.from(el.childNodes ?? [])) acc += walk(c);
-      return acc;
+      if (/\b(?:sr-only|cdk-visually-hidden|visually-hidden)\b/.test(cls)) return;
+      for (const c of Array.from(el.childNodes ?? [])) walk(c);
     };
-    let acc = "";
-    for (const c of Array.from(childNodes)) acc += walk(c);
-    visibleFromChildren = dedupe(acc);
+    for (const c of Array.from(childNodes)) walk(c);
+    visibleFromChildren = dedupe(chunks.join(" "));
   }
 
   return (

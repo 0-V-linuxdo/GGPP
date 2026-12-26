@@ -419,4 +419,102 @@ describe("betterModeSelect Island UI menuitemradio & safe ID", () => {
       hint: "Everyday help",
     });
   });
+
+  test("extractModelOptionMeta & sanitizeModelCatalog resolve Island UI unchecked tier-first rows and checked SVG sibling spans without merging Code & complex workCarbon", async () => {
+    const { extractModelOptionMeta, sanitizeModelCatalog, repairSavedModelLabel } = await import("./index");
+
+    const mkText = (t: string) => ({ nodeType: 3, textContent: t });
+    const mkSpan = (text: string, noise = false) => ({
+      nodeType: 1,
+      tagName: "SPAN",
+      hidden: false,
+      hasAttribute: () => false,
+      getAttribute: () => "",
+      matches: () => noise,
+      textContent: text,
+      childNodes: [mkText(text)],
+    });
+
+    // Unchecked Island [role="menuitemradio"] without data-test-id: "Everyday help" + "Helium"
+    const uncheckedHelium: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      dataset: {},
+      textContent: "Everyday helpHelium",
+      innerText: "Everyday help\nHelium",
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      childNodes: [mkSpan("Everyday help"), mkSpan("Helium")],
+    };
+    expect(extractModelOptionMeta(uncheckedHelium, "Carbon")).toEqual({
+      name: "Helium",
+      hint: "Everyday help",
+    });
+
+    // Unchecked Island [role="menuitemradio"] without data-test-id: "Deeper analysis" + "Neon"
+    const uncheckedNeon: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      dataset: {},
+      textContent: "Deeper analysisNeon",
+      innerText: "Deeper analysis\nNeon",
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      childNodes: [mkSpan("Deeper analysis"), mkSpan("Neon")],
+    };
+    expect(extractModelOptionMeta(uncheckedNeon, "Carbon")).toEqual({
+      name: "Neon",
+      hint: "Deeper analysis",
+    });
+
+    // Checked Island [role="menuitemradio"] with <svg> checkmark + adjacent <span>Code & complex work</span><span>Carbon</span>
+    const checkedCarbon: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      dataset: {},
+      textContent: "Code & complex workCarbon",
+      innerText: "Code & complex work\nCarbon",
+      getAttribute: (k: string) => (k === "aria-checked" ? "true" : null),
+      hasAttribute: () => false,
+      querySelector: () => ({}),
+      childNodes: [mkSpan("", true), mkSpan("Code & complex work"), mkSpan("Carbon")],
+    };
+    expect(extractModelOptionMeta(checkedCarbon, "Carbon")).toEqual({
+      name: "Carbon",
+      hint: "Code & complex work",
+    });
+
+    // Auto row keeps "Auto" as primary name
+    const autoOpt: any = {
+      nodeType: 1,
+      tagName: "DIV",
+      dataset: {},
+      textContent: "Auto\nAdapts to your needs",
+      innerText: "Auto\nAdapts to your needs",
+      getAttribute: () => null,
+      hasAttribute: () => false,
+      childNodes: [mkSpan("Auto"), mkSpan("Adapts to your needs")],
+    };
+    expect(extractModelOptionMeta(autoOpt, "Carbon")).toEqual({
+      name: "Auto",
+      hint: "Adapts to your needs",
+    });
+
+    // Self-heal persisted polluted catalog from earlier builds
+    const repaired = sanitizeModelCatalog([
+      { id: "everyday-help", name: "Everyday help", hint: "Helium" },
+      { id: "deeper-analysis", name: "Deeper analysis", hint: "Neon" },
+      { id: "code-complex-workcarbon", name: "Code & complex workCarbon", hint: "" },
+    ]);
+    expect(repaired.changed).toBe(true);
+    expect(repaired.needsRefresh).toBe(false);
+    expect(repaired.modes).toEqual([
+      { id: "helium", name: "Helium", hint: "Everyday help" },
+      { id: "neon", name: "Neon", hint: "Deeper analysis" },
+      { id: "carbon", name: "Carbon", hint: "Code & complex work" },
+    ]);
+
+    expect(repairSavedModelLabel("Code & complex workCarbon", repaired.modes)).toBe("Carbon");
+    expect(repairSavedModelLabel("Everyday help", repaired.modes)).toBe("Helium");
+  });
 });

@@ -1,3 +1,9 @@
+## 0.2.255
+
+- **Eliminate Abnormal Blank Space in Queue & Shared Popups and Fix Queue Model Menu Parsing (`UI Kit`, `BetterQueue`, `BetterModeSelect`, `Gemini Core`, `Menus`, `ResponseModel`, `AutoConnectConnector`)**:
+  - **Omit Empty Leading Icon Gutter on Iconless `ui.menu` Popups & Collapse Blank Modal/Flyout Slots**: Stop `ui.menu()` from unconditionally rendering an empty `16px` `.ggpp-menu-gap` placeholder (`44px` total left indent) when none of the menu entries define a leading icon (fixing the `BetterQueue` `Send timing` and per-message model selector dropdowns), shrink-wrap `.ggpp-menu` width (`width: max-content`) with explicit left-aligned flex resets, collapse empty `.ggpp-q-timer-error:empty`, `.ggpp-modal-body:empty`, and `.ggpp-native-flyout` `:is(.mdc-list-item__start, .leading-container):empty` containers, and tighten `.ggpp-modal-body` bottom padding above `.ggpp-modal-foot`.
+  - **Fix Neon Island Tier-First Model Option Parsing & Self-Heal Merged Model Labels (`Code & complex workCarbon` -> `Carbon`)**: Extract distinct leaf text segments in `BetterModeSelect.extractModelOptionMeta()` and CSS flex/grid element boundaries in `Gemini Core` `readableText()` / `extractModelTriggerName()` (as well as `ResponseModel` and `AutoConnectConnector`) so checked `[role="menuitemradio"]` options containing `<svg>` icons never merge sibling `<span>` labels into `"Code & complex workCarbon"` and unchecked tier-first rows without `data-test-id` resolve their true model names (`Helium`, `Neon`, `Carbon`) instead of tier descriptions (`Everyday help`, `Deeper analysis`), while automatically repairing any already-persisted `BetterModeSelect` catalog entries and `BetterQueue` item model labels on startup.
+
 ## 0.2.254
 
 - **Fix English Update Toast & Changelog Rendering (`Update UI`, `BetterQueue`, `CHANGELOG`)**:

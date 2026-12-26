@@ -512,9 +512,10 @@ export default definePlugin({
           menus[level + 1]?.el.querySelector<HTMLElement>(".ggpp-menu-item")?.focus();
         });
       };
+      const hasAnyIcon = items.some((it) => !("separator" in it) && !("heading" in it) && Boolean(it.icon?.length));
       const menu = h(
         "div",
-        { class: "ggpp-menu", role: "menu" },
+        { class: "ggpp-menu", role: "menu", dataset: { hasIcons: hasAnyIcon ? "1" : "0" } },
         items.map((it, i) => {
           if ("separator" in it) return h("div", { class: "ggpp-menu-sep", role: "separator" });
           if ("heading" in it) return h("div", { class: "ggpp-menu-heading" }, it.heading);
@@ -527,8 +528,8 @@ export default definePlugin({
               dataset: { key: `${level}-${i}` },
               "aria-haspopup": it.submenu ? "menu" : undefined,
             },
-            it.icon ? icon(it.icon, 16) : h("span", { class: "ggpp-menu-gap" }),
-            h("span", null, it.label),
+            hasAnyIcon && (it.icon?.length ? icon(it.icon, 16) : h("span", { class: "ggpp-menu-gap" })),
+            h("span", { class: "ggpp-menu-label" }, it.label),
             it.submenu ? icon(I.chevronRight, 16, { class: "ggpp-icon ggpp-menu-check ggpp-menu-more" }) : it.checked && icon(I.check, 16, { class: "ggpp-icon ggpp-menu-check" }),
           );
           if (it.submenu) sub(el, it.submenu);
@@ -630,7 +631,7 @@ export default definePlugin({
           const m = modal({
             title: o.title,
             width: 460,
-            content: [o.label ? h("label", { class: "ggpp-label" }, o.label) : document.createTextNode(""), input],
+            content: o.label ? [h("label", { class: "ggpp-label" }, o.label), input] : [input],
             footer: [button("Cancel", () => finish(null), "ghost"), button("Save", () => finish(input.value), "primary")],
             onClose: () => finish(null),
           });

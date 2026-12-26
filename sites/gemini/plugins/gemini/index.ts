@@ -1250,10 +1250,51 @@ function isHiddenForReadableText(node: Element): boolean {
   return false;
 }
 
+const STACKED_LABEL_CLASS_RE =
+  /\b(?:sublabel|subtitle|gem-menu-item-(?:label|sublabel)|mdc-list-item__(?:primary|secondary)-text)\b/i;
+
+function elementBoundarySeparator(el: Element): "break" | "space" | null {
+  const tag = el.tagName?.toUpperCase?.() ?? "";
+  if (READABLE_BLOCK_TAGS.has(tag)) return "break";
+  const cls = typeof (el as HTMLElement).className === "string" ? (el as HTMLElement).className : "";
+  if (cls && STACKED_LABEL_CLASS_RE.test(cls)) return "break";
+  if (typeof getComputedStyle === "function" && (el as Node).isConnected) {
+    try {
+      const parent = el.parentElement;
+      const pcs = parent ? getComputedStyle(parent) : null;
+      const pDisp = pcs?.display ?? "";
+      if (pDisp === "flex" || pDisp === "inline-flex") {
+        return (pcs?.flexDirection ?? "").startsWith("column") ? "break" : "space";
+      }
+      if (pDisp === "grid" || pDisp === "inline-grid") {
+        return (pcs?.gridAutoFlow ?? "").startsWith("column") ? "space" : "break";
+      }
+      const cs = getComputedStyle(el);
+      const disp = cs.display ?? "";
+      if (
+        disp === "block" ||
+        disp === "flex" ||
+        disp === "grid" ||
+        disp === "list-item" ||
+        disp === "table" ||
+        disp === "table-row"
+      ) {
+        return "break";
+      }
+    } catch {
+      /* ignore non-DOM stubs */
+    }
+  }
+  return null;
+}
+
 function collectCleanVisibleText(root: Element): string {
   let out = "";
   const appendBreak = () => {
     if (out && !out.endsWith("\n")) out += "\n";
+  };
+  const appendSpace = () => {
+    if (out && !/[\s\n]$/.test(out)) out += " ";
   };
   const walk = (node: Node) => {
     if (node.nodeType === 3) {
@@ -1271,13 +1312,14 @@ function collectCleanVisibleText(root: Element): string {
       out += "\n";
       return;
     }
-    const isBlock = el !== root && READABLE_BLOCK_TAGS.has(tag);
-    if (isBlock) appendBreak();
+    const sep = el !== root ? elementBoundarySeparator(el) : null;
+    if (sep === "break") appendBreak();
+    else if (sep === "space") appendSpace();
     const kids = el.childNodes;
     if (kids && typeof kids.length === "number") {
       for (let i = 0; i < kids.length; i++) walk(kids[i]);
     }
-    if (isBlock) appendBreak();
+    if (sep === "break") appendBreak();
   };
   walk(root);
   return out.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
@@ -1356,6 +1398,28 @@ export function stripThinkingLevelSuffix(raw: string | null | undefined): string
   return stripped || cleaned;
 }
 
+export function collectSpacedNodeText(root: Node | null | undefined): string {
+  if (!root) return "";
+  const parts: string[] = [];
+  const walk = (node: Node) => {
+    if (node.nodeType === 3) {
+      const t = (node.textContent ?? "").trim();
+      if (t) parts.push(t);
+      return;
+    }
+    if (node.nodeType !== 1) return;
+    const kids = (node as Element).childNodes;
+    if (kids && typeof kids.length === "number") {
+      for (let i = 0; i < kids.length; i++) walk(kids[i]);
+      return;
+    }
+    const fallback = (node.textContent ?? "").trim();
+    if (fallback) parts.push(fallback);
+  };
+  walk(root);
+  return (parts.length ? parts.join(" ") : (root.textContent ?? "")).trim();
+}
+
 /** Extract clean model name from Gemini's model picker trigger across Classic and Island UI. */
 export function extractModelTriggerName(btn: Element | null | undefined): string {
   if (!btn) return "";
@@ -1385,7 +1449,7 @@ export function extractModelTriggerName(btn: Element | null | undefined): string
       if (cleaned) return cleaned;
     }
   }
-  let raw = clone ? (clone.textContent ?? "").trim() : "";
+  let raw = clone ? collectSpacedNodeText(clone) : "";
   if (!raw) raw = readableText(btn);
   return stripThinkingLevelSuffix(raw);
 }

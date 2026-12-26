@@ -46,4 +46,49 @@ describe("readableText", () => {
 
     expect(readableText(root)).toBe("Real reply text");
   });
+
+  test("preserves line breaks across stacked label/sublabel spans and spaces adjacent trigger spans", async () => {
+    const { extractModelTriggerName } = await import("./index");
+    const mkText = (t: string) => ({ nodeType: 3, textContent: t });
+    const mkElem = (tag: string, text: string, cls: string, noise = false) => ({
+      nodeType: 1,
+      tagName: tag.toUpperCase(),
+      className: cls,
+      hidden: false,
+      hasAttribute: () => false,
+      getAttribute: () => "",
+      matches: () => noise,
+      childNodes: [mkText(text)],
+    });
+    const optionEl = {
+      nodeType: 1,
+      tagName: "DIV",
+      innerText: "Code & complex work\nCarbon",
+      textContent: "checkCode & complex workCarbon",
+      querySelector: () => ({}),
+      childNodes: [
+        mkElem("span", "check", "lumi-symbols", true),
+        mkElem("span", "Code & complex work", "gem-menu-item-label"),
+        mkElem("span", "Carbon", "gem-menu-item-sublabel"),
+      ],
+    } as unknown as HTMLElement;
+
+    expect(readableText(optionEl)).toBe("Code & complex work\nCarbon");
+
+    // Non-bdi adjacent spans `<span>Carbon</span><span>High</span>` in trigger still strip "High"
+    const spanTrigger: any = {
+      textContent: "CarbonHigh",
+      getAttribute: () => null,
+      cloneNode: () => ({
+        nodeType: 1,
+        textContent: "CarbonHigh",
+        querySelectorAll: () => [],
+        childNodes: [
+          { nodeType: 1, childNodes: [mkText("Carbon")] },
+          { nodeType: 1, childNodes: [mkText("High")] },
+        ],
+      }),
+    };
+    expect(extractModelTriggerName(spanTrigger)).toBe("Carbon");
+  });
 });

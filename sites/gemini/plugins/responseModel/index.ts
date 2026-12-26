@@ -706,7 +706,27 @@ export function extractPickerModelName(btn: Element | null | undefined): string 
     }
   }
 
-  let raw = clone ? (clone.textContent ?? "").trim() : "";
+  let raw = "";
+  if (clone) {
+    const parts: string[] = [];
+    const walk = (n: Node) => {
+      if (n.nodeType === 3) {
+        const t = (n.textContent ?? "").trim();
+        if (t) parts.push(t);
+        return;
+      }
+      if (n.nodeType !== 1) return;
+      const kids = (n as Element).childNodes;
+      if (kids && typeof kids.length === "number") {
+        for (let i = 0; i < kids.length; i++) walk(kids[i]);
+        return;
+      }
+      const fb = (n.textContent ?? "").trim();
+      if (fb) parts.push(fb);
+    };
+    walk(clone);
+    raw = (parts.length ? parts.join(" ") : (clone.textContent ?? "")).trim();
+  }
   if (!raw) raw = readableText(btn);
   const cleaned = clean(raw);
   return cleaned && cleaned.length <= 40 ? cleaned : null;
@@ -720,7 +740,7 @@ export const responseModelDef = {
   icon: I.brain,
   enabledByDefault: true,
   liveSettings: true,
-  updated: "2026-12-07",
+  updated: "2026-12-25",
   dependencies: ["gemini", "menus"],
   settings: {
     showInMenu: {

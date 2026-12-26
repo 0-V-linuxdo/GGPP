@@ -26,6 +26,15 @@ const NON_MODEL_MENU_SEL = "#ggpp-layer, #at-mentions-v2-panel, [id^='at-mention
 
 const MODEL_OPTION_BADGE_LINE_RE = /^(?:new|beta|preview|experimental|全新|新|測試版|测试版|預覽版|预览版)$/i;
 const MODEL_OPTION_LOCKED_DESC_RE = /\b(?:locked|upgrade\s+to\s+unlock)\b|已鎖定|已锁定|升級即可解鎖|升级即可解锁/i;
+const MODEL_AUTO_NAME_RE = /^(?:auto|自動|自动|自動選択|자동)$/i;
+const MODEL_TIER_HEADING_RE =
+  /^(?:everyday\s+help|quick\s+everyday\s+help|fast\s+all[-\s]around\s+help|best\s+for\s+everyday\s+tasks|deeper\s+analysis|code\s*(?:&|and)\s*complex\s+work|reasoning,?\s*math\s*(?:&|,?\s*and)\s*code|complex\s+(?:tasks|math\s+and\s+code)|adapts\s+to\s+your\s+needs|日常协助|日常協助|全天候貼心協助|全天候贴心协助|深入分析|深度分析|程式碼與複雜工作|代码与复杂工作|编程与复杂(?:工作|任务)|根據需求調整回覆|根据需求调整回复)$/i;
+const KNOWN_MODEL_NAME_RE =
+  /^(?:auto|fast|flash|pro|thinking|ultra|nano|helium|neon|argon|krypton|xenon|radon|carbon|silicon|titan|(?:gemini\s+)?\d+(?:\.\d+)?(?:\s+(?:flash|pro|thinking|ultra|nano|exp|experimental|preview)(?:[-\s][a-z0-9.]+)*)?|自動|自动|快速|快捷|思考|思考型|專業版|专业版|氦|氖|氬|氩|氪|氙|碳)$/i;
+const CONCATENATED_TIER_MODEL_RE =
+  /^(everyday\s+help|deeper\s+analysis|code\s*(?:&|and)\s*complex\s+work|日常协助|日常協助|全天候貼心協助|全天候贴心协助|深入分析|深度分析|程式碼與複雜工作|代码与复杂工作|编程与复杂(?:工作|任务))\s*(helium|neon|argon|krypton|xenon|radon|carbon|fast|flash|pro|thinking|ultra|(?:gemini\s+)?\d+(?:\.\d+)?\s*(?:flash|pro|thinking|ultra)|快速|思考|思考型|專業版|专业版|氦|氖|碳)$/i;
+const MODEL_OPTION_NOISE_SEL =
+  "script, style, mat-icon, gem-icon, svg, [fonticon], [data-mat-icon-name], [aria-hidden='true'], .google-symbols, .lumi-symbols, .material-icons, .material-symbols-outlined, .material-symbols-rounded, .cdk-visually-hidden, .sr-only, [class*='ggpp-'], [id^='ggpp-'], [data-ggpp-own]";
 const THINKING_LEVEL_OPTION_NAME_RE =
   /^(?:low|medium|high|standard|extended|deep\s*think|minimal|低|中|高|標準|标准|深度思考|極低|极低)$/i;
 const THINKING_SUBMENU_HEADER_RE =
@@ -104,24 +113,90 @@ export function isOptionLocked(el: HTMLElement): boolean {
   return false;
 }
 
+export function splitConcatenatedTierModel(raw: string | null | undefined): { name: string; hint: string } | null {
+  const cleaned = cleanModelName(raw);
+  if (!cleaned) return null;
+  const m = cleaned.match(CONCATENATED_TIER_MODEL_RE);
+  if (!m) return null;
+  const hint = cleanModelName(m[1]);
+  const name = cleanModelName(m[2]);
+  return name && hint ? { name, hint } : null;
+}
+
+export function isTierDescriptionLine(line: string | null | undefined): boolean {
+  const s = cleanModelName(line);
+  if (!s) return false;
+  if (MODEL_TIER_HEADING_RE.test(s)) return true;
+  if (KNOWN_MODEL_NAME_RE.test(s)) return false;
+  if (/\b(?:everyday|analysis|complex\s+work|adapts\s+to|reasoning)\b/i.test(s)) return true;
+  return false;
+}
+
+function collectModelOptionLines(el: HTMLElement): string[] {
+  const pushLines = (acc: string[], raw: string) => {
+    for (const part of raw.split("\n")) {
+      const cleaned = cleanModelName(part);
+      if (!cleaned) continue;
+      const split = splitConcatenatedTierModel(cleaned);
+      if (split) {
+        acc.push(split.hint, split.name);
+      } else {
+        acc.push(cleaned);
+      }
+    }
+  };
+
+  const childNodes = (el as { childNodes?: ArrayLike<Node> }).childNodes;
+  if (childNodes && typeof childNodes.length === "number" && childNodes.length > 0) {
+    const domChunks: string[] = [];
+    const walk = (node: Node) => {
+      if (node.nodeType === 3) {
+        pushLines(domChunks, node.textContent ?? "");
+        return;
+      }
+      if (node.nodeType !== 1) return;
+      const elem = node as HTMLElement;
+      if (elem !== el) {
+        if (elem.hidden === true || elem.hasAttribute?.("hidden")) return;
+        if (elem.matches?.(MODEL_OPTION_NOISE_SEL)) return;
+        const style = elem.getAttribute?.("style") ?? "";
+        if (/display\s*:\s*none|visibility\s*:\s*hidden/i.test(style)) return;
+      }
+      const kids = (elem as { childNodes?: ArrayLike<Node> }).childNodes;
+      if (kids && typeof kids.length === "number" && kids.length > 0) {
+        for (let i = 0; i < kids.length; i++) walk(kids[i]);
+        return;
+      }
+      pushLines(domChunks, elem.textContent ?? "");
+    };
+    walk(el);
+    if (domChunks.length > 0) return domChunks;
+  }
+
+  const fallback: string[] = [];
+  pushLines(fallback, readableText(el));
+  return fallback;
+}
+
 /**
  * Extract `{ name, hint }` from a model picker option across Chat mode (`name` on line 0,
- * `hint` below) and Neon Island Task/Remy policy mode (`bard-mode-option-policy-mode:*`,
- * where line 0 is tier description, optional `New`/`全新` pill is mid-row, and the actual
- * model name is on the trailing line).
+ * `hint` below) and Neon Island / Policy mode (`Everyday help` + `Helium`, `Deeper analysis` +
+ * `Neon`, `Code & complex work` + `Carbon`), even when Island `[role="menuitemradio"]` options
+ * omit `data-test-id` or separate title/model into sibling `<span>` elements alongside an `<svg>`.
  */
 export function extractModelOptionMeta(
   el: HTMLElement,
   activeTriggerName = "",
+  opts?: { menuTrailingModel?: boolean },
 ): { name: string; hint: string } {
-  const rawLines = readableText(el)
-    .split("\n")
-    .map((l) => cleanModelName(l))
-    .filter(Boolean);
+  const rawLines = collectModelOptionLines(el);
   const nonBadgeLines = rawLines.filter((l) => !MODEL_OPTION_BADGE_LINE_RE.test(l));
   const filtered = nonBadgeLines.length > 0 ? nonBadgeLines : rawLines;
   if (!filtered.length) return { name: "", hint: "" };
-  if (filtered.length === 1) return { name: filtered[0], hint: "" };
+  if (filtered.length === 1) {
+    const split = splitConcatenatedTierModel(filtered[0]);
+    return split ?? { name: filtered[0], hint: "" };
+  }
 
   const rawTestId = (
     el.dataset?.testId ??
@@ -134,12 +209,18 @@ export function extractModelOptionMeta(
     el.getAttribute?.("aria-checked") === "true" || el.getAttribute?.("aria-selected") === "true";
   const lastLine = filtered[filtered.length - 1];
   const firstLine = filtered[0];
+
+  const firstIsAuto = MODEL_AUTO_NAME_RE.test(firstLine) && !KNOWN_MODEL_NAME_RE.test(lastLine);
   const trailingIsModelName =
-    rawTestId.includes("policy-mode:") ||
-    (isChecked &&
-      Boolean(activeLower) &&
-      lastLine.toLowerCase() === activeLower &&
-      firstLine.toLowerCase() !== activeLower);
+    !firstIsAuto &&
+    (rawTestId.includes("policy-mode:") ||
+      (isChecked &&
+        Boolean(activeLower) &&
+        lastLine.toLowerCase() === activeLower &&
+        firstLine.toLowerCase() !== activeLower) ||
+      (isTierDescriptionLine(firstLine) && !isTierDescriptionLine(lastLine)) ||
+      (!KNOWN_MODEL_NAME_RE.test(firstLine) && KNOWN_MODEL_NAME_RE.test(lastLine)) ||
+      (Boolean(opts?.menuTrailingModel) && !KNOWN_MODEL_NAME_RE.test(firstLine)));
 
   if (trailingIsModelName) {
     return {
@@ -151,6 +232,90 @@ export function extractModelOptionMeta(
     name: firstLine,
     hint: filtered.slice(1).filter((l) => !MODEL_OPTION_BADGE_LINE_RE.test(l)).join(" "),
   };
+}
+
+function slugifyModelId(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9\u4e00-\u9fff]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
+ * Self-heal any previously persisted `catalog` entries where tier descriptions (`Everyday help`,
+ * `Deeper analysis`) or merged strings (`Code & complex workCarbon`) were stored as `Mode.name`.
+ */
+export function sanitizeModelCatalog(
+  rawModes: readonly Mode[],
+): { modes: Mode[]; changed: boolean; needsRefresh: boolean } {
+  let changed = false;
+  let needsRefresh = false;
+  const seen = new Set<string>();
+  const out: Mode[] = [];
+
+  for (const m of rawModes) {
+    if (!m || typeof m.name !== "string") {
+      changed = true;
+      continue;
+    }
+    let name = cleanModelName(m.name);
+    let hint = cleanModelName(m.hint ?? "");
+    let id = String(m.id ?? "").trim();
+    const oldSlug = slugifyModelId(name);
+
+    const splitName = splitConcatenatedTierModel(name);
+    if (splitName) {
+      name = splitName.name;
+      hint = hint || splitName.hint;
+      changed = true;
+    } else if (hint && isTierDescriptionLine(name) && !isTierDescriptionLine(hint)) {
+      const prevName = name;
+      name = hint;
+      hint = prevName;
+      changed = true;
+    } else if (!hint && isTierDescriptionLine(name)) {
+      needsRefresh = true;
+      changed = true;
+      continue;
+    }
+
+    if (!name) {
+      changed = true;
+      continue;
+    }
+    if (!id || id === oldSlug) {
+      const nextSlug = slugifyModelId(name) || "model";
+      if (id !== nextSlug) {
+        id = nextSlug;
+        changed = true;
+      }
+    }
+    if (name !== m.name || hint !== (m.hint ?? "")) changed = true;
+    if (seen.has(id)) {
+      changed = true;
+      continue;
+    }
+    seen.add(id);
+    out.push({ id, name, hint });
+  }
+  return { modes: out, changed, needsRefresh };
+}
+
+/** Repair a saved per-message model label (e.g. `"Code & complex workCarbon"` -> `"Carbon"`). */
+export function repairSavedModelLabel(
+  raw: string | null | undefined,
+  catalog?: readonly { name: string; hint?: string }[],
+): string {
+  const cleaned = stripThinkingLevelSuffix(raw);
+  if (!cleaned) return "";
+  const split = splitConcatenatedTierModel(cleaned);
+  if (split) return split.name;
+  if (catalog?.length && isTierDescriptionLine(cleaned)) {
+    const lower = cleaned.toLowerCase();
+    const byHint = catalog.find((c) => cleanModelName(c.hint).toLowerCase() === lower);
+    if (byHint) return cleanModelName(byHint.name);
+  }
+  return cleaned;
 }
 
 function isMenuContainerClosed(menu: HTMLElement): boolean {
@@ -389,7 +554,7 @@ export default definePlugin({
   tags: ["Composer"],
   icon: I.layers,
   enabledByDefault: true,
-  updated: "2026-10-14",
+  updated: "2026-12-25",
   dependencies: ["gemini", "ui"],
   liveSettings: true,
   settings: {
@@ -401,7 +566,11 @@ export default definePlugin({
   async start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     const ui = ctx.use<UiApi>("ui");
-    let catalog = await ctx.data.get<Mode[]>("catalog", []);
+    const initialCatalog = sanitizeModelCatalog(await ctx.data.get<Mode[]>("catalog", []));
+    let catalog = initialCatalog.modes;
+    if (initialCatalog.changed) {
+      void ctx.data.set("catalog", catalog);
+    }
     let pins = await ctx.data.get<string[]>("pins", []);
     interface ModeMount {
       sw: HTMLElement;
@@ -534,9 +703,21 @@ export default definePlugin({
       const seen = new Set<string>();
       const found: Mode[] = [];
       const curTrigger = currentName();
-      for (const el of items) {
-        if (isOptionLocked(el) || isThinkingLevelMenuOption(el)) continue;
-        const { name, hint } = extractModelOptionMeta(el, curTrigger);
+      const curLower = cleanModelName(curTrigger).toLowerCase();
+      const unlocked = items.filter((el) => !isOptionLocked(el) && !isThinkingLevelMenuOption(el));
+      const menuTrailingModel = unlocked.some((el) => {
+        const lines = collectModelOptionLines(el).filter((l) => !MODEL_OPTION_BADGE_LINE_RE.test(l));
+        if (lines.length < 2) return false;
+        const first = lines[0];
+        const last = lines[lines.length - 1];
+        if (MODEL_AUTO_NAME_RE.test(first)) return false;
+        return (
+          (Boolean(curLower) && last.toLowerCase() === curLower && first.toLowerCase() !== curLower) ||
+          (isTierDescriptionLine(first) && !isTierDescriptionLine(last))
+        );
+      });
+      for (const el of unlocked) {
+        const { name, hint } = extractModelOptionMeta(el, curTrigger, { menuTrailingModel });
         if (!name) continue;
         const id = getModelOptionId(el, name);
         if (!id || seen.has(id)) continue;
@@ -843,6 +1024,13 @@ export default definePlugin({
     ctx.cleanup(() => document.body.classList.remove("ggpp-ms-hide", "ggpp-ms-silent", "ggpp-ms-no-chevron", "ggpp-ms-compact-menu"));
     ctx.on("settings:betterModeSelect", render);
     render();
+    if (initialCatalog.needsRefresh || (!catalog.length && pins.length > 0)) {
+      ctx.setTimeout(() => {
+        if ((initialCatalog.needsRefresh || !catalog.length) && trigger() && !gemini.isGenerating()) {
+          void silently(async () => learn(await waitOptions()));
+        }
+      }, 900);
+    }
 
     // Lets other plugins (BetterQueue) read and switch the model.
     ctx.provide("models", {

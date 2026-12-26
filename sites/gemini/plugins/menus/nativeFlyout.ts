@@ -128,6 +128,12 @@ export const NATIVE_FLYOUT_CSS = `
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-inner-row > :is(.gem-menu-item-icon, .ggpp-native-icon, gem-icon):not(.gem-menu-item-trailing-icon) {
   margin-inline-end: 0;
 }
+#ggpp-layer .${NATIVE_FLYOUT_CLASS} .ggpp-native-item :is(.mdc-list-item__start, .leading-container):empty {
+  display: none;
+  width: 0;
+  min-width: 0;
+  margin: 0;
+}
 #ggpp-layer .${NATIVE_FLYOUT_CLASS} .gem-menu-item-trailing-icon {
   display: inline-grid;
   place-items: center;
