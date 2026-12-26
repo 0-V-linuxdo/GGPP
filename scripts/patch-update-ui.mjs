@@ -5,21 +5,147 @@ import { join } from "node:path";
  * Parse inline Markdown (`**bold**` and `` `code` ``) into plain tokens.
  * Never uses innerHTML; safe to render into React/Preact VNodes.
  */
+function normalizeInlineCodeContent(raw, isDouble) {
+  if (isDouble) {
+    const s = String(raw ?? "");
+    return s.length >= 2 && s.startsWith(" ") && s.endsWith(" ") && s.trim().length > 0 ? s.slice(1, -1) : s;
+  }
+  return String(raw ?? "").replace(/\\`/g, "`");
+}
+
 export function parseInlineMarkdown(text) {
   const input = String(text ?? "");
   if (!input) return [];
   const tokens = [];
-  const re = /`([^`\n]+)`|\*\*([^*\n]+)\*\*/g;
+  const re =
+    /``((?:(?!``)[^\n])+)``|`((?:\\`|[^`\n])+)`|\*\*((?:``(?:(?!``)[^\n])+``|`(?:\\`|[^`\n])+`|[^*\n])+)\*\*/g;
   let last = 0;
   let m;
   while ((m = re.exec(input)) !== null) {
     if (m.index > last) tokens.push({ type: "text", value: input.slice(last, m.index) });
-    if (m[1] !== undefined) tokens.push({ type: "code", value: m[1] });
-    else if (m[2] !== undefined) tokens.push({ type: "bold", value: m[2] });
+    if (m[1] !== undefined) {
+      tokens.push({ type: "code", value: normalizeInlineCodeContent(m[1], true) });
+    } else if (m[2] !== undefined) {
+      tokens.push({ type: "code", value: normalizeInlineCodeContent(m[2], false) });
+    } else if (m[3] !== undefined) {
+      const inner = m[3];
+      if (!inner.includes("`")) {
+        tokens.push({ type: "bold", value: inner });
+      } else {
+        const codeRe = /``((?:(?!``)[^\n])+)``|`((?:\\`|[^`\n])+)`/g;
+        let cLast = 0;
+        let cm;
+        while ((cm = codeRe.exec(inner)) !== null) {
+          if (cm.index > cLast) tokens.push({ type: "bold", value: inner.slice(cLast, cm.index) });
+          const val =
+            cm[1] !== undefined
+              ? normalizeInlineCodeContent(cm[1], true)
+              : normalizeInlineCodeContent(cm[2], false);
+          tokens.push({ type: "bold_code", value: val });
+          cLast = codeRe.lastIndex;
+        }
+        if (cLast < inner.length) tokens.push({ type: "bold", value: inner.slice(cLast) });
+      }
+    }
     last = re.lastIndex;
   }
   if (last < input.length) tokens.push({ type: "text", value: input.slice(last) });
   return tokens;
+}
+
+/**
+ * Strip bilingual Chinese glosses (e.g. ` (等完全结束)`, ` / 发送时机`, ` = \`等完全结束\``)
+ * from English changelog bullets when the active UI locale is non-Chinese.
+ */
+export function sanitizeChangelogNoteForLocale(note, lang) {
+  const s = String(note ?? "");
+  if (!s) return "";
+  const raw = String(
+    lang ??
+      (typeof document !== "undefined" && document.documentElement && document.documentElement.lang) ??
+      (typeof navigator !== "undefined" && navigator.language) ??
+      "en",
+  ).trim();
+  if (/^zh\b/i.test(raw)) return s;
+  // Normalize simple inline LaTeX `$O(\text{depth})$` -> `O(depth)` for plain UI rendering
+  let out = s.replace(/\$([^$\n]*?)\\text\{([^}]*)\}([^$\n]*?)\$/g, "$1$2$3");
+  if (!/[\u3400-\u9fff\uf900-\ufaff]/.test(out)) return out;
+
+  const cjkRe = /[\u3400-\u9fff\uf900-\ufaff]/;
+  const cleanBilingualInsideSpan = (inner) => {
+    if (!cjkRe.test(inner)) return inner;
+    // If span has slash-separated parts (not HTML `</tag>`) where at least one part is pure ASCII, keep only pure-ASCII parts
+    if (inner.includes("/") && !/<\/[a-z]/i.test(inner)) {
+      const parts = inner.split(/\s*\/\s*/);
+      const asciiParts = parts.filter((p) => p && !cjkRe.test(p));
+      if (asciiParts.length > 0 && asciiParts.length < parts.length) {
+        return asciiParts.join(" / ");
+      }
+    }
+    return inner;
+  };
+
+  // 1. Clean bilingual slash pairs inside double quotes first (preserves `aria-label="移除/Remove ..."` -> `aria-label="Remove ..."`), then backticks
+  out = out.replace(/"([^"\n]+)"/g, (full, inner) => {
+    const cleaned = cleanBilingualInsideSpan(inner);
+    return cleaned !== inner ? `"${cleaned}"` : full;
+  });
+  out = out.replace(/`((?:\\`|[^`\n])+)`/g, (full, inner) => {
+    const cleaned = cleanBilingualInsideSpan(inner);
+    return cleaned !== inner ? `\`${cleaned}\`` : full;
+  });
+
+  // 2. Remove explicit `<sep> (Simplified|Traditional) Chinese (label)? <CJK token>` clauses (e.g. ` / Simplified Chinese \`"分享"\``)
+  out = out.replace(
+    /\s*(?:\/|,|\band\b|\bor\b)?\s*(?:Simplified\s+Chinese|Traditional\s+Chinese|Chinese)(?:\s+labels?)?\s+(?:`(?:\\`|[^`\n])*[\u3400-\u9fff\uf900-\ufaff](?:\\`|[^`\n])*`|"[^"\n]*[\u3400-\u9fff\uf900-\ufaff][^"\n]*"|“[^”\n]*[\u3400-\u9fff\uf900-\ufaff][^”\n]*”)/gi,
+    "",
+  );
+
+  // 3. Remove ` / <CJK-backtick> ↔ <CJK-backtick>` toggle glosses (e.g. ` / \`显示推荐 (N)\` ↔ \`隐藏推荐\``)
+  const cjkCodeOrQuote =
+    "(?:`(?:\\\\`|[^`\\n])*[\\u3400-\\u9fff\\uf900-\\ufaff](?:\\\\`|[^`\\n])*`|\"[^\"\\n]*[\\u3400-\\u9fff\\uf900-\\ufaff][^\"\\n]*\"|“[^”\\n]*[\\u3400-\\u9fff\\uf900-\\ufaff][^”\\n]*”|'[^'\\n]*[\\u3400-\\u9fff\\uf900-\\ufaff][^'\\n]*')";
+  out = out.replace(new RegExp(`\\s*\\/\\s*${cjkCodeOrQuote}(?:\\s*[↔/|,，、]\\s*${cjkCodeOrQuote})*`, "g"), "");
+  out = out.replace(new RegExp(`${cjkCodeOrQuote}(?:\\s*[↔/|,，、]\\s*${cjkCodeOrQuote})*\\s*\\/\\s*`, "g"), "");
+
+  // 4. Remove whitespace-delimited ` = <CJK token>` glosses (never matches HTML `attr="...` because whitespace is required around `=`)
+  out = out.replace(
+    new RegExp(`\\s+=\\s+(?:${cjkCodeOrQuote}|[^\\s()\\[\\]/,;:]*[\\u3400-\\u9fff\\uf900-\\ufaff][^\\s()\\[\\]/,;:]*)`, "g"),
+    "",
+  );
+
+  // 5. Remove standalone CJK-bearing code/quoted literals (keep pure-ASCII prefix like `@Webcodex @Ego(lite) MCP` if any, or drop pure-CJK glosses)
+  out = out.replace(new RegExp(cjkCodeOrQuote, "g"), (tok) => {
+    const wrapper = tok[0];
+    if (wrapper === "`") {
+      const inner = tok.slice(1, -1);
+      // If it starts with ASCII @mention or command before CJK prose, keep the ASCII prefix; otherwise drop the CJK literal
+      const m = inner.match(/^(@[A-Za-z0-9_.() -]+?)\s+[\u3400-\u9fff\uf900-\ufaff]/);
+      if (m) return `\`${m[1].trim()} ...\``;
+    }
+    return "";
+  });
+
+  // 6. Remove remaining bare CJK runs (and any immediately attached slash/arrow gloss separators)
+  out = out.replace(/\s*\/\s*[^\s()[\]/,;:]*[\u3400-\u9fff\uf900-\ufaff][^\s()[\]/,;:]*/g, "");
+  out = out.replace(/[^\s()[\]/,;:]*[\u3400-\u9fff\uf900-\ufaff][^\s()[\]/,;:]*\s*\/\s*/g, "");
+  out = out.replace(/[\u3400-\u9fff\uf900-\ufaff，。、；：“”‘’（）【】《》]+/g, "");
+
+  // 7. Tidy residual punctuation, connectors, and empty parens/brackets
+  for (let pass = 0; pass < 3; pass++) {
+    out = out
+      .replace(/\(\s*(?:,|\/|&|\band\b|\bor\b|↔)+\s*/gi, "(")
+      .replace(/\s*(?:,|\/|&|\band\b|\bor\b|↔)+\s*\)/gi, ")")
+      .replace(/\(\s*(default|optional)\s*\)/gi, "($1)")
+      .replace(/\s*[（(][\s/|,;&↔-]*[)）]/g, "")
+      .replace(/(?:\s*[/↔]\s*){2,}/g, " ")
+      .replace(/\s+(?:\/|&|↔)\s+(?:\/|&|↔)\s+/g, " ")
+      .replace(/\b(plus|and|or|like|such as|including)\s+(?:&|\/|,)\s+/gi, "$1 ")
+      .replace(/,\s*,+/g, ",")
+      .replace(/\s+([,;:?!]|\.(?!\.))/g, "$1")
+      .replace(/ {2,}/g, " ")
+      .trim();
+  }
+  return out;
 }
 
 /**
@@ -70,25 +196,83 @@ export function getUpdateUiStrings(lang) {
   };
 }
 
-const INLINE_MD_HELPER = `function renderInlineMd(text) {
-    const s = String(text ?? "");
-    if (!s) return "";
-    const out = [];
-    const re = /\`([^\`\\n]+)\`|\\*\\*([^*\\n]+)\\*\\*/g;
-    let last = 0, m, idx = 0;
-    while ((m = re.exec(s)) !== null) {
-        if (m.index > last) out.push(s.slice(last, m.index));
-        if (m[1] !== undefined) {
-            const cls = m[1].length <= 22 ? "uspp-inline-code uspp-inline-code-nowrap" : "uspp-inline-code";
-            out.push(h("code", { key: "c" + idx++, className: cls }, m[1]));
-        } else if (m[2] !== undefined) {
-            out.push(h("strong", { key: "b" + idx++, className: "uspp-inline-strong" }, m[2]));
-        }
-        last = re.lastIndex;
+function renderInlineCodeSegments(seg, keyPrefix) {
+  const codeRe = /``((?:(?!``)[^\n])+)``|`((?:\\`|[^`\n])+)`/g;
+  let cLast = 0;
+  let cm;
+  let subIdx = 0;
+  const parts = [];
+  while ((cm = codeRe.exec(seg)) !== null) {
+    if (cm.index > cLast) parts.push(seg.slice(cLast, cm.index));
+    const val =
+      cm[1] !== undefined
+        ? normalizeInlineCodeContent(cm[1], true)
+        : normalizeInlineCodeContent(cm[2], false);
+    const cls = val.length <= 22 ? "uspp-inline-code uspp-inline-code-nowrap" : "uspp-inline-code";
+    // eslint-disable-next-line no-undef
+    parts.push(h("code", { key: keyPrefix + subIdx++, className: cls }, val));
+    cLast = codeRe.lastIndex;
+  }
+  if (!parts.length) return seg;
+  if (cLast < seg.length) parts.push(seg.slice(cLast));
+  return parts;
+}
+
+export function renderInlineMdWithH(text, hFn) {
+  const prevH = globalThis.h;
+  if (typeof hFn === "function") globalThis.h = hFn;
+  try {
+    return renderInlineMd(text);
+  } finally {
+    if (typeof hFn === "function") {
+      if (prevH === undefined) delete globalThis.h;
+      else globalThis.h = prevH;
     }
-    if (last < s.length) out.push(s.slice(last));
-    return out.length ? out : s;
-}`;
+  }
+}
+
+function renderInlineMd(text) {
+  const s = sanitizeChangelogNoteForLocale(text);
+  if (!s) return "";
+  const out = [];
+  const re =
+    /``((?:(?!``)[^\n])+)``|`((?:\\`|[^`\n])+)`|\*\*((?:``(?:(?!``)[^\n])+``|`(?:\\`|[^`\n])+`|[^*\n])+)\*\*/g;
+  let last = 0;
+  let m;
+  let idx = 0;
+  while ((m = re.exec(s)) !== null) {
+    if (m.index > last) out.push(s.slice(last, m.index));
+    if (m[1] !== undefined || m[2] !== undefined) {
+      const val =
+        m[1] !== undefined
+          ? normalizeInlineCodeContent(m[1], true)
+          : normalizeInlineCodeContent(m[2], false);
+      const cls = val.length <= 22 ? "uspp-inline-code uspp-inline-code-nowrap" : "uspp-inline-code";
+      // eslint-disable-next-line no-undef
+      out.push(h("code", { key: "c" + idx++, className: cls }, val));
+    } else if (m[3] !== undefined) {
+      const cur = idx++;
+      // eslint-disable-next-line no-undef
+      out.push(
+        h(
+          "strong",
+          { key: "b" + cur, className: "uspp-inline-strong" },
+          renderInlineCodeSegments(m[3], "bc" + cur + "_"),
+        ),
+      );
+    }
+    last = re.lastIndex;
+  }
+  if (last < s.length) out.push(s.slice(last));
+  return out.length ? out : s;
+}
+
+const INLINE_MD_HELPER = [
+  normalizeInlineCodeContent.toString(),
+  sanitizeChangelogNoteForLocale.toString().replace(/^export\s+/, ""),
+  renderInlineCodeSegments.toString(),
+  renderInlineMd.toString(),
+].join("\n\n");
 
 const UPDATE_I18N_HELPER = `function getUpdateUiStrings() {
     const raw = String(
@@ -224,7 +408,7 @@ export function patchNotifyJs(src) {
   if (!src.includes(NOTIFY_HOST_OLD)) {
     throw new Error("USPP core/ui/notify.js missing NotifyHost() anchor");
   }
-  return src.replace(NOTIFY_JS_OLD, NOTIFY_JS_NEW).replace(NOTIFY_HOST_OLD, NOTIFY_HOST_NEW);
+  return src.replace(NOTIFY_JS_OLD, () => NOTIFY_JS_NEW).replace(NOTIFY_HOST_OLD, () => NOTIFY_HOST_NEW);
 }
 
 const SETTINGS_AFTER_START_OLD = `function afterStart() {
@@ -302,7 +486,7 @@ export function patchSettingsIndex(src) {
   if (!out.includes(SETTINGS_AFTER_START_OLD)) {
     throw new Error("USPP core/settings/index.js missing afterStart update notify block");
   }
-  return out.replace(SETTINGS_AFTER_START_OLD, SETTINGS_AFTER_START_NEW);
+  return out.replace(SETTINGS_AFTER_START_OLD, () => SETTINGS_AFTER_START_NEW);
 }
 
 const UPDATES_TAB_OLD = `        e.notes.length > 0 && h("ul", { className: "uspp-changelog-notes" }, e.notes.map((n, i) => h("li", { key: i }, n))))));`;
@@ -317,8 +501,8 @@ export function patchUpdatesTab(src) {
     throw new Error("USPP core/settings/UpdatesTab.js missing helper anchor");
   }
   return src
-    .replace(anchor, `${INLINE_MD_HELPER}\n\n${anchor}`)
-    .replace(UPDATES_TAB_OLD, UPDATES_TAB_NEW);
+    .replace(anchor, () => `${INLINE_MD_HELPER}\n\n${anchor}`)
+    .replace(UPDATES_TAB_OLD, () => UPDATES_TAB_NEW);
 }
 
 const LIGHT_TOKEN_OLD = `--uspp-button-ghost-hover:rgb(0 0 0 / .06);`;

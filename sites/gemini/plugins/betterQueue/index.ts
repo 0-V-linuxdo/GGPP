@@ -200,13 +200,13 @@ export default definePlugin({
   settings: {
     waitMode: {
       type: "select",
-      label: "Send timing / 发送时机",
+      label: "Send timing",
       description:
         "Choose whether queued messages wait for full multi-step subagent synthesis completion or send right after the current reply ends.",
       default: "full",
       options: [
-        { label: "Wait for full completion (等完全结束)", value: "full" },
-        { label: "Wait for current reply (等本次回复结束)", value: "turn" },
+        { label: "Wait for full completion (incl. subagent synthesis)", value: "full" },
+        { label: "Wait for current reply only", value: "turn" },
       ],
     },
     showQueueMode: {

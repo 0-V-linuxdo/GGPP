@@ -90,7 +90,7 @@ export function buildGgppMcpHandlers(U: any, kernel: any, doc: Document | undefi
     },
     ggpp_queue: {
       description:
-        "Inspect or control GG++ BetterQueue on the current tab: read queue status, switch waitMode ('full' = 等完全结束, 'turn' = 等本次回复结束), or clear queued items.",
+        "Inspect or control GG++ BetterQueue on the current tab: read queue status, switch waitMode ('full' for full synthesis completion, 'turn' for current reply only), or clear queued items.",
       inputSchema: {
         type: "object",
         properties: {

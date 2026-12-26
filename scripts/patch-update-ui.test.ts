@@ -9,6 +9,8 @@ import {
   patchSettingsIndex,
   patchStylesCss,
   patchUpdatesTab,
+  renderInlineMdWithH,
+  sanitizeChangelogNoteForLocale,
 } from "./patch-update-ui.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -31,6 +33,100 @@ describe("parseInlineMarkdown", () => {
     expect(parseInlineMarkdown("Updated from v0.2.56.")).toEqual([{ type: "text", value: "Updated from v0.2.56." }]);
     expect(parseInlineMarkdown("")).toEqual([]);
     expect(parseInlineMarkdown("a * b `unclosed")).toEqual([{ type: "text", value: "a * b `unclosed" }]);
+  });
+
+  test("parses nested inline code, double-backticks, and escaped backticks without leaking raw markers", () => {
+    const tokens = parseInlineMarkdown(
+      "- **Fix `BetterQueue` Premature Loop Auto-Send (`waitMode`: `\"full\"` vs `\"turn\"`)**: Parse `` `code` `` and `Ctrl + \\`` cleanly.",
+    );
+    expect(tokens).toEqual([
+      { type: "text", value: "- " },
+      { type: "bold", value: "Fix " },
+      { type: "bold_code", value: "BetterQueue" },
+      { type: "bold", value: " Premature Loop Auto-Send (" },
+      { type: "bold_code", value: "waitMode" },
+      { type: "bold", value: ": " },
+      { type: "bold_code", value: "\"full\"" },
+      { type: "bold", value: " vs " },
+      { type: "bold_code", value: "\"turn\"" },
+      { type: "bold", value: ")" },
+      { type: "text", value: ": Parse " },
+      { type: "code", value: "`code`" },
+      { type: "text", value: " and " },
+      { type: "code", value: "Ctrl + `" },
+      { type: "text", value: " cleanly." },
+    ]);
+
+    // Also verify actual VNode output from the exact bundled renderInlineMd function
+    const fakeH = (tag: string, props: Record<string, unknown>, children: unknown) => ({ tag, props, children });
+    const vnodes = renderInlineMdWithH(
+      "**Fix `BetterQueue` Mode (`\"full\"` / `\"turn\"`)**: Clean toast.",
+      fakeH,
+    ) as Array<any>;
+    expect(Array.isArray(vnodes)).toBe(true);
+    expect(vnodes[0]?.tag).toBe("strong");
+    const boldKids = vnodes[0]?.children as Array<any>;
+    expect(boldKids[0]).toBe("Fix ");
+    expect(boldKids[1]?.tag).toBe("code");
+    expect(boldKids[1]?.children).toBe("BetterQueue");
+    expect(boldKids[2]).toBe(" Mode (");
+    expect(boldKids[3]?.tag).toBe("code");
+    expect(boldKids[3]?.children).toBe("\"full\"");
+    expect(boldKids[4]).toBe(" / ");
+    expect(boldKids[5]?.tag).toBe("code");
+    expect(boldKids[5]?.children).toBe("\"turn\"");
+    expect(boldKids[6]).toBe(")");
+    expect(vnodes[1]).toBe(": Clean toast.");
+  });
+
+  test("strips bilingual Chinese glosses across ALL historical CHANGELOG lines on non-Chinese locales while preserving zh locales", () => {
+    const mixed =
+      "**Selectable Queue Send-Timing Mode (`waitMode`: `\"full\"` = `等完全结束` [Default] vs `\"turn\"` = `等本次回复结束`)**: Synced `Send timing / 发送时机` setting (`等完全结束` / `等本次回复结束`).";
+    const enCleaned = sanitizeChangelogNoteForLocale(mixed, "en-US");
+    expect(enCleaned).not.toMatch(/[\u3400-\u9fff\uf900-\ufaff]/);
+    expect(enCleaned).toContain("`\"full\"` [Default] vs `\"turn\"`");
+    expect(enCleaned).toContain("`Send timing`");
+    expect(sanitizeChangelogNoteForLocale(mixed, "zh-CN")).toBe(mixed);
+
+    // Edge cases flagged by i18n audit:
+    // 1) Stacked backtick + quote & language labels (`0.2.250`)
+    const s250 = sanitizeChangelogNoteForLocale(
+      'align English label `"Share"` / Simplified Chinese `"分享"` / Traditional Chinese `"共用"` and notebook glyph',
+      "en-US",
+    );
+    expect(s250).toBe('align English label `"Share"` and notebook glyph');
+
+    // 2) HTML attribute `aria-label="移除/Remove ..."` (`0.2.243`) must NOT corrupt `aria-label="`
+    const s243 = sanitizeChangelogNoteForLocale(
+      'falling back to `<button aria-label="移除/Remove ...">close</button>` plus reset',
+      "en-US",
+    );
+    expect(s243).toBe('falling back to `<button aria-label="Remove ...">close</button>` plus reset');
+
+    // 3) Nested `(N)` inside backtick toggle glosses (`0.2.239`)
+    const s239 = sanitizeChangelogNoteForLocale(
+      "inline footer toggle (`Show Google (N)` ↔ `Hide Google` / `显示推荐 (N)` ↔ `隐藏推荐`) synced",
+      "en-US",
+    );
+    expect(s239).toBe("inline footer toggle (`Show Google (N)` ↔ `Hide Google`) synced");
+
+    // 4) Inline LaTeX `$O(\text{depth})$` (`0.2.251`)
+    expect(sanitizeChangelogNoteForLocale("and $O(\\text{depth})$ bottom-up walk", "en-US")).toBe(
+      "and O(depth) bottom-up walk",
+    );
+
+    // 5) Exhaustive check across ALL lines of sites/gemini/CHANGELOG.md
+    const changelog = readFileSync(resolve(ROOT, "sites/gemini/CHANGELOG.md"), "utf8");
+    const sections = changelog.split(/^##\s+/m).slice(1, 3);
+    expect(sections.length).toBeGreaterThanOrEqual(2);
+    for (const sec of sections) {
+      expect(sec).not.toMatch(/[\u3400-\u9fff\uf900-\ufaff]/);
+    }
+    for (const line of changelog.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const cleaned = sanitizeChangelogNoteForLocale(line, "en-US");
+      expect(cleaned).not.toMatch(/[\u3400-\u9fff\uf900-\ufaff]/);
+    }
   });
 });
 
