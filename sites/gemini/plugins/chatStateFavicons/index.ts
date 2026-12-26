@@ -468,13 +468,23 @@ export default definePlugin({
       const routeConvId = gemini.route().conversationId;
       if (e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
       cachedHasDraft = readHasDraft();
-      if (gemini.isGenerating()) {
+      if (gemini.isGenerating() || (!e.error && !e.interrupted && (e.workflowComplete === false || Boolean(gemini.isAwaitingSubagentSynthesis?.())))) {
         apply(compute());
         return;
       }
       lastError = !!e.error;
       interrupted = !!e.interrupted;
       justFinished = !e.error && !e.interrupted;
+      apply(compute(), true);
+    });
+    ctx.on("gemini:workflow-complete", (e?: ResponseEvent) => {
+      const routeConvId = gemini.route().conversationId;
+      if (e?.conversationId && e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
+      if (gemini.isGenerating()) return;
+      cachedHasDraft = readHasDraft();
+      lastError = false;
+      interrupted = false;
+      justFinished = true;
       apply(compute(), true);
     });
     ctx.on("settings:chatStateFavicons", () => apply(compute(), true));

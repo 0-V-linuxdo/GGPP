@@ -15,12 +15,62 @@ import {
   sameConversationId,
 } from "../gemini/generationState";
 import { sanitizeTopicPreviewText } from "../recentTopics";
+import type { UiApi } from "../ui";
 
 /**
  * A toast when a reply finishes somewhere you are not looking: in a chat you
  * left while it was still answering, or in this tab while it was hidden.
  */
 
+export type ToastWaitMode = "full" | "turn";
+
+export function normalizeToastWaitMode(v: unknown): ToastWaitMode {
+  return v === "turn" ? "turn" : "full";
+}
+
+export function getToastWaitModeCopy(localeRaw?: string): {
+  chipFull: string;
+  chipTurn: string;
+  menuFull: string;
+  menuTurn: string;
+  tooltipFull: string;
+  tooltipTurn: string;
+} {
+  const raw = (
+    localeRaw ??
+    (typeof document !== "undefined" ? document.documentElement?.lang : "") ??
+    (typeof navigator !== "undefined" ? navigator.language : "") ??
+    "en"
+  ).toLowerCase();
+  if (raw.startsWith("zh")) {
+    if (raw.includes("tw") || raw.includes("hk") || raw.includes("mo") || raw.includes("hant")) {
+      return {
+        chipFull: "等完全結束",
+        chipTurn: "等本次回覆結束",
+        menuFull: "等完全結束（含子代理彙整回覆）",
+        menuTurn: "等本次回覆結束（不等待後續彙整）",
+        tooltipFull: "通知時機：等完全結束（等待子代理及彙整回覆全部完成）。點擊切換",
+        tooltipTurn: "通知時機：等本次回覆結束（目前回覆完成後立即通知）。點擊切換",
+      };
+    }
+    return {
+      chipFull: "等完全结束",
+      chipTurn: "等本次回复结束",
+      menuFull: "等完全结束（含子代理汇总回复）",
+      menuTurn: "等本次回复结束（不等待后续汇总）",
+      tooltipFull: "通知时机：等完全结束（等待子代理及汇总回复全部完成）。点击切换",
+      tooltipTurn: "通知时机：等本次回复结束（当前回复完成后立即通知）。点击切换",
+    };
+  }
+  return {
+    chipFull: "Full finish",
+    chipTurn: "This reply",
+    menuFull: "Wait for full completion (incl. subagent synthesis)",
+    menuTurn: "Notify after current reply only",
+    tooltipFull: "Notify mode: Wait for full completion (including post-subagent synthesis). Click to switch.",
+    tooltipTurn: "Notify mode: Notify right after the current reply finishes. Click to switch.",
+  };
+}
 
 export default definePlugin({
   id: "completeToast",
@@ -30,9 +80,20 @@ export default definePlugin({
   icon: I.check,
   enabledByDefault: true,
   liveSettings: true,
-  updated: "2026-10-14",
+  updated: "2026-12-26",
   dependencies: ["gemini", "ui"],
   settings: {
+    waitMode: {
+      type: "select",
+      label: "Notify timing",
+      description:
+        "Choose whether completion toasts wait for full multi-step subagent synthesis completion or fire right after each reply ends.",
+      default: "full",
+      options: [
+        { label: "Wait for full completion (incl. subagent synthesis)", value: "full" },
+        { label: "Notify after current reply only", value: "turn" },
+      ],
+    },
     keepUntilDismissed: {
       type: "boolean",
       label: "Keep until dismissed",
@@ -55,6 +116,18 @@ export default definePlugin({
   },
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
+    const rawUi =
+      typeof ctx.tryUse === "function"
+        ? ctx.tryUse<UiApi>("ui")
+        : (() => {
+            try {
+              return ctx.use<UiApi>("ui");
+            } catch {
+              return undefined;
+            }
+          })();
+    const ui = rawUi && typeof rawUi.menu === "function" ? rawUi : undefined;
+    const waitMode = (): ToastWaitMode => normalizeToastWaitMode(ctx.settings.waitMode);
     interface ToastCard {
       key: string;
       el: HTMLElement;
@@ -100,7 +173,15 @@ export default definePlugin({
       .ggpp-ct-text { min-width: 0; flex: 1; }
       .ggpp-ct-title { font: 600 .875rem/1.25rem var(--ggpp-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
       .ggpp-ct-body { font-size: .75rem; line-height: 1rem; color: var(--ggpp-fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-      .ggpp-ct-x { all: unset; padding: 8px; cursor: pointer; opacity: .55; align-self: flex-start; }
+      .ggpp-ct-actions { display: flex; align-items: center; gap: 2px; padding-right: 4px; align-self: flex-start; padding-top: 6px; flex-shrink: 0; }
+      .ggpp-ct-mode-chip {
+        all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 3px;
+        padding: 2px 7px; border-radius: 999px; font: 500 11px/16px var(--ggpp-font);
+        color: var(--ggpp-fg-2); background: color-mix(in srgb, currentColor 9%, transparent);
+        white-space: nowrap; user-select: none;
+      }
+      .ggpp-ct-mode-chip:hover { color: var(--ggpp-fg); background: color-mix(in srgb, currentColor 16%, transparent); }
+      .ggpp-ct-x { all: unset; padding: 4px 6px; cursor: pointer; opacity: .55; display: inline-flex; align-items: center; }
       .ggpp-ct-x:hover { opacity: 1; }
       @keyframes ggpp-ct-in { from { opacity: 0; transform: translateY(-.4rem); } }
       @media (prefers-reduced-motion: reduce) { .ggpp-ct { animation: none; } }
@@ -192,9 +273,35 @@ export default definePlugin({
       c.timer = setTimeout(() => dismissCard(c.key), Math.max(250, c.remaining));
     }
 
+    const syncCardModeChips = () => {
+      const mode = waitMode();
+      const copy = getToastWaitModeCopy();
+      const label = mode === "full" ? copy.chipFull : copy.chipTurn;
+      const tip = mode === "full" ? copy.tooltipFull : copy.tooltipTurn;
+      for (const c of cards.values()) {
+        const chip = c.el.querySelector?.<HTMLElement>(".ggpp-ct-mode-chip");
+        if (!chip) continue;
+        chip.setAttribute?.("data-mode", mode);
+        chip.setAttribute?.("data-ggpp-tooltip", tip);
+        chip.setAttribute?.("aria-label", tip);
+        const labelEl = chip.querySelector?.(".ggpp-ct-mode-label");
+        if (labelEl) labelEl.textContent = label;
+      }
+    };
+
+    const setToastWaitMode = (nextMode: ToastWaitMode) => {
+      if (typeof ctx.setSetting === "function") {
+        ctx.setSetting("waitMode", nextMode);
+      } else {
+        (ctx.settings as Record<string, unknown>).waitMode = nextMode;
+      }
+      syncCardModeChips();
+    };
+
     ctx.on?.("settings:completeToast", () => {
       const persistent = Boolean(ctx.settings.keepUntilDismissed);
       const durMs = Math.max(1, Number(ctx.settings.duration) || 6) * 1000;
+      syncCardModeChips();
       for (const c of cards.values()) {
         c.el.setAttribute("data-persistent", String(persistent));
         if (persistent) {
@@ -236,6 +343,11 @@ export default definePlugin({
         if (oldestKey !== undefined) dismissCard(oldestKey);
       }
 
+      const mode = waitMode();
+      const modeCopy = getToastWaitModeCopy();
+      const chipLabel = mode === "full" ? modeCopy.chipFull : modeCopy.chipTurn;
+      const chipTip = mode === "full" ? modeCopy.tooltipFull : modeCopy.tooltipTurn;
+
       const el = h(
         "div",
         {
@@ -260,17 +372,55 @@ export default definePlugin({
           h("span", { class: "ggpp-ct-text" }, h("div", { class: "ggpp-ct-title" }, name), h("div", { class: "ggpp-ct-body" }, body)),
         ),
         h(
-          "button",
-          {
-            class: "ggpp-ct-x",
-            type: "button",
-            "aria-label": "Dismiss",
-            onclick: (ev: Event) => {
-              ev?.stopPropagation?.();
-              dismissCard(key);
+          "div",
+          { class: "ggpp-ct-actions" },
+          ...(ui
+            ? [
+                h(
+                  "button",
+                  {
+                    class: "ggpp-ct-mode-chip",
+                    type: "button",
+                    "data-mode": mode,
+                    "data-ggpp-tooltip": chipTip,
+                    "aria-label": chipTip,
+                    onclick: (ev: MouseEvent) => {
+                      ev?.preventDefault?.();
+                      ev?.stopPropagation?.();
+                      const curMode = waitMode();
+                      const curCopy = getToastWaitModeCopy();
+                      ui.menu(ev.currentTarget as HTMLElement, [
+                        {
+                          label: curCopy.menuFull,
+                          checked: curMode === "full",
+                          onClick: () => setToastWaitMode("full"),
+                        },
+                        {
+                          label: curCopy.menuTurn,
+                          checked: curMode === "turn",
+                          onClick: () => setToastWaitMode("turn"),
+                        },
+                      ]);
+                    },
+                  },
+                  h("span", { class: "ggpp-ct-mode-label" }, chipLabel),
+                  h("span", { "aria-hidden": "true" }, "▾"),
+                ),
+              ]
+            : []),
+          h(
+            "button",
+            {
+              class: "ggpp-ct-x",
+              type: "button",
+              "aria-label": "Dismiss",
+              onclick: (ev: Event) => {
+                ev?.stopPropagation?.();
+                dismissCard(key);
+              },
             },
-          },
-          icon(I.x, 14),
+            icon(I.x, 14),
+          ),
         ),
       );
 
@@ -305,19 +455,26 @@ export default definePlugin({
     }
 
     const seenReplies = new Set<string>();
-    const claimReply = (e: ResponseEvent) => {
+    const claimReply = (e: ResponseEvent, phase: ToastWaitMode = waitMode()) => {
       const textSample = (e.text ?? "").trim().slice(0, 48);
       const normCid = e.conversationId ? e.conversationId.trim().replace(/^c_/i, "").toLowerCase() : null;
-      const key =
-        e.responseId ??
-        (normCid
-          ? textSample
-            ? `${normCid}:${textSample}`
-            : e.startedAt
-              ? `${normCid}:t:${e.startedAt}`
-              : null
-          : null);
-      if (!key) return true;
+      const anchorTs =
+        phase === "full"
+          ? (e.workflowStartedAt ?? e.startedAt)
+          : (e.turnStartedAt ?? e.startedAt);
+      const rawKey =
+        e.responseId && textSample
+          ? `${e.responseId}:${textSample}`
+          : (e.responseId ??
+            (normCid
+              ? textSample
+                ? `${normCid}:${textSample}`
+                : anchorTs
+                  ? `${normCid}:t:${anchorTs}`
+                  : null
+              : null));
+      if (!rawKey) return true;
+      const key = `${phase}:${rawKey}`;
       if (seenReplies.has(key)) return false;
       if (seenReplies.size >= 80) {
         const oldest = seenReplies.values().next().value;
@@ -366,12 +523,13 @@ export default definePlugin({
 
     const clearPendingRetry = (convId: string | null | undefined) => {
       if (!convId) return;
-      const t = pendingRetries.get(convId);
+      const rKey = cardKeyOf(convId);
+      const t = pendingRetries.get(rKey);
       if (t !== undefined) {
         clearTimeout(t);
-        pendingRetries.delete(convId);
+        pendingRetries.delete(rKey);
       }
-      pendingDeliverers.delete(convId);
+      pendingDeliverers.delete(rKey);
       stopRetryObserverIfIdle();
     };
 
@@ -454,7 +612,8 @@ export default definePlugin({
       }
     };
 
-    const scheduleSpinnerRetry = (convId: string, deliver: () => boolean, attempt = 0) => {
+    const scheduleSpinnerRetry = (rawConvId: string, deliver: () => boolean, attempt = 0) => {
+      const convId = cardKeyOf(rawConvId);
       const prevTimer = pendingRetries.get(convId);
       if (prevTimer !== undefined) {
         clearTimeout(prevTimer);
@@ -466,14 +625,14 @@ export default definePlugin({
         return;
       }
       pendingDeliverers.set(convId, deliver);
-      ensureRetryObserver(convId);
+      ensureRetryObserver(rawConvId);
       const timer = setTimeout(() => {
         pendingRetries.delete(convId);
         if (ctx.signal.aborted) return;
         if (deliver()) {
           clearPendingRetry(convId);
         } else {
-          scheduleSpinnerRetry(convId, deliver, attempt + 1);
+          scheduleSpinnerRetry(rawConvId, deliver, attempt + 1);
         }
       }, 300);
       (timer as { unref?: () => void }).unref?.();
@@ -489,19 +648,25 @@ export default definePlugin({
 
     const tryToastElsewhere = (e: ResponseEvent & { away?: boolean }, allowRetry: boolean): boolean => {
       if (e.error || e.interrupted || !e.conversationId) return true;
+      const mode = waitMode();
+      if (mode === "full" && e.workflowComplete === false) return true;
       const isCurrent = !e.away && sameConversationId(e.conversationId, gemini.route().conversationId);
-      if (isCurrent && (!document.hidden || gemini.isGenerating() || !ctx.settings.whenHidden)) return true;
+      const isBusyForMode =
+        mode === "turn"
+          ? (typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating())
+          : (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()));
+      if (isCurrent && (!document.hidden || isBusyForMode || !ctx.settings.whenHidden)) return true;
       const _row = findSidebarRow(e.conversationId);
       const _rs = readRelayConversationState(_row, e.conversationId);
       if (_rs === "failed") { clearPendingRetry(e.conversationId); return true; }
-      if (_rs === "running" || rowShowsNativeSpinner(_row)) {
+      if ((_rs === "running" || rowShowsNativeSpinner(_row)) && mode === "full") {
         if (allowRetry) {
           scheduleSpinnerRetry(e.conversationId, () => tryToastElsewhere(e, false));
         }
         return false;
       }
       clearPendingRetry(e.conversationId);
-      if (!claimReply(e)) return true;
+      if (!claimReply(e, mode)) return true;
       show(e.conversationId, e.title, "");
       return true;
     };
@@ -524,13 +689,29 @@ export default definePlugin({
       );
     };
 
+    const readLatestActiveResponseText = (): string => {
+      if (typeof gemini.qa !== "function" || !gemini.SEL?.modelResponse) return "";
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      const last = responses[responses.length - 1];
+      if (!last) return "";
+      return (gemini.messageText?.(last, "model") ?? last.textContent ?? "").trim();
+    };
+
     const tryToastResponseEnd = (e: ResponseEvent & { away?: boolean }, allowRetry: boolean): boolean => {
       if (!ctx.settings.whenHidden || !e.hidden || e.error || e.interrupted) return true;
+      const mode = waitMode();
+      if (mode === "full" && e.workflowComplete === false) return true;
       const active = isActiveConversation(e);
-      if (active && gemini.isGenerating()) return true;
+      if (mode === "full") {
+        if (active && (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()))) return true;
+      } else {
+        const turnStillStreaming =
+          typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
+        if (active && turnStillStreaming) return true;
+      }
       const rowSpinning =
         !!e.conversationId && rowShowsGeneratingActivity(findSidebarRow(e.conversationId), e.conversationId);
-      if (active) {
+      if (active && mode === "full") {
         const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
           turnSel: gemini.SEL?.conversationTurn,
           userSel: gemini.SEL?.userQuery,
@@ -549,20 +730,48 @@ export default definePlugin({
       // Foreground DOM actions only apply to the active conversation — never let a finalized
       // foreground chat bypass a still-spinning background conversation's sidebar spinner.
       const finalizedOnScreen = active && hasFinalizedActiveResponseDom();
-      if (!finalizedOnScreen && rowSpinning) {
+      if (!finalizedOnScreen && rowSpinning && mode === "full") {
         if (allowRetry && e.conversationId) {
           scheduleSpinnerRetry(e.conversationId, () => tryToastResponseEnd(e, false));
         }
         return false;
       }
       clearPendingRetry(e.conversationId);
-      if (!claimReply(e)) return true;
+      if (!claimReply(e, mode)) return true;
       show(e.conversationId, e.title, e.text ?? "");
       return true;
     };
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       tryToastResponseEnd(e, true);
+    });
+
+    ctx.on("gemini:reply-turn-end", (e: ResponseEvent & { away?: boolean }) => {
+      if (waitMode() !== "turn" || e.workflowComplete !== false) return;
+      if (e.away) {
+        tryToastElsewhere(e, false);
+        return;
+      }
+      const text = e.text ?? readLatestActiveResponseText();
+      tryToastResponseEnd({ ...e, hidden: Boolean(e.hidden || document.hidden), text }, false);
+    });
+
+    ctx.on("gemini:workflow-complete", (e?: ResponseEvent) => {
+      if (waitMode() !== "full") return;
+      const cid = e?.conversationId ?? gemini.route().conversationId;
+      const text = e?.text ?? readLatestActiveResponseText();
+      tryToastResponseEnd(
+        {
+          conversationId: cid,
+          title: e?.title || gemini.title?.() || "Chat",
+          hidden: Boolean(e?.hidden ?? document.hidden),
+          text,
+          startedAt: e?.startedAt,
+          workflowStartedAt: e?.workflowStartedAt ?? e?.startedAt,
+          workflowComplete: true,
+        },
+        true,
+      );
     });
 
     ctx.on("gemini:response-start", (e?: ResponseEvent) => {

@@ -4,11 +4,13 @@ import { fileURLToPath } from "node:url";
 import {
   findThinkingAnchor,
   formatElapsed,
+  getTimerTimingModeCopy,
   isStableTimerId,
   isTimerBadgeCorrectlyPlaced,
   isValidDurationKey,
   isValidDurationMs,
   MAX_RUNNING_AGE_MS,
+  normalizeTimerTimingMode,
   placeTimerBadge,
   sanitizePersistedDurations,
   TIMER_BADGE_CLASS,
@@ -2613,5 +2615,372 @@ console.log(JSON.stringify({ caseABadge, caseBBadge, caseCInitial, caseCAfterOut
     expect(out.caseBBadge).toBe("1m 0s");
     expect(out.caseCInitial).toBe("1m 0s");
     expect(out.caseCAfterOutlier).toBe("1m 0s");
+  });
+
+  test("v0.2.256: defaults timingMode to 'turn' (per-reply elapsed time aligned with timestamps), supports interactive badge ui.menu switching to 'full' (incl. subagent synthesis), and never bleeds 22m background subagent wait into Turn 1b", () => {
+    expect(normalizeTimerTimingMode(undefined)).toBe("turn");
+    expect(normalizeTimerTimingMode("turn")).toBe("turn");
+    expect(normalizeTimerTimingMode("full")).toBe("full");
+
+    const zhCn = getTimerTimingModeCopy("zh-CN");
+    expect(zhCn.chipTurn).toBe("等本次回复结束");
+    expect(zhCn.chipFull).toBe("等完全结束");
+    expect(zhCn.menuTurn).toContain("时间戳对齐");
+
+    const zhTw = getTimerTimingModeCopy("zh-TW");
+    expect(zhTw.chipTurn).toBe("等本次回覆結束");
+    expect(zhTw.chipFull).toBe("等完全結束");
+
+    const en = getTimerTimingModeCopy("en-US");
+    expect(en.chipTurn).toBe("This reply");
+    expect(en.chipFull).toBe("Full finish");
+
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: () => ["M0 0"] }),
+}));
+
+let now = 1798216380000; // 16:33:00
+Date.now = () => now;
+
+function makeEl(tag, attrs = {}) {
+  const listenersMap = new Map();
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.class || "",
+    dataset: {},
+    attributes: { ...attrs },
+    textContent: "",
+    parentNode: null,
+    get parentElement() { return el.parentNode; },
+    children: [],
+    isConnected: true,
+    tabIndex: -1,
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const idx = el.parentNode.children.indexOf(el);
+      return idx > 0 ? el.parentNode.children[idx - 1] : null;
+    },
+    get lastElementChild() {
+      return el.children.length > 0 ? el.children[el.children.length - 1] : null;
+    },
+    addEventListener(type, fn) {
+      if (!listenersMap.has(type)) listenersMap.set(type, []);
+      listenersMap.get(type).push(fn);
+    },
+    dispatch(type, extra = {}) {
+      let stopped = false;
+      let prevented = false;
+      const ev = {
+        type,
+        ...extra,
+        stopPropagation() { stopped = true; },
+        preventDefault() { prevented = true; },
+      };
+      for (const fn of listenersMap.get(type) || []) fn(ev);
+      return { stopped, prevented };
+    },
+    setAttribute(k, v) { el.attributes[k] = String(v); },
+    getAttribute(k) { return el.attributes[k] ?? null; },
+    matches(sel) {
+      return sel.split(",").some((s) => {
+        const t = s.trim();
+        if (t === "model-response") return el.tagName === "MODEL-RESPONSE";
+        if (t === "user-query") return el.tagName === "USER-QUERY";
+        if (t === ".conversation-container") return el.className.split(/\s+/).includes("conversation-container");
+        return false;
+      });
+    },
+    closest(sel) {
+      for (let cur = el; cur; cur = cur.parentNode) {
+        if (cur.matches?.(sel)) return cur;
+      }
+      return null;
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        n.remove?.();
+        el.children.push(n);
+        n.parentNode = el;
+        n.isConnected = true;
+      }
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !el.parentNode) return null;
+      child.remove?.();
+      const idx = el.parentNode.children.indexOf(el);
+      el.parentNode.children.splice(idx + 1, 0, child);
+      child.parentNode = el.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    remove() {
+      if (!el.parentNode) return;
+      const idx = el.parentNode.children.indexOf(el);
+      if (idx >= 0) el.parentNode.children.splice(idx, 1);
+      el.parentNode = null;
+      el.isConnected = false;
+    },
+    querySelector(sel) { return el.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          const match =
+            (sel.includes("spark-thinking-steps-header") && c.attributes["data-testid"] === "spark-thinking-steps-header") ||
+            (sel.includes("ggpp-response-timer") && c.className.includes("ggpp-response-timer") &&
+              (!sel.includes('data-state="done"') || c.dataset.state === "done")) ||
+            (sel === "model-response" && c.tagName === "MODEL-RESPONSE") ||
+            (sel === "message-actions" && c.tagName === "MESSAGE-ACTIONS");
+          if (match) out.push(c);
+          walk(c);
+        }
+      };
+      walk(el);
+      return out;
+    },
+  };
+  return el;
+}
+
+const docRoot = makeEl("div");
+globalThis.document = {
+  hidden: false,
+  documentElement: { lang: "zh-CN" },
+  addEventListener() {},
+  createElement(tag) { return makeEl(tag); },
+  querySelectorAll(sel) { return docRoot.querySelectorAll(sel); },
+};
+
+let convId = "c_subagent_arc";
+let generating = false;
+let replyStreaming = false;
+let awaitingSynthesis = false;
+const users = [];
+const turns = [];
+const responses = [];
+const listeners = new Map();
+const storedData = {};
+let lastMenuItems = null;
+
+const uiStub = {
+  menu(_anchor, items) {
+    lastMenuItems = items;
+  },
+};
+
+const geminiStub = {
+  SEL: {
+    modelResponse: "model-response",
+    userQuery: "user-query",
+    conversationTurn: ".conversation-container",
+    thoughts: "model-thoughts",
+    responseActions: "message-actions",
+    error: ".error-message",
+    stop: ".stop-btn",
+    sendButton: ".send-btn",
+    conversationRow: ".conv-row",
+    conversationLink: "a",
+  },
+  route: () => ({ conversationId: convId }),
+  isGenerating: () => generating,
+  isReplyStreaming: () => replyStreaming,
+  isAwaitingSubagentSynthesis: () => awaitingSynthesis,
+  hasUserPromptContent: (u) => Boolean(u.textContent),
+  responseId: (r) => r.attributes["data-response-id"] ?? null,
+  messageText: (r) => r.textContent || "",
+  qa: (sel) => {
+    if (sel === "model-response") return [...responses];
+    if (sel === "user-query") return [...users];
+    if (sel === ".conversation-container") return [...turns];
+    return [];
+  },
+  watch: () => () => {},
+};
+
+const pluginMod = await import(pathToFileURL(target).href);
+const plugin = pluginMod.default;
+const defaultTimingMode = plugin.settings.timingMode.default;
+
+const settings = { timingMode: defaultTimingMode, keepAfterComplete: true, showTenths: true };
+const ctx = {
+  settings,
+  signal: { aborted: false },
+  use(id) { return id === "ui" ? uiStub : geminiStub; },
+  tryUse(id) { return id === "ui" ? uiStub : geminiStub; },
+  setSetting(k, v) { settings[k] = v; listeners.get("settings:responseTimer")?.(); },
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  setTimeout(fn) { fn(); return 1; },
+  data: {
+    async get(k, fb) { return storedData[k] ?? fb; },
+    async set(k, v) { storedData[k] = v; },
+  },
+};
+
+function appendModelInTurn(turnEl, respId, text) {
+  const resp = makeEl("model-response", { "data-response-id": respId });
+  resp.textContent = text;
+  const wrap = makeEl("div");
+  const btn = makeEl("button", { "data-testid": "spark-thinking-steps-header" });
+  wrap.append(btn);
+  resp.append(wrap);
+  turnEl.append(resp);
+  responses.push(resp);
+  return { resp, wrap, btn };
+}
+
+plugin.start(ctx);
+
+// 1. User sends prompt at 16:33:00 -> Turn 1a streams for 1m 17s (77,000ms) and launches subagents
+const sharedTurn = makeEl("div", { class: "conversation-container", id: "c_turn_arc_01" });
+docRoot.append(sharedTurn);
+turns.push(sharedTurn);
+const u1 = makeEl("user-query");
+u1.textContent = "Inspect Arc theme colors";
+sharedTurn.append(u1);
+users.push(u1);
+
+listeners.get("gemini:send")();
+const m1 = appendModelInTurn(sharedTurn, "r_arc_turn_1a_0001", "Investigated Arc app color settings");
+generating = true;
+replyStreaming = true;
+awaitingSynthesis = true;
+const t0 = now;
+listeners.get("gemini:response-start")({
+  conversationId: convId,
+  startedAt: t0,
+  turnStartedAt: t0,
+  workflowStartedAt: t0,
+});
+
+// Turn 1a's own reply stream settles at +77,000ms (1m 17s), while background subagents keep running!
+now = t0 + 77_000;
+m1.resp.setAttribute("data-turn-status", "settled");
+m1.resp.append(makeEl("message-actions"));
+replyStreaming = false;
+listeners.get("gemini:reply-turn-end")({
+  conversationId: convId,
+  responseId: "r_arc_turn_1a_0001",
+  startedAt: t0,
+  duration: 77_000,
+  turnStartedAt: t0,
+  turnDuration: 77_000,
+  workflowStartedAt: t0,
+  workflowDuration: 77_000,
+  workflowComplete: false,
+});
+
+const m1BadgeAtSettle = m1.wrap.querySelector(".ggpp-response-timer");
+const m1StateAtSettle = m1BadgeAtSettle?.dataset.state ?? null;
+const m1TextAtSettle = m1BadgeAtSettle?.textContent ?? null;
+
+// 2. Background subagents run for 22m 35s (1,355,000ms); generating stays true, replyStreaming stays false
+now += 1_355_000;
+listeners.get("gemini:generating")(true);
+const runningBadgesDuringSubagentGap = docRoot.querySelectorAll(".ggpp-response-timer").filter((b) => b.dataset.state === "running").length;
+
+// 3. Turn 1b mounts inside the SAME conversationTurn at +23m 52s and streams for 8.4s (8,400ms)
+const t1bStart = now;
+const m2 = appendModelInTurn(sharedTurn, "r_arc_turn_1b_0002", "Gemini encountered a delay processing the request.");
+replyStreaming = true;
+listeners.get("gemini:reply-turn-start")({
+  conversationId: convId,
+  responseId: "r_arc_turn_1b_0002",
+  startedAt: t1bStart,
+  turnStartedAt: t1bStart,
+  workflowStartedAt: t0,
+});
+
+now = t1bStart + 8_400; // Total workflow = 77s + 1355s + 8.4s = 1,440.4s = 24m 0s!
+m2.resp.setAttribute("data-turn-status", "settled");
+m2.resp.append(makeEl("message-actions"));
+replyStreaming = false;
+generating = false;
+awaitingSynthesis = false;
+listeners.get("gemini:response-end")({
+  conversationId: convId,
+  responseId: "r_arc_turn_1b_0002",
+  startedAt: t0,
+  duration: now - t0,
+  turnStartedAt: t1bStart,
+  turnDuration: 8_400,
+  workflowStartedAt: t0,
+  workflowDuration: now - t0,
+  workflowComplete: true,
+});
+
+const m1BadgeFinalTurnMode = m1.wrap.querySelector(".ggpp-response-timer")?.textContent ?? null;
+const m2BadgeEl = m2.wrap.querySelector(".ggpp-response-timer");
+const m2BadgeFinalTurnMode = m2BadgeEl?.textContent ?? null;
+
+// 4. Click Turn 1b's timer badge -> stops propagation, prevents default, opens ui.menu, and switches to "full"
+const clickRes = m2BadgeEl.dispatch("click");
+const pointerDownRes = m2BadgeEl.dispatch("pointerdown");
+const menuCount = Array.isArray(lastMenuItems) ? lastMenuItems.length : 0;
+const turnCheckedBefore = lastMenuItems?.find((i) => i.label.includes("本次回复"))?.checked ?? false;
+// Select "等完全结束" ("full")
+lastMenuItems?.find((i) => i.label.includes("完全结束"))?.onClick();
+const m1BadgeInFullMode = m1.wrap.querySelector(".ggpp-response-timer")?.textContent ?? null;
+const m2BadgeInFullMode = m2.wrap.querySelector(".ggpp-response-timer")?.textContent ?? null;
+
+// Switch back to "等本次回复结束" ("turn") via menu
+m2BadgeEl.dispatch("click");
+lastMenuItems?.find((i) => i.label.includes("本次回复"))?.onClick();
+const m2BadgeBackToTurnMode = m2.wrap.querySelector(".ggpp-response-timer")?.textContent ?? null;
+
+console.log(JSON.stringify({
+  defaultTimingMode,
+  m1StateAtSettle,
+  m1TextAtSettle,
+  runningBadgesDuringSubagentGap,
+  m1BadgeFinalTurnMode,
+  m2BadgeFinalTurnMode,
+  clickRes,
+  pointerDownRes,
+  menuCount,
+  turnCheckedBefore,
+  m1BadgeInFullMode,
+  m2BadgeInFullMode,
+  m2BadgeBackToTurnMode,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.defaultTimingMode).toBe("turn");
+    expect(out.m1StateAtSettle).toBe("done");
+    expect(out.m1TextAtSettle).toBe("1m 17s");
+    expect(out.runningBadgesDuringSubagentGap).toBe(0);
+    expect(out.m1BadgeFinalTurnMode).toBe("1m 17s");
+    expect(out.m2BadgeFinalTurnMode).toBe("8.4s");
+    expect(out.clickRes).toEqual({ stopped: true, prevented: true });
+    expect(out.pointerDownRes.stopped).toBe(true);
+    expect(out.menuCount).toBe(2);
+    expect(out.turnCheckedBefore).toBe(true);
+    expect(out.m1BadgeInFullMode).toBe("1m 17s");
+    expect(out.m2BadgeInFullMode).toBe("24m 0s");
+    expect(out.m2BadgeBackToTurnMode).toBe("8.4s");
   });
 });

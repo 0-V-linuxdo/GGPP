@@ -576,4 +576,232 @@ console.log(JSON.stringify({
     expect(out.countAfterClickJump).toBe(1);
     expect(out.bodyChildrenAfterRoute).toBe(0);
   });
+
+  test("v0.2.256: defaults waitMode to 'full' (holds across workflowComplete:false & awaitingSynthesis until post-subagent synthesis finishes), renders interactive .ggpp-ct-mode-chip menu, and fires immediately on reply-turn-end in 'turn' mode", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.COMPLETE_TOAST_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: () => ["M0 0"] }),
+}));
+
+class FakeNode {}
+globalThis.Node = FakeNode;
+function makeEl(tag, attrs = {}, children = []) {
+  const el = Object.assign(new FakeNode(), {
+    tagName: tag.toUpperCase(),
+    className: attrs.class || "",
+    textContent: "",
+    children: [],
+    parentElement: null,
+    isConnected: false,
+    attrs: { ...attrs },
+    onclick: attrs.onclick || null,
+    addEventListener(type, fn) {
+      if (type === "click") el.onclick = fn;
+    },
+    click() {
+      el.onclick?.({ preventDefault() {}, stopPropagation() {}, currentTarget: el });
+    },
+    setAttribute(k, v) { el.attrs[k] = String(v); if (k === "class") el.className = String(v); },
+    getAttribute(k) { return el.attrs[k] ?? null; },
+    closest() { return null; },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (typeof n === "string") el.textContent += n;
+        else if (n) { n.parentElement = el; n.isConnected = true; el.children.push(n); }
+      }
+    },
+    remove() {
+      el.isConnected = false;
+      if (el.parentElement) {
+        el.parentElement.children = el.parentElement.children.filter((c) => c !== el);
+        el.parentElement = null;
+      }
+    },
+    querySelector(sel) { return el.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const cls = sel.startsWith(".") ? sel.slice(1) : "";
+      const out = [];
+      const walk = (node) => {
+        for (const c of node.children) {
+          if (cls && c.className.split(/\s+/).includes(cls)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(el);
+      return out;
+    },
+  });
+  el.append(...children);
+  return el;
+}
+
+const body = makeEl("body");
+globalThis.document = {
+  hidden: true,
+  documentElement: { lang: "zh-CN" },
+  body,
+  addEventListener() {},
+  createElement(tag) { return makeEl(tag); },
+  createElementNS(_ns, tag) { return makeEl(tag); },
+  createTextNode(t) { return String(t); },
+};
+globalThis.window = { setTimeout, clearTimeout };
+
+let generating = false;
+let replyStreaming = false;
+let awaitingSynthesis = true;
+let lastMenuItems = null;
+const listeners = new Map();
+
+const uiStub = {
+  menu(_anchor, items) { lastMenuItems = items; },
+};
+
+const gemini = {
+  SEL: {
+    conversationRow: ".row",
+    conversationLink: "a",
+    modelResponse: "model-response",
+    responseActions: "message-actions",
+    error: ".error-message",
+  },
+  route: () => ({ conversationId: "c_wf_toast_1" }),
+  title: () => "Arc Theme Audit",
+  newChatUrl: () => "https://gemini.google.com/app",
+  navigate() {},
+  isGenerating: () => generating,
+  isReplyStreaming: () => replyStreaming,
+  isAwaitingSubagentSynthesis: () => awaitingSynthesis,
+  messageText: () => "Final synthesized Arc color report",
+  qa: (sel) => {
+    if (sel === "model-response") {
+      return [{
+        textContent: "Final synthesized Arc color report",
+        getAttribute: (k) => (k === "data-turn-status" ? "settled" : null),
+        querySelector: () => ({}),
+      }];
+    }
+    return [];
+  },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const plugin = mod.default;
+const defaultWaitMode = plugin.settings.waitMode.default;
+const settings = {
+  waitMode: defaultWaitMode,
+  keepUntilDismissed: true,
+  duration: 6,
+  showPreview: true,
+  whenHidden: true,
+};
+
+plugin.start({
+  settings,
+  signal: { aborted: false },
+  use: (id) => (id === "ui" ? uiStub : gemini),
+  tryUse: (id) => (id === "ui" ? uiStub : gemini),
+  setSetting(k, v) { settings[k] = v; listeners.get("settings:completeToast")?.(); },
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+});
+
+// 1. Default "full" mode suppresses Turn 1a response-end when workflowComplete: false (and reply-turn-end)
+listeners.get("gemini:reply-turn-end")({
+  conversationId: "c_wf_toast_1",
+  title: "Arc Theme Audit",
+  hidden: true,
+  responseId: "r_shared_1",
+  text: "Launching 3 subagents...",
+  workflowComplete: false,
+});
+listeners.get("gemini:response-end")({
+  conversationId: "c_wf_toast_1",
+  title: "Arc Theme Audit",
+  hidden: true,
+  responseId: "r_shared_1",
+  text: "Launching 3 subagents...",
+  workflowComplete: false,
+});
+const countDuringSubagentHold = body.querySelectorAll(".ggpp-ct").length;
+
+// 2. Post-subagent synthesis finishes (workflowComplete: true, even with reused responseId!) -> toast fires!
+awaitingSynthesis = false;
+listeners.get("gemini:response-end")({
+  conversationId: "c_wf_toast_1",
+  title: "Arc Theme Audit",
+  hidden: true,
+  responseId: "r_shared_1",
+  text: "Final synthesized Arc color report",
+  workflowComplete: true,
+});
+const cardsAfterFullFinish = body.querySelectorAll(".ggpp-ct");
+const countAfterFullFinish = cardsAfterFullFinish.length;
+const bodyTextAfterFull = cardsAfterFullFinish[0]?.querySelector(".ggpp-ct-body")?.textContent ?? "";
+
+// 3. Click .ggpp-ct-mode-chip on the toast card -> opens ui.menu & switches to "turn" ("等本次回复结束")
+const chip = cardsAfterFullFinish[0]?.querySelector(".ggpp-ct-mode-chip");
+const chipLabelBefore = chip?.querySelector(".ggpp-ct-mode-label")?.textContent ?? "";
+chip?.click();
+const menuLabels = (lastMenuItems || []).map((i) => i.label);
+lastMenuItems?.find((i) => i.label.includes("本次回复"))?.onClick();
+const chipLabelAfter = chip?.querySelector(".ggpp-ct-mode-label")?.textContent ?? "";
+
+// 4. In "turn" mode, a new chat's Turn 1a reply-turn-end fires toast immediately even while subagents continue running!
+generating = true;
+replyStreaming = false;
+awaitingSynthesis = true;
+listeners.get("gemini:reply-turn-end")({
+  conversationId: "c_wf_toast_2",
+  title: "Turn Mode Chat",
+  hidden: true,
+  responseId: "r_turn_2a",
+  text: "First reply finished while subagents run",
+  workflowComplete: false,
+});
+const countInTurnMode = body.querySelectorAll(".ggpp-ct").length;
+
+console.log(JSON.stringify({
+  defaultWaitMode,
+  countDuringSubagentHold,
+  countAfterFullFinish,
+  bodyTextAfterFull,
+  chipLabelBefore,
+  menuLabels,
+  chipLabelAfter,
+  countInTurnMode,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, COMPLETE_TOAST_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.defaultWaitMode).toBe("full");
+    expect(out.countDuringSubagentHold).toBe(0);
+    expect(out.countAfterFullFinish).toBe(1);
+    expect(out.bodyTextAfterFull).toContain("Final synthesized Arc color report");
+    expect(out.chipLabelBefore).toBe("等完全结束");
+    expect(out.menuLabels).toHaveLength(2);
+    expect(out.chipLabelAfter).toBe("等本次回复结束");
+    expect(out.countInTurnMode).toBe(2);
+  });
 });

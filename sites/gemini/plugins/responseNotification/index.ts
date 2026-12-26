@@ -20,16 +20,33 @@ import { sanitizeTopicPreviewText } from "../recentTopics";
 
 /** A chime and/or a system notification when Gemini finishes a reply. */
 
+export type NotificationWaitMode = "full" | "turn";
+
+export function normalizeNotificationWaitMode(v: unknown): NotificationWaitMode {
+  return v === "turn" ? "turn" : "full";
+}
+
 export default definePlugin({
   id: "responseNotification",
   name: "ResponseNotification",
   description: "Play a sound and show a system notification when Gemini finishes a reply.",
   tags: ["Notifications"],
   icon: I.bell,
-  updated: "2026-10-14",
+  updated: "2026-12-26",
   liveSettings: true,
   dependencies: ["gemini", "ui"],
   settings: {
+    waitMode: {
+      type: "select",
+      label: "Notify timing",
+      description:
+        "Choose whether sound and system notifications wait for full multi-step subagent synthesis completion or fire right after each reply ends.",
+      default: "full",
+      options: [
+        { label: "Wait for full completion (incl. subagent synthesis)", value: "full" },
+        { label: "Notify after current reply only", value: "turn" },
+      ],
+    },
     sound: { type: "boolean", label: "Sound", description: "Play a notification sound.", default: true },
     soundUrl: {
       type: "string",
@@ -53,6 +70,7 @@ export default definePlugin({
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     const ui = ctx.use<UiApi>("ui");
+    const waitMode = (): NotificationWaitMode => normalizeNotificationWaitMode(ctx.settings.waitMode);
     const notified = new Set<string>();
     let audio: AudioContext | null = null;
     let gestured = false;
@@ -332,15 +350,31 @@ export default definePlugin({
       );
     };
 
+    const readLatestActiveResponseText = (): string => {
+      if (typeof gemini.qa !== "function" || !gemini.SEL?.modelResponse) return "";
+      const responses = gemini.qa(gemini.SEL.modelResponse);
+      const last = responses[responses.length - 1];
+      if (!last) return "";
+      return (gemini.messageText?.(last, "model") ?? last.textContent ?? "").trim();
+    };
+
     const tryNotifyResponseEnd = (e: ResponseEvent & { away?: boolean }, allowRetry: boolean): boolean => {
       if (e.error || e.interrupted) return true;
+      const mode = waitMode();
+      if (mode === "full" && e.workflowComplete === false) return true;
       const curId = gemini.route().conversationId;
       const isActive = !e.away && (e.conversationId == null || sameConversationId(e.conversationId, curId));
-      if (isActive && gemini.isGenerating()) return true;
+      if (mode === "full") {
+        if (isActive && (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()))) return true;
+      } else {
+        const turnStreaming =
+          typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
+        if (isActive && turnStreaming) return true;
+      }
       const trimmedText = (e.text ?? "").trim();
       const rowSpinning =
         !!e.conversationId && rowShowsGeneratingActivity(findSidebarRow(e.conversationId), e.conversationId);
-      if (isActive) {
+      if (isActive && mode === "full") {
         const subagentsRunning = hasRunningSubagents(document, gemini.SEL?.modelResponse, {
           turnSel: gemini.SEL?.conversationTurn,
           userSel: gemini.SEL?.userQuery,
@@ -372,7 +406,7 @@ export default definePlugin({
       // Foreground DOM actions only apply to the active conversation — never let a finalized
       // foreground chat bypass a still-spinning background conversation's sidebar spinner.
       const finalizedOnScreen = isActive && hasFinalizedActiveResponseDom();
-      if (!finalizedOnScreen && rowSpinning) {
+      if (!finalizedOnScreen && rowSpinning && mode === "full") {
         if (allowRetry && e.conversationId) {
           scheduleSpinnerRetry(e.conversationId, () => tryNotifyResponseEnd(e, false));
         }
@@ -381,10 +415,14 @@ export default definePlugin({
       clearPendingRetry(e.conversationId);
       const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId;
       const textSample = trimmedText.slice(0, 64);
-      const turnKey = normCid && e.startedAt ? `${normCid}:t:${e.startedAt}` : null;
-      const key =
-        e.responseId ??
-        `${normCid ?? "new"}:${textSample || (e.startedAt ? `t:${e.startedAt}` : String(Date.now()))}`;
+      const anchorTs = mode === "full" ? (e.workflowStartedAt ?? e.startedAt) : (e.turnStartedAt ?? e.startedAt);
+      const turnKey = normCid && anchorTs ? `${mode}:${normCid}:t:${anchorTs}` : null;
+      const rawKey =
+        e.responseId && textSample
+          ? `${e.responseId}:${textSample}`
+          : (e.responseId ??
+            `${normCid ?? "new"}:${textSample || (anchorTs ? `t:${anchorTs}` : String(Date.now()))}`);
+      const key = `${mode}:${rawKey}`;
       if (notified.has(key) || (turnKey && notified.has(turnKey))) return true;
       if (notified.size >= 80) {
         const oldest = notified.values().next().value;
@@ -400,9 +438,15 @@ export default definePlugin({
 
     const tryNotifyElsewhere = (e: ResponseEvent & { away?: boolean }, allowRetry: boolean): boolean => {
       if (e.error || e.interrupted || !e.conversationId) return true;
+      const mode = waitMode();
+      if (mode === "full" && e.workflowComplete === false) return true;
       const isCurrent = !e.away && sameConversationId(e.conversationId, gemini.route().conversationId);
-      if (isCurrent && gemini.isGenerating()) return true;
-      const _r = findSidebarRow(e.conversationId), _rs = readRelayConversationState(_r, e.conversationId); if (_rs === "failed") { clearPendingRetry(e.conversationId); return true; } if (_rs === "running" || rowShowsNativeSpinner(_r)) {
+      const isBusyForMode =
+        mode === "turn"
+          ? (typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating())
+          : (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()));
+      if (isCurrent && isBusyForMode) return true;
+      const _r = findSidebarRow(e.conversationId), _rs = readRelayConversationState(_r, e.conversationId); if (_rs === "failed") { clearPendingRetry(e.conversationId); return true; } if ((_rs === "running" || rowShowsNativeSpinner(_r)) && mode === "full") {
         if (allowRetry) {
           scheduleSpinnerRetry(e.conversationId, () => tryNotifyElsewhere(e, false));
         }
@@ -410,9 +454,8 @@ export default definePlugin({
       }
       clearPendingRetry(e.conversationId);
       const normCid = normalizeConversationId(e.conversationId) ?? e.conversationId;
-      const key =
-        e.responseId ??
-        `${normCid}:${e.startedAt ? `t:${e.startedAt}` : "elsewhere"}`;
+      const anchorTs = mode === "full" ? (e.workflowStartedAt ?? e.startedAt) : (e.turnStartedAt ?? e.startedAt);
+      const key = `${mode}:${e.responseId ?? `${normCid}:${anchorTs ? `t:${anchorTs}` : "elsewhere"}`}`;
       if (notified.has(key)) return true;
       if (notified.size >= 80) {
         const oldest = notified.values().next().value;
@@ -427,6 +470,34 @@ export default definePlugin({
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       tryNotifyResponseEnd(e, true);
+    });
+
+    ctx.on("gemini:reply-turn-end", (e: ResponseEvent & { away?: boolean }) => {
+      if (waitMode() !== "turn" || e.workflowComplete !== false) return;
+      if (e.away) {
+        tryNotifyElsewhere(e, false);
+        return;
+      }
+      const text = e.text ?? readLatestActiveResponseText();
+      tryNotifyResponseEnd({ ...e, text }, false);
+    });
+
+    ctx.on("gemini:workflow-complete", (e?: ResponseEvent) => {
+      if (waitMode() !== "full") return;
+      const cid = e?.conversationId ?? gemini.route().conversationId;
+      const text = e?.text ?? readLatestActiveResponseText();
+      tryNotifyResponseEnd(
+        {
+          conversationId: cid,
+          title: e?.title || gemini.title?.() || "Gemini",
+          hidden: Boolean(e?.hidden ?? document.hidden),
+          text,
+          startedAt: e?.startedAt,
+          workflowStartedAt: e?.workflowStartedAt ?? e?.startedAt,
+          workflowComplete: true,
+        },
+        true,
+      );
     });
 
     // Also notify when a reply finishes in another chat (emitted by background/away tracking).

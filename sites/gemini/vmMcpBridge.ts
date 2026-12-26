@@ -83,6 +83,11 @@ export function buildGgppMcpHandlers(U: any, kernel: any, doc: Document | undefi
               ? gemini.isCurrentTurnGenerating()
               : gemini?.isGenerating?.(),
           ),
+          isReplyStreaming: Boolean(
+            typeof gemini?.isReplyStreaming === "function"
+              ? gemini.isReplyStreaming()
+              : gemini?.isGenerating?.(),
+          ),
           isAwaitingSubagentSynthesis: Boolean(gemini?.isAwaitingSubagentSynthesis?.()),
           betterQueue: readQueueSummary(),
         };

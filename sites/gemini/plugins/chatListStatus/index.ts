@@ -1942,13 +1942,29 @@ export default definePlugin({
       const curId = gemini.route().conversationId;
       const targetId = e.conversationId ?? curId;
       const isCurrent = e.conversationId == null || sameConversationId(e.conversationId, curId);
-      if (!e.error && !e.interrupted && ((isCurrent && gemini.isGenerating()) || rowStillSpinning(targetId))) {
+      if (
+        !e.error &&
+        !e.interrupted &&
+        (e.workflowComplete === false ||
+          (isCurrent && (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()))) ||
+          rowStillSpinning(targetId))
+      ) {
         if (targetId) set(targetId, "live");
         return;
       }
       pendingNewLive = false;
       const open = isCurrent && !e.hidden && !document.hidden;
       set(targetId, e.error ? "error" : open || e.interrupted ? null : "done");
+    });
+    ctx.on("gemini:workflow-complete", (e?: ResponseEvent) => {
+      const curId = gemini.route().conversationId;
+      const targetId = e?.conversationId ?? curId;
+      if (!targetId) return;
+      const isCurrent = e?.conversationId == null || sameConversationId(e.conversationId, curId);
+      if ((isCurrent && gemini.isGenerating()) || rowStillSpinning(targetId)) return;
+      pendingNewLive = false;
+      const open = isCurrent && !document.hidden;
+      set(targetId, open ? null : "done");
     });
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;

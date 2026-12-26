@@ -415,4 +415,163 @@ console.log(JSON.stringify({
     expect(out.whileSpinningAfterElsewhere).toBe(0);
     expect(out.afterBgSpinnerCleared).toBe(1);
   });
+
+  test("v0.2.256: defaults waitMode to 'full' (holds OS notification & sound until workflowComplete:true) and supports 'turn' mode immediate notification on gemini:reply-turn-end", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESP_NOTIF_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+const notifications = [];
+class FakeNotification {
+  static permission = "granted";
+  constructor(title, opts) { notifications.push({ title, opts }); }
+  close() {}
+}
+globalThis.Notification = FakeNotification;
+globalThis.window = { Notification: FakeNotification, addEventListener() {}, focus() {} };
+globalThis.document = {
+  hidden: true,
+  documentElement: { lang: "zh-CN" },
+  querySelectorAll() { return []; },
+};
+
+let generating = false;
+let replyStreaming = false;
+let awaitingSynthesis = true;
+const listeners = new Map();
+
+const gemini = {
+  SEL: {
+    conversationRow: ".row",
+    conversationLink: "a",
+    modelResponse: "model-response",
+    responseActions: "message-actions",
+    error: ".error-message",
+  },
+  route: () => ({ conversationId: "c_notif_wf_1" }),
+  title: () => "Subagent Research",
+  newChatUrl: () => "https://gemini.google.com/app",
+  navigate() {},
+  isGenerating: () => generating,
+  isReplyStreaming: () => replyStreaming,
+  isAwaitingSubagentSynthesis: () => awaitingSynthesis,
+  messageText: () => "Final synthesis complete",
+  qa: (sel) => {
+    if (sel === "model-response") {
+      return [{
+        textContent: "Final synthesis complete",
+        getAttribute: (k) => (k === "data-turn-status" ? "settled" : null),
+        querySelector: () => ({}),
+      }];
+    }
+    return [];
+  },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const plugin = mod.default;
+const defaultWaitMode = plugin.settings.waitMode.default;
+const settings = {
+  waitMode: defaultWaitMode,
+  sound: false,
+  soundUrl: "",
+  volume: 50,
+  browserNotification: true,
+  requireInteraction: false,
+  onlyWhenHidden: true,
+};
+
+plugin.start({
+  settings,
+  signal: { aborted: false },
+  use: (id) => (id === "ui" ? { button: () => ({}) } : gemini),
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  provide() {},
+  cleanup() {},
+});
+
+// 1. In default "full" mode, Turn 1a reply-turn-end and workflowComplete:false response-end do NOT notify
+listeners.get("gemini:reply-turn-end")({
+  conversationId: "c_notif_wf_1",
+  title: "Subagent Research",
+  hidden: true,
+  responseId: "r_notif_1",
+  text: "Subagents dispatched...",
+  workflowComplete: false,
+});
+listeners.get("gemini:response-end")({
+  conversationId: "c_notif_wf_1",
+  title: "Subagent Research",
+  hidden: true,
+  responseId: "r_notif_1",
+  text: "Subagents dispatched...",
+  workflowComplete: false,
+});
+const countDuringHold = notifications.length;
+
+// 2. Final synthesis completes via gemini:workflow-complete -> notifies once!
+awaitingSynthesis = false;
+listeners.get("gemini:workflow-complete")({
+  conversationId: "c_notif_wf_1",
+  title: "Subagent Research",
+  hidden: true,
+  workflowStartedAt: 1000,
+  workflowComplete: true,
+});
+const countAfterWorkflowComplete = notifications.length;
+const bodyAfterWorkflowComplete = notifications[0]?.opts?.body ?? "";
+
+// 3. Switch to "turn" mode -> notifies immediately on gemini:reply-turn-end even while subagents run
+settings.waitMode = "turn";
+generating = true;
+replyStreaming = false;
+awaitingSynthesis = true;
+listeners.get("gemini:reply-turn-end")({
+  conversationId: "c_notif_wf_2",
+  title: "Fast Turn Notify",
+  hidden: true,
+  responseId: "r_notif_2",
+  text: "Turn 1a done immediately",
+  workflowComplete: false,
+});
+const countInTurnMode = notifications.length;
+
+console.log(JSON.stringify({
+  defaultWaitMode,
+  countDuringHold,
+  countAfterWorkflowComplete,
+  bodyAfterWorkflowComplete,
+  countInTurnMode,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESP_NOTIF_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.defaultWaitMode).toBe("full");
+    expect(out.countDuringHold).toBe(0);
+    expect(out.countAfterWorkflowComplete).toBe(1);
+    expect(out.bodyAfterWorkflowComplete).toContain("Final synthesis complete");
+    expect(out.countInTurnMode).toBe(2);
+  });
 });

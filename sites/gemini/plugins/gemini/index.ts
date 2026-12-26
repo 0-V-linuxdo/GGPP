@@ -92,7 +92,7 @@ const INTERRUPT =
   /you stopped this response|response (was )?stopped|你已[让讓]系[统統]停止|你已停止[这這][则則]回[复覆應]|已停止(?:生成|產生|回答|回[复覆應])/i;
 /** Gemini reports failed replies as ordinary reply text, e.g. "I encountered an error doing what you asked. Could you try again?" */
 const ERROR_TEXT =
-  /^(something went wrong|an error occurred|i encountered an error|出了[点點][问問][题題]|(?:系[统統])?[发發]生[错錯][误誤]|我遇到(?:了)?[错錯][误誤]|出[错錯]了)/i;
+  /^(something went wrong|an error occurred|i encountered an error|gemini encountered a delay processing the request|出了[点點][问問][题題]|(?:系[统統])?[发發]生[错錯][误誤]|我遇到(?:了)?[错錯][误誤]|出[错錯]了|(?:Gemini\s*)?[处處]理[请請]求[时時]遇到延[迟遲])/i;
 
 export interface ResponseEvent {
   conversationId: string | null;
@@ -104,6 +104,10 @@ export interface ResponseEvent {
   interrupted?: boolean;
   duration?: number;
   startedAt?: number;
+  turnStartedAt?: number;
+  turnDuration?: number;
+  workflowStartedAt?: number;
+  workflowDuration?: number;
   resumed?: boolean;
   clampedStall?: boolean;
   workflowComplete?: boolean;
@@ -2203,11 +2207,16 @@ export default definePlugin({
     let lastStreamStartAt = 0;
     let generating = false;
     let generatingSince = 0;
+    /** Start timestamp of the currently streaming DOM reply leg (excludes prior background subagent wait gaps). */
+    let replyTurnStartedAt = 0;
+    let lastReplyTurnRespEl: HTMLElement | null = null;
     /** Conversation the in-flight reply belongs to. */
     let generatingIn: string | null = null;
     let generatingTitle = "";
     /** Per-conversation generation start times preserved across chat switches. */
     const startedAtByConv = new Map<string, number>();
+    /** Per-conversation overall multi-step workflow start times preserved until workflowComplete. */
+    const workflowStartedAtByConv = new Map<string, number>();
     /** Unsettled mid-turn finish snapshots so tool/handoff pauses resume with original startedAt. */
     const NEW_UNSETTLED_KEY = "__new__";
     const unsettledKeyOf = (cid: string | null | undefined) => normalizeConversationId(cid) || cid || NEW_UNSETTLED_KEY;
@@ -2232,6 +2241,9 @@ export default definePlugin({
       bodyLenAtComplete: number;
       awaitingSynthesis: boolean;
       holdReleasedEmitted: boolean;
+      awayTurnNotified?: boolean;
+      awayFirstQuietAt?: number;
+      awaySawSecondWave?: boolean;
     };
     const subagentWorkflowByConv = new Map<string, SubagentWorkflowEntry>();
     const knownSidebarConvIds = new Set<string>();
@@ -2341,6 +2353,11 @@ export default definePlugin({
           subagentWorkflowByConv.set(unsettledKeyOf(route.conversationId), promotedWorkflow);
           subagentWorkflowByConv.delete(NEW_UNSETTLED_KEY);
         }
+        const promotedWfStart = workflowStartedAtByConv.get(NEW_UNSETTLED_KEY);
+        if (promotedWfStart !== undefined) {
+          workflowStartedAtByConv.set(unsettledKeyOf(route.conversationId), promotedWfStart);
+          workflowStartedAtByConv.delete(NEW_UNSETTLED_KEY);
+        }
       }
       if (generating && generatingIn === null && isNewPromotion && isGenerating()) {
         generatingIn = route.conversationId;
@@ -2430,12 +2447,14 @@ export default definePlugin({
     let cachedGenState: {
       active: boolean;
       rawActive: boolean;
+      replyStreaming: boolean;
       subagentsRunning: boolean;
       rawSubagentsRunning: boolean;
       completedAwaiting: boolean;
     } = {
       active: false,
       rawActive: false,
+      replyStreaming: false,
       subagentsRunning: false,
       rawSubagentsRunning: false,
       completedAwaiting: false,
@@ -2654,6 +2673,7 @@ export default definePlugin({
     function computeGeneratingState(): {
       active: boolean;
       rawActive: boolean;
+      replyStreaming: boolean;
       subagentsRunning: boolean;
       rawSubagentsRunning: boolean;
       completedAwaiting: boolean;
@@ -2710,24 +2730,50 @@ export default definePlugin({
         subagentCompletedSeenAt = 0;
         subagentCompletedResp = null;
       }
+      const hasActiveThinking = hasActiveThinkingOrToolCall(
+        document,
+        SEL.modelResponse,
+        SEL.responseActions,
+        SEL.error,
+        SEL.conversationTurn,
+      );
+      const hasLiveSteer = hasLiveSteerOrPendingContinuation(document, {
+        turnSel: SEL.conversationTurn,
+        userSel: SEL.userQuery,
+        modelSel: SEL.modelResponse,
+        actionsSel: SEL.responseActions,
+        errorSel: SEL.error,
+        hasPromptContent: hasUserPromptContent,
+      });
+      const tailTurnStatus = (curTailResp?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+      const tailFt = curTailResp ? readIslandTurnFiberActivity(curTailResp) : null;
+      const tailRespFinalized =
+        !!curTailResp &&
+        (tailTurnStatus === "settled" ||
+          tailTurnStatus === "failed" ||
+          tailTurnStatus === "cancelled" ||
+          tailTurnStatus === "stopped" ||
+          tailFt?.isSettled === true ||
+          tailFt?.isFailed === true ||
+          tailFt?.isStopped === true ||
+          responseHasFinalChrome(curTailResp, SEL.responseActions, SEL.error, SEL.conversationTurn));
+      const replyStreaming =
+        hasStop ||
+        hasActiveThinking ||
+        hasLiveSteer ||
+        (activeRowSpinner && !tailRespFinalized && !subagentsRunning && !completedAwaiting);
       const rawActive =
         hasStop ||
         subagentsRunning ||
-        hasActiveThinkingOrToolCall(document, SEL.modelResponse, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
+        hasActiveThinking ||
         activeRowSpinner ||
-        hasLiveSteerOrPendingContinuation(document, {
-          turnSel: SEL.conversationTurn,
-          userSel: SEL.userQuery,
-          modelSel: SEL.modelResponse,
-          actionsSel: SEL.responseActions,
-          errorSel: SEL.error,
-          hasPromptContent: hasUserPromptContent,
-        });
+        hasLiveSteer;
       syncSubagentWorkflowState(nowMs, subagentsRunning, rawActive, activeRowSpinner);
       const active = rawActive || completedAwaiting;
       return {
         active,
         rawActive,
+        replyStreaming,
         subagentsRunning: subagentsRunning || completedAwaiting,
         rawSubagentsRunning: subagentsRunning,
         completedAwaiting,
@@ -2771,6 +2817,7 @@ export default definePlugin({
     function isGeneratingState(): {
       active: boolean;
       rawActive: boolean;
+      replyStreaming: boolean;
       subagentsRunning: boolean;
       rawSubagentsRunning: boolean;
       completedAwaiting: boolean;
@@ -2971,7 +3018,19 @@ export default definePlugin({
         const stillHolding = isAwaitingSubagentSynthesis();
         if (!stillHolding && !generating && endTimer === undefined) {
           wf.holdReleasedEmitted = true;
-          ctx.emit("gemini:workflow-complete", { conversationId: route.conversationId });
+          const wfStart = workflowStartedAtByConv.get(curWKey);
+          workflowStartedAtByConv.delete(curWKey);
+          const nowWf = Date.now();
+          ctx.emit("gemini:workflow-complete", {
+            conversationId: route.conversationId,
+            title: title(),
+            hidden: document.hidden,
+            startedAt: wfStart,
+            workflowStartedAt: wfStart,
+            duration: wfStart ? Math.max(0, nowWf - wfStart) : undefined,
+            workflowDuration: wfStart ? Math.max(0, nowWf - wfStart) : undefined,
+            workflowComplete: true,
+          } satisfies ResponseEvent);
         }
       }
     }, 2_000);
@@ -2997,18 +3056,113 @@ export default definePlugin({
     }
 
     let prevRawActive = false;
+    let prevReplyStreaming = false;
+    let replyEndTimer: ReturnType<typeof setTimeout> | undefined;
+    ctx.cleanup(() => clearTimeout(replyEndTimer));
+
+    const emitReplyTurnEndNow = (targetRespOverride?: HTMLElement | null) => {
+      if (replyEndTimer !== undefined) {
+        clearTimeout(replyEndTimer);
+        replyEndTimer = undefined;
+      }
+      const nowTurnEnd = Date.now();
+      const curWKey = unsettledKeyOf(route.conversationId);
+      const tStart = replyTurnStartedAt > 0 ? replyTurnStartedAt : (generatingSince || nowTurnEnd);
+      const tDur = tStart > 0 ? Math.max(0, nowTurnEnd - tStart) : 0;
+      const wfStart = workflowStartedAtByConv.get(curWKey) ?? (generatingSince || tStart);
+      const wfDur = wfStart > 0 ? Math.max(0, nowTurnEnd - wfStart) : tDur;
+      const targetResp = targetRespOverride ?? lastReplyTurnRespEl ?? qa(SEL.modelResponse).pop() ?? null;
+      const st = isGeneratingState();
+      const wfComplete = !st.active && !isAwaitingSubagentSynthesis();
+      replyTurnStartedAt = 0;
+      ctx.emit("gemini:reply-turn-end", {
+        conversationId: route.conversationId,
+        title: generatingTitle || title(),
+        hidden: document.hidden,
+        responseId: targetResp ? responseId(targetResp) : null,
+        startedAt: tStart,
+        duration: tDur,
+        turnStartedAt: tStart,
+        turnDuration: tDur,
+        workflowStartedAt: wfStart,
+        workflowDuration: wfDur,
+        workflowComplete: wfComplete,
+      } satisfies ResponseEvent);
+    };
+
     function checkGenerating() {
       checkRoute();
-      const { active: now, rawActive, subagentsRunning } = isGeneratingState();
+      const { active: now, rawActive, replyStreaming, subagentsRunning } = isGeneratingState();
+      const curWKey = unsettledKeyOf(route.conversationId);
+      const curTailForTurn = qa(SEL.modelResponse).pop() ?? null;
+
+      if (replyStreaming) {
+        const switchedToNewModelResp =
+          !!curTailForTurn &&
+          !!lastReplyTurnRespEl &&
+          lastReplyTurnRespEl.isConnected &&
+          curTailForTurn !== lastReplyTurnRespEl;
+        if (replyEndTimer !== undefined && !switchedToNewModelResp) {
+          clearTimeout(replyEndTimer);
+          replyEndTimer = undefined;
+        } else if (!prevReplyStreaming || switchedToNewModelResp || replyTurnStartedAt <= 0) {
+          if (switchedToNewModelResp && (prevReplyStreaming || replyEndTimer !== undefined) && replyTurnStartedAt > 0) {
+            emitReplyTurnEndNow(lastReplyTurnRespEl);
+          } else if (replyEndTimer !== undefined) {
+            clearTimeout(replyEndTimer);
+            replyEndTimer = undefined;
+          }
+          const nowTurnStart = Date.now();
+          if (switchedToNewModelResp) {
+            resetActiveTurnStallState(nowTurnStart);
+          }
+          replyTurnStartedAt = nowTurnStart;
+          lastReplyTurnRespEl = curTailForTurn;
+          const wfStart = workflowStartedAtByConv.get(curWKey) ?? (generatingSince > 0 ? generatingSince : nowTurnStart);
+          workflowStartedAtByConv.set(curWKey, wfStart);
+          ctx.emit("gemini:reply-turn-start", {
+            conversationId: route.conversationId,
+            title: generatingTitle || title(),
+            hidden: document.hidden,
+            responseId: curTailForTurn ? responseId(curTailForTurn) : null,
+            startedAt: replyTurnStartedAt,
+            turnStartedAt: replyTurnStartedAt,
+            workflowStartedAt: wfStart,
+          } satisfies ResponseEvent);
+        } else if (curTailForTurn && !lastReplyTurnRespEl) {
+          lastReplyTurnRespEl = curTailForTurn;
+        }
+      } else if (prevReplyStreaming && replyEndTimer === undefined) {
+        const endedRespSnapshot = lastReplyTurnRespEl ?? curTailForTurn;
+        replyEndTimer = setTimeout(() => {
+          replyEndTimer = undefined;
+          if (ctx.signal.aborted) return;
+          if (isGeneratingState().replyStreaming) return;
+          emitReplyTurnEndNow(endedRespSnapshot);
+        }, 260);
+      }
+      prevReplyStreaming = replyStreaming;
+
       if (prevRawActive && !rawActive) {
         ctx.emit("gemini:turn-idle", { conversationId: route.conversationId });
       }
       prevRawActive = rawActive;
-      const curWKey = unsettledKeyOf(route.conversationId);
       const curWf = subagentWorkflowByConv.get(curWKey);
       if (curWf && !curWf.holdReleasedEmitted && !curWf.awaitingSynthesis && !now && endTimer === undefined) {
         curWf.holdReleasedEmitted = true;
-        ctx.emit("gemini:workflow-complete", { conversationId: route.conversationId });
+        const wfStart = workflowStartedAtByConv.get(curWKey);
+        workflowStartedAtByConv.delete(curWKey);
+        const nowWf = Date.now();
+        ctx.emit("gemini:workflow-complete", {
+          conversationId: route.conversationId,
+          title: title(),
+          hidden: document.hidden,
+          startedAt: wfStart,
+          workflowStartedAt: wfStart,
+          duration: wfStart ? Math.max(0, nowWf - wfStart) : undefined,
+          workflowDuration: wfStart ? Math.max(0, nowWf - wfStart) : undefined,
+          workflowComplete: true,
+        } satisfies ResponseEvent);
       }
       if (now) recordSubagentState(subagentsRunning);
       if (now === generating) {
@@ -3059,10 +3213,17 @@ export default definePlugin({
           }
         }
         const resumed = preservedStart !== undefined;
-        generatingSince = preservedStart ?? Date.now();
+        const nowStart = Date.now();
+        generatingSince = preservedStart ?? nowStart;
+        if (replyTurnStartedAt <= 0) {
+          replyTurnStartedAt = nowStart;
+          lastReplyTurnRespEl = qa(SEL.modelResponse).pop() ?? null;
+        }
+        const wfStart = workflowStartedAtByConv.get(uKey) ?? generatingSince;
+        workflowStartedAtByConv.set(uKey, wfStart);
         generatingIn = route.conversationId;
-        resetActiveTurnStallState(Date.now());
-        sampleActiveTurnProgress(Date.now());
+        resetActiveTurnStallState(nowStart);
+        sampleActiveTurnProgress(nowStart);
         if (generatingIn) startedAtByConv.set(generatingIn, generatingSince);
         generatingTitle = title();
         ctx.emit("gemini:response-start", {
@@ -3070,6 +3231,8 @@ export default definePlugin({
           title: generatingTitle,
           hidden: document.hidden,
           startedAt: generatingSince,
+          turnStartedAt: replyTurnStartedAt,
+          workflowStartedAt: wfStart,
           resumed,
         } satisfies ResponseEvent);
         ctx.emit("gemini:generating", true);
@@ -3140,7 +3303,11 @@ export default definePlugin({
             subagentLaunchResp = null;
       subagentCompletedSeenAt = 0;
       lastSubagentsRunningAt = 0;
-            if (armedSnapshot.conversationId) startedAtByConv.delete(armedSnapshot.conversationId);
+            if (armedSnapshot.conversationId) {
+              startedAtByConv.delete(armedSnapshot.conversationId);
+              workflowStartedAtByConv.delete(unsettledKeyOf(armedSnapshot.conversationId));
+            }
+            const armedDur = Date.now() - armedSnapshot.startedAt;
             ctx.emit("gemini:response-end", {
               conversationId: armedSnapshot.conversationId,
               title: armedSnapshot.title,
@@ -3149,8 +3316,13 @@ export default definePlugin({
               text: armedSnapshot.text,
               error: armedSnapshot.error,
               interrupted: armedSnapshot.interrupted,
-              duration: Date.now() - armedSnapshot.startedAt,
+              duration: armedDur,
               startedAt: armedSnapshot.startedAt,
+              turnStartedAt: armedSnapshot.startedAt,
+              turnDuration: armedDur,
+              workflowStartedAt: armedSnapshot.startedAt,
+              workflowDuration: armedDur,
+              workflowComplete: true,
             } satisfies ResponseEvent);
           } else {
             leave();
@@ -3254,7 +3426,17 @@ export default definePlugin({
       const effectiveDuration = Math.max(0, effectiveEndAt - generatingSince);
       const clampedStall = effectiveEndAt < rawEndAt - 4_000;
       const workflowComplete = error || interrupted ? true : !isAwaitingSubagentSynthesis();
+      const wfStart = workflowStartedAtByConv.get(uKey) ?? generatingSince;
+      const wfDuration = wfStart > 0 ? Math.max(0, effectiveEndAt - wfStart) : effectiveDuration;
+      const tStart = replyTurnStartedAt > 0 ? replyTurnStartedAt : generatingSince;
+      const tDuration = tStart > 0 ? Math.max(0, effectiveEndAt - tStart) : effectiveDuration;
+      if (replyEndTimer !== undefined) {
+        clearTimeout(replyEndTimer);
+        replyEndTimer = undefined;
+      }
+      replyTurnStartedAt = 0;
       if (workflowComplete) {
+        workflowStartedAtByConv.delete(uKey);
         const wf = subagentWorkflowByConv.get(uKey);
         if (wf) wf.holdReleasedEmitted = true;
       }
@@ -3269,6 +3451,10 @@ export default definePlugin({
         interrupted,
         duration: effectiveDuration,
         startedAt: generatingSince,
+        turnStartedAt: tStart,
+        turnDuration: tDuration,
+        workflowStartedAt: wfStart,
+        workflowDuration: wfDuration,
         workflowComplete,
         ...(clampedStall ? { clampedStall: true } : {}),
       } satisfies ResponseEvent);
@@ -3771,11 +3957,18 @@ export default definePlugin({
         }
         const inFlight = hasInFlightFor(id);
         const row = findConversationRow(id);
+        const rowSpinning = rowShowsGeneratingActivity(row, id);
+        const relayState = readRelayConversationState(row, id);
+        const wfKey = unsettledKeyOf(id);
+        const wf = subagentWorkflowByConv.get(wfKey);
+        if (wf?.awaitingSynthesis && wf.awayTurnNotified && (inFlight || rowSpinning)) {
+          wf.awaySawSecondWave = true;
+        }
         const decision = evaluateAwayCompletion({
           entry: a,
           now,
           inFlight,
-          rowHasNativeSpinner: rowShowsGeneratingActivity(row, id),
+          rowHasNativeSpinner: rowSpinning,
           lastAnyData,
           lastAnyStart,
           confirmMs: CONFIRM_MS,
@@ -3784,9 +3977,45 @@ export default definePlugin({
           giveUpMs: GIVE_UP_MS,
         });
         if (decision === "wait") continue;
+        if (
+          decision === "complete" &&
+          wf?.awaitingSynthesis &&
+          relayState !== "failed"
+        ) {
+          const startedAtPeek = startedAtByConv.get(id);
+          const turnDurPeek = startedAtPeek ? Math.max(0, now - startedAtPeek) : undefined;
+          if (!wf.awayTurnNotified) {
+            wf.awayTurnNotified = true;
+            wf.awayFirstQuietAt = now;
+            ctx.emit("gemini:reply-turn-end", {
+              conversationId: id,
+              title: rowTitle(id) ?? a.title,
+              hidden: document.hidden,
+              startedAt: startedAtPeek,
+              duration: turnDurPeek,
+              turnStartedAt: startedAtPeek,
+              turnDuration: turnDurPeek,
+              workflowStartedAt: workflowStartedAtByConv.get(wfKey) ?? startedAtPeek,
+              workflowDuration: turnDurPeek,
+              workflowComplete: false,
+              away: true,
+            } as ResponseEvent & { away?: boolean });
+            a.leftAt = now;
+            a.endedAt = 0;
+            a.spinnerClearedAt = 0;
+            a.sawNativeSpinner = false;
+            continue;
+          }
+          if (!wf.awaySawSecondWave && now - (wf.awayFirstQuietAt ?? now) < 35_000) {
+            continue;
+          }
+          wf.awaitingSynthesis = false;
+          wf.holdReleasedEmitted = true;
+        }
         away.delete(id);
-        const startedAt = startedAtByConv.get(id);
+        const startedAt = workflowStartedAtByConv.get(wfKey) ?? startedAtByConv.get(id);
         startedAtByConv.delete(id);
+        workflowStartedAtByConv.delete(wfKey);
         if (decision === "drop") {
           ctx.emit("gemini:response-lost", {
             conversationId: id,
@@ -3803,13 +4032,17 @@ export default definePlugin({
               : startedAt && a.lastData > startedAt && now - a.lastData >= 45_000 && document.hidden
                 ? a.lastData
                 : now;
+        const awayDur = startedAt ? Math.max(0, effectiveAwayEnd - startedAt) : undefined;
         ctx.emit("gemini:response-elsewhere", {
           conversationId: id,
           title: rowTitle(id) ?? a.title,
           hidden: document.hidden,
-          error: readRelayConversationState(row, id) === "failed",
+          error: relayState === "failed",
           startedAt,
-          duration: startedAt ? Math.max(0, effectiveAwayEnd - startedAt) : undefined,
+          duration: awayDur,
+          workflowStartedAt: startedAt,
+          workflowDuration: awayDur,
+          workflowComplete: true,
         } satisfies ResponseEvent);
       }
     };
@@ -3818,13 +4051,14 @@ export default definePlugin({
     trackLeftRunningFn = (leftId: string) => {
       if ([...away.keys()].some((k) => sameConversationId(k, leftId))) return;
       const lr = findConversationRow(leftId), rs = readRelayConversationState(lr, leftId), sp = rs === "running" || rowShowsNativeSpinner(lr);
+      const hadWfSubagents = Boolean(subagentWorkflowByConv.get(unsettledKeyOf(leftId))?.awaitingSynthesis);
       const justSent = Date.now() - sentAt < 6000 && (lastSentConvId === "__new_chat__" || sameConversationId(lastSentConvId, leftId));
-      if (!sp && !(justSent && rs === null)) return;
+      if (!sp && !hadWfSubagents && !(justSent && rs === null)) return;
       const t = rowTitle(leftId) ?? "Chat";
       const st = startedAtByConv.get(leftId) || (Date.now() - sentAt < 8000 ? sentAt : Date.now());
       startedAtByConv.set(leftId, st);
       ctx.emit("gemini:response-left", { conversationId: leftId, title: t, hidden: document.hidden, startedAt: st } satisfies ResponseEvent);
-      away.set(leftId, { title: t, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: sp, spinnerClearedAt: 0, hadSubagents: false });
+      away.set(leftId, { title: t, leftAt: Date.now(), lastData: 0, endedAt: 0, sawNativeSpinner: sp, spinnerClearedAt: 0, hadSubagents: hadWfSubagents });
     };
     ctx.setInterval(checkAway, 500);
     const rowTitle = (id: string) =>
@@ -3842,6 +4076,13 @@ export default definePlugin({
       }
       lastUnsettledFinishByConv.delete(unsettledKeyOf(activeCid));
       subagentWorkflowByConv.delete(unsettledKeyOf(activeCid));
+      workflowStartedAtByConv.delete(unsettledKeyOf(activeCid));
+      if (replyEndTimer !== undefined) {
+        clearTimeout(replyEndTimer);
+        replyEndTimer = undefined;
+      }
+      replyTurnStartedAt = 0;
+      lastReplyTurnRespEl = null;
       sawSubagentsInTurn = false;
       subagentLaunchResp = null;
       subagentCompletedSeenAt = 0;
@@ -4559,6 +4800,7 @@ export default definePlugin({
       },
       isGenerating: () => generating || endTimer !== undefined,
       isCurrentTurnGenerating: () => isGeneratingState().rawActive,
+      isReplyStreaming: () => isGeneratingState().replyStreaming,
       isAwaitingSubagentSynthesis: () => isAwaitingSubagentSynthesis(),
       hasUserPromptContent,
       messages,
@@ -4635,6 +4877,7 @@ export type GeminiApi = {
   send(): boolean;
   isGenerating(): boolean;
   isCurrentTurnGenerating?(): boolean;
+  isReplyStreaming?(): boolean;
   isAwaitingSubagentSynthesis?(): boolean;
   hasUserPromptContent(userEl: HTMLElement): boolean;
   messages(opts?: { includeSynthetic?: boolean }): Message[];

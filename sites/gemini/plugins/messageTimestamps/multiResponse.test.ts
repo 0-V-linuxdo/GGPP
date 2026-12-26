@@ -1048,4 +1048,257 @@ console.log(JSON.stringify({
     expect(out.resumedDur).toBeNull();
     expect(out.savedEndKeys).not.toContain("r_aaaa111122223333");
   });
+
+  test("v0.2.256: aligns Reply 1 (16:33 - 16:34) and 22m-delayed subagent Reply 2 (16:57 - 16:57) without inheriting Reply 1 logical-turn fiber timestamp", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.MT_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: () => ["M0 0"] }),
+}));
+
+const baseDay = new Date(2026, 11, 26, 16, 33, 0, 0).getTime(); // 16:33:00 local
+let now = baseDay;
+Date.now = () => now;
+
+function makeEl(tag, id = "") {
+  const attrs = {};
+  if (id) attrs.id = id;
+  const el = {
+    tagName: tag.toUpperCase(),
+    id,
+    className: "",
+    dataset: {},
+    style: { setProperty() {}, removeProperty() {} },
+    textContent: "",
+    parentNode: null,
+    get parentElement() { return el.parentNode; },
+    children: [],
+    isConnected: true,
+    setAttribute(k, v) {
+      attrs[k] = String(v);
+      if (k === "data-ggpp-ts") el.dataset.ggppTs = String(v);
+    },
+    getAttribute(k) {
+      if (k === "data-ggpp-ts") return el.dataset.ggppTs ?? null;
+      return attrs[k] ?? null;
+    },
+    hasAttribute(k) {
+      if (k === "data-ggpp-ts") return el.dataset.ggppTs !== undefined;
+      return k in attrs;
+    },
+    removeAttribute(k) {
+      delete attrs[k];
+      if (k === "data-ggpp-ts") delete el.dataset.ggppTs;
+    },
+    matches(sel) {
+      return sel.split(",").some((s) => {
+        const t = s.trim();
+        if (t === "user-query") return el.tagName === "USER-QUERY";
+        if (t === "model-response") return el.tagName === "MODEL-RESPONSE";
+        if (t === ".conversation-container") return el.className === "conversation-container";
+        return false;
+      });
+    },
+    closest(sel) {
+      for (let cur = el; cur; cur = cur.parentNode) {
+        if (cur.matches?.(sel)) return cur;
+      }
+      return null;
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        el.children.push(n);
+        n.parentNode = el;
+      }
+    },
+    contains(target) {
+      for (let cur = target; cur; cur = cur.parentNode) {
+        if (cur === el) return true;
+      }
+      return false;
+    },
+    cloneNode() {
+      const c = makeEl(el.tagName, el.id);
+      c.textContent = el.textContent;
+      return c;
+    },
+    getBoundingClientRect() { return { left: 100, right: 600, top: 0, bottom: 40, width: 500, height: 40 }; },
+    querySelector() { return null; },
+    querySelectorAll(sel) {
+      if (sel === "model-response") return el.children.filter((c) => c.tagName === "MODEL-RESPONSE");
+      return [];
+    },
+  };
+  return el;
+}
+
+globalThis.document = {
+  hidden: false,
+  documentElement: { lang: "en-US" },
+  addEventListener() {},
+  querySelectorAll() { return []; },
+};
+globalThis.window = {
+  addEventListener() {},
+  getComputedStyle: () => ({ paddingLeft: "0px", paddingRight: "0px", display: "block", visibility: "visible", opacity: "1" }),
+};
+
+let generating = false;
+const listeners = new Map();
+const watchers = new Map();
+const allEls = [];
+
+const gemini = {
+  SEL: {
+    userQuery: "user-query",
+    modelResponse: "model-response",
+    conversationTurn: ".conversation-container",
+    responseActions: "message-actions",
+    error: ".error-message",
+    sendButton: ".send",
+    conversationRow: ".row",
+    conversationLink: "a",
+  },
+  route: () => ({ conversationId: "c_arc_ts_align", href: "https://gemini.google.com/app/c_arc_ts_align", path: "/app/c_arc_ts_align", isHome: false }),
+  isGenerating: () => generating,
+  hasUserPromptContent: (u) => Boolean(u.textContent),
+  responseId: (m) => m.getAttribute("data-response-id"),
+  messageText: (el) => el.textContent || "",
+  messages: () => allEls.map((el, index) => ({ role: el.tagName === "USER-QUERY" ? "user" : "model", el, index, text: el.textContent })),
+  qa: (sel) => {
+    if (sel === "user-query") return allEls.filter((e) => e.tagName === "USER-QUERY");
+    if (sel === "model-response") return allEls.filter((e) => e.tagName === "MODEL-RESPONSE");
+    return [];
+  },
+  q: () => null,
+  scroller: () => null,
+  editor: () => null,
+  watch(sel, fn) { watchers.set(sel, fn); return () => {}; },
+};
+
+const mod = await import(pathToFileURL(target).href);
+const plugin = mod.default;
+await plugin.start({
+  settings: { showDate: false, use24h: true, hideOwnMessages: false },
+  signal: { aborted: false },
+  use: () => gemini,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  emit() {},
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  setInterval: () => 0,
+  cleanup() {},
+  data: { async get(_k, fb) { return fb; }, async set() {} },
+});
+
+// Advance past 2500ms route-load grace
+now += 5_000;
+const tSend = new Date(2026, 11, 26, 16, 33, 0, 0).getTime();
+now = tSend;
+
+const turnWrap = makeEl("div");
+turnWrap.className = "conversation-container";
+turnWrap.id = "c_turn_shared_arc";
+
+const user1 = makeEl("user-query", "u_arc_1");
+user1.textContent = "Inspect Arc theme colors";
+turnWrap.append(user1);
+allEls.push(user1);
+listeners.get("gemini:send")();
+watchers.get("user-query")?.(user1);
+
+// Reply 1 mounts at 16:33:01 and settles at 16:34:18 (77s) via gemini:reply-turn-end while subagents keep running
+now = tSend + 1_000;
+generating = true;
+const model1 = makeEl("model-response");
+model1.setAttribute("data-response-id", "r_shared_arc_0001");
+model1.textContent = "Investigated Arc app color settings";
+// Attach Neon Island logical-turn fiber timestamp = 16:34:00
+const turn1FiberTs = new Date(2026, 11, 26, 16, 34, 0, 0).getTime();
+model1.__reactFiber$1 = { memoizedProps: { value: { timestampMs: turn1FiberTs } }, return: null };
+turnWrap.append(model1);
+allEls.push(model1);
+listeners.get("gemini:response-start")({ conversationId: "c_arc_ts_align", startedAt: now, turnStartedAt: now, workflowStartedAt: now });
+watchers.get("model-response")?.(model1);
+
+now = tSend + 78_000; // 16:34:18
+model1.setAttribute("data-turn-status", "settled");
+listeners.get("gemini:reply-turn-end")({
+  conversationId: "c_arc_ts_align",
+  startedAt: tSend + 1_000,
+  duration: 77_000,
+  turnStartedAt: tSend + 1_000,
+  turnDuration: 77_000,
+  workflowStartedAt: tSend + 1_000,
+  workflowComplete: false,
+});
+const m1AfterReplyEnd = model1.dataset.ggppTs;
+const m1DurAfterReplyEnd = Number(model1.dataset.ggppDurationMs);
+
+// 22m 42s later (16:57:00), Reply 2 mounts with the SAME parent turn fiber timestampMs (16:34:00!) and finishes in 8s (16:57:08)
+const t2Start = new Date(2026, 11, 26, 16, 57, 0, 0).getTime();
+now = t2Start;
+const model2 = makeEl("model-response");
+model2.setAttribute("data-response-id", "r_shared_arc_0001");
+model2.textContent = "Gemini encountered a delay processing the request.";
+model2.__reactFiber$2 = { memoizedProps: { value: { timestampMs: turn1FiberTs } }, return: null };
+turnWrap.append(model2);
+allEls.push(model2);
+listeners.get("gemini:reply-turn-start")({
+  conversationId: "c_arc_ts_align",
+  startedAt: t2Start,
+  turnStartedAt: t2Start,
+  workflowStartedAt: tSend + 1_000,
+});
+watchers.get("model-response")?.(model2);
+
+now = t2Start + 8_000; // 16:57:08
+generating = false;
+model2.setAttribute("data-turn-status", "settled");
+listeners.get("gemini:response-end")({
+  conversationId: "c_arc_ts_align",
+  startedAt: tSend + 1_000,
+  duration: now - (tSend + 1_000),
+  turnStartedAt: t2Start,
+  turnDuration: 8_000,
+  workflowStartedAt: tSend + 1_000,
+  workflowDuration: now - (tSend + 1_000),
+  workflowComplete: true,
+});
+
+console.log(JSON.stringify({
+  m1AfterReplyEnd,
+  m1DurAfterReplyEnd,
+  m1Final: model1.dataset.ggppTs,
+  m2Final: model2.dataset.ggppTs,
+  m2DurFinal: Number(model2.dataset.ggppDurationMs),
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.m1AfterReplyEnd).toBe("16:33 - 16:34");
+    expect(out.m1DurAfterReplyEnd).toBe(77_000);
+    expect(out.m1Final).toBe("16:33 - 16:34");
+    expect(out.m2Final).toBe("16:57 - 16:57");
+    expect(out.m2DurFinal).toBe(8_000);
+  });
 });

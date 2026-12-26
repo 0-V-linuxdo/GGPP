@@ -1326,14 +1326,36 @@ export default definePlugin({
       if (el.matches(gemini.SEL.modelResponse)) {
         const inTurnModels = turnEl ? [...turnEl.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse)] : [];
         const inTurnIdx = Math.max(0, inTurnModels.indexOf(el));
-        const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
+        let logicalModelIdx = inTurnIdx;
+        let logicalModelCount = inTurnModels.length;
+        if (msgs && msgs.length > 1) {
+          const elMsgIdx = indexOfMsg(el, msgs);
+          if (elMsgIdx >= 0) {
+            const ownerU = pairedUserQuery(el, msgs);
+            const ownerUIdx = ownerU ? indexOfMsg(ownerU, msgs) : -1;
+            const logicalModels: HTMLElement[] = [];
+            for (let mi = ownerUIdx + 1; mi < msgs.length; mi++) {
+              if (msgs[mi]?.role === "user" && hasUserPromptContent(msgs[mi].el)) break;
+              if (msgs[mi]?.role === "model") logicalModels.push(msgs[mi].el);
+            }
+            if (logicalModels.length > logicalModelCount) {
+              logicalModelCount = logicalModels.length;
+              const lIdx = logicalModels.indexOf(el);
+              if (lIdx >= 0) logicalModelIdx = lIdx;
+            }
+          }
+        }
+        const suffix = logicalModelIdx > 0 ? `#${logicalModelIdx}` : "";
 
         const respId = extractResponseId(el);
         const respHex = normalizeTurnOrResponseHex(respId);
         const sharedRespId =
           !!respId &&
-          inTurnModels.length > 1 &&
+          logicalModelCount > 1 &&
           (inTurnModels.some((other) => other !== el && extractResponseId(other) === respId) ||
+            (logicalModelIdx > 0 &&
+              !!msgs &&
+              msgs.some((m) => m.role === "model" && m.el !== el && extractResponseId(m.el) === respId)) ||
             (!!turn && (respId === turn || (!!respHex && !!turnHex && respHex === turnHex))));
         const respSuffix = sharedRespId ? suffix : "";
         if (respId) {
@@ -1347,8 +1369,8 @@ export default definePlugin({
           pushUnique(stableKeys, `${turn}:m${suffix}`);
           if (turnHex) {
             pushUnique(stableKeys, `${turnHex}:m${suffix}`);
-            if (inTurnIdx === 0) pushUnique(stableKeys, `r_${turnHex}`);
-            else pushUnique(stableKeys, `r_${turnHex}#${inTurnIdx}`);
+            if (logicalModelIdx === 0) pushUnique(stableKeys, `r_${turnHex}`);
+            else pushUnique(stableKeys, `r_${turnHex}#${logicalModelIdx}`);
           }
         }
         if (stableKeys.length) {
@@ -1532,6 +1554,8 @@ export default definePlugin({
     const fmtRange = (start: number, end: number | undefined, inProgress: boolean) =>
       formatMessageTimestampRange(start, end, { showDate: !!ctx.settings.showDate, inProgress });
 
+    const settledByReplyTurnEnd = new WeakSet<HTMLElement>();
+
     const isModelInProgress = (el: HTMLElement, msgs: ReturnType<GeminiApi["messages"]>): boolean => {
       const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
       const elIdx = indexOfMsg(el, msgs);
@@ -1539,9 +1563,11 @@ export default definePlugin({
       for (let i = elIdx + 1; i < msgs.length; i++) {
         if (msgs[i].role === "model") return false;
       }
-      if (gemini.isGenerating()) return true;
       const turnStatus = (el.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
-      return turnStatus === "pending" || turnStatus === "streaming";
+      if (turnStatus === "pending" || turnStatus === "streaming") return true;
+      if (settledByReplyTurnEnd.has(el)) return false;
+      if (typeof gemini.isReplyStreaming === "function") return gemini.isReplyStreaming();
+      return gemini.isGenerating();
     };
 
     const purgePrematureEndForElement = (
@@ -1863,7 +1889,22 @@ export default definePlugin({
         }
       }
       if (!t) {
-        t = extractIslandFiberTurnTimestamp(el);
+        let allowFiberTurnTs = isUser;
+        if (!allowFiberTurnTs) {
+          allowFiberTurnTs = true;
+          if (idx > 0) {
+            for (let fi = idx - 1; fi >= 0; fi--) {
+              if (msgs[fi]?.role === "user" && hasUserPromptContent(msgs[fi].el)) break;
+              if (msgs[fi]?.role === "model") {
+                allowFiberTurnTs = false;
+                break;
+              }
+            }
+          }
+        }
+        if (allowFiberTurnTs) {
+          t = extractIslandFiberTurnTimestamp(el);
+        }
       }
       if (!t || (ctx.settings.hideOwnMessages && isUser)) {
         if (el.hasAttribute("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
@@ -2094,6 +2135,20 @@ export default definePlugin({
 
       if (validInM !== undefined) {
         const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
+        let lastModelIdx = -1;
+        let latestEarlierSettledEnd = 0;
+        for (let i = modelStartIdx; i < msgs.length; i++) {
+          if (msgs[i].role === "model") lastModelIdx = i;
+        }
+        for (let i = modelStartIdx; i < lastModelIdx; i++) {
+          if (msgs[i].role !== "model") continue;
+          const earlierEl = msgs[i].el;
+          if (hasExistingEndStamp(earlierEl, msgs)) {
+            const earlierStart = pendingStamps.get(earlierEl) ?? verifiedStampOf(earlierEl, msgs) ?? 0;
+            const earlierDur = Number(earlierEl.dataset?.ggppDurationMs) || 0;
+            latestEarlierSettledEnd = Math.max(latestEarlierSettledEnd, earlierStart + Math.max(0, earlierDur));
+          }
+        }
         let stampedAnyModel = false;
         let hasModelInTurn = false;
         for (let i = modelStartIdx; i < msgs.length; i++) {
@@ -2101,7 +2156,9 @@ export default definePlugin({
           hasModelInTurn = true;
           const mEl = msgs[i].el;
           if (!hasValidStamp(mEl, msgs)) {
-            if (prevTurnT === undefined || validInM >= prevTurnT - 5_000) {
+            const blockedByEarlierSettled =
+              i > modelStartIdx && latestEarlierSettledEnd > 0 && validInM <= latestEarlierSettledEnd + 2_000;
+            if (i === lastModelIdx && !blockedByEarlierSettled && (prevTurnT === undefined || validInM >= prevTurnT - 5_000)) {
               stamp(mEl, validInM);
               stampedAnyModel = true;
             }
@@ -2474,9 +2531,11 @@ export default definePlugin({
       const bKey = convBucket(cid);
       let effectiveResumed = Boolean(e?.resumed);
       let start =
-        effectiveResumed && typeof e?.startedAt === "number" && e.startedAt > 0
-          ? e.startedAt
-          : now;
+        typeof e?.turnStartedAt === "number" && e.turnStartedAt > 0 && (!effectiveResumed || e.turnStartedAt >= (e.startedAt ?? 0))
+          ? e.turnStartedAt
+          : effectiveResumed && typeof e?.startedAt === "number" && e.startedAt > 0
+            ? e.startedAt
+            : now;
       const msgs = rawMessages();
       const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
       let tailModelEl: HTMLElement | undefined;
@@ -2489,6 +2548,7 @@ export default definePlugin({
       if (!effectiveResumed && tailModelEl && !validSentAt(now, 8_000) && !hasRecentSendActivity(now, 30_000)) {
         const tailStatus = (tailModelEl.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
         const tailFinalized =
+          hasExistingEndStamp(tailModelEl, msgs) ||
           tailStatus === "settled" ||
           tailStatus === "failed" ||
           tailStatus === "cancelled" ||
@@ -2523,6 +2583,7 @@ export default definePlugin({
               gemini.SEL.conversationTurn,
             ));
         if (!tailFinalized) {
+          settledByReplyTurnEnd.delete(tailModelEl);
           purgePrematureEndForElement(tailModelEl, msgs);
         }
       }
@@ -2564,13 +2625,17 @@ export default definePlugin({
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       cancelPendingApplyEnd();
       const wallEndAt = Date.now();
+      const effectiveEvDur =
+        typeof e.turnDuration === "number" && e.turnDuration > 0 ? e.turnDuration : e.duration;
+      const effectiveEvStart =
+        typeof e.turnStartedAt === "number" && e.turnStartedAt > 0 ? e.turnStartedAt : e.startedAt;
       const endAt =
         e.clampedStall &&
-        typeof e.startedAt === "number" &&
-        e.startedAt > 0 &&
-        typeof e.duration === "number" &&
-        e.duration > 0
-          ? Math.min(wallEndAt, e.startedAt + e.duration)
+        typeof effectiveEvStart === "number" &&
+        effectiveEvStart > 0 &&
+        typeof effectiveEvDur === "number" &&
+        effectiveEvDur > 0
+          ? Math.min(wallEndAt, effectiveEvStart + effectiveEvDur)
           : wallEndAt;
       const targetCid = e.conversationId ?? gemini.route().conversationId;
       const bKey = convBucket(targetCid);
@@ -2579,7 +2644,12 @@ export default definePlugin({
         rawSavedStart !== undefined && endAt >= rawSavedStart - 5_000 && endAt - rawSavedStart <= INFLIGHT_MAX_AGE_MS
           ? rawSavedStart
           : undefined;
-      const start = replyStart || savedStart || (typeof e.startedAt === "number" && e.startedAt > 0 ? e.startedAt : endAt - (e.duration ?? 0));
+      const start =
+        replyStart ||
+        savedStart ||
+        (typeof effectiveEvStart === "number" && effectiveEvStart > 0
+          ? effectiveEvStart
+          : endAt - (effectiveEvDur ?? 0));
       const rawInflightUser = stamps[inflightUserKey(bKey)];
       const validInflightUser =
         rawInflightUser !== undefined && start >= rawInflightUser - 5_000 && start - rawInflightUser <= INFLIGHT_MAX_AGE_MS
@@ -2621,8 +2691,8 @@ export default definePlugin({
           }
           const subStartFallback =
             i > firstModelIdx
-              ? typeof e.duration === "number" && e.duration > 0
-                ? Math.max(0, endAt - e.duration)
+              ? typeof effectiveEvDur === "number" && effectiveEvDur > 0
+                ? Math.max(0, endAt - effectiveEvDur)
                 : endAt
               : start + stepOffset;
           if (!hasValidStamp(modelEl, msgs)) {
@@ -2649,6 +2719,51 @@ export default definePlugin({
         pendingApplyEndTimer = undefined;
         applyEnd();
       }, 300);
+    });
+    ctx.on("gemini:reply-turn-start", (e?: ResponseEvent) => {
+      const now = Date.now();
+      const cid = e?.conversationId ?? gemini.route().conversationId;
+      const bKey = convBucket(cid);
+      const tStart =
+        typeof e?.turnStartedAt === "number" && e.turnStartedAt > 0
+          ? e.turnStartedAt
+          : typeof e?.startedAt === "number" && e.startedAt > 0
+            ? e.startedAt
+            : now;
+      replyStart = tStart;
+      clearInflightModelEnd(bKey);
+      setInflight(bKey, undefined, tStart);
+      scheduleRelabel();
+    });
+    ctx.on("gemini:reply-turn-end", (e: ResponseEvent) => {
+      if (e.workflowComplete !== false) return;
+      const targetCid = e.conversationId ?? gemini.route().conversationId;
+      const currentCid = gemini.route().conversationId;
+      if (targetCid && currentCid && !sameConversationId(targetCid, currentCid)) return;
+      const endAt = Date.now();
+      const dur = typeof e.turnDuration === "number" && e.turnDuration > 0 ? e.turnDuration : (e.duration ?? 0);
+      const tStart =
+        (typeof e.turnStartedAt === "number" && e.turnStartedAt > 0 ? e.turnStartedAt : undefined) ??
+        (replyStart > 0 ? replyStart : undefined) ??
+        (dur > 0 ? Math.max(0, endAt - dur) : endAt);
+      const msgs = rawMessages();
+      const lastUserIdx = msgs.findLastIndex((m) => m.role === "user" && hasUserPromptContent(m.el));
+      const modelStartIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : Math.max(0, msgs.findLastIndex((m) => m.role === "model"));
+      for (let i = msgs.length - 1; i >= modelStartIdx; i--) {
+        if (msgs[i]?.role !== "model") continue;
+        const modelEl = msgs[i].el;
+        settledByReplyTurnEnd.add(modelEl);
+        seenGeneratingModels.delete(modelEl);
+        if (!hasValidStamp(modelEl, msgs)) {
+          stamp(modelEl, tStart);
+        }
+        const modelStart = pendingStamps.get(modelEl) ?? verifiedStampOf(modelEl, msgs) ?? tStart;
+        stampEnd(modelEl, Math.max(modelStart, endAt));
+        break;
+      }
+      replyStart = 0;
+      clearInflightModel(convBucket(targetCid));
+      scheduleRelabel();
     });
 
     const MOUNT_RETRY_DELAYS = [150, 300, 600, 1200];

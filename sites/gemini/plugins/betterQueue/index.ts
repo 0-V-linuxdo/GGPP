@@ -224,7 +224,8 @@ export default definePlugin({
     sendCountdownOnReplyEnd: {
       type: "boolean",
       label: "Send countdown when reply finishes",
-      description: "Send a countdown-scheduled message immediately if the current reply finishes early.",
+      description:
+        "Send a countdown-scheduled message immediately if the active reply or full subagent workflow (per Send timing) finishes early.",
       default: true,
     },
   },
@@ -1386,7 +1387,9 @@ export default definePlugin({
           "div",
           { style: { fontSize: "13px", color: "var(--ggpp-fg-2)" } },
           ctx.settings.sendCountdownOnReplyEnd !== false
-            ? "Send when the countdown reaches zero (or immediately if the current reply finishes):"
+            ? waitMode() === "full"
+              ? "Send when the countdown reaches zero (or immediately upon full completion incl. subagent synthesis):"
+              : "Send when the countdown reaches zero (or immediately if the current reply finishes):"
             : "Send when the countdown reaches zero:",
         ),
         presetsRow,
@@ -1640,7 +1643,9 @@ export default definePlugin({
             : holdingSynthesis
               ? modeCopy.holdingSynthesisState
               : busy
-                ? "Sends when this reply finishes"
+                ? mode === "full"
+                  ? "Sends upon full completion"
+                  : "Sends when this reply finishes"
                 : hasImmediate
                   ? "Waiting"
                   : "Countdown scheduled";
