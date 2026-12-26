@@ -313,7 +313,7 @@ export default definePlugin({
   tags: ["Notifications"],
   icon: I.favicon,
   enabledByDefault: true,
-  updated: "2026-11-28",
+  updated: "2026-12-26",
   dependencies: ["gemini"],
   liveSettings: true,
   settings: {
@@ -330,6 +330,17 @@ export default definePlugin({
         { value: "original", label: "Emoji only" },
       ],
     },
+    waitMode: {
+      type: "select",
+      label: "Completion timing",
+      description:
+        "Full finish keeps the spinning tab icon across subagents and post-subagent synthesis; This reply marks completion right after each reply.",
+      default: "full",
+      options: [
+        { value: "full", label: "Full finish (wait for subagents & final synthesis)" },
+        { value: "turn", label: "This reply (update right after current reply)" },
+      ],
+    },
   },
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
@@ -339,6 +350,25 @@ export default definePlugin({
     let justFinished = false;
     let lastError = false;
     let interrupted = false;
+    let workflowHold = false;
+    let workflowHoldSince = 0;
+    const getWaitMode = (): "full" | "turn" => (ctx.settings?.waitMode === "turn" ? "turn" : "full");
+    const isBusyForMode = (): boolean => {
+      if (getWaitMode() === "turn") {
+        return typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
+      }
+      if (
+        workflowHold &&
+        !gemini.isGenerating() &&
+        !gemini.isAwaitingSubagentSynthesis?.() &&
+        workflowHoldSince > 0 &&
+        Date.now() - workflowHoldSince > 185_000
+      ) {
+        workflowHold = false;
+        workflowHoldSince = 0;
+      }
+      return gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()) || workflowHold;
+    };
     let current: FaviconState | null = null;
     let lastStyle: string | null = null;
     let angle = 0;
@@ -368,7 +398,7 @@ export default definePlugin({
 
     function compute(): FaviconState {
       const next = computeFaviconState({
-        generating: gemini.isGenerating(),
+        generating: isBusyForMode(),
         draft: cachedHasDraft && typedSinceSwitch,
         hasDraft: cachedHasDraft,
         interrupted,
@@ -464,14 +494,60 @@ export default definePlugin({
       cachedHasDraft = readHasDraft();
       update();
     });
+    ctx.on("gemini:response-start", (e?: ResponseEvent) => {
+      const routeConvId = gemini.route().conversationId;
+      if (e?.conversationId && e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
+      lastError = false;
+      interrupted = false;
+      justFinished = false;
+      cachedHasDraft = readHasDraft();
+      update();
+    });
+    ctx.on("gemini:reply-turn-start", (e?: ResponseEvent) => {
+      const routeConvId = gemini.route().conversationId;
+      if (e?.conversationId && e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
+      lastError = false;
+      interrupted = false;
+      justFinished = false;
+      cachedHasDraft = readHasDraft();
+      update();
+    });
+    ctx.on("gemini:reply-turn-end", (e?: ResponseEvent) => {
+      if (getWaitMode() !== "turn") return;
+      const routeConvId = gemini.route().conversationId;
+      if (e?.conversationId && e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
+      if (isBusyForMode()) return;
+      workflowHold = false;
+      workflowHoldSince = 0;
+      cachedHasDraft = readHasDraft();
+      lastError = !!e?.error;
+      interrupted = !!e?.interrupted;
+      justFinished = !e?.error && !e?.interrupted;
+      apply(compute(), true);
+    });
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       const routeConvId = gemini.route().conversationId;
       if (e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
       cachedHasDraft = readHasDraft();
-      if (gemini.isGenerating() || (!e.error && !e.interrupted && (e.workflowComplete === false || Boolean(gemini.isAwaitingSubagentSynthesis?.())))) {
+      if (getWaitMode() === "full") {
+        const holdSynthesis =
+          !e.error &&
+          !e.interrupted &&
+          (e.workflowComplete === false || Boolean(gemini.isAwaitingSubagentSynthesis?.()));
+        if (gemini.isGenerating() || holdSynthesis) {
+          if (holdSynthesis) {
+            workflowHold = true;
+            if (!workflowHoldSince) workflowHoldSince = Date.now();
+          }
+          apply(compute());
+          return;
+        }
+      } else if (isBusyForMode()) {
         apply(compute());
         return;
       }
+      workflowHold = false;
+      workflowHoldSince = 0;
       lastError = !!e.error;
       interrupted = !!e.interrupted;
       justFinished = !e.error && !e.interrupted;
@@ -480,23 +556,41 @@ export default definePlugin({
     ctx.on("gemini:workflow-complete", (e?: ResponseEvent) => {
       const routeConvId = gemini.route().conversationId;
       if (e?.conversationId && e.conversationId !== routeConvId && !sameConversationId(e.conversationId, routeConvId)) return;
-      if (gemini.isGenerating()) return;
+      workflowHold = false;
+      workflowHoldSince = 0;
+      if (isBusyForMode()) return;
+      if (getWaitMode() === "turn") {
+        apply(compute());
+        return;
+      }
       cachedHasDraft = readHasDraft();
       lastError = false;
       interrupted = false;
       justFinished = true;
       apply(compute(), true);
     });
-    ctx.on("settings:chatStateFavicons", () => apply(compute(), true));
+    ctx.on("settings:chatStateFavicons", () => {
+      if (getWaitMode() === "turn") {
+        const wasHolding = workflowHold || Boolean(gemini.isAwaitingSubagentSynthesis?.());
+        workflowHold = false;
+        workflowHoldSince = 0;
+        if (wasHolding && !isBusyForMode() && !lastError && !interrupted) {
+          justFinished = true;
+        }
+      }
+      apply(compute(), true);
+    });
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
       if (id === conversation || sameConversationId(id, conversation)) return;
-      if (conversation === null && id !== null && gemini.isGenerating()) {
+      if (conversation === null && id !== null && isBusyForMode()) {
         conversation = id;
         update();
         return;
       }
       conversation = id;
+      workflowHold = false;
+      workflowHoldSince = 0;
       typedSinceSwitch = false;
       cachedHasDraft = readHasDraft();
       justFinished = false;
@@ -506,6 +600,8 @@ export default definePlugin({
       update();
     });
     ctx.on("gemini:new-chat", () => {
+      workflowHold = false;
+      workflowHoldSince = 0;
       typedSinceSwitch = false;
       cachedHasDraft = readHasDraft();
       justFinished = false;
@@ -565,7 +661,7 @@ export default definePlugin({
     }
     ctx.cleanup(() => mo.disconnect());
     ctx.setInterval(() => {
-      if (document.hidden && current !== "rotate" && !gemini.isGenerating()) return;
+      if (document.hidden && current !== "rotate" && !isBusyForMode()) return;
       const state = compute();
       if (state === "rotate") {
         if (!(typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)) {

@@ -1676,4 +1676,243 @@ console.log(JSON.stringify({
     ]);
     expect(out.btnAAfterNativeRemountExists).toBe(false);
   });
+
+  test("waitMode aligns sidebar row badges and getResolvedStatus across subagent synthesis pauses (full default vs turn)", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { resolve, dirname } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.CHAT_LIST_STATUS_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin: (p) => p,
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+function makeEl(tag, opts = {}) {
+  const attrs = {};
+  const el = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    className: opts.className ?? "",
+    textContent: "",
+    children: [],
+    dataset: {},
+    style: {},
+    parentElement: null,
+    classList: {
+      contains: (c) => String(el.className || "").split(/\\s+/).includes(c),
+    },
+    setAttribute(k, v) {
+      attrs[k] = String(v);
+      if (k === "class") el.className = String(v);
+    },
+    getAttribute(k) { return attrs[k] ?? null; },
+    hasAttribute(k) { return attrs[k] !== undefined; },
+    removeAttribute(k) { delete attrs[k]; },
+    append(...kids) {
+      for (const k of kids) {
+        if (k && typeof k === "object") {
+          k.parentElement = el;
+          if (!el.children.includes(k)) el.children.push(k);
+        }
+      }
+    },
+    insertBefore(node) {
+      el.append(node);
+      return node;
+    },
+    replaceChildren(...kids) {
+      for (const c of el.children) c.parentElement = null;
+      el.children.length = 0;
+      el.append(...kids);
+    },
+    remove() {
+      if (el.parentElement) {
+        const idx = el.parentElement.children.indexOf(el);
+        if (idx >= 0) el.parentElement.children.splice(idx, 1);
+        el.parentElement = null;
+      }
+    },
+    querySelector(sel) {
+      if (sel === ".ggpp-cls-icon") return el.children.find((c) => String(c.className || "").includes("ggpp-cls-icon")) ?? null;
+      return null;
+    },
+    querySelectorAll: () => [],
+    getBoundingClientRect: () => opts.box ?? { width: 16, height: 16, left: 240, right: 256, top: 12, bottom: 28 },
+  };
+  return el;
+}
+
+globalThis.getComputedStyle = () => ({
+  display: "block",
+  visibility: "visible",
+  opacity: "1",
+  borderRadius: "0px",
+  backgroundColor: "transparent",
+  color: "inherit",
+});
+
+let relayStateA = "CLIENT_CONVERSATION_STATE_IDLE";
+let relayStateB = "CLIENT_CONVERSATION_STATE_IDLE";
+const relayEnv = {
+  getStore: () => ({
+    getSource: () => ({
+      get: (id) => {
+        if (id === "conv_a") return { clientIsPending: false, conversationState: relayStateA };
+        if (id === "conv_b") return { clientIsPending: false, conversationState: relayStateB };
+        return null;
+      },
+    }),
+  }),
+};
+
+function makeRow(convId, relayKey) {
+  const host = makeEl("div", { className: "hovered-trailing-content", box: { width: 24, height: 24, left: 236, right: 260, top: 8, bottom: 32 } });
+  const attrs = { "data-conversation-id": convId };
+  return {
+    childElementCount: 2,
+    setAttribute(k, v) { attrs[k] = String(v); },
+    getAttribute(k) { return attrs[k] ?? null; },
+    hasAttribute(k) { return attrs[k] !== undefined; },
+    removeAttribute(k) { delete attrs[k]; },
+    getBoundingClientRect: () => ({ width: 260, height: 40, left: 0, right: 260, top: 0, bottom: 40 }),
+    querySelector(sel) {
+      if (sel.includes("a[href")) return { getAttribute: () => "/app/" + convId, href: "https://gemini.google.com/app/" + convId };
+      if (sel === ".ggpp-cls") return host.children.find((c) => String(c.className || "").includes("ggpp-cls")) ?? null;
+      if (sel === ".hovered-trailing-content") return host;
+      return null;
+    },
+    querySelectorAll: () => [],
+    __reactFiber$row: {
+      memoizedProps: { conversation: { __id: relayKey } },
+      return: { memoizedProps: { value: { environment: relayEnv } }, return: null },
+    },
+  };
+}
+
+const rowA = makeRow("aaaa111122223333", "conv_a");
+const rowB = makeRow("bbbb222233334444", "conv_b");
+
+let docHidden = false;
+globalThis.document = {
+  get hidden() { return docHidden; },
+  createElement: (tag) => makeEl(tag),
+  createTextNode: (t) => String(t),
+  addEventListener() {},
+  querySelectorAll: () => [],
+};
+
+let generating = false;
+let replyStreaming = false;
+const awaitingByConv = new Map();
+const listeners = new Map();
+let providedApi = null;
+const settings = { waitMode: "full" };
+
+const gemini = {
+  SEL: { conversationRow: ".row", conversationLink: "a[href*='/app/']", conversationTitle: ".title" },
+  route: () => ({ conversationId: "aaaa111122223333" }),
+  isGenerating: () => generating,
+  isReplyStreaming: () => replyStreaming,
+  isAwaitingSubagentSynthesis: (id) => Boolean(awaitingByConv.get(id ?? "aaaa111122223333")),
+  qa: (sel) => (sel === ".row" ? [rowA, rowB] : []),
+  watch: () => () => {},
+};
+const ctx = {
+  settings,
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  setInterval() { return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  provide(_id, api) { providedApi = api; },
+  emit() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+};
+
+const mod = await import(pathToFileURL(target).href);
+expectDefault: if (mod.default.settings?.waitMode?.default !== "full") throw new Error("waitMode default must be full");
+mod.default.start(ctx);
+
+// 1. Active chat in "full" mode: Turn 1a finishes (generating -> false), subagent synthesis hold is active
+generating = true;
+replyStreaming = true;
+awaitingByConv.set("aaaa111122223333", true);
+listeners.get("gemini:response-start")({ conversationId: "aaaa111122223333" });
+generating = false;
+replyStreaming = false;
+listeners.get("gemini:response-end")({ conversationId: "aaaa111122223333", workflowComplete: false });
+listeners.get("gemini:generating")(false);
+const activeMarkDuringHoldFull = rowA.querySelector(".ggpp-cls")?.dataset.s ?? null;
+const activeResolvedDuringHoldFull = providedApi.getResolvedStatus("aaaa111122223333");
+
+// 2. Background chat B in "full" mode: intermediate response-elsewhere with workflowComplete: false while Relay transitions to IDLE
+awaitingByConv.set("bbbb222233334444", true);
+listeners.get("gemini:response-elsewhere")({ conversationId: "bbbb222233334444", workflowComplete: false });
+relayStateB = "CLIENT_CONVERSATION_STATE_IDLE";
+listeners.get("gemini:generating")(false);
+const bgMarkDuringHoldFull = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+const bgResolvedDuringHoldFull = providedApi.getResolvedStatus("bbbb222233334444");
+
+// 3. Final workflow-complete releases both foreground (visible -> cleared/idle) and background (done)
+awaitingByConv.set("aaaa111122223333", false);
+awaitingByConv.set("bbbb222233334444", false);
+listeners.get("gemini:workflow-complete")({ conversationId: "aaaa111122223333", workflowComplete: true });
+listeners.get("gemini:workflow-complete")({ conversationId: "bbbb222233334444", workflowComplete: true });
+const activeMarkAfterWfComplete = rowA.querySelector(".ggpp-cls")?.dataset.s ?? null;
+const bgMarkAfterWfComplete = rowB.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// 4. Switch to "turn" mode: hidden active chat settles to "done" immediately on gemini:reply-turn-end even while subagents keep generating = true!
+settings.waitMode = "turn";
+listeners.get("settings:chatListStatus")();
+docHidden = true;
+generating = true;
+replyStreaming = true;
+awaitingByConv.set("aaaa111122223333", true);
+listeners.get("gemini:reply-turn-start")({ conversationId: "aaaa111122223333" });
+const activeMarkTurnStreaming = rowA.querySelector(".ggpp-cls")?.dataset.s ?? null;
+replyStreaming = false;
+listeners.get("gemini:reply-turn-end")({ conversationId: "aaaa111122223333", hidden: true });
+const activeMarkTurnAfterReplyEndHidden = rowA.querySelector(".ggpp-cls")?.dataset.s ?? null;
+const activeResolvedTurnAfterReplyEndHidden = providedApi.getResolvedStatus("aaaa111122223333");
+
+console.log(JSON.stringify({
+  activeMarkDuringHoldFull,
+  activeResolvedDuringHoldFull,
+  bgMarkDuringHoldFull,
+  bgResolvedDuringHoldFull,
+  activeMarkAfterWfComplete,
+  bgMarkAfterWfComplete,
+  activeMarkTurnStreaming,
+  activeMarkTurnAfterReplyEndHidden,
+  activeResolvedTurnAfterReplyEndHidden,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, CHAT_LIST_STATUS_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.activeMarkDuringHoldFull).toBe("live");
+    expect(out.activeResolvedDuringHoldFull).toBe("live");
+    expect(out.bgMarkDuringHoldFull).toBe("live");
+    expect(out.bgResolvedDuringHoldFull).toBe("live");
+    expect(out.activeMarkAfterWfComplete).toBeNull();
+    expect(out.bgMarkAfterWfComplete).toBe("done");
+    expect(out.activeMarkTurnStreaming).toBe("live");
+    expect(out.activeMarkTurnAfterReplyEndHidden).toBe("done");
+    expect(out.activeResolvedTurnAfterReplyEndHidden).toBe("done");
+  });
 });

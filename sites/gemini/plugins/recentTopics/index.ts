@@ -359,6 +359,7 @@ export default definePlugin({
     );
     ctx.on("gemini:route", visit);
     ctx.on("gemini:response-end", () => !panel && record());
+    ctx.on("gemini:workflow-complete", () => !panel && record());
     visit();
 
     // ---------- switcher ----------
@@ -551,8 +552,9 @@ export default definePlugin({
           "vega-consent-bubble, [data-testid*='consent-card' i], [data-test-id*='consent-card' i], [data-testid*='tool-confirmation' i], [data-test-id*='tool-confirmation' i]",
         );
         if (consent && isVisible(consent)) return "flag";
-        if (gemini.isGenerating()) return "live";
+        if (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.(normKey))) return "live";
       }
+      if (Boolean(gemini.isAwaitingSubagentSynthesis?.(normKey))) return "live";
       const row = findSidebarRowForConversation(
         gemini.qa(gemini.SEL.conversationRow),
         normKey,
@@ -594,7 +596,10 @@ export default definePlugin({
     ctx.on("chatListStatus:changed", refreshOpenPanelStatuses);
     ctx.on("gemini:generating", refreshOpenPanelStatuses);
     ctx.on("gemini:response-start", refreshOpenPanelStatuses);
+    ctx.on("gemini:reply-turn-start", refreshOpenPanelStatuses);
+    ctx.on("gemini:reply-turn-end", refreshOpenPanelStatuses);
     ctx.on("gemini:response-end", refreshOpenPanelStatuses);
+    ctx.on("gemini:workflow-complete", refreshOpenPanelStatuses);
     ctx.on("gemini:response-elsewhere", refreshOpenPanelStatuses);
 
     function select(i: number) {

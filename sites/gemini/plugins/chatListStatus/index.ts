@@ -557,6 +557,12 @@ export function placeStatusMark(row: Element, mark: HTMLElement): void {
   if (mark.parentElement !== row) row.append(mark);
 }
 
+type ChatStatusWaitMode = "full" | "turn";
+
+function normalizeChatStatusWaitMode(v: unknown): ChatStatusWaitMode {
+  return v === "turn" ? "turn" : "full";
+}
+
 export default definePlugin({
   id: "chatListStatus",
   name: "ChatListStatus",
@@ -564,11 +570,39 @@ export default definePlugin({
   tags: ["Chats", "Notifications"],
   icon: I.list,
   enabledByDefault: true,
-  updated: "2026-12-12",
+  updated: "2026-12-26",
   dependencies: ["gemini"],
+  liveSettings: true,
+  settings: {
+    waitMode: {
+      type: "select",
+      label: "Completion timing",
+      description:
+        "Full finish holds the replying state across subagents and post-subagent synthesis; This reply updates as soon as each reply finishes.",
+      default: "full",
+      options: [
+        { value: "full", label: "Full finish (wait for subagents & final synthesis)" },
+        { value: "turn", label: "This reply (update right after current reply)" },
+      ],
+    },
+  },
   start(ctx) {
     const gemini = ctx.use<GeminiApi>("gemini");
     const status = new Map<string, Status>();
+    const awaitingSynthesisConvs = new Set<string>();
+    const getWaitMode = (): ChatStatusWaitMode => normalizeChatStatusWaitMode(ctx.settings?.waitMode);
+    const isActiveBusy = (): boolean => {
+      if (getWaitMode() === "turn") {
+        return typeof gemini.isReplyStreaming === "function" ? gemini.isReplyStreaming() : gemini.isGenerating();
+      }
+      return gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.());
+    };
+    const isConvHoldingSynthesis = (rawId: string | null | undefined): boolean => {
+      if (getWaitMode() !== "full") return false;
+      const k = normalizeConversationId(rawId);
+      if (!k) return false;
+      return awaitingSynthesisConvs.has(k) || Boolean(gemini.isAwaitingSubagentSynthesis?.(k));
+    };
 
     const ROW_MENU_BTN_CSS =
       "[data-test-id='actions-menu-button'], [data-testid='actions-menu-button'], .ggpp-cls-menu-btn, [style*='--x-insetInlineEnd'] > [style*='--x-width'] > button[aria-haspopup='menu']";
@@ -1671,7 +1705,8 @@ export default definePlugin({
     function paint() {
       const rows = gemini.qa(gemini.SEL.conversationRow);
       const activeConvKey = normalizeConversationId(gemini.route().conversationId);
-      const activeIsGenerating = Boolean(activeConvKey && gemini.isGenerating());
+      const activeIsGenerating = Boolean(activeConvKey && isActiveBusy());
+      const changedStatuses: Array<{ id: string; next: Status | null }> = [];
       // Read phase: compute desired state for every row before mutating the DOM to avoid layout thrashing.
       const plans: Array<{ row: HTMLElement; s: Status | undefined; mark: HTMLElement | null; hide: boolean }> = [];
       for (const row of rows) {
@@ -1679,50 +1714,80 @@ export default definePlugin({
         let s = id ? status.get(id) : undefined;
         if (id && id === activeConvKey) {
           const fgRelay = readIslandRowRelayState(row);
-          if (fgRelay === "waiting" || (!activeIsGenerating && rowHasNativeFlag(row))) seenFlags.add(id);
+          if (fgRelay === "waiting" || fgRelay === "failed") {
+            awaitingSynthesisConvs.delete(id);
+          }
+          const rowActiveBusy =
+            fgRelay === "waiting" ? false : activeIsGenerating || isConvHoldingSynthesis(id);
+          if (fgRelay === "waiting" || (!rowActiveBusy && rowHasNativeFlag(row))) seenFlags.add(id);
           else seenFlags.delete(id);
-          if (activeIsGenerating && s !== "live") {
+          if (rowActiveBusy && s !== "live") {
             status.set(id, "live");
+            changedStatuses.push({ id, next: "live" });
             s = "live";
-          } else if (!activeIsGenerating && s === "live") {
+          } else if (!rowActiveBusy && s === "live") {
             status.delete(id);
             relayTrackedLive.delete(id);
+            changedStatuses.push({ id, next: null });
             s = undefined;
-          } else if (!activeIsGenerating && !document.hidden && s === "done") {
+          } else if (!rowActiveBusy && !document.hidden && s === "done") {
             status.delete(id);
+            changedStatuses.push({ id, next: null });
             s = undefined;
           }
         } else if (id) {
           const relayState = readRelayConversationStateById(id) ?? readIslandRowRelayState(row);
-          const fastIdleRow = relayState === "idle" && !s && Boolean(row.querySelector?.("[data-test-id='actions-menu-button'], [data-testid='actions-menu-button']")) && !row.querySelector?.("remy-goal-status-badge, .hovered-trailing-content");
+          if (relayState === "waiting" || relayState === "failed") {
+            awaitingSynthesisConvs.delete(id);
+          }
+          const holdingBgSynthesis = isConvHoldingSynthesis(id);
+          const fastIdleRow =
+            !holdingBgSynthesis &&
+            relayState === "idle" &&
+            !s &&
+            Boolean(row.querySelector?.("[data-test-id='actions-menu-button'], [data-testid='actions-menu-button']")) &&
+            !row.querySelector?.("remy-goal-status-badge, .hovered-trailing-content");
           const hasNativeSpinner = fastIdleRow ? false : rowHasNativeGeneratingSpinner(row);
-          const hasNativeDot = !fastIdleRow && !hasNativeSpinner && rowHasNativeDot(row);
-          const hasFlag = relayState === "waiting" || (!fastIdleRow && !hasNativeSpinner && s !== "live" && rowHasNativeFlag(row));
+          const hasNativeDot = !holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && rowHasNativeDot(row);
+          const hasFlag =
+            relayState === "waiting" ||
+            (!holdingBgSynthesis && !fastIdleRow && !hasNativeSpinner && s !== "live" && rowHasNativeFlag(row));
           if (hasFlag) seenFlags.add(id);
           else seenFlags.delete(id);
-          if (hasNativeDot && s === "live") {
+          if (holdingBgSynthesis && relayState !== "waiting" && relayState !== "failed") {
+            if (s !== "live") {
+              status.set(id, "live");
+              changedStatuses.push({ id, next: "live" });
+              s = "live";
+            }
+          } else if (hasNativeDot && s === "live") {
             // Gemini already rendered a native unread/completed dot without a native spinner:
             // reconcile stale live state immediately so GG++ never wraps a spinner around the dot.
             relayTrackedLive.delete(id);
             status.set(id, "done");
+            changedStatuses.push({ id, next: "done" });
             s = "done";
           } else if (relayState === "running" && !hasNativeDot && s !== "live") {
             status.set(id, "live");
             relayTrackedLive.add(id);
+            changedStatuses.push({ id, next: "live" });
             s = "live";
           } else if (s === "live" && relayState === "failed") {
             relayTrackedLive.delete(id);
             status.set(id, "error");
+            changedStatuses.push({ id, next: "error" });
             s = "error";
           } else if (s === "live" && relayState === "waiting") {
             // Background chat paused on a tool consent prompt: yield immediately to Gemini's red flag.
             relayTrackedLive.delete(id);
             status.delete(id);
             seenFlags.add(id);
+            changedStatuses.push({ id, next: null });
             s = undefined;
           } else if (s === "live" && (relayState === "idle" || relayState === "unread") && !hasNativeSpinner) {
             relayTrackedLive.delete(id);
             status.set(id, "done");
+            changedStatuses.push({ id, next: "done" });
             s = "done";
           }
         }
@@ -1801,6 +1866,10 @@ export default definePlugin({
           if (mark.hasAttribute?.("title")) mark.removeAttribute?.("title");
         }
       }
+      for (const ch of changedStatuses) {
+        if (ch.next === "live" || ch.next === "done" || ch.next === "error") seenFlags.delete(ch.id);
+        ctx.emit?.("chatListStatus:changed", { conversationId: ch.id, status: ch.next });
+      }
     }
 
     let paintScheduled = false;
@@ -1855,7 +1924,12 @@ export default definePlugin({
 
       if (activeKey && k === activeKey) {
         if (hasForegroundPendingConsent()) return "flag";
-        if (gemini.isGenerating() || relayState === "running" || (row && rowHasNativeGeneratingSpinner(row))) {
+        const turnModeWithStreamHook = getWaitMode() === "turn" && typeof gemini.isReplyStreaming === "function";
+        if (
+          isActiveBusy() ||
+          isConvHoldingSynthesis(k) ||
+          (!turnModeWithStreamHook && (relayState === "running" || (row && rowHasNativeGeneratingSpinner(row))))
+        ) {
           return "live";
         }
         if (relayState === "waiting" || (row && rowHasNativeFlag(row))) {
@@ -1864,6 +1938,7 @@ export default definePlugin({
         }
         seenFlags.delete(k);
         if (tracked === "error" || relayState === "failed") return "error";
+        if (tracked === "done" && document.hidden) return "done";
         return "idle";
       }
 
@@ -1871,7 +1946,16 @@ export default definePlugin({
         seenFlags.add(k);
         return "flag";
       }
-      if (relayState === "running" || (row && rowHasNativeGeneratingSpinner(row)) || tracked === "live") {
+      if (getWaitMode() === "turn" && (tracked === "done" || tracked === "error")) {
+        seenFlags.delete(k);
+        return tracked;
+      }
+      if (
+        isConvHoldingSynthesis(k) ||
+        relayState === "running" ||
+        (row && rowHasNativeGeneratingSpinner(row)) ||
+        tracked === "live"
+      ) {
         seenFlags.delete(k);
         return "live";
       }
@@ -1907,17 +1991,45 @@ export default definePlugin({
         }
       }
     });
+    ctx.on("gemini:reply-turn-start", (e: ResponseEvent) => {
+      const targetId = e?.conversationId ?? gemini.route().conversationId;
+      if (targetId) {
+        pendingNewLive = false;
+        set(targetId, "live");
+      }
+    });
+    ctx.on("gemini:reply-turn-end", (e: ResponseEvent) => {
+      if (getWaitMode() !== "turn") return;
+      const curId = gemini.route().conversationId;
+      const targetId = e?.conversationId ?? curId;
+      if (!targetId) return;
+      const isCurrent = e?.conversationId == null || sameConversationId(e.conversationId, curId);
+      if (isCurrent && isActiveBusy()) return;
+      pendingNewLive = false;
+      const open = isCurrent && !e?.hidden && !document.hidden;
+      set(targetId, e?.error ? "error" : open || e?.interrupted ? null : "done");
+    });
     ctx.on("gemini:stream-start", (e: ResponseEvent) => {
       const curId = gemini.route().conversationId;
       if (!sameConversationId(e.conversationId, curId)) {
         set(e.conversationId, "live");
-      } else if (curId && gemini.isGenerating()) {
+      } else if (curId && (isActiveBusy() || isConvHoldingSynthesis(curId))) {
         set(curId, "live");
       }
     });
-    ctx.on("gemini:response-left", (e: ResponseEvent) => set(e.conversationId, "live"));
+    ctx.on("gemini:response-left", (e: ResponseEvent) => {
+      const nk = normalizeConversationId(e.conversationId);
+      if (nk && Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId))) {
+        awaitingSynthesisConvs.add(nk);
+      }
+      set(e.conversationId, "live");
+    });
     // A left chat whose stream was cut off: we can't tell how it ends, so drop the spinner.
-    ctx.on("gemini:response-lost", (e: ResponseEvent) => statusOf(e.conversationId) === "live" && set(e.conversationId, null));
+    ctx.on("gemini:response-lost", (e: ResponseEvent) => {
+      const nk = normalizeConversationId(e.conversationId);
+      if (nk) awaitingSynthesisConvs.delete(nk);
+      if (statusOf(e.conversationId) === "live") set(e.conversationId, null);
+    });
     const rowStillSpinning = (id: string | null | undefined): boolean => {
       if (!id) return false;
       const normId = normalizeConversationId(id) ?? "";
@@ -1929,29 +2041,42 @@ export default definePlugin({
 
     ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
       if (!e.conversationId) return;
+      const normTarget = normalizeConversationId(e.conversationId);
       const curId = gemini.route().conversationId;
       const isCurrent = sameConversationId(e.conversationId, curId);
-      if (!e.error && ((isCurrent && gemini.isGenerating()) || rowStillSpinning(e.conversationId))) {
-        set(e.conversationId, "live");
-        return;
+      if (!e.error && !e.interrupted && getWaitMode() === "full") {
+        const holdSynthesis =
+          e.workflowComplete === false || Boolean(gemini.isAwaitingSubagentSynthesis?.(e.conversationId));
+        if (holdSynthesis || (isCurrent && isActiveBusy()) || rowStillSpinning(e.conversationId)) {
+          if (normTarget && holdSynthesis) awaitingSynthesisConvs.add(normTarget);
+          set(e.conversationId, "live");
+          return;
+        }
       }
+      if (normTarget) awaitingSynthesisConvs.delete(normTarget);
       const open = isCurrent && !document.hidden;
       set(e.conversationId, e.error ? "error" : open ? null : "done");
     });
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       const curId = gemini.route().conversationId;
       const targetId = e.conversationId ?? curId;
+      const normTarget = normalizeConversationId(targetId);
       const isCurrent = e.conversationId == null || sameConversationId(e.conversationId, curId);
-      if (
-        !e.error &&
-        !e.interrupted &&
-        (e.workflowComplete === false ||
-          (isCurrent && (gemini.isGenerating() || Boolean(gemini.isAwaitingSubagentSynthesis?.()))) ||
-          rowStillSpinning(targetId))
-      ) {
-        if (targetId) set(targetId, "live");
-        return;
+      if (!e.error && !e.interrupted) {
+        if (getWaitMode() === "full") {
+          const holdSynthesis =
+            e.workflowComplete === false || Boolean(gemini.isAwaitingSubagentSynthesis?.(targetId));
+          if (holdSynthesis || (isCurrent && isActiveBusy()) || rowStillSpinning(targetId)) {
+            if (normTarget && holdSynthesis) awaitingSynthesisConvs.add(normTarget);
+            if (targetId) set(targetId, "live");
+            return;
+          }
+        } else if (isCurrent && isActiveBusy()) {
+          if (targetId) set(targetId, "live");
+          return;
+        }
       }
+      if (normTarget) awaitingSynthesisConvs.delete(normTarget);
       pendingNewLive = false;
       const open = isCurrent && !e.hidden && !document.hidden;
       set(targetId, e.error ? "error" : open || e.interrupted ? null : "done");
@@ -1960,15 +2085,18 @@ export default definePlugin({
       const curId = gemini.route().conversationId;
       const targetId = e?.conversationId ?? curId;
       if (!targetId) return;
+      const normTarget = normalizeConversationId(targetId);
+      if (normTarget) awaitingSynthesisConvs.delete(normTarget);
       const isCurrent = e?.conversationId == null || sameConversationId(e.conversationId, curId);
-      if ((isCurrent && gemini.isGenerating()) || rowStillSpinning(targetId)) return;
+      if ((isCurrent && isActiveBusy()) || rowStillSpinning(targetId)) return;
       pendingNewLive = false;
+      if (getWaitMode() === "turn" && statusOf(targetId) !== "live") return;
       const open = isCurrent && !document.hidden;
       set(targetId, open ? null : "done");
     });
     ctx.on("gemini:route", () => {
       const id = gemini.route().conversationId;
-      if (id && (gemini.isGenerating() || pendingNewLive)) {
+      if (id && (isActiveBusy() || isConvHoldingSynthesis(id) || pendingNewLive)) {
         pendingNewLive = false;
         set(id, "live");
       } else if (id && statusOf(id) !== "live") {
@@ -1979,7 +2107,7 @@ export default definePlugin({
     const syncActiveGenerating = () => {
       const id = gemini.route().conversationId;
       if (!id) return false;
-      const active = gemini.isGenerating();
+      const active = isActiveBusy() || isConvHoldingSynthesis(id);
       const cur = statusOf(id);
       if (active && cur !== "live") {
         set(id, "live");
@@ -1994,8 +2122,16 @@ export default definePlugin({
     ctx.on("gemini:generating", () => {
       if (!syncActiveGenerating()) paint();
     });
+    ctx.on("settings:chatListStatus", () => {
+      if (getWaitMode() === "turn") {
+        awaitingSynthesisConvs.clear();
+      }
+      if (!syncActiveGenerating()) paint();
+    });
     ctx.on("gemini:send", () => {
       const curId = gemini.route().conversationId;
+      const normCur = normalizeConversationId(curId);
+      if (normCur) awaitingSynthesisConvs.delete(normCur);
       if (curId) {
         pendingNewLive = false;
         set(curId, "live");
@@ -2030,7 +2166,7 @@ export default definePlugin({
       () => {
         const id = gemini.route().conversationId;
         if (!document.hidden && id) {
-          if (gemini.isGenerating()) set(id, "live");
+          if (isActiveBusy() || isConvHoldingSynthesis(id)) set(id, "live");
           else if (statusOf(id) === "done") set(id, null);
         }
       },

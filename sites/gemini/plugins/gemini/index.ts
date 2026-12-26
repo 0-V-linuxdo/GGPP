@@ -2780,7 +2780,27 @@ export default definePlugin({
       };
     }
 
-    function isAwaitingSubagentSynthesis(): boolean {
+    function isAwaitingSubagentSynthesis(targetConvId?: string | null): boolean {
+      if (targetConvId !== undefined && targetConvId !== null && !sameConversationId(targetConvId, route.conversationId)) {
+        const bgEntry = subagentWorkflowByConv.get(unsettledKeyOf(targetConvId));
+        if (!bgEntry || !bgEntry.awaitingSynthesis) return false;
+        const bgRow = findConversationRow(targetConvId);
+        const bgRelay = readRelayConversationState(bgRow, targetConvId);
+        if (bgRelay === "waiting" || bgRelay === "failed") {
+          bgEntry.awaitingSynthesis = false;
+          return false;
+        }
+        const nowMs = Date.now();
+        const anchor = bgEntry.completedSeenAt > 0 ? bgEntry.completedSeenAt : bgEntry.lastRunningAt;
+        const bgRunning =
+          Boolean(bgRow && rowShowsGeneratingActivity(bgRow, targetConvId)) || bgRelay === "running";
+        const maxHoldMs = bgRunning ? FULL_SUBAGENT_SYNTHESIS_WAIT_MS * 2 : FULL_SUBAGENT_SYNTHESIS_WAIT_MS;
+        if (anchor > 0 && nowMs - anchor > maxHoldMs) {
+          bgEntry.awaitingSynthesis = false;
+          return false;
+        }
+        return true;
+      }
       const st = isGeneratingState();
       if (st.rawSubagentsRunning) return true;
       const wKey = unsettledKeyOf(route.conversationId);
@@ -4801,7 +4821,7 @@ export default definePlugin({
       isGenerating: () => generating || endTimer !== undefined,
       isCurrentTurnGenerating: () => isGeneratingState().rawActive,
       isReplyStreaming: () => isGeneratingState().replyStreaming,
-      isAwaitingSubagentSynthesis: () => isAwaitingSubagentSynthesis(),
+      isAwaitingSubagentSynthesis: (targetConvId?: string | null) => isAwaitingSubagentSynthesis(targetConvId),
       hasUserPromptContent,
       messages,
       messageText,
@@ -4878,7 +4898,7 @@ export type GeminiApi = {
   isGenerating(): boolean;
   isCurrentTurnGenerating?(): boolean;
   isReplyStreaming?(): boolean;
-  isAwaitingSubagentSynthesis?(): boolean;
+  isAwaitingSubagentSynthesis?(targetConvId?: string | null): boolean;
   hasUserPromptContent(userEl: HTMLElement): boolean;
   messages(opts?: { includeSynthetic?: boolean }): Message[];
   messageText(el: HTMLElement, role?: Role): string;

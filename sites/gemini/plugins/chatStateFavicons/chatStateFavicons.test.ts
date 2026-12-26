@@ -524,4 +524,144 @@ console.log(JSON.stringify({
     expect(out.totalLinksCreated).toBe(1);
     expect(out.secondRotationCanvasDelta).toBe(0);
   });
+
+  test("waitMode holds rotate across subagent synthesis pause in full mode (default) and finishes on reply-turn-end in turn mode", () => {
+    const target = resolve(HERE, "index.ts");
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.FAVICON_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(definition) { return definition; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: new Proxy({}, { get: (_, name) => String(name) }),
+}));
+
+const headLinks = [];
+globalThis.MutationObserver = class {
+  observe() {}
+  disconnect() {}
+};
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 1; };
+globalThis.document = {
+  hidden: false,
+  head: {
+    append(el) { el.isConnected = true; headLinks.push(el); },
+  },
+  createElement(tag) {
+    const el = {
+      tagName: tag.toUpperCase(),
+      id: "",
+      rel: "",
+      type: "",
+      dataset: {},
+      attrs: {},
+      isConnected: false,
+      setAttribute(k, v) { el.attrs[k] = v; },
+      getAttribute(k) { return el.attrs[k] ?? ""; },
+      remove() {
+        el.isConnected = false;
+        const i = headLinks.indexOf(el);
+        if (i >= 0) headLinks.splice(i, 1);
+      },
+    };
+    return el;
+  },
+  querySelectorAll: () => [...headLinks],
+  addEventListener() {},
+};
+
+let generating = false;
+let replyStreaming = false;
+let awaitingSynthesis = false;
+let pollFn = null;
+const listeners = new Map();
+const settings = { style: "badge", waitMode: "full" };
+
+const gemini = {
+  route: () => ({ conversationId: "conv-sub" }),
+  isGenerating: () => generating,
+  isReplyStreaming: () => replyStreaming,
+  isAwaitingSubagentSynthesis: () => awaitingSynthesis,
+  editorText: () => "",
+  editor: () => null,
+};
+
+const mod = await import(pathToFileURL(target).href);
+if (mod.default.settings?.waitMode?.default !== "full") {
+  throw new Error("waitMode default must be full");
+}
+const rotate0 = mod.faviconHref("badge", "rotate", 0);
+const rotate45 = mod.faviconHref("badge", "rotate", 45);
+const doneHref = mod.faviconHref("badge", "done", 0);
+
+mod.default.start({
+  settings,
+  signal: new AbortController().signal,
+  cleanup() {},
+  setInterval(fn) { pollFn = fn; return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  on(ev, fn) { listeners.set(ev, fn); },
+});
+
+// 1. Full mode: Turn 1a ends (generating -> false) while awaitingSynthesis is true -> stays rotate (never drops to idle!)
+generating = true;
+replyStreaming = true;
+awaitingSynthesis = true;
+listeners.get("gemini:generating")(true);
+generating = false;
+replyStreaming = false;
+listeners.get("gemini:response-end")({ conversationId: "conv-sub", workflowComplete: false });
+listeners.get("gemini:generating")(false);
+const hrefDuringSynthesisPause = headLinks.at(-1)?.getAttribute("href");
+pollFn();
+const hrefAfterPollDuringPause = headLinks.at(-1)?.getAttribute("href");
+
+// 2. Workflow completes -> transitions to done
+awaitingSynthesis = false;
+listeners.get("gemini:workflow-complete")({ conversationId: "conv-sub", workflowComplete: true });
+const hrefAfterWorkflowComplete = headLinks.at(-1)?.getAttribute("href");
+
+// 3. Turn mode: reply-turn-end marks done immediately even while background subagents keep generating = true
+settings.waitMode = "turn";
+listeners.get("settings:chatStateFavicons")();
+generating = true;
+replyStreaming = true;
+awaitingSynthesis = true;
+listeners.get("gemini:reply-turn-start")({ conversationId: "conv-sub" });
+const hrefTurnStreaming = headLinks.at(-1)?.getAttribute("href");
+replyStreaming = false;
+listeners.get("gemini:reply-turn-end")({ conversationId: "conv-sub" });
+const hrefTurnAfterReplyEnd = headLinks.at(-1)?.getAttribute("href");
+
+console.log(JSON.stringify({
+  staysRotateOnGenFalse: hrefDuringSynthesisPause === rotate0,
+  keepsSpinningDuringPause: hrefAfterPollDuringPause === rotate45,
+  doneAfterWorkflowComplete: hrefAfterWorkflowComplete === doneHref,
+  rotatesDuringTurnStream: hrefTurnStreaming === rotate0 || hrefTurnStreaming === rotate45,
+  doneImmediatelyInTurnMode: hrefTurnAfterReplyEnd === doneHref,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, FAVICON_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.staysRotateOnGenFalse).toBe(true);
+    expect(out.keepsSpinningDuringPause).toBe(true);
+    expect(out.doneAfterWorkflowComplete).toBe(true);
+    expect(out.rotatesDuringTurnStream).toBe(true);
+    expect(out.doneImmediatelyInTurnMode).toBe(true);
+  });
 });
