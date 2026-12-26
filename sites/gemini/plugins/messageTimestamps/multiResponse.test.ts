@@ -1513,4 +1513,250 @@ console.log(JSON.stringify({
     expect(out.m2Ts).toBeNull();
     expect(out.noFiberTs).toBeNull();
   });
+
+  test("reloading at 18:11 during active Turn 1b streaming never overwrites 18:03 prompt/Turn 1a with 18:11, self-heals already-poisoned 18:11 stamps against 18:03 fiber timestampMs, and recovers 18:03 - 18:11 range from 8m 10s done timer badge", () => {
+    const target = resolve(here, "./index.ts");
+    const driver = String.raw`
+const t1803 = new Date(2026, 11, 26, 18, 3, 0, 0).getTime();
+const t1811 = new Date(2026, 11, 26, 18, 11, 0, 0).getTime();
+let now = t1811; // Page reloads at 18:11:00 while Turn 1b is streaming!
+Date.now = () => now;
+
+function makeEl(tag, text = "") {
+  const attrs = new Map();
+  const children = [];
+  const dataset = {};
+  const el = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    id: "",
+    className: "",
+    textContent: text,
+    dataset,
+    children,
+    parentNode: null,
+    get parentElement() { return this.parentNode; },
+    isConnected: true,
+    offsetWidth: 640,
+    style: {
+      props: new Map(),
+      getPropertyValue(k) { return this.props.get(k) ?? ""; },
+      setProperty(k, v) { this.props.set(k, v); },
+      removeProperty(k) { this.props.delete(k); },
+    },
+    classList: {
+      contains: (c) => String(el.className || "").split(/\s+/).includes(c),
+      add() {},
+      remove() {},
+      toggle() {},
+    },
+    hasAttribute(k) {
+      if (k === "data-ggpp-ts") return dataset.ggppTs !== undefined;
+      return attrs.has(k);
+    },
+    getAttribute(k) {
+      if (k === "id") return this.id || null;
+      if (k === "data-ggpp-ts") return dataset.ggppTs ?? null;
+      return attrs.get(k) ?? null;
+    },
+    setAttribute(k, v) {
+      if (k === "id") this.id = String(v);
+      else if (k === "data-ggpp-ts") dataset.ggppTs = String(v);
+      else if (k === "class") this.className = String(v);
+      else attrs.set(k, String(v));
+    },
+    removeAttribute(k) {
+      if (k === "data-ggpp-ts") delete dataset.ggppTs;
+      else attrs.delete(k);
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        n.parentNode = this;
+        children.push(n);
+      }
+    },
+    matches(sel) {
+      if (!sel) return false;
+      return String(sel).split(",").some((s) => s.trim().toUpperCase() === this.tagName);
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches?.(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) {
+        if (cur === this) return true;
+        cur = cur.parentNode;
+      }
+      return false;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      if (!sel) return [];
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children || []) {
+          if (
+            sel.includes(".ggpp-response-timer[data-state='done']") &&
+            String(c.className || "").includes("ggpp-response-timer") &&
+            c.dataset?.state === "done"
+          ) {
+            out.push(c);
+          } else if (c.matches?.(sel)) {
+            out.push(c);
+          }
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    cloneNode() { return makeEl(tag, this.textContent); },
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 640, bottom: 48, width: 640, height: 48 }),
+  };
+  return el;
+}
+
+const wrap = makeEl("div");
+const u1 = makeEl("user-query", "使用agents并行处理任务! 要求:一边查,一边修!");
+u1.setAttribute("data-turn-id", "r_a1b2c3d4e5f6");
+u1.__reactFiber$u = { memoizedProps: { value: { timestampMs: t1803 } }, return: null };
+
+const m1 = makeEl("model-response", "Finished thinking");
+m1.setAttribute("data-response-id", "r_a1b2c3d4e5f6");
+m1.setAttribute("data-turn-status", "settled");
+m1.__reactFiber$m1 = { memoizedProps: { value: { timestampMs: t1803 } }, return: null };
+// ResponseTimer already mounted its 8m 10s (490,000ms) done badge on m1!
+const doneBadge = makeEl("span");
+doneBadge.setAttribute("class", "ggpp-response-timer");
+doneBadge.dataset.state = "done";
+doneBadge.dataset.turnElapsedMs = "490000";
+doneBadge.dataset.elapsedMs = "490000";
+m1.append(doneBadge);
+
+const m2 = makeEl("model-response", "Finished thinking");
+m2.setAttribute("data-response-id", "r_a1b2c3d4e5f6");
+m2.setAttribute("data-turn-status", "streaming");
+m2.__reactFiber$m2 = { memoizedProps: { value: { timestampMs: t1803 } }, return: null };
+
+wrap.append(u1, m1, m2);
+const allEls = [u1, m1, m2];
+
+// Simulate ALREADY-POISONED 18:11:03 stamps in IndexedDB for u1 and m1 (real hex stable keys!), while m2 is unstamped streaming!
+const poisoned1811 = t1811 + 3_000;
+const persistedStamps = {
+  "r_a1b2c3d4e5f6:u": poisoned1811,
+  "a1b2c3d4e5f6:u": poisoned1811,
+  "r_a1b2c3d4e5f6": poisoned1811,
+  "a1b2c3d4e5f6:m": poisoned1811,
+};
+
+globalThis.sessionStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+globalThis.window = {
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  getComputedStyle: () => ({ paddingLeft: "0px", display: "block", visibility: "visible", opacity: "1" }),
+};
+globalThis.document = {
+  visibilityState: "visible",
+  hidden: false,
+  documentElement: { lang: "zh-CN" },
+  addEventListener: () => {},
+  removeEventListener: () => {},
+  querySelector: () => null,
+  querySelectorAll: () => [],
+};
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+globalThis.ResizeObserver = class { observe() {} disconnect() {} };
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 1; };
+globalThis.cancelAnimationFrame = () => {};
+
+let intervalCb = null;
+const gemini = {
+  SEL: {
+    userQuery: "user-query",
+    modelResponse: "model-response",
+    conversationTurn: "conversation-container",
+    modelText: ".markdown",
+    immersiveHost: "immersive-editor",
+    immersivePanel: "immersive-panel",
+    immersiveChip: "immersive-chip",
+    sendButton: "button.send",
+    editor: ".ql-editor",
+  },
+  route: () => ({ conversationId: "c_reload_1811_fix", isApp: true }),
+  isGenerating: () => true,
+  isReplyStreaming: () => true,
+  hasUserPromptContent: (el) => Boolean(el?.textContent?.trim()),
+  responseId: (el) => el?.getAttribute?.("data-response-id") ?? null,
+  messageText: (el) => el?.textContent ?? "",
+  messages: () => allEls.map((el) => ({
+    role: el.tagName === "USER-QUERY" ? "user" : "model",
+    el,
+    text: el.textContent,
+  })),
+  q: () => null,
+  qa: (sel) => allEls.filter((el) => el.matches(sel)),
+  scroller: () => null,
+  watch: (_sel, fn) => {
+    for (const el of allEls) {
+      if (el.matches(_sel)) fn(el);
+    }
+    return () => {};
+  },
+};
+const ctx = {
+  settings: { showDate: false, hideOwnMessages: false },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn) => { fn(); return 0; },
+  setInterval: (fn) => { intervalCb = fn; return 1; },
+  emit: () => {},
+  use: () => gemini,
+  on: () => {},
+  data: {
+    get: async (k, def) => (k === "stamps" ? { ...persistedStamps } : def),
+    set: async () => {},
+  },
+};
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+await mod.default.start(ctx);
+await new Promise((r) => setTimeout(r, 20));
+
+// Advance past the 2.5s route-load grace window (18:11:15, 14.5s into Turn 1b streaming!) and run idleRelabelTick!
+now = t1811 + 14_500;
+intervalCb?.();
+
+console.log(JSON.stringify({
+  u1Ts: u1.dataset.ggppTs ?? null,
+  m1Ts: m1.dataset.ggppTs ?? null,
+  m2Ts: m2.dataset.ggppTs ?? null,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.u1Ts).toBe("18:03");
+    expect(out.m1Ts).toBe("18:03 - 18:11");
+    expect(out.m2Ts).toBe("18:11");
+  });
 });

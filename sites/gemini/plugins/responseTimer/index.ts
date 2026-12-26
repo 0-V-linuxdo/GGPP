@@ -183,6 +183,7 @@ interface ActiveTimer {
   turnSettledElapsedMs: number;
   convKey: string;
   badge: HTMLElement;
+  targetRespEl: HTMLElement | null;
   anchoredToThinking: boolean;
   anchor: ThinkingAnchor | null;
   lastRehomeAt: number;
@@ -276,7 +277,7 @@ export function isValidDurationKey(key: string): boolean {
     const rawId = key.slice(2).replace(/#\d+$/, "");
     return isStableTimerId(rawId);
   }
-  if (/:(?:m|mh|idx):/.test(key)) return true;
+  if (/:(?:m|mh):/.test(key)) return true;
   return isStableTimerId(key.replace(/#\d+$/, ""));
 }
 
@@ -599,15 +600,11 @@ export default definePlugin({
       return ids;
     };
 
-    const extractRespStableKeys = (
+    const resolveLogicalTurnModels = (
       respEl: HTMLElement | null | undefined,
       precomputedTurnModels?: Map<HTMLElement, HTMLElement[]>,
-    ): string[] => {
-      if (!respEl) return [];
-      const keys: string[] = [];
-      const add = (k: string) => {
-        if (k && !keys.includes(k)) keys.push(k);
-      };
+    ): { models: HTMLElement[]; index: number; multi: boolean } => {
+      if (!respEl) return { models: [], index: 0, multi: false };
       const turnEl = respEl.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
       let inTurnModels: HTMLElement[] = [];
       if (turnEl) {
@@ -619,9 +616,53 @@ export default definePlugin({
           precomputedTurnModels?.set(turnEl, inTurnModels);
         }
       }
-      const inTurnIdx = Math.max(0, inTurnModels.indexOf(respEl));
+      let bestModels = inTurnModels;
+      if (typeof gemini.messages === "function") {
+        try {
+          const msgs = gemini.messages({ includeSynthetic: true });
+          const mIdx = msgs.findIndex((m) => m.el === respEl);
+          if (mIdx >= 0) {
+            const isRealUser = (el: HTMLElement) =>
+              typeof gemini.hasUserPromptContent === "function" ? gemini.hasUserPromptContent(el) : true;
+            let startIdx = 0;
+            for (let i = mIdx - 1; i >= 0; i--) {
+              if (msgs[i]?.role === "user" && isRealUser(msgs[i].el)) {
+                startIdx = i + 1;
+                break;
+              }
+            }
+            const logicalModels: HTMLElement[] = [];
+            for (let i = startIdx; i < msgs.length; i++) {
+              if (msgs[i]?.role === "user" && isRealUser(msgs[i].el)) break;
+              if (msgs[i]?.role === "model") logicalModels.push(msgs[i].el);
+            }
+            if (logicalModels.length > bestModels.length) {
+              bestModels = logicalModels;
+            }
+          }
+        } catch {
+          /* ignore test stubs */
+        }
+      }
+      const idx = Math.max(0, bestModels.indexOf(respEl));
+      return { models: bestModels, index: idx, multi: bestModels.length > 1 };
+    };
+
+    const extractRespStableKeys = (
+      respEl: HTMLElement | null | undefined,
+      precomputedTurnModels?: Map<HTMLElement, HTMLElement[]>,
+    ): string[] => {
+      if (!respEl) return [];
+      const keys: string[] = [];
+      const add = (k: string) => {
+        if (k && !keys.includes(k)) keys.push(k);
+      };
+      const turnEl = respEl.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
+      const { models: inTurnModels, index: inTurnIdx, multi: multiInTurn } = resolveLogicalTurnModels(
+        respEl,
+        precomputedTurnModels,
+      );
       const suffix = inTurnIdx > 0 ? `#${inTurnIdx}` : "";
-      const multiInTurn = inTurnModels.length > 1;
 
       const rawTurn =
         turnEl?.id ||
@@ -643,6 +684,12 @@ export default definePlugin({
             if (other === respEl) continue;
             const otherIds = extractOwnResponseIds(other);
             for (let j = 0; j < otherIds.length; j++) siblingIdSet.add(otherIds[j]);
+          }
+          if (inTurnIdx > 0) {
+            for (const other of gemini.qa(gemini.SEL.modelResponse)) {
+              if (other === respEl) continue;
+              for (const oid of extractOwnResponseIds(other)) siblingIdSet.add(oid);
+            }
           }
         }
         return siblingIdSet.has(id);
@@ -673,17 +720,27 @@ export default definePlugin({
       if (!respEl || !convKeyStr) return [];
       const list = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
       const idx = list.indexOf(respEl);
-      const rawText = (gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "")
-        .replace(/\s+/g, " ")
-        .trim()
-        .slice(0, 180);
-      if (!rawText && idx < 0) return [];
-      if (rawText) {
-        const h = quickHash(rawText);
+      let bodyCandidate = "";
+      if (gemini.SEL?.modelText && typeof respEl.querySelector === "function") {
+        const mdEl = respEl.querySelector<HTMLElement>(gemini.SEL.modelText);
+        if (mdEl) {
+          bodyCandidate = gemini.messageText?.(mdEl, "model") ?? mdEl.textContent ?? "";
+        }
+      } else {
+        bodyCandidate = gemini.messageText?.(respEl, "model") ?? respEl.textContent ?? "";
+      }
+      let rawText = bodyCandidate.replace(/\s+/g, " ").trim().slice(0, 180);
+      if (rawText && rawText.length < 48 && THINKING_LABEL_RE.test(rawText)) {
+        rawText = "";
+      }
+      if (!rawText) {
+        return [];
+      }
+      const h = quickHash(rawText);
+      if (rawText.length >= 48) {
         return [`${convKeyStr}:m:${h}#${Math.max(0, idx)}`, `${convKeyStr}:mh:${h}`];
       }
-      if (convKeyStr === NEW_CONV_BUCKET) return [];
-      return [`${convKeyStr}:idx:${idx}`];
+      return [`${convKeyStr}:m:${h}#${Math.max(0, idx)}`];
     };
 
     const recordDurationForElement = (
@@ -773,8 +830,8 @@ export default definePlugin({
       const lastResp = responses.length > 0 ? responses[responses.length - 1] : null;
       const turns = gemini.qa(gemini.SEL.conversationTurn);
       const lastTurn = turns.length > 0 ? turns[turns.length - 1] : null;
-      let multiModelsInLastTurn = false;
-      if (lastTurn && typeof lastTurn.querySelectorAll === "function") {
+      let multiModelsInLastTurn = resolveLogicalTurnModels(lastResp).multi;
+      if (!multiModelsInLastTurn && lastTurn && typeof lastTurn.querySelectorAll === "function") {
         try {
           multiModelsInLastTurn = lastTurn.querySelectorAll(gemini.SEL.modelResponse).length > 1;
         } catch {
@@ -799,12 +856,27 @@ export default definePlugin({
       preferredRoot?: ParentNode | null,
       allowReactivate = false,
     ): boolean => {
+      const syncTargetResp = (rootNode: ParentNode) => {
+        const fromBadge = timer.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ?? null;
+        if (fromBadge) {
+          timer.targetRespEl = fromBadge;
+          return;
+        }
+        const asEl = rootNode as HTMLElement;
+        if (asEl?.matches?.(gemini.SEL.modelResponse)) {
+          timer.targetRespEl = asEl;
+        } else if (typeof asEl?.querySelector === "function") {
+          const inner = asEl.querySelector<HTMLElement>(gemini.SEL.modelResponse);
+          if (inner) timer.targetRespEl = inner;
+        }
+      };
       for (const root of candidateRoots(preferredRoot, false)) {
         const anchor = findThinkingAnchor(root);
         if (!anchor) continue;
         if (placeTimerBadge(anchor, timer.badge)) {
           timer.anchoredToThinking = anchor.isThinking;
           timer.anchor = anchor;
+          syncTargetResp(root);
           pruneDuplicateBadgesInRoot(root, timer.badge);
           return true;
         }
@@ -820,6 +892,7 @@ export default definePlugin({
           if (placeTimerBadge(anchor, timer.badge)) {
             timer.anchoredToThinking = anchor.isThinking;
             timer.anchor = anchor;
+            syncTargetResp(root);
             pruneDuplicateBadgesInRoot(root, timer.badge);
             return true;
           }
@@ -960,16 +1033,7 @@ export default definePlugin({
       for (let i = 0; i < responses.length; i++) {
         const resp = responses[i];
         const turn = resp.closest?.<HTMLElement>(gemini.SEL.conversationTurn) ?? resp;
-        let turnModelCount = 1;
-        if (turn !== resp) {
-          let list = turnModelsCache.get(turn);
-          if (!list && typeof turn.querySelectorAll === "function") {
-            list = Array.from(turn.querySelectorAll<HTMLElement>(gemini.SEL.modelResponse));
-            turnModelsCache.set(turn, list);
-          }
-          turnModelCount = list ? list.length : 1;
-        }
-        const multiInTurn = turnModelCount > 1;
+        const multiInTurn = resolveLogicalTurnModels(resp, turnModelsCache).multi;
         const badgeScope = multiInTurn ? resp : turn;
         const isLast = i === responses.length - 1;
 
@@ -1345,7 +1409,11 @@ export default definePlugin({
 
       const prevWfStart = !hadRecentSend ? workflowStartByConv.get(currentKey) : undefined;
       const validPrevWf =
-        prevWfStart !== undefined && now >= prevWfStart - 5_000 && now - prevWfStart <= MAX_RUNNING_AGE_MS
+        prevWfStart !== undefined &&
+        now >= prevWfStart - 5_000 &&
+        now - prevWfStart <= MAX_RUNNING_AGE_MS &&
+        !isOlderThanCurrentTurnFiber(prevWfStart) &&
+        !mountedNewSinceIdle
           ? prevWfStart
           : undefined;
       const workflowStartAt = Math.min(
@@ -1372,6 +1440,7 @@ export default definePlugin({
         turnSettledElapsedMs: 0,
         convKey: currentKey,
         badge,
+        targetRespEl: (ev?.responseEl?.isConnected ? ev.responseEl : null) ?? latestResp,
         anchoredToThinking: false,
         anchor: null,
         lastRehomeAt: now,
@@ -1405,7 +1474,12 @@ export default definePlugin({
           const legMs = Math.max(0, Date.now() - active.startAt);
           if (isValidDurationMs(legMs)) {
             active.turnSettledElapsedMs = legMs;
-            recordDurationForElement(active.badge.parentElement ?? null, active.convKey, legMs, true);
+            const legHost =
+              (ev?.responseEl?.isConnected ? ev.responseEl : null) ??
+              (active.targetRespEl?.isConnected ? active.targetRespEl : null) ??
+              active.badge.parentElement ??
+              null;
+            recordDurationForElement(legHost, active.convKey, legMs, true);
           }
         }
         if (!active) {
@@ -1520,13 +1594,15 @@ export default definePlugin({
         attachBadge(cur, null, true);
       }
 
+      const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
+      const finishedRespEl =
+        (ev?.responseEl?.isConnected ? ev.responseEl : null) ??
+        cur.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ??
+        (cur.targetRespEl?.isConnected ? cur.targetRespEl : null) ??
+        responsesAtFinish[responsesAtFinish.length - 1] ??
+        null;
       let isAuthoritativeFinal = Boolean(effectiveTurnStart > 0 && (ev?.error || ev?.interrupted || ev?.replyTurnOnly));
       if (effectiveTurnStart > 0) {
-        const responsesAtFinish = gemini.qa(gemini.SEL.modelResponse);
-        const finishedRespEl =
-          cur.badge.parentElement?.closest?.<HTMLElement>(gemini.SEL.modelResponse) ??
-          responsesAtFinish[responsesAtFinish.length - 1] ??
-          null;
         const turnStatus = (finishedRespEl?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
         if (
           finishedRespEl &&
@@ -1563,7 +1639,7 @@ export default definePlugin({
         });
       }
       recordDurationForElement(
-        cur.badge.parentElement ?? null,
+        finishedRespEl ?? cur.badge.parentElement ?? null,
         cur.convKey,
         turnElapsedMs,
         isAuthoritativeFinal,
@@ -1872,14 +1948,16 @@ export default definePlugin({
         !active &&
         (timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode())
       ) {
-        const wfSt = workflowStartByConv.get(currentKey) ?? runningByConv.get(currentKey);
+        const turnSt = runningByConv.get(currentKey);
+        const wfSt = workflowStartByConv.get(currentKey) ?? turnSt;
         startTimer({
           conversationId: nextId,
           title: "",
           hidden: document.hidden,
-          startedAt: runningByConv.get(currentKey) ?? wfSt,
+          startedAt: timingMode() === "full" ? (turnSt ?? wfSt) : turnSt,
+          turnStartedAt: turnSt,
           workflowStartedAt: wfSt,
-          resumed: runningByConv.has(currentKey) || workflowStartByConv.has(currentKey),
+          resumed: runningByConv.has(currentKey) || (timingMode() === "full" && workflowStartByConv.has(currentKey)),
           forceFullHold: timingMode() === "full" && isWorkflowActiveForFullMode(),
         });
       }
@@ -1908,14 +1986,16 @@ export default definePlugin({
       const currentKey = bucketOf(gemini.route().conversationId);
       const shouldRunNow = timingMode() === "full" ? isWorkflowActiveForFullMode() : isReplyStreamActiveForTurnMode();
       if (!active && shouldRunNow) {
-        const wfSt = workflowStartByConv.get(currentKey) ?? runningByConv.get(currentKey);
+        const turnSt = runningByConv.get(currentKey);
+        const wfSt = workflowStartByConv.get(currentKey) ?? turnSt;
         startTimer({
           conversationId: gemini.route().conversationId,
           title: "",
           hidden: document.hidden,
-          startedAt: runningByConv.get(currentKey) ?? wfSt,
+          startedAt: timingMode() === "full" ? (turnSt ?? wfSt) : turnSt,
+          turnStartedAt: turnSt,
           workflowStartedAt: wfSt,
-          resumed: runningByConv.has(currentKey) || workflowStartByConv.has(currentKey),
+          resumed: runningByConv.has(currentKey) || (timingMode() === "full" && workflowStartByConv.has(currentKey)),
           forceFullHold: timingMode() === "full" && isWorkflowActiveForFullMode(),
         });
       }
@@ -1925,14 +2005,7 @@ export default definePlugin({
         } else {
           const ownResp = el.matches?.(gemini.SEL.modelResponse) ? el : el.closest?.<HTMLElement>(gemini.SEL.modelResponse);
           const turnWrap = el.closest?.<HTMLElement>(gemini.SEL.conversationTurn);
-          let multiInWrap = false;
-          if (turnWrap && typeof turnWrap.querySelectorAll === "function") {
-            try {
-              multiInWrap = turnWrap.querySelectorAll(gemini.SEL.modelResponse).length > 1;
-            } catch {
-              multiInWrap = false;
-            }
-          }
+          const multiInWrap = resolveLogicalTurnModels(ownResp).multi;
           const root = multiInWrap ? (ownResp ?? el) : (turnWrap ?? ownResp ?? el);
           active.lastRehomeAt = Date.now();
           attachBadge(active, root, !multiInWrap && runningByConv.has(currentKey));

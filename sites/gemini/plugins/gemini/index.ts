@@ -99,6 +99,7 @@ export interface ResponseEvent {
   title: string;
   hidden: boolean;
   responseId?: string | null;
+  responseEl?: HTMLElement | null;
   text?: string;
   error?: boolean;
   interrupted?: boolean;
@@ -3087,11 +3088,21 @@ export default definePlugin({
       }
       const nowTurnEnd = Date.now();
       const curWKey = unsettledKeyOf(route.conversationId);
-      const tStart = replyTurnStartedAt > 0 ? replyTurnStartedAt : (generatingSince || nowTurnEnd);
-      const tDur = tStart > 0 ? Math.max(0, nowTurnEnd - tStart) : 0;
-      const wfStart = workflowStartedAtByConv.get(curWKey) ?? (generatingSince || tStart);
-      const wfDur = wfStart > 0 ? Math.max(0, nowTurnEnd - wfStart) : tDur;
       const targetResp = targetRespOverride ?? lastReplyTurnRespEl ?? qa(SEL.modelResponse).pop() ?? null;
+      const targetFt = targetResp ? readIslandTurnFiberActivity(targetResp) : null;
+      const validFallbackGenStart =
+        generatingSince > 0 &&
+        !(
+          typeof targetFt?.timestampMs === "number" &&
+          targetFt.timestampMs > 0 &&
+          targetFt.timestampMs - generatingSince > 15_000
+        )
+          ? generatingSince
+          : 0;
+      const tStart = replyTurnStartedAt > 0 ? replyTurnStartedAt : (validFallbackGenStart || nowTurnEnd);
+      const tDur = tStart > 0 ? Math.max(0, nowTurnEnd - tStart) : 0;
+      const wfStart = workflowStartedAtByConv.get(curWKey) ?? (validFallbackGenStart || tStart);
+      const wfDur = wfStart > 0 ? Math.max(0, nowTurnEnd - wfStart) : tDur;
       const st = isGeneratingState();
       const wfComplete = !st.active && !isAwaitingSubagentSynthesis();
       replyTurnStartedAt = 0;
@@ -3100,6 +3111,7 @@ export default definePlugin({
         title: generatingTitle || title(),
         hidden: document.hidden,
         responseId: targetResp ? responseId(targetResp) : null,
+        responseEl: targetResp,
         startedAt: tStart,
         duration: tDur,
         turnStartedAt: tStart,
@@ -3145,6 +3157,7 @@ export default definePlugin({
             title: generatingTitle || title(),
             hidden: document.hidden,
             responseId: curTailForTurn ? responseId(curTailForTurn) : null,
+            responseEl: curTailForTurn,
             startedAt: replyTurnStartedAt,
             turnStartedAt: replyTurnStartedAt,
             workflowStartedAt: wfStart,
@@ -3203,16 +3216,35 @@ export default definePlugin({
         subagentLaunchResp = subagentsRunning
           ? (qa(SEL.modelResponse).pop() ?? null)
           : (existingWf?.launchRespEl?.isConnected ? existingWf.launchRespEl : null);
-        let preservedStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
+        const nowCheck = Date.now();
+        const curUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
+        const curLastUser = curUsers[curUsers.length - 1] ?? null;
+        const curModels = qa(SEL.modelResponse);
+        const curLastResp = curModels[curModels.length - 1] ?? null;
+        const tailFt = curLastResp ? readIslandTurnFiberActivity(curLastResp) : null;
+        const isOlderThanTailFiber = (ts: number): boolean =>
+          typeof tailFt?.timestampMs === "number" &&
+          tailFt.timestampMs > 0 &&
+          tailFt.timestampMs - ts > 15_000;
         const uKey = unsettledKeyOf(route.conversationId);
+        let preservedStart: number | undefined;
+        const rawConvStart = route.conversationId ? startedAtByConv.get(route.conversationId) : undefined;
+        if (rawConvStart !== undefined) {
+          const freshSendInvalidates = sentAt > 0 && (nowCheck - sentAt <= 4000 || rawConvStart < sentAt - 2000);
+          if (
+            !freshSendInvalidates &&
+            nowCheck >= rawConvStart - 5_000 &&
+            nowCheck - rawConvStart <= 60 * 60_000 &&
+            !isOlderThanTailFiber(rawConvStart)
+          ) {
+            preservedStart = rawConvStart;
+          } else if (route.conversationId) {
+            startedAtByConv.delete(route.conversationId);
+          }
+        }
         if (preservedStart === undefined) {
           const unsettled = lastUnsettledFinishByConv.get(uKey);
           if (unsettled) {
-            const nowCheck = Date.now();
-            const curUsers = qa(SEL.userQuery).filter(hasUserPromptContent);
-            const curLastUser = curUsers[curUsers.length - 1] ?? null;
-            const curModels = qa(SEL.modelResponse);
-            const curLastResp = curModels[curModels.length - 1] ?? null;
             const sameLogicalUserTurn =
               curUsers.length <= unsettled.userCount &&
               (curLastUser === unsettled.lastUserEl ||
@@ -3224,6 +3256,7 @@ export default definePlugin({
               nowCheck - sentAt > 4000 &&
               nowCheck - unsettled.finishedAt <= 600_000 &&
               nowCheck - unsettled.startedAt <= 60 * 60_000 &&
+              !isOlderThanTailFiber(unsettled.startedAt) &&
               sameLogicalUserTurn
             ) {
               preservedStart = unsettled.startedAt;
@@ -3237,9 +3270,17 @@ export default definePlugin({
         generatingSince = preservedStart ?? nowStart;
         if (replyTurnStartedAt <= 0) {
           replyTurnStartedAt = nowStart;
-          lastReplyTurnRespEl = qa(SEL.modelResponse).pop() ?? null;
+          lastReplyTurnRespEl = curLastResp;
         }
-        const wfStart = workflowStartedAtByConv.get(uKey) ?? generatingSince;
+        const prevWf = workflowStartedAtByConv.get(uKey);
+        const validWf =
+          prevWf !== undefined &&
+          (resumed || Boolean(existingWf?.awaitingSynthesis)) &&
+          !(sentAt > 0 && (nowStart - sentAt <= 4000 || prevWf < sentAt - 2000)) &&
+          !isOlderThanTailFiber(prevWf)
+            ? prevWf
+            : undefined;
+        const wfStart = validWf ?? generatingSince;
         workflowStartedAtByConv.set(uKey, wfStart);
         generatingIn = route.conversationId;
         resetActiveTurnStallState(nowStart);
@@ -3466,6 +3507,7 @@ export default definePlugin({
         title: title(),
         hidden: document.hidden,
         responseId: last ? responseId(last) : null,
+        responseEl: last ?? null,
         text: lastText,
         error,
         interrupted,

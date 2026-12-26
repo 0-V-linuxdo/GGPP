@@ -2983,4 +2983,317 @@ console.log(JSON.stringify({
     expect(out.m2BadgeInFullMode).toBe("24m 0s");
     expect(out.m2BadgeBackToTurnMode).toBe("8.4s");
   });
+
+  test("Neon Island flat-DOM multi-response turns sharing requestId never purge Turn 1a duration or collide with earlier thinking-only 8m 10s fallback keys", () => {
+    const target = fileURLToPath(new URL("./index.ts", import.meta.url));
+    const driver = String.raw`
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+
+mock.module(resolve(here, "../../shims/types"), () => ({
+  definePlugin(d) { return d; },
+}));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({
+  I: { clock: "clock" },
+}));
+
+let now = Date.UTC(2026, 11, 26, 10, 0, 0);
+Date.now = () => now;
+globalThis.setInterval = () => 1;
+globalThis.clearInterval = () => {};
+globalThis.setTimeout = () => 1;
+globalThis.clearTimeout = () => {};
+
+function makeEl(tag, attrs = {}) {
+  const listenersMap = new Map();
+  const el = {
+    nodeType: 1,
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.class || "",
+    dataset: {},
+    attributes: { ...attrs },
+    textContent: "",
+    parentNode: null,
+    get parentElement() { return el.parentNode; },
+    children: [],
+    isConnected: true,
+    tabIndex: -1,
+    get previousElementSibling() {
+      if (!el.parentNode) return null;
+      const idx = el.parentNode.children.indexOf(el);
+      return idx > 0 ? el.parentNode.children[idx - 1] : null;
+    },
+    get lastElementChild() {
+      return el.children.length > 0 ? el.children[el.children.length - 1] : null;
+    },
+    addEventListener(type, fn) {
+      if (!listenersMap.has(type)) listenersMap.set(type, []);
+      listenersMap.get(type).push(fn);
+    },
+    setAttribute(k, v) { el.attributes[k] = String(v); },
+    getAttribute(k) { return el.attributes[k] ?? null; },
+    matches(sel) {
+      return sel.split(",").some((s) => {
+        const t = s.trim();
+        if (t === "model-response") return el.tagName === "MODEL-RESPONSE";
+        if (t === "user-query") return el.tagName === "USER-QUERY";
+        if (t === ".conversation-container") return el.className.split(/\s+/).includes("conversation-container");
+        if (t === ".markdown") return el.className.split(/\s+/).includes("markdown");
+        return false;
+      });
+    },
+    closest(sel) {
+      for (let cur = el; cur; cur = cur.parentNode) {
+        if (cur.matches?.(sel)) return cur;
+      }
+      return null;
+    },
+    append(...nodes) {
+      for (const n of nodes) {
+        n.remove?.();
+        el.children.push(n);
+        n.parentNode = el;
+        n.isConnected = true;
+      }
+    },
+    insertAdjacentElement(pos, child) {
+      if (pos !== "afterend" || !el.parentNode) return null;
+      child.remove?.();
+      const idx = el.parentNode.children.indexOf(el);
+      el.parentNode.children.splice(idx + 1, 0, child);
+      child.parentNode = el.parentNode;
+      child.isConnected = true;
+      return child;
+    },
+    remove() {
+      if (!el.parentNode) return;
+      const idx = el.parentNode.children.indexOf(el);
+      if (idx >= 0) el.parentNode.children.splice(idx, 1);
+      el.parentNode = null;
+      el.isConnected = false;
+    },
+    querySelector(sel) { return el.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          const match =
+            (sel.includes("spark-thinking-steps-header") && c.attributes["data-testid"] === "spark-thinking-steps-header") ||
+            (sel.includes("ggpp-response-timer") && c.className.includes("ggpp-response-timer") &&
+              (!sel.includes('data-state="done"') || c.dataset.state === "done")) ||
+            (sel === "model-response" && c.tagName === "MODEL-RESPONSE") ||
+            (sel === ".markdown" && c.className.includes("markdown")) ||
+            (sel === "message-actions" && c.tagName === "MESSAGE-ACTIONS");
+          if (match) out.push(c);
+          walk(c);
+        }
+      };
+      walk(el);
+      return out;
+    },
+  };
+  return el;
+}
+
+const docRoot = makeEl("div");
+globalThis.document = {
+  hidden: false,
+  documentElement: { lang: "zh-CN" },
+  addEventListener() {},
+  createElement(tag) { return makeEl(tag); },
+  querySelectorAll(sel) { return docRoot.querySelectorAll(sel); },
+};
+
+const convId = "c_flat_island_1811";
+let generating = false;
+let replyStreaming = false;
+let awaitingSynthesis = false;
+const msgSeq = [];
+const listeners = new Map();
+const storedData = {};
+
+function appendFlatUser(text) {
+  const wrap = makeEl("div", { class: "conversation-container" });
+  const u = makeEl("user-query");
+  u.textContent = text;
+  wrap.append(u);
+  docRoot.append(wrap);
+  msgSeq.push({ role: "user", el: u, text });
+  return u;
+}
+
+function appendFlatModel(respId, thinkingLabel, bodyText = "") {
+  // Each model-response is in its OWN separate .conversation-container (Neon Island flat turn DOM!)
+  const wrap = makeEl("div", { class: "conversation-container" });
+  const resp = makeEl("model-response", { "data-response-id": respId });
+  const headerWrap = makeEl("div");
+  const btn = makeEl("button", { "data-testid": "spark-thinking-steps-header" });
+  btn.textContent = thinkingLabel;
+  headerWrap.append(btn);
+  resp.append(headerWrap);
+  if (bodyText) {
+    const md = makeEl("div", { class: "markdown" });
+    md.textContent = bodyText;
+    resp.append(md);
+  }
+  wrap.append(resp);
+  docRoot.append(wrap);
+  msgSeq.push({ role: "model", el: resp, text: bodyText || thinkingLabel });
+  return { wrap, resp, headerWrap, btn };
+}
+
+const geminiStub = {
+  SEL: {
+    modelResponse: "model-response",
+    modelText: ".markdown",
+    userQuery: "user-query",
+    conversationTurn: ".conversation-container",
+    thoughts: "model-thoughts",
+    responseActions: "message-actions",
+    error: ".error-message",
+    stop: ".stop-btn",
+    sendButton: ".send-btn",
+    conversationRow: ".conv-row",
+    conversationLink: "a",
+  },
+  route: () => ({ conversationId: convId }),
+  isGenerating: () => generating,
+  isReplyStreaming: () => replyStreaming,
+  isAwaitingSubagentSynthesis: () => awaitingSynthesis,
+  hasUserPromptContent: (u) => Boolean(u.textContent),
+  responseId: (r) => r.attributes["data-response-id"] ?? null,
+  messageText: (r) => r.querySelector?.(".markdown")?.textContent || r.textContent || "",
+  messages: () => [...msgSeq],
+  qa: (sel) => {
+    if (sel === "model-response") return msgSeq.filter((m) => m.role === "model").map((m) => m.el);
+    if (sel === "user-query") return msgSeq.filter((m) => m.role === "user").map((m) => m.el);
+    if (sel === ".conversation-container") return [...docRoot.children];
+    return [];
+  },
+  watch: () => () => {},
+};
+
+const pluginMod = await import(pathToFileURL(target).href);
+const plugin = pluginMod.default;
+const settings = { timingMode: "turn", keepAfterComplete: true, showTenths: true };
+plugin.start({
+  settings,
+  signal: { aborted: false },
+  use: () => geminiStub,
+  tryUse: () => ({ menu() {} }),
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  setTimeout(fn) { fn(); return 1; },
+  data: {
+    async get(k, fb) { return storedData[k] ?? fb; },
+    async set(k, v) { storedData[k] = v; },
+  },
+});
+
+// 1. Earlier turn in the SAME conversation: thinking-only ("Finished thinking", no body) that took 8m 10s (490,000ms)
+appendFlatUser("Earlier subagent task");
+listeners.get("gemini:send")();
+const oldTurn = appendFlatModel("r_earlier_0810_aaaa", "Finished thinking", "");
+generating = true;
+replyStreaming = true;
+const tOld = now;
+listeners.get("gemini:response-start")({ conversationId: convId, startedAt: tOld, turnStartedAt: tOld });
+now = tOld + 490_000; // 8m 10s!
+oldTurn.resp.setAttribute("data-turn-status", "settled");
+replyStreaming = false;
+generating = false;
+listeners.get("gemini:response-end")({
+  conversationId: convId,
+  responseId: "r_earlier_0810_aaaa",
+  responseEl: oldTurn.resp,
+  startedAt: tOld,
+  duration: 490_000,
+  turnStartedAt: tOld,
+  turnDuration: 490_000,
+  workflowComplete: true,
+});
+
+// 2. At 18:11, user sends new prompt -> Turn 1a ("Finished thinking", no body, shared requestId) takes 3.2s
+now += 600_000;
+appendFlatUser("使用agents并行处理任务! 要求:一边查,一边修!");
+listeners.get("gemini:send")();
+const t1811 = now;
+const turn1a = appendFlatModel("r_shared_1811_bbbb", "Finished thinking", "");
+generating = true;
+replyStreaming = true;
+awaitingSynthesis = true;
+listeners.get("gemini:response-start")({
+  conversationId: convId,
+  responseId: "r_shared_1811_bbbb",
+  responseEl: turn1a.resp,
+  startedAt: t1811,
+  turnStartedAt: t1811,
+  workflowStartedAt: t1811,
+});
+
+now = t1811 + 3_200; // 3.2s!
+turn1a.resp.setAttribute("data-turn-status", "settled");
+// Turn 1b mounts as a SEPARATE flat turn container sharing the EXACT SAME responseId "r_shared_1811_bbbb"!
+const turn1b = appendFlatModel("r_shared_1811_bbbb", "Finished thinking", "Streaming synthesis reply...");
+listeners.get("gemini:reply-turn-end")({
+  conversationId: convId,
+  responseId: "r_shared_1811_bbbb",
+  responseEl: turn1a.resp,
+  startedAt: t1811,
+  duration: 3_200,
+  turnStartedAt: t1811,
+  turnDuration: 3_200,
+  workflowStartedAt: t1811,
+  workflowComplete: false,
+});
+
+const t1bStart = now;
+listeners.get("gemini:reply-turn-start")({
+  conversationId: convId,
+  responseId: "r_shared_1811_bbbb",
+  responseEl: turn1b.resp,
+  startedAt: t1bStart,
+  turnStartedAt: t1bStart,
+  workflowStartedAt: t1811,
+});
+
+// Trigger restoreCompletedBadges via ggpp:response-duration while Turn 1b is running at 14.5s
+now = t1bStart + 14_500;
+listeners.get("ggpp:response-duration")();
+
+const oldBadge = oldTurn.headerWrap.querySelector(".ggpp-response-timer")?.textContent ?? null;
+const turn1aBadgeEl = turn1a.headerWrap.querySelector(".ggpp-response-timer");
+const turn1bBadgeEl = turn1b.headerWrap.querySelector(".ggpp-response-timer");
+
+console.log(JSON.stringify({
+  oldBadge,
+  turn1aState: turn1aBadgeEl?.dataset.state ?? null,
+  turn1aText: turn1aBadgeEl?.textContent ?? null,
+  turn1bState: turn1bBadgeEl?.dataset.state ?? null,
+  isIdxKeyRejected: pluginMod.isValidDurationKey("c_flat_island_1811:idx:0") === false,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.oldBadge).toBe("8m 10s");
+    expect(out.turn1aState).toBe("done");
+    expect(out.turn1aText).toBe("3.2s");
+    expect(out.turn1bState).toBe("running");
+    expect(out.isIdxKeyRejected).toBe(true);
+  });
 });
