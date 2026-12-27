@@ -309,6 +309,7 @@ export default definePlugin({
           [I.cat, "pets"],
           [I.bug, "bug_report"],
           [I.retry, "replay"],
+          [I.repeat, "repeat"],
           [I.layers, "layers"],
           [I.ban, "block"],
           [I.incognito, "privacy_tip"],

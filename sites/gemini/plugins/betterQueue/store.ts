@@ -16,6 +16,15 @@ export interface NativeQuotePayload {
   allowMultiple?: boolean;
 }
 
+export type LoopCount = number | "inf";
+
+export interface QueueLoopState {
+  remaining: LoopCount;
+  pendingIds?: string[];
+}
+
+export type QueueLoops = Record<string, QueueLoopState>;
+
 export interface Item {
   id: string;
   text: string;
@@ -28,6 +37,12 @@ export interface Item {
   at: number;
   /** Optional epoch ms timestamp when this message should be sent immediately. */
   sendAt?: number;
+  /** Optional configured countdown interval in ms so looped items rearm their interval across iterations. */
+  countdownMs?: number;
+  /** Remaining sends for per-item loop (`"inf"` or integer `>= 1` while looping; omitted for single-send). */
+  loop?: LoopCount;
+  /** Initial finite loop count (`>= 2`) so whole-queue loop passes can reset per-item loops cleanly. */
+  loopTotal?: number;
   /** Metadata for local files/images attached in memory (not restorable across page reload). */
   attachments?: AttachmentMeta[];
 }
@@ -38,9 +53,63 @@ export const MAX_ITEMS = 30;
 export const MAX_AGE = 24 * 60 * 60_000;
 export const MAX_TEXT = 100_000;
 export const MAX_COUNTDOWN_MS = 24 * 60 * 60_000;
+export const MAX_LOOP_COUNT = 999;
 
 function isValidSendAt(v: unknown): v is number {
   return typeof v === "number" && Number.isFinite(v) && v > 0;
+}
+
+function isValidCountdownMs(v: unknown): v is number {
+  return typeof v === "number" && Number.isFinite(v) && v > 0 && v <= MAX_COUNTDOWN_MS;
+}
+
+export function normalizeLoopCount(v: unknown, allowOne = false): LoopCount | undefined {
+  if (v === "inf") return "inf";
+  if (typeof v === "number" && Number.isInteger(v) && v >= (allowOne ? 1 : 2) && v <= MAX_LOOP_COUNT) {
+    return v;
+  }
+  return undefined;
+}
+
+/**
+ * Parse a user-entered loop count string.
+ * - `"2"` .. `"999"`, `"4x"`, `"4×"`, `"×4"`, `"4 times"`, `"4次"`, `"4轮"` -> finite integer `2..999`
+ * - `"inf"`, `"infinite"`, `"forever"`, `"∞"`, `"无限"`, `"一直"` -> `"inf"`
+ * - `"1"`, `"1x"`, `"off"`, `"关闭"` -> `1` (turn off loop / single send)
+ * - Invalid / `<= 0` / `> 999` -> `null`
+ */
+export function parseLoopInput(raw: string): LoopCount | 1 | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim().toLowerCase();
+  if (!s) return null;
+  if (
+    s === "∞" ||
+    s === "inf" ||
+    s === "infinite" ||
+    s === "infinity" ||
+    s === "forever" ||
+    s === "loop" ||
+    s === "无限" ||
+    s === "無限" ||
+    s === "一直" ||
+    s === "持续" ||
+    s === "持續"
+  ) {
+    return "inf";
+  }
+  if (s === "off" || s === "none" || s === "once" || s === "关闭" || s === "關閉" || s === "单次" || s === "單次") {
+    return 1;
+  }
+  const m = /^(?:[x×]\s*)?(\d+)(?:\s*(?:[x×]|times?|runs?|loops?|次|遍|轮|輪))?$/i.exec(s);
+  if (!m) return null;
+  const n = Number(m[1]);
+  if (!Number.isInteger(n) || n < 1 || n > MAX_LOOP_COUNT) return null;
+  return n === 1 ? 1 : n;
+}
+
+/** Format an active loop count for compact pill display (`"4×"`, `"∞"`). */
+export function formatLoopBadge(loop: LoopCount): string {
+  return loop === "inf" ? "∞" : `${loop}×`;
 }
 
 /** Normalize a captured native quote string, returning undefined when empty. */
@@ -170,16 +239,141 @@ export function formatCountdown(ms: number): string {
   return `${s}s`;
 }
 
-/** Set or clear `sendAt` on a matching queued item. */
-export function setItemCountdown(items: Item[], id: string, sendAt?: number): Item[] {
+/** Set or clear `sendAt` (and optional repeating `countdownMs`) on a matching queued item. */
+export function setItemCountdown(
+  items: Item[],
+  id: string,
+  sendAt?: number,
+  countdownMs?: number | null,
+): Item[] {
   const valid = isValidSendAt(sendAt);
+  const validDur = isValidCountdownMs(countdownMs);
   return items.map((x) => {
     if (x.id !== id) return x;
-    if (valid) return { ...x, sendAt };
-    if (!("sendAt" in x)) return x;
-    const { sendAt: _drop, ...rest } = x;
-    return rest;
+    if (valid) {
+      return {
+        ...x,
+        sendAt,
+        ...(validDur ? { countdownMs: Math.round(countdownMs) } : {}),
+      };
+    }
+    const next: Item = { ...x };
+    delete next.sendAt;
+    if (countdownMs === null) {
+      delete next.countdownMs;
+    } else if (validDur) {
+      next.countdownMs = Math.round(countdownMs);
+    }
+    return next;
   });
+}
+
+/** Set or clear per-item `loop` (`"inf"` or integer `2..MAX_LOOP_COUNT`; `undefined` / `1` clears loop). */
+export function setItemLoop(items: Item[], id: string, loop?: LoopCount | 1): Item[] {
+  const norm = loop === 1 ? undefined : normalizeLoopCount(loop, false);
+  return items.map((x) => {
+    if (x.id !== id) return x;
+    const { loop: _dropLoop, loopTotal: _dropTotal, ...rest } = x;
+    if (norm === undefined) return rest;
+    return {
+      ...rest,
+      loop: norm,
+      ...(typeof norm === "number" ? { loopTotal: norm } : {}),
+    };
+  });
+}
+
+/**
+ * Advance queue & whole-queue loop state right after item `sentId` is accepted by Gemini:
+ * - Per-item loop (`it.loop === "inf"` or `it.loop > 1`) keeps the item in place and decrements remaining count.
+ * - Whole-queue loop (`queueLoop.remaining === "inf"` or `> 1`) rotates finished items to the tail and tracks full-pass completion.
+ * - Rearms `sendAt = now + countdownMs` automatically when a looped item has a configured countdown interval.
+ */
+export function advanceQueueAfterSend(
+  items: Item[],
+  sentId: string,
+  queueLoop: QueueLoopState | undefined,
+  now: number,
+): { items: Item[]; queueLoop: QueueLoopState | undefined; keepFiles: boolean } {
+  const idx = items.findIndex((x) => x.id === sentId);
+  if (idx < 0) return { items, queueLoop, keepFiles: false };
+  const cur = items[idx];
+
+  const rearmTiming = (base: Item): Item => {
+    const { sendAt: _dropSendAt, ...rest } = base;
+    if (isValidCountdownMs(rest.countdownMs)) {
+      return { ...rest, at: now, sendAt: now + rest.countdownMs };
+    }
+    return { ...rest, at: now };
+  };
+
+  // 1) Per-item loop still has remaining iterations in place
+  if (cur.loop === "inf") {
+    const updated = rearmTiming({ ...cur, loop: "inf" });
+    const nextItems = [...items];
+    nextItems[idx] = updated;
+    return { items: nextItems, queueLoop, keepFiles: true };
+  }
+  if (typeof cur.loop === "number" && cur.loop > 1) {
+    const total = typeof cur.loopTotal === "number" && cur.loopTotal >= cur.loop ? cur.loopTotal : cur.loop;
+    const updated = rearmTiming({ ...cur, loop: cur.loop - 1, loopTotal: total });
+    const nextItems = [...items];
+    nextItems[idx] = updated;
+    return { items: nextItems, queueLoop, keepFiles: true };
+  }
+
+  // 2) Per-item iterations completed; check whole-queue cycle loop
+  const activeQueueWrap =
+    queueLoop &&
+    (queueLoop.remaining === "inf" ||
+      (typeof queueLoop.remaining === "number" && queueLoop.remaining > 1));
+
+  if (activeQueueWrap && queueLoop) {
+    const { loop: _dropL, loopTotal: prevTotal, ...cleanCur } = cur;
+    const resetLoopProps =
+      typeof prevTotal === "number" && prevTotal >= 2
+        ? { loop: prevTotal, loopTotal: prevTotal }
+        : {};
+    const rotated = rearmTiming({ ...cleanCur, ...resetLoopProps });
+    const withoutCur = items.filter((x) => x.id !== sentId);
+    const nextItems = [...withoutCur, rotated];
+
+    const liveIds = new Set(items.map((x) => x.id));
+    const basePending =
+      queueLoop.pendingIds && queueLoop.pendingIds.length > 0
+        ? queueLoop.pendingIds.filter((id) => liveIds.has(id))
+        : items.map((x) => x.id);
+    const afterPending = basePending.filter((id) => id !== sentId);
+
+    if (afterPending.length === 0) {
+      const nextRemaining: LoopCount =
+        queueLoop.remaining === "inf" ? "inf" : (queueLoop.remaining as number) - 1;
+      return {
+        items: nextItems,
+        queueLoop: { remaining: nextRemaining, pendingIds: nextItems.map((x) => x.id) },
+        keepFiles: true,
+      };
+    }
+    return {
+      items: nextItems,
+      queueLoop: { remaining: queueLoop.remaining, pendingIds: afterPending },
+      keepFiles: true,
+    };
+  }
+
+  // 3) Final pass / normal single-send drain
+  const nextItems = items.filter((x) => x.id !== sentId);
+  if (nextItems.length === 0) {
+    return { items: nextItems, queueLoop: undefined, keepFiles: false };
+  }
+  const nextQueueLoop =
+    queueLoop && queueLoop.remaining === 1
+      ? {
+          remaining: 1,
+          pendingIds: (queueLoop.pendingIds ?? []).filter((id) => id !== sentId && nextItems.some((x) => x.id === id)),
+        }
+      : undefined;
+  return { items: nextItems, queueLoop: nextQueueLoop, keepFiles: false };
 }
 
 /** Return the first item that is not waiting on a future countdown (`!it.sendAt || it.sendAt <= now`). */
@@ -217,6 +411,21 @@ export function prune(q: Queues, now: number): Queues {
       const quote = normalizeQuote(i.quote);
       const quoteMeta = normalizeQuoteMeta(i.quoteMeta);
       const validSendAt = isValidSendAt(i.sendAt);
+      const validCountdownMs = isValidCountdownMs(i.countdownMs);
+      const normLoop = normalizeLoopCount(i.loop, true);
+      const normLoopTotal =
+        typeof normLoop === "number" &&
+        typeof i.loopTotal === "number" &&
+        Number.isInteger(i.loopTotal) &&
+        i.loopTotal >= Math.max(2, normLoop) &&
+        i.loopTotal <= MAX_LOOP_COUNT
+          ? i.loopTotal
+          : typeof normLoop === "number" && normLoop >= 2
+            ? normLoop
+            : undefined;
+      if (normLoop === 1 && normLoopTotal === undefined) {
+        // An isolated `loop: 1` without `loopTotal >= 2` is just a normal single-send item.
+      }
       let cleaned: Item = i;
       if (quote !== undefined) {
         if (quote !== i.quote) cleaned = { ...cleaned, quote };
@@ -232,6 +441,23 @@ export function prune(q: Queues, now: number): Queues {
       }
       if (!validSendAt && "sendAt" in cleaned) {
         const { sendAt: _dropSendAt, ...rest } = cleaned;
+        cleaned = rest;
+      }
+      if (!validCountdownMs && "countdownMs" in cleaned) {
+        const { countdownMs: _dropCountdownMs, ...rest } = cleaned;
+        cleaned = rest;
+      }
+      const effectiveLoop = normLoop === 1 && normLoopTotal === undefined ? undefined : normLoop;
+      if (effectiveLoop !== undefined) {
+        cleaned = { ...cleaned, loop: effectiveLoop };
+      } else if ("loop" in cleaned) {
+        const { loop: _dropLoop, ...rest } = cleaned;
+        cleaned = rest;
+      }
+      if (normLoopTotal !== undefined) {
+        cleaned = { ...cleaned, loopTotal: normLoopTotal };
+      } else if ("loopTotal" in cleaned) {
+        const { loopTotal: _dropLoopTotal, ...rest } = cleaned;
         cleaned = rest;
       }
       fresh.push(cleaned);
@@ -284,4 +510,29 @@ export function adopt(q: Queues, id: string): Queues {
   if (!q.new?.length) return q;
   const { new: fresh, ...rest } = q;
   return { ...rest, [id]: [...(rest[id] ?? []), ...fresh] };
+}
+
+/** Sanitize persisted `QueueLoops`, keeping only conversations that still have queued items. */
+export function pruneQueueLoops(loops: unknown, activeQueues: Queues): QueueLoops {
+  if (!loops || typeof loops !== "object") return {};
+  const out: QueueLoops = {};
+  for (const [key, raw] of Object.entries(loops as Record<string, unknown>)) {
+    if (key === "new" || !activeQueues[key]?.length || !raw || typeof raw !== "object") continue;
+    const st = raw as Record<string, unknown>;
+    const rem = normalizeLoopCount(st.remaining, true);
+    if (rem === undefined) continue;
+    const validIds = new Set(activeQueues[key].map((x) => x.id));
+    const pendingIds = Array.isArray(st.pendingIds)
+      ? st.pendingIds.filter((id): id is string => typeof id === "string" && validIds.has(id))
+      : undefined;
+    out[key] = pendingIds?.length ? { remaining: rem, pendingIds } : { remaining: rem };
+  }
+  return out;
+}
+
+/** Migrate whole-queue loop state when `"new"` adopts a permanent conversation `id`. */
+export function adoptQueueLoops(loops: QueueLoops, id: string): QueueLoops {
+  if (!loops.new) return loops;
+  const { new: fresh, ...rest } = loops;
+  return { ...rest, [id]: rest[id] ?? fresh };
 }

@@ -1,3 +1,9 @@
+## 0.2.269
+
+- **Align `BetterQueue` Row Action Columns Vertically & Add Per-Item / Whole-Queue Loop Mode (`BetterQueue`)**:
+  - **Subgrid Vertical Column Alignment Across All Queued Rows**: Upgrade `.ggpp-q-list` and `.ggpp-q-row` to CSS Grid + `subgrid` tracks (`--ggpp-q-cols`), unify the countdown pill and clock button into a single Timer column, stretch model chips cleanly within a shared Model column, and render Row 1's `Move to top` (`⤒`) control as a dimmed disabled slot whenever 2+ messages are queued (regardless of whether Gemini is actively replying or paused), eliminating the horizontal shift between Row 1 and Rows 2+.
+  - **Per-Message & Whole-Queue Loop Options (`2×`–`999×` & `∞`)**: Add a per-row **Loop** (`↻`) action button/pill (`openLoopModal` with one-click `2×`, `3×`, `4×`, `5×`, `10×`, `∞` presets, custom count input, and `Alt+Shift+Enter` composer shortcut) that repeats a prompt in place without queueing duplicate copies (preserving in-memory attachments and rearming repeating countdown intervals across iterations), plus a header **`Loop ▾`** chip that cycles the entire queue across multiple passes or infinitely while pausing safely on manual Stop or errors.
+
 ## 0.2.268
 
 - **Recover & Preserve End Timestamps and Completed Timer Pills Across Long Multi-Step MCP Turns, Background Completions, `punctualRefresh` ID Swaps & Reloads (`ResponseTimer`, `MessageTimestamps`, `Gemini Core`)**:

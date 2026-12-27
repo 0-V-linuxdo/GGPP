@@ -26,20 +26,30 @@ import { readSidebarConversations } from "../gemini/sidebarSync";
 import type { UiApi } from "../ui";
 import {
   adopt,
+  adoptQueueLoops,
+  advanceQueueAfterSend,
   findDueCountdownItem,
   findNextAutoSendCandidate,
   findNextImmediateCandidate,
   formatCountdown,
+  formatLoopBadge,
   formatQuotedSendText,
   MAX_ITEMS,
+  MAX_LOOP_COUNT,
   MAX_TEXT,
   move,
   parseCountdownInput,
+  parseLoopInput,
   prune,
+  pruneQueueLoops,
   setItemCountdown,
+  setItemLoop,
   stripUnpersistable,
   updateItemText,
   type Item,
+  type LoopCount,
+  type QueueLoops,
+  type QueueLoopState,
   type Queues,
 } from "./store";
 import {
@@ -190,11 +200,11 @@ export function getQueueWaitModeCopy(localeRaw?: string): {
 export default definePlugin({
   id: "betterQueue",
   name: "BetterQueue",
-  description: "Press Enter while Gemini is replying to queue messages and send them in order.",
+  description: "Press Enter while Gemini is replying to queue messages, loop repeated prompts, and send them in order.",
   tags: ["Composer"],
   icon: I.list,
   enabledByDefault: true,
-  updated: "2026-12-25",
+  updated: "2026-12-27",
   dependencies: ["gemini", "ui"],
   liveSettings: true,
   settings: {
@@ -243,6 +253,9 @@ export default definePlugin({
       return out;
     };
     let queues: Queues = ctx.settings.persistAcrossRefresh ? sanitizeQueues(prune(await ctx.data.get<Queues>("queues", {}), Date.now())) : {};
+    let queueLoops: QueueLoops = ctx.settings.persistAcrossRefresh
+      ? pruneQueueLoops(await ctx.data.get<QueueLoops>("queueLoops", {}), queues)
+      : {};
     /** Chats whose queue stopped because a reply was stopped or failed. */
     const paused = new Set<string>();
     const knownSidebarIds = new Set<string>();
@@ -280,24 +293,77 @@ export default definePlugin({
     const keyOf = (r: Route) => normalizeConversationId(r.conversationId) ?? r.conversationId ?? (r.isHome ? "new" : null);
     const key = () => keyOf(gemini.route());
     const list = (k = key()) => (k ? (queues[k] ?? queues[`c_${k}`] ?? []) : []);
+    const getQueueLoop = (k = key()): QueueLoopState | undefined =>
+      k ? (queueLoops[k] ?? queueLoops[`c_${k}`]) : undefined;
+    const clearQueueLoopKey = (k: string) => {
+      if (!(k in queueLoops) && !(`c_${k}` in queueLoops)) return;
+      const { [k]: _d1, [`c_${k}`]: _d2, ...rest } = queueLoops;
+      queueLoops = rest;
+    };
     const setList = (k: string, items: Item[]) => {
-      if (items.length) queues = { ...queues, [k]: items };
+      const { [`c_${k}`]: _dropPrefixed, ...baseQueues } = queues;
+      if (items.length) queues = { ...baseQueues, [k]: items };
       else {
-        const { [k]: _, ...rest } = queues;
+        const { [k]: _, ...rest } = baseQueues;
         queues = rest;
+        clearQueueLoopKey(k);
         paused.delete(k);
       }
       pruneOrphanFiles();
       save();
       render();
     };
-    const save = debounce(() => void ctx.data.set("queues", ctx.settings.persistAcrossRefresh ? prune(stripUnpersistable(queues), Date.now()) : {}), 300);
+    const setQueueLoop = (k: string, nextLoop: LoopCount | 1 | undefined) => {
+      const ak = resolveKey(k);
+      const curItems = list(ak);
+      if (nextLoop === undefined || nextLoop === 1 || !curItems.length) {
+        clearQueueLoopKey(ak);
+      } else {
+        const { [`c_${ak}`]: _dropPrefixed, ...baseLoops } = queueLoops;
+        queueLoops = {
+          ...baseLoops,
+          [ak]: { remaining: nextLoop, pendingIds: curItems.map((x) => x.id) },
+        };
+      }
+      save();
+      render();
+      if (
+        nextLoop !== undefined &&
+        nextLoop !== 1 &&
+        key() === ak &&
+        curItems.length > 0 &&
+        !paused.has(ak) &&
+        !sending &&
+        !isReplyingNow() &&
+        !autoSend.hasPending(ak)
+      ) {
+        autoSend.schedule(ak, 120);
+      }
+    };
+    const save = debounce(() => {
+      if (!ctx.settings.persistAcrossRefresh) {
+        void ctx.data.set("queues", {});
+        void ctx.data.set("queueLoops", {});
+        return;
+      }
+      const persistedQueues = prune(stripUnpersistable(queues), Date.now());
+      void ctx.data.set("queues", persistedQueues);
+      void ctx.data.set("queueLoops", pruneQueueLoops(queueLoops, persistedQueues));
+    }, 300);
     ctx.cleanup(() => save.cancel());
     // Queued in another tab, or sent from it.
-    ctx.on("data:changed", ({ key: k, value }: { key: string; value: Queues }) => {
-      if (k !== "betterQueue:queues" || sending || !value || typeof value !== "object") return;
-      queues = sanitizeQueues({ ...value, ...(queues.new ? { new: queues.new } : {}) });
-      render();
+    ctx.on("data:changed", ({ key: k, value }: { key: string; value: unknown }) => {
+      if (sending || !value || typeof value !== "object") return;
+      if (k === "betterQueue:queues") {
+        queues = sanitizeQueues({ ...(value as Queues), ...(queues.new ? { new: queues.new } : {}) });
+        render();
+      } else if (k === "betterQueue:queueLoops") {
+        queueLoops = {
+          ...pruneQueueLoops(value, queues),
+          ...(queueLoops.new && queues.new?.length ? { new: queueLoops.new } : {}),
+        };
+        render();
+      }
     });
 
     const waitMode = (): QueueWaitMode => normalizeQueueWaitMode(ctx.settings.waitMode);
@@ -581,7 +647,7 @@ export default definePlugin({
       });
     };
 
-    function enqueueComposerDraft(e: Event, opts: { openCountdown?: boolean } = {}) {
+    function enqueueComposerDraft(e: Event, opts: { openCountdown?: boolean; openLoop?: boolean } = {}) {
       if (sending) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -618,6 +684,9 @@ export default definePlugin({
         if (opts.openCountdown) {
           clearComposerAfterEnqueue(false);
           openCountdownModal(k, id);
+        } else if (opts.openLoop) {
+          clearComposerAfterEnqueue(false);
+          openLoopModal(k, id);
         } else {
           clearComposerAfterEnqueue(true);
         }
@@ -649,6 +718,9 @@ export default definePlugin({
         if (opts.openCountdown) {
           clearComposerAfterEnqueue(false);
           openCountdownModal(k, id);
+        } else if (opts.openLoop) {
+          clearComposerAfterEnqueue(false);
+          openLoopModal(k, id);
         } else {
           clearComposerAfterEnqueue(true);
         }
@@ -667,7 +739,7 @@ export default definePlugin({
           document.documentElement.dataset.ggppCiSending === "1" ||
           document.documentElement.dataset.ggppRewriting === "1" ||
           e.key !== "Enter" ||
-          e.shiftKey ||
+          (e.shiftKey && !e.altKey) ||
           e.ctrlKey ||
           e.metaKey ||
           e.isComposing ||
@@ -677,7 +749,7 @@ export default definePlugin({
         }
         if (!gemini.editor()?.contains(e.target as Node) || isAnyMentionPopupVisible(document)) return;
         if (e.altKey) {
-          enqueueComposerDraft(e, { openCountdown: true });
+          enqueueComposerDraft(e, e.shiftKey ? { openLoop: true } : { openCountdown: true });
           return;
         }
         if (!isReplyingNow()) return;
@@ -1088,11 +1160,17 @@ export default definePlugin({
         if (restoredQuoteSnap && readComposerNativeQuote(gemini.composer()) === restoredQuoteSnap) {
           clearComposerNativeQuote(gemini.composer());
         }
-        itemFiles.delete(curItem.id);
-        setList(
-          ak,
-          list(ak).filter((x) => x.id !== curItem.id),
-        );
+        const advanced = advanceQueueAfterSend(list(ak), curItem.id, getQueueLoop(ak), Date.now());
+        if (!advanced.keepFiles) {
+          itemFiles.delete(curItem.id);
+        }
+        if (advanced.queueLoop) {
+          const { [`c_${ak}`]: _dropPrefixed, ...baseLoops } = queueLoops;
+          queueLoops = { ...baseLoops, [ak]: advanced.queueLoop };
+        } else {
+          clearQueueLoopKey(ak);
+        }
+        setList(ak, advanced.items);
         const clearWaitEnd = Date.now() + (hadAttachments ? 2400 : 500);
         while (
           Date.now() < clearWaitEnd &&
@@ -1270,6 +1348,7 @@ export default definePlugin({
         !knownSidebarIds.has(normConvId)
       ) {
         queues = adopt(queues, normConvId);
+        queueLoops = adoptQueueLoops(queueLoops, normConvId);
         adoptedNewKey = normConvId;
         adoptedFromNew = true;
         if (paused.delete("new")) paused.add(normConvId);
@@ -1295,27 +1374,37 @@ export default definePlugin({
       .ggpp-q-title { font-weight: 500; }
       .ggpp-q-state { color: var(--ggpp-fg-2); font-size: 13px; }
       .ggpp-q-head .ggpp-spacer { flex: 1; }
-      .ggpp-q-list { display: grid; gap: 2px; padding: 0 8px 8px; max-height: 40vh; overflow-y: auto; overflow-x: hidden; }
+      .ggpp-q-list { display: grid; grid-template-columns: var(--ggpp-q-cols, auto minmax(0, 1fr) auto auto auto auto auto); row-gap: 2px; column-gap: 4px; padding: 0 8px 8px; max-height: 40vh; overflow-y: auto; overflow-x: hidden; }
       .ggpp-q-row { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 4px 4px 4px 12px; border-radius: 14px; background: var(--ggpp-bg); cursor: grab; }
+      @supports (grid-template-columns: subgrid) {
+        .ggpp-q-row { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; gap: 0; column-gap: 4px; }
+      }
       .ggpp-q-row.ggpp-drag { opacity: .4; }
       .ggpp-q-row.ggpp-over { box-shadow: inset 0 2px 0 var(--ggpp-accent); }
       .ggpp-q-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow: hidden; }
+      .ggpp-q-empty-cell { display: block; width: 0; height: 0; pointer-events: none; }
       .ggpp-q-quote { display: block; max-width: 100%; font-size: 12px; line-height: 16px; color: var(--ggpp-fg-2); padding: 1px 6px; border-left: 2px solid var(--ggpp-accent); border-radius: 0 6px 6px 0; background: color-mix(in srgb, var(--ggpp-fg) 6%, transparent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q-text { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; word-break: break-word; }
-      .ggpp-q-num { color: var(--ggpp-fg-3); font-size: 12px; min-width: 1.5em; }
+      .ggpp-q-num { color: var(--ggpp-fg-3); font-size: 12px; font-variant-numeric: tabular-nums; min-width: 1.5em; }
       .ggpp-q-chip { all: unset; box-sizing: border-box; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 12px; color: var(--ggpp-fg-2); box-shadow: inset 0 0 0 1px var(--ggpp-border); cursor: pointer; white-space: nowrap; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; }
       .ggpp-q-chip:hover { background: var(--ggpp-hover); }
+      .ggpp-q-model-chip { display: inline-flex; align-items: center; justify-content: center; justify-self: stretch; text-align: center; }
       .ggpp-q-mode-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; max-width: 11.5rem; font-weight: 500; }
       .ggpp-q-mode-chip[data-mode="full"] { color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 28%, transparent); }
       .ggpp-q-mode-chip[data-mode="full"]:hover { background: color-mix(in srgb, var(--ggpp-accent) 18%, transparent); }
+      .ggpp-q-loop-chip { display: inline-flex; align-items: center; gap: 4px; flex: none; font-weight: 500; font-variant-numeric: tabular-nums; }
+      .ggpp-q-loop-chip[data-active="true"] { color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 28%, transparent); }
+      .ggpp-q-loop-chip[data-active="true"]:hover { background: color-mix(in srgb, var(--ggpp-accent) 18%, transparent); }
       .ggpp-q-mode-caret { font-size: 10px; opacity: 0.78; line-height: 1; }
-      .ggpp-q-att { display: inline-flex; align-items: center; gap: 3px; flex: none; height: 22px; padding: 0 7px; border-radius: 11px; font-size: 12px; color: var(--ggpp-fg-2); background: color-mix(in srgb, var(--ggpp-fg) 8%, transparent); white-space: nowrap; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; }
-      .ggpp-q .ggpp-icon-btn { width: 32px; height: 32px; }
-      .ggpp-q-timer { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; flex: none; height: 22px; padding: 0 8px; border-radius: 11px; font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 500; color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 30%, transparent); cursor: pointer; white-space: nowrap; }
-      .ggpp-q-timer:hover { background: color-mix(in srgb, var(--ggpp-accent) 20%, transparent); }
+      .ggpp-q-att { display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: 3px; flex: none; height: 24px; padding: 0 7px; border-radius: 12px; font-size: 12px; color: var(--ggpp-fg-2); background: color-mix(in srgb, var(--ggpp-fg) 8%, transparent); white-space: nowrap; max-width: 8rem; overflow: hidden; text-overflow: ellipsis; }
+      .ggpp-q .ggpp-icon-btn { width: 32px; height: 32px; flex: none; justify-self: center; }
+      .ggpp-q .ggpp-q-btn-disabled { opacity: 0.24 !important; pointer-events: none !important; cursor: default !important; }
+      .ggpp-q-timer, .ggpp-q-loop { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; justify-self: center; gap: 4px; flex: none; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 500; color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 30%, transparent); cursor: pointer; white-space: nowrap; }
+      .ggpp-q-timer:hover, .ggpp-q-loop:hover { background: color-mix(in srgb, var(--ggpp-accent) 20%, transparent); }
       .ggpp-q-timer-presets { display: flex; flex-wrap: wrap; gap: 6px; }
       .ggpp-q-timer-preset { all: unset; box-sizing: border-box; height: 28px; padding: 0 10px; border-radius: 14px; font-size: 12px; font-weight: 500; color: var(--ggpp-fg); background: var(--ggpp-bg); box-shadow: inset 0 0 0 1px var(--ggpp-border); cursor: pointer; }
       .ggpp-q-timer-preset:hover { background: var(--ggpp-hover); }
+      .ggpp-q-timer-preset[data-active="true"] { color: var(--ggpp-accent); background: color-mix(in srgb, var(--ggpp-accent) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ggpp-accent) 35%, transparent); }
       .ggpp-q-timer-error { color: var(--ggpp-danger, #d93025); font-size: 12px; min-height: 16px; }
       .ggpp-q-timer-error:empty { display: none; }
     `);
@@ -1337,7 +1426,7 @@ export default definePlugin({
 
       const applyMs = (ms: number) => {
         const liveKey = resolveKey(ak);
-        setList(liveKey, setItemCountdown(list(liveKey), itemId, Date.now() + ms));
+        setList(liveKey, setItemCountdown(list(liveKey), itemId, Date.now() + ms, ms));
         m.close();
       };
 
@@ -1404,7 +1493,7 @@ export default definePlugin({
             "Clear timer",
             () => {
               const liveKey = resolveKey(ak);
-              setList(liveKey, setItemCountdown(list(liveKey), itemId, undefined));
+              setList(liveKey, setItemCountdown(list(liveKey), itemId, undefined, null));
               m.close();
             },
             "danger",
@@ -1424,46 +1513,182 @@ export default definePlugin({
       requestAnimationFrame(() => input.focus());
     }
 
-    const qIconBtn = (paths: string | string[], label: string, onClick: (e: MouseEvent) => void) => {
+    const LOOP_PRESETS: ReadonlyArray<{ label: string; value: LoopCount }> = [
+      { label: "2×", value: 2 },
+      { label: "3×", value: 3 },
+      { label: "4×", value: 4 },
+      { label: "5×", value: 5 },
+      { label: "10×", value: 10 },
+      { label: "∞", value: "inf" },
+    ];
+
+    function openLoopModal(k: string, itemId?: string) {
+      const ak = resolveKey(k);
+      const isQueueScope = !itemId;
+      const curItem = itemId ? list(ak).find((x) => x.id === itemId) : undefined;
+      if (itemId && !curItem) return;
+      const currentLoop: LoopCount | undefined = isQueueScope ? getQueueLoop(ak)?.remaining : curItem?.loop;
+
+      const input = h("input", {
+        class: "ggpp-input",
+        type: "text",
+        value: typeof currentLoop === "number" ? String(currentLoop) : currentLoop === "inf" ? "∞" : "",
+        placeholder: `Custom count (2–${MAX_LOOP_COUNT} or ∞)`,
+        "aria-label": "Loop count",
+      }) as HTMLInputElement;
+      const errEl = h("div", { class: "ggpp-q-timer-error", role: "alert" });
+
+      const applyLoop = (val: LoopCount | 1 | undefined) => {
+        const liveKey = resolveKey(ak);
+        if (isQueueScope) {
+          setQueueLoop(liveKey, val);
+        } else if (itemId) {
+          setList(liveKey, setItemLoop(list(liveKey), itemId, val));
+          if (
+            val !== undefined &&
+            val !== 1 &&
+            key() === liveKey &&
+            !paused.has(liveKey) &&
+            !sending &&
+            !isReplyingNow() &&
+            !!findNextAutoSendCandidate(list(liveKey), Date.now(), ctx.settings.sendCountdownOnReplyEnd !== false) &&
+            !autoSend.hasPending(liveKey)
+          ) {
+            autoSend.schedule(liveKey, 120);
+          }
+        }
+        m.close();
+      };
+
+      const applyCustom = () => {
+        const parsed = parseLoopInput(input.value);
+        if (parsed === null) {
+          errEl.textContent = `Invalid count. Enter 2–${MAX_LOOP_COUNT}, ∞ (infinite), or 1 to turn off.`;
+          input.focus();
+          return;
+        }
+        applyLoop(parsed);
+      };
+
+      input.addEventListener("input", () => {
+        if (errEl.textContent) errEl.textContent = "";
+      });
+      input.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" && !ev.isComposing) {
+          ev.preventDefault();
+          applyCustom();
+        }
+      });
+
+      const presetsRow = h(
+        "div",
+        { class: "ggpp-q-timer-presets" },
+        ...LOOP_PRESETS.map((preset) =>
+          h(
+            "button",
+            {
+              class: "ggpp-q-timer-preset",
+              type: "button",
+              dataset: { active: currentLoop === preset.value ? "true" : "false" },
+              onclick: () => applyLoop(preset.value),
+            },
+            preset.label,
+          ),
+        ),
+      );
+
+      const content = h(
+        "div",
+        { style: { display: "flex", flexDirection: "column", gap: "10px" } },
+        h(
+          "div",
+          { style: { fontSize: "13px", color: "var(--ggpp-fg-2)" } },
+          isQueueScope
+            ? "Cycle the entire queue repeatedly after each full pass finishes (pauses automatically on Stop or error):"
+            : "Repeat this prompt automatically after each reply finishes (pauses automatically on Stop or error):",
+        ),
+        presetsRow,
+        input,
+        errEl,
+      );
+
+      const footer: Node[] = [];
+      if (currentLoop !== undefined) {
+        footer.push(
+          ui.button(
+            "Turn off loop",
+            () => applyLoop(undefined),
+            "danger",
+          ),
+        );
+      }
+      footer.push(ui.button("Cancel", () => m.close(), "ghost"));
+      footer.push(ui.button("Apply", applyCustom, "primary"));
+
+      const m = ui.modal({
+        title: isQueueScope ? "Loop queue" : "Loop message",
+        icon: I.repeat,
+        width: 380,
+        content,
+        footer,
+      });
+      requestAnimationFrame(() => {
+        input.focus();
+        input.select();
+      });
+    }
+
+    const qIconBtn = (paths: string[], label: string, onClick: (e: MouseEvent) => void) => {
       const btn = ui.iconButton(paths, label, onClick);
       btn.setAttribute("data-ggpp-tooltip-pos", "above");
       return btn;
     };
 
-    function row(k: string, it: Item, i: number, items: Item[]) {
+    const qDisabledIconSlot = (paths: string[], label: string) => {
+      const btn = h("button", {
+        class: "ggpp-icon-btn ggpp-q-btn-disabled",
+        type: "button",
+        disabled: true,
+        tabindex: -1,
+        "aria-disabled": "true",
+        "aria-label": label,
+      }, icon(paths, 16)) as HTMLButtonElement;
+      return btn;
+    };
+
+    interface RowColumnLayout {
+      hasAnyAtt: boolean;
+      hasAnyModel: boolean;
+      showMoveTop: boolean;
+    }
+
+    function row(k: string, it: Item, i: number, items: Item[], layout: RowColumnLayout) {
       const m = models();
       const attNames = (it.attachments ?? []).map((a) => a.name).filter(Boolean);
       const displayText = it.text || (attNames.length ? attNames.join(", ") : it.quote ? "" : "Attachment");
-      const el = h(
-        "div",
-        { class: "ggpp-q-row", dataset: { id: it.id } },
-        h("span", { class: "ggpp-q-num" }, String(i + 1)),
-        h(
-          "div",
-          { class: "ggpp-q-main" },
-          it.quote && h("span", { class: "ggpp-q-quote", "data-ggpp-tooltip": it.quote, "data-ggpp-tooltip-pos": "above" }, `↳ ${it.quote}`),
-          displayText && h("span", { class: "ggpp-q-text", "data-ggpp-tooltip": displayText, "data-ggpp-tooltip-pos": "above" }, displayText),
-        ),
-        it.attachments?.length &&
-          h(
-            "span",
-            {
-              class: "ggpp-q-att",
-              "data-ggpp-tooltip": attNames.length ? attNames.join(", ") : `${it.attachments.length} attachment(s)`,
-              "data-ggpp-tooltip-pos": "above",
-            },
-            `📎 ${it.attachments.length}`,
-          ),
-        (() => {
-          const choices = m?.list() ?? [];
-          const itemModel = cleanModelName(repairSavedModelLabel(it.model, choices));
-          return (
-            m &&
-            itemModel &&
-            h(
+      const choices = m?.list() ?? [];
+      const itemModel = m ? cleanModelName(repairSavedModelLabel(it.model, choices)) : "";
+
+      const attCell = layout.hasAnyAtt
+        ? it.attachments?.length
+          ? h(
+              "span",
+              {
+                class: "ggpp-q-att",
+                "data-ggpp-tooltip": attNames.length ? attNames.join(", ") : `${it.attachments.length} attachment(s)`,
+                "data-ggpp-tooltip-pos": "above",
+              },
+              `📎 ${it.attachments.length}`,
+            )
+          : h("span", { class: "ggpp-q-empty-cell", "aria-hidden": "true" })
+        : false;
+
+      const modelCell = layout.hasAnyModel
+        ? m && itemModel
+          ? h(
               "button",
               {
-                class: "ggpp-q-chip",
+                class: "ggpp-q-chip ggpp-q-model-chip",
                 type: "button",
                 "data-ggpp-tooltip": `Sent with ${itemModel}. Click to change.`,
                 "data-ggpp-tooltip-pos": "above",
@@ -1489,33 +1714,94 @@ export default definePlugin({
               },
               h("span", null, itemModel),
             )
-          );
-        })(),
-        typeof it.sendAt === "number" &&
-          Number.isFinite(it.sendAt) &&
-          h(
-            "button",
-            {
-              class: "ggpp-q-timer",
-              type: "button",
-              dataset: { timerId: it.id },
-              "data-ggpp-tooltip": "Countdown timer — click to edit or clear",
-              "data-ggpp-tooltip-pos": "above",
-              "aria-label": `Countdown ${formatCountdown(Math.max(0, it.sendAt - Date.now()))}`,
-              onclick: (e: MouseEvent) => {
-                e.preventDefault();
-                e.stopPropagation();
-                openCountdownModal(k, it.id);
+          : h("span", { class: "ggpp-q-empty-cell", "aria-hidden": "true" })
+        : false;
+
+      const loopTip =
+        it.loop === "inf"
+          ? "Looping infinitely — click to edit or turn off"
+          : typeof it.loop === "number"
+            ? `Loops ${it.loop} more time${it.loop === 1 ? "" : "s"}${it.loopTotal ? ` (of ${it.loopTotal})` : ""} — click to edit or turn off`
+            : "Loop message (Alt+Shift+Enter)";
+
+      const loopCell =
+        it.loop !== undefined
+          ? h(
+              "button",
+              {
+                class: "ggpp-q-loop",
+                type: "button",
+                dataset: { loopId: it.id },
+                "data-ggpp-tooltip": loopTip,
+                "data-ggpp-tooltip-pos": "above",
+                "aria-label": `Loop ${formatLoopBadge(it.loop)}`,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openLoopModal(k, it.id);
+                },
               },
-            },
-            icon(I.clock, 12),
-            h("span", { class: "ggpp-q-timer-text" }, formatCountdown(Math.max(0, it.sendAt - Date.now()))),
-          ),
-        qIconBtn(I.clock, it.sendAt ? "Edit countdown timer" : "Set countdown timer", (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          openCountdownModal(k, it.id);
-        }),
+              icon(I.repeat, 12),
+              h("span", { class: "ggpp-q-loop-text" }, formatLoopBadge(it.loop)),
+            )
+          : qIconBtn(I.repeat, loopTip, (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openLoopModal(k, it.id);
+            });
+
+      const timerCell =
+        typeof it.sendAt === "number" && Number.isFinite(it.sendAt)
+          ? h(
+              "button",
+              {
+                class: "ggpp-q-timer",
+                type: "button",
+                dataset: { timerId: it.id },
+                "data-ggpp-tooltip": "Countdown timer — click to edit or clear",
+                "data-ggpp-tooltip-pos": "above",
+                "aria-label": `Countdown ${formatCountdown(Math.max(0, it.sendAt - Date.now()))}`,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  openCountdownModal(k, it.id);
+                },
+              },
+              icon(I.clock, 12),
+              h("span", { class: "ggpp-q-timer-text" }, formatCountdown(Math.max(0, it.sendAt - Date.now()))),
+            )
+          : qIconBtn(I.clock, "Set countdown timer (Alt+Enter)", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openCountdownModal(k, it.id);
+            });
+
+      const moveTopPaths = ["M12 19V8", "M7 13l5-5 5 5", "M5 5h14"];
+      const moveTopCell = layout.showMoveTop
+        ? i > 0
+          ? qIconBtn(moveTopPaths, "Move to top (send next)", (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              paused.delete(k);
+              setList(k, move(list(k), it.id, 0));
+            })
+          : qDisabledIconSlot(moveTopPaths, "Already at top of queue")
+        : false;
+
+      const el = h(
+        "div",
+        { class: "ggpp-q-row", dataset: { id: it.id } },
+        h("span", { class: "ggpp-q-num" }, String(i + 1)),
+        h(
+          "div",
+          { class: "ggpp-q-main" },
+          it.quote && h("span", { class: "ggpp-q-quote", "data-ggpp-tooltip": it.quote, "data-ggpp-tooltip-pos": "above" }, `↳ ${it.quote}`),
+          displayText && h("span", { class: "ggpp-q-text", "data-ggpp-tooltip": displayText, "data-ggpp-tooltip-pos": "above" }, displayText),
+        ),
+        attCell,
+        modelCell,
+        loopCell,
+        timerCell,
         qIconBtn(I.edit, "Edit queued message", async (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -1523,15 +1809,7 @@ export default definePlugin({
           if (text === null) return;
           setList(k, updateItemText(list(k), it.id, text));
         }),
-        isReplyingNow() &&
-          items.length > 1 &&
-          i > 0 &&
-          qIconBtn(["M12 19V8", "M7 13l5-5 5 5", "M5 5h14"], "Move to top (send next)", (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            paused.delete(k);
-            setList(k, move(list(k), it.id, 0));
-          }),
+        moveTopCell,
         qIconBtn(["M12 19V5", "M5 12l7-7 7 7"], "Send now", (e) => {
           e.preventDefault();
           e.stopPropagation();
@@ -1651,6 +1929,37 @@ export default definePlugin({
                   : "Countdown scheduled";
         const modeChipLabel = mode === "full" ? modeCopy.chipFull : modeCopy.chipTurn;
         const modeChipTip = mode === "full" ? modeCopy.tooltipFull : modeCopy.tooltipTurn;
+        const qLoop = getQueueLoop(k);
+        const qLoopActive = Boolean(qLoop);
+        const qLoopLabel = qLoop ? `Loop ${formatLoopBadge(qLoop.remaining)}` : "Loop";
+        const qLoopTip = qLoop
+          ? qLoop.remaining === "inf"
+            ? "Queue loop: Infinite — cycles all queued messages continuously. Click to change or turn off."
+            : `Queue loop: ${qLoop.remaining} pass${qLoop.remaining === 1 ? "" : "es"} left. Click to change or turn off.`
+          : "Queue loop: Off. Click to repeat the entire queue.";
+
+        const mInst = models();
+        const modelChoices = mInst?.list() ?? [];
+        const rowLayout: RowColumnLayout = {
+          hasAnyAtt: items.some((it) => (it.attachments?.length ?? 0) > 0),
+          hasAnyModel: Boolean(
+            mInst && items.some((it) => Boolean(cleanModelName(repairSavedModelLabel(it.model, modelChoices)))),
+          ),
+          showMoveTop: items.length > 1,
+        };
+        const colTracks = [
+          "auto",
+          "minmax(0, 1fr)",
+          ...(rowLayout.hasAnyAtt ? ["auto"] : []),
+          ...(rowLayout.hasAnyModel ? ["auto"] : []),
+          "auto",
+          "auto",
+          "auto",
+          ...(rowLayout.showMoveTop ? ["auto"] : []),
+          "auto",
+          "auto",
+        ].join(" ");
+
         tray.replaceChildren(
           h(
             "div",
@@ -1659,6 +1968,40 @@ export default definePlugin({
             h("span", { class: "ggpp-q-title" }, `${items.length} queued`),
             h("span", { class: "ggpp-q-state" }, state),
             h("span", { class: "ggpp-spacer" }),
+            h(
+              "button",
+              {
+                class: "ggpp-q-chip ggpp-q-loop-chip",
+                type: "button",
+                dataset: { active: qLoopActive ? "true" : "false" },
+                "data-ggpp-tooltip": qLoopTip,
+                "data-ggpp-tooltip-pos": "above",
+                "aria-label": qLoopTip,
+                onclick: (e: MouseEvent) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  ui.menu(e.currentTarget as HTMLElement, [
+                    {
+                      label: "Off (run once)",
+                      checked: !qLoop,
+                      onClick: () => setQueueLoop(k, undefined),
+                    },
+                    ...LOOP_PRESETS.map((preset) => ({
+                      label: preset.value === "inf" ? "Loop infinitely (∞)" : `Loop ${preset.label}`,
+                      checked: qLoop?.remaining === preset.value,
+                      onClick: () => setQueueLoop(k, preset.value),
+                    })),
+                    {
+                      label: "Custom count…",
+                      onClick: () => openLoopModal(k),
+                    },
+                  ]);
+                },
+              },
+              icon(I.repeat, 12),
+              h("span", { class: "ggpp-q-loop-label" }, qLoopLabel),
+              h("span", { class: "ggpp-q-mode-caret", "aria-hidden": "true" }, "▾"),
+            ),
             h(
               "button",
               {
@@ -1717,7 +2060,15 @@ export default definePlugin({
               render();
             }),
           ),
-          ...(collapsed ? [] : [h("div", { class: "ggpp-q-list" }, items.map((it, i) => row(k, it, i, items)))]),
+          ...(collapsed
+            ? []
+            : [
+                h(
+                  "div",
+                  { class: "ggpp-q-list", style: { "--ggpp-q-cols": colTracks } },
+                  items.map((it, i) => row(k, it, i, items, rowLayout)),
+                ),
+              ]),
         );
         syncPos();
         requestAnimationFrame(syncPos);

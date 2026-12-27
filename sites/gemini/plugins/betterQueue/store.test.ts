@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { adopt, findDueCountdownItem, findNextAutoSendCandidate,
-  findNextImmediateCandidate, formatCountdown, formatQuotedSendText, MAX_AGE, MAX_COUNTDOWN_MS, MAX_ITEMS, move, normalizeQuote, parseCountdownInput, prune, setItemCountdown, stripUnpersistable, updateItemText, type Item } from "./store";
+import { adopt, adoptQueueLoops, advanceQueueAfterSend, findDueCountdownItem, findNextAutoSendCandidate,
+  findNextImmediateCandidate, formatCountdown, formatLoopBadge, formatQuotedSendText, MAX_AGE, MAX_COUNTDOWN_MS, MAX_ITEMS, MAX_LOOP_COUNT, move, normalizeQuote, parseCountdownInput, parseLoopInput, prune, pruneQueueLoops, setItemCountdown, setItemLoop, stripUnpersistable, updateItemText, type Item, type QueueLoopState } from "./store";
 import { computeTrayTop, hasQueueSendBeenAccepted, readComposerNativeQuote, resolveQueueMount } from "./index";
 import { isActionableSendButton } from "../gemini";
 
@@ -453,4 +453,138 @@ test("readComposerNativeQuotePayloads and restoreComposerNativeQuotes preserve &
       isReplying: false,
     }),
   ).toBe(true);
+});
+
+test("v0.2.269: parseLoopInput, formatLoopBadge, and setItemLoop handle finite, infinite, and turn-off inputs", () => {
+  expect(parseLoopInput("2")).toBe(2);
+  expect(parseLoopInput("4x")).toBe(4);
+  expect(parseLoopInput("4×")).toBe(4);
+  expect(parseLoopInput("×10")).toBe(10);
+  expect(parseLoopInput("15 times")).toBe(15);
+  expect(parseLoopInput("6次")).toBe(6);
+  expect(parseLoopInput("8轮")).toBe(8);
+  expect(parseLoopInput(String(MAX_LOOP_COUNT))).toBe(MAX_LOOP_COUNT);
+  expect(parseLoopInput("∞")).toBe("inf");
+  expect(parseLoopInput("inf")).toBe("inf");
+  expect(parseLoopInput("Infinite")).toBe("inf");
+  expect(parseLoopInput("forever")).toBe("inf");
+  expect(parseLoopInput("无限")).toBe("inf");
+  expect(parseLoopInput("1")).toBe(1);
+  expect(parseLoopInput("1x")).toBe(1);
+  expect(parseLoopInput("off")).toBe(1);
+  expect(parseLoopInput("关闭")).toBe(1);
+
+  expect(parseLoopInput("")).toBeNull();
+  expect(parseLoopInput("0")).toBeNull();
+  expect(parseLoopInput("-3")).toBeNull();
+  expect(parseLoopInput("1000")).toBeNull();
+  expect(parseLoopInput("abc")).toBeNull();
+
+  expect(formatLoopBadge(4)).toBe("4×");
+  expect(formatLoopBadge("inf")).toBe("∞");
+
+  const base = [item("a", 1), item("b", 2)];
+  const looped4 = setItemLoop(base, "a", 4);
+  expect(looped4[0]).toEqual({ id: "a", text: "a", model: "", at: 1, loop: 4, loopTotal: 4 });
+  const loopedInf = setItemLoop(looped4, "a", "inf");
+  expect(loopedInf[0]).toEqual({ id: "a", text: "a", model: "", at: 1, loop: "inf" });
+  const turnedOff = setItemLoop(loopedInf, "a", 1);
+  expect(turnedOff[0]).toEqual({ id: "a", text: "a", model: "", at: 1 });
+});
+
+test("v0.2.269: advanceQueueAfterSend repeats per-item finite/infinite loops in place, rearms countdown intervals, and cycles whole-queue loops", () => {
+  // 1) Per-item finite loop 4x -> 4 total sends, preserving files & rearming countdownMs on iterations 1..3
+  let q: Item[] = setItemCountdown(setItemLoop([item("p1", 100)], "p1", 4), "p1", 100 + 30_000, 30_000);
+  const sentOrder: string[] = [];
+  for (let step = 1; step <= 4; step++) {
+    // Simulate countdown firing right before sendItem
+    const sendingNow = 1000 * step;
+    q = setItemCountdown(q, "p1", undefined);
+    sentOrder.push(q[0].id);
+    const res = advanceQueueAfterSend(q, "p1", undefined, sendingNow);
+    q = res.items;
+    if (step < 4) {
+      expect(res.keepFiles).toBe(true);
+      expect(q).toHaveLength(1);
+      expect(q[0].loop).toBe(4 - step);
+      expect(q[0].loopTotal).toBe(4);
+      expect(q[0].sendAt).toBe(sendingNow + 30_000);
+    } else {
+      expect(res.keepFiles).toBe(false);
+      expect(q).toHaveLength(0);
+    }
+  }
+  expect(sentOrder).toEqual(["p1", "p1", "p1", "p1"]);
+
+  // 2) Per-item infinite loop stays in place indefinitely
+  let infQ: Item[] = setItemLoop([item("inf1", 10), item("after", 20)], "inf1", "inf");
+  for (let step = 1; step <= 5; step++) {
+    const res = advanceQueueAfterSend(infQ, "inf1", undefined, 500 * step);
+    expect(res.keepFiles).toBe(true);
+    expect(res.items.map((x) => x.id)).toEqual(["inf1", "after"]);
+    expect(res.items[0].loop).toBe("inf");
+    infQ = res.items;
+  }
+
+  // 3) Whole-queue loop 3x on [A, B] -> exact 6 sends: A, B, A, B, A, B -> empty & queueLoop cleared
+  let cycleItems: Item[] = [item("A", 10), item("B", 20)];
+  let qLoop: QueueLoopState | undefined = { remaining: 3, pendingIds: ["A", "B"] };
+  const cycleSends: string[] = [];
+  while (cycleItems.length > 0) {
+    const headId = cycleItems[0].id;
+    cycleSends.push(headId);
+    const res = advanceQueueAfterSend(cycleItems, headId, qLoop, 1000 + cycleSends.length * 100);
+    cycleItems = res.items;
+    qLoop = res.queueLoop;
+  }
+  expect(cycleSends).toEqual(["A", "B", "A", "B", "A", "B"]);
+  expect(qLoop).toBeUndefined();
+
+  // 4) Combined per-item 2x on A + whole-queue 2x on [A(2x), B] -> A, A, B, A, A, B
+  let comboItems: Item[] = [...setItemLoop([item("A", 10)], "A", 2), item("B", 20)];
+  let comboLoop: QueueLoopState | undefined = { remaining: 2, pendingIds: ["A", "B"] };
+  const comboSends: string[] = [];
+  while (comboItems.length > 0) {
+    const headId = comboItems[0].id;
+    comboSends.push(headId);
+    const res = advanceQueueAfterSend(comboItems, headId, comboLoop, 2000 + comboSends.length * 100);
+    comboItems = res.items;
+    comboLoop = res.queueLoop;
+  }
+  expect(comboSends).toEqual(["A", "A", "B", "A", "A", "B"]);
+  expect(comboLoop).toBeUndefined();
+});
+
+test("v0.2.269: prune, pruneQueueLoops, adoptQueueLoops, and subgrid row column alignment rules stay intact", () => {
+  const now = 50_000;
+  const rawQueues = {
+    c1: [
+      { id: "q1", text: "repeat me", model: "Carbon", at: now, loop: 3, loopTotal: 4, countdownMs: 60_000 },
+      { id: "q2", text: "bad loop", model: "Carbon", at: now, loop: -5 as any, loopTotal: 0 as any },
+    ],
+  };
+  const prunedQ = prune(rawQueues, now + 10);
+  expect(prunedQ.c1[0]).toEqual({
+    id: "q1",
+    text: "repeat me",
+    model: "Carbon",
+    at: now,
+    loop: 3,
+    loopTotal: 4,
+    countdownMs: 60_000,
+  });
+  expect("loop" in prunedQ.c1[1]).toBe(false);
+  expect("loopTotal" in prunedQ.c1[1]).toBe(false);
+
+  const adoptedL = adoptQueueLoops({ new: { remaining: "inf" } }, "c1");
+  expect(adoptedL).toEqual({ c1: { remaining: "inf" } });
+  expect(pruneQueueLoops({ c1: { remaining: 3, pendingIds: ["q1", "gone"] }, emptyConv: { remaining: 2 } }, prunedQ)).toEqual({
+    c1: { remaining: 3, pendingIds: ["q1"] },
+  });
+
+  const src = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "index.ts"), "utf8");
+  expect(src).toContain("grid-template-columns: subgrid");
+  expect(src).toContain("qDisabledIconSlot(moveTopPaths");
+  expect(src).toContain("ggpp-q-loop-chip");
+  expect(src).toContain("openLoopModal");
 });
