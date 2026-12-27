@@ -95,13 +95,19 @@ function readOwnReactFiber(rawEl: any): any {
  * Resolve the React 19 Fiber for `el` specifically — never falling back to a
  * different/tail element when running inside a userscript sandbox.
  */
+declare const unsafeWindow: (Window & typeof globalThis) | undefined;
+
 export function findExactReactFiber(el: Element | null | undefined): any {
   if (!el) return null;
   const direct = readOwnReactFiber(el);
   if (direct) return direct;
 
   try {
-    const pageWin: any = (globalThis as { unsafeWindow?: unknown }).unsafeWindow ?? null;
+    const pageWin: any =
+      (typeof unsafeWindow !== "undefined" ? unsafeWindow : null) ??
+      (globalThis as { unsafeWindow?: unknown }).unsafeWindow ??
+      (typeof window !== "undefined" ? (window as { wrappedJSObject?: unknown }).wrappedJSObject : null) ??
+      null;
     const pageDoc: Document | null = pageWin?.document ?? null;
     if (!pageDoc || typeof pageDoc.querySelector !== "function") return null;
     if (typeof el.setAttribute !== "function" || typeof el.removeAttribute !== "function") return null;
@@ -238,6 +244,7 @@ export function readIslandElementTurnSnapshot(
 
   if (fiber) {
     try {
+      let passedExchangeBoundary = false;
       for (let cur = fiber, d = 0; cur && d < 28; cur = cur.return, d++) {
         if (!relayEnv) {
           for (let cl = cur.dependencies?.firstContext; cl; cl = cl.next) {
@@ -251,28 +258,33 @@ export function readIslandElementTurnSnapshot(
         }
         const mp = cur.memoizedProps;
         if (mp && typeof mp === "object") {
-          if (!xo && isTurnContextValue(mp.value)) {
-            xo = mp.value;
-          }
-          if (!veMeta) {
-            const candVe = mp.ve?.metadata ?? mp.veMetadata;
-            if (candVe && typeof candVe === "object" && ("requestId" in candVe || "responseId" in candVe || "clientTurnId" in candVe)) {
-              veMeta = candVe;
+          if (!passedExchangeBoundary) {
+            if (!xo && isTurnContextValue(mp.value)) {
+              xo = mp.value;
             }
-          }
-          if (!exchangeProps && ("exchangeId" in mp || "suppressCompleteForSubagents" in mp || "dispatchedSubagentTotalCount" in mp)) {
-            exchangeProps = mp;
-          }
-          if (!turnPropObj && mp.turn && typeof mp.turn === "object") {
-            turnPropObj = mp.turn;
+            if (!veMeta) {
+              const candVe = mp.ve?.metadata ?? mp.veMetadata;
+              if (candVe && typeof candVe === "object" && ("requestId" in candVe || "responseId" in candVe || "clientTurnId" in candVe)) {
+                veMeta = candVe;
+              }
+            }
+            if (!exchangeProps && ("exchangeId" in mp || "suppressCompleteForSubagents" in mp || "dispatchedSubagentTotalCount" in mp)) {
+              exchangeProps = mp;
+            }
+            if (!turnPropObj && mp.turn && typeof mp.turn === "object") {
+              turnPropObj = mp.turn;
+            }
           }
           if (!transcriptProps && "latestTurnStatus" in mp && "isBusy" in mp) {
             transcriptProps = mp;
           }
         }
-        if (!xo) {
+        if (!passedExchangeBoundary && !xo) {
           const cachedXo = findTurnContextInMemoCache(cur);
           if (cachedXo) xo = cachedXo;
+        }
+        if (mp && typeof mp === "object" && ("exchangeId" in mp || "publicTurnId" in mp || "turnRef" in mp)) {
+          passedExchangeBoundary = true;
         }
       }
     } catch {

@@ -828,4 +828,63 @@ describe("buildUserFallbackKey & chronological guard", () => {
       }),
     ).toEqual({ timestamp: dec16Stale, corrupted: false });
   });
+
+  test("v0.2.263: rejects 18:42 repeated-prompt hash collision against 20:40 paired streaming reply even when prevTimestamp (18:41) is defined", () => {
+    const t1841 = new Date(2026, 11, 27, 18, 41, 0, 0).getTime();
+    const t1842 = new Date(2026, 11, 27, 18, 42, 0, 0).getTime();
+    const t2040User = new Date(2026, 11, 27, 20, 40, 2, 0).getTime();
+    const t2040Reply = new Date(2026, 11, 27, 20, 40, 4, 0).getTime();
+
+    const prompt = "任务:\n在mini上,继续挖掘:\nZen侧边栏 与Arc侧边栏 的差别!";
+    const baseKey = buildUserFallbackKey("conv-zen-arc", normalizePromptTextForHash(prompt), 0)!;
+
+    // 1. Virtualized chat scrolled Turn 1 (18:42) out of DOM; baseKey has 18:42 and baseKey#1 has 20:40:02.
+    // With pairedModelTimestamp = 20:40:04 and prevTimestamp = 18:41, must skip 18:42 and pick 20:40:02!
+    const matched = resolveConsistentFallbackFromStamps({
+      stamps: { [baseKey]: t1842, [`${baseKey}#1`]: t2040User },
+      primaryKeys: [baseKey],
+      baseKeys: [baseKey],
+      prevTimestamp: t1841,
+      nextTimestamp: t2040Reply,
+      pairedModelTimestamp: t2040Reply,
+      now: t2040Reply + 8 * 60_000,
+    });
+    expect(matched?.timestamp).toBe(t2040User);
+
+    // 2. When only 18:42 exists in stamps, resolveConsistentFallbackFromStamps returns null (never steals 18:42!)
+    const noSteal = resolveConsistentFallbackFromStamps({
+      stamps: { [baseKey]: t1842 },
+      primaryKeys: [baseKey],
+      baseKeys: [baseKey],
+      prevTimestamp: t1841,
+      nextTimestamp: t2040Reply,
+      pairedModelTimestamp: t2040Reply,
+      now: t2040Reply + 8 * 60_000,
+    });
+    expect(noSteal).toBeNull();
+
+    // 3. Previously poisoned fallback OR stable key at 18:42 with prevTimestamp = 18:41 and pairedModelTimestamp = 20:40
+    // immediately self-heals to 20:40:03 (pairedModelTimestamp - 1000)!
+    expect(
+      resolveUserStoredTimestamp({
+        stored: t1842,
+        isFallback: true,
+        inMessageList: true,
+        prevTimestamp: t1841,
+        nextTimestamp: t2040Reply,
+        pairedModelTimestamp: t2040Reply,
+      }),
+    ).toEqual({ timestamp: t2040Reply - 1000, corrupted: true });
+
+    expect(
+      resolveUserStoredTimestamp({
+        stored: t1842,
+        isFallback: false,
+        inMessageList: true,
+        prevTimestamp: t1841,
+        nextTimestamp: t2040Reply,
+        pairedModelTimestamp: t2040Reply,
+      }),
+    ).toEqual({ timestamp: t2040Reply - 1000, corrupted: true });
+  });
 });

@@ -149,6 +149,7 @@ export function resolveConsistentFallbackFromStamps(opts: {
   newChatAltKeys?: readonly string[];
   prevTimestamp: number | undefined;
   nextTimestamp: number | undefined;
+  pairedModelTimestamp?: number;
   now?: number;
 }): { timestamp: number; matchedKey: string; fromNewBucket: boolean } | null {
   const {
@@ -158,12 +159,17 @@ export function resolveConsistentFallbackFromStamps(opts: {
     newChatAltKeys = [],
     prevTimestamp,
     nextTimestamp,
+    pairedModelTimestamp,
     now = Date.now(),
   } = opts;
 
+  const matchesPairedReply = (candidate: number): boolean =>
+    pairedModelTimestamp === undefined ||
+    (candidate <= pairedModelTimestamp + 5_000 && pairedModelTimestamp - candidate <= 5 * 60_000);
+
   for (const k of primaryKeys) {
     const v = stamps[k];
-    if (v !== undefined && isFallbackTimestampConsistent(v, prevTimestamp, nextTimestamp)) {
+    if (v !== undefined && matchesPairedReply(v) && isFallbackTimestampConsistent(v, prevTimestamp, nextTimestamp)) {
       return { timestamp: v, matchedKey: k, fromNewBucket: false };
     }
   }
@@ -184,8 +190,17 @@ export function resolveConsistentFallbackFromStamps(opts: {
       const candidateKey = occ === 0 ? base : `${base}#${occ}`;
       if (primaryKeys.includes(candidateKey)) continue;
       const v = stamps[candidateKey];
-      if (v === undefined || !isFallbackTimestampConsistent(v, prevTimestamp, nextTimestamp)) continue;
-      if (!best || (prevTimestamp !== undefined ? Math.abs(v - prevTimestamp) < Math.abs(best.timestamp - prevTimestamp) : v > best.timestamp)) {
+      if (v === undefined || !matchesPairedReply(v) || !isFallbackTimestampConsistent(v, prevTimestamp, nextTimestamp)) {
+        continue;
+      }
+      const isBetter =
+        !best ||
+        (pairedModelTimestamp !== undefined
+          ? Math.abs(pairedModelTimestamp - v) < Math.abs(pairedModelTimestamp - best.timestamp)
+          : prevTimestamp !== undefined
+            ? Math.abs(v - prevTimestamp) < Math.abs(best.timestamp - prevTimestamp)
+            : v > best.timestamp);
+      if (isBetter) {
         best = { timestamp: v, matchedKey: candidateKey };
       }
     }
@@ -197,6 +212,7 @@ export function resolveConsistentFallbackFromStamps(opts: {
     if (
       v !== undefined &&
       now - v <= 24 * 60 * 60_000 &&
+      matchesPairedReply(v) &&
       isFallbackTimestampConsistent(v, prevTimestamp, nextTimestamp)
     ) {
       return { timestamp: v, matchedKey: nk, fromNewBucket: true };
@@ -428,8 +444,16 @@ export function resolveUserStoredTimestamp(opts: {
     return { timestamp: undefined, corrupted: false };
   }
 
+  const violatesPairedReply =
+    pairedModelTimestamp !== undefined &&
+    (stored > pairedModelTimestamp + 5_000 || pairedModelTimestamp - stored > 5 * 60_000);
+
   if (isFallback) {
-    if (!inMessageList || !isFallbackTimestampConsistent(stored, prevTimestamp, nextTimestamp)) {
+    if (
+      !inMessageList ||
+      violatesPairedReply ||
+      !isFallbackTimestampConsistent(stored, prevTimestamp, nextTimestamp)
+    ) {
       return { timestamp: fallbackFromReply, corrupted: true };
     }
     return { timestamp: stored, corrupted: false };
@@ -437,13 +461,8 @@ export function resolveUserStoredTimestamp(opts: {
 
   const violatesPrev = prevTimestamp !== undefined && stored < prevTimestamp - 60_000;
   const violatesNext = nextTimestamp !== undefined && stored > nextTimestamp + 2 * 60_000;
-  const violatesPairedReply = pairedModelTimestamp !== undefined && stored > pairedModelTimestamp + 5_000;
-  const staleAgainstPairedReply =
-    prevTimestamp === undefined &&
-    pairedModelTimestamp !== undefined &&
-    pairedModelTimestamp - stored > 60 * 60_000;
 
-  if (violatesPrev || violatesNext || violatesPairedReply || staleAgainstPairedReply) {
+  if (violatesPrev || violatesNext || violatesPairedReply) {
     return { timestamp: fallbackFromReply, corrupted: true };
   }
 

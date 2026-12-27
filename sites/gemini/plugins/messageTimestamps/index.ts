@@ -164,6 +164,7 @@ export default definePlugin({
     let userScrolledSinceRoute = false;
     let routeLoadedAt = Date.now();
     let lastSendAt = 0;
+    let unconsumedSendAt = 0;
     let lastSendIn: string | null = null;
     let activeReplyStart = 0;
     let activeReplyIn: string | null = null;
@@ -309,6 +310,7 @@ export default definePlugin({
     const collectElementStableIds = (
       el: HTMLElement,
       isUser: boolean,
+      pairedFirstModelEl?: HTMLElement | null,
     ): { serverIds: string[]; clientIds: string[] } => {
       const snap = readIslandElementTurnSnapshot(el);
       const serverIds: string[] = [];
@@ -348,6 +350,28 @@ export default definePlugin({
       if (snap?.clientTurnId && !serverIds.includes(snap.clientTurnId)) {
         push(clientIds, snap.clientTurnId);
       }
+
+      // Neon Island flat DOM `<section data-test-id="user-query">` carries no DOM turn-ID attributes of its own;
+      // inherit the turn/request ID from its paired first `<model-response>` (namespaced under `:u` by caller).
+      if (isUser && serverIds.length === 0 && pairedFirstModelEl) {
+        const pSnap = readIslandElementTurnSnapshot(pairedFirstModelEl);
+        push(serverIds, pSnap?.turnId);
+        push(
+          serverIds,
+          pairedFirstModelEl.getAttribute?.("data-highlight-to-ask-turn-id") ??
+            pairedFirstModelEl.querySelector?.("[data-highlight-to-ask-turn-id]")?.getAttribute?.("data-highlight-to-ask-turn-id"),
+        );
+        push(serverIds, pairedFirstModelEl.getAttribute?.("data-turn-id"));
+        push(serverIds, pSnap?.requestId);
+        push(
+          serverIds,
+          pairedFirstModelEl.getAttribute?.("data-model-response-turn-id") ??
+            pairedFirstModelEl.querySelector?.("[data-model-response-turn-id]")?.getAttribute?.("data-model-response-turn-id"),
+        );
+        if (pSnap?.clientTurnId && !serverIds.includes(pSnap.clientTurnId)) {
+          push(clientIds, pSnap.clientTurnId);
+        }
+      }
       return { serverIds, clientIds };
     };
 
@@ -380,7 +404,14 @@ export default definePlugin({
       }
 
       const subSuffix = !isUser && subIndex > 0 ? `#${subIndex}` : "";
-      const { serverIds, clientIds } = collectElementStableIds(el, isUser);
+      let pairedFirstModelEl: HTMLElement | null = null;
+      if (isUser) {
+        const pos = msgs.findIndex((m) => m.el === el);
+        if (pos >= 0 && pos + 1 < msgs.length && msgs[pos + 1].role === "model") {
+          pairedFirstModelEl = msgs[pos + 1].el;
+        }
+      }
+      const { serverIds, clientIds } = collectElementStableIds(el, isUser, pairedFirstModelEl);
       const permanentKeys: string[] = [];
       const stableKeys: string[] = [];
 
@@ -796,6 +827,53 @@ export default definePlugin({
             if (!info) continue;
 
             const { prevT, nextT } = neighborVerifiedTimestamps(i, starts);
+            const isTailUser =
+              isUser &&
+              !msgs.slice(i + 1).some((x, idx) => x.role === "user" && userHasContent[i + 1 + idx]);
+            const pairedFirstModelIdx =
+              isUser && i + 1 < msgs.length && msgs[i + 1].role === "model" ? i + 1 : -1;
+
+            // Live newly-sent tail user prompt priority: never let an older identical prompt's
+            // fallback text hash (e.g. 18:42) preempt a brand-new live send / actively streaming turn (20:40)!
+            if (
+              starts[i] === undefined &&
+              isTailUser &&
+              !coldLoadedEls.has(m.el) &&
+              !snap?.isHistoricalColdLoad &&
+              !snap?.isTerminal
+            ) {
+              const hasFollowingFinalizedModel = msgs
+                .slice(i + 1)
+                .some((x) => x.role === "model" && isModelFinalized(x.el));
+              const hasFreshUnconsumedSend =
+                unconsumedSendAt > 0 &&
+                isSameOrAdoptedConversation(lastSendIn, cid) &&
+                now - unconsumedSendAt <= 120_000 &&
+                !hasFollowingFinalizedModel;
+              const pairedModelStreaming =
+                pairedFirstModelIdx >= 0 &&
+                isTailModelActivelyGenerating(msgs[pairedFirstModelIdx].el, msgs);
+
+              if (hasFreshUnconsumedSend || pairedModelStreaming) {
+                const pairedStart =
+                  pairedFirstModelIdx >= 0 ? starts[pairedFirstModelIdx] : undefined;
+                const tLive =
+                  hasFreshUnconsumedSend &&
+                  (prevT === undefined || unconsumedSendAt >= prevT - 2_000)
+                    ? unconsumedSendAt
+                    : pairedStart !== undefined
+                      ? pairedStart - 1000
+                      : activeReplyStart > 0 &&
+                          isSameOrAdoptedConversation(activeReplyIn, cid) &&
+                          (prevT === undefined || activeReplyStart >= prevT - 2_000)
+                        ? activeReplyStart - 1000
+                        : now;
+                unconsumedSendAt = 0;
+                starts[i] = tLive;
+                pendingStamps.set(m.el, tLive);
+                persistStartToInfo(info, tLive);
+              }
+            }
 
             if (starts[i] === undefined) {
               const fbMatch = resolveConsistentFallbackFromStamps({
@@ -805,6 +883,8 @@ export default definePlugin({
                 newChatAltKeys: i <= 2 ? info.newChatAltKeys : [],
                 prevTimestamp: prevT,
                 nextTimestamp: nextT,
+                pairedModelTimestamp:
+                  pairedFirstModelIdx >= 0 ? starts[pairedFirstModelIdx] : undefined,
               });
               if (fbMatch) {
                 starts[i] = fbMatch.timestamp;
@@ -817,7 +897,7 @@ export default definePlugin({
             if (starts[i] !== undefined && !snap?.timestampMs) {
               if (isUser) {
                 const nextModelT =
-                  i + 1 < msgs.length && msgs[i + 1].role === "model" ? starts[i + 1] : undefined;
+                  pairedFirstModelIdx >= 0 ? starts[pairedFirstModelIdx] : undefined;
                 const res = resolveUserStoredTimestamp({
                   stored: starts[i]!,
                   isFallback: info.isFallback,
@@ -827,7 +907,14 @@ export default definePlugin({
                   pairedModelTimestamp: nextModelT,
                 });
                 starts[i] = res.timestamp;
-                if (res.corrupted && res.timestamp !== undefined) persistStartToInfo(info, res.timestamp);
+                if (res.corrupted) {
+                  if (res.timestamp !== undefined) {
+                    pendingStamps.set(m.el, res.timestamp);
+                    persistStartToInfo(info, res.timestamp);
+                  } else {
+                    pendingStamps.delete(m.el);
+                  }
+                }
               } else {
                 const ownerIdx = (() => {
                   for (let j = i - 1; j >= 0; j--) if (msgs[j].role === "user") return j;
@@ -844,7 +931,14 @@ export default definePlugin({
                   allowHealFromOwner: isFirstModel,
                 });
                 starts[i] = res.timestamp;
-                if (res.corrupted && res.timestamp !== undefined) persistStartToInfo(info, res.timestamp);
+                if (res.corrupted) {
+                  if (res.timestamp !== undefined) {
+                    pendingStamps.set(m.el, res.timestamp);
+                    persistStartToInfo(info, res.timestamp);
+                  } else {
+                    pendingStamps.delete(m.el);
+                  }
+                }
               }
             }
 
@@ -878,6 +972,7 @@ export default definePlugin({
                   (prevT === undefined || lastSendAt >= prevT - 2_000)
                     ? lastSendAt
                     : now;
+                unconsumedSendAt = 0;
                 starts[i] = tLive;
                 pendingStamps.set(m.el, tLive);
                 persistStartToInfo(info, tLive);
@@ -915,6 +1010,33 @@ export default definePlugin({
                   persistStartToInfo(info, tLive);
                 }
               }
+            }
+          }
+
+          // Post-loop paired `user <-> first model` consistency pass: self-heals any user prompt
+          // whose paired model reply received its timestamp later in Loop 2 (or was previously
+          // poisoned by a repeated-prompt hash collision such as 18:42 user vs 20:40 streaming reply).
+          for (let i = 0; i < msgs.length; i++) {
+            if (msgs[i].role !== "user" || !userHasContent[i]) continue;
+            if (starts[i] === undefined || snaps[i]?.timestampMs) continue;
+            const pairedIdx = i + 1 < msgs.length && msgs[i + 1].role === "model" ? i + 1 : -1;
+            const pairedModelT = pairedIdx >= 0 ? starts[pairedIdx] : undefined;
+            if (pairedModelT === undefined) continue;
+            const info = infos[i];
+            if (!info) continue;
+            const { prevT, nextT } = neighborVerifiedTimestamps(i, starts);
+            const res = resolveUserStoredTimestamp({
+              stored: starts[i]!,
+              isFallback: info.isFallback,
+              inMessageList: true,
+              prevTimestamp: prevT,
+              nextTimestamp: nextT,
+              pairedModelTimestamp: pairedModelT,
+            });
+            if (res.corrupted && res.timestamp !== undefined) {
+              starts[i] = res.timestamp;
+              pendingStamps.set(msgs[i].el, res.timestamp);
+              persistStartToInfo(info, res.timestamp);
             }
           }
 
@@ -1040,6 +1162,7 @@ export default definePlugin({
       const now = Date.now();
       const cid = gemini.route().conversationId;
       lastSendAt = now;
+      unconsumedSendAt = now;
       lastSendIn = cid;
       activeReplyStart = 0;
       activeReplyTargetEl = null;
@@ -1299,6 +1422,7 @@ export default definePlugin({
         routeLoadedAt = Date.now();
         if (!sameConversationId(prevId, nextId) && prevId !== nextId) {
           cancelPendingEnd();
+          unconsumedSendAt = 0;
           activeReplyStart = 0;
           activeReplyTargetEl = null;
           markCurrentDomAsColdLoaded();
