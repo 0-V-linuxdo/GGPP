@@ -26,6 +26,7 @@ const IGNORED_TEXT_ANCESTOR_SEL = [
   ".material-symbols-rounded",
   ".google-symbols",
   ".ggpp-response-timer",
+  ".ggpp-timer-fallback-row",
   "#ggpp-response-model",
   ".ggpp-reply-model",
   ".ggpp-star-btn",

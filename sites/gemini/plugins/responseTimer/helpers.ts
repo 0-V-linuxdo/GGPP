@@ -1,7 +1,8 @@
 import type { GeminiApi } from "../gemini";
 
 export const TIMER_BADGE_CLASS = "ggpp-response-timer";
-export const MAX_RUNNING_AGE_MS = 60 * 60_000;
+export const TIMER_SLOT_CLASS = "ggpp-timer-fallback-row";
+export const MAX_RUNNING_AGE_MS = 6 * 60 * 60_000;
 
 export interface ThinkingAnchor {
   el: HTMLElement;
@@ -23,6 +24,7 @@ export const THINKING_BUTTON_SELECTORS = [
   '[data-test-id="thoughts-header-button"]',
   "[data-testid='structured-thinking-card-toggle']",
   "[data-testid='spark-thinking-steps-header']",
+  "[data-testid='schedule-execution-title']",
   "[data-testid='chat-turn-thinking'] button",
   "thinking-overlay .thoughts-header-button",
   "model-thoughts button",
@@ -40,6 +42,9 @@ export const THINKING_HEADER_SELECTORS = [
   "model-thoughts .thoughts-header",
   "[data-testid='structured-thinking-card']",
   "[data-testid='chat-turn-thinking']",
+  "[data-testid='chat-thought-card']",
+  "[data-testid='spark-acknowledgement-row']",
+  "[data-testid='subagents-status-row']",
   "[data-testid='spark-thinking-steps']",
   "thinking-overlay .thoughts-header",
   '[class*="thoughts-header" i]',

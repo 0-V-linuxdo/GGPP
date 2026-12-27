@@ -34,7 +34,7 @@ const ACTIVE_THINKING_PREFIX_RE =
 const FINISHED_THINKING_LABEL_RE =
   /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考了\b)/i;
 
-const ISLAND_MAX_ACTIVE_TURN_AGE_MS = 60 * 60_000;
+const ISLAND_MAX_ACTIVE_TURN_AGE_MS = 6 * 60 * 60_000;
 
 export interface IslandTurnFiberActivity {
   isSettled?: boolean;
@@ -374,6 +374,7 @@ export function hasActiveThinkingOrToolCall(
   }
 
   const isStaleColdTurn =
+    fiberTurn?.hasStreamedInMount !== true &&
     typeof fiberTurn?.timestampMs === "number" &&
     fiberTurn.timestampMs > 0 &&
     Date.now() - fiberTurn.timestampMs > ISLAND_MAX_ACTIVE_TURN_AGE_MS;

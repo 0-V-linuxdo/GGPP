@@ -91,4 +91,134 @@ describe("islandTurnSource webpage-source Neon Island TurnContext & Fiber timing
     expect(anchor?.el).toBe(toggleBtn);
     expect(anchor?.isThinking).toBe(true);
   });
+
+  test("v0.2.264: suppresses partial single-RPC e2eMs (9.6s) on multi-step MCP actuation turns, extracts Relay microsecond wall duration, and keeps normal follow-up turn e2eMs", () => {
+    const startMs = 1798300974000; // 18:42:54
+    const endMs = startMs + (1 * 3600 + 59 * 60 + 6) * 1000; // 20:42:00 (~2h multi-step MCP turn)
+
+    // 1. Multi-step @Ego(lite) MCP @Webcodex turn on ChatTranscript (no responseTimestampMicros, final RPC e2eMs = 9600)
+    const mcpTurnRecord = {
+      id: "r_mcp_arc_match_282",
+      timestamp: new Date(startMs).toISOString(),
+      parentTurnIdentifiers: { parentRequestId: "r_prev", parentResponseId: "rc_prev" },
+      response: {
+        finalToolInvocations: [
+          { toolProcessingState: { toolId: "custom_mcp__webcodex:run_shell", state: "STATE_FINISHED" } },
+        ],
+        statusUpdateResponses: [],
+      },
+    };
+    const mcpXo = {
+      conversationId: "c_arc_zen",
+      turnId: "r_mcp_arc_match_282",
+      requestId: "r_mcp_arc_match_282",
+      timestampMs: startMs,
+      isSettled: true,
+      isColdLoadedTurn: true,
+      toolsDebugOutput: JSON.stringify({ ttftMs: 1200, e2eMs: 9600, steps: 1 }),
+    };
+    const mcpEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: () => null,
+      __reactFiber$neon19: {
+        memoizedProps: {},
+        return: {
+          memoizedProps: { value: mcpXo },
+          updateQueue: { memoCache: { data: [[mcpTurnRecord, mcpXo]] } },
+          return: null,
+        },
+      },
+    };
+    const mcpSnap = readIslandElementTurnSnapshot(mcpEl);
+    expect(mcpSnap?.isMultiStepActuationTurn).toBe(true);
+    expect(mcpSnap?.rawServerE2eMs).toBe(9600);
+    expect(mcpSnap?.serverE2eMs).toBeUndefined();
+
+    // 2. Relay store with requestTimestampMicros + responseTimestampMicros recovers exact ~2h wall duration
+    const storeMap = new Map<string, any>([
+      [
+        "r_mcp_relay_2h",
+        {
+          id: "r_mcp_relay_2h",
+          requestTimestampMicros: String(startMs * 1000),
+          parentTurnIdentifiers: { __ref: "r_mcp_relay_2h:parent" },
+          response: { __ref: "r_mcp_relay_2h:resp" },
+        },
+      ],
+      [
+        "r_mcp_relay_2h:resp",
+        {
+          responseTimestampMicros: String(endMs * 1000),
+          finalToolInvocations: { __refs: ["r_mcp_relay_2h:tool0"] },
+        },
+      ],
+      [
+        "r_mcp_relay_2h:tool0",
+        {
+          toolProcessingState: { toolId: "custom_mcp__ego:ego_run_script", state: "STATE_FINISHED" },
+        },
+      ],
+    ]);
+    const relayEnv = {
+      getStore: () => ({
+        getSource: () => ({ get: (id: string) => storeMap.get(id) }),
+      }),
+    };
+    const relayEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: () => null,
+      __reactFiber$neon19: {
+        memoizedProps: {},
+        dependencies: { firstContext: { memoizedValue: { environment: relayEnv }, next: null } },
+        return: {
+          memoizedProps: {
+            value: {
+              turnId: "r_mcp_relay_2h",
+              timestampMs: startMs,
+              isSettled: true,
+              toolsDebugOutput: JSON.stringify({ e2eMs: 9600 }),
+            },
+          },
+          return: null,
+        },
+      },
+    };
+    const relaySnap = readIslandElementTurnSnapshot(relayEl);
+    expect(relaySnap?.isMultiStepActuationTurn).toBe(true);
+    expect(relaySnap?.responseTimestampMs).toBe(endMs);
+    expect(relaySnap?.relayWallDurationMs).toBe(endMs - startMs);
+    expect(relaySnap?.serverE2eMs).toBe(endMs - startMs);
+
+    // 3. Normal Turn #2 single-RPC reply (has conversational parentTurnIdentifiers + google_search, steps: 1) keeps e2eMs!
+    const normalTurn2 = {
+      id: "r_normal_turn2",
+      timestamp: new Date(startMs).toISOString(),
+      parentTurnIdentifiers: { parentRequestId: "r_turn1", parentResponseId: "rc_turn1" },
+      response: {
+        finalToolInvocations: [{ toolProcessingState: { toolId: "google_search", state: "STATE_FINISHED" } }],
+      },
+    };
+    const normalEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: () => null,
+      __reactFiber$neon19: {
+        memoizedProps: {},
+        return: {
+          memoizedProps: {
+            value: {
+              turnId: "r_normal_turn2",
+              timestampMs: startMs,
+              isSettled: true,
+              toolsDebugOutput: JSON.stringify({ e2eMs: 8400, toolCalls: 1, steps: 1 }),
+            },
+          },
+          updateQueue: { memoCache: { data: [[normalTurn2]] } },
+          return: null,
+        },
+      },
+    };
+    const normalSnap = readIslandElementTurnSnapshot(normalEl);
+    expect(normalSnap?.isMultiStepActuationTurn).toBe(false);
+    expect(normalSnap?.serverE2eMs).toBe(8400);
+  });
 });

@@ -26,7 +26,7 @@ import {
   SUBAGENT_SETTLE_MS,
   type AwayEntry,
 } from "./generationState";
-import { readIslandElementTurnSnapshot } from "./islandTurnSource";
+import { readIslandElementTurnSnapshot, resolveLogicalModelGroup } from "./islandTurnSource";
 import { extractConversationIdFromHref, readSidebarConversations } from "./sidebarSync";
 import { clearComposerNativeQuote } from "../betterQueue/quoteHelper";
 
@@ -53,7 +53,7 @@ export const SEL = {
   sparkChat: "chat-spark-toggle gem-segmented-button[data-value='0']",
   modelText: ":is(message-content .markdown-main-panel, message-content .markdown, [data-model-response-turn-id])",
   messageContent: ":is(message-content, [data-model-response-turn-id])",
-  thoughts: ":is(thinking-overlay, model-thoughts, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'])",
+  thoughts: ":is(thinking-overlay, model-thoughts, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='chat-thought-card'], [data-test-id='chat-thought-card'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'])",
   responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'])",
   composer: ":is(input-container, [data-chat-composer-dock])",
   inputArea: ":is(input-area-v2 .input-area, input-area-v2, [data-chat-composer-dock] form)",
@@ -2223,6 +2223,8 @@ export default definePlugin({
     /** Start timestamp of the currently streaming DOM reply leg (excludes prior background subagent wait gaps). */
     let replyTurnStartedAt = 0;
     let lastReplyTurnRespEl: HTMLElement | null = null;
+    let preSendTailRespEl: HTMLElement | null = null;
+    let replyElementStartedAt = new WeakMap<HTMLElement, number>();
     /** Conversation the in-flight reply belongs to. */
     let generatingIn: string | null = null;
     let generatingTitle = "";
@@ -3093,6 +3095,36 @@ export default definePlugin({
     let replyEndTimer: ReturnType<typeof setTimeout> | undefined;
     ctx.cleanup(() => clearTimeout(replyEndTimer));
 
+    const getModelSubIndex = (el: HTMLElement | null | undefined): number => {
+      if (!el) return 0;
+      return resolveLogicalModelGroup(el, {
+        SEL,
+        qa,
+        hasUserPromptContent,
+        messages,
+      }).subIndex;
+    };
+
+    const recordOrReadReplyElementStart = (
+      el: HTMLElement | null | undefined,
+      candidateStart: number,
+    ): { startAt: number; wasExisting: boolean } => {
+      if (!el || el === preSendTailRespEl) {
+        return { startAt: candidateStart, wasExisting: false };
+      }
+      const existing = replyElementStartedAt.get(el);
+      if (typeof existing === "number" && existing > 0) {
+        return { startAt: existing, wasExisting: true };
+      }
+      const subIdx = getModelSubIndex(el);
+      const startAt =
+        subIdx === 0 && generatingSince > 0
+          ? Math.min(candidateStart, generatingSince)
+          : candidateStart;
+      replyElementStartedAt.set(el, startAt);
+      return { startAt, wasExisting: false };
+    };
+
     const emitReplyTurnEndNow = (targetRespOverride?: HTMLElement | null) => {
       if (replyEndTimer !== undefined) {
         clearTimeout(replyEndTimer);
@@ -3111,7 +3143,21 @@ export default definePlugin({
         )
           ? generatingSince
           : 0;
-      const tStart = replyTurnStartedAt > 0 ? replyTurnStartedAt : (validFallbackGenStart || nowTurnEnd);
+      const elemStart =
+        targetResp && targetResp !== preSendTailRespEl
+          ? replyElementStartedAt.get(targetResp)
+          : undefined;
+      const targetSubIdx = getModelSubIndex(targetResp);
+      const tStart =
+        targetSubIdx > 0
+          ? (elemStart && elemStart > 0
+              ? elemStart
+              : replyTurnStartedAt > 0
+                ? replyTurnStartedAt
+                : validFallbackGenStart || nowTurnEnd)
+          : (validFallbackGenStart ||
+              (elemStart && elemStart > 0 ? elemStart : 0) ||
+              (replyTurnStartedAt > 0 ? replyTurnStartedAt : nowTurnEnd));
       const tDur = tStart > 0 ? Math.max(0, nowTurnEnd - tStart) : 0;
       const wfStart = workflowStartedAtByConv.get(curWKey) ?? (validFallbackGenStart || tStart);
       const wfDur = wfStart > 0 ? Math.max(0, nowTurnEnd - wfStart) : tDur;
@@ -3157,20 +3203,26 @@ export default definePlugin({
             replyEndTimer = undefined;
           }
           const nowTurnStart = Date.now();
-          replyTurnStartedAt = nowTurnStart;
+          const { startAt: resolvedTurnStart, wasExisting } = recordOrReadReplyElementStart(
+            curTailForTurn,
+            nowTurnStart,
+          );
+          replyTurnStartedAt = resolvedTurnStart;
           lastReplyTurnRespEl = curTailForTurn;
-          const wfStart = workflowStartedAtByConv.get(curWKey) ?? (generatingSince > 0 ? generatingSince : nowTurnStart);
+          const wfStart = workflowStartedAtByConv.get(curWKey) ?? (generatingSince > 0 ? generatingSince : resolvedTurnStart);
           workflowStartedAtByConv.set(curWKey, wfStart);
-          ctx.emit("gemini:reply-turn-start", {
-            conversationId: route.conversationId,
-            title: generatingTitle || title(),
-            hidden: document.hidden,
-            responseId: curTailForTurn ? responseId(curTailForTurn) : null,
-            responseEl: curTailForTurn,
-            startedAt: replyTurnStartedAt,
-            turnStartedAt: replyTurnStartedAt,
-            workflowStartedAt: wfStart,
-          } satisfies ResponseEvent);
+          if (!wasExisting || switchedToNewModelResp) {
+            ctx.emit("gemini:reply-turn-start", {
+              conversationId: route.conversationId,
+              title: generatingTitle || title(),
+              hidden: document.hidden,
+              responseId: curTailForTurn ? responseId(curTailForTurn) : null,
+              responseEl: curTailForTurn,
+              startedAt: replyTurnStartedAt,
+              turnStartedAt: replyTurnStartedAt,
+              workflowStartedAt: wfStart,
+            } satisfies ResponseEvent);
+          }
         } else if (curTailForTurn && !lastReplyTurnRespEl) {
           lastReplyTurnRespEl = curTailForTurn;
         }
@@ -3179,7 +3231,12 @@ export default definePlugin({
         replyEndTimer = setTimeout(() => {
           replyEndTimer = undefined;
           if (ctx.signal.aborted) return;
-          if (isGeneratingState().replyStreaming) return;
+          const curSt = isGeneratingState();
+          if (curSt.replyStreaming) return;
+          const endedSnap = endedRespSnapshot ? readIslandElementTurnSnapshot(endedRespSnapshot) : null;
+          if (curSt.rawActive && !curSt.subagentsRunning && endedSnap?.isTerminal !== true) {
+            return;
+          }
           emitReplyTurnEndNow(endedRespSnapshot);
         }, 260);
       }
@@ -3229,7 +3286,7 @@ export default definePlugin({
         const tailRespForStart = qa(SEL.modelResponse).pop() ?? null;
         const tailSnapForStart = tailRespForStart ? readIslandElementTurnSnapshot(tailRespForStart) : null;
         const isStaleAgainstSendOrTurn = (ts: number): boolean => {
-          if (nowGuard - ts > 60 * 60_000 || ts > nowGuard + 5_000) return true;
+          if (nowGuard - ts > 6 * 60 * 60_000 || ts > nowGuard + 5_000) return true;
           if (sentAt > 0 && (nowGuard - sentAt <= 6_000 || ts < sentAt - 2_000)) return true;
           if (typeof tailSnapForStart?.timestampMs === "number" && tailSnapForStart.timestampMs - ts > 10_000) {
             return true;
@@ -3264,7 +3321,7 @@ export default definePlugin({
               sentAt < unsettled.finishedAt &&
               nowCheck - sentAt > 4000 &&
               nowCheck - unsettled.finishedAt <= 600_000 &&
-              nowCheck - unsettled.startedAt <= 60 * 60_000 &&
+              nowCheck - unsettled.startedAt <= 6 * 60 * 60_000 &&
               !isStaleAgainstSendOrTurn(unsettled.startedAt) &&
               sameLogicalUserTurn
             ) {
@@ -3278,8 +3335,13 @@ export default definePlugin({
         const nowStart = Date.now();
         generatingSince = preservedStart ?? nowStart;
         if (replyTurnStartedAt <= 0) {
-          replyTurnStartedAt = nowStart;
-          lastReplyTurnRespEl = qa(SEL.modelResponse).pop() ?? null;
+          const curTail = qa(SEL.modelResponse).pop() ?? null;
+          const { startAt: resolvedTurnStart } = recordOrReadReplyElementStart(
+            curTail,
+            resumed ? generatingSince : nowStart,
+          );
+          replyTurnStartedAt = resolvedTurnStart;
+          lastReplyTurnRespEl = curTail;
         }
         const wfStart = workflowStartedAtByConv.get(uKey) ?? generatingSince;
         workflowStartedAtByConv.set(uKey, wfStart);
@@ -3490,7 +3552,19 @@ export default definePlugin({
       const workflowComplete = error || interrupted ? true : !isAwaitingSubagentSynthesis();
       const wfStart = workflowStartedAtByConv.get(uKey) ?? generatingSince;
       const wfDuration = wfStart > 0 ? Math.max(0, effectiveEndAt - wfStart) : effectiveDuration;
-      const tStart = replyTurnStartedAt > 0 ? replyTurnStartedAt : generatingSince;
+      const elemStart =
+        last && last !== preSendTailRespEl ? replyElementStartedAt.get(last) : undefined;
+      const lastSubIdx = getModelSubIndex(last);
+      const tStart =
+        lastSubIdx > 0
+          ? (elemStart && elemStart > 0
+              ? elemStart
+              : replyTurnStartedAt > 0
+                ? replyTurnStartedAt
+                : generatingSince)
+          : (generatingSince > 0
+              ? generatingSince
+              : (elemStart && elemStart > 0 ? elemStart : replyTurnStartedAt));
       const tDuration = tStart > 0 ? Math.max(0, effectiveEndAt - tStart) : effectiveDuration;
       if (replyEndTimer !== undefined) {
         clearTimeout(replyEndTimer);
@@ -4118,6 +4192,8 @@ export default definePlugin({
       }
       replyTurnStartedAt = 0;
       lastReplyTurnRespEl = null;
+      preSendTailRespEl = qa(SEL.modelResponse).pop() ?? null;
+      replyElementStartedAt = new WeakMap<HTMLElement, number>();
       sawSubagentsInTurn = false;
       subagentLaunchResp = null;
       subagentCompletedSeenAt = 0;

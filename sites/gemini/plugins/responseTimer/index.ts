@@ -29,6 +29,7 @@ import {
   quickHashText,
   sanitizePersistedDurations,
   TIMER_BADGE_CLASS,
+  TIMER_SLOT_CLASS,
   type ThinkingAnchor,
 } from "./helpers";
 
@@ -106,6 +107,14 @@ export default definePlugin({
       .${TIMER_BADGE_CLASS}[data-state="running"] {
         color: var(--gem-sys-color--primary, var(--ggpp-accent, #8ab4f8));
         background: color-mix(in srgb, currentColor 12%, transparent);
+      }
+      .${TIMER_SLOT_CLASS} {
+        display: flex;
+        align-items: center;
+        min-height: 20px;
+      }
+      .${TIMER_SLOT_CLASS} > .${TIMER_BADGE_CLASS} {
+        margin-inline-start: 0;
       }
     `);
 
@@ -353,10 +362,40 @@ export default definePlugin({
       if (isValidDurationMs(mem)) {
         return { durationMs: mem, authoritative: true };
       }
-      if (rk.allStableKeys.length === 0) {
-        for (const fk of rk.fallbackKeys) {
+      const list = allResponses ?? gemini.qa(gemini.SEL.modelResponse);
+      const pos = list.indexOf(respEl);
+      let allowHashFallback = rk.allStableKeys.length === 0;
+      if (!allowHashFallback) {
+        const myBody = extractModelBodyTextForHash(respEl, gemini);
+        if (myBody) {
+          allowHashFallback = !list.some(
+            (other) => other !== respEl && extractModelBodyTextForHash(other, gemini) === myBody,
+          );
+        }
+      }
+      if (allowHashFallback) {
+        const candidateFallbacks = [...rk.fallbackKeys];
+        if (pos >= 0 && pos <= 1) {
+          const myBody = extractModelBodyTextForHash(respEl, gemini);
+          if (myBody) {
+            const subSuffix = rk.subIndex > 0 ? `#${rk.subIndex}` : "";
+            const newChatHashKey = `${NEW_CONV_BUCKET}:mh:${quickHashText(myBody)}${subSuffix}`;
+            if (!candidateFallbacks.includes(newChatHashKey)) {
+              candidateFallbacks.push(newChatHashKey);
+            }
+          }
+        }
+        for (const fk of candidateFallbacks) {
           const fv = durations[fk];
           if (isValidDurationMs(fv)) {
+            let dirty = false;
+            for (const pk of rk.permanentKeys) {
+              if (durations[pk] === undefined) {
+                durations[pk] = fv;
+                dirty = true;
+              }
+            }
+            if (dirty) scheduleSave();
             return { durationMs: fv, authoritative: authoritativeKeys.has(fk) };
           }
         }
@@ -488,10 +527,75 @@ export default definePlugin({
       return respEl;
     };
 
-    const paintCompletedBadgeOnResponse = (respEl: HTMLElement, durationMs: number) => {
+    const cleanupEmptyFallbackSlot = (respEl: HTMLElement, keepSlot?: HTMLElement | null) => {
+      try {
+        respEl.querySelectorAll?.<HTMLElement>(`.${TIMER_SLOT_CLASS}`).forEach((slot) => {
+          if (
+            slot !== keepSlot &&
+            typeof slot.className === "string" &&
+            slot.className.includes(TIMER_SLOT_CLASS) &&
+            (!slot.children || slot.children.length === 0)
+          ) {
+            slot.remove?.();
+          }
+        });
+      } catch {
+        /* ignore minimal mocks */
+      }
+    };
+
+    const ensureFallbackTimerAnchor = (respEl: HTMLElement, isLiveActive = false): ThinkingAnchor | null => {
+      try {
+        const existing = respEl.querySelector?.<HTMLElement>(`.${TIMER_SLOT_CLASS}`);
+        if (existing) {
+          return { el: existing, mode: "inside", isThinking: false };
+        }
+        const bodyOrChrome =
+          respEl.querySelector?.<HTMLElement>(
+            "[data-model-response-turn-id], [data-testid='collapsible-response-content'], message-content, .markdown, .model-response-text, [data-testid='image-generation-shimmer'], [data-testid='chat-response-action-bar'], message-actions",
+          ) ?? null;
+        const hasText = (respEl.textContent ?? "").replace(/\s+/g, " ").trim().length > 0;
+        if (!isLiveActive && !bodyOrChrome && !hasText) return null;
+        if (typeof document?.createElement !== "function") return null;
+        const slot = document.createElement("div");
+        slot.className = TIMER_SLOT_CLASS;
+        slot.dataset.ggppOwn = "1";
+        slot.setAttribute?.("data-ggpp-own", "1");
+        if (
+          bodyOrChrome &&
+          (bodyOrChrome.parentElement === respEl || (bodyOrChrome as any).parentNode === respEl) &&
+          typeof respEl.insertBefore === "function"
+        ) {
+          respEl.insertBefore(slot, bodyOrChrome);
+        } else if (typeof respEl.insertBefore === "function" && (respEl as any).firstChild) {
+          respEl.insertBefore(slot, (respEl as any).firstChild);
+        } else if (Array.isArray((respEl as any).children) && typeof respEl.insertBefore !== "function") {
+          (slot as any).parentNode = respEl;
+          (slot as any).isConnected = true;
+          (respEl as any).children.unshift(slot);
+        } else if (typeof respEl.appendChild === "function") {
+          respEl.appendChild(slot);
+        } else if (typeof (respEl as any).append === "function") {
+          (respEl as any).append(slot);
+        } else {
+          return null;
+        }
+        return { el: slot, mode: "inside", isThinking: false };
+      } catch {
+        return null;
+      }
+    };
+
+    const paintCompletedBadgeOnResponse = (
+      respEl: HTMLElement,
+      durationMs: number,
+      source: "live" | "fallback" = "live",
+    ) => {
       if (!keepAfterComplete() || !isValidDurationMs(durationMs)) return;
       const searchRoot = findAnchorSearchRoot(respEl);
-      const anchor = findThinkingAnchor(respEl) ?? (searchRoot !== respEl ? findThinkingAnchor(searchRoot) : null);
+      const nativeAnchor =
+        findThinkingAnchor(respEl) ?? (searchRoot !== respEl ? findThinkingAnchor(searchRoot) : null);
+      const anchor = nativeAnchor ?? ensureFallbackTimerAnchor(respEl, false);
       if (!anchor) return;
 
       const findExistingBadgeInAnchor = (a: ThinkingAnchor): HTMLElement | null => {
@@ -516,9 +620,13 @@ export default definePlugin({
         badge.dataset.state = "done";
         badge.setAttribute?.("data-state", "done");
         badge.dataset.elapsedMs = String(Math.round(durationMs));
+        badge.setAttribute?.("data-elapsed-ms", String(Math.round(durationMs)));
         badge.textContent = formatElapsed(durationMs, showTenths());
       }
+      badge.dataset.timerSource = source;
+      badge.setAttribute?.("data-timer-source", source);
       placeTimerBadge(anchor, badge);
+      if (nativeAnchor) cleanupEmptyFallbackSlot(respEl, nativeAnchor.el);
     };
 
     function restoreCompletedBadges() {
@@ -547,27 +655,73 @@ export default definePlugin({
         if (snap?.isActivelyStreaming) continue;
 
         let { durationMs, authoritative } = lookupStoredDuration(resp, cid, responses);
+        let badgeSource: "live" | "fallback" = "live";
 
-        // Fallback 1: server-reported e2eMs if present
-        if (!isValidDurationMs(durationMs) && isValidDurationMs(snap?.serverE2eMs)) {
-          durationMs = snap!.serverE2eMs;
-          storeDurationForElement(resp, durationMs, cid, { authoritative: false });
+        // Self-heal previously poisoned partial single-RPC `rawServerE2eMs` (e.g. 9.6s on a multi-minute MCP actuation turn)
+        if (
+          !authoritative &&
+          snap?.isMultiStepActuationTurn &&
+          typeof snap.rawServerE2eMs === "number" &&
+          isValidDurationMs(durationMs) &&
+          Math.abs(durationMs - snap.rawServerE2eMs) <= 50 &&
+          (!isValidDurationMs(snap.relayWallDurationMs) || snap.relayWallDurationMs > durationMs + 5_000)
+        ) {
+          purgeStoredDurationForElement(resp, cid);
+          durationMs = undefined;
         }
 
-        // Fallback 2: validated dataset.ggppDurationMs from MessageTimestamps
+        // Fallback 0: authoritative Relay wall-clock duration (`(responseTimestampMicros - requestTimestampMicros) / 1000`)
+        if (isValidDurationMs(snap?.relayWallDurationMs)) {
+          if (
+            !isValidDurationMs(durationMs) ||
+            (!authoritative &&
+              (snap?.isMultiStepActuationTurn
+                ? snap!.relayWallDurationMs! > durationMs + 5_000
+                : Math.abs(snap!.relayWallDurationMs! - durationMs) > 5_000))
+          ) {
+            durationMs = snap!.relayWallDurationMs;
+            storeDurationForElement(resp, durationMs, cid, { authoritative: false });
+          }
+        }
+
+        // Fallback 1: validated dataset.ggppDurationMs from MessageTimestamps
         const dsRaw = Number(resp.dataset?.ggppDurationMs);
-        if (isValidDurationMs(dsRaw)) {
+        const dsIsPoisonedPartialE2e =
+          Boolean(snap?.isMultiStepActuationTurn) &&
+          typeof snap?.rawServerE2eMs === "number" &&
+          Math.abs(dsRaw - snap.rawServerE2eMs) <= 50 &&
+          (!isValidDurationMs(snap?.relayWallDurationMs) || snap!.relayWallDurationMs! > dsRaw + 5_000);
+        if (isValidDurationMs(dsRaw) && !dsIsPoisonedPartialE2e) {
           if (!isValidDurationMs(durationMs)) {
             durationMs = dsRaw;
             storeDurationForElement(resp, dsRaw, cid, { authoritative: false });
-          } else if (!authoritative && dsRaw <= durationMs * 2 && Math.abs(dsRaw - durationMs) <= 5_000) {
+          } else if (
+            !authoritative &&
+            ((dsRaw <= durationMs * 2 && Math.abs(dsRaw - durationMs) <= 5_000) ||
+              (snap?.isMultiStepActuationTurn && dsRaw > durationMs + 15_000))
+          ) {
             durationMs = dsRaw;
             storeDurationForElement(resp, dsRaw, cid, { authoritative: false });
           }
         }
 
+        // Fallback 2: server-reported e2eMs (only exposed by `islandTurnSource` on genuine single-RPC turns or Relay wall-clock spans)
+        if (!isValidDurationMs(durationMs) && isValidDurationMs(snap?.serverE2eMs)) {
+          durationMs = snap!.serverE2eMs;
+          badgeSource = isValidDurationMs(snap?.relayWallDurationMs) ? "live" : "fallback";
+          storeDurationForElement(resp, durationMs, cid, { authoritative: false });
+        }
+
         if (isValidDurationMs(durationMs)) {
-          paintCompletedBadgeOnResponse(resp, durationMs);
+          paintCompletedBadgeOnResponse(resp, durationMs, badgeSource);
+        } else if (snap?.isMultiStepActuationTurn && typeof snap.rawServerE2eMs === "number") {
+          const searchRoot = findAnchorSearchRoot(resp);
+          for (const b of Array.from((searchRoot as HTMLElement).querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}[data-state="done"]`) ?? [])) {
+            const bDur = Number(b.dataset?.elapsedMs);
+            if (Number.isFinite(bDur) && Math.abs(bDur - snap.rawServerE2eMs) <= 50) {
+              b.remove();
+            }
+          }
         }
       }
     }
@@ -657,15 +811,17 @@ export default definePlugin({
           now - active.lastRehomeAt >= REHOME_THROTTLE_MS;
         if (needLookup) {
           active.lastRehomeAt = now;
-          const nextAnchor =
+          const nativeAnchor =
             findThinkingAnchor(hostResp) ??
             (searchRoot !== hostResp ? findThinkingAnchor(searchRoot) : null);
+          const nextAnchor = nativeAnchor ?? ensureFallbackTimerAnchor(hostResp, true);
           if (nextAnchor) {
             // Remove any duplicate done pill inside the same active host before placing running pill
             hostResp.querySelectorAll?.<HTMLElement>(`.${TIMER_BADGE_CLASS}`).forEach((b) => {
               if (b !== active!.badge) b.remove();
             });
             placeTimerBadge(nextAnchor, active.badge);
+            if (nativeAnchor) cleanupEmptyFallbackSlot(hostResp, nativeAnchor.el);
             active.anchor = nextAnchor;
             active.anchoredToThinking = nextAnchor.isThinking;
           }
@@ -870,6 +1026,9 @@ export default definePlugin({
           finishedBadge.dataset.state = "done";
           finishedBadge.setAttribute?.("data-state", "done");
           finishedBadge.dataset.elapsedMs = String(Math.round(dur));
+          finishedBadge.setAttribute?.("data-elapsed-ms", String(Math.round(dur)));
+          finishedBadge.dataset.timerSource = "live";
+          finishedBadge.setAttribute?.("data-timer-source", "live");
           finishedBadge.textContent = formatElapsed(dur, showTenths());
           if (targetResp && !finishedBadge.isConnected) {
             paintCompletedBadgeOnResponse(targetResp, dur);
@@ -895,6 +1054,8 @@ export default definePlugin({
       }
 
       restoreCompletedBadges();
+      (ctx as any).setTimeout?.(restoreCompletedBadges, 140);
+      (ctx as any).setTimeout?.(restoreCompletedBadges, 600);
     }
 
     const markSendStart = () => {
@@ -995,9 +1156,31 @@ export default definePlugin({
       const snap = target ? readIslandElementTurnSnapshot(target) : null;
       // Only freeze on intermediate reply-turn-end when Neon Island explicitly marks this turn settled/terminal
       if (target && snap?.isTerminal) {
+        const subIdx = resolveLogicalModelGroup(target, gemini).subIndex;
+        const useSubTurn =
+          subIdx > 0 &&
+          typeof ev.turnDuration === "number" &&
+          ev.turnDuration > 0 &&
+          typeof ev.turnStartedAt === "number" &&
+          (ev.startedAt === undefined || ev.turnStartedAt > ev.startedAt + 2_000);
+        const candDur = useSubTurn ? ev.turnDuration : (ev.duration ?? ev.turnDuration);
+        if (!active) {
+          const existing = lookupStoredDuration(
+            target,
+            ev?.conversationId ?? gemini.route().conversationId,
+            gemini.qa(gemini.SEL.modelResponse),
+          );
+          if (
+            existing.authoritative &&
+            isValidDurationMs(existing.durationMs) &&
+            (!isValidDurationMs(candDur) || existing.durationMs > candDur + 2_000)
+          ) {
+            return;
+          }
+        }
         finalizeActiveTimer({
-          durationMs: ev.turnDuration ?? ev.duration,
-          startedAt: ev.turnStartedAt ?? ev.startedAt,
+          durationMs: candDur,
+          startedAt: useSubTurn ? ev.turnStartedAt : (ev.startedAt ?? ev.turnStartedAt),
           responseId: ev.responseId ?? null,
           targetOverride: target,
           conversationId: ev.conversationId,
@@ -1027,7 +1210,10 @@ export default definePlugin({
         return;
       }
 
+      const targetSubIndex = target ? resolveLogicalModelGroup(target, gemini).subIndex : 0;
+      const switchedTargetFromActive = Boolean(active?.targetEl && target && active.targetEl !== target);
       const useTurnTiming =
+        (targetSubIndex > 0 || switchedTargetFromActive) &&
         typeof ev?.turnDuration === "number" &&
         ev.turnDuration > 0 &&
         typeof ev?.turnStartedAt === "number" &&
@@ -1219,8 +1405,19 @@ export default definePlugin({
       (ctx as any).setTimeout?.(restoreCompletedBadges, 180);
     });
 
+    let restoreScheduled = false;
+    const scheduleRestoreCompletedBadges = () => {
+      if (restoreScheduled) return;
+      restoreScheduled = true;
+      (ctx as any).setTimeout?.(() => {
+        restoreScheduled = false;
+        restoreCompletedBadges();
+      }, 60);
+    };
+
     const onResponseMount = (el: HTMLElement) => {
       if (active) {
+        active.lastRehomeAt = 0;
         tick();
       } else {
         const snap = readIslandElementTurnSnapshot(el);
@@ -1229,11 +1426,14 @@ export default definePlugin({
         }
       }
       restoreCompletedBadges();
+      scheduleRestoreCompletedBadges();
     };
 
     if (typeof gemini.watch === "function") {
       if (gemini.SEL?.thoughts) ctx.cleanup(gemini.watch(gemini.SEL.thoughts, onResponseMount));
       if (gemini.SEL?.modelResponse) ctx.cleanup(gemini.watch(gemini.SEL.modelResponse, onResponseMount));
+      if (gemini.SEL?.messageContent) ctx.cleanup(gemini.watch(gemini.SEL.messageContent, scheduleRestoreCompletedBadges));
+      if (gemini.SEL?.responseActions) ctx.cleanup(gemini.watch(gemini.SEL.responseActions, scheduleRestoreCompletedBadges));
     }
 
     ctx.on("settings:responseTimer", () => {
@@ -1257,6 +1457,7 @@ export default definePlugin({
         }
       });
       if (keep) restoreCompletedBadges();
+      else document.querySelectorAll?.(`.${TIMER_SLOT_CLASS}`).forEach((el) => el.remove());
     });
 
     if (gemini.isGenerating()) {
@@ -1273,7 +1474,7 @@ export default definePlugin({
       runningByConv.clear();
       pendingCompletedByConv.clear();
       lastFinishedByConv.clear();
-      document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}`).forEach((el) => el.remove());
+      document.querySelectorAll?.(`.${TIMER_BADGE_CLASS}, .${TIMER_SLOT_CLASS}`).forEach((el) => el.remove());
     });
   },
 });

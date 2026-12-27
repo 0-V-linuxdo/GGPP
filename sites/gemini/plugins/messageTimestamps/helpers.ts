@@ -19,8 +19,8 @@ export const MAX_STORED_TIMESTAMPS = 5000;
 export const SESSION_RECENT_KEY = "ggpp:messageTimestamps:recent";
 export const SESSION_RECENT_END_KEY = "ggpp:messageTimestamps:recentEnd";
 export const SESSION_RECENT_MAX = 240;
-export const INFLIGHT_MAX_AGE_MS = 60 * 60_000;
-export const MAX_RESPONSE_DURATION_MS = 60 * 60_000;
+export const INFLIGHT_MAX_AGE_MS = 6 * 60 * 60_000;
+export const MAX_RESPONSE_DURATION_MS = 6 * 60 * 60_000;
 export const NEW_CONV_BUCKET = "__new__";
 
 export function resolveTimestampLocale(opts?: {

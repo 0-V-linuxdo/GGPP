@@ -1048,4 +1048,210 @@ console.log(JSON.stringify({
     expect(out.resumedDur).toBeNull();
     expect(out.savedEndKeys).not.toContain("r_aaaa111122223333");
   });
+
+  test("v0.2.264: multi-step ~2h / 20m MCP turns render full 18:42 - 20:42 range despite 9.6s final RPC e2eMs/turnDuration/doneBadge, and self-heal poisoned 18:42 - 18:43 endStamps", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+const tStart = new Date(2026, 11, 26, 18, 42, 54, 0).getTime(); // 18:42:54 local
+const tEnd2h = new Date(2026, 11, 26, 20, 42, 0, 0).getTime();  // 20:42:00 local (~2h!)
+const tEnd20m = new Date(2026, 11, 26, 19, 2, 0, 0).getTime();  // 19:02:00 local (~19m 6s)
+let now = tStart;
+Date.now = () => now;
+let generating = false;
+const listeners = new Map();
+const dataStore = new Map([
+  ["stamps", { "r_1111222233334444": tStart, "r_2222333344445555": tStart }],
+  ["endStamps", {
+    "r_1111222233334444": tEnd20m,
+    "r_2222333344445555": tStart + 9600, // previously poisoned 18:43:04!
+  }],
+]);
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: attrs.className || "",
+    textContent: attrs.text || "",
+    dataset: {},
+    attributes: { ...attrs },
+    style: { setProperty() {}, removeProperty() {} },
+    isConnected: true,
+    parentElement: null,
+    children: [],
+    _doneBadge: null,
+    getAttribute(k) { return k in this.attributes ? String(this.attributes[k]) : null; },
+    setAttribute(k, v) { this.attributes[k] = String(v); },
+    removeAttribute(k) { delete this.attributes[k]; },
+    hasAttribute(k) { return k in this.attributes; },
+    matches(sel) {
+      if (sel.includes("user-query")) return tag === "user-query";
+      if (sel.includes("model-response")) return tag === "section";
+      return false;
+    },
+    closest() { return null; },
+    querySelector(sel) {
+      if (sel.includes("ggpp-response-timer")) return this._doneBadge;
+      return null;
+    },
+    querySelectorAll() { return []; },
+    getBoundingClientRect() { return { left: 0, right: 600, top: 0, bottom: 40, width: 600, height: 40 }; },
+    offsetWidth: 600,
+  };
+  return el;
+}
+
+function attachMcpFiber(el, id, startMs, respMicrosStr = null) {
+  const turnRec = {
+    id,
+    timestamp: new Date(startMs).toISOString(),
+    parentTurnIdentifiers: { parentRequestId: "r_prev", parentResponseId: "rc_prev" },
+    response: {
+      ...(respMicrosStr ? { responseTimestampMicros: respMicrosStr } : {}),
+      finalToolInvocations: [{ toolProcessingState: { toolId: "custom_mcp__webcodex:run_shell" } }],
+    },
+  };
+  const xo = {
+    turnId: id,
+    requestId: id,
+    timestampMs: startMs,
+    isSettled: true,
+    toolsDebugOutput: JSON.stringify({ e2eMs: 9600 }),
+  };
+  el.__reactFiber$neon = {
+    memoizedProps: {},
+    return: { memoizedProps: { value: xo }, updateQueue: { memoCache: { data: [[turnRec, xo]] } }, return: null },
+  };
+}
+
+// 1) Reloaded turn where endStamps has real 19:02 while a poisoned 9.6s doneBadge is in DOM -> keeps 18:42 - 19:02 & emits 1146000ms!
+const u1 = makeEl("user-query", { id: "u_keep_20m", text: "Prompt 1" });
+const m1 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", text: "Released Arc Match" });
+attachMcpFiber(m1, "r_1111222233334444", tStart);
+m1._doneBadge = { dataset: { state: "done", elapsedMs: "9600", timerSource: "fallback" }, getAttribute: () => "fallback" };
+
+// 2) Reloaded turn previously poisoned to 18:42 - 18:43 (tStart + 9600), with Relay responseTimestampMicros = 20:42 -> heals to 18:42 - 20:42!
+const u2 = makeEl("user-query", { id: "u_relay_heal", text: "Prompt 2" });
+const m2 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", text: "Relay 2h turn" });
+attachMcpFiber(m2, "r_2222333344445555", tStart, String(tEnd2h * 1000));
+
+// 3) Live ~2h MCP turn finishing with turnDuration: 9600 & duration: tEnd2h - tStart -> stamps 18:42 - 20:42 (never 18:42 - 18:43)!
+const u3 = makeEl("user-query", { id: "u_live_2h", text: "Prompt 3" });
+const m3 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "streaming", text: "Live 2h turn" });
+attachMcpFiber(m3, "r_3333444455556666", tStart);
+
+const msgList = [
+  { role: "user", el: u1 }, { role: "model", el: m1 },
+  { role: "user", el: u2 }, { role: "model", el: m2 },
+  { role: "user", el: u3 }, { role: "model", el: m3 },
+];
+
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  getComputedStyle: () => ({ display: "block", visibility: "visible", paddingLeft: "0px", paddingRight: "0px" }),
+};
+globalThis.document = {
+  hidden: false,
+  documentElement: { clientWidth: 1000 },
+  addEventListener() {},
+  removeEventListener() {},
+  querySelectorAll() { return []; },
+  querySelector() { return null; },
+};
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+
+const gemini = {
+  SEL: {
+    userQuery: "user-query",
+    userText: ".query-text",
+    modelText: ".markdown",
+    conversationTurn: ".conversation-container",
+    conversationRow: ".conv-row",
+    conversationLink: "a",
+    modelResponse: "section[data-test-id='model-response']",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+    sendButton: "[data-test-id='send-button']",
+  },
+  route: () => ({ conversationId: "conv-mcp-264" }),
+  isGenerating: () => generating,
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: (sel) => (sel.includes("user-query") ? [u1, u2, u3] : sel.includes("model-response") ? [m1, m2, m3] : []),
+  q: () => null,
+  scroller: () => null,
+  watch: () => () => {},
+  responseId: (el) => (el === m1 ? "r_1111222233334444" : el === m2 ? "r_2222333344445555" : el === m3 ? "r_3333444455556666" : null),
+};
+
+await mod.default.start({
+  settings: { showDate: false },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  setInterval: () => 0,
+  emit: () => {},
+  use: () => gemini,
+  on: (ev, fn) => { listeners.set(ev, fn); },
+  data: {
+    get: async (k, def) => (dataStore.has(k) ? dataStore.get(k) : def),
+    set: async (k, v) => { dataStore.set(k, v); },
+  },
+});
+
+await new Promise((r) => setTimeout(r, 90));
+
+listeners.get("gemini:send")();
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: "conv-mcp-264", startedAt: tStart, turnStartedAt: tStart, responseEl: m3 });
+now = tEnd2h;
+generating = false;
+m3.setAttribute("data-turn-status", "settled");
+listeners.get("gemini:response-end")({
+  conversationId: "conv-mcp-264",
+  responseEl: m3,
+  responseId: "r_3333444455556666",
+  startedAt: tStart,
+  duration: tEnd2h - tStart,
+  turnStartedAt: tEnd2h - 9600,
+  turnDuration: 9600,
+});
+
+console.log(JSON.stringify({
+  m1Ts: m1.dataset.ggppTs,
+  m1Dur: m1.dataset.ggppDurationMs,
+  m2Ts: m2.dataset.ggppTs,
+  m3Ts: m3.dataset.ggppTs,
+  m3Dur: m3.dataset.ggppDurationMs,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.m1Ts).toBe("18:42 - 19:02");
+    expect(Number(out.m1Dur)).toBe(tEndDiff(18, 42, 54, 19, 2, 0));
+    expect(out.m2Ts).toBe("18:42 - 20:42");
+    expect(out.m3Ts).toBe("18:42 - 20:42");
+    expect(Number(out.m3Dur)).toBe(tEndDiff(18, 42, 54, 20, 42, 0));
+
+    function tEndDiff(h1: number, m1: number, s1: number, h2: number, m2: number, s2: number) {
+      return ((h2 - h1) * 3600 + (m2 - m1) * 60 + (s2 - s1)) * 1000;
+    }
+  });
 });

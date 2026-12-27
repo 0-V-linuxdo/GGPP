@@ -1080,24 +1080,64 @@ export default definePlugin({
               }
 
               if (!activelyGenerating) {
+                const snapCur = snaps[i];
+                // Self-heal previously poisoned partial single-RPC `rawServerE2eMs` endStamps (e.g. 18:42 + 9.6s = 18:43 on a multi-minute MCP actuation turn)
+                if (
+                  endT !== undefined &&
+                  snapCur?.isMultiStepActuationTurn &&
+                  typeof snapCur.rawServerE2eMs === "number" &&
+                  Math.abs(endT - t - snapCur.rawServerE2eMs) <= 50 &&
+                  (typeof snapCur.responseTimestampMs !== "number" ||
+                    snapCur.responseTimestampMs > endT + 5_000)
+                ) {
+                  purgePrematureEndForElement(el, msgs);
+                  endT = undefined;
+                }
+
+                // Authoritative Relay response completion timestamp (`response.responseTimestampMicros / 1000`)
+                if (
+                  typeof snapCur?.responseTimestampMs === "number" &&
+                  snapCur.responseTimestampMs > t &&
+                  snapCur.responseTimestampMs - t <= MAX_RESPONSE_DURATION_MS &&
+                  (endT === undefined ||
+                    (snapCur.isMultiStepActuationTurn && snapCur.responseTimestampMs > endT + 5_000))
+                ) {
+                  endT = snapCur.responseTimestampMs;
+                  if (info) persistEndToInfo(info, snapCur.responseTimestampMs);
+                }
+
                 const doneBadge = el.querySelector?.<HTMLElement>('.ggpp-response-timer[data-state="done"]');
                 const badgeElapsed = Number(doneBadge?.dataset?.elapsedMs);
+                const badgeSource =
+                  doneBadge?.dataset?.timerSource ?? doneBadge?.getAttribute?.("data-timer-source") ?? "";
+                const badgeIsPoisonedPartialE2e =
+                  Boolean(snapCur?.isMultiStepActuationTurn) &&
+                  typeof snapCur?.rawServerE2eMs === "number" &&
+                  Math.abs(badgeElapsed - snapCur.rawServerE2eMs) <= 50;
+
                 if (
                   Number.isFinite(badgeElapsed) &&
                   badgeElapsed > 0 &&
-                  badgeElapsed <= MAX_RESPONSE_DURATION_MS
+                  badgeElapsed <= MAX_RESPONSE_DURATION_MS &&
+                  !badgeIsPoisonedPartialE2e
                 ) {
                   const lockedEnd = t + badgeElapsed;
-                  if (endT === undefined || Math.abs(endT - lockedEnd) > 30_000) {
+                  const canSyncWithBadge =
+                    endT === undefined ||
+                    (badgeSource !== "fallback" &&
+                      (lockedEnd > endT + 30_000 ||
+                        (!snapCur?.isMultiStepActuationTurn && Math.abs(endT - lockedEnd) > 30_000)));
+                  if (canSyncWithBadge) {
                     endT = lockedEnd;
                     if (info) persistEndToInfo(info, lockedEnd);
                   }
                 } else if (
                   endT === undefined &&
-                  typeof snaps[i]?.serverE2eMs === "number" &&
-                  snaps[i]!.serverE2eMs! > 0
+                  typeof snapCur?.serverE2eMs === "number" &&
+                  snapCur.serverE2eMs > 0 &&
+                  snapCur.serverE2eMs <= MAX_RESPONSE_DURATION_MS
                 ) {
-                  endT = t + snaps[i]!.serverE2eMs!;
+                  endT = t + snapCur.serverE2eMs;
                 }
               } else {
                 endT = undefined;
@@ -1310,23 +1350,37 @@ export default definePlugin({
       const msgs = rawMessages();
       const info = resolveKey(targetModel, msgs, "model");
       const snap = readIslandElementTurnSnapshot(targetModel);
-      const dur =
-        typeof e.turnDuration === "number" && e.turnDuration > 0 && (e.turnStartedAt ?? 0) > (e.startedAt ?? 0) + 2_000
-          ? e.turnDuration
-          : typeof e.duration === "number" && e.duration > 0
-            ? e.duration
+      const useSubTurnTiming =
+        Boolean(info && info.subIndex > 0) &&
+        typeof e.turnDuration === "number" &&
+        e.turnDuration > 0 &&
+        (e.turnStartedAt ?? 0) > (e.startedAt ?? 0) + 2_000;
+      const dur = useSubTurnTiming
+        ? e.turnDuration!
+        : typeof e.duration === "number" && e.duration > 0
+          ? e.duration
+          : typeof e.turnDuration === "number" && e.turnDuration > 0
+            ? e.turnDuration
             : 0;
+
+      const eventFallbackStart = useSubTurnTiming
+        ? (typeof e.turnStartedAt === "number" && e.turnStartedAt > 0 ? e.turnStartedAt : e.startedAt)
+        : (typeof e.startedAt === "number" && e.startedAt > 0 ? e.startedAt : e.turnStartedAt);
 
       let startT =
         pendingStamps.get(targetModel) ??
         (info && !info.isFallback
           ? promoteAliasedStorageKeys(stamps, info.permanentKeys, info.stableKeys).value
           : undefined) ??
-        snap?.timestampMs ??
-        (typeof e.turnStartedAt === "number" && e.turnStartedAt > 0 ? e.turnStartedAt : e.startedAt) ??
+        (info && info.subIndex > 0 ? undefined : snap?.timestampMs) ??
+        eventFallbackStart ??
         (dur > 0 ? Date.now() - dur : Date.now());
 
-      if (typeof snap?.timestampMs === "number" && snap.timestampMs - startT > 15_000) {
+      if (
+        (!info || info.subIndex === 0) &&
+        typeof snap?.timestampMs === "number" &&
+        snap.timestampMs - startT > 15_000
+      ) {
         startT = snap.timestampMs;
       }
 
@@ -1335,12 +1389,18 @@ export default definePlugin({
         persistStartToInfo(info, startT);
       }
 
-      const endT =
+      const nowEnd = Date.now();
+      let endT =
         e.clampedStall && dur > 0
           ? startT + dur
-          : dur > 0 && Math.abs(Date.now() - (startT + dur)) <= 5_000
+          : dur > 0 && Math.abs(nowEnd - (startT + dur)) <= 5_000
             ? startT + dur
-            : Date.now();
+            : nowEnd;
+
+      const prevPendingEnd = pendingEndStamps.get(targetModel);
+      if (!e.clampedStall && prevPendingEnd !== undefined && prevPendingEnd > endT) {
+        endT = prevPendingEnd;
+      }
 
       if (endT >= startT && endT - startT <= MAX_RESPONSE_DURATION_MS) {
         pendingEndStamps.set(targetModel, endT);
@@ -1352,9 +1412,11 @@ export default definePlugin({
     ctx.on("gemini:reply-turn-end", (e: ResponseEvent) => {
       const target = e?.responseEl ?? null;
       const snap = target ? readIslandElementTurnSnapshot(target) : null;
-      if (target && !snap?.isActivelyStreaming) {
-        finalizeModelTurnEnd(e, target);
+      if (!target || snap?.isActivelyStreaming) return;
+      if (!snap?.isTerminal && gemini.isGenerating() && e.workflowComplete !== false) {
+        return;
       }
+      finalizeModelTurnEnd(e, target);
     });
 
     ctx.on("gemini:response-end", (e: ResponseEvent) => {

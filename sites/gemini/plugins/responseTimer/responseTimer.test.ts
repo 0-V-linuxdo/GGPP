@@ -2614,4 +2614,508 @@ console.log(JSON.stringify({ caseABadge, caseBBadge, caseCInitial, caseCAfterOut
     expect(out.caseCInitial).toBe("1m 0s");
     expect(out.caseCAfterOutlier).toBe("1m 0s");
   });
+
+  test("v0.2.264: preserves full ~2h / 19m 5s duration on single-element multi-step MCP turns despite 9.6s final RPC e2eMs/turnDuration, and self-heals poisoned 9.6s badges while keeping multi-response subagent isolation", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({ I: new Proxy({}, { get: (_, n) => String(n) }) }));
+
+const t0 = 1798300974000; // 18:42:54
+let now = t0;
+Date.now = () => now;
+globalThis.setInterval = () => 1;
+globalThis.clearInterval = () => {};
+globalThis.setTimeout = () => 1;
+globalThis.clearTimeout = () => {};
+
+const listeners = new Map();
+let convId = "conv-mcp-arc";
+let generating = false;
+let responses = [];
+let users = [];
+const persisted = { durations: { "r:r_poisoned_mcp_19m": 9600 } };
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id ?? "",
+    className: attrs.className ?? "",
+    textContent: attrs.text ?? "",
+    dataset: {},
+    style: {},
+    children: [],
+    parentNode: null,
+    isConnected: true,
+    _attrs: new Map(Object.entries(attrs)),
+    get parentElement() { return this.parentNode; },
+    get nextElementSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i >= 0 ? (this.parentNode.children[i + 1] ?? null) : null;
+    },
+    getAttribute(k) { return this._attrs.has(k) ? String(this._attrs.get(k)) : null; },
+    setAttribute(k, v) { this._attrs.set(k, String(v)); },
+    removeAttribute(k) { this._attrs.delete(k); },
+    matches(sel) {
+      if (sel.includes("ggpp-response-timer") && String(this.className).includes("ggpp-response-timer")) return true;
+      if (sel.includes("model-response") && this._attrs.get("data-test-id") === "model-response") return true;
+      if (sel.includes("spark-thinking-steps-header") && this._attrs.get("data-testid") === "spark-thinking-steps-header") return true;
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) { if (cur.matches?.(sel)) return cur; cur = cur.parentNode; }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) { if (cur === this) return true; cur = cur.parentNode; }
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const visit = (n) => {
+        for (const c of n.children || []) {
+          if (c.matches?.(sel)) out.push(c);
+          if (sel.includes("spark-thinking-steps-header") && c._attrs?.get("data-testid") === "spark-thinking-steps-header" && !out.includes(c)) out.push(c);
+          visit(c);
+        }
+      };
+      visit(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    append(child) { child.parentNode = this; child.isConnected = true; this.children.push(child); },
+    appendChild(child) { this.append(child); return child; },
+    insertAdjacentElement(pos, node) {
+      if (pos !== "afterend" || !this.parentNode) return null;
+      if (node.parentNode) {
+        const idx = node.parentNode.children.indexOf(node);
+        if (idx >= 0) node.parentNode.children.splice(idx, 1);
+      }
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, node);
+      node.parentNode = this.parentNode;
+      node.isConnected = true;
+      return node;
+    },
+    remove() {
+      if (this.parentNode) {
+        const i = this.parentNode.children.indexOf(this);
+        if (i >= 0) this.parentNode.children.splice(i, 1);
+      }
+      this.parentNode = null;
+      this.isConnected = false;
+    },
+  };
+  return el;
+}
+
+function makeMcpTurn(respId, startTs) {
+  const u = makeEl("user-query", { text: "Prompt " + respId });
+  const headerBtn = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Released Arc Match v1.0.282" });
+  const wrap = makeEl("div", { "data-testid": "chat-turn-thinking" });
+  wrap.append(headerBtn);
+  const resp = makeEl("section", { "data-test-id": "model-response", id: respId, "data-turn-status": "settled" });
+  const turnRec = {
+    id: respId,
+    timestamp: new Date(startTs).toISOString(),
+    parentTurnIdentifiers: { parentRequestId: "r_prev", parentResponseId: "rc_prev" },
+    response: { finalToolInvocations: [{ toolProcessingState: { toolId: "custom_mcp__webcodex:run_shell" } }] },
+  };
+  const xo = {
+    turnId: respId,
+    requestId: respId,
+    timestampMs: startTs,
+    isSettled: true,
+    toolsDebugOutput: JSON.stringify({ e2eMs: 9600 }),
+  };
+  resp.__reactFiber$turn = {
+    memoizedProps: {},
+    return: { memoizedProps: { value: xo }, updateQueue: { memoCache: { data: [[turnRec, xo]] } }, return: null },
+  };
+  resp.append(wrap);
+  return { u, resp, wrap };
+}
+
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; return el; },
+  addEventListener() {},
+  querySelectorAll(sel) { return sel.includes("model-response") ? [...responses] : []; },
+};
+
+const plugin = (await import(pathToFileURL(target).href)).default;
+await plugin.start({
+  settings: { keepAfterComplete: true, showTenths: true },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  setTimeout: () => 1,
+  cleanup() {},
+  data: { get: async (k) => persisted[k] ?? {}, set: async (k, v) => { persisted[k] = v; } },
+  use() {
+    return {
+      SEL: {
+        conversationTurn: ".conversation-container",
+        modelResponse: "section[data-test-id='model-response']",
+        responseActions: "[data-testid='chat-response-action-bar']",
+        error: ".error-message",
+        userQuery: "user-query",
+      },
+      route: () => ({ conversationId: convId, href: "", path: "", isHome: false }),
+      isGenerating: () => generating,
+      qa: (sel) => (sel.includes("model-response") ? [...responses] : sel.includes("user-query") ? [...users] : []),
+      messages: () => {
+        const out = [];
+        for (let i = 0; i < Math.max(users.length, responses.length); i++) {
+          if (users[i]) out.push({ role: "user", el: users[i], index: out.length, text: users[i].textContent });
+          if (responses[i]) out.push({ role: "model", el: responses[i], index: out.length, text: responses[i].textContent });
+        }
+        return out;
+      },
+      responseId: (el) => el.id || null,
+      messageText: (el) => el.textContent || "",
+      watch: () => () => {},
+    };
+  },
+});
+
+// 1. Live ~2h (1h 59m 6s) multi-step MCP turn in ONE model-response, even if turnDuration was 9.6s!
+const twoHoursDur = (1 * 3600 + 59 * 60 + 6) * 1000;
+const tLive = makeMcpTurn("r_live_mcp_2h_turn", t0);
+users = [tLive.u];
+responses = [tLive.resp];
+listeners.get("gemini:send")();
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: convId, startedAt: t0, turnStartedAt: t0, responseEl: tLive.resp });
+now = t0 + twoHoursDur;
+generating = false;
+listeners.get("gemini:response-end")({
+  conversationId: convId,
+  responseEl: tLive.resp,
+  responseId: "r_live_mcp_2h_turn",
+  startedAt: t0,
+  duration: twoHoursDur,
+  turnStartedAt: now - 9600,
+  turnDuration: 9600,
+  workflowComplete: true,
+});
+// Late reply-turn-end with 9.6s must NOT overwrite the 1h 59m 6s badge!
+listeners.get("gemini:reply-turn-end")({
+  conversationId: convId,
+  responseEl: tLive.resp,
+  responseId: "r_live_mcp_2h_turn",
+  startedAt: now - 9600,
+  duration: 9600,
+  turnStartedAt: now - 9600,
+  turnDuration: 9600,
+});
+const live2hBadge = tLive.wrap.children.find((c) => c.className.includes("ggpp-response-timer"))?.textContent ?? null;
+
+// 2. Reloaded turn previously poisoned in storage with 9600 (9.6s) + MessageTimestamps knows real 19m 5s (1145000ms) -> self-heals to 19m 5s!
+const tPoisoned = makeMcpTurn("r_poisoned_mcp_19m", t0);
+tPoisoned.resp.dataset.ggppDurationMs = "1145000";
+users.push(tPoisoned.u);
+responses.push(tPoisoned.resp);
+listeners.get("ggpp:response-duration")({});
+const healed19mBadge = tPoisoned.wrap.children.find((c) => c.className.includes("ggpp-response-timer"))?.textContent ?? null;
+
+console.log(JSON.stringify({ live2hBadge, healed19mBadge }));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.live2hBadge).toBe("1h 59m 6s");
+    expect(out.healed19mBadge).toBe("19m 5s");
+  });
+
+  test("v0.2.264: displays timer on non-thinking Fast/direct replies via fallback slot, upgrades when thinking header mounts, re-attaches after React settle remount, rescues __new__:mh hash keys, and keeps cold-loaded multi-thought single-RPC e2eMs", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({ I: new Proxy({}, { get: (_, n) => String(n) }) }));
+
+const { quickHashText } = await import(pathToFileURL(resolve(here, "./helpers.ts")).href);
+
+const t0 = 1798305000000;
+let now = t0;
+Date.now = () => now;
+const intervals = [];
+globalThis.setInterval = (fn) => { intervals.push(fn); return intervals.length; };
+globalThis.clearInterval = () => {};
+const timeouts = [];
+globalThis.setTimeout = (fn, ms) => { timeouts.push({ fn, ms }); return timeouts.length; };
+globalThis.clearTimeout = () => {};
+
+const listeners = new Map();
+const watchCallbacks = [];
+let convId = "conv-fast-replies";
+let generating = false;
+let responses = [];
+let users = [];
+const rescuedText = "Unique first reply from new chat";
+const persisted = {
+  durations: {
+    ["__new__:mh:" + quickHashText(rescuedText)]: 7400,
+  },
+};
+
+function makeEl(tag, attrs = {}) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id ?? "",
+    className: attrs.className ?? "",
+    textContent: attrs.text ?? "",
+    dataset: {},
+    style: {},
+    children: [],
+    parentNode: null,
+    isConnected: true,
+    _attrs: new Map(Object.entries(attrs)),
+    get parentElement() { return this.parentNode; },
+    get firstChild() { return this.children[0] ?? null; },
+    get nextElementSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i >= 0 ? (this.parentNode.children[i + 1] ?? null) : null;
+    },
+    get previousElementSibling() {
+      if (!this.parentNode) return null;
+      const i = this.parentNode.children.indexOf(this);
+      return i > 0 ? (this.parentNode.children[i - 1] ?? null) : null;
+    },
+    getAttribute(k) { return this._attrs.has(k) ? String(this._attrs.get(k)) : null; },
+    setAttribute(k, v) { this._attrs.set(k, String(v)); },
+    removeAttribute(k) { this._attrs.delete(k); },
+    matches(sel) {
+      if (sel.includes("ggpp-timer-fallback-row") && String(this.className).includes("ggpp-timer-fallback-row")) return true;
+      if (sel.includes(".ggpp-response-timer") && String(this.className).split(/\\s+/).includes("ggpp-response-timer")) return true;
+      if (sel.includes("model-response") && !sel.includes("turn-id") && this._attrs.get("data-test-id") === "model-response") return true;
+      if (sel.includes("data-model-response-turn-id") && this._attrs.has("data-model-response-turn-id")) return true;
+      if (sel.includes("spark-thinking-steps-header") && this._attrs.get("data-testid") === "spark-thinking-steps-header") return true;
+      if (sel.includes("structured-thinking-card-toggle") && this._attrs.get("data-testid") === "structured-thinking-card-toggle") return true;
+      return false;
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) { if (cur.matches?.(sel)) return cur; cur = cur.parentNode; }
+      return null;
+    },
+    contains(other) {
+      let cur = other;
+      while (cur) { if (cur === this) return true; cur = cur.parentNode; }
+      return false;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const visit = (n) => {
+        for (const c of n.children || []) {
+          if (c.matches?.(sel)) out.push(c);
+          visit(c);
+        }
+      };
+      visit(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    insertBefore(node, refNode) {
+      if (node.parentNode) node.remove();
+      const idx = refNode ? this.children.indexOf(refNode) : -1;
+      if (idx >= 0) this.children.splice(idx, 0, node);
+      else this.children.unshift(node);
+      node.parentNode = this;
+      node.isConnected = true;
+      return node;
+    },
+    append(child) {
+      if (child.parentNode) child.remove();
+      child.parentNode = this;
+      child.isConnected = true;
+      this.children.push(child);
+    },
+    appendChild(child) { this.append(child); return child; },
+    insertAdjacentElement(pos, node) {
+      if (pos !== "afterend" || !this.parentNode) return null;
+      if (node.parentNode) node.remove();
+      const idx = this.parentNode.children.indexOf(this);
+      this.parentNode.children.splice(idx + 1, 0, node);
+      node.parentNode = this.parentNode;
+      node.isConnected = true;
+      return node;
+    },
+    remove() {
+      if (this.parentNode) {
+        const i = this.parentNode.children.indexOf(this);
+        if (i >= 0) this.parentNode.children.splice(i, 1);
+      }
+      this.parentNode = null;
+      this.isConnected = false;
+    },
+  };
+  return el;
+}
+
+globalThis.document = {
+  hidden: false,
+  createElement(tag) { const el = makeEl(tag); el.isConnected = false; return el; },
+  addEventListener() {},
+  querySelectorAll(sel) { return sel.includes("model-response") ? [...responses] : []; },
+};
+
+const plugin = (await import(pathToFileURL(target).href)).default;
+await plugin.start({
+  settings: { keepAfterComplete: true, showTenths: true },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  setTimeout: (fn, ms) => { timeouts.push({ fn, ms }); return timeouts.length; },
+  cleanup() {},
+  data: { get: async (k) => persisted[k] ?? {}, set: async (k, v) => { persisted[k] = v; } },
+  use() {
+    return {
+      SEL: {
+        conversationTurn: ".conversation-container",
+        modelResponse: "section[data-test-id='model-response']",
+        messageContent: "[data-model-response-turn-id]",
+        responseActions: "[data-testid='chat-response-action-bar']",
+        error: ".error-message",
+        userQuery: "user-query",
+        thoughts: "[data-testid='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle']",
+      },
+      route: () => ({ conversationId: convId, href: "", path: "", isHome: false }),
+      isGenerating: () => generating,
+      qa: (sel) => (sel.includes("model-response") ? [...responses] : sel.includes("user-query") ? [...users] : []),
+      responseId: (el) => el.id || null,
+      messageText: (el) => el.textContent || "",
+      watch: (sel, cb) => { watchCallbacks.push({ sel, cb }); return () => {}; },
+    };
+  },
+});
+
+// 1) Rescued __new__:mh:<hash> reply WITHOUT thinking header -> renders 7.4s inside .ggpp-response-timer-slot and promotes onto r:r_1234567890abcdef!
+const fastResp1 = makeEl("section", { "data-test-id": "model-response", id: "r_1234567890abcdef", "data-turn-status": "settled" });
+const fastBody1 = makeEl("div", { "data-model-response-turn-id": "r_1234567890abcdef", text: rescuedText });
+fastResp1.append(fastBody1);
+responses = [fastResp1];
+listeners.get("ggpp:response-duration")({});
+const fastSlot1 = fastResp1.querySelector(".ggpp-timer-fallback-row");
+const fastBadge1 = fastResp1.querySelector(".ggpp-response-timer")?.textContent ?? null;
+const flushSaves = () => { for (const t of timeouts.splice(0)) t.fn(); };
+flushSaves();
+const promotedToServerKey = persisted.durations["r:r_1234567890abcdef"] ?? null;
+
+// 2) Cold-loaded normal 3-step Thinking reply (single server RPC, models.length=2, thoughtSteps.length=3, e2eMs=14200) -> keeps 14.2s!
+const coldThinkResp = makeEl("section", { "data-test-id": "model-response", id: "r_abcdef1234567890", "data-turn-status": "settled" });
+const coldHeaderRow = makeEl("div", {});
+const coldToggle = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Finished thinking" });
+coldHeaderRow.append(coldToggle);
+coldThinkResp.append(coldHeaderRow);
+const coldTurnRec = {
+  id: "r_abcdef1234567890",
+  parentTurnIdentifiers: { parentRequestId: "r_1234567890abcdef", parentResponseId: "rc_1" },
+  response: {
+    modelResponses: [{ thoughts: { thoughtSteps: [{ thoughtHeader: "Step 1" }, { thoughtHeader: "Step 2" }, { thoughtHeader: "Step 3" }] } }],
+  },
+};
+const coldXo = {
+  turnId: "r_abcdef1234567890",
+  timestampMs: t0 + 10_000,
+  isSettled: true,
+  toolsDebugOutput: JSON.stringify({ e2eMs: 14200, steps: 2, models: [{ model: "router", calls: 1 }, { model: "pro", calls: 1 }] }),
+};
+coldThinkResp.__reactFiber$neon = {
+  memoizedProps: {},
+  return: { memoizedProps: { value: coldXo }, updateQueue: { memoCache: { data: [[coldTurnRec, coldXo]] } }, return: null },
+};
+responses.push(coldThinkResp);
+listeners.get("ggpp:response-duration")({});
+const coldThinkBadge = coldThinkResp.querySelector(".ggpp-response-timer")?.textContent ?? null;
+
+// 3) Live reply starts without thinking header (mounts in fallback slot), upgrades to spark-thinking-steps-header, AND survives React settle header replacement!
+const liveResp = makeEl("section", { "data-test-id": "model-response", id: "r_fedcba0987654321", "data-turn-status": "streaming" });
+const liveBody = makeEl("div", { "data-model-response-turn-id": "r_fedcba0987654321", text: "Streaming answer..." });
+liveResp.append(liveBody);
+responses.push(liveResp);
+now = t0 + 30_000;
+listeners.get("gemini:send")();
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: convId, startedAt: t0 + 30_000, responseEl: liveResp });
+const runningInFallbackSlot = Boolean(liveResp.querySelector(".ggpp-timer-fallback-row") && liveResp.querySelector(".ggpp-response-timer"));
+
+// Now thinking header mounts mid-stream -> upgrades onto thinking header and cleans up empty fallback slot!
+const streamRow = makeEl("div", {});
+const streamBtn = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Thinking..." });
+streamRow.append(streamBtn);
+liveResp.insertBefore(streamRow, liveBody);
+now = t0 + 33_500;
+for (const w of watchCallbacks) if (w.sel.includes("spark-thinking-steps-header")) w.cb(streamBtn);
+const upgradedSlotRemoved = liveResp.querySelector(".ggpp-timer-fallback-row") === null;
+const upgradedNextToHeader = streamBtn.nextElementSibling?.className?.includes("ggpp-response-timer") ?? false;
+
+// Finish turn at 5.2s, then simulate React settling commit replacing streamRow with a brand-new settled header row!
+now = t0 + 35_200;
+generating = false;
+liveResp.setAttribute("data-turn-status", "settled");
+listeners.get("gemini:response-end")({ conversationId: convId, responseEl: liveResp, responseId: "r_fedcba0987654321", startedAt: t0 + 30_000, duration: 5200 });
+streamRow.remove(); // React wipes out old row + badge!
+const settledRow = makeEl("div", {});
+const settledBtn = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Finished thinking" });
+settledRow.append(settledBtn);
+liveResp.insertBefore(settledRow, liveBody);
+flushSaves(); // triggers 140ms post-finalize restoreCompletedBadges()!
+const reattachedAfterReactRemount = settledBtn.nextElementSibling?.textContent ?? null;
+
+console.log(JSON.stringify({
+  hasFastSlot1: Boolean(fastSlot1),
+  fastBadge1,
+  promotedToServerKey,
+  coldThinkBadge,
+  runningInFallbackSlot,
+  upgradedSlotRemoved,
+  upgradedNextToHeader,
+  reattachedAfterReactRemount,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.hasFastSlot1).toBe(true);
+    expect(out.fastBadge1).toBe("7.4s");
+    expect(out.promotedToServerKey).toBe(7400);
+    expect(out.coldThinkBadge).toBe("14.2s");
+    expect(out.runningInFallbackSlot).toBe(true);
+    expect(out.upgradedSlotRemoved).toBe(true);
+    expect(out.upgradedNextToHeader).toBe(true);
+    expect(out.reattachedAfterReactRemount).toBe("5.2s");
+  });
 });

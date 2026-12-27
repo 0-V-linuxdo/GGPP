@@ -15,7 +15,9 @@ import type { GeminiApi } from "./index";
  */
 
 const MIN_VALID_EPOCH_MS = 100_000_000_000; // 1973-03-03 (`ut = 1e11` in Gemini Web `ji()`)
-const MAX_VALID_DURATION_MS = 60 * 60_000;
+const MIN_VALID_EPOCH_MICROS = 100_000_000_000_000; // 1e14 micros -> 1973-03-03
+const MAX_VALID_DURATION_MS = 6 * 60 * 60_000;
+const SINGLE_RPC_SERVER_TOOLS = new Set(["google", "google_search", "music_gen", "data_analysis_tool"]);
 const PROBE_ATTR = "data-ggpp-fiber-probe";
 
 export type NormalizedTurnStatus = "pending" | "streaming" | "settled" | "failed" | "stopped";
@@ -55,8 +57,18 @@ export interface IslandElementTurnSnapshot {
   suppressCompleteForSubagents?: boolean;
   transcriptIsBusy?: boolean;
   latestTurnStatus?: string;
-  /** Optional server-reported end-to-end latency (`turnServerMetrics.e2eMs`). */
+  /** Optional server-reported end-to-end latency (`turnServerMetrics.e2eMs` or Relay wall duration; suppressed when partial on multi-step MCP/actuation turns). */
   serverE2eMs?: number;
+  /** Raw single-RPC `toolsDebugOutput.e2eMs` even on multi-step actuation turns (used to detect/heal poisoned partial-RPC badges). */
+  rawServerE2eMs?: number;
+  /** Authoritative Relay request start timestamp in ms (`requestTimestampMicros / 1000` or `timestampMs`). */
+  requestTimestampMs?: number;
+  /** Authoritative Relay final response completion timestamp in ms (`response.responseTimestampMicros / 1000`). */
+  responseTimestampMs?: number;
+  /** Authoritative Relay server wall-clock turn duration (`responseTimestampMs - requestTimestampMs`). */
+  relayWallDurationMs?: number;
+  /** True when the turn ran multi-step client/MCP actuation, Oxygen, Remy, Deep Research, or subagents where `toolsDebugOutput.e2eMs` only reflects the final continuation RPC. */
+  isMultiStepActuationTurn?: boolean;
   refetchTurn?: (onDone?: () => void, opts?: { preserveOnNull?: boolean }) => void;
   /** Normalized DOM + Fiber lifecycle status for this specific turn. */
   turnStatus: NormalizedTurnStatus | null;
@@ -143,20 +155,65 @@ export function parseGeminiTimestampMs(raw: unknown): number | undefined {
   return undefined;
 }
 
-function parseServerE2eMs(toolsDebugOutput: unknown): number | undefined {
+export function parseGeminiTimestampMicrosToMs(raw: unknown): number | undefined {
+  let num: number | undefined;
+  if (typeof raw === "number" && Number.isFinite(raw)) {
+    num = raw;
+  } else if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (trimmed && /^[+-]?\d+(?:\.\d+)?$/.test(trimmed)) {
+      const parsed = Number(trimmed);
+      if (Number.isFinite(parsed)) num = parsed;
+    }
+  }
+  if (num === undefined || num <= 0) return undefined;
+  if (num >= MIN_VALID_EPOCH_MICROS) {
+    const ms = Math.round(num / 1000);
+    return ms >= MIN_VALID_EPOCH_MS ? ms : undefined;
+  }
+  return num >= MIN_VALID_EPOCH_MS && num < MIN_VALID_EPOCH_MICROS ? Math.round(num) : undefined;
+}
+
+interface ParsedServerDebugMetrics {
+  e2eMs?: number;
+  toolCalls?: number;
+  steps?: number;
+  totalModelCalls?: number;
+}
+
+function parseServerDebugMetrics(toolsDebugOutput: unknown): ParsedServerDebugMetrics | null {
   if (typeof toolsDebugOutput !== "string" || !toolsDebugOutput || toolsDebugOutput.length > 65536) {
-    return undefined;
+    return null;
   }
   try {
     const parsed = JSON.parse(toolsDebugOutput);
-    const e2e = parsed?.e2eMs;
-    if (typeof e2e === "number" && Number.isFinite(e2e) && e2e > 0 && e2e <= MAX_VALID_DURATION_MS) {
-      return Math.round(e2e);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    const rawE2e = parsed.e2eMs;
+    const e2eMs =
+      typeof rawE2e === "number" && Number.isFinite(rawE2e) && rawE2e > 0 && rawE2e <= MAX_VALID_DURATION_MS
+        ? Math.round(rawE2e)
+        : undefined;
+    const toolCalls =
+      typeof parsed.toolCalls === "number" && Number.isFinite(parsed.toolCalls) && parsed.toolCalls >= 0
+        ? Math.trunc(parsed.toolCalls)
+        : undefined;
+    const steps =
+      typeof parsed.steps === "number" && Number.isFinite(parsed.steps) && parsed.steps >= 0
+        ? Math.trunc(parsed.steps)
+        : undefined;
+    let totalModelCalls: number | undefined;
+    if (Array.isArray(parsed.models)) {
+      let sum = 0;
+      for (let i = 0; i < Math.min(parsed.models.length, 32); i++) {
+        const c = parsed.models[i]?.calls;
+        if (typeof c === "number" && Number.isFinite(c) && c > 0) sum += Math.trunc(c);
+      }
+      if (sum > 0) totalModelCalls = sum;
     }
+    return { e2eMs, toolCalls, steps, totalModelCalls };
   } catch {
-    /* ignore non-JSON debug text */
+    return null;
   }
-  return undefined;
 }
 
 function isTurnContextValue(v: any): boolean {
@@ -180,6 +237,32 @@ function findTurnContextInMemoCache(fiber: any): any {
     }
     for (let j = 0; j < row.length; j++) {
       if (isTurnContextValue(row[j])) return row[j];
+    }
+  }
+  return null;
+}
+
+function isTurnRecordObject(v: any): boolean {
+  return Boolean(
+    v &&
+      typeof v === "object" &&
+      !Array.isArray(v) &&
+      ("parentTurnIdentifiers" in v || "requestTimestampMicros" in v) &&
+      ("response" in v || "currentTurnIdentifiers" in v || "timestamp" in v),
+  );
+}
+
+function findTurnRecordInMemoCache(fiber: any): any {
+  const data = fiber?.updateQueue?.memoCache?.data;
+  if (!Array.isArray(data)) return null;
+  for (let i = 0; i < data.length; i++) {
+    const row = data[i];
+    if (!Array.isArray(row)) {
+      if (isTurnRecordObject(row)) return row;
+      continue;
+    }
+    for (let j = 0; j < row.length; j++) {
+      if (isTurnRecordObject(row[j])) return row[j];
     }
   }
   return null;
@@ -283,6 +366,10 @@ export function readIslandElementTurnSnapshot(
           const cachedXo = findTurnContextInMemoCache(cur);
           if (cachedXo) xo = cachedXo;
         }
+        if (!passedExchangeBoundary && !turnPropObj) {
+          const cachedTurn = findTurnRecordInMemoCache(cur);
+          if (cachedTurn) turnPropObj = cachedTurn;
+        }
         if (mp && typeof mp === "object" && ("exchangeId" in mp || "publicTurnId" in mp || "turnRef" in mp)) {
           passedExchangeBoundary = true;
         }
@@ -297,10 +384,112 @@ export function readIslandElementTurnSnapshot(
     return null;
   }
 
+  const resolvedTurnId = cleanId(xo?.turnId ?? turnPropObj?.id ?? domTurnId);
+  let relayRec: any = null;
+  let storeSrc: any = null;
+  if (relayEnv && resolvedTurnId) {
+    try {
+      storeSrc = relayEnv.getStore?.()?.getSource?.() ?? null;
+      if (storeSrc && typeof storeSrc.get === "function") {
+        relayRec = storeSrc.get(resolvedTurnId) ?? null;
+      }
+    } catch {
+      /* ignore Relay store read errors */
+    }
+  }
+
+  const deref = (val: any): any => {
+    if (val && typeof val === "object" && typeof val.__ref === "string" && storeSrc && typeof storeSrc.get === "function") {
+      try {
+        return storeSrc.get(val.__ref) ?? val;
+      } catch {
+        return val;
+      }
+    }
+    return val;
+  };
+
+  const derefList = (val: any): any[] => {
+    if (Array.isArray(val)) return val.map(deref).filter(Boolean);
+    if (val && typeof val === "object" && Array.isArray(val.__refs) && storeSrc && typeof storeSrc.get === "function") {
+      const out: any[] = [];
+      for (let i = 0; i < val.__refs.length; i++) {
+        try {
+          const r = storeSrc.get(val.__refs[i]);
+          if (r) out.push(r);
+        } catch {
+          /* ignore */
+        }
+      }
+      return out;
+    }
+    return [];
+  };
+
   const timestampMs =
     parseGeminiTimestampMs(xo?.timestampMs) ??
     parseGeminiTimestampMs(turnPropObj?.timestamp) ??
-    parseGeminiTimestampMs(exchangeProps?.timestamp);
+    parseGeminiTimestampMs(relayRec?.timestamp) ??
+    parseGeminiTimestampMs(exchangeProps?.timestamp) ??
+    parseGeminiTimestampMicrosToMs(turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros);
+
+  const respObj = deref(turnPropObj?.response) ?? deref(relayRec?.response) ?? null;
+  const requestTimestampMs =
+    parseGeminiTimestampMicrosToMs(turnPropObj?.requestTimestampMicros ?? relayRec?.requestTimestampMicros) ??
+    timestampMs;
+  const responseTimestampMs = parseGeminiTimestampMicrosToMs(respObj?.responseTimestampMicros);
+  const relayWallDurationMs =
+    responseTimestampMs !== undefined &&
+    requestTimestampMs !== undefined &&
+    responseTimestampMs > requestTimestampMs &&
+    responseTimestampMs - requestTimestampMs <= MAX_VALID_DURATION_MS
+      ? responseTimestampMs - requestTimestampMs
+      : undefined;
+
+  const debugText =
+    typeof xo?.toolsDebugOutput === "string" && xo.toolsDebugOutput
+      ? xo.toolsDebugOutput
+      : typeof deref(respObj?.debugInfo)?.toolsDebugOutput === "string"
+        ? deref(respObj.debugInfo).toolsDebugOutput
+        : undefined;
+  const parsedMetrics = parseServerDebugMetrics(debugText);
+  const rawServerE2eMs =
+    parsedMetrics?.e2eMs ??
+    (typeof xo?.streamTelemetry?.e2eMs === "number" &&
+    Number.isFinite(xo.streamTelemetry.e2eMs) &&
+    xo.streamTelemetry.e2eMs > 0 &&
+    xo.streamTelemetry.e2eMs <= MAX_VALID_DURATION_MS
+      ? Math.round(xo.streamTelemetry.e2eMs)
+      : undefined);
+
+  const hasExternalToolInvocation = [
+    ...derefList(respObj?.finalToolInvocations),
+    ...derefList(respObj?.statusUpdateResponses),
+  ].some((u) => {
+    const tp = deref(u?.toolProcessingState);
+    if (!tp || typeof tp !== "object") return false;
+    const tid = typeof tp.toolId === "string" ? tp.toolId.trim() : "";
+    return !tid || !SINGLE_RPC_SERVER_TOOLS.has(tid);
+  });
+
+  const isMultiStepActuationTurn = Boolean(
+    cleanId(xo?.oxygenTurnId) ||
+      turnPropObj?.oxygenTurn ||
+      turnPropObj?.clientOxygenTurn ||
+      relayRec?.oxygenTurn ||
+      relayRec?.clientOxygenTurn ||
+      xo?.isRemyTurn === true ||
+      xo?.deepResearchProgress != null ||
+      (typeof exchangeProps?.dispatchedSubagentTotalCount === "number" &&
+        exchangeProps.dispatchedSubagentTotalCount > 0) ||
+      hasExternalToolInvocation ||
+      (relayWallDurationMs !== undefined &&
+        rawServerE2eMs !== undefined &&
+        relayWallDurationMs > rawServerE2eMs + 5_000),
+  );
+
+  const serverE2eMs =
+    relayWallDurationMs ?? (isMultiStepActuationTurn ? undefined : rawServerE2eMs);
 
   const isFailed = xo?.isFailed === true || domStatus === "failed";
   const isStopped = xo?.isStopped === true || domStatus === "stopped";
@@ -352,7 +541,7 @@ export function readIslandElementTurnSnapshot(
 
   return {
     conversationId: cleanId(xo?.conversationId ?? veMeta?.conversationId ?? exchangeProps?.conversationId ?? transcriptProps?.conversationId),
-    turnId: cleanId(xo?.turnId ?? turnPropObj?.id ?? domTurnId),
+    turnId: resolvedTurnId,
     requestId: cleanId(xo?.identity?.requestId ?? xo?.requestId ?? veMeta?.requestId ?? exchangeProps?.requestId ?? domRequestId),
     responseId: cleanId(xo?.identity?.responseId ?? veMeta?.responseId ?? domResponseId),
     clientTurnId: cleanId(xo?.worldGenClientTurnId ?? veMeta?.clientTurnId),
@@ -386,13 +575,12 @@ export function readIslandElementTurnSnapshot(
       typeof transcriptProps?.isBusy === "boolean" ? transcriptProps.isBusy : undefined,
     latestTurnStatus:
       typeof transcriptProps?.latestTurnStatus === "string" ? transcriptProps.latestTurnStatus : undefined,
-    serverE2eMs:
-      parseServerE2eMs(xo?.toolsDebugOutput) ??
-      (typeof xo?.streamTelemetry?.e2eMs === "number" &&
-      Number.isFinite(xo.streamTelemetry.e2eMs) &&
-      xo.streamTelemetry.e2eMs > 0
-        ? Math.round(xo.streamTelemetry.e2eMs)
-        : undefined),
+    serverE2eMs,
+    rawServerE2eMs,
+    requestTimestampMs,
+    responseTimestampMs,
+    relayWallDurationMs,
+    isMultiStepActuationTurn,
     refetchTurn: typeof xo?.refetchTurn === "function" ? xo.refetchTurn : undefined,
     turnStatus,
     isActivelyStreaming,
