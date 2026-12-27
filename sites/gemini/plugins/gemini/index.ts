@@ -3546,7 +3546,10 @@ export default definePlugin({
       }
       const rawEndAt = Date.now();
       let effectiveEndAt = rawEndAt;
+      const lastSnapForClamp = last ? readIslandElementTurnSnapshot(last) : null;
+      const skipBackwardStallClamp = Boolean(lastSnapForClamp?.isMultiStepActuationTurn);
       if (
+        !skipBackwardStallClamp &&
         !error &&
         !interrupted &&
         generatingSince > 0 &&
@@ -3557,6 +3560,7 @@ export default definePlugin({
       ) {
         effectiveEndAt = Math.max(generatingSince + 1_000, preHealLastProgressAt);
       } else if (
+        !skipBackwardStallClamp &&
         !error &&
         !interrupted &&
         generatingSince > 0 &&
@@ -3567,6 +3571,7 @@ export default definePlugin({
       ) {
         effectiveEndAt = Math.max(generatingSince + 1_000, preHiddenLastProgressAt);
       } else if (
+        !skipBackwardStallClamp &&
         !error &&
         !interrupted &&
         generatingSince > 0 &&
@@ -3646,6 +3651,13 @@ export default definePlugin({
         hidden: document.hidden,
         startedAt: leftStart || undefined,
       } satisfies ResponseEvent);
+      const leftTailBeforeSwitch = qa(SEL.modelResponse).pop() ?? null;
+      const leftTailSnap = leftTailBeforeSwitch ? readIslandElementTurnSnapshot(leftTailBeforeSwitch) : null;
+      const leftTurnStillHandedOff = Boolean(
+        leftTailSnap &&
+          (!leftTailSnap.conversationId || sameConversationId(leftTailSnap.conversationId, left)) &&
+          (leftTailSnap.isHandedOff || leftTailSnap.isActivelyStreaming),
+      );
       generatingIn = route.conversationId;
       if (generating && generatingIn) {
         const destTail = qa(SEL.modelResponse).pop() ?? null;
@@ -3672,7 +3684,7 @@ export default definePlugin({
         (lastSentConvId === "__new_chat__" ? left === null : sameConversationId(lastSentConvId, left))
           ? sentAt
           : 0;
-      const _lr = findConversationRow(left), _ls = readRelayConversationState(_lr, left), initialSpinner = rowShowsNativeSpinner(_lr) || _ls === "running";
+      const _lr = findConversationRow(left), _ls = readRelayConversationState(_lr, left), initialSpinner = rowShowsNativeSpinner(_lr) || _ls === "running" || leftTurnStillHandedOff;
       if (!initialSpinner && _ls !== null && _ls !== "running" && !hasInFlightFn?.(left) && (leftSentAt <= 0 || Date.now() - leftSentAt > 4000)) {
         startedAtByConv.delete(left);
         workflowStartedAtByConv.delete(unsettledKeyOf(left));
@@ -4124,7 +4136,7 @@ export default definePlugin({
     const CONFIRM_MS = 1000;
     const SPINNER_SETTLE_MS = 750;
     let lastAnyStart = 0;
-    const GIVE_UP_MS = 15 * 60_000;
+    const GIVE_UP_MS = 6 * 60 * 60_000;
     let lastAnyData = 0;
     const findAwayEntry = (id: string | null | undefined): AwayEntry | undefined => {
       if (!id) return undefined;
@@ -4671,9 +4683,9 @@ export default definePlugin({
       }
       if (e.error) {
         // Leaving a chat can abort its stream; Gemini then replays the reply when you come back. We
-        // can't know when it really finishes, so say nothing rather than announce it too early.
+        // can't know when it really finishes, so say nothing rather than announce it too early —
+        // while keeping `startedAtByConv` intact so returning to the chat preserves its true start time!
         away.delete(awayKey!);
-        startedAtByConv.delete(awayKey!);
         ctx.emit("gemini:response-lost", { conversationId: awayKey!, title: a.title, hidden: document.hidden } satisfies ResponseEvent);
         return;
       }

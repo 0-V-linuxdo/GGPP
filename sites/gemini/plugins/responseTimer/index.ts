@@ -132,6 +132,9 @@ export default definePlugin({
     const elDurations = new WeakMap<HTMLElement, { durationMs: number; authoritative: boolean }>();
     const runningByConv = new Map<string, number>();
     const pendingCompletedByConv = new Map<string, number>();
+    type RecentCompletedConvTurn = { startAt: number; durationMs: number; subIndex: number; sourceKeys?: string[] };
+    const recentCompletedByConv = new Map<string, RecentCompletedConvTurn[]>();
+    const SESSION_RT_CONV_STATE_KEY = "ggpp:rt:conv-state:v1";
     const lastFinishedByConv = new Map<
       string,
       {
@@ -147,6 +150,13 @@ export default definePlugin({
     let active: ActiveTimer | null = null;
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let generatingStopDebounce: ReturnType<typeof setTimeout> | undefined;
+    let endSettleRetryTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearEndSettleRetry = () => {
+      if (endSettleRetryTimer !== undefined) {
+        ((ctx as any).clearTimeout ?? clearTimeout)(endSettleRetryTimer);
+        endSettleRetryTimer = undefined;
+      }
+    };
     const lastSendAtByConv = new Map<string, number>();
     const sendAtFor = (cKey: string): number => lastSendAtByConv.get(cKey) ?? 0;
 
@@ -161,6 +171,64 @@ export default definePlugin({
       }
     };
     refreshKnownSidebarIds();
+
+    const writeSessionConvStateCache = () => {
+      try {
+        if (typeof sessionStorage === "undefined" || !sessionStorage) return;
+        const now = Date.now();
+        const runObj: Record<string, number> = {};
+        for (const [ck, ts] of runningByConv.entries()) {
+          if (typeof ts === "number" && Number.isFinite(ts) && ts > 0 && now - ts <= MAX_RUNNING_AGE_MS) {
+            runObj[ck] = ts;
+          }
+        }
+        const pendObj: Record<string, number> = {};
+        for (const [ck, dur] of pendingCompletedByConv.entries()) {
+          if (isValidDurationMs(dur)) pendObj[ck] = dur;
+        }
+        const recObj: Record<string, RecentCompletedConvTurn[]> = {};
+        for (const [ck, list] of [...recentCompletedByConv.entries()].slice(-24)) {
+          recObj[ck] = list.slice(-8);
+        }
+        sessionStorage.setItem(
+          SESSION_RT_CONV_STATE_KEY,
+          JSON.stringify({ run: runObj, pend: pendObj, rec: recObj }),
+        );
+      } catch {
+        /* ignore */
+      }
+    };
+
+    const recordRecentCompletedTurn = (
+      cKey: string,
+      startAt: number | undefined,
+      durationMs: number,
+      subIndex = 0,
+      sourceKeys: string[] = [],
+    ) => {
+      if (typeof startAt !== "number" || !Number.isFinite(startAt) || startAt <= 0) return;
+      if (!isValidDurationMs(durationMs)) return;
+      const list = recentCompletedByConv.get(cKey) ?? [];
+      const cleanKeys = sourceKeys.filter((k) => typeof k === "string" && k.length > 0).slice(0, 8);
+      const idx = list.findIndex((it) => {
+        if (it.subIndex !== subIndex || Math.abs(it.startAt - startAt) > 5_000) return false;
+        if (cleanKeys.length > 0 && it.sourceKeys && it.sourceKeys.length > 0) {
+          return cleanKeys.some((k) => it.sourceKeys!.includes(k));
+        }
+        return !it.sourceKeys || it.sourceKeys.length === 0 || cleanKeys.length === 0;
+      });
+      if (idx >= 0) {
+        if (durationMs > list[idx].durationMs) list[idx].durationMs = durationMs;
+        if (cleanKeys.length > 0) {
+          list[idx].sourceKeys = Array.from(new Set([...(list[idx].sourceKeys ?? []), ...cleanKeys])).slice(0, 8);
+        }
+      } else {
+        list.push({ startAt, durationMs, subIndex, ...(cleanKeys.length > 0 ? { sourceKeys: cleanKeys } : {}) });
+        if (list.length > 8) list.splice(0, list.length - 8);
+      }
+      recentCompletedByConv.set(cKey, list);
+      writeSessionConvStateCache();
+    };
 
     const writeSessionRecentCache = () => {
       try {
@@ -177,6 +245,7 @@ export default definePlugin({
         }
         sessionStorage.setItem(SESSION_RT_DURATIONS_KEY, JSON.stringify(recentDur));
         sessionStorage.setItem(SESSION_RT_AUTH_KEY, JSON.stringify(recentAuth));
+        writeSessionConvStateCache();
       } catch {
         /* ignore storage quota / private mode */
       }
@@ -201,6 +270,38 @@ export default definePlugin({
           if (Array.isArray(parsedAuth)) {
             for (const k of parsedAuth) {
               if (typeof k === "string" && isValidDurationKey(k)) authoritativeKeys.add(k);
+            }
+          }
+        }
+        const rawConvState = sessionStorage.getItem(SESSION_RT_CONV_STATE_KEY);
+        if (rawConvState) {
+          const parsedState = JSON.parse(rawConvState) as {
+            run?: Record<string, unknown>;
+            pend?: Record<string, unknown>;
+            rec?: Record<string, RecentCompletedConvTurn[]>;
+          };
+          const now = Date.now();
+          if (parsedState?.run && typeof parsedState.run === "object") {
+            for (const [ck, ts] of Object.entries(parsedState.run)) {
+              if (typeof ts === "number" && Number.isFinite(ts) && ts > 0 && now - ts <= MAX_RUNNING_AGE_MS) {
+                runningByConv.set(ck, ts);
+              }
+            }
+          }
+          if (parsedState?.pend && typeof parsedState.pend === "object") {
+            for (const [ck, dur] of Object.entries(parsedState.pend)) {
+              if (typeof dur === "number" && isValidDurationMs(dur)) {
+                pendingCompletedByConv.set(ck, dur);
+              }
+            }
+          }
+          if (parsedState?.rec && typeof parsedState.rec === "object") {
+            for (const [ck, list] of Object.entries(parsedState.rec)) {
+              if (!Array.isArray(list)) continue;
+              const clean = list.filter(
+                (it) => it && typeof it.startAt === "number" && isValidDurationMs(it.durationMs),
+              );
+              if (clean.length > 0) recentCompletedByConv.set(ck, clean.slice(-8));
             }
           }
         }
@@ -778,6 +879,7 @@ export default definePlugin({
       if (pendingCompletedByConv.has(cKey) && !gemini.isGenerating()) {
         const pendingDur = pendingCompletedByConv.get(cKey)!;
         pendingCompletedByConv.delete(cKey);
+        writeSessionConvStateCache();
         const lastResp = responses[responses.length - 1];
         if (lastResp && !isStaleBeforeLatestUser(lastResp) && isValidDurationMs(pendingDur)) {
           storeDurationForElement(lastResp, pendingDur, cid, { authoritative: true });
@@ -857,6 +959,71 @@ export default definePlugin({
             (!authoritative && Math.abs(snap!.relayWallDurationMs! - durationMs) > 5_000)
           ) {
             durationMs = snap!.relayWallDurationMs;
+            storeDurationForElement(resp, durationMs, cid, { authoritative: true });
+          }
+        }
+
+        // Fallback 0b: bridge `(convKey, authStart)` across `punctualRefresh` ID swaps & `gemini:response-elsewhere` background completions
+        const hasElementStampedDuration = isValidDurationMs(Number(resp.dataset?.ggppDurationMs));
+        if (!isValidDurationMs(durationMs) && !hasElementStampedDuration && typeof authStart === "number") {
+          const recentList = recentCompletedByConv.get(cKey);
+          if (recentList) {
+            const matched = recentList.find((it) => {
+              if (it.subIndex !== respSubIdx || Math.abs(it.startAt - authStart) > 5_000 || it.durationMs > maxPhysicalDur) {
+                return false;
+              }
+              if (it.sourceKeys && it.sourceKeys.length > 0) {
+                const ownedByOtherConnectedTurn = responses.some((other) => {
+                  if (other === resp || other.isConnected === false) return false;
+                  const otherRk = resolveKeys(other, cid, responses);
+                  return otherRk.allStableKeys.some((sk) => it.sourceKeys!.includes(sk));
+                });
+                if (ownedByOtherConnectedTurn) return false;
+              } else {
+                const claimedByLaterMatchingTurn = responses.slice(i + 1).some((_, offset) => {
+                  const laterStart = turnStarts[i + 1 + offset];
+                  return typeof laterStart === "number" && Math.abs(laterStart - it.startAt) <= 5_000;
+                });
+                if (claimedByLaterMatchingTurn) return false;
+              }
+              return true;
+            });
+            if (matched) {
+              durationMs = matched.durationMs;
+              storeDurationForElement(resp, durationMs, cid, { authoritative: true });
+            }
+          }
+        }
+
+        // Fallback 0c: debugInfo LM-prefix completion anchor (`Completed At: <ISO>` + final RPC `e2eMs`) for historical multi-step turns
+        if (
+          !isValidDurationMs(durationMs) &&
+          typeof authStart === "number" &&
+          typeof snap?.debugCompletionTimestampMs === "number" &&
+          snap.debugCompletionTimestampMs > authStart
+        ) {
+          const dbgDur = snap.debugCompletionTimestampMs - authStart;
+          if (isValidDurationMs(dbgDur) && dbgDur <= maxPhysicalDur) {
+            durationMs = dbgDur;
+            storeDurationForElement(resp, durationMs, cid, { authoritative: true });
+          }
+        }
+
+        // Fallback 0d: Main Chat Relay `ClientConversation.timestamp` recovery on the settled latest tail turn of an idle conversation
+        if (
+          !isValidDurationMs(durationMs) &&
+          i === responses.length - 1 &&
+          !isStaleBeforeLatestUser(resp) &&
+          Boolean(snap?.isTerminal) &&
+          snap?.isLatestTurn !== false &&
+          !gemini.isGenerating() &&
+          typeof authStart === "number" &&
+          typeof snap?.conversationUpdatedTimestampMs === "number" &&
+          snap.conversationUpdatedTimestampMs > authStart + 1_000
+        ) {
+          const convDur = snap.conversationUpdatedTimestampMs - authStart;
+          if (isValidDurationMs(convDur) && convDur <= maxPhysicalDur) {
+            durationMs = convDur;
             storeDurationForElement(resp, durationMs, cid, { authoritative: true });
           }
         }
@@ -1073,6 +1240,7 @@ export default definePlugin({
     }) {
       clearTimeout(generatingStopDebounce);
       generatingStopDebounce = undefined;
+      clearEndSettleRetry();
 
       const now = Date.now();
       const cid = opts?.conversationId !== undefined ? opts.conversationId : gemini.route().conversationId;
@@ -1333,9 +1501,14 @@ export default definePlugin({
           finishedBadge.dataset.timerSource = "live";
           finishedBadge.setAttribute?.("data-timer-source", "live");
           finishedBadge.textContent = formatElapsed(dur, showTenths());
+          const curAnchor = targetResp
+            ? (findThinkingAnchor(targetResp) ??
+                (findAnchorSearchRoot(targetResp) !== targetResp ? findThinkingAnchor(findAnchorSearchRoot(targetResp)) : null))
+            : null;
           const inTarget =
             finishedBadge.isConnected &&
-            (!targetResp || typeof targetResp.contains !== "function" || targetResp.contains(finishedBadge));
+            (!targetResp || typeof targetResp.contains !== "function" || targetResp.contains(finishedBadge)) &&
+            (!curAnchor || isTimerBadgeCorrectlyPlaced(finishedBadge, curAnchor));
           if (targetResp && !inTarget) {
             finishedBadge.remove();
             paintCompletedBadgeOnResponse(targetResp, dur);
@@ -1346,11 +1519,12 @@ export default definePlugin({
       }
 
       if (isValidDurationMs(dur)) {
+        const rk = targetResp ? resolveKeys(targetResp, cid, responses) : { allStableKeys: [] };
         storeDurationForElement(targetResp, dur, cid, {
           authoritative: isAuth,
           extraResponseId: opts?.responseId ?? null,
         });
-        const rk = targetResp ? resolveKeys(targetResp, cid, responses) : { allStableKeys: [] };
+        recordRecentCompletedTurn(cKey, startSnapshot, dur, targetSubIdx, rk.allStableKeys);
         lastFinishedByConv.set(cKey, {
           startAt: startSnapshot,
           finishedAt: now,
@@ -1366,6 +1540,7 @@ export default definePlugin({
     }
 
     const markSendStart = () => {
+      clearEndSettleRetry();
       const now = Date.now();
       const cid = gemini.route().conversationId;
       const cKey = bucketOf(cid);
@@ -1373,6 +1548,7 @@ export default definePlugin({
       runningByConv.delete(cKey);
       lastFinishedByConv.delete(cKey);
       pendingCompletedByConv.delete(cKey);
+      writeSessionConvStateCache();
     };
 
     ctx.on("gemini:send", markSendStart);
@@ -1537,13 +1713,61 @@ export default definePlugin({
       }
     });
 
+    const scheduleEndSettleRetry = (
+      retryIdx: number,
+      ev: ResponseEvent | undefined,
+      fromResponseEnd: boolean,
+    ) => {
+      const RETRY_DELAYS = [250, 750, 1800, 4000, 8000];
+      if (retryIdx >= RETRY_DELAYS.length) return;
+      clearEndSettleRetry();
+      const sched = (ctx as any).setTimeout ?? setTimeout;
+      endSettleRetryTimer = sched(() => {
+        endSettleRetryTimer = undefined;
+        if (gemini.isGenerating()) return;
+        const curCid = gemini.route().conversationId;
+        if (ev?.conversationId && !sameConversationId(ev.conversationId, curCid)) return;
+        const responses = gemini.qa(gemini.SEL.modelResponse);
+        if (responses.length === 0) return;
+        const target =
+          (ev?.responseEl && ev.responseEl.isConnected !== false ? ev.responseEl : null) ??
+          (active?.targetEl && active.targetEl.isConnected !== false ? active.targetEl : null) ??
+          responses[responses.length - 1];
+        const snap = target ? readIslandElementTurnSnapshot(target) : null;
+        const busyThinking = hasActiveThinkingOrToolCall(
+          document,
+          gemini.SEL?.modelResponse ?? "model-response",
+          gemini.SEL?.responseActions ?? "message-actions",
+          gemini.SEL?.error ?? ".error-message",
+          gemini.SEL?.conversationTurn,
+        );
+        if (snap?.isActivelyStreaming || (!snap?.isTerminal && busyThinking)) {
+          scheduleEndSettleRetry(retryIdx + 1, ev, fromResponseEnd);
+          return;
+        }
+        finalizeActiveTimer({
+          durationMs: fromResponseEnd ? ev?.duration : undefined,
+          startedAt: ev?.startedAt,
+          responseId: ev?.responseId ?? null,
+          targetOverride: target,
+          conversationId: ev?.conversationId ?? curCid,
+          authoritative: fromResponseEnd || Boolean(snap?.isTerminal),
+        });
+      }, RETRY_DELAYS[retryIdx]);
+    };
+
     ctx.on("gemini:response-end", (ev: ResponseEvent) => {
+      clearEndSettleRetry();
       const evKey = bucketOf(ev?.conversationId ?? gemini.route().conversationId);
       const curKey = bucketOf(gemini.route().conversationId);
       if (evKey !== curKey) {
+        const savedStart = runningByConv.get(evKey);
         runningByConv.delete(evKey);
         if (isValidDurationMs(ev?.duration)) {
           pendingCompletedByConv.set(evKey, ev.duration!);
+          recordRecentCompletedTurn(evKey, ev?.startedAt ?? savedStart, ev.duration!, 0);
+        } else {
+          writeSessionConvStateCache();
         }
         return;
       }
@@ -1559,19 +1783,22 @@ export default definePlugin({
         null;
       const snap = target ? readIslandElementTurnSnapshot(target) : null;
       // Premature-completion guard: if the same turn is actively streaming/handed-off (e.g. `Running script` / `Webcodex`)
-      // or NOT explicitly settled while Gemini is still generating, keep ticking
+      // or NOT explicitly settled while Gemini is still generating, keep ticking — and schedule bounded retries if Gemini already stopped generating!
       if (
         !ev?.error &&
         !ev?.interrupted &&
         !ev?.clampedStall &&
         (snap?.isActivelyStreaming || (!snap?.isTerminal && gemini.isGenerating()))
       ) {
-        if (!active) {
+        if (!active && gemini.isGenerating()) {
           startTimer({
             startedAt: ev?.startedAt ?? snap?.timestampMs,
             targetEl: target,
             conversationId: ev?.conversationId,
           });
+        }
+        if (!gemini.isGenerating()) {
+          scheduleEndSettleRetry(0, ev, true);
         }
         return;
       }
@@ -1603,6 +1830,7 @@ export default definePlugin({
       clearTimeout(generatingStopDebounce);
       generatingStopDebounce = undefined;
       if (on) {
+        clearEndSettleRetry();
         if (!active) startTimer();
         return;
       }
@@ -1622,6 +1850,7 @@ export default definePlugin({
         clearTimerInterval(active);
         active.badge.remove();
         runningByConv.delete(active.convKey);
+        writeSessionConvStateCache();
         active = null;
         return;
       }
@@ -1631,7 +1860,10 @@ export default definePlugin({
         const responses = gemini.qa(gemini.SEL.modelResponse);
         const tailSnap =
           responses.length > 0 ? readIslandElementTurnSnapshot(responses[responses.length - 1]) : null;
-        if (tailSnap?.isActivelyStreaming) return;
+        if (tailSnap?.isActivelyStreaming) {
+          scheduleEndSettleRetry(0, undefined, false);
+          return;
+        }
         if (
           hasActiveThinkingOrToolCall(
             document,
@@ -1641,12 +1873,14 @@ export default definePlugin({
             gemini.SEL?.conversationTurn,
           )
         ) {
+          scheduleEndSettleRetry(0, undefined, false);
           return;
         }
         if (responses.length === 0) {
           clearTimerInterval(active);
           active.badge.remove();
           runningByConv.delete(active.convKey);
+          writeSessionConvStateCache();
           active = null;
           return;
         }
@@ -1658,6 +1892,7 @@ export default definePlugin({
       const k = bucketOf(ev?.conversationId);
       if (typeof ev?.startedAt === "number" && ev.startedAt > 0 && Date.now() - ev.startedAt <= MAX_RUNNING_AGE_MS) {
         runningByConv.set(k, ev.startedAt);
+        writeSessionConvStateCache();
       }
       if (active && active.convKey === k) {
         clearTimerInterval(active);
@@ -1691,16 +1926,23 @@ export default definePlugin({
           : undefined;
       if (isValidDurationMs(dur)) {
         pendingCompletedByConv.set(k, dur);
+        recordRecentCompletedTurn(k, ev?.startedAt ?? savedStart, dur, 0);
         if (sameConversationId(cid, gemini.route().conversationId)) {
           restoreCompletedBadges();
         }
+      } else {
+        writeSessionConvStateCache();
       }
     });
 
     ctx.on("gemini:response-lost", (ev: ResponseEvent) => {
       const k = bucketOf(ev?.conversationId);
-      runningByConv.delete(k);
+      const savedRun = runningByConv.get(k);
+      if (savedRun !== undefined && Date.now() - savedRun > MAX_RUNNING_AGE_MS) {
+        runningByConv.delete(k);
+      }
       pendingCompletedByConv.delete(k);
+      writeSessionConvStateCache();
     });
 
     ctx.on("ggpp:response-duration", () => {
@@ -1753,6 +1995,12 @@ export default definePlugin({
           pendingCompletedByConv.set(nextKey, newPend);
           pendingCompletedByConv.delete(NEW_CONV_BUCKET);
         }
+        const newRec = recentCompletedByConv.get(NEW_CONV_BUCKET);
+        if (newRec && newRec.length > 0) {
+          recentCompletedByConv.set(nextKey, [...(recentCompletedByConv.get(nextKey) ?? []), ...newRec].slice(-8));
+          recentCompletedByConv.delete(NEW_CONV_BUCKET);
+        }
+        writeSessionConvStateCache();
         if (active && active.convKey === NEW_CONV_BUCKET) {
           active.convKey = nextKey;
         }

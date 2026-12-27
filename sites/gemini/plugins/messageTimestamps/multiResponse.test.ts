@@ -1425,4 +1425,198 @@ console.log(JSON.stringify({
     expect(out.m2Ts).toBe("23:25 - 23:41");
     expect(out.m2Dur).toBe(16 * 60_000);
   });
+
+  test("v0.2.268: stamps end timestamp from gemini:response-elsewhere background completions and Main-Chat ClientConversation.timestamp reload", () => {
+    const target = resolve(here, "./index.ts");
+    const driver = `
+const tStart = new Date(2026, 11, 27, 23, 47, 51).getTime();
+const tEnd = new Date(2026, 11, 28, 0, 23, 11).getTime(); // Dec 28 00:23:11 (+35m 20s)
+let now = tEnd + 60_000;
+Date.now = () => now;
+
+const dataStore = new Map();
+const listeners = new Map();
+
+function makeEl(tag, attrs = {}) {
+  const attrMap = new Map(Object.entries(attrs).filter(([k]) => k !== "text"));
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: "",
+    textContent: attrs.text || "",
+    dataset: {},
+    style: {},
+    parentElement: null,
+    isConnected: true,
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    getAttribute: (n) => attrMap.get(n) ?? null,
+    setAttribute: (n, v) => {
+      attrMap.set(n, String(v));
+      if (n.startsWith("data-")) {
+        const camel = n.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        el.dataset[camel] = String(v);
+      }
+    },
+    removeAttribute: (n) => { attrMap.delete(n); },
+    getBoundingClientRect: () => ({ top: 80, left: 40, right: 640, bottom: 160, width: 600, height: 80 }),
+    querySelector: (sel) => (sel.includes("chat-response-action-bar") ? { isConnected: true } : null),
+    querySelectorAll: () => [],
+    closest: () => null,
+  };
+  return el;
+}
+
+let currentConv = "conv-foreground";
+let msgList = [];
+
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  getComputedStyle: () => ({ display: "block", visibility: "visible", paddingLeft: "0px", paddingRight: "0px" }),
+};
+globalThis.document = {
+  hidden: false,
+  documentElement: { clientWidth: 1000 },
+  addEventListener() {},
+  removeEventListener() {},
+  querySelectorAll() { return []; },
+  querySelector() { return null; },
+};
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const hereDir = dirname(process.env.MT_INDEX);
+mock.module(resolve(hereDir, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+
+const gemini = {
+  SEL: {
+    userQuery: "user-query",
+    userText: ".query-text",
+    modelText: ".markdown",
+    conversationTurn: ".conversation-container",
+    conversationRow: ".conv-row",
+    conversationLink: "a",
+    modelResponse: "section[data-test-id='model-response']",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+    sendButton: "[data-test-id='send-button']",
+  },
+  route: () => ({ conversationId: currentConv }),
+  isGenerating: () => false,
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: () => [],
+  q: () => null,
+  scroller: () => null,
+  watch: () => () => {},
+  responseId: (el) => el.id || null,
+};
+
+await mod.default.start({
+  settings: { showDate: true },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  setInterval: () => 0,
+  emit: () => {},
+  use: () => gemini,
+  on: (ev, fn) => { listeners.set(ev, fn); },
+  data: {
+    get: async (k, def) => (dataStore.has(k) ? dataStore.get(k) : def),
+    set: async (k, v) => { dataStore.set(k, v); },
+  },
+});
+
+await new Promise((r) => setTimeout(r, 60));
+
+// 1) Background chat finishes via gemini:response-elsewhere while viewing conv-foreground!
+listeners.get("gemini:response-elsewhere")({
+  conversationId: "conv_bg_268",
+  startedAt: tStart,
+  duration: tEnd - tStart,
+});
+const uBg = makeEl("user-query", { id: "u_bg", text: "Fix duplicate blue dot" });
+uBg.__reactFiber$neon = { memoizedProps: { value: { turnId: "r_bg_268", timestampMs: tStart, isSettled: true } }, return: null };
+const mBg = makeEl("section", { id: "r_bg_268", "data-test-id": "model-response", "data-turn-status": "settled", text: "Fixed in v0.2.267" });
+mBg.__reactFiber$neon = { memoizedProps: { value: { turnId: "r_bg_268", timestampMs: tStart, isSettled: true } }, return: null };
+currentConv = "conv_bg_268";
+msgList = [{ role: "user", el: uBg }, { role: "model", el: mBg }];
+listeners.get("gemini:route")({ prev: { conversationId: "conv-foreground" }, route: { conversationId: "conv_bg_268" } });
+await new Promise((r) => setTimeout(r, 180));
+const bgTs = mBg.dataset.ggppTs;
+const bgDur = Number(mBg.dataset.ggppDurationMs);
+
+// 2) Reloaded Main-Chat multi-step MCP latest turn recovering end time from ClientConversation.timestamp
+const relayStore = new Map([
+  [
+    "client:assistant_lamda_ClientConversation:c_conv_reload_268",
+    { conversationState: "CLIENT_CONVERSATION_STATE_IDLE", clientIsPending: false, timestamp: new Date(tEnd).toISOString() },
+  ],
+  [
+    "assistant_lamda_Turn:c_conv_reload_268:r_reload_268",
+    {
+      id: "assistant_lamda_Turn:c_conv_reload_268:r_reload_268",
+      conversationId: "c_conv_reload_268",
+      timestamp: new Date(tStart).toISOString(),
+      response: {
+        finalResponse: true,
+        responseTimestampMicros: null,
+        statusUpdateResponses: [{ toolProcessingState: { toolData: { toolDisplayName: "Webcodex" } } }],
+      },
+    },
+  ],
+]);
+const relayEnv = { getStore: () => ({ getSource: () => ({ get: (k) => relayStore.get(k) ?? null }) }) };
+const uRel = makeEl("user-query", { id: "u_rel", text: "Analyze Firefox Nightly" });
+uRel.__reactFiber$neon = { memoizedProps: { value: { turnId: "assistant_lamda_Turn:c_conv_reload_268:r_reload_268", timestampMs: tStart, isSettled: true } }, return: null };
+const mRel = makeEl("section", { id: "r_reload_268", "data-test-id": "model-response", "data-turn-status": "settled", text: "GG++ v0.2.267修复计时器与蓝点显示问题。" });
+mRel.__reactFiber$neon = {
+  memoizedProps: {},
+  dependencies: { firstContext: { memoizedValue: { environment: relayEnv }, next: null } },
+  return: {
+    memoizedProps: {
+      value: {
+        turnId: "assistant_lamda_Turn:c_conv_reload_268:r_reload_268",
+        timestampMs: tStart,
+        isSettled: true,
+        isLatestTurn: true,
+        toolsDebugOutput: JSON.stringify({ e2eMs: 5100 }),
+      },
+    },
+    return: null,
+  },
+};
+currentConv = "conv_reload_268";
+msgList = [{ role: "user", el: uRel }, { role: "model", el: mRel }];
+listeners.get("gemini:route")({ prev: { conversationId: "conv_bg_268" }, route: { conversationId: "conv_reload_268" } });
+await new Promise((r) => setTimeout(r, 180));
+
+console.log(JSON.stringify({
+  bgTs,
+  bgDur,
+  reloadTs: mRel.dataset.ggppTs,
+  reloadDur: Number(mRel.dataset.ggppDurationMs),
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.bgTs).toContain("23:47");
+    expect(out.bgTs).toContain("00:23");
+    expect(out.bgDur).toBe(2_120_000);
+    expect(out.reloadTs).toContain("23:47");
+    expect(out.reloadTs).toContain("00:23");
+    expect(out.reloadDur).toBe(2_120_000);
+  });
 });

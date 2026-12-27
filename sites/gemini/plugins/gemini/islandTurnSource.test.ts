@@ -416,4 +416,85 @@ describe("islandTurnSource webpage-source Neon Island TurnContext & Fiber timing
     expect(snap?.isMultiStepActuationTurn).toBe(true);
     expect(snap?.serverE2eMs).toBeUndefined();
   });
+
+  test("v0.2.268: extracts Main-Chat ClientConversation.timestamp (conversationUpdatedTimestampMs) and debugInfo.lmPrefixBlocks Completed At (debugCompletionTimestampMs) when responseTimestampMicros is null", () => {
+    const startMs = new Date("2026-12-27T15:47:51Z").getTime(); // Dec 27 23:47 UTC+8
+    const convEndMs = new Date("2026-12-27T16:23:11Z").getTime(); // Dec 28 00:23 UTC+8 (35m 20s later)
+    const toolCompletedMs = new Date("2026-12-27T16:23:06Z").getTime();
+    const relayStore = new Map<string, any>([
+      [
+        "client:assistant_lamda_ClientConversation:c_51359461e5d644d4",
+        {
+          conversationId: "c_51359461e5d644d4",
+          conversationState: "CLIENT_CONVERSATION_STATE_IDLE",
+          clientIsPending: false,
+          timestamp: new Date(convEndMs).toISOString(),
+        },
+      ],
+      [
+        "assistant_lamda_Turn:c_51359461e5d644d4:r_v267_reply",
+        {
+          id: "assistant_lamda_Turn:c_51359461e5d644d4:r_v267_reply",
+          conversationId: "c_51359461e5d644d4",
+          timestamp: new Date(startMs).toISOString(),
+          response: {
+            finalResponse: true,
+            responseTimestampMicros: null,
+            statusUpdateResponses: [
+              {
+                toolProcessingState: {
+                  state: "STATE_FINISHED",
+                  toolData: { toolDisplayName: "Webcodex", toolThoughtHeader: "Running script" },
+                },
+              },
+            ],
+            debugInfo: {
+              toolsDebugOutput: JSON.stringify({ e2eMs: 5000, toolCalls: 12, steps: 12 }),
+              lmPrefixBlocks: [
+                {
+                  title: "Turn History",
+                  content: `Created At: 2026-12-27T16:23:03Z\nCompleted At: ${new Date(toolCompletedMs).toISOString()}\nTool response for memory_save`,
+                },
+              ],
+            },
+          },
+        },
+      ],
+    ]);
+    const relayEnv = {
+      getStore: () => ({
+        getSource: () => ({
+          get: (id: string) => relayStore.get(id) ?? null,
+        }),
+      }),
+    };
+    const settledMcpEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: () => null,
+      __reactFiber$neon19: {
+        memoizedProps: {},
+        dependencies: { firstContext: { memoizedValue: { environment: relayEnv }, next: null } },
+        return: {
+          memoizedProps: {
+            value: {
+              turnId: "assistant_lamda_Turn:c_51359461e5d644d4:r_v267_reply",
+              timestampMs: startMs,
+              isSettled: true,
+              isLatestTurn: true,
+              toolsDebugOutput: JSON.stringify({ e2eMs: 5000, toolCalls: 12, steps: 12 }),
+            },
+          },
+          return: null,
+        },
+      },
+    };
+
+    const snap = readIslandElementTurnSnapshot(settledMcpEl);
+    expect(snap).not.toBeNull();
+    expect(snap?.isTerminal).toBe(true);
+    expect(snap?.isMultiStepActuationTurn).toBe(true);
+    expect(snap?.responseTimestampMs).toBeUndefined();
+    expect(snap?.conversationUpdatedTimestampMs).toBe(convEndMs);
+    expect(snap?.debugCompletionTimestampMs).toBe(toolCompletedMs + 5000);
+  });
 });

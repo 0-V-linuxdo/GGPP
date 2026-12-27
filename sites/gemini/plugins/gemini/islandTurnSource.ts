@@ -67,6 +67,10 @@ export interface IslandElementTurnSnapshot {
   responseTimestampMs?: number;
   /** Authoritative Relay server wall-clock turn duration (`responseTimestampMs - requestTimestampMs`). */
   relayWallDurationMs?: number;
+  /** Authoritative `ClientConversation.timestamp` from Relay store when the conversation is idle (completion timestamp of the conversation's latest settled turn). */
+  conversationUpdatedTimestampMs?: number;
+  /** Optional completion timestamp extracted from `debugInfo.lmPrefixBlocks` (`Completed At: <ISO>` + final RPC `e2eMs`) on multi-step turns when present. */
+  debugCompletionTimestampMs?: number;
   /** True when the turn ran multi-step client/MCP actuation, Oxygen, Remy, Deep Research, or subagents where `toolsDebugOutput.e2eMs` only reflects the final continuation RPC. */
   isMultiStepActuationTurn?: boolean;
   /** True when Neon Island set `clientGenerationState === "HANDED_OFF"` (`finalResponse !== true`) during client MCP tool execution even though `Xn("HANDED_OFF")` writes `data-turn-status="settled"`. */
@@ -782,12 +786,90 @@ export function readIslandElementTurnSnapshot(
         (xo && xo.isSettled === false && isNotExpiredLiveTurn),
     );
 
+  const resolvedConversationId = cleanId(
+    xo?.conversationId ??
+      veMeta?.conversationId ??
+      exchangeProps?.conversationId ??
+      transcriptProps?.conversationId ??
+      relayRec?.conversationId ??
+      (/^assistant_lamda_Turn:(c_[^:]+)(?::|$)/i.exec(resolvedTurnId ?? "")?.[1]),
+  );
+
+  let conversationUpdatedTimestampMs: number | undefined;
+  if (isTerminal && !isActivelyStreaming && storeSrc && typeof storeSrc.get === "function" && resolvedConversationId) {
+    try {
+      const normConv = resolvedConversationId.replace(/^c_/i, "");
+      const convRec =
+        storeSrc.get(`client:assistant_lamda_ClientConversation:c_${normConv}`) ??
+        storeSrc.get(`client:assistant_lamda_ClientConversation:${normConv}`) ??
+        storeSrc.get(`c_${normConv}`) ??
+        storeSrc.get(normConv) ??
+        null;
+      const convState = convRec?.conversationState ?? convRec?.clientConversationState;
+      if (
+        convRec &&
+        typeof convRec === "object" &&
+        convRec.clientIsPending !== true &&
+        convState !== "CLIENT_CONVERSATION_STATE_RUNNING"
+      ) {
+        const parsedConvTs = parseGeminiTimestampMs(convRec.timestamp);
+        if (
+          parsedConvTs !== undefined &&
+          (requestTimestampMs === undefined ||
+            (parsedConvTs > requestTimestampMs && parsedConvTs - requestTimestampMs <= MAX_VALID_DURATION_MS))
+        ) {
+          conversationUpdatedTimestampMs = parsedConvTs;
+        }
+      }
+    } catch {
+      /* ignore Relay conversation lookup errors */
+    }
+  }
+
+  let debugCompletionTimestampMs: number | undefined;
+  if (isTerminal && !isActivelyStreaming && responseTimestampMs === undefined && requestTimestampMs !== undefined) {
+    try {
+      const dbgObj = deref(respObj?.debugInfo);
+      const blocks = dbgObj?.lmPrefixBlocks;
+      let maxIsoMs = 0;
+      const scanIsoAnchors = (txt: string) => {
+        const re = /(?:Completed At|The current local time is):\s*(\d{4}-\d{2}-\d{2}T[0-9:.+-]+Z?)/g;
+        let m: RegExpExecArray | null;
+        while ((m = re.exec(txt)) !== null) {
+          const ts = Date.parse(m[1]);
+          if (Number.isFinite(ts) && ts >= requestTimestampMs && ts - requestTimestampMs <= MAX_VALID_DURATION_MS) {
+            if (ts > maxIsoMs) maxIsoMs = ts;
+          }
+        }
+      };
+      if (isArrayLikeList(blocks)) {
+        const bLen = Math.min(Number(blocks.length) || 0, 128);
+        for (let bi = 0; bi < bLen; bi++) {
+          const content = deref(blocks[bi])?.content;
+          if (typeof content === "string" && content.length > 0 && content.length <= 262_144) {
+            scanIsoAnchors(content);
+          }
+        }
+      }
+      if (maxIsoMs <= 0 && typeof debugText === "string" && debugText.includes("Completed At:")) {
+        scanIsoAnchors(debugText);
+      }
+      if (maxIsoMs > 0) {
+        const tailRpcMs =
+          typeof rawServerE2eMs === "number" && rawServerE2eMs > 0 && rawServerE2eMs <= 300_000 ? rawServerE2eMs : 0;
+        debugCompletionTimestampMs = maxIsoMs + tailRpcMs;
+      }
+    } catch {
+      /* ignore debugInfo parse errors */
+    }
+  }
+
   return {
-    conversationId: cleanId(xo?.conversationId ?? veMeta?.conversationId ?? exchangeProps?.conversationId ?? transcriptProps?.conversationId),
+    conversationId: resolvedConversationId,
     turnId: resolvedTurnId,
     requestId: cleanId(xo?.identity?.requestId ?? xo?.requestId ?? veMeta?.requestId ?? exchangeProps?.requestId ?? domRequestId),
     responseId: cleanId(xo?.identity?.responseId ?? veMeta?.responseId ?? domResponseId),
-    clientTurnId: cleanId(xo?.worldGenClientTurnId ?? veMeta?.clientTurnId),
+    clientTurnId: cleanId(xo?.worldGenClientTurnId ?? veMeta?.clientTurnId ?? turnPropObj?.clientLocalTurnId ?? relayRec?.clientLocalTurnId),
     oxygenTurnId: cleanId(xo?.oxygenTurnId),
     exchangeId: cleanId(exchangeProps?.exchangeId),
     publicTurnId: cleanId(exchangeProps?.publicTurnId),
@@ -823,6 +905,8 @@ export function readIslandElementTurnSnapshot(
     requestTimestampMs,
     responseTimestampMs,
     relayWallDurationMs,
+    conversationUpdatedTimestampMs,
+    debugCompletionTimestampMs,
     isMultiStepActuationTurn,
     isHandedOff,
     refetchTurn: typeof xo?.refetchTurn === "function" ? xo.refetchTurn : undefined,

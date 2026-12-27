@@ -156,6 +156,80 @@ export default definePlugin({
       }
     };
 
+    const SESSION_CONV_ENDS_KEY = "ggpp:mt:conv-ends:v1";
+    type RecentConvEndEntry = { startAt: number; endAt: number; subIndex: number; sourceKeys?: string[] };
+    const recentConvTurnEnds = new Map<string, RecentConvEndEntry[]>();
+    const persistRecentConvEnds = () => {
+      try {
+        if (typeof sessionStorage === "undefined" || !sessionStorage) return;
+        const obj: Record<string, RecentConvEndEntry[]> = {};
+        const entries = [...recentConvTurnEnds.entries()].slice(-24);
+        for (const [ck, list] of entries) {
+          obj[ck] = list.slice(-8);
+        }
+        sessionStorage.setItem(SESSION_CONV_ENDS_KEY, JSON.stringify(obj));
+      } catch {
+        /* ignore */
+      }
+    };
+    try {
+      if (typeof sessionStorage !== "undefined" && sessionStorage) {
+        const raw = sessionStorage.getItem(SESSION_CONV_ENDS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw) as Record<string, RecentConvEndEntry[]>;
+          if (parsed && typeof parsed === "object") {
+            for (const [ck, list] of Object.entries(parsed)) {
+              if (!Array.isArray(list)) continue;
+              const clean = list.filter(
+                (it) =>
+                  it &&
+                  typeof it.startAt === "number" &&
+                  typeof it.endAt === "number" &&
+                  it.endAt >= it.startAt &&
+                  it.endAt - it.startAt <= MAX_RESPONSE_DURATION_MS,
+              );
+              if (clean.length > 0) recentConvTurnEnds.set(ck, clean.slice(-8));
+            }
+          }
+        }
+      }
+    } catch {
+      /* ignore */
+    }
+    const recordRecentConvEnd = (
+      cid: string | null | undefined,
+      startAt: number,
+      endAt: number,
+      subIndex = 0,
+      sourceKeys: string[] = [],
+    ) => {
+      if (!Number.isFinite(startAt) || !Number.isFinite(endAt) || startAt <= 0 || endAt < startAt) return;
+      if (endAt - startAt > MAX_RESPONSE_DURATION_MS) return;
+      const bKey = normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
+      const list = recentConvTurnEnds.get(bKey) ?? [];
+      const cleanKeys = sourceKeys.filter((k) => typeof k === "string" && k.length > 0).slice(0, 8);
+      const existingIdx = list.findIndex((it) => {
+        if (it.subIndex !== subIndex || Math.abs(it.startAt - startAt) > 5_000) return false;
+        if (cleanKeys.length > 0 && it.sourceKeys && it.sourceKeys.length > 0) {
+          return cleanKeys.some((k) => it.sourceKeys!.includes(k));
+        }
+        return !it.sourceKeys || it.sourceKeys.length === 0 || cleanKeys.length === 0;
+      });
+      if (existingIdx >= 0) {
+        if (endAt > list[existingIdx].endAt) list[existingIdx].endAt = endAt;
+        if (cleanKeys.length > 0) {
+          list[existingIdx].sourceKeys = Array.from(
+            new Set([...(list[existingIdx].sourceKeys ?? []), ...cleanKeys]),
+          ).slice(0, 8);
+        }
+      } else {
+        list.push({ startAt, endAt, subIndex, ...(cleanKeys.length > 0 ? { sourceKeys: cleanKeys } : {}) });
+        if (list.length > 8) list.splice(0, list.length - 8);
+      }
+      recentConvTurnEnds.set(bKey, list);
+      persistRecentConvEnds();
+    };
+
     let saveTimer: ReturnType<typeof setTimeout> | undefined;
     let saveDirty = false;
     let endSaveDirty = false;
@@ -1153,6 +1227,75 @@ export default definePlugin({
                   if (info) persistEndToInfo(info, snapCur.responseTimestampMs, maxValidEnd);
                 }
 
+                // Bridge `(convId, startAt)` across `punctualRefresh` ID swaps & `gemini:response-elsewhere` background completions
+                if (endT === undefined && info) {
+                  const bKey = normalizeConversationId(cid) || cid || NEW_CONV_BUCKET;
+                  const recentList = recentConvTurnEnds.get(bKey);
+                  if (recentList) {
+                    const matched = recentList.find((it) => {
+                      if (
+                        it.subIndex !== info.subIndex ||
+                        Math.abs(it.startAt - t) > 5_000 ||
+                        it.endAt <= t ||
+                        it.endAt > maxValidEnd
+                      ) {
+                        return false;
+                      }
+                      if (it.sourceKeys && it.sourceKeys.length > 0) {
+                        const ownedByOtherConnectedTurn = msgs.some((otherMsg, otherIdx) => {
+                          if (otherIdx === i || otherMsg.role !== "model" || otherMsg.el.isConnected === false) {
+                            return false;
+                          }
+                          return infos[otherIdx]?.stableKeys.some((sk) => it.sourceKeys!.includes(sk)) ?? false;
+                        });
+                        if (ownedByOtherConnectedTurn) return false;
+                      } else {
+                        const claimedByLaterMatchingTurn = msgs.slice(i + 1).some((laterMsg, offset) => {
+                          if (laterMsg.role !== "model") return false;
+                          const laterStart = starts[i + 1 + offset];
+                          return laterStart !== undefined && Math.abs(laterStart - it.startAt) <= 5_000;
+                        });
+                        if (claimedByLaterMatchingTurn) return false;
+                      }
+                      return true;
+                    });
+                    if (matched) {
+                      endT = matched.endAt;
+                      persistEndToInfo(info, endT, maxValidEnd);
+                    }
+                  }
+                }
+
+                // Optional debugInfo LM-prefix anchor (`Completed At: <ISO>` + final RPC `e2eMs`) for historical multi-step turns
+                if (
+                  endT === undefined &&
+                  typeof snapCur?.debugCompletionTimestampMs === "number" &&
+                  snapCur.debugCompletionTimestampMs > t &&
+                  snapCur.debugCompletionTimestampMs <= maxValidEnd &&
+                  snapCur.debugCompletionTimestampMs - t <= MAX_RESPONSE_DURATION_MS
+                ) {
+                  endT = snapCur.debugCompletionTimestampMs;
+                  if (info) persistEndToInfo(info, endT, maxValidEnd);
+                }
+
+                // Main Chat Relay `ClientConversation.timestamp` recovery on the settled latest tail turn of an idle conversation
+                const isStrictTailSettledTurn =
+                  i === msgs.length - 1 &&
+                  Boolean(snapCur?.isTerminal) &&
+                  snapCur?.isLatestTurn !== false &&
+                  !gemini.isGenerating();
+                if (
+                  endT === undefined &&
+                  isStrictTailSettledTurn &&
+                  typeof snapCur?.conversationUpdatedTimestampMs === "number" &&
+                  snapCur.conversationUpdatedTimestampMs > t + 1_000 &&
+                  snapCur.conversationUpdatedTimestampMs <= maxValidEnd &&
+                  snapCur.conversationUpdatedTimestampMs - t <= MAX_RESPONSE_DURATION_MS
+                ) {
+                  endT = snapCur.conversationUpdatedTimestampMs;
+                  if (info) persistEndToInfo(info, endT, maxValidEnd);
+                }
+
                 const doneBadge = el.querySelector?.<HTMLElement>('.ggpp-response-timer[data-state="done"]');
                 const badgeElapsed = Number(doneBadge?.dataset?.elapsedMs);
                 const badgeSource =
@@ -1465,6 +1608,13 @@ export default definePlugin({
       if (endT >= startT && endT - startT <= MAX_RESPONSE_DURATION_MS) {
         pendingEndStamps.set(targetModel, endT);
         if (info) persistEndToInfo(info, endT, maxEndNow);
+        recordRecentConvEnd(
+          e.conversationId ?? gemini.route().conversationId,
+          startT,
+          endT,
+          info?.subIndex ?? 0,
+          info?.stableKeys ?? [],
+        );
       }
       relabel();
     };
@@ -1479,10 +1629,45 @@ export default definePlugin({
       finalizeModelTurnEnd(e, target);
     });
 
+    const recordBackgroundTurnEnd = (e: ResponseEvent) => {
+      const targetCid = e?.conversationId;
+      if (!targetCid) return;
+      const nowBg = Date.now();
+      const dur =
+        typeof e.duration === "number" && Number.isFinite(e.duration) && e.duration > 0 && e.duration <= MAX_RESPONSE_DURATION_MS
+          ? e.duration
+          : undefined;
+      const startAt =
+        typeof e.startedAt === "number" && Number.isFinite(e.startedAt) && e.startedAt > 0
+          ? e.startedAt
+          : dur !== undefined
+            ? nowBg - dur
+            : undefined;
+      if (startAt === undefined) return;
+      const rawEnd = dur !== undefined ? startAt + dur : nowBg;
+      const endAt = Math.min(rawEnd, nowBg + 5_000);
+      if (endAt >= startAt) {
+        recordRecentConvEnd(targetCid, startAt, endAt, 0);
+      }
+    };
+
+    ctx.on("gemini:response-elsewhere", (e: ResponseEvent) => {
+      if (sameConversationId(e?.conversationId, gemini.route().conversationId) && gemini.isGenerating()) {
+        return;
+      }
+      recordBackgroundTurnEnd(e);
+      if (sameConversationId(e?.conversationId, gemini.route().conversationId)) {
+        scheduleRelabel();
+      }
+    });
+
     ctx.on("gemini:response-end", (e: ResponseEvent) => {
       cancelPendingEnd();
       const targetCid = e.conversationId ?? gemini.route().conversationId;
-      if (!sameConversationId(targetCid, gemini.route().conversationId)) return;
+      if (!sameConversationId(targetCid, gemini.route().conversationId)) {
+        recordBackgroundTurnEnd(e);
+        return;
+      }
 
       const resolveEndTarget = () => {
         const msgs = rawMessages();
@@ -1490,22 +1675,42 @@ export default definePlugin({
         return (e.responseEl?.isConnected ? e.responseEl : null) ?? models[models.length - 1]?.el ?? e.responseEl ?? null;
       };
 
-      const targetModel = resolveEndTarget();
-      const snap = targetModel ? readIslandElementTurnSnapshot(targetModel) : null;
-      if (!e.error && !e.interrupted && (snap?.isActivelyStreaming || (!snap?.isTerminal && gemini.isGenerating()))) {
-        return;
-      }
-
-      finalizeModelTurnEnd(e, targetModel);
-      pendingEndTimer = ctx.setTimeout(() => {
-        pendingEndTimer = undefined;
-        const nextTarget = resolveEndTarget();
-        const nextSnap = nextTarget ? readIslandElementTurnSnapshot(nextTarget) : null;
-        if (!e.error && !e.interrupted && (nextSnap?.isActivelyStreaming || (!nextSnap?.isTerminal && gemini.isGenerating()))) {
+      const END_RETRY_DELAYS = [250, 750, 1800, 4000, 8000];
+      const attemptFinalizeEnd = (retryIdx: number) => {
+        if (!sameConversationId(targetCid, gemini.route().conversationId)) return;
+        const targetModel = resolveEndTarget();
+        const snap = targetModel ? readIslandElementTurnSnapshot(targetModel) : null;
+        const stillStreaming =
+          !e.error &&
+          !e.interrupted &&
+          (snap?.isActivelyStreaming || (!snap?.isTerminal && gemini.isGenerating()));
+        if (stillStreaming) {
+          if (retryIdx < END_RETRY_DELAYS.length) {
+            pendingEndTimer = ctx.setTimeout(() => {
+              pendingEndTimer = undefined;
+              attemptFinalizeEnd(retryIdx + 1);
+            }, END_RETRY_DELAYS[retryIdx]);
+          }
           return;
         }
-        finalizeModelTurnEnd(e, nextTarget);
-      }, 300);
+        const effectiveEvent = retryIdx > 0 ? { ...e, duration: undefined } : e;
+        finalizeModelTurnEnd(effectiveEvent, targetModel);
+        if (retryIdx === 0) {
+          pendingEndTimer = ctx.setTimeout(() => {
+            pendingEndTimer = undefined;
+            if (!sameConversationId(targetCid, gemini.route().conversationId)) return;
+            const nextTarget = resolveEndTarget();
+            const nextSnap = nextTarget ? readIslandElementTurnSnapshot(nextTarget) : null;
+            if (!e.error && !e.interrupted && (nextSnap?.isActivelyStreaming || (!nextSnap?.isTerminal && gemini.isGenerating()))) {
+              attemptFinalizeEnd(1);
+              return;
+            }
+            finalizeModelTurnEnd(e, nextTarget);
+          }, 300);
+        }
+      };
+
+      attemptFinalizeEnd(0);
     });
 
     ctx.on("gemini:route", ({ route, prev }: { route?: Route; prev?: Route } = {}) => {
@@ -1518,6 +1723,12 @@ export default definePlugin({
 
       if (isNewPromotion && nextId) {
         const normNext = normalizeConversationId(nextId) || nextId;
+        const newEnds = recentConvTurnEnds.get(NEW_CONV_BUCKET);
+        if (newEnds && newEnds.length > 0) {
+          recentConvTurnEnds.set(normNext, [...(recentConvTurnEnds.get(normNext) ?? []), ...newEnds].slice(-8));
+          recentConvTurnEnds.delete(NEW_CONV_BUCKET);
+          persistRecentConvEnds();
+        }
         const prefix = `${NEW_CONV_BUCKET}:`;
         let migStart = false;
         let migEnd = false;

@@ -3810,4 +3810,327 @@ process.exit(0);
     expect(out.poisonedPillPurged).toBe(true);
     expect(out.pulledForward16mText).toBe("16m 0s");
   });
+
+  test("v0.2.268: recovers 35m 20s completed pill across >300ms delayed Fiber settle, punctualRefresh clientTurnId->serverId swap, and Main-Chat ClientConversation.timestamp reload", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin: (p) => p }));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({ I: new Proxy({}, { get: (_, n) => String(n) }) }));
+
+const tStart = new Date(2026, 11, 27, 23, 47, 51).getTime();
+const tEnd = new Date(2026, 11, 28, 0, 23, 11).getTime(); // 35m 20s = 2,120,000ms
+let fakeNow = tStart;
+Date.now = () => fakeNow;
+
+const scheduledTimers = [];
+globalThis.setTimeout = (fn, ms) => {
+  const item = { fn, due: fakeNow + (Number(ms) || 0), cancelled: false };
+  scheduledTimers.push(item);
+  return item;
+};
+globalThis.clearTimeout = (h) => { if (h && typeof h === "object") h.cancelled = true; };
+function advanceTimersTo(targetMs) {
+  fakeNow = targetMs;
+  for (let guard = 0; guard < 40; guard++) {
+    const next = scheduledTimers.find((t) => !t.cancelled && t.due <= fakeNow);
+    if (!next) break;
+    next.cancelled = true;
+    next.fn();
+  }
+}
+
+function makeEl(tag, attrs = {}) {
+  const attributes = new Map(Object.entries(attrs).filter(([k]) => k !== "text" && k !== "className"));
+  const el = {
+    tagName: tag.toUpperCase(),
+    localName: tag.toLowerCase(),
+    className: attrs.className ?? "",
+    dataset: {},
+    style: {},
+    textContent: attrs.text ?? "",
+    parentElement: null,
+    get parentNode() { return el.parentElement; },
+    children: [],
+    isConnected: true,
+    classList: {
+      contains(c) { return String(el.className).split(/\\s+/).includes(c); },
+      add(c) { if (!this.contains(c)) el.className = (el.className + " " + c).trim(); },
+    },
+    get firstElementChild() { return el.children[0] ?? null; },
+    get lastElementChild() { return el.children[el.children.length - 1] ?? null; },
+    get previousElementSibling() {
+      if (!el.parentElement) return null;
+      const idx = el.parentElement.children.indexOf(el);
+      return idx > 0 ? el.parentElement.children[idx - 1] ?? null : null;
+    },
+    get nextElementSibling() {
+      if (!el.parentElement) return null;
+      const idx = el.parentElement.children.indexOf(el);
+      return idx >= 0 ? el.parentElement.children[idx + 1] ?? null : null;
+    },
+    contains(target) {
+      for (let cur = target; cur; cur = cur.parentElement) {
+        if (cur === el) return true;
+      }
+      return false;
+    },
+    setAttribute(k, v) {
+      attributes.set(k, String(v));
+      if (k === "class") el.className = String(v);
+      if (k.startsWith("data-")) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        el.dataset[camel] = String(v);
+      }
+    },
+    getAttribute(k) { return attributes.has(k) ? attributes.get(k) : null; },
+    removeAttribute(k) { attributes.delete(k); },
+    append(...nodes) {
+      const setConn = (node, val) => {
+        node.isConnected = val;
+        for (const c of node.children ?? []) setConn(c, val);
+      };
+      for (const n of nodes) {
+        if (!n || typeof n !== "object") continue;
+        if (n.parentElement) n.remove();
+        n.parentElement = el;
+        setConn(n, el.isConnected);
+        el.children.push(n);
+      }
+    },
+    after(node) {
+      if (!el.parentElement) return;
+      if (node.parentElement) node.remove();
+      node.parentElement = el.parentElement;
+      const setConn = (n, val) => {
+        n.isConnected = val;
+        for (const c of n.children ?? []) setConn(c, val);
+      };
+      setConn(node, el.parentElement.isConnected);
+      const idx = el.parentElement.children.indexOf(el);
+      el.parentElement.children.splice(idx + 1, 0, node);
+    },
+    insertAdjacentElement(pos, node) {
+      if (pos === "afterend") {
+        el.after(node);
+        return node;
+      }
+      return null;
+    },
+    remove() {
+      if (el.parentElement) {
+        const idx = el.parentElement.children.indexOf(el);
+        if (idx >= 0) el.parentElement.children.splice(idx, 1);
+        el.parentElement = null;
+      }
+      const setConn = (n, val) => {
+        n.isConnected = val;
+        for (const c of n.children ?? []) setConn(c, val);
+      };
+      setConn(el, false);
+    },
+    closest(sel) {
+      let cur = el;
+      while (cur) {
+        if (matches(cur, sel)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    },
+    matches(sel) { return matches(el, sel); },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (matches(c, sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+  };
+  return el;
+}
+
+function matches(node, sel) {
+  for (const raw of String(sel).split(",")) {
+    const p = raw.trim();
+    if (!p) continue;
+    if (p === ".ggpp-response-timer" && node.classList.contains("ggpp-response-timer")) return true;
+    if (p === ".ggpp-response-timer[data-state=\\"done\\"]" && node.classList.contains("ggpp-response-timer") && node.dataset.state === "done") return true;
+    if (p.includes("model-response") && node.getAttribute("data-test-id") === "model-response") return true;
+    if (p.includes("structured-thinking-card-toggle") && node.getAttribute("data-testid") === "structured-thinking-card-toggle") return true;
+    if (p.includes("chat-response-action-bar") && node.getAttribute("data-testid") === "chat-response-action-bar") return true;
+  }
+  return false;
+}
+
+globalThis.document = {
+  hidden: false,
+  body: makeEl("body"),
+  createElement: (tag) => makeEl(tag),
+  querySelectorAll: () => [],
+  addEventListener() {},
+  removeEventListener() {},
+};
+globalThis.window = { addEventListener() {}, removeEventListener() {} };
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+
+let currentConv = "c_delayed_268";
+let generating = true;
+let responses = [];
+let currentRespId = null;
+
+const persisted = {};
+const listeners = new Map();
+const mod = await import(pathToFileURL(target).href);
+const plugin = mod.default;
+
+await plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  setInterval() { return 1; },
+  clearInterval() {},
+  setTimeout: globalThis.setTimeout,
+  data: {
+    get: async (k) => JSON.parse(JSON.stringify(persisted[k] ?? (k === "authoritativeKeys" ? [] : {}))),
+    set: async (k, v) => { persisted[k] = JSON.parse(JSON.stringify(v)); },
+  },
+  use() {
+    return {
+      SEL: {
+        modelResponse: "[data-test-id='model-response']",
+        thoughts: "[data-testid='structured-thinking-card-toggle']",
+        conversationTurn: ".conversation-container",
+        userQuery: "[data-test-id='user-query']",
+        responseActions: "[data-testid='chat-response-action-bar']",
+        error: ".error-message",
+      },
+      route: () => ({ conversationId: currentConv }),
+      isGenerating: () => generating,
+      qa: (sel) => (sel.includes("model-response") ? [...responses] : []),
+      watch: () => () => {},
+      responseId: () => currentRespId,
+      messages: () => responses.map((el) => ({ role: "model", el })),
+      messageText: (el) => el.textContent,
+    };
+  },
+});
+
+// 1) Delayed Fiber settle (>300ms after response-end) + punctualRefresh clientTurnId -> permanent serverId swap!
+const turn1 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "streaming", text: "Draft streaming..." });
+const row1 = makeEl("div");
+const btn1 = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "Thinking it through..." });
+row1.append(btn1);
+turn1.append(row1);
+let xo1 = { worldGenClientTurnId: "client_uuid_268", timestampMs: tStart, isSettled: false };
+turn1.__reactFiber$neon19 = { memoizedProps: { value: xo1 }, return: null };
+responses = [turn1];
+
+listeners.get("gemini:response-start")({ conversationId: "c_delayed_268", startedAt: tStart, responseEl: turn1 });
+fakeNow = tEnd;
+generating = false;
+// response-end fires BEFORE React commits isSettled: true (stays streaming for 650ms > 300ms!)
+listeners.get("gemini:response-end")({ conversationId: "c_delayed_268", startedAt: tStart, duration: tEnd - tStart, responseEl: turn1 });
+advanceTimersTo(tEnd + 400); // At +400ms still unsettled!
+// At +650ms React settles AND punctualRefresh swaps client_uuid_268 -> r_server_final_268 & remounts header button + new summary text!
+xo1.isSettled = true;
+delete xo1.worldGenClientTurnId;
+xo1.turnId = "assistant_lamda_Turn:c_delayed_268:r_server_final_268";
+currentRespId = "r_server_final_268";
+turn1.setAttribute("data-turn-status", "settled");
+turn1.textContent = "Final markdown body after punctualRefresh";
+row1.remove();
+const row1Refreshed = makeEl("div");
+const btn1Refreshed = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "GG++ v0.2.267修复计时器与蓝点显示问题。" });
+row1Refreshed.append(btn1Refreshed);
+turn1.append(row1Refreshed, makeEl("div", { "data-testid": "chat-response-action-bar" }));
+
+advanceTimersTo(tEnd + 1250);
+const delayedAndSwappedText = btn1Refreshed.nextElementSibling?.textContent ?? null;
+const delayedAndSwappedState = btn1Refreshed.nextElementSibling?.dataset?.state ?? null;
+
+// 2) Reloaded Main-Chat multi-step MCP latest turn (no stored duration, responseTimestampMicros = null, ClientConversation.timestamp = Dec 28 00:23:11)
+currentConv = "c_reload_conv_ts";
+currentRespId = "r_v267_missed";
+const relayStore = new Map([
+  [
+    "client:assistant_lamda_ClientConversation:c_reload_conv_ts",
+    { conversationState: "CLIENT_CONVERSATION_STATE_IDLE", clientIsPending: false, timestamp: new Date(tEnd).toISOString() },
+  ],
+  [
+    "assistant_lamda_Turn:c_reload_conv_ts:r_v267_missed",
+    {
+      id: "assistant_lamda_Turn:c_reload_conv_ts:r_v267_missed",
+      conversationId: "c_reload_conv_ts",
+      timestamp: new Date(tStart).toISOString(),
+      response: {
+        finalResponse: true,
+        responseTimestampMicros: null,
+        statusUpdateResponses: [{ toolProcessingState: { toolData: { toolDisplayName: "Webcodex" } } }],
+      },
+    },
+  ],
+]);
+const relayEnv = { getStore: () => ({ getSource: () => ({ get: (k) => relayStore.get(k) ?? null }) }) };
+const turn2 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", text: "已发布并推送 GG++ v0.2.267" });
+const row2 = makeEl("div");
+const btn2 = makeEl("button", { "data-testid": "structured-thinking-card-toggle", text: "GG++ v0.2.267修复计时器与蓝点显示问题。" });
+row2.append(btn2);
+turn2.append(row2, makeEl("div", { "data-testid": "chat-response-action-bar" }));
+turn2.__reactFiber$neon19 = {
+  memoizedProps: {},
+  dependencies: { firstContext: { memoizedValue: { environment: relayEnv }, next: null } },
+  return: {
+    memoizedProps: {
+      value: {
+        turnId: "assistant_lamda_Turn:c_reload_conv_ts:r_v267_missed",
+        timestampMs: tStart,
+        isSettled: true,
+        isLatestTurn: true,
+        toolsDebugOutput: JSON.stringify({ e2eMs: 5200 }),
+      },
+    },
+    return: null,
+  },
+};
+responses = [turn2];
+listeners.get("gemini:route")({ prev: { conversationId: "c_delayed_268" }, route: { conversationId: "c_reload_conv_ts" } });
+const recoveredFromConvTsText = btn2.nextElementSibling?.textContent ?? null;
+const recoveredFromConvTsState = btn2.nextElementSibling?.dataset?.state ?? null;
+
+console.log(JSON.stringify({
+  delayedAndSwappedState,
+  delayedAndSwappedText,
+  recoveredFromConvTsState,
+  recoveredFromConvTsText,
+}));
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.delayedAndSwappedState).toBe("done");
+    expect(out.delayedAndSwappedText).toBe("35m 20s");
+    expect(out.recoveredFromConvTsState).toBe("done");
+    expect(out.recoveredFromConvTsText).toBe("35m 20s");
+  });
 });
