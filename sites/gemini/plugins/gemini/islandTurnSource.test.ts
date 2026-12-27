@@ -221,4 +221,52 @@ describe("islandTurnSource webpage-source Neon Island TurnContext & Fiber timing
     expect(normalSnap?.isMultiStepActuationTurn).toBe(false);
     expect(normalSnap?.serverE2eMs).toBe(8400);
   });
+
+  test("treats HANDED_OFF client MCP turns (Xn('HANDED_OFF') === 'settled') and mid-turn reloads as actively streaming", () => {
+    const startMs = Date.now() - 312_000; // 5m 12s ago (e.g. 22:12 -> 22:17)
+    const handedOffTurn = {
+      id: "r_handed_off_webcodex",
+      timestamp: new Date(startMs).toISOString(),
+      clientGenerationState: "HANDED_OFF",
+      response: {
+        finalResponse: false,
+        responseAborted: false,
+        responseFailed: false,
+      },
+    };
+    const handedOffEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: (sel: string) => {
+        if (sel.includes("chat-response-action-bar")) return null;
+        if (sel.includes("thinking-dots-animation")) return { textContent: "" };
+        if (sel.includes("spark-thinking-steps-header")) return { textContent: "Thinking it through..." };
+        return null;
+      },
+      __reactFiber$neon19: {
+        memoizedProps: {},
+        return: {
+          memoizedProps: {
+            value: {
+              turnId: "r_handed_off_webcodex",
+              timestampMs: startMs,
+              isSettled: true,
+              isColdLoadedTurn: true,
+              hasStreamedInMount: false,
+            },
+          },
+          updateQueue: { memoCache: { data: [[handedOffTurn]] } },
+          return: null,
+        },
+      },
+    };
+    const snap = readIslandElementTurnSnapshot(handedOffEl);
+    expect(snap).not.toBeNull();
+    expect(snap?.isHandedOff).toBe(true);
+    expect(snap?.isSettled).toBe(false);
+    expect(snap?.turnStatus).toBe("streaming");
+    expect(snap?.isTerminal).toBe(false);
+    expect(snap?.isHistoricalColdLoad).toBe(false);
+    expect(snap?.isActivelyStreaming).toBe(true);
+    expect(snap?.timestampMs).toBe(startMs);
+  });
 });

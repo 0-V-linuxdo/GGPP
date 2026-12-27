@@ -908,6 +908,10 @@ export default definePlugin({
 
       // If already running on the same conversation & same target element, keep/adjust smoothly
       if (active && active.convKey === cKey && (!targetEl || !active.targetEl || active.targetEl === targetEl)) {
+        const purgeTarget = targetEl ?? active.targetEl;
+        if (opts?.resumed === true && purgeTarget) {
+          purgeStoredDurationForElement(purgeTarget, cid);
+        }
         if (resolvedStart < active.startAt && isValidLiveStart(resolvedStart)) {
           active.startAt = resolvedStart;
           runningByConv.set(cKey, resolvedStart);
@@ -1202,10 +1206,20 @@ export default definePlugin({
 
       const target = ev?.responseEl ?? active?.targetEl ?? gemini.qa(gemini.SEL.modelResponse).pop() ?? null;
       const snap = target ? readIslandElementTurnSnapshot(target) : null;
-      // Premature-completion guard: if the same turn is NOT explicitly settled and Gemini is still generating, keep ticking
-      if (!ev?.error && !ev?.interrupted && !ev?.clampedStall && !snap?.isTerminal && gemini.isGenerating()) {
+      // Premature-completion guard: if the same turn is actively streaming/handed-off (e.g. `Running script` / `Webcodex`)
+      // or NOT explicitly settled while Gemini is still generating, keep ticking
+      if (
+        !ev?.error &&
+        !ev?.interrupted &&
+        !ev?.clampedStall &&
+        (snap?.isActivelyStreaming || (!snap?.isTerminal && gemini.isGenerating()))
+      ) {
         if (!active) {
-          startTimer({ startedAt: ev?.startedAt, conversationId: ev?.conversationId });
+          startTimer({
+            startedAt: ev?.startedAt ?? snap?.timestampMs,
+            targetEl: target,
+            conversationId: ev?.conversationId,
+          });
         }
         return;
       }
@@ -1261,6 +1275,9 @@ export default definePlugin({
         generatingStopDebounce = undefined;
         if (!active || gemini.isGenerating()) return;
         const responses = gemini.qa(gemini.SEL.modelResponse);
+        const tailSnap =
+          responses.length > 0 ? readIslandElementTurnSnapshot(responses[responses.length - 1]) : null;
+        if (tailSnap?.isActivelyStreaming) return;
         if (
           hasActiveThinkingOrToolCall(
             document,
@@ -1416,13 +1433,18 @@ export default definePlugin({
     };
 
     const onResponseMount = (el: HTMLElement) => {
+      const hostResp =
+        (gemini.SEL?.modelResponse ? el.closest?.<HTMLElement>(gemini.SEL.modelResponse) : null) ?? el;
       if (active) {
         active.lastRehomeAt = 0;
         tick();
       } else {
-        const snap = readIslandElementTurnSnapshot(el);
+        const snap = readIslandElementTurnSnapshot(hostResp);
         if (snap?.isActivelyStreaming || gemini.isGenerating()) {
-          startTimer();
+          startTimer({
+            startedAt: snap?.isActivelyStreaming ? snap.timestampMs : undefined,
+            targetEl: hostResp !== el || hostResp.matches?.(gemini.SEL.modelResponse) ? hostResp : undefined,
+          });
         }
       }
       restoreCompletedBadges();
@@ -1463,7 +1485,14 @@ export default definePlugin({
     if (gemini.isGenerating()) {
       startTimer();
     } else {
-      restoreCompletedBadges();
+      const bootResponses = gemini.qa(gemini.SEL.modelResponse);
+      const bootTail = bootResponses[bootResponses.length - 1] ?? null;
+      const bootSnap = bootTail ? readIslandElementTurnSnapshot(bootTail) : null;
+      if (bootTail && bootSnap?.isActivelyStreaming) {
+        startTimer({ startedAt: bootSnap.timestampMs, targetEl: bootTail });
+      } else {
+        restoreCompletedBadges();
+      }
     }
 
     ctx.cleanup(() => {

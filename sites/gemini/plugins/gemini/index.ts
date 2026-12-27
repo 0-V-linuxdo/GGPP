@@ -53,7 +53,7 @@ export const SEL = {
   sparkChat: "chat-spark-toggle gem-segmented-button[data-value='0']",
   modelText: ":is(message-content .markdown-main-panel, message-content .markdown, [data-model-response-turn-id])",
   messageContent: ":is(message-content, [data-model-response-turn-id])",
-  thoughts: ":is(thinking-overlay, model-thoughts, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='chat-thought-card'], [data-test-id='chat-thought-card'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'])",
+  thoughts: ":is(thinking-overlay, model-thoughts, [data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking'], [data-testid='chat-thought-card'], [data-test-id='chat-thought-card'], [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='subagents-status-row'], [data-test-id='subagents-status-row'])",
   responseActions: ":is(message-actions, [data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'])",
   composer: ":is(input-container, [data-chat-composer-dock])",
   inputArea: ":is(input-area-v2 .input-area, input-area-v2, [data-chat-composer-dock] form)",
@@ -2761,9 +2761,11 @@ export default definePlugin({
         hasPromptContent: hasUserPromptContent,
       });
       const tailTurnStatus = (curTailResp?.getAttribute?.("data-turn-status") ?? "").trim().toLowerCase();
+      const tailSnap = curTailResp ? readIslandElementTurnSnapshot(curTailResp) : null;
       const tailFt = curTailResp ? readIslandTurnFiberActivity(curTailResp) : null;
       const tailRespFinalized =
         !!curTailResp &&
+        !tailSnap?.isActivelyStreaming &&
         (tailTurnStatus === "settled" ||
           tailTurnStatus === "failed" ||
           tailTurnStatus === "cancelled" ||
@@ -3331,6 +3333,15 @@ export default definePlugin({
             }
           }
         }
+        if (
+          preservedStart === undefined &&
+          (sentAt <= 0 || nowGuard - sentAt > 10_000) &&
+          tailSnapForStart?.isActivelyStreaming &&
+          typeof tailSnapForStart.timestampMs === "number" &&
+          !isStaleAgainstSendOrTurn(tailSnapForStart.timestampMs)
+        ) {
+          preservedStart = tailSnapForStart.timestampMs;
+        }
         const resumed = preservedStart !== undefined;
         const nowStart = Date.now();
         generatingSince = preservedStart ?? nowStart;
@@ -3385,8 +3396,10 @@ export default definePlugin({
         rowHasNativeSpinner: armedRowSpinner,
         completedSeenAt: subagentCompletedSeenAt || undefined,
       });
+      const armedSnap = armedLast ? readIslandElementTurnSnapshot(armedLast) : null;
       const armedAlreadyFinalized =
         !!armedLast &&
+        !armedSnap?.isActivelyStreaming &&
         (responseHasFinalChrome(armedLast, SEL.responseActions, SEL.error, SEL.conversationTurn) ||
           armedLast.getAttribute?.("data-turn-status") === "settled") &&
         (!sawSubagentsInTurn || armedLast !== subagentLaunchResp) &&

@@ -69,6 +69,8 @@ export interface IslandElementTurnSnapshot {
   relayWallDurationMs?: number;
   /** True when the turn ran multi-step client/MCP actuation, Oxygen, Remy, Deep Research, or subagents where `toolsDebugOutput.e2eMs` only reflects the final continuation RPC. */
   isMultiStepActuationTurn?: boolean;
+  /** True when Neon Island set `clientGenerationState === "HANDED_OFF"` (`finalResponse !== true`) during client MCP tool execution even though `Xn("HANDED_OFF")` writes `data-turn-status="settled"`. */
+  isHandedOff?: boolean;
   refetchTurn?: (onDone?: () => void, opts?: { preserveOnNull?: boolean }) => void;
   /** Normalized DOM + Fiber lifecycle status for this specific turn. */
   turnStatus: NormalizedTurnStatus | null;
@@ -247,7 +249,7 @@ function isTurnRecordObject(v: any): boolean {
     v &&
       typeof v === "object" &&
       !Array.isArray(v) &&
-      ("parentTurnIdentifiers" in v || "requestTimestampMicros" in v) &&
+      ("parentTurnIdentifiers" in v || "requestTimestampMicros" in v || "clientGenerationState" in v) &&
       ("response" in v || "currentTurnIdentifiers" in v || "timestamp" in v),
   );
 }
@@ -493,8 +495,72 @@ export function readIslandElementTurnSnapshot(
 
   const isFailed = xo?.isFailed === true || domStatus === "failed";
   const isStopped = xo?.isStopped === true || domStatus === "stopped";
-  const isSettled =
-    typeof xo?.isSettled === "boolean"
+
+  // In Neon Island (`shared-c5e8d09b-MJoFauVY.js`), `Xn("HANDED_OFF", false)` maps `HANDED_OFF`
+  // (active client MCP tool execution such as `Running script` / `Webcodex` / `Ego(lite) MCP`) to
+  // `"settled"` (`data-turn-status="settled"`, `Xo.isSettled = true`) while `finalResponse` is still
+  // `false` and `SparkThinkingSteps` keeps rendering `Thinking it through...` + thinking dots!
+  const clientGenState =
+    typeof turnPropObj?.clientGenerationState === "string"
+      ? turnPropObj.clientGenerationState.trim().toUpperCase()
+      : typeof relayRec?.clientGenerationState === "string"
+        ? relayRec.clientGenerationState.trim().toUpperCase()
+        : undefined;
+  const isExplicitlyFinalResponse =
+    respObj?.finalResponse === true ||
+    respObj?.responseAborted === true ||
+    respObj?.responseFailed === true ||
+    clientGenState === "COMPLETED" ||
+    clientGenState === "FINISHED" ||
+    clientGenState === "DONE";
+  const isHandedOff =
+    !isFailed &&
+    !isStopped &&
+    !isExplicitlyFinalResponse &&
+    (clientGenState === "HANDED_OFF" ||
+      clientGenState === "CONNECTING" ||
+      clientGenState === "STREAMING" ||
+      clientGenState === "WATCHING");
+
+  const hasLiveProcessingDom =
+    !isFailed &&
+    !isStopped &&
+    !isExplicitlyFinalResponse &&
+    (() => {
+      try {
+        if (typeof el.querySelector !== "function") return false;
+        if (
+          el.querySelector(
+            "[data-testid='chat-response-action-bar'], [data-test-id='chat-response-action-bar'], message-actions",
+          )
+        ) {
+          return false;
+        }
+        const FINISHED_RE = /^(?:finished\s+thinking|thought\s+for\b|已完成思考|完成思考|思考完成|思考了\b)/i;
+        if (
+          el.querySelector(
+            "[data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer']",
+          )
+        ) {
+          const hdr = el.querySelector(
+            "[data-testid='spark-thinking-steps-header'], [data-test-id='spark-thinking-steps-header'], [data-testid='structured-thinking-card-toggle'], [data-test-id='structured-thinking-card-toggle'], [data-testid='chat-turn-thinking'], [data-test-id='chat-turn-thinking']",
+          );
+          const txt = (hdr?.textContent ?? "").replace(/\s+/g, " ").trim();
+          if (!txt || !FINISHED_RE.test(txt)) return true;
+        }
+      } catch {
+        /* ignore minimal mock DOMs */
+      }
+      return false;
+    })();
+
+  const isNotExpiredLiveTurn =
+    timestampMs === undefined || Date.now() - timestampMs <= MAX_VALID_DURATION_MS;
+  const activeHandoffOrProcessing = (isHandedOff || hasLiveProcessingDom) && isNotExpiredLiveTurn;
+
+  const isSettled = activeHandoffOrProcessing
+    ? false
+    : typeof xo?.isSettled === "boolean"
       ? xo.isSettled
       : domStatus === "settled"
         ? true
@@ -502,10 +568,12 @@ export function readIslandElementTurnSnapshot(
           ? false
           : undefined;
 
-  let turnStatus: NormalizedTurnStatus | null = domStatus;
+  let turnStatus: NormalizedTurnStatus | null =
+    activeHandoffOrProcessing && domStatus === "settled" ? "streaming" : domStatus;
   if (!turnStatus) {
     if (isStopped) turnStatus = "stopped";
     else if (isFailed) turnStatus = "failed";
+    else if (activeHandoffOrProcessing) turnStatus = "streaming";
     else if (isSettled === true) turnStatus = "settled";
     else if (isSettled === false) turnStatus = "streaming";
   }
@@ -525,18 +593,21 @@ export function readIslandElementTurnSnapshot(
     isFailed ||
     isStopped;
 
-  const isHistoricalColdLoad = Boolean(
-    isColdLoadedTurn === true ||
-      isPersistedTurn === true ||
-      (hasStreamedInMount === false && isTerminal),
-  );
+  const isHistoricalColdLoad =
+    isTerminal &&
+    Boolean(
+      isColdLoadedTurn === true ||
+        isPersistedTurn === true ||
+        hasStreamedInMount === false,
+    );
 
   const isActivelyStreaming =
     !isTerminal &&
     Boolean(
-      turnStatus === "pending" ||
+      activeHandoffOrProcessing ||
+        turnStatus === "pending" ||
         turnStatus === "streaming" ||
-        (xo && xo.isSettled === false && !isHistoricalColdLoad),
+        (xo && xo.isSettled === false && isNotExpiredLiveTurn),
     );
 
   return {
@@ -581,6 +652,7 @@ export function readIslandElementTurnSnapshot(
     responseTimestampMs,
     relayWallDurationMs,
     isMultiStepActuationTurn,
+    isHandedOff,
     refetchTurn: typeof xo?.refetchTurn === "function" ? xo.refetchTurn : undefined,
     turnStatus,
     isActivelyStreaming,

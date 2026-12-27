@@ -2916,6 +2916,8 @@ function makeEl(tag, attrs = {}) {
       if (sel.includes("data-model-response-turn-id") && this._attrs.has("data-model-response-turn-id")) return true;
       if (sel.includes("spark-thinking-steps-header") && this._attrs.get("data-testid") === "spark-thinking-steps-header") return true;
       if (sel.includes("structured-thinking-card-toggle") && this._attrs.get("data-testid") === "structured-thinking-card-toggle") return true;
+      if (sel.includes("thinking-dots-animation") && this._attrs.get("data-testid") === "thinking-dots-animation") return true;
+      if (sel.includes("chat-response-action-bar") && this._attrs.get("data-testid") === "chat-response-action-bar") return true;
       return false;
     },
     closest(sel) {
@@ -3087,6 +3089,59 @@ liveResp.insertBefore(settledRow, liveBody);
 flushSaves(); // triggers 140ms post-finalize restoreCompletedBadges()!
 const reattachedAfterReactRemount = settledBtn.nextElementSibling?.textContent ?? null;
 
+// 4) HANDED_OFF client MCP turn (22:12 -> 22:17 = 5m 12s, data-turn-status="settled", xo.isSettled=true, finalResponse=false):
+// Mounting nested spark-thinking-steps-header starts a live running pill from 22:12 and survives premature stop events until finalResponse=true!
+const handoffStart = t0 + 100_000;
+now = handoffStart + 312_000; // +5m 12s
+generating = false;
+const handoffResp = makeEl("section", { "data-test-id": "model-response", id: "r_2212_webcodex_handoff", "data-turn-status": "settled" });
+const handoffRow = makeEl("div", {});
+const handoffBtn = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: "Thinking it through..." });
+const handoffDots = makeEl("span", { "data-testid": "thinking-dots-animation" });
+handoffBtn.append(handoffDots);
+handoffRow.append(handoffBtn);
+handoffResp.append(handoffRow);
+const handoffTurnRec = {
+  id: "r_2212_webcodex_handoff",
+  timestamp: new Date(handoffStart).toISOString(),
+  clientGenerationState: "HANDED_OFF",
+  response: { finalResponse: false, responseAborted: false, responseFailed: false },
+};
+const handoffXo = {
+  turnId: "r_2212_webcodex_handoff",
+  timestampMs: handoffStart,
+  isSettled: true,
+  isColdLoadedTurn: true,
+  hasStreamedInMount: false,
+};
+handoffResp.__reactFiber$neon = {
+  memoizedProps: {},
+  return: { memoizedProps: { value: handoffXo }, updateQueue: { memoCache: { data: [[handoffTurnRec, handoffXo]] } }, return: null },
+};
+responses.push(handoffResp);
+for (const w of watchCallbacks) if (w.sel.includes("spark-thinking-steps-header")) w.cb(handoffBtn);
+const handoffPill1 = handoffBtn.nextElementSibling;
+const handoffRunningState = handoffPill1?.dataset?.state ?? null;
+const handoffRunningText = handoffPill1?.textContent ?? null;
+
+// Premature gemini:generating(false) + gemini:response-end while still HANDED_OFF must NOT stop the live pill!
+listeners.get("gemini:generating")(false);
+listeners.get("gemini:response-end")({ conversationId: convId, responseEl: handoffResp, responseId: "r_2212_webcodex_handoff", startedAt: handoffStart, duration: 312_000 });
+flushSaves();
+const handoffStillRunning = handoffResp.querySelector(".ggpp-response-timer")?.dataset?.state ?? null;
+
+// Now tool loop finishes at +13m 0s (finalResponse = true, settled toggle + action bar):
+now = handoffStart + 780_000;
+handoffTurnRec.clientGenerationState = "COMPLETED";
+handoffTurnRec.response.finalResponse = true;
+handoffDots.remove();
+handoffBtn.textContent = "Finished thinking";
+handoffResp.append(makeEl("div", { "data-testid": "chat-response-action-bar" }));
+listeners.get("gemini:response-end")({ conversationId: convId, responseEl: handoffResp, responseId: "r_2212_webcodex_handoff", startedAt: handoffStart, duration: 780_000 });
+const handoffFinalPill = handoffResp.querySelector(".ggpp-response-timer");
+const handoffDoneState = handoffFinalPill?.dataset?.state ?? null;
+const handoffDoneText = handoffFinalPill?.textContent ?? null;
+
 console.log(JSON.stringify({
   hasFastSlot1: Boolean(fastSlot1),
   fastBadge1,
@@ -3096,6 +3151,11 @@ console.log(JSON.stringify({
   upgradedSlotRemoved,
   upgradedNextToHeader,
   reattachedAfterReactRemount,
+  handoffRunningState,
+  handoffRunningText,
+  handoffStillRunning,
+  handoffDoneState,
+  handoffDoneText,
 }));
 `;
     const proc = Bun.spawnSync({
@@ -3117,5 +3177,10 @@ console.log(JSON.stringify({
     expect(out.upgradedSlotRemoved).toBe(true);
     expect(out.upgradedNextToHeader).toBe(true);
     expect(out.reattachedAfterReactRemount).toBe("5.2s");
+    expect(out.handoffRunningState).toBe("running");
+    expect(out.handoffRunningText).toBe("5m 12s");
+    expect(out.handoffStillRunning).toBe("running");
+    expect(out.handoffDoneState).toBe("done");
+    expect(out.handoffDoneText).toBe("13m 0s");
   });
 });

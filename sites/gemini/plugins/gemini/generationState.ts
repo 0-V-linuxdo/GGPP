@@ -365,11 +365,12 @@ export function hasActiveThinkingOrToolCall(
     return false;
   }
 
+  const snap = readIslandElementTurnSnapshot(lastResp);
   const fiberTurn = readIslandTurnFiberActivity(lastResp);
-  if (fiberTurn && (fiberTurn.isFailed || fiberTurn.isStopped)) {
+  if ((fiberTurn && (fiberTurn.isFailed || fiberTurn.isStopped)) || snap?.isFailed || snap?.isStopped) {
     return false;
   }
-  if (turnStatus === "pending" || turnStatus === "streaming") {
+  if (turnStatus === "pending" || turnStatus === "streaming" || snap?.isActivelyStreaming) {
     return true;
   }
 
@@ -401,7 +402,7 @@ export function hasActiveThinkingOrToolCall(
       : null) ?? lastResp;
 
   try {
-    if (turnStatus !== "settled" && fiberTurn?.isSettled !== true) {
+    if (!isStaleColdTurn) {
       for (const liveNode of turnScope.querySelectorAll(
         "[data-testid='optimistic-steering-thinking'], [data-test-id='optimistic-steering-thinking'], [data-testid='steering-waiting-status'], [data-test-id='steering-waiting-status'], [data-testid='vega-typing-bubble'], [data-test-id='vega-typing-bubble'], [data-testid='spark-acknowledgement-row'], [data-test-id='spark-acknowledgement-row'], [data-testid='spark-acknowledgement'], [data-test-id='spark-acknowledgement'], [data-testid='subagents-status-row-thinking-indicator'], [data-test-id='subagents-status-row-thinking-indicator'], [data-testid='thinking-dots-animation'], [data-test-id='thinking-dots-animation'], [data-testid='image-generation-shimmer'], [data-test-id='image-generation-shimmer'], [data-testid='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off']), [data-test-id='spark-thinking-steps'][data-progressive-mode]:not([data-progressive-mode='false']):not([data-progressive-mode='off'])",
       )) {
