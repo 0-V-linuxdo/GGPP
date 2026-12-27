@@ -894,6 +894,9 @@ export default definePlugin({
       // Never disturb an active user draft or staged image/file attachment; only probe when composer is completely empty.
       if (beforeText.length > 0 || composerHasStagedAttachments(gemini?.composer?.() ?? editor)) return immediate.length;
 
+      const wasEditorFocused = Boolean(
+        document.activeElement && (document.activeElement === editor || editor.contains(document.activeElement)),
+      );
       const endSilent = gemini?.beginSilentComposer?.("probe");
       try {
         insertMentionProbe(editor, gemini);
@@ -912,7 +915,15 @@ export default definePlugin({
             clearMentionProbe(editor, gemini);
           }
         }
-        gemini?.blurComposer?.();
+        if (wasEditorFocused) {
+          try {
+            editor.focus({ preventScroll: true });
+          } catch {
+            editor.focus?.();
+          }
+        } else {
+          editor.blur?.();
+        }
         return after.length;
       } catch {
         return immediate.length;

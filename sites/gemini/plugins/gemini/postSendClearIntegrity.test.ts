@@ -898,4 +898,68 @@ describe("v0.2.205 post-send composer clear integrity & cross-plugin draft prote
     expect(ge.has("c_9999888877776666")).toBe(false);
     expect(draftsCache.has("c_9999888877776666")).toBe(false);
   });
+
+  test("v0.2.262: preserves native composer focus & caret post-send while keeping draft purge, pill collapse, and InputHistory fencing intact", () => {
+    const gemSrc = readFileSync(resolve(PLUGINS_DIR, "gemini/index.ts"), "utf8");
+    expect(gemSrc).not.toContain("caret-color: transparent !important;");
+    expect(gemSrc).not.toContain("t.blur?.();\n        performComposerBlur(false);");
+    expect(gemSrc).not.toContain("ed.blur?.();");
+
+    let activeEl: any = null;
+    let collapseCalls = 0;
+    let focusCalls = 0;
+    const doc: any = {
+      get activeElement() {
+        return activeEl;
+      },
+      documentElement: { dataset: {} },
+    };
+    const ed: any = {
+      ownerDocument: doc,
+      textContent: "",
+      childNodes: [],
+      contains: (n: any) => n === ed,
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      closest: () => null,
+      focus: () => {
+        focusCalls++;
+        activeEl = ed;
+      },
+      __reactFiber$neon: {
+        memoizedProps: {
+          ref: {
+            current: {
+              clearDraftText: () => {},
+              collapsePill: () => {
+                collapseCalls++;
+                // Simulate Neon Island's internal `$k(rn.current)` blurring activeElement on pill collapse
+                if (activeEl === ed) activeEl = null;
+              },
+            },
+          },
+        },
+        return: null,
+      },
+    };
+
+    // 1. When editor WAS focused, collapseIslandComposerPill & syncEmptyComposerPostSend collapse the pill AND immediately restore focus
+    activeEl = ed;
+    collapseIslandComposerPill(ed as HTMLElement);
+    expect(collapseCalls).toBe(1);
+    expect(activeEl).toBe(ed);
+    expect(focusCalls).toBe(1);
+
+    syncEmptyComposerPostSend(ed as HTMLElement, "c_1234567890abcdef");
+    expect(collapseCalls).toBe(2);
+    expect(activeEl).toBe(ed);
+    expect(focusCalls).toBe(2);
+
+    // 2. When editor was NOT focused, neither function steals focus
+    activeEl = null;
+    collapseIslandComposerPill(ed as HTMLElement);
+    expect(collapseCalls).toBe(3);
+    expect(activeEl).toBeNull();
+    expect(focusCalls).toBe(2);
+  });
 });

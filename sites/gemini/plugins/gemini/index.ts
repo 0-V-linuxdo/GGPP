@@ -944,15 +944,39 @@ export function purgePersistedGeminiChatDraft(
   }
 }
 
+function invokeCollapsePillPreservingFocus(
+  ed: HTMLElement,
+  refs: ReturnType<typeof findIslandComposerControllerRefs>,
+): void {
+  const doc = ed.ownerDocument ?? (typeof document !== "undefined" ? document : null);
+  const activeBefore = (doc?.activeElement as HTMLElement | null) ?? null;
+  const wasFocused = Boolean(activeBefore && (activeBefore === ed || ed.contains?.(activeBefore)));
+  try {
+    refs.collapsePill?.();
+  } catch {
+    /* ignore */
+  }
+  if (wasFocused) {
+    const activeAfter = (doc?.activeElement as HTMLElement | null) ?? null;
+    if (!activeAfter || (activeAfter !== ed && !ed.contains?.(activeAfter))) {
+      try {
+        ed.focus?.({ preventScroll: true });
+      } catch {
+        try {
+          ed.focus?.();
+        } catch {
+          /* ignore */
+        }
+      }
+    }
+  }
+}
+
 export function collapseIslandComposerPill(ed: HTMLElement | null): void {
   if (!ed || hasComposerEditorContent(ed)) return;
   const dock = ed.closest?.<HTMLElement>("[data-chat-composer-dock], form") ?? ed;
   if (composerHasStagedAttachments(dock) || composerHasQuoteBanner(dock)) return;
-  try {
-    findIslandComposerControllerRefs(ed).collapsePill?.();
-  } catch {
-    /* ignore */
-  }
+  invokeCollapsePillPreservingFocus(ed, findIslandComposerControllerRefs(ed));
 }
 
 /**
@@ -973,11 +997,7 @@ export function syncEmptyComposerPostSend(ed: HTMLElement | null, convId?: strin
     } catch {
       /* ignore */
     }
-    try {
-      refs.collapsePill?.();
-    } catch {
-      /* ignore */
-    }
+    invokeCollapsePillPreservingFocus(ed, refs);
   }
   purgePersistedGeminiChatDraft(ed, convId, { clearAttachments: !hasAttach });
 }
@@ -1788,11 +1808,7 @@ export function setEditorElementText(
           purgePersistedGeminiChatDraft(ed);
         }
         if (allowNative) {
-          try {
-            refs.collapsePill?.();
-          } catch {
-            /* ignore */
-          }
+          invokeCollapsePillPreservingFocus(ed, refs);
         }
       };
       // Prefer Neon Island's own imperative `clearDraftText()` first on full post-send/idle clears
@@ -2149,11 +2165,6 @@ html[data-ggpp-silent-composer] [data-ggpp-silent-shell="1"] *,
 [data-ggpp-silent-notrans="1"] * {
   transition: none !important;
   animation: none !important;
-}
-html[data-ggpp-post-send-blur="1"] [data-lexical-editor="true"],
-html[data-ggpp-post-send-blur="1"] [data-test-id="prompt-input"],
-html[data-ggpp-post-send-blur="1"] .ql-editor {
-  caret-color: transparent !important;
 }
 `;
 
@@ -4153,36 +4164,41 @@ export default definePlugin({
       const c = parseRoute().conversationId;
       return (!t || t === "new" || t === "__new_chat__") ? c === null : Boolean(c && sameConversationId(c, t));
     };
+    const hasOpenModalDialog = (): boolean => {
+      try {
+        return Boolean(
+          document.querySelector?.('[aria-modal="true"], dialog[open], #ggpp-layer [role="dialog"]'),
+        );
+      } catch {
+        return false;
+      }
+    };
     const performComposerBlur = (allowWhileEditorNonEmpty = false, targetConvId?: string | null) => {
       if (isRewritingBeforeSend() || !isRouteMatchingTarget(targetConvId)) return;
       const ed = editor();
-      if (ed && !allowWhileEditorNonEmpty && hasComposerEditorContent(ed)) return;
-      const comp = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
-      const active = document.activeElement as HTMLElement | null;
-      if (active && comp?.contains(active) && !active.closest("#ggpp-layer")) {
-        const isEditorActive = !!ed && (active === ed || ed.contains(active));
-        if (!isEditorActive) {
-          active.blur?.();
-        }
-      }
       if (!ed) return;
-      try {
-        const sel = window.getSelection?.();
-        if (
-          sel &&
-          sel.rangeCount > 0 &&
-          (ed.contains(sel.anchorNode) || ed.contains(sel.focusNode))
-        ) {
-          sel.removeAllRanges();
+      if (!allowWhileEditorNonEmpty && hasComposerEditorContent(ed)) return;
+      const comp = ed.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
+      const curActive = (document.activeElement as HTMLElement | null) ?? null;
+      const alreadyInEditor = Boolean(curActive && (curActive === ed || ed.contains(curActive)));
+      if (!alreadyInEditor && !postSendUserReengaged && !hasOpenModalDialog()) {
+        const canRestoreToEditor =
+          !curActive ||
+          curActive === document.body ||
+          curActive === document.documentElement ||
+          Boolean(comp?.contains(curActive) && !curActive.closest("#ggpp-layer"));
+        if (canRestoreToEditor) {
+          try {
+            ed.focus({ preventScroll: true });
+          } catch {
+            try {
+              ed.focus();
+            } catch {
+              /* ignore */
+            }
+          }
         }
-      } catch {
-        /* ignore in minimal test DOM */
       }
-      const curActive = document.activeElement as HTMLElement | null;
-      if (curActive && (curActive === ed || ed.contains(curActive) || (comp?.contains(curActive) && !curActive.closest("#ggpp-layer")))) {
-        curActive.blur?.();
-      }
-      ed.blur?.();
       if (!allowWhileEditorNonEmpty && !hasComposerEditorContent(ed)) {
         syncEmptyComposerPostSend(ed, targetConvId);
       }
@@ -4365,37 +4381,15 @@ export default definePlugin({
     };
 
     document.addEventListener(
-      "focusin",
-      (e) => {
-        if (
-          document.documentElement?.dataset?.ggppPostSendBlur !== "1" ||
-          postSendUserReengaged ||
-          isRewritingBeforeSend()
-        ) {
-          return;
-        }
-        const t = eventElement(e.target) as HTMLElement | null;
-        if (!t || t.closest?.("#ggpp-layer")) return;
-        const ed = editor();
-        const comp = ed?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
-        if (!comp?.contains(t)) return;
-        if (ed && hasComposerEditorContent(ed)) return;
-        t.blur?.();
-        performComposerBlur(false);
-      },
-      { capture: true, signal: ctx.signal },
-    );
-
-    document.addEventListener(
       "pointerdown",
       (e) => {
         if (!e.isTrusted || (postSendBlurTimers.size === 0 && postSendAwaitClearTimers.size === 0)) return;
         const t = eventElement(e.target);
         const sendCand = t?.closest?.<HTMLElement>(SEL.sendButton);
         if (!t || (sendCand && isMainComposerSendButton(sendCand))) return;
+        postSendUserReengaged = true;
         const comp = editor()?.closest<HTMLElement>(SEL.composer) ?? q(SEL.composer);
         if (comp?.contains(t)) {
-          postSendUserReengaged = true;
           clearPostSendBlurTimers();
         }
       },

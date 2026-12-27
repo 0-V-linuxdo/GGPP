@@ -937,7 +937,7 @@ export default definePlugin({
           }
           updateForInput(prevInput, true);
         } else {
-          gemini.blurComposer?.();
+          gemini.editor()?.blur?.();
         }
         endSilent?.();
       }
