@@ -1915,4 +1915,285 @@ console.log(JSON.stringify({
     expect(out.activeMarkTurnAfterReplyEndHidden).toBe("done");
     expect(out.activeResolvedTurnAfterReplyEndHidden).toBe("done");
   });
+
+  test("v0.2.267: hides duplicate done blue dot on pinned Gemini Task button rows when Neon Island BadgeIndicator mounts with Firefox Gecko logical borderTopLeftRadius", () => {
+    const target = resolve(HERE, "./index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.CHAT_LIST_STATUS_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin: (p) => p }));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({ I: new Proxy({}, { get: (_, n) => String(n) }) }));
+
+globalThis.requestAnimationFrame = (fn) => { fn(0); return 1; };
+globalThis.setTimeout = () => 1;
+globalThis.clearTimeout = () => {};
+
+let unreadCount = "0";
+const relayEnv = {
+  getStore: () => ({
+    getSource: () => ({
+      get: (id) => {
+        if (String(id).includes("cccc333344445555")) {
+          return {
+            conversationState: "CLIENT_CONVERSATION_STATE_IDLE",
+            clientIsPending: false,
+            pinned: true,
+            unreadMetadata: { unreadTurnCount: unreadCount },
+          };
+        }
+        return null;
+      },
+    }),
+  }),
+};
+
+function makeEl(tag, cls = "", text = "") {
+  const attrs = new Map();
+  const el = {
+    tagName: tag.toUpperCase(),
+    className: cls,
+    dataset: {},
+    style: {},
+    textContent: text,
+    isConnected: true,
+    parentElement: null,
+    children: [],
+    _rect: { left: 0, top: 0, right: 260, bottom: 36, width: 260, height: 36 },
+    _computed: {
+      display: "inline-flex",
+      visibility: "visible",
+      opacity: "1",
+      borderRadius: "",
+      borderTopLeftRadius: "",
+      backgroundColor: "transparent",
+      animationName: "none",
+    },
+    get childElementCount() { return this.children.length; },
+    get firstChild() { return this.children[0] ?? null; },
+    get nextElementSibling() {
+      if (!this.parentElement) return null;
+      const i = this.parentElement.children.indexOf(this);
+      return this.parentElement.children[i + 1] ?? null;
+    },
+    classList: {
+      contains(c) { return String(el.className).split(/\\s+/).includes(c); },
+      add(c) { if (!this.contains(c)) el.className = (el.className + " " + c).trim(); },
+      remove(c) { el.className = String(el.className).split(/\\s+/).filter((x) => x !== c).join(" "); },
+    },
+    setAttribute(k, v) {
+      attrs.set(k, String(v));
+      if (k === "class") this.className = String(v);
+    },
+    getAttribute(k) {
+      if (k === "class") return this.className || null;
+      return attrs.get(k) ?? null;
+    },
+    hasAttribute(k) { return attrs.has(k); },
+    removeAttribute(k) { attrs.delete(k); },
+    getBoundingClientRect() { return this._rect; },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (typeof n === "string") continue;
+        n.remove?.();
+        n.parentElement = this;
+        n.isConnected = this.isConnected;
+        this.children.push(n);
+      }
+    },
+    insertBefore(n, ref) {
+      n.remove?.();
+      n.parentElement = this;
+      n.isConnected = this.isConnected;
+      const i = ref ? this.children.indexOf(ref) : -1;
+      if (i >= 0) this.children.splice(i, 0, n);
+      else this.children.push(n);
+      return n;
+    },
+    before(n) {
+      if (!this.parentElement) return;
+      this.parentElement.insertBefore(n, this);
+    },
+    replaceChildren(...nodes) {
+      for (const c of [...this.children]) c.remove?.();
+      this.append(...nodes);
+    },
+    remove() {
+      if (!this.parentElement) return;
+      const i = this.parentElement.children.indexOf(this);
+      if (i >= 0) this.parentElement.children.splice(i, 1);
+      this.parentElement = null;
+      this.isConnected = false;
+    },
+    matches(sel) {
+      return String(sel).split(",").map((s) => s.trim()).some((p) => {
+        if (!p) return false;
+        if (p === ".ggpp-cls") return this.classList.contains("ggpp-cls");
+        if (p === ".ggpp-cls-icon") return this.classList.contains("ggpp-cls-icon");
+        if (p === ".ggpp-cls-menu-btn") return this.classList.contains("ggpp-cls-menu-btn");
+        if (p === "[data-test-id='conversation']" || p === "[data-testid='conversation']") return this.getAttribute("data-test-id") === "conversation";
+        if (p === "[data-test-id='conversation-title']" || p === "[data-testid='conversation-title']") return this.getAttribute("data-test-id") === "conversation-title";
+        if (p.startsWith("span:not(")) return this.tagName === "SPAN" && this.getAttribute("data-test-id") !== "conversation-title" && !this.classList.contains("ggpp-cls") && !this.classList.contains("ggpp-cls-icon");
+        if (p.startsWith("div:not(")) return this.tagName === "DIV" && this.getAttribute("data-test-id") !== "conversation-title";
+        if (p === "span") return this.tagName === "SPAN";
+        if (p === "svg") return this.tagName === "SVG";
+        if (p === "button") return this.tagName === "BUTTON";
+        if (p === "[aria-label]") return this.hasAttribute("aria-label");
+        if (p.includes("Pinned chat") || p.includes("置顶")) return /Pinned|置顶/i.test(this.getAttribute("aria-label") || "");
+        return false;
+      });
+    },
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches?.(sel)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (node) => {
+        for (const c of node.children ?? []) {
+          if (c.matches?.(sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+  };
+  return el;
+}
+
+globalThis.getComputedStyle = (el) => el._computed ?? {
+  display: "inline-flex",
+  visibility: "visible",
+  opacity: "1",
+  borderRadius: "",
+  borderTopLeftRadius: "",
+  backgroundColor: "transparent",
+  animationName: "none",
+};
+
+// Build Gemini Task pinned button row ("💼 工作进度", as="button", no <a> link, aria-label="Pinned chat: 💼 工作进度")
+const taskRow = makeEl("div", "xxbjj12");
+taskRow.setAttribute("data-test-id", "conversation");
+taskRow.setAttribute("aria-label", "Pinned chat: 💼 工作进度");
+const btn = makeEl("button");
+const title = makeEl("span", "", "💼 工作进度");
+title.setAttribute("data-test-id", "conversation-title");
+btn.append(title);
+
+const trailingHost = makeEl("div", "xxx7yvo xbffwuu");
+trailingHost._rect = { left: 196, top: 6, right: 256, bottom: 30, width: 60, height: 24 };
+const rightPinSlot = makeEl("div", "xvy4d1p xd697ya");
+rightPinSlot._rect = { left: 232, top: 6, right: 256, bottom: 30, width: 24, height: 24 };
+const pinSvg = makeEl("svg");
+pinSvg.setAttribute("aria-label", "Pinned");
+pinSvg._rect = { left: 236, top: 10, right: 252, bottom: 26, width: 16, height: 16 };
+rightPinSlot.append(pinSvg);
+trailingHost.append(rightPinSlot);
+
+const srSpan = makeEl("span", "", "Pinned chat");
+srSpan.setAttribute("hidden", "");
+srSpan.setAttribute("id", ":r1a:");
+
+taskRow.append(btn, trailingHost, srSpan);
+taskRow.wrappedJSObject = {
+  __reactFiber$ff135: {
+    memoizedProps: {},
+    return: {
+      memoizedProps: {
+        conversationId: "c_cccc333344445555",
+        conversation: { __id: "client:assistant_lamda_ClientConversation:c_cccc333344445555", conversationId: "c_cccc333344445555" },
+        environment: relayEnv,
+      },
+      return: null,
+    },
+  },
+};
+
+globalThis.document = {
+  hidden: false,
+  createElement: (tag) => makeEl(tag),
+  createTextNode: (t) => String(t),
+  addEventListener() {},
+  querySelectorAll: () => [],
+};
+
+const listeners = new Map();
+const gemini = {
+  SEL: { conversationRow: "[data-test-id='conversation']", conversationLink: "a[href*='/app/']", conversationTitle: "[data-test-id='conversation-title']" },
+  route: () => ({ conversationId: "aaaa111122223333" }),
+  isGenerating: () => false,
+  isReplyStreaming: () => false,
+  isAwaitingSubagentSynthesis: () => false,
+  qa: (sel) => (sel.includes("conversation") ? [taskRow] : []),
+  watch: () => () => {},
+};
+
+const mod = await import(pathToFileURL(process.env.CHAT_LIST_STATUS_INDEX).href);
+mod.default.start({
+  settings: { waitMode: "full" },
+  signal: new AbortController().signal,
+  css() {},
+  cleanup() {},
+  setInterval() { return 1; },
+  use: (id) => (id === "gemini" ? gemini : {}),
+  provide() {},
+  emit() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+});
+
+// Frame 1: background task finishes BEFORE Neon Island mounts BadgeIndicator -> GG++ shows single fallback done dot
+listeners.get("gemini:response-elsewhere")({ conversationId: "cccc333344445555", workflowComplete: true });
+const markBeforeNativeBadge = taskRow.querySelector(".ggpp-cls")?.dataset.s ?? null;
+
+// Frame 2: Neon Island mounts BadgeIndicator (<span class="x47corl"><span class="x1yeh98g x14jqsep">)
+// On Firefox Nightly (Gecko), borderRadius shorthand is "" while borderTopLeftRadius is "9999px"!
+unreadCount = "1";
+srSpan.textContent = "Pinned chat, Unread";
+const badgeOuter = makeEl("span", "x47corl");
+badgeOuter._rect = { left: 208, top: 8, right: 228, bottom: 28, width: 20, height: 20 };
+const badgeDot = makeEl("span", "x1yeh98g x14jqsep");
+badgeDot._rect = { left: 214, top: 14, right: 222, bottom: 22, width: 8, height: 8 };
+badgeDot._computed = {
+  display: "block",
+  visibility: "visible",
+  opacity: "1",
+  borderRadius: "",
+  borderTopLeftRadius: "9999px",
+  backgroundColor: "rgb(49, 134, 255)",
+  animationName: "none",
+};
+badgeOuter.append(badgeDot);
+trailingHost.insertBefore(badgeOuter, rightPinSlot);
+
+listeners.get("gemini:generating")(false);
+const markAfterNativeBadge = taskRow.querySelector(".ggpp-cls");
+
+console.log(JSON.stringify({
+  markBeforeNativeBadge,
+  markAfterNativeBadgeRemoved: markAfterNativeBadge === null,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(HERE, "../../../.."),
+      env: { ...process.env, CHAT_LIST_STATUS_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.markBeforeNativeBadge).toBe("done");
+    expect(out.markAfterNativeBadgeRemoved).toBe(true);
+  });
 });

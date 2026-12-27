@@ -1254,4 +1254,175 @@ console.log(JSON.stringify({
       return ((h2 - h1) * 3600 + (m2 - m1) * 60 + (s2 - s1)) * 1000;
     }
   });
+
+  test("v0.2.267: purges future end timestamps (23:25 - Dec 28 00:10 at 23:41) and clamps leaked prior-turn durations to now", () => {
+    const target = resolve(here, "./index.ts");
+    const driver = `
+const t2325 = new Date(2026, 11, 27, 23, 25, 0).getTime();
+const t2341 = new Date(2026, 11, 27, 23, 41, 0).getTime();
+const tFuture0010 = new Date(2026, 11, 28, 0, 10, 0).getTime();
+let now = t2341;
+Date.now = () => now;
+
+const dataStore = new Map([
+  ["stamps", { "conv-future-267:t:r_future_poison": t2325 }],
+  ["endStamps", { "conv-future-267:t:r_future_poison": tFuture0010 }],
+]);
+const listeners = new Map();
+
+function makeEl(tag, attrs = {}) {
+  const attrMap = new Map(Object.entries(attrs).filter(([k]) => k !== "text"));
+  const el = {
+    tagName: tag.toUpperCase(),
+    id: attrs.id || "",
+    className: "",
+    textContent: attrs.text || "",
+    dataset: {},
+    style: {},
+    parentElement: null,
+    isConnected: true,
+    classList: { add() {}, remove() {}, contains() { return false; } },
+    getAttribute: (n) => attrMap.get(n) ?? null,
+    setAttribute: (n, v) => {
+      attrMap.set(n, String(v));
+      if (n.startsWith("data-")) {
+        const camel = n.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        el.dataset[camel] = String(v);
+      }
+    },
+    removeAttribute: (n) => { attrMap.delete(n); },
+    getBoundingClientRect: () => ({ top: 80, left: 40, right: 640, bottom: 160, width: 600, height: 80 }),
+    querySelector: (sel) => {
+      if (sel.includes("chat-response-action-bar")) return { isConnected: true };
+      return null;
+    },
+    querySelectorAll: () => [],
+    closest: () => null,
+  };
+  return el;
+}
+
+function attachFiber(el, id, startMs) {
+  const turnRec = {
+    id,
+    timestamp: new Date(startMs).toISOString(),
+    response: { finalResponse: true },
+  };
+  const xo = { turnId: id, requestId: id, timestampMs: startMs, isSettled: true };
+  el.__reactFiber$neon = {
+    memoizedProps: {},
+    return: { memoizedProps: { value: xo }, updateQueue: { memoCache: { data: [[turnRec, xo]] } }, return: null },
+  };
+}
+
+const u1 = makeEl("user-query", { id: "u_2325", text: "Plan Q1 launch" });
+const m1 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", text: "锁定了一月内完成上线的详细研发实施计划。" });
+attachFiber(m1, "r_future_poison", t2325);
+
+const u2 = makeEl("user-query", { id: "u_live_2325", text: "Follow-up" });
+const m2 = makeEl("section", { "data-test-id": "model-response", "data-turn-status": "settled", text: "Live turn finishing at 23:41" });
+attachFiber(m2, "r_live_clamp", t2325);
+
+const msgList = [
+  { role: "user", el: u1 }, { role: "model", el: m1 },
+  { role: "user", el: u2 }, { role: "model", el: m2 },
+];
+
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  getComputedStyle: () => ({ display: "block", visibility: "visible", paddingLeft: "0px", paddingRight: "0px" }),
+};
+globalThis.document = {
+  hidden: false,
+  documentElement: { clientWidth: 1000 },
+  addEventListener() {},
+  removeEventListener() {},
+  querySelectorAll() { return []; },
+  querySelector() { return null; },
+};
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+
+const { mock } = await import("bun:test");
+const { dirname, resolve } = await import("node:path");
+const here = dirname(process.env.MT_INDEX);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin(d) { return d; } }));
+const mod = await import(process.env.MT_INDEX);
+
+const gemini = {
+  SEL: {
+    userQuery: "user-query",
+    userText: ".query-text",
+    modelText: ".markdown",
+    conversationTurn: ".conversation-container",
+    conversationRow: ".conv-row",
+    conversationLink: "a",
+    modelResponse: "section[data-test-id='model-response']",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+    sendButton: "[data-test-id='send-button']",
+  },
+  route: () => ({ conversationId: "conv-future-267" }),
+  isGenerating: () => false,
+  messages: () => [...msgList],
+  messageText: (el) => el.textContent,
+  qa: (sel) => (sel.includes("user-query") ? [u1, u2] : sel.includes("model-response") ? [m1, m2] : []),
+  q: () => null,
+  scroller: () => null,
+  watch: () => () => {},
+  responseId: (el) => (el === m1 ? "r_future_poison" : el === m2 ? "r_live_clamp" : null),
+};
+
+await mod.default.start({
+  settings: { showDate: false },
+  signal: new AbortController().signal,
+  css: () => {},
+  cleanup: () => {},
+  setTimeout: (fn, ms) => setTimeout(fn, ms),
+  setInterval: () => 0,
+  emit: () => {},
+  use: () => gemini,
+  on: (ev, fn) => { listeners.set(ev, fn); },
+  data: {
+    get: async (k, def) => (dataStore.has(k) ? dataStore.get(k) : def),
+    set: async (k, v) => { dataStore.set(k, v); },
+  },
+});
+
+await new Promise((r) => setTimeout(r, 90));
+
+// Emit a leaked 44m 33s duration on m2 (t2325 + 44m 33s = Dec 28 00:10, 29m in the future at 23:41!)
+listeners.get("gemini:response-end")({
+  conversationId: "conv-future-267",
+  responseEl: m2,
+  responseId: "r_live_clamp",
+  startedAt: t2325 - 39 * 60_000,
+  duration: 2_673_000,
+});
+
+console.log(JSON.stringify({
+  m1Ts: m1.dataset.ggppTs,
+  m1StartMs: m1.dataset.ggppStartMs,
+  m2Ts: m2.dataset.ggppTs,
+  m2Dur: Number(m2.dataset.ggppDurationMs),
+  poisonPurged: (dataStore.get("endStamps") ?? {})["conv-future-267:t:r_future_poison"] === undefined,
+}));
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, MT_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.m1Ts).toBe("23:25");
+    expect(Number(out.m1StartMs)).toBeGreaterThan(1_700_000_000_000);
+    expect(out.poisonPurged).toBe(true);
+    expect(out.m2Ts).toBe("23:25 - 23:41");
+    expect(out.m2Dur).toBe(16 * 60_000);
+  });
 });

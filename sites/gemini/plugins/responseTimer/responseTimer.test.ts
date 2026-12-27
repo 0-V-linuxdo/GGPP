@@ -3526,4 +3526,288 @@ process.exit(0);
     expect(out.reloadedDoneText).toBe("13m 0s");
     expect(out.hasPersistedAuthoritativeKeys).toBe(true);
   });
+
+  test("v0.2.267: locks live timer to now - startTime across cross-chat sends, heals 2.1s done pill from 46m ggppDurationMs, and purges future-implied 44m 33s leaks", () => {
+    const target = resolve(dirname(fileURLToPath(import.meta.url)), "./index.ts");
+    const driver = `
+import { mock } from "bun:test";
+import { dirname, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const target = process.env.RESPONSE_TIMER_INDEX;
+const here = dirname(target);
+mock.module(resolve(here, "../../shims/types"), () => ({ definePlugin: (p) => p }));
+mock.module(resolve(here, "../../../../src/lib/icons"), () => ({ I: new Proxy({}, { get: (_, n) => String(n) }) }));
+
+let fakeNow = new Date(2026, 11, 27, 22, 43, 0).getTime();
+Date.now = () => fakeNow;
+
+function makeEl(tag, attrs = {}) {
+  const attributes = new Map(Object.entries(attrs).filter(([k]) => k !== "text" && k !== "className"));
+  const el = {
+    tagName: tag.toUpperCase(),
+    localName: tag.toLowerCase(),
+    className: attrs.className ?? "",
+    dataset: {},
+    style: {},
+    textContent: attrs.text ?? "",
+    parentElement: null,
+    children: [],
+    isConnected: true,
+    classList: {
+      contains(c) { return String(el.className).split(/\\s+/).includes(c); },
+      add(c) { if (!this.contains(c)) el.className = (el.className + " " + c).trim(); },
+    },
+    get firstElementChild() { return el.children[0] ?? null; },
+    get nextElementSibling() {
+      if (!el.parentElement) return null;
+      const idx = el.parentElement.children.indexOf(el);
+      return idx >= 0 ? el.parentElement.children[idx + 1] ?? null : null;
+    },
+    setAttribute(k, v) {
+      attributes.set(k, String(v));
+      if (k === "class") el.className = String(v);
+      if (k.startsWith("data-")) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        el.dataset[camel] = String(v);
+      }
+    },
+    getAttribute(k) { return attributes.has(k) ? attributes.get(k) : null; },
+    removeAttribute(k) { attributes.delete(k); },
+    append(...nodes) {
+      for (const n of nodes) {
+        if (!n || typeof n !== "object") continue;
+        if (n.parentElement) n.remove();
+        n.parentElement = el;
+        n.isConnected = el.isConnected;
+        el.children.push(n);
+      }
+    },
+    prepend(n) {
+      if (n.parentElement) n.remove();
+      n.parentElement = el;
+      n.isConnected = el.isConnected;
+      el.children.unshift(n);
+    },
+    after(node) {
+      if (!el.parentElement) return;
+      if (node.parentElement) node.remove();
+      node.parentElement = el.parentElement;
+      node.isConnected = el.parentElement.isConnected;
+      const idx = el.parentElement.children.indexOf(el);
+      el.parentElement.children.splice(idx + 1, 0, node);
+    },
+    remove() {
+      if (el.parentElement) {
+        const idx = el.parentElement.children.indexOf(el);
+        if (idx >= 0) el.parentElement.children.splice(idx, 1);
+        el.parentElement = null;
+      }
+      el.isConnected = false;
+    },
+    closest(sel) {
+      let cur = el;
+      while (cur) {
+        if (matches(cur, sel)) return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    },
+    matches(sel) { return matches(el, sel); },
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; },
+    querySelectorAll(sel) {
+      const out = [];
+      const walk = (n) => {
+        for (const c of n.children) {
+          if (matches(c, sel)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+  };
+  return el;
+}
+
+function matches(node, sel) {
+  for (const raw of String(sel).split(",")) {
+    const p = raw.trim();
+    if (!p) continue;
+    if (p === ".ggpp-response-timer" && node.classList.contains("ggpp-response-timer")) return true;
+    if (p === ".ggpp-response-timer[data-state=\\"running\\"]" && node.classList.contains("ggpp-response-timer") && node.dataset.state === "running") return true;
+    if (p === ".ggpp-response-timer[data-state=\\"done\\"]" && node.classList.contains("ggpp-response-timer") && node.dataset.state === "done") return true;
+    if (p === ".ggpp-timer-fallback-row" && node.classList.contains("ggpp-timer-fallback-row")) return true;
+    if ((p.includes("model-response")) && node.getAttribute("data-test-id") === "model-response") return true;
+    if (p.includes("spark-thinking-steps-header") && node.getAttribute("data-testid") === "spark-thinking-steps-header") return true;
+    if (p.includes("chat-response-action-bar") && node.getAttribute("data-testid") === "chat-response-action-bar") return true;
+  }
+  return false;
+}
+
+function buildResp(id, hdrText, settled = false) {
+  const el = makeEl("section", { "data-test-id": "model-response", "data-turn-id": id, "data-turn-status": settled ? "settled" : "streaming" });
+  const row = makeEl("div");
+  const btn = makeEl("button", { "data-testid": "spark-thinking-steps-header", text: hdrText });
+  row.append(btn);
+  el.append(row);
+  if (settled) el.append(makeEl("div", { "data-testid": "chat-response-action-bar" }));
+  return { el, btn };
+}
+
+const t2243 = new Date(2026, 11, 27, 22, 43, 0).getTime();
+const t2251 = new Date(2026, 11, 27, 22, 51, 0).getTime();
+const t2325 = new Date(2026, 11, 27, 23, 25, 0).getTime();
+const t2338 = new Date(2026, 11, 27, 23, 38, 0).getTime();
+const t2341 = new Date(2026, 11, 27, 23, 41, 0).getTime();
+
+let currentConv = "c_live_2243";
+let generating = true;
+let responses = [];
+let msgEntries = null;
+
+globalThis.document = {
+  hidden: false,
+  body: makeEl("body"),
+  createElement: (tag) => makeEl(tag),
+  querySelectorAll: () => [],
+  addEventListener() {},
+  removeEventListener() {},
+};
+globalThis.window = { addEventListener() {}, removeEventListener() {} };
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
+
+const persisted = {
+  durations: {
+    "r:r_2251": 2100,
+    "r:r_poison_2325": 2_673_000,
+  },
+  authoritativeKeys: ["r:r_poison_2325"],
+};
+const listeners = new Map();
+let intervalTick = null;
+
+const mod = await import(pathToFileURL(process.env.RESPONSE_TIMER_INDEX).href);
+const plugin = mod.default;
+
+const geminiApi = {
+  SEL: {
+    modelResponse: "[data-test-id='model-response']",
+    thoughts: "[data-testid='spark-thinking-steps-header']",
+    conversationTurn: ".conversation-container",
+    userQuery: "[data-test-id='user-query']",
+    responseActions: "[data-testid='chat-response-action-bar']",
+    error: ".error-message",
+  },
+  route: () => ({ conversationId: currentConv }),
+  isGenerating: () => generating,
+  qa: (sel) => (sel.includes("model-response") ? [...responses] : []),
+  watch: () => () => {},
+  responseId: (el) => el.getAttribute("data-turn-id"),
+  messages: () => msgEntries ?? responses.map((el) => ({ role: "model", el })),
+  messageText: (el) => el.textContent,
+};
+
+await plugin.start({
+  settings: { keepAfterComplete: true, showTenths: false },
+  signal: new AbortController().signal,
+  css() {},
+  on(ev, fn) { listeners.set(ev, fn); },
+  cleanup() {},
+  setInterval(fn) { intervalTick = fn; return 1; },
+  clearInterval() {},
+  setTimeout(fn) { fn(); return 1; },
+  data: {
+    get: async (k) => JSON.parse(JSON.stringify(persisted[k] ?? (k === "authoritativeKeys" ? [] : {}))),
+    set: async (k, v) => { persisted[k] = JSON.parse(JSON.stringify(v)); },
+  },
+  use() { return geminiApi; },
+});
+
+// Case 1: Live turn started at 22:43, user sends in another chat at 23:37:55, returns to c_live_2243 at 23:38 -> ticks 55m 0s (not 5s!)
+const liveTurn = buildResp("r_live_2243", "Thinking it through...", false);
+liveTurn.el.dataset.ggppStartMs = String(t2243);
+responses = [liveTurn.el];
+currentConv = "c_other_chat";
+fakeNow = t2338 - 5_600;
+listeners.get("gemini:send")();
+currentConv = "c_live_2243";
+fakeNow = t2338;
+listeners.get("gemini:response-start")({ conversationId: "c_live_2243", startedAt: t2338 - 5_600, responseEl: liveTurn.el });
+if (intervalTick) intervalTick();
+const live55mText = liveTurn.btn.nextElementSibling?.textContent ?? null;
+const live55mState = liveTurn.btn.nextElementSibling?.dataset?.state ?? null;
+
+// Case 2: Completed turn 22:51 - 23:37 (ggppDurationMs = 46m) heals 2.1s stored pill to 46m 0s
+generating = false;
+currentConv = "c_sync_2251";
+const syncTurn = buildResp("r_2251", "修复了网页前端计时器异常及节点卸载逻辑。", true);
+syncTurn.el.dataset.ggppStartMs = String(t2251);
+syncTurn.el.dataset.ggppDurationMs = String(46 * 60_000);
+responses = [syncTurn.el];
+listeners.get("gemini:route")({ prev: { conversationId: "c_live_2243" }, route: { conversationId: "c_sync_2251" } });
+const healed46mText = syncTurn.btn.nextElementSibling?.textContent ?? null;
+const healed46mState = syncTurn.btn.nextElementSibling?.dataset?.state ?? null;
+
+// Case 3: At 23:41, turn started at 23:25 has poisoned 44m 33s (t2325 + 44m33s = Dec 28 00:10 > 23:41) -> purged!
+// And live Turn B starting at 23:25 with leaked startedAt = 22:46 pulls startAt forward to 23:25 -> settles at 16m 0s!
+fakeNow = t2341;
+currentConv = "c_future_2325";
+const poisonedTurn = buildResp("r_poison_2325", "锁定了一月内完成上线的详细研发实施计划。", true);
+poisonedTurn.el.dataset.ggppStartMs = String(t2325);
+const liveTurnB = buildResp("r_live_2325", "Thinking...", false);
+liveTurnB.el.dataset.ggppStartMs = String(t2325);
+const uA = makeEl("section", { "data-test-id": "user-query", text: "Prompt A" });
+const uB = makeEl("section", { "data-test-id": "user-query", text: "Prompt B" });
+responses = [poisonedTurn.el, liveTurnB.el];
+msgEntries = [
+  { role: "user", el: uA },
+  { role: "model", el: poisonedTurn.el },
+  { role: "user", el: uB },
+  { role: "model", el: liveTurnB.el },
+];
+listeners.get("gemini:route")({ prev: { conversationId: "c_sync_2251" }, route: { conversationId: "c_future_2325" } });
+const poisonedPillBeforeHeal = poisonedTurn.btn.nextElementSibling ?? null;
+
+generating = true;
+listeners.get("gemini:response-start")({ conversationId: "c_future_2325", startedAt: t2243 + 3 * 60_000, responseEl: liveTurnB.el });
+generating = false;
+liveTurnB.el.setAttribute("data-turn-status", "settled");
+listeners.get("gemini:response-end")({
+  conversationId: "c_future_2325",
+  responseEl: liveTurnB.el,
+  responseId: "r_live_2325",
+  startedAt: t2243 + 3 * 60_000,
+  duration: t2341 - (t2243 + 3 * 60_000),
+});
+const pulledForward16mText = liveTurnB.btn.nextElementSibling?.textContent ?? null;
+
+console.log(JSON.stringify({
+  live55mState,
+  live55mText,
+  healed46mState,
+  healed46mText,
+  poisonedPillPurged: poisonedPillBeforeHeal === null,
+  pulledForward16mText,
+}));
+process.exit(0);
+`;
+    const proc = Bun.spawnSync({
+      cmd: [process.execPath, "-e", driver],
+      cwd: resolve(dirname(target), "../../../.."),
+      env: { ...process.env, RESPONSE_TIMER_INDEX: target },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+    if (proc.exitCode !== 0) {
+      throw new Error(new TextDecoder().decode(proc.stderr) || `exit ${proc.exitCode}`);
+    }
+    const out = JSON.parse(new TextDecoder().decode(proc.stdout));
+    expect(out.live55mState).toBe("running");
+    expect(out.live55mText).toBe("55m 0s");
+    expect(out.healed46mState).toBe("done");
+    expect(out.healed46mText).toBe("46m 0s");
+    expect(out.poisonedPillPurged).toBe(true);
+    expect(out.pulledForward16mText).toBe("16m 0s");
+  });
 });

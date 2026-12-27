@@ -3292,11 +3292,19 @@ export default definePlugin({
           ? (qa(SEL.modelResponse).pop() ?? null)
           : (existingWf?.launchRespEl?.isConnected ? existingWf.launchRespEl : null);
         const nowGuard = Date.now();
+        const convSentAt =
+          sentAt > 0 &&
+          (lastSentConvId === "__new_chat__"
+            ? route.conversationId === null
+            : sameConversationId(lastSentConvId, route.conversationId))
+            ? sentAt
+            : 0;
         const tailRespForStart = qa(SEL.modelResponse).pop() ?? null;
         const tailSnapForStart = tailRespForStart ? readIslandElementTurnSnapshot(tailRespForStart) : null;
+        const tailSubIdxForStart = getModelSubIndex(tailRespForStart);
         const isStaleAgainstSendOrTurn = (ts: number): boolean => {
           if (nowGuard - ts > 6 * 60 * 60_000 || ts > nowGuard + 5_000) return true;
-          if (sentAt > 0 && (nowGuard - sentAt <= 6_000 || ts < sentAt - 2_000)) return true;
+          if (convSentAt > 0 && (nowGuard - convSentAt <= 6_000 || ts < convSentAt - 2_000)) return true;
           if (typeof tailSnapForStart?.timestampMs === "number" && tailSnapForStart.timestampMs - ts > 10_000) {
             return true;
           }
@@ -3327,8 +3335,8 @@ export default definePlugin({
                   curModels.length <= unsettled.modelCount &&
                   (curLastResp === unsettled.lastRespEl || !unsettled.lastRespEl?.isConnected)));
             if (
-              sentAt < unsettled.finishedAt &&
-              nowCheck - sentAt > 4000 &&
+              convSentAt < unsettled.finishedAt &&
+              (convSentAt <= 0 || nowCheck - convSentAt > 4000) &&
               nowCheck - unsettled.finishedAt <= 600_000 &&
               nowCheck - unsettled.startedAt <= 6 * 60 * 60_000 &&
               !isStaleAgainstSendOrTurn(unsettled.startedAt) &&
@@ -3341,11 +3349,12 @@ export default definePlugin({
           }
         }
         if (
-          preservedStart === undefined &&
-          (sentAt <= 0 || nowGuard - sentAt > 10_000) &&
-          tailSnapForStart?.isActivelyStreaming &&
+          tailSubIdxForStart === 0 &&
+          (convSentAt <= 0 || nowGuard - convSentAt > 10_000) &&
+          (tailSnapForStart?.isActivelyStreaming || tailSnapForStart?.isTerminal === false) &&
           typeof tailSnapForStart.timestampMs === "number" &&
-          !isStaleAgainstSendOrTurn(tailSnapForStart.timestampMs)
+          !isStaleAgainstSendOrTurn(tailSnapForStart.timestampMs) &&
+          (preservedStart === undefined || Math.abs(preservedStart - tailSnapForStart.timestampMs) > 5_000)
         ) {
           preservedStart = tailSnapForStart.timestampMs;
         }
@@ -3639,12 +3648,36 @@ export default definePlugin({
       } satisfies ResponseEvent);
       generatingIn = route.conversationId;
       if (generating && generatingIn) {
-        generatingSince = startedAtByConv.get(generatingIn) ?? Date.now();
+        const destTail = qa(SEL.modelResponse).pop() ?? null;
+        const destSnap = destTail ? readIslandElementTurnSnapshot(destTail) : null;
+        const savedDest = startedAtByConv.get(generatingIn);
+        const nowDest = Date.now();
+        const validSavedDest =
+          typeof savedDest === "number" &&
+          savedDest > 0 &&
+          nowDest - savedDest <= 6 * 60 * 60_000 &&
+          !(typeof destSnap?.timestampMs === "number" && destSnap.timestampMs - savedDest > 10_000)
+            ? savedDest
+            : undefined;
+        generatingSince =
+          validSavedDest ??
+          (destSnap?.isActivelyStreaming && typeof destSnap.timestampMs === "number"
+            ? destSnap.timestampMs
+            : nowDest);
         startedAtByConv.set(generatingIn, generatingSince);
       }
       generatingTitle = title();
+      const leftSentAt =
+        sentAt > 0 &&
+        (lastSentConvId === "__new_chat__" ? left === null : sameConversationId(lastSentConvId, left))
+          ? sentAt
+          : 0;
       const _lr = findConversationRow(left), _ls = readRelayConversationState(_lr, left), initialSpinner = rowShowsNativeSpinner(_lr) || _ls === "running";
-      if (!initialSpinner && _ls !== null && _ls !== "running" && !hasInFlightFn?.(left) && Date.now() - sentAt > 4000) return;
+      if (!initialSpinner && _ls !== null && _ls !== "running" && !hasInFlightFn?.(left) && (leftSentAt <= 0 || Date.now() - leftSentAt > 4000)) {
+        startedAtByConv.delete(left);
+        workflowStartedAtByConv.delete(unsettledKeyOf(left));
+        return;
+      }
       away.set(left, {
         title: leftTitle,
         leftAt: Date.now(),

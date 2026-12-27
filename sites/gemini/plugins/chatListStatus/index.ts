@@ -9,6 +9,13 @@ import {
   rowShowsNativeSpinner,
   sameConversationId,
 } from "../gemini/generationState";
+import {
+  findExactReactFiber,
+  getPageWindow,
+  isArrayLikeList,
+  toPageCallback,
+  toPageData,
+} from "../gemini/islandTurnSource";
 import { shouldHideChatListStatus } from "../gemini/taskLayout";
 
 /** Status marks on side panel chats: replying, finished while you were away, or error. */
@@ -147,7 +154,15 @@ function isPinIconHost(el: Element): boolean {
 function isPinChrome(el: Element): boolean {
   if (isPinIconHost(el)) return true;
   try {
-    if (el.closest(PIN_SEL)) return true;
+    const pinAnc = el.closest(PIN_SEL);
+    if (
+      pinAnc &&
+      pinAnc.tagName?.toUpperCase() !== "A" &&
+      !pinAnc.matches?.("[data-test-id='conversation'], [data-testid='conversation']") &&
+      !pinAnc.querySelector?.("[data-test-id='conversation-title'], [data-testid='conversation-title'], .title-text")
+    ) {
+      return true;
+    }
   } catch {
     /* tests / invalid selector */
   }
@@ -229,7 +244,7 @@ function rowHasExtraTrailingStatus(row: Element, ignoreStaticFlagOrDot = false):
 
 function isHoverConcealedRightSlotBadge(el: Element): boolean {
   try {
-    const slot = el.closest?.("[style*='--x-width']");
+    const slot = el.closest?.("[style*='--x-width'], .xvy4d1p, .xgd8bvy");
     if (!slot) return false;
     const row = slot.closest?.("[data-test-id='conversation'], [data-testid='conversation']");
     if (
@@ -273,11 +288,26 @@ function isTransparentColor(color: string): boolean {
   return !c || c === "transparent" || c === "rgba(0, 0, 0, 0)" || /,\s*0\)$/.test(c);
 }
 
+function readComputedBorderRadius(s: CSSStyleDeclaration): string {
+  const ext = s as unknown as {
+    borderStartStartRadius?: string;
+    borderEndEndRadius?: string;
+  };
+  return (
+    s.borderRadius ||
+    s.borderTopLeftRadius ||
+    ext.borderStartStartRadius ||
+    s.borderBottomRightRadius ||
+    ext.borderEndEndRadius ||
+    ""
+  );
+}
+
 function isCircularSpinStyle(el: Element): boolean {
   try {
     const s = getComputedStyle(el);
     if (s.animationName && s.animationName !== "none") return true;
-    const br = s.borderRadius || "";
+    const br = readComputedBorderRadius(s);
     const circular = br === "50%" || br === "999px" || br === "9999px" || /50%/.test(br);
     if (!circular) return false;
     const top = s.borderTopColor || "";
@@ -296,7 +326,7 @@ function isCircularSpinStyle(el: Element): boolean {
 function isTrailingSlot(el: Element, hostBox: DOMRect): boolean {
   const r = el.getBoundingClientRect();
   if (r.width < 8 || r.width > 28 || r.height < 8 || r.height > 28) return false;
-  return r.left > hostBox.right - 88 && r.right <= hostBox.right + 4;
+  return r.left > hostBox.right - 116 && r.right <= hostBox.right + 4;
 }
 
 function shadowKids(el: Element): Element[] {
@@ -374,7 +404,7 @@ function isSolidDotStyle(el: Element, size?: number): boolean {
   if ((el.textContent || "").trim()) return false;
   try {
     const s = getComputedStyle(el);
-    if (!isCircularRadius(s.borderRadius || "", size)) return false;
+    if (!isCircularRadius(readComputedBorderRadius(s), size)) return false;
     return !isTransparentColor(s.backgroundColor || "");
   } catch {
     return false;
@@ -393,7 +423,7 @@ function hasPseudoDot(el: Element): boolean {
       const hVal = Number.parseFloat(s.height || "");
       if (!Number.isFinite(w) || !Number.isFinite(hVal)) continue;
       if (w < 4 || w > 16 || hVal < 4 || hVal > 16 || Math.abs(w - hVal) > 3) continue;
-      if (!isCircularRadius(s.borderRadius || "", Math.min(w, hVal))) continue;
+      if (!isCircularRadius(readComputedBorderRadius(s), Math.min(w, hVal))) continue;
       if (!isTransparentColor(s.backgroundColor || "")) return true;
     } catch {
       /* tests */
@@ -406,7 +436,7 @@ function isTrailingDotBox(el: Element, hostBox: DOMRect): boolean {
   const r = el.getBoundingClientRect();
   if (r.width < 4 || r.width > 16 || r.height < 4 || r.height > 16) return false;
   if (Math.abs(r.width - r.height) > 3) return false;
-  return r.left > hostBox.right - 88 && r.right <= hostBox.right + 4;
+  return r.left > hostBox.right - 116 && r.right <= hostBox.right + 4;
 }
 
 export function rowHasNativeDot(row: ParentNode): boolean {
@@ -687,10 +717,31 @@ export default definePlugin({
       return el;
     };
 
+    const readFiberConvId = (row: Element): string | null => {
+      try {
+        const fiber = findExactReactFiber(row);
+        for (let cur = fiber, d = 0; cur && d < 14; cur = cur.return, d++) {
+          const mp = cur.memoizedProps;
+          if (!mp || typeof mp !== "object") continue;
+          const raw =
+            (typeof mp.conversationId === "string" && mp.conversationId.trim()) ||
+            (typeof mp.conversation?.conversationId === "string" && mp.conversation.conversationId.trim()) ||
+            (typeof mp.conversation?.__id === "string"
+              ? mp.conversation.__id.replace(/^client:assistant_lamda_ClientConversation:/i, "").trim()
+              : "");
+          if (raw) return raw;
+        }
+      } catch {
+        /* ignore cross-compartment fiber errors */
+      }
+      return null;
+    };
+
     const rawIdOf = (row: Element) =>
       row.getAttribute?.("data-conversation-id") ||
       row.querySelector?.("[data-conversation-id]")?.getAttribute?.("data-conversation-id") ||
       row.querySelector<HTMLAnchorElement>(gemini.SEL.conversationLink)?.href?.match(/\/((?:c_)?[0-9a-f]{8,})(?:[/?#]|$)/i)?.[1] ||
+      readFiberConvId(row) ||
       null;
     const idOf = (row: Element) => normalizeConversationId(rawIdOf(row));
     const statusOf = (id: string | null | undefined): Status | undefined => {
@@ -767,14 +818,7 @@ export default definePlugin({
 
     const readIslandRowRelayState = (row: Element): "running" | "waiting" | "failed" | "unread" | "idle" | null => {
       try {
-        const target: any = (row as any).wrappedJSObject ?? row;
-        let fiber: any = null;
-        for (const k of Object.keys(target)) {
-          if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
-            fiber = target[k];
-            break;
-          }
-        }
+        const fiber = findExactReactFiber(row);
         if (!fiber) return null;
         let cur = fiber;
         let depth = 0;
@@ -792,6 +836,8 @@ export default definePlugin({
           if (mp && typeof mp === "object") {
             if (!convRefId && mp.conversation && typeof mp.conversation === "object" && typeof mp.conversation.__id === "string") {
               convRefId = mp.conversation.__id;
+            } else if (!convRefId && typeof mp.conversationId === "string" && mp.conversationId.trim()) {
+              convRefId = `client:assistant_lamda_ClientConversation:${mp.conversationId.trim()}`;
             }
             if (
               mp.isPending === true &&
@@ -845,7 +891,7 @@ export default definePlugin({
                   relayEnv = ms;
                   break;
                 }
-                if (Array.isArray(ms) && ms[0] && typeof ms[0].getStore === "function") {
+                if (isArrayLikeList(ms) && ms[0] && typeof ms[0].getStore === "function") {
                   relayEnv = ms[0];
                   break;
                 }
@@ -878,6 +924,13 @@ export default definePlugin({
 
     const chromeSignature = (row: Element): string => {
       const childCount = row.childElementCount ?? 0;
+      const spans = Array.from(row.querySelectorAll("span")).filter(
+        (sp) => !sp.closest?.(".ggpp-cls, .ggpp-cls-menu-btn"),
+      );
+      const spanTail = spans
+        .slice(-5)
+        .map((sp) => `${sp.hasAttribute?.("hidden") ? "H:" : ""}${classNameOf(sp).slice(0, 24)}:${(sp.textContent || "").trim().slice(0, 20)}`)
+        .join("|");
       const icons = Array.from(
         row.querySelectorAll("svg, mat-icon, .lumi-symbols, .google-symbols, .material-symbols-outlined, .material-symbols-rounded, span[style*='font-variation-settings'], [role='progressbar'], circular-progress, mat-progress-spinner, mat-spinner"),
       ).filter((ic) => !ic.closest?.(".ggpp-cls, .ggpp-cls-menu-btn"));
@@ -888,7 +941,7 @@ export default definePlugin({
             `${ic.tagName}:${ic.getAttribute?.("fonticon") || ic.getAttribute?.("data-mat-icon-name") || ic.getAttribute?.("stroke") || (ic.textContent || "").trim().slice(0, 18)}`,
         )
         .join("|");
-      return `${childCount}:${icons.length}:${tags}`;
+      return `${childCount}:${spans.length}:${spanTail}:${icons.length}:${tags}`;
     };
 
     const fallbackMenuRows = new Set<HTMLElement>();
@@ -1060,14 +1113,7 @@ export default definePlugin({
       let relayEnv: any = null;
       let convRefId = "";
       try {
-        const target: any = (row as any).wrappedJSObject ?? row;
-        let fiber: any = null;
-        for (const k of Object.keys(target)) {
-          if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
-            fiber = target[k];
-            break;
-          }
-        }
+        const fiber = findExactReactFiber(row);
         let cur = fiber;
         let depth = 0;
         while (cur && depth < 35) {
@@ -1078,7 +1124,7 @@ export default definePlugin({
             }
             if (!inlineRenameFn && typeof mp.actionsMenu === "function") {
               try {
-                const el = mp.actionsMenu({});
+                const el = mp.actionsMenu(toPageData({}, getPageWindow()));
                 if (typeof el?.props?.onStartInlineRename === "function") {
                   inlineRenameFn = el.props.onStartInlineRename;
                 }
@@ -1110,10 +1156,14 @@ export default definePlugin({
             }
           }
           const mc = cur.updateQueue?.memoCache?.data;
-          if (!unreadApi && Array.isArray(mc)) {
-            for (const slot of mc) {
-              if (!Array.isArray(slot)) continue;
-              for (const entry of slot) {
+          if (!unreadApi && isArrayLikeList(mc)) {
+            const outerLen = Math.min(Number(mc.length) || 0, 256);
+            for (let i = 0; i < outerLen; i++) {
+              const slot = mc[i];
+              if (!isArrayLikeList(slot)) continue;
+              const innerLen = Math.min(Number(slot.length) || 0, 256);
+              for (let j = 0; j < innerLen; j++) {
+                const entry = slot[j];
                 if (entry && typeof entry === "object" && typeof entry.setConversationUnread === "function") {
                   unreadApi = entry;
                   break;
@@ -1304,16 +1354,19 @@ export default definePlugin({
         const seq = (pinMutationSeqByConv.get(fullConvId) ?? 0) + 1;
         pinMutationSeqByConv.set(fullConvId, seq);
         const recordKey = convRefId || `client:assistant_lamda_ClientConversation:${fullConvId}`;
+        const pageWin = getPageWindow();
         const applyLocalPin = (val: boolean) => {
           try {
             if (typeof env?.commitUpdate === "function") {
-              env.commitUpdate((store: any) => {
-                const r =
-                  store.get?.(recordKey) ??
-                  store.get?.(`client:assistant_lamda_ClientConversation:${fullConvId}`) ??
-                  store.get?.(fullConvId);
-                r?.setValue?.(val, "pinned");
-              });
+              env.commitUpdate(
+                toPageCallback((store: any) => {
+                  const r =
+                    store.get?.(recordKey) ??
+                    store.get?.(`client:assistant_lamda_ClientConversation:${fullConvId}`) ??
+                    store.get?.(fullConvId);
+                  r?.setValue?.(val, "pinned");
+                }, pageWin),
+              );
             } else if (rec && typeof rec === "object") {
               rec.pinned = val;
             }
@@ -1326,24 +1379,33 @@ export default definePlugin({
         try {
           const net = env?.getNetwork?.() ?? env?._network;
           if (net && typeof net.execute === "function") {
-            const params = cachedPinMutationParams ?? DEFAULT_PIN_MUTATION_PARAMS;
-            const obs = net.execute(params, { conversationId: fullConvId, pinned: nextPinned }, {});
-            obs?.subscribe?.({
-              next: (payload: any) => {
-                if (pinMutationSeqByConv.get(fullConvId) !== seq) return;
-                if (Array.isArray(payload?.errors) && payload.errors.length > 0) {
-                  applyLocalPin(isPinned);
-                  return;
-                }
-                const serverPinned = payload?.data?.updateConversation?.clientConversation?.pinned;
-                if (typeof serverPinned === "boolean") applyLocalPin(serverPinned);
-                showNativeSnack(nextPinned ? L.pinnedSnack : L.unpinnedSnack);
-              },
-              error: () => {
-                if (pinMutationSeqByConv.get(fullConvId) !== seq) return;
-                applyLocalPin(isPinned);
-              },
-            });
+            const params = cachedPinMutationParams ?? toPageData(DEFAULT_PIN_MUTATION_PARAMS, pageWin);
+            const obs = net.execute(
+              params,
+              toPageData({ conversationId: fullConvId, pinned: nextPinned }, pageWin),
+              toPageData({}, pageWin),
+            );
+            obs?.subscribe?.(
+              toPageData(
+                {
+                  next: toPageCallback((payload: any) => {
+                    if (pinMutationSeqByConv.get(fullConvId) !== seq) return;
+                    if (isArrayLikeList(payload?.errors) && payload.errors.length > 0) {
+                      applyLocalPin(isPinned);
+                      return;
+                    }
+                    const serverPinned = payload?.data?.updateConversation?.clientConversation?.pinned;
+                    if (typeof serverPinned === "boolean") applyLocalPin(serverPinned);
+                    showNativeSnack(nextPinned ? L.pinnedSnack : L.unpinnedSnack);
+                  }, pageWin),
+                  error: toPageCallback(() => {
+                    if (pinMutationSeqByConv.get(fullConvId) !== seq) return;
+                    applyLocalPin(isPinned);
+                  }, pageWin),
+                },
+                pageWin,
+              ),
+            );
           } else {
             showNativeSnack(nextPinned ? L.pinnedSnack : L.unpinnedSnack);
           }
@@ -1354,13 +1416,19 @@ export default definePlugin({
 
       const toggleRowUnread = () => {
         const nextUnread = !isUnread;
+        const pageWin = getPageWindow();
         if (unreadApi && typeof unreadApi.setConversationUnread === "function") {
           try {
-            unreadApi.setConversationUnread({
-              conversationId: fullConvId,
-              timestamp: rec?.timestamp ?? null,
-              unread: nextUnread,
-            });
+            unreadApi.setConversationUnread(
+              toPageData(
+                {
+                  conversationId: fullConvId,
+                  timestamp: rec?.timestamp ?? null,
+                  unread: nextUnread,
+                },
+                pageWin,
+              ),
+            );
             schedulePaint();
             return;
           } catch {
@@ -1370,14 +1438,16 @@ export default definePlugin({
         try {
           const recordKey = convRefId || `client:assistant_lamda_ClientConversation:${fullConvId}`;
           if (typeof env?.commitUpdate === "function") {
-            env.commitUpdate((store: any) => {
-              const r =
-                store.get?.(recordKey) ??
-                store.get?.(`client:assistant_lamda_ClientConversation:${fullConvId}`) ??
-                store.get?.(fullConvId);
-              const um = r?.getOrCreateLinkedRecord?.("unreadMetadata", "assistant_lamda_UnreadMetadata");
-              um?.setValue?.(nextUnread ? "1" : "0", "unreadTurnCount");
-            });
+            env.commitUpdate(
+              toPageCallback((store: any) => {
+                const r =
+                  store.get?.(recordKey) ??
+                  store.get?.(`client:assistant_lamda_ClientConversation:${fullConvId}`) ??
+                  store.get?.(fullConvId);
+                const um = r?.getOrCreateLinkedRecord?.("unreadMetadata", "assistant_lamda_UnreadMetadata");
+                um?.setValue?.(nextUnread ? "1" : "0", "unreadTurnCount");
+              }, pageWin),
+            );
           } else if (rec && typeof rec === "object") {
             rec.isUnread = nextUnread;
             rec.unreadMetadata = { ...(typeof rec.unreadMetadata === "object" ? rec.unreadMetadata : {}), unreadTurnCount: nextUnread ? "1" : "0" };

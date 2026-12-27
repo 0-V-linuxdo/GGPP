@@ -86,13 +86,115 @@ export interface IslandElementTurnSnapshot {
   relayEnvironment?: any;
 }
 
+declare const unsafeWindow: (Window & typeof globalThis) | undefined;
+declare const exportFunction:
+  | ((
+      fn: (...args: any[]) => any,
+      targetScope: object,
+      options?: { defineAs?: string; allowCrossOriginArguments?: boolean },
+    ) => any)
+  | undefined;
+declare const cloneInto:
+  | (<T>(obj: T, targetScope: object, options?: { cloneFunctions?: boolean; wrapReflectors?: boolean }) => T)
+  | undefined;
+
+export function getPageWindow(): any {
+  try {
+    return (
+      (typeof unsafeWindow !== "undefined" ? unsafeWindow : null) ??
+      (globalThis as { unsafeWindow?: unknown }).unsafeWindow ??
+      (typeof window !== "undefined" ? (window as { wrappedJSObject?: unknown }).wrappedJSObject : null) ??
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+export function toPageCallback<T extends (...args: any[]) => any>(fn: T, win: any = getPageWindow()): T {
+  try {
+    const localWin = typeof window !== "undefined" ? window : null;
+    if (typeof exportFunction === "function" && win && win !== localWin) {
+      try {
+        return exportFunction(fn, win, { allowCrossOriginArguments: true });
+      } catch {
+        return exportFunction(fn, win);
+      }
+    }
+  } catch {
+    /* ignore Xray export errors */
+  }
+  return fn;
+}
+
+export function toPageData<T>(val: T, win: any = getPageWindow()): T {
+  try {
+    const localWin = typeof window !== "undefined" ? window : null;
+    if (typeof cloneInto === "function" && win && win !== localWin) {
+      return cloneInto(val, win);
+    }
+  } catch {
+    /* ignore Xray clone errors */
+  }
+  return val;
+}
+
+export function isArrayLikeList(v: any): boolean {
+  if (!v || typeof v !== "object") return false;
+  if (Array.isArray(v)) return true;
+  try {
+    if (Object.prototype.toString.call(v) === "[object Array]") return true;
+  } catch {
+    /* ignore cross-compartment toString errors */
+  }
+  try {
+    const len = v.length;
+    if (typeof len === "number" && Number.isInteger(len) && len >= 0 && len <= 100_000) {
+      if (typeof v.slice === "function" || typeof v.map === "function" || len === 0 || 0 in v) {
+        if (typeof v.nodeType !== "number" && v.window !== v) return true;
+      }
+    }
+  } catch {
+    /* ignore Xray property errors */
+  }
+  return false;
+}
+
+export function readOwnKeysCrossRealm(target: any): string[] {
+  if (!target || (typeof target !== "object" && typeof target !== "function")) return [];
+  try {
+    const own = Object.keys(target);
+    if (own.length > 0) return own;
+  } catch {
+    /* ignore Xray own-keys errors */
+  }
+  try {
+    const pw = getPageWindow();
+    const pageKeys = pw?.Object?.keys?.(target);
+    if (pageKeys && typeof pageKeys.length === "number") {
+      const out: string[] = [];
+      const len = Math.min(Number(pageKeys.length) || 0, 512);
+      for (let i = 0; i < len; i++) {
+        const k = pageKeys[i];
+        if (typeof k === "string") out.push(k);
+      }
+      if (out.length > 0) return out;
+    }
+  } catch {
+    /* ignore cross-compartment page Object.keys errors */
+  }
+  return [];
+}
+
 function readOwnReactFiber(rawEl: any): any {
   if (!rawEl) return null;
   try {
     const candidates = rawEl.wrappedJSObject ? [rawEl.wrappedJSObject, rawEl] : [rawEl];
     for (const target of candidates) {
       if (!target || (typeof target !== "object" && typeof target !== "function")) continue;
-      for (const k of Object.keys(target)) {
+      const keys = readOwnKeysCrossRealm(target);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
         if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) {
           const f = target[k];
           if (f && typeof f === "object") return f;
@@ -109,19 +211,13 @@ function readOwnReactFiber(rawEl: any): any {
  * Resolve the React 19 Fiber for `el` specifically — never falling back to a
  * different/tail element when running inside a userscript sandbox.
  */
-declare const unsafeWindow: (Window & typeof globalThis) | undefined;
-
 export function findExactReactFiber(el: Element | null | undefined): any {
   if (!el) return null;
   const direct = readOwnReactFiber(el);
   if (direct) return direct;
 
   try {
-    const pageWin: any =
-      (typeof unsafeWindow !== "undefined" ? unsafeWindow : null) ??
-      (globalThis as { unsafeWindow?: unknown }).unsafeWindow ??
-      (typeof window !== "undefined" ? (window as { wrappedJSObject?: unknown }).wrappedJSObject : null) ??
-      null;
+    const pageWin = getPageWindow();
     const pageDoc: Document | null = pageWin?.document ?? null;
     if (!pageDoc || typeof pageDoc.querySelector !== "function") return null;
     if (typeof el.setAttribute !== "function" || typeof el.removeAttribute !== "function") return null;
@@ -222,7 +318,7 @@ function isTurnContextValue(v: any): boolean {
   return Boolean(
     v &&
       typeof v === "object" &&
-      !Array.isArray(v) &&
+      !isArrayLikeList(v) &&
       ("isSettled" in v || "isAwaitingTurnPunctualRefresh" in v) &&
       ("hasStreamedInMount" in v || "isColdLoadedTurn" in v || "timestampMs" in v || "turnId" in v || "requestId" in v),
   );
@@ -230,14 +326,16 @@ function isTurnContextValue(v: any): boolean {
 
 function findTurnContextInMemoCache(fiber: any): any {
   const data = fiber?.updateQueue?.memoCache?.data;
-  if (!Array.isArray(data)) return null;
-  for (let i = 0; i < data.length; i++) {
+  if (!isArrayLikeList(data)) return null;
+  const outerLen = Math.min(Number(data.length) || 0, 256);
+  for (let i = 0; i < outerLen; i++) {
     const row = data[i];
-    if (!Array.isArray(row)) {
+    if (!isArrayLikeList(row)) {
       if (isTurnContextValue(row)) return row;
       continue;
     }
-    for (let j = 0; j < row.length; j++) {
+    const innerLen = Math.min(Number(row.length) || 0, 256);
+    for (let j = 0; j < innerLen; j++) {
       if (isTurnContextValue(row[j])) return row[j];
     }
   }
@@ -248,7 +346,7 @@ function isTurnRecordObject(v: any): boolean {
   return Boolean(
     v &&
       typeof v === "object" &&
-      !Array.isArray(v) &&
+      !isArrayLikeList(v) &&
       ("parentTurnIdentifiers" in v || "requestTimestampMicros" in v || "clientGenerationState" in v) &&
       ("response" in v || "currentTurnIdentifiers" in v || "timestamp" in v),
   );
@@ -256,14 +354,16 @@ function isTurnRecordObject(v: any): boolean {
 
 function findTurnRecordInMemoCache(fiber: any): any {
   const data = fiber?.updateQueue?.memoCache?.data;
-  if (!Array.isArray(data)) return null;
-  for (let i = 0; i < data.length; i++) {
+  if (!isArrayLikeList(data)) return null;
+  const outerLen = Math.min(Number(data.length) || 0, 256);
+  for (let i = 0; i < outerLen; i++) {
     const row = data[i];
-    if (!Array.isArray(row)) {
+    if (!isArrayLikeList(row)) {
       if (isTurnRecordObject(row)) return row;
       continue;
     }
-    for (let j = 0; j < row.length; j++) {
+    const innerLen = Math.min(Number(row.length) || 0, 256);
+    for (let j = 0; j < innerLen; j++) {
       if (isTurnRecordObject(row[j])) return row[j];
     }
   }
@@ -392,6 +492,7 @@ export function readIslandElementTurnSnapshot(
     return null;
   }
 
+  try {
   const resolvedTurnId = cleanId(xo?.turnId ?? turnPropObj?.id ?? domTurnId);
   let relayRec: any = null;
   let storeSrc: any = null;
@@ -418,12 +519,26 @@ export function readIslandElementTurnSnapshot(
   };
 
   const derefList = (val: any): any[] => {
-    if (Array.isArray(val)) return val.map(deref).filter(Boolean);
-    if (val && typeof val === "object" && Array.isArray(val.__refs) && storeSrc && typeof storeSrc.get === "function") {
+    if (isArrayLikeList(val)) {
       const out: any[] = [];
-      for (let i = 0; i < val.__refs.length; i++) {
+      const len = Math.min(Number(val.length) || 0, 512);
+      for (let i = 0; i < len; i++) {
         try {
-          const r = storeSrc.get(val.__refs[i]);
+          const r = deref(val[i]);
+          if (r) out.push(r);
+        } catch {
+          /* ignore Xray element read errors */
+        }
+      }
+      return out;
+    }
+    if (val && typeof val === "object" && isArrayLikeList(val.__refs) && storeSrc && typeof storeSrc.get === "function") {
+      const out: any[] = [];
+      const refs = val.__refs;
+      const len = Math.min(Number(refs.length) || 0, 512);
+      for (let i = 0; i < len; i++) {
+        try {
+          const r = storeSrc.get(refs[i]);
           if (r) out.push(r);
         } catch {
           /* ignore */
@@ -470,7 +585,26 @@ export function readIslandElementTurnSnapshot(
       ? Math.round(xo.streamTelemetry.e2eMs)
       : undefined);
 
+  const BUILTIN_SINGLE_RPC_TOOL_LABELS_RE =
+    /^(?:google(?:\s+(?:search|maps|flights|hotels|workspace|docs|drive|calendar|keep|tasks|scholar|finance|shopping))?|search|browse|youtube(?:\s+music)?|maps|gmail|code\s+execution|python|data\s+analysis|music(?:\s+generation)?)$/i;
+  const CLIENT_OR_MCP_TOOL_LABEL_RE =
+    /(?:webcodex|ego\s*\(\s*lite\s*\)|\bmcp\b|running\s+script|web[_\s-]*browser[_\s-]*agent|payment[_\s-]*agent|duplex[_\s-]*phone)/i;
+
+  const hasDomClientMcpStep = (() => {
+    try {
+      if (typeof el.querySelector !== "function") return false;
+      const stepsEl = el.querySelector(
+        "[data-testid='spark-thinking-steps'], [data-test-id='spark-thinking-steps'], [data-testid='structured-thinking-card'], [data-test-id='structured-thinking-card']",
+      );
+      const txt = stepsEl?.textContent ?? "";
+      return txt ? CLIENT_OR_MCP_TOOL_LABEL_RE.test(txt) : false;
+    } catch {
+      return false;
+    }
+  })();
+
   const hasClientOrActuationToolInvocation =
+    hasDomClientMcpStep ||
     [...derefList(respObj?.finalToolInvocations), ...derefList(respObj?.statusUpdateResponses)].some((u) => {
       const tp = deref(u?.toolProcessingState);
       if (tp && typeof tp === "object") {
@@ -478,8 +612,18 @@ export function readIslandElementTurnSnapshot(
         const tid = typeof tp.toolId === "string" ? tp.toolId.trim() : "";
         if (
           tid &&
+          !SINGLE_RPC_SERVER_TOOLS.has(tid.toLowerCase()) &&
           (/^(?:custom_mcp|mcp[_:])/i.test(tid) ||
             /^(?:web_browser_agent|payment_agent|duplex_phone_call_agent)(?:[:._]|$)/i.test(tid))
+        ) {
+          return true;
+        }
+        const td = deref(tp.toolData);
+        const disp = typeof td?.toolDisplayName === "string" ? td.toolDisplayName.trim() : "";
+        const hdr = typeof td?.toolThoughtHeader === "string" ? td.toolThoughtHeader.trim() : "";
+        if (
+          (disp && !BUILTIN_SINGLE_RPC_TOOL_LABELS_RE.test(disp) && CLIENT_OR_MCP_TOOL_LABEL_RE.test(disp)) ||
+          (hdr && CLIENT_OR_MCP_TOOL_LABEL_RE.test(hdr))
         ) {
           return true;
         }
@@ -500,8 +644,10 @@ export function readIslandElementTurnSnapshot(
     cleanId(xo?.oxygenTurnId) ||
       turnPropObj?.oxygenTurn ||
       turnPropObj?.clientOxygenTurn ||
+      turnPropObj?.continuesActuationTurn === true ||
       relayRec?.oxygenTurn ||
       relayRec?.clientOxygenTurn ||
+      relayRec?.continuesActuationTurn === true ||
       xo?.isRemyTurn === true ||
       xo?.deepResearchProgress != null ||
       (typeof exchangeProps?.dispatchedSubagentTotalCount === "number" &&
@@ -687,6 +833,9 @@ export function readIslandElementTurnSnapshot(
     hasFiberMeta,
     relayEnvironment: relayEnv ?? undefined,
   };
+  } catch {
+    return null;
+  }
 }
 
 /**

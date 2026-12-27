@@ -350,4 +350,70 @@ describe("islandTurnSource webpage-source Neon Island TurnContext & Fiber timing
     expect(subSnap?.isSettled).toBe(false);
     expect(subSnap?.isActivelyStreaming).toBe(true);
   });
+
+  test("v0.2.267: survives Firefox Nightly Gecko Xray foreign arrays (Array.isArray === false, .map throws) and detects Webcodex via toolDisplayName", () => {
+    const startMs = Date.now() - 55 * 60_000;
+    const makeFirefoxWaivedArray = (items: any[]) => {
+      const foreign: any = { length: items.length };
+      for (let i = 0; i < items.length; i++) foreign[i] = items[i];
+      foreign.slice = () => items.slice();
+      foreign.map = () => {
+        throw new Error('Permission denied to access property "call"');
+      };
+      return foreign;
+    };
+
+    const xrayTurn = {
+      id: "assistant_lamda_Turn:c_ff_267:r_ff_2243",
+      timestamp: new Date(startMs).toISOString(),
+      clientGenerationState: "HANDED_OFF",
+      response: {
+        finalResponse: false,
+        statusUpdateResponses: makeFirefoxWaivedArray([
+          {
+            toolProcessingState: {
+              state: "STATE_IN_PROGRESS",
+              toolData: {
+                toolDisplayName: "Webcodex",
+                toolThoughtHeader: "Running script",
+              },
+            },
+          },
+        ]),
+      },
+    };
+    const xrayXo = {
+      turnId: "assistant_lamda_Turn:c_ff_267:r_ff_2243",
+      timestampMs: startMs,
+      isSettled: true,
+      toolsDebugOutput: JSON.stringify({ e2eMs: 5600, toolCalls: 1, steps: 1 }),
+    };
+    const xrayEl: any = {
+      getAttribute: (k: string) => (k === "data-turn-status" ? "settled" : null),
+      querySelector: () => null,
+      wrappedJSObject: {
+        __reactFiber$ff135: {
+          memoizedProps: {},
+          return: {
+            memoizedProps: { value: xrayXo },
+            updateQueue: {
+              memoCache: {
+                data: makeFirefoxWaivedArray([makeFirefoxWaivedArray([xrayTurn, xrayXo])]),
+              },
+            },
+            return: null,
+          },
+        },
+      },
+    };
+
+    const snap = readIslandElementTurnSnapshot(xrayEl);
+    expect(snap).not.toBeNull();
+    expect(snap?.timestampMs).toBe(startMs);
+    expect(snap?.isHandedOff).toBe(true);
+    expect(snap?.isSettled).toBe(false);
+    expect(snap?.isActivelyStreaming).toBe(true);
+    expect(snap?.isMultiStepActuationTurn).toBe(true);
+    expect(snap?.serverE2eMs).toBeUndefined();
+  });
 });

@@ -1,5 +1,13 @@
 import { isVisible } from "../../../../src/lib/dom";
-import { findExactReactFiber as findReactFiberOnNode, readIslandElementTurnSnapshot } from "./islandTurnSource";
+import {
+  findExactReactFiber as findReactFiberOnNode,
+  getPageWindow,
+  isArrayLikeList,
+  readIslandElementTurnSnapshot,
+  readOwnKeysCrossRealm,
+  toPageCallback,
+  toPageData,
+} from "./islandTurnSource";
 
 const SUBAGENT_ZERO_RUNNING_RE =
   /\b0+(?:\s+of\s+\d+|\s*\/\s*\d+)?\s+subagents?\s+(?:running|in\s+progress)\b|(?:^|[^\d])0+(?:\s*\/\s*\d+)?\s*个?\s*(?:子代理\s*)?(?:正在运行|运行中)|\d+\s*个子代理中有\s*0+\s*个\s*(?:正在运行|运行中)/i;
@@ -983,7 +991,7 @@ function isExcludedSidebarChrome(el: Element): boolean {
 
 function isHoverConcealedSidebarBadge(el: Element): boolean {
   try {
-    const slot = el.closest?.("[style*='--x-width']");
+    const slot = el.closest?.("[style*='--x-width'], .xvy4d1p, .xgd8bvy");
     if (!slot) return false;
     const row = slot.closest?.("[data-test-id='conversation'], [data-testid='conversation']");
     if (
@@ -1068,7 +1076,11 @@ function hasAnimatedOrCircularSpinnerStyle(el: Element): boolean {
     }
     // Pure CSS circular border-arc spinner (e.g. StyleX hashed ring with prefers-reduced-motion or static frame).
     if (isIconSized && !(el.textContent ?? "").trim()) {
-      const br = s.borderRadius || "";
+      const br =
+        s.borderRadius ||
+        s.borderTopLeftRadius ||
+        (s as unknown as { borderStartStartRadius?: string }).borderStartStartRadius ||
+        "";
       const circular = br === "50%" || br === "999px" || br === "9999px" || /50%/.test(br);
       if (circular) {
         const top = s.borderTopColor || "";
@@ -1139,6 +1151,26 @@ export function findSidebarRowForConversation(
     }
     if (!href) {
       href = row.getAttribute?.("href") || (row as HTMLAnchorElement).href || "";
+    }
+    if (!href && normId) {
+      try {
+        const rowFiber = findReactFiberOnNode(row);
+        for (let cur = rowFiber, d = 0; cur && d < 14; cur = cur.return, d++) {
+          const mp = cur.memoizedProps;
+          if (!mp || typeof mp !== "object") continue;
+          const rawFiberId: unknown =
+            mp.conversationId ??
+            mp.conversation?.conversationId ??
+            (typeof mp.conversation?.__id === "string"
+              ? mp.conversation.__id.replace(/^client:assistant_lamda_ClientConversation:/i, "")
+              : null);
+          if (typeof rawFiberId === "string" && normalizeConversationId(rawFiberId) === normId) {
+            return row;
+          }
+        }
+      } catch {
+        /* ignore fiber lookup errors */
+      }
     }
     if (!href) continue;
     if (href.includes(id) || (normId && href.toLowerCase().includes(normId))) {
@@ -1296,7 +1328,9 @@ function extractRelayFromTarget(rawEl: any): { env: any; convRefId: string; isPe
   try {
     const target = rawEl.wrappedJSObject ?? rawEl;
     let fiber: any = null;
-    for (const k of Object.keys(target)) {
+    const keys = readOwnKeysCrossRealm(target);
+    for (let ki = 0; ki < keys.length; ki++) {
+      const k = keys[ki];
       if (k.startsWith("__reactFiber$") || k.startsWith("__reactInternalInstance$")) { fiber = target[k]; break; }
     }
     if (!fiber) return out;
@@ -1310,6 +1344,9 @@ function extractRelayFromTarget(rawEl: any): { env: any; convRefId: string; isPe
       const mp = cur.memoizedProps;
       if (mp && typeof mp === "object") {
         if (!out.convRefId && typeof mp.conversation?.__id === "string") out.convRefId = mp.conversation.__id;
+        else if (!out.convRefId && typeof mp.conversationId === "string" && mp.conversationId.trim()) {
+          out.convRefId = `client:assistant_lamda_ClientConversation:${mp.conversationId.trim()}`;
+        }
         if (mp.isPending === true && (d <= 8 || (out.convRefId && mp.conversation?.__id === out.convRefId))) out.isPendingProp = true;
         if (!out.env) {
           for (const c of [mp.queryRef?.environment, mp.initialQueryRef?.environment, mp.environment, mp.relayEnvironment, mp.value?.environment, mp.value]) {
@@ -1327,7 +1364,7 @@ function extractRelayFromTarget(rawEl: any): { env: any; convRefId: string; isPe
       if (!out.env && cur.memoizedState && typeof cur.memoizedState === "object") {
         for (let hk = cur.memoizedState, hg = 0; hk && hg < 32; hk = hk.next, hg++) {
           const ms = hk.memoizedState;
-          const cand = Array.isArray(ms) ? ms[0] : (ms?.environment ?? ms);
+          const cand = isArrayLikeList(ms) ? ms[0] : (ms?.environment ?? ms);
           if (cand && typeof cand.getStore === "function") { out.env = cand; break; }
         }
       }
@@ -1459,12 +1496,14 @@ function isRelayTurnRecordSettledInStore(src: any, turnId: string | null | undef
       return false;
     }
     const selectedId = typeof respRec.selectedResponseId === "string" ? respRec.selectedResponseId : "";
-    const refs: any[] = Array.isArray(respRec.modelResponses?.__refs)
+    const refs: any = isArrayLikeList(respRec.modelResponses?.__refs)
       ? respRec.modelResponses.__refs
-      : Array.isArray(respRec.modelResponses)
+      : isArrayLikeList(respRec.modelResponses)
         ? respRec.modelResponses
         : [];
-    for (const item of refs) {
+    const refsLen = Math.min(Number(refs.length) || 0, 128);
+    for (let i = 0; i < refsLen; i++) {
+      const item = refs[i];
       const mr = typeof item === "string" ? src.get(item) : item?.__ref ? src.get(item.__ref) : item;
       if (!mr || typeof mr !== "object") continue;
       if (selectedId && typeof mr.responseId === "string" && mr.responseId !== selectedId) continue;
@@ -1523,34 +1562,36 @@ function clearStuckRelayClientPendingFlags(
   }
   if (!needsTurnClear && !needsConvClear) return false;
   try {
-    env.commitUpdate((store: any) => {
-      if (needsTurnClear && turnId) {
-        const tp = store.get?.(turnId);
-        if (tp && typeof tp.setValue === "function") {
-          const curState = tp.getValue?.("clientGenerationState");
-          if (
-            curState === "HANDED_OFF" ||
-            curState === "STREAMING" ||
-            curState === "WATCHING" ||
-            curState === "CONNECTING"
-          ) {
-            tp.setValue(null, "clientGenerationState");
+    env.commitUpdate(
+      toPageCallback((store: any) => {
+        if (needsTurnClear && turnId) {
+          const tp = store.get?.(turnId);
+          if (tp && typeof tp.setValue === "function") {
+            const curState = tp.getValue?.("clientGenerationState");
+            if (
+              curState === "HANDED_OFF" ||
+              curState === "STREAMING" ||
+              curState === "WATCHING" ||
+              curState === "CONNECTING"
+            ) {
+              tp.setValue(null, "clientGenerationState");
+            }
           }
         }
-      }
-      if (needsConvClear) {
-        for (const ck of convKeys) {
-          const cp = store.get?.(ck);
-          if (!cp || typeof cp.setValue !== "function") continue;
-          if (cp.getValue?.("clientIsPending") === true) {
-            cp.setValue(false, "clientIsPending");
-          }
-          if (cp.getValue?.("conversationState") === "CLIENT_CONVERSATION_STATE_RUNNING") {
-            cp.setValue("CLIENT_CONVERSATION_STATE_IDLE", "conversationState");
+        if (needsConvClear) {
+          for (const ck of convKeys) {
+            const cp = store.get?.(ck);
+            if (!cp || typeof cp.setValue !== "function") continue;
+            if (cp.getValue?.("clientIsPending") === true) {
+              cp.setValue(false, "clientIsPending");
+            }
+            if (cp.getValue?.("conversationState") === "CLIENT_CONVERSATION_STATE_RUNNING") {
+              cp.setValue("CLIENT_CONVERSATION_STATE_IDLE", "conversationState");
+            }
           }
         }
-      }
-    });
+      }, getPageWindow()),
+    );
     return true;
   } catch {
     return false;
@@ -1636,11 +1677,13 @@ export function probeAndHealStalledIslandTurn(
       }
       if (!refreshTurnsFn) {
         const mcData = cur.updateQueue?.memoCache?.data;
-        if (Array.isArray(mcData)) {
-          for (let i = 0; i < mcData.length && !refreshTurnsFn; i++) {
+        if (isArrayLikeList(mcData)) {
+          const outerLen = Math.min(Number(mcData.length) || 0, 256);
+          for (let i = 0; i < outerLen && !refreshTurnsFn; i++) {
             const slot = mcData[i];
-            if (Array.isArray(slot)) {
-              for (let j = 0; j < slot.length; j++) {
+            if (isArrayLikeList(slot)) {
+              const innerLen = Math.min(Number(slot.length) || 0, 256);
+              for (let j = 0; j < innerLen; j++) {
                 const entry = slot[j];
                 if (entry && typeof entry === "object" && typeof entry.refreshTurns === "function") {
                   refreshTurnsFn = entry.refreshTurns;
@@ -1757,11 +1800,15 @@ export function probeAndHealStalledIslandTurn(
   };
 
   let triggered = false;
+  const pageWin = getPageWindow();
   if (canRefetchTurn) {
     try {
       pendingCallbacks++;
       triggered = true;
-      turnVal.refetchTurn(() => checkAfterRefetch(), { preserveOnNull: true });
+      turnVal.refetchTurn(
+        toPageCallback(() => checkAfterRefetch(), pageWin),
+        toPageData({ preserveOnNull: true }, pageWin),
+      );
     } catch {
       pendingCallbacks = Math.max(0, pendingCallbacks - 1);
     }
@@ -1770,7 +1817,7 @@ export function probeAndHealStalledIslandTurn(
     try {
       pendingCallbacks++;
       triggered = true;
-      refreshTurnsFn(() => checkAfterRefetch());
+      refreshTurnsFn(toPageCallback(() => checkAfterRefetch(), pageWin));
     } catch {
       pendingCallbacks = Math.max(0, pendingCallbacks - 1);
     }
@@ -1861,11 +1908,13 @@ export function readIslandChatSessionActivity(
         inspectCandidate(cl.memoizedValue ?? cl.context?._currentValue);
       }
       const mcData = cur.updateQueue?.memoCache?.data;
-      if (Array.isArray(mcData)) {
-        for (let i = 0; i < mcData.length; i++) {
+      if (isArrayLikeList(mcData)) {
+        const outerLen = Math.min(Number(mcData.length) || 0, 256);
+        for (let i = 0; i < outerLen; i++) {
           const slot = mcData[i];
-          if (Array.isArray(slot)) {
-            for (let j = 0; j < slot.length; j++) {
+          if (isArrayLikeList(slot)) {
+            const innerLen = Math.min(Number(slot.length) || 0, 256);
+            for (let j = 0; j < innerLen; j++) {
               inspectCandidate(slot[j]);
             }
           } else {

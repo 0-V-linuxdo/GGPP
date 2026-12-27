@@ -610,7 +610,9 @@ export default definePlugin({
       if (dirty) save();
     };
 
-    const persistEndToInfo = (info: ResolvedMsgKeyInfo, val: number) => {
+    const persistEndToInfo = (info: ResolvedMsgKeyInfo, val: number, maxAllowedEnd?: number) => {
+      if (!Number.isFinite(val) || val <= 0) return;
+      if (maxAllowedEnd !== undefined && val > maxAllowedEnd) return;
       let dirty = false;
       for (const k of info.stableKeys) {
         if (endStamps[k] === undefined || val > endStamps[k]) {
@@ -1055,6 +1057,8 @@ export default definePlugin({
             if ((isUser && (!userHasContent[i] || hideOwn)) || starts[i] === undefined) {
               if (el.hasAttribute?.("data-ggpp-ts")) el.removeAttribute("data-ggpp-ts");
               if (el.dataset?.ggppTs) delete el.dataset.ggppTs;
+              if (el.dataset?.ggppStartMs) delete el.dataset.ggppStartMs;
+              if (el.dataset?.ggppDurationMs) delete el.dataset.ggppDurationMs;
               if (isUser) {
                 removeStyleVar(el, "--ggpp-ts-end");
                 removeStyleVar(el, "--ggpp-ts-top");
@@ -1065,13 +1069,29 @@ export default definePlugin({
             }
 
             const t = starts[i]!;
+            const startMsStr = String(Math.round(t));
+            const startMsChanged = el.dataset.ggppStartMs !== startMsStr;
+            if (startMsChanged) {
+              el.dataset.ggppStartMs = startMsStr;
+            }
             const info = infos[i];
             const activelyGenerating = !isUser && isTailModelActivelyGenerating(el, msgs);
+            if (!isUser && activelyGenerating && startMsChanged) {
+              (ctx as any).emit?.("ggpp:response-start-sync", { el, startMs: Math.round(t) });
+            }
             let text: string;
 
             if (isUser) {
               text = formatMessageTimestamp(t, { showDate, now });
             } else {
+              const { nextT: nextVerifiedT } = neighborVerifiedTimestamps(i, starts);
+              const futureCeiling = now > t + 5_000 ? now + 5_000 : Number.POSITIVE_INFINITY;
+              const nextTurnCeiling =
+                nextVerifiedT !== undefined && nextVerifiedT > t + 5_000
+                  ? nextVerifiedT + 5_000
+                  : Number.POSITIVE_INFINITY;
+              const maxValidEnd = Math.min(futureCeiling, nextTurnCeiling);
+
               let endT = pendingEndStamps.get(el);
               if (endT === undefined && info) {
                 for (const k of [
@@ -1085,7 +1105,7 @@ export default definePlugin({
                     break;
                   }
                 }
-                if (endT !== undefined && info.permanentKeys.length > 0) {
+                if (endT !== undefined && endT <= maxValidEnd && info.permanentKeys.length > 0) {
                   let promotedEnd = false;
                   for (const pk of info.permanentKeys) {
                     if (endStamps[pk] === undefined) {
@@ -1096,7 +1116,12 @@ export default definePlugin({
                   if (promotedEnd) saveEnd();
                 }
               }
-              if (endT !== undefined && (endT - t > MAX_RESPONSE_DURATION_MS || endT < t - 5_000)) {
+              // Purge impossible or future end timestamps (e.g. `23:25 - Dec 28 00:10` caused by stale prior-turn 44m 33s badge sync)
+              if (
+                endT !== undefined &&
+                (endT - t > MAX_RESPONSE_DURATION_MS || endT < t - 5_000 || endT > maxValidEnd)
+              ) {
+                purgePrematureEndForElement(el, msgs);
                 endT = undefined;
               }
 
@@ -1119,12 +1144,13 @@ export default definePlugin({
                 if (
                   typeof snapCur?.responseTimestampMs === "number" &&
                   snapCur.responseTimestampMs > t &&
+                  snapCur.responseTimestampMs <= maxValidEnd &&
                   snapCur.responseTimestampMs - t <= MAX_RESPONSE_DURATION_MS &&
                   (endT === undefined ||
                     (snapCur.isMultiStepActuationTurn && snapCur.responseTimestampMs > endT + 5_000))
                 ) {
                   endT = snapCur.responseTimestampMs;
-                  if (info) persistEndToInfo(info, snapCur.responseTimestampMs);
+                  if (info) persistEndToInfo(info, snapCur.responseTimestampMs, maxValidEnd);
                 }
 
                 const doneBadge = el.querySelector?.<HTMLElement>('.ggpp-response-timer[data-state="done"]');
@@ -1135,28 +1161,31 @@ export default definePlugin({
                   Boolean(snapCur?.isMultiStepActuationTurn) &&
                   typeof snapCur?.rawServerE2eMs === "number" &&
                   Math.abs(badgeElapsed - snapCur.rawServerE2eMs) <= 50;
+                const lockedEnd = Number.isFinite(badgeElapsed) ? t + badgeElapsed : Number.POSITIVE_INFINITY;
+                const badgeImpliesFuture = lockedEnd > maxValidEnd;
 
                 if (
                   Number.isFinite(badgeElapsed) &&
                   badgeElapsed > 0 &&
                   badgeElapsed <= MAX_RESPONSE_DURATION_MS &&
-                  !badgeIsPoisonedPartialE2e
+                  !badgeIsPoisonedPartialE2e &&
+                  !badgeImpliesFuture
                 ) {
-                  const lockedEnd = t + badgeElapsed;
+                  // Never shrink a valid recorded `endT` downward to a late-reset short badge (e.g. `22:51 - 23:37` vs `2.1s`),
+                  // and never stretch `endT` into the future (`lockedEnd <= maxValidEnd`)!
                   const canSyncWithBadge =
                     endT === undefined ||
-                    (badgeSource !== "fallback" &&
-                      (lockedEnd > endT + 30_000 ||
-                        (!snapCur?.isMultiStepActuationTurn && Math.abs(endT - lockedEnd) > 30_000)));
+                    (badgeSource !== "fallback" && lockedEnd > endT + 30_000);
                   if (canSyncWithBadge) {
                     endT = lockedEnd;
-                    if (info) persistEndToInfo(info, lockedEnd);
+                    if (info) persistEndToInfo(info, lockedEnd, maxValidEnd);
                   }
                 } else if (
                   endT === undefined &&
                   typeof snapCur?.serverE2eMs === "number" &&
                   snapCur.serverE2eMs > 0 &&
-                  snapCur.serverE2eMs <= MAX_RESPONSE_DURATION_MS
+                  snapCur.serverE2eMs <= MAX_RESPONSE_DURATION_MS &&
+                  t + snapCur.serverE2eMs <= maxValidEnd
                 ) {
                   endT = t + snapCur.serverE2eMs;
                 }
@@ -1170,7 +1199,13 @@ export default definePlugin({
                 inProgress: activelyGenerating,
               });
 
-              if (!activelyGenerating && endT !== undefined && endT > t && endT - t <= MAX_RESPONSE_DURATION_MS) {
+              if (
+                !activelyGenerating &&
+                endT !== undefined &&
+                endT > t &&
+                endT <= maxValidEnd &&
+                endT - t <= MAX_RESPONSE_DURATION_MS
+              ) {
                 const durStr = String(Math.round(endT - t));
                 if (el.dataset.ggppDurationMs !== durStr) {
                   el.dataset.ggppDurationMs = durStr;
@@ -1418,14 +1453,18 @@ export default definePlugin({
             ? startT + dur
             : nowEnd;
 
+      const maxEndNow = nowEnd + 5_000;
       const prevPendingEnd = pendingEndStamps.get(targetModel);
-      if (!e.clampedStall && prevPendingEnd !== undefined && prevPendingEnd > endT) {
+      if (!e.clampedStall && prevPendingEnd !== undefined && prevPendingEnd > endT && prevPendingEnd <= maxEndNow) {
         endT = prevPendingEnd;
+      }
+      if (endT > maxEndNow) {
+        endT = nowEnd;
       }
 
       if (endT >= startT && endT - startT <= MAX_RESPONSE_DURATION_MS) {
         pendingEndStamps.set(targetModel, endT);
-        if (info) persistEndToInfo(info, endT);
+        if (info) persistEndToInfo(info, endT, maxEndNow);
       }
       relabel();
     };
